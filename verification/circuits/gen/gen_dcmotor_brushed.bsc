@@ -1,0 +1,115 @@
+{
+ "bsc": 1,
+ "name": "gen_dcmotor_brushed",
+ "category": "Verification",
+ "description": "Brushed DC motor 12 V, 3000 rpm, i_stall 1 A, i_noload 50 mA, tau_mech 50 ms (DEVICES_EXT A17: R = v / i_stall, ke = kt = (v - i_noload R) / w0, b = kt i_noload / w0): from rest the current peaks near i_stall (L 1 mH, tau_e 83 us) and settles to i_noload",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 12,
+    "width": 10,
+    "period": 20,
+    "delay": 0.001,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "M1",
+   "type": "dcmotor",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v_rated": 12,
+    "rpm_noload": 3000,
+    "i_stall": 1,
+    "t_load": 0
+   },
+   "variant": "brushed"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "M",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "M",
+   "at": [
+    14,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

@@ -1,0 +1,39 @@
+{
+ "note": "Display modules idle on their supply: SSD1306 OLED (I2C, display off) draws idd 0.4 mA, e-paper idle 0.1 mA (DEVICES_EXT B9)",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "display",
+   "variant": [
+    "oled_i2c",
+    "epaper"
+   ],
+   "keys": [
+    "idd"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "I(V1)",
+   "value": -0.0004,
+   "formula": "idd (SCL and SDA held at VCC, so the module pull-ups carry nothing)",
+   "rel": 0.05
+  },
+  {
+   "analysis": "op",
+   "signal": "I(V2)",
+   "min": -0.0002,
+   "max": -5e-05,
+   "formula": "e-paper idle idd"
+  }
+ ]
+}

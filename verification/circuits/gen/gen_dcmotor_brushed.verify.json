@@ -1,0 +1,48 @@
+{
+ "note": "Brushed DC motor 12 V, 3000 rpm, i_stall 1 A, i_noload 50 mA, tau_mech 50 ms (DEVICES_EXT A17: R = v / i_stall, ke = kt = (v - i_noload R) / w0, b = kt i_noload / w0): from rest the current peaks near i_stall (L 1 mH, tau_e 83 us) and settles to i_noload",
+ "priority": "P2",
+ "group": "motors",
+ "covers": [
+  {
+   "type": "dcmotor",
+   "variant": [
+    "brushed"
+   ],
+   "keys": [
+    "v_rated",
+    "rpm_noload",
+    "i_stall",
+    "i_noload",
+    "tau_mech"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.6,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(V1)",
+   "measure": "min",
+   "from": 0,
+   "to": 0.01,
+   "min": -1.0,
+   "max": -0.9,
+   "formula": "start-up from rest (12 V step at 1 ms): peak near the stall current"
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(V1)",
+   "value": -0.05,
+   "formula": "no-load current after 12 tau_mech",
+   "at": 0.59,
+   "rel": 0.01
+  }
+ ]
+}

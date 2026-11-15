@@ -1,0 +1,65 @@
+{
+ "note": "PWM controllers hyst and cot on 12 V, open loop: with FB at 0.2 V (below vref) the hysteretic one holds its gate on and the constant on-time one repeats its pulses (into 1 nF); with FB at 1.6 V both gates stay low",
+ "priority": "P1",
+ "group": "controllers",
+ "covers": [
+  {
+   "type": "pwmctl",
+   "variant": [
+    "hyst",
+    "cot"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0025,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(G_HYST_0)",
+   "measure": "min",
+   "from": 0.002,
+   "to": 0.0025,
+   "min": 11.0,
+   "max": 12.1,
+   "formula": "hyst: FB below the band, the gate stays on"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_COT_0)",
+   "measure": "count",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "min": 1.0,
+   "max": 1000000.0,
+   "formula": "cot: FB low, on-time pulses repeat"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_HYST_1)",
+   "measure": "max",
+   "from": 0.002,
+   "to": 0.0025,
+   "min": -0.1,
+   "max": 1.0,
+   "formula": "hyst: FB high, no pulses"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_COT_1)",
+   "measure": "max",
+   "from": 0.002,
+   "to": 0.0025,
+   "min": -0.1,
+   "max": 1.0,
+   "formula": "cot: FB high, no pulses"
+  }
+ ]
+}

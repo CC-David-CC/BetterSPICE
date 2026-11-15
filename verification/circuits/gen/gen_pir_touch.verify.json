@@ -1,0 +1,46 @@
+{
+ "note": "PIR module with motion on: OUT 3.3 V push-pull; TTP223 touch IC touched with AHLB low (active-high output) on 3.3 V: Q high",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "pir",
+   "keys": [
+    "motion",
+    "t_hold"
+   ]
+  },
+  {
+   "type": "touch",
+   "keys": [
+    "touch"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.2,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(PO)",
+   "min": 3.2,
+   "max": 3.35,
+   "formula": "motion: OUT 3.3 V",
+   "at": 0.15
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(TQ)",
+   "min": 3.2,
+   "max": 3.31,
+   "formula": "touched: Q high",
+   "at": 0.15
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "note": "Dual pot (lin and log gangs, 10 k, one pos 0.3 for both) across 5 V, wipers unloaded: each gang as the pot tapers (DEVICES_EXT B1, r_end 0.5 % of r)",
+ "priority": "P2",
+ "group": "pot",
+ "covers": [
+  {
+   "type": "pot_dual",
+   "variant": [
+    "lin",
+    "log"
+   ],
+   "keys": [
+    "pos",
+    "r"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(W1)",
+   "value": 3.49009900990099,
+   "formula": "lin gang 1",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W2)",
+   "value": 3.49009900990099,
+   "formula": "lin gang 2",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W3)",
+   "value": 4.826179032626514,
+   "formula": "log gang",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W4)",
+   "value": 4.826179032626514,
+   "formula": "log gang 2",
+   "rel": 0.0001
+  }
+ ]
+}

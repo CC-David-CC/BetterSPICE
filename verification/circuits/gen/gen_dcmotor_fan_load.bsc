@@ -1,0 +1,210 @@
+{
+ "bsc": 1,
+ "name": "gen_dcmotor_fan_load",
+ "category": "Verification",
+ "description": "DC motors in steady state: a fan (aerodynamic load kt i_noload (w / w0)^2) settles at w / w0 = 0.9545, i = i_noload (x + x^2) = 93.27 mA; a gear motor (gear 48) with 0.1 N m on its output shaft: motor torque 0.1 / 48, i = (kt v / R - T) / ... from J dw/dt = kt i - b w - T",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "M1",
+   "type": "dcmotor",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v_rated": 12,
+    "rpm_noload": 3000,
+    "i_stall": 1,
+    "t_load": 0,
+    "i_noload": 0.05,
+    "tau_mech": 0.05
+   },
+   "variant": "fan"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vdc",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     24,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "M2",
+   "type": "dcmotor",
+   "pins": [
+    [
+     34,
+     4
+    ],
+    [
+     34,
+     8
+    ]
+   ],
+   "p": {
+    "v_rated": 12,
+    "rpm_noload": 3000,
+    "i_stall": 1,
+    "t_load": 0.1,
+    "gear": 48,
+    "i_noload": 0.05,
+    "tau_mech": 0.05
+   },
+   "variant": "gear"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   24,
+   2
+  ],
+  [
+   24,
+   8,
+   24,
+   10
+  ],
+  [
+   34,
+   4,
+   34,
+   2
+  ],
+  [
+   34,
+   8,
+   34,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "M1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "M1",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "M2",
+   "at": [
+    24,
+    2
+   ]
+  },
+  {
+   "name": "M2",
+   "at": [
+    34,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

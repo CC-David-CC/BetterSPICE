@@ -1,0 +1,50 @@
+{
+ "note": "Analog-output sensors on 5 V into 1 M (rout 100 ohm): out = offset + sens x (DEVICES_EXT B7): temp LM35-style (10 mV/C) at 25 C = 0.25 V; generic with offset 0.5 V, sens 0.02 at x 40 = 1.3 V; ratiometric generic at VCC 3.3 with vcc_ref 5 scales by 0.66",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "asensor",
+   "variant": [
+    "temp",
+    "generic"
+   ],
+   "keys": [
+    "x",
+    "sens",
+    "offset",
+    "ratiometric",
+    "vcc_ref"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "min": 0.2475,
+   "max": 0.2525,
+   "formula": "LM35 at 25 C: 250 mV within the datasheet typical accuracy 0.25 C"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 1.3,
+   "formula": "generic",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 0.858,
+   "formula": "ratiometric",
+   "rel": 0.001
+  }
+ ]
+}

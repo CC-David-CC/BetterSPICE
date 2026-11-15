@@ -1,0 +1,295 @@
+{
+ "bsc": 1,
+ "name": "gen_buzzer_peltier",
+ "category": "Verification",
+ "description": "Magnetic buzzer at DC: its coil r 16 ohm (10 mA forced: 160 mV); active buzzer at v_rated 5 V draws i_rated 30 mA; Peltier (r 2 ohm, seebeck 0.05 V/K, rth 1 K/W) at 1 A: v = r i + seebeck dT with dT = rth (seebeck T i - i^2 r / 2) at T = 298.15 K",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "BZ1",
+   "type": "buzzer",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "f0": 2700,
+    "v_rated": 5,
+    "i_rated": 0.03
+   },
+   "variant": "magnetic"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vdc",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     24,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "BZ2",
+   "type": "buzzer",
+   "pins": [
+    [
+     34,
+     4
+    ],
+    [
+     34,
+     8
+    ]
+   ],
+   "p": {
+    "f0": 2700,
+    "v_rated": 5,
+    "i_rated": 0.03
+   },
+   "variant": "active"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "I3",
+   "type": "idc",
+   "pins": [
+    [
+     44,
+     4
+    ],
+    [
+     44,
+     8
+    ]
+   ],
+   "p": {
+    "i": 1
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "PE1",
+   "type": "peltier",
+   "pins": [
+    [
+     54,
+     4
+    ],
+    [
+     54,
+     8
+    ]
+   ],
+   "p": {
+    "r": 2
+   }
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     54,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   24,
+   2
+  ],
+  [
+   24,
+   8,
+   24,
+   10
+  ],
+  [
+   34,
+   4,
+   34,
+   2
+  ],
+  [
+   34,
+   8,
+   34,
+   10
+  ],
+  [
+   44,
+   4,
+   44,
+   2
+  ],
+  [
+   44,
+   8,
+   44,
+   10
+  ],
+  [
+   54,
+   4,
+   54,
+   2
+  ],
+  [
+   54,
+   8,
+   54,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "B1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "B1",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "B2",
+   "at": [
+    24,
+    2
+   ]
+  },
+  {
+   "name": "B2",
+   "at": [
+    34,
+    2
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    44,
+    2
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    54,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

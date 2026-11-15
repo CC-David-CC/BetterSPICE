@@ -1,0 +1,30 @@
+{
+ "note": "NTC 10 k B3950 at 25 C ambient, dissipation 2 mW/K, 10 V across it in series with 1 k: the thermal node settles where T = Ta + P / dissipation with P = I^2 R(T) (fixed point of the beta law)",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "ntc",
+   "keys": [
+    "dissipation",
+    "tau",
+    "beta"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(M)",
+   "value": 1.1025249046930006,
+   "formula": "self-heated fixed point",
+   "rel": 0.001
+  }
+ ]
+}

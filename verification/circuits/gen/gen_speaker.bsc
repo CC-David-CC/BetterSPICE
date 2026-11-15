@@ -1,0 +1,107 @@
+{
+ "bsc": 1,
+ "name": "gen_speaker",
+ "category": "Verification",
+ "description": "Loudspeaker 8 ohm (re 0.8 z = 6.4 ohm, le 0.1 mH, fs 150 Hz, qms 3, qes 0.8), fed by a 1 A AC current: |Z| = re at low frequency and re + Res = re (1 + qms / qes) = 30.4 ohm at fs (Thiele-Small, DEVICES_EXT A23)",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "SP1",
+   "type": "speaker",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "z": 8,
+    "fs": 150,
+    "p_rated": 1
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "S",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    14,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

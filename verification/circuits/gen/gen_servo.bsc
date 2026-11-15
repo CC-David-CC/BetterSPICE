@@ -1,0 +1,176 @@
+{
+ "bsc": 1,
+ "name": "gen_servo",
+ "category": "Verification",
+ "description": "Analog servo on 5 V (speed 600 deg/s, i_idle 6 mA, i_stall 0.8 A) commanded from its initial 90 deg to 180 deg (2 ms pulses every 20 ms): while it travels (0.15 s) it draws i_idle + i_stall, then i_idle",
+ "parts": [
+  {
+   "id": "VCC",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VS",
+   "type": "vpulse",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 0.002,
+    "period": 0.02,
+    "delay": 0.001,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "type": "servo",
+   "pins": [
+    [
+     24,
+     8
+    ],
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     12
+    ]
+   ],
+   "p": {
+    "range": 180,
+    "speed": 600
+   },
+   "variant": "analog"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     14
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   8,
+   22,
+   8
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   12,
+   28,
+   14
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VCC",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "SIG",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "SIG",
+   "at": [
+    22,
+    8
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    28,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

@@ -1,0 +1,44 @@
+{
+ "note": "DC motors in steady state: a fan (aerodynamic load kt i_noload (w / w0)^2) settles at w / w0 = 0.9545, i = i_noload (x + x^2) = 93.27 mA; a gear motor (gear 48) with 0.1 N m on its output shaft: motor torque 0.1 / 48, i = (kt v / R - T) / ... from J dw/dt = kt i - b w - T",
+ "priority": "P2",
+ "group": "motors",
+ "covers": [
+  {
+   "type": "dcmotor",
+   "variant": [
+    "fan",
+    "gear"
+   ],
+   "keys": [
+    "t_load",
+    "gear"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.8,
+   "maxStep": 2e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(V1)",
+   "value": -0.09327140740184398,
+   "formula": "fan steady current",
+   "at": 0.79,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(V2)",
+   "value": -0.10454153912482278,
+   "formula": "gear motor steady current with the load torque",
+   "at": 0.79,
+   "rel": 0.01
+  }
+ ]
+}

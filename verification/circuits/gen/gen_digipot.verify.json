@@ -1,0 +1,34 @@
+{
+ "note": "X9C103-class up/down digital pot (10 k, 100 steps) at code 50 between 5 V and ground, wiper unloaded: half way (50 / 100 or 50 / 99 of the span depending on the tap count: window 2.48 to 2.53 V)",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "digipot",
+   "variant": [
+    "updown"
+   ],
+   "keys": [
+    "code",
+    "steps",
+    "r",
+    "r_w"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(W)",
+   "min": 2.48,
+   "max": 2.53,
+   "formula": "code 50"
+  }
+ ]
+}

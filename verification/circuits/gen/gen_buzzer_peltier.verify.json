@@ -1,0 +1,63 @@
+{
+ "note": "Magnetic buzzer at DC: its coil r 16 ohm (10 mA forced: 160 mV); active buzzer at v_rated 5 V draws i_rated 30 mA; Peltier (r 2 ohm, seebeck 0.05 V/K, rth 1 K/W) at 1 A: v = r i + seebeck dT with dT = rth (seebeck T i - i^2 r / 2) at T = 298.15 K",
+ "priority": "P2",
+ "group": "audio",
+ "covers": [
+  {
+   "type": "buzzer",
+   "variant": [
+    "magnetic",
+    "active"
+   ],
+   "keys": [
+    "r",
+    "i_rated",
+    "v_rated"
+   ]
+  },
+  {
+   "type": "peltier",
+   "keys": [
+    "r",
+    "seebeck",
+    "rth"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.2,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(B1)",
+   "value": 0.16,
+   "formula": "coil resistance",
+   "at": 0.19,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(V2)",
+   "measure": "mean",
+   "from": 0.1,
+   "to": 0.2,
+   "value": -0.03,
+   "formula": "i_rated (V / v_rated)",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(P)",
+   "min": 2.5563000000000002,
+   "max": 2.83445,
+   "formula": "r i + seebeck dT (within 20 %: the thermal node's own T)",
+   "at": 0.19
+  }
+ ]
+}

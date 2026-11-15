@@ -1,0 +1,71 @@
+{
+ "note": "Electret mic (-42 dBV/Pa, i_d 0.5 mA) at 94 dB SPL, 1 kHz, into the datasheet 2.2 k from 5 V: DC 5 - 2.2 k x 0.5 mA = 3.9 V, the tone 10^(-42 / 20) sqrt 2 = 11.2 mV peak; MEMS analog (vbias 0.9 V) through 200 ohm into 1 M",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "mic",
+   "variant": [
+    "electret",
+    "mems_analog"
+   ],
+   "keys": [
+    "sens",
+    "spl",
+    "tone_f",
+    "i_d",
+    "vbias"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(MO)",
+   "measure": "mean",
+   "from": 0.001,
+   "to": 0.005,
+   "value": 3.9,
+   "formula": "drain current into the load",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(MO)",
+   "measure": "pp",
+   "from": 0.001,
+   "to": 0.005,
+   "value": 0.02246699525045916,
+   "formula": "rated sensitivity into 2.2 k",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(MA)",
+   "measure": "pp",
+   "from": 0.001,
+   "to": 0.005,
+   "value": 0.02246250274990918,
+   "formula": "MEMS analog",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(MA)",
+   "measure": "mean",
+   "from": 0.001,
+   "to": 0.005,
+   "value": 0.9,
+   "formula": "vbias",
+   "rel": 0.01
+  }
+ ]
+}

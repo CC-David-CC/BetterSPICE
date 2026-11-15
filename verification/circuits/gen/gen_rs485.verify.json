@@ -1,0 +1,46 @@
+{
+ "note": "RS-485 transceiver on 5 V driving (DE high, DI high) a 54 ohm line: vod 2.0 V into 54 ohm (DEVICES_EXT B9; TIA-485 needs at least 1.5 V); a second one receiving (nRE low, DE low) reads A - B > vth as RO high. Fails W1-18: vod is applied unloaded behind 25 ohm per line, so 54 ohm sees 1.04 V",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "rs485",
+   "keys": [
+    "vod",
+    "rout",
+    "vth"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(VOD)",
+   "value": 2.0,
+   "formula": "vod into 54 ohm",
+   "bug": "W1-18",
+   "rel": 0.05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(VOD)",
+   "min": 1.5,
+   "max": 5.0,
+   "formula": "TIA-485: |VOD| at least 1.5 V into 54 ohm",
+   "bug": "W1-18"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(RO2)",
+   "min": 4.8,
+   "max": 5.05,
+   "formula": "receiver: RO high"
+  }
+ ]
+}

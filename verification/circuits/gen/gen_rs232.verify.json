@@ -1,0 +1,52 @@
+{
+ "note": "MAX232 on 5 V with its four 1 uF pump capacitors: V+ near 2 VCC - 1 = 9 V, T1IN low drives T1OUT to +(V+ - 1 V) through 300 ohm into the RS-232 3 k load (datasheet VOH at least 5 V); R1IN at -10 V reads R1OUT high",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "rs232",
+   "variant": [
+    "max232"
+   ],
+   "keys": [
+    "v_pump",
+    "rout_pump",
+    "vth"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.02,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(T1O)",
+   "min": 5.0,
+   "max": 9.0,
+   "formula": "T1IN low: T1OUT high, at least 5 V into 3 k",
+   "at": 0.019
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T2O)",
+   "min": -9.0,
+   "max": -5.0,
+   "formula": "T2IN high: T2OUT low",
+   "at": 0.019
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(R1O)",
+   "min": 4.5,
+   "max": 5.05,
+   "formula": "R1IN at -10 V: R1OUT high",
+   "at": 0.019
+  }
+ ]
+}

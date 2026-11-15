@@ -1,0 +1,58 @@
+{
+ "note": "Hall sensors on 5 V at 15 mT (bop 10 mT, brp 7 mT): switch (open drain, 10 k pull-up) on: low; omni on: low; latch on at +bop: low; linear (sens 14 mV/mT): VCC / 2 + sens B = 2.71 V",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "hall",
+   "variant": [
+    "switch",
+    "latch",
+    "omni",
+    "linear"
+   ],
+   "keys": [
+    "b",
+    "bop",
+    "brp",
+    "sens"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O0)",
+   "min": -0.05,
+   "max": 0.4,
+   "formula": "switch on"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "min": -0.05,
+   "max": 0.4,
+   "formula": "latch on"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "min": -0.05,
+   "max": 0.6,
+   "formula": "omni on"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 2.71,
+   "formula": "linear",
+   "rel": 0.005
+  }
+ ]
+}

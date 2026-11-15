@@ -1,0 +1,30 @@
+{
+ "note": "Photodiode linked to an LED (DEVICES_EXT 0.3 optical input: lux_total = lux + link_gain I(link), link_gain 1e5 lx/A): 10 mA in the LED adds 1000 lx to the 100 lx ambient, so 5e-8 A/lx x 1100 lx = 55 uA flows into 10 k",
+ "priority": "P1",
+ "group": "optical",
+ "covers": [
+  {
+   "type": "photodiode",
+   "keys": [
+    "link",
+    "s_lux",
+    "lux"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A)",
+   "value": 0.55002,
+   "formula": "linked photocurrent",
+   "rel": 0.01
+  }
+ ]
+}

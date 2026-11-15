@@ -1,0 +1,244 @@
+{
+ "bsc": 1,
+ "name": "gen_photodiode_link",
+ "category": "Verification",
+ "description": "Photodiode linked to an LED (DEVICES_EXT 0.3 optical input: lux_total = lux + link_gain I(link), link_gain 1e5 lx/A): 10 mA in the LED adds 1000 lx to the 100 lx ambient, so 5e-8 A/lx x 1100 lx = 55 uA flows into 10 k",
+ "parts": [
+  {
+   "id": "VS",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "IL",
+   "type": "idc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "led",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     28,
+     4
+    ]
+   ],
+   "p": {
+    "color": "red"
+   },
+   "variant": "standard"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     30,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "PD1",
+   "type": "photodiode",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "s_lux": 5e-08,
+    "lux": 100,
+    "link": "D1"
+   },
+   "variant": "pin"
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     52,
+     4
+    ],
+    [
+     56,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     58,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   22,
+   4
+  ],
+  [
+   28,
+   4,
+   30,
+   4
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ],
+  [
+   52,
+   4,
+   50,
+   4
+  ],
+  [
+   56,
+   4,
+   58,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VS",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "LA",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "LA",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "VS",
+   "at": [
+    44,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    50,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

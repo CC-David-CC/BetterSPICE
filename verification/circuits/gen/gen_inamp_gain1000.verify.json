@@ -1,0 +1,47 @@
+{
+ "note": "Instrumentation amp (rg) with Rg 49.4 ohm: gain 1 + 2 x 24.7 k / Rg = 1001, 2 mV across the inputs on +-12 V (rail 1.2 V): out 2.002 V; at 20 mV it clips at V+ - rail = 10.8 V",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "inamp",
+   "variant": [
+    "rg"
+   ],
+   "keys": [
+    "rf",
+    "rail"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VA",
+   "start": 0,
+   "stop": 0.02,
+   "step": 0.001
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "value": 2.0020000000000002,
+   "formula": "gain 1001",
+   "rel": 0.002
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(O1)",
+   "min": 10.6,
+   "max": 10.85,
+   "formula": "clipped at V+ - rail",
+   "at": 0.02
+  }
+ ]
+}

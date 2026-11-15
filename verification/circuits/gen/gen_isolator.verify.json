@@ -1,0 +1,60 @@
+{
+ "note": "Digital isolators: 2-channel (side 1 at 5 V, side 2 at 3.3 V; INA high, INB low) and 4-channel with EN2 high (A high, B low, C high, D low): outputs follow at side 2 levels",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "isolator",
+   "variant": [
+    "2ch",
+    "4ch"
+   ],
+   "keys": [
+    "tpd",
+    "icc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1e-05,
+   "maxStep": 1e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A2)",
+   "min": 3.2,
+   "max": 3.31,
+   "formula": "OUTA high at VCC2",
+   "at": 9e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B2)",
+   "min": -0.02,
+   "max": 0.1,
+   "formula": "OUTB low",
+   "at": 9e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(C2)",
+   "min": 3.2,
+   "max": 3.31,
+   "formula": "4ch OUTC high",
+   "at": 9e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D2)",
+   "min": -0.02,
+   "max": 0.1,
+   "formula": "4ch OUTD low",
+   "at": 9e-06
+  }
+ ]
+}

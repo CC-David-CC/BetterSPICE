@@ -1,0 +1,43 @@
+{
+ "note": "HC-SR04 at 0.5 m on 5 V: a 20 us TRIG pulse at 0.1 ms starts a burst; 0.25 ms later ECHO goes high for 2 dist / 343 m/s = 2.915 ms",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "ultrasonic",
+   "keys": [
+    "dist"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(ECHO)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 0.00034,
+   "max": 0.000375,
+   "formula": "0.25 ms after the trigger"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(ECHO)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "min": 0.0032354518950437317,
+   "max": 0.0033104518950437317,
+   "formula": "high for 2 dist / c"
+  }
+ ]
+}

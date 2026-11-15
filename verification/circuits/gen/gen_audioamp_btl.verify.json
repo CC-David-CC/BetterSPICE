@@ -1,0 +1,47 @@
+{
+ "note": "Class-D BTL audio amp (gain 20, VDD 5 V) on a 50 mV 1 kHz input: each output swings gain vin / 2 around VDD / 2 in opposite phase (so OUT+ - OUT- = 20 x 50 mV); SD held low on a second one: shutdown, outputs released to 1 M",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "audioamp",
+   "variant": [
+    "btl"
+   ],
+   "keys": [
+    "gain",
+    "SD"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OD)",
+   "measure": "pp",
+   "from": 0.001,
+   "to": 0.004,
+   "value": 2.0,
+   "formula": "bridge output gain 20",
+   "rel": 0.02
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OP2)",
+   "measure": "max",
+   "from": 0.001,
+   "to": 0.004,
+   "min": -0.01,
+   "max": 0.05,
+   "formula": "shutdown: high impedance"
+  }
+ ]
+}

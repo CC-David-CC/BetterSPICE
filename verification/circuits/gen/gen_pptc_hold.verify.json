@@ -1,0 +1,34 @@
+{
+ "note": "Polyfuse (ihold 0.5 A, itrip 1 A, r_min 0.15, rmax 0.27 ohm) carrying 0.4 A (below ihold) for 20 s: it does not trip, and its resistance stays near r_ref = (r_min + rmax) / 2 with the gentle rise below t_sw",
+ "priority": "P2",
+ "group": "pptc",
+ "covers": [
+  {
+   "type": "pptc",
+   "keys": [
+    "ihold",
+    "itrip",
+    "r_min",
+    "rmax"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 20,
+   "maxStep": 0.01
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "min": 0.06,
+   "max": 0.24,
+   "formula": "not tripped: R between r_min and r1max",
+   "at": 19.9
+  }
+ ]
+}

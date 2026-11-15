@@ -1,0 +1,1051 @@
+[
+ {
+  "id": "gen_ntc_selfheat",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ntc",
+    "keys": [
+     "dissipation",
+     "tau",
+     "beta"
+    ]
+   }
+  ],
+  "note": "NTC 10 k B3950 at 25 C ambient, dissipation 2 mW/K, 10 V across it in series with 1 k: the thermal node settles where T = Ta + P / dissipation with P = I^2 R(T) (fixed point of the beta law)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "RT",
+    "type": "ntc",
+    "variant": "sensor",
+    "nets": [
+     "VS",
+     "M"
+    ],
+    "p": {
+     "r25": 10000,
+     "beta": 3950,
+     "t_amb": 25,
+     "dissipation": 0.002
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "M",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(M)",
+    "value": "10*1000/(1000 + rt(fp()))",
+    "tol": "0.1%",
+    "formula": "self-heated fixed point"
+   }
+  ],
+  "vars": {
+   "rt": "lambda t: 1e4*exp(3950*(1/(t+273.15) - 1/298.15))",
+   "fp": "lambda: (lambda f: f(f, 25.0, 200))(lambda f, T, n: T if n == 0 else f(f, 25 + (10/(1000+rt(T)))**2*rt(T)/0.002, n-1))"
+  }
+ },
+ {
+  "id": "gen_sw_reed_field",
+  "group": "sw",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "sw",
+    "variant": [
+     "reed"
+    ],
+    "keys": [
+     "b_field",
+     "b_close"
+    ]
+   }
+  ],
+  "note": "Reed switches (b_close 1 mT, release at 0.6 x) with an applied field of 1.5 mT (closed) and 0.4 mT (open), common at 5 V, contact into 1 k",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "S1",
+    "type": "sw",
+    "variant": "reed",
+    "nets": [
+     "VS",
+     "A1"
+    ],
+    "p": {
+     "b_field": 0.0015
+    }
+   },
+   {
+    "id": "S2",
+    "type": "sw",
+    "variant": "reed",
+    "nets": [
+     "VS",
+     "A2"
+    ],
+    "p": {
+     "b_field": 0.0004
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "5*1000/1000.02",
+    "tol": "1e-5",
+    "formula": "field above b_close: closed"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "min": "-0.001",
+    "max": "0.001",
+    "formula": "field below release: open"
+   }
+  ]
+ },
+ {
+  "id": "gen_photodiode_link",
+  "group": "optical",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "photodiode",
+    "keys": [
+     "link",
+     "s_lux",
+     "lux"
+    ]
+   }
+  ],
+  "note": "Photodiode linked to an LED (DEVICES_EXT 0.3 optical input: lux_total = lux + link_gain I(link), link_gain 1e5 lx/A): 10 mA in the LED adds 1000 lx to the 100 lx ambient, so 5e-8 A/lx x 1100 lx = 55 uA flows into 10 k",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "IL",
+    "type": "idc",
+    "nets": [
+     "LA",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "D1",
+    "type": "led",
+    "variant": "standard",
+    "nets": [
+     "LA",
+     "0"
+    ]
+   },
+   {
+    "id": "PD1",
+    "type": "photodiode",
+    "variant": "pin",
+    "nets": [
+     "A",
+     "VS"
+    ],
+    "p": {
+     "link": "D1",
+     "lux": 100
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A)",
+    "value": "1e4*(5e-8*(100 + 1e5*0.01) + 2e-9)",
+    "tol": "1%",
+    "formula": "linked photocurrent"
+   }
+  ]
+ },
+ {
+  "id": "gen_inamp_gain1000",
+  "group": "analog",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "inamp",
+    "variant": [
+     "rg"
+    ],
+    "keys": [
+     "rf",
+     "rail"
+    ]
+   }
+  ],
+  "note": "Instrumentation amp (rg) with Rg 49.4 ohm: gain 1 + 2 x 24.7 k / Rg = 1001, 2 mV across the inputs on +-12 V (rail 1.2 V): out 2.002 V; at 20 mV it clips at V+ - rail = 10.8 V",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vdc",
+    "nets": [
+     "INP",
+     "0"
+    ],
+    "p": {
+     "v": 0.002
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vdc",
+    "nets": [
+     "INN",
+     "0"
+    ],
+    "p": {
+     "v": 0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "inamp",
+    "variant": "rg",
+    "nets": [
+     "INP",
+     "INN",
+     "RG1",
+     "RG2",
+     "0",
+     "O1",
+     "VP",
+     "VN"
+    ],
+    "p": {
+     "vos": 0,
+     "cmrr_db": 200
+    }
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "RG1",
+     "RG2"
+    ],
+    "p": {
+     "r": 49.4
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "dc",
+    "source": "VA",
+    "start": 0,
+    "stop": 0.02,
+    "step": 0.001
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "value": "(1 + 2*24700/49.4)*0.002",
+    "tol": "0.2%",
+    "formula": "gain 1001"
+   },
+   {
+    "analysis": "dc",
+    "signal": "V(O1)",
+    "min": "10.6",
+    "max": "10.85",
+    "formula": "clipped at V+ - rail",
+    "at": 0.02
+   }
+  ]
+ },
+ {
+  "id": "gen_audioamp_btl",
+  "group": "analog",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "audioamp",
+    "variant": [
+     "btl"
+    ],
+    "keys": [
+     "gain",
+     "SD"
+    ]
+   }
+  ],
+  "note": "Class-D BTL audio amp (gain 20, VDD 5 V) on a 50 mV 1 kHz input: each output swings gain vin / 2 around VDD / 2 in opposite phase (so OUT+ - OUT- = 20 x 50 mV); SD held low on a second one: shutdown, outputs released to 1 M",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "AIN",
+     "0"
+    ],
+    "p": {
+     "amp": 0.05,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "U1",
+    "type": "audioamp",
+    "variant": "btl",
+    "nets": [
+     "AIN",
+     "0",
+     "OP",
+     "OM",
+     "VDD",
+     "0",
+     ""
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "audioamp",
+    "variant": "btl",
+    "nets": [
+     "AIN",
+     "0",
+     "OP2",
+     "OM2",
+     "VDD",
+     "0",
+     "0"
+    ]
+   },
+   {
+    "id": "RP",
+    "type": "res",
+    "nets": [
+     "OP",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RM",
+    "type": "res",
+    "nets": [
+     "OM",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RP2",
+    "type": "res",
+    "nets": [
+     "OP2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "RM2",
+    "type": "res",
+    "nets": [
+     "OM2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "OD",
+     "0",
+     "OP",
+     "OM"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_OD",
+    "type": "res",
+    "nets": [
+     "OD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.004,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OD)",
+    "measure": "pp",
+    "from": 0.001,
+    "to": 0.004,
+    "value": "2*20*0.05",
+    "tol": "2%",
+    "formula": "bridge output gain 20"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OP2)",
+    "measure": "max",
+    "from": 0.001,
+    "to": 0.004,
+    "min": "-0.01",
+    "max": "0.05",
+    "formula": "shutdown: high impedance"
+   }
+  ]
+ },
+ {
+  "id": "gen_stepdrv_drv8825",
+  "group": "drivers",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "stepdrv",
+    "variant": [
+     "drv8825"
+    ],
+    "keys": [
+     "rsense",
+     "ilim"
+    ]
+   }
+  ],
+  "note": "DRV8825 on 12 V with VREF 0.5 V and rsense 0.1 ohm: ilim = VREF / (5 rsense) = 1 A; full-step home position 0.707 A per phase into 2.8 ohm / 3 mH windings",
+  "parts": [
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "VM",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VREF",
+    "type": "vdc",
+    "nets": [
+     "VREF",
+     "0"
+    ],
+    "p": {
+     "v": 0.5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "stepdrv",
+    "variant": "drv8825",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "VDD",
+     "VDD",
+     "0",
+     "0",
+     "VM",
+     "0",
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "VDD",
+     "VREF"
+    ],
+    "p": {
+     "rsense": 0.1
+    }
+   },
+   {
+    "id": "RWA",
+    "type": "res",
+    "nets": [
+     "A1",
+     "WA"
+    ],
+    "p": {
+     "r": 2.8
+    }
+   },
+   {
+    "id": "LA",
+    "type": "ind",
+    "nets": [
+     "WA",
+     "A2"
+    ],
+    "p": {
+     "l": 0.003
+    }
+   },
+   {
+    "id": "RWB",
+    "type": "res",
+    "nets": [
+     "B1",
+     "WB"
+    ],
+    "p": {
+     "r": 2.8
+    }
+   },
+   {
+    "id": "LB",
+    "type": "ind",
+    "nets": [
+     "WB",
+     "B2"
+    ],
+    "p": {
+     "l": 0.003
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.01,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(LA)",
+    "measure": "rms",
+    "from": 0.006,
+    "to": 0.01,
+    "min": "0.6",
+    "max": "0.75",
+    "formula": "0.707 ilim"
+   }
+  ]
+ },
+ {
+  "id": "gen_pwmctl_hyst_cot_qr",
+  "group": "controllers",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pwmctl",
+    "variant": [
+     "hyst",
+     "cot"
+    ]
+   }
+  ],
+  "note": "PWM controllers hyst and cot on 12 V, open loop: with FB at 0.2 V (below vref) the hysteretic one holds its gate on and the constant on-time one repeats its pulses (into 1 nF); with FB at 1.6 V both gates stay low",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "VIN",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VFB0",
+    "type": "vdc",
+    "nets": [
+     "FB0",
+     "0"
+    ],
+    "p": {
+     "v": 0.2
+    }
+   },
+   {
+    "id": "VFB1",
+    "type": "vdc",
+    "nets": [
+     "FB1",
+     "0"
+    ],
+    "p": {
+     "v": 1.6
+    }
+   },
+   {
+    "id": "U_hyst_0",
+    "type": "pwmctl",
+    "variant": "hyst",
+    "nets": [
+     "VIN",
+     "0",
+     "FB0",
+     "CO_hyst_0",
+     "0",
+     "G_HYST_0",
+     "SS_hyst_0",
+     "VIN",
+     "RT_hyst_0"
+    ]
+   },
+   {
+    "id": "CS_hyst_0",
+    "type": "cap",
+    "nets": [
+     "SS_hyst_0",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "RT_hyst_0",
+    "type": "res",
+    "nets": [
+     "RT_hyst_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RC_hyst_0",
+    "type": "res",
+    "nets": [
+     "CO_hyst_0",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "CG_hyst_0",
+    "type": "cap",
+    "nets": [
+     "G_HYST_0",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   },
+   {
+    "id": "U_hyst_1",
+    "type": "pwmctl",
+    "variant": "hyst",
+    "nets": [
+     "VIN",
+     "0",
+     "FB1",
+     "CO_hyst_1",
+     "0",
+     "G_HYST_1",
+     "SS_hyst_1",
+     "VIN",
+     "RT_hyst_1"
+    ]
+   },
+   {
+    "id": "CS_hyst_1",
+    "type": "cap",
+    "nets": [
+     "SS_hyst_1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "RT_hyst_1",
+    "type": "res",
+    "nets": [
+     "RT_hyst_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RC_hyst_1",
+    "type": "res",
+    "nets": [
+     "CO_hyst_1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "CG_hyst_1",
+    "type": "cap",
+    "nets": [
+     "G_HYST_1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   },
+   {
+    "id": "U_cot_0",
+    "type": "pwmctl",
+    "variant": "cot",
+    "nets": [
+     "VIN",
+     "0",
+     "FB0",
+     "CO_cot_0",
+     "0",
+     "G_COT_0",
+     "SS_cot_0",
+     "VIN",
+     "RT_cot_0"
+    ]
+   },
+   {
+    "id": "CS_cot_0",
+    "type": "cap",
+    "nets": [
+     "SS_cot_0",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "RT_cot_0",
+    "type": "res",
+    "nets": [
+     "RT_cot_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RC_cot_0",
+    "type": "res",
+    "nets": [
+     "CO_cot_0",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "CG_cot_0",
+    "type": "cap",
+    "nets": [
+     "G_COT_0",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   },
+   {
+    "id": "U_cot_1",
+    "type": "pwmctl",
+    "variant": "cot",
+    "nets": [
+     "VIN",
+     "0",
+     "FB1",
+     "CO_cot_1",
+     "0",
+     "G_COT_1",
+     "SS_cot_1",
+     "VIN",
+     "RT_cot_1"
+    ]
+   },
+   {
+    "id": "CS_cot_1",
+    "type": "cap",
+    "nets": [
+     "SS_cot_1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "RT_cot_1",
+    "type": "res",
+    "nets": [
+     "RT_cot_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RC_cot_1",
+    "type": "res",
+    "nets": [
+     "CO_cot_1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "CG_cot_1",
+    "type": "cap",
+    "nets": [
+     "G_COT_1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0025,
+    "maxStep": 5e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(G_HYST_0)",
+    "measure": "min",
+    "from": 0.002,
+    "to": 0.0025,
+    "min": "11",
+    "max": "12.1",
+    "formula": "hyst: FB below the band, the gate stays on"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G_COT_0)",
+    "measure": "count",
+    "level": 6,
+    "from": 0.002,
+    "to": 0.0025,
+    "min": "1",
+    "max": "1e6",
+    "formula": "cot: FB low, on-time pulses repeat"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G_HYST_1)",
+    "measure": "max",
+    "from": 0.002,
+    "to": 0.0025,
+    "min": "-0.1",
+    "max": "1",
+    "formula": "hyst: FB high, no pulses"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G_COT_1)",
+    "measure": "max",
+    "from": 0.002,
+    "to": 0.0025,
+    "min": "-0.1",
+    "max": "1",
+    "formula": "cot: FB high, no pulses"
+   }
+  ]
+ }
+]

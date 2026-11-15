@@ -1,0 +1,48 @@
+{
+ "note": "Analog servo on 5 V (speed 600 deg/s, i_idle 6 mA, i_stall 0.8 A) commanded from its initial 90 deg to 180 deg (2 ms pulses every 20 ms): while it travels (0.15 s) it draws i_idle + i_stall, then i_idle",
+ "priority": "P2",
+ "group": "motors",
+ "covers": [
+  {
+   "type": "servo",
+   "variant": [
+    "analog"
+   ],
+   "keys": [
+    "speed",
+    "i_idle",
+    "i_stall",
+    "pw_min",
+    "pw_max"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.4,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(VCC)",
+   "value": -0.806,
+   "formula": "moving, error above 10 deg",
+   "at": 0.08,
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VCC)",
+   "measure": "mean",
+   "from": 0.3,
+   "to": 0.4,
+   "min": -0.02,
+   "max": -0.004,
+   "formula": "at the target: about i_idle"
+  }
+ ]
+}

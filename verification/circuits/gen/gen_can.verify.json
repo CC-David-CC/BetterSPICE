@@ -1,0 +1,56 @@
+{
+ "note": "CAN transceivers, 5 V TJA1050 and 3.3 V SN65HVD230 class, dominant (TXD / D low) into 60 ohm: differential output inside the ISO 11898-2 window 1.5 to 3.0 V; RXD / R low (dominant seen). Fails W1-16: v_dom 2.0 V behind 25 ohm per line gives 1.09 V into 60 ohm",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "can",
+   "variant": [
+    "5v",
+    "3v3"
+   ],
+   "keys": [
+    "v_dom",
+    "vth"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(VOD1)",
+   "min": 1.5,
+   "max": 3.0,
+   "formula": "ISO 11898-2 dominant VOD into 60 ohm (TJA1050 datasheet 1.5 to 3 V)",
+   "bug": "W1-16"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(VOD2)",
+   "min": 1.5,
+   "max": 3.0,
+   "formula": "ISO 11898-2 dominant VOD",
+   "bug": "W1-16"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(RX1)",
+   "min": -0.05,
+   "max": 0.5,
+   "formula": "RXD low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(RX2)",
+   "min": -0.05,
+   "max": 0.5,
+   "formula": "R low"
+  }
+ ]
+}

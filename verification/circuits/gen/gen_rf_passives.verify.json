@@ -1,0 +1,70 @@
+{
+ "note": "RF passives in a 50 ohm system (1 V AC source behind 50 ohm, 50 ohm loads): monopole antenna (catalog preset r_rad 36.5 ohm, the quarter-wave value: 36.5 / 86.5 of the source), 10 dB pi attenuator (0.5 x 10^(-10/20)), 1:4 balun (turns 2, 200 ohm balanced load: 1 V across it)",
+ "priority": "P2",
+ "group": "rf",
+ "covers": [
+  {
+   "type": "antenna",
+   "variant": [
+    "mono"
+   ],
+   "keys": [
+    "r_rad"
+   ]
+  },
+  {
+   "type": "attenuator",
+   "keys": [
+    "atten_db",
+    "z0"
+   ]
+  },
+  {
+   "type": "balun",
+   "variant": [
+    "1:4"
+   ],
+   "keys": [
+    "ratio",
+    "lp",
+    "k"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10000000.0,
+   "fstop": 10000000000.0,
+   "ppd": 50
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(A)",
+   "value": -7.49446486016679,
+   "formula": "quarter-wave monopole preset r_rad 36.5 ohm, x 0 at f0",
+   "at": 2450000000.0,
+   "abs": 0.05
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(TO)",
+   "value": -16.020599913279625,
+   "formula": "10 dB pad",
+   "at": 100000000.0,
+   "abs": 0.05
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(BD)",
+   "value": 0.0,
+   "formula": "1:4 balun into 200 ohm: twice the 0.5 V input",
+   "at": 100000000.0,
+   "abs": 0.2
+  }
+ ]
+}

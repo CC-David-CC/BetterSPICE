@@ -1,0 +1,152 @@
+{
+ "bsc": 1,
+ "name": "gen_ntc_selfheat",
+ "category": "Verification",
+ "description": "NTC 10 k B3950 at 25 C ambient, dissipation 2 mW/K, 10 V across it in series with 1 k: the thermal node settles where T = Ta + P / dissipation with P = I^2 R(T) (fixed point of the beta law)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 10
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RT",
+   "type": "ntc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r25": 10000,
+    "beta": 3950,
+    "t_amb": 25,
+    "dissipation": 0.002
+   },
+   "variant": "sensor"
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VS",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "VS",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "M",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "M",
+   "at": [
+    26,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

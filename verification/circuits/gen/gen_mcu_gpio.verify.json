@@ -1,0 +1,64 @@
+{
+ "note": "Generic MCU on 3.3 V with gpio PA0=out1, PA1=out0, PB0=pwm:10000:0.25: PA0 high, PA1 low, PB0 a 10 kHz PWM with duty 0.25 (each into 100 k)",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "mcu",
+   "variant": [
+    "generic"
+   ],
+   "keys": [
+    "gpio"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(PA0)",
+   "min": 3.2,
+   "max": 3.31,
+   "formula": "out1",
+   "at": 0.0004
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(PA1)",
+   "min": -0.02,
+   "max": 0.1,
+   "formula": "out0",
+   "at": 0.0004
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(PB0)",
+   "measure": "freq",
+   "level": 1.65,
+   "from": 0.0001,
+   "to": 0.0005,
+   "value": 10000.0,
+   "formula": "pwm frequency",
+   "rel": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(PB0)",
+   "measure": "duty",
+   "level": 1.65,
+   "from": 0.0001,
+   "to": 0.0005,
+   "value": 0.25,
+   "formula": "pwm duty",
+   "rel": 0.02
+  }
+ ]
+}

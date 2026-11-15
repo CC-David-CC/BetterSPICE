@@ -1,0 +1,39 @@
+{
+ "note": "Reed switches (b_close 1 mT, release at 0.6 x) with an applied field of 1.5 mT (closed) and 0.4 mT (open), common at 5 V, contact into 1 k",
+ "priority": "P1",
+ "group": "sw",
+ "covers": [
+  {
+   "type": "sw",
+   "variant": [
+    "reed"
+   ],
+   "keys": [
+    "b_field",
+    "b_close"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 4.99990000199996,
+   "formula": "field above b_close: closed",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "field below release: open"
+  }
+ ]
+}

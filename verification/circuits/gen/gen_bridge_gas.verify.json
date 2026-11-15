@@ -1,0 +1,67 @@
+{
+ "note": "Load cell (350 ohm bridge, 2 mV/V) at half load on 5 V excitation: the four arms r (1 +- d), d = sens x 1e-3 = 1e-3, so out+ - out- = 5 V x d = 5 mV; MQ-2 gas sensor at its calibration point 574 ppm (r0 10 k) in a 10 k divider from 5 V after warm-up",
+ "priority": "P2",
+ "group": "sensors",
+ "covers": [
+  {
+   "type": "bridge_sensor",
+   "variant": [
+    "loadcell"
+   ],
+   "keys": [
+    "r_bridge",
+    "sens",
+    "x"
+   ]
+  },
+  {
+   "type": "gas",
+   "variant": [
+    "mq2"
+   ],
+   "keys": [
+    "ppm",
+    "r0",
+    "ppm0",
+    "k",
+    "r_h"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 200,
+   "maxStep": 0.1
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OD)",
+   "value": 0.005,
+   "formula": "bridge output",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VH)",
+   "value": -0.15176515151515152,
+   "formula": "heater 5 V / 33 ohm plus the sensing branch at r0",
+   "at": 199,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(GA)",
+   "value": 2.5,
+   "formula": "Rs = r0 at ppm0 after warm-up (tau_heat 30 s)",
+   "at": 199,
+   "rel": 0.01
+  }
+ ]
+}

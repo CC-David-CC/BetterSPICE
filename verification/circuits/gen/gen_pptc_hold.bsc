@@ -1,0 +1,241 @@
+{
+ "bsc": 1,
+ "name": "gen_pptc_hold",
+ "category": "Verification",
+ "description": "Polyfuse (ihold 0.5 A, itrip 1 A, r_min 0.15, rmax 0.27 ohm) carrying 0.4 A (below ihold) for 20 s: it does not trip, and its resistance stays near r_ref = (r_min + rmax) / 2 with the gentle rise below t_sw",
+ "parts": [
+  {
+   "id": "VC",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 0.4,
+    "width": 100,
+    "period": 200,
+    "delay": 0.01,
+    "rise": 1e-05,
+    "fall": 1e-05
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "G1",
+   "type": "vccs",
+   "pins": [
+    [
+     16,
+     4
+    ],
+    [
+     16,
+     8
+    ],
+    [
+     14,
+     5
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "p": {
+    "gm": 1
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     12,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "F1",
+   "type": "pptc",
+   "pins": [
+    [
+     26,
+     4
+    ],
+    [
+     30,
+     4
+    ]
+   ],
+   "p": {
+    "ihold": 0.5,
+    "itrip": 1
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     40,
+     4
+    ],
+    [
+     44,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     46,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   16,
+   4,
+   16,
+   2
+  ],
+  [
+   16,
+   8,
+   16,
+   10
+  ],
+  [
+   14,
+   5,
+   12,
+   5
+  ],
+  [
+   14,
+   7,
+   12,
+   7
+  ],
+  [
+   26,
+   4,
+   24,
+   4
+  ],
+  [
+   30,
+   4,
+   32,
+   4
+  ],
+  [
+   40,
+   4,
+   38,
+   4
+  ],
+  [
+   44,
+   4,
+   46,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "CT",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "N",
+   "at": [
+    16,
+    10
+   ]
+  },
+  {
+   "name": "CT",
+   "at": [
+    12,
+    5
+   ]
+  },
+  {
+   "name": "N",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "N",
+   "at": [
+    38,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

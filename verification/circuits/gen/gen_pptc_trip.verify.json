@@ -1,0 +1,35 @@
+{
+ "note": "Polyfuse forced to i_ttrip = 8 itrip = 8 A (100 ohm across): it trips in about t_trip = 0.1 s (the calibration point of DEVICES_EXT A9), window 0.05 to 0.2 s",
+ "priority": "P2",
+ "group": "pptc",
+ "covers": [
+  {
+   "type": "pptc",
+   "keys": [
+    "t_trip",
+    "i_ttrip",
+    "t_sw"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.5,
+   "maxStep": 0.0002
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.06,
+   "max": 0.21,
+   "formula": "trip near t_trip after the 10 ms step"
+  }
+ ]
+}

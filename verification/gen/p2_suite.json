@@ -1,0 +1,3402 @@
+[
+ {
+  "id": "gen_pot_dual",
+  "group": "pot",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pot_dual",
+    "variant": [
+     "lin",
+     "log"
+    ],
+    "keys": [
+     "pos",
+     "r"
+    ]
+   }
+  ],
+  "note": "Dual pot (lin and log gangs, 10 k, one pos 0.3 for both) across 5 V, wipers unloaded: each gang as the pot tapers (DEVICES_EXT B1, r_end 0.5 % of r)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "P1",
+    "type": "pot_dual",
+    "variant": "lin",
+    "nets": [
+     "VS",
+     "0",
+     "W1",
+     "VS",
+     "0",
+     "W2"
+    ],
+    "p": {
+     "pos": 0.3
+    }
+   },
+   {
+    "id": "P2",
+    "type": "pot_dual",
+    "variant": "log",
+    "nets": [
+     "VS",
+     "0",
+     "W3",
+     "VS",
+     "0",
+     "W4"
+    ],
+    "p": {
+     "pos": 0.3
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(W1)",
+    "value": "5*(1e4*(1-0.3)+50)/(1e4+100)",
+    "tol": "0.01%",
+    "formula": "lin gang 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W2)",
+    "value": "5*(1e4*(1-0.3)+50)/(1e4+100)",
+    "tol": "0.01%",
+    "formula": "lin gang 2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W3)",
+    "value": "5*(1e4*(1-(10**0.6-1)/99)+50)/(1e4+100)",
+    "tol": "0.01%",
+    "formula": "log gang"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W4)",
+    "value": "5*(1e4*(1-(10**0.6-1)/99)+50)/(1e4+100)",
+    "tol": "0.01%",
+    "formula": "log gang 2"
+   }
+  ]
+ },
+ {
+  "id": "gen_pptc_hold",
+  "group": "pptc",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pptc",
+    "keys": [
+     "ihold",
+     "itrip",
+     "r_min",
+     "rmax"
+    ]
+   }
+  ],
+  "note": "Polyfuse (ihold 0.5 A, itrip 1 A, r_min 0.15, rmax 0.27 ohm) carrying 0.4 A (below ihold) for 20 s: it does not trip, and its resistance stays near r_ref = (r_min + rmax) / 2 with the gentle rise below t_sw",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 0.4,
+     "delay": 0.01,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 100,
+     "period": 200
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "F1",
+    "type": "pptc",
+    "nets": [
+     "N",
+     "0"
+    ]
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "N",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 20,
+    "maxStep": 0.01
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N)",
+    "min": "0.4*0.15",
+    "max": "0.4*0.6",
+    "formula": "not tripped: R between r_min and r1max",
+    "at": 19.9
+   }
+  ]
+ },
+ {
+  "id": "gen_pptc_trip",
+  "group": "pptc",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pptc",
+    "keys": [
+     "t_trip",
+     "i_ttrip",
+     "t_sw"
+    ]
+   }
+  ],
+  "note": "Polyfuse forced to i_ttrip = 8 itrip = 8 A (100 ohm across): it trips in about t_trip = 0.1 s (the calibration point of DEVICES_EXT A9), window 0.05 to 0.2 s",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 8,
+     "delay": 0.01,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 100,
+     "period": 200
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "F1",
+    "type": "pptc",
+    "nets": [
+     "N",
+     "0"
+    ]
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "N",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.5,
+    "maxStep": 0.0002
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "min": "0.06",
+    "max": "0.21",
+    "formula": "trip near t_trip after the 10 ms step"
+   }
+  ]
+ },
+ {
+  "id": "gen_dcmotor_brushed",
+  "group": "motors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "dcmotor",
+    "variant": [
+     "brushed"
+    ],
+    "keys": [
+     "v_rated",
+     "rpm_noload",
+     "i_stall",
+     "i_noload",
+     "tau_mech"
+    ]
+   }
+  ],
+  "note": "Brushed DC motor 12 V, 3000 rpm, i_stall 1 A, i_noload 50 mA, tau_mech 50 ms (DEVICES_EXT A17: R = v / i_stall, ke = kt = (v - i_noload R) / w0, b = kt i_noload / w0): from rest the current peaks near i_stall (L 1 mH, tau_e 83 us) and settles to i_noload",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "M",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 12,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 10,
+     "period": 20
+    }
+   },
+   {
+    "id": "M1",
+    "type": "dcmotor",
+    "variant": "brushed",
+    "nets": [
+     "M",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.6,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(V1)",
+    "measure": "min",
+    "from": 0,
+    "to": 0.01,
+    "min": "-1.0",
+    "max": "-0.9",
+    "formula": "start-up from rest (12 V step at 1 ms): peak near the stall current"
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(V1)",
+    "value": "-0.05",
+    "tol": "1%",
+    "formula": "no-load current after 12 tau_mech",
+    "at": 0.59
+   }
+  ]
+ },
+ {
+  "id": "gen_dcmotor_fan_load",
+  "group": "motors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "dcmotor",
+    "variant": [
+     "fan",
+     "gear"
+    ],
+    "keys": [
+     "t_load",
+     "gear"
+    ]
+   }
+  ],
+  "note": "DC motors in steady state: a fan (aerodynamic load kt i_noload (w / w0)^2) settles at w / w0 = 0.9545, i = i_noload (x + x^2) = 93.27 mA; a gear motor (gear 48) with 0.1 N m on its output shaft: motor torque 0.1 / 48, i = (kt v / R - T) / ... from J dw/dt = kt i - b w - T",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "M1",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "M1",
+    "type": "dcmotor",
+    "variant": "fan",
+    "nets": [
+     "M1",
+     "0"
+    ],
+    "p": {
+     "v_rated": 12,
+     "rpm_noload": 3000,
+     "i_stall": 1,
+     "i_noload": 0.05,
+     "tau_mech": 0.05
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "M2",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "M2",
+    "type": "dcmotor",
+    "variant": "gear",
+    "nets": [
+     "M2",
+     "0"
+    ],
+    "p": {
+     "v_rated": 12,
+     "rpm_noload": 3000,
+     "i_stall": 1,
+     "i_noload": 0.05,
+     "tau_mech": 0.05,
+     "gear": 48,
+     "t_load": 0.1
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.8,
+    "maxStep": 2e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(V1)",
+    "value": "-0.09327140740184398",
+    "tol": "1%",
+    "formula": "fan steady current",
+    "at": 0.79
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(V2)",
+    "value": "-(12.0/12.0 - 0.03628732702495214*((0.03628732702495214*12.0/12.0 - 0.1/48)/(5.775307467613253e-06 + 0.03628732702495214**2/12.0))/12.0)",
+    "tol": "1%",
+    "formula": "gear motor steady current with the load torque",
+    "at": 0.79
+   }
+  ]
+ },
+ {
+  "id": "gen_stepper_windings",
+  "group": "motors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "stepper",
+    "variant": [
+     "bipolar",
+     "unipolar6"
+    ],
+    "keys": [
+     "r_phase",
+     "l_phase"
+    ]
+   }
+  ],
+  "note": "Stepper windings at DC (exact R + L): bipolar a+ to a- at 2.8 V gives 1 A through r_phase 2.8 ohm; unipolar6 half winding a1 to acom at 1.4 V gives 0.5 A",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "v": 2.8
+    }
+   },
+   {
+    "id": "M1",
+    "type": "stepper",
+    "variant": "bipolar",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ]
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "U",
+     "0"
+    ],
+    "p": {
+     "v": 1.4
+    }
+   },
+   {
+    "id": "M2",
+    "type": "stepper",
+    "variant": "unipolar6",
+    "nets": [
+     "U",
+     "0",
+     "UA2",
+     "UB1",
+     "0",
+     "UB2"
+    ]
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "UA2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "UB1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "UB2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.05,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(V1)",
+    "value": "-1",
+    "tol": "0.5%",
+    "formula": "V / r_phase",
+    "at": 0.049
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(V2)",
+    "value": "-0.5",
+    "tol": "2%",
+    "formula": "half winding (the other half is coupled, k 0.99, and open)",
+    "at": 0.049
+   }
+  ]
+ },
+ {
+  "id": "gen_servo",
+  "group": "motors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "servo",
+    "variant": [
+     "analog"
+    ],
+    "keys": [
+     "speed",
+     "i_idle",
+     "i_stall",
+     "pw_min",
+     "pw_max"
+    ]
+   }
+  ],
+  "note": "Analog servo on 5 V (speed 600 deg/s, i_idle 6 mA, i_stall 0.8 A) commanded from its initial 90 deg to 180 deg (2 ms pulses every 20 ms): while it travels (0.15 s) it draws i_idle + i_stall, then i_idle",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vpulse",
+    "nets": [
+     "SIG",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.002,
+     "period": 0.02
+    }
+   },
+   {
+    "id": "S1",
+    "type": "servo",
+    "variant": "analog",
+    "nets": [
+     "SIG",
+     "VCC",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.4,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(VCC)",
+    "value": "-(6e-3 + 0.8)",
+    "tol": "3%",
+    "formula": "moving, error above 10 deg",
+    "at": 0.08
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(VCC)",
+    "measure": "mean",
+    "from": 0.3,
+    "to": 0.4,
+    "min": "-0.02",
+    "max": "-0.004",
+    "formula": "at the target: about i_idle"
+   }
+  ]
+ },
+ {
+  "id": "gen_solenoids",
+  "group": "motors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "solenoid",
+    "variant": [
+     "pull",
+     "push",
+     "valve",
+     "lock"
+    ],
+    "keys": [
+     "r",
+     "l_out",
+     "l_in"
+    ]
+   }
+  ],
+  "note": "Solenoids (pull, push, valve, lock; 12 V, 24 ohm) energised at 1 ms: the coil current settles at v / r = 0.5 A once the plunger is in (exact R + L(x))",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vpulse",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 12,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "S0",
+    "type": "solenoid",
+    "variant": "pull",
+    "nets": [
+     "VS",
+     "N0"
+    ]
+   },
+   {
+    "id": "S1",
+    "type": "solenoid",
+    "variant": "push",
+    "nets": [
+     "VS",
+     "N1"
+    ]
+   },
+   {
+    "id": "S2",
+    "type": "solenoid",
+    "variant": "valve",
+    "nets": [
+     "VS",
+     "N2"
+    ]
+   },
+   {
+    "id": "S3",
+    "type": "solenoid",
+    "variant": "lock",
+    "nets": [
+     "VS",
+     "N3"
+    ]
+   },
+   {
+    "id": "RS0",
+    "type": "res",
+    "nets": [
+     "N0",
+     "0"
+    ],
+    "p": {
+     "r": 0.001
+    }
+   },
+   {
+    "id": "RS1",
+    "type": "res",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "r": 0.001
+    }
+   },
+   {
+    "id": "RS2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 0.001
+    }
+   },
+   {
+    "id": "RS3",
+    "type": "res",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "r": 0.001
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.1,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N0)",
+    "value": "0.001*12/24",
+    "tol": "1%",
+    "formula": "v / r through the 1 mohm shunt",
+    "at": 0.095
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N1)",
+    "value": "0.001*12/24",
+    "tol": "1%",
+    "formula": "v / r through the 1 mohm shunt",
+    "at": 0.095
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N2)",
+    "value": "0.001*12/24",
+    "tol": "1%",
+    "formula": "v / r through the 1 mohm shunt",
+    "at": 0.095
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N3)",
+    "value": "0.001*12/24",
+    "tol": "1%",
+    "formula": "v / r through the 1 mohm shunt",
+    "at": 0.095
+   }
+  ]
+ },
+ {
+  "id": "gen_hall",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "hall",
+    "variant": [
+     "switch",
+     "latch",
+     "omni",
+     "linear"
+    ],
+    "keys": [
+     "b",
+     "bop",
+     "brp",
+     "sens"
+    ]
+   }
+  ],
+  "note": "Hall sensors on 5 V at 15 mT (bop 10 mT, brp 7 mT): switch (open drain, 10 k pull-up) on: low; omni on: low; latch on at +bop: low; linear (sens 14 mV/mT): VCC / 2 + sens B = 2.71 V",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "H0",
+    "type": "hall",
+    "variant": "switch",
+    "nets": [
+     "VCC",
+     "0",
+     "O0"
+    ],
+    "p": {
+     "b": 15
+    }
+   },
+   {
+    "id": "H1",
+    "type": "hall",
+    "variant": "latch",
+    "nets": [
+     "VCC",
+     "0",
+     "O1"
+    ],
+    "p": {
+     "b": 15
+    }
+   },
+   {
+    "id": "H2",
+    "type": "hall",
+    "variant": "omni",
+    "nets": [
+     "VCC",
+     "0",
+     "O2"
+    ],
+    "p": {
+     "b": 15
+    }
+   },
+   {
+    "id": "H3",
+    "type": "hall",
+    "variant": "linear",
+    "nets": [
+     "VCC",
+     "0",
+     "O3"
+    ],
+    "p": {
+     "b": 15
+    }
+   },
+   {
+    "id": "RP0",
+    "type": "res",
+    "nets": [
+     "VCC",
+     "O0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP1",
+    "type": "res",
+    "nets": [
+     "VCC",
+     "O1"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP2",
+    "type": "res",
+    "nets": [
+     "VCC",
+     "O2"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RL3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O0)",
+    "min": "-0.05",
+    "max": "0.4",
+    "formula": "switch on"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "min": "-0.05",
+    "max": "0.4",
+    "formula": "latch on"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "min": "-0.05",
+    "max": "0.6",
+    "formula": "omni on"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O3)",
+    "value": "2.5 + 0.014*15",
+    "tol": "0.5%",
+    "formula": "linear"
+   }
+  ]
+ },
+ {
+  "id": "gen_asensor",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "asensor",
+    "variant": [
+     "temp",
+     "generic"
+    ],
+    "keys": [
+     "x",
+     "sens",
+     "offset",
+     "ratiometric",
+     "vcc_ref"
+    ]
+   }
+  ],
+  "note": "Analog-output sensors on 5 V into 1 M (rout 100 ohm): out = offset + sens x (DEVICES_EXT B7): temp LM35-style (10 mV/C) at 25 C = 0.25 V; generic with offset 0.5 V, sens 0.02 at x 40 = 1.3 V; ratiometric generic at VCC 3.3 with vcc_ref 5 scales by 0.66",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V33",
+    "type": "vdc",
+    "nets": [
+     "V33",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "S1",
+    "type": "asensor",
+    "variant": "temp",
+    "nets": [
+     "VCC",
+     "0",
+     "O1"
+    ],
+    "p": {
+     "x": 25,
+     "sens": 0.01,
+     "offset": 0
+    }
+   },
+   {
+    "id": "S2",
+    "type": "asensor",
+    "variant": "generic",
+    "nets": [
+     "VCC",
+     "0",
+     "O2"
+    ],
+    "p": {
+     "x": 40,
+     "sens": 0.02,
+     "offset": 0.5
+    }
+   },
+   {
+    "id": "S3",
+    "type": "asensor",
+    "variant": "generic",
+    "nets": [
+     "V33",
+     "0",
+     "O3"
+    ],
+    "p": {
+     "x": 40,
+     "sens": 0.02,
+     "offset": 0.5,
+     "ratiometric": 1,
+     "vcc_ref": 5
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "min": "0.2475",
+    "max": "0.2525",
+    "formula": "LM35 at 25 C: 250 mV within the datasheet typical accuracy 0.25 C"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "value": "1.3",
+    "tol": "0.1%",
+    "formula": "generic"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O3)",
+    "value": "1.3*3.3/5",
+    "tol": "0.1%",
+    "formula": "ratiometric"
+   }
+  ]
+ },
+ {
+  "id": "gen_bridge_gas",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "bridge_sensor",
+    "variant": [
+     "loadcell"
+    ],
+    "keys": [
+     "r_bridge",
+     "sens",
+     "x"
+    ]
+   },
+   {
+    "type": "gas",
+    "variant": [
+     "mq2"
+    ],
+    "keys": [
+     "ppm",
+     "r0",
+     "ppm0",
+     "k",
+     "r_h"
+    ]
+   }
+  ],
+  "note": "Load cell (350 ohm bridge, 2 mV/V) at half load on 5 V excitation: the four arms r (1 +- d), d = sens x 1e-3 = 1e-3, so out+ - out- = 5 V x d = 5 mV; MQ-2 gas sensor at its calibration point 574 ppm (r0 10 k) in a 10 k divider from 5 V after warm-up",
+  "parts": [
+   {
+    "id": "VE",
+    "type": "vdc",
+    "nets": [
+     "EXC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "B1",
+    "type": "bridge_sensor",
+    "variant": "loadcell",
+    "nets": [
+     "EXC",
+     "0",
+     "OP",
+     "OM"
+    ],
+    "p": {
+     "x": 0.5
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "OD",
+     "0",
+     "OP",
+     "OM"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_OD",
+    "type": "res",
+    "nets": [
+     "OD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "G1",
+    "type": "gas",
+    "variant": "mq2",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "GA"
+    ],
+    "p": {
+     "ppm": 574
+    }
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "GA",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 200,
+    "maxStep": 0.1
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OD)",
+    "value": "5*1e-3",
+    "tol": "1%",
+    "formula": "bridge output"
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(VH)",
+    "value": "-(5/33 + 5/(10000+10000))",
+    "tol": "1%",
+    "formula": "heater 5 V / 33 ohm plus the sensing branch at r0",
+    "at": 199
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(GA)",
+    "value": "2.5",
+    "tol": "1%",
+    "formula": "Rs = r0 at ppm0 after warm-up (tau_heat 30 s)",
+    "at": 199
+   }
+  ]
+ },
+ {
+  "id": "gen_mic",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "mic",
+    "variant": [
+     "electret",
+     "mems_analog"
+    ],
+    "keys": [
+     "sens",
+     "spl",
+     "tone_f",
+     "i_d",
+     "vbias"
+    ]
+   }
+  ],
+  "note": "Electret mic (-42 dBV/Pa, i_d 0.5 mA) at 94 dB SPL, 1 kHz, into the datasheet 2.2 k from 5 V: DC 5 - 2.2 k x 0.5 mA = 3.9 V, the tone 10^(-42 / 20) sqrt 2 = 11.2 mV peak; MEMS analog (vbias 0.9 V) through 200 ohm into 1 M",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "VS",
+     "MO"
+    ],
+    "p": {
+     "r": 2200
+    }
+   },
+   {
+    "id": "M1",
+    "type": "mic",
+    "variant": "electret",
+    "nets": [
+     "MO",
+     "0"
+    ]
+   },
+   {
+    "id": "M2",
+    "type": "mic",
+    "variant": "mems_analog",
+    "nets": [
+     "VS",
+     "0",
+     "MA"
+    ]
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "MA",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(MO)",
+    "measure": "mean",
+    "from": 0.001,
+    "to": 0.005,
+    "value": "5 - 2200*0.5e-3",
+    "tol": "1%",
+    "formula": "drain current into the load"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(MO)",
+    "measure": "pp",
+    "from": 0.001,
+    "to": 0.005,
+    "value": "2*10**(-42/20)*sqrt(2)",
+    "tol": "3%",
+    "formula": "rated sensitivity into 2.2 k"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(MA)",
+    "measure": "pp",
+    "from": 0.001,
+    "to": 0.005,
+    "value": "2*10**(-42/20)*sqrt(2)*1e6/(1e6+200)",
+    "tol": "3%",
+    "formula": "MEMS analog"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(MA)",
+    "measure": "mean",
+    "from": 0.001,
+    "to": 0.005,
+    "value": "0.9",
+    "tol": "1%",
+    "formula": "vbias"
+   }
+  ]
+ },
+ {
+  "id": "gen_ultrasonic",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ultrasonic",
+    "keys": [
+     "dist"
+    ]
+   }
+  ],
+  "note": "HC-SR04 at 0.5 m on 5 V: a 20 us TRIG pulse at 0.1 ms starts a burst; 0.25 ms later ECHO goes high for 2 dist / 343 m/s = 2.915 ms",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VT",
+    "type": "vpulse",
+    "nets": [
+     "TRIG",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.0001,
+     "rise": 1e-07,
+     "fall": 1e-07,
+     "width": 2e-05,
+     "period": 1
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ultrasonic",
+    "nets": [
+     "VCC",
+     "TRIG",
+     "ECHO",
+     "0"
+    ]
+   },
+   {
+    "id": "RE",
+    "type": "res",
+    "nets": [
+     "ECHO",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(ECHO)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "0.00034",
+    "max": "0.000375",
+    "formula": "0.25 ms after the trigger"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(ECHO)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "min": "0.00034 + 2*0.5/343 - 2e-5",
+    "max": "0.000375 + 2*0.5/343 + 2e-5",
+    "formula": "high for 2 dist / c"
+   }
+  ]
+ },
+ {
+  "id": "gen_pir_touch",
+  "group": "sensors",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pir",
+    "keys": [
+     "motion",
+     "t_hold"
+    ]
+   },
+   {
+    "type": "touch",
+    "keys": [
+     "touch"
+    ]
+   }
+  ],
+  "note": "PIR module with motion on: OUT 3.3 V push-pull; TTP223 touch IC touched with AHLB low (active-high output) on 3.3 V: Q high",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V33",
+    "type": "vdc",
+    "nets": [
+     "V33",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "P1",
+    "type": "pir",
+    "nets": [
+     "VCC",
+     "PO",
+     "0"
+    ],
+    "p": {
+     "motion": 1
+    }
+   },
+   {
+    "id": "RP",
+    "type": "res",
+    "nets": [
+     "PO",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "T1",
+    "type": "touch",
+    "nets": [
+     "TQ",
+     "0",
+     "",
+     "0",
+     "V33",
+     "0"
+    ],
+    "p": {
+     "touch": 1
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "TQ",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.2,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(PO)",
+    "min": "3.2",
+    "max": "3.35",
+    "formula": "motion: OUT 3.3 V",
+    "at": 0.15
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(TQ)",
+    "min": "3.2",
+    "max": "3.31",
+    "formula": "touched: Q high",
+    "at": 0.15
+   }
+  ]
+ },
+ {
+  "id": "gen_rs485",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "rs485",
+    "keys": [
+     "vod",
+     "rout",
+     "vth"
+    ]
+   }
+  ],
+  "note": "RS-485 transceiver on 5 V driving (DE high, DI high) a 54 ohm line: vod 2.0 V into 54 ohm (DEVICES_EXT B9; TIA-485 needs at least 1.5 V); a second one receiving (nRE low, DE low) reads A - B > vth as RO high. Fails W1-18: vod is applied unloaded behind 25 ohm per line, so 54 ohm sees 1.04 V",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "rs485",
+    "nets": [
+     "RO1",
+     "VCC",
+     "VCC",
+     "VCC",
+     "0",
+     "A",
+     "B",
+     "VCC"
+    ]
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "A",
+     "B"
+    ],
+    "p": {
+     "r": 54
+    }
+   },
+   {
+    "id": "U2",
+    "type": "rs485",
+    "nets": [
+     "RO2",
+     "0",
+     "0",
+     "0",
+     "0",
+     "A",
+     "B",
+     "VCC"
+    ]
+   },
+   {
+    "id": "RR",
+    "type": "res",
+    "nets": [
+     "RO2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RR1",
+    "type": "res",
+    "nets": [
+     "RO1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "VOD",
+     "0",
+     "A",
+     "B"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_VOD",
+    "type": "res",
+    "nets": [
+     "VOD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(VOD)",
+    "value": "2.0",
+    "tol": "5%",
+    "formula": "vod into 54 ohm",
+    "bug": "W1-18"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(VOD)",
+    "min": "1.5",
+    "max": "5",
+    "formula": "TIA-485: |VOD| at least 1.5 V into 54 ohm",
+    "bug": "W1-18"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(RO2)",
+    "min": "4.8",
+    "max": "5.05",
+    "formula": "receiver: RO high"
+   }
+  ]
+ },
+ {
+  "id": "gen_can",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "can",
+    "variant": [
+     "5v",
+     "3v3"
+    ],
+    "keys": [
+     "v_dom",
+     "vth"
+    ]
+   }
+  ],
+  "note": "CAN transceivers, 5 V TJA1050 and 3.3 V SN65HVD230 class, dominant (TXD / D low) into 60 ohm: differential output inside the ISO 11898-2 window 1.5 to 3.0 V; RXD / R low (dominant seen). Fails W1-16: v_dom 2.0 V behind 25 ohm per line gives 1.09 V into 60 ohm",
+  "parts": [
+   {
+    "id": "V5",
+    "type": "vdc",
+    "nets": [
+     "V5",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vdc",
+    "nets": [
+     "V3",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "can",
+    "variant": "5v",
+    "nets": [
+     "0",
+     "0",
+     "V5",
+     "RX1",
+     "",
+     "CL1",
+     "CH1",
+     "0"
+    ]
+   },
+   {
+    "id": "RT1",
+    "type": "res",
+    "nets": [
+     "CH1",
+     "CL1"
+    ],
+    "p": {
+     "r": 60
+    }
+   },
+   {
+    "id": "RX1",
+    "type": "res",
+    "nets": [
+     "RX1",
+     "V5"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U2",
+    "type": "can",
+    "variant": "3v3",
+    "nets": [
+     "0",
+     "0",
+     "V3",
+     "RX2",
+     "",
+     "CL2",
+     "CH2",
+     "0"
+    ]
+   },
+   {
+    "id": "RT2",
+    "type": "res",
+    "nets": [
+     "CH2",
+     "CL2"
+    ],
+    "p": {
+     "r": 60
+    }
+   },
+   {
+    "id": "RX2",
+    "type": "res",
+    "nets": [
+     "RX2",
+     "V3"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "VOD1",
+     "0",
+     "CH1",
+     "CL1"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_VOD1",
+    "type": "res",
+    "nets": [
+     "VOD1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E2",
+    "type": "vcvs",
+    "nets": [
+     "VOD2",
+     "0",
+     "CH2",
+     "CL2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_VOD2",
+    "type": "res",
+    "nets": [
+     "VOD2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(VOD1)",
+    "min": "1.5",
+    "max": "3.0",
+    "formula": "ISO 11898-2 dominant VOD into 60 ohm (TJA1050 datasheet 1.5 to 3 V)",
+    "bug": "W1-16"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(VOD2)",
+    "min": "1.5",
+    "max": "3.0",
+    "formula": "ISO 11898-2 dominant VOD",
+    "bug": "W1-16"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(RX1)",
+    "min": "-0.05",
+    "max": "0.5",
+    "formula": "RXD low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(RX2)",
+    "min": "-0.05",
+    "max": "0.5",
+    "formula": "R low"
+   }
+  ]
+ },
+ {
+  "id": "gen_rs232",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "rs232",
+    "variant": [
+     "max232"
+    ],
+    "keys": [
+     "v_pump",
+     "rout_pump",
+     "vth"
+    ]
+   }
+  ],
+  "note": "MAX232 on 5 V with its four 1 uF pump capacitors: V+ near 2 VCC - 1 = 9 V, T1IN low drives T1OUT to +(V+ - 1 V) through 300 ohm into the RS-232 3 k load (datasheet VOH at least 5 V); R1IN at -10 V reads R1OUT high",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "VNEG",
+     "0"
+    ],
+    "p": {
+     "v": -10
+    }
+   },
+   {
+    "id": "U1",
+    "type": "rs232",
+    "variant": "max232",
+    "nets": [
+     "C1P",
+     "VP",
+     "C1M",
+     "C2P",
+     "C2M",
+     "VNN",
+     "T2O",
+     "0",
+     "R2O",
+     "VCC",
+     "0",
+     "R1O",
+     "VNEG",
+     "T1O",
+     "0",
+     "VCC"
+    ]
+   },
+   {
+    "id": "C1",
+    "type": "cap",
+    "nets": [
+     "C1P",
+     "C1M"
+    ],
+    "p": {
+     "c": 1e-06
+    }
+   },
+   {
+    "id": "C2",
+    "type": "cap",
+    "nets": [
+     "C2P",
+     "C2M"
+    ],
+    "p": {
+     "c": 1e-06
+    }
+   },
+   {
+    "id": "C3",
+    "type": "cap",
+    "nets": [
+     "VP",
+     "VCC"
+    ],
+    "p": {
+     "c": 1e-06
+    }
+   },
+   {
+    "id": "C4",
+    "type": "cap",
+    "nets": [
+     "VNN",
+     "0"
+    ],
+    "p": {
+     "c": 1e-06
+    }
+   },
+   {
+    "id": "RT1",
+    "type": "res",
+    "nets": [
+     "T1O",
+     "0"
+    ],
+    "p": {
+     "r": 3000
+    }
+   },
+   {
+    "id": "RT2",
+    "type": "res",
+    "nets": [
+     "T2O",
+     "0"
+    ],
+    "p": {
+     "r": 3000
+    }
+   },
+   {
+    "id": "RR1",
+    "type": "res",
+    "nets": [
+     "R1O",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RR2",
+    "type": "res",
+    "nets": [
+     "R2O",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RBL_C1P",
+    "type": "res",
+    "nets": [
+     "C1P",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "RBL_C1M",
+    "type": "res",
+    "nets": [
+     "C1M",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "RBL_C2P",
+    "type": "res",
+    "nets": [
+     "C2P",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "RBL_C2M",
+    "type": "res",
+    "nets": [
+     "C2M",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.02,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(T1O)",
+    "min": "5",
+    "max": "9",
+    "formula": "T1IN low: T1OUT high, at least 5 V into 3 k",
+    "at": 0.019
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T2O)",
+    "min": "-9",
+    "max": "-5",
+    "formula": "T2IN high: T2OUT low",
+    "at": 0.019
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(R1O)",
+    "min": "4.5",
+    "max": "5.05",
+    "formula": "R1IN at -10 V: R1OUT high",
+    "at": 0.019
+   }
+  ]
+ },
+ {
+  "id": "gen_isolator",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "isolator",
+    "variant": [
+     "2ch",
+     "4ch"
+    ],
+    "keys": [
+     "tpd",
+     "icc"
+    ]
+   }
+  ],
+  "note": "Digital isolators: 2-channel (side 1 at 5 V, side 2 at 3.3 V; INA high, INB low) and 4-channel with EN2 high (A high, B low, C high, D low): outputs follow at side 2 levels",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "V1",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "V2",
+     "G2"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "RG2",
+    "type": "res",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "isolator",
+    "variant": "2ch",
+    "nets": [
+     "V1",
+     "V1",
+     "0",
+     "0",
+     "G2",
+     "OB",
+     "OA",
+     "V2"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "isolator",
+    "variant": "4ch",
+    "nets": [
+     "V1",
+     "0",
+     "V1",
+     "0",
+     "V1",
+     "0",
+     "V2",
+     "G2",
+     "OD",
+     "OC",
+     "OB4",
+     "OA4",
+     "V2"
+    ]
+   },
+   {
+    "id": "RL_OA",
+    "type": "res",
+    "nets": [
+     "OA",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OB",
+    "type": "res",
+    "nets": [
+     "OB",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OA4",
+    "type": "res",
+    "nets": [
+     "OA4",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OB4",
+    "type": "res",
+    "nets": [
+     "OB4",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OC",
+    "type": "res",
+    "nets": [
+     "OC",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OD",
+    "type": "res",
+    "nets": [
+     "OD",
+     "G2"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "A2",
+     "0",
+     "OA",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_A2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E2",
+    "type": "vcvs",
+    "nets": [
+     "B2",
+     "0",
+     "OB",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_B2",
+    "type": "res",
+    "nets": [
+     "B2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E3",
+    "type": "vcvs",
+    "nets": [
+     "C2",
+     "0",
+     "OC",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_C2",
+    "type": "res",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E4",
+    "type": "vcvs",
+    "nets": [
+     "D2",
+     "0",
+     "OD",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_D2",
+    "type": "res",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1e-05,
+    "maxStep": 1e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "min": "3.2",
+    "max": "3.31",
+    "formula": "OUTA high at VCC2",
+    "at": 9e-06
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(B2)",
+    "min": "-0.02",
+    "max": "0.1",
+    "formula": "OUTB low",
+    "at": 9e-06
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(C2)",
+    "min": "3.2",
+    "max": "3.31",
+    "formula": "4ch OUTC high",
+    "at": 9e-06
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D2)",
+    "min": "-0.02",
+    "max": "0.1",
+    "formula": "4ch OUTD low",
+    "at": 9e-06
+   }
+  ]
+ },
+ {
+  "id": "gen_mcu_gpio",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "mcu",
+    "variant": [
+     "generic"
+    ],
+    "keys": [
+     "gpio"
+    ]
+   }
+  ],
+  "note": "Generic MCU on 3.3 V with gpio PA0=out1, PA1=out0, PB0=pwm:10000:0.25: PA0 high, PA1 low, PB0 a 10 kHz PWM with duty 0.25 (each into 100 k)",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "mcu",
+    "variant": "generic",
+    "nets": [
+     "VDD",
+     "0",
+     "PA0",
+     "PA1",
+     "PB0",
+     "PB1"
+    ],
+    "p": {
+     "gpio": "PA0=out1 PA1=out0 PB0=pwm:10000:0.25 PB1=in"
+    }
+   },
+   {
+    "id": "R_PA0",
+    "type": "res",
+    "nets": [
+     "PA0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R_PA1",
+    "type": "res",
+    "nets": [
+     "PA1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R_PB0",
+    "type": "res",
+    "nets": [
+     "PB0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R_PB1",
+    "type": "res",
+    "nets": [
+     "PB1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(PA0)",
+    "min": "3.2",
+    "max": "3.31",
+    "formula": "out1",
+    "at": 0.0004
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(PA1)",
+    "min": "-0.02",
+    "max": "0.1",
+    "formula": "out0",
+    "at": 0.0004
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(PB0)",
+    "measure": "freq",
+    "level": 1.65,
+    "from": 0.0001,
+    "to": 0.0005,
+    "value": "1e4",
+    "tol": "0.5%",
+    "formula": "pwm frequency"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(PB0)",
+    "measure": "duty",
+    "level": 1.65,
+    "from": 0.0001,
+    "to": 0.0005,
+    "value": "0.25",
+    "tol": "2%",
+    "formula": "pwm duty"
+   }
+  ]
+ },
+ {
+  "id": "gen_digipot",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "digipot",
+    "variant": [
+     "updown"
+    ],
+    "keys": [
+     "code",
+     "steps",
+     "r",
+     "r_w"
+    ]
+   }
+  ],
+  "note": "X9C103-class up/down digital pot (10 k, 100 steps) at code 50 between 5 V and ground, wiper unloaded: half way (50 / 100 or 50 / 99 of the span depending on the tap count: window 2.48 to 2.53 V)",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "digipot",
+    "variant": "updown",
+    "nets": [
+     "VCC",
+     "VCC",
+     "VCC",
+     "0",
+     "W",
+     "0",
+     "VCC",
+     "VCC"
+    ]
+   },
+   {
+    "id": "RW",
+    "type": "res",
+    "nets": [
+     "W",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(W)",
+    "min": "2.48",
+    "max": "2.53",
+    "formula": "code 50"
+   }
+  ]
+ },
+ {
+  "id": "gen_display_supply",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "display",
+    "variant": [
+     "oled_i2c",
+     "epaper"
+    ],
+    "keys": [
+     "idd"
+    ]
+   }
+  ],
+  "note": "Display modules idle on their supply: SSD1306 OLED (I2C, display off) draws idd 0.4 mA, e-paper idle 0.1 mA (DEVICES_EXT B9)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "V1",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "D1",
+    "type": "display",
+    "variant": "oled_i2c",
+    "nets": [
+     "0",
+     "V1",
+     "V1",
+     "V1"
+    ]
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "V2",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "D2",
+    "type": "display",
+    "variant": "epaper",
+    "nets": [
+     "V2",
+     "0",
+     "V2",
+     "V2",
+     "V2",
+     "V2",
+     "V2",
+     "B"
+    ]
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "I(V1)",
+    "value": "-0.4e-3",
+    "tol": "5%",
+    "formula": "idd (SCL and SDA held at VCC, so the module pull-ups carry nothing)"
+   },
+   {
+    "analysis": "op",
+    "signal": "I(V2)",
+    "min": "-0.0002",
+    "max": "-5e-05",
+    "formula": "e-paper idle idd"
+   }
+  ]
+ },
+ {
+  "id": "gen_speaker",
+  "group": "audio",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "speaker",
+    "keys": [
+     "z",
+     "re",
+     "le",
+     "fs",
+     "qms",
+     "qes"
+    ]
+   }
+  ],
+  "note": "Loudspeaker 8 ohm (re 0.8 z = 6.4 ohm, le 0.1 mH, fs 150 Hz, qms 3, qes 0.8), fed by a 1 A AC current: |Z| = re at low frequency and re + Res = re (1 + qms / qes) = 30.4 ohm at fs (Thiele-Small, DEVICES_EXT A23)",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "i": 0
+    }
+   },
+   {
+    "id": "SP1",
+    "type": "speaker",
+    "nets": [
+     "S",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "I1",
+    "fstart": 1,
+    "fstop": 100000,
+    "ppd": 100
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(S)",
+    "value": "20*log10(6.4)",
+    "tol": "0.05",
+    "formula": "DC resistance re",
+    "at": 1
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(S)",
+    "value": "20*log10(abs(complex(6.4 + 6.4*3/0.8, 2*pi*150*1e-4)))",
+    "tol": "0.05",
+    "formula": "peak at fs: re + Res, plus le",
+    "at": 150
+   }
+  ]
+ },
+ {
+  "id": "gen_buzzer_peltier",
+  "group": "audio",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "buzzer",
+    "variant": [
+     "magnetic",
+     "active"
+    ],
+    "keys": [
+     "r",
+     "i_rated",
+     "v_rated"
+    ]
+   },
+   {
+    "type": "peltier",
+    "keys": [
+     "r",
+     "seebeck",
+     "rth"
+    ]
+   }
+  ],
+  "note": "Magnetic buzzer at DC: its coil r 16 ohm (10 mA forced: 160 mV); active buzzer at v_rated 5 V draws i_rated 30 mA; Peltier (r 2 ohm, seebeck 0.05 V/K, rth 1 K/W) at 1 A: v = r i + seebeck dT with dT = rth (seebeck T i - i^2 r / 2) at T = 298.15 K",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "B1",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "BZ1",
+    "type": "buzzer",
+    "variant": "magnetic",
+    "nets": [
+     "B1",
+     "0"
+    ]
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "B2",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "BZ2",
+    "type": "buzzer",
+    "variant": "active",
+    "nets": [
+     "B2",
+     "0"
+    ]
+   },
+   {
+    "id": "I3",
+    "type": "idc",
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "i": 1
+    }
+   },
+   {
+    "id": "PE1",
+    "type": "peltier",
+    "nets": [
+     "P",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.2,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(B1)",
+    "value": "0.16",
+    "tol": "1%",
+    "formula": "coil resistance",
+    "at": 0.19
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(V2)",
+    "measure": "mean",
+    "from": 0.1,
+    "to": 0.2,
+    "value": "-0.03",
+    "tol": "3%",
+    "formula": "i_rated (V / v_rated)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(P)",
+    "min": "2*1 + 0.05*1*(0.05*298.15*1 - 0.5*2)*0.8",
+    "max": "2*1 + 0.05*1*(0.05*298.15*1 - 0.5*2)*1.2",
+    "formula": "r i + seebeck dT (within 20 %: the thermal node's own T)",
+    "at": 0.19
+   }
+  ]
+ },
+ {
+  "id": "gen_rf_passives",
+  "group": "rf",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "antenna",
+    "variant": [
+     "mono"
+    ],
+    "keys": [
+     "r_rad"
+    ]
+   },
+   {
+    "type": "attenuator",
+    "keys": [
+     "atten_db",
+     "z0"
+    ]
+   },
+   {
+    "type": "balun",
+    "variant": [
+     "1:4"
+    ],
+    "keys": [
+     "ratio",
+     "lp",
+     "k"
+    ]
+   }
+  ],
+  "note": "RF passives in a 50 ohm system (1 V AC source behind 50 ohm, 50 ohm loads): monopole antenna (catalog preset r_rad 36.5 ohm, the quarter-wave value: 36.5 / 86.5 of the source), 10 dB pi attenuator (0.5 x 10^(-10/20)), 1:4 balun (turns 2, 200 ohm balanced load: 1 V across it)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 100000000.0
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S1",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "AN1",
+    "type": "antenna",
+    "variant": "mono",
+    "nets": [
+     "A"
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "S1",
+     "T"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "AT1",
+    "type": "attenuator",
+    "nets": [
+     "T",
+     "TO",
+     "0"
+    ]
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "TO",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "S1",
+     "U"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "BL1",
+    "type": "balun",
+    "variant": "1:4",
+    "nets": [
+     "U",
+     "0",
+     "BP",
+     "BM"
+    ]
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "BP",
+     "BM"
+    ],
+    "p": {
+     "r": 200
+    }
+   },
+   {
+    "id": "RBM",
+    "type": "res",
+    "nets": [
+     "BM",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "BD",
+     "0",
+     "BP",
+     "BM"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "R_BD",
+    "type": "res",
+    "nets": [
+     "BD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10000000.0,
+    "fstop": 10000000000.0,
+    "ppd": 50
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(A)",
+    "value": "20*log10(36.5/(36.5+50))",
+    "tol": "0.05",
+    "formula": "quarter-wave monopole preset r_rad 36.5 ohm, x 0 at f0",
+    "at": 2450000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(TO)",
+    "value": "20*log10(0.5) - 10",
+    "tol": "0.05",
+    "formula": "10 dB pad",
+    "at": 100000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(BD)",
+    "value": "20*log10(1.0)",
+    "tol": "0.2",
+    "formula": "1:4 balun into 200 ohm: twice the 0.5 V input",
+    "at": 100000000.0
+   }
+  ]
+ },
+ {
+  "id": "gen_saw_rfamp",
+  "group": "rf",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "saw",
+    "keys": [
+     "f0",
+     "bw",
+     "il_db"
+    ]
+   },
+   {
+    "type": "rfamp",
+    "keys": [
+     "gain_db",
+     "f3db",
+     "z_in",
+     "z_out"
+    ]
+   }
+  ],
+  "note": "SAW band-pass (f0 433.92 MHz, il 2.5 dB) and an RF gain block (15 dB, f3db 3 GHz) in 50 ohm: |S21| = 2 V(out) / V(src): -2.5 dB at f0 for the filter, 15 dB at 100 MHz for the amplifier (on 5 V)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "amp": 0.01,
+     "freq": 100000000.0
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S1",
+     "SI"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "F1",
+    "type": "saw",
+    "nets": [
+     "SI",
+     "SO",
+     "0"
+    ]
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "SO",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "S1",
+     "AI"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "A1",
+    "type": "rfamp",
+    "nets": [
+     "AI",
+     "AO",
+     "VCC",
+     "0"
+    ]
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "AO",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10000000.0,
+    "fstop": 10000000000.0,
+    "ppd": 50
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 430000000.0,
+    "fstop": 438000000.0,
+    "ppd": 20000
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(SO)",
+    "value": "-2.5 + 20*log10(0.5)",
+    "tol": "0.1",
+    "formula": "SAW insertion loss at f0 (S21 = 2 V(out) / V(src))",
+    "at": 433920000.0,
+    "nth": 1
+   },
+   {
+    "analysis": "ac",
+    "nth": 1,
+    "signal": "V(SO)",
+    "at": 433420000.0,
+    "max": "-2.5 + 20*log10(0.5) - 2",
+    "formula": "0.5 MHz below f0 (half the bandwidth): well below the peak"
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(AO)",
+    "value": "15 + 20*log10(0.5)",
+    "tol": "0.1",
+    "formula": "gain block |S21|",
+    "at": 100000000.0
+   }
+  ]
+ }
+]

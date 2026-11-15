@@ -1,0 +1,63 @@
+{
+ "note": "Solenoids (pull, push, valve, lock; 12 V, 24 ohm) energised at 1 ms: the coil current settles at v / r = 0.5 A once the plunger is in (exact R + L(x))",
+ "priority": "P2",
+ "group": "motors",
+ "covers": [
+  {
+   "type": "solenoid",
+   "variant": [
+    "pull",
+    "push",
+    "valve",
+    "lock"
+   ],
+   "keys": [
+    "r",
+    "l_out",
+    "l_in"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.1,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N0)",
+   "value": 0.0005,
+   "formula": "v / r through the 1 mohm shunt",
+   "at": 0.095,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N1)",
+   "value": 0.0005,
+   "formula": "v / r through the 1 mohm shunt",
+   "at": 0.095,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N2)",
+   "value": 0.0005,
+   "formula": "v / r through the 1 mohm shunt",
+   "at": 0.095,
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N3)",
+   "value": 0.0005,
+   "formula": "v / r through the 1 mohm shunt",
+   "at": 0.095,
+   "rel": 0.01
+  }
+ ]
+}

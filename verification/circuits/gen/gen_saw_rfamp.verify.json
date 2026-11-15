@@ -1,0 +1,68 @@
+{
+ "note": "SAW band-pass (f0 433.92 MHz, il 2.5 dB) and an RF gain block (15 dB, f3db 3 GHz) in 50 ohm: |S21| = 2 V(out) / V(src): -2.5 dB at f0 for the filter, 15 dB at 100 MHz for the amplifier (on 5 V)",
+ "priority": "P2",
+ "group": "rf",
+ "covers": [
+  {
+   "type": "saw",
+   "keys": [
+    "f0",
+    "bw",
+    "il_db"
+   ]
+  },
+  {
+   "type": "rfamp",
+   "keys": [
+    "gain_db",
+    "f3db",
+    "z_in",
+    "z_out"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10000000.0,
+   "fstop": 10000000000.0,
+   "ppd": 50
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 430000000.0,
+   "fstop": 438000000.0,
+   "ppd": 20000
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(SO)",
+   "value": -8.520599913279625,
+   "formula": "SAW insertion loss at f0 (S21 = 2 V(out) / V(src))",
+   "at": 433920000.0,
+   "nth": 1,
+   "abs": 0.1
+  },
+  {
+   "analysis": "ac",
+   "nth": 1,
+   "signal": "V(SO)",
+   "at": 433420000.0,
+   "max": -10.520599913279625,
+   "formula": "0.5 MHz below f0 (half the bandwidth): well below the peak"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(AO)",
+   "value": 8.979400086720375,
+   "formula": "gain block |S21|",
+   "at": 100000000.0,
+   "abs": 0.1
+  }
+ ]
+}

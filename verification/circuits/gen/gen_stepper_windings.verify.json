@@ -1,0 +1,44 @@
+{
+ "note": "Stepper windings at DC (exact R + L): bipolar a+ to a- at 2.8 V gives 1 A through r_phase 2.8 ohm; unipolar6 half winding a1 to acom at 1.4 V gives 0.5 A",
+ "priority": "P2",
+ "group": "motors",
+ "covers": [
+  {
+   "type": "stepper",
+   "variant": [
+    "bipolar",
+    "unipolar6"
+   ],
+   "keys": [
+    "r_phase",
+    "l_phase"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.05,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(V1)",
+   "value": -1.0,
+   "formula": "V / r_phase",
+   "at": 0.049,
+   "rel": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(V2)",
+   "value": -0.5,
+   "formula": "half winding (the other half is coupled, k 0.99, and open)",
+   "at": 0.049,
+   "rel": 0.02
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "note": "Loudspeaker 8 ohm (re 0.8 z = 6.4 ohm, le 0.1 mH, fs 150 Hz, qms 3, qes 0.8), fed by a 1 A AC current: |Z| = re at low frequency and re + Res = re (1 + qms / qes) = 30.4 ohm at fs (Thiele-Small, DEVICES_EXT A23)",
+ "priority": "P2",
+ "group": "audio",
+ "covers": [
+  {
+   "type": "speaker",
+   "keys": [
+    "z",
+    "re",
+    "le",
+    "fs",
+    "qms",
+    "qes"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "I1",
+   "fstart": 1,
+   "fstop": 100000,
+   "ppd": 100
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(S)",
+   "value": 16.123599479677743,
+   "formula": "DC resistance re",
+   "at": 1,
+   "abs": 0.05
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(S)",
+   "value": 29.657513414565116,
+   "formula": "peak at fs: re + Res, plus le",
+   "at": 150,
+   "abs": 0.05
+  }
+ ]
+}
