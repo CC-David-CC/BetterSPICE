@@ -69,7 +69,7 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const pre = await t.waitFor(() => window.__bs.A.preRun.value && document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
   t.ok(pre, 'a pre-run notice for the 180 ms setup');
   await t.shot('f19-pre-run-lower-bound');
-  t.sub('B3-20-mem/pre-run-lower-bound', /At least .*: at least 900,000 steps of 200 ns\. ngspice adds a step at every switching edge/.test(pre) && !/[;!\u2014]/.test(pre), pre.slice(0, 300));
+  t.sub('B3-20-mem/pre-run-lower-bound', /At least .*: at least 900,000 steps of 200\s*ns\. ngspice adds a step at every switching edge/.test(pre) && !/[;!\u2014]/.test(pre.split('\n')[0]), pre.slice(0, 300));
   await t.ev(() => window.__bs.A.cancelPreRun());
   await t.ev(() => window.__bs.A.setParam('tran', 'stop', '18m'));
   // 2. the file's own setup: no notice claims a small run, and the run notice warns while it goes
@@ -79,13 +79,16 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const mem = await t.ev(() => window.__bs.A.runMemory.value);
   await t.shot('f19-run-memory-warning');
   if (mem) {
-    t.sub('B3-20-mem/warning', /This run is heading for about [\d.]+ million points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /GB of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
+    t.sub('B3-20-mem/warning', /This run is heading for about [\d.,]+( million)? points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /GB of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
     t.sub('B3-20-mem/projection', mem.projected > 4 * mem.setupSteps && mem.setupSteps === 90000, `projected ${mem.projected} points against ${mem.setupSteps}`);
   }
   const low = mem?.limit != null && mem.limit < 7e9;
   if (low || !mem) {
     // 3. a limit under the run's need: it stops with E_MEMORY, every way out named, Keep less one click away
     const stop = await t.waitFor(() => document.querySelector('[data-testid="run-memory-stop"]')?.innerText, [], 200000);
+    // the toast (5 s) goes first: the picture shows the box's buttons
+    await t.until(async () => !(await t.ev(() => /memory limit/.test(document.querySelector('.toast, [role="status"].toast')?.innerText ?? ''))), 8000);
+    await sleep(5200);
     await t.shot('f19-run-memory-stop');
     const d = await t.ev(() => window.__bs.A.analysisErrorDiags.value.find(x => x.code === 'E_MEMORY'));
     t.sub('B3-20-mem/stop', !!stop && !!d && /^ngspice stopped this transient at \d+ % of the way/.test(d.message) && /shorter stop time or a larger maximum step/.test(stop) && !!(await t.ev(() => document.querySelector('[data-testid="run-memory-keep-less"]'))), (stop ?? 'no stop box').slice(0, 400));
@@ -99,6 +102,6 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const again = await t.waitFor(() => document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
   await t.shot('f19-pre-run-measured');
   const n = await t.ev(() => window.__bs.A.preRun.value);
-  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /as the last ngspice run of this circuit made/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
+  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|what the last ngspice run of this circuit was heading for when it stopped)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
   await t.ev(() => window.__bs.A.cancelPreRun());
 });

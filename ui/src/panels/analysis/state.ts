@@ -188,7 +188,8 @@ export interface PreRun { seconds: number; /** from a Simulate run of this circu
   why?: string;
   /** the circuit runs in ngspice (vendor models): Keep less keeps the probed signals only, each at every step */ ngspice?: boolean;
   /** an ngspice run's count is stop / max step, a lower bound: it adds a point at every switching edge */ lowerBound?: boolean;
-  /** points per step this circuit's last ngspice run made (the count above is scaled by it) */ ratio?: number }
+  /** points per step this circuit's last ngspice run made (the count above is scaled by it) */ ratio?: number;
+  /** that run finished (else it stopped, and the ratio is what it was heading for then: start-up makes fewer points) */ ratioFinal?: boolean }
 export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
@@ -203,7 +204,7 @@ const simSpeed = new Map<string, number>();
 const circuitKey = () => JSON.stringify([root.peek().name, root.peek().parts.length, root.peek().wires.length]);
 /** Points an ngspice transient of a circuit made (or was heading for when it stopped) per step of stop / max step: the
  *  mains flyback example makes 55 (4.95 million points where the setup gives 90,000). The pre-run count of its next run. */
-const pointRatio = new Map<string, number>();
+const pointRatio = new Map<string, { ratio: number; /** a finished run's count (else what a run was heading for when it stopped) */ final: boolean }>();
 /** The run time estimate for the transient setup: from this circuit's last Simulate run, else from the live view. An
  *  ngspice run's steps are scaled by its measured points per step, else they are a lower bound (`lowerBound`). */
 function tranEstimate(p: Params) {
@@ -211,8 +212,9 @@ function tranEstimate(p: Params) {
   const sim = simSpeed.get(circuitKey());
   const est = estimateRun(parseEng(p.stop), parseEng(p.maxStep), root.peek().parts.length, sim ?? usPerStep.peek());
   if (!est) return null;
-  const n = preRunPoints(est.steps, needsAccurate(analysisDoc().doc), pointRatio.get(circuitKey()));
-  return { ...est, steps: n.steps, seconds: est.seconds * (n.steps / est.steps), fromRun: sim !== undefined, ngspice: n.lowerBound || n.ratio !== undefined, lowerBound: n.lowerBound, ratio: n.ratio };
+  const pr = pointRatio.get(circuitKey());
+  const n = preRunPoints(est.steps, needsAccurate(analysisDoc().doc), pr?.ratio);
+  return { ...est, steps: n.steps, seconds: est.seconds * (n.steps / est.steps), fromRun: sim !== undefined, ngspice: n.lowerBound || n.ratio !== undefined, lowerBound: n.lowerBound, ratio: n.ratio, ratioFinal: !!pr?.final };
 }
 
 /** The pre-run notice for this transient setup, or null when the run is short and small. */
@@ -232,7 +234,7 @@ async function preRunCheck(): Promise<PreRun | null> {
   const memFree = desktop && over ? await D.memoryAvailable() : null;
   return { seconds: est.seconds, measured: est.fromRun && !est.lowerBound, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
     allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why,
-    ...(est.ngspice ? { ngspice: true, lowerBound: est.lowerBound, ratio: est.ratio } : {}) };
+    ...(est.ngspice ? { ngspice: true, lowerBound: est.lowerBound, ratio: est.ratio, ratioFinal: est.ratioFinal } : {}) };
 }
 /** Run: start it, and do not ask again for this setup. */
 export function confirmPreRun() {
@@ -400,7 +402,7 @@ export async function runCurrentAnalysis() {
         if (p.busy && kind === 'tran' && eng === 'ngspice' && p.memory) {
           memSeen = p.memory;
           // what the run is heading for, per step of the setup: the next pre-run notice of this circuit counts with it
-          if (p.memory.projected_points && setupSteps > 0) pointRatio.set(circuitKey(), p.memory.projected_points / setupSteps);
+          if (p.memory.projected_points && setupSteps > 0) pointRatio.set(circuitKey(), { ratio: p.memory.projected_points / setupSteps, final: false });
         }
         // the engine is no longer busy but the run has not come back: the window is wrapping up (receiving, reading, drawing)
         else if (next.percent != null || next.prep || next.wrap) next = { ...next, prep: null, wrap: null, percent: 100, engineDone: true };
@@ -437,7 +439,7 @@ export async function runCurrentAnalysis() {
     // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
     if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
     // the points an ngspice run really made per step of its setup (the next pre-run notice counts with it)
-    if (r.kind === 'tran' && r.ngspice && setupSteps > 0 && r.waves.t.length > 1) pointRatio.set(circuitKey(), r.waves.t.length / setupSteps);
+    if (r.kind === 'tran' && r.ngspice && setupSteps > 0 && r.waves.t.length > 1) pointRatio.set(circuitKey(), { ratio: r.waves.t.length / setupSteps, final: true });
     // the tab that ran it keeps it, also when another tab was picked meanwhile
     analysisResults.value = { ...analysisResults.peek(), [kind]: { result: r, run } };
     if (analysisKind.peek() === kind) batch(() => { lastRun.value = run; analysisResult.value = r; });
@@ -464,7 +466,9 @@ export async function runCurrentAnalysis() {
       batch(() => { analysisErrorDiags.value = ds; analysisError.value = said; });
       // the toast says it in one line; the Analysis view has the cause, what to try and the full log
       const sum = summarizeEngineError(said, root.peek().parts.map(p => p.id), ds);
-      showToast(`${KIND_LABEL[kind]} failed: ${sum ? prettyNetText(sum.summary, root.peek()) : said}`, 8000);
+      // a run stopped at its memory limit: short, the box under it has the numbers and the buttons
+      if (ds.some(d => d.code === 'E_MEMORY')) showToast(`${KIND_LABEL[kind]} stopped at the memory limit. The Analysis view has the ways out.`, 5000);
+      else showToast(`${KIND_LABEL[kind]} failed: ${sum ? prettyNetText(sum.summary, root.peek()) : said}`, 8000);
     }
   } finally {
     clearInterval(timer);
