@@ -15,7 +15,8 @@
 // An example whose vendor model has no honest stand-in (the averaged TI models) is checked for the message that says so.
 // Simulate needs the vendor model files: BSPICE_MODELS, else local-tests.txt key bspice_models, else <bspice dir>/models;
 // without them (or without bspice) LV-VS1 is skipped with the reason. The ngspice results are cached by the example text,
-// the bspice version and the model folder (BS_LIVE_CACHE/vs1): the flyback takes about 20 min in ngspice.
+// the bspice binary (version and bytes, so a converter fix is a new key), the model folder and the vendor model files
+// (BS_LIVE_CACHE/vs1): the flyback takes about 20 min in ngspice.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -26,17 +27,23 @@ import { examples, readText, short, check, loadWasm, root, TMP, localPaths, runR
 const vendorParts = doc => doc.parts.filter(p => p.type === 'subckt' || (p.p && p.p.model && (p.p.lib || p.p.modelId)));
 
 const VS_DIR = 'examples/vendor-chip-regulators';
-/** The stand-in examples: the compared signals and the gate. `known`: a documented difference, not a failure. */
+/** The stand-in examples: the compared signals and the gate. `known` (with `closed`): a documented difference, held to a
+ *  closed form instead (none at present). */
+// `refStep`: Simulate's max step for the reference. The vendor oscillator's discharge ends at an ngspice switch (SW), which
+// changes state for the whole step in which its control crosses: at the examples' 0.2 us the RT/CT valley comes out
+// 0.03 V shallow and the frequency about 2 % high (boost: 101.44 kHz at 0.2 us, 101.79 at 50 ns, 101.71 at 25 ns, 99.38 at
+// 10 ns; the bench of the oscillator with the slope network 102.94 / 101.86 / 101.52 kHz at 20 / 10 / 5 ns). The boost and
+// SEPIC run at 10 ns (about 20 min each, then cached). The PFC (60 ms) runs at 0.1 us (45 min): its shortest pulse is the
+// CS ramp's zero crossing, 22 ns longer at 0.2 us in a bench of its CS network (3.285 us, 3.263 us at 2.5 to 10 ns) and
+// V(OUT) 425.41 V at 0.2 us, 425.23 V at 0.1 us. The flyback (18 ms, 25 min at its own step) keeps its step.
 const VS1_EXAMPLES = [
-  { f: `${VS_DIR}/boost-uc3843-12v-24v-current-limit.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(CS)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)' },
-  { f: `${VS_DIR}/sepic-uc3843-12v-slope-compensation.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(CS)', 'V(VREF)', 'I(L1)', 'I(L2)'], gate: 'V(GATE)' },
+  { f: `${VS_DIR}/boost-uc3843-12v-24v-current-limit.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(CS)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)', refStep: 1e-8 },
+  { f: `${VS_DIR}/sepic-uc3843-12v-slope-compensation.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(CS)', 'V(VREF)', 'I(L1)', 'I(L2)'], gate: 'V(GATE)', refStep: 1e-8 },
   { f: `${VS_DIR}/offline-flyback-uc3843-230vac-12v.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(VCC)', 'V(VREF)'], gate: 'V(GATE)' },
-  // Simulate's converted vendor model cannot regulate this circuit: the LTspice OTA's 1 mA / 6 mA output limits are dropped
-  // by the ngspice conversion (BA4 in the deck is an unlimited 5 A/V source, COMP sits at 0.52 V under the model's own
-  // 0.7 V clamp) and the XSPICE latch goes undefined when set and reset meet, so the output stays at 425.8 V. The
-  // stand-in skips pulses like the part (the current comparator resets the latch) and holds the divider's 402.5 V.
-  { f: `${VS_DIR}/dcm-boost-pfc-uc3843-230vac-400v.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)', closed: { 'V(OUT)': 2.5 * (1 + 1.6e6 / 1e4) },
-    known: 'Simulate\'s converted uc3843 drops the error amplifier\'s current limits and does not regulate this circuit (425.8 V, COMP 0.52 V below its 0.7 V clamp)' },
+  // the PFC runs at COMP's low clamp, where the threshold is 0 V and the AC-coupled oscillator ramp on CS sets the shortest
+  // pulse (2.9 us): the vendor model holds 424 V there (F12, after the OTA's limits came into the conversion), and so must
+  // the stand-in, whose latch the oscillator pulse sets once the comparator releases it, as the part's does
+  { f: `${VS_DIR}/dcm-boost-pfc-uc3843-230vac-400v.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)', refStep: 1e-7 },
 ];
 
 export function items(tier) {
@@ -89,7 +96,10 @@ function simulateSetup() {
   const models = modelsDir(bin);
   if (!models) return { why: `no vendor model folder (BSPICE_MODELS, local-tests.txt bspice_models or ${path.join(path.dirname(bin), 'models')})` };
   const ver = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }).stdout?.trim() ?? '';
-  return { why: '', bin, models, ver };
+  // the binary's own bytes: the model converter is compiled into it, and a fix of the conversion keeps the version
+  // (the results cached before c653dc60e said 0.7.1 too and were stale)
+  const binHash = crypto.createHash('sha1').update(fs.readFileSync(bin)).digest('hex');
+  return { why: '', bin, models, ver, binHash };
 }
 /** bspice with the vendor models; returns { out, err } or throws with the reason. */
 function bspice(S, args, timeoutS) {
@@ -166,15 +176,18 @@ async function vs1Example(it) {
   const stand = doc.parts.filter(p => p.type === 'subckt' && p.p?.equiv);
   if (!stand.length) return [check(id, false, 'the example has no stand-in (p.equiv) on its vendor parts')];
   // Simulate: cached by the example without its stand-ins (Simulate runs the vendor model whatever p.equiv says), the
-  // bspice version and the model folder
+  // bspice binary (its version and its bytes: the converter is in it), the model folder and the vendor model files
   const bare = structuredClone(doc); for (const p of bare.parts) if (p.p) delete p.p.equiv;
-  const key = crypto.createHash('sha1').update(JSON.stringify(bare)).update(S.ver).update(S.models).update(it.sig.join(',') + it.gate).digest('hex').slice(0, 16);
+  const libs = [...new Set(doc.parts.map(p => p.p?.lib).filter(Boolean))].sort();
+  const h = crypto.createHash('sha1').update(JSON.stringify(bare)).update(S.ver).update(S.binHash).update(S.models).update(it.sig.join(',') + it.gate + (it.refStep ? `@${it.refStep}` : ''));
+  for (const l of libs) { const f = [path.join(S.models, 'library', 'raw', l), path.join(S.models, l)].find(x => fs.existsSync(x)); h.update(l).update(f ? fs.readFileSync(f) : 'missing'); }
+  const key = h.digest('hex').slice(0, 16);
   const cf = path.join(cacheDir(), `${short(it.f).replace(/\//g, '_')}-${key}.json`);
   let ref;
   if (fs.existsSync(cf)) ref = JSON.parse(fs.readFileSync(cf, 'utf8'));
   else {
     const csv = path.join(TMP, 'vs1', `${path.basename(it.f, '.bsc')}.csv`);
-    try { bspice(S, ['tran', path.join(root, it.f), '--out', csv], it.timeoutS - 120); }
+    try { bspice(S, ['tran', path.join(root, it.f), ...(it.refStep ? ['--max-step', String(it.refStep)] : []), '--probes', [...new Set([...it.sig, it.gate])].join(','), '--out', csv], it.timeoutS - 120); }
     catch (e) { return [check(id, !!e.missing, `Simulate: ${e.message}`, performance.now() - t0, !!e.missing)]; }
     ref = summary(await readCsv(csv, [...it.sig, it.gate]), it.sig, it.gate, stop);
     fs.rmSync(csv, { force: true });
