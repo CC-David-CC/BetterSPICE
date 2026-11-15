@@ -70,7 +70,7 @@ def main():
         print('wsl: sync failed')
         return 2
     if cmd == 'cargo':
-        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice -- --nocapture 2>&1']).returncode
+        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice -- --nocapture 2>&1']).returncode
     if cmd == 'ui':
         return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
                     f'BSPICE_BIN= node --test --test-concurrency=4 tests/*.test.mjs 2>&1']).returncode
