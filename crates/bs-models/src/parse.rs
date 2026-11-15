@@ -207,6 +207,12 @@ pub struct Library {
     pub dep_binds: HashMap<String, usize>,
     /// Names the resolver already searched for without success (not searched again).
     pub dep_failed: std::collections::HashSet<String>,
+    /// `.lib <file> <section>` cards (HP3): (file of the card, the section of that file the card sits in (lower case),
+    /// the file it names, the section it selects (lower case)). Only the selected section of a file is read, as in
+    /// ngspice and HSPICE, so a name defined in several sections resolves to the selected one ([`Library::find_model_sec`]).
+    pub lib_selects: Vec<(usize, Option<String>, usize, String)>,
+    /// The section (lower case) of each top-level card written inside a `.lib <name>` ... `.endl` block: (file, line).
+    card_sections: HashMap<(usize, usize), String>,
 }
 
 /// Split one physical text into logical cards: (line, text). Handles `+` continuation (also after
@@ -843,11 +849,17 @@ impl Library {
                     if toks.len() == 2 && !looks_like_file(&toks[1]) {
                         section = Some(toks[1].clone());
                     } else {
+                        if let Some(sec) = &section {
+                            self.card_sections.insert((fid, line), sec.to_ascii_lowercase());
+                        }
                         self.globals.push(Card { file: fid, line, text: t.clone() });
                     }
                 }
                 ".endl" if stack.is_empty() => section = None,
                 ".param" | ".func" | ".csparam" | ".include" | ".inc" | ".lib" | ".options" | ".option" | ".global" if stack.is_empty() => {
+                    if let Some(sec) = &section {
+                        self.card_sections.insert((fid, line), sec.to_ascii_lowercase());
+                    }
                     self.globals.push(Card { file: fid, line, text: t.clone() })
                 }
                 _ => {
@@ -881,7 +893,12 @@ impl Library {
             let target = target.trim_matches(|ch| ch == '"' || ch == '\'');
             match self.find_include(fid, target) {
                 Some(p) => {
-                    self.load_file_depth(&p, depth + 1);
+                    let t = self.load_file_depth(&p, depth + 1);
+                    // `.lib <file> <section>`: which section of the file this card reads (HP3)
+                    if let (Some(t), Some(sec)) = (t, lib_section(&c.text)) {
+                        let within = self.card_sections.get(&(c.file, c.line)).cloned();
+                        self.select_section(c.file, within, t, &sec);
+                    }
                 }
                 None => {
                     let disp = self.files[fid].display.clone();
@@ -936,41 +953,109 @@ impl Library {
     /// Definitions of a model name (any file), preferring `file`. Files loaded by the dependency resolver
     /// ([`Library::dep_files`]) are only used when preferred, or through the name's binding in [`Library::dep_binds`].
     pub fn find_model(&self, name: &str, prefer_file: Option<usize>) -> Option<usize> {
+        self.find_model_sec(name, prefer_file, None)
+    }
+
+    /// [`Library::find_model`] for a name used in `prefer_file` by a definition in its section `section` (None at top
+    /// level). A definition in a section that the using file's `.lib <file> <section>` cards select (or in the user's
+    /// own section) wins, and one in another section of a selected file is never used: ngspice and HSPICE read only the
+    /// selected section of the file (HP3). A name used where no section is selected resolves as before.
+    pub fn find_model_sec(&self, name: &str, prefer_file: Option<usize>, section: Option<&str>) -> Option<usize> {
         let v = self.model_idx.get(&name.to_ascii_lowercase())?;
-        if let Some(f) = prefer_file {
-            if let Some(&i) = v.iter().find(|&&i| self.models[i].file == f && self.models[i].parent.is_none()) {
-                return Some(i);
-            }
-        }
-        let plain = |i: &usize| !self.dep_files.contains_key(&self.models[*i].file);
-        if let Some(i) = v.iter().copied().filter(plain).find(|&i| self.models[i].parent.is_none()) {
-            return Some(i);
-        }
-        if let Some(&bf) = self.dep_binds.get(&format!("m:{}", name.to_ascii_lowercase())) {
-            if let Some(&i) = v.iter().find(|&&i| self.models[i].file == bf && self.models[i].parent.is_none()) {
-                return Some(i);
-            }
-        }
-        v.iter().copied().find(plain)
+        let meta: Vec<Cand> = v
+            .iter()
+            .map(|&i| {
+                let m = &self.models[i];
+                (i, m.file, m.section.as_deref(), m.parent.is_none())
+            })
+            .collect();
+        self.pick_def(&meta, &format!("m:{}", name.to_ascii_lowercase()), prefer_file, section)
     }
 
     pub fn find_subckt(&self, name: &str, prefer_file: Option<usize>) -> Option<usize> {
+        self.find_subckt_sec(name, prefer_file, None)
+    }
+
+    /// [`Library::find_subckt`] with the `.lib` section rule of [`Library::find_model_sec`].
+    pub fn find_subckt_sec(&self, name: &str, prefer_file: Option<usize>, section: Option<&str>) -> Option<usize> {
         let v = self.subckt_idx.get(&name.to_ascii_lowercase())?;
-        if let Some(f) = prefer_file {
-            if let Some(&i) = v.iter().find(|&&i| self.subckts[i].file == f && self.subckts[i].parent.is_none()) {
-                return Some(i);
-            }
-        }
-        let plain = |i: &usize| !self.dep_files.contains_key(&self.subckts[*i].file);
-        if let Some(i) = v.iter().copied().filter(plain).find(|&i| self.subckts[i].parent.is_none()) {
+        let meta: Vec<Cand> = v
+            .iter()
+            .map(|&i| {
+                let s = &self.subckts[i];
+                (i, s.file, s.section.as_deref(), s.parent.is_none())
+            })
+            .collect();
+        self.pick_def(&meta, &format!("s:{}", name.to_ascii_lowercase()), prefer_file, section)
+    }
+
+    /// The definition to use among `cands`, in definition order: a selected section's, then (as before the section
+    /// rule) the preferred file's, the first plain file's, the resolver's binding, any.
+    fn pick_def(&self, cands: &[Cand], bind: &str, prefer_file: Option<usize>, section: Option<&str>) -> Option<usize> {
+        let sel = prefer_file.map(|f| self.selected_sections(f, section)).unwrap_or_default();
+        let selected = |file: usize, sec: Option<&str>| sec.map(|s| sel.iter().any(|(t, x)| *t == file && x.eq_ignore_ascii_case(s))).unwrap_or(false);
+        // a definition in a section of a file of which another section is selected is not read at all
+        let live: Vec<&Cand> = cands.iter().filter(|&&(_, file, sec, _)| sec.is_none() || selected(file, sec) || !sel.iter().any(|(t, _)| *t == file)).collect();
+        if let Some(&&(i, ..)) = live.iter().find(|&&&(_, file, sec, top)| top && selected(file, sec)) {
             return Some(i);
         }
-        if let Some(&bf) = self.dep_binds.get(&format!("s:{}", name.to_ascii_lowercase())) {
-            if let Some(&i) = v.iter().find(|&&i| self.subckts[i].file == bf && self.subckts[i].parent.is_none()) {
+        if let Some(f) = prefer_file {
+            if let Some(&&(i, ..)) = live.iter().find(|&&&(_, file, _, top)| file == f && top) {
                 return Some(i);
             }
         }
-        v.iter().copied().find(plain)
+        let plain = |file: usize| !self.dep_files.contains_key(&file);
+        if let Some(&&(i, ..)) = live.iter().find(|&&&(_, file, _, top)| plain(file) && top) {
+            return Some(i);
+        }
+        if let Some(&bf) = self.dep_binds.get(bind) {
+            if let Some(&&(i, ..)) = live.iter().find(|&&&(_, file, _, top)| file == bf && top) {
+                return Some(i);
+            }
+        }
+        live.iter().find(|&&&(_, file, _, _)| plain(file)).map(|&&(i, ..)| i)
+    }
+
+    /// Record a `.lib <target> <section>` card of file `from` (inside its section `within`, None at top level).
+    pub fn select_section(&mut self, from: usize, within: Option<String>, target: usize, section: &str) {
+        let e = (from, within.map(|w| w.to_ascii_lowercase()), target, section.to_ascii_lowercase());
+        if !self.lib_selects.contains(&e) {
+            self.lib_selects.push(e);
+        }
+    }
+
+    /// The (file, section) pairs read for a definition in file `file`, section `section` (None at top level): its own
+    /// section, the sections its file's `.lib` cards select from there, and the ones those sections select in turn.
+    pub fn selected_sections(&self, file: usize, section: Option<&str>) -> Vec<(usize, String)> {
+        let mut out: Vec<(usize, String)> = Vec::new();
+        if self.lib_selects.is_empty() && section.is_none() {
+            return out;
+        }
+        let own = section.map(|s| s.to_ascii_lowercase());
+        if let Some(s) = &own {
+            out.push((file, s.clone()));
+        }
+        for (f, w, t, s) in &self.lib_selects {
+            if *f == file && (w.is_none() || *w == own) && !out.contains(&(*t, s.clone())) {
+                out.push((*t, s.clone()));
+            }
+        }
+        let mut k = 0;
+        while k < out.len() {
+            let (tf, ts) = out[k].clone();
+            for (f, w, t, s) in &self.lib_selects {
+                if *f == tf && w.as_deref() == Some(ts.as_str()) && !out.contains(&(*t, s.clone())) {
+                    out.push((*t, s.clone()));
+                }
+            }
+            k += 1;
+        }
+        out
+    }
+
+    /// The section (lower case) a top-level card of file `file` at `line` sits in, if any.
+    pub fn card_section(&self, file: usize, line: usize) -> Option<&str> {
+        self.card_sections.get(&(file, line)).map(|s| s.as_str())
     }
 
     /// The model or subcircuit defined at `file:line` (catalog entries carry the line).
@@ -1023,6 +1108,19 @@ impl Library {
         let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         self.loaded.get(&key).copied()
     }
+}
+
+/// A definition candidate of a name lookup: (index, file, section, defined at top level).
+type Cand<'a> = (usize, usize, Option<&'a str>, bool);
+
+/// The section a `.lib <file> <section>` card selects (None for `.lib <file>`, `.include` and a section start).
+pub fn lib_section(card: &str) -> Option<String> {
+    let toks = split_tokens(card);
+    if !toks.first().map(|w| w.eq_ignore_ascii_case(".lib")).unwrap_or(false) || toks.len() < 3 {
+        return None;
+    }
+    let s = toks[2].trim_matches(|ch| ch == '"' || ch == '\'');
+    (!s.is_empty()).then(|| s.to_string())
 }
 
 fn looks_like_file(s: &str) -> bool {

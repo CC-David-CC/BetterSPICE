@@ -511,23 +511,35 @@ fn search(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, Strin
 /// Body-level `.include` targets of the given subcircuits that are not loaded yet; loads them (as ordinary includes,
 /// they are part of the vendor's own model) and returns how many were loaded.
 pub fn load_body_includes(lib: &mut Library, subckts: &[usize]) -> usize {
-    let mut todo: Vec<(usize, String)> = vec![];
+    // (file, the subcircuit's own `.lib` section, target, the section a `.lib <file> <section>` card selects)
+    let mut todo: Vec<(usize, Option<String>, String, Option<String>)> = vec![];
     for &i in subckts {
         for c in &lib.subckts[i].body {
             let t = c.text.trim_start();
             let w = t.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
             if matches!(w.as_str(), ".include" | ".inc" | ".lib") {
                 if let Some(target) = crate::parse::split_tokens(t).get(1) {
-                    todo.push((c.file, target.trim_matches(|ch| ch == '"' || ch == '\'').to_string()));
+                    todo.push((c.file, lib.subckts[i].section.clone(), target.trim_matches(|ch| ch == '"' || ch == '\'').to_string(), crate::parse::lib_section(t)));
                 }
             }
         }
     }
     let mut n = 0;
-    for (fid, target) in todo {
+    for (fid, within, target, sec) in todo {
         if let Some(p) = lib.find_include(fid, &target) {
-            if lib.file_index(&p).is_none() && lib.load_file(&p).is_some() {
-                n += 1;
+            let t = match lib.file_index(&p) {
+                Some(t) => Some(t),
+                None => {
+                    let t = lib.load_file(&p);
+                    n += t.is_some() as usize;
+                    t
+                }
+            };
+            // the section the card reads (HP3); a new selection counts as a change, so the closure is made again
+            if let (Some(t), Some(sec)) = (t, sec) {
+                let before = lib.lib_selects.len();
+                lib.select_section(fid, within, t, &sec);
+                n += (lib.lib_selects.len() > before) as usize;
             }
         }
     }

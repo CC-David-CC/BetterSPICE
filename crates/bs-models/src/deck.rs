@@ -318,7 +318,7 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                 let m = &lib.models[i];
                 files.insert(m.file);
                 if let Some(base) = &m.ako {
-                    match lib.find_model(base, Some(m.file)) {
+                    match lib.find_model_sec(base, Some(m.file), m.section.as_deref()) {
                         Some(b) => work.push(DefRef::Model(b)),
                         None => {
                             deck.missing.push((base.clone(), m.file, m.line));
@@ -339,6 +339,8 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                     }
                 }
                 subckts.push(i);
+                // the `.lib` section the subcircuit is written in: its names resolve in the sections read from there (HP3)
+                let sec = s.section.as_deref();
                 // names defined locally in this body (nested .model / .subckt)
                 let mut local: BTreeSet<String> = BTreeSet::new();
                 for c in &s.body {
@@ -366,8 +368,8 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                         let toks = inst_tokens(&c.text);
                         let any = refs.iter().any(|n| {
                             local.contains(&n.to_ascii_lowercase())
-                                || lib.find_model(n, Some(s.file)).map(|j| lib.models[j].parent.is_none()).unwrap_or(false)
-                                || lib.find_subckt(n, Some(s.file)).is_some()
+                                || lib.find_model_sec(n, Some(s.file), sec).map(|j| lib.models[j].parent.is_none()).unwrap_or(false)
+                                || lib.find_subckt_sec(n, Some(s.file), sec).is_some()
                                 || !binned(lib, n, s.file).is_empty()
                         });
                         if !any {
@@ -389,14 +391,14 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
                         }
                         let is_x = c.text.trim_start().starts_with(['x', 'X']);
                         if is_x {
-                            if let Some(j) = lib.find_subckt(&name, Some(s.file)) {
+                            if let Some(j) = lib.find_subckt_sec(&name, Some(s.file), sec) {
                                 if lib.subckts[j].parent.is_none() || lib.subckts[j].parent == Some(i) {
                                     work.push(DefRef::Subckt(j));
                                 }
                                 continue;
                             }
                         }
-                        if let Some(j) = lib.find_model(&name, Some(s.file)) {
+                        if let Some(j) = lib.find_model_sec(&name, Some(s.file), sec) {
                             if lib.models[j].parent.is_none() {
                                 work.push(DefRef::Model(j));
                             }
@@ -427,10 +429,23 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
     }
     // and the parameter files the resolver bound PDK parameters to
     let param_files: BTreeSet<usize> = lib.dep_binds.iter().filter(|(k, _)| k.starts_with("p:")).map(|(_, f)| *f).collect();
+    // a `.param` written in a `.lib` section is read only when that section is (HP3): the sections the closure's
+    // definitions read; a file none of them selects a section of keeps every card, as before
+    let mut sel: BTreeSet<(usize, String)> = BTreeSet::new();
+    for &i in &models {
+        sel.extend(lib.selected_sections(lib.models[i].file, lib.models[i].section.as_deref()));
+    }
+    for &i in &subckts {
+        sel.extend(lib.selected_sections(lib.subckts[i].file, lib.subckts[i].section.as_deref()));
+    }
+    let read = |g: &crate::parse::Card| match lib.card_section(g.file, g.line) {
+        Some(x) => sel.contains(&(g.file, x.to_string())) || !sel.iter().any(|(f, _)| *f == g.file),
+        None => true,
+    };
     let cands: Vec<&crate::parse::Card> = lib
         .globals
         .iter()
-        .filter(|g| (files.contains(&g.file) || param_files.contains(&g.file)) && matches!(g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".param" | ".func" | ".csparam"))
+        .filter(|g| (files.contains(&g.file) || param_files.contains(&g.file)) && matches!(g.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".param" | ".func" | ".csparam") && read(g))
         .collect();
     let mut take = vec![false; cands.len()];
     loop {
@@ -711,6 +726,44 @@ mod tests {
         assert_eq!(d.missing[0].0, "NOWHERE");
         assert_eq!(d.missing[0].2, 12);
         assert_eq!(d.locate("NOWHERE").map(|x| x.1), Some(12));
+    }
+
+    /// HP3: `.lib "file" SECTION` reads only that section (ngspice manual, `.lib`: "the library section ... is
+    /// included"; HSPICE the same). The section was recorded and then ignored: the first section's model was taken.
+    #[test]
+    fn a_lib_card_with_a_section_reads_that_section() {
+        let dir = std::env::temp_dir().join(format!("bs-deck-libsec-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("sec.lib"),
+            "* corners\n.lib TYP\n.param KX=1\n.model DS D(IS=1e-14)\n.lib \"sec.lib\" COMMON\n.endl TYP\n\
+             .lib FAST\n.param KX=2\n.model DS D(IS=1e-10)\n.lib \"sec.lib\" COMMON\n.endl FAST\n\
+             .lib COMMON\n.subckt HLP a b\nR1 a b {KX*1k}\n.ends\n.endl COMMON\n",
+        )
+        .unwrap();
+        for (lib_file, sec, is, kx) in [("a.lib", "TYP", "IS=1e-14", "KX=1"), ("b.lib", "FAST", "IS=1e-10", "KX=2"), ("c.lib", "fast", "IS=1e-10", "KX=2")] {
+            std::fs::write(dir.join(lib_file), format!("* {sec}\n.lib \"sec.lib\" {sec}\n.subckt U{sec} out\nI1 0 out 1m\nD1 out 0 DS\nX1 out 0 HLP\n.ends\n")).unwrap();
+            let mut lib = Library::new();
+            lib.load_file(&dir.join(lib_file));
+            let u = lib.find_subckt(&format!("U{sec}"), None).unwrap();
+            let t = closure(&lib, DefRef::Subckt(u)).text();
+            assert!(t.contains(is) && t.matches(".model DS").count() == 1, "{lib_file}: {t}");
+            // the section's own parameter only, and the nested `.lib` of the selected section is read too
+            assert!(t.contains(&format!(".param {kx}")) && t.matches(".param KX").count() == 1, "{lib_file}: {t}");
+            assert!(t.contains(".subckt HLP"), "{lib_file}: {t}");
+        }
+        // the root itself in a section: its names resolve in its own section
+        let mut lib = Library::new();
+        lib.load_file(&dir.join("sec.lib"));
+        std::fs::write(dir.join("d.lib"), ".lib FAST\n.subckt UF out\nD1 out 0 DS\n.ends\n.endl\n.lib TYP\n.model DS D(IS=1e-15)\n.endl\n.lib FAST\n.model DS D(IS=1e-11)\n.endl\n").unwrap();
+        let mut lib2 = Library::new();
+        lib2.load_file(&dir.join("d.lib"));
+        let u = lib2.find_subckt("UF", None).unwrap();
+        let t = closure(&lib2, DefRef::Subckt(u)).text();
+        assert!(t.contains("IS=1e-11") && !t.contains("IS=1e-15"), "{t}");
+        // a file without section selections resolves as before (the first definition)
+        assert_eq!(lib.models[lib.find_model("DS", None).unwrap()].get("is"), Some("1e-14"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
