@@ -6,19 +6,19 @@
 // against the actual VDD, the DAC drives code / 2^bits of VDD behind rdac, PWM edges sit on breakpoints (a new duty at
 // the next period). UART, I2C, SPI and CAN move their lines bit by bit; each thread (main, every, when) keeps its own
 // program counter and parks on wait and bus transfers; the chip is in reset during the DC point and below vbor.
-// The program debugger (mcu_debug.rs) and the mcu without a program in the MCU language (the GPIO block, a Rhai pinmap)
-// are not in this engine: such a part is left open (E_MODEL).
+// An mcu without a program in the MCU language (the GPIO block of models_b.rs, a Rhai program on a pinmap) runs on McuAlt
+// (mcu-gpio.ts).
 import type { BscPart } from '../../types';
 import { Dev, Edge, nv, stG, stI, type Ctx, type ParamSpec } from '../devices';
-import { pnjlimL } from '../solver';
-import { detectLang, mcuSpecs, boardAlias } from '../../../editor/symbols/mcu-code';
-import { EXT_PINS } from '../../../editor/symbols/ext-pins';
+import { detectLang, boardAlias } from '../../../editor/symbols/mcu-code';
+import { Base, isSupply, isGround, mcuNames, eng } from './mcu-pins';
+export { eng };
+import { McuAlt } from './mcu-gpio';
 import { compile, formatErr, fontBytes, utf8, LangErr, didYouMean, type Program, type Expr, type Item, type PinKind, type BusKind } from './mcu-lang';
 import { reached } from './fsm';
 import { stDrive, driveCurrents } from './ws2812';
 import type { DevCtor } from './index';
 
-const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
 const VIL = 0.3, VIH = 0.7, STEP_BUDGET = 200000, SPIN = 10000;
 const pnum = (sp: Record<string, any>, k: string, d: number) => { const v = sp[k]; return v === undefined || v === null || v === '' || !isFinite(Number(v)) ? d : Number(v); };
 /** f64::round: half away from zero */
@@ -30,19 +30,6 @@ function toI64(v: number): bigint {
   if (r >= 9223372036854775807) return 9223372036854775807n;
   if (r <= -9223372036854775808) return -9223372036854775808n;
   return BigInt(r);
-}
-/** diag.rs eng */
-export function eng(v: number, unit: string): string {
-  if (!isFinite(v)) return `${isNaN(v) ? 'NaN' : v > 0 ? 'inf' : '-inf'} ${unit}`;
-  const a = Math.abs(v);
-  if (a === 0) return `0 ${unit}`;
-  const ex = (d: number) => v.toExponential(d).replace('e+', 'e');
-  if (a < 1e-15) return `${ex(2)} ${unit}`;
-  if (a >= 1e15) return `${ex(3)} ${unit}`;
-  for (const [m, p] of [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']] as [number, string][]) {
-    if (a >= m * 0.9995) return `${(v / m).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} ${p}${unit}`;
-  }
-  return `${v} ${unit}`;
 }
 /** mcu_run.rs fmt_num: whole numbers as integers, else 4 significant digits (or a 4-decimal text when shorter), else e */
 export function fmtNum(v: number): string {
@@ -59,116 +46,6 @@ export function fmtNum(v: number): string {
     return v.toExponential(3).replace('e+', 'e');
   }
   return isNaN(v) ? 'NaN' : v > 0 ? 'inf' : '-inf';
-}
-
-// ------------------------------------------------------------------ pin classes (models_b.rs)
-function base(n: string) { const u = n.toUpperCase(), i = u.lastIndexOf('_'); return i >= 0 && /^[0-9]+$/.test(u.slice(i + 1)) ? u.slice(0, i) : u; }
-const isMainSupply = (n: string) => ['VDD', 'VCC', 'DVDD', 'VDDIO', 'VCCIO', 'V3', '3V3', '5V', 'VIN', 'V+'].includes(base(n));
-const isSupply = (n: string) => isMainSupply(n) || ['AVCC', 'AVDD', 'VDDA', 'VCCA', 'VBAT'].includes(base(n));
-const isGround = (n: string) => { const u = base(n); return ['GND', 'VSS', 'AGND', 'DGND', 'VSSA', 'PGND', 'V-', 'EP', 'PAD'].includes(u) || u.startsWith('GND') || u.startsWith('VSS'); };
-
-/** common.rs Led: a junction a -> k with IS and n (the ESD clamps, a backlight), pnjlim against its last load, its own
- *  convergence test */
-class Clamp {
-  vte: number; vcrit: number; vd = 0; id = 0; gd = 0;
-  constructor(public a: number, public k: number, public is: number, n: number) { this.vte = n * VT; this.vcrit = this.vte * Math.log(this.vte / (Math.SQRT2 * is)); }
-  iv(v: number): [number, number] {
-    if (v < -5 * this.vte) return [-this.is + 1e-12 * v, 1e-12];
-    const x = v / this.vte;
-    // num.rs exp_lim: linear above 80
-    const e = x > 80 ? Math.exp(80) * (1 + x - 80) : Math.exp(x), de = x > 80 ? Math.exp(80) : e;
-    return [this.is * (e - 1) + 1e-12 * v, this.is * de / this.vte + 1e-12];
-  }
-  limit(c: Ctx): boolean { const [v, l] = pnjlimL(nv(c, this.a) - nv(c, this.k), this.vd, this.vte, this.vcrit); this.vd = v; return l; }
-  stamp(c: Ctx) {
-    const [i, g] = this.iv(this.vd);
-    // cx.gmin (1e-12) across the junction, as LoadCtx gives it
-    this.id = i + 1e-12 * this.vd; this.gd = g + 1e-12;
-    stG(c, this.a, this.k, this.gd);
-    stI(c, this.a, this.k, this.id - this.gd * this.vd);
-  }
-  converged(c: Ctx) {
-    const vd = nv(c, this.a) - nv(c, this.k), ihat = this.id + this.gd * (vd - this.vd);
-    return Math.abs(ihat - this.id) <= 1e-3 * Math.max(Math.abs(ihat), Math.abs(this.id)) + 1e-12;
-  }
-  current(c: Ctx) { return this.iv(nv(c, this.a) - nv(c, this.k))[0]; }
-}
-
-/** models_b.rs Base: supply pins draw shares of the supply current (main pins share 1, analog supplies 5 %, VBAT 1e-4),
- *  every other pin has clamps to VDD / GND and 1 GOhm to GND; pull resistors */
-class Base {
-  sup: [number, number, number][] = [];
-  leak: number[] = [];
-  pulls: [number, number, number][] = [];
-  clamps: [Clamp, Clamp, number, number, number][] = [];
-  gnd: number | null; vdd: number | null;
-  constructor(public nets: number[], names: string[], noclamp: number[] = []) {
-    const gnds = names.map((_, k) => k).filter(k => isGround(names[k]));
-    const sups = names.map((_, k) => k).filter(k => isSupply(names[k]) && !gnds.includes(k));
-    const mains = sups.filter(k => isMainSupply(names[k]));
-    this.vdd = mains[0] ?? sups[0] ?? null;
-    this.gnd = gnds[0] ?? null;
-    if (this.gnd !== null) {
-      const nm = Math.max(1, mains.length);
-      for (const s of sups) this.sup.push([s, this.gnd, mains.includes(s) || !mains.length ? 1 / nm : base(names[s]) === 'VBAT' ? 1e-4 : 0.05]);
-    }
-    for (let k = 0; k < names.length; k++) {
-      if (sups.includes(k) || gnds.includes(k)) continue;
-      this.leak.push(k);
-      if (noclamp.includes(k)) continue;
-      if (this.vdd !== null && this.gnd !== null) this.clamps.push([new Clamp(nets[k], nets[this.vdd], 1e-14, 1), new Clamp(nets[this.gnd], nets[k], 1e-14, 1), k, this.vdd, this.gnd]);
-    }
-  }
-  pull(a: number, b: number, r: number) { if (r > 0 && a !== b) this.pulls.push([a, b, r]); }
-  gnet() { return this.gnd === null ? 0 : this.nets[this.gnd]; }
-  /** the linear part: leaks and pulls */
-  stampLin(c: Ctx) {
-    const g = this.gnet();
-    for (const k of this.leak) stG(c, this.nets[k], g, 1e-9);
-    for (const [a, b, r] of this.pulls) stG(c, this.nets[a], this.nets[b], 1 / r);
-  }
-  limit(c: Ctx): boolean { let l = false; for (const [u, d] of this.clamps) { if (u.limit(c)) l = true; if (d.limit(c)) l = true; } return l; }
-  /** the nonlinear part at the iterate: the supply (exp-free tanh) and the clamps at their limited voltages */
-  stampNL(c: Ctx, isup: number) {
-    for (const [s, g, w] of this.sup) {
-      const a = this.nets[s], b = this.nets[g], i0 = isup * w, v = nv(c, a) - nv(c, b), th = Math.tanh(v / 0.3), gg = i0 * (1 - th * th) / 0.3;
-      stG(c, a, b, gg + 1e-12);
-      stI(c, a, b, i0 * th - gg * v);
-    }
-    for (const [u, d] of this.clamps) { u.stamp(c); d.stamp(c); }
-  }
-  converged(c: Ctx) { for (const [u, d] of this.clamps) if (!u.converged(c) || !d.converged(c)) return false; return true; }
-  supI(c: Ctx, s: number, g: number, i0: number) { const v = nv(c, this.nets[s]) - nv(c, this.nets[g]); return i0 * Math.tanh(v / 0.3) + 1e-12 * v; }
-  /** adds this block's pin currents to out */
-  pinCurrents(c: Ctx, isup: number, out: number[]) {
-    for (const [s, g, w] of this.sup) { const i = this.supI(c, s, g, isup * w); out[s] += i; out[g] -= i; }
-    for (const k of this.leak) { const i = (nv(c, this.nets[k]) - nv(c, this.gnet())) * 1e-9; out[k] += i; if (this.gnd !== null) out[this.gnd] -= i; }
-    for (const [a, b, r] of this.pulls) { const i = (nv(c, this.nets[a]) - nv(c, this.nets[b])) / r; out[a] += i; out[b] -= i; }
-    for (const [u, d, k, s, g] of this.clamps) { const iu = u.current(c), id = d.current(c); out[k] += iu - id; out[s] -= iu; out[g] += id; }
-  }
-  isup(c: Ctx, isup: number) { let s = 0; for (const [a, g, w] of this.sup) s += this.supI(c, a, g, isup * w); return s; }
-  vddV(c: Ctx) { return this.vdd !== null && this.gnd !== null ? nv(c, this.nets[this.vdd]) - nv(c, this.nets[this.gnd]) : 0; }
-  v(c: Ctx, k: number) { return nv(c, this.nets[k]) - (this.gnd === null ? 0 : nv(c, this.nets[this.gnd])); }
-}
-
-/** models_b.rs names_of for an mcu: a program in the MCU language declares VDD, GND and its pins; else the pinout, the
- *  6-pin default or numbers */
-function mcuNames(p: BscPart): string[] {
-  const sp = p.p ?? {}, n = p.pins.length;
-  if (p.variant && p.variant !== 'generic') {
-    // a preset chip: its pin table (tables.rs, the same order as the symbol of ext-pins.ts), numbers past its end
-    const def = EXT_PINS.mcu as unknown as { spec?: (v?: string, q?: Record<string, any>) => { pins: { name: string }[] } };
-    const t = def.spec ? def.spec(p.variant, sp).pins.map(q => q.name) : [];
-    return Array.from({ length: n }, (_, k) => t[k] ?? String(k + 1));
-  }
-  const code = typeof sp.code === 'string' ? sp.code : '';
-  if (code.trim() && detectLang(code, sp.lang) === 'mcu') {
-    const v = ['VDD', 'GND', ...mcuSpecs(code).map(s => s.name)];
-    if (v.length === n) return v;
-  }
-  if (typeof sp.pinout === 'string') { const v = sp.pinout.split(/\s+/).filter(Boolean).map((t: string) => { const i = t.lastIndexOf(':'); return i >= 0 ? t.slice(0, i) : t; }); if (v.length === n) return v; }
-  if (n === 6) return ['VDD', 'GND', 'PA0', 'PA1', 'PB0', 'PB1'];
-  return Array.from({ length: n }, (_, k) => String(k + 1));
 }
 
 // ------------------------------------------------------------------ runtime state
@@ -244,10 +121,15 @@ class McuRun extends Dev {
     const p = this.part, sp = p.p ?? {};
     const code = typeof sp.code === 'string' ? sp.code : '';
     this.open = false;
+    this.loadDiags = [];
+    this.alt = null;
     if (!code.trim() || detectLang(code, sp.lang) !== 'mcu') {
-      // the GPIO block (no program) and a Rhai program on a pinmap run on models_b Gpio / the ctrl engine: not here
-      this.loadDiags = [{ code: 'E_MODEL', message: `The JS live engine runs an mcu only with a program in the MCU language. ${this.id} ${code.trim() ? 'has a Rhai program' : 'has no program'}, so it is left open.`, fix: 'Use the WASM engine or Simulate for this part, or give it a program in the MCU language.', severity: 'warning' }];
-      this.open = true;
+      // mcu.rs Mcu::build: no program, or no pinmap, is the GPIO block of models_b.rs; a Rhai program on a pinmap runs on
+      // the ctrl block with the GPIO block on the other pins (mcu-gpio.ts)
+      const alt = new McuAlt(p, this.n, mcuNames(p));
+      this.loadDiags = alt.diags;
+      this.alt = alt;
+      this.diags = []; this.logs = [];
       return;
     }
     let prog: Program;
@@ -315,6 +197,9 @@ class McuRun extends Dev {
     this.logs = []; this.logDrop = false; this.pend = ''; this.diags = [];
   }
   ok() { return !this.open && !this.loadDiags.length; }
+  /** the part without a program in the MCU language (mcu-gpio.ts): every Device method goes there */
+  alt: McuAlt | null = null;
+  altRo: Record<string, number> | null = null;
   randBit(): boolean {
     let r = this.rng;
     r ^= BigInt.asUintN(64, r << 13n); r ^= r >> 7n; r ^= BigInt.asUintN(64, r << 17n);
@@ -856,15 +741,23 @@ class McuRun extends Dev {
   // -------------------------------------------------------------- the device
   stampA(c: Ctx) {
     if (!this.ok()) return;
+    if (this.alt) { this.alt.stampA(c); return; }
     this.b.stampLin(c);
     if (!this.run) return;
     const vdd = this.n[this.b.vdd!], gnd = this.n[this.b.gnd!];
     for (let i = 0; i < this.pins.length; i++) { const [g, w] = this.driveGw(i, c.t); if (g > 0) stDrive(c, this.n[this.pins[i].k], vdd, gnd, g, w); }
   }
-  limitLoad(c: Ctx, _pred: boolean) { return this.ok() ? this.b.limit(c) : false; }
-  stampNL(c: Ctx) { if (this.ok()) this.b.stampNL(c, this.idd); }
-  converged(c: Ctx) { return this.ok() ? this.b.converged(c) : true; }
+  stampZ(c: Ctx) { if (this.alt && this.ok()) this.alt.stampZ(c); }
+  limitLoad(c: Ctx, _pred: boolean) { return this.ok() ? (this.alt ? this.alt.limit(c) : this.b.limit(c)) : false; }
+  stampNL(c: Ctx) { if (this.ok()) { if (this.alt) this.alt.stampNL(c); else this.b.stampNL(c, this.idd); } }
+  converged(c: Ctx) { return this.ok() ? (this.alt ? this.alt.converged(c) : this.b.converged(c)) : true; }
+  maxStep() { return this.alt && this.ok() ? this.alt.maxStep() : Infinity; }
+  save() { return this.alt && this.ok() ? this.alt.save() : null; }
+  restore(s: any) { if (this.alt && this.ok()) this.alt.restore(s); }
+  snap() { return this.alt && this.ok() ? this.alt.snap() : null; }
+  unsnap(s: any) { if (this.alt && this.ok() && s) this.alt.unsnap(s); }
   event(c: Ctx) {
+    if (this.alt) return this.ok() && this.alt.event(c);
     if (c.dc || !this.ok()) return false;
     const up = this.b.vddV(c) > this.vbor;
     if (up !== this.run) return true;
@@ -872,6 +765,14 @@ class McuRun extends Dev {
   }
   accept(c: Ctx) {
     if (!this.ok()) return;
+    if (this.alt) {
+      this.t = c.t;
+      if (this.alt.accept(c, this.pinI)) this.changed = true;
+      const f = this.alt.fatal();
+      if (f && !this.fatal) this.fatal = f;
+      this.altRo = this.alt.ctrl ? null : this.alt.gpio.readouts(c);
+      return;
+    }
     this.acceptState(c);
     // mcu_run.rs pin_currents at the accepted point
     const out = this.pinI;
@@ -940,6 +841,7 @@ class McuRun extends Dev {
     if (changed || this.pins.some((p, k) => p.edge.target !== before[k])) this.changed = true;
   }
   nextBreakpoint(t: number) {
+    if (this.alt) return this.ok() ? this.alt.nextBreakpoint(t) : Infinity;
     if (!this.ok() || !this.run) return Infinity;
     let b = Infinity;
     const take = (v: number) => { if (v > t && v < b && !reached(t, v)) b = v; };
@@ -965,6 +867,7 @@ class McuRun extends Dev {
   }
   extra() {
     if (!this.ok()) return null;
+    if (this.alt) return this.alt.ctrl ? this.alt.ctrl.extra() : this.altRo;
     const e: Record<string, number> = { idd: this.lastIdd, vdd: this.lastVdd, run: this.run ? 1 : 0 };
     for (const p of this.pins) if (p.pwm) e[p.dutyKey] = this.run ? p.pwm.duty : 0;
     return e;
@@ -972,8 +875,8 @@ class McuRun extends Dev {
   /** the readouts idd and vdd at the last accepted point */
   lastIdd = 0; lastVdd = 0;
   dcAccept(c: Ctx) { this.accept(c); }
-  takeDiags() { const d = this.diags; this.diags = []; return d; }
-  takeLog() { const l = this.logs; this.logs = []; return l; }
+  takeDiags() { if (this.alt?.ctrl) return this.alt.ctrl.takeDiags(); const d = this.diags; this.diags = []; return d; }
+  takeLog() { if (this.alt?.ctrl) return this.alt.ctrl.takeLog(); const l = this.logs; this.logs = []; return l; }
 }
 /** f64::min / max: NaN is ignored */
 const rmin = (a: number, b: number) => (isNaN(a) ? b : isNaN(b) ? a : Math.min(a, b));
