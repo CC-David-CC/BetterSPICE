@@ -67,13 +67,13 @@ await page.evaluate(() => document.querySelector('canvas[aria-label="Waveform pl
 await sleep(500);
 await page.click('#ws-time', { clickCount: 3 }); await page.keyboard.type('100u'); await page.keyboard.press('Enter'); await sleep(700);
 const chips = () => page.evaluate(() => [...document.querySelectorAll('.wave-legend .tr-chip b')].map(e => e.textContent.replace(/\u2060/g, '')));
-const ctl = await page.$('.an-tools .dig-ctl');
-check(!!ctl, 'the Analysis toolbar has the Digits control');
+const ctl = await page.$('.wave-legend .dig-ctl');
+check(!!ctl, 'the Analysis legend strip has the Digits control');
 const auto = await chips(); console.log('chips Auto', JSON.stringify(auto));
 check(auto.length === 2 && auto.every(t => /^15\.\d\d\sV$/.test(t)), 'Auto: chips show 4 digits', JSON.stringify(auto));
 if (ctl) {
-  await page.click('.an-tools .dig-ctl button[aria-label="More digits"]'); await sleep(300);
-  await page.click('.an-tools .dig-ctl button[aria-label="More digits"]'); await sleep(500);
+  await page.click('.wave-legend .dig-ctl button[aria-label="More digits"]'); await sleep(300);
+  await page.click('.wave-legend .dig-ctl button[aria-label="More digits"]'); await sleep(500);
   const d = await ev(() => window.__bs.readDigits?.value);
   const six = await chips(); console.log('chips 6', JSON.stringify(six), 'digits', d);
   check(d === 6 && six.length === 2 && six.every(t => /^15\.\d{4}\sV$/.test(t)) && six[0] !== six[1], '+ + gives 6 digits in the chips (15.0xxx V)', JSON.stringify(six));
@@ -99,7 +99,7 @@ if (ctl) {
   for (const [i, pane] of (parsed(st?.y) ?? []).entries()) check(distinct(pane.labels), `scope: Y tick labels of pane ${i + 1} differ`, JSON.stringify(pane));
   await shot('7-scope');
   await ev(() => window.__bs.run('view.analysis')); await sleep(800);
-  await page.click('.an-tools .dig-ctl .dig-v'); await sleep(400);
+  await page.click('.wave-legend .dig-ctl .dig-v'); await sleep(400);
   check(await ev(() => window.__bs.readDigits?.value) === 0, 'a click on the number goes back to Auto');
 }
 await close();

@@ -12,11 +12,8 @@
   .scope-h .dig-ctl .dig-l { display: none; }
   .scope-h .dig-ctl .dig-v { min-width: 36px; }
 }
-/* the Analysis toolbar in a narrow window: the same short form */
-@media (max-width: 1280px) {
-  .an-tools .dig-ctl .dig-l { display: none; }
-  .an-tools .dig-ctl .dig-v { min-width: 36px; }
-}
+/* in the Analysis legend strip: at its right end, on the chips' line */
+.wave-legend .dig-ctl { margin-left: auto; height: 22px; }
 /* a dock too narrow for it beside the tabs: the scope's right-click menu has it (Scale, Readout digits) */
 @container (max-width: 760px) { .scope-h .dig-ctl { display: none; } }
 .ctx-digits { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -698,7 +698,6 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
-        <DigitsControl />
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={(!view && r?.kind !== 'op') || !!live} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view || !!live} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
@@ -788,6 +787,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
               body: <>{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</> }] : []),
             ...(all && !listMode && (allCount ?? 0) > ALL_CAP ? [{ key: 'cap', text: `Showing ${ALL_CAP} of ${allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it` }] : []),
           ]} />
+          {/* the readout digits, beside the trace values they set (the toolbar row has no room left at 1600 px) */}
+          <DigitsControl />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
         {listWaves && (() => {
           const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, probeSigs, pick);
