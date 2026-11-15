@@ -1,0 +1,345 @@
+{
+ "bsc": 1,
+ "name": "gen_selfheat_diode",
+ "category": "Verification",
+ "description": "Diode (is 1e-14, n 1, rs 0, eg 1.11, xti 3) at 100 mA with rth_ja 200 K/W, ambient 27 C: the operating point solves Tj = Ta + V I Rth with the SPICE temperature law IS(T) = IS (T / Tnom)^(XTI / N) exp((T / Tnom - 1) EG / (N Vt(T))); with cth 0.01 J/K the step response follows Cth dT/dt = P(T) - (T - Ta) / Rth (Rth Cth = 2 s). Fails W1-14: the thermal node stops moving once a step would change Tj by less than the 2 mK convergence band: at a 5 ms max step Tj freezes 0.35 K short after 5.9 s, at 0.2 ms the diode never heats",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.1
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1,
+    "rs": 0,
+    "eg": 1.11,
+    "xti": 3,
+    "rth_ja": 200
+   },
+   "variant": "signal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "VC",
+   "type": "vpulse",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 0.1,
+    "width": 100,
+    "period": 200,
+    "delay": 0.1,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "G2",
+   "type": "vccs",
+   "pins": [
+    [
+     40,
+     4
+    ],
+    [
+     40,
+     8
+    ],
+    [
+     38,
+     5
+    ],
+    [
+     38,
+     7
+    ]
+   ],
+   "p": {
+    "gm": 1
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     40,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "type": "diode",
+   "pins": [
+    [
+     50,
+     4
+    ],
+    [
+     54,
+     4
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1,
+    "rs": 0,
+    "eg": 1.11,
+    "xti": 3,
+    "rth_ja": 200,
+    "cth": 0.01
+   },
+   "variant": "signal"
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     56,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RB",
+   "type": "res",
+   "pins": [
+    [
+     64,
+     4
+    ],
+    [
+     68,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000000.0
+   }
+  },
+  {
+   "id": "GND7",
+   "type": "gnd",
+   "pins": [
+    [
+     70,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   40,
+   4,
+   40,
+   2
+  ],
+  [
+   40,
+   8,
+   40,
+   10
+  ],
+  [
+   38,
+   5,
+   36,
+   5
+  ],
+  [
+   38,
+   7,
+   36,
+   7
+  ],
+  [
+   50,
+   4,
+   48,
+   4
+  ],
+  [
+   54,
+   4,
+   56,
+   4
+  ],
+  [
+   64,
+   4,
+   62,
+   4
+  ],
+  [
+   68,
+   4,
+   70,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "CT",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    40,
+    10
+   ]
+  },
+  {
+   "name": "CT",
+   "at": [
+    36,
+    5
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    48,
+    4
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    62,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

@@ -1,0 +1,262 @@
+{
+ "bsc": 1,
+ "name": "gen_triac_gate",
+ "category": "Verification",
+ "description": "Triac (igt 10 mA, ih 15 mA, quadrants 123) switching 24 V 50 Hz through 100 ohm: gated by -20 mA from 2 to 22 ms (quadrants II and III, so both half cycles conduct, about vtm across at the peaks), off at the peaks after the gate stops",
+ "parts": [
+  {
+   "id": "VA",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 24,
+    "freq": 50
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": -5,
+    "width": 0.02,
+    "period": 1,
+    "delay": 0.002,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 200
+   }
+  },
+  {
+   "id": "X1",
+   "type": "triac",
+   "pins": [
+    [
+     56,
+     4
+    ],
+    [
+     52,
+     4
+    ],
+    [
+     55,
+     6
+    ]
+   ],
+   "p": {
+    "igt": 0.01,
+    "ih": 0.015
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     58,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ],
+  [
+   56,
+   4,
+   58,
+   4
+  ],
+  [
+   52,
+   4,
+   50,
+   4
+  ],
+  [
+   55,
+   6,
+   55,
+   8
+  ]
+ ],
+ "labels": [
+  {
+   "name": "AC",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "AC",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "T",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "GS",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "GS",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    44,
+    4
+   ]
+  },
+  {
+   "name": "T",
+   "at": [
+    50,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    55,
+    8
+   ]
+  }
+ ],
+ "probes": []
+}

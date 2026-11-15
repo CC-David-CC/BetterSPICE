@@ -1,0 +1,236 @@
+{
+ "bsc": 1,
+ "name": "gen_selfheat_vdmos",
+ "category": "Verification",
+ "description": "Power NMOS (VDMOS preset) with rth_jc 1 + rth_ca 20 K/W and cth 0.01 J/K, 10 V through 2 ohm, gate 4 V: the export writes the VDMOS thermal network, so ngspice is the reference",
+ "parts": [
+  {
+   "id": "VDD",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 10
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RD",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 2
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 4,
+    "width": 1,
+    "period": 2,
+    "delay": 0.001,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     41,
+     4
+    ],
+    [
+     38,
+     6
+    ],
+    [
+     41,
+     8
+    ]
+   ],
+   "p": {
+    "vto": 1.5,
+    "kp": 20,
+    "vdmos": 1,
+    "lambda": 0.01,
+    "rd": 0.007,
+    "rs": 0.003,
+    "rg": 1.5,
+    "cgs": 1.55e-09,
+    "cgdmin": 4e-11,
+    "cgdmax": 2.9e-09,
+    "a": 0.4,
+    "is": 1e-12,
+    "cjo": 1.4e-09,
+    "vj": 0.8,
+    "m": 0.5,
+    "tt": 8e-09,
+    "rth_jc": 1,
+    "rth_ca": 20,
+    "cth": 0.01
+   },
+   "variant": "power"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     41,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   41,
+   4,
+   41,
+   2
+  ],
+  [
+   38,
+   6,
+   36,
+   6
+  ],
+  [
+   41,
+   8,
+   41,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VDD",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "VDD",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    41,
+    2
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    36,
+    6
+   ]
+  }
+ ],
+ "probes": []
+}

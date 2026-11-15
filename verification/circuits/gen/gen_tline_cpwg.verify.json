@@ -1,0 +1,32 @@
+{
+ "note": "cpwg line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and conductor-backed CPW (ngspice runs the same sections)",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline",
+   "variant": [
+    "cpwg"
+   ],
+   "keys": [
+    "er",
+    "h",
+    "len",
+    "rho",
+    "s",
+    "tand",
+    "w"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 1.2000000000000002e-08,
+   "maxStep": 1.0000000000000001e-11
+  }
+ ]
+}

@@ -563,7 +563,7 @@ def _expand(items):
 
 def _env(spec):
     env = {"math": math, "pi": math.pi, "exp": math.exp, "log": math.log, "log10": math.log10, "sqrt": math.sqrt,
-           "tanh": math.tanh, "atan": math.atan, "sin": math.sin, "cos": math.cos, "floor": math.floor, "ceil": math.ceil,
+           "tanh": math.tanh, "atan": math.atan, "cosh": math.cosh, "sinh": math.sinh, "acosh": math.acosh, "tan": math.tan, "sin": math.sin, "cos": math.cos, "floor": math.floor, "ceil": math.ceil,
            "k_B": K_B, "q_e": Q_E, "T0K": T0K, "min": min, "max": max, "abs": abs, "round": round}
     for name, val in spec.get("vars", {}).items():
         env[name] = eval(val, env) if isinstance(val, str) else val

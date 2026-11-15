@@ -1,0 +1,50 @@
+{
+ "note": "Hall current sensor (ACS712-5B, 185 mV/A, r_ip 1.2 mohm) on 5 V carrying 2 A: out = vcc / 2 + sens i = 2.87 V, primary drop 2.4 mV. Analog multiplier (scale 10 V) with X 2 V, Y 3 V, Z 0.5 V on +-12 V: W = X Y / 10 + Z = 1.1 V",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "isense_hall",
+   "keys": [
+    "sens",
+    "r_ip",
+    "vq"
+   ]
+  },
+  {
+   "type": "mult",
+   "keys": [
+    "scale"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 2.87,
+   "formula": "zero-current output vcc / 2 plus sens i",
+   "rel": 0.005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(IPP)",
+   "value": 0.0024,
+   "formula": "primary resistance",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W)",
+   "value": 1.1,
+   "formula": "AD633 W",
+   "rel": 0.002
+  }
+ ]
+}

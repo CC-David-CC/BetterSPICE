@@ -1,0 +1,48 @@
+{
+ "note": "A4988 on 12 V with VREF 0.8 V and rsense 0.1 ohm: ilim = VREF / (8 rsense) = 1 A; at the home microstep the phase currents are ilim cos 45 = 0.707 A, regulated by the off-time chopper into 2.8 ohm / 3 mH windings",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "stepdrv",
+   "variant": [
+    "a4988"
+   ],
+   "keys": [
+    "rsense",
+    "ilim",
+    "toff"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.01,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(LA)",
+   "measure": "rms",
+   "from": 0.006,
+   "to": 0.01,
+   "min": 0.6,
+   "max": 0.75,
+   "formula": "|I| at 0.707 ilim (chopper ripple below)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(LB)",
+   "measure": "rms",
+   "from": 0.006,
+   "to": 0.01,
+   "min": 0.6,
+   "max": 0.75,
+   "formula": "|I| at 0.707 ilim"
+  }
+ ]
+}

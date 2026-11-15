@@ -1,0 +1,46 @@
+{
+ "note": "Solar cell (isc 0.1 A at 1000 W/m2, voc 0.6 V, rs 0.1, rsh 1 k, n 1.3): open circuit at 1000 W/m2 near voc, short circuit through 10 mohm at 1000 and 500 W/m2 near isc g / 1000 (single-diode model, I0 from voc)",
+ "priority": "P1",
+ "group": "optical",
+ "covers": [
+  {
+   "type": "solar",
+   "keys": [
+    "isc",
+    "voc",
+    "g",
+    "rs",
+    "rsh"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P1)",
+   "min": 0.585,
+   "max": 0.601,
+   "formula": "open circuit at voc (rsh 1 k takes 0.6 mA of 100 mA)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P2)",
+   "value": 0.000999890012098669,
+   "formula": "short-circuit current",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P3)",
+   "value": 0.0004999450060493345,
+   "formula": "half the light",
+   "rel": 0.01
+  }
+ ]
+}

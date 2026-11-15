@@ -1,0 +1,49 @@
+{
+ "note": "Photodiodes pin, ir, uv (s_lux 5e-8 A/lx, i_dark 2 nA) reverse biased at 5 V, light 100 lx, anodes into 100 k: V(A) = 100 k (s_lux lux + dark) = 0.5 V",
+ "priority": "P1",
+ "group": "optical",
+ "covers": [
+  {
+   "type": "photodiode",
+   "variant": [
+    "pin",
+    "ir",
+    "uv"
+   ],
+   "keys": [
+    "s_lux",
+    "lux",
+    "i_dark"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A0)",
+   "value": 0.5002,
+   "formula": "photocurrent (dark current 0.04 %)",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 0.5002,
+   "formula": "photocurrent (dark current 0.04 %)",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "value": 0.5002,
+   "formula": "photocurrent (dark current 0.04 %)",
+   "rel": 0.01
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "note": "coax line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and coax: Z0 = eta0 / (2 pi sqrt(er)) ln(dout / d)",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline",
+   "variant": [
+    "coax"
+   ],
+   "keys": [
+    "d",
+    "dout",
+    "er",
+    "len",
+    "rho",
+    "tand"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3.0000000000000004e-08,
+   "maxStep": 2.5e-11
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "value": 0.9738724941589721,
+   "formula": "coax: Z0 = eta0 / (2 pi sqrt(er)) ln(dout / d) ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+   "at": 4.1999999999999996e-09,
+   "rel": 0.01
+  }
+ ]
+}

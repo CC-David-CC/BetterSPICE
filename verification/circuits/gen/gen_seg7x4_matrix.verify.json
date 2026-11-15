@@ -1,0 +1,41 @@
+{
+ "note": "4-digit display (cc): segment a with digit 2's common at ground, 10 mA: segment a of digit 2 lit, vf 2.0 V; 8x8 matrix (row anode): LED (1, 3) at 10 mA (if_test not documented, 10 mA as for seg7): V(r1) - V(c3) = vf",
+ "priority": "P1",
+ "group": "leds",
+ "covers": [
+  {
+   "type": "seg7x4",
+   "variant": [
+    "cc"
+   ]
+  },
+  {
+   "type": "ledmatrix",
+   "variant": [
+    "row_anode"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(SA)",
+   "value": 2.0,
+   "formula": "digit 2 segment a at if_test",
+   "rel": 0.005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R1)",
+   "value": 2.0,
+   "formula": "matrix LED (1, 3) at 10 mA",
+   "rel": 0.001
+  }
+ ]
+}

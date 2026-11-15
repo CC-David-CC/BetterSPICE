@@ -1,0 +1,173 @@
+{
+ "bsc": 1,
+ "name": "gen_selfheat_ldo",
+ "category": "Verification",
+ "description": "LDO fixed3 3.3 V, tc 1000 ppm/C, rth_ja 50 K/W, ambient 25 C, 5 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout 0.02), P = Vin (I + iq) - Vout I",
+ "parts": [
+  {
+   "id": "VIN",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "ldo",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     7
+    ],
+    [
+     22,
+     4
+    ]
+   ],
+   "p": {
+    "vset": 3.3,
+    "vdo": 0.3,
+    "ilim": 0.6,
+    "tc": 1000,
+    "rth_ja": 50
+   },
+   "variant": "fixed3"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

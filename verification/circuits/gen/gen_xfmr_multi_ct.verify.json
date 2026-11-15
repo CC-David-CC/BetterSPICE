@@ -1,0 +1,42 @@
+{
+ "note": "xfmr_multi ct (centre-tapped secondary, ratio 2 over the whole secondary: each half lp (ratio / 2)^2), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+ "priority": "P1",
+ "group": "xfmr_multi",
+ "covers": [
+  {
+   "type": "xfmr_multi",
+   "variant": [
+    "ct"
+   ],
+   "keys": [
+    "k",
+    "lp",
+    "ratio"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-07,
+   "signals": [
+    "V(SA)",
+    "V(SC)"
+   ]
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 1000000,
+   "ppd": 10,
+   "signals": [
+    "V(SA)",
+    "V(SC)"
+   ]
+  }
+ ],
+ "reference": "netlist",
+ "referenceNetlist": "gen_xfmr_multi_ct.ref.cir"
+}

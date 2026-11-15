@@ -1,0 +1,66 @@
+{
+ "note": "DRV8833-class dual H-bridge on 10 V (ron 0.36 ohm is the high + low side sum: 0.18 ohm per switch), 100 ohm across each output pair: bridge A in1 1 in2 0 (forward: AOUT1 high, AOUT2 low), bridge B 1 1 (brake: both low); a second driver with A 0 1 (reverse), B 0 0 (coast: outputs released)",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "hbridge2",
+   "variant": [
+    "in_in"
+   ],
+   "keys": [
+    "ron"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 9.982064567556796,
+   "formula": "forward: high side on AOUT1 (each switch ron / 2)",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "value": 0.017935432443204464,
+   "formula": "low side on AOUT2",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B1)",
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "brake: low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B2)",
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "brake: low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C2)",
+   "value": 9.982064567556796,
+   "formula": "reverse",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D1)",
+   "min": -0.05,
+   "max": 0.05,
+   "formula": "coast: released, pulled down"
+  }
+ ]
+}

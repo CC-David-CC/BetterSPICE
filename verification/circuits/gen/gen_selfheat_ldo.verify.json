@@ -1,0 +1,32 @@
+{
+ "note": "LDO fixed3 3.3 V, tc 1000 ppm/C, rth_ja 50 K/W, ambient 25 C, 5 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout 0.02), P = Vin (I + iq) - Vout I",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "ldo",
+   "variant": [
+    "fixed3"
+   ],
+   "keys": [
+    "rth_ja",
+    "tc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 3.3835192093907382,
+   "formula": "fixed point",
+   "rel": 0.001
+  }
+ ]
+}

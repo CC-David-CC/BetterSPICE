@@ -1,0 +1,51 @@
+{
+ "note": "Net ties (2 and 3 pins: one net, no element) carry a divider, and a 350 ohm strain gauge (gf 2) at 1000 microstrain in a quarter bridge from 5 V: R = r0 (1 + gf strain 1e-6) = 350.7 ohm",
+ "priority": "P1",
+ "group": "board",
+ "covers": [
+  {
+   "type": "net_tie",
+   "variant": [
+    "2",
+    "3"
+   ]
+  },
+  {
+   "type": "strain",
+   "keys": [
+    "r0",
+    "gf",
+    "strain"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(TB)",
+   "value": 3.75,
+   "formula": "tie: TA and TB are one net (named TB)",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(UC)",
+   "value": 2.5,
+   "formula": "three-pin tie, 1 k over 2 k || 2 k",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(G)",
+   "value": 2.5024975024975022,
+   "formula": "strain gauge",
+   "abs": 1e-06
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "note": "OTA (LM13700-style) with Iabc 100 uA and 10 mV differential input into 10 k: Iout = Iabc tanh(vd / 2 VT) (VT at 27 C), V = 0.191 V; with Iabc = 0 the output leaks under 100 nA (datasheet). Fails W1-12: rout 10 M returns to v-, 1.2 uA on +-12 V. Audio amps on 5 V, 50 mV 1 kHz in: se (gain 20) and lm386 (gain pins open: 20) swing 2 V p-p around VDD / 2",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "ota"
+  },
+  {
+   "type": "audioamp",
+   "variant": [
+    "se",
+    "lm386"
+   ],
+   "keys": [
+    "gain"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 0.19093944520761696,
+   "formula": "OTA tanh law",
+   "bug": "W1-12",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OUT4)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "Iabc = 0: output leakage below 100 nA (LM13700 datasheet 0.2 nA typ, 100 nA max) into 10 k",
+   "bug": "W1-12"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(SE)",
+   "measure": "pp",
+   "from": 0.002,
+   "to": 0.005,
+   "value": 2.0,
+   "formula": "se gain 20",
+   "rel": 0.02
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(SE)",
+   "measure": "mean",
+   "from": 0.002,
+   "to": 0.004,
+   "value": 2.5,
+   "formula": "biased at VDD / 2",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(L3)",
+   "measure": "pp",
+   "from": 0.002,
+   "to": 0.005,
+   "value": 2.0,
+   "formula": "lm386 gain 2 x 15 k / (150 + 1.35 k) = 20 with the gain pins open",
+   "rel": 0.03
+  }
+ ]
+}

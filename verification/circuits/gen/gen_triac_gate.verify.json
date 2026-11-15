@@ -1,0 +1,49 @@
+{
+ "note": "Triac (igt 10 mA, ih 15 mA, quadrants 123) switching 24 V 50 Hz through 100 ohm: gated by -20 mA from 2 to 22 ms (quadrants II and III, so both half cycles conduct, about vtm across at the peaks), off at the peaks after the gate stops",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "triac",
+   "keys": [
+    "igt",
+    "ih",
+    "vtm"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.06,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(T)",
+   "min": -2.5,
+   "max": 2.5,
+   "formula": "on at the positive peak",
+   "at": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T)",
+   "min": -2.5,
+   "max": 2.5,
+   "formula": "on at the negative peak",
+   "at": 0.015
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T)",
+   "min": 23.0,
+   "max": 24.0,
+   "formula": "off at the positive peak after the gate stopped",
+   "at": 0.045
+  }
+ ]
+}

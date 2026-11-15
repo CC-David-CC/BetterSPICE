@@ -1,0 +1,77 @@
+{
+ "note": "Solder jumpers from 5 V into 1 k: open (state 0, 1e12), closed (r 1 mohm), link0, 3way at state 0 (c to a) and 1 (c to b)",
+ "priority": "P1",
+ "group": "board",
+ "covers": [
+  {
+   "type": "jumper",
+   "variant": [
+    "open",
+    "closed",
+    "3way",
+    "link0"
+   ],
+   "keys": [
+    "state",
+    "r"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "min": -1e-06,
+   "max": 1e-06,
+   "formula": "open"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 4.999995000005,
+   "formula": "closed",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 4.999995000005,
+   "formula": "link",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W0A)",
+   "value": 4.999995000005,
+   "formula": "3way state 0: c to a",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W0B)",
+   "min": -1e-06,
+   "max": 1e-06,
+   "formula": "3way state 0: b open"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W1B)",
+   "value": 4.999995000005,
+   "formula": "3way state 1: c to b",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W1A)",
+   "min": -1e-06,
+   "max": 1e-06,
+   "formula": "3way state 1: a open"
+  }
+ ]
+}

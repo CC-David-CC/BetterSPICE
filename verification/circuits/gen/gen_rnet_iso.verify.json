@@ -1,0 +1,121 @@
+{
+ "note": "Isolated resistor networks iso2, iso4, iso8 (10 k each): every resistor from 5 V into its own 10 k: 2.5 V",
+ "priority": "P1",
+ "group": "board",
+ "covers": [
+  {
+   "type": "rnet",
+   "variant": [
+    "iso2",
+    "iso4",
+    "iso8"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(B2_1)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B2_2)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B4_1)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B4_2)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B4_3)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B4_4)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_1)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_2)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_3)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_4)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_5)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_6)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_7)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B8_8)",
+   "value": 2.5,
+   "formula": "exact resistors",
+   "abs": 1e-06
+  }
+ ]
+}

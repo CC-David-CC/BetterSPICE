@@ -1,0 +1,70 @@
+{
+ "note": "Load switches on 5 V into 10 ohm: loadsw and hiside (ron 30 mohm) on from 1 ms with a 1 ms output slew: settled V = 5 x 10 / 10.03; ideal diode forward (IN 5 V) drops ron I, reverse (IN 3 V, OUT held at 5 V) blocks",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "loadsw",
+   "variant": [
+    "loadsw",
+    "hiside",
+    "ideal_diode"
+   ],
+   "keys": [
+    "ron",
+    "t_rise",
+    "von"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "min": -0.05,
+   "max": 0.05,
+   "formula": "off before ON",
+   "at": 0.0005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "value": 4.985044865403789,
+   "formula": "on and settled",
+   "at": 0.0045,
+   "rel": 0.002
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O2)",
+   "value": 4.985044865403789,
+   "formula": "hiside on",
+   "at": 0.0045,
+   "rel": 0.002
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O3)",
+   "value": 4.985044865403789,
+   "formula": "ideal diode forward",
+   "at": 0.004,
+   "rel": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(V3)",
+   "min": -0.0001,
+   "max": 0.0001,
+   "formula": "ideal diode reverse: blocked",
+   "at": 0.004
+  }
+ ]
+}

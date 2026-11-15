@@ -1,0 +1,43 @@
+{
+ "note": "Current-regulating diodes (ip 10 mA, vk 2.5 V) at 1, 2.5 and 10 V: i = ip tanh(1.3 v / vk) (1 + v / 1000) (DEVICES_EXT B2)",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "crd",
+   "keys": [
+    "ip",
+    "vk"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "I(V0)",
+   "value": -0.004781777121806665,
+   "formula": "at 1 V",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "I(V1)",
+   "value": -0.008638774672115896,
+   "formula": "at 2.5 V",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "I(V2)",
+   "value": -0.010099385282550609,
+   "formula": "at 10 V",
+   "rel": 0.001
+  }
+ ]
+}

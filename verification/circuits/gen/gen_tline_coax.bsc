@@ -1,0 +1,243 @@
+{
+ "bsc": 1,
+ "name": "gen_tline_coax",
+ "category": "Verification",
+ "description": "coax line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and coax: Z0 = eta0 / (2 pi sqrt(er)) ln(dout / d)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 2,
+    "width": 1e-06,
+    "period": 2e-06,
+    "delay": 1e-09,
+    "rise": 1e-10,
+    "fall": 1e-10
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "T1",
+   "type": "tline",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     6
+    ],
+    [
+     34,
+     4
+    ],
+    [
+     34,
+     6
+    ]
+   ],
+   "p": {
+    "d": 0.0009,
+    "dout": 0.00295,
+    "er": 2.25,
+    "tand": 0,
+    "len": 1,
+    "rho": 1e-14
+   },
+   "variant": "coax"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     26,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     44,
+     4
+    ],
+    [
+     48,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000000.0
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     50,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   28,
+   6,
+   26,
+   6
+  ],
+  [
+   34,
+   4,
+   36,
+   4
+  ],
+  [
+   34,
+   6,
+   36,
+   6
+  ],
+  [
+   44,
+   4,
+   42,
+   4
+  ],
+  [
+   48,
+   4,
+   50,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "S",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    42,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

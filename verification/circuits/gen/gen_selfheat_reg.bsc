@@ -1,0 +1,175 @@
+{
+ "bsc": 1,
+ "name": "gen_selfheat_reg",
+ "category": "Verification",
+ "description": "Power block kind ldo, vset 5 V, tc 1000 ppm/C, rth_ja 10 K/W, ambient 25 C, 12 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout), P = Vin (I + iq) - Vout I, Tj = 25 + P Rth",
+ "parts": [
+  {
+   "id": "VIN",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     22,
+     4
+    ],
+    [
+     18,
+     7
+    ]
+   ],
+   "p": {
+    "kind": "ldo",
+    "vset": 5,
+    "vdo": 0.3,
+    "rout": 0.05,
+    "iq": 0.001,
+    "tc": 1000,
+    "rth_ja": 10
+   },
+   "variant": "ldo"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

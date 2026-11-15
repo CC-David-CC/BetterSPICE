@@ -1,0 +1,37 @@
+{
+ "note": "WS2812B sent one 24-bit GRB frame (G 255, R 0, B 128; 0.8 us high for a one, 0.4 us for a zero, 1.25 us per bit) then a reset: the latched colour draws idd + (255 + 0 + 128) / 255 x i_led from VDD (1 mA + 18.02 mA)",
+ "priority": "P1",
+ "group": "leds",
+ "covers": [
+  {
+   "type": "ws2812",
+   "variant": [
+    "ws2812b"
+   ],
+   "keys": [
+    "i_led",
+    "t_th",
+    "t_reset",
+    "idd"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.00012100000000000001,
+   "maxStep": 1e-08
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(VDD)",
+   "value": -0.019023529411764706,
+   "formula": "latched colour current",
+   "at": 0.00011100000000000001,
+   "rel": 0.02
+  }
+ ]
+}

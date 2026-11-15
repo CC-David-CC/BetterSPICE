@@ -1,0 +1,40 @@
+{
+ "note": "xfmr_multi current (current transformer 1 : 100 (secondary L = lp n^2)), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+ "priority": "P1",
+ "group": "xfmr_multi",
+ "covers": [
+  {
+   "type": "xfmr_multi",
+   "variant": [
+    "current"
+   ],
+   "keys": [
+    "k",
+    "lp",
+    "n"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-07,
+   "signals": [
+    "V(S)"
+   ]
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 1000000,
+   "ppd": 10,
+   "signals": [
+    "V(S)"
+   ]
+  }
+ ],
+ "reference": "netlist",
+ "referenceNetlist": "gen_xfmr_multi_current.ref.cir"
+}

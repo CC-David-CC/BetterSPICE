@@ -1,0 +1,53 @@
+{
+ "note": "Gas discharge tubes (DC spark-over 90 V) fed through 100 ohm from a ramp of 100 V/s (no impulse rise) to 150 V: spark-over at 90 V, glow (63 V) while the current is below i_glow 0.5 A, then the arc (15 V) once the source reaches 150 V; the 3-pin tube's two gaps alike",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "gdt",
+   "variant": [
+    "2pin",
+    "3pin"
+   ],
+   "keys": [
+    "v_spark",
+    "v_arc",
+    "i_glow"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.8,
+   "maxStep": 0.0002
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(G1)",
+   "measure": "max",
+   "min": 88.0,
+   "max": 92.0,
+   "formula": "spark-over at 90 V"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G1)",
+   "min": 60.0,
+   "max": 66.0,
+   "formula": "glow at 1.1 s: the ramp is at 110 V, (110 - 63) / 100 = 0.47 A is below i_glow",
+   "at": 1.1
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G1)",
+   "min": 14.0,
+   "max": 25.0,
+   "formula": "arc at 1.7 s: 150 V source, above i_glow",
+   "at": 1.7
+  }
+ ]
+}

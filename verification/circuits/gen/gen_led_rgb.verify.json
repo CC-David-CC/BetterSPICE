@@ -1,0 +1,63 @@
+{
+ "note": "RGB LEDs, common cathode and common anode, every die at 20 mA (if_test): V across = vf_r 2.0, vf_g 3.1, vf_b 3.1 V (IS fitted so the diode passes if_test at vf)",
+ "priority": "P1",
+ "group": "leds",
+ "covers": [
+  {
+   "type": "led_rgb",
+   "variant": [
+    "cc",
+    "ca"
+   ],
+   "keys": [
+    "vf_r",
+    "vf_g",
+    "vf_b",
+    "if_test"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(R)",
+   "value": 2.0,
+   "formula": "vf_r",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(G)",
+   "value": 3.1,
+   "formula": "vf_g",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(B)",
+   "value": 3.1,
+   "formula": "vf_b",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R2)",
+   "value": 3.0,
+   "formula": "ca: 5 V - vf_r",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(G2)",
+   "value": 1.9,
+   "formula": "ca: 5 V - vf_g",
+   "rel": 0.001
+  }
+ ]
+}

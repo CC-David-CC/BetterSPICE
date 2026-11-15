@@ -1,0 +1,69 @@
+{
+ "note": "IR receivers (38 kHz, n_min 10 cycles, 30 k pull-up to 5 V): a steady carrier holds OUT low, no carrier high, and the stand-alone NEC code frame (carrier from 10 ms) pulls it low n_min / f0 = 263 us after it starts. Incandescent lamp 12 V / 5 W on 12 V: hot R = V^2 / P, I = P / V = 0.417 A at the operating point",
+ "priority": "P1",
+ "group": "optical",
+ "covers": [
+  {
+   "type": "irrx",
+   "keys": [
+    "f0",
+    "carrier",
+    "n_min"
+   ]
+  },
+  {
+   "type": "lamp",
+   "variant": [
+    "lamp"
+   ],
+   "keys": [
+    "v_rated",
+    "p_rated"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0105,
+   "maxStep": 2e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "min": -0.05,
+   "max": 0.5,
+   "formula": "carrier present: output low",
+   "at": 0.0005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O2)",
+   "min": 4.9,
+   "max": 5.0,
+   "formula": "no carrier: high",
+   "at": 0.0009
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O3)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 0.010263157894736842,
+   "formula": "the code frame carrier starts at 10 ms: low n_min / f0 later",
+   "abs": 3e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VL)",
+   "value": -0.4166666666666667,
+   "formula": "lamp at its rating",
+   "at": 0.0005,
+   "rel": 0.02
+  }
+ ]
+}

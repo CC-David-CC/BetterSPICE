@@ -1,0 +1,286 @@
+{
+ "bsc": 1,
+ "name": "gen_scr_latch",
+ "category": "Verification",
+ "description": "SCR (igt 200 uA, ih 5 mA) with its anode through 100 ohm from 12 V: off until a 1 mA gate pulse (1 to 2 ms), then latched on (about vtm across, 0.11 A) after the gate is released; the supply steps to 0.3 V at 5 ms (2 mA, below ih): off, and stays off when the supply comes back at 7 ms",
+ "parts": [
+  {
+   "id": "VA",
+   "type": "vpwl",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "points": [
+     [
+      0,
+      12
+     ],
+     [
+      0.005,
+      12
+     ],
+     [
+      0.00501,
+      0.3
+     ],
+     [
+      0.007,
+      0.3
+     ],
+     [
+      0.00701,
+      12
+     ],
+     [
+      0.01,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RA",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "VG",
+   "type": "vpulse",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 0.001,
+    "period": 1,
+    "delay": 0.001,
+    "rise": 1e-06,
+    "fall": 1e-06
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 4200
+   }
+  },
+  {
+   "id": "X1",
+   "type": "scr",
+   "pins": [
+    [
+     52,
+     4
+    ],
+    [
+     56,
+     4
+    ],
+    [
+     55,
+     6
+    ]
+   ],
+   "p": {
+    "igt": 0.0002,
+    "ih": 0.005
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     58,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ],
+  [
+   52,
+   4,
+   50,
+   4
+  ],
+  [
+   56,
+   4,
+   58,
+   4
+  ],
+  [
+   55,
+   6,
+   55,
+   8
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VA",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "VA",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "GS",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "GS",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    44,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    50,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    55,
+    8
+   ]
+  }
+ ],
+ "probes": []
+}

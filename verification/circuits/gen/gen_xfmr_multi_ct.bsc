@@ -1,0 +1,295 @@
+{
+ "bsc": 1,
+ "name": "gen_xfmr_multi_ct",
+ "category": "Verification",
+ "description": "xfmr_multi ct (centre-tapped secondary, ratio 2 over the whole secondary: each half lp (ratio / 2)^2), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 10000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_multi",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ],
+    [
+     32,
+     4
+    ],
+    [
+     32,
+     6
+    ],
+    [
+     32,
+     8
+    ]
+   ],
+   "p": {
+    "lp": 0.001,
+    "ratio": 2,
+    "k": 0.99
+   },
+   "variant": "ct"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     26,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "RL_SA",
+   "type": "res",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     46,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "RL_SC",
+   "type": "res",
+   "pins": [
+    [
+     56,
+     4
+    ],
+    [
+     60,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     62,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   28,
+   8,
+   26,
+   8
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   32,
+   6,
+   34,
+   6
+  ],
+  [
+   32,
+   8,
+   34,
+   8
+  ],
+  [
+   42,
+   4,
+   40,
+   4
+  ],
+  [
+   46,
+   4,
+   48,
+   4
+  ],
+  [
+   56,
+   4,
+   54,
+   4
+  ],
+  [
+   60,
+   4,
+   62,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "SA",
+   "at": [
+    34,
+    4
+   ]
+  },
+  {
+   "name": "SC",
+   "at": [
+    34,
+    6
+   ]
+  },
+  {
+   "name": "SA",
+   "at": [
+    40,
+    4
+   ]
+  },
+  {
+   "name": "SC",
+   "at": [
+    48,
+    4
+   ]
+  },
+  {
+   "name": "SC",
+   "at": [
+    54,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

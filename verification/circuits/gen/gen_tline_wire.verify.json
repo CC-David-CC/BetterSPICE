@@ -1,0 +1,40 @@
+{
+ "note": "wire line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and wire over a plane in air: Z0 = eta0 / (2 pi) acosh(2 h / d)",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline",
+   "variant": [
+    "wire"
+   ],
+   "keys": [
+    "d",
+    "h",
+    "ins",
+    "len",
+    "rho"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 2.0016e-08,
+   "maxStep": 1.668e-11
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "value": 1.5642115289389193,
+   "formula": "wire over a plane in air: Z0 = eta0 / (2 pi) acosh(2 h / d) ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+   "at": 3.2015999999999998e-09,
+   "rel": 0.01
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "note": "Power NMOS (VDMOS preset) with rth_jc 1 + rth_ca 20 K/W and cth 0.01 J/K, 10 V through 2 ohm, gate 4 V: the export writes the VDMOS thermal network, so ngspice is the reference",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "nmos",
+   "variant": [
+    "power"
+   ],
+   "keys": [
+    "rth_jc",
+    "rth_ca",
+    "cth"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.5,
+   "maxStep": 0.0005
+  }
+ ]
+}

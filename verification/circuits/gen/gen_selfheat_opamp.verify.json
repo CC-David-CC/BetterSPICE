@@ -1,0 +1,32 @@
+{
+ "note": "Op-amp follower on +-12 V at 5 V into 100 ohm, iq 1 mA, vos_tc 100 uV/C, rth_ja 100 K/W, ambient 25 C: P = 24 iq + (12 - Vout) Iout, Tj = 25 + P Rth, Vout = A (5 + vos_tc (Tj - 25)) / (1 + A)",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "rth_ja",
+    "vos_tc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 5.003690699870848,
+   "formula": "fixed point (the offset moves 3.7 mV)",
+   "rel": 5e-05
+  }
+ ]
+}

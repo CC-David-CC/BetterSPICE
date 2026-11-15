@@ -1,0 +1,42 @@
+{
+ "note": "Bridge rectifier (vf 1.0 V at 1 A, four diodes fitted to it) fed by a floating source swept -6 to +6 V, output minus at ground, 100 ohm load: |V(+) - V(-)| = |V| - 2 Vf(I) with Vf a few n Vt below 1 V at 50 mA; datasheet window 4.0 to 4.9 V",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "bridge",
+   "keys": [
+    "vf",
+    "if_test"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -6,
+   "stop": 6,
+   "step": 0.25
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "dc",
+   "signal": "V(P)",
+   "at": 6,
+   "min": 4.0,
+   "max": 4.9,
+   "formula": "two diode drops below 6 V"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(P)",
+   "at": -6,
+   "min": 4.0,
+   "max": 4.9,
+   "formula": "the same with the input reversed (full-wave)"
+  }
+ ]
+}

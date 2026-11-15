@@ -1,0 +1,183 @@
+{
+ "bsc": 1,
+ "name": "gen_bridge_rect",
+ "category": "Verification",
+ "description": "Bridge rectifier (vf 1.0 V at 1 A, four diodes fitted to it) fed by a floating source swept -6 to +6 V, output minus at ground, 100 ohm load: |V(+) - V(-)| = |V| - 2 Vf(I) with Vf a few n Vt below 1 V at 50 mA; datasheet window 4.0 to 4.9 V",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 6
+   }
+  },
+  {
+   "id": "B1",
+   "type": "bridge",
+   "pins": [
+    [
+     14,
+     6
+    ],
+    [
+     18,
+     6
+    ],
+    [
+     16,
+     4
+    ],
+    [
+     16,
+     8
+    ]
+   ],
+   "p": {
+    "vf": 1,
+    "irated": 2
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   6,
+   12,
+   6
+  ],
+  [
+   18,
+   6,
+   20,
+   6
+  ],
+  [
+   16,
+   4,
+   16,
+   2
+  ],
+  [
+   16,
+   8,
+   16,
+   10
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "AC",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "AC2",
+   "at": [
+    4,
+    10
+   ]
+  },
+  {
+   "name": "AC",
+   "at": [
+    12,
+    6
+   ]
+  },
+  {
+   "name": "AC2",
+   "at": [
+    20,
+    6
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    16,
+    2
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    26,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

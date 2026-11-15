@@ -1,0 +1,72 @@
+{
+ "note": "Phototransistor (2 pin, s_lux 1e-6 A/lx) at 100 lx through 10 k from 5 V: Ic = 100 uA, V(C) = 4.0 V; 3-pin with the base open alike. CdS LDR (r10 15 k, gamma 0.7, r_dark 1 M) at 100, 1 and 0.01 lx in 10 k dividers from 1 V: R = min(r_dark, r10 (lux / 10)^-gamma). Fails W1-13: the engine puts r_dark in parallel (69.9 k at 1 lx, 654 k at 0.01 lx instead of 75.2 k and 1 M)",
+ "priority": "P1",
+ "group": "optical",
+ "covers": [
+  {
+   "type": "phototr",
+   "variant": [
+    "2pin",
+    "3pin"
+   ],
+   "keys": [
+    "s_lux",
+    "lux"
+   ]
+  },
+  {
+   "type": "ldr",
+   "keys": [
+    "r10",
+    "gamma",
+    "r_dark",
+    "lux"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(C1)",
+   "value": 4.0,
+   "formula": "Ic = s_lux lux",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C2)",
+   "value": 4.0,
+   "formula": "3-pin, base open",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M0)",
+   "value": 0.7696515038164012,
+   "formula": "LDR at 100 lx",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M1)",
+   "value": 0.11740108966788451,
+   "formula": "LDR at 1 lx",
+   "bug": "W1-13",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M2)",
+   "value": 0.009900990099009901,
+   "formula": "LDR at 0.01 lx",
+   "bug": "W1-13",
+   "rel": 0.001
+  }
+ ]
+}

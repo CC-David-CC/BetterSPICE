@@ -1,0 +1,73 @@
+{
+ "note": "ESD arrays (vrwm 5 V: vbr 6.5 V, vc 12 V at ipp): every io pulled to 15 V through 100 ohm; arrays with vbus clamp one diode above it (5 V), the others at the TVS between vbr and vc",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "esd",
+   "variant": [
+    "1ch",
+    "2ch",
+    "4ch",
+    "2ch_vbus",
+    "4ch_vbus",
+    "usblc6"
+   ],
+   "keys": [
+    "vrwm",
+    "vbr",
+    "vc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(X1)",
+   "min": 6.5,
+   "max": 12.0,
+   "formula": "1ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X2)",
+   "min": 6.5,
+   "max": 12.0,
+   "formula": "2ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X3)",
+   "min": 6.5,
+   "max": 12.0,
+   "formula": "4ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X4)",
+   "min": 5.3,
+   "max": 6.5,
+   "formula": "2ch_vbus: steering diode to vbus (5 V + one diode drop)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X5)",
+   "min": 5.3,
+   "max": 6.5,
+   "formula": "4ch_vbus: steering diode to vbus (5 V + one diode drop)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X6)",
+   "min": 5.3,
+   "max": 6.5,
+   "formula": "usblc6: steering diode to vbus (5 V + one diode drop)"
+  }
+ ]
+}

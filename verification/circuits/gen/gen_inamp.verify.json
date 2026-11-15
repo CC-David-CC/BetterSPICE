@@ -1,0 +1,51 @@
+{
+ "note": "Instrumentation amps on +-12 V: rg with Rg 494 ohm (gain 1 + 2 x 24.7 k / Rg = 101), fixed gain 10, diff gain 1, each with 10 mV across the inputs at 1.005 V common mode, ref 0: out = gain (vd + vos 50 uV + Vcm 10^(-100/20)). Fails W1-11: fixed and diff subtract vos where rg (and the op-amp) add it",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "inamp",
+   "variant": [
+    "rg",
+    "fixed",
+    "diff"
+   ],
+   "keys": [
+    "rf",
+    "gain",
+    "vos"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "value": 1.01606505,
+   "formula": "gain 101 (vd + vos + Vcm 10^(-cmrr/20))",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 0.1006005,
+   "formula": "gain 10, the same offset convention as rg",
+   "bug": "W1-11",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 0.01006005,
+   "formula": "gain 1",
+   "bug": "W1-11",
+   "rel": 0.0005
+  }
+ ]
+}

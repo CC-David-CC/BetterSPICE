@@ -1,0 +1,31 @@
+{
+ "note": "twisted line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and twisted pair (ngspice runs the same sections)",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline",
+   "variant": [
+    "twisted"
+   ],
+   "keys": [
+    "d",
+    "er",
+    "ins",
+    "len",
+    "rho",
+    "tand"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 2.82e-08,
+   "maxStep": 2.35e-11
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "note": "Current-sense amps (gain 50, vos 100 uV) on 5 V: uni with 10 mV sense, bidir with -5 mV and REF 1.65 V, hs (INA240) with +4 mV and REF1 = REF2 = 2.5 V: out = gain (vsense - vos) + V(REF)",
+ "priority": "P1",
+ "group": "analog",
+ "covers": [
+  {
+   "type": "csa",
+   "variant": [
+    "uni",
+    "bidir",
+    "hs"
+   ],
+   "keys": [
+    "gain",
+    "vos"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "value": 0.49500000000000005,
+   "formula": "uni",
+   "rel": 0.005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 1.395,
+   "formula": "bidir",
+   "rel": 0.005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 2.695,
+   "formula": "hs",
+   "rel": 0.005
+  }
+ ]
+}

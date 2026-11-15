@@ -1,0 +1,236 @@
+{
+ "bsc": 1,
+ "name": "gen_xfmr_multi_current",
+ "category": "Verification",
+ "description": "xfmr_multi current (current transformer 1 : 100 (secondary L = lp n^2)), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 10000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_multi",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ],
+    [
+     29,
+     8
+    ],
+    [
+     31,
+     8
+    ]
+   ],
+   "p": {
+    "lp": 1e-05,
+    "ratio": 1,
+    "n": 100,
+    "k": 0.999
+   },
+   "variant": "current"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     31,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL_S",
+   "type": "res",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     46,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     48,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   29,
+   8,
+   29,
+   10
+  ],
+  [
+   31,
+   8,
+   31,
+   10
+  ],
+  [
+   42,
+   4,
+   40,
+   4
+  ],
+  [
+   46,
+   4,
+   48,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    29,
+    10
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    40,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

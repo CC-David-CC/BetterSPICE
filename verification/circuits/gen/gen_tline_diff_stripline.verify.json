@@ -1,0 +1,32 @@
+{
+ "note": "Coupled pair stripline from its geometry (losses off), driven differentially through 50 ohm each side, 100 ohm across the far end: even / odd modes against ngspice",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline_diff",
+   "variant": [
+    "stripline"
+   ],
+   "keys": [
+    "er",
+    "h",
+    "len",
+    "rho",
+    "s",
+    "tand",
+    "w"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 2e-08,
+   "maxStep": 1e-11
+  }
+ ]
+}

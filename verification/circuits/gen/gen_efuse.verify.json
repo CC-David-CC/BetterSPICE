@@ -1,0 +1,53 @@
+{
+ "note": "eFuse (TPS2595-class) on 5 V with R_ILIM 100 k: ilim = k_ilim / R = 1 A; into 1 ohm it limits at 1 A (V(OUT) about 1 V) and then shuts down after t_flt 1 ms; a second one into 10 ohm (0.5 A) stays on",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "loadsw",
+   "variant": [
+    "efuse"
+   ],
+   "keys": [
+    "k_ilim",
+    "t_flt"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.006,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "measure": "max",
+   "from": 0.001,
+   "to": 0.006,
+   "min": 0.85,
+   "max": 1.1,
+   "formula": "held at ilim x 1 ohm"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "shut down after the fault time",
+   "at": 0.0058
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O2)",
+   "value": 4.985044865403789,
+   "formula": "within the limit: on",
+   "at": 0.0058,
+   "rel": 0.005
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "note": "Dual diodes cc, ca, series and dual with is 1e-14, n 1, rs 0, each diode forced to 1 mA: V = n Vt ln(I / is + 1) = 0.65512 V at 27 C (Vt 0.025865 V)",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "diode2",
+   "variant": [
+    "cc",
+    "ca",
+    "series",
+    "dual"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(C1)",
+   "value": 0.6551181180172353,
+   "formula": "cc diode 1",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C2)",
+   "value": 0.6551181180172353,
+   "formula": "cc diode 2",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(K1)",
+   "value": -0.6551181180172353,
+   "formula": "ca diode 1 (current drawn out of its cathode)",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SA)",
+   "value": 1.3102362360344706,
+   "formula": "series: two drops",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SM)",
+   "value": 0.6551181180172353,
+   "formula": "series: middle",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DA)",
+   "value": 0.6551181180172353,
+   "formula": "dual: first diode",
+   "rel": 0.0005
+  }
+ ]
+}

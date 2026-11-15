@@ -1,0 +1,42 @@
+{
+ "note": "stripline line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and stripline, t near 0: Cohn's exact Z0 = 30 pi / sqrt(er) K(k) / K(k'), k = sech(pi w / 2 b), b = 2 h",
+ "priority": "P1",
+ "group": "tline",
+ "covers": [
+  {
+   "type": "tline",
+   "variant": [
+    "stripline"
+   ],
+   "keys": [
+    "er",
+    "h",
+    "len",
+    "rho",
+    "t",
+    "tand",
+    "w"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 1.272e-08,
+   "maxStep": 1.0600000000000001e-11
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "value": 0.973064372889716,
+   "formula": "stripline, t near 0: Cohn's exact Z0 = 30 pi / sqrt(er) K(k) / K(k'), k = sech(pi w / 2 b), b = 2 h ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+   "at": 2.4719999999999997e-09,
+   "rel": 0.01
+  }
+ ]
+}

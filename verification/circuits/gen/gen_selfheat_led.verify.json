@@ -1,0 +1,29 @@
+{
+ "note": "Red LED (is 1e-18, n 1.9, rs 0, eg 1.11, xti 3) at 50 mA with rth_ja 300 K/W, ambient 27 C: fixed point Tj = Ta + V I Rth with the SPICE diode temperature law",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "led",
+   "keys": [
+    "rth_ja",
+    "tamb"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A)",
+   "value": 1.9579312349262072,
+   "formula": "fixed point",
+   "rel": 0.0005
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "note": "Power block kind ldo, vset 5 V, tc 1000 ppm/C, rth_ja 10 K/W, ambient 25 C, 12 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout), P = Vin (I + iq) - Vout I, Tj = 25 + P Rth",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "reg",
+   "variant": [
+    "ldo"
+   ],
+   "keys": [
+    "rth_ja",
+    "tc",
+    "tamb"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 5.151241838724719,
+   "formula": "fixed point",
+   "rel": 0.0005
+  }
+ ]
+}

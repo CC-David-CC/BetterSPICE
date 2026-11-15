@@ -1,0 +1,50 @@
+{
+ "note": "SCR (igt 200 uA, ih 5 mA) with its anode through 100 ohm from 12 V: off until a 1 mA gate pulse (1 to 2 ms), then latched on (about vtm across, 0.11 A) after the gate is released; the supply steps to 0.3 V at 5 ms (2 mA, below ih): off, and stays off when the supply comes back at 7 ms",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "scr",
+   "keys": [
+    "igt",
+    "ih",
+    "vtm",
+    "vgt"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.01,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "min": 11.9,
+   "max": 12.0,
+   "formula": "off before the gate pulse",
+   "at": 0.0005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "min": 0.6,
+   "max": 2.0,
+   "formula": "on: about vtm",
+   "at": 0.004
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A)",
+   "min": 11.5,
+   "max": 12.0,
+   "formula": "off after the current fell below ih",
+   "at": 0.009
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "note": "Diac (vbo 32 V), sidac (120 V) and TSS (58 V), each fed through 1 k from a 0 to 150 V ramp over 15 ms: the voltage across rises to vbo, then folds back (diac to vbo - dv 26 V plus ron I, sidac and TSS to about 2 V plus ron I)",
+ "priority": "P1",
+ "group": "protection",
+ "covers": [
+  {
+   "type": "diac",
+   "variant": [
+    "diac",
+    "sidac",
+    "tss"
+   ],
+   "keys": [
+    "vbo",
+    "dv",
+    "ron"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.018,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(D0)",
+   "measure": "max",
+   "min": 31.04,
+   "max": 32.96,
+   "formula": "breakover at vbo 32 V"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1)",
+   "measure": "max",
+   "min": 116.39999999999999,
+   "max": 123.60000000000001,
+   "formula": "breakover at vbo 120 V"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D2)",
+   "measure": "max",
+   "min": 56.26,
+   "max": 59.74,
+   "formula": "breakover at vbo 58 V"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0)",
+   "min": 26.0,
+   "max": 33.0,
+   "formula": "diac folded back: vbo - dv + ron I",
+   "at": 0.0155
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1)",
+   "min": 1.0,
+   "max": 5.0,
+   "formula": "sidac on",
+   "at": 0.0155
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D2)",
+   "min": 1.0,
+   "max": 5.0,
+   "formula": "TSS on",
+   "at": 0.0155
+  }
+ ]
+}

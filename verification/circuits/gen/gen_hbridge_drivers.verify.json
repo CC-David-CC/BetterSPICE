@@ -1,0 +1,59 @@
+{
+ "note": "TB6612 (pwm_dir: IN1 1, IN2 0, PWM high, STBY high: forward) and the single H-bridges pwm_dir and in1_in2 (rds_on 0.1 ohm) on 12 V into 100 ohm",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "hbridge2",
+   "variant": [
+    "pwm_dir"
+   ]
+  },
+  {
+   "type": "hbridge",
+   "variant": [
+    "pwm_dir",
+    "in1_in2"
+   ],
+   "keys": [
+    "rds_on"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(AO1)",
+   "min": 11.8,
+   "max": 12.0,
+   "formula": "TB6612 forward: AO1 high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AO2)",
+   "min": -0.01,
+   "max": 0.2,
+   "formula": "AO2 low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q1)",
+   "value": 11.988023952095807,
+   "formula": "in1_in2 10: forward",
+   "rel": 0.005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q2)",
+   "min": -0.01,
+   "max": 0.05,
+   "formula": "low side"
+  }
+ ]
+}

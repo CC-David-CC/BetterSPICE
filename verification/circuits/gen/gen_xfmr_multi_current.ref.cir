@@ -1,0 +1,7 @@
+* hand-written reference: coupled inductors
+V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1
+RS IN P 1
+LP P 0 1e-5
+LS S 0 0.1
+KLPLS LP LS 0.999
+RL_S S 0 100

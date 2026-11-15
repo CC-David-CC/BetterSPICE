@@ -1,0 +1,43 @@
+{
+ "note": "xfmr_multi dual (dual secondaries ratio 2 and ratio2 0.5), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+ "priority": "P1",
+ "group": "xfmr_multi",
+ "covers": [
+  {
+   "type": "xfmr_multi",
+   "variant": [
+    "dual"
+   ],
+   "keys": [
+    "k",
+    "lp",
+    "ratio",
+    "ratio2"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-07,
+   "signals": [
+    "V(S1)",
+    "V(S2)"
+   ]
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 1000000,
+   "ppd": 10,
+   "signals": [
+    "V(S1)",
+    "V(S2)"
+   ]
+  }
+ ],
+ "reference": "netlist",
+ "referenceNetlist": "gen_xfmr_multi_dual.ref.cir"
+}

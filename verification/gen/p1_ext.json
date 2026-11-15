@@ -1,0 +1,8422 @@
+[
+ {
+  "id": "gen_tline_wire",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "wire"
+    ],
+    "keys": [
+     "d",
+     "h",
+     "ins",
+     "len",
+     "rho"
+    ]
+   }
+  ],
+  "note": "wire line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and wire over a plane in air: Z0 = eta0 / (2 pi) acosh(2 h / d)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "wire",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "d": 0.001,
+     "h": 0.005,
+     "ins": 0,
+     "len": 1,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2.0016e-08,
+    "maxStep": 1.668e-11
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "value": "2*(376.730313668/(2*pi)*log(10 + sqrt(99)))/((376.730313668/(2*pi)*log(10 + sqrt(99))) + 50)",
+    "tol": "1%",
+    "formula": "wire over a plane in air: Z0 = eta0 / (2 pi) acosh(2 h / d) ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+    "at": 3.2015999999999998e-09
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_pair",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "pair"
+    ],
+    "keys": [
+     "d",
+     "ins",
+     "len",
+     "rho",
+     "s"
+    ]
+   }
+  ],
+  "note": "pair line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and parallel pair in air: Z0 = eta0 / pi acosh(s / d)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "pair",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "d": 0.001,
+     "s": 0.003,
+     "ins": 0,
+     "len": 1,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2.0016e-08,
+    "maxStep": 1.668e-11
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "value": "2*(376.730313668/pi*log(3 + sqrt(8)))/((376.730313668/pi*log(3 + sqrt(8))) + 50)",
+    "tol": "1%",
+    "formula": "parallel pair in air: Z0 = eta0 / pi acosh(s / d) ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+    "at": 3.2015999999999998e-09
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_coax",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "coax"
+    ],
+    "keys": [
+     "d",
+     "dout",
+     "er",
+     "len",
+     "rho",
+     "tand"
+    ]
+   }
+  ],
+  "note": "coax line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and coax: Z0 = eta0 / (2 pi sqrt(er)) ln(dout / d)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "coax",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "d": 0.0009,
+     "dout": 0.00295,
+     "er": 2.25,
+     "tand": 0,
+     "len": 1,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 3.0000000000000004e-08,
+    "maxStep": 2.5e-11
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "value": "2*(376.730313668/(2*pi*1.5)*log(2.95/0.9))/((376.730313668/(2*pi*1.5)*log(2.95/0.9)) + 50)",
+    "tol": "1%",
+    "formula": "coax: Z0 = eta0 / (2 pi sqrt(er)) ln(dout / d) ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+    "at": 4.1999999999999996e-09
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_stripline",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "stripline"
+    ],
+    "keys": [
+     "er",
+     "h",
+     "len",
+     "rho",
+     "t",
+     "tand",
+     "w"
+    ]
+   }
+  ],
+  "note": "stripline line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and stripline, t near 0: Cohn's exact Z0 = 30 pi / sqrt(er) K(k) / K(k'), k = sech(pi w / 2 b), b = 2 h",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "stripline",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "w": 0.0002,
+     "h": 0.0002,
+     "t": 1e-09,
+     "er": 4.5,
+     "tand": 0,
+     "len": 0.3,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 1.272e-08,
+    "maxStep": 1.0600000000000001e-11
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "value": "2*(30*pi/sqrt(4.5)*K(1/cosh(pi*0.2/(2*0.4)))/K(sqrt(1-1/cosh(pi*0.2/(2*0.4))**2)))/((30*pi/sqrt(4.5)*K(1/cosh(pi*0.2/(2*0.4)))/K(sqrt(1-1/cosh(pi*0.2/(2*0.4))**2))) + 50)",
+    "tol": "1%",
+    "formula": "stripline, t near 0: Cohn's exact Z0 = 30 pi / sqrt(er) K(k) / K(k'), k = sech(pi w / 2 b), b = 2 h ; plateau 2 Z0 / (Z0 + 50) before the reflection returns",
+    "at": 2.4719999999999997e-09
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_cpwg",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "cpwg"
+    ],
+    "keys": [
+     "er",
+     "h",
+     "len",
+     "rho",
+     "s",
+     "tand",
+     "w"
+    ]
+   }
+  ],
+  "note": "cpwg line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and conductor-backed CPW (ngspice runs the same sections)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "cpwg",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "w": 0.0005,
+     "s": 0.0002,
+     "h": 0.0004,
+     "er": 4.5,
+     "tand": 0,
+     "len": 0.3,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 1.2000000000000002e-08,
+    "maxStep": 1.0000000000000001e-11
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_twisted",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline",
+    "variant": [
+     "twisted"
+    ],
+    "keys": [
+     "d",
+     "er",
+     "ins",
+     "len",
+     "rho",
+     "tand"
+    ]
+   }
+  ],
+  "note": "twisted line from its geometry, losses off (rho 1e-14, tand 0), a 2 V step through 50 ohm into the open line: against ngspice, and twisted pair (ngspice runs the same sections)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline",
+    "variant": "twisted",
+    "nets": [
+     "A",
+     "0",
+     "B",
+     "0"
+    ],
+    "p": {
+     "d": 0.0005,
+     "ins": 0.0002,
+     "er": 2.3,
+     "tand": 0,
+     "len": 1,
+     "rho": 1e-14
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2.82e-08,
+    "maxStep": 2.35e-11
+   }
+  ],
+  "vars": {
+   "agm": "lambda a, b: (lambda f: f(f, a, b, 40))(lambda f, a, b, n: (a+b)/2 if n == 0 else f(f, (a+b)/2, sqrt(a*b), n-1))",
+   "K": "lambda k: pi/(2*agm(1, sqrt(1-k*k)))"
+  }
+ },
+ {
+  "id": "gen_tline_diff_stripline",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline_diff",
+    "variant": [
+     "stripline"
+    ],
+    "keys": [
+     "er",
+     "h",
+     "len",
+     "rho",
+     "s",
+     "tand",
+     "w"
+    ]
+   }
+  ],
+  "note": "Coupled pair stripline from its geometry (losses off), driven differentially through 50 ohm each side, 100 ohm across the far end: even / odd modes against ngspice",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vpulse",
+    "nets": [
+     "SP",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vpulse",
+    "nets": [
+     "SN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": -1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "SP",
+     "A1"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "SN",
+     "A2"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline_diff",
+    "variant": "stripline",
+    "nets": [
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "0",
+     "0"
+    ],
+    "p": {
+     "w": 0.00015,
+     "s": 0.0002,
+     "h": 0.0002,
+     "er": 4.2,
+     "tand": 0,
+     "rho": 1e-14,
+     "len": 0.3
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "B1",
+     "B2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2e-08,
+    "maxStep": 1e-11
+   }
+  ]
+ },
+ {
+  "id": "gen_tline_diff_twisted",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline_diff",
+    "variant": [
+     "twisted"
+    ],
+    "keys": [
+     "d",
+     "er",
+     "ins",
+     "len",
+     "rho",
+     "tand"
+    ]
+   }
+  ],
+  "note": "Coupled pair twisted from its geometry (losses off), driven differentially through 50 ohm each side, 100 ohm across the far end: even / odd modes against ngspice",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vpulse",
+    "nets": [
+     "SP",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vpulse",
+    "nets": [
+     "SN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": -1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "SP",
+     "A1"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "SN",
+     "A2"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline_diff",
+    "variant": "twisted",
+    "nets": [
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "0",
+     "0"
+    ],
+    "p": {
+     "d": 0.0005,
+     "ins": 0.0002,
+     "er": 2.3,
+     "tand": 0,
+     "rho": 1e-14,
+     "len": 0.3
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "B1",
+     "B2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2e-08,
+    "maxStep": 1e-11
+   }
+  ]
+ },
+ {
+  "id": "gen_tline_diff_wires",
+  "group": "tline",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "tline_diff",
+    "variant": [
+     "wires"
+    ],
+    "keys": [
+     "d",
+     "h",
+     "ins",
+     "len",
+     "rho",
+     "s",
+     "tand"
+    ]
+   }
+  ],
+  "note": "Coupled pair wires from its geometry (losses off), driven differentially through 50 ohm each side, 100 ohm across the far end: even / odd modes against ngspice",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vpulse",
+    "nets": [
+     "SP",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vpulse",
+    "nets": [
+     "SN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": -1,
+     "delay": 1e-09,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "SP",
+     "A1"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "SN",
+     "A2"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "T1",
+    "type": "tline_diff",
+    "variant": "wires",
+    "nets": [
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "0",
+     "0"
+    ],
+    "p": {
+     "d": 0.0005,
+     "s": 0.002,
+     "h": 0.003,
+     "ins": 0,
+     "tand": 0,
+     "rho": 1e-14,
+     "len": 0.3
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "B1",
+     "B2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 2e-08,
+    "maxStep": 1e-11
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_multi_dual",
+  "group": "xfmr_multi",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_multi",
+    "variant": [
+     "dual"
+    ],
+    "keys": [
+     "k",
+     "lp",
+     "ratio",
+     "ratio2"
+    ]
+   }
+  ],
+  "note": "xfmr_multi dual (dual secondaries ratio 2 and ratio2 0.5), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_multi",
+    "variant": "dual",
+    "nets": [
+     "P",
+     "0",
+     "S1",
+     "0",
+     "S2",
+     "0"
+    ],
+    "p": {
+     "lp": 0.001,
+     "ratio": 2,
+     "ratio2": 0.5,
+     "k": 0.99
+    }
+   },
+   {
+    "id": "RL_S1",
+    "type": "res",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL_S2",
+    "type": "res",
+    "nets": [
+     "S2",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07,
+    "signals": [
+     "V(S1)",
+     "V(S2)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10,
+    "signals": [
+     "V(S1)",
+     "V(S2)"
+    ]
+   }
+  ],
+  "reference": "netlist",
+  "referenceNetlist": [
+   "* hand-written reference: coupled inductors",
+   "V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1",
+   "RS IN P 1",
+   "LP P 0 1e-3",
+   "LA S1 0 4e-3",
+   "LB S2 0 0.25e-3",
+   "KLPLA LP LA 0.99",
+   "KLPLB LP LB 0.99",
+   "KLALB LA LB 0.99",
+   "RL_S1 S1 0 100",
+   "RL_S2 S2 0 100"
+  ]
+ },
+ {
+  "id": "gen_xfmr_multi_flyback",
+  "group": "xfmr_multi",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_multi",
+    "variant": [
+     "flyback"
+    ],
+    "keys": [
+     "k",
+     "lp",
+     "ratio",
+     "ratio_aux"
+    ]
+   }
+  ],
+  "note": "xfmr_multi flyback (flyback: aux ratio_aux 0.25, secondary ratio 0.5, k 0.98), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_multi",
+    "variant": "flyback",
+    "nets": [
+     "P",
+     "0",
+     "A",
+     "0",
+     "S",
+     "0"
+    ],
+    "p": {
+     "lp": 0.001,
+     "ratio": 0.5,
+     "ratio_aux": 0.25,
+     "k": 0.98
+    }
+   },
+   {
+    "id": "RL_A",
+    "type": "res",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL_S",
+    "type": "res",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07,
+    "signals": [
+     "V(A)",
+     "V(S)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10,
+    "signals": [
+     "V(A)",
+     "V(S)"
+    ]
+   }
+  ],
+  "reference": "netlist",
+  "referenceNetlist": [
+   "* hand-written reference: coupled inductors",
+   "V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1",
+   "RS IN P 1",
+   "LP P 0 1e-3",
+   "LA A 0 0.0625e-3",
+   "LS S 0 0.25e-3",
+   "KLPLA LP LA 0.98",
+   "KLPLS LP LS 0.98",
+   "KLALS LA LS 0.98",
+   "RL_A A 0 100",
+   "RL_S S 0 100"
+  ]
+ },
+ {
+  "id": "gen_xfmr_multi_current",
+  "group": "xfmr_multi",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_multi",
+    "variant": [
+     "current"
+    ],
+    "keys": [
+     "k",
+     "lp",
+     "n"
+    ]
+   }
+  ],
+  "note": "xfmr_multi current (current transformer 1 : 100 (secondary L = lp n^2)), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_multi",
+    "variant": "current",
+    "nets": [
+     "P",
+     "0",
+     "S",
+     "0"
+    ],
+    "p": {
+     "lp": 1e-05,
+     "n": 100,
+     "k": 0.999
+    }
+   },
+   {
+    "id": "RL_S",
+    "type": "res",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07,
+    "signals": [
+     "V(S)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10,
+    "signals": [
+     "V(S)"
+    ]
+   }
+  ],
+  "reference": "netlist",
+  "referenceNetlist": [
+   "* hand-written reference: coupled inductors",
+   "V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1",
+   "RS IN P 1",
+   "LP P 0 1e-5",
+   "LS S 0 0.1",
+   "KLPLS LP LS 0.999",
+   "RL_S S 0 100"
+  ]
+ },
+ {
+  "id": "gen_xfmr_multi_ct",
+  "group": "xfmr_multi",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_multi",
+    "variant": [
+     "ct"
+    ],
+    "keys": [
+     "k",
+     "lp",
+     "ratio"
+    ]
+   }
+  ],
+  "note": "xfmr_multi ct (centre-tapped secondary, ratio 2 over the whole secondary: each half lp (ratio / 2)^2), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_multi",
+    "variant": "ct",
+    "nets": [
+     "P",
+     "0",
+     "SA",
+     "SC",
+     "0"
+    ],
+    "p": {
+     "lp": 0.001,
+     "ratio": 2,
+     "k": 0.99
+    }
+   },
+   {
+    "id": "RL_SA",
+    "type": "res",
+    "nets": [
+     "SA",
+     "SC"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL_SC",
+    "type": "res",
+    "nets": [
+     "SC",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07,
+    "signals": [
+     "V(SA)",
+     "V(SC)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10,
+    "signals": [
+     "V(SA)",
+     "V(SC)"
+    ]
+   }
+  ],
+  "reference": "netlist",
+  "referenceNetlist": [
+   "* hand-written reference: coupled inductors",
+   "V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1",
+   "RS IN P 1",
+   "LP P 0 1e-3",
+   "LA SA SC 1e-3",
+   "LB SC 0 1e-3",
+   "KLPLA LP LA 0.99",
+   "KLPLB LP LB 0.99",
+   "KLALB LA LB 0.99",
+   "RL_SA SA SC 100",
+   "RL_SC SC 0 100"
+  ]
+ },
+ {
+  "id": "gen_xfmr_multi_ct_pri",
+  "group": "xfmr_multi",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_multi",
+    "variant": [
+     "ct_pri"
+    ],
+    "keys": [
+     "k",
+     "lp",
+     "ratio"
+    ]
+   }
+  ],
+  "note": "xfmr_multi ct_pri (centre-tapped primary (lp over the whole primary: each half lp / 4), secondary ratio 1), 1 V 10 kHz through 1 ohm, 100 ohm loads, against a hand-written ngspice netlist of coupled inductors (no export: DEVICES_EXT B1 exact coupled inductors, dots at p1, s1, a1, s3)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_multi",
+    "variant": "ct_pri",
+    "nets": [
+     "P",
+     "PC",
+     "0",
+     "S",
+     "0"
+    ],
+    "p": {
+     "lp": 0.001,
+     "ratio": 1,
+     "k": 0.99
+    }
+   },
+   {
+    "id": "RL_S",
+    "type": "res",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07,
+    "signals": [
+     "V(PC)",
+     "V(S)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10,
+    "signals": [
+     "V(PC)",
+     "V(S)"
+    ]
+   }
+  ],
+  "reference": "netlist",
+  "referenceNetlist": [
+   "* hand-written reference: coupled inductors",
+   "V1 IN 0 DC 0 SIN(0 1 10k 0 0 0) AC 1",
+   "RS IN P 1",
+   "LA P PC 0.25e-3",
+   "LB PC 0 0.25e-3",
+   "LS S 0 1e-3",
+   "KLALB LA LB 0.99",
+   "KLALS LA LS 0.99",
+   "KLBLS LB LS 0.99",
+   "RL_S S 0 100"
+  ]
+ },
+ {
+  "id": "gen_selfheat_diode",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "diode",
+    "keys": [
+     "rth_ja",
+     "cth",
+     "tamb"
+    ]
+   }
+  ],
+  "note": "Diode (is 1e-14, n 1, rs 0, eg 1.11, xti 3) at 100 mA with rth_ja 200 K/W, ambient 27 C: the operating point solves Tj = Ta + V I Rth with the SPICE temperature law IS(T) = IS (T / Tnom)^(XTI / N) exp((T / Tnom - 1) EG / (N Vt(T))); with cth 0.01 J/K the step response follows Cth dT/dt = P(T) - (T - Ta) / Rth (Rth Cth = 2 s). Fails W1-14: the thermal node stops moving once a step would change Tj by less than the 2 mK convergence band: at a 5 ms max step Tj freezes 0.35 K short after 5.9 s, at 0.2 ms the diode never heats",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "i": 0.1
+    }
+   },
+   {
+    "id": "D1",
+    "type": "diode",
+    "variant": "signal",
+    "noDefaults": true,
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0,
+     "eg": 1.11,
+     "xti": 3,
+     "rth_ja": 200
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 0.1,
+     "delay": 0.1,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 100,
+     "period": 200
+    }
+   },
+   {
+    "id": "G2",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "A2",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "D2",
+    "type": "diode",
+    "variant": "signal",
+    "noDefaults": true,
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0,
+     "eg": 1.11,
+     "xti": 3,
+     "rth_ja": 200,
+     "cth": 0.01
+    }
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 8,
+    "maxStep": 0.005
+   },
+   {
+    "type": "tran",
+    "stop": 2.2,
+    "maxStep": 0.0002
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A)",
+    "value": "vd(tj(0.1))",
+    "tol": "0.05%",
+    "formula": "fixed point Tj = 300.15 + V(Tj) 0.1 A 200 K/W"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "value": "vd(ode(2.0))",
+    "tol": "0.0003",
+    "formula": "Cth dT/dt = V(T) I - (T - Ta) / Rth integrated from the step at 0.1 s to 2.1 s (one Rth Cth)",
+    "at": 2.1
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "value": "vd(ode(7.8))",
+    "tol": "0.0003",
+    "formula": "the same ODE to 7.9 s",
+    "at": 7.9,
+    "bug": "W1-14"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "value": "vd(ode(2.0))",
+    "tol": "0.0003",
+    "formula": "the same at a 0.2 ms max step",
+    "at": 2.1,
+    "nth": 1,
+    "bug": "W1-14"
+   }
+  ],
+  "vars": {
+   "vt": "lambda T: 1.380649e-23*T/1.602176634e-19",
+   "isT": "lambda T: 1e-14*(T/300.15)**3*exp((T/300.15-1)*1.11/vt(T))",
+   "vd": "lambda T: vt(T)*log(0.1/isT(T)+1)",
+   "tj": "lambda i: (lambda f: f(f, 300.15, 60))(lambda f, T, n: T if n == 0 else f(f, 300.15 + vd(T)*i*200, n-1))",
+   "ode": "lambda t: __import__('functools').reduce(lambda T, _: T + 1e-3*(vd(T)*0.1 - (T - 300.15)/200)/0.01, range(int(round(t/1e-3))), 300.15)"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_led",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "led",
+    "keys": [
+     "rth_ja",
+     "tamb"
+    ]
+   }
+  ],
+  "note": "Red LED (is 1e-18, n 1.9, rs 0, eg 1.11, xti 3) at 50 mA with rth_ja 300 K/W, ambient 27 C: fixed point Tj = Ta + V I Rth with the SPICE diode temperature law",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "i": 0.05
+    }
+   },
+   {
+    "id": "D1",
+    "type": "led",
+    "variant": "standard",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "is": 1e-18,
+     "n": 1.9,
+     "rs": 0,
+     "eg": 1.11,
+     "xti": 3,
+     "rth_ja": 300
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A)",
+    "value": "vd(tj(0.05))",
+    "tol": "0.05%",
+    "formula": "fixed point"
+   }
+  ],
+  "vars": {
+   "vt": "lambda T: 1.380649e-23*T/1.602176634e-19",
+   "isT": "lambda T: 1e-18*(T/300.15)**(3/1.9)*exp((T/300.15-1)*1.11/(1.9*vt(T)))",
+   "vd": "lambda T: 1.9*vt(T)*log(0.05/isT(T)+1)",
+   "tj": "lambda i: (lambda f: f(f, 300.15, 60))(lambda f, T, n: T if n == 0 else f(f, 300.15 + vd(T)*i*300, n-1))"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_reg",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "reg",
+    "variant": [
+     "ldo"
+    ],
+    "keys": [
+     "rth_ja",
+     "tc",
+     "tamb"
+    ]
+   }
+  ],
+  "note": "Power block kind ldo, vset 5 V, tc 1000 ppm/C, rth_ja 10 K/W, ambient 25 C, 12 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout), P = Vin (I + iq) - Vout I, Tj = 25 + P Rth",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "U1",
+    "type": "reg",
+    "variant": "ldo",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "kind": "ldo",
+     "vset": 5,
+     "tc": 1000,
+     "rth_ja": 10
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OUT)",
+    "value": "vo(fp())",
+    "tol": "0.05%",
+    "formula": "fixed point"
+   }
+  ],
+  "vars": {
+   "vo": "lambda T: 5*(1+1e-3*(T-25))*10/10.05",
+   "pw": "lambda T: 12*(vo(T)/10 + 1e-3) - vo(T)**2/10",
+   "fp": "lambda: (lambda f: f(f, 25.0, 80))(lambda f, T, n: T if n == 0 else f(f, 25 + pw(T)*10, n-1))"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_ldo",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ldo",
+    "variant": [
+     "fixed3"
+    ],
+    "keys": [
+     "rth_ja",
+     "tc"
+    ]
+   }
+  ],
+  "note": "LDO fixed3 3.3 V, tc 1000 ppm/C, rth_ja 50 K/W, ambient 25 C, 5 V in, 10 ohm load: Vout = vset (1 + tc (Tj - 25)) RL / (RL + rout 0.02), P = Vin (I + iq) - Vout I",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ldo",
+    "variant": "fixed3",
+    "nets": [
+     "IN",
+     "0",
+     "OUT"
+    ],
+    "p": {
+     "tc": 1000,
+     "rth_ja": 50
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OUT)",
+    "value": "vo(fp())",
+    "tol": "0.1%",
+    "formula": "fixed point"
+   }
+  ],
+  "vars": {
+   "vo": "lambda T: 3.3*(1+1e-3*(T-25))*10/10.02",
+   "pw": "lambda T: 5*(vo(T)/10 + 50e-6) - vo(T)**2/10",
+   "fp": "lambda: (lambda f: f(f, 25.0, 80))(lambda f, T, n: T if n == 0 else f(f, 25 + pw(T)*50, n-1))"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_vref",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vref",
+    "variant": [
+     "shunt"
+    ],
+    "keys": [
+     "rth_ja",
+     "tc"
+    ]
+   }
+  ],
+  "note": "Shunt reference 2.5 V, tc 1000 ppm/C, zka 0.2 ohm, rth_ja 200 K/W, ambient 25 C, fed 12 V through 1 k: Vk = v (1 + tc (Tj - 25)) + Ik zka, P = Vk Ik",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "K"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "U1",
+    "type": "vref",
+    "variant": "shunt",
+    "nets": [
+     "K",
+     "0",
+     "K"
+    ],
+    "p": {
+     "v": 2.5,
+     "zka": 0.2,
+     "tc": 1000,
+     "rth_ja": 200
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(K)",
+    "value": "vk(fp())",
+    "tol": "0.05%",
+    "formula": "fixed point"
+   }
+  ],
+  "vars": {
+   "vk": "lambda T: (2.5*(1+1e-3*(T-25)) + 0.2*12/1000)/(1 + 0.2/1000)",
+   "pw": "lambda T: vk(T)*(12-vk(T))/1000",
+   "fp": "lambda: (lambda f: f(f, 25.0, 80))(lambda f, T, n: T if n == 0 else f(f, 25 + pw(T)*200, n-1))"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_opamp",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "opamp",
+    "variant": [
+     "5pin"
+    ],
+    "keys": [
+     "rth_ja",
+     "vos_tc"
+    ]
+   }
+  ],
+  "note": "Op-amp follower on +-12 V at 5 V into 100 ohm, iq 1 mA, vos_tc 100 uV/C, rth_ja 100 K/W, ambient 25 C: P = 24 iq + (12 - Vout) Iout, Tj = 25 + P Rth, Vout = A (5 + vos_tc (Tj - 25)) / (1 + A)",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "opamp",
+    "variant": "5pin",
+    "nets": [
+     "IN",
+     "OUT",
+     "OUT",
+     "VP",
+     "VN"
+    ],
+    "p": {
+     "iq": 0.001,
+     "vos_tc": 100,
+     "rth_ja": 100
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OUT)",
+    "value": "vo(fp())",
+    "tol": "0.005%",
+    "formula": "fixed point (the offset moves 3.7 mV)"
+   }
+  ],
+  "vars": {
+   "vo": "lambda T: 1e5*(5 + 100e-6*(T-25))/(1 + 1e5)",
+   "pw": "lambda T: 24*1e-3 + (12 - vo(T))*vo(T)/100",
+   "fp": "lambda: (lambda f: f(f, 25.0, 80))(lambda f, T, n: T if n == 0 else f(f, 25 + pw(T)*100, n-1))"
+  },
+  "reference": "expect"
+ },
+ {
+  "id": "gen_selfheat_vdmos",
+  "group": "selfheat",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "nmos",
+    "variant": [
+     "power"
+    ],
+    "keys": [
+     "rth_jc",
+     "rth_ca",
+     "cth"
+    ]
+   }
+  ],
+  "note": "Power NMOS (VDMOS preset) with rth_jc 1 + rth_ca 20 K/W and cth 0.01 J/K, 10 V through 2 ohm, gate 4 V: the export writes the VDMOS thermal network, so ngspice is the reference",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "RD",
+    "type": "res",
+    "nets": [
+     "VDD",
+     "D"
+    ],
+    "p": {
+     "r": 2
+    }
+   },
+   {
+    "id": "VG",
+    "type": "vpulse",
+    "nets": [
+     "G",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 4,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "M1",
+    "type": "nmos",
+    "variant": "power",
+    "nets": [
+     "D",
+     "G",
+     "0"
+    ],
+    "p": {
+     "rth_jc": 1,
+     "rth_ca": 20,
+     "cth": 0.01
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.5,
+    "maxStep": 0.0005
+   }
+  ]
+ },
+ {
+  "id": "gen_rnet_iso",
+  "group": "board",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "rnet",
+    "variant": [
+     "iso2",
+     "iso4",
+     "iso8"
+    ]
+   }
+  ],
+  "note": "Isolated resistor networks iso2, iso4, iso8 (10 k each): every resistor from 5 V into its own 10 k: 2.5 V",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "N2",
+    "type": "rnet",
+    "variant": "iso2",
+    "nets": [
+     "VS",
+     "B2_1",
+     "VS",
+     "B2_2"
+    ]
+   },
+   {
+    "id": "N4",
+    "type": "rnet",
+    "variant": "iso4",
+    "nets": [
+     "VS",
+     "B4_1",
+     "VS",
+     "B4_2",
+     "VS",
+     "B4_3",
+     "VS",
+     "B4_4"
+    ]
+   },
+   {
+    "id": "N8",
+    "type": "rnet",
+    "variant": "iso8",
+    "nets": [
+     "VS",
+     "B8_1",
+     "VS",
+     "B8_2",
+     "VS",
+     "B8_3",
+     "VS",
+     "B8_4",
+     "VS",
+     "B8_5",
+     "VS",
+     "B8_6",
+     "VS",
+     "B8_7",
+     "VS",
+     "B8_8"
+    ]
+   },
+   {
+    "id": "R2_1",
+    "type": "res",
+    "nets": [
+     "B2_1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R2_2",
+    "type": "res",
+    "nets": [
+     "B2_2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R4_1",
+    "type": "res",
+    "nets": [
+     "B4_1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R4_2",
+    "type": "res",
+    "nets": [
+     "B4_2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R4_3",
+    "type": "res",
+    "nets": [
+     "B4_3",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R4_4",
+    "type": "res",
+    "nets": [
+     "B4_4",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_1",
+    "type": "res",
+    "nets": [
+     "B8_1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_2",
+    "type": "res",
+    "nets": [
+     "B8_2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_3",
+    "type": "res",
+    "nets": [
+     "B8_3",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_4",
+    "type": "res",
+    "nets": [
+     "B8_4",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_5",
+    "type": "res",
+    "nets": [
+     "B8_5",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_6",
+    "type": "res",
+    "nets": [
+     "B8_6",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_7",
+    "type": "res",
+    "nets": [
+     "B8_7",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R8_8",
+    "type": "res",
+    "nets": [
+     "B8_8",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(B2_1)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B2_2)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B4_1)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B4_2)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B4_3)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B4_4)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_1)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_2)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_3)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_4)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_5)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_6)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_7)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8_8)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "exact resistors"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_rnet_bus",
+  "group": "board",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "rnet",
+    "variant": [
+     "bus4",
+     "bus8"
+    ]
+   }
+  ],
+  "note": "Bussed resistor networks bus4, bus8 (10 k from com): com at 5 V, each pin into 10 k: 2.5 V; one bus4 pin loaded by 30 k: 3.75 V",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "N4",
+    "type": "rnet",
+    "variant": "bus4",
+    "nets": [
+     "VS",
+     "A1",
+     "A2",
+     "A3",
+     "A4"
+    ]
+   },
+   {
+    "id": "N8",
+    "type": "rnet",
+    "variant": "bus8",
+    "nets": [
+     "VS",
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6",
+     "B7",
+     "B8"
+    ]
+   },
+   {
+    "id": "RA1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 30000
+    }
+   },
+   {
+    "id": "RA2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RA3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RA4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB1",
+    "type": "res",
+    "nets": [
+     "B1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB2",
+    "type": "res",
+    "nets": [
+     "B2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB3",
+    "type": "res",
+    "nets": [
+     "B3",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB4",
+    "type": "res",
+    "nets": [
+     "B4",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB5",
+    "type": "res",
+    "nets": [
+     "B5",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB6",
+    "type": "res",
+    "nets": [
+     "B6",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB7",
+    "type": "res",
+    "nets": [
+     "B7",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB8",
+    "type": "res",
+    "nets": [
+     "B8",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "3.75",
+    "tol": "1e-6",
+    "formula": "10 k over 30 k"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A3)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A4)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B1)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B2)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B3)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B4)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B5)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B6)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B7)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B8)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": ""
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_jumper",
+  "group": "board",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "jumper",
+    "variant": [
+     "open",
+     "closed",
+     "3way",
+     "link0"
+    ],
+    "keys": [
+     "state",
+     "r"
+    ]
+   }
+  ],
+  "note": "Solder jumpers from 5 V into 1 k: open (state 0, 1e12), closed (r 1 mohm), link0, 3way at state 0 (c to a) and 1 (c to b)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "J1",
+    "type": "jumper",
+    "variant": "open",
+    "nets": [
+     "VS",
+     "O1"
+    ]
+   },
+   {
+    "id": "J2",
+    "type": "jumper",
+    "variant": "closed",
+    "nets": [
+     "VS",
+     "O2"
+    ]
+   },
+   {
+    "id": "J3",
+    "type": "jumper",
+    "variant": "link0",
+    "nets": [
+     "VS",
+     "O3"
+    ]
+   },
+   {
+    "id": "J4",
+    "type": "jumper",
+    "variant": "3way",
+    "nets": [
+     "W0A",
+     "W0B",
+     "VS"
+    ],
+    "p": {
+     "state": 0
+    }
+   },
+   {
+    "id": "J5",
+    "type": "jumper",
+    "variant": "3way",
+    "nets": [
+     "W1A",
+     "W1B",
+     "VS"
+    ],
+    "p": {
+     "state": 1
+    }
+   },
+   {
+    "id": "R_O1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_O2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_O3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_W0A",
+    "type": "res",
+    "nets": [
+     "W0A",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_W0B",
+    "type": "res",
+    "nets": [
+     "W0B",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_W1A",
+    "type": "res",
+    "nets": [
+     "W1A",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R_W1B",
+    "type": "res",
+    "nets": [
+     "W1B",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "min": "-1e-06",
+    "max": "1e-06",
+    "formula": "open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "value": "5*1000/1000.001",
+    "tol": "1e-6",
+    "formula": "closed"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O3)",
+    "value": "5*1000/1000.001",
+    "tol": "1e-6",
+    "formula": "link"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W0A)",
+    "value": "5*1000/1000.001",
+    "tol": "1e-6",
+    "formula": "3way state 0: c to a"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W0B)",
+    "min": "-1e-06",
+    "max": "1e-06",
+    "formula": "3way state 0: b open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W1B)",
+    "value": "5*1000/1000.001",
+    "tol": "1e-6",
+    "formula": "3way state 1: c to b"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W1A)",
+    "min": "-1e-06",
+    "max": "1e-06",
+    "formula": "3way state 1: a open"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_net_tie_strain",
+  "group": "board",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "net_tie",
+    "variant": [
+     "2",
+     "3"
+    ]
+   },
+   {
+    "type": "strain",
+    "keys": [
+     "r0",
+     "gf",
+     "strain"
+    ]
+   }
+  ],
+  "note": "Net ties (2 and 3 pins: one net, no element) carry a divider, and a 350 ohm strain gauge (gf 2) at 1000 microstrain in a quarter bridge from 5 V: R = r0 (1 + gf strain 1e-6) = 350.7 ohm",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "TA"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "NT1",
+    "type": "net_tie",
+    "variant": "2",
+    "nets": [
+     "TA",
+     "TB"
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "TB",
+     "0"
+    ],
+    "p": {
+     "r": 3000
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "VS",
+     "UA"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "NT2",
+    "type": "net_tie",
+    "variant": "3",
+    "nets": [
+     "UA",
+     "UB",
+     "UC"
+    ]
+   },
+   {
+    "id": "R4",
+    "type": "res",
+    "nets": [
+     "UB",
+     "0"
+    ],
+    "p": {
+     "r": 2000
+    }
+   },
+   {
+    "id": "R5",
+    "type": "res",
+    "nets": [
+     "UC",
+     "0"
+    ],
+    "p": {
+     "r": 2000
+    }
+   },
+   {
+    "id": "RB1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "G"
+    ],
+    "p": {
+     "r": 350
+    }
+   },
+   {
+    "id": "SG1",
+    "type": "strain",
+    "nets": [
+     "G",
+     "0"
+    ],
+    "p": {
+     "r0": 350,
+     "gf": 2,
+     "strain": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(TB)",
+    "value": "3.75",
+    "tol": "1e-6",
+    "formula": "tie: TA and TB are one net (named TB)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(UC)",
+    "value": "2.5",
+    "tol": "1e-6",
+    "formula": "three-pin tie, 1 k over 2 k || 2 k"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(G)",
+    "value": "5*350.7/(350+350.7)",
+    "tol": "1e-6",
+    "formula": "strain gauge"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_bridge_rect",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "bridge",
+    "keys": [
+     "vf",
+     "if_test"
+    ]
+   }
+  ],
+  "note": "Bridge rectifier (vf 1.0 V at 1 A, four diodes fitted to it) fed by a floating source swept -6 to +6 V, output minus at ground, 100 ohm load: |V(+) - V(-)| = |V| - 2 Vf(I) with Vf a few n Vt below 1 V at 50 mA; datasheet window 4.0 to 4.9 V",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "AC",
+     "AC2"
+    ],
+    "p": {
+     "v": 6
+    }
+   },
+   {
+    "id": "B1",
+    "type": "bridge",
+    "nets": [
+     "AC",
+     "AC2",
+     "P",
+     "0"
+    ]
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "dc",
+    "source": "V1",
+    "start": -6,
+    "stop": 6,
+    "step": 0.25
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "dc",
+    "signal": "V(P)",
+    "at": 6,
+    "min": "4.0",
+    "max": "4.9",
+    "formula": "two diode drops below 6 V"
+   },
+   {
+    "analysis": "dc",
+    "signal": "V(P)",
+    "at": -6,
+    "min": "4.0",
+    "max": "4.9",
+    "formula": "the same with the input reversed (full-wave)"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_diode2",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "diode2",
+    "variant": [
+     "cc",
+     "ca",
+     "series",
+     "dual"
+    ]
+   }
+  ],
+  "note": "Dual diodes cc, ca, series and dual with is 1e-14, n 1, rs 0, each diode forced to 1 mA: V = n Vt ln(I / is + 1) = 0.65512 V at 27 C (Vt 0.025865 V)",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "I2",
+    "type": "idc",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "D1",
+    "type": "diode2",
+    "variant": "cc",
+    "nets": [
+     "C1",
+     "C2",
+     "0"
+    ],
+    "p": {
+     "kind": "signal",
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0
+    }
+   },
+   {
+    "id": "I3",
+    "type": "idc",
+    "nets": [
+     "0",
+     "K1"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "D2",
+    "type": "diode2",
+    "variant": "ca",
+    "nets": [
+     "K1",
+     "KX",
+     "0"
+    ],
+    "p": {
+     "kind": "signal",
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0
+    }
+   },
+   {
+    "id": "RX",
+    "type": "res",
+    "nets": [
+     "KX",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "I4",
+    "type": "idc",
+    "nets": [
+     "SA",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "D3",
+    "type": "diode2",
+    "variant": "series",
+    "nets": [
+     "SA",
+     "SM",
+     "0"
+    ],
+    "p": {
+     "kind": "signal",
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0
+    }
+   },
+   {
+    "id": "I5",
+    "type": "idc",
+    "nets": [
+     "DA",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "D4",
+    "type": "diode2",
+    "variant": "dual",
+    "nets": [
+     "DA",
+     "0",
+     "DB",
+     "0"
+    ],
+    "p": {
+     "kind": "signal",
+     "is": 1e-14,
+     "n": 1,
+     "rs": 0
+    }
+   },
+   {
+    "id": "RDB",
+    "type": "res",
+    "nets": [
+     "DB",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(C1)",
+    "value": "0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "cc diode 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C2)",
+    "value": "0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "cc diode 2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(K1)",
+    "value": "-0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "ca diode 1 (current drawn out of its cathode)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(SA)",
+    "value": "2*0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "series: two drops"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(SM)",
+    "value": "0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "series: middle"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(DA)",
+    "value": "0.025864925786328753*log(1e-3/1e-14+1)",
+    "tol": "0.05%",
+    "formula": "dual: first diode"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_esd_arrays",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "esd",
+    "variant": [
+     "1ch",
+     "2ch",
+     "4ch",
+     "2ch_vbus",
+     "4ch_vbus",
+     "usblc6"
+    ],
+    "keys": [
+     "vrwm",
+     "vbr",
+     "vc"
+    ]
+   }
+  ],
+  "note": "ESD arrays (vrwm 5 V: vbr 6.5 V, vc 12 V at ipp): every io pulled to 15 V through 100 ohm; arrays with vbus clamp one diode above it (5 V), the others at the TVS between vbr and vc",
+  "parts": [
+   {
+    "id": "VB",
+    "type": "vdc",
+    "nets": [
+     "VBUS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "HV",
+     "0"
+    ],
+    "p": {
+     "v": 15
+    }
+   },
+   {
+    "id": "E_1ch",
+    "type": "esd",
+    "variant": "1ch",
+    "nets": [
+     "X1",
+     "0"
+    ]
+   },
+   {
+    "id": "RH_1ch",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "E_2ch",
+    "type": "esd",
+    "variant": "2ch",
+    "nets": [
+     "X2",
+     "N2",
+     "0"
+    ]
+   },
+   {
+    "id": "RH_2ch",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RN_2ch_N2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E_4ch",
+    "type": "esd",
+    "variant": "4ch",
+    "nets": [
+     "X3",
+     "N3",
+     "N3",
+     "N3",
+     "0"
+    ]
+   },
+   {
+    "id": "RH_4ch",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X3"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RN_4ch_N3",
+    "type": "res",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E_2ch_vbus",
+    "type": "esd",
+    "variant": "2ch_vbus",
+    "nets": [
+     "X4",
+     "N4",
+     "VBUS",
+     "0"
+    ]
+   },
+   {
+    "id": "RH_2ch_vbus",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X4"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RN_2ch_vbus_N4",
+    "type": "res",
+    "nets": [
+     "N4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E_4ch_vbus",
+    "type": "esd",
+    "variant": "4ch_vbus",
+    "nets": [
+     "X5",
+     "N5",
+     "N5",
+     "N5",
+     "VBUS",
+     "0"
+    ]
+   },
+   {
+    "id": "RH_4ch_vbus",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X5"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RN_4ch_vbus_N5",
+    "type": "res",
+    "nets": [
+     "N5",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E_usblc6",
+    "type": "esd",
+    "variant": "usblc6",
+    "nets": [
+     "X6",
+     "0",
+     "N6",
+     "N6",
+     "VBUS",
+     "X6"
+    ]
+   },
+   {
+    "id": "RH_usblc6",
+    "type": "res",
+    "nets": [
+     "HV",
+     "X6"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RN_usblc6_N6",
+    "type": "res",
+    "nets": [
+     "N6",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(X1)",
+    "min": "6.5",
+    "max": "12",
+    "formula": "1ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X2)",
+    "min": "6.5",
+    "max": "12",
+    "formula": "2ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X3)",
+    "min": "6.5",
+    "max": "12",
+    "formula": "4ch: TVS to ground between vbr 6.5 V and vc 12 V (at ipp 5 A; here about 0.1 A)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X4)",
+    "min": "5.3",
+    "max": "6.5",
+    "formula": "2ch_vbus: steering diode to vbus (5 V + one diode drop)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X5)",
+    "min": "5.3",
+    "max": "6.5",
+    "formula": "4ch_vbus: steering diode to vbus (5 V + one diode drop)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X6)",
+    "min": "5.3",
+    "max": "6.5",
+    "formula": "usblc6: steering diode to vbus (5 V + one diode drop)"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_crd",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "crd",
+    "keys": [
+     "ip",
+     "vk"
+    ]
+   }
+  ],
+  "note": "Current-regulating diodes (ip 10 mA, vk 2.5 V) at 1, 2.5 and 10 V: i = ip tanh(1.3 v / vk) (1 + v / 1000) (DEVICES_EXT B2)",
+  "parts": [
+   {
+    "id": "V0",
+    "type": "vdc",
+    "nets": [
+     "A0",
+     "0"
+    ],
+    "p": {
+     "v": 1
+    }
+   },
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "D0",
+    "type": "crd",
+    "nets": [
+     "A0",
+     "0"
+    ]
+   },
+   {
+    "id": "D1",
+    "type": "crd",
+    "nets": [
+     "A1",
+     "0"
+    ]
+   },
+   {
+    "id": "D2",
+    "type": "crd",
+    "nets": [
+     "A2",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "I(V0)",
+    "value": "-0.01*tanh(1.3*1/2.5)*(1+1/1000)",
+    "tol": "0.1%",
+    "formula": "at 1 V"
+   },
+   {
+    "analysis": "op",
+    "signal": "I(V1)",
+    "value": "-0.01*tanh(1.3*2.5/2.5)*(1+2.5/1000)",
+    "tol": "0.1%",
+    "formula": "at 2.5 V"
+   },
+   {
+    "analysis": "op",
+    "signal": "I(V2)",
+    "value": "-0.01*tanh(1.3*10/2.5)*(1+10/1000)",
+    "tol": "0.1%",
+    "formula": "at 10 V"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_scr_latch",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "scr",
+    "keys": [
+     "igt",
+     "ih",
+     "vtm",
+     "vgt"
+    ]
+   }
+  ],
+  "note": "SCR (igt 200 uA, ih 5 mA) with its anode through 100 ohm from 12 V: off until a 1 mA gate pulse (1 to 2 ms), then latched on (about vtm across, 0.11 A) after the gate is released; the supply steps to 0.3 V at 5 ms (2 mA, below ih): off, and stays off when the supply comes back at 7 ms",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vpwl",
+    "nets": [
+     "VA",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       12
+      ],
+      [
+       0.005,
+       12
+      ],
+      [
+       0.00501,
+       0.3
+      ],
+      [
+       0.007,
+       0.3
+      ],
+      [
+       0.00701,
+       12
+      ],
+      [
+       0.01,
+       12
+      ]
+     ]
+    }
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "VA",
+     "A"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "VG",
+    "type": "vpulse",
+    "nets": [
+     "GS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.001,
+     "period": 1
+    }
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "GS",
+     "G"
+    ],
+    "p": {
+     "r": 4200
+    }
+   },
+   {
+    "id": "X1",
+    "type": "scr",
+    "nets": [
+     "A",
+     "0",
+     "G"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.01,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "min": "11.9",
+    "max": "12.0",
+    "formula": "off before the gate pulse",
+    "at": 0.0005
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "min": "0.6",
+    "max": "2.0",
+    "formula": "on: about vtm",
+    "at": 0.004
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A)",
+    "min": "11.5",
+    "max": "12.0",
+    "formula": "off after the current fell below ih",
+    "at": 0.009
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_triac_gate",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "triac",
+    "keys": [
+     "igt",
+     "ih",
+     "vtm"
+    ]
+   }
+  ],
+  "note": "Triac (igt 10 mA, ih 15 mA, quadrants 123) switching 24 V 50 Hz through 100 ohm: gated by -20 mA from 2 to 22 ms (quadrants II and III, so both half cycles conduct, about vtm across at the peaks), off at the peaks after the gate stops",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "AC",
+     "0"
+    ],
+    "p": {
+     "amp": 24,
+     "freq": 50
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "AC",
+     "T"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "VG",
+    "type": "vpulse",
+    "nets": [
+     "GS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": -5,
+     "delay": 0.002,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.02,
+     "period": 1
+    }
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "GS",
+     "G"
+    ],
+    "p": {
+     "r": 200
+    }
+   },
+   {
+    "id": "X1",
+    "type": "triac",
+    "nets": [
+     "0",
+     "T",
+     "G"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.06,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(T)",
+    "min": "-2.5",
+    "max": "2.5",
+    "formula": "on at the positive peak",
+    "at": 0.005
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T)",
+    "min": "-2.5",
+    "max": "2.5",
+    "formula": "on at the negative peak",
+    "at": 0.015
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T)",
+    "min": "23",
+    "max": "24",
+    "formula": "off at the positive peak after the gate stopped",
+    "at": 0.045
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_diac_family",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "diac",
+    "variant": [
+     "diac",
+     "sidac",
+     "tss"
+    ],
+    "keys": [
+     "vbo",
+     "dv",
+     "ron"
+    ]
+   }
+  ],
+  "note": "Diac (vbo 32 V), sidac (120 V) and TSS (58 V), each fed through 1 k from a 0 to 150 V ramp over 15 ms: the voltage across rises to vbo, then folds back (diac to vbo - dv 26 V plus ron I, sidac and TSS to about 2 V plus ron I)",
+  "parts": [
+   {
+    "id": "VR",
+    "type": "vpulse",
+    "nets": [
+     "R",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 150,
+     "delay": 0,
+     "rise": 0.015,
+     "fall": 0.001,
+     "width": 0.005,
+     "period": 1
+    }
+   },
+   {
+    "id": "R0",
+    "type": "res",
+    "nets": [
+     "R",
+     "D0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "R",
+     "D1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "R",
+     "D2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "X0",
+    "type": "diac",
+    "variant": "diac",
+    "nets": [
+     "D0",
+     "0"
+    ]
+   },
+   {
+    "id": "X1",
+    "type": "diac",
+    "variant": "sidac",
+    "nets": [
+     "D1",
+     "0"
+    ]
+   },
+   {
+    "id": "X2",
+    "type": "diac",
+    "variant": "tss",
+    "nets": [
+     "D2",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.018,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(D0)",
+    "measure": "max",
+    "min": "31.04",
+    "max": "32.96",
+    "formula": "breakover at vbo 32 V"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1)",
+    "measure": "max",
+    "min": "116.39999999999999",
+    "max": "123.60000000000001",
+    "formula": "breakover at vbo 120 V"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D2)",
+    "measure": "max",
+    "min": "56.26",
+    "max": "59.74",
+    "formula": "breakover at vbo 58 V"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0)",
+    "min": "26",
+    "max": "33",
+    "formula": "diac folded back: vbo - dv + ron I",
+    "at": 0.0155
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1)",
+    "min": "1",
+    "max": "5",
+    "formula": "sidac on",
+    "at": 0.0155
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D2)",
+    "min": "1",
+    "max": "5",
+    "formula": "TSS on",
+    "at": 0.0155
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_gdt",
+  "group": "protection",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "gdt",
+    "variant": [
+     "2pin",
+     "3pin"
+    ],
+    "keys": [
+     "v_spark",
+     "v_arc",
+     "i_glow"
+    ]
+   }
+  ],
+  "note": "Gas discharge tubes (DC spark-over 90 V) fed through 100 ohm from a ramp of 100 V/s (no impulse rise) to 150 V: spark-over at 90 V, glow (63 V) while the current is below i_glow 0.5 A, then the arc (15 V) once the source reaches 150 V; the 3-pin tube's two gaps alike",
+  "parts": [
+   {
+    "id": "VR",
+    "type": "vpulse",
+    "nets": [
+     "R",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 150,
+     "delay": 0,
+     "rise": 1.5,
+     "fall": 0.001,
+     "width": 1,
+     "period": 10
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "R",
+     "G1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "X1",
+    "type": "gdt",
+    "variant": "2pin",
+    "nets": [
+     "G1",
+     "0"
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "R",
+     "G2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "X2",
+    "type": "gdt",
+    "variant": "3pin",
+    "nets": [
+     "G2",
+     "G3",
+     "0"
+    ]
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "G3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1.8,
+    "maxStep": 0.0002
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(G1)",
+    "measure": "max",
+    "min": "88",
+    "max": "92",
+    "formula": "spark-over at 90 V"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G1)",
+    "min": "60",
+    "max": "66",
+    "formula": "glow at 1.1 s: the ramp is at 110 V, (110 - 63) / 100 = 0.47 A is below i_glow",
+    "at": 1.1
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G1)",
+    "min": "14",
+    "max": "25",
+    "formula": "arc at 1.7 s: 150 V source, above i_glow",
+    "at": 1.7
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_led_rgb",
+  "group": "leds",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "led_rgb",
+    "variant": [
+     "cc",
+     "ca"
+    ],
+    "keys": [
+     "vf_r",
+     "vf_g",
+     "vf_b",
+     "if_test"
+    ]
+   }
+  ],
+  "note": "RGB LEDs, common cathode and common anode, every die at 20 mA (if_test): V across = vf_r 2.0, vf_g 3.1, vf_b 3.1 V (IS fitted so the diode passes if_test at vf)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "IR",
+    "type": "idc",
+    "nets": [
+     "R",
+     "0"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "IG",
+    "type": "idc",
+    "nets": [
+     "G",
+     "0"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "IB",
+    "type": "idc",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "D1",
+    "type": "led_rgb",
+    "variant": "cc",
+    "nets": [
+     "R",
+     "G",
+     "B",
+     "0"
+    ]
+   },
+   {
+    "id": "IR2",
+    "type": "idc",
+    "nets": [
+     "0",
+     "R2"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "IG2",
+    "type": "idc",
+    "nets": [
+     "0",
+     "G2"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "IB2",
+    "type": "idc",
+    "nets": [
+     "0",
+     "B2"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "D2",
+    "type": "led_rgb",
+    "variant": "ca",
+    "nets": [
+     "R2",
+     "G2",
+     "B2",
+     "VS"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(R)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "vf_r"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(G)",
+    "value": "3.1",
+    "tol": "0.1%",
+    "formula": "vf_g"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B)",
+    "value": "3.1",
+    "tol": "0.1%",
+    "formula": "vf_b"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(R2)",
+    "value": "5-2.0",
+    "tol": "0.1%",
+    "formula": "ca: 5 V - vf_r"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(G2)",
+    "value": "5-3.1",
+    "tol": "0.1%",
+    "formula": "ca: 5 V - vf_g"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_led_bar_seg7",
+  "group": "leds",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "led_bar",
+    "variant": [
+     "4"
+    ]
+   },
+   {
+    "type": "seg7",
+    "variant": [
+     "cc",
+     "ca"
+    ]
+   }
+  ],
+  "note": "LED bar (4 segments, vf 2.0 V; its if_test is not documented, 10 mA as for seg7) at 10 mA per segment and 7-segment displays cc / ca (vf 2.0 V at if_test 10 mA) with segments a and g driven at 10 mA: V across each lit segment = vf",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "IA1",
+    "type": "idc",
+    "nets": [
+     "BA1",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "IA2",
+    "type": "idc",
+    "nets": [
+     "BA2",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "IA3",
+    "type": "idc",
+    "nets": [
+     "BA3",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "IA4",
+    "type": "idc",
+    "nets": [
+     "BA4",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "LB",
+    "type": "led_bar",
+    "variant": "4",
+    "nets": [
+     "BA1",
+     "0",
+     "BA2",
+     "0",
+     "BA3",
+     "0",
+     "BA4",
+     "0"
+    ]
+   },
+   {
+    "id": "ISA",
+    "type": "idc",
+    "nets": [
+     "SA",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "ISG",
+    "type": "idc",
+    "nets": [
+     "SG",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "S1",
+    "type": "seg7",
+    "variant": "cc",
+    "nets": [
+     "SA",
+     "SB",
+     "SC",
+     "SD",
+     "SE",
+     "SF",
+     "SG",
+     "SDP",
+     "0"
+    ]
+   },
+   {
+    "id": "R_SB",
+    "type": "res",
+    "nets": [
+     "SB",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SC",
+    "type": "res",
+    "nets": [
+     "SC",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SD",
+    "type": "res",
+    "nets": [
+     "SD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SE",
+    "type": "res",
+    "nets": [
+     "SE",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SF",
+    "type": "res",
+    "nets": [
+     "SF",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SDP",
+    "type": "res",
+    "nets": [
+     "SDP",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "ICA",
+    "type": "idc",
+    "nets": [
+     "0",
+     "CA"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "S2",
+    "type": "seg7",
+    "variant": "ca",
+    "nets": [
+     "CA",
+     "CB",
+     "CC",
+     "CD",
+     "CE",
+     "CF",
+     "CG",
+     "CDP",
+     "VS"
+    ]
+   },
+   {
+    "id": "R_CB",
+    "type": "res",
+    "nets": [
+     "CB",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CC",
+    "type": "res",
+    "nets": [
+     "CC",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CD",
+    "type": "res",
+    "nets": [
+     "CD",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CE",
+    "type": "res",
+    "nets": [
+     "CE",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CF",
+    "type": "res",
+    "nets": [
+     "CF",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CG",
+    "type": "res",
+    "nets": [
+     "CG",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_CDP",
+    "type": "res",
+    "nets": [
+     "CDP",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(BA1)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "bar segment at 10 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BA2)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "bar segment at 10 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BA3)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "bar segment at 10 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BA4)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "bar segment at 10 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(SA)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "cc segment a"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(SG)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "cc segment g"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(CA)",
+    "value": "5-2.0",
+    "tol": "0.1%",
+    "formula": "ca segment a"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_seg7x4_matrix",
+  "group": "leds",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "seg7x4",
+    "variant": [
+     "cc"
+    ]
+   },
+   {
+    "type": "ledmatrix",
+    "variant": [
+     "row_anode"
+    ]
+   }
+  ],
+  "note": "4-digit display (cc): segment a with digit 2's common at ground, 10 mA: segment a of digit 2 lit, vf 2.0 V; 8x8 matrix (row anode): LED (1, 3) at 10 mA (if_test not documented, 10 mA as for seg7): V(r1) - V(c3) = vf",
+  "parts": [
+   {
+    "id": "IA",
+    "type": "idc",
+    "nets": [
+     "SA",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "S1",
+    "type": "seg7x4",
+    "variant": "cc",
+    "nets": [
+     "SA",
+     "SB",
+     "SC",
+     "SD",
+     "SE",
+     "SF",
+     "SG",
+     "SDP",
+     "D1",
+     "0",
+     "D3",
+     "D4"
+    ]
+   },
+   {
+    "id": "R_SB",
+    "type": "res",
+    "nets": [
+     "SB",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SC",
+    "type": "res",
+    "nets": [
+     "SC",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SD",
+    "type": "res",
+    "nets": [
+     "SD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SE",
+    "type": "res",
+    "nets": [
+     "SE",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SF",
+    "type": "res",
+    "nets": [
+     "SF",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SG",
+    "type": "res",
+    "nets": [
+     "SG",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_SDP",
+    "type": "res",
+    "nets": [
+     "SDP",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_D1",
+    "type": "res",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_D3",
+    "type": "res",
+    "nets": [
+     "D3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_D4",
+    "type": "res",
+    "nets": [
+     "D4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "IM",
+    "type": "idc",
+    "nets": [
+     "R1",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "M1",
+    "type": "ledmatrix",
+    "variant": "row_anode",
+    "nets": [
+     "R1",
+     "R2",
+     "R3",
+     "R4",
+     "R5",
+     "R6",
+     "R7",
+     "R8",
+     "C1",
+     "C2",
+     "0",
+     "C4",
+     "C5",
+     "C6",
+     "C7",
+     "C8"
+    ]
+   },
+   {
+    "id": "R_R2",
+    "type": "res",
+    "nets": [
+     "R2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R3",
+    "type": "res",
+    "nets": [
+     "R3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R4",
+    "type": "res",
+    "nets": [
+     "R4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R5",
+    "type": "res",
+    "nets": [
+     "R5",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R6",
+    "type": "res",
+    "nets": [
+     "R6",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R7",
+    "type": "res",
+    "nets": [
+     "R7",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_R8",
+    "type": "res",
+    "nets": [
+     "R8",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C1",
+    "type": "res",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C2",
+    "type": "res",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C4",
+    "type": "res",
+    "nets": [
+     "C4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C5",
+    "type": "res",
+    "nets": [
+     "C5",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C6",
+    "type": "res",
+    "nets": [
+     "C6",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C7",
+    "type": "res",
+    "nets": [
+     "C7",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_C8",
+    "type": "res",
+    "nets": [
+     "C8",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(SA)",
+    "value": "2.0",
+    "tol": "0.5%",
+    "formula": "digit 2 segment a at if_test"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(R1)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "matrix LED (1, 3) at 10 mA"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_ws2812",
+  "group": "leds",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ws2812",
+    "variant": [
+     "ws2812b"
+    ],
+    "keys": [
+     "i_led",
+     "t_th",
+     "t_reset",
+     "idd"
+    ]
+   }
+  ],
+  "note": "WS2812B sent one 24-bit GRB frame (G 255, R 0, B 128; 0.8 us high for a one, 0.4 us for a zero, 1.25 us per bit) then a reset: the latched colour draws idd + (255 + 0 + 128) / 255 x i_led from VDD (1 mA + 18.02 mA)",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VD",
+    "type": "vpwl",
+    "nets": [
+     "DIN",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       1e-06,
+       0
+      ],
+      [
+       1.001e-06,
+       5
+      ],
+      [
+       1.8e-06,
+       5
+      ],
+      [
+       1.801e-06,
+       0
+      ],
+      [
+       2.25e-06,
+       0
+      ],
+      [
+       2.251e-06,
+       5
+      ],
+      [
+       3.05e-06,
+       5
+      ],
+      [
+       3.051e-06,
+       0
+      ],
+      [
+       3.5000000000000004e-06,
+       0
+      ],
+      [
+       3.5010000000000004e-06,
+       5
+      ],
+      [
+       4.3e-06,
+       5
+      ],
+      [
+       4.301e-06,
+       0
+      ],
+      [
+       4.75e-06,
+       0
+      ],
+      [
+       4.751e-06,
+       5
+      ],
+      [
+       5.55e-06,
+       5
+      ],
+      [
+       5.551e-06,
+       0
+      ],
+      [
+       6e-06,
+       0
+      ],
+      [
+       6.001e-06,
+       5
+      ],
+      [
+       6.8e-06,
+       5
+      ],
+      [
+       6.801e-06,
+       0
+      ],
+      [
+       7.25e-06,
+       0
+      ],
+      [
+       7.251e-06,
+       5
+      ],
+      [
+       8.05e-06,
+       5
+      ],
+      [
+       8.051e-06,
+       0
+      ],
+      [
+       8.5e-06,
+       0
+      ],
+      [
+       8.501e-06,
+       5
+      ],
+      [
+       9.299999999999999e-06,
+       5
+      ],
+      [
+       9.301e-06,
+       0
+      ],
+      [
+       9.75e-06,
+       0
+      ],
+      [
+       9.751e-06,
+       5
+      ],
+      [
+       1.0549999999999999e-05,
+       5
+      ],
+      [
+       1.0551e-05,
+       0
+      ],
+      [
+       1.1e-05,
+       0
+      ],
+      [
+       1.1001e-05,
+       5
+      ],
+      [
+       1.14e-05,
+       5
+      ],
+      [
+       1.1401e-05,
+       0
+      ],
+      [
+       1.225e-05,
+       0
+      ],
+      [
+       1.2251e-05,
+       5
+      ],
+      [
+       1.265e-05,
+       5
+      ],
+      [
+       1.2651e-05,
+       0
+      ],
+      [
+       1.35e-05,
+       0
+      ],
+      [
+       1.3501e-05,
+       5
+      ],
+      [
+       1.3899999999999999e-05,
+       5
+      ],
+      [
+       1.3901e-05,
+       0
+      ],
+      [
+       1.475e-05,
+       0
+      ],
+      [
+       1.4751e-05,
+       5
+      ],
+      [
+       1.5149999999999999e-05,
+       5
+      ],
+      [
+       1.5151e-05,
+       0
+      ],
+      [
+       1.6e-05,
+       0
+      ],
+      [
+       1.6000999999999998e-05,
+       5
+      ],
+      [
+       1.64e-05,
+       5
+      ],
+      [
+       1.6400999999999998e-05,
+       0
+      ],
+      [
+       1.725e-05,
+       0
+      ],
+      [
+       1.7250999999999998e-05,
+       5
+      ],
+      [
+       1.765e-05,
+       5
+      ],
+      [
+       1.7650999999999998e-05,
+       0
+      ],
+      [
+       1.85e-05,
+       0
+      ],
+      [
+       1.8500999999999998e-05,
+       5
+      ],
+      [
+       1.89e-05,
+       5
+      ],
+      [
+       1.8900999999999997e-05,
+       0
+      ],
+      [
+       1.975e-05,
+       0
+      ],
+      [
+       1.9750999999999998e-05,
+       5
+      ],
+      [
+       2.015e-05,
+       5
+      ],
+      [
+       2.0150999999999997e-05,
+       0
+      ],
+      [
+       2.1e-05,
+       0
+      ],
+      [
+       2.1000999999999998e-05,
+       5
+      ],
+      [
+       2.1799999999999998e-05,
+       5
+      ],
+      [
+       2.1800999999999997e-05,
+       0
+      ],
+      [
+       2.225e-05,
+       0
+      ],
+      [
+       2.2250999999999998e-05,
+       5
+      ],
+      [
+       2.2649999999999998e-05,
+       5
+      ],
+      [
+       2.2650999999999997e-05,
+       0
+      ],
+      [
+       2.35e-05,
+       0
+      ],
+      [
+       2.3500999999999997e-05,
+       5
+      ],
+      [
+       2.3899999999999998e-05,
+       5
+      ],
+      [
+       2.3900999999999997e-05,
+       0
+      ],
+      [
+       2.475e-05,
+       0
+      ],
+      [
+       2.4750999999999997e-05,
+       5
+      ],
+      [
+       2.5149999999999998e-05,
+       5
+      ],
+      [
+       2.5150999999999997e-05,
+       0
+      ],
+      [
+       2.6e-05,
+       0
+      ],
+      [
+       2.6000999999999997e-05,
+       5
+      ],
+      [
+       2.6399999999999998e-05,
+       5
+      ],
+      [
+       2.6400999999999997e-05,
+       0
+      ],
+      [
+       2.7249999999999998e-05,
+       0
+      ],
+      [
+       2.7250999999999997e-05,
+       5
+      ],
+      [
+       2.7649999999999998e-05,
+       5
+      ],
+      [
+       2.7650999999999997e-05,
+       0
+      ],
+      [
+       2.8499999999999998e-05,
+       0
+      ],
+      [
+       2.8500999999999997e-05,
+       5
+      ],
+      [
+       2.8899999999999998e-05,
+       5
+      ],
+      [
+       2.8900999999999997e-05,
+       0
+      ],
+      [
+       2.9749999999999998e-05,
+       0
+      ],
+      [
+       2.9750999999999997e-05,
+       5
+      ],
+      [
+       3.0149999999999998e-05,
+       5
+      ],
+      [
+       3.0150999999999996e-05,
+       0
+      ],
+      [
+       3.1e-05,
+       0
+      ],
+      [
+       0.000131,
+       0
+      ]
+     ]
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ws2812",
+    "variant": "ws2812b",
+    "nets": [
+     "VDD",
+     "DOUT",
+     "0",
+     "DIN"
+    ]
+   },
+   {
+    "id": "RO",
+    "type": "res",
+    "nets": [
+     "DOUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.00012100000000000001,
+    "maxStep": 1e-08
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(VDD)",
+    "value": "-(1e-3 + 0.012*(255+0+128)/255)",
+    "tol": "2%",
+    "formula": "latched colour current",
+    "at": 0.00011100000000000001
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_photodiode",
+  "group": "optical",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "photodiode",
+    "variant": [
+     "pin",
+     "ir",
+     "uv"
+    ],
+    "keys": [
+     "s_lux",
+     "lux",
+     "i_dark"
+    ]
+   }
+  ],
+  "note": "Photodiodes pin, ir, uv (s_lux 5e-8 A/lx, i_dark 2 nA) reverse biased at 5 V, light 100 lx, anodes into 100 k: V(A) = 100 k (s_lux lux + dark) = 0.5 V",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "PD0",
+    "type": "photodiode",
+    "variant": "pin",
+    "nets": [
+     "A0",
+     "VS"
+    ],
+    "p": {
+     "s_lux": 5e-08,
+     "lux": 100
+    }
+   },
+   {
+    "id": "PD1",
+    "type": "photodiode",
+    "variant": "ir",
+    "nets": [
+     "A1",
+     "VS"
+    ],
+    "p": {
+     "s_lux": 5e-08,
+     "lux": 100
+    }
+   },
+   {
+    "id": "PD2",
+    "type": "photodiode",
+    "variant": "uv",
+    "nets": [
+     "A2",
+     "VS"
+    ],
+    "p": {
+     "s_lux": 5e-08,
+     "lux": 100
+    }
+   },
+   {
+    "id": "R0",
+    "type": "res",
+    "nets": [
+     "A0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A0)",
+    "value": "1e5*(5e-8*100 + 2e-9)",
+    "tol": "1%",
+    "formula": "photocurrent (dark current 0.04 %)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "1e5*(5e-8*100 + 2e-9)",
+    "tol": "1%",
+    "formula": "photocurrent (dark current 0.04 %)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "value": "1e5*(5e-8*100 + 2e-9)",
+    "tol": "1%",
+    "formula": "photocurrent (dark current 0.04 %)"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_phototr_ldr",
+  "group": "optical",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "phototr",
+    "variant": [
+     "2pin",
+     "3pin"
+    ],
+    "keys": [
+     "s_lux",
+     "lux"
+    ]
+   },
+   {
+    "type": "ldr",
+    "keys": [
+     "r10",
+     "gamma",
+     "r_dark",
+     "lux"
+    ]
+   }
+  ],
+  "note": "Phototransistor (2 pin, s_lux 1e-6 A/lx) at 100 lx through 10 k from 5 V: Ic = 100 uA, V(C) = 4.0 V; 3-pin with the base open alike. CdS LDR (r10 15 k, gamma 0.7, r_dark 1 M) at 100, 1 and 0.01 lx in 10 k dividers from 1 V: R = min(r_dark, r10 (lux / 10)^-gamma). Fails W1-13: the engine puts r_dark in parallel (69.9 k at 1 lx, 654 k at 0.01 lx instead of 75.2 k and 1 M)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "RC1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "C1"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RC2",
+    "type": "res",
+    "nets": [
+     "VS",
+     "C2"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "Q1",
+    "type": "phototr",
+    "variant": "2pin",
+    "nets": [
+     "C1",
+     "0"
+    ]
+   },
+   {
+    "id": "Q2",
+    "type": "phototr",
+    "variant": "3pin",
+    "nets": [
+     "C2",
+     "0",
+     ""
+    ]
+   },
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "V1",
+     "0"
+    ],
+    "p": {
+     "v": 1
+    }
+   },
+   {
+    "id": "L0",
+    "type": "ldr",
+    "nets": [
+     "V1",
+     "M0"
+    ],
+    "p": {
+     "lux": 100
+    }
+   },
+   {
+    "id": "L1",
+    "type": "ldr",
+    "nets": [
+     "V1",
+     "M1"
+    ],
+    "p": {
+     "lux": 1
+    }
+   },
+   {
+    "id": "L2",
+    "type": "ldr",
+    "nets": [
+     "V1",
+     "M2"
+    ],
+    "p": {
+     "lux": 0.01
+    }
+   },
+   {
+    "id": "RM0",
+    "type": "res",
+    "nets": [
+     "M0",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RM1",
+    "type": "res",
+    "nets": [
+     "M1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RM2",
+    "type": "res",
+    "nets": [
+     "M2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(C1)",
+    "value": "5 - 1e4*1e-6*100",
+    "tol": "1%",
+    "formula": "Ic = s_lux lux"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C2)",
+    "value": "5 - 1e4*1e-6*100",
+    "tol": "1%",
+    "formula": "3-pin, base open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M0)",
+    "value": "1e4/(1e4 + min(1e6, 15000*(100/10)**-0.7))",
+    "tol": "0.1%",
+    "formula": "LDR at 100 lx"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M1)",
+    "value": "1e4/(1e4 + min(1e6, 15000*(1/10)**-0.7))",
+    "tol": "0.1%",
+    "formula": "LDR at 1 lx",
+    "bug": "W1-13"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M2)",
+    "value": "1e4/(1e4 + min(1e6, 15000*(0.01/10)**-0.7))",
+    "tol": "0.1%",
+    "formula": "LDR at 0.01 lx",
+    "bug": "W1-13"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_solar",
+  "group": "optical",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "solar",
+    "keys": [
+     "isc",
+     "voc",
+     "g",
+     "rs",
+     "rsh"
+    ]
+   }
+  ],
+  "note": "Solar cell (isc 0.1 A at 1000 W/m2, voc 0.6 V, rs 0.1, rsh 1 k, n 1.3): open circuit at 1000 W/m2 near voc, short circuit through 10 mohm at 1000 and 500 W/m2 near isc g / 1000 (single-diode model, I0 from voc)",
+  "parts": [
+   {
+    "id": "PV1",
+    "type": "solar",
+    "nets": [
+     "P1",
+     "0"
+    ]
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "P1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "PV2",
+    "type": "solar",
+    "nets": [
+     "P2",
+     "0"
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "P2",
+     "0"
+    ],
+    "p": {
+     "r": 0.01
+    }
+   },
+   {
+    "id": "PV3",
+    "type": "solar",
+    "nets": [
+     "P3",
+     "0"
+    ],
+    "p": {
+     "g": 500
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "P3",
+     "0"
+    ],
+    "p": {
+     "r": 0.01
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P1)",
+    "min": "0.585",
+    "max": "0.601",
+    "formula": "open circuit at voc (rsh 1 k takes 0.6 mA of 100 mA)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P2)",
+    "value": "0.01*0.1*1000/(1000+0.11)",
+    "tol": "1%",
+    "formula": "short-circuit current"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P3)",
+    "value": "0.01*0.05*1000/(1000+0.11)",
+    "tol": "1%",
+    "formula": "half the light"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_irrx_lamp",
+  "group": "optical",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "irrx",
+    "keys": [
+     "f0",
+     "carrier",
+     "n_min"
+    ]
+   },
+   {
+    "type": "lamp",
+    "variant": [
+     "lamp"
+    ],
+    "keys": [
+     "v_rated",
+     "p_rated"
+    ]
+   }
+  ],
+  "note": "IR receivers (38 kHz, n_min 10 cycles, 30 k pull-up to 5 V): a steady carrier holds OUT low, no carrier high, and the stand-alone NEC code frame (carrier from 10 ms) pulls it low n_min / f0 = 263 us after it starts. Incandescent lamp 12 V / 5 W on 12 V: hot R = V^2 / P, I = P / V = 0.417 A at the operating point",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "irrx",
+    "nets": [
+     "O1",
+     "0",
+     "VS"
+    ],
+    "p": {
+     "carrier": 1
+    }
+   },
+   {
+    "id": "U2",
+    "type": "irrx",
+    "nets": [
+     "O2",
+     "0",
+     "VS"
+    ],
+    "p": {
+     "carrier": 0
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "U3",
+    "type": "irrx",
+    "nets": [
+     "O3",
+     "0",
+     "VS"
+    ],
+    "p": {
+     "code": 1
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 10000000.0
+    }
+   },
+   {
+    "id": "VL",
+    "type": "vdc",
+    "nets": [
+     "L",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "LP1",
+    "type": "lamp",
+    "variant": "lamp",
+    "nets": [
+     "L",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0105,
+    "maxStep": 2e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "min": "-0.05",
+    "max": "0.5",
+    "formula": "carrier present: output low",
+    "at": 0.0005
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "min": "4.9",
+    "max": "5.0",
+    "formula": "no carrier: high",
+    "at": 0.0009
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O3)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "0.01 + 10/38e3",
+    "tol": "3e-5",
+    "formula": "the code frame carrier starts at 10 ms: low n_min / f0 later"
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(VL)",
+    "value": "-5/12",
+    "tol": "2%",
+    "formula": "lamp at its rating",
+    "at": 0.0005
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_inamp",
+  "group": "analog",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "inamp",
+    "variant": [
+     "rg",
+     "fixed",
+     "diff"
+    ],
+    "keys": [
+     "rf",
+     "gain",
+     "vos"
+    ]
+   }
+  ],
+  "note": "Instrumentation amps on +-12 V: rg with Rg 494 ohm (gain 1 + 2 x 24.7 k / Rg = 101), fixed gain 10, diff gain 1, each with 10 mV across the inputs at 1.005 V common mode, ref 0: out = gain (vd + vos 50 uV + Vcm 10^(-100/20)). Fails W1-11: fixed and diff subtract vos where rg (and the op-amp) add it",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vdc",
+    "nets": [
+     "INP",
+     "0"
+    ],
+    "p": {
+     "v": 1.01
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vdc",
+    "nets": [
+     "INN",
+     "0"
+    ],
+    "p": {
+     "v": 1.0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "inamp",
+    "variant": "rg",
+    "nets": [
+     "INP",
+     "INN",
+     "RG1",
+     "RG2",
+     "0",
+     "O1",
+     "VP",
+     "VN"
+    ]
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "RG1",
+     "RG2"
+    ],
+    "p": {
+     "r": 494
+    }
+   },
+   {
+    "id": "U2",
+    "type": "inamp",
+    "variant": "fixed",
+    "nets": [
+     "INP",
+     "INN",
+     "0",
+     "O2",
+     "VP",
+     "VN"
+    ],
+    "p": {
+     "gain": 10
+    }
+   },
+   {
+    "id": "U3",
+    "type": "inamp",
+    "variant": "diff",
+    "nets": [
+     "INP",
+     "INN",
+     "0",
+     "O3",
+     "VP",
+     "VN"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "value": "(1 + 2*24700/494)*(0.01 + 50e-6 + 1.005e-5)",
+    "tol": "0.05%",
+    "formula": "gain 101 (vd + vos + Vcm 10^(-cmrr/20))"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "value": "10*(0.01 + 50e-6 + 1.005e-5)",
+    "tol": "0.05%",
+    "formula": "gain 10, the same offset convention as rg",
+    "bug": "W1-11"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O3)",
+    "value": "1*(0.01 + 50e-6 + 1.005e-5)",
+    "tol": "0.05%",
+    "formula": "gain 1",
+    "bug": "W1-11"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_csa",
+  "group": "analog",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "csa",
+    "variant": [
+     "uni",
+     "bidir",
+     "hs"
+    ],
+    "keys": [
+     "gain",
+     "vos"
+    ]
+   }
+  ],
+  "note": "Current-sense amps (gain 50, vos 100 uV) on 5 V: uni with 10 mV sense, bidir with -5 mV and REF 1.65 V, hs (INA240) with +4 mV and REF1 = REF2 = 2.5 V: out = gain (vsense - vos) + V(REF)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VR",
+    "type": "vdc",
+    "nets": [
+     "REF",
+     "0"
+    ],
+    "p": {
+     "v": 1.65
+    }
+   },
+   {
+    "id": "VR2",
+    "type": "vdc",
+    "nets": [
+     "REF2",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vdc",
+    "nets": [
+     "CM",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "v": 12.01
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "S2",
+     "0"
+    ],
+    "p": {
+     "v": 11.995
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vdc",
+    "nets": [
+     "S3",
+     "0"
+    ],
+    "p": {
+     "v": 12.004
+    }
+   },
+   {
+    "id": "U1",
+    "type": "csa",
+    "variant": "uni",
+    "nets": [
+     "S1",
+     "CM",
+     "O1",
+     "VS",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "csa",
+    "variant": "bidir",
+    "nets": [
+     "S2",
+     "CM",
+     "O2",
+     "VS",
+     "0",
+     "REF"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "csa",
+    "variant": "hs",
+    "nets": [
+     "S3",
+     "CM",
+     "O3",
+     "VS",
+     "0",
+     "REF2",
+     "REF2"
+    ]
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "value": "50*(0.01 - 1e-4)",
+    "tol": "0.5%",
+    "formula": "uni"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "value": "1.65 + 50*(-0.005 - 1e-4)",
+    "tol": "0.5%",
+    "formula": "bidir"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O3)",
+    "value": "2.5 + 50*(0.004 - 1e-4)",
+    "tol": "0.5%",
+    "formula": "hs"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_isense_hall_mult",
+  "group": "analog",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "isense_hall",
+    "keys": [
+     "sens",
+     "r_ip",
+     "vq"
+    ]
+   },
+   {
+    "type": "mult",
+    "keys": [
+     "scale"
+    ]
+   }
+  ],
+  "note": "Hall current sensor (ACS712-5B, 185 mV/A, r_ip 1.2 mohm) on 5 V carrying 2 A: out = vcc / 2 + sens i = 2.87 V, primary drop 2.4 mV. Analog multiplier (scale 10 V) with X 2 V, Y 3 V, Z 0.5 V on +-12 V: W = X Y / 10 + Z = 1.1 V",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "IP",
+    "type": "idc",
+    "nets": [
+     "IPP",
+     "0"
+    ],
+    "p": {
+     "i": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "isense_hall",
+    "nets": [
+     "IPP",
+     "0",
+     "VCC",
+     "0",
+     "OUT",
+     "FILT"
+    ]
+   },
+   {
+    "id": "RF",
+    "type": "res",
+    "nets": [
+     "FILT",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "VX",
+    "type": "vdc",
+    "nets": [
+     "X",
+     "0"
+    ],
+    "p": {
+     "v": 2
+    }
+   },
+   {
+    "id": "VY",
+    "type": "vdc",
+    "nets": [
+     "Y",
+     "0"
+    ],
+    "p": {
+     "v": 3
+    }
+   },
+   {
+    "id": "VZ",
+    "type": "vdc",
+    "nets": [
+     "Z",
+     "0"
+    ],
+    "p": {
+     "v": 0.5
+    }
+   },
+   {
+    "id": "U2",
+    "type": "mult",
+    "nets": [
+     "X",
+     "0",
+     "Y",
+     "0",
+     "Z",
+     "W",
+     "VP",
+     "VN"
+    ]
+   },
+   {
+    "id": "RW",
+    "type": "res",
+    "nets": [
+     "W",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OUT)",
+    "value": "2.5 + 0.185*2",
+    "tol": "0.5%",
+    "formula": "zero-current output vcc / 2 plus sens i"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(IPP)",
+    "value": "2*1.2e-3",
+    "tol": "1%",
+    "formula": "primary resistance"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(W)",
+    "value": "2*3/10 + 0.5",
+    "tol": "0.2%",
+    "formula": "AD633 W"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_ota_audio",
+  "group": "analog",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ota"
+   },
+   {
+    "type": "audioamp",
+    "variant": [
+     "se",
+     "lm386"
+    ],
+    "keys": [
+     "gain"
+    ]
+   }
+  ],
+  "note": "OTA (LM13700-style) with Iabc 100 uA and 10 mV differential input into 10 k: Iout = Iabc tanh(vd / 2 VT) (VT at 27 C), V = 0.191 V; with Iabc = 0 the output leaks under 100 nA (datasheet). Fails W1-12: rout 10 M returns to v-, 1.2 uA on +-12 V. Audio amps on 5 V, 50 mV 1 kHz in: se (gain 20) and lm386 (gain pins open: 20) swing 2 V p-p around VDD / 2",
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "VD",
+    "type": "vdc",
+    "nets": [
+     "OP",
+     "0"
+    ],
+    "p": {
+     "v": 0.01
+    }
+   },
+   {
+    "id": "IA",
+    "type": "idc",
+    "nets": [
+     "IABC",
+     "0"
+    ],
+    "p": {
+     "i": 0.0001
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ota",
+    "nets": [
+     "OP",
+     "0",
+     "IABC",
+     "OUT",
+     "VP",
+     "VN"
+    ]
+   },
+   {
+    "id": "RO",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "U4",
+    "type": "ota",
+    "nets": [
+     "OP",
+     "0",
+     "",
+     "OUT4",
+     "VP",
+     "VN"
+    ]
+   },
+   {
+    "id": "RO4",
+    "type": "res",
+    "nets": [
+     "OUT4",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "AIN",
+     "0"
+    ],
+    "p": {
+     "amp": 0.05,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "U2",
+    "type": "audioamp",
+    "variant": "se",
+    "nets": [
+     "AIN",
+     "SE",
+     "VDD",
+     "0",
+     ""
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "SE",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U3",
+    "type": "audioamp",
+    "variant": "lm386",
+    "nets": [
+     "",
+     "0",
+     "AIN",
+     "0",
+     "L3",
+     "VDD",
+     "BYP",
+     ""
+    ]
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "L3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RBYP",
+    "type": "res",
+    "nets": [
+     "BYP",
+     "0"
+    ],
+    "p": {
+     "r": 1000000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OUT)",
+    "value": "1e4*1e-4*tanh(0.01/(2*0.025864925786328753))",
+    "tol": "1%",
+    "formula": "OTA tanh law",
+    "bug": "W1-12"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OUT4)",
+    "min": "-0.001",
+    "max": "0.001",
+    "formula": "Iabc = 0: output leakage below 100 nA (LM13700 datasheet 0.2 nA typ, 100 nA max) into 10 k",
+    "bug": "W1-12"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(SE)",
+    "measure": "pp",
+    "from": 0.002,
+    "to": 0.005,
+    "value": "2*20*0.05",
+    "tol": "2%",
+    "formula": "se gain 20"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(SE)",
+    "measure": "mean",
+    "from": 0.002,
+    "to": 0.004,
+    "value": "2.5",
+    "tol": "1%",
+    "formula": "biased at VDD / 2"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(L3)",
+    "measure": "pp",
+    "from": 0.002,
+    "to": 0.005,
+    "value": "2*20*0.05",
+    "tol": "3%",
+    "formula": "lm386 gain 2 x 15 k / (150 + 1.35 k) = 20 with the gain pins open"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_darlington_arrays",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "darr",
+    "variant": [
+     "uln2003",
+     "uln2803"
+    ],
+    "keys": [
+     "vce_sat",
+     "rin"
+    ]
+   }
+  ],
+  "note": "ULN2003 and ULN2803 on 12 V: channel 1 driven from 5 V sinks about 200 mA through 55.5 ohm, VCE(sat) 0.9 V at 200 mA (datasheet typ 0.9 to 1.1 V), the other channels off at 12 V",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VI",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "darr",
+    "variant": "uln2003",
+    "nets": [
+     "IN",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "VS",
+     "A7",
+     "A6",
+     "A5",
+     "A4",
+     "A3",
+     "A2",
+     "A1"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "darr",
+    "variant": "uln2803",
+    "nets": [
+     "IN",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "VS",
+     "B8",
+     "B7",
+     "B6",
+     "B5",
+     "B4",
+     "B3",
+     "B2",
+     "B1"
+    ]
+   },
+   {
+    "id": "RA1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "A1"
+    ],
+    "p": {
+     "r": 55.5
+    }
+   },
+   {
+    "id": "RB1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "B1"
+    ],
+    "p": {
+     "r": 55.5
+    }
+   },
+   {
+    "id": "RA2",
+    "type": "res",
+    "nets": [
+     "VS",
+     "A2"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB2",
+    "type": "res",
+    "nets": [
+     "VS",
+     "B2"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R_A3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_A4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_A5",
+    "type": "res",
+    "nets": [
+     "A5",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_A6",
+    "type": "res",
+    "nets": [
+     "A6",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_A7",
+    "type": "res",
+    "nets": [
+     "A7",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B3",
+    "type": "res",
+    "nets": [
+     "B3",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B4",
+    "type": "res",
+    "nets": [
+     "B4",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B5",
+    "type": "res",
+    "nets": [
+     "B5",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B6",
+    "type": "res",
+    "nets": [
+     "B6",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B7",
+    "type": "res",
+    "nets": [
+     "B7",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R_B8",
+    "type": "res",
+    "nets": [
+     "B8",
+     "VS"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "min": "0.8",
+    "max": "1.1",
+    "formula": "VCE(sat) at 200 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B1)",
+    "min": "0.8",
+    "max": "1.1",
+    "formula": "VCE(sat) at 200 mA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "min": "11.9",
+    "max": "12.0",
+    "formula": "off"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B2)",
+    "min": "11.9",
+    "max": "12.0",
+    "formula": "off"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_load_switches",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "loadsw",
+    "variant": [
+     "loadsw",
+     "hiside",
+     "ideal_diode"
+    ],
+    "keys": [
+     "ron",
+     "t_rise",
+     "von"
+    ]
+   }
+  ],
+  "note": "Load switches on 5 V into 10 ohm: loadsw and hiside (ron 30 mohm) on from 1 ms with a 1 ms output slew: settled V = 5 x 10 / 10.03; ideal diode forward (IN 5 V) drops ron I, reverse (IN 3 V, OUT held at 5 V) blocks",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "VIN",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vdc",
+    "nets": [
+     "V3",
+     "0"
+    ],
+    "p": {
+     "v": 3
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vdc",
+    "nets": [
+     "V5",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VON",
+    "type": "vpulse",
+    "nets": [
+     "ON",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 3.3,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "loadsw",
+    "variant": "loadsw",
+    "nets": [
+     "VIN",
+     "O1",
+     "ON",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "loadsw",
+    "variant": "hiside",
+    "nets": [
+     "VIN",
+     "O2",
+     "ON",
+     "0"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "loadsw",
+    "variant": "ideal_diode",
+    "nets": [
+     "VIN",
+     "O3",
+     "VIN",
+     "0"
+    ]
+   },
+   {
+    "id": "U4",
+    "type": "loadsw",
+    "variant": "ideal_diode",
+    "nets": [
+     "V3",
+     "V5",
+     "V3",
+     "0"
+    ]
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "min": "-0.05",
+    "max": "0.05",
+    "formula": "off before ON",
+    "at": 0.0005
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "value": "5*10/10.03",
+    "tol": "0.2%",
+    "formula": "on and settled",
+    "at": 0.0045
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "value": "5*10/10.03",
+    "tol": "0.2%",
+    "formula": "hiside on",
+    "at": 0.0045
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O3)",
+    "value": "5*10/10.03",
+    "tol": "0.5%",
+    "formula": "ideal diode forward",
+    "at": 0.004
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(V3)",
+    "min": "-0.0001",
+    "max": "0.0001",
+    "formula": "ideal diode reverse: blocked",
+    "at": 0.004
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_efuse",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "loadsw",
+    "variant": [
+     "efuse"
+    ],
+    "keys": [
+     "k_ilim",
+     "t_flt"
+    ]
+   }
+  ],
+  "note": "eFuse (TPS2595-class) on 5 V with R_ILIM 100 k: ilim = k_ilim / R = 1 A; into 1 ohm it limits at 1 A (V(OUT) about 1 V) and then shuts down after t_flt 1 ms; a second one into 10 ohm (0.5 A) stays on",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "VIN",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VEN",
+    "type": "vdc",
+    "nets": [
+     "EN",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "loadsw",
+    "variant": "efuse",
+    "nets": [
+     "VIN",
+     "O1",
+     "EN",
+     "IL1",
+     "0"
+    ]
+   },
+   {
+    "id": "RI1",
+    "type": "res",
+    "nets": [
+     "IL1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "U2",
+    "type": "loadsw",
+    "variant": "efuse",
+    "nets": [
+     "VIN",
+     "O2",
+     "EN",
+     "IL2",
+     "0"
+    ]
+   },
+   {
+    "id": "RI2",
+    "type": "res",
+    "nets": [
+     "IL2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.006,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "measure": "max",
+    "from": 0.001,
+    "to": 0.006,
+    "min": "0.85",
+    "max": "1.1",
+    "formula": "held at ilim x 1 ohm"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "shut down after the fault time",
+    "at": 0.0058
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "value": "5*10/10.03",
+    "tol": "0.5%",
+    "formula": "within the limit: on",
+    "at": 0.0058
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_hbridge2_in_in",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "hbridge2",
+    "variant": [
+     "in_in"
+    ],
+    "keys": [
+     "ron"
+    ]
+   }
+  ],
+  "note": "DRV8833-class dual H-bridge on 10 V (ron 0.36 ohm is the high + low side sum: 0.18 ohm per switch), 100 ohm across each output pair: bridge A in1 1 in2 0 (forward: AOUT1 high, AOUT2 low), bridge B 1 1 (brake: both low); a second driver with A 0 1 (reverse), B 0 0 (coast: outputs released)",
+  "parts": [
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "VM",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "hbridge2",
+    "variant": "in_in",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "H",
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "VM",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "hbridge2",
+    "variant": "in_in",
+    "nets": [
+     "0",
+     "H",
+     "0",
+     "0",
+     "C1",
+     "C2",
+     "D1",
+     "D2",
+     "VM",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "A1",
+     "A2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "B1",
+     "B2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RC",
+    "type": "res",
+    "nets": [
+     "C1",
+     "C2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RD",
+    "type": "res",
+    "nets": [
+     "D1",
+     "D2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RD1",
+    "type": "res",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RD2",
+    "type": "res",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "10*(100+0.18)/(100+0.36)",
+    "tol": "0.05%",
+    "formula": "forward: high side on AOUT1 (each switch ron / 2)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "value": "10*0.18/(100+0.36)",
+    "tol": "1%",
+    "formula": "low side on AOUT2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B1)",
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "brake: low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(B2)",
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "brake: low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C2)",
+    "value": "10*(100+0.18)/(100+0.36)",
+    "tol": "0.05%",
+    "formula": "reverse"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(D1)",
+    "min": "-0.05",
+    "max": "0.05",
+    "formula": "coast: released, pulled down"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_hbridge_drivers",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "hbridge2",
+    "variant": [
+     "pwm_dir"
+    ]
+   },
+   {
+    "type": "hbridge",
+    "variant": [
+     "pwm_dir",
+     "in1_in2"
+    ],
+    "keys": [
+     "rds_on"
+    ]
+   }
+  ],
+  "note": "TB6612 (pwm_dir: IN1 1, IN2 0, PWM high, STBY high: forward) and the single H-bridges pwm_dir and in1_in2 (rds_on 0.1 ohm) on 12 V into 100 ohm",
+  "parts": [
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "VM",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "hbridge2",
+    "variant": "pwm_dir",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "0",
+     "0",
+     "0",
+     "H",
+     "AO1",
+     "AO2",
+     "BO1",
+     "BO2",
+     "VM",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "hbridge",
+    "variant": "pwm_dir",
+    "nets": [
+     "VM",
+     "0",
+     "H",
+     "H",
+     "P1",
+     "P2"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "hbridge",
+    "variant": "in1_in2",
+    "nets": [
+     "VM",
+     "0",
+     "H",
+     "0",
+     "Q1",
+     "Q2"
+    ]
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "AO1",
+     "AO2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "BO1",
+     "BO2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RB0",
+    "type": "res",
+    "nets": [
+     "BO1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP",
+    "type": "res",
+    "nets": [
+     "P1",
+     "P2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RQ",
+    "type": "res",
+    "nets": [
+     "Q1",
+     "Q2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(AO1)",
+    "min": "11.8",
+    "max": "12.0",
+    "formula": "TB6612 forward: AO1 high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AO2)",
+    "min": "-0.01",
+    "max": "0.2",
+    "formula": "AO2 low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q1)",
+    "value": "12*(100+0.1)/(100+0.2)",
+    "tol": "0.5%",
+    "formula": "in1_in2 10: forward"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q2)",
+    "min": "-0.01",
+    "max": "0.05",
+    "formula": "low side"
+   }
+  ],
+  "reference": "expect"
+ },
+ {
+  "id": "gen_stepdrv",
+  "group": "drivers",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "stepdrv",
+    "variant": [
+     "a4988"
+    ],
+    "keys": [
+     "rsense",
+     "ilim",
+     "toff"
+    ]
+   }
+  ],
+  "note": "A4988 on 12 V with VREF 0.8 V and rsense 0.1 ohm: ilim = VREF / (8 rsense) = 1 A; at the home microstep the phase currents are ilim cos 45 = 0.707 A, regulated by the off-time chopper into 2.8 ohm / 3 mH windings",
+  "parts": [
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "VM",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VREF",
+    "type": "vdc",
+    "nets": [
+     "VREF",
+     "0"
+    ],
+    "p": {
+     "v": 0.8
+    }
+   },
+   {
+    "id": "U1",
+    "type": "stepdrv",
+    "variant": "a4988",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "VDD",
+     "VDD",
+     "0",
+     "0",
+     "VM",
+     "0",
+     "A1",
+     "A2",
+     "B1",
+     "B2",
+     "VDD",
+     "VREF"
+    ],
+    "p": {
+     "rsense": 0.1
+    }
+   },
+   {
+    "id": "RWA",
+    "type": "res",
+    "nets": [
+     "A1",
+     "WA"
+    ],
+    "p": {
+     "r": 2.8
+    }
+   },
+   {
+    "id": "LA",
+    "type": "ind",
+    "nets": [
+     "WA",
+     "A2"
+    ],
+    "p": {
+     "l": 0.003
+    }
+   },
+   {
+    "id": "RWB",
+    "type": "res",
+    "nets": [
+     "B1",
+     "WB"
+    ],
+    "p": {
+     "r": 2.8
+    }
+   },
+   {
+    "id": "LB",
+    "type": "ind",
+    "nets": [
+     "WB",
+     "B2"
+    ],
+    "p": {
+     "l": 0.003
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.01,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "I(LA)",
+    "measure": "rms",
+    "from": 0.006,
+    "to": 0.01,
+    "min": "0.6",
+    "max": "0.75",
+    "formula": "|I| at 0.707 ilim (chopper ripple below)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "I(LB)",
+    "measure": "rms",
+    "from": 0.006,
+    "to": 0.01,
+    "min": "0.6",
+    "max": "0.75",
+    "formula": "|I| at 0.707 ilim"
+   }
+  ],
+  "reference": "expect"
+ }
+]

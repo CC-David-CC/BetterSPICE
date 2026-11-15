@@ -1,0 +1,32 @@
+{
+ "note": "Shunt reference 2.5 V, tc 1000 ppm/C, zka 0.2 ohm, rth_ja 200 K/W, ambient 25 C, fed 12 V through 1 k: Vk = v (1 + tc (Tj - 25)) + Ik zka, P = Vk Ik",
+ "priority": "P1",
+ "group": "selfheat",
+ "covers": [
+  {
+   "type": "vref",
+   "variant": [
+    "shunt"
+   ],
+   "keys": [
+    "rth_ja",
+    "tc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(K)",
+   "value": 2.5138205121869386,
+   "formula": "fixed point",
+   "rel": 0.0005
+  }
+ ]
+}
