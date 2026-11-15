@@ -1,5 +1,5 @@
 //! Component value parsing: "4.7k", "4k7", "0.1uF,16V_0402", "10µ", "1R0", "100nF 50V", "2.2Ω", EIA codes
-//! ("104" = 100 nF on a capacitor, "472" = 4.7 kΩ on a resistor) and manufacturer part numbers with an embedded
+//! ("104" = 100 nF on a capacitor; a bare resistor value is ohms, "472" = 472 Ω) and manufacturer part numbers with an embedded
 //! code (Samsung CL05A105KA5NQNC = 1 µF, Murata GRM033R61A104KE15D = 100 nF, Yageo RC0402FR-0710KL = 10 kΩ).
 
 fn mult(c: char) -> Option<f64> {
@@ -129,9 +129,10 @@ fn parse_one(s: &str, kind: Kind) -> Option<f64> {
             return Some(v * m);
         }
     }
-    // bare number: EIA 3-digit code on caps / resistors when the string is exactly 3 digits
+    // bare number: an EIA 3-digit code on a capacitor only (a bare 104 is not 104 F). On a resistor a bare number is
+    // ohms, as in SPICE: "500" is 500 ohm, not the 50 ohm of the marking code (D53)
     let only_digits = low.chars().all(|c| c.is_ascii_digit());
-    if only_digits && s.len() == 3 && (kind == Kind::Cap || kind == Kind::Res) {
+    if only_digits && s.len() == 3 && kind == Kind::Cap {
         if let Some(x) = eia(s, kind) {
             return Some(x);
         }
@@ -290,7 +291,8 @@ mod tests {
         assert!(close(parse("1M", Kind::Res), 1e6));
         assert!(close(parse("1meg", Kind::Res), 1e6));
         assert!(close(parse("104", Kind::Cap), 1e-7));
-        assert!(close(parse("472", Kind::Res), 4700.0));
+        assert!(close(parse("472", Kind::Res), 472.0));
+        assert!(close(parse("500", Kind::Res), 500.0));
         assert!(close(parse("100nF 50V", Kind::Cap), 1e-7));
         assert!(close(parse("4.7uH_1.4A", Kind::Ind), 4.7e-6));
         assert!(close(parse("33R", Kind::Res), 33.0));
