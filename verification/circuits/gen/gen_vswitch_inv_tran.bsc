@@ -1,0 +1,294 @@
+{
+ "bsc": 1,
+ "name": "gen_vswitch_inv_tran",
+ "category": "Verification",
+ "description": "Voltage-controlled switch with von below voff (on at a low control voltage, D19) into 1 k parallel 100 nF, the control ramps 0 to 3 V and back in 2 ms, compared with ngspice in the transient. Closed form at the operating point (control 0 V, fully on): 5 x 1000 / (1000 + ron)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VC",
+   "type": "vpwl",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.001,
+      3
+     ],
+     [
+      0.002,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "type": "vswitch",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     28,
+     4
+    ],
+    [
+     25,
+     6
+    ],
+    [
+     27,
+     6
+    ]
+   ],
+   "p": {
+    "von": 1.0,
+    "voff": 2.0,
+    "ron": 10,
+    "roff": 1000000.0
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     27,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "CL",
+   "type": "cap",
+   "pins": [
+    [
+     52,
+     4
+    ],
+    [
+     56,
+     4
+    ]
+   ],
+   "p": {
+    "c": 1e-07
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     58,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   22,
+   4
+  ],
+  [
+   28,
+   4,
+   30,
+   4
+  ],
+  [
+   25,
+   6,
+   25,
+   8
+  ],
+  [
+   27,
+   6,
+   27,
+   8
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ],
+  [
+   52,
+   4,
+   50,
+   4
+  ],
+  [
+   56,
+   4,
+   58,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VS",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "CTL",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "VS",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  },
+  {
+   "name": "CTL",
+   "at": [
+    25,
+    8
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    50,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

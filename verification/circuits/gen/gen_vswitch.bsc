@@ -2,7 +2,7 @@
  "bsc": 1,
  "name": "gen_vswitch",
  "category": "Verification",
- "description": "Voltage-controlled switch (no ngspice export, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V. Closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
+ "description": "Voltage-controlled switch (exported as a B source with the same law, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V, compared with ngspice and with the closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
  "parts": [
   {
    "id": "V1",

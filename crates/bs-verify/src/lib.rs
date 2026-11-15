@@ -53,6 +53,8 @@ pub const EXACT_TYPES: &[&str] = &[
     // exported with exact device equations too: led = diode with LED defaults, pot = two resistors, cmc = coupled inductors or
     // the network fitted to its curves
     "led", "pot", "cmc",
+    // the voltage-controlled switch: its smoothstep law in ln g as a B source (bs-engine export.rs)
+    "vswitch",
     // transmission lines: lossless = ngspice T, constant R/G = LTRA (our lumped-loss sections
     // are compared with a per-circuit `tranTol`), geometry losses = the same ladder in ngspice
     "tline", "tline_diff",

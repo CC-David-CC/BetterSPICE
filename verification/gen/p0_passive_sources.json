@@ -31,9 +31,9 @@
   ]
  },
  {
-  "id": "gen_vswitch", "group": "vswitch", "priority": "P0", "reference": "expect",
+  "id": "gen_vswitch", "group": "vswitch", "priority": "P0",
   "covers": [{"type": "vswitch", "keys": ["von", "voff", "ron", "roff"]}],
-  "note": "Voltage-controlled switch (no ngspice export, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V. Closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
+  "note": "Voltage-controlled switch (exported as a B source with the same law, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V, compared with ngspice and with the closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
   "vars": {"RON": 0.5, "ROFF": 1e6, "VON": 1.0, "VOFF": 0.2, "RL": 1000,
            "rsw": "lambda vc: exp(log(ROFF) + (3*min(max((vc-VOFF)/(VON-VOFF),0),1)**2 - 2*min(max((vc-VOFF)/(VON-VOFF),0),1)**3)*(log(RON)-log(ROFF)))",
            "vout": "lambda vc: 5*RL/(RL+rsw(vc))"},
@@ -47,6 +47,23 @@
   "expect": [
    {"analysis": "op", "signal": "V(OUT)", "value": "vout(0)", "tol": "0.01%"},
    {"each": {"vc": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2]}, "item": {"analysis": "dc", "signal": "V(OUT)", "at": "{vc}", "value": "vout({vc})", "tol": "0.01%"}}
+  ]
+ },
+ {
+  "id": "gen_vswitch_inv_tran", "group": "vswitch", "priority": "P0",
+  "covers": [{"type": "vswitch", "keys": ["von", "voff", "ron", "roff"]}],
+  "note": "Voltage-controlled switch with von below voff (on at a low control voltage, D19) into 1 k parallel 100 nF, the control ramps 0 to 3 V and back in 2 ms, compared with ngspice in the transient. Closed form at the operating point (control 0 V, fully on): 5 x 1000 / (1000 + ron)",
+  "vars": {"RON": 10, "RL": 1000},
+  "parts": [
+   {"id": "V1", "type": "vdc", "nets": ["VS", "0"], "p": {"v": 5}},
+   {"id": "VC", "type": "vpwl", "nets": ["CTL", "0"], "p": {"points": [[0, 0], [0.001, 3], [0.002, 0]]}},
+   {"id": "S1", "type": "vswitch", "nets": ["VS", "OUT", "CTL", "0"], "p": {"von": 1.0, "voff": 2.0, "ron": 10, "roff": 1e6}},
+   {"id": "RL", "type": "res", "nets": ["OUT", "0"], "p": {"r": 1000}},
+   {"id": "CL", "type": "cap", "nets": ["OUT", "0"], "p": {"c": 1e-7}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.002, "maxStep": 2e-06}],
+  "expect": [
+   {"analysis": "op", "signal": "V(OUT)", "value": "5*RL/(RL+RON)", "tol": "0.01%"}
   ]
  },
  {

@@ -1,0 +1,35 @@
+{
+ "note": "Voltage-controlled switch with von below voff (on at a low control voltage, D19) into 1 k parallel 100 nF, the control ramps 0 to 3 V and back in 2 ms, compared with ngspice in the transient. Closed form at the operating point (control 0 V, fully on): 5 x 1000 / (1000 + ron)",
+ "priority": "P0",
+ "group": "vswitch",
+ "covers": [
+  {
+   "type": "vswitch",
+   "keys": [
+    "von",
+    "voff",
+    "ron",
+    "roff"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 2e-06
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 4.9504950495049505,
+   "rel": 0.0001,
+   "formula": "5*RL/(RL+RON)"
+  }
+ ]
+}

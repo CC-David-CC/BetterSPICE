@@ -445,6 +445,30 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let r = if p.num("closed", 1.0) != 0.0 { p.num("ron", 0.01) } else { p.num("roff", 1e9) };
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
+        // the engine's voltage-controlled switch (devices/passive.rs VSwitch): no hysteresis, ln g moves from ln(1/roff) to
+        // ln(1/ron) along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff) clamped to 0..1. ngspice's S element
+        // switches hard (VH < 0 only reverses its hysteresis band, checked on ngspice 47), so the same law goes out as a B
+        // source. ngspice continues exp() linearly above 14, so the exponent is shifted to stay at or below 0: g = gk exp(a)
+        "vswitch" => {
+            let (ron, roff) = (p.num("ron", 0.01), p.num("roff", 1e9));
+            let (von, voff) = (p.num("von", 1.0), p.num("voff", 0.0));
+            let span = von - voff;
+            let span = if span.abs() < 1e-9 { 1e-9_f64.copysign(span + 1e-30) } else { span };
+            let (lgon, lgoff) = (-ron.cr_ln(), -roff.cr_ln());
+            let k = lgon.max(lgoff);
+            let u = format!("min(max((V({},{})-({}))/({}),0),1)", n(2), n(3), num(voff), num(span));
+            out.push_str(&format!(
+                "{} {} {} I=V({},{})*{}*exp(({})+({})*{u}*{u}*(3-2*{u}))\n",
+                elem(id, 'B'),
+                n(0),
+                n(1),
+                n(0),
+                n(1),
+                num(k.cr_exp()),
+                num(lgoff - k),
+                num(lgon - lgoff)
+            ));
+        }
         // a fuse / PPTC as the resistance it starts with (0.6.1: it was left out, which opened the circuit in ngspice);
         // the deck cannot blow or trip it: the built-in engine's run does (devices/ext/thermal.rs)
         "fuse" => {

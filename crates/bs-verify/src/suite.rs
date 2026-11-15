@@ -812,22 +812,21 @@ mod tests {
     #[test]
     fn unexported_parts_skip_the_ngspice_comparison() {
         let deck = "* x
-* U1 (vswitch) on a b c d: approximate-class model, not exported
+* U1 (relay) on a b c d: approximate-class model, not exported
 * J1 (conn) on a: approximate-class model, not exported
 R1 a 0 1k
 ";
-        assert_eq!(not_exported(deck), vec!["U1 (vswitch)".to_string()]);
+        assert_eq!(not_exported(deck), vec!["U1 (relay)".to_string()]);
         let t = r#"{"bsc":1,"name":"vs","parts":[
             {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
-            {"id":"VC","type":"vdc","pins":[[10,0],[10,4]],"p":{"v":2}},
-            {"id":"S1","type":"vswitch","pins":[[0,0],[4,0],[10,0],[10,4]],"p":{}},
+            {"id":"S1","type":"sw","pins":[[0,0],[4,0]],"p":{"state":1,"ron":0.05}},
             {"id":"R1","type":"res","pins":[[4,0],[4,4]],"p":{"r":1000}},
-            {"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"G2","type":"gnd","pins":[[4,4]]},{"id":"G3","type":"gnd","pins":[[10,4]]}],
+            {"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"G2","type":"gnd","pins":[[4,4]]}],
             "wires":[],"labels":[{"name":"OUT","at":[4,0]}],"probes":[]}"#;
         let c = bs_engine::load(t).unwrap();
         let r = crate::verify_circuit(c.clone(), &spec(r#"{"analyses":[{"type":"op"}]}"#), "vs");
-        assert!(r.skipped.as_deref().unwrap_or("").contains("S1 (vswitch)"), "{:?} {:?}", r.skipped, r.error);
-        let r = crate::verify_circuit(c, &spec(r#"{"reference":"expect","analyses":[{"type":"op"}],"expect":[{"analysis":"op","signal":"V(OUT)","value":4.99995,"rel":1e-4}]}"#), "vs");
+        assert!(r.skipped.as_deref().unwrap_or("").contains("S1 (sw)"), "{:?} {:?}", r.skipped, r.error);
+        let r = crate::verify_circuit(c, &spec(r#"{"reference":"expect","analyses":[{"type":"op"}],"expect":[{"analysis":"op","signal":"V(OUT)","value":4.99975,"rel":1e-5}]}"#), "vs");
         assert!(r.pass, "{:?}", r.analyses[0].signals.iter().map(|s| &s.detail).collect::<Vec<_>>());
     }
 
