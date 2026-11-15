@@ -1518,6 +1518,7 @@ class Mos extends Dev {
     this.cgsX = num('cgs'); this.cgdX = num('cgd');
     const bodyRaw = (part.p ?? {}).bodyDiode;
     const body = (bodyRaw === undefined || bodyRaw === null ? (power ? 1 : 0) : num('bodyDiode')) !== 0;
+    this.level = level;
     this.T = this.temp();
     this.nInternal = (this.T.gdr !== 0 ? 1 : 0) + (this.T.gsr !== 0 ? 1 : 0);
     if (body) {
@@ -1629,13 +1630,12 @@ class Mos extends Dev {
     const n = this.nodes6(), t = this.ty, xs = nv(c, n[5]);
     this.uGs = t * (nv(c, n[1]) - xs); this.uDs = t * (nv(c, n[4]) - xs); this.uBs = t * (nv(c, n[3]) - xs);
   }
-  /** mos.rs ids: the drain current of the level (cdrain, gm, gds, gmbs, von, vdsat) */
+  /** the model level (a field: the level 1 drain current is on every Newton iteration's path) */
+  level = 1;
+  /** mos.rs ids: the drain current (cdrain, gm, gds, gmbs, von, vdsat), level 1 here (mos1load.c Shichman-Hodges), levels 2
+   *  and 3 in mosIds2 / mosIds3 */
   ids(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
-    const l = this.md.level;
-    return l === 2 ? mosIds2(this.md, this.T, this.ty, lvgs, lvds, lvbs) : l === 3 ? mosIds3(this.md, this.T, this.ty, lvgs, lvds, lvbs) : this.ids1(lvgs, lvds, lvbs);
-  }
-  /** mos.rs ids1 (mos1load.c Shichman-Hodges) */
-  ids1(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
+    if (this.level !== 1) return this.level === 2 ? mosIds2(this.md, this.T, this.ty, lvgs, lvds, lvbs) : mosIds3(this.md, this.T, this.ty, lvgs, lvds, lvbs);
     const T = this.T;
     let sarg: number;
     if (lvbs <= 0) sarg = Math.sqrt(T.tphi - lvbs);
