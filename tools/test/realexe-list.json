@@ -122,10 +122,6 @@
    "name": "ha-undo-fuzz"
   },
   {
-   "name": "vcvs-place-exe",
-   "smoke": true
-  },
-  {
    "name": "analysis-default-probes-exe"
   },
   {
@@ -151,7 +147,8 @@
    "name": "power-flag-rename-exe"
   },
   {
-   "name": "real-keys-exe"
+   "name": "real-keys-exe",
+   "smoke": true
   },
   {
    "name": "restore-exe"

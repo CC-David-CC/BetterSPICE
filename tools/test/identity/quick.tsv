@@ -326,3 +326,6 @@ tran	verification/circuits/xfmr_wdg_sat.bsc	4.9999999999999996e-05	1e-07
 tran	verification/circuits/xfmr_wdg_taps.bsc	9.999999999999999e-05	2e-07
 tran	verification/circuits/zener_clipper.bsc	0.0005	1e-06
 tran	verification/circuits/zener_regulator.bsc	0.0005	1e-06
+# added by WP5: a fuse that blows, the case where 0.6.0 and 0.7.x differ (proves the check detects an engine change)
+tran	examples/protection/scr-crowbar.bsc	0.05	1e-05
+live	examples/protection/scr-crowbar.bsc	0.05	50

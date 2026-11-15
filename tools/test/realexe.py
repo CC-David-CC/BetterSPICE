@@ -50,7 +50,7 @@ def run_one(item, exe, ident, port, d, scratch_root, timeout):
            '--identifier', ident, '--port', str(port), '--env', f'BSPICE_PORT={free_port()}', '--', 'node', script, *item.get('args', '').split()]
     t0 = time.time()
     try:
-        r = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=item.get('timeout_s', timeout) + 90,
+        r = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=item.get('timeout_s', timeout) + 90,
                            env=dict(os.environ, PYTHONIOENCODING='utf-8'))
         out = r.stdout + r.stderr
         rc = r.returncode
