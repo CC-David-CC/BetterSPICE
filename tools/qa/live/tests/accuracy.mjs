@@ -84,16 +84,24 @@ async function ex1(m, it) {
     // A signal over its limit passes when Simulate at its own default step is at least as far from the converged
     // reference (ratio of value to limit, 25 % margin): the limit is then beyond what this circuit's step can give, the
     // live view is no worse than Simulate (catalogue section 4). The note names both.
+    // The same holds against Simulate run with the live step as its max step: the same engine at the same step (LV-ID2
+    // proves the steps the same bits), so what is left is the step's own error, not the live view's (D50 / D51: the 13
+    // Exact and 8 Balanced misses of the WP2 run were as far from the converged run as Simulate at the live step; Exact's
+    // dt was half Simulate's max step in every one, so "Simulate at its default step" was another, coarser step).
     if (cmp.some(x => !x.ok)) {
       sim ??= tranRun(m, json, stop, T.maxStep);
+      let simAt = null;
       for (const x of cmp.filter(c => !c.ok && sim.s[c.name])) {
         const y = compareSignal(x.name, ref, sim, stop, Math.max(refStep * 4, dt, T.maxStep), tol, doc, T.maxStep);
-        if (x.ratio <= 1.25 * y.ratio) { x.ok = true; x.note = `over the limit (${x.ratio.toFixed(2)}x) but Simulate at its default step is ${y.ratio.toFixed(2)}x`; noWorse.push(`${x.name} ${x.ratio.toFixed(1)}x vs Simulate ${y.ratio.toFixed(1)}x`); }
-        else x.fails.push(`Simulate at its default step: ${y.ratio.toFixed(2)}x`);
+        if (x.ratio <= 1.25 * y.ratio) { x.ok = true; x.note = `over the limit (${x.ratio.toFixed(2)}x) but Simulate at its default step is ${y.ratio.toFixed(2)}x`; noWorse.push(`${x.name} ${x.ratio.toFixed(1)}x vs Simulate ${y.ratio.toFixed(1)}x`); continue; }
+        simAt ??= dt === T.maxStep ? sim : tranRun(m, json, stop, dt);
+        const z = simAt.s[x.name] ? compareSignal(x.name, ref, simAt, stop, Math.max(refStep * 4, dt), tol, doc, dt) : null;
+        if (z && x.ratio <= 1.25 * z.ratio) { x.ok = true; x.note = `over the limit (${x.ratio.toFixed(2)}x) but Simulate at the live step is ${z.ratio.toFixed(2)}x`; noWorse.push(`${x.name} ${x.ratio.toFixed(1)}x vs Simulate at the live step ${z.ratio.toFixed(1)}x`); }
+        else x.fails.push(`Simulate at its default step: ${y.ratio.toFixed(2)}x${z ? `, at the live step: ${z.ratio.toFixed(2)}x` : ''}`);
       }
     }
     const bad = worstOf(cmp);
-    const tag = !bad ? '' : id === 'LV-EX1' ? `NEW-L7 (Exact further from the converged run than Simulate at its default step; live dt ${dt.toExponential(2)}, Simulate max step ${T.maxStep.toExponential(2)}): ` : `NEW-L8 (Balanced over the catalogue limits; dt ${dt.toExponential(2)} = timebase / 200): `;
+    const tag = !bad ? '' : id === 'LV-EX1' ? `D50 (Exact further from the converged run than Simulate at its default step and at the live step; live dt ${dt.toExponential(2)}, Simulate max step ${T.maxStep.toExponential(2)}): ` : `D51 (Balanced further from the converged run than Simulate at the Balanced step; dt ${dt.toExponential(2)} = timebase / 200): `;
     res.push(check(`${id}:${name}`, !bad, bad ? tag + bad : `${it.fam}: ${summary(cmp)} within ${id === 'LV-EX1' ? 'Exact' : 'Balanced'} limits (dt ${dt.toExponential(2)}, stop ${stop.toExponential(2)})${noWorse.length ? '; no worse than Simulate: ' + noWorse.join(', ') : ''}`, performance.now() - t0));
     noWorse.length = 0;
   }
@@ -125,12 +133,12 @@ async function js2(m, it, json, doc, T, stop, names) {
   const jl = runJs(js, doc, stop, T.dtExact, names);
   // start state: the t = 0 values of each compared signal
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
-  if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'NEW-L6 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
+  if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
   const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
   const bad = worstOf(cmp);
   if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
-  return check(id, false, `${tag || 'NEW-L6 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+  return check(id, false, `${tag || 'D49 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
 }
 
 /** LV-JS1: every example the JS engine loads runs to its stop time (at most 20,000 steps of its own) without halting;
@@ -152,7 +160,7 @@ async function js1(it) {
     if (r.stopped === 'TIMEOUT') { res.push(check(id, true, `not finished in 30 s (t = ${r.t[r.t.length - 1]} of ${stop})`, performance.now() - t0, true)); continue; }
     if (r.stopped) {
       let startDiff = 0;
-      res.push(check(id, false, `${jsBug(doc, r.stopped, startDiff) || 'NEW-L6 (JS fallback halts)'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0));
+      res.push(check(id, false, `${jsBug(doc, r.stopped, startDiff) || 'D49 (JS fallback halts)'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0));
       continue;
     }
     res.push(check(id, true, `ran to ${stop.toExponential(2)} s in ${r.steps} steps`, performance.now() - t0));

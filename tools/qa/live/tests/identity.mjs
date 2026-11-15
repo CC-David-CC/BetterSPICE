@@ -88,11 +88,11 @@ export async function run(it) {
       const id = it.hb ? 'LV-HB1' : it.ext ? 'LV-ED6' : 'LV-ID1';
       const parts = it.hb ? ` (${JSON.parse(json).parts.length} parts${s.local ? ', local' : ''})` : '';
       const mcu = JSON.parse(json).parts.some(p => p.type === 'mcu' || p.type === 'ctrl');
-      const tag = h1 === nh ? '' : mcu ? 'NEW-L2 (native live leaves WASM live on circuits with a script part, mcu / ctrl): ' : 'untriaged: ';
+      const tag = h1 === nh ? '' : mcu ? 'D45 (native live leaves WASM live on a circuit with a script part, mcu / ctrl: fixed once, it was the driver reading the t of a console line): ' : 'untriaged: ';
       res.push(check(`${id}:${name}`, h1 === nh, `${tag}wasm ${h1} native ${nh}${parts}${h1 === 'LOADERR' ? ' (both refuse it)' : ''}`, ms));
       // a chunk that used the whole step budget: the live step collapsed after the schedule's edits (Simulate and a
       // fresh live run of the edited circuit go on); the identity still holds, this is its own finding
-      if (stalled) res.push(check(`LV-ID1:progress:${name}`, false, `NEW-L5: a chunk used the whole budget of ${1e5} steps (the step collapsed after the schedule's setParam / edit)`));
+      if (stalled) res.push(check(`LV-ID1:progress:${name}`, false, `D48: a chunk used the whole budget of ${1e5} steps (the step collapsed after the schedule's setParam / edit)`));
       if (!it.ext && !it.hb) {
         res.push(check(`LV-ID6:wasm:${name}`, h1 === h2, `${h1} then ${h2}`));
         res.push(check(`LV-ID6:native:${name}`, nh === nh2, `${nh} then ${nh2}`));
@@ -156,7 +156,7 @@ function id2(m, f) {
   const r = liveEqualsSimulate(m, json, json, t.maxStep, stop);
   if (r.skip) return check(id, true, r.skip, 0, true);
   const { bad, k, n, off, nets, parts, need } = r;
-  const tag = !bad ? '' : k + off === 1 ? 'NEW-L1 (the first step: live 0.1 x / 10, Simulate x / 10 / 10, one unit in the last place apart): ' : 'untriaged: ';
+  const tag = !bad ? '' : k + off === 1 ? 'D44 (the first step: live and Simulate one unit in the last place apart; fixed once, the live first step now comes from the exact max step of setDt): ' : 'untriaged: ';
   return check(id, !bad, bad ? `${tag}${bad} (step ${k + off} of ${n})` : `${need} steps the same bits (${nets.length} V, ${parts.length} I)`, performance.now() - w0);
 }
 

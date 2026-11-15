@@ -4,7 +4,7 @@
       "id": "live-quick", "only": ["quick"],
       "cmd": ["{node}", "tools/qa/live/suite.mjs", "--tier", "quick", "--jobs", "6", "--tmp", "{tmp}"],
       "timeout_s": 900, "lane": "live", "parse": "jsonl", "est_s": 110,
-      "doc": "WP2 live vs Simulate, quick subset (about 1 min plus the WASM / native build when the engine changed): LV-ID1 (86 e2 sessions), ID4 (11), ID6, HB1 (3 generated boards + local live_boards), ED6, LR4, ID2 / ID3 (60), EX1 (30 + 3 JS bug circuits), ST1 (72), SET1, JS1 (5), JS2 (3), ED1, ED3, ED4, FA1, PR1, PR2, VS6. Builds its own WASM pkg (scripts/build-wasm.sh --out) and native driver (crates/bs-live/examples/live_identity.rs) from the commit under test. Fails today: D12-D14 (JS fallback), D30 (Setup method note), NEW-L1 to NEW-L5 (see the WP2 report)."
+      "doc": "WP2 live vs Simulate, quick subset (about 1 min plus the WASM / native build when the engine changed): LV-ID1 (86 e2 sessions), ID4 (11), ID6, HB1 (3 generated boards + local live_boards), ED6, LR4, ID2 / ID3 (60), EX1 (30 + 3 JS bug circuits), ST1 (72), SET1, JS1 (5), JS2 (3), ED1, ED3, ED4, FA1, PR1, PR2, VS6. Builds its own WASM pkg (scripts/build-wasm.sh --out) and native driver (crates/bs-live/examples/live_identity.rs) from the commit under test. D12-D14, D30, D44-D47 fixed in beta Phase 3 (F5); see .claude/agent-reports/p3-f5-live.md for what is left (D48 progress, D49 JS fallback accuracy, the untriaged mcu-can-two-nodes step 2)."
     },
     {
       "id": "live-prerelease", "only": ["prerelease", "weekly"],

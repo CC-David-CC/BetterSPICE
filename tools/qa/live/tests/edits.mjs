@@ -94,9 +94,7 @@ export function items(tier) {
 
 /** Failing checks with what they found (new findings of this suite, not yet in the D table; the lead gives them ids). */
 const FOUND = {
-  'LV-ED1:rc:R1.r=10:2': 'NEW-L3 (after an edit the live engine goes on at its full step and order 1; a fresh Simulate starts with small steps): ',
-  'LV-ED3:vsquare freq edit keeps the place in the cycle': 'NEW-L4 (the kept place in the cycle is about half a live step off): ',
-  'LV-ED3:vpulse period edit keeps the place in the cycle': 'NEW-L4 (the kept place in the cycle is about half a live step off): ',
+  'LV-ED1:rc:R1.r=10:2': 'D46 (after an edit the live engine goes on at its full step; a fresh Simulate starts with small steps): ',
 };
 export async function run(it) {
   const res = await run0(it);
@@ -110,7 +108,7 @@ async function run0(it) {
     const te = 7.3e-4, span = 3e-3;
     const edits = [['rc', 'R1', 'r', 2200], ['rc', 'C1', 'c', 4.7e-7], ['rc', 'V1', 'v', 3.3], ['rl', 'R1', 'r', 47], ['rl', 'L1', 'l', 0.22], ['rl', 'V1', 'v', 12],
       ['rlc', 'R1', 'r', 10], ['rlc', 'L1', 'l', 0.0047], ['rlc', 'C1', 'c', 2.2e-6], ['rlc', 'V1', 'v', 1], ['rc', 'R1', 'r', 10], ['rlc', 'C1', 'c', 1e-7]];
-    // rc R1 = 10 (tau = 10 live steps): fails today, the step after an edit is the full live step at order 1 (NEW-L3)
+    // rc R1 = 10 (tau = 10 live steps): failed while the step after an edit was the full live step at order 1 (D46)
     edits.forEach(([kind, id, key, v], k) => {
       const d1 = circuit(kind); const d2 = withParam(d1, id, key, v);
       res.push(editCase(m, `LV-ED1:${kind}:${id}.${key}=${v}${k >= 10 ? ':2' : ''}`, d1, te, e => e.setParam(id, key, v), d2, span));
@@ -175,9 +173,15 @@ function ed3(m) {
     let t = 0; while (t < 0.12345) t = e.advance(0.12345 - t, 1e9).t;
     const tE = e.frame().t; const frac = ((tE / 1e-3) % 1 + 1) % 1;
     e.setParam('V1', key, v);
-    // edge time: the 2.5 V crossing, interpolated between the two samples around it
+    // edge time: the 2.5 V crossing, interpolated between the two engine steps around it (a row every step: the frames
+    // after each 1 us advance are up to a step apart and put a 1 ns edge half a step late, which was the NEW-L4 / D47
+    // finding: the engine lands on both corners of the edge)
     const edges = []; let pv = va(e), pt = tE;
-    while (e.frame().t < tE + 3 * period2) { e.advance(1e-6, 1e9); const x = va(e), tt = e.frame().t; if ((pv > 2.5) !== (x > 2.5)) edges.push([pt + (tt - pt) * (2.5 - pv) / (x - pv) - tE, x > 2.5]); pv = x; pt = tt; }
+    e.setSampler(Int32Array.from([e.netNames().indexOf('A')]), new Uint32Array(0), 1e-300);
+    while (e.frame().t < tE + 3 * period2) {
+      e.advance(1e-6, 1e9); const o = new Float64Array(e.sampledLen()); e.takeSamples(o);
+      for (let j = 0; j + 1 < o.length; j += 2) { const tt = o[j], x = o[j + 1]; if (!(tt > pt)) continue; if ((pv > 2.5) !== (x > 2.5)) edges.push([pt + (tt - pt) * (2.5 - pv) / (x - pv) - tE, x > 2.5]); pv = x; pt = tt; }
+    }
     e.free();
     // the high part of the cycle is duty (square) or width / period (pulse) of it, measured from the cycle start
     // (a pulse's width is a time, a square's duty a fraction of the new period)
