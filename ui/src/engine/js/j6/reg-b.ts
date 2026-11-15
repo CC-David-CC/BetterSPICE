@@ -3,5 +3,6 @@ import type { Mod } from './index';
 import * as prot from './prot';
 import * as ssr from './ssr';
 import * as opto from './opto';
+import * as lamp from './lamp';
 
-export const MODS: Mod[] = [prot, ssr, opto];
+export const MODS: Mod[] = [prot, ssr, opto, lamp];
