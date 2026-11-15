@@ -18,6 +18,15 @@ use crate::{patch, sign, version, APP};
 
 pub const REPO: &str = "arwidcool/BetterSPICE";
 const API: &str = "https://api.github.com";
+
+/// The API address. BS_UPDATE_API replaces it for the update tests (a mock server on this PC), and only for a local
+/// address, so no setting can send the token to another host.
+fn api_base() -> String {
+    match std::env::var("BS_UPDATE_API") {
+        Ok(v) if v.starts_with("http://127.0.0.1") || v.starts_with("http://localhost") || v.starts_with("http://[::1]") => v.trim_end_matches('/').to_string(),
+        _ => API.to_string(),
+    }
+}
 const MANIFEST: &str = "app.json";
 const SIGNATURE: &str = "app.json.sig";
 const CONFIG_NAME: &str = "update.json";
@@ -237,7 +246,7 @@ pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> C
     let prerelease = std::env::var("BS_UPDATE_PRERELEASE").as_deref() == Ok("1");
     let mut rels: Vec<Release> = vec![];
     for page in 1..=5 {
-        let (st, body, exp) = match get_bytes(&format!("{API}/repos/{}/releases?per_page=100&page={page}", acc.repo), &acc.token, "application/vnd.github+json") {
+        let (st, body, exp) = match get_bytes(&format!("{}/repos/{}/releases?per_page=100&page={page}", api_base(), acc.repo), &acc.token, "application/vnd.github+json") {
             Ok(x) => x,
             Err(e) => {
                 out.error = e;

@@ -1,0 +1,1 @@
+{"bsc": 1, "name": "t", "parts": [{"id": "V1", "type": "vdc", "pins": [[10, 0], [0, 0]], "p": {"v": 5}}, {"id": "V2", "type": "vdc", "pins": [[10, 0], [0, 0]], "p": {"v": 3}}, {"id": "R1", "type": "res", "pins": [[10, 0], [0, 0]], "p": {"r": 1}}, {"id": "G0", "type": "gnd", "pins": [[0, 0]]}], "wires": [], "labels": [{"name": "a", "at": [10, 0]}], "probes": []}

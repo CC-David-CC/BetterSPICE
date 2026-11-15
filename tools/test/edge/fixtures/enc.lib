@@ -1,0 +1,6 @@
+* encrypted
+.subckt ENC 1 2
+$CDNENCSTART
+0a1b2c3d4e5f
+$CDNENCFINISH
+.ends ENC

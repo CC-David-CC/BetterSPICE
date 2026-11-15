@@ -1,0 +1,366 @@
+//! U08: the update check and download against a mock GitHub on this PC (never the real one): the token's life (expired,
+//! revoked, rate limited, no access), a server that is offline or answers garbage or errors, a signature that does not
+//! match, a redirect to the storage host, a download cut off and resumed, a download that is not the release, a cancel.
+//! The app shows the reason and never the token. Run: cargo test -p bs-update --features net --test mock_server
+#![cfg(feature = "net")]
+use bs_update::net::{self, Access, Package};
+use bs_update::sign;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const TOKEN: &str = "ghp_TESTTOKEN_do_not_print_0123456789";
+
+/// One request as the mock saw it.
+#[derive(Clone, Debug)]
+struct Req {
+    path: String,
+    headers: HashMap<String, String>,
+}
+
+struct Resp {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+    /// send only this many body bytes, then close (a dropped connection)
+    cut_at: Option<usize>,
+}
+
+fn resp(status: u16, body: impl Into<Vec<u8>>) -> Resp {
+    Resp { status, headers: vec![], body: body.into(), cut_at: None }
+}
+
+struct Mock {
+    port: u16,
+    seen: Arc<Mutex<Vec<Req>>>,
+}
+
+impl Mock {
+    fn start(handler: impl Fn(&Req, usize) -> Resp + Send + Sync + 'static) -> Mock {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let seen: Arc<Mutex<Vec<Req>>> = Arc::default();
+        let (s2, h) = (seen.clone(), Arc::new(handler));
+        std::thread::spawn(move || {
+            for c in l.incoming().flatten() {
+                let (s3, h2) = (s2.clone(), h.clone());
+                std::thread::spawn(move || serve(c, &s3, &*h2));
+            }
+        });
+        Mock { port, seen }
+    }
+    fn url(&self, path: &str) -> String {
+        format!("http://127.0.0.1:{}{path}", self.port)
+    }
+    fn count(&self, prefix: &str) -> usize {
+        self.seen.lock().unwrap().iter().filter(|r| r.path.starts_with(prefix)).count()
+    }
+    fn requests(&self, prefix: &str) -> Vec<Req> {
+        self.seen.lock().unwrap().iter().filter(|r| r.path.starts_with(prefix)).cloned().collect()
+    }
+}
+
+fn serve(mut c: TcpStream, seen: &Arc<Mutex<Vec<Req>>>, h: &dyn Fn(&Req, usize) -> Resp) {
+    c.set_read_timeout(Some(Duration::from_secs(10))).ok();
+    let mut buf = vec![];
+    let mut b = [0u8; 4096];
+    while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+        match c.read(&mut b) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => buf.extend_from_slice(&b[..n]),
+        }
+    }
+    let text = String::from_utf8_lossy(&buf).to_string();
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or("");
+    let path = first.split_whitespace().nth(1).unwrap_or("/").to_string();
+    let headers = lines.take_while(|l| !l.is_empty()).filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_string())).collect();
+    let req = Req { path: path.clone(), headers };
+    let n = {
+        let mut g = seen.lock().unwrap();
+        g.push(req.clone());
+        g.iter().filter(|r| r.path == path).count()
+    };
+    let r = h(&req, n);
+    let mut head = format!("HTTP/1.1 {} X\r\nConnection: close\r\nContent-Length: {}\r\n", r.status, r.body.len());
+    for (k, v) in &r.headers {
+        head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    head.push_str("\r\n");
+    let _ = c.write_all(head.as_bytes());
+    let body = match r.cut_at {
+        Some(n) => &r.body[..n.min(r.body.len())],
+        None => &r.body[..],
+    };
+    let _ = c.write_all(body);
+    let _ = c.flush();
+}
+
+/// BS_UPDATE_API is process-wide: one test at a time.
+static LOCK: Mutex<()> = Mutex::new(());
+
+fn acc(token: &str) -> Access {
+    Access { repo: "o/r".into(), token: token.into(), source: "test".into() }
+}
+
+fn with_api<T>(m: &Mock, f: impl FnOnce() -> T) -> T {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    std::env::set_var("BS_UPDATE_API", m.url(""));
+    std::env::remove_var("BS_UPDATE_PRERELEASE");
+    let r = f();
+    std::env::remove_var("BS_UPDATE_API");
+    r
+}
+
+fn sha(b: &[u8]) -> String {
+    sign::hex(&Sha256::digest(b))
+}
+
+/// A release list with one newer version, its signed manifest and a package; `m` is the mock's own address.
+struct Rel {
+    manifest: Vec<u8>,
+    sig: String,
+    pkg: Vec<u8>,
+    public: String,
+}
+
+fn release(version: &str, good_signature: bool) -> Rel {
+    let (private, public) = sign::generate().unwrap();
+    let pkg: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let manifest = serde_json::json!({"format": 1, "app": "betterspice", "version": version, "commit": "abc", "date": "2026-11-15", "notes": "n",
+        "packages": [{"asset": "BS-setup.exe", "platform": "windows-x64", "kind": "setup", "min_from": "", "size": pkg.len(), "sha256": sha(&pkg)}]});
+    let manifest = serde_json::to_vec(&manifest).unwrap();
+    let signer = if good_signature { private } else { sign::generate().unwrap().0 };
+    let sig = sign::sign(&manifest, &signer).unwrap();
+    Rel { manifest, sig, pkg, public }
+}
+
+fn list_for(port: u16, version: &str) -> String {
+    let a = |n: &str| format!(r#"{{"name":"{n}","url":"http://127.0.0.1:{port}/asset/{n}","digest":null}}"#);
+    format!(r#"[{{"tag_name":"betterspice-v{version}","draft":false,"prerelease":false,"assets":[{},{},{}]}}]"#, a("app.json"), a("app.json.sig"), a("BS-setup.exe"))
+}
+
+fn serving(r: &Rel, version: &str, extra: Vec<(String, String)>) -> impl Fn(&Req, usize) -> Resp + Send + Sync + 'static {
+    let (man, sig, pkg, ver) = (r.manifest.clone(), r.sig.clone(), r.pkg.clone(), version.to_string());
+    move |req: &Req, _n| {
+        let port: u16 = req.headers.get("host").and_then(|h| h.rsplit(':').next()).and_then(|p| p.parse().ok()).unwrap_or(0);
+        if req.path.starts_with("/repos/o/r/releases") {
+            let mut r = resp(200, list_for(port, &ver));
+            r.headers = extra.clone();
+            r
+        } else if req.path == "/asset/app.json" {
+            resp(200, man.clone())
+        } else if req.path == "/asset/app.json.sig" {
+            resp(200, sig.clone())
+        } else if req.path == "/asset/BS-setup.exe" {
+            resp(200, pkg.clone())
+        } else {
+            resp(404, "{}")
+        }
+    }
+}
+
+#[test]
+fn a_token_that_expired_or_was_revoked_is_named_and_never_printed() {
+    let m = Mock::start(|_, _| resp(401, r#"{"message":"Bad credentials"}"#));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok);
+    assert!(r.error.contains("token expired or was deleted") && r.error.contains("Bad credentials"), "{}", r.error);
+    let all = format!("{} {} {}", r.error, r.warning, serde_json::to_string(&r).unwrap());
+    assert!(!all.contains(TOKEN), "the token is in the answer: {all}");
+    let seen = m.requests("/repos");
+    assert_eq!(seen[0].headers.get("authorization").map(String::as_str), Some(format!("Bearer {TOKEN}").as_str()));
+}
+
+#[test]
+fn a_rate_limit_is_said_with_the_servers_words() {
+    let m = Mock::start(|_, _| resp(403, r#"{"message":"API rate limit exceeded for 1.2.3.4"}"#));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok);
+    assert!(r.error.contains("rate limit") && r.error.contains("API rate limit exceeded"), "{}", r.error);
+    assert!(!r.error.contains(TOKEN));
+}
+
+#[test]
+fn no_token_and_a_404_says_where_the_access_file_goes() {
+    let m = Mock::start(|_, _| resp(404, r#"{"message":"Not Found"}"#));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok && r.error.contains("update.json") && r.error.contains("patch file"), "{}", r.error);
+    assert!(m.requests("/repos")[0].headers.get("authorization").is_none(), "no token, no Authorization header");
+}
+
+#[test]
+fn an_answer_that_is_not_json_is_refused_with_a_reason() {
+    let m = Mock::start(|_, _| resp(200, "<html>Welcome to the captive portal</html>"));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok && r.error.contains("can't be read"), "{}", r.error);
+    // an empty list is no error and no update
+    let m = Mock::start(|_, _| resp(200, "[]"));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(r.ok && r.update.is_none() && r.latest.is_empty(), "{r:?}");
+}
+
+#[test]
+fn a_server_that_errors_or_is_offline_is_tried_again_then_named() {
+    let m = Mock::start(|_, _| resp(500, "boom"));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok && r.error.contains("server not reachable") && r.error.contains("500"), "{}", r.error);
+    assert_eq!(m.count("/repos"), 3, "three tries");
+    // nothing listens: the port was taken and given back
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let off = Mock { port, seen: Arc::default() };
+    let r = with_api(&off, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok && r.error.contains("server not reachable"), "{}", r.error);
+    assert!(!r.error.contains(TOKEN));
+}
+
+#[test]
+fn a_manifest_whose_signature_does_not_match_is_not_offered() {
+    let rel = release("9.9.9", false);
+    let m = Mock::start(serving(&rel, "9.9.9", vec![]));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &rel.public));
+    assert!(r.ok && r.update.is_none(), "{r:?}");
+    assert!(r.warning.contains("signature does not match"), "{}", r.warning);
+}
+
+#[test]
+fn a_good_release_is_offered_and_a_token_about_to_run_out_is_warned_about() {
+    let rel = release("9.9.9", true);
+    // the token runs out in 10 days (GitHub's header, `2026-12-31 23:59:59 UTC` style)
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 10 * 86400;
+    let d = civil(secs / 86400);
+    let m = Mock::start(serving(&rel, "9.9.9", vec![("github-authentication-token-expiration".into(), format!("{d} 23:59:59 UTC"))]));
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &rel.public));
+    assert!(r.ok, "{}", r.error);
+    let u = r.update.clone().expect("an update");
+    assert_eq!(u.version, "9.9.9");
+    assert_eq!(u.package.as_ref().unwrap().asset, "BS-setup.exe");
+    assert!(r.warning.contains("runs out in") && r.warning.contains(&d), "{}", r.warning);
+    assert!(!serde_json::to_string(&r).unwrap().contains(TOKEN));
+    // the same release is not newer than itself
+    let r = with_api(&m, || net::check(&acc(TOKEN), "9.9.9", "windows-x64", &rel.public));
+    assert!(r.ok && r.update.is_none() && r.latest == "9.9.9");
+}
+
+/// days since 1970-01-01 to `yyyy-mm-dd`
+fn civil(z: u64) -> String {
+    let z = z as i64 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[test]
+fn a_redirect_to_the_storage_host_goes_without_the_token() {
+    let rel = release("9.9.9", true);
+    let inner = serving(&rel, "9.9.9", vec![]);
+    let m = Mock::start(move |req, n| {
+        if req.path == "/asset/app.json" {
+            let mut r = resp(302, "");
+            r.headers = vec![("Location".into(), "/storage/app.json".into())];
+            // the Location is relative to this host: absolute is what GitHub sends
+            let port = req.headers.get("host").and_then(|h| h.rsplit(':').next()).unwrap_or("0").to_string();
+            r.headers = vec![("Location".into(), format!("http://127.0.0.1:{port}/storage/app.json"))];
+            r
+        } else if req.path == "/storage/app.json" {
+            inner(&Req { path: "/asset/app.json".into(), headers: req.headers.clone() }, n)
+        } else {
+            inner(req, n)
+        }
+    });
+    let r = with_api(&m, || net::check(&acc(TOKEN), "0.7.0", "windows-x64", &rel.public));
+    assert!(r.ok && r.update.is_some(), "{r:?}");
+    let storage = m.requests("/storage/");
+    assert_eq!(storage.len(), 1);
+    assert!(storage[0].headers.get("authorization").is_none(), "the storage host got the token");
+    assert!(m.requests("/asset/app.json")[0].headers.contains_key("authorization"));
+}
+
+fn pkg_for(m: &Mock, rel: &Rel, sha256: String) -> Package {
+    Package { asset: "BS-setup.exe".into(), platform: "windows-x64".into(), kind: "setup".into(), size: rel.pkg.len() as u64, sha256, url: m.url("/asset/BS-setup.exe"), digest: String::new() }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("bs-mock-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+#[test]
+fn a_download_cut_off_is_resumed_from_where_it_stopped() {
+    let rel = release("9.9.9", true);
+    let (pkg, total) = (rel.pkg.clone(), rel.pkg.len());
+    let m = Mock::start(move |req, n| {
+        // first answer: 100,000 bytes of the 300,000, then the connection closes
+        if let Some(start) = req.headers.get("range").and_then(|r| r.strip_prefix("bytes=")).and_then(|r| r.trim_end_matches('-').parse::<usize>().ok()) {
+            let mut r = resp(206, pkg[start..].to_vec());
+            r.headers = vec![("Content-Range".into(), format!("bytes {start}-{}/{total}", total - 1))];
+            return r;
+        }
+        let mut r = resp(200, pkg.clone());
+        if n == 1 {
+            r.cut_at = Some(100_000);
+        }
+        r
+    });
+    let d = scratch("resume");
+    let p = pkg_for(&m, &rel, sha(&rel.pkg));
+    let got = net::download(&acc(TOKEN), &p, &d, |_, _| {}, || false).unwrap();
+    assert_eq!(std::fs::read(&got).unwrap(), rel.pkg);
+    let reqs = m.requests("/asset/BS-setup.exe");
+    assert_eq!(reqs.len(), 2, "one resume");
+    assert!(reqs[1].headers.get("range").is_some_and(|r| r.starts_with("bytes=")), "{:?}", reqs[1].headers);
+    assert!(!d.join("BS-setup.exe.part").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_download_that_is_not_the_release_is_deleted_and_nothing_is_kept() {
+    let rel = release("9.9.9", true);
+    let mut other = rel.pkg.clone();
+    other[1000] ^= 0xFF; // same size, one byte differs
+    let m = Mock::start(move |_, _| resp(200, other.clone()));
+    let d = scratch("changed");
+    let p = pkg_for(&m, &rel, sha(&rel.pkg));
+    let e = net::download(&acc(TOKEN), &p, &d, |_, _| {}, || false).unwrap_err();
+    assert!(e.contains("not the release") && e.contains("SHA-256") && e.contains("deleted"), "{e}");
+    assert_eq!(m.count("/"), 2, "fetched again once from the start, then refused");
+    assert!(std::fs::read_dir(&d).map(|r| r.count()).unwrap_or(0) == 0, "no file is left");
+    assert!(!e.contains(TOKEN));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_cancelled_download_leaves_no_part_file() {
+    let rel = release("9.9.9", true);
+    let pkg = rel.pkg.clone();
+    let m = Mock::start(move |_, _| resp(200, pkg.clone()));
+    let d = scratch("cancel");
+    let p = pkg_for(&m, &rel, sha(&rel.pkg));
+    let e = net::download(&acc(TOKEN), &p, &d, |_, _| {}, || true).unwrap_err();
+    assert_eq!(e, "cancelled");
+    assert!(!d.join("BS-setup.exe.part").exists() && !d.join("BS-setup.exe").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_401_while_downloading_is_a_hard_error_with_the_reason() {
+    let rel = release("9.9.9", true);
+    let m = Mock::start(|_, _| resp(401, "{}"));
+    let d = scratch("401");
+    let p = pkg_for(&m, &rel, sha(&rel.pkg));
+    let e = net::download(&acc(TOKEN), &p, &d, |_, _| {}, || false).unwrap_err();
+    assert!(e.contains("download failed") && e.contains("token expired"), "{e}");
+    assert_eq!(m.count("/"), 1, "no retry of a refusal");
+    let _ = std::fs::remove_dir_all(&d);
+}

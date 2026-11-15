@@ -1,0 +1,3 @@
+.subckt LOOPY 1 2
+X1 1 2 LOOPY
+.ends LOOPY

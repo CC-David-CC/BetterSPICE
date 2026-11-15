@@ -1,0 +1,407 @@
+{
+ "entries": [
+  {
+   "id": "edge-bugs",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "bugs"
+   ],
+   "timeout_s": 300,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 20,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "Regression tests of D01 (zip bomb message size), D02 (concurrent edits lose parts), D05 (missing vendor lib), D06 (lone net label), D31 (bsc version), D32 (300-digit numbers), D33 (misleading E_SINGULAR), D35 (absurd model value). They fail until Phase 3 fixes the bug; the check message starts with the bug id.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-bugs-long",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "bugs-long"
+   ],
+   "timeout_s": 300,
+   "lane": "edge-long",
+   "parse": "jsonl",
+   "est_s": 140,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "D03 (a long transient has a memory budget: CLI and the app command), D04 (20k-section ladder at the default step), D34 (bspice ngspice has no timeout). Each is killed by the test at 20 to 45 s or 1.5 GB while the bug stands.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-circuit",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "circuit"
+   ],
+   "timeout_s": 300,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 20,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "E02 lone labels, E05 absurd values, E06 time spans and analysis arguments (22 cases), E07 small runs unharmed, E09 one circuit per failure code (CLI and app path), E10 conditioning message.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-format-version",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "files",
+    "--only",
+    "F02"
+   ],
+   "timeout_s": 120,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 5,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "F02: the CLI and the UI (normalizeDoc through vite SSR) agree which bsc format versions open (D31).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-import",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "import"
+   ],
+   "timeout_s": 300,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 2,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "I02: EasyEDA .epro ZIP structure (empty, zip-slip, absolute names, nested, 5,000 entries, stored, wrong CRC, truncated, long names): short message, no file outside, ends by itself.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-vendor",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "vendor",
+    "--only",
+    "M02,M04"
+   ],
+   "timeout_s": 300,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 2,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "M02 encrypted models without PSpice say E_PSPICE_MISSING with install help; M04 the own lib problems (missing file D05, wrong model name, path outside the folder, self-recursive subckt).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-agent",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "agent"
+   ],
+   "timeout_s": 300,
+   "lane": "edge-mcp",
+   "parse": "jsonl",
+   "est_s": 45,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "A01 MCP protocol (not-JSON, no method, unknown tool, wrong types, notification, id 0, batch, 8 MB line, closed stdin), A03 concurrent headless edits of one file (D02), A07 the MCP path has a budget for a long transient (D03, D32).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-fuzz-quick",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/fuzz_mcp.py",
+    "--n",
+    "500"
+   ],
+   "timeout_s": 300,
+   "lane": "edge-mcp",
+   "parse": "jsonl",
+   "est_s": 8,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "FZ5 slice: 500 type-mutated tool calls on a headless bspice mcp (seed = ISO week).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-fuzz-doc-quick",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/fuzz_doc.py",
+    "--n",
+    "300",
+    "--ops",
+    "20",
+    "--ui-n",
+    "500"
+   ],
+   "timeout_s": 400,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 12,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "FZ1 slice (300 mutated documents through validate and op, CLI against UI differential) and FZ6 slice (500 documents through normalizeDoc and applyOp).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-cargo-existing",
+   "tier": "quick",
+   "cmd": [
+    "cargo",
+    "test",
+    "--profile",
+    "quick",
+    "-p",
+    "bs-cli",
+    "--",
+    "a_retired_catalog_model",
+    "a_catalog_model_whose_file",
+    "a_wrong_token",
+    "a_token_file_named",
+    "drawing::"
+   ],
+   "timeout_s": 1800,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 130,
+   "doc": "M03 (retired model and missing Model library messages), A05 (drawing gate unit tests) and A06 (token handling) from crates/bs-cli, run by name."
+  },
+  {
+   "id": "edge-u08",
+   "tier": "quick",
+   "cmd": [
+    "cargo",
+    "test",
+    "--profile",
+    "quick",
+    "-p",
+    "bs-update",
+    "--features",
+    "net",
+    "--test",
+    "mock_server"
+   ],
+   "timeout_s": 1800,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 20,
+   "doc": "U08: the update check and download against a mock GitHub on this PC: 401 / 403 / 404, garbage answer, 500 and offline, a wrong signature, token near expiry, redirect without token, resumed download, download that is not the release, cancel. Never the real GitHub (BS_UPDATE_API, local addresses only)."
+  },
+  {
+   "id": "edge-u09",
+   "tier": "quick",
+   "cmd": [
+    "cargo",
+    "test",
+    "--profile",
+    "quick",
+    "-p",
+    "betterspice",
+    "--lib",
+    "update::tests"
+   ],
+   "timeout_s": 2400,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 200,
+   "doc": "U09: the app side of an update (src-tauri/src/update.rs) on the Tauri mock runtime and a mock server: failed check says why, appimage install replaces the file, a changed download is refused and deleted, cancel, unknown kind, no package."
+  },
+  {
+   "id": "edge-cancel-same",
+   "tier": "prerelease",
+   "cmd": [
+    "cargo",
+    "test",
+    "--profile",
+    "quick",
+    "-p",
+    "bs-engine",
+    "--test",
+    "edge_cancel_same"
+   ],
+   "timeout_s": 1800,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 10,
+   "doc": "E15: a transient cancelled at 100 moments; the run after each cancel equals an uncancelled run bit for bit."
+  },
+  {
+   "id": "edge-big",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "big"
+   ],
+   "timeout_s": 600,
+   "lane": "edge-long",
+   "parse": "jsonl",
+   "est_s": 35,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "E13: 20k and 100k part ladders: validate, op, tran with a max step, render, with time and memory budgets.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-old-files",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "files",
+    "--only",
+    "F03"
+   ],
+   "timeout_s": 900,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 60,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "F03: the examples of every release tag (git archive) validate with 0 errors on this build.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-m01",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/edge_suite.py",
+    "vendor",
+    "--only",
+    "M01"
+   ],
+   "timeout_s": 1800,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 5,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "M01: 25 models per kind through bspice models smoke. Skipped when the Model library is not installed.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-f07",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/crash_recovery.py",
+    "--exe",
+    "{harness_exe}"
+   ],
+   "timeout_s": 900,
+   "lane": "real-exe",
+   "parse": "jsonl",
+   "est_s": 200,
+   "needs": [
+    "harness"
+   ],
+   "doc": "F07: kill the real app (harness build) after an edit, start it again: the unsaved circuit is back and marked unsaved, a damaged autosave copy is named and kept.",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-fuzz-weekly",
+   "tier": "weekly",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/fuzz_mcp.py",
+    "--n",
+    "5000"
+   ],
+   "timeout_s": 1800,
+   "lane": "edge-mcp",
+   "parse": "jsonl",
+   "est_s": 85,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "FZ5 / A02: 5,000 type-mutated MCP tool calls (seed = ISO week).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  },
+  {
+   "id": "edge-fuzz-doc-weekly",
+   "tier": "weekly",
+   "cmd": [
+    "{py}",
+    "tools/test/edge/fuzz_doc.py",
+    "--n",
+    "2000",
+    "--ops",
+    "200",
+    "--ui-n",
+    "20000"
+   ],
+   "timeout_s": 3600,
+   "lane": "edge",
+   "parse": "jsonl",
+   "est_s": 90,
+   "needs": [
+    "bspice"
+   ],
+   "doc": "FZ1 (2,000 mutated documents, 200 through op, differential) and FZ6 (20,000 documents through normalizeDoc and applyOp).",
+   "env": {
+    "BS_TMP": "{tmp}"
+   }
+  }
+ ]
+}

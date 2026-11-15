@@ -1,0 +1,10 @@
+loop deck
+V1 1 0 1
+R1 1 0 1k
+.control
+let i = 0
+while i < 1
+  let j = 1
+end
+.endc
+.end

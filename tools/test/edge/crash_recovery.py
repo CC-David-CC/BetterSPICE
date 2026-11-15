@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""F07: crash recovery in the real app. The app is started, an unsaved edit and a damaged autosave copy are made, the app is killed
+by its process tree (a crash: no close handler runs), started again on the same scratch folder, and the recovery is checked.
+
+  python tools/test/edge/crash_recovery.py --exe <harness exe> [--scratch DIR]
+
+Needs the harness build with its private identifier (tools/test/harness.sh, never the owner's app) and a Windows hidden desktop
+(tools/qa/real_exe_lib.py). Without the exe it prints a skip. About 3 minutes: the app's browser storage reaches the disk some
+time after the write, and a hard kill loses what has not arrived (the same wait as tools/qa/restore-exe.mjs).
+"""
+import json, os, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+sys.path.insert(0, os.path.join(REPO, 'tools', 'qa'))
+
+
+def out(i, ok, msg, skip=False):
+    print(json.dumps({'id': i, 'ok': bool(ok) or skip, 'skip': skip, 'ms': 0, 'msg': msg + (': skipped' if skip else '')}), flush=True)
+
+
+def main():
+    a = sys.argv[1:]
+    exe = a[a.index('--exe') + 1] if '--exe' in a else os.environ.get('BS_HARNESS_EXE', '')
+    if not exe or not os.path.exists(exe):
+        out('F07', True, f'the harness exe {exe or "(none given)"} does not exist', skip=True)
+        return 0
+    if os.name != 'nt':
+        out('F07', True, 'the real-app harness needs a Windows hidden desktop', skip=True)
+        return 0
+    scratch = a[a.index('--scratch') + 1] if '--scratch' in a else tempfile.mkdtemp(prefix='bs-f07-', dir=os.environ.get('BS_TMP') or None)
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch, exist_ok=True)
+    from real_exe_lib import RealExe
+    node = shutil.which('node') or 'node'
+    bad = 0
+    for phase in (1, 2):
+        app = RealExe(exe, scratch)
+        try:
+            app.start()
+            e = dict(os.environ)
+            e['BS_CDP'] = app.cdp
+            e['BS_SCRATCH'] = os.path.abspath(scratch)
+            r = subprocess.run([node, os.path.join(HERE, 'crash-recovery.mjs'), '--phase', str(phase)], env=e, capture_output=True, text=True, timeout=400,
+                               cwd=REPO, stdin=subprocess.DEVNULL, shell=False)
+            sys.stdout.write(r.stdout)
+            sys.stdout.flush()
+            if r.returncode != 0:
+                out(f'F07-phase{phase}', False, f'script rc {r.returncode}: {(r.stderr or r.stdout)[-300:]}')
+                bad += 1
+        finally:
+            app.stop()   # the harness ends the app with a job kill: the crash itself
+        if phase == 1:
+            time.sleep(3)
+    shutil.rmtree(scratch, ignore_errors=True)
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

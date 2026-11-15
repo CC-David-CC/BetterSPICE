@@ -403,3 +403,168 @@ pub fn on_main_destroyed<R: Runtime>(app: &tauri::AppHandle<R>) {
         log!("BetterSPICE: the new version did not start ({e}): start it by hand");
     }
 }
+
+/// U09: the app's side of an update on Tauri's mock runtime and a mock server on this PC (never GitHub): the check says why it
+/// failed, an install downloads, checks and replaces, a download that is not the release is refused, a cancel stops it.
+/// The patch kind (it would patch the test's own folder) and the restart (it would start a second test process) are not run.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
+
+    static LOCK: Mutex<()> = Mutex::new(());
+
+    fn setup() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            // the same folder as tests.rs: the config folder is the test binary's, never the owner's
+            let cfg = std::env::temp_dir().join(format!("bs-tauri-cfg-{}", std::process::id()));
+            std::fs::create_dir_all(&cfg).unwrap();
+            std::env::set_var("APPDATA", &cfg);
+            std::env::set_var("USERPROFILE", &cfg);
+            std::env::set_var("XDG_CONFIG_HOME", &cfg);
+        });
+    }
+
+    fn app() -> tauri::App<MockRuntime> {
+        setup();
+        mock_builder().manage(UpdateState::default()).build(mock_context(noop_assets())).expect("mock app")
+    }
+
+    /// A server that answers every path with `status` and `body`; returns its port and the number of requests it got.
+    fn serve(status: u16, body: Vec<u8>) -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n2 = n.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0u8; 4096];
+                let mut got = vec![];
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(k) => got.extend_from_slice(&buf[..k]),
+                    }
+                }
+                n2.fetch_add(1, Ordering::SeqCst);
+                let _ = write!(c, "HTTP/1.1 {status} X\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", body.len());
+                let _ = c.write_all(&body);
+            }
+        });
+        (port, n)
+    }
+
+    fn sha_hex(bytes: &[u8]) -> String {
+        let f = std::env::temp_dir().join(format!("bs-u09-sha-{}-{}", std::process::id(), bytes.len()));
+        std::fs::write(&f, bytes).unwrap();
+        let h = patch::sha256_file(&f).unwrap();
+        let _ = std::fs::remove_file(&f);
+        h
+    }
+
+    fn pkg(port: u16, kind: &str, body: &[u8], sha_of: &[u8]) -> Update {
+        Update {
+            version: "9.9.9".into(),
+            tag: "betterspice-v9.9.9".into(),
+            date: String::new(),
+            commit: String::new(),
+            notes: String::new(),
+            prerelease: false,
+            package: Some(net::Package {
+                asset: "BS-test-package".into(),
+                platform: "test".into(),
+                kind: kind.into(),
+                size: body.len() as u64,
+                sha256: sha_hex(sha_of),
+                url: format!("http://127.0.0.1:{port}/asset"),
+                digest: String::new(),
+            }),
+        }
+    }
+
+    fn body() -> Vec<u8> {
+        (0..200_000u32).map(|i| (i % 253) as u8).collect()
+    }
+
+    #[test]
+    fn a_failed_check_says_why_and_install_has_nothing_to_install() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let a = app();
+        let (port, n) = serve(401, br#"{"message":"Bad credentials"}"#.to_vec());
+        std::env::set_var("BS_UPDATE_API", format!("http://127.0.0.1:{port}"));
+        std::env::set_var("BS_UPDATE_TOKEN", "ghp_APPSIDE_TOKEN_do_not_print");
+        let r = tauri::async_runtime::block_on(update_check(a.handle().clone())).unwrap();
+        assert!(!r.ok && r.error.contains("token expired or was deleted"), "{}", r.error);
+        assert!(!serde_json::to_string(&r).unwrap().contains("ghp_APPSIDE"), "the token is in the answer");
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        assert!(a.state::<UpdateState>().found.lock().unwrap().is_none());
+        let e = tauri::async_runtime::block_on(update_install(a.handle().clone())).unwrap_err();
+        assert!(e.contains("no update was found"), "{e}");
+        std::env::remove_var("BS_UPDATE_API");
+        std::env::remove_var("BS_UPDATE_TOKEN");
+    }
+
+    #[test]
+    fn an_appimage_update_downloads_checks_and_replaces_the_file() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let a = app();
+        let b = body();
+        let (port, _) = serve(200, b.clone());
+        let dir = std::env::temp_dir().join(format!("bs-u09-appimage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("BetterSPICE.AppImage");
+        std::fs::write(&target, b"old version").unwrap();
+        std::env::set_var("APPIMAGE", &target);
+        std::env::set_var("BS_UPDATE_TOKEN", "t");
+        let r = install_found(a.handle(), &pkg(port, "appimage", &b, &b));
+        std::env::remove_var("APPIMAGE");
+        std::env::remove_var("BS_UPDATE_TOKEN");
+        let v = r.unwrap();
+        assert_eq!(v["restart"], true, "{v}");
+        assert_eq!(std::fs::read(&target).unwrap(), b, "the file was replaced by the download");
+        assert!(!dir.join("BetterSPICE.new").exists(), "no staging file is left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_download_that_is_not_the_release_is_refused_and_deleted() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let a = app();
+        let b = body();
+        let mut other = b.clone();
+        other[10] ^= 1;
+        let (port, n) = serve(200, other);
+        std::env::set_var("BS_UPDATE_TOKEN", "t");
+        let e = install_found(a.handle(), &pkg(port, "appimage", &b, &b)).unwrap_err();
+        std::env::remove_var("BS_UPDATE_TOKEN");
+        assert!(e.contains("not the release") && e.contains("SHA-256"), "{e}");
+        assert_eq!(n.load(Ordering::SeqCst), 2, "once more from the start, then refused");
+        assert!(!downloads().join("BS-test-package").exists() && !downloads().join("BS-test-package.part").exists());
+    }
+
+    #[test]
+    fn a_cancel_stops_the_download_and_an_unknown_kind_or_no_package_is_named() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let a = app();
+        let b = body();
+        let (port, _) = serve(200, b.clone());
+        std::env::set_var("BS_UPDATE_TOKEN", "t");
+        update_cancel(a.handle().clone());
+        let e = install_found(a.handle(), &pkg(port, "appimage", &b, &b)).unwrap_err();
+        assert_eq!(e, "cancelled");
+        assert!(!downloads().join("BS-test-package.part").exists());
+        a.state::<UpdateState>().cancel.store(false, Ordering::Relaxed);
+        let e = install_found(a.handle(), &pkg(port, "zip", &b, &b)).unwrap_err();
+        assert!(e.contains("package kind is not known"), "{e}");
+        let mut none = pkg(port, "appimage", &b, &b);
+        none.package = None;
+        let e = install_found(a.handle(), &none).unwrap_err();
+        assert!(e.contains("no package for this kind of install"), "{e}");
+        std::env::remove_var("BS_UPDATE_TOKEN");
+        let _ = std::fs::remove_dir_all(downloads());
+    }
+}

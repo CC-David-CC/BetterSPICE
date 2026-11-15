@@ -1,0 +1,1 @@
+{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},{"id":"G0","type":"gnd","pins":[[0,4]]},{"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},{"id":"G1","type":"gnd","pins":[[10,4]]}],"wires":[],"labels":[{"name":"VCC","at":[0,0]},{"name":"VCX","at":[10,0]}],"probes":[]}
