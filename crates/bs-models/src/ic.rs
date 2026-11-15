@@ -1066,6 +1066,31 @@ fn comparator_extra_candidates(pins: &[String], base: &[Vec<&'static str>]) -> V
     out
 }
 
+/// The core roles of an op-amp or comparator (in+, in-, out, V+, V-) the pin names give, when they name each of them exactly
+/// once (`VCC VEE IN+ IN- OUT`): pin i's role, None for the pins the names leave open. None when a core role is missing or
+/// named twice.
+pub fn named_core_roles(pins: &[String], class: Class) -> Option<Vec<Option<&'static str>>> {
+    const CORE: [&str; 5] = ["inp", "inn", "out", "vp", "vn"];
+    let named: Vec<Option<&'static str>> = pins.iter().map(|p| name_role(p, class).or_else(|| first_channel_role(p, class)).filter(|r| CORE.contains(r))).collect();
+    CORE.iter().all(|r| named.iter().filter(|x| **x == Some(*r)).count() == 1).then_some(named)
+}
+
+/// The candidate pin orders that agree with the pin names ([`named_core_roles`]) on every named pin. The search over
+/// supplies runs each supply over every candidate in turn, so a generic order tried before the named one has worked
+/// could win on a supply the part cannot take: MAX4091 (`VCC VEE IN+ IN- OUT`, a 2.7 V to 6 V part) does not follow on
+/// +-5 V in its named order, the Boyle order `inp inn vp vn out` (its input on VCC, its supply on IN+ / IN-) seemed to
+/// follow there, and the catalog stored pin map 0 1 4 2 3: a gain-2 stage on 5 V read 1.02 V instead of 2.00 V, a
+/// quiescent current of 20 nA instead of 100 uA. Names that say it are what the vendor says: the part is fitted on them
+/// or not at all. Without complete names (numbered pins, `VP VM VCCP VCCN VS`) every candidate stays.
+pub fn agree_with_names(cands: Vec<Vec<&'static str>>, pins: &[String], class: Class) -> Vec<Vec<&'static str>> {
+    let Some(named) = named_core_roles(pins, class) else { return cands };
+    let agree = |c: &Vec<&'static str>| c.len() == named.len() && named.iter().zip(c).all(|(n, r)| n.is_none_or(|n| n == *r));
+    if !cands.iter().any(agree) {
+        return cands;
+    }
+    cands.into_iter().filter(agree).collect()
+}
+
 pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str>>) -> Vec<Vec<&'static str>> {
     let n = pins.len();
     let mut v: Vec<Vec<&'static str>> = vec![];
@@ -2329,6 +2354,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             gain::tran_only_text(&c)
         });
     let mut cands = candidates(class, eff_pins, ladder);
+    // pins whose names say which is which: no other order is tried (HP4, MAX4091 `VCC VEE IN+ IN- OUT`)
+    if class == Class::Opamp {
+        cands = agree_with_names(cands, eff_pins, class);
+    }
     // `ON/OFF` is active low on the LM2576 and active high on the LP2985 (`ON_OFF VIN VOUT BYPASS GND`: tied to ground it
     // stayed off, 0.006 V): every order with an active-low enable is followed by the same order with it high
     if class == Class::Regulator && cands.iter().any(|c| c.contains(&"enl")) {
@@ -4976,6 +5005,32 @@ IQ 3 4 1m
         assert_eq!(name_role("CL", Class::Opamp), Some("out"));
         assert_eq!(name_role("COMP", Class::Opamp), None);
         assert_eq!(pin_allow("COMP", Class::Opamp), Allow::Never);
+    }
+
+    /// HP4: pins whose names say which is which are fitted on those names only. MAX4091 (`VCC VEE IN+ IN- OUT`) was stored
+    /// with pin map 0 1 4 2 3 (its input on VCC): the Boyle order seemed to follow on +-5 V, a supply the 6 V part cannot take,
+    /// before the named order was tried on 5 V.
+    #[test]
+    fn named_pins_keep_only_the_orders_that_agree_with_their_names() {
+        let p = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let max4091 = p("VCC VEE IN+ IN- OUT");
+        let all = candidates(Class::Opamp, &max4091, None);
+        assert!(all.iter().any(|c| *c == vec!["inp", "inn", "vp", "vn", "out"]), "the generic orders are generated: {all:?}");
+        let kept = agree_with_names(all, &max4091, Class::Opamp);
+        assert!(!kept.is_empty());
+        for c in &kept {
+            assert_eq!(&c[..5], &["vp", "vn", "inp", "inn", "out"], "{kept:?}");
+        }
+        assert_eq!(pinmap_for(&kept[0], &["inp", "inn", "out", "vp", "vn"]), Some(vec![2, 3, 4, 0, 1]));
+        // a shut-down pin the names leave to the bench: its tie variants stay
+        let max4323 = p("IN+ VEE IN- OUT SHDN VCC");
+        let kept = agree_with_names(candidates(Class::Opamp, &max4323, None), &max4323, Class::Opamp);
+        assert!(kept.iter().all(|c| c[0] == "inp" && c[1] == "vn" && c[2] == "inn" && c[3] == "out" && c[5] == "vp"), "{kept:?}");
+        // numbered pins, or names that do not give every role once (ST `VP VM VCCP VCCN VS`): every candidate stays
+        for pins in [p("1 2 3 4 5"), p("VP VM VCCP VCCN VS"), p("IN+ IN- V+ V- OUT GND")] {
+            let all = candidates(Class::Opamp, &pins, None);
+            assert_eq!(agree_with_names(all.clone(), &pins, Class::Opamp), all, "{pins:?}");
+        }
     }
 
     #[test]
