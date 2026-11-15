@@ -13,6 +13,7 @@ import type { CalcDef, CalcState, Field, Formula, Output, Solved, Visual } from 
 import { calcId, calcVersion, byId, stateOf, setState, resetState, unitOf, setUnit, visible, openPicker, openCalc } from './state';
 import { currentContext, fromValue, measuredVersion, runAction, watchMeasured } from './run';
 import { labelOf, openOf } from './prep';
+import { parseFieldText } from './lib/num';
 import { VisualView } from './Visuals';
 import './calc.css';
 
@@ -56,7 +57,7 @@ function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: Ca
     // "4.7k" carries its own prefix: it is the value in the base unit whatever the menu says
     const b0 = t.replace(/\s+/g, '').replace(/ohms?$/i, ''), body = f.unit && b0.endsWith(f.unit) ? b0.slice(0, -f.unit.length) : b0;
     const own = /([kKMGTmuµnpf]|meg)$/i.test(body) && !/e$/i.test(body);
-    const x = parseEng(body);
+    const x = parseFieldText(body, f.unit, parseEng);
     if (!isFinite(x)) return;
     const si = own && f.units?.length ? x : x * mult;
     setState(def, { ...s, v: { ...s.v, [f.key]: si } });
@@ -74,7 +75,7 @@ function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: Ca
         <input id={id} class="input" inputMode="decimal" spellcheck={false} readOnly={isSolved} aria-invalid={bad || undefined}
           value={draft ?? fmtIn(v / mult)}
           onFocus={e => { if (!isSolved) { locked.current = unitOf(def, f, v); shown.current = fmtIn(v / mult); setDraft(shown.current); (e.currentTarget as HTMLInputElement).select(); } }}
-          onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const x = parseEng(t); if (isFinite(x) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: x * mult } }); }}
+          onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const x = parseFieldText(t, f.unit, parseEng); if (isFinite(x) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: x * mult } }); }}
           onBlur={e => { commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; }}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; (e.currentTarget as HTMLInputElement).blur(); } }} />
         {f.units?.length ? (

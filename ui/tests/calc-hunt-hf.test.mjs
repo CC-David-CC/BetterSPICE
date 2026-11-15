@@ -169,9 +169,9 @@ test('divider: the best E24 pair for 3.3 V from 5 V is the brute force best over
   const m = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1], E = [];
   for (let d = 0; d <= 7; d++) for (const k of m) E.push(k * 10 ** d);
   let best = 1e9; for (const a of E) for (const b of E) best = Math.min(best, Math.abs(5 * b / (a + b) / 3.3 - 1));
-  const r = run('divider', { e: 'E24', load: 'no' }, { vin: 5, vout: 3.3, rtot: 10000 });
+  const r = run('divider', { mode: 'pick', e: 'E24', load: 'no' }, { vin: 5, vout: 3.3, rtot: 10000 });
   near(Math.abs(out(r, 'Error')) / 100, best, 1e-2, 'best error');
-  const l = run('divider', { e: 'E96', load: 'yes' }, { vin: 12, vout: 5, rtot: 20000, rl: 1000 });
+  const l = run('divider', { mode: 'pick', e: 'E96', load: 'yes' }, { vin: 12, vout: 5, rtot: 20000, rl: 1000 });
   const R1 = out(l, 'R1'), R2 = out(l, 'R2'), q = R2 * 1000 / (R2 + 1000);
   near(out(l, 'Output'), 12 * q / (R1 + q), 1e-9, 'loaded output');
 });
@@ -238,7 +238,7 @@ test('HF2 every calculator takes degenerate state without throwing: missing, emp
 
 test('HF2 the divider and the LED resistor at a 1e308 supply, and 1e300 LEDs in a string, answer at once (these looped or threw)', () => {
   const t0 = Date.now();
-  const a = run('divider', {}, { vin: 1e308 }); assert.ok(Array.isArray(a.outputs));
+  const a = run('divider', { mode: 'pick' }, { vin: 1e308 }); assert.ok(Array.isArray(a.outputs));
   const b = run('led', {}, { vs: 1e308 }); assert.ok(Array.isArray(b.outputs));
   const c = run('led', {}, { count: 1e300 }); assert.ok(Array.isArray(c.outputs));
   assert.ok(Date.now() - t0 < 5000, 'quick');

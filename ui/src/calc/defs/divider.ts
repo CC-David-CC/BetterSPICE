@@ -1,7 +1,11 @@
-// Voltage divider: the best pairs of standard resistors (E12, E24, E96) for an output from an input, with a load if one
-// hangs on the output, ranked by the error of the output they really give. Vout = Vin R2' / (R1 + R2'), R2' = R2 || RL.
-// Every R2 of the series in the chosen total resistance range is tried with the two standard R1 next to the exact one.
-import { register, type CalcDef, type CalcState, type Solved, type Visual, type CalcContext, type CalcAction, type CalcSuggestion } from '../types';
+// Voltage divider, two modes.
+//   Solve: any three of Vs, R1, R2 and Vout given and the fourth worked out (a SOLVE chip picks the unknown), with the
+//   current, the power in each resistor and the output resistance.
+//   Pick from a series: the best pairs of standard resistors (E12, E24, E96) for an output from an input, ranked by the
+//   error of the output they really give. Every R2 of the series in the chosen total resistance range is tried with the
+//   two standard R1 next to the exact one.
+// Both take a load on the output. Vout = Vs R2' / (R1 + R2'), R2' = R2 || RL.
+import { register, type CalcDef, type CalcState, type Solved, type Visual, type CalcContext, type CalcAction, type CalcSuggestion, type Output } from '../types';
 import type { Op } from '../../editor/docops';
 import { eng } from '../../shell/format';
 import { seriesValues, around, type El } from '../lib/num';
@@ -34,14 +38,65 @@ export function bestPairs(vin: number, vo: number, rtot: number, series: string,
   return out.slice(0, n);
 }
 
+/* ---------------------------------------------------------------- solving any one of Vs, R1, R2, Vout */
+export type Unknown = 'vs' | 'r1' | 'r2' | 'vo';
+export interface Known { vs: number; r1: number; r2: number; vo: number }
+export type Solution = { ok: true; vs: number; r1: number; r2: number; vo: number } | { ok: false; why: string };
+const NAME: Record<Unknown, string> = { vs: 'input voltage (Vs)', r1: 'R1', r2: 'R2', vo: 'output voltage (Vout)' };
+
+/** Any three of Vs, R1, R2 and Vout given, the fourth worked out, with an optional load (Infinity: none) across R2.
+ *  The values given are checked: a value that is not a number, a negative one, a resistor of zero, an output that is not
+ *  below the input, an output a load makes unreachable. The value of the unknown in `k` is ignored. */
+export function solveDivider(unknown: Unknown, k: Known, rl = Infinity): Solution {
+  const bad = (why: string): Solution => ({ ok: false, why });
+  for (const key of ['vs', 'r1', 'r2', 'vo'] as Unknown[]) {
+    if (key === unknown) continue;
+    const x = k[key];
+    if (!Number.isFinite(x)) return bad(`The ${NAME[key]} is not a number.`);
+    if (x < 0) return bad(`The ${NAME[key]} cannot be negative. Keep the supply positive and swap the resistors if the polarity is the other way.`);
+    if ((key === 'r1' || key === 'r2') && x === 0) return bad(`${NAME[key]} cannot be zero: a resistor of zero ohms is a wire.`);
+  }
+  if (!(rl > 0)) return bad('The load has to be above zero ohms.');
+  const { vs, r1, r2, vo } = k;
+  if (unknown !== 'vs' && !(vs > 0)) return bad('The input voltage has to be above zero.');
+  if (unknown === 'vo') return { ok: true, vs, r1, r2, vo: vs * par(r2, rl) / (r1 + par(r2, rl)) };
+  if (!(vo > 0)) return bad(unknown === 'vs' ? 'The output voltage has to be above zero to work the input out from it.' : 'The output voltage has to be above zero to work a resistor out from it. At zero volts R2 would have to be a short.');
+  if (unknown === 'vs') { const q = par(r2, rl); return { ok: true, vs: vo * (r1 + q) / q, r1, r2, vo }; }
+  if (vo > vs) return bad(`Vout (${eng(vo, 'V')}) is above Vs (${eng(vs, 'V')}). A divider only gives an output below its input.`);
+  if (vo === vs) return bad('Vout equals Vs. That needs R1 at zero ohms (a wire) or R2 open, so there is no divider to size.');
+  if (unknown === 'r1') return { ok: true, vs, r1: par(r2, rl) * (vs / vo - 1), r2, vo };
+  // R2: the bottom resistance R2' = R1 Vout / (Vs - Vout), then the load taken out of it
+  const q = r1 * vo / (vs - vo);
+  if (!isFinite(rl)) return { ok: true, vs, r1, r2: q, vo };
+  if (!(q < rl)) return bad(`With R1 = ${eng(r1, 'Ω')} and a load of ${eng(rl, 'Ω')} the output cannot reach ${eng(vo, 'V')}. The most it gives is ${eng(vs * rl / (r1 + rl), 'V')} with R2 open. Raise the load, lower R1 or ask for a lower output.`);
+  return { ok: true, vs, r1, r2: q * rl / (rl - q), vo };
+}
+
+/** What a divider with these values does. */
+export function dividerFigures(vs: number, r1: number, r2: number, rl = Infinity) {
+  const q = par(r2, rl), i = vs / (r1 + q), vo = vs * q / (r1 + q);
+  return {
+    vo, i, ratio: vo / vs, unloaded: vs * r2 / (r1 + r2),
+    pR1: i * i * r1, pR2: vo * vo / r2, pLoad: isFinite(rl) ? vo * vo / rl : 0, pTotal: vs * i,
+    /** the Thevenin resistance a load on the output sees: R1 in parallel with R2 */
+    rout: par(r1, r2),
+  };
+}
+
+/* ---------------------------------------------------------------- the calculator */
 const hasLoad = (s: CalcState) => s.c.load === 'yes';
-function solve(s: CalcState): Solved {
+const isPick = (s: CalcState) => s.c.mode === 'pick';
+const isSolve = (s: CalcState) => !isPick(s);
+const LOADNOTE = 'The load is in parallel with R2.';
+const heavy = (rl: number, total: number) => `The load of ${eng(rl, 'Ω')} is not much larger than the divider (${eng(total, 'Ω')}): the output moves with it. A lower total resistance or a buffer keeps it steady.`;
+
+function solvePick(s: CalcState): Solved {
   const rl = hasLoad(s) ? s.v.rl : Infinity;
   const pairs = bestPairs(s.v.vin, s.v.vout, s.v.rtot, s.c.e ?? 'E24', rl);
   const best = pairs[0];
   const warnings: string[] = [];
   if (!(s.v.vout < s.v.vin)) warnings.push('A divider only gives an output below its input.');
-  if (best && hasLoad(s) && rl < 10 * (best.r1 + best.r2)) warnings.push(`The load of ${eng(rl, 'Ω')} is not much larger than the divider: the output moves with it. A lower total resistance or a buffer keeps it steady.`);
+  if (best && hasLoad(s) && rl < 10 * (best.r1 + best.r2)) warnings.push(heavy(rl, best.r1 + best.r2));
   const ratio = s.v.vout / s.v.vin;
   return {
     v: s.v,
@@ -54,36 +109,74 @@ function solve(s: CalcState): Solved {
       { label: 'Divider power', value: best.p, unit: 'W' },
     ] : [{ label: 'Ratio', value: ratio, unit: '', digits: 4 }],
     warnings,
-    notes: [`Ratio Vout / Vin = ${ratio.toFixed(4)}.${hasLoad(s) ? ' The load is in parallel with R2.' : ''}`],
-    extra: { pairs, best, rl },
+    notes: [`Ratio Vout / Vin = ${ratio.toFixed(4)}.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
+    extra: { mode: 'pick', pairs, best, rl, vs: s.v.vin },
   };
 }
+
+function solveFree(s: CalcState): Solved {
+  const rl = hasLoad(s) ? s.v.rl : Infinity;
+  const unknown: Unknown = s.solve === 'vs' || s.solve === 'r1' || s.solve === 'r2' ? s.solve : 'vo';
+  const sol = solveDivider(unknown, { vs: s.v.vs, r1: s.v.r1, r2: s.v.r2, vo: s.v.vo }, rl);
+  if (!sol.ok) return { v: s.v, outputs: [], warnings: [sol.why], extra: { mode: 'solve', unknown, rl } };
+  const f = dividerFigures(sol.vs, sol.r1, sol.r2, rl);
+  const warnings: string[] = [];
+  if (hasLoad(s) && rl < 10 * (sol.r1 + sol.r2)) warnings.push(heavy(rl, sol.r1 + sol.r2));
+  const head: Output[] = unknown === 'vo' ? [] : [unknown === 'vs'
+    ? { label: 'Input (Vs)', value: sol.vs, unit: 'V', accent: true, digits: 5 }
+    : { label: unknown === 'r1' ? 'R1 (top)' : 'R2 (bottom)', value: sol[unknown], unit: 'Ω', accent: true, digits: 5 }];
+  const outputs: Output[] = [
+    ...head,
+    { label: 'Output (Vout)', value: f.vo, unit: 'V', accent: unknown === 'vo', digits: 5 },
+    { label: 'Ratio Vout / Vs', value: f.ratio, unit: '', digits: 5 },
+    { label: 'Divider current', value: f.i, unit: 'A' },
+    { label: 'Power in R1', value: f.pR1, unit: 'W' },
+    { label: 'Power in R2', value: f.pR2, unit: 'W' },
+    { label: 'Output resistance', value: f.rout, unit: 'Ω' },
+    ...(hasLoad(s) ? [{ label: 'Power in the load', value: f.pLoad, unit: 'W' }, { label: 'Output with no load', value: f.unloaded, unit: 'V', digits: 5 }] : []),
+    { label: 'Total power', value: f.pTotal, unit: 'W' },
+  ];
+  const best: Pair = { r1: sol.r1, r2: sol.r2, vout: f.vo, err: 0, i: f.i, p: f.pTotal };
+  return {
+    v: { ...s.v, vs: sol.vs, r1: sol.r1, r2: sol.r2, vo: f.vo },
+    outputs, warnings,
+    notes: [...(unknown === 'r1' || unknown === 'r2' ? [`The ${unknown === 'r1' ? 'R1' : 'R2'} worked out is not a standard value. The nearest E24 values are ${around(sol[unknown], 'E24').map(x => eng(x, 'Ω')).join(' and ')}, the nearest E96 ${around(sol[unknown], 'E96').map(x => eng(x, 'Ω')).join(' and ')}. Pick from a series finds the best pair.`] : []), `Press SOLVE on the value you want, fill in the other three. The output resistance is R1 in parallel with R2: what a load on the output sees.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
+    extra: { mode: 'solve', unknown, pairs: [], best, rl, vs: sol.vs },
+  };
+}
+
+const solve = (s: CalcState): Solved => (isPick(s) ? solvePick(s) : solveFree(s));
 
 function els(best: Pair, rl: number): El[] {
   const e: El[] = [{ at: 'series', t: 'R', v: best.r1, id: 'R1' }, { at: 'shunt', t: 'R', v: best.r2, id: 'R2' }];
   return e.concat(isFinite(rl) ? [{ at: 'shunt', t: 'R', v: rl, id: 'RLOAD' }] : []);
 }
-function visuals(s: CalcState, r: Solved): Visual[] {
-  const { pairs, best, rl } = r.extra as { pairs: Pair[]; best?: Pair; rl: number };
+function visuals(_s: CalcState, r: Solved): Visual[] {
+  const { pairs, best, rl, vs, mode } = r.extra as { pairs: Pair[]; best?: Pair; rl: number; vs: number; mode: string };
   if (!best) return [];
-  return [
-    { kind: 'schematic', title: 'Circuit', ...ladderSketch(els(best, rl), { source: { kind: 'dc', label: 'V1', value: eng(s.v.vin, 'V') } }) },
-    { kind: 'table', title: `Best ${s.c.e ?? 'E24'} pairs`, head: ['R1', 'R2', 'Output', 'Error', 'Current', 'Power'], rows: pairs.map(p => [eng(p.r1, 'Ω'), eng(p.r2, 'Ω'), eng(p.vout, 'V', 5), `${p.err >= 0 ? '+' : ''}${(p.err * 100).toFixed(3)} %`, eng(p.i, 'A'), eng(p.p, 'W')]), highlight: 0 },
-  ];
+  const sketch: Visual = { kind: 'schematic', title: 'Circuit', ...ladderSketch(els(best, rl), { source: { kind: 'dc', label: 'V1', value: eng(vs, 'V') } }) };
+  if (mode === 'pick') {
+    return [sketch, { kind: 'table', title: `Best ${_s.c.e ?? 'E24'} pairs`, head: ['R1', 'R2', 'Output', 'Error', 'Current', 'Power'], rows: pairs.map(p => [eng(p.r1, 'Ω'), eng(p.r2, 'Ω'), eng(p.vout, 'V', 5), `${p.err >= 0 ? '+' : ''}${(p.err * 100).toFixed(3)} %`, eng(p.i, 'A'), eng(p.p, 'W')]), highlight: 0 }];
+  }
+  // the output against R2 over two decades around it, with the point worked out marked
+  const pts: [number, number][] = [];
+  for (let k = -20; k <= 20; k++) { const r2 = best.r2 * 10 ** (k / 10); pts.push([r2, vout(vs, best.r1, r2, rl)]); }
+  return [sketch, { kind: 'xy', title: 'Output against R2', xLabel: 'R2 (Ω)', yLabel: 'Vout (V)', logX: true, series: [{ name: 'Vout', pts }], markers: [{ x: best.r2, y: best.vout, label: `${eng(best.vout, 'V', 4)} at ${eng(best.r2, 'Ω', 4)}` }] }];
 }
 
-function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
-  const { best, rl } = r.extra as { best?: Pair; rl: number };
+const has = (s: CalcState) => !!(solve(s).extra?.best);
+function placeOps(_s: CalcState, r: Solved, ctx: CalcContext): Op[] {
+  const { best, rl, vs } = r.extra as { best?: Pair; rl: number; vs: number };
   if (!best) return [];
-  return ladderOps({ source: { id: 'V1', type: 'vdc', p: { v: s.v.vin } }, els: els(best, rl), noIn: true }, ctx.placeAt);
+  return ladderOps({ source: { id: 'V1', type: 'vdc', p: { v: vs } }, els: els(best, rl), noIn: true }, ctx.placeAt);
 }
 const actions: CalcAction[] = [
   {
-    id: 'live', label: 'Place and run live', primary: true, ops: placeOps, when: s => s.v.vout < s.v.vin,
+    id: 'live', label: 'Place and run live', primary: true, ops: placeOps, when: has,
     open: (_s, r) => ({ view: 'schematic', live: true, note: `Placed the divider (${eng(r.extra.best.r1, 'Ω')} over ${eng(r.extra.best.r2, 'Ω')}) with OUT probed. The live view shows ${eng(r.extra.best.vout, 'V', 4)} on OUT.` }),
   },
   {
-    id: 'op', label: 'Place and check the operating point', ops: placeOps, when: s => s.v.vout < s.v.vin,
+    id: 'op', label: 'Place and check the operating point', ops: placeOps, when: has,
     open: (_s, r) => {
       const v = r.extra.best.vout as number;
       return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: [{ name: 'Divider output', kind: 'value', signal: 'V(OUT)', min: +(v * 0.999).toPrecision(6), max: +(v * 1.001).toPrecision(6) }], note: `Placed the divider and ran the operating point. OUT must read ${eng(v, 'V', 5)}.` };
@@ -96,30 +189,45 @@ const actions: CalcAction[] = [
   },
 ];
 
+const RU: [string, number][] = [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]];
 const def: CalcDef = {
   id: 'divider', title: 'Voltage divider', group: 'Circuit',
   icon: '<path d="M15 2v6M15 22v6"/><rect x="12" y="8" width="6" height="5"/><rect x="12" y="17" width="6" height="5"/><path d="M18 15h9"/>',
-  blurb: 'The best standard resistor pairs for an output voltage, ranked by the error they really give, with a load on the output if there is one, and the current and power the divider takes.',
-  keywords: ['divider', 'voltage divider', 'resistor divider', 'ratio', 'feedback', 'e12', 'e24', 'e96', 'potential divider', 'scaling'],
+  blurb: 'Fill in any three of the supply, R1, R2 and the output and work out the fourth, with the current, the power in each resistor and the output resistance. Or pick the best standard resistor pair for an output, ranked by the error it really gives. A load on the output can be included.',
+  keywords: ['divider', 'voltage divider', 'resistor divider', 'ratio', 'feedback', 'e12', 'e24', 'e96', 'potential divider', 'scaling', 'vout', 'output voltage', 'r1', 'r2'],
   choices: [
-    { key: 'e', label: 'Series', value: 'E24', options: [{ value: 'E12', label: 'E12' }, { value: 'E24', label: 'E24' }, { value: 'E96', label: 'E96' }] },
+    { key: 'mode', label: 'Mode', value: 'solve', options: [{ value: 'solve', label: 'Solve for any value' }, { value: 'pick', label: 'Pick from a series' }] },
+    { key: 'e', label: 'Series', value: 'E24', when: isPick, options: [{ value: 'E12', label: 'E12' }, { value: 'E24', label: 'E24' }, { value: 'E96', label: 'E96' }] },
     { key: 'load', label: 'Load on the output', value: 'no', options: [{ value: 'no', label: 'None' }, { value: 'yes', label: 'Resistor' }] },
   ],
   fields: [
-    { key: 'vin', label: 'Input voltage', unit: 'V', value: 5, min: 0 },
-    { key: 'vout', label: 'Output voltage', unit: 'V', value: 3.3, min: 0 },
-    { key: 'rtot', label: 'Total resistance, about', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 0, note: 'Sets the current: pairs within half a decade of it are listed.' },
-    { key: 'rl', label: 'Load', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 100e3, min: 0, when: hasLoad },
+    { key: 'vs', label: 'Supply voltage (Vs)', unit: 'V', value: 5, min: 0, solvable: true, when: isSolve, note: 'Type 5, 3V3 or 3.3.' },
+    { key: 'r1', label: 'R1 (top)', unit: 'Ω', units: RU, value: 4700, min: 0, solvable: true, when: isSolve, from: 'part:r', note: 'Type 4k7, 10k or 1.5M.' },
+    { key: 'r2', label: 'R2 (bottom)', unit: 'Ω', units: RU, value: 9100, min: 0, solvable: true, when: isSolve, from: 'part:r' },
+    { key: 'vo', label: 'Output voltage (Vout)', unit: 'V', value: 3.2971, min: 0, solvable: true, when: isSolve },
+    { key: 'vin', label: 'Input voltage', unit: 'V', value: 5, min: 0, when: isPick },
+    { key: 'vout', label: 'Output voltage', unit: 'V', value: 3.3, min: 0, when: isPick },
+    { key: 'rtot', label: 'Total resistance, about', unit: 'Ω', units: RU, value: 10e3, min: 0, when: isPick, note: 'Sets the current: pairs within half a decade of it are listed.' },
+    { key: 'rl', label: 'Load', unit: 'Ω', units: RU, value: 100e3, min: 0, when: hasLoad },
   ],
   solve, visuals, actions,
-  formulas: () => ({ title: 'Divider', items: [{ lhs: 'V<sub>out</sub>', num: 'V<sub>in</sub> R<sub>2</sub>′', den: 'R<sub>1</sub> + R<sub>2</sub>′' }, { lhs: 'R<sub>2</sub>′', num: 'R<sub>2</sub> R<sub>L</sub>', den: 'R<sub>2</sub> + R<sub>L</sub>' }, { lhs: 'I', num: 'V<sub>in</sub>', den: 'R<sub>1</sub> + R<sub>2</sub>′' }] }),
+  solveDefault: 'vo',
+  formulas: s => {
+    const loaded = hasLoad(s), q = loaded ? 'R<sub>2</sub>′' : 'R<sub>2</sub>';
+    const tail: any[] = loaded ? [{ lhs: 'R<sub>2</sub>′', num: 'R<sub>2</sub> R<sub>L</sub>', den: 'R<sub>2</sub> + R<sub>L</sub>' }] : [];
+    if (isPick(s) || !s.solve || s.solve === 'vo') return { title: 'Divider', items: [{ lhs: 'V<sub>out</sub>', num: `V<sub>s</sub> ${q}`, den: `R<sub>1</sub> + ${q}` }, ...tail, { lhs: 'I', num: 'V<sub>s</sub>', den: `R<sub>1</sub> + ${q}` }, { lhs: 'R<sub>out</sub>', num: 'R<sub>1</sub> R<sub>2</sub>', den: 'R<sub>1</sub> + R<sub>2</sub>' }] };
+    const own = s.solve === 'vs' ? { lhs: 'V<sub>s</sub>', num: `V<sub>out</sub> (R<sub>1</sub> + ${q})`, den: q }
+      : s.solve === 'r1' ? { lhs: 'R<sub>1</sub>', num: `${q} (V<sub>s</sub> − V<sub>out</sub>)`, den: 'V<sub>out</sub>' }
+      : { lhs: q, num: 'R<sub>1</sub> V<sub>out</sub>', den: 'V<sub>s</sub> − V<sub>out</sub>' };
+    return { title: 'Divider', items: [own, ...(s.solve === 'r2' && loaded ? [{ lhs: 'R<sub>2</sub>', num: `R<sub>2</sub>′ R<sub>L</sub>`, den: `R<sub>L</sub> − R<sub>2</sub>′` }] : tail), { lhs: 'I', num: 'V<sub>s</sub>', den: `R<sub>1</sub> + ${q}` }, { lhs: 'R<sub>out</sub>', num: 'R<sub>1</sub> R<sub>2</sub>', den: 'R<sub>1</sub> + R<sub>2</sub>' }] };
+  },
   related: ['atten', 'filter', 'tau'],
   source: 'Standard values from IEC 60063. Every pair is worked out again with the load, so the error is what the circuit gives.',
   suggest: (sel): CalcSuggestion | null => {
     const rs = sel.filter(p => p.type === 'res' && +p.p?.r > 0);
     if (rs.length < 2) return null;
     const [a, b] = rs, ratio = +b.p.r / (+a.p.r + +b.p.r);
-    return { why: `${a.id} and ${b.id} selected: ratio ${ratio.toFixed(3)}, ${eng(5 * ratio, 'V', 4)} from 5 V`, v: { vin: 5, vout: 5 * ratio, rtot: +a.p.r + +b.p.r }, parts: [a.id, b.id] };
+    return { why: `${a.id} and ${b.id} selected: ratio ${ratio.toFixed(3)}, ${eng(5 * ratio, 'V', 4)} from 5 V`, c: { mode: 'solve' }, v: { vs: 5, r1: +a.p.r, r2: +b.p.r }, solve: 'vo', parts: [a.id, b.id] };
   },
 };
 register(def);

@@ -47,8 +47,8 @@ const CASES = [
   ['tau-rl', 'tau', 'tran', { tab: 'RL' }, { r: 100, l: 10e-3 }],
   ['atten-pi10-e24', 'atten', 'ac', { tab: 'PI', e: 'E24' }, { db: 10, z: 50 }],
   ['atten-t3-exact', 'atten', 'ac', { tab: 'T', e: 'exact' }, { db: 3, z: 50 }],
-  ['divider-5v-3v3-e24', 'divider', 'op', { e: 'E24' }, { vin: 5, vout: 3.3, rtot: 10e3 }],
-  ['divider-12v-5v-load-e96', 'divider', 'op', { e: 'E96', load: 'yes' }, { vin: 12, vout: 5, rtot: 20e3, rl: 100e3 }],
+  ['divider-5v-3v3-e24', 'divider', 'op', { mode: 'pick', e: 'E24' }, { vin: 5, vout: 3.3, rtot: 10e3 }],
+  ['divider-12v-5v-load-e96', 'divider', 'op', { mode: 'pick', e: 'E96', load: 'yes' }, { vin: 12, vout: 5, rtot: 20e3, rl: 100e3 }],
 ];
 
 const interp = (x, y, at) => { for (let i = 1; i < x.length; i++) if ((x[i - 1] - at) * (x[i] - at) <= 0) { const t = (at - x[i - 1]) / (x[i] - x[i - 1]); return y[i - 1] + t * (y[i] - y[i - 1]); } return NaN; };

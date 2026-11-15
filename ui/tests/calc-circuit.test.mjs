@@ -189,7 +189,7 @@ test('attenuator pads match the published 50 Ω tables, and the exact pad is mat
 
 // ---------------------------------------------------------------- divider
 test('voltage divider: best E24 pair for 3.3 V from 5 V is 4.7k over 9.1k (-0.09 %), as worked out by hand', () => {
-  const r = divider.solve(st(divider, { e: 'E24' }, { vin: 5, vout: 3.3, rtot: 10e3 }));
+  const r = divider.solve(st(divider, { mode: 'pick', e: 'E24' }, { vin: 5, vout: 3.3, rtot: 10e3 }));
   const b = r.extra.best;
   assert.deepEqual([b.r1, b.r2], [4700, 9100]);
   near(b.vout, 5 * 9.1 / 13.8, 1e-12, 'Vout'); assert.ok(Math.abs(b.err * 100 + 0.0878) < 0.001, `error ${b.err * 100} %`);

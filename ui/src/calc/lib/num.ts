@@ -122,3 +122,16 @@ export function nameEls(els: El[]): El[] {
 
 /** SI unit of an element's value. */
 export const unitOf = (t: Kind) => (t === 'R' ? 'Ω' : t === 'L' ? 'H' : 'F');
+
+/** Text typed into a calculator field, in engineering notation: "4.7k", "4k7", "1.5M", "2u2", and for a field with a
+ *  unit symbol the symbol can stand in for the decimal point as well ("3V3" is 3.3 V, "4R7" is 4.7 ohm, "1A5" is 1.5 A).
+ *  Returns NaN for anything that is not a number. `parse` is the plain parser (parseEng). */
+export function parseFieldText(text: string, unit: string, parse: (s: string) => number): number {
+  const t = String(text ?? '').trim().replace(/\s+/g, '');
+  const sym = unit && /^[A-Za-zΩ]$/.test(unit) && unit !== 'Ω' ? unit : '';
+  if (sym) {
+    const m = new RegExp(`^([-+]?\\d+)${sym}(\\d+)$`, sym === 'F' ? '' : 'i').exec(t);
+    if (m) return parse(`${m[1]}.${m[2]}`);
+  }
+  return parse(t);
+}
