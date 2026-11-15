@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Build the engine as WebAssembly for the UI: crates/bs-wasm -> ui/src/engine/wasm/pkg (gitignored).
-# Usage: scripts/build-wasm.sh [--debug] [--no-engine]
+# Usage: scripts/build-wasm.sh [--debug] [--no-engine] [--out DIR]
+# --out DIR writes the package to DIR instead (test harnesses build the commit under test without touching the UI's pkg)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-profile=release; prof_args=(--release); feat_args=(--features engine)
-for a in "$@"; do
-  case "$a" in
+profile=release; prof_args=(--release); feat_args=(--features engine); out=ui/src/engine/wasm/pkg
+while [ $# -gt 0 ]; do
+  case "$1" in
     --debug) profile=debug; prof_args=() ;;
     --no-engine) feat_args=() ;;
-    *) echo "unknown option $a (use --debug, --no-engine)"; exit 2 ;;
+    --out) [ $# -ge 2 ] || { echo "--out needs a folder"; exit 2; }; out="$2"; shift ;;
+    *) echo "unknown option $1 (use --debug, --no-engine, --out DIR)"; exit 2 ;;
   esac
+  shift
 done
 
 want=$(sed -n 's/^wasm-bindgen = "=\([0-9.]*\)"/\1/p' crates/bs-wasm/Cargo.toml)
@@ -23,7 +26,6 @@ rustup target list --installed | grep -q wasm32-unknown-unknown || rustup target
 
 # ${arr[@]+...}: an empty array is an unbound variable under `set -u` in bash < 4.4 (macOS ships 3.2)
 cargo build -p bs-wasm --target wasm32-unknown-unknown ${prof_args[@]+"${prof_args[@]}"} ${feat_args[@]+"${feat_args[@]}"}
-out=ui/src/engine/wasm/pkg
 mkdir -p "$out"
 # honour CARGO_TARGET_DIR (parallel checkouts build into their own target dirs)
 tdir="${CARGO_TARGET_DIR:-target}"
