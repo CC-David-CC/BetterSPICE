@@ -2,5 +2,6 @@
 import type { Mod } from './index';
 import * as uc384x from './uc384x';
 import * as subckt from './subckt';
+import * as tline from './tline';
 
-export const MODS: Mod[] = [uc384x, subckt];
+export const MODS: Mod[] = [uc384x, subckt, tline];

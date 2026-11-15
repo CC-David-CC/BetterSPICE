@@ -10,3 +10,4 @@ import './j6/c.mjs';
 import './j6/d.mjs';
 import './j6/e.mjs';
 import './j6/f.mjs';
+import './j6/g.mjs';

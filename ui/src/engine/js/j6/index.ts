@@ -8,6 +8,8 @@ import type { BscPart } from '../../types';
 import type { Dev } from '../devices';
 import { J4_DEVICES } from '../j4';
 import { routeChip } from './chipx';
+import { DEVICES as CORE } from '../devices';
+import { routeTline } from './tline';
 import { MODS as A } from './reg-a';
 import { MODS as B } from './reg-b';
 import { MODS as C } from './reg-c';
@@ -21,8 +23,9 @@ const MODS: Mod[] = [...A, ...B, ...C, ...D, ...E, ...F];
 
 export const J6_DEVICES: Record<string, DevCtor> = Object.assign({}, ...MODS.map(m => m.DEVICES));
 /** the types whose J4 model a J6 port extends: chip, whose variants usb_uart, i2c_dev and spi_dev run as chipx.ts (ic.rs Chip
- *  hands them to chip_uart.rs and chip_reg.rs), the other variants as j4/chip.ts */
-export const J6_OVERRIDE: Record<string, DevCtor> = { chip: routeChip(J4_DEVICES.chip) };
+ *  hands them to chip_uart.rs and chip_reg.rs), the other variants as j4/chip.ts; tline, whose geometry variants and lossy
+ *  lines run as tline.ts (tline.rs TLine with tline_geom.rs), the ideal lossless line as devices.ts TLine */
+export const J6_OVERRIDE: Record<string, DevCtor> = { chip: routeChip(J4_DEVICES.chip), tline: routeTline(CORE.tline) };
 /** the types whose accept runs at the DC point (JsEngine DISCRETE) */
 export const J6_DISCRETE: string[] = MODS.flatMap(m => m.DISCRETE);
 /** the pins that conduct at DC of a type ported here (-1 = ground), null for any other type */
