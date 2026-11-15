@@ -1,8 +1,11 @@
 {
- "note": "Flyback with an RCD clamp. ngspice cannot finish the transient at the suite reltol 1e-6 (Timestep too small at a gate edge), so it is run at the first looser reltol that completes. The coupled-inductor secondary and its diode chatter at a few MHz in both simulators (a trapezoidal-rule artifact of the leakage inductance and the junction capacitance), so the chatter's phase differs from one simulator to the other; from 400 us on the converter is compared by period, mean, rms and 2 % / 98 % levels over whole periods. I(V1) of the operating point is left out: ngspice reports 1.1 nA there although the current through T1 is 49 pA (it varies from 1.1 nA to -0.03 nA with the 1 uOhm winding resistance of the netlist, ngspice's matrix round-off).",
+ "note": "Flyback with an RCD clamp. ngspice cannot finish the transient at the suite reltol 1e-6 (Timestep too small at a gate edge), so it is run at the first looser reltol that completes. The coupled-inductor secondary and its diode chatter at a few MHz in both simulators (a trapezoidal-rule artifact of the leakage inductance and the junction capacitance), so the chatter's phase differs from one simulator to the other; from 400 us on the converter is compared by period, mean, rms and 2 % / 98 % levels over whole periods. I(V1) of the operating point is a known difference (below): ngspice reports 1.1 nA there although the current through T1 is 49 pA. The operating point used to list its signals by net name, and the redraw of the examples renamed three nets, so the check failed on names that no longer exist (D16).",
+ "knownDifferences": [
+  {"analysis": "op", "signal": "I(V1)", "bound": 2e-9, "why": "KCL at the V1 node: V1 feeds only the T1 primary, whose current is 49 pA in both simulators (I(T1.p1) agrees to 0.4 pA), so I(V1) must be -49 pA. BetterSPICE gives -49 pA; ngspice gives 1.1 nA, which moves from 1.1 nA to -0.03 nA with the 1 uOhm winding resistance of the netlist (its matrix round-off)."}
+ ],
  "periodicFrom": 0.0004,
  "analyses": [
-  {"type": "op", "signals": ["V(N@8,17)", "V(N@8,27)", "V(DRAIN)", "V(CLAMP)", "V(N@16,21)", "V(OUT)", "I(T1.p1)", "I(T1.s1)", "I(VG)"]},
+  {"type": "op"},
   {"type": "tran", "stop": 0.0008, "maxStep": 1e-07}
  ]
 }

@@ -1,0 +1,10 @@
+{
+ "note": "Ring of three inverters, each into 10 k + 1 nF (D16). No operating point is compared: an odd ring of logic inverters has no DC solution, so ngspice stops with 'iteration limit reached' and the engine warns W_DC_CYCLE; the transient starts from the capacitor ICs. The transient is compared by period, mean, rms and levels from 100 us on, because ngspice's period is 0.05 % long and the edges drift apart point by point (about 13 ns per period, 0.2 us by 0.5 ms). Proof of which side is right: the documented gate model (threshold 2.5 V, output 5 ns after the crossing as a 10 ns smoothstep, 0 / 5 V behind 50 ohm) integrated exactly with a 0.1 ns step gives a period of 29.157047 us. The engine gives 29.1583 us at the example's 20 ns step and 29.1572 us at 2 ns; ngspice gives 29.1704 us at 20 ns and 29.1719 us at 2 ns, so its error does not shrink with the step (about 2 ns late per edge; the engine interpolates each crossing time, the cause on the ngspice side was not traced further). The expect row holds the engine to the reference within 1e-4.",
+ "periodicFrom": 0.0001,
+ "analyses": [
+  {"type": "tran", "stop": 0.0005, "maxStep": 2e-08}
+ ],
+ "expect": [
+  {"analysis": "tran", "signal": "V(C)", "measure": "period", "from": 0.0001, "to": 0.0005, "level": 2.5, "value": 2.9157047e-05, "rel": 1e-4, "formula": "exact integration of the documented gate model and RC stages at a 0.1 ns step (29.157047 us)"}
+ ]
+}
