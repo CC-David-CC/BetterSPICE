@@ -205,9 +205,95 @@ const STATE_FILES: &[(&str, &str)] = &[
     ("count16.txt", include_str!("../data/xspice-state/count16.txt")),
 ];
 
+/// Words ngspice 47 must not find in the quoted path of a model card. In its PSpice / LTspice compatibility modes (the
+/// vendor decks run with ngbehavior=ltpsa) it rewrites `temp` and `vt` in model cards into TEMPER expressions, quoted
+/// strings included, and a `d_state` card whose state_file path holds one of them as a whole lower-case word crashed
+/// ngspice while it loaded the deck (0xC0000005: `D:/BetterSPICE-temp/...`, `.../temp/...`, `a+temp`, `a-vt`, `a-temper`;
+/// `a_temp`, `a.temp`, `a-tempo`, `a-Temp` and `a-TEMP` load). The suite's temp folder made every KiCad 74LS393 and
+/// 74HC393 crash bspice (and the desktop app, which runs ngspice in its own process).
+const NGSPICE_PATH_WORDS: &[&str] = &["temp", "temper", "vt"];
+
+/// The whole words of `path` (runs of ASCII letters, digits and `_`, so a little more than ngspice treats as one) that
+/// ngspice would rewrite ([`NGSPICE_PATH_WORDS`], lower case only): (byte start, length).
+fn ngspice_path_words(path: &str) -> Vec<(usize, usize)> {
+    let b = path.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if !word(b[i]) {
+            i += 1;
+            continue;
+        }
+        let s = i;
+        while i < b.len() && word(b[i]) {
+            i += 1;
+        }
+        if NGSPICE_PATH_WORDS.contains(&&path[s..i]) {
+            out.push((s, i - s));
+        }
+    }
+    out
+}
+
+/// True when ngspice can take `path` in a quoted model parameter ([`NGSPICE_PATH_WORDS`]).
+pub fn ngspice_safe_path(path: &str) -> bool {
+    ngspice_path_words(path).is_empty()
+}
+
+/// `path` (with `/`) as ngspice can read it ([`NGSPICE_PATH_WORDS`]). Windows paths are case-insensitive, so the words
+/// are written in capitals there (`D:/BetterSPICE-TEMP/...` names the same file); elsewhere the file's text is copied to
+/// the first folder whose path is safe (the temp folder, `~/.bspice`, /tmp, /var/tmp). None when there is none: the
+/// caller keeps the name as the library gives it, which ngspice refuses with "failed to open state file" instead of
+/// crashing.
+fn ngspice_readable(path: &std::path::Path, name: &str) -> Option<String> {
+    let abs = path.to_string_lossy().replace('\\', "/");
+    if ngspice_safe_path(&abs) {
+        return Some(abs);
+    }
+    if cfg!(windows) {
+        let mut s = abs.clone();
+        for (k, n) in ngspice_path_words(&abs) {
+            s.replace_range(k..k + n, &abs[k..k + n].to_ascii_uppercase());
+        }
+        return Some(s);
+    }
+    let text = std::fs::read(path).ok()?;
+    let mut dirs = vec![std::env::temp_dir()];
+    if let Some(h) = std::env::var_os("HOME") {
+        dirs.push(std::path::PathBuf::from(h).join(".bspice"));
+    }
+    dirs.push("/tmp".into());
+    dirs.push("/var/tmp".into());
+    dirs.into_iter().find_map(|d| {
+        let p = d.join("bspice-xspice-state").join(name.to_ascii_lowercase());
+        let s = p.to_string_lossy().replace('\\', "/");
+        if !ngspice_safe_path(&s) {
+            return None;
+        }
+        std::fs::create_dir_all(p.parent()?).ok()?;
+        write_shared(&p, &text).then_some(s)
+    })
+}
+
+/// Make `p` hold `text`, for a file other bspice processes may be reading at the same moment (the temp folder's state
+/// tables: the smoke and validation runs start many at once): written beside it and renamed over it, so a reader never
+/// sees it cut short. True when `p` holds `text` afterwards.
+fn write_shared(p: &std::path::Path, text: &[u8]) -> bool {
+    if std::fs::read(p).ok().as_deref() == Some(text) {
+        return true;
+    }
+    let tmp = p.with_extension(format!("{}.part", std::process::id()));
+    let ok = std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, p).is_ok();
+    let _ = std::fs::remove_file(&tmp);
+    // another process may have put the same text there first (Windows does not rename over a file a reader has open)
+    ok || std::fs::read(p).ok().as_deref() == Some(text)
+}
+
 /// A `d_state` model card whose `state_file=` is relative: ngspice reads it relative to its working folder, never the
 /// vendor file's, so the card gets the absolute path of the file next to the vendor library, or of BetterSPICE's own
-/// table ([`STATE_FILES`], written to the temp folder). None when nothing changes.
+/// table ([`STATE_FILES`], written to the temp folder), in a form ngspice can load ([`ngspice_readable`]). None when
+/// nothing changes.
 fn state_file_fixed(lib: &Library, file: usize, card: &str) -> Option<String> {
     let low = card.to_ascii_lowercase();
     if !low.contains("d_state") {
@@ -219,21 +305,27 @@ fn state_file_fixed(lib: &Library, file: usize, card: &str) -> Option<String> {
     let after = rest[eq + 1..].trim_start();
     let val: String = after.chars().take_while(|c| !c.is_whitespace() && *c != ')').collect();
     let name = val.trim_matches('"');
-    if name.is_empty() || std::path::Path::new(name).is_absolute() {
+    if name.is_empty() {
         return None;
     }
-    let next_to = lib.files[file].path.parent().map(|d| d.join(name)).filter(|p| p.is_file());
-    let path = next_to.or_else(|| {
-        let (_, text) = STATE_FILES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))?;
-        let dir = std::env::temp_dir().join("bspice-xspice-state");
-        std::fs::create_dir_all(&dir).ok()?;
-        let p = dir.join(name.to_ascii_lowercase());
-        if std::fs::read_to_string(&p).ok().as_deref() != Some(*text) {
-            std::fs::write(&p, text).ok()?;
+    let path = if std::path::Path::new(name).is_absolute() {
+        // an absolute path of the vendor text is kept unless ngspice would crash on it
+        if ngspice_safe_path(name) {
+            return None;
         }
-        Some(p)
-    })?;
-    let abs = path.to_string_lossy().replace('\\', "/");
+        std::path::PathBuf::from(name)
+    } else {
+        let next_to = lib.files[file].path.parent().map(|d| d.join(name)).filter(|p| p.is_file());
+        next_to.or_else(|| {
+            let (_, text) = STATE_FILES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))?;
+            let dir = std::env::temp_dir().join("bspice-xspice-state");
+            std::fs::create_dir_all(&dir).ok()?;
+            let p = dir.join(name.to_ascii_lowercase());
+            write_shared(&p, text.as_bytes()).then_some(p)
+        })?
+    };
+    let file_name = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| name.to_string());
+    let abs = ngspice_readable(&path, &file_name)?;
     let start = k + eq + 1 + (rest[eq + 1..].len() - after.len());
     Some(format!("{}\"{}\"{}", &card[..start], abs, &card[start + val.len()..]))
 }
@@ -705,6 +797,40 @@ pub fn x_subckt_name(card: &str) -> Option<String> {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    /// FX4: ngspice 47 crashed loading a d_state card whose state_file path held `temp` or `vt` as a whole lower-case
+    /// word (the 0.8.0 suite's temp folder `D:/BetterSPICE-temp/...`: every KiCad 74LS393 crashed bspice).
+    #[test]
+    fn ngspice_path_words_are_found_as_whole_lower_case_words() {
+        for bad in ["D:/BetterSPICE-temp/x/count16.txt", "/home/u/temp/count16.txt", "C:/a+temp/c.txt", "C:/a-vt/c.txt", "C:/a-temper/c.txt", "C:/a temp/c.txt", "C:/a.temp/c.txt", "/temp.x/c"] {
+            assert!(!ngspice_safe_path(bad), "{bad}");
+        }
+        for good in ["C:/Users/u/AppData/Local/Temp/bspice-xspice-state/count16.txt", "C:/a_temp_b/c.txt", "C:/a-tempo/c.txt", "C:/a-TEMP/c.txt", "C:/a-dtemp/c.txt", "C:/a-vt0/c.txt", "C:/a-time/c.txt"] {
+            assert!(ngspice_safe_path(good), "{good}");
+        }
+    }
+
+    #[test]
+    fn a_state_file_in_a_temp_named_folder_gets_a_path_ngspice_loads() {
+        let dir = std::env::temp_dir().join(format!("bs-deck-state-{}", std::process::id())).join("Suite-temp").join("dig");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mine.txt"), "0 0s 0 -> 0\n").unwrap();
+        std::fs::write(dir.join("l.lib"), ".subckt OWN clk r q\nacount [low] clk r [q] own\n.model own d_state(state_file=mine.txt)\n.ends\n").unwrap();
+        let mut lib = Library::new();
+        let f = lib.load_file(&dir.join("l.lib")).unwrap();
+        let card = &lib.models[lib.find_model("own", Some(f)).unwrap()].card.clone();
+        let fixed = state_file_fixed(&lib, f, card).expect("an absolute path");
+        let p = fixed.split('"').nth(1).unwrap();
+        assert!(ngspice_safe_path(p), "{fixed}");
+        assert_eq!(std::fs::read_to_string(p).unwrap(), "0 0s 0 -> 0\n", "{fixed}");
+        // an absolute path in the vendor text is changed only when ngspice could not take it
+        let abs = dir.join("mine.txt").to_string_lossy().replace('\\', "/");
+        let fixed = state_file_fixed(&lib, f, &format!(".model own d_state(state_file=\"{abs}\")")).expect("rewritten");
+        let p = fixed.split('"').nth(1).unwrap();
+        assert!(ngspice_safe_path(p) && std::fs::read_to_string(p).is_ok(), "{fixed}");
+        assert!(state_file_fixed(&lib, f, ".model own d_state(state_file=\"C:/Users/u/Temp/x.txt\")").is_none());
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+    }
 
     #[test]
     fn closure_pulls_dependencies_only() {
