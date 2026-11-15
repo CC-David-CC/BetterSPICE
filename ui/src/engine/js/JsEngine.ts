@@ -22,11 +22,17 @@ const HALVE_MIN = 1e-7;
 const OP_DT = 1e6;
 const OP_PASSES = 40;
 const OP_ITER = 150;
-/** Parts whose accepted step moves time-driven state (a script's clock, a PWM ramp, a fuse's heat, a 555's latch): at the
- *  operating point they keep their starting state, as the Rust engine's DC solve keeps them. */
-const OP_HOLD = new Set(['ctrl', 'pwmgen', 'fuse', 'timer555']);
+/** Parts that keep their starting state at the operating point (none: a script's controller takes part in the rounds
+ *  below, so its init and its first step at t = 0 run there, as ctrl.rs accept does at the DC point). */
+const OP_HOLD = new Set<string>();
+/** Parts with a discrete state (Dev.event): it stays as it is while the operating point is solved, then every part takes
+ *  the state that solution gives and the point is solved again while any changes (engine.rs op_from). */
+const DISCRETE = new Set(['ctrl', 'gate', 'comparator', 'timer555', 'pwmgen', 'fuse', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch']);
 /** Edge-triggered logic: settles at the operating point without clock edges (logic.rs: no clock events at DC). */
 const OP_NO_EDGE = new Set(['dff', 'jkff', 'tff', 'counter4']);
+/** engine.rs EVENT_TOL: a step that sees a discrete state change is cut until it is at most this long, so the change
+ *  happens within EVENT_TOL of the crossing. */
+export const EVENT_TOL = 1e-9;
 
 function diag(code: string, message: string, fix: string, parts: string[] = [], at: Pt[] = [], severity: 'error' | 'warning' = 'error', time: number | null = null): Diag {
   return { severity, code, message, fix, parts, at, time, source: 'js' };
@@ -59,6 +65,14 @@ export class JsEngine implements LiveEngine {
   private pinZero: number[][] = [];
   iters = 0;
   private gmin = GMIN;
+  /** the next step (engine.rs h), the step before a breakpoint cut it (save_delta), backward-Euler steps left after a
+   *  restart (order 1), and whether the next step keeps its size (the first point after a restart, npts = 0) */
+  private hNext = 0;
+  private saveDelta = Infinity;
+  private beLeft = 0;
+  private keepH = false;
+  /** Called after every accepted step (a test samples every step of this engine, as the WASM sampler does). */
+  onStep: (() => void) | null = null;
 
   load(doc: BscDoc): Diag[] {
     this.t = 0;
@@ -67,40 +81,104 @@ export class JsEngine implements LiveEngine {
     // the WASM engine starts at the DC operating point unless the circuit starts at rest or gives a capacitor or
     // inductor an initial value (live.rs Live::new, analysis.rs needs_uic): so does this one
     const rest = (doc.sim as any)?.start === 'rest' || doc.parts.some(p => (p.type === 'cap' || p.type === 'ind') && p.p?.ic != null);
-    if (this.ok && !rest && !this.operatingPoint()) {
+    if (this.ok && !rest && !this.operatingPoint(diags)) {
       diags.push(diag('W_OP', 'The JS live engine found no operating point, so this circuit starts with every node at 0 V.',
         'Use the WASM engine or Simulate for the starting values.', [], [], 'warning', 0));
     }
+    this.startTran();
     return diags;
   }
 
+  /** engine.rs start_tran (live, no stop time): the first step is a hundredth of the max step (or less before a
+   *  breakpoint), order 1, and keeps its size once. */
+  private startTran() {
+    const ms = this.maxStepNow();
+    const gap = this.nextBp() - this.t;
+    this.saveDelta = ms;
+    this.hNext = Math.max(Math.min(ms / 10, 0.1 * Math.min(ms, gap)) / 10, 1e-18);
+    this.beLeft = 2;
+    this.keepH = true;
+  }
+
+  /** The live max step: the circuit step and the parts' own limits (engine.rs effective_max). */
+  private maxStepNow(): number {
+    let m = this._dt;
+    for (const d of this.devs) { const x = d.maxStep(); if (x > 0 && x < m) m = x; }
+    return m;
+  }
+
+  /** The next breakpoint after the present time (engine.rs next_breakpoint): a corner of a source or a part's edge. */
+  private nextBp(): number {
+    const t = this.t, after = t + 1e-15 + Math.abs(t) * 1e-13;
+    let b = Infinity;
+    for (const d of this.devs) { const x = d.nextBreakpoint(after); if (x < b && x >= after) b = x; }
+    return b;
+  }
+
   /** DC operating point at t = 0 (D13; before, every node started at 0 V): a pseudo-transient of backward-Euler steps
-   *  from the live step growing tenfold to OP_DT, then at OP_DT until the solution stops moving. Gives false (and leaves
-   *  the engine as built) when a step does not converge. */
-  private operatingPoint(): boolean {
+   *  from the live step growing tenfold to OP_DT, then at OP_DT until the solution stops moving, with every discrete state
+   *  (comparator, 555, logic, PWM, fuse) held. Then as engine.rs op_from: every part takes the state that solution gives
+   *  (no clock edges, no heating), and the point is solved again while a state changes, at most 20 rounds; a set of states
+   *  seen before is a cycle (an oscillator has no stable DC point): it stops there with the last states (W_DC_CYCLE).
+   *  Gives false (and leaves the engine as built) when a step does not converge. */
+  private operatingPoint(diags: Diag[] = []): boolean {
     const S = this.S;
     if (S === 0) return true;
     const saved = this.devs.map(d => d.save());
     const x0 = this.x.slice();
-    let dt = Math.min(this._dt, OP_DT), last = this.x.slice(), ok = true, settled = false;
+    const fail = () => {
+      this.x.set(x0);
+      this.devs.forEach((d, k) => d.restore(saved[k]));
+      for (let i = 1; i < this.N; i++) this.v[i] = this.x[i - 1];
+      this.linDirty = true;
+      this.factorValid = false;
+      return false;
+    };
+    if (!this.dcSolve()) return fail();
+    const disc = this.devs.filter(d => DISCRETE.has(d.part.type));
+    const sig = () => JSON.stringify(disc.map(d => d.save()));
+    const seen = [sig()];
+    for (let round = 0; round < 20 && disc.length; round++) {
+      const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
+      const who: string[] = [];
+      for (const d of disc) {
+        d.changed = false;
+        d.dcAccept(c);
+        if (d.changed) who.push(d.id);
+        d.changed = false;
+        if (d.matrixChanged) { d.matrixChanged = false; this.linDirty = true; this.factorValid = false; }
+      }
+      if (!who.length) break;
+      const now = sig();
+      if (seen.includes(now)) {
+        diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.`,
+          'Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.', who, [], 'warning', 0));
+        break;
+      }
+      seen.push(now);
+      if (!this.dcSolve()) return fail();
+    }
+    this.linDirty = true;
+    this.factorValid = false;
+    // held parts keep their starting state (their iteration state from the solves stays: it matches the voltages)
+    this.devs.forEach((d, k) => { if (OP_HOLD.has(d.part.type)) d.restore(saved[k]); });
+    return true;
+  }
+
+  /** The DC solve of operatingPoint: the pseudo-transient with the discrete states held. False when a step fails. */
+  private dcSolve(): boolean {
+    const S = this.S;
+    let dt = Math.min(this._dt, OP_DT), last = this.x.slice(), settled = false, cuts = 0, grow = 10;
     for (let pass = 0; pass < OP_PASSES && !settled; pass++) {
-      if (this.stepOnce(dt, true)) { ok = false; break; }
+      // a pass that does not converge (a switch closing around a saturated op-amp in a later round) is tried again with
+      // an eighth of the step, as a transient step is, at most 12 times; the steps grow by 4 from there instead of 10
+      if (this.stepOnce(dt, true)) { if (++cuts > 12) return false; dt /= 8; grow = 4; pass--; continue; }
       let moved = 0;
       for (let k = 0; k < S; k++) moved = Math.max(moved, Math.abs(this.x[k] - last[k]) / (1e-6 + 1e-6 * Math.abs(this.x[k])));
       last.set(this.x);
       settled = dt >= OP_DT && moved <= 1;
-      dt = Math.min(dt * 10, OP_DT);
+      dt = Math.min(dt * grow, OP_DT);
     }
-    this.linDirty = true;
-    this.factorValid = false;
-    if (!ok) {
-      this.x.set(x0);
-      this.devs.forEach((d, k) => d.restore(saved[k]));
-      for (let i = 1; i < this.N; i++) this.v[i] = this.x[i - 1];
-      return false;
-    }
-    // held parts keep their starting state (their iteration state from the solves stays: it matches the voltages)
-    this.devs.forEach((d, k) => { if (OP_HOLD.has(d.part.type)) d.restore(saved[k]); });
     return true;
   }
 
@@ -110,12 +188,14 @@ export class JsEngine implements LiveEngine {
     if (this.topo) for (const [k, n] of this.topo.netOf) pointV.set(k, n < this.N ? this.v[n] : 0);
     const state = new Map<string, any>();
     for (const d of this.devs) state.set(d.id + '|' + d.part.type, d.save());
-    return this.build(doc, { pointV, state });
+    const r = this.build(doc, { pointV, state });
+    this.startTran();
+    return r;
   }
 
   dt() { return this._dt; }
   /** Fixed step of this engine (the linear matrix is rebuilt for the new step on the next advance). */
-  setDt(dt: number) { if (dt > 0) this._dt = dt; }
+  setDt(dt: number) { if (dt > 0) { this._dt = dt; this.hNext = Math.min(this.hNext || dt, this.maxStepNow()); } }
   runnable() { return this.ok; }
 
   private build(doc0: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
@@ -295,6 +375,8 @@ export class JsEngine implements LiveEngine {
     // a datasheet key of a resistor, capacitor or inductor can switch its model or add nodes and branches: rebuild too
     if ((part.type === 'vcvs' || part.type === 'vccs') && ['vmin', 'vmax', 'imin', 'imax'].includes(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (PASSIVE_TYPES.has(part.type) && PASSIVE_STRUCT_KEYS.has(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
+    // an op-amp's second pole (pm) or input capacitors (cin) add nodes: rebuild (ics.rs Opamp::update refuses them in place)
+    if (part.type === 'opamp' && (key === 'pm' || key === 'cin')) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (!d) return null;
     if ((key === 'freq' || key === 'period') && typeof value === 'number') (d as unknown as { retune?: (k: string, v: number, t: number) => void }).retune?.(key, value, this.t);
     d.part = newPart;
@@ -319,12 +401,12 @@ export class JsEngine implements LiveEngine {
 
   /** One step of size dt. Returns null on success or the worst device on Newton failure. `op`: a step of the operating
    *  point (operatingPoint): backward Euler at the present time, which does not move, held parts not accepted. */
-  private stepOnce(dt: number, op = false): { dev: Dev | null; singular: number } | null {
+  private stepOnce(dt: number, op = false, be = false, locate = false): { dev: Dev | null; singular: number; event?: boolean } | null {
     const S = this.S;
     if (S === 0) { if (!op) this.t += dt; return null; }
     const t = op ? this.t : this.t + dt;
-    const trap = op ? false : this.trap;
-    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap };
+    const trap = op || be ? false : this.trap;
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap, dc: op, ms: this._dt };
     if (this.linDirty || dt !== (this as any)._linDt || trap !== (this as any)._linTrap) { this.buildLinear(c, dt); (this as any)._linDt = dt; (this as any)._linTrap = trap; this.factorValid = false; }
     this.xPrev.set(this.x);
     // the iteration state of the nonlinear parts (junction voltages): a step that fails starts the next try from where the
@@ -348,7 +430,11 @@ export class JsEngine implements LiveEngine {
     }
     let iter = 0, conv = false, worst: Dev | null = null;
     const maxIter = op ? OP_ITER : MAX_ITER;
+    // the two iterates before this solve (engine.rs newton: the damping of a 2-cycle)
+    const xg = new Float64Array(S), xold = new Float64Array(S);
+    xg.set(this.x);
     for (; iter < maxIter; iter++) {
+      xold.set(xg); xg.set(this.x);
       this.z.fill(0);
       if (baseA) {
         this.A.set(baseA);
@@ -367,13 +453,26 @@ export class JsEngine implements LiveEngine {
         if (ch > 0) { conv = false; if (ch > maxd) { maxd = ch; worst = d; } }
       }
       if (conv) break;
+      // engine.rs newton: a transient solve not converged after 8 iterations that reverses direction is caught in a 2-cycle
+      // between two linearisations: take half of the update, which breaks the cycle (the parts take the halved point)
+      if (iter >= 8) {
+        let rev = 0;
+        for (let k = 0; k < S; k++) rev += (this.x[k] - xg[k]) * (xg[k] - xold[k]);
+        if (rev < 0) {
+          for (let k = 0; k < S; k++) this.x[k] = 0.5 * (this.x[k] + xg[k]);
+          for (const d of this.devs) if (d.iter || d.nl) d.update(c);
+        }
+      }
     }
     this.iters = iter + 1;
     if (!conv) { back(); return { dev: worst, singular: -1 }; }
     for (let k = 0; k < S; k++) if (!isFinite(this.x[k])) { back(); return { dev: worst, singular: -1 }; }
+    // engine.rs step: a part whose discrete state this solution changes cuts the step (to EVENT_TOL), so the change
+    // happens at the crossing, not up to a whole step after it
+    if (locate && dt > EVENT_TOL && this.devs.some(d => d.event(c))) { back(); return { dev: null, singular: -1, event: true }; }
     this.t = t;
     for (const d of this.devs) {
-      if (op && OP_HOLD.has(d.part.type)) continue;
+      if (op && (OP_HOLD.has(d.part.type) || DISCRETE.has(d.part.type))) continue;
       if (op && OP_NO_EDGE.has(d.part.type)) {
         // the clock level is taken, no edge acted on: the stored bit and the outputs stay
         const s = d.save(); d.accept(c); d.restore({ ...s, lastClk: (d.save() as { lastClk: boolean }).lastClk });
@@ -410,35 +509,22 @@ export class JsEngine implements LiveEngine {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.ok) { rep.halted = true; return rep; }
     const dt = this._dt;
+    // whole live steps, as before (the caller carries the remainder); the last step may end past them, as live.rs advance
+    // steps while t is short of the target (after an event the steps are shorter and do not land on the live step grid)
     const n = Math.floor(simSec / dt + 1e-9);
-    const tStart = this.t;
-    // NB: stampNL writes z before stampZ in the loop above? No: z is cleared, then stampNL (matrix + z), then stampZ.
-    for (let k = 0; k < n; k++) {
-      const fail = this.stepOnce(dt);
-      if (fail) {
-        // the step in shorter pieces, down to dt / 2^12 (or 1e-15 s): a piece that fails is halved, one that works is kept
-        // and the next may be twice as long, until the whole step is covered. (Before, two half steps were tried and on a
-        // failure of the second the time was put back but the first one's accepted state was kept, so the retries started
-        // from a state that did not match the time: the BJT astable and Schmitt trigger halted with E_NEWTON, D14.)
-        let ok = true, sub = dt / 2, f2 = fail;
-        const tEnd = this.t + dt, hMin = Math.max(1e-15, dt * HALVE_MIN);
-        while (tEnd - this.t > 1e-9 * dt) {
-          const h = Math.min(sub, tEnd - this.t);
-          const r = this.stepOnce(h);
-          if (r) { f2 = r; sub = h / 2; if (sub < hMin) { ok = false; break; } continue; }
-          sub = Math.min(2 * h, dt);
-        }
-        // too near singular for 1 pS on the very first step: start again with 1 nS (fresh devices: the failed tries left theirs)
-        if (!ok && f2.singular >= 0 && this.gmin < GMIN_SAFE && this.t === 0) { this.load(this.doc); this.gmin = GMIN_SAFE; this.linDirty = true; k--; continue; }
-        if (!ok) {
-          rep.diags.push(this.failDiag(f2, dt));
-          this.ok = false;
-          rep.halted = true;
-          break;
-        }
-        this.linDirty = true; // dt changed during halving
+    const tStart = this.t, target = tStart + n * dt;
+    let k = 0;
+    while (target - this.t > 1e-9 * dt) {
+      const r = this.step();
+      if (r === 'restart') continue;
+      if (r) {
+        rep.diags.push(this.failDiag(r.f, r.h));
+        this.ok = false;
+        rep.halted = true;
+        break;
       }
       rep.steps++;
+      if (this.onStep) this.onStep();
       let fatal = false;
       for (const d of this.devs) if (d.fatal) {
         rep.diags.push(diag(d.fatal.code, d.fatal.message, d.fatal.fix, [d.id], [], 'error', this.t));
@@ -449,11 +535,60 @@ export class JsEngine implements LiveEngine {
         for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
         d.events.length = 0;
       }
-      if ((k & 15) === 15 && performance.now() - t0 > maxMs) break;
+      if ((++k & 15) === 15 && performance.now() - t0 > maxMs) break;
     }
     rep.simTime = this.t - tStart;
     rep.wallMs = performance.now() - t0;
     return rep;
+  }
+
+  /** One accepted step, as engine.rs step: land exactly on the next breakpoint (or split the gap before it in two), cut a
+   *  step that sees a discrete state change to EVENT_TOL, and halve one that does not converge (backward Euler) down to
+   *  HALVE_MIN of the live step. After a state change the integration restarts: two backward-Euler steps from
+   *  max(h, EVENT_TOL) (at most a tenth of the way to the next breakpoint), the first of them keeping its size; after a
+   *  breakpoint one backward-Euler step of at most a tenth of min(step before it, gap to the next); else the step doubles
+   *  up to the max step (this engine has no truncation check, the max step is its accuracy). */
+  private step(): { f: { dev: Dev | null; singular: number }; h: number } | 'restart' | null {
+    const ms = this.maxStepNow();
+    let h = Math.min(this.hNext > 0 ? this.hNext : ms, ms);
+    const bp = this.nextBp();
+    let hitBp = false;
+    if (isFinite(bp) && this.t + h >= bp - 1e-15 * (1 + Math.abs(bp))) { this.saveDelta = h; h = bp - this.t; hitBp = true; }
+    else if (isFinite(bp) && this.t + 2 * h > bp) h = 0.5 * (bp - this.t);
+    const hMin = Math.max(1e-15, this._dt * HALVE_MIN);
+    let be = this.beLeft > 0, last: { dev: Dev | null; singular: number } | null = null;
+    for (;;) {
+      const r = this.stepOnce(h, false, be, true);
+      if (!r) break;
+      if (r.event) { h = Math.max(h * 0.3, EVENT_TOL * 0.5); hitBp = false; continue; }
+      last = r;
+      h /= 2; hitBp = false; be = true;
+      if (h < hMin) {
+        // too near singular for 1 pS on the very first step: start again with 1 nS (fresh devices: the failed tries left theirs)
+        if (r.singular >= 0 && this.gmin < GMIN_SAFE && this.t === 0) { this.load(this.doc); this.gmin = GMIN_SAFE; this.linDirty = true; return 'restart'; }
+        return { f: last, h: this._dt };
+      }
+    }
+    if (hitBp) this.t = bp;
+    let changed = false;
+    for (const d of this.devs) if (d.changed) { d.changed = false; changed = true; }
+    let hn = this.keepH ? h : 2 * h;
+    this.keepH = false;
+    if (this.beLeft > 0) this.beLeft--;
+    if (hitBp) {
+      const nb = this.nextBp(), gap = isFinite(nb) ? nb - this.t : Infinity;
+      hn = Math.min(hn, 0.1 * Math.min(this.saveDelta, gap));
+      this.beLeft = Math.max(this.beLeft, 1);
+    }
+    if (changed) {
+      const nb = this.nextBp();
+      hn = Math.min(hn, Math.max(h, EVENT_TOL));
+      hn = Math.max(Math.min(hn, 0.1 * (nb - this.t)), Math.min(EVENT_TOL, nb - this.t));
+      this.beLeft = 2;
+      this.keepH = true;
+    }
+    this.hNext = Math.max(Math.min(hn, ms), 1e-18);
+    return null;
   }
 
   private failDiag(f: { dev: Dev | null; singular: number }, dt: number): Diag {

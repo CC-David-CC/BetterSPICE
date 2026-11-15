@@ -51,7 +51,8 @@ test('D12: the comparator output is rout 10 ohm to v+ when high and to v- when l
   assert.ok(Math.abs(run(1, 0) - 5 * 990 / 1000) < 1e-6, 'high');
   assert.ok(Math.abs(run(-1, 0) + 5 * 990 / 1000) < 1e-6, `low ${run(-1, 0)}`);
   assert.ok(Math.abs(run(-1, 1) + 5 * 990 / 1000) < 1e-6, 'open drain low pulls to v-');
-  assert.ok(Math.abs(run(1, 1)) < 1e-6, 'open drain high is open');
+  // open drain high: only the 1 nS leak to v- of ics.rs Comparator::currents ((1 - s) / rout + 1e-9) against the 990 ohm load
+  assert.ok(Math.abs(run(1, 1) - (-5 * 1e-9 * 990 / (1 + 1e-9 * 990))) < 1e-9, 'open drain high is open (1 nS leak)');
 });
 
 test('D14: the BJT astable and the BJT Schmitt trigger run without E_NEWTON', () => {

@@ -127,7 +127,8 @@ test('EXP, SFFM and AM waveforms and controlled-source limits', () => {
   const two = Math.PI * 2;
   const T = 2.5e-3;
   const e = doc([['V1', 'vsin', { wave: 'exp', v1: 1, v2: 5, td1: 1e-3, tau1: 1e-3, td2: 4e-3, tau2: 2e-3 }, ['A', '0']], ['R1', 'res', { r: 1000 }, ['A', '0']]]);
-  close(run(e, T, 'A'), 1 + 4 * (1 - Math.exp(-(T - 1e-3) / 1e-3)), 1e-6, 'EXP');
+  // at the time the engine reached (its last step may end a little past T, as the Rust live engine's does)
+  { const me = make(e); me.e.advance(T, 60000); const tt = me.e.frame().t; close(me.v('A'), 1 + 4 * (1 - Math.exp(-(tt - 1e-3) / 1e-3)), 1e-6, 'EXP'); }
   const s = doc([['V1', 'vsin', { wave: 'sffm', offset: 1, amp: 2, freq: 5000, mdi: 3, fs: 500 }, ['A', '0']], ['R1', 'res', { r: 1000 }, ['A', '0']]]);
   const t = 1.23e-4;
   close(run(s, t, 'A'), 1 + 2 * Math.sin(two * 5000 * t + 3 * Math.sin(two * 500 * t)), 5e-3, 'SFFM');

@@ -203,6 +203,9 @@ export function runJs(js, doc, stop, dt, names, { wallMs = 60000, maxFrames = 20
     }
   };
   grab(fr0);
+  // every accepted step, as runRows samples the WASM engine (after an event the JS engine takes steps of EVENT_TOL and up
+  // inside one frame: a frame per advance saw an output edge as a ramp over the whole frame)
+  if ('onStep' in js) js.onStep = () => grab(js.frame());
   const frames = Math.min(maxFrames, Math.ceil(stop / dt));
   const chunk = stop / frames;
   let acc = 0, zero = 0, stopped = null, steps = 0; const w0 = performance.now();
@@ -211,9 +214,10 @@ export function runJs(js, doc, stop, dt, names, { wallMs = 60000, maxFrames = 20
     const a = js.advance(acc, 1e6); acc -= a.simTime; steps += a.steps ?? 0;
     if (a.halted) { stopped = (a.diags ?? []).map(d => d.code).join(',') || 'HALTED'; break; }
     zero = a.steps ? 0 : zero + 1; if (zero > 1000) { stopped = 'NO_PROGRESS'; break; }
-    if (a.steps) grab(js.frame());
+    if (a.steps && !js.onStep) grab(js.frame());
     if (performance.now() - w0 > wallMs) { stopped = 'TIMEOUT'; break; }
   }
+  if ('onStep' in js) js.onStep = null;
   for (const n of Object.keys(s)) s[n] = Float64Array.from(s[n]);
   return { t: Float64Array.from(t), s, steps, stopped };
 }

@@ -20,6 +20,10 @@ export interface Ctx {
   dt: number;
   /** trapezoidal integration for C and L (else backward Euler) */
   trap?: boolean;
+  /** a step of the DC operating point (Rust Mode::Dc / AcceptCtx dc) */
+  dc?: boolean;
+  /** the live max step (Rust LoadCtx max_step) */
+  ms?: number;
 }
 
 export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
@@ -105,6 +109,17 @@ export abstract class Dev {
   /** After a Newton solve: update iteration variables, return the size of the change (0 = converged). */
   update(_c: Ctx): number { return 0; }
   accept(_c: Ctx) {}
+  /** Whether accept() would change a discrete state for the solution in c.x (Rust Device::event): the engine then cuts
+   *  the step until it ends within EVENT_TOL of the crossing, so the state changes there and not at the end of the step. */
+  event(_c: Ctx): boolean { return false; }
+  /** Set by accept() when a discrete state changed (Rust accept returning true): the engine restarts the integration. */
+  changed = false;
+  /** accept() at the DC operating point (Rust AcceptCtx dc: true): no clock edges, no heating. */
+  dcAccept(c: Ctx) { this.accept(c); }
+  /** The next corner of this part's waveform after t (Rust Device::next_breakpoint): a step ends exactly there. */
+  nextBreakpoint(_t: number): number { return Infinity; }
+  /** The largest step this part allows (Rust Device::max_step). */
+  maxStep(): number { return Infinity; }
   save(): any { return null; }
   restore(_s: any) {}
   /** Description of the iteration state for E_NEWTON messages. */
@@ -226,8 +241,12 @@ class Switch extends Dev {
 }
 class Fuse extends Dev {
   spec: ParamSpec = { r: { def: undefined }, itrip: { def: undefined }, irated: { def: 1, gt: 0 }, i2t: { def: undefined }, imag: { def: undefined },
-    k_body: { def: undefined }, tau_body: { def: undefined }, blown: { def: 0 }, replaced: { def: 0 } };
+    k_body: { def: undefined }, tau_body: { def: undefined }, blown: { def: 0 }, replaced: { def: 0 }, r_hot: { def: undefined }, roff: { def: 1e9, gt: 0 }, t_arc: { def: 0, min: 0 } };
   blown = false;
+  /** thermal.rs: the element's conductance follows an edge (1 closed, 0 open) over T_EDGE (1 us) or the arcing time t_arc,
+   *  in log(g) between 1 / r_now and 1 / roff; r_now rises from r to r_hot x r (4) with the melting energy */
+  edge = new Edge(1, 1e-6);
+  rHot = 4;
   perStep = true;
   // Rust thermal.rs Fuse: a fuse with a variant follows its rating, irated, and its family (fuse_family): itrip
   // (very fast 1.6, fast 1.9, slow 1.9, breaker 1.3 x irated), melting I2t (0.15, 0.7, 6.5, 20 x irated^2), a time-lag
@@ -249,13 +268,19 @@ class Fuse extends Dev {
     this.taub = set('tau_body') ? this.p.tau_body : fam[3];
     this.k = this.legacy || this.thermal || !(this.taub > 0) ? 0 : Math.min(0.95, Math.max(0, set('k_body') ? this.p.k_body : fam[2]));
     const rep = Number(this.p.replaced) || 0, sb = Number(this.p.blown) >= 0.5;
-    if (this.replaced === null) this.blown = sb;
+    const tr = this.p.t_arc > 1e-6 ? this.p.t_arc : 1e-6;
+    if (this.replaced === null) { this.blown = sb; this.edge = new Edge(sb ? 0 : 1, tr); }
     // a blown fuse is closed by Replace fuse (`replaced` counted up) or by taking "Starts blown" off, not by any other edit of the part
-    else if ((rep !== this.replaced || (this.startsBlown && !sb)) && this.blown) { this.blown = false; this.w = 0; this.wb = 0; this.i2 = 0; this.matrixChanged = true; }
+    else if ((rep !== this.replaced || (this.startsBlown && !sb)) && this.blown) { this.blown = false; this.w = 0; this.wb = 0; this.i2 = 0; this.matrixChanged = true; this.edge = new Edge(1, tr); }
+    this.edge.tr = tr;
     this.replaced = rep; this.startsBlown = sb;
+    this.rHot = this.legacy ? 1 : this.p.r_hot ?? 4;
   }
-  g() { return this.blown ? 1e-9 : 1 / this.p.r; }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }
+  rNow() { return this.p.r * (1 + (this.rHot - 1) * Math.min(this.w / this.i2t, 1)); }
+  /** the conductance at time t (thermal.rs g_at) */
+  g(t: number) { const s = this.edge.value(t), lon = -Math.log(this.rNow()), loff = -Math.log(this.p.roff); return Math.exp(loff + s * (lon - loff)); }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g(c.t)); }
+  nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
   /** element (w = C1 th1) and body (wb) after h s with the mean i^2 u as the source, exact two-node response */
   step2(h: number, u: number) {
     const k = this.k, f = 1 - k, c1 = this.tau, c2 = this.taub / k;
@@ -266,17 +291,52 @@ class Fuse extends Dev {
     const m11 = (e1 * (a11 - l2) - e2 * (a11 - l1)) / dl, m12 = (e1 - e2) * a12 / dl, m21 = (e1 - e2) * a21 / dl, m22 = (e1 * (a22 - l2) - e2 * (a22 - l1)) / dl;
     this.w = c1 * (u + m11 * d1 + m12 * d2); this.wb = k * u + m21 * d1 + m22 * d2;
   }
-  accept(c: Ctx) {
-    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g();
+  /** thermal.rs Fuse::event: the current over itrip (legacy), the melting energy reaching i2t or a breaker's magnetic trip */
+  event(c: Ctx) {
+    if (this.blown || this.thermal) return false;
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(c.t);
+    if (this.legacy) return Math.abs(i) > this.p.itrip;
+    if (Math.abs(i) >= this.imag) return true;
+    const s = [this.w, this.wb];
+    this.heatStep(c, i * i);
+    const w = this.w;
+    this.w = s[0]; this.wb = s[1];
+    return w >= this.i2t;
+  }
+  dcAccept(c: Ctx) {
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(c.t);
     this.pinI[0] = i; this.pinI[1] = -i;
-    if (this.blown || this.thermal) return;
-    const i2 = i * i, h = Math.max(0, c.dt);
+    if (this.blown || this.thermal || this.legacy) { this.i2 = this.blown ? 0 : i * i; return; }
+    const w = this.tau * i * i;
+    if (w >= this.i2t * (1 - 1e-9) || Math.abs(i) >= this.imag) {
+      // thermal.rs: no steady state holds over the fusing current: the operating point is the instant the overload starts,
+      // the element still cold, and the transient melts it after its I2t
+      if (this.w !== 0 || this.wb !== 0) this.changed = true;
+      this.w = 0; this.wb = 0;
+    } else {
+      if (Math.abs(w - this.w) > 1e-9 * this.i2t) this.changed = true;
+      this.w = w; this.wb = this.k * i * i;
+    }
+    this.i2 = i * i;
+  }
+  heatStep(c: Ctx, i2: number) {
+    const h = Math.max(0, c.dt);
     if (this.k > 0) this.step2(h, 0.5 * (this.i2 + i2));
     else { const d = Math.exp(-h / this.tau); this.w = this.w * d + 0.5 * (this.i2 + i2) * this.tau * (1 - d); }
+  }
+  accept(c: Ctx) {
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(c.t);
+    this.pinI[0] = i; this.pinI[1] = -i;
+    if (this.thermal) return;
+    // a blown element cools (thermal.rs: w with i^2 = 0)
+    if (this.blown) { if (!this.legacy) { this.heatStep(c, 0); } this.i2 = 0; return; }
+    const i2 = i * i;
+    if (!this.legacy) this.heatStep(c, i2);
     this.i2 = i2;
-    const blow = this.legacy ? Math.abs(i) > this.p.itrip : Math.abs(i) >= this.imag || this.w >= this.i2t;
+    const blow = this.legacy ? Math.abs(i) > this.p.itrip : Math.abs(i) >= this.imag || this.w >= this.i2t * (1 - 1e-9);
     if (blow) {
-      this.blown = true; this.matrixChanged = true;
+      this.blown = true; this.matrixChanged = true; this.changed = true;
+      this.edge.go(c.t, 0);
       this.events.push(this.legacy ? `${this.id} blew at ${Math.abs(i).toPrecision(3)} A (itrip ${this.p.itrip} A).`
         : `${this.id} ${this.part.variant === 'breaker' ? 'tripped' : 'blew'} at ${Math.abs(i).toPrecision(3)} A (I²t ${this.w.toPrecision(3)} A²s).`);
     }
@@ -288,24 +348,45 @@ class Fuse extends Dev {
       if (s.length > 4 && s[4] !== this.replaced) return;
       this.blown = !!s[0]; this.w = +s[1] || 0; this.i2 = +s[2] || 0; this.wb = +s[3] || 0;
     } else this.blown = !!s;
+    this.edge = new Edge(this.blown ? 0 : 1, this.edge.tr);
   }
   extra() { return { blown: this.blown ? 1 : 0, w: Math.min(1, this.w / this.i2t) }; }
 }
 class VSwitch extends Dev {
   spec: ParamSpec = { von: { def: 1 }, voff: { def: 0 }, ron: { def: 0.01, gt: 0 }, roff: { def: 1e9, gt: 0 } };
-  perStep = true;
-  gnow = 1e-9;
-  setup() { this.gnow = 1 / this.p.roff; }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.gnow); }
+  // passive.rs VSwitch: smooth in log(g) between voff and von, solved by Newton with the control voltage (its g and
+  // dg/dvc in the same solve). The conductance used to be taken from the last accepted step, so the switch moved a step late.
+  nl = true; iter = true;
+  /** the voltages of the last linearisation (across, control) */
+  lv = [NaN, NaN];
+  /** (g, dg/dvc) at control voltage vc */
+  g(vc: number): [number, number] {
+    let span = this.p.von - this.p.voff;
+    if (Math.abs(span) < 1e-9) span = span + 1e-30 < 0 ? -1e-9 : 1e-9;
+    const u = (vc - this.p.voff) / span, x = Math.max(0, Math.min(1, u)), sm = x * x * (3 - 2 * x);
+    const ds = u >= 0 && u <= 1 ? 6 * u * (1 - u) / span : 0;
+    const lon = -Math.log(this.p.ron), loff = -Math.log(this.p.roff);
+    const g = Math.exp(loff + sm * (lon - loff));
+    return [g, g * (lon - loff) * ds];
+  }
+  stampNL(c: Ctx) {
+    const [a, b, cp, cn] = this.n;
+    const vab = nv(c, a) - nv(c, b), vc = nv(c, cp) - nv(c, cn);
+    const [g, dg] = this.g(vc), gm = dg * vab;
+    stG(c, a, b, g);
+    stGm(c, a, b, cp, cn, gm);
+    stI(c, a, b, -gm * vc);
+    this.lv = [vab, vc];
+  }
+  update(c: Ctx) {
+    const vab = nv(c, this.n[0]) - nv(c, this.n[1]), vc = nv(c, this.n[2]) - nv(c, this.n[3]);
+    // the Rust engine's Newton tolerance on both voltages: reltol 1e-3 of the larger value plus vntol 1 uV
+    const d = Math.max(Math.abs(vab - this.lv[0]) / (1e-6 + 1e-3 * Math.max(Math.abs(vab), Math.abs(this.lv[0]))), Math.abs(vc - this.lv[1]) / (1e-6 + 1e-3 * Math.max(Math.abs(vc), Math.abs(this.lv[1]))));
+    return d > 1 ? d : 0;
+  }
   accept(c: Ctx) {
-    const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.gnow;
-    this.pinI[0] = i; this.pinI[1] = -i;
-    const vc = nv(c, this.n[2]) - nv(c, this.n[3]);
-    let k = (vc - this.p.voff) / ((this.p.von - this.p.voff) || 1e-9);
-    k = Math.max(0, Math.min(1, k));
-    k = k * k * (3 - 2 * k);
-    const g = Math.exp(Math.log(1 / this.p.roff) * (1 - k) + Math.log(1 / this.p.ron) * k);
-    if (Math.abs(g - this.gnow) > 1e-6 * g) { this.gnow = g; this.matrixChanged = true; }
+    const vab = nv(c, this.n[0]) - nv(c, this.n[1]), i = vab * this.g(nv(c, this.n[2]) - nv(c, this.n[3]))[0];
+    this.pinI = [i, -i, 0, 0];
   }
 }
 
@@ -317,6 +398,29 @@ function retuneShift(p: Record<string, number>, shift: number, key: string, nv: 
   if (!(old > 0) || !(nv > 0) || old === nv || !isFinite(old + nv + t) || !(t > (p.delay || 0))) return shift;
   return key === 'freq' ? old * (t + shift) / nv - t : nv / old * (t + shift) - t;
 }
+/** The next corner of a pulse after t (sources.rs Wave::next_breakpoint, Pulse). */
+function pulseBp(p: { delay: number; rise: number; fall: number; width: number; period: number }, t: number): number {
+  const { delay, rise, fall, width, period } = p;
+  if (t < delay) return delay;
+  if (!(period > 0)) return Infinity;
+  const base = delay + Math.floor((t - delay) / period) * period;
+  for (const off of [0, rise, rise + width, rise + width + fall, period, period + rise]) { const b = base + off; if (b > t) return b; }
+  return base + 2 * period;
+}
+/** The next corner of a PWL list after t (sources.rs Wave::next_breakpoint, Pwl). */
+function pwlBp(pts: [number, number][], td: number, rep: number | undefined, t: number): number {
+  const u = t - td, last = pts[pts.length - 1][0];
+  if (rep !== undefined && u >= last) {
+    const per = last - rep, base = last + Math.floor((u - last) / per) * per;
+    for (const q of pts) { if (q[0] < rep) continue; const b = base + (q[0] - rep) + td; if (b > t && q[0] > rep) return b; }
+    return base + per + td;
+  }
+  for (const q of pts) if (q[0] > u) return q[0] + td;
+  return rep !== undefined ? last + td : Infinity;
+}
+/** The corners and the step limit of a function-generator shape (a pulse, or a sine from its delay on). */
+const shapeBp = (sh: FuncShape, t: number) => (sh.kind === 'pulse' ? pulseBp(sh, t) : t < sh.delay ? sh.delay : Infinity);
+const shapeMax = (sh: FuncShape) => (sh.kind === 'pulse' ? (sh.period > 0 ? sh.period : Infinity) : sh.freq > 0 ? 1 / (20 * sh.freq) : Infinity);
 abstract class VSrc extends Dev {
   tshift = 0;
   retune(key: string, nv: number, t: number) { this.tshift = retuneShift(this.p, this.tshift, key, nv, t); }
@@ -332,6 +436,9 @@ abstract class VSrc extends Dev {
   }
   stampZ(c: Ctx) { c.z[this.br] += this.value(c.t + this.tshift); }
   accept(c: Ctx) { const i = c.x[this.br]; this.pinI[0] = i; this.pinI[1] = -i; }
+  /** the wave's own corner after its local time u (none for a DC source) */
+  waveBp(_u: number): number { return Infinity; }
+  nextBreakpoint(t: number) { return this.waveBp(t + this.tshift) - this.tshift; }
 }
 class Vdc extends VSrc { spec: ParamSpec = { v: { def: 5 } }; value() { return this.p.v; } }
 // sine from `delay` on, holding its starting value before (Rust Wave::Sin)
@@ -339,9 +446,26 @@ const sinAt = (p: Record<string, number>, t: number) => p.theta
   ? p.offset + p.amp * Math.exp(-p.theta * Math.max(0, t - p.delay)) * Math.sin(2 * Math.PI * p.freq * Math.max(0, t - p.delay) + p.phase * Math.PI / 180)
   : p.offset + p.amp * Math.sin(2 * Math.PI * p.freq * Math.max(0, t - p.delay) + p.phase * Math.PI / 180);
 const otherWave = (part: BscPart): string | null => { const w = part.p?.wave; return w === 'exp' || w === 'sffm' || w === 'am' ? w : null; };
+/** sources.rs Wave breakpoints and step limits of a sine source: a sine's delay; an EXP's td1 and td2; SFFM / AM and a
+ *  sine at 20 steps per period of their fastest frequency */
+function sinBp(part: BscPart, p: Record<string, any>, u: number): number {
+  const w = otherWave(part), q = part.p ?? {};
+  if (w === 'exp') { const td1 = Math.max(0, Number(q.td1 ?? 0) || 0), td2 = Math.max(td1, q.td2 !== undefined ? Number(q.td2) : td1 + 1e-3); return td1 > u ? td1 : td2 > u ? td2 : Infinity; }
+  if (w) return Infinity;
+  return u < p.delay ? p.delay : Infinity;
+}
+function sinMax(part: BscPart, p: Record<string, any>): number {
+  const w = otherWave(part), q = part.p ?? {}, f = (k: string, d: number) => (q[k] !== undefined && isFinite(Number(q[k])) ? Number(q[k]) : d);
+  if (w === 'exp') return Infinity;
+  if (w === 'sffm') { const fc = f('freq', 1e3); return fc > 0 ? 1 / (20 * Math.max(fc, f('fs', 100))) : Infinity; }
+  if (w === 'am') { const fc = f('freq', 1e3); return fc > 0 ? 1 / (20 * Math.max(fc, f('fm', 100))) : Infinity; }
+  return p.freq > 0 ? 1 / (20 * p.freq) : Infinity;
+}
 class Vsin extends VSrc {
   spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
   value(t: number) { const w = otherWave(this.part); return w ? otherWaveAt(w, this.part.p ?? {}, t) : sinAt(this.p, t); }
+  waveBp(u: number) { return sinBp(this.part, this.p, u); }
+  maxStep() { return sinMax(this.part, this.p); }
 }
 function pulse(p: Record<string, number>, t: number) {
   const { v1, v2, delay, rise, fall, width, period } = p;
@@ -356,6 +480,8 @@ function pulse(p: Record<string, number>, t: number) {
 class Vpulse extends VSrc {
   spec: ParamSpec = { v1: { def: 0 }, v2: { def: 5 }, delay: { def: 0, min: 0 }, rise: { def: 1e-9, gt: 0 }, fall: { def: 1e-9, gt: 0 }, width: { def: 5e-6, min: 0 }, period: { def: 1e-5, gt: 0 } };
   value(t: number) { return pulse(this.p, t); }
+  waveBp(u: number) { return pulseBp(this.p as any, u); }
+  maxStep() { return this.p.period; }
 }
 // function generator: the waveform comes from engine/funcgen.ts (shared with the inspector preview and the Rust engine)
 const FUNC_SPEC = (current: boolean): ParamSpec => ({
@@ -368,13 +494,17 @@ class Wireseg extends Ind {
   spec: ParamSpec = { len: { def: 1, gt: 0 }, mm2: { def: undefined }, awg: { def: undefined }, d: { def: undefined }, material: { def: 'cu', str: true }, temp: { def: 20 }, l: { def: 1e-6 }, dcr: { def: 0 }, ic: { def: undefined } };
   setup() { const g = wireGeom(this.part.p ?? {}); if (g.ok) { this.p.l = g.l; this.p.dcr = g.r; } super.setup(); }
 }
+// rise / fall unset keep the generator's own defaults (sources.rs Wave::func: a square's 1 ns edges, a sawtooth's fall of
+// period / 1000): the spec's 1 ns default made every sawtooth fall in 1 ns
 class Vfunc extends VSrc {
   spec = FUNC_SPEC(false);
   private sh: FuncShape | null = null; private shp: unknown = null;
-  value(t: number) {
-    if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave }, this.part.variant); }
-    return shapeValue(this.sh!, t);
-  }
+  // init() runs again after a live edit (the same p object): the shape is rebuilt then
+  setup() { this.shp = null; }
+  shape() { if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave, rise: this.part.p?.rise, fall: this.part.p?.fall }, this.part.variant); } return this.sh!; }
+  value(t: number) { return shapeValue(this.shape(), t); }
+  waveBp(u: number) { return shapeBp(this.shape(), u); }
+  maxStep() { return shapeMax(this.shape()); }
 }
 function pwl(points: any, t: number): number {
   if (!Array.isArray(points) || !points.length) return 0;
@@ -395,16 +525,55 @@ class Vpwl extends VSrc {
     this.rep = pwlRepeat(this.list, this.p.r);
   }
   value(t: number) { return pwl(this.list, pwlLocal(t, this.list, +this.p.td || 0, this.rep)); }
+  waveBp(u: number) { return pwlBp(this.list, +this.p.td || 0, this.rep, u); }
 }
 class Battery extends Dev {
-  spec: ParamSpec = { v: { def: undefined }, r: { def: undefined }, soc: { def: undefined }, cells: { def: undefined }, capacity_ah: { def: 2, gt: 0 } };
-  // the chemistry's open-circuit voltage at the starting charge (engine/sourcewave.ts batteryVoc); this engine does not
-  // discharge it (the Rust engine does)
-  setup() { const { v, soc, cells, r } = this.p; this.p.v = batteryVoc(this.part.variant, { v, soc, cells, ocv: this.part.p?.ocv }).v; this.p.r = Math.max(1e-4, r ?? batR(this.part.variant)); }
-  // Norton equivalent: v / r in parallel with r
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.r); }
-  stampZ(c: Ctx) { stI(c, this.n[1], this.n[0], this.p.v / this.p.r); }
-  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; }
+  spec: ParamSpec = { v: { def: undefined }, r: { def: undefined }, soc: { def: undefined }, cells: { def: undefined }, capacity_ah: { def: 2, gt: 0 }, r1: { def: undefined }, c1: { def: undefined } };
+  // without a chemistry (variant): a fixed `v` (3.7 V) behind `r` (Rust: a voltage source). With one, board.rs Battery: the
+  // open-circuit voltage of the chemistry table (or the part's `ocv` curve) at the state of charge, which the current
+  // moves (capacity_ah), behind r and the polarisation network r1 || c1 (exact over a step); `v` pins the voltage.
+  chem = false; r = 0.05; r1 = 0.02; c1 = 2000; capAs = 7200; soc = 0.8; socParam: number | undefined = undefined; vFixed: number | null = null;
+  vp = 0; iAcc = 0; gLast = 0; emfLast = 0;
+  setup() {
+    const { v, soc, cells, r } = this.p, variant = this.part.variant;
+    this.chem = variant !== undefined;
+    this.r = Math.max(1e-4, r ?? batR(variant));
+    if (!this.chem) { this.p.v = batteryVoc(variant, { v, soc, cells, ocv: this.part.p?.ocv }).v; this.p.r = this.r; return; }
+    this.r1 = Math.max(0, this.p.r1 ?? 0.02); this.c1 = Math.max(0, this.p.c1 ?? 2000);
+    this.capAs = this.p.capacity_ah * 3600;
+    this.vFixed = v !== undefined && v !== null && v !== '' ? Number(v) : null;
+    // a live edit of another key keeps the charge (board.rs update: only an edited soc sets it)
+    const sp = soc ?? 0.8;
+    if (sp !== this.socParam) { this.socParam = sp; this.soc = Math.min(1, Math.max(0, sp)); }
+  }
+  ocv(s: number) {
+    if (this.vFixed !== null) return this.vFixed;
+    const { cells } = this.p;
+    return batteryVoc(this.part.variant, { soc: Math.min(1, Math.max(0, s)), cells, ocv: this.part.p?.ocv }).v;
+  }
+  decay(h: number) { const tau = this.r1 * this.c1; return h > 0 && tau > 0 ? Math.exp(-h / tau) : 0; }
+  ge(c: Ctx) { const e = c.dc ? 0 : this.decay(c.dt); return [1 / (this.r + this.r1 * (1 - e)), e]; }
+  // Norton equivalent: emf / r in parallel with r
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.chem ? this.ge(c)[0] : 1 / this.p.r); }
+  stampZ(c: Ctx) {
+    if (!this.chem) { stI(c, this.n[1], this.n[0], this.p.v / this.p.r); return; }
+    const [g, e] = this.ge(c), emf = this.ocv(this.soc) + this.vp * e;
+    this.gLast = g; this.emfLast = emf;
+    stI(c, this.n[1], this.n[0], g * emf);
+  }
+  accept(c: Ctx) {
+    if (!this.chem) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; return; }
+    // current into + (charging positive), of the solution's branch
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.emfLast) * this.gLast, h = c.dt;
+    const e = c.dc ? 0 : this.decay(h);
+    this.vp = this.vp * e + i * this.r1 * (1 - e);
+    if (!c.dc && h > 0 && this.vFixed === null) this.soc = Math.min(1, Math.max(0, this.soc + 0.5 * (i + this.iAcc) * h / this.capAs));
+    this.iAcc = i;
+    this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return [this.soc, this.iAcc, this.vp]; }
+  restore(s: any) { if (Array.isArray(s) && s.length >= 3) { [this.soc, this.iAcc, this.vp] = s; } }
+  extra() { return this.chem ? { soc: this.soc } : null; }
 }
 abstract class ISrc extends Dev {
   tshift = 0;
@@ -416,6 +585,8 @@ abstract class ISrc extends Dev {
   stampA(c: Ctx) { const rp = this.rp(); if (rp) stG(c, this.n[0], this.n[1], 1 / rp); }
   // current leaves the + pin into the circuit: flows - -> + inside the source
   stampZ(c: Ctx) { this.cur = this.value(c.t + this.tshift); stI(c, this.n[1], this.n[0], this.cur); }
+  waveBp(_u: number): number { return Infinity; }
+  nextBreakpoint(t: number) { return this.waveBp(t + this.tshift) - this.tshift; }
   accept(c: Ctx) {
     const rp = this.rp(), ig = rp ? (nv(c, this.n[0]) - nv(c, this.n[1])) / rp : 0;
     this.pinI[0] = ig ? -this.cur + ig : -this.cur; this.pinI[1] = ig ? this.cur - ig : this.cur;
@@ -425,21 +596,28 @@ class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { retur
 class Isin extends ISrc {
   spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
   value(t: number) { const w = otherWave(this.part); return w ? otherWaveAt(w, this.part.p ?? {}, t, true) : sinAt(this.p, t); }
+  waveBp(u: number) { return sinBp(this.part, this.p, u); }
+  maxStep() { return sinMax(this.part, this.p); }
 }
 class Vsquare extends VSrc {
   spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 }, rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, delay: { def: 0, min: 0 } };
   private sh: FuncShape | null = null; private shp: unknown = null;
   // rise / fall unset keep the 1 ns edge (the spec's default would otherwise count as set); init() runs again after a live edit
   setup() { this.shp = null; }
-  value(t: number) { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape({ ...this.p, rise: this.part.p?.rise, fall: this.part.p?.fall }); } return shapeValue(this.sh!, t); }
+  shape() { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape({ ...this.p, rise: this.part.p?.rise, fall: this.part.p?.fall }); } return this.sh!; }
+  value(t: number) { return shapeValue(this.shape(), t); }
+  waveBp(u: number) { return shapeBp(this.shape(), u); }
+  maxStep() { return shapeMax(this.shape()); }
 }
 class Ifunc extends ISrc {
   spec = FUNC_SPEC(true);
   private sh: FuncShape | null = null; private shp: unknown = null;
-  value(t: number) {
-    if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave }, this.part.variant, true); }
-    return shapeValue(this.sh!, t);
-  }
+  // init() runs again after a live edit (the same p object): the shape is rebuilt then
+  setup() { this.shp = null; }
+  shape() { if (this.shp !== this.p) { this.shp = this.p; this.sh = funcShape({ ...this.part.p, ...this.p, wave: this.part.p?.wave, rise: this.part.p?.rise, fall: this.part.p?.fall }, this.part.variant, true); } return this.sh!; }
+  value(t: number) { return shapeValue(this.shape(), t); }
+  waveBp(u: number) { return shapeBp(this.shape(), u); }
+  maxStep() { return shapeMax(this.shape()); }
 }
 /** output limits of a controlled source (keys `lo` / `hi`: vmin vmax, or imin imax); null when it sets neither */
 function outLimits(sp: Record<string, any>, lo: string, hi: string): [number, number] | null {
@@ -1110,167 +1288,303 @@ class Mos extends Dev {
 }
 
 /* ------------------------------------------------------------ analog ICs (behavioural) */
+/** num.rs sigmoid, softplus, sclamp */
+const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
+const softplus = (x: number) => (x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x)));
+const sclamp = (x: number, lo: number, hi: number, w: number) => (hi <= lo ? 0.5 * (lo + hi) : smin2(smax2(x, lo, Math.min(w, 0.25 * (hi - lo))), hi, Math.min(w, 0.25 * (hi - lo))));
+/** device.rs FdBlock: an N-node block stamped by its linearisation at the iterate (the Jacobian by forward differences).
+ *  `f(v, out)` gives the current into the block at each node; returns the currents at v. */
+function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: number[]) => void): number[] {
+  const n = nodes.length, i0 = new Array(n).fill(0), i1 = new Array(n).fill(0), jv = new Array(n).fill(0);
+  f(v, i0);
+  for (let col = 0; col < n; col++) {
+    const cn = nodes[col];
+    if (cn === 0) continue;
+    const vc = v[col], d = 1e-6 * Math.max(Math.abs(vc), 1);
+    v[col] = vc + d; i1.fill(0); f(v, i1); v[col] = vc;
+    for (let r = 0; r < n; r++) {
+      const j = (i1[r] - i0[r]) / d;
+      if (j === 0) continue;
+      const rn = nodes[r];
+      if (rn > 0) c.A[(rn - 1) * c.S + cn - 1] += j;
+      jv[r] += j * vc;
+    }
+  }
+  for (let r = 0; r < n; r++) { const rn = nodes[r]; if (rn > 0) c.z[rn - 1] -= i0[r] - jv[r]; }
+  return i0;
+}
+/** a node moved since the block was linearised there by more than the Rust engine's Newton tolerance (reltol 1e-3 of the
+ *  larger value plus vntol 1 uV, engine.rs): this block has not converged yet */
+function fdMoved(c: Ctx, nodes: number[], v: number[]): number {
+  let d = 0;
+  for (let k = 0; k < nodes.length; k++) { const x = nv(c, nodes[k]); d = Math.max(d, Math.abs(x - v[k]) / (1e-6 + 1e-3 * Math.max(Math.abs(x), Math.abs(v[k])))); }
+  return d > 1 ? d : 0;
+}
 class OpAmp extends Dev {
   spec: ParamSpec = {
     gain: { def: 1e5, gt: 0 }, gbw: { def: 1e6, gt: 0 }, slew: { def: 1e6, gt: 0 }, vos: { def: 0 }, rail: { def: 0, min: 0 }, iq: { def: 1e-3, min: 0 }, rout: { def: 50, gt: 0 },
-    // datasheet extras (Rust ics.rs OpampX): drift, bias, rejection, swing to each rail. The second pole (pm), input capacitance,
-    // short-circuit current, input range and noise are not in this engine.
+    // datasheet extras (Rust ics.rs OpampX): drift, bias, rejection, swing to each rail, short-circuit current, input range,
+    // the second pole (pm) and the input capacitance. The noise is not in this engine.
     vos_tc: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 }, ib: { def: 0 }, ios: { def: 0 }, cmrr_db: { def: undefined }, psrr_db: { def: undefined }, vs_nom: { def: 5 },
-    rail_hi: { def: undefined, min: 0 }, rail_lo: { def: undefined, min: 0 },
+    rail_hi: { def: undefined, min: 0 }, rail_lo: { def: undefined, min: 0 }, isc: { def: undefined, gt: 0 }, icmr_hi: { def: undefined }, icmr_lo: { def: undefined },
+    pm: { def: undefined }, cin: { def: undefined, min: 0 },
   };
-  /** input offset: vos plus its drift, the common-mode and supply terms */
-  vosEff(c: Ctx): number {
-    const p = this.p;
-    let v = p.vos + p.vos_tc * 1e-6 * (p.temp - p.tnom);
-    if (this.supplies) {
-      const vp = nv(c, this.n[3]), vn = nv(c, this.n[4]);
-      if (p.cmrr_db != null) v += (0.5 * (nv(c, this.n[0]) + nv(c, this.n[1])) - 0.5 * (vp + vn)) * Math.pow(10, -p.cmrr_db / 20);
-      if (p.psrr_db != null) v += (vp - vn - p.vs_nom) * Math.pow(10, -p.psrr_db / 20);
-    } else if (p.cmrr_db != null) v += 0.5 * (nv(c, this.n[0]) + nv(c, this.n[1])) * Math.pow(10, -p.cmrr_db / 20);
-    return v;
-  }
-  off = 0;
-  // Single-pole behavioural op-amp. Linear region is stamped as a VCCS (true Newton, so high-gain feedback
-  // converges in a few iterations); slew limit, rail clamp and shutdown switch the stamp to a fixed target.
+  // ics.rs Opamp: a slew-limited transconductance ilim tanh(gain vd / ilim) into a dominant-pole node (1 ohm, gain / (2 pi gbw)
+  // farad), an anti-windup soft clamp 0.2 V beyond the output range, a second pole node when pm is set, and the output
+  // sclamp(pole, rail_lo, rail_hi) through rout (the supply current iq plus the load current from the rail that sources it).
+  // One Newton stamp of the whole block by forward differences (FdBlock). (Before: a single-pole model whose slew and rail
+  // limits switched the stamp to a fixed target, so the loop's slewing and saturation recovery were not the Rust engine's.)
   nl = true; iter = true;
-  vint = 0;            // internal (pre-clamp) output state at the last accepted step
-  region = 0;          // 0 linear, 1 clamped / slewing (fixed target), 2 shutdown (output open)
-  fixedV = 0;
-  supplies = false;
-  setup() { this.supplies = this.n.length >= 5; }
-  rails(c: Ctx): [number, number] {
-    // 3-pin: internal ±15 V supplies, with the same rail headroom as wired ones (Rust ics.rs)
-    const rl = this.p.rail_lo ?? this.p.rail, rh = this.p.rail_hi ?? this.p.rail;
-    if (!this.supplies) return [-15 + rl, 15 - rh];
-    return [nv(c, this.n[4]) + rl, nv(c, this.n[3]) - rh];
+  internalRails = true; sd = false; two = false; fp2 = 0; cpole = 1; ilim = 1; x = false;
+  cap = new JCapState(); cap2 = new JCapState(); cinP = new JCapState(); cinN = new JCapState();
+  lv: number[] = [];
+  setup() {
+    const p = this.p, sp = this.part.p ?? {};
+    const has = (k: string) => sp[k] !== undefined && sp[k] !== null && sp[k] !== '';
+    this.internalRails = this.n.length < 5;
+    this.sd = this.part.variant === 'sd' && this.n.length >= 6;
+    this.cpole = p.gain / (2 * Math.PI * p.gbw);
+    this.ilim = p.slew * this.cpole;
+    const pm = has('pm') ? Number(p.pm) : 90;
+    this.two = has('pm') && pm > 0 && pm < 89.9;
+    this.fp2 = this.two ? p.gbw / Math.tan((90 - pm) * Math.PI / 180) : 0;
+    this.x = ['ib', 'ios', 'cmrr_db', 'psrr_db', 'isc', 'icmr_hi', 'icmr_lo', 'en', 'inoise'].some(has);
+    this.nInternal = this.two ? 2 : 1;
   }
-  coef(c: Ctx) {
-    const tau = this.p.gain / (2 * Math.PI * this.p.gbw), a = c.dt / tau;
-    return { alpha: 1 / (1 + a), beta: (a * this.p.gain) / (1 + a) };
+  get ni() { return this.internal[0]; }
+  get ni2() { return this.internal[1]; }
+  cin() { return this.p.cin > 0 ? this.p.cin : 0; }
+  vnegNode() { return this.internalRails ? 0 : this.n[4]; }
+  nodes(): number[] {
+    const nd = this.internalRails ? this.n.slice(0, 3) : this.n.slice(0, 5);
+    if (this.sd) nd.push(this.n[5]);
+    nd.push(this.ni);
+    if (this.two) nd.push(this.ni2);
+    return nd;
   }
-  /** linear target and the region it implies for the solution in c.x */
-  classify(c: Ctx): { region: number; v: number; lin: number } {
-    if (this.n.length === 6 && nv(c, this.n[5]) < nv(c, this.n[4]) + 0.8) return { region: 2, v: 0, lin: 0 };
-    const { alpha, beta } = this.coef(c);
-    const lin = alpha * this.vint + beta * (nv(c, this.n[0]) - nv(c, this.n[1]) + this.vosEff(c));
-    const maxd = this.p.slew * c.dt;
-    let v = Math.max(this.vint - maxd, Math.min(this.vint + maxd, lin));
-    const [lo, hi] = this.rails(c);
-    v = Math.max(lo, Math.min(hi, v));
-    return { region: Math.abs(v - lin) > 1e-12 ? 1 : 0, v, lin };
+  vos() { const p = this.p, sp = this.part.p ?? {}; return p.vos + (sp.vos_tc !== undefined ? p.vos_tc * 1e-6 * (p.temp - p.tnom) : 0); }
+  /** ics.rs Opamp::currents: currents into [in+, in-, out, (v+, v-), (en), pole, (pole2)] at v */
+  currents(v: number[], i: number[]) {
+    const p = this.p, sp = this.part.p ?? {};
+    const [vp, vn, vo] = v;
+    const [vpos, vneg] = this.internalRails ? [15, -15] : [v[3], v[4]];
+    const k = this.two ? v.length - 2 : v.length - 1, vni = v[k];
+    let vd = vp - vn + this.vos(), gate = 1;
+    if (this.x) {
+      if (p.cmrr_db != null) vd += (0.5 * (vp + vn) - 0.5 * (vpos + vneg)) * Math.pow(10, -p.cmrr_db / 20);
+      if (p.psrr_db != null && !this.internalRails) vd += (vpos - vneg - p.vs_nom) * Math.pow(10, -p.psrr_db / 20);
+      const vcm = 0.5 * (vp + vn);
+      if (p.icmr_hi != null) gate *= sigmoid((vpos - p.icmr_hi - vcm) / 0.05);
+      if (p.icmr_lo != null) gate *= sigmoid((vcm - vneg - p.icmr_lo) / 0.05);
+    }
+    const ilim = Math.max(this.ilim, 1.05 * Math.max(Math.abs(vpos), Math.abs(vneg)));
+    let drive = ilim * Math.tanh(p.gain * vd / ilim);
+    if (gate !== 1) drive *= gate;
+    const rh = sp.rail_hi !== undefined ? p.rail_hi : p.rail, rl = sp.rail_lo !== undefined ? p.rail_lo : p.rail;
+    const hi = vpos - rh, lo = vneg + rl;
+    const s = 0.01, gcl = ilim / s;
+    const over = s * softplus((vni - (hi + 0.2)) / s) - s * softplus(((lo - 0.2) - vni) / s);
+    i[k] = vni - drive + gcl * over;
+    const w = Math.min(Math.max(0.5 * 0.5 * (rh + rl), 1e-3), 0.02 * Math.max(Math.abs(hi - lo), 0.1));
+    const vt = sclamp(this.two ? v[k + 1] : vni, lo, hi, w);
+    let g = 1 / p.rout;
+    if (this.sd) { g = g * sigmoid((v[5] - (vneg + 0.8)) / 0.05) + 1e-9; i[5] = 0; }
+    let iout = g * (vo - vt);
+    if (this.x && p.isc != null) { const r = iout / p.isc; iout /= Math.sqrt(Math.sqrt(1 + r * r * r * r)); }
+    i[2] = iout; i[0] = 0; i[1] = 0;
+    if (this.two) i[k + 1] = v[k + 1] - vni;
+    let ibsum = 0;
+    if (this.x) { const ibp = p.ib + 0.5 * p.ios, ibn = p.ib - 0.5 * p.ios; i[0] = ibp; i[1] = ibn; ibsum = ibp + ibn; }
+    if (!this.internalRails) {
+      const isrc = -iout, u = Math.max(0, Math.min(1, vpos - vneg - 0.5)), iq = p.iq * u * u * (3 - 2 * u), up = posW(isrc, 1e-6);
+      i[3] = iq + up; i[4] = -(iq + up - isrc);
+      if (ibsum !== 0) i[4] -= ibsum;
+    }
+  }
+  stampA(c: Ctx) {
+    stG(c, this.ni, 0, this.cap.k(c) * this.cpole);
+    if (this.two) stG(c, this.ni2, 0, this.cap2.k(c) / (2 * Math.PI * this.fp2));
+    const ci = this.cin();
+    if (ci > 0) { stG(c, this.n[0], this.vnegNode(), this.cinP.k(c) * ci); stG(c, this.n[1], this.vnegNode(), this.cinN.k(c) * ci); }
+  }
+  stampZ(c: Ctx) {
+    stI(c, this.ni, 0, this.cap.hist(c, this.cpole * this.cap.v));
+    if (this.two) { const c2 = 1 / (2 * Math.PI * this.fp2); stI(c, this.ni2, 0, this.cap2.hist(c, c2 * this.cap2.v)); }
+    const ci = this.cin();
+    if (ci > 0) { stI(c, this.n[0], this.vnegNode(), this.cinP.hist(c, ci * this.cinP.v)); stI(c, this.n[1], this.vnegNode(), this.cinN.hist(c, ci * this.cinN.v)); }
   }
   stampNL(c: Ctx) {
-    const out = this.n[2], g = 1 / this.p.rout;
-    // input bias currents: in at each input pin, out of the negative rail (or ground)
-    const ibp = this.p.ib + 0.5 * this.p.ios, ibn = this.p.ib - 0.5 * this.p.ios, neg = this.supplies ? this.n[4] : 0;
-    if (ibp) stI(c, this.n[0], neg, ibp);
-    if (ibn) stI(c, this.n[1], neg, ibn);
-    if (this.region === 2) return;
-    stG(c, out, 0, g);
-    if (this.region === 1) { stI(c, 0, out, this.fixedV * g); return; }
-    const { alpha, beta } = this.coef(c);
-    stGm(c, 0, out, this.n[0], this.n[1], beta * g);
-    stI(c, 0, out, (alpha * this.vint + beta * this.off) * g);
+    const nd = this.nodes();
+    this.lv = nd.map(k => nv(c, k));
+    fdStamp(c, nd, this.lv.slice(), (v, o) => this.currents(v, o));
   }
-  update(c: Ctx) {
-    const k = this.classify(c);
-    // the common-mode and supply terms move with the voltages: iterate until the offset settles
-    const off = this.vosEff(c), offMoved = Math.abs(off - this.off) > 1e-9;
-    this.off = off;
-    const changed = offMoved || k.region !== this.region || (k.region === 1 && Math.abs(k.v - this.fixedV) > 1e-6);
-    this.region = k.region; this.fixedV = k.v;
-    return changed ? 1 : 0;
-  }
+  update(c: Ctx) { return fdMoved(c, this.nodes(), this.lv); }
   accept(c: Ctx) {
-    const k = this.classify(c);
-    const [lo, hi] = this.rails(c);
-    this.vint = k.region === 2 ? this.vint : Math.max(lo - 1, Math.min(hi + 1, k.region === 0 ? k.lin : k.v));
-    const vo = nv(c, this.n[2]);
-    const target = this.region === 0 ? k.lin : this.fixedV;
-    const iout = this.region === 2 ? 0 : (target - vo) / this.p.rout; // current out of the out pin
-    const pin = this.n.map(() => 0);
-    pin[2] = -iout;
-    if (this.supplies) { pin[3] = this.p.iq + Math.max(0, iout); pin[4] = -this.p.iq + Math.min(0, iout); }
-    const ibp = this.p.ib + 0.5 * this.p.ios, ibn = this.p.ib - 0.5 * this.p.ios;
-    pin[0] = ibp; pin[1] = ibn;
-    if (this.supplies) pin[4] -= ibp + ibn;
+    const nd = this.nodes(), v = nd.map(k => nv(c, k)), i = new Array(nd.length).fill(0);
+    this.currents(v, i);
+    const vni = nv(c, this.ni);
+    this.cap.accept(c, this.cpole * vni, this.cpole * this.cap.v, vni);
+    if (this.two) { const c2 = 1 / (2 * Math.PI * this.fp2), v2 = nv(c, this.ni2); this.cap2.accept(c, c2 * v2, c2 * this.cap2.v, v2); }
+    const pin = this.n.map(() => 0), np = this.internalRails ? 3 : 5;
+    for (let k = 0; k < np; k++) pin[k] = i[k];
+    const ci = this.cin();
+    if (ci > 0) {
+      const vneg = nv(c, this.vnegNode()), up = nv(c, this.n[0]) - vneg, un = nv(c, this.n[1]) - vneg;
+      this.cinP.accept(c, ci * up, ci * this.cinP.v, up); this.cinN.accept(c, ci * un, ci * this.cinN.v, un);
+      pin[0] += this.cinP.i; pin[1] += this.cinN.i;
+      if (!this.internalRails) pin[4] -= this.cinP.i + this.cinN.i;
+    }
     this.pinI = pin;
   }
-  save() { return [this.vint, this.region, this.fixedV]; }
-  restore(s: any) { if (Array.isArray(s)) { this.vint = s[0]; this.region = s[1]; this.fixedV = s[2]; } else if (typeof s === 'number') this.vint = s; }
+  save() { return [this.cap.v, this.cap.i, this.cap2.v, this.cap2.i, this.cinP.v, this.cinP.i, this.cinN.v, this.cinN.i]; }
+  restore(s: any) { if (Array.isArray(s) && s.length >= 8) [this.cap.v, this.cap.i, this.cap2.v, this.cap2.i, this.cinP.v, this.cinP.i, this.cinN.v, this.cinN.i] = s; }
   nlDesc(c: Ctx) { return `in+ ${nv(c, this.n[0]).toFixed(3)} V, in− ${nv(c, this.n[1]).toFixed(3)} V, out ${nv(c, this.n[2]).toFixed(3)} V`; }
+}
+/** device.rs Edge: a digital output's smooth transition from `from` to `target` over `tr`, starting at `t0` (C1
+ *  smoothstep); its start and end are breakpoints. */
+export class Edge {
+  from: number; target: number; t0 = -1; tr: number;
+  constructor(v: number, tr: number) { this.from = v; this.target = v; this.tr = Math.max(tr, 1e-12); }
+  value(t: number) {
+    if (t <= this.t0) return this.from;
+    if (t >= this.t0 + this.tr) return this.target;
+    const u = Math.min(1, Math.max(0, (t - this.t0) / this.tr));
+    return this.from + (this.target - this.from) * u * u * (3 - 2 * u);
+  }
+  /** a transition to v starting at t, continuous from the present value */
+  go(t: number, v: number) { if (v === this.target) return; this.from = this.value(t); this.target = v; this.t0 = t; }
+  nextBreakpoint(t: number) { return t < this.t0 - 1e-18 ? this.t0 : t < this.t0 + this.tr - 1e-18 ? this.t0 + this.tr : Infinity; }
+  moving(t: number) { return t < this.t0 + this.tr; }
 }
 class Comparator extends Dev {
   spec: ParamSpec = {
-    hyst: { def: 0, min: 0 }, tpd: { def: 1e-7, min: 0 }, opendrain: { def: 0 },
-    // datasheet extras (ics.rs Comparator); the rising and falling transition times and the delay curve are not in this engine
-    vos: { def: 0 }, vos_tc: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 }, rout: { def: undefined, gt: 0 }, iq: { def: 1e-4, min: 0 },
+    hyst: { def: 0, min: 0 }, tpd: { def: 1e-7, min: 0 }, tpd_f: { def: undefined, min: 0 }, opendrain: { def: 0 },
+    // datasheet extras (ics.rs Comparator); the delay curve against overdrive (tpd_od) is not in this engine
+    vos: { def: 0 }, vos_tc: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 }, rout: { def: undefined, gt: 0 }, iq: { def: 1e-4, min: 0 }, ib: { def: 0 },
   };
   high = false;
-  // ics.rs Comparator: rout 10 ohm (docs/DEVICES.md); the output is rout to v+ when high and to v- when low, an open
-  // drain only the pull to v- (D12: the low level was 0 V and rout 50 ohm)
+  // ics.rs Comparator: the output is rout to v- + (v+ - v-) s, s the output edge (0 low, 1 high, a smoothstep over tpd, the
+  // fall over tpd_f, from the located crossing); an open drain pulls to v- with (1 - s) / rout + 1 nS. The current the
+  // output sources comes from v+, the rest returns to v- (one Newton stamp, FdBlock). (D12: the low level was 0 V and
+  // rout 50 ohm.)
+  nl = true; iter = true;
   rout = 10;
-  setup() { if (this.p.rout != null) this.rout = this.p.rout; }
-  perStep = true;
-  stampA(c: Ctx) { if (!this.p.opendrain || !this.high) stG(c, this.n[2], this.high ? this.n[3] : this.n[4], 1 / this.rout); }
-  /** the quiescent current iq from v+ to v-, faded in between 0.5 and 1.5 V of supply (ics.rs: iq powered(v+ - v-, 1.5, 1)) */
-  iqNow(c: Ctx) { const u = Math.max(0, Math.min(1, nv(c, this.n[3]) - nv(c, this.n[4]) - 0.5)); return this.p.iq * u * u * (3 - 2 * u); }
-  stampZ(c: Ctx) { if (this.p.iq > 0) stI(c, this.n[3], this.n[4], this.iqNow(c)); }
-  accept(c: Ctx) {
-    const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos + this.p.vos_tc * 1e-6 * (this.p.temp - this.p.tnom), h = this.p.hyst / 2;
-    const nh = this.high ? vd > -h : vd > h;
-    const vo = nv(c, this.n[2]);
-    const target = this.high ? nv(c, this.n[3]) : nv(c, this.n[4]);
-    const iout = (this.p.opendrain && this.high) ? 0 : (target - vo) / this.rout;
-    const iq = this.iqNow(c);
-    this.pinI = [0, 0, -iout, Math.max(0, iout) + iq, Math.min(0, iout) - iq];
-    if (nh !== this.high) { this.high = nh; this.matrixChanged = true; }
+  edge = new Edge(0, 1e-7);
+  lv: number[] = [];
+  /** the edge value the block is solved with (at the step's time) */
+  sNow = 0;
+  setup() { this.rout = this.p.rout != null ? Math.max(1e-3, this.p.rout) : 10; this.edge.tr = Math.max(1e-10, this.high || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f); }
+  nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
+  /** ics.rs Comparator::currents: into [in+, in-, out, v+, v-] at v with edge value s */
+  currents(s: number, v: number[], i: number[]) {
+    const [, , vo, vpos, vneg] = v, rout = this.rout;
+    const iout = this.p.opendrain ? ((1 - s) / rout + 1e-9) * (vo - vneg) : (vo - (vneg + (vpos - vneg) * s)) / rout;
+    i[0] = 0; i[1] = 0; i[2] = iout;
+    const isrc = -iout, u = Math.max(0, Math.min(1, vpos - vneg - 0.5)), iq = this.p.iq * u * u * (3 - 2 * u), up = posW(isrc, 1e-6);
+    i[3] = iq + up; i[4] = -(iq + up - isrc);
+    if (this.p.ib) { i[0] = this.p.ib; i[1] = this.p.ib; i[4] -= 2 * this.p.ib; }
+  }
+  stampNL(c: Ctx) {
+    const s = this.edge.value(c.t);
+    this.lv = this.n.map(k => nv(c, k));
+    fdStamp(c, this.n, this.lv.slice(), (v, o) => this.currents(s, v, o));
+  }
+  update(c: Ctx) { return fdMoved(c, this.n, this.lv); }
+  /** ics.rs Comparator::want */
+  want(c: Ctx) {
+    const sp = this.part.p ?? {};
+    const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos + (sp.vos_tc !== undefined ? this.p.vos_tc * 1e-6 * (this.p.temp - this.p.tnom) : 0), h = this.p.hyst / 2;
+    return this.high ? vd > -h : vd > h;
+  }
+  event(c: Ctx) { return this.want(c) !== this.high; }
+  accept(c: Ctx) { this.take(c, false); }
+  dcAccept(c: Ctx) { this.take(c, true); }
+  take(c: Ctx, dc: boolean) {
+    const nh = this.want(c);
+    const i = [0, 0, 0, 0, 0];
+    this.currents(this.edge.value(c.t), this.n.map(k => nv(c, k)), i);
+    this.pinI = i;
+    if (nh !== this.high) {
+      this.high = nh; this.changed = true;
+      if (dc) this.edge = new Edge(+nh, this.edge.tr);
+      else { this.edge.go(c.t, +nh); this.edge.tr = Math.max(1e-10, nh || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f); }
+    }
   }
   save() { return this.high; }
-  restore(s: any) { this.high = !!s; }
+  restore(s: any) { this.high = !!s; this.edge = new Edge(+this.high, this.edge.tr); }
 }
 class Timer555 extends Dev {
-  // datasheet values (ics.rs Timer555: the low level vol 0.1 V and the supply current iq 3 mA, faded in from 1.2 to
-  // 2.2 V of supply, are the Rust defaults; this engine had 0 V and a 100 kohm load); the threshold and trigger pin
-  // currents and the output edge time are not in this engine
+  // datasheet values (ics.rs Timer555): divider rdiv each, the output high vcc - voh_drop (smooth at 0), low vol, rout,
+  // the discharge rdis, the supply current iq (faded in from 1.2 to 2.2 V of supply), the output edge tpd, the reset level
+  // and the threshold / trigger fractions of the control voltage, the threshold and trigger pin currents
   spec: ParamSpec = {
     rdiv: { def: 5000, gt: 0 }, voh_drop: { def: 1.7, min: 0 }, vol: { def: 0.1 }, rout: { def: 10, gt: 0 }, rdis: { def: 10, gt: 0 },
-    vreset: { def: 0.7 }, kthr: { def: 1, gt: 0 }, ktrig: { def: 0.5, gt: 0 }, iq: { def: 3e-3, min: 0 },
+    vreset: { def: 0.7 }, kthr: { def: 1, gt: 0 }, ktrig: { def: 0.5, gt: 0 }, iq: { def: 3e-3, min: 0 }, tpd: { def: 1e-7, min: 0 }, ithr: { def: 0 }, itrig: { def: 0 },
   };
-  /** ics.rs: iq powered(vcc - gnd, 2.2, 1) */
-  iqNow(c: Ctx) { const u = Math.max(0, Math.min(1, nv(c, this.n[7]) - nv(c, this.n[0]) - 1.2)); return this.p.iq * u * u * (3 - 2 * u); }
-  perStep = true;
   q = false;
-  // pins: gnd, trig, out, reset, ctrl, thr, dis, vcc
+  /** ics.rs Timer555: the output and the discharge follow the edge s (a smoothstep over tpd after the located crossing):
+   *  the output is lo + (hi - lo) s through rout (the current it sources from vcc), the discharge (1 - s) / rdis + 1 nS.
+   *  One Newton stamp of [gnd, out, dis, vcc] (FdBlock); the divider is linear. */
+  nl = true; iter = true;
+  edge = new Edge(0, 1e-7);
+  lv: number[] = [];
+  setup() { this.edge.tr = Math.max(1e-12, this.p.tpd); }
+  nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
+  fdNodes() { return [this.n[0], this.n[2], this.n[6], this.n[7]]; }
+  /** currents into [gnd, out, dis, vcc] at v with edge value s (ics.rs Timer555::currents) */
+  currents(s: number, v: number[], i: number[]) {
+    const [vg, vo, vd, vcc] = v, p = this.p;
+    const hi = vg + smax2(vcc - vg - p.voh_drop, 0, 0.05), lo = vg + p.vol, vt = lo + (hi - lo) * s;
+    const iout = (vo - vt) / p.rout, gdis = (1 - s) / p.rdis + 1e-9, idis = gdis * (vd - vg);
+    const u = Math.max(0, Math.min(1, vcc - vg - 1.2)), iq = p.iq * u * u * (3 - 2 * u), isrc = -iout;
+    i[1] = iout; i[2] = idis; i[3] = iq + posW(isrc, 1e-6); i[0] = -(i[1] + i[2] + i[3]);
+  }
+  // pins: gnd, trig, out, reset, ctrl, thr, dis, vcc; the divider vcc - ctrl rdiv, ctrl - gnd 2 rdiv (ctrl - mid - gnd)
   stampA(c: Ctx) {
-    const [gnd, , out, , ctrl, , dis, vcc] = this.n;
+    const [gnd, , , , ctrl, , , vcc] = this.n;
     stG(c, vcc, ctrl, 1 / this.p.rdiv); stG(c, ctrl, gnd, 1 / (2 * this.p.rdiv));
-    stG(c, out, gnd, 1 / this.p.rout);
-    if (!this.q) stG(c, dis, gnd, 1 / this.p.rdis);
   }
   stampZ(c: Ctx) {
-    const [gnd, , out, , , , , vcc] = this.n;
-    if (this.q) stI(c, gnd, out, Math.max(0, nv(c, vcc) - nv(c, gnd) - this.p.voh_drop) / this.p.rout);
-    else if (this.p.vol) stI(c, gnd, out, this.p.vol / this.p.rout);
-    if (this.p.iq > 0) stI(c, vcc, gnd, this.iqNow(c));
+    const [gnd, trig, , , , thr] = this.n;
+    if (this.p.ithr) stI(c, thr, gnd, this.p.ithr);
+    if (this.p.itrig) stI(c, trig, gnd, this.p.itrig);
   }
-  accept(c: Ctx) {
-    const [gnd, trig, out, reset, ctrl, thr, dis, vcc] = this.n;
+  stampNL(c: Ctx) {
+    const s = this.edge.value(c.t), nd = this.fdNodes();
+    this.lv = nd.map(k => nv(c, k));
+    fdStamp(c, nd, this.lv.slice(), (v, o) => this.currents(s, v, o));
+  }
+  update(c: Ctx) { return fdMoved(c, this.fdNodes(), this.lv); }
+  /** ics.rs Timer555::want: reset first, then the trigger, then the threshold */
+  want(c: Ctx) {
+    const [gnd, trig, , reset, ctrl, thr] = this.n;
     const vg = nv(c, gnd), vc = nv(c, ctrl) - vg;
-    let q = this.q;
-    if (nv(c, thr) - vg > this.p.kthr * vc) q = false;
-    if (nv(c, trig) - vg < this.p.ktrig * vc) q = true;
-    if (nv(c, reset) - vg < this.p.vreset) q = false;
-    const vout = nv(c, out) - vg;
-    const iout = ((this.q ? Math.max(0, nv(c, vcc) - vg - this.p.voh_drop) : this.p.vol) - vout) / this.p.rout; // out of the out pin
-    const idis = this.q ? 0 : (nv(c, dis) - vg) / this.p.rdis;
-    const ivcc = (nv(c, vcc) - nv(c, ctrl)) / this.p.rdiv + this.iqNow(c) + Math.max(0, iout);
-    const ictrl = (nv(c, ctrl) - vg) / (2 * this.p.rdiv) - (nv(c, vcc) - nv(c, ctrl)) / this.p.rdiv;
-    this.pinI = [-(ivcc + ictrl + idis - iout), 0, -iout, 0, ictrl, 0, idis, ivcc];
-    if (q !== this.q) { this.q = q; this.matrixChanged = true; }
+    if (nv(c, reset) - vg < this.p.vreset) return false;
+    if (nv(c, trig) - vg < this.p.ktrig * vc) return true;
+    if (nv(c, thr) - vg > this.p.kthr * vc) return false;
+    return this.q;
+  }
+  event(c: Ctx) { return this.want(c) !== this.q; }
+  accept(c: Ctx) { this.take(c, false); }
+  dcAccept(c: Ctx) { this.take(c, true); }
+  take(c: Ctx, dc: boolean) {
+    const [gnd, trig, , , ctrl, thr, , vcc] = this.n;
+    const i = [0, 0, 0, 0];
+    this.currents(this.edge.value(c.t), this.fdNodes().map(k => nv(c, k)), i);
+    const vg = nv(c, gnd), g = 1 / this.p.rdiv;
+    const i1 = (nv(c, vcc) - nv(c, ctrl)) * g, i3 = (nv(c, ctrl) - vg) * g / 2;
+    const pin = [i[0] - i3, 0, i[1], 0, -i1 + i3, 0, i[2], i[3] + i1];
+    if (this.p.ithr || this.p.itrig) { pin[5] += this.p.ithr; pin[1] += this.p.itrig; pin[0] -= this.p.ithr + this.p.itrig; }
+    void trig; void thr;
+    this.pinI = pin;
+    const q = this.want(c);
+    if (q !== this.q) {
+      this.q = q; this.changed = true;
+      if (dc) this.edge = new Edge(+q, this.edge.tr); else this.edge.go(c.t, +q);
+    }
   }
   save() { return this.q; }
-  restore(s: any) { this.q = !!s; }
+  restore(s: any) { this.q = !!s; this.edge = new Edge(+this.q, this.edge.tr); }
   extra() { return { q: this.q ? 1 : 0 }; }
 }
 
@@ -1283,85 +1597,88 @@ class Reg extends Dev {
   spec: ParamSpec = {
     kind: { def: 'ldo', str: true }, vset: { def: 5 }, vdo: { def: 0.3, min: 0 }, rout: { def: 0.05, gt: 0 }, iq: { def: 1e-3, min: 0 },
     ilim: { def: 1, gt: 0 }, psrr_db: { def: 60 }, noise_vrms: { def: 0, min: 0 }, eff: { def: 0.9, gt: 0, max: 1 }, fsw: { def: 5e5, gt: 0 },
-    ripple: { def: 0.02, min: 0 }, tau: { def: 2e-5, gt: 0 },
-    // datasheet extras (ics.rs Reg): line regulation, tempco. The output-capacitor loop, soft start, foldback and noise are not in this engine.
+    ripple: { def: 0.02, min: 0 }, tau: { def: 2e-5, gt: 0 }, uvlo: { def: 1 }, mult: { def: undefined },
+    // datasheet extras (ics.rs Reg): line regulation, tempco, soft start, foldback. The output-capacitor loop (fu) and the
+    // noise are not in this engine.
     lnr: { def: 0 }, vin_nom: { def: undefined }, tc: { def: 0 }, tc2: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 },
+    tss: { def: 0, min: 0 }, ifold: { def: undefined, min: 0 },
     // the isolated form (kind iso, 4 pins in, out, gnd, gnd2): the barrier between the two grounds
     r_iso: { def: 1e9, gt: 0 }, c_iso: { def: 1e-11, min: 0 },
   };
-  // the output is a Newton stamp of the Rust engine's smooth current limit (ics.rs Reg: x / (1 + (x / ilim)^4)^(1/4) with
-  // x = (target - vout) / rout): a hard limit that moved the Norton target to the last iterate's vout was a fixed-point
-  // iteration, which diverged in current limit with a load below about 12 rout (linear-cccv-charger, heat-dropper: E_NEWTON)
+  // ics.rs Reg: the target (vset, held below vin - vdo in dropout, times the supply factor of uvlo) drives an internal lag
+  // node (1 S to the target, tau farad to the output return: a first-order response tau, every kind); the output is
+  // (lag + ripple / psrr terms - vout) / rout through the smooth current limit x / (1 + (x / ilim)^4)^(1/4). The whole block
+  // is a Newton stamp by forward differences (FdBlock). The lag node keeps the output from following a target that jumps
+  // with the input in dropout within one Newton iteration (the heat-dropper halted with E_NEWTON at the load switch-on).
   iter = true; nl = true;
+  nInternal = 1;
   kind = 'ldo';
+  /** the lag node's capacitor (tau F to the output return) */
+  lag = new JCapState();
   /** barrier capacitor voltage gnd - gnd2 at the last accepted step (4-pin form) */
   vbar = 0;
   /** the output return: gnd2 on the 4-pin isolated form, else gnd (the output, its target and current are referenced to it) */
   get og() { return this.n.length > 3 ? this.n[3] : this.n[2]; }
+  get nt() { return this.internal[0]; }
+  /** the block's nodes: in, out, gnd, lag (, gnd2) */
+  nodes() { return this.n.length > 3 ? [this.n[0], this.n[1], this.n[2], this.nt, this.n[3]] : [this.n[0], this.n[1], this.n[2], this.nt]; }
   bar(c: Ctx) { return 1 / this.p.r_iso + this.p.c_iso / c.dt; }
-  T = 0; Tl = 0;     // output target (this iteration / last iteration)
-  Tf = 0;            // filtered target state (switchers)
-  vinLp = NaN;       // low-passed input for PSRR
+  T = 0; Tl = 0;     // lag node voltage the last linearisation saw (this iteration / last iteration)
+  vinLp = NaN;       // low-passed input for PSRR (ics.rs vin_lp)
+  tOn = -Infinity; wasOn = false;
   iout = 0; iin = 0; iinN = 0;
   setup() { this.kind = regKind(this.part); }
   vin(c: Ctx) { return nv(c, this.n[0]) - nv(c, this.n[2]); }
-  target(c: Ctx, vin = this.vin(c)): number {
-    const p = this.p;
-    // the set voltage with its drift and line regulation (lnr in mV/V around vin_nom)
-    const vset = p.vset * tempFactor(p) + (p.lnr ? p.lnr * 1e-3 * (vin - (p.vin_nom ?? p.vset + p.vdo + 1)) : 0);
-    let T: number;
+  /** supply factor 0..1 (exactly 0 below uvlo - 0.5 V): num.rs powered(vin, uvlo, 0.5) */
+  pw(vin: number) { const u = Math.max(0, Math.min(1, (vin - (Math.max(0.5, this.p.uvlo) - 0.5)) / 0.5)); return u * u * (3 - 2 * u); }
+  /** ics.rs Reg::target */
+  target(vin: number): number {
+    const p = this.p, w = 0.02, on = this.pw(vin);
+    const vs0 = p.vset * tempFactor(p);
+    const vset = p.lnr ? vs0 + p.lnr * 1e-3 * (vin - (p.vin_nom ?? p.vset + p.vdo + 1)) : vs0;
+    const mult = p.mult ?? (this.part.p?.kind === 'doubler' || (!this.part.p?.kind && this.part.variant === 'doubler') ? 2 : -1);
     switch (this.kind) {
-      case 'buck': T = smin2(vset, vin * 0.95, 0.02); break;
-      case 'boost': T = Math.max(vset, vin - 0.4); break;
-      case 'buckboost': T = vset; break;
-      case 'chargepump': T = p.vset < 0 ? -vin : 2 * vin; break;
-      case 'iso': T = vset; break;
-      // a reference with a dropout set (the key, not the default) loses regulation near its input
-      case 'ref': T = this.part.p?.vdo !== undefined ? smin2(vset, vin - p.vdo, 0.02) : vset; break;
-      default: {
-        const lp = isNaN(this.vinLp) ? vin : this.vinLp;
-        const ripple = (vin - lp) * Math.pow(10, -p.psrr_db / 20);
-        // ics.rs target: smax(smin(vset, vin - vdo, 0.02), 0, 0.02), smooth through dropout (a hard corner made Newton cycle)
-        T = smin2(vset + ripple, vin - p.vdo, 0.02);
-      }
+      case 'buck': return smax2(smin2(vset, 0.95 * vin, w), 0, w) * on;
+      case 'boost': return smax2(vset, vin - 0.4, w) * on + Math.max(0, vin - 0.4) * (1 - on);
+      case 'buckboost': case 'iso': return vset * on;
+      case 'chargepump': case 'inverter': case 'doubler': return mult * vin * on;
+      case 'ref': return this.part.p?.vdo !== undefined ? smax2(smin2(vset, vin - p.vdo, w), 0, w) * on : vset * on;
+      default: return smax2(smin2(vset, vin - p.vdo, w), 0, w) * on;
     }
-    if (this.kind !== 'chargepump') T = this.kind === 'ldo' || this.kind === 'ref' || this.kind === 'buck' ? smax2(T, 0, 0.02) : Math.max(0, T);
-    if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
-      const a = c.dt / p.tau;
-      T = (this.Tf + a * T) / (1 + a);
-      if (vin > 1) T += p.ripple * (2 * Math.abs(((c.t * p.fsw) % 1) * 2 - 1) - 1);
-    }
-    return T;
   }
-  /** the output current (from the output return into the output) and its conductance at vout */
-  outI(T: number, vout: number): [number, number] {
-    const p = this.p, x = (T - vout) / p.rout, r = x / p.ilim, q = 1 + r * r * r * r;
-    return [x / Math.sqrt(Math.sqrt(q)), 1 / (p.rout * q * Math.sqrt(Math.sqrt(q)))];
+  switcher() { return this.kind === 'buck' || this.kind === 'boost' || this.kind === 'buckboost' || this.kind === 'iso'; }
+  ldo() { return !this.switcher() && this.kind !== 'ref' && this.kind !== 'chargepump' && this.kind !== 'inverter' && this.kind !== 'doubler'; }
+  /** ics.rs Reg::currents: currents into [in, out, gnd, lag (, gnd2)] at node voltages v; returns the lag target used */
+  currents(c: Ctx, v: number[], out: number[]): number {
+    const p = this.p, iso = v.length > 4, og = iso ? 4 : 2;
+    const vin = v[0] - v[2], vr = v[og], vout = v[1] - vr, on = this.pw(vin);
+    const T = this.target(vin);
+    out[3] = p.tss > 0 ? (v[3] - vr) - T * Math.max(0, Math.min(1, (c.t - this.tOn) / p.tss)) : (v[3] - vr) - T;
+    let tgt = v[3] - vr;
+    if (this.switcher() && p.ripple > 0 && (c.ms ?? c.dt) <= 0.1 / p.fsw) {
+      const q = c.t * p.fsw, ph = q - Math.floor(q);
+      tgt += p.ripple * (2 * Math.abs(2 * ph - 1) - 1) * on;
+    }
+    if (this.ldo() && !c.dc && Number.isFinite(this.vinLp)) tgt += Math.pow(10, -p.psrr_db / 20) * (vin - this.vinLp) * on;
+    const x = (tgt - vout) / p.rout;
+    const ilim = p.ifold != null ? p.ifold + (p.ilim - p.ifold) * Math.max(0, Math.min(1, vout / p.vset)) : p.ilim;
+    const r = x / ilim;
+    let xs = x / Math.sqrt(Math.sqrt(1 + r * r * r * r));
+    // an unpowered block cannot sink: the output goes high impedance
+    const src = posW(xs, 1e-6);
+    xs = src + (xs - src) * on + 1e-9 * (tgt - vout);
+    const iin = this.kind === 'ldo' || this.kind === 'ref' || !(this.switcher() || this.kind === 'chargepump' || this.kind === 'inverter' || this.kind === 'doubler')
+      ? posW(xs, 1e-6) + p.iq * on
+      : posW(vout * xs, 1e-6) / (p.eff * smax2(Math.abs(vin), 0.5, 0.05)) * on + p.iq * on;
+    out[0] = iin; out[1] = -xs;
+    if (!iso) out[2] = -iin + xs - out[3];
+    else { out[2] = -iin; out[og] = xs - out[3]; }
+    return tgt;
   }
   stampA(c: Ctx) {
     if (this.n.length > 3) stG(c, this.n[2], this.n[3], this.bar(c));
+    stG(c, this.nt, this.og, this.lag.k(c) * this.p.tau);
   }
-  /** the input current at vin and the output current iout */
-  inI(vin: number, vout: number, iout: number): number {
-    const p = this.p;
-    let iin: number;
-    if (this.kind === 'ldo' || this.kind === 'ref') iin = posW(iout, 1e-6) + p.iq;
-    else iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
-    // an unpowered block draws nothing (keeps an open input from being pulled negative)
-    return iin * Math.max(0, Math.min(1, vin / 0.5));
-  }
-  /** currents into the pins (in, out, gnd[, gnd2]) at pin voltages v */
-  pinCur(c: Ctx, v: number[], out: number[]) {
-    const og = this.n.length > 3 ? 3 : 2;
-    const vin = v[0] - v[2], vout = v[1] - v[og];
-    const T = this.target(c, vin), [io] = this.outI(T, vout), ii = this.inI(vin, vout, io);
-    out.fill(0);
-    out[0] += ii; out[2] -= ii; out[1] -= io; out[og] += io;
-    return T;
-  }
-  // a Newton stamp of the whole block (forward differences, like bs-engine's FdBlock): the target follows the input in
-  // dropout and the input current follows the output, so a regulator fed through a resistor (heat-dropper, 22 ohm) had a
-  // loop gain of hundreds in the old fixed-point iteration and halted with E_NEWTON
   /** the input and output voltages the block was last linearised at, each moved at most 1 V per Newton iteration and
    *  bracketed (bs-engine FdLim, dv0 1 V): an iterate Newton leaves upwards is a lower bound, one it leaves downwards an
    *  upper bound (and so is one where Newton turns back), and once both exist the midpoint is taken. In current limit the output current is flat, and Newton's
@@ -1385,33 +1702,35 @@ class Reg extends Dev {
     return dl;
   }
   stampNL(c: Ctx) {
-    const n = this.n.length, v = this.n.map(k => nv(c, k)), f0 = new Array(n).fill(0), f1 = new Array(n).fill(0);
-    const og = n > 3 ? 3 : 2;
+    const nodes = this.nodes(), n = nodes.length, v = nodes.map(k => nv(c, k)), f0 = new Array(n).fill(0), f1 = new Array(n).fill(0);
+    const og = n > 4 ? 4 : 2;
     // a new step or a new try of one (FdLim: cx.init) starts without a bracket
     if (c.t !== this.kt || c.dt !== this.kdt) { this.kt = c.t; this.kdt = c.dt; for (const L of this.lin) { L.lo = -Infinity; L.hi = Infinity; L.step = 0; } }
     v[0] = v[2] + this.limit(0, v[0] - v[2]);
     v[1] = v[og] + this.limit(1, v[1] - v[og]);
-    this.T = this.pinCur(c, v, f0);
-    const vout0 = v[1] - v[n > 3 ? 3 : 2], vin0 = v[0] - v[2];
-    this.iinN = this.inI(vin0, vout0, this.outI(this.T, vout0)[0]);
+    this.T = this.currents(c, v, f0);
+    this.iinN = f0[0];
+    // the Jacobian by forward differences at the limited voltages
     const J: number[][] = f0.map(() => new Array(n).fill(0));
     for (let col = 0; col < n; col++) {
-      if (this.n[col] === 0) continue;
+      if (nodes[col] === 0) continue;
       const d = 1e-6 * Math.max(1, Math.abs(v[col])), vv = v.slice(); vv[col] += d;
-      this.pinCur(c, vv, f1);
+      f1.fill(0);
+      this.currents(c, vv, f1);
       for (let rr = 0; rr < n; rr++) J[rr][col] = (f1[rr] - f0[rr]) / d;
     }
     for (let rr = 0; rr < n; rr++) {
-      const row = this.n[rr]; if (row === 0) continue;
+      const row = nodes[rr]; if (row === 0) continue;
       let jv = 0;
-      for (let col = 0; col < n; col++) { const cn = this.n[col]; if (cn === 0) continue; c.A[(row - 1) * c.S + cn - 1] += J[rr][col]; jv += J[rr][col] * v[col]; }
-      // current into the part at row: f0 + J (v - v0) -> KCL row gets -(f0 - J v0) on the right side
+      for (let col = 0; col < n; col++) { const cn = nodes[col]; if (cn === 0) continue; c.A[(row - 1) * c.S + cn - 1] += J[rr][col]; jv += J[rr][col] * v[col]; }
+      // current into the part at row: f0 + J (v - v0) -> the row's right side gets -(f0 - J v0)
       c.z[row - 1] -= f0[rr] - jv;
     }
   }
   stampZ(c: Ctx) {
     const p = this.p;
     if (this.n.length > 3) stI(c, this.n[2], this.n[3], -(p.c_iso / c.dt) * this.vbar);
+    stI(c, this.nt, this.og, this.lag.hist(c, p.tau * this.lag.v));
   }
   update(c: Ctx) {
     const vo = nv(c, this.n[1]) - nv(c, this.og);
@@ -1421,18 +1740,21 @@ class Reg extends Dev {
     return d > 1e-6 ? d : 0;
   }
   accept(c: Ctx) {
-    const vout = nv(c, this.n[1]) - nv(c, this.og);
-    this.lin = [{ last: this.vin(c), lo: -Infinity, hi: Infinity, step: 0 }, { last: vout, lo: -Infinity, hi: Infinity, step: 0 }];
-    this.iout = this.outI(this.T, vout)[0];
-    this.iin = this.iinN;
-    if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
-      const a = c.dt / this.p.tau, vin = this.vin(c), p = this.p;
-      const raw = this.kind === 'buck' ? Math.min(p.vset, vin * 0.95) : this.kind === 'boost' ? Math.max(p.vset, vin - 0.4) : p.vset;
-      this.Tf = (this.Tf + a * Math.max(0, raw)) / (1 + a);
+    const nodes = this.nodes(), v = nodes.map(k => nv(c, k)), f = new Array(nodes.length).fill(0);
+    const vin = this.vin(c), vt = nv(c, this.nt) - nv(c, this.og);
+    this.lin = [{ last: vin, lo: -Infinity, hi: Infinity, step: 0 }, { last: nv(c, this.n[1]) - nv(c, this.og), lo: -Infinity, hi: Infinity, step: 0 }];
+    // the currents at the accepted point with the input low-pass the solve used
+    this.currents(c, v, f);
+    this.iin = f[0]; this.iinN = f[0]; this.iout = -f[1];
+    this.lag.accept(c, this.p.tau * vt, this.p.tau * this.lag.v, vt);
+    if (this.p.tss > 0) {
+      // a soft start counts from the moment the input first brings the block on
+      const up = this.pw(vin) >= 0.5;
+      if (c.dc) this.tOn = -Infinity; else if (up && !this.wasOn) this.tOn = c.t;
+      this.wasOn = up;
     }
-    const vin = this.vin(c);
-    const k = Math.min(1, c.dt / 0.01);
-    this.vinLp = isNaN(this.vinLp) ? vin : this.vinLp + (vin - this.vinLp) * k;
+    if (c.dc || !Number.isFinite(this.vinLp)) this.vinLp = vin;
+    else this.vinLp += (vin - this.vinLp) * Math.min(1, c.dt / 1e-3);
     if (this.n.length > 3) {
       // isolated: the input current returns through gnd, the output current through gnd2, the barrier current flows gnd to gnd2
       const vb = nv(c, this.n[2]) - nv(c, this.n[3]);
@@ -1441,11 +1763,16 @@ class Reg extends Dev {
       this.pinI = [this.iin, -this.iout, ib - this.iin, this.iout - ib];
     } else this.pinI = [this.iin, -this.iout, this.iout - this.iin];
   }
-  save() { return { T: this.T, Tf: this.Tf, vinLp: this.vinLp, iin: this.iin, vbar: this.vbar }; }
-  restore(s: any) { if (s) { this.T = s.T; this.Tl = s.T; this.Tf = s.Tf; this.vinLp = s.vinLp; this.iin = s.iin; this.vbar = s.vbar ?? 0; } }
+  save() { return { T: this.T, lv: this.lag.v, li: this.lag.i, vinLp: this.vinLp, iin: this.iin, vbar: this.vbar, tOn: this.tOn, wasOn: this.wasOn }; }
+  restore(s: any) {
+    if (!s) return;
+    this.T = s.T ?? 0; this.Tl = this.T; this.vinLp = s.vinLp ?? NaN; this.iin = s.iin ?? 0; this.vbar = s.vbar ?? 0;
+    if (s.lv !== undefined) { this.lag.v = s.lv; this.lag.i = s.li ?? 0; }
+    if (s.tOn !== undefined) { this.tOn = s.tOn; this.wasOn = !!s.wasOn; }
+  }
   extra() {
-    const vout = this.T - this.iout * this.p.rout;
-    return { target: this.T, out: vout, iout: this.iout, iin: this.iin };
+    const vout = this.lag.v - this.iout * this.p.rout;
+    return { target: this.lag.v, out: vout, iout: this.iout, iin: this.iin };
   }
 }
 
@@ -1454,22 +1781,37 @@ class PwmGen extends Dev {
   spec: ParamSpec = { freq: { def: 1e5, gt: 0 }, vramp_lo: { def: 0 }, vramp_hi: { def: 1 }, vhi: { def: 5 }, rout: { def: 10, gt: 0 }, tr: { def: 1e-8, min: 0 } };
   high = false;
   duty = 0;
-  // pins: ctrl, out, gnd. Output: Norton (vhi or 0) through rout, decided per step (step-lagged).
+  // pins: ctrl, out, gnd. Output: Norton (vhi or 0) through rout. mixed.rs PwmGen: the output goes high at the start of
+  // each period (a breakpoint) when the duty is above 0, and low where the sawtooth phase reaches the duty (an event, located).
+  edge = new Edge(0, 1e-8);
+  setup() { this.edge.tr = Math.max(1e-12, this.p.tr); }
   stampA(c: Ctx) { stG(c, this.n[1], this.n[2], 1 / this.p.rout); }
-  stampZ(c: Ctx) { if (this.high) stI(c, this.n[2], this.n[1], this.p.vhi / this.p.rout); }
-  accept(c: Ctx) {
+  stampZ(c: Ctx) { const s = this.edge.value(c.t); if (s) stI(c, this.n[2], this.n[1], this.p.vhi * s / this.p.rout); }
+  dutyOf(c: Ctx) {
+    const p = this.p, span = p.vramp_hi - p.vramp_lo, v = nv(c, this.n[0]) - nv(c, this.n[2]);
+    if (Math.abs(span) < 1e-12) return v > p.vramp_lo ? 1 : 0;
+    return Math.max(0, Math.min(1, (v - p.vramp_lo) / span));
+  }
+  phase(t: number) { const q = t * this.p.freq, f = q - Math.floor(q); return f > 1 - 1e-9 ? 0 : f; }
+  event(c: Ctx) { const ph = this.phase(c.t); return this.high && ph >= this.dutyOf(c) && ph > 1e-9; }
+  nextBreakpoint(t: number) { const f = this.p.freq; let nb = (Math.floor(t * f) + 1) / f; if (nb <= t) nb += 1 / f; return Math.min(nb, this.edge.nextBreakpoint(t)); }
+  accept(c: Ctx) { this.take(c, false); }
+  dcAccept(c: Ctx) { this.take(c, true); }
+  take(c: Ctx, dc: boolean) {
     const p = this.p;
-    const vc = nv(c, this.n[0]) - nv(c, this.n[2]);
-    const span = (p.vramp_hi - p.vramp_lo) || 1e-9;
-    this.duty = Math.max(0, Math.min(1, (vc - p.vramp_lo) / span));
+    this.duty = this.dutyOf(c);
     const vo = nv(c, this.n[1]) - nv(c, this.n[2]);
-    const iout = ((this.high ? p.vhi : 0) - vo) / p.rout;
+    const iout = (p.vhi * this.edge.value(c.t) - vo) / p.rout;
     this.pinI = [0, -iout, iout];
-    const ph = (c.t * p.freq) % 1;
-    this.high = ph < this.duty;
+    const ph = this.phase(c.t);
+    const want = ph < 1e-9 ? this.duty > 1e-9 : this.high && ph < this.duty;
+    if (want !== this.high) {
+      this.high = want; this.changed = true;
+      if (dc) this.edge = new Edge(+want, this.edge.tr); else this.edge.go(c.t, +want);
+    }
   }
   save() { return this.high; }
-  restore(s: any) { this.high = !!s; }
+  restore(s: any) { this.high = !!s; this.edge = new Edge(+this.high, this.edge.tr); }
   extra() { return { duty: this.duty, out_duty: this.duty }; }
 }
 
@@ -1572,7 +1914,11 @@ class Ctrl extends Dev {
     }
     pin[this.N + this.M] = ig;
     this.pinI = pin;
+    // the output levels at this point: a change restarts the integration (ctrl.rs accept returns changed)
+    const lvl = this.outs.map(o => this.outV(o, c.t));
+    if (lvl.some((v, j) => v !== this.lastLvl[j])) { this.changed = this.lastLvl.length > 0; this.lastLvl = lvl; }
     if (!this.script) return;
+    const before = JSON.stringify(this.outs);
     if (!this.started) { this.started = true; if (this.script.has('init')) this.run('init', [this.state], c.t); }
     const Ts = 1 / this.p.fs;
     let guard = 0;
@@ -1587,6 +1933,19 @@ class Ctrl extends Dev {
       this.nextSample += Ts;
     }
     if (guard >= 1000) this.nextSample = c.t + Ts;
+    if (JSON.stringify(this.outs) !== before) { this.changed = true; this.lastLvl = this.outs.map(o => this.outV(o, c.t)); }
+  }
+  lastLvl: number[] = [];
+  /** ctrl.rs next_breakpoint: the next sample, and the edges of the PWM outputs (this engine's PWM runs from t = 0) */
+  nextBreakpoint(t: number) {
+    const Ts = 1 / this.p.fs;
+    let b = this.nextSample > t ? this.nextSample : this.nextSample + Ts;
+    for (const o of this.outs) {
+      if (o.mode !== 'pwm' || !(o.freq > 0) || o.duty <= 0 || o.duty >= 1) continue;
+      const per = 1 / o.freq, k = Math.floor(t * o.freq);
+      for (const x of [k * per + o.duty * per, (k + 1) * per, (k + 1) * per + o.duty * per]) if (x > t && x < b) b = x;
+    }
+    return b;
   }
   save() { return { state: this.state, outs: this.outs, nextSample: this.nextSample, started: this.started, code: this.lastCode }; }
   restore(s: any) { if (s && s.code === this.lastCode) { this.state = s.state; this.outs = s.outs.slice(0, this.M); this.nextSample = s.nextSample; this.started = s.started; } }
@@ -1618,7 +1977,10 @@ class Logic extends Dev {
   }
   stampA(c: Ctx) { for (const k of this.outPins) stG(c, this.n[k], 0, 1 / this.rout); }
   stampZ(c: Ctx) { this.outPins.forEach((k, j) => { const l = this.level(this.out[j]); if (l) stI(c, 0, this.n[k], l / this.rout); }); }
-  accept(c: Ctx) {
+  /** The outputs, stored bit and clock level the solution in c.x gives (no side effects): accept() takes them, event()
+   *  compares them as logic.rs Logic::event does (a clocked part: the rising clock edge; a JK / T flip-flop also an
+   *  asynchronous set or reset that changes the outputs; any other part: outputs that change). */
+  want(c: Ctx): { next: boolean[]; state: number; lastClk: boolean; rise: boolean } {
     const th = this.p.vil != null || this.p.vih != null;
     const hi = (k: number) => {
       const v = nv(c, this.n[k]);
@@ -1627,7 +1989,7 @@ class Logic extends Dev {
       return v > Math.max(il, ih) ? true : v < Math.min(il, ih) ? false : !!this.inb[k];
     };
     const t = this.part.type;
-    let next: boolean[] = this.out.slice();
+    let next: boolean[] = this.out.slice(), state = this.state, lastClk = this.lastClk, rise = false;
     switch (t) {
       case 'not': next = [!hi(0)]; break;
       case 'and': next = [hi(0) && hi(1)]; break;
@@ -1635,39 +1997,185 @@ class Logic extends Dev {
       case 'nand': next = [!(hi(0) && hi(1))]; break;
       case 'nor': next = [!(hi(0) || hi(1))]; break;
       case 'xor': next = [hi(0) !== hi(1)]; break;
-      case 'dff': { const clk = hi(1); if (clk && !this.lastClk) next = [hi(0), !hi(0)]; this.lastClk = clk; break; }
+      case 'dff': { const clk = hi(1); rise = clk && !this.lastClk; if (rise) next = [hi(0), !hi(0)]; lastClk = clk; break; }
       // sequential parts (logic.rs): state = stored bit; set / reset asynchronous, active high
       case 'jkff': case 'tff': {
-        const jk = t === 'jkff', s = hi(jk ? 3 : 2), r = hi(jk ? 4 : 3), clk = hi(1), rise = clk && !this.lastClk;
+        const jk = t === 'jkff', s = hi(jk ? 3 : 2), r = hi(jk ? 4 : 3), clk = hi(1);
+        rise = clk && !this.lastClk;
         let m = !!this.state;
         if (s !== r) m = s;
         else if (!s && rise) m = jk ? (hi(0) && hi(2) ? !m : hi(0) ? true : hi(2) ? false : m) : (hi(0) ? !m : m);
-        this.state = +m; this.lastClk = clk;
+        state = +m; lastClk = clk;
         next = s && r ? [true, true] : [m, !m];
         break;
       }
-      case 'dlatch': { const m = hi(1) ? hi(0) : !!this.state; this.state = +m; next = [m, !m]; break; }
+      case 'dlatch': { const m = hi(1) ? hi(0) : !!this.state; state = +m; next = [m, !m]; break; }
       case 'srlatch': {
         const s = hi(0), r = hi(1);
-        if (s && r) { this.state = 0; next = [false, false]; break; }
-        const m = s ? true : r ? false : !!this.state; this.state = +m; next = [m, !m];
+        if (s && r) { state = 0; next = [false, false]; break; }
+        const m = s ? true : r ? false : !!this.state; state = +m; next = [m, !m];
         break;
       }
       case 'counter4': {
         const clk = hi(0);
-        if (clk && !this.lastClk) this.state = (this.state + 1) & 15;
-        this.lastClk = clk;
-        next = [0, 1, 2, 3].map(b => !!(this.state & (1 << b)));
+        rise = clk && !this.lastClk;
+        if (rise) state = (this.state + 1) & 15;
+        lastClk = clk;
+        next = [0, 1, 2, 3].map(b => !!(state & (1 << b)));
         break;
       }
     }
+    return { next, state, lastClk, rise };
+  }
+  dcAccept(c: Ctx) {
+    const t = this.part.type;
+    // logic.rs accept with dc: the clock level is taken, no edge acted on (rising needs !a.dc)
+    if (t === 'dff' || t === 'jkff' || t === 'tff' || t === 'counter4') { this.lastClk = true; const w = this.want(c); this.lastClk = w.lastClk; }
+    this.accept(c);
+  }
+  event(c: Ctx) {
+    const t = this.part.type, w = this.want(c);
+    const outs = () => w.next.some((b, j) => b !== this.out[j]);
+    if (t === 'jkff' || t === 'tff') return w.rise || outs();
+    if (t === 'dff' || t === 'counter4') return w.rise;
+    return outs();
+  }
+  accept(c: Ctx) {
+    const th = this.p.vil != null || this.p.vih != null;
+    const w = this.want(c);
+    this.state = w.state; this.lastClk = w.lastClk;
     this.pinI = this.n.map(() => 0);
     this.outPins.forEach((k, j) => { this.pinI[k] = -(this.level(this.out[j]) - nv(c, this.n[k])) / this.rout; });
-    if (th) this.inb = this.n.map((_, k) => hi(k));
-    this.out = next; // output conductances are constant; only the rhs changes
+    if (th) {
+      const il = this.p.vil ?? this.p.vdd / 2, ih = this.p.vih ?? this.p.vdd / 2;
+      this.inb = this.n.map((n, k) => { const v = nv(c, n); return v > Math.max(il, ih) ? true : v < Math.min(il, ih) ? false : !!this.inb[k]; });
+    }
+    if (w.next.some((b, j) => b !== this.out[j])) this.changed = true;
+    this.out = w.next; // output conductances are constant; only the rhs changes
   }
   save() { return { out: this.out, state: this.state, lastClk: this.lastClk }; }
   restore(s: any) { if (s && Array.isArray(s.out) && s.out.length === this.out.length) { this.out = s.out; this.state = s.state; this.lastClk = s.lastClk; } }
+}
+
+/* ------------------------------------------------------------ single gate units (digital.rs Chip, type gate)
+ * The combinational `gate` variants without supply pins (and2..and8, nand, or, nor, xor2, xnor2, buf, inv, the Schmitt
+ * buf_st / inv_st, tri_buf / tri_inv with an active-low oe), as digital.rs Chip builds them with the HC family: the inputs
+ * switch at vcc / 2 (Schmitt: +- 0.075 vcc), 3.5 pF each to ground; the output follows after tpd (9 ns, inertial: a pulse
+ * shorter than tpd never reaches it) with a 6 ns edge, 50 ohm to the internal vcc (5 V) when high and 40 ohm to ground
+ * when low (od = 1: no high side). Variants with supply pins (_p) and the flip-flop, counter and table units are not in
+ * this engine: they are left open and named (E_MODEL). */
+const GATE_BASES = ['and2', 'and3', 'and4', 'and8', 'nand2', 'nand3', 'nand4', 'nand8', 'or2', 'or3', 'or4', 'or8', 'nor2', 'nor3', 'nor4', 'nor8', 'xor2', 'xnor2', 'buf', 'inv', 'buf_st', 'inv_st', 'tri_buf', 'tri_inv'];
+class Gate extends Dev {
+  spec: ParamSpec = { vcc: { def: 5 }, tpd: { def: undefined, min: 0 }, od: { def: 0 }, rout: { def: undefined, gt: 0 }, schmitt: { def: 0 } };
+  ok = true; base = 'nand2'; nin = 2; schmitt = false;
+  rh = 50; rl = 40; tpd = 9e-9;
+  lvl = new Edge(0, 6e-9); oe = new Edge(1, 6e-9);
+  lv = 0; outNow = 0; oeNow = 1;
+  q: [number, number, number][] = [];
+  cin: JCapState[] = [];
+  perStep = true;
+  setup() {
+    const v = this.part.variant ?? 'nand2';
+    this.ok = GATE_BASES.includes(v);
+    this.loadDiags = this.ok ? [] : [{ code: 'E_MODEL', message: `The JS live engine has no model for type "gate" variant ${v} (${this.id}), so it is left open.`, fix: 'Use the WASM engine or Simulate for this part type.', severity: 'warning' }];
+    this.base = v;
+    this.nin = this.part.pins.length - 1;
+    this.schmitt = this.p.schmitt >= 0.5 || v.includes('_st');
+    if (this.p.rout != null) { this.rh = Math.max(1e-3, this.p.rout); this.rl = this.rh; } else { this.rh = 50; this.rl = 40; }
+    this.tpd = this.p.tpd != null ? this.p.tpd : 9e-9;
+    while (this.cin.length < this.nin) this.cin.push(new JCapState());
+  }
+  /** input levels at the solution (hysteretic for Schmitt inputs) */
+  read(c: Ctx) {
+    const vcc = Math.max(0, this.p.vcc), th = 0.5 * vcc, h = this.schmitt ? 0.075 * vcc : 0;
+    let b = 0;
+    for (let k = 0; k < this.nin; k++) {
+      const v = nv(c, this.n[k]), was = (this.lv >> k & 1) === 1;
+      if (was ? v > th - h : v > th + h) b |= 1 << k;
+    }
+    return b;
+  }
+  /** outputs and enables for input levels i */
+  evalOut(i: number): [number, number] {
+    const v = this.base, bit = (k: number) => (i >> k & 1) === 1, m = (1 << this.nin) - 1;
+    if (v.startsWith('tri')) return [+(bit(0) !== v.endsWith('inv')), bit(1) ? 0 : 1];
+    if (v === 'buf' || v === 'buf_st') return [+bit(0), 1];
+    if (v === 'inv' || v === 'inv_st') return [+!bit(0), 1];
+    if (v === 'xor2') return [+(bit(0) !== bit(1)), 1];
+    if (v === 'xnor2') return [+(bit(0) === bit(1)), 1];
+    const and = (i & m) === m, or = (i & m) !== 0;
+    if (v.startsWith('nand')) return [+!and, 1];
+    if (v.startsWith('and')) return [+and, 1];
+    if (v.startsWith('nor')) return [+!or, 1];
+    return [+or, 1];
+  }
+  /** (high-side g to vcc, low-side g to ground) at time t */
+  g(t: number): [number, number] {
+    const s = this.lvl.value(t), e = this.oe.value(t);
+    return [(this.p.od >= 0.5 ? 0 : e * s / this.rh) + 1e-9, e * (1 - s) / this.rl + 1e-9];
+  }
+  stampA(c: Ctx) {
+    if (!this.ok) return;
+    const [gh, gl] = this.g(c.t), out = this.n[this.nin];
+    stG(c, out, 0, gh + gl);
+    for (let k = 0; k < this.nin; k++) stG(c, this.n[k], 0, this.cin[k].k(c) * 3.5e-12);
+  }
+  stampZ(c: Ctx) {
+    if (!this.ok) return;
+    const [gh] = this.g(c.t);
+    stI(c, 0, this.n[this.nin], gh * this.p.vcc);
+    for (let k = 0; k < this.nin; k++) stI(c, this.n[k], 0, this.cin[k].hist(c, 3.5e-12 * this.cin[k].v));
+  }
+  event(c: Ctx) { return this.ok && !c.dc && this.read(c) !== this.lv; }
+  nextBreakpoint(t: number) {
+    let b = this.q.length && this.q[0][0] > t ? this.q[0][0] : Infinity;
+    return Math.min(b, this.lvl.nextBreakpoint(t), this.oe.nextBreakpoint(t));
+  }
+  apply(t: number, o: number, e: number, now: boolean) {
+    let ch = false;
+    if (now) {
+      if (this.lvl.target !== o || this.oe.target !== e) ch = true;
+      this.lvl = new Edge(o, this.lvl.tr); this.oe = new Edge(e, this.oe.tr);
+    } else {
+      if (this.lvl.target !== o) { this.lvl.go(t, o); ch = true; }
+      if (this.oe.target !== e) { this.oe.go(t, e); ch = true; }
+    }
+    this.outNow = o; this.oeNow = e;
+    return ch;
+  }
+  accept(c: Ctx) { this.take(c, !!c.dc); }
+  dcAccept(c: Ctx) { this.take(c, true); }
+  take(c: Ctx, dc: boolean) {
+    if (!this.ok) return;
+    const t = c.t;
+    // pin currents of the solution: the input capacitors and the output stage
+    const [gh, gl] = this.g(t), out = this.n[this.nin], vo = nv(c, out);
+    const pin = this.n.map(() => 0);
+    for (let k = 0; k < this.nin; k++) {
+      const v = nv(c, this.n[k]);
+      if (!dc) this.cin[k].accept(c, 3.5e-12 * v, 3.5e-12 * this.cin[k].v, v); else { this.cin[k].v = v; this.cin[k].i = 0; }
+      pin[k] = this.cin[k].i;
+    }
+    pin[this.nin] = gh * (vo - this.p.vcc) + gl * vo;
+    this.pinI = pin;
+    let ch = false;
+    const lv = this.read(c);
+    if (lv !== this.lv || dc) {
+      this.lv = lv;
+      const [o, e] = this.evalOut(lv);
+      if (dc) { this.q = []; ch = this.apply(t, o, e, true) || ch; }
+      else {
+        const last = this.q.length ? [this.q[this.q.length - 1][1], this.q[this.q.length - 1][2]] : [this.outNow, this.oeNow];
+        if (o === this.outNow && e === this.oeNow && this.q.length) { this.q = []; ch = true; } // inertial delay
+        else if (o !== last[0] || e !== last[1]) { this.q.push([t + this.tpd, o, e]); if (this.q.length > 8) this.q.shift(); ch = true; }
+      }
+    }
+    const eps = 1e-15 + t * 1e-13;
+    while (this.q.length && this.q[0][0] <= t + eps) { const [, o, e] = this.q.shift()!; ch = this.apply(t, o, e, false) || ch; }
+    if (ch) this.changed = true;
+  }
+  save() { return { lv: this.lv, o: this.outNow, e: this.oeNow, q: this.q.map(x => x.slice()) }; }
+  restore(s: any) { if (s && typeof s.lv === 'number') { this.lv = s.lv; this.apply(0, s.o, s.e, true); this.q = (s.q ?? []).map((x: number[]) => x.slice()); } }
 }
 
 /* ------------------------------------------------------------ datasheet parameters of passives (0.6.1)
@@ -1941,6 +2449,7 @@ export const DEVICES: Record<string, DevCtor> = {
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: pickModel(Vcvs, PolySrc, polyWants), vccs: pickModel(Vccs, PolySrc, polyWants), ccvs: pickModel(Ccvs, PolySrc, polyWants), cccs: pickModel(Cccs, PolySrc, polyWants),
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
+  gate: Gate,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
 };
 
