@@ -60,3 +60,15 @@ test('winding, coil and diode temperature and capacitance fields', () => {
   assert.ok(!keys({ type: 'diode', variant: 'tvs_bi', p: {} }).includes('cjv'));
   assert.ok(keys({ type: 'logic', variant: '00', p: {} }).includes('rout') && keys({ type: 'gate', p: {} }).includes('icc'));
 });
+
+test('a power block with no kind shows the fields of its variant, as the engines run it (D07)', () => {
+  const buck = { type: 'reg', variant: 'buck', p: {} };
+  assert.equal(def(buck, 'kind').def, 'buck');
+  for (const k of ['fsw', 'ripple', 'eff']) assert.ok(keys(buck).includes(k), k);
+  for (const k of ['vdo', 'psrr_db', 'fu']) assert.ok(!keys(buck).includes(k), k);
+  // the kind key wins over the variant, and a block with neither is an LDO
+  const ldo = { type: 'reg', variant: 'buck', p: { kind: 'ldo' } };
+  assert.ok(keys(ldo).includes('psrr_db') && !keys(ldo).includes('fsw'));
+  assert.equal(def({ type: 'reg', p: {} }, 'kind').def, 'ldo');
+  assert.ok(keys({ type: 'reg', p: {} }).includes('vdo'));
+});
