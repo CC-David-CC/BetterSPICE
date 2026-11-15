@@ -399,6 +399,10 @@ export async function runCurrentAnalysis() {
   let polling = false;
   /** the last size an ngspice transient reported (simulate_progress `memory`) */
   let memSeen: D.SimMemory | null = null;
+  /** seconds into the run when memSeen came */
+  let memAt = 0;
+  /** the run came back with its result (else it was cancelled or stopped) */
+  let finished = false;
   /** this run's progress polls: elapsed seconds against the share done, and an ngspice run's points against its share */
   const timeSeen: ProgressSample[] = [], pointsSeen: ProgressSample[] = [];
   const keptLess = kind === 'tran' && preRunThin.has(preRunKey(analysisParams.peek().tran));
@@ -415,6 +419,7 @@ export async function runCurrentAnalysis() {
         next = applyProgress(next, p, eng);
         if (p.busy && kind === 'tran' && eng === 'ngspice' && p.memory) {
           memSeen = p.memory;
+          memAt = next.elapsedMs / 1000;
           const m = p.memory;
           if (m.projected_points && m.projected_points > 0) {
             const f = m.points / m.projected_points;
@@ -466,6 +471,7 @@ export async function runCurrentAnalysis() {
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
     // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
     if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
+    finished = true;
     // the points an ngspice run really made per step of its setup (the next pre-run notice counts with it)
     if (r.kind === 'tran' && r.ngspice && setupSteps > 0 && r.waves.t.length > 1) pointRatio.set(circuitKey(), { ratio: r.waves.t.length / setupSteps, final: true });
     // the tab that ran it keeps it, also when another tab was picked meanwhile
@@ -500,6 +506,10 @@ export async function runCurrentAnalysis() {
     }
   } finally {
     clearInterval(timer);
+    // an ngspice transient that was stopped (Cancel, the memory limit) still measured what a point costs in this circuit:
+    // the next pre-run notice times its count with that (it said "at least about 2 min" for the flyback that takes 14 min,
+    // timed by the part count)
+    if (!finished && kind === 'tran' && gen === runGen && memSeen && memSeen.points > 2000 && memAt > 1) simSpeed.set(circuitKey(), (memAt * 1e6) / memSeen.points);
     // the plot of the run so far gives way to the result (set above) or to the error
     batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; runMemory.value = null; });
     if (runNotice.peek()) runNotice.value = null;
