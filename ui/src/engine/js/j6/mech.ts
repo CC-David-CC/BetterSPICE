@@ -32,7 +32,7 @@ class Encoder extends Dev {
     if (v !== undefined && !ENC_VARIANTS.includes(v)) { this.ok = false; this.loadDiags = [variantErr(this.id, 'encoder', v, ENC_VARIANTS)]; this.open = true; return; }
     this.ok = this.n.length === (v === '5pin' ? 5 : 3);
     if (!this.ok) { this.loadDiags = [noModel(this)]; this.open = true; return; }
-    if (this.built) { this.update(p); return; }
+    if (this.built) { this.applyUpdate(p); return; }
     const ron = num(p, 'ron', 2), roff = num(p, 'roff', 1e9);
     this.cpd = num(p, 'ppr', 20) / num(p, 'detents', 20);
     this.pos = num(p, 'pos', 0);
@@ -47,7 +47,7 @@ class Encoder extends Dev {
     this.built = true;
   }
   /** Encoder::update: a new pos turns the shaft there, rpm spins or stops it, bounce, the push switch */
-  update(p: BscPart) {
+  applyUpdate(p: BscPart) {
     const pos = num(p, 'pos', 0);
     if (pos !== this.pos) { this.pos = pos; this.want = pos; }
     const rpm = num(p, 'rpm', 0), rate = rpm / 60 * this.ppr, spinning = !Number.isFinite(this.e1);
