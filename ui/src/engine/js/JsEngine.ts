@@ -44,18 +44,20 @@ const RING_GEAR_STEPS = 4;
 const RING_FLOOR_I = 1e-6;
 const RING_FLOOR_V = 1e-3;
 const RING_REL = 1e-3;
-/** diag.rs eng(v, "s"): three decimals in the engineering prefix, trailing zeros dropped */
-const fmtS = (v: number) => {
+/** diag.rs eng(v, unit): three decimals in the engineering prefix, trailing zeros dropped */
+const fmtEng = (v: number, unit: string) => {
   const a = Math.abs(v);
-  if (!isFinite(v)) return `${v} s`;
-  if (a === 0) return '0 s';
-  if (a < 1e-15) return `${v.toExponential(2)} s`;
-  if (a >= 1e15) return `${v.toExponential(3)} s`;
+  if (!isFinite(v)) return `${v} ${unit}`;
+  if (a === 0) return `0 ${unit}`;
+  if (a < 1e-15) return `${v.toExponential(2)} ${unit}`;
+  if (a >= 1e15) return `${v.toExponential(3)} ${unit}`;
   for (const [m, p] of [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']] as [number, string][]) {
-    if (a >= m * 0.9995) return `${(v / m).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} ${p}s`;
+    if (a >= m * 0.9995) return `${(v / m).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} ${p}${unit}`;
   }
-  return `${v} s`;
+  return `${v} ${unit}`;
 };
+const fmtS = (v: number) => fmtEng(v, 's');
+const fmtSiemens = (v: number) => fmtEng(v, 'S');
 /** The operating point at load (D13): backward-Euler steps at t = 0 from the live step up to OP_DT, where a capacitor is
  *  open (C / OP_DT) and an inductor a short (OP_DT / L), until nothing moves any more. */
 const OP_DT = 1e6;
@@ -356,7 +358,7 @@ export class JsEngine implements LiveEngine {
       this.factorValid = false;
       return false;
     };
-    if (!this.dcRetry()) return fail();
+    if (!this.dcRetry(diags)) return fail();
     const disc = this.devs.filter(d => DISCRETE.has(d.part.type));
     // a ctrl script's state holds Rhai i64s (bigints): written as text with a mark
     const sig = () => JSON.stringify(disc.map(d => d.save()), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
@@ -383,7 +385,7 @@ export class JsEngine implements LiveEngine {
         break;
       }
       seen.push(now);
-      if (!this.dcRetry()) return fail();
+      if (!this.dcRetry(diags)) return fail();
     }
     this.linDirty = true;
     this.factorValid = false;
@@ -398,8 +400,11 @@ export class JsEngine implements LiveEngine {
    *  and halved (its square root) after a failure, down to the circuit's gmin, and last the solve without it. A UC3843's
    *  reference, which charges its capacitor through a 100 mA current limit, made Newton bounce between the limits in every
    *  step of the ramp and in the plain solve (the limiter's slope is near 0 there); the WASM engine solves it by this
-   *  stepping. Only a circuit whose pseudo-transient fails gets here (before, it started at 0 V with W_OP). */
-  private dcRetry(): boolean {
+   *  stepping. Only a circuit whose pseudo-transient fails gets here (before, it started at 0 V with W_OP).
+   *  When the last solve without the stepping conductance fails, the solution with the circuit's gmin from every net to
+   *  ground is kept and that conductance stays on every net, with W_GMIN_SHUNT, as dc_solve_with does (node_shunt; beta
+   *  hunt HM1-7: this engine gave up with W_OP and started at 0 V). */
+  private dcRetry(diags: Diag[] = []): boolean {
     if (this.dcSolve()) return true;
     const g0 = this.gmin, all0 = this.gminAll, start = this.x.slice(), good = this.x.slice();
     const set = (g: number, all: boolean) => { this.gmin = g; this.gminAll = all; this.linDirty = true; this.factorValid = false; };
@@ -408,7 +413,20 @@ export class JsEngine implements LiveEngine {
       set(Math.max(g, g0), true);
       if (this.dcSolve(OP_DT)) {
         first = false; good.set(this.x);
-        if (g <= g0) { set(g0, all0); ok = this.dcSolve(OP_DT); break; }
+        if (g <= g0) {
+          set(g0, all0); ok = this.dcSolve(OP_DT);
+          if (!ok && !all0) {
+            // engine.rs: keep the solution with gmin (1e-12 S) from every net to ground (ngspice rshunt), solved once more
+            // there so every part's iteration state is the solution's
+            this.x.set(good); set(g0, true); ok = this.dcSolve(OP_DT);
+            if (ok) {
+              diags.push(diag('W_GMIN_SHUNT', `The operating point needed ${fmtSiemens(g0)} from every net to ground to converge (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.`,
+                'Give the open nets a real DC path (a resistor or a model for the ICs on them).', [], [], 'warning', 0));
+              return true;
+            }
+          }
+          break;
+        }
         g /= factor; factor = Math.min(factor * 1.5, 10);
       } else if (first) {
         g *= 10;
