@@ -2,6 +2,7 @@
 // voltage and dissipation over the live view), what the selection suggests, and running a button: one undo step,
 // select what was placed, then the view, the analysis, the measurements, the live view and the note.
 import { signal } from '@preact/signals';
+import { fromParts } from './lib/fromParts';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
 import { readingOf, sim } from '@/shell/adapters';
@@ -81,11 +82,7 @@ export function fromValue(f: Field, ctx: CalcContext): { v: number; why: string 
     const kind = f.from === 'signal:Ipk' ? 'peak' : /^signal:I|^part:[VI]$/.test(f.from) ? 'RMS' : f.from === 'part:P' ? 'mean' : '';
     return { v: m, why: `from ${what}${kind ? `, ${kind}` : ''}` };
   }
-  const [k, key] = f.from.split(':');
-  if (k !== 'part' || !key) return null;
-  const lk = key.toLowerCase();
-  for (const p of ctx.selection) { const x = +(p.p[key] ?? p.p[lk]); if (isFinite(x) && x !== 0 && (p.p[key] !== undefined || p.p[lk] !== undefined)) return { v: x, why: `from ${p.id}` }; }
-  return null;
+  return fromParts(f.from, ctx.selection);
 }
 
 /* ---------------------------------------------------------------- suggestions */

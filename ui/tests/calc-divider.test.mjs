@@ -246,3 +246,13 @@ test('a value written with the base unit is in that unit, whatever the menu show
   assert.equal(fieldValue('12V', 'V', false, 1, parseEng).si, 12);
   assert.equal(fieldValue('10mV', 'V', false, 1, parseEng).si, 0.01);
 });
+test('two resistors selected: R1 offers the first, R2 the second (hunt HN6: both chips said "from RA" with RA\'s value)', async () => {
+  const { fromParts } = await vite.ssrLoadModule('/src/calc/lib/fromParts.ts');
+  const ctx = { selection: [{ id: 'RA', type: 'res', p: { r: 1000 } }, { id: 'RB', type: 'res', p: { r: 2000 } }] };
+  const fromValue = (f, c) => fromParts(f.from, c.selection);
+  const f = key => divider.fields.find(x => x.key === key);
+  assert.deepEqual(fromValue(f('r1'), ctx), { v: 1000, why: 'from RA' });
+  assert.deepEqual(fromValue(f('r2'), ctx), { v: 2000, why: 'from RB' });
+  // one resistor selected: R1 takes it, R2 has nothing to offer
+  assert.equal(fromValue(f('r2'), { ...ctx, selection: ctx.selection.slice(0, 1) }), null);
+});

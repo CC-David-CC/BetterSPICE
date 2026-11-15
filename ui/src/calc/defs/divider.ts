@@ -203,7 +203,7 @@ const def: CalcDef = {
   fields: [
     { key: 'vs', label: 'Supply voltage (Vs)', unit: 'V', value: 5, min: 0, solvable: true, when: isSolve, note: 'Type 5, 3V3 or 3.3.' },
     { key: 'r1', label: 'R1 (top)', unit: 'Ω', units: RU, value: 4700, min: 0, solvable: true, when: isSolve, from: 'part:r', note: 'Type 4k7, 10k or 1.5M.' },
-    { key: 'r2', label: 'R2 (bottom)', unit: 'Ω', units: RU, value: 9100, min: 0, solvable: true, when: isSolve, from: 'part:r' },
+    { key: 'r2', label: 'R2 (bottom)', unit: 'Ω', units: RU, value: 9100, min: 0, solvable: true, when: isSolve, from: 'part:r:2' },
     { key: 'vo', label: 'Output voltage (Vout)', unit: 'V', value: 3.2971, min: 0, solvable: true, when: isSolve },
     { key: 'vin', label: 'Input voltage', unit: 'V', value: 5, min: 0, when: isPick },
     { key: 'vout', label: 'Output voltage', unit: 'V', value: 3.3, min: 0, when: isPick },
