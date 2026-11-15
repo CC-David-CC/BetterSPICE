@@ -632,6 +632,17 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
     let ks = kinds(&cat, opts);
     let t0 = Instant::now();
     let rs = crate::smoke::smoke(&cat, &ks, per, jobs, timeout, &exe, opt(opts, &["mpn"]));
+    if rs.is_empty() {
+        // D21: nothing sampled is not a pass. The installed Model library's catalog has no model-status (the bench
+        // results that say which models validated), so there is nothing to pick from it
+        let st = cat.dir.join("model-status");
+        eprintln!(
+            "bspice models smoke: no model to run in {}: {}",
+            cat.dir.display(),
+            if st.is_dir() { "no validated (works / converted) model of the kinds asked for".to_string() } else { format!("{} is missing, so no model is known to have validated. Pass --catalog <repo>/ui/public/catalog (it has the bench results) and keep BSPICE_MODELS for the model files", st.display()) }
+        );
+        return 1;
+    }
     let sum = crate::smoke::summary(&rs);
     // the report first: printing into a closed pipe (`| head`) ends the process
     if let Some(out) = opt(opts, &["out", "o"]) {

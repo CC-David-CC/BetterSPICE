@@ -303,7 +303,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
             sc.spawn(|| loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 let Some((e, placed, s, f)) = work.get(i) else { break };
-                let (verdict, error) = run_child(exe, f, timeout);
+                let (verdict, error) = run_child(exe, f, timeout, &cat.dir);
                 let r = SmokeResult { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), source: crate::check::group_of(e), placed: placed.clone(), status: s.clone(), verdict, error };
                 eprintln!("  smoke {}/{total} {:<6} {} [{}] {} {}", i + 1, r.verdict, r.mpn, r.kind, r.placed, crate::parse::shorten(&r.error, 160));
                 out.lock().unwrap().push(r);
@@ -316,8 +316,21 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
     v
 }
 
-fn run_child(exe: &Path, f: &Path, timeout: Duration) -> (String, String) {
-    let mut child = match std::process::Command::new(exe).args(["models", "smoke-one"]).arg(f).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn() {
+/// One model in its own process. The child gets the parent's catalog (D21): left to find one itself it looked only for
+/// `<BSPICE_MODELS>/catalog`, the repository above its working folder and the folder of bspice, so with `--catalog`, or with
+/// BSPICE_MODELS naming a model base that holds library/raw but no catalog, every model came out "not installed" while the
+/// parent had resolved all of their files.
+fn run_child(exe: &Path, f: &Path, timeout: Duration, catalog: &Path) -> (String, String) {
+    let catalog = std::path::absolute(catalog).unwrap_or_else(|_| catalog.to_path_buf());
+    let mut child = match std::process::Command::new(exe)
+        .args(["models", "smoke-one"])
+        .arg(f)
+        .env("BETTERSPICE_CATALOG", &catalog)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
         Ok(c) => c,
         Err(e) => return ("error".into(), format!("cannot start {}: {e}", exe.display())),
     };
