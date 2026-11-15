@@ -889,3 +889,51 @@ fn export_spice_writes_the_simulate_deck_for_vendor_models_the_kicad_lookup_refu
     assert!(out.contains("XU1 ") && out.contains(".subckt IDRECT") && out.contains("Vfwd=0.6") && out.trim_end().ends_with(".end"), "{out}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// F16: the D03 memory limit holds for a vendor-model transient too. ngspice's points are known only while it runs, so
+/// the run stops with E_MEMORY once its projected size passes the limit (here 50 MB: 2 s at 1 us is about 2e6 points
+/// of 5 signals, 80 MB of results and 600 MB with the CLI's factor of 7.5 for CSV out), and a run within the limit finishes.
+#[test]
+fn a_vendor_model_transient_over_the_memory_limit_stops_with_e_memory() {
+    if bs_ngspice::find_library().is_none() {
+        eprintln!("skipped: no ngspice library");
+        return;
+    }
+    let d = scratch("ngbudget");
+    std::fs::write(d.join("idrect.lib"), "* ideal-diode macro (LTspice dialect)\n.subckt IDRECT A K\nD1 A K DI\n.model DI D(Ron=0.1 Roff=1meg Vfwd=0.6)\n.ends IDRECT\n").unwrap();
+    let doc = json!({"bsc": 1, "name": "idrect", "parts": [
+        {"id": "V1", "type": "vsin", "pins": [[0, 0], [0, 4]], "p": {"amp": 5, "freq": 1000}},
+        {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "IDRECT", "lib": "idrect.lib", "pinmap": [0, 1]}},
+        {"id": "R1", "type": "res", "pins": [[8, 0], [0, 4]], "p": {"r": 1000}},
+        {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": [{"name": "OUT", "at": [8, 0]}]});
+    let f = d.join("c.bsc");
+    std::fs::write(&f, doc.to_string()).unwrap();
+    let csv = d.join("o.csv");
+    let (code, out, err) = run(&["tran", &f.to_string_lossy(), "--stop", "2", "--max-step", "1u", "--max-memory", "50M", "--out", &csv.to_string_lossy()]);
+    let all = format!("{out}{err}");
+    assert_eq!(code, Some(1), "{all}");
+    assert!(all.contains("E_MEMORY") && all.contains("points so far") && all.contains("(--max-memory)") && all.contains("--probes"), "{all}");
+    let (code, out, err) = run(&["tran", &f.to_string_lossy(), "--stop", "20m", "--max-step", "1u", "--max-memory", "4G", "--out", &csv.to_string_lossy()]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// F16: `bspice export-spice` finds a vendor model as Simulate and verify find it (bs_models::accurate first, the
+/// KiCad-Spice-Library lookup only as the fallback), and a model neither finds gives verify's message: the file, every
+/// place both lookups tried and what BSPICE_MODELS says. It gave the KiCad lookup's short "not found" text before.
+#[test]
+fn export_spice_names_every_place_it_looked_for_a_missing_vendor_model() {
+    let d = scratch("exportmissing");
+    let doc = json!({"bsc": 1, "name": "missing", "parts": [
+        {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 5}},
+        {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "NOPE1", "lib": "nowhere/nope1.sub", "pinmap": [0, 1]}},
+        {"id": "R1", "type": "res", "pins": [[8, 0], [0, 4]], "p": {"r": 1000}},
+        {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": []});
+    let f = d.join("c.bsc");
+    std::fs::write(&f, doc.to_string()).unwrap();
+    let (code, out, err) = run(&["export-spice", &f.to_string_lossy()]);
+    let all = format!("{out}{err}");
+    assert_eq!(code, Some(1), "{all}");
+    assert!(all.contains("E_MODEL") && all.contains("nowhere/nope1.sub") && all.contains("Looked in") && all.contains("BSPICE_MODELS") && all.contains("The verification library lookup did not find it either"), "{all}");
+    let _ = std::fs::remove_dir_all(&d);
+}

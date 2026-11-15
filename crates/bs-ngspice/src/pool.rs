@@ -330,10 +330,19 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Resul
     }
 }
 
+/// `n` little-endian f64 straight into the vector (no byte buffer of the same size beside it: a long run's vector is
+/// 40 MB and more).
 fn read_f64s(r: &mut impl Read, n: usize) -> Result<Vec<f64>, String> {
-    let mut buf = vec![0u8; n * 8];
-    r.read_exact(&mut buf).map_err(|e| format!("short reply ({e})"))?;
-    Ok(buf.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect())
+    let mut v = vec![0f64; n];
+    // SAFETY: the f64 buffer is n * 8 initialised bytes, and every bit pattern is a valid f64
+    let bytes = unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr() as *mut u8, n * 8) };
+    r.read_exact(bytes).map_err(|e| format!("short reply ({e})"))?;
+    if cfg!(target_endian = "big") {
+        for x in &mut v {
+            *x = f64::from_bits(u64::from_le(x.to_bits()));
+        }
+    }
+    Ok(v)
 }
 
 fn strs(v: &Value) -> Vec<String> {
@@ -362,30 +371,52 @@ fn decode(meta: &Value, r: &mut impl Read) -> Result<Result<NgWaves, NgError>, S
     Ok(Ok(w))
 }
 
-fn put_f64s(out: &mut Vec<u8>, v: &[f64]) {
-    for x in v {
-        out.extend_from_slice(&x.to_le_bytes());
+/// `v` as little-endian bytes, 64 kB at a time.
+fn put_f64s(out: &mut impl Write, v: &[f64]) -> std::io::Result<()> {
+    let mut buf = Vec::with_capacity(8 << 13);
+    for chunk in v.chunks(1 << 13) {
+        buf.clear();
+        for x in chunk {
+            buf.extend_from_slice(&x.to_le_bytes());
+        }
+        out.write_all(&buf)?;
+    }
+    Ok(())
+}
+
+/// The meta line of a run's result as the worker sends it (the raw vectors follow it, [`write_vectors`]).
+fn meta_of(r: &Result<NgWaves, NgError>) -> Value {
+    match r {
+        Err(e) => json!({ "ok": false, "code": e.code, "message": e.message, "fix": e.fix, "log": e.log }),
+        Ok(w) => {
+            let series: Vec<Value> = w.series.iter().map(|s| json!({ "name": s.name, "raw": s.raw, "unit": s.unit, "len": s.values.len(), "imag": s.imag.is_some() })).collect();
+            json!({ "ok": true, "analysis": w.analysis, "plot": w.plot, "x_name": w.x_name, "warnings": w.warnings, "x_len": w.x.len(), "series": series })
+        }
     }
 }
 
-/// A run's result as the worker sends it: the meta line and the raw vectors.
-fn encode(r: &Result<NgWaves, NgError>) -> (Value, Vec<u8>) {
-    match r {
-        Err(e) => (json!({ "ok": false, "code": e.code, "message": e.message, "fix": e.fix, "log": e.log }), vec![]),
-        Ok(w) => {
-            let mut bin = Vec::with_capacity(8 * (w.x.len() + w.series.iter().map(|s| s.values.len() * if s.imag.is_some() { 2 } else { 1 }).sum::<usize>()));
-            put_f64s(&mut bin, &w.x);
-            let mut series = vec![];
-            for s in &w.series {
-                put_f64s(&mut bin, &s.values);
-                if let Some(im) = &s.imag {
-                    put_f64s(&mut bin, im);
-                }
-                series.push(json!({ "name": s.name, "raw": s.raw, "unit": s.unit, "len": s.values.len(), "imag": s.imag.is_some() }));
+/// The raw vectors of a result in the order [`decode`] reads them, written a vector at a time: the worker no longer
+/// builds the whole reply in memory beside the result (a third copy of a long run: the mains flyback's 5.16 million
+/// points held about 10 GB in the worker and ended it).
+fn write_vectors(out: &mut impl Write, r: &Result<NgWaves, NgError>) -> std::io::Result<()> {
+    if let Ok(w) = r {
+        put_f64s(out, &w.x)?;
+        for s in &w.series {
+            put_f64s(out, &s.values)?;
+            if let Some(im) = &s.imag {
+                put_f64s(out, im)?;
             }
-            (json!({ "ok": true, "analysis": w.analysis, "plot": w.plot, "x_name": w.x_name, "warnings": w.warnings, "x_len": w.x.len(), "series": series }), bin)
         }
     }
+    Ok(())
+}
+
+/// A run's result as the worker sends it: the meta line and the raw vectors.
+#[cfg(test)]
+fn encode(r: &Result<NgWaves, NgError>) -> (Value, Vec<u8>) {
+    let mut bin = vec![];
+    write_vectors(&mut bin, r).expect("writes into memory");
+    (meta_of(r), bin)
 }
 
 /// Entry point of a worker process (`bspice ngspice-worker`, `betterspice --ngspice-worker`): jobs on stdin,
@@ -436,11 +467,13 @@ pub fn worker_main() -> i32 {
         let r = crate::run_local(job["netlist"].as_str().unwrap_or(""), job["analysis"].as_str());
         done.store(true, Ordering::SeqCst);
         let _ = ticker.join();
-        let (meta, bin) = encode(&r);
-        let mut o = std::io::stdout().lock();
-        if writeln!(o, "@@{meta}").and_then(|_| o.write_all(&bin)).and_then(|_| o.flush()).is_err() {
+        let meta = meta_of(&r);
+        let mut o = std::io::BufWriter::with_capacity(1 << 20, std::io::stdout().lock());
+        if writeln!(o, "@@{meta}").and_then(|_| write_vectors(&mut o, &r)).and_then(|_| o.flush()).is_err() {
             return 1;
         }
+        drop(o);
+        drop(r);
         // its ngspice cannot run anything more: the next job goes to a new worker
         if crate::STUCK.load(Ordering::SeqCst) {
             return 0;

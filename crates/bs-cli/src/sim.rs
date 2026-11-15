@@ -204,15 +204,19 @@ pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>
     {
         let c = imp::load_in(&read_file(path)?, &base_of(path))?;
         if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
-            let lib = bs_verify::vendor::default_library();
-            // a model the KiCad-library lookup does not know (the catalog's library/raw files, PSpice dialects): the
-            // deck Simulate runs, as File > Export SPICE netlist writes it (bs_models::accurate::export_deck_json).
-            // Every vendor-chip-regulator example failed here with E_MODEL "not found" on a full install (HJ2).
-            return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None).or_else(|m| {
-                bs_models::accurate::accurate_deck(&c, &base_of(path), &[])
-                    .map(|(deck, _)| deck)
-                    .map_err(|_| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, or convert the model file by hand.")])
-            });
+            // the deck Simulate runs, as File > Export SPICE netlist writes it (bs_models::accurate::export_deck_json):
+            // each p.lib / modelId found as Simulate and verify find it (bs_models::accurate::resolve_vendor). Only a
+            // model that lookup does not know falls back to the KiCad-Spice-Library lookup, and when neither finds it
+            // the error is verify's (bs_verify::vendor::simulate_deck): the file and every place both lookups tried
+            let dir = base_of(path);
+            return match bs_models::accurate::accurate_deck(&c, &dir, &[]) {
+                Ok((deck, _)) => Ok(deck),
+                Err(_) => {
+                    let lib = bs_verify::vendor::default_library();
+                    bs_verify::vendor::simulate_deck(&c, Some(&dir), lib.as_deref(), None)
+                        .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, set BSPICE_MODELS to the Model library folder, or convert the model file by hand.")])
+                }
+            };
         }
         Ok(bs_engine::export::to_spice(&c))
     }
@@ -869,6 +873,18 @@ pub mod budget {
         format!(
             "Raise the maximum step (--max-step) or shorten the stop time (--stop), keep only the signals you need with --probes V(OUT),I(L1) (every step of those is kept), or use {raise}. The run keeps every step: nothing is thinned."
         )
+    }
+
+    /// The same limit on an ngspice run of a vendor-model circuit (`bspice tran`, MCP): ngspice's points are known only
+    /// while it runs, so the run is stopped as soon as its projected size passes the limit (bs_ngspice::budget,
+    /// E_MEMORY). `factor`: this path's bytes per byte of result, as for the built-in engine.
+    pub fn ngspice_budget(params: &Value, factor: f64) -> Result<bs_ngspice::budget::Budget, Vec<DiagJson>> {
+        let (limit, from) = limit(params)?;
+        let raise = if from == "--max-memory" { "a larger --max-memory" } else { "--max-memory to change the limit (for example --max-memory 16G)" };
+        let advice = format!(
+            "Keep only the signals you need with --probes V(OUT),I(L1) (every step of those is kept), shorten the stop time (--stop), or use {raise}. The run keeps every step: nothing is thinned."
+        );
+        Ok(bs_ngspice::budget::Budget { limit, factor, from: from.to_string(), advice })
     }
 
     #[cfg(feature = "engine")]

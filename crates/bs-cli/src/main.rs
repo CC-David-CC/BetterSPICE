@@ -418,7 +418,18 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
     // a circuit with vendor models runs the way the app's Simulate does: the vendor files in ngspice (accurate mode)
     if bs_cli::mcp::accurate_needed(&text) {
         let base = Path::new(file).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-        return match bs_cli::mcp::accurate_simulate(&text, cmd, &sim_params(cmd, args), &base) {
+        // the D03 memory limit on ngspice's transient too: stopped once its projected size passes the limit
+        let params = sim_params(cmd, args);
+        let csv = args.opt(&["out", "o"]).is_some_and(|o| o == "csv" || o.to_ascii_lowercase().ends_with(".csv"));
+        let factor = if csv { bs_cli::sim::budget::CLI_CSV_FACTOR } else { bs_cli::sim::budget::CLI_FACTOR };
+        let budget = match bs_cli::sim::budget::ngspice_budget(&params, factor) {
+            Ok(b) => b,
+            Err(d) => {
+                print_diags(Some(file), &d);
+                return ExitCode::from(1);
+            }
+        };
+        return match bs_ngspice::budget::with(budget, || bs_cli::mcp::accurate_simulate(&text, cmd, &params, &base)) {
             Ok(v) => {
                 for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                     eprintln!("{d}");

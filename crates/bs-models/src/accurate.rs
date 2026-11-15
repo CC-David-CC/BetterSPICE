@@ -726,7 +726,14 @@ fn same_deck(a: &str, b: &str) -> bool {
 }
 
 fn is_final(e: &bs_ngspice::NgError) -> bool {
-    e.code == "NG_CANCELLED" || e.code == "NG_OP_STALLED"
+    e.code == "NG_CANCELLED" || e.code == "NG_OP_STALLED" || e.code == "NG_MEMORY"
+}
+
+/// The error of a run that stops the retries ([`is_final`]): E_MEMORY for a run stopped by the memory budget
+/// (bs_ngspice::budget, the CLI and MCP), else E_MODEL.
+fn final_diag(e: &bs_ngspice::NgError) -> Vec<Diag> {
+    let code = if e.code == "NG_MEMORY" { "E_MEMORY" } else { bs_engine::codes::E_MODEL };
+    vec![Diag::error(code, e.message.clone(), e.fix.clone())]
 }
 
 /// The kind of convergence failure an ngspice run ended with; None for anything else (a syntax error, a missing
@@ -883,11 +890,18 @@ fn spice_src(id: &str) -> String {
     }
 }
 
-/// `.save` cards for an accurate deck: every node of the circuit itself and the branch current of every top-level
-/// element (`i(V1)`, `@R1[i]`), never the nodes and sources inside the vendor subcircuits. Without them ngspice keeps
-/// every vector of every subcircuit instance: the 15 INA240A1 + 5 TLV9062 demo returned 3856 vectors (3800 of them
-/// model internals, 433 MB as JSON) where the circuit has 56. `ac`: device currents (`@R1[i]`) are not saved in an
-/// AC run (ngspice has them for DC / transient only); source and inductor branches are.
+/// `.save` cards for an accurate deck: every node of the circuit itself and the current of each of its parts (`i(V1)`,
+/// `@R1[i]`), never the nodes and sources inside the vendor subcircuits. Without them ngspice keeps every vector of
+/// every subcircuit instance: the 15 INA240A1 + 5 TLV9062 demo returned 3856 vectors (3800 of them model internals,
+/// 433 MB as JSON) where the circuit has 56. `ac`: device currents (`@R1[i]`) are not saved in an AC run (ngspice has
+/// them for DC / transient only); source and inductor branches are.
+///
+/// A part's current is the current of its own element (`CB`, `L1`, `DD1`, the UI's spiceNames.ts `spiceElem`): the
+/// elements the exporter adds inside a part are not saved. A capacitor's ESR resistor and an inductor's DCR carry the
+/// part's own current again, and a MOSFET's gate capacitors and body diode or a transformer's coupling sources and
+/// winding pieces are pieces of its model that no probe or result name reaches. The mains flyback example kept 27
+/// such currents beside 90 vectors of its own, 5.16 million points each (1.1 GB). Every voltage source stays (a
+/// circuit's sources, the probe taps, verify's sense sources, a transformer's sense sources).
 pub fn save_cards(c: &Circuit, deck: &str, ac: bool) -> String {
     cards(&save_list(c, deck, ac))
 }
@@ -938,8 +952,27 @@ pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
     }
     let mut v: Vec<String> = nets.iter().skip(1).filter(|n| tokens.contains(&n.to_ascii_lowercase())).map(|n| format!("v({n})")).collect();
     v.dedup();
-    v.extend(saves);
+    let own = part_elements(c);
+    v.extend(saves.into_iter().filter(|s| own_current(s, &own)));
     v
+}
+
+/// The deck ids of the circuit's parts, lower case and cleaned up as the exporter writes them (`bs_engine::export::elem`
+/// without the letter).
+fn part_elements(c: &Circuit) -> BTreeSet<String> {
+    bs_engine::export::spice_ids(c).iter().map(|id| id.to_ascii_lowercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect()).collect()
+}
+
+/// Whether the saved vector `s` (`i(v1)`, `@rcb_esr[i]`) is the current of a part of the circuit (see [`save_list`]): a
+/// voltage source, or an element named after a part, as `<id>` or `<letter><id>` (`r1`, `dd1` for a vendor-model
+/// diode D1), or a transformer's winding inductor `l<id>_p` / `l<id>_s`.
+fn own_current(s: &str, own: &BTreeSet<String>) -> bool {
+    let name = s.strip_prefix("i(").and_then(|x| x.strip_suffix(')')).or_else(|| s.strip_prefix('@').and_then(|x| x.split('[').next())).unwrap_or(s);
+    if name.starts_with('v') || own.contains(name) {
+        return true;
+    }
+    let rest = &name[1.min(name.len())..];
+    own.contains(rest) || (name.starts_with('l') && (rest.strip_suffix("_p").or_else(|| rest.strip_suffix("_s")).is_some_and(|id| own.contains(id))))
 }
 
 /// Values (points x vectors) above which a run saves only the probed signals: about 120 MB of result JSON. The
@@ -1038,7 +1071,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         Err(d) => d,
     };
     let old = bs_engine::autostep::step_038(stop);
-    if first.iter().any(|d| d.message.contains("Simulation cancelled")) || !(old > step * (1.0 + 1e-9)) {
+    // (a run the memory budget stopped is not run again: a larger step does not make ngspice's edge points fewer)
+    if first.iter().any(|d| d.message.contains("Simulation cancelled") || d.code == "E_MEMORY") || !(old > step * (1.0 + 1e-9)) {
         return Err(first);
     }
     p["maxStep"] = serde_json::json!(old);
@@ -1256,7 +1290,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             // Cancel during this run must not start the raw deck below
             if let Err(e) = &first {
                 if is_final(&e) {
-                    return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]);
+                    return Err(final_diag(&e));
                 }
             }
             if let Ok(w) = first {
@@ -1275,7 +1309,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
     let w = match bs_ngspice::run_ngspice(&deck, None) {
         Ok(w) => w,
         // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed", and don't retry
-        Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
+        Err(e) if is_final(&e) => return Err(final_diag(&e)),
         Err(e) => {
             // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
             let (mut conv, d2) = prepare_tapped(&c, base_dir, ac.as_deref(), true, &taps)?;
@@ -1298,7 +1332,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     deck = conv;
                     w
                 }
-                Err(e2) if is_final(&e2) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e2.message.clone(), e2.fix.clone())]),
+                Err(e2) if is_final(&e2) => return Err(final_diag(&e2)),
                 Err(e2) => {
                     // a transient whose operating point cannot be found (vendor op-amp / current-sense models at 0 V
                     // common mode): run it again from 0 V, like a power-up, instead of failing
@@ -1325,7 +1359,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                     ));
                                     return Ok(ng_result(analysis, retry, w, diags));
                                 }
-                                Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                                Err(e3) if is_final(&e3) => return Err(final_diag(&e3)),
                                 Err(_) => {}
                             }
                         }
@@ -1374,7 +1408,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                 diags.push(d);
                                 return Ok(ng_result(analysis, retry, w, diags));
                             }
-                            Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                            Err(e3) if is_final(&e3) => return Err(final_diag(&e3)),
                             Err(e3) => {
                                 aid_note = Some(Diag::error(
                                     W_CONVERGENCE_AIDS,
@@ -1400,6 +1434,10 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             let tail = format!("{card}\n.end\n");
             if let Some(head) = deck.strip_suffix(&tail) {
                 let retry = format!("{head}.options method=gear\n{tail}");
+                // the trapezoidal result is not held while the Gear run makes its own: side by side they held two long
+                // runs (the mains flyback example: 2.3 GB of trapezoidal result beside the Gear run, 5.9 GB at the end).
+                // The rare Gear failure runs the same trapezoidal deck again for the same result
+                drop(w);
                 match bs_ngspice::run_ngspice(&retry, None) {
                     Ok(w2) => {
                         diags.push(Diag::warning(
@@ -1409,13 +1447,21 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                         ));
                         return Ok(ng_result(analysis, retry, w2, diags));
                     }
-                    Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
-                    // Gear failed where trapezoidal ran: keep the trapezoidal result and say it rings
-                    Err(_) => diags.push(Diag::warning(
-                        W_TRAP_RINGING,
-                        format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row): that oscillation is numerical, not the circuit. A Gear re-run failed, so the result shown still has it."),
-                        "Set the integration method to Gear and a smaller maximum step in Setup (F6).",
-                    )),
+                    Err(e) if is_final(&e) => return Err(final_diag(&e)),
+                    // Gear failed where trapezoidal ran: the trapezoidal result, and say it rings
+                    Err(_) => {
+                        let w = match bs_ngspice::run_ngspice(&deck, None) {
+                            Ok(w) => w,
+                            Err(e) if is_final(&e) => return Err(final_diag(&e)),
+                            Err(e) => return Err(vec![fail(&e)]),
+                        };
+                        diags.push(Diag::warning(
+                            W_TRAP_RINGING,
+                            format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row): that oscillation is numerical, not the circuit. A Gear re-run failed, so the result shown still has it."),
+                            "Set the integration method to Gear and a smaller maximum step in Setup (F6).",
+                        ));
+                        return Ok(ng_result(analysis, deck, w, diags));
+                    }
                 }
             }
         }
@@ -1679,6 +1725,14 @@ R1 a b 4k
         let saves = save_cards(&c, &deck, false);
         assert!(saves.contains("v(OUT)") && saves.contains("@r2[i]") && saves.contains("i(v1)") && saves.contains("@dd1[id]"), "{saves}");
         assert!(!saves.to_ascii_lowercase().contains("e1"), "subcircuit element saved: {saves}");
+        // the pieces the exporter adds inside a part (an ESR, a DCR) carry no current of their own: not saved (F16)
+        let esr = json.replacen("\"id\":\"R2\",\"type\":\"res\",\"pins\":[[8,0],[0,4]],\"p\":{\"r\":1000}", "\"id\":\"C2\",\"type\":\"cap\",\"pins\":[[8,0],[0,4]],\"p\":{\"c\":1e-6,\"esr\":0.05}},{\"id\":\"L3\",\"type\":\"ind\",\"pins\":[[8,0],[0,4]],\"p\":{\"l\":1e-3,\"dcr\":0.1}", 1);
+        let c2 = bs_engine::parse(&esr).unwrap();
+        let (deck2, _) = accurate_deck(&c2, &dir, &[".op"]).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(deck2.contains("RC2_ESR ") && deck2.contains("RL3_DCR "), "{deck2}");
+        let saves2 = save_list(&c2, &deck2, false);
+        assert!(saves2.contains(&"@c2[i]".to_string()) && saves2.contains(&"i(l3)".to_string()) && saves2.contains(&"@dd1[id]".to_string()) && saves2.contains(&"i(v1)".to_string()), "{saves2:?}");
+        assert!(!saves2.iter().any(|x| x.contains("_esr") || x.contains("_dcr")), "{saves2:?}");
         assert!(save_cards(&c, &deck, true).find('@').is_none(), "AC run saves no device currents");
         if bs_ngspice::find_library().is_some() {
             let json_t = json.replacen("\"name\":\"acc\"", "\"name\":\"acc\",\"sim\":{\"simulate\":{\"stop\":1e-3,\"maxStep\":1e-5}}", 1);

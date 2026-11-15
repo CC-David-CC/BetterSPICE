@@ -569,7 +569,10 @@ impl Headless {
                 let scope = bs_cols::Scope::open();
                 let r = if accurate_needed(&d) {
                     let base = self.path.as_ref().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-                    match accurate_simulate(&d, &analysis, a, &base) {
+                    // the D03 memory limit on ngspice's transient too (bs_ngspice::budget): stopped once its projected
+                    // size passes the limit, E_MEMORY
+                    let budget = crate::sim::budget::ngspice_budget(a, crate::sim::budget::MCP_FACTOR).map_err(diags_err)?;
+                    match bs_ngspice::budget::with(budget, || accurate_simulate(&d, &analysis, a, &base)) {
                         Ok(r) => r,
                         // Cadence-encrypted models and no PSpice here: the built-in engine with the parts' fitted
                         // models, the reason kept as a warning (as the app's Simulate does)

@@ -610,7 +610,110 @@ pub mod live {
     }
 }
 
+/// Points of the run in flight so far and the vectors it saves (with its scale), from ngspice's SendData: what
+/// [`budget`] projects the result's size from.
+static POINTS: AtomicU64 = AtomicU64::new(0);
+static VECTORS: AtomicU64 = AtomicU64::new(0);
+
+/// The memory budget of a transient in this process's ngspice (the CLI's and MCP's D03 budget, `bs_cli::sim::budget`, for
+/// circuits with vendor models). The points ngspice makes are not known before the run: it adds a point at every
+/// switching edge, so the mains flyback example made 5.16 million points where its stop / maximum step is 90,000.
+/// From 3 % of the run on, the points so far over the share of the run done give the result's size, and a run heading
+/// over the limit stops at once (`NG_MEMORY`) instead of taking the memory. Set per calling thread; runs in a worker
+/// process (pool.rs) have no budget.
+pub mod budget {
+    use std::cell::RefCell;
+
+    #[derive(Clone, Debug)]
+    pub struct Budget {
+        /// Bytes the run may hold.
+        pub limit: f64,
+        /// Bytes held per byte of result (the path's factor: ngspice's plot, the copy out, the output).
+        pub factor: f64,
+        /// Where the limit came from ("--max-memory", "80 % of the memory free now").
+        pub from: String,
+        /// The fix text of the error.
+        pub advice: String,
+    }
+
+    thread_local! {
+        static B: RefCell<Option<Budget>> = const { RefCell::new(None) };
+    }
+
+    /// Run `f` with the budget `b` on this thread's ngspice runs.
+    pub fn with<T>(b: Budget, f: impl FnOnce() -> T) -> T {
+        struct Reset(Option<Budget>);
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                let old = self.0.take();
+                B.with(|x| *x.borrow_mut() = old);
+            }
+        }
+        let _r = Reset(B.with(|x| x.borrow_mut().replace(b)));
+        f()
+    }
+
+    pub(crate) fn current() -> Option<Budget> {
+        B.with(|x| x.borrow().clone())
+    }
+
+    /// The share of the run from which the projection is trusted.
+    pub const FROM: f64 = 0.03;
+
+    /// "2.7 GB", "240 MB".
+    pub fn bytes(b: f64) -> String {
+        if b >= 1e9 {
+            format!("{:.1} GB", b / 1e9)
+        } else {
+            format!("{:.0} MB", (b / 1e6).max(1.0))
+        }
+    }
+
+    /// The error text when `points` (of `vectors` vectors, the scale included) at `frac` of the run project over the
+    /// budget, else None.
+    pub fn over(b: &Budget, points: u64, vectors: u64, frac: f64) -> Option<String> {
+        if !(frac >= FROM && frac < 1.0) || points < 1000 || vectors == 0 {
+            return None;
+        }
+        let total = points as f64 / frac;
+        let result = total * vectors as f64 * 8.0;
+        let need = result * b.factor;
+        (need > b.limit).then(|| {
+            format!(
+                "ngspice stopped this transient at {:.0} % of the way: it has made {points} points so far, so the whole run makes about {total:.2e} points of {} signals ({} of results, about {} of memory). The limit is {} ({}). ngspice adds a point at every switching edge, so the run makes far more points than its stop time over its maximum step.",
+                frac * 100.0,
+                vectors.saturating_sub(1),
+                bytes(result),
+                bytes(need),
+                bytes(b.limit),
+                b.from
+            )
+        })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_run_heading_over_the_limit_is_named_from_three_percent_on() {
+            let b = Budget { limit: 4e9, factor: 3.0, from: "--max-memory".into(), advice: "x".into() };
+            // the mains flyback at 3 %: 154,800 points of 92 vectors make 5.16e6 points, 3.8 GB of results, 11.4 GB
+            let m = over(&b, 154_800, 92, 0.03).expect("over");
+            assert!(m.contains("5.16e6 points of 91 signals") && m.contains("3.8 GB of results") && m.contains("11.4 GB of memory") && m.contains("4.0 GB (--max-memory)"), "{m}");
+            assert!(over(&b, 154_800, 92, 0.02).is_none(), "before 3 % of the run");
+            assert!(over(&b, 900, 92, 0.5).is_none(), "a handful of points");
+            assert!(over(&Budget { limit: 2e10, ..b.clone() }, 154_800, 92, 0.03).is_none(), "within the limit");
+        }
+    }
+}
+
 unsafe extern "C" fn cb_send_data(all: *mut VecValuesAll, _count: c_int, _id: c_int, _u: *mut c_void) -> c_int {
+    if !all.is_null() {
+        let a = &*all;
+        POINTS.store(a.vecindex.max(0) as u64 + 1, Ordering::Relaxed);
+        VECTORS.store(a.veccount.max(0) as u64, Ordering::Relaxed);
+    }
     if live::ON.load(Ordering::Relaxed) && !all.is_null() {
         live::feed(&*all);
     }
@@ -1319,6 +1422,27 @@ impl Session {
     }
 
     /// (re, im) pairs of a vector; real vectors have im = 0.
+    /// A vector's real parts and, for a complex vector, its imaginary parts, copied once each.
+    fn vector_parts(&self, name: &str) -> Result<(Vec<f64>, Option<Vec<f64>>), NgError> {
+        let c = CString::new(name).map_err(|_| err("NG_NO_VECTOR", "Vector name contains a NUL byte.", "Use a plain vector name like v(out)."))?;
+        unsafe {
+            let vi = (self.ng.get_vec)(c.as_ptr() as *mut c_char);
+            if vi.is_null() {
+                return self.vector_complex(name).map(|d| (d.iter().map(|x| x.0).collect(), Some(d.iter().map(|x| x.1).collect())));
+            }
+            let v = &*vi;
+            let n = v.v_length.max(0) as usize;
+            if !v.v_realdata.is_null() {
+                return Ok((std::slice::from_raw_parts(v.v_realdata, n).to_vec(), None));
+            }
+            if !v.v_compdata.is_null() {
+                let z = std::slice::from_raw_parts(v.v_compdata, n);
+                return Ok((z.iter().map(|z| z.re).collect(), Some(z.iter().map(|z| z.im).collect())));
+            }
+            Ok((vec![], None))
+        }
+    }
+
     pub fn vector_complex(&self, name: &str) -> Result<Vec<(f64, f64)>, NgError> {
         let c = CString::new(name).map_err(|_| err("NG_NO_VECTOR", "Vector name contains a NUL byte.", "Use a plain vector name like v(out)."))?;
         unsafe {
@@ -1485,6 +1609,16 @@ mod moving_tests {
     }
 }
 
+/// Frees one vector of the current plot in ngspice (`unlet name`, measured: each 5-million-point vector gives its 40 MB
+/// back at once; a quoted name is not found) once it is copied out. A name ngspice's command line cannot take as one
+/// word is left for `destroy all`.
+fn unlet_vector(s: &Session, raw: &str) {
+    if raw.is_empty() || raw.chars().any(|c| c.is_whitespace() || "\"';`$&|<>".contains(c)) {
+        return;
+    }
+    let _ = s.ng.raw_command(&format!("unlet {raw}"));
+}
+
 fn normalise_vec_name(raw: &str) -> (String, String) {
     let lower = raw.to_ascii_lowercase();
     if let Some(dev) = lower.strip_suffix("#branch") {
@@ -1629,6 +1763,10 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     }
     s.load_netlist(&lines)?;
     s.take_output();
+    POINTS.store(0, Ordering::Relaxed);
+    VECTORS.store(0, Ordering::Relaxed);
+    let budget = budget::current();
+    let mut over_budget: Option<String> = None;
     // background thread so progress() / cancel() work while it runs (a foreground `run` blocks the caller)
     *shared().running.lock().unwrap() = true;
     s.ng.raw_command("bg_run")?;
@@ -1660,7 +1798,10 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             (Some(lim), Some(t)) if t.elapsed() > lim => Some(lim),
             _ => None,
         };
-        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() {
+        if let (Some(b), Some(p)) = (&budget, pct) {
+            over_budget = budget::over(b, POINTS.load(Ordering::Relaxed), VECTORS.load(Ordering::Relaxed), p / 100.0);
+        }
+        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() || over_budget.is_some() {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
@@ -1675,6 +1816,9 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
                 let _ = s.ng.raw_command("remcirc");
             }
             let stuck = STUCK.load(Ordering::SeqCst);
+            if let (Some(why), Some(b)) = (over_budget, &budget) {
+                return Err(NgError { code: "NG_MEMORY", message: why, fix: b.advice.clone(), log: full_log(&out) });
+            }
             if let Some(lim) = op_over {
                 let mut e = NgError {
                     code: "NG_OP_STALLED",
@@ -1753,16 +1897,15 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         if raw.eq_ignore_ascii_case(&scale) {
             continue;
         }
-        let data = s.vector_complex(&format!("{plot}.{raw}"))?;
-        let complex = data.iter().any(|(_, im)| *im != 0.0) || w.analysis == "ac";
+        // real and imaginary parts straight into their vectors (no (re, im) pairs beside them: 16 bytes a point)
+        let (values, imag) = s.vector_parts(&format!("{plot}.{raw}"))?;
+        let complex = imag.as_ref().is_some_and(|im| im.iter().any(|x| *x != 0.0)) || w.analysis == "ac";
         let (name, unit) = normalise_vec_name(&raw);
-        w.series.push(NgSeries {
-            name,
-            raw: raw.clone(),
-            unit,
-            values: data.iter().map(|(re, _)| *re).collect(),
-            imag: if complex { Some(data.iter().map(|(_, im)| *im).collect()) } else { None },
-        });
+        let imag = if complex { Some(imag.unwrap_or_else(|| vec![0.0; values.len()])) } else { None };
+        w.series.push(NgSeries { name, raw: raw.clone(), unit, values, imag });
+        // ngspice's own copy of the vector goes now, not with the plot after the last one: holding the plot until every
+        // vector is copied out held a long run twice (the mains flyback example, 5.16 million points: 2 x 3.7 GB)
+        unlet_vector(&s, &raw);
     }
     // the vectors are copied out: free ngspice's own plot now instead of at the next deck (a long run's plot is
     // gigabytes, and a headless session would otherwise hold the run twice)
