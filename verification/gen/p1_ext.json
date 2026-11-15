@@ -1570,7 +1570,7 @@
     ]
    }
   ],
-  "note": "Diode (is 1e-14, n 1, rs 0, eg 1.11, xti 3) at 100 mA with rth_ja 200 K/W, ambient 27 C: the operating point solves Tj = Ta + V I Rth with the SPICE temperature law IS(T) = IS (T / Tnom)^(XTI / N) exp((T / Tnom - 1) EG / (N Vt(T))); with cth 0.01 J/K the step response follows Cth dT/dt = P(T) - (T - Ta) / Rth (Rth Cth = 2 s). Fails W1-14: the thermal node stops moving once a step would change Tj by less than the 2 mK convergence band: at a 5 ms max step Tj freezes 0.35 K short after 5.9 s, at 0.2 ms the diode never heats",
+  "note": "Diode (is 1e-14, n 1, rs 0, eg 1.11, xti 3) at 100 mA with rth_ja 200 K/W, ambient 27 C: the operating point solves Tj = Ta + V I Rth with the SPICE temperature law IS(T) = IS (T / Tnom)^(XTI / N) exp((T / Tnom - 1) EG / (N Vt(T))); with cth 0.01 J/K the step response follows Cth dT/dt = P(T) - (T - Ta) / Rth (Rth Cth = 2 s). W1-14 (fixed): the thermal node stopped moving once a step would change Tj by less than the 2 mK convergence band: at a 5 ms max step Tj froze 0.35 K short after 5.9 s, at 0.2 ms the diode never heated",
   "parts": [
    {
     "id": "I1",
@@ -1699,8 +1699,7 @@
     "value": "vd(ode(7.8))",
     "tol": "0.0003",
     "formula": "the same ODE to 7.9 s",
-    "at": 7.9,
-    "bug": "W1-14"
+    "at": 7.9
    },
    {
     "analysis": "tran",
@@ -1709,8 +1708,7 @@
     "tol": "0.0003",
     "formula": "the same at a 0.2 ms max step",
     "at": 2.1,
-    "nth": 1,
-    "bug": "W1-14"
+    "nth": 1
    }
   ],
   "vars": {

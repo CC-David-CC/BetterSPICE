@@ -157,10 +157,24 @@ impl Device for SelfHeat {
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let ch = self.inner.accept(a);
-        // the solution was found with the present Tj (`converged` had it within TJ_TOL of the target): keep it, since moving it
-        // now would leave the solution and the temperature out of step (a stiff regulator's current is hypersensitive to it)
-        self.tj_acc = self.tj;
-        self.p_acc = self.power(a.x);
+        let p = self.power(a.x);
+        if self.h > 0.0 && self.th.cth > 0.0 && !a.dc {
+            // the thermal state is the trapezoid step itself (from the last accepted point with this solution's power), not the
+            // model's Tj: `converged` accepts the solution with the model within TJ_TOL of it, and keeping the model's Tj
+            // instead dropped that remainder at every step, so a step that heats by less than TJ_TOL never heated at all (W1-14).
+            // The solution stays the one found at the model's Tj; the next step's first load takes the model to the new state.
+            let t = self.tj_for(p);
+            self.tj_acc = t;
+            if t != self.tj {
+                self.pending.set(Some(t));
+            }
+        } else {
+            // quasi-static (operating point, or no Cth): the solution was found with the present Tj (`converged` had it within
+            // TJ_TOL of the fixed point): keep it, since moving it now would leave the solution and the temperature out of step
+            // (a stiff regulator's current is hypersensitive to it)
+            self.tj_acc = self.tj;
+        }
+        self.p_acc = p;
         ch
     }
     fn has_breakpoints(&self) -> bool {
