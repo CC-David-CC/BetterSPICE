@@ -1,5 +1,5 @@
 {
- "note": "Flyback 12 V to about 5 V at 100 kHz (MOSFET, gapped saturating core, 1 uH leakage, Schottky, RCD clamp) against ngspice. Fails D16 (as the flyback examples in verify --all): the switching spikes of the source currents at the gate edges differ by up to 1.8 A at the 20 ns step, and against ngspice at 1 ns both sides are similarly far off (not resolved); the node voltages agree.",
+ "note": "Flyback 12 V to about 5 V at 100 kHz (MOSFET, gapped saturating core, 1 uH leakage, Schottky, RCD clamp) against ngspice. ngspice stops at the suite reltol 1e-6 (Timestep too small), so both run at 1e-4. The node voltages and winding currents agree; the two source currents differ only in the height and place of their spikes at the 20 ns gate edges (D16, a proven known difference below).",
  "priority": "P0",
  "group": "xfmr_wdg",
  "analyses": [
@@ -12,5 +12,18 @@
    "maxStep": 2e-08
   }
  ],
- "bug": "D16"
+ "knownDifferences": [
+  {
+   "analysis": "tran",
+   "signal": "I(VIN)",
+   "bound": 2.0,
+   "why": "D16: at reltol 1e-4 and a 20 ns step the spikes at the gate edges (gate charge and the Miller current of the drain swing) sit on different time points in the two simulators. Per edge (from 0.1 us before to 1 us after each corner, at 80, 84.02, 90 and 94.02 us) the charges agree: gate -2.601 / 4.167 / -2.608 / 4.154 nC engine, -2.601 / 4.158 / -2.608 / 4.157 nC ngspice; supply -306.35 / -169.54 / -292.02 / -162.93 nC engine, -306.32 / -170.14 / -292.00 / -162.94 nC ngspice. The converged answer is the engine at reltol 1e-6 (the same at 20 ns and 1 ns: -2.591 / 4.171 nC gate, -169.97 nC supply, gate spike 1.16 A at the 84 us edge); ngspice at 1e-4 with a 1 ns step converges onto it (4.165 nC, -169.99 nC, spike 1.16 A), while at the 20 ns step its spike there is 1.23 A against the engine's 0.76 A. So the pointwise difference is time-point placement at the loose reltol ngspice needs, not the model."
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VG)",
+   "bound": 2.0,
+   "why": "D16: at reltol 1e-4 and a 20 ns step the spikes at the gate edges (gate charge and the Miller current of the drain swing) sit on different time points in the two simulators. Per edge (from 0.1 us before to 1 us after each corner, at 80, 84.02, 90 and 94.02 us) the charges agree: gate -2.601 / 4.167 / -2.608 / 4.154 nC engine, -2.601 / 4.158 / -2.608 / 4.157 nC ngspice; supply -306.35 / -169.54 / -292.02 / -162.93 nC engine, -306.32 / -170.14 / -292.00 / -162.94 nC ngspice. The converged answer is the engine at reltol 1e-6 (the same at 20 ns and 1 ns: -2.591 / 4.171 nC gate, -169.97 nC supply, gate spike 1.16 A at the 84 us edge); ngspice at 1e-4 with a 1 ns step converges onto it (4.165 nC, -169.99 nC, spike 1.16 A), while at the 20 ns step its spike there is 1.23 A against the engine's 0.76 A. So the pointwise difference is time-point placement at the loose reltol ngspice needs, not the model."
+  }
+ ]
 }

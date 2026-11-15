@@ -1,6 +1,11 @@
 {
  "note": "Flyback with an RCD clamp. ngspice cannot finish the transient at the suite reltol 1e-6 (Timestep too small after a gate edge, for every option tried), so it is run at the first looser reltol that completes (1e-4). The coupled-inductor secondary and its diode ring at a few MHz in both simulators, so the phase of that ringing does not reproduce; from 5 ms on the converter is compared by period, mean, rms and 2 % / 98 % levels over whole periods.",
  "periodicFrom": 0.005,
+ "knownDifferences": [
+  {"analysis": "tran", "signal": "V(N@6,6)", "bound": 0.6, "why": "D16: both simulators run at reltol 1e-4 here, the only one ngspice finishes (1e-5 stops at 0.16 ms, 'Timestep too small', v1#branch), and at 1e-4 neither result is converged. The engine at reltol 1e-6 gives a clamp mean over 9 to 10 ms of 64.2433 V at a 50 ns max step and 64.2429 V at 10 ns (converged); at 1e-4 it gives 65.42 V. ngspice at 1e-4 gives 65.38 V at 50 ns and 64.47 V at 10 ns, so its own result moves by 0.9 V with the step. The 0.53 V seen here is the error of the loose tolerance in both, not a model difference."},
+  {"analysis": "tran", "signal": "V(VOUT)", "bound": 0.03, "why": "D16: as for the clamp node. Output mean over 9 to 10 ms: engine at reltol 1e-6 11.2269 V at both 50 ns and 10 ns (converged); at 1e-4 11.3682 V. ngspice at 1e-4 11.3726 V at 50 ns and 11.3395 V at 10 ns (moves 33 mV with the step), and it cannot run at a tighter reltol. The 24 mV difference is below ngspice's own step sensitivity."},
+  {"analysis": "tran", "signal": "I(V1)", "bound": 8.0, "why": "D16: the supply current's spikes at the gate edges (gate charge and the drain capacitance through the transformer) at reltol 1e-4: their height is set by where each simulator puts its time points on the 20 ns edges and by the loose tolerance (the engine's own spike over 9 to 10 ms is 0.66 A at reltol 1e-4 and 0.37 A at 1e-6, ngspice 0.69 A at 50 ns and 0.70 A at 10 ns). The mean agrees: -0.2392 A engine, -0.2393 A ngspice at 1e-4, -0.2324 A engine converged."}
+ ],
  "analyses": [
   {"type": "op"},
   {"type": "tran", "stop": 0.01, "maxStep": 5e-08}
