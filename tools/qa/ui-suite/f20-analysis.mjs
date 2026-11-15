@@ -134,7 +134,13 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
     // no low limit: the run goes on. Its texts at about 25 % (and at 50 % with BS_F20_HALF=1, about 7 more minutes)
     await t.ev(() => document.querySelector('[data-testid="run-memory-keep-going"]')?.click());
     for (const [pct, name] of [[25, 'run-25'], ...(process.env.BS_F20_HALF === '1' ? [[50, 'run-50']] : [])]) {
-      const at = await t.waitFor(p => window.__bs.A.runStatus.value?.percent >= p, [pct], pct === 25 ? 300000 : 900000);
+      // polled from node every 2 s (a page-side wait of several minutes ended in puppeteer's "Waiting failed")
+      let at = false;
+      for (const end = Date.now() + (pct === 25 ? 300000 : 900000); Date.now() < end; await sleep(2000)) {
+        const s = await t.ev(() => ({ pct: window.__bs.A.runStatus.value?.percent ?? null, busy: window.__bs.A.analysisBusy.value }));
+        if (s.pct >= pct) { at = true; break; }
+        if (!s.busy) break;
+      }
       if (!at) { t.sub(`B3-20-mem/${name}-stage`, false, `the run did not reach ${pct} %`); break; }
       const x = await runTexts(t);
       await t.shot(`f20-${name}`);
