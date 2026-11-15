@@ -11,7 +11,8 @@
 import type { BscPart } from '../../types';
 import { Dev, Edge, nv, stG, stI, type Ctx, type ParamSpec } from '../devices';
 import { pnjlimL } from '../solver';
-import { detectLang, mcuSpecs } from '../../../editor/symbols/mcu-code';
+import { detectLang, mcuSpecs, boardAlias } from '../../../editor/symbols/mcu-code';
+import { EXT_PINS } from '../../../editor/symbols/ext-pins';
 import { compile, formatErr, fontBytes, utf8, LangErr, didYouMean, type Program, type Expr, type Item, type PinKind, type BusKind } from './mcu-lang';
 import { reached } from './fsm';
 import { stDrive, driveCurrents } from './ws2812';
@@ -154,6 +155,12 @@ class Base {
  *  6-pin default or numbers */
 function mcuNames(p: BscPart): string[] {
   const sp = p.p ?? {}, n = p.pins.length;
+  if (p.variant && p.variant !== 'generic') {
+    // a preset chip: its pin table (tables.rs, the same order as the symbol of ext-pins.ts), numbers past its end
+    const def = EXT_PINS.mcu as unknown as { spec?: (v?: string, q?: Record<string, any>) => { pins: { name: string }[] } };
+    const t = def.spec ? def.spec(p.variant, sp).pins.map(q => q.name) : [];
+    return Array.from({ length: n }, (_, k) => t[k] ?? String(k + 1));
+  }
   const code = typeof sp.code === 'string' ? sp.code : '';
   if (code.trim() && detectLang(code, sp.lang) === 'mcu') {
     const v = ['VDD', 'GND', ...mcuSpecs(code).map(s => s.name)];
@@ -259,7 +266,7 @@ class McuRun extends Dev {
     const variant = p.variant ?? '';
     this.pins = [];
     for (const d of prog.pins) {
-      const byName = (n: string) => { const k = names.indexOf(n); return k >= 0 ? k : null; };
+      const byName = (n: string) => { let k = names.indexOf(n); if (k < 0) { const a = boardAlias(variant, n); if (a !== undefined) k = names.indexOf(a); } return k >= 0 ? k : null; };
       let found: number | null;
       if (d.phys !== null) { found = byName(d.phys); if (found === null && (variant === '' || variant === 'generic')) found = byName(d.name); }
       else found = byName(d.name);

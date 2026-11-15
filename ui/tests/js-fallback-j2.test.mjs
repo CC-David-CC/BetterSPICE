@@ -217,6 +217,16 @@ test('mcu in the Arduino style (setup, every with dt, fn inlining, int, millis, 
   near(J.v.PA5, W.v.PA5, 1e-9, 'V(PA5)');
 });
 
+test('mcu preset chip (ATtiny85): its pin table, a board name (D1 = PB1) and a name of the code for a chip pin, as WASM', { skip: noWasm }, () => {
+  const code = 'pin LED = D1 out\npin S = PB3 analog\nloop\n  LED toggle\n  print "s" S.counts\n  wait 1ms\nend\n';
+  const doc = circuit('tiny', [supply, ['U1', 'mcu', ['N1', 'S', 'N3', '0', 'N5', 'LED', 'N7', 'VDD'], { code }, 'attiny85_dip8'], ['VS', 'vdc', ['S', '0'], { v: 1.1 }], ['R1', 'res', ['LED', '0'], { r: 1000 }]]);
+  const { W, J } = both(doc, 3.5e-3);
+  assert.equal(J.load.filter(d => d.severity === 'error').length, 0, JSON.stringify(J.load));
+  assert.ok(W.logs.length >= 3, W.logs.join('|'));
+  assert.deepEqual(J.logs, W.logs);
+  near(J.v.LED, W.v.LED, 1e-9, 'V(LED)');
+});
+
 test('mcu compile errors name the line and column as the Rust compiler (WASM refuses the same program)', { skip: noWasm }, () => {
   const bad = [
     'pin LED out\nloop\n  LED on\n  wait 10\nend\n',

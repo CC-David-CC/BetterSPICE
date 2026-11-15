@@ -181,9 +181,7 @@ test, `on(...)` becomes an interrupt handler with the debounce, `volts(P)` becom
 `%` on numbers becomes `fmodf`. The program is not compiled for you: pin numbers that the chip does not give, the
 PWM frequency and the ADC and timer set-up are marked TODO. A program in the line style is refused.
 
-The MCU language runs in the WASM engine only. When the WASM engine could not load and the JS live engine is used, an
-`mcu` part is left open and a warning says so (it is not ported: the interpreter, the timing and the pin model are
-Rust, and a second copy would drift from them).
+When the WASM engine could not load and the JS live engine is used, a program in the MCU language runs there too: the JS engine has its own copy of the compiler, the Arduino lowering and the interpreter (ui/src/engine/js/j2), with the same pins, timing, buses and messages, checked against the WASM engine by ui/tests/js-fallback-j2.test.mjs. Not in the JS engine: the program debugger (breakpoints, pause, step), an mcu without a program in the MCU language (the gpio modes, a Rhai program on a pinmap) and the display variants other than oled_i2c. Such a part is left open there and a warning says so.
 
 ## Parameters
 
