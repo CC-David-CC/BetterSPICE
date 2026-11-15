@@ -9,6 +9,8 @@ import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, guardOn, g
  *  limit, no breakpoint): the engine's loops of one kind visit only those parts, in the same order */
 const owns = (d: Dev, m: 'stampZ' | 'stampNL' | 'lte' | 'event' | 'maxStep' | 'nextBreakpoint') => d[m] !== Dev.prototype[m];
 import { Lu } from './solver';
+import { J2_DEVICES, J2_DISCRETE, j2DcGroups } from './j2';
+import { J1_DEVICES, J1_DISCRETE, j1DcGroups } from './j1';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
 // node of the domain
@@ -60,7 +62,7 @@ const OP_ITER = 150;
 const OP_HOLD = new Set<string>();
 /** Parts with a discrete state (Dev.event): it stays as it is while the operating point is solved, then every part takes
  *  the state that solution gives and the point is solved again while any changes (engine.rs op_from). */
-const DISCRETE = new Set(['ctrl', 'gate', 'comparator', 'timer555', 'pwmgen', 'fuse', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch']);
+const DISCRETE = new Set(['ctrl', 'gate', 'comparator', 'timer555', 'pwmgen', 'fuse', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch', ...J2_DISCRETE, ...J1_DISCRETE]);
 /** Edge-triggered logic: settles at the operating point without clock edges (logic.rs: no clock events at DC). */
 const OP_NO_EDGE = new Set(['dff', 'jkff', 'tff', 'counter4']);
 /** engine.rs EVENT_TOL: a step that sees a discrete state change is cut until it is at most this long, so the change
@@ -442,7 +444,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
-      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type];
+      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type];
       if (C === IsoGnd) p = { ...p, p: { ...p.p, r_iso: isoVal(dom, 'r_iso'), c_iso: isoVal(dom, 'c_iso') } };
       if (!C) {
         this.devOfPart.push(null);
@@ -486,6 +488,8 @@ export class JsEngine implements LiveEngine {
     this.hasNL = this.devs.some(d => d.nl);
     this.hasIter = this.devs.some(d => d.iter || d.nl);
     this.rustDevs = this.devs.filter(d => d.rust);
+    // the parts that raise warnings while they run (an MCU's W_MCU_BUS) or write Console lines (its print)
+    this.talkDevs = this.devs.filter(d => typeof (d as Talker).takeDiags === 'function');
     // the parts a frame asks for extras: an own extra(), or a junction temperature (heat())
     this.extraDevs = this.devs.filter(d => d.hasExtra || d.part.type === 'reg' || d.part.type === 'vref' || d.part.type === 'opamp');
     // engine.rs records every integration state at the last Newton load: every part but those with a discrete state (which
@@ -558,7 +562,7 @@ export class JsEngine implements LiveEngine {
     const pinCount = new Array(topo.nNets).fill(0);
     parts.forEach((p, i) => {
       topo.pinNets[i].forEach(n => { if (p.type !== 'gnd') pinCount[n]++; });
-      for (const g of dcGroups(p)) {
+      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? dcGroups(p)) {
         const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
         for (let k = 1; k < nets.length; k++) fu(nets[0], nets[k]);
       }
@@ -571,7 +575,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       const d = this.devOfPart[i];
       if (p.type !== 'gnd' && (!d || d.open)) return;
-      for (const g of dcGroups(p)) {
+      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? dcGroups(p)) {
         const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
         for (let k = 1; k < nets.length; k++) { const ra = wf(nets[0]), rb = wf(nets[k]); if (ra !== rb) wp.set(ra, rb); }
       }
@@ -931,6 +935,11 @@ export class JsEngine implements LiveEngine {
         for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
         d.events.length = 0;
       }
+      for (const d of this.talkDevs) for (const e of (d as Talker).takeDiags!()) {
+        rep.diags.push(diag(e.code, e.message, e.fix, [d.id], [], e.severity || 'warning', e.time ?? this.t));
+        if (e.halt) { this.ok = false; rep.halted = true; fatal = true; }
+      }
+      if (fatal) break;
       if ((++k & 15) === 15 && performance.now() - t0 > maxMs) break;
     }
     flushNotes();
@@ -1097,6 +1106,15 @@ export class JsEngine implements LiveEngine {
       d ? `Add series resistance to ${d.id}, check its parameters, or reduce the timestep.` : 'Reduce the timestep.', d ? [d.id] : [], d ? d.part.pins.slice() : [], 'error', tt);
   }
 
+  /** the parts whose takeDiags / takeLog the engine drains (j2/mcu.ts) */
+  private talkDevs: Dev[] = [];
+  /** Console lines the parts wrote since the last call (an MCU's print), as the WASM engine's takeLogs. */
+  takeLogs(): { t: number; part: string; text: string }[] {
+    const out: { t: number; part: string; text: string }[] = [];
+    for (const d of this.talkDevs) { const f = (d as Talker).takeLog; if (f) for (const l of f.call(d)) out.push({ t: l.t, part: d.id, text: l.text }); }
+    return out;
+  }
+
   frame(): Frame {
     const pinI = this.devOfPart.map((d, i) => (d ? d.pinI : this.pinZero[i]));
     const extra: Record<string, Record<string, number>> = {};
@@ -1106,3 +1124,5 @@ export class JsEngine implements LiveEngine {
 }
 
 export { pkey };
+/** a part that raises diagnostics while it runs and writes Console lines (j2/mcu.ts McuRun) */
+interface Talker { takeDiags?(): { code: string; message: string; fix: string; severity?: 'error' | 'warning'; time?: number; halt?: boolean }[]; takeLog?(): { t: number; text: string }[] }
