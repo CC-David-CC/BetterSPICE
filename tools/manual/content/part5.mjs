@@ -24,6 +24,7 @@ ${steps([
   'Adds a DC source for each supply rail named like a voltage (for example <code>+3V3</code>) that nothing drives, so the board can run.',
   'Where a part names a vendor model in the project, keeps it for Simulate and fits the live model from the catalogue model of the same name.',
 ])}
+<p>A bare resistor value from KiCad or EasyEDA, such as <code>500</code>, is 500 Ω. The three-digit marking code (<code>104</code> = 100 nF) is read on capacitors only. An <code>.epro</code> that holds an entry over 256 MB is refused at once with a short message, before anything is unpacked.</p>
 <h3>The Import report</h3>
 ${fig('import-report', 'The Import report after a KiCad import.')}
 <p>While the importer runs, a message says <i>"Importing &lt;file&gt;…"</i>, and a second import waits for it. The report opens after the import. It has a summary sentence, number tiles and sections. Rows that name a part are links: a click selects the part, zooms to it (no further than a fit, 1.3×) and closes the report. Parts that were not recognised have an <b>Assign model…</b> button. ${m('File', 'Import report…')} reopens the report of an imported tab.</p>
@@ -60,7 +61,7 @@ ${fields([
 <p>The file is named after the circuit, for example <code>rc-filter.svg</code> or <code>rc-filter@2x.png</code>. A PNG is at most 16 384 px on a side, and a sheet too large for 4x is exported at the largest scale that fits, with a message. An empty sheet gives <i>"Nothing to export: the sheet is empty."</i></p>
 <h3>Export SPICE netlist</h3>
 ${fig('export-netlist', 'Export SPICE netlist confirms where the file went.')}
-<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. It also names sheets left out because their contents aren't loaded. From 0.7.0 it also writes comparators, the 555 and 556 timers, regulators of every kind, LDOs, supercapacitors, three-terminal capacitors, ferrite beads, crystals, resonators and varistors with the datasheet fields they carry, each checked against ngspice. Relays, switches, motors, self-heating thermal parts, memories and microcontrollers have no netlist equivalent. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
+<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. It also names sheets left out because their contents aren't loaded. From 0.7.0 it also writes comparators, the 555 and 556 timers, regulators of every kind, LDOs, supercapacitors, three-terminal capacitors, ferrite beads, crystals, resonators and varistors with the datasheet fields they carry, each checked against ngspice. From 0.8.0 the voltage-controlled switch exports with the engine's own smooth law and is compared point by point. Relays, manual switches, motors, self-heating thermal parts, memories and microcontrollers have no netlist equivalent. For a circuit with a vendor model, <code>bspice export-spice</code> writes the netlist Simulate runs, with the vendor libraries in their namespaces. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
 <p>The example <code>basics/rc-charge.bsc</code> exports as:</p>
 ${code(`* RC charge and discharge
 * exported by bs-engine for ngspice
@@ -218,6 +219,14 @@ export const verify = () => `
 <p>${N.verify} circuits in <code>verification/circuits</code> each come with an expected result. Run the check yourself:</p>
 ${code('bspice verify verification/circuits --html verification/report.html')}
 <p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. The logic parts are part of those ngspice runs, and an inductor's current is compared with its parallel Rp and Cp included. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
+${tbl(['Set (0.8.0)', 'Circuits', 'Analyses', 'Signals', 'Result'], [
+  ['<code>verification/circuits</code>', '438', '791', '4,892', 'all pass'],
+  ['<code>verification/params</code> (datasheet parameters)', '74', '117', '417', 'all pass'],
+  ['<code>bspice verify examples --all</code>', '193 of the 715 examples compared point by point', '', '3,415', 'all pass. The rest hold approximate-class parts or vendor models and are skipped or measured as approximate, with the parts named.'],
+])}
+<p><b>Not comparable is not a failure.</b> A comparison with ngspice fails only when ngspice has the function, a model or element for the part, and the results disagree. Parts ngspice cannot simulate, such as the microcontroller, ctrl scripts and behavioural blocks with no ngspice element, are checked on BetterSPICE's own result against a closed form or a datasheet window instead. 162 of the 438 circuits are checked that way, and the run notes <i>closed-form checks on bs-engine's result (no ngspice reference for these parts)</i>. A run that compares nothing says SKIP with the reason and exits with 1, never <i>0 / 0 pass</i>. A circuit with vendor models is compared with the deck Simulate runs, and a switching one is measured by its steady state (the means of the last quarter, the switching frequency and the duty).</p>
+<h3>The beta test suite</h3>
+<p>One runner checks a build before a release: <code>python tools/test/run_tier.py quick</code>, <code>prerelease</code> or <code>weekly</code>. Its entries cover verify and the parameter circuits, the live view against Simulate (about 6,300 checks) and the native engine against WebAssembly bit for bit, about 1,100 checks in the real app with 84 screenshot baselines and 25 import fixtures, edge cases and fuzzers for the command line, MCP and the file readers, the update path on a mock server, Linux in WSL, and the Rust and UI test suites. A skip is never counted as a pass, and a failing check of a known bug names the bug. <code>tools/test/README.md</code> describes the tiers and how to run one entry.</p>
 <h3>The model catalogue</h3>
 <p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that can't run in any engine aren't in the app.</p>
 <h3>Robustness against ngspice and LTspice</h3>
@@ -228,7 +237,7 @@ ${tbl(['', 'BetterSPICE (rescue off)', 'BetterSPICE (default)', 'ngspice', 'LTsp
   ['Within the strict verify tolerances of ngspice', '638 of 717', '638 of 717', 'reference', '450 of 714'],
   ['Median time per run', '0.04 s', '0.04 s', '0.05 s', '0.53 s'],
 ])}
-<p>The agreement row uses a strict point-by-point rule, stricter than <code>bspice verify</code>, which passes 2458 of 2458 signals, so 638 of 717 is not a contradiction. LTspice differs more because its device models differ from ngspice\'s. Method, failure messages and limits are in the page.</p>
+<p>The agreement row uses a strict point-by-point rule, stricter than <code>bspice verify</code>, which passes every one of its signals, so 638 of 717 is not a contradiction. LTspice differs more because its device models differ from ngspice\'s. Method, failure messages and limits are in the page.</p>
 <h3>The numbers</h3>
 ${tbl(['What', 'Number'], [
   ['Models in the library search', `<span class="n">${Number(N.catalog).toLocaleString('en-US').replace(/,/g, ' ')}</span>`],

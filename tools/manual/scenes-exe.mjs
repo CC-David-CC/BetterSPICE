@@ -193,3 +193,37 @@ export function NEW070(h) {
     { name: 'keys-edit', steps: [pause, key('?'), wait(700), e(() => { const b = [...document.querySelectorAll('.dlg button')].find(x => /^Edit$/.test(x.textContent.trim())); b?.click(); }), wait(600)] },
   ];
 }
+
+// 0.8.0: the Digits control and offset axis labels, the scope header's Digits, the divider's Solve mode, an Inspector slider
+// range, the vendor-run memory warning (needs BSPICE_MODELS; BSPICE_MAX_MEMORY=3G makes the warning come early).
+export function NEW080(h) {
+  const { ev: e, wait, sleep, run, select, clickText, clipSel, pause } = h;
+  const { idle, dsDockClip } = helpers(h);
+  const UV = { bsc: 1, name: 'uV on 15 V', sim: { dt: 1e-6, speed: 1e-3, vRange: 20, simulate: { stop: 2e-4, maxStep: 2e-7 } },
+    parts: [{ id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { offset: 15.0579922634, amp: 5e-6, freq: 1e4 } },
+      { id: 'R1', type: 'res', pins: [[0, 0], [6, 0]], p: { r: 1000 } }, { id: 'G1', type: 'gnd', pins: [[0, 4]] }],
+    wires: [], labels: [{ name: 'OUT', at: [6, 0] }], probes: [{ label: 'V OUT', kind: 'v', at: [6, 0] }] };
+  const openUV = [e(async d => { await window.__bs.openDocJson(d, 'uv-on-15v.bsc'); window.__bs.run('view.schematic'); }, UV), wait(1200)];
+  const more = sel => async p => { for (let i = 0; i < 2; i++) { await p.click(sel + ' .dig-ctl button[aria-label="More digits"]'); await sleep(350); } };
+  const SL = { bsc: 1, name: 'slider-range', sim: { dt: 1e-5, speed: 0.01, vRange: 30 }, parts: [
+    { id: 'V1', type: 'vdc', pins: [[6, 4], [6, 10]], p: { v: 20.6 }, sliders: { v: { min: -10, max: 30, log: false } } },
+    { id: 'R1', type: 'res', pins: [[12, 4], [12, 10]], p: { r: 1000 } }, { id: 'G1', type: 'gnd', pins: [[6, 10]] }],
+    wires: [[6, 4, 12, 4], [6, 10, 12, 10]], labels: [], probes: [] };
+  const dv = async (p, key, text) => { await p.click(`#calc-f-divider-${key}`, { clickCount: 3 }); await p.keyboard.type(text); await p.keyboard.press('Enter'); await sleep(300); };
+  const FLY = 'vendor-chip-regulators/offline-flyback-uc3843-230vac-12v.bsc';
+  return [
+    { name: 'analysis-digits', steps: [...openUV, e(() => window.__bs.run('sim.simulate')), wait(800), idle, e(() => window.__bs.run('view.analysis')), wait(1200),
+      async p => { await p.click('#ws-time', { clickCount: 3 }); await p.keyboard.type('100u'); await p.keyboard.press('Enter'); await sleep(700); },
+      more('.wave-legend'), wait(600)] },
+    { name: 'scope-digits', steps: [...openUV, e(() => { window.__bs.run('view.scope'); window.__bsState.S.play(); }), wait(3000), pause, wait(600),
+      more('.sp-head'), wait(600)], clip: dsDockClip },
+    { name: 'insp-slider-range', steps: [e(d => window.__bs.openDocJson(d, 'slider-range.bsc'), SL), wait(1000), pause, select(['V1']), wait(1200)], clip: clipSel('aside.side', 0, 520) },
+    { name: 'calc-divider', steps: [pause, e(() => { try { sessionStorage.removeItem('bs.calc.session'); } catch { /* none */ } }), e(() => window.__bs.run('calc.divider')), wait(1200),
+      clickText('^Reset to the defaults$', '.calc-view button'), wait(400),
+      e(() => { const f = document.querySelector('#calc-f-divider-r1')?.closest('.calc-field'); f?.querySelector('.calc-solve')?.click(); }), wait(400),
+      async p => { await dv(p, 'vs', '5'); await dv(p, 'r2', '10k'); await dv(p, 'vo', '3V3'); }, wait(900)] },
+    { name: 'run-memory', steps: [e(f => window.__bs.openExamplePath(f), FLY), wait(4000), e(() => window.__bs.run('view.analysis')), wait(800),
+      e(() => { window.__runP = window.__bs.runAnalysis('tran').catch(() => {}); }),
+      async p => { for (let i = 0; i < 900; i++) { if (await p.evaluate(() => !!document.querySelector('[data-testid="run-memory"]')?.innerText)) break; await sleep(250); } await sleep(6000); }] },
+  ];
+}

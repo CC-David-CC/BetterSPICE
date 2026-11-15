@@ -985,6 +985,31 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "analysis-digits": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "scope-digits": {
+   "w": 1000,
+   "h": 354,
+   "errors": []
+  },
+  "insp-slider-range": {
+   "w": 320,
+   "h": 520,
+   "errors": []
+  },
+  "calc-divider": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "run-memory": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {

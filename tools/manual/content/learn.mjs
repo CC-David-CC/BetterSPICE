@@ -319,7 +319,7 @@ ${tbl(['You see', 'It means'], [
   ['<b>running</b> or <b>paused</b> after the engine name in the status bar', 'The live simulation is on, or paused (' + k('Ctrl+R') + '). Nothing is drawn on the canvas for these two states.'],
   ['A red <b>Halted · <i>code</i></b> pill on the canvas and a red <b>Halted</b> button in the toolbar', 'The live simulation stopped on an error. Click either to open Diagnostics. This is the only state that\'s also shown on the canvas.'],
   ['A number on the status bar\'s Diagnostics badge', 'Red when there\'s an error, amber when there are only warnings. Click it, or press ' + k('Alt+6') + '.'],
-  ['<b>Live MNA · WASM · running</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need. <b>idle</b> instead of running: the sheet is empty.'],
+  ['<b>Live MNA · WASM · running</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback for when the fast engine cannot load. <b>idle</b> instead of running: the sheet is empty.'],
   ['<b>ngspice 47 ready</b>', 'Simulate can run vendor models (desktop).'],
   ['A dot on a tab', 'Unsaved changes. BetterSPICE autosaves them for recovery anyway.'],
   ['<b>example</b> after a tab name', 'An example you opened. It\'s not your file: Save as keeps a copy.'],

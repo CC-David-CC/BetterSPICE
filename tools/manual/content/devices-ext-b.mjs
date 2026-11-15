@@ -15,7 +15,7 @@ ${params([['Sensitivity', 's_lux', 'A/lx', '50 nA/lx', '> 0', D, 'Photocurrent =
 ${facts('phototr', 'Q', '2pin: collector, emitter. 3pin: plus base.', '2pin, 3pin', 'approximate')}
 ${params([['Sensitivity', 's_lux', 'A/lx', '1 µA/lx', '> 0', D, 'Collector light current per lux.'], ['Illuminance', 'lux', 'lx', '100', '≥ 0', L, 'Followed with the rise time.'], ['Current gain', 'bf', '', '500', '> 0', D, ''], ['Dark current', 'i_dark', 'A', '100 nA', '> 0', D, ''], ['Rise / fall time', 'tr', 's', '15 µs', '> 0', D, ''], ['Linked emitter, gain', 'link, link_gain', '', 'none, 10<sup>5</sup>', '', F, '']])}
 ${facts('ldr', 'R', 'a, b', 'none', 'approximate')}
-<p>R = r10 · (lux / 10)<sup>-gamma</sup>, in parallel with the dark resistance, following light changes with t_rise (brighter) or t_fall (darker).</p>
+<p>R = min(r_dark, r10 · (lux / 10)<sup>-gamma</sup>): the dark resistance is the ceiling, following light changes with t_rise (brighter) or t_fall (darker).</p>
 ${params([['Resistance at 10 lx', 'r10', 'Ω', '15 kΩ', '> 0', D, ''], ['Gamma', 'gamma', '', '0.7', '> 0', D, 'Log-log slope.'], ['Dark resistance', 'r_dark', 'Ω', '1 MΩ', '> 0', D, ''], ['Illuminance', 'lux', 'lx', '100', '≥ 0', L, ''], ['Response time', 't_rise, t_fall', 's', '20 ms, 30 ms', '> 0', D, '']])}
 ${facts('solar', 'SC', '+, -', 'none', 'approximate, verified ±0.03 %')}
 <p>The single-diode model: a photocurrent isc · g / 1000, a diode set by voc and the number of cells, series and shunt resistance. The open-circuit voltage scales with cells, isc is the whole module's current.</p>

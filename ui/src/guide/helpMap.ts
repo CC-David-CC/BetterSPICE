@@ -160,6 +160,9 @@ export const RULES: Rule[] = [
   { sel: '.dlg.rep, .dlg.report', to: 'export#Generate report', what: 'Report' },
   { sel: '.dlg.upd', to: 'install#Install the desktop app', what: 'Update' },
   { sel: '.calc-pal, .calc-pbox, .calc-view, .calc-bar, .calc-body, .calc-side, .calc-main, .calc-rail', to: 'calculators', what: 'Calculators' },
+  { sel: '#calc-f-divider-vs, #calc-f-divider-r1, #calc-f-divider-r2, #calc-f-divider-vo', to: 'calculators#The voltage divider', what: 'Voltage divider calculator' },
+  { sel: '.dig-ctl', to: 'analysis-view#Axis labels and readout digits', what: 'Readout digits (Digits control)' },
+  { sel: '[data-testid="run-memory"], [data-testid="run-memory-stop"]', to: 'accurate#Integration method and long runs', what: 'memory warning of a vendor-model run' },
   { sel: '.dlg', to: 'tour', what: 'a dialog' },
 
   // ---------------------------------------------------------------- symbol editor (Tools > Symbol editor; it keeps every other key)

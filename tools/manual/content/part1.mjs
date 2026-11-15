@@ -6,7 +6,7 @@ import { root, meta, fig, pair, tbl, k, act, note, caution, steps, bullets, exam
 const CATALOG = JSON.parse(readFileSync(path.join(root, 'ui', 'public', 'catalog', 'categories.json'), 'utf8'));
 export const EXAMPLES = JSON.parse(readFileSync(path.join(root, 'examples', 'index.json'), 'utf8'));
 const exCats = [...new Set(EXAMPLES.map(e => e.category))];
-const VERIFY_N = existsSync(path.join(root, 'verification', 'circuits')) ? readdirSync(path.join(root, 'verification', 'circuits')).filter(f => f.endsWith('.verify.json')).length : 0;
+const VERIFY_N = existsSync(path.join(root, 'verification', 'circuits')) ? readdirSync(path.join(root, 'verification', 'circuits'), { recursive: true }).filter(f => String(f).endsWith('.verify.json')).length : 0;
 const TEMPLATES = readdirSync(path.join(root, 'parts', 'templates')).filter(f => f.endsWith('.json') && f !== 'index.json').length
   + readdirSync(path.join(root, 'parts', 'templates', 'ext')).filter(f => f.endsWith('.json')).length;
 export const N = { catalog: CATALOG.total, examples: EXAMPLES.length, exCats: exCats.length, verify: VERIFY_N, templates: TEMPLATES };
@@ -89,7 +89,7 @@ ${tbl(['Group', 'Controls'], [
 <h3>The status bar in detail</h3>
 ${fig('statusbar', 'The status bar.')}
 ${tbl(['Item', 'Shows'], [
-  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · native</b> in the desktop app for a circuit of 100 parts or more (the same frames, about 1.4x as fast on a 578-part board), <b>Live MNA · JS</b> when a part forces the slower fallback, then <b>· running</b>, <b>· paused</b> or <b>· halted</b> (after an error). <b>Live MNA · idle</b> on an empty sheet. Hold the pointer over it for what the engine does. This is where the run state is shown: the canvas no longer has Running and Paused pills.'],
+  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · native</b> in the desktop app for a circuit of 100 parts or more (the same frames, about 1.4x as fast on a 578-part board), <b>Live MNA · JS</b> when the WebAssembly engine could not load and the slower JavaScript fallback runs, then <b>· running</b>, <b>· paused</b> or <b>· halted</b> (after an error). <b>Live MNA · idle</b> on an empty sheet. Hold the pointer over it for what the engine does. This is where the run state is shown: the canvas no longer has Running and Paused pills.'],
   ['Accurate', 'Desktop: <b>checking…</b>, then <b>ngspice 47 ready</b> or <b>ngspice not found</b>. Browser: <b>built-in engine</b>.'],
   ['Step', 'The live engine\'s timestep.'],
   ['Cost', 'Microseconds of computer time per simulated step.'],

@@ -55,6 +55,8 @@ ${dev({ name: 'Capacitor', type: 'cap', key: 'C', pins: '1, 2', prefix: 'C', var
    ['Series inductance', 'esl', 'H', '0', '≥ 0', SRC.insp, 'Equivalent series inductance. It makes the capacitor self-resonate.'],
    ['Leakage resistance', 'rleak', 'Ω', 'none', '> 0', SRC.insp, 'Insulation resistance across the capacitor itself, after the ESR.'],
    ['Capacitance against DC bias', 'cbias', 'curve', 'none', 'points', SRC.insp, 'Curve editor. Small-signal capacitance = c × ratio at the bias. The charge follows the curve, so a large signal sees the same capacitance. Flat beyond the ends.'],
+   ['DC-bias loss, rated voltage', 'dc_bias, vrated', '-, V', '0, 50', 'dc_bias 0 to 0.95', SRC.insp, 'A ceramic capacitor without a curve: C(V) = c (1 - dc_bias (V / vrated)²) up to vrated, held at c (1 - dc_bias) beyond it. A <b>cbias</b> curve wins.'],
+   ['Trimmer range and position', 'cmin, cmax, pos', 'F, F, -', '0, none, 0.5', 'pos 0 to 1', SRC.insp, 'Trimmer: C = cmin + pos (cmax - cmin) when cmax is set, else c.'],
    ['Temperature coefficients', 'tc1, tc2', '1/°C, 1/°C²', '0', 'any', SRC.insp, 'The value is multiplied by 1 + tc1·ΔT + tc2·ΔT², ΔT = temp - tnom. Used by the operating point, every analysis and the ngspice export.'],
    ['Temperature, reference', 'temp, tnom', '°C', '27, 27', 'any', SRC.insp, ''],
    ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>. The live simulation does the same. Shown as Initial voltage under All N parameters. It reads 0 while unset.']],
@@ -66,10 +68,11 @@ ${dev({ name: 'Inductor', type: 'ind', key: 'L', pins: '1, 2', prefix: 'L', vari
    ['Winding capacitance, parallel resistance', 'cp, rp', 'F, Ω', '0, none', '≥ 0', SRC.insp, ''],
    ['Self-resonant frequency', 'srf', 'Hz', 'none', '> 0', SRC.insp, 'Sets cp = 1 / (L (2π·srf)²) when cp is not given.'],
    ['Inductance against current', 'lisat', 'curve', 'none', 'points', SRC.insp, 'Curve editor. Small-signal inductance = l × ratio at the current. The flux follows the curve.'],
+   ['Saturation current', 'isat', 'A', 'none', '> 0', SRC.insp, 'L(i) = l / (1 + (i / isat)²), the flux its integral. A <b>lisat</b> curve wins.'],
    ['Temperature coefficients', 'tc1, tc2', '1/°C, 1/°C²', '0', 'any', SRC.insp, 'The value is multiplied by 1 + tc1·ΔT + tc2·ΔT², ΔT = temp - tnom. Used by the operating point, every analysis and the ngspice export.'],
    ['Temperature, reference', 'temp, tnom', '°C', '27, 27', 'any', SRC.insp, ''],
    ['Initial current', 'ic', 'A', 'none', 'any', SRC.file, 'Current at t = 0, used as for the capacitor.']],
-  '<p>The saturation current from Quick model is stored with the part, and the inductor stays linear until you enter a saturation curve (<b>lisat</b>). An inductor with dcr = 0 in parallel with a voltage source is a loop (<code>E_VSRC_LOOP</code>): give it a small dcr.</p>')}
+  '<p>The saturation current <b>isat</b> (from Quick model or typed) makes the inductance fall as L / (1 + (i / isat)²), and a saturation curve (<b>lisat</b>) wins over it. Without either the inductor stays linear. An inductor with dcr = 0 in parallel with a voltage source is a loop (<code>E_VSRC_LOOP</code>): give it a small dcr.</p>')}
 ${dev({ name: 'Potentiometer', type: 'pot', pins: '1 (A), 2 (B), wiper', prefix: 'RV', variants: 'lin, log (audio A), rlog (reverse log C), trimmer, slide, rheostat' },
   '<p>Two resistors, A to wiper and wiper to B, set by the wiper position. The <b>log</b> and <b>rlog</b> variants change the taper: log gives f = (10<sup>2·pos</sup> - 1) / 99. The other variants are linear. The inspector shows <b>A → wiper</b> and <b>Wiper → B</b> live.</p>',
   [['Total resistance', 'r', 'Ω', '10 kΩ', '> 0. Slider 10 Ω to 10 MΩ.', SRC.insp, 'Track resistance.'],

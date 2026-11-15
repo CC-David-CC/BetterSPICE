@@ -49,7 +49,8 @@ ${fig('live-quality', 'A buck converter at a timebase of 1 s/s in Exact: the too
 <h3>Changing the circuit while it runs</h3>
 ${bullets([
   'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level. Change a capacitor\'s value and it keeps its voltage, change an inductor\'s value and it keeps its current, and a diode\'s capacitance changes the same way. Before 0.7.0 the node voltage jumped to a different value at the edit. Simulate always starts from the beginning of the run.',
-  'Adding, deleting or rewiring parts also keeps the state of the parts that stay.',
+  'Adding, deleting or rewiring parts also keeps the state of the parts that stay. A relay keeps its contacts as they were.',
+  'A value you set while it runs (typed or picked, not dragged) starts the live step again from first order, as a fresh run would, so the next steps are as accurate as Simulate\'s. A frequency or period you change becomes that source\'s step limit at once, and a value that rebuilds the part, such as a capacitor\'s ESR, keeps the step the timebase and Live quality set. A dragged slider keeps its step.',
   'Clicking a switch toggles it. Push buttons stay pressed while the mouse button is down.',
   'An LED glows in proportion to its current: visible from 0.5 mA, with a solid lit body, a pale core and a wide soft halo that is full size at its rated current. Relays, switches and potentiometers draw their state.',
   'Readings are cleaned of numerical noise. A voltage, current or power below a billionth of the circuit\'s own scale reads 0 in the inspector, Measurements, the scope legend and the hover card. The exact value is in the tooltip, and exported CSV and copied data keep the raw numbers.',
@@ -122,9 +123,11 @@ ${fig('voltage-colours', 'Orange and blue voltage colours of the Classic look: o
 <h3>Halted</h3>
 <p>When the engine can't continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
 <h3>Live MNA · JS</h3>
-<p><b>What you see:</b> the status bar says <b>Live MNA · JS</b> and the live simulation runs slower than usual. <b>Cause:</b> a few part types aren't in the fast WebAssembly engine, and one of them is in your circuit, so BetterSPICE runs the whole circuit on the slower JavaScript engine. <b>Fix:</b> none is needed. The results are the same. A diagnostic names the part.</p>
+<p><b>What you see:</b> the status bar says <b>Live MNA · JS</b> and the live simulation runs slower than usual. <b>Cause:</b> the WebAssembly engine could not load (an <code>E_ENGINE</code> warning says why), so the live view runs on the JavaScript engine. <b>Fix:</b> none is needed, and a restart usually brings the WebAssembly engine back. From 0.8.0 the JavaScript engine runs every part type the main engine has, microcontrollers and their programs, ctrl scripts, logic packages, motors and converters included, on the same device equations. It solves the operating point when the circuit loads, finds switching edges and breakpoints, and sizes its steps by the truncation error, as the main engine does. A part that no engine can simulate is left out of the run with a <code>W_SYMBOL_ONLY</code> warning, and the rest of the circuit keeps running.</p>
 <h3>How the live engine works</h3>
 <p>The live engine is a circuit solver, not an animation. It writes the circuit as equations by modified nodal analysis (MNA), turns capacitors and inductors into companion models for each timestep, and solves the nonlinear parts by Newton iteration. It's compiled to WebAssembly so it keeps up with your edits.</p>
+<p>It is the engine Simulate uses, and the two agree: the first live step is exactly the first step of Simulate, and at the same step the live view reproduces Simulate bit for bit. The live view always steps with the trapezoidal rule and gmin 1 pS. When the Simulation setup asks for Gear or another gmin, a <code>W_LIVE_SETUP</code> note says so, and Simulate uses the setup.</p>
+<p>A vendor subcircuit runs in Simulate. In the live view it runs on its fitted stand-in where it has one: the four UC3843 examples run live on the <code>uc384x</code> controller with a TL431 and an opto fitted to the vendor models, and are checked against the vendor models in Simulate. A vendor part with no stand-in, such as TI's averaged PWM models, has its pins open in the live view, and its message says it is accurate-only.</p>
 `;
 
 // ------------------------------------------------------------------ probes and scopes
@@ -184,11 +187,13 @@ ${bullets([
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for adding traces (<b>+</b>), the probe tool, pop out and remove.',
   'The <b>+</b> button lists every net of the circuit (its voltage) and every two-pin part (its current), with a search box. Click an entry to add it to that scope. An entry with a ✓ is already shown, and a click removes it. Enter picks the first match.',
   'Click a trace chip to hide or show it. Right-click it for its own menu: <b>Remove from scope</b>, <b>Hide (keep recording)</b>, <b>Show value on the schematic</b>, <b>Rename…</b>, its colour, <b>Currents on the voltage chart (right axis)</b> when the scope has both, <b>Move to scope 2</b> or <b>Move to a new scope</b>, and <b>Spectrum (FFT)</b>. Drag a chip onto another scope to move the trace there.',
-  'Hold the pointer over the plot to read every trace at that instant. The readout has one digit more than the axis ticks (2.92 ms against 1 ms ticks). Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
+  'Hold the pointer over the plot to read every trace at that instant. The readout has one digit more than the axis ticks (2.92 ms against 1 ms ticks). Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. Neighbouring ticks never read the same: an ordinary axis gains digits as you zoom in (65.501 ms, 65.502 ms), and when a label would need more than 6 significant digits or would not fit, the base is written once in the corner and the ticks show the offset from it.',
+  'The header has the <b>− Digits Auto +</b> control beside the trace values. It sets how many significant digits the readouts show, from 3 to 9, and is shared with the Analysis view (' + ref('analysis-view#Axis labels and readout digits') + '). A narrow dock drops the word Digits, and a very narrow one leaves the setting to <b>Readout digits</b> in the scope menu.',
   'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear history</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>. Zoom, cursors and fit are greyed on a tab with no data yet. When the window is narrow, the dock tabs scroll, with ‹ and › arrows on the side that has more tabs. Each tab\'s tooltip shows its key.',
   'With the run paused and the time axis zoomed in, the vertical axis <b>fits the voltages and currents in view</b>, as the Analysis plot does. The <b>Fit Y</b> button in the dock header and <b>Scale, Fit Y to the zoomed view when paused</b> in the scope menu turn this off, which keeps the axis of the whole record. The choice is remembered. While the run is going the scale works as before.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
+${fig('scope-digits', 'A paused scope at Digits 6: the control in the scope header, the trace chip and the hover readout with six digits.')}
 ${fig('scope-empty', 'A new circuit’s scope before any probe: one line and a Probe tool button, no axes.', '', { crop: false, width: 150 })}
 <h3>Probe suggestions</h3>
 <p>The empty scope of a circuit that has no probes offers up to four key nets to probe. They are chips with a live value each: an output or a labelled net, the switching node, an inductor current and the input rail. The offer sits inside the scope's empty space and is never a pop-up.</p>
@@ -231,6 +236,7 @@ ${tbl(['Group', 'Entry', 'What it does'], [
   ['', 'Max hold (grow only)', 'The range only grows.'],
   ['', 'Fix current scale', 'Freezes the range as it\'s now.'],
   ['', 'Manual min and max', 'Type a Min and a Max for each unit shown (volts, amps), for example <code>-5</code> and <code>500m</code>. A field left empty follows the auto scale on that side. Min has to be below Max, and nothing changes until it is. The same entry is in the Analysis view\'s Scale menu.'],
+  ['', 'Readout digits', 'The <b>− Digits Auto +</b> control: how many significant digits the readouts of every scope and the Analysis view show, 3 to 9 or Auto (' + ref('analysis-view#Axis labels and readout digits') + ').'],
   ['Time (all scopes)', 'Faster (window ÷ 2) / Slower (window × 2)', 'Halves or doubles the time window.'],
   ['', 'Reset zoom, Clear scope history', ''],
   ['Trigger', 'Off (free running)', 'The trace scrolls.'],
@@ -357,6 +363,8 @@ ${bullets([
   'A run in the browser\'s built-in engine can\'t be cancelled halfway. It says so and stops by itself at the stop time.',
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
   'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run doesn\'t fail.',
+  'When ngspice finds the DC point only through its transient fallback, Simulate runs Newton iteration again from that state with every node set, so a TI macromodel such as the OPA2990 lands on the point PSpice gives. Transients, DC sweeps and AC analyses start from that point.',
+  'The bar names the step: <i>Step 5 of 6: Simulating in ngspice</i> until the engine is done, then <i>Wrapping up</i>.',
 ])}
 <h3>Threads</h3>
 <p>${m('Simulate', 'Threads')} sets how many processor cores simulations may use: <b>Auto</b> (the default) or a fixed number. Auto uses every core but one, so the window stays responsive while a run goes on. The choice is remembered on this computer. The status bar always shows what may run side by side, for example <b>Steps and tolerance 16 threads</b>, and after a run it says what that run used: <b>Last run 1 thread (a transient goes step by step)</b>, or <b>Last run 5 threads</b> after a parameter step. Hold the pointer over it for the setting and the reason.</p>
@@ -401,14 +409,16 @@ ${bullets([
 <h3>Integration method and long runs</h3>
 <p>The Transient tab has an <b>Integration method</b>. <b>Trapezoidal</b> is the default and keeps the most detail. <b>Gear-2</b> is a variable-step second order method that damps ringing in stiff circuits. <b>Backward Euler</b> is first order and the most robust, and it damps real ringing too. The choice is saved in the circuit as <code>method</code>.</p>
 <p><b>Trapezoidal ringing guard.</b> The trapezoidal rule does not damp a very fast mode, such as a junction capacitance across a conducting junction or a switch node that drives an inductor: the value reverses direction at every step and only the step size hides it. The engine watches every charge and flux. When one reverses three steps in a row, the next four steps use Gear-2 and the trapezoidal rule resumes, with no restart. A signal that the steps resolve never does this, and a growing oscillation, such as an oscillator starting up, is left alone. There is nothing to set. A run set to Gear or backward Euler is not watched. When the guard acted, the run carries a note, <code>W_TRAP_GEAR</code>, tagged <i>Gear where it rang</i>, that says when it first happened, how many times and what share of the steps it took. It is a note and not a fault, and it needs nothing from you. To run Gear throughout, set the method to Gear in the setup. In the live view the note goes out once, at the first window. On an interleaved buck at a 20 ns step the guard removes a 26 mV limit cycle that the plain rule had, and the cost is a few percent more steps.</p>
-<p>Before a long or data-heavy transient starts, the Analysis view says how long it will take and how much data it holds, with <b>Run</b>, <b>Keep less</b> when it holds more than 240 MB, a faster <b>Gear</b> setting that names its step, or <b>Cancel</b>. The estimate comes from the stop time, the maximum step and the measured cost of a step: the speed of this circuit's last Simulate run, else a guess from the live view, which then reads <i>Up to about</i>. <b>Run</b> keeps every signal at every step, gigabytes too, and the notice says when that needs more memory than is free now. <b>Keep less</b> keeps the probes at every step and every other signal as the lowest and highest value of short time slices. While a run goes, the bar shows the percentage and the time left. If a run turns out slower than the estimate, a notice appears during it, with the two buttons below.</p>
+<p>Before a long or data-heavy transient starts, the Analysis view says how long it will take and how much data it holds, with <b>Run</b>, <b>Keep less</b> when it holds more than 240 MB, a faster <b>Gear</b> setting that names its step, or <b>Cancel</b>. The estimate comes from the stop time, the maximum step and the measured cost of a step: the speed of this circuit's last Simulate run, else a guess from the live view, which then reads <i>Up to about</i>. <b>Run</b> keeps every signal at every step, gigabytes too, and the notice says when that needs more memory than is free now. <b>Keep less</b> keeps the probes at every step and every other signal as the lowest and highest value of short time slices. While a run goes, the bar shows the percentage and the time left. The time left is projected from the speed of the last seconds of the run (the last quarter of the run so far, at least 3 s) and follows the run. A run that slows down, as a switching circuit does once its start-up is over, says <i>at least</i>, because the end can be slower again. A run that turns out to take longer than 30 seconds shows the same figure in a notice during it, with the two buttons below.</p>
+<p><b>Vendor-model runs (ngspice).</b> ngspice adds a point at every switching edge, so a switching circuit makes far more points than its stop time over its maximum step: the mains flyback example makes about 4.95 million where its setup gives 90,000. Before the first run of such a circuit the notice counts <i>at least</i> that many steps. While the run goes, from 3 % of the way on, the Analysis view says where it is heading when that is big: the points, the result size, the memory it needs and the limit, 80 % of the memory free when the run started. The points are projected from the recent progress, and said as <i>at least</i> while each part of the run makes more points than the part before. <b>Stop and keep less</b> stops it and runs it again with only the probed signals, each at every step. <b>Keep going</b> lets it run. A run heading over the limit stops by itself with <code>E_MEMORY</code> and keeps nothing, in a box with the ways out: a shorter stop time, a larger maximum step, or <b>Keep less and run again</b>. The next run of the circuit counts with the points the last one made, so its notice gives the real size. Keep less in ngspice keeps only the probed signals, so a circuit with no probe is told to add one first. Nothing is thinned unless you choose Keep less.</p>
+${fig('run-memory', 'The mains flyback example in ngspice with a 3 GB limit: the warning (heading for about 3.3 million points of 70 signals, 1.9 GB of results and 5.6 GB of memory) with Stop and keep less and Keep going, the time notice that follows the run, and the run so far.', '', { crop: [280, 84, 1000, 890] })}
 <p><b>The run so far.</b> While a long Simulate transient goes in the desktop app, the Analysis view draws the waveform so far, about once a second, with an <b>In progress</b> chip that gives the time reached out of the stop time. The picture is thinned to short slices that keep the lowest and highest value, so a spike still shows. Export CSV and PNG wait, and the full result replaces it when the run ends.</p>
-<p>When the estimate passes 30 seconds, the notice gives a faster choice: Gear-2 with a maximum step four times larger and its estimated time. It also states the two drawbacks of that choice.</p>
+<p>When the estimate passes 30 seconds, the notice gives a faster choice: Gear-2 with a maximum step four times larger. It takes up to four times fewer steps where the maximum step sets them, but a switching circuit takes most of its steps at its edges, and those stay, so the notice promises no time. It also states the two drawbacks of that choice.</p>
 ${fig('long-run-notice', 'The long-run notice on a 20 s run at a 100 ns step: the estimate, the faster choice with its two drawbacks, and the two buttons.')}
 ${bullets([
   '<b>Switch to Gear and 400 ns</b> (the button names the new step) writes the setup, says so in a message, cancels the run and runs again.',
   '<b>Keep trapezoidal</b> changes nothing, and the next long run shows the notice again.',
-  'Nothing switches without the click. The estimate is a lower bound.',
+  'Nothing switches without the click.',
 ])}
 <h3>Convergence doctor</h3>
 <p>When a run stops because the solver did not converge (<code>E_NEWTON</code>, <code>E_SINGULAR</code> or <code>E_TIMESTEP</code>), the engine tries again by itself and stops at the first setting that works. The order is a slower, finer DC solve with more Newton iterations, a larger gmin (1 nS, then 100 nS), Gear-2 integration, a maximum step ten times smaller, and the last two together with gmin. For an operating point only the first three apply. The result is the run that worked, and a <code>W_CONVERGENCE_AIDS</code> row says in plain words which setting worked, names the part at fault where it can, and gives a sentence on how to fix it (a switch that flips in no voltage range, a source edge of zero time, an ideal source on a gate).</p>
@@ -432,6 +442,15 @@ ${tbl(['Key', 'Example', 'What it does'], [
 <p>Use <code>options</code> for models that need a looser tolerance. The op-amp macromodels from TI, for example, can stall ngspice with <i>"timestep too small"</i> when their output reaches a rail, and <code>abstol=1e-9</code> cures that without changing the results.</p>
 <h3>ngspice and vendor models</h3>
 <p>When a part has a vendor model, Simulate writes a netlist with the vendor's own <code>.lib</code> or <code>.sub</code> file included, the pin map from the symbol to the model, and the analysis. Models written for PSpice, LTspice or HSPICE are converted to ngspice syntax first where needed. ${ref('catalogue#Dialects and conversion')} describes what is converted.</p>
+${bullets([
+  '<b>Several vendor libraries in one circuit.</b> Vendor macromodels reuse helper names with other contents: two TI op-amps both have a <code>VNSE_0</code> with their own noise figures. Each library gets a namespace of its own. A <code>.subckt</code>, <code>.model</code>, <code>.param</code> or <code>.func</code> that an earlier library or the circuit defines differently is renamed in that library\'s lines only, and a comment in the netlist lists the renames. A circuit with one vendor model gets the same netlist as before. <code>bspice export-spice</code> writes the netlist Simulate runs.',
+  '<b>Library sections.</b> <code>.lib "file" SECTION</code> reads only that section of the file, as ngspice and HSPICE do.',
+  '<b>LTspice OTAs and flip-flops</b> follow LTspice: the source and sink current limits (<code>Isrc</code>, <code>Isink</code>, a default <code>Iout</code> of 10 µA), <code>PowerUp</code> and <code>Ioffset</code>. In an SR or D flip-flop, reset wins over set.',
+  '<b>PSpice LAPLACE blocks</b> take the coefficients each instance sets, and a leading denominator coefficient of 0 runs the lower-order transfer function, as PSpice does. ngspice has no LAPLACE source, so the conversion runs from the start.',
+  '<b>PSpice voltage-controlled switches</b> keep their off resistance: a 1 TΩ ROFF stays 1 TΩ. Before 0.8.0 it ran as 17.6 MΩ, which made the clamps of TI op-amps leak.',
+  '<b>Op-amp pins by name.</b> An op-amp model whose pin names give each of in+, in-, out, V+ and V- once is placed by those names, so the MAX4091 buffers as it should.',
+  '<b>Gear from the start.</b> The mains flyback and the boost PFC examples run Gear from the start, because their trapezoidal run always rang and was run again with Gear.',
+])}
 ${tip('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
 <h3>PSpice for encrypted models</h3>
 <p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice can't read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
@@ -441,11 +460,12 @@ ${tbl(['Limit', 'Why', 'What to do'], [
   ['Desktop only', 'PSpice is a Windows program.', 'Use the desktop app.'],
   ['Approximate live simulation', 'The live simulation uses parameters fitted in PSpice.', 'Use Simulate for numbers you rely on.'],
 ])}
-<p>Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice isn't installed, the run stops with a message that names PSpice for TI and where to get it.</p>
+<p>PSpice takes the first definition of a subcircuit name for every instance. When two libraries of the circuit define a subcircuit of the same name (OPAMP3A is in four encrypted TI files), the later part is called through a small wrapper library, so each part gets its own model. Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice isn't installed, the run stops with a message that names PSpice for TI and where to get it.</p>
 <h3>Simulate and the live simulation</h3>
 ${tbl(['', 'Live simulation', 'Simulate'], [
   ['Purpose', 'Watch the circuit while you design', 'A result you can measure, for a fixed stop time'],
   ['Timestep', 'Fixed by the circuit, kept small', 'Adaptive, never above max step'],
+  ['Agreement', 'The same engine: the first step is Simulate\'s, and at the same step the frames are the same bit for bit', 'The reference'],
   ['Vendor subcircuits', 'Fitted behavioural models', 'The vendor\'s own files in ngspice or PSpice'],
   ['Output', 'Colours, dots, readings, scope', 'The Analysis view: plots, cursors, CSV, PNG'],
 ])}
@@ -629,11 +649,11 @@ ${pair('analysis-edited', 'An AC result after a resistor was changed: the chip <
 <h3>The bars</h3>
 ${tbl(['Bar', 'Contents'], [
   [pin(1) + ' ' + pin(2) + ' Top', 'The analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
-  ['Progress', 'While running: a bar and <i>"Simulating in ngspice (vendor models) · 42 % · 6 s"</i>.'],
+  ['Progress', 'While running: a bar and <i>"Step 5 of 6: Simulating in ngspice · 42 % · 6 s · about 30 s left"</i>. A vendor run that heads for a big result shows its memory warning here, with Stop and keep less and Keep going.'],
   ['Error', 'After a failure: <b>Simulation failed:</b> with the reason, and <b>Dismiss</b>.'],
   [pin(3) + ' Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],
   [pin(4) + ' Margins', 'AC results only: −3 dB points, crossovers, phase and gain margin.'],
-  [pin(5) + ' Legend', 'One entry per trace. Hold the pointer over a name to light up its net or part on the schematic.'],
+  [pin(5) + ' Legend', 'One entry per trace. Hold the pointer over a name to light up its net or part on the schematic. The <b>− Digits Auto +</b> control at its right end sets the readout digits (' + ref('analysis-view#Axis labels and readout digits') + '). In a narrow window the toolbar row wraps instead of running under the Inspector.'],
 ], 'bars')}
 <h3>The tools</h3>
 ${tbl(['Tool', 'What it does'], [
@@ -682,7 +702,7 @@ ${fig('menu-view-plot', 'View, Plot drawing: Automatic, Graphics card or Process
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],
-  ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. The axis labels gain digits as you zoom in, down to the nanosecond, so neighbouring ticks never read the same.'],
+  ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. Neighbouring ticks never read the same (see below).'],
   ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run (zoomed in, it moves at the scale of the plot). An orange playhead marks the time with a box of the value of every trace there. When you\'re zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
   ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
   ['Reset', 'Double-click.'],
@@ -692,6 +712,17 @@ ${tbl(['Action', 'How'], [
 ${fig('split-crossprobe', 'Split view: a trace added by Alt+clicking a net on the schematic.')}
 ${fig('analysis-cursors', 'Cursors A and B on a transient, with the readout of both cursors, their difference and 1/Δ.')}
 ${fig('analysis-goto', 'Go to 2.5 ms: the playhead and the value of every trace at that time.')}
+<h3>Axis labels and readout digits</h3>
+<p>Every plot (the Analysis view, Split, pop-outs, the live scope, Bode and FFT) writes its ticks so that no two read the same. An ordinary axis looks as it always did. When a label would need more than 6 significant digits or would not fit the axis, as with a 0.2 nV ripple on 15 V, the base is written once, in bold, in the corner of the pane (<b>15.0579 V +</b>) and the ticks show the offset from it (+88 µV to +98 µV). The time axis does the same when you zoom far in: <b>86.5933 µs +</b> at the left of the labels, then +90 ps to +130 ps. dB and degree axes get more decimals, or an offset with one exponent far below one.</p>
+${fig('analysis-digits', 'A 5 µV ripple on 15.058 V at Digits 6: the base 15.0579 V written once in the corner, the ticks as offsets in µV, and the trace chip and the playhead with six digits.', '', { crop: [280, 84, 1000, 890] })}
+<p><b>− Digits Auto +</b> at the right end of the legend strip (also in Split and the pop-out) and in each live scope's header sets how many significant digits the readouts show, from 3 to 9:</p>
+${bullets([
+  '<b>−</b> and <b>+</b> step it, the mouse wheel over it steps too, and a click on the number goes back to <b>Auto</b>. Auto keeps the look of earlier versions: 4 digits in tooltips and chips, 3 in tables.',
+  'One setting serves the Analysis view and every scope, so a value read in two places shows the same digits. It is remembered.',
+  'It covers the hover tooltip, the playhead values, the cursor table, the trace chips, the signal list, the statistics, the operating point table and Measurements.',
+  'A number keeps its trailing zeros, so a readout keeps its width while the value moves: 15.0580 V at 6 digits, where Auto reads 15.06 V.',
+  'It changes only what is shown. CSV export and <b>Copy as table</b> write every digit. Time readouts already follow the zoom and keep their own digits.',
+])}
 <p>Traces cycle through yellow, green, orange, blue, violet and red. The vertical range fits the visible data with a small margin. A footnote lists probes the run has no signal for, for example an AC current through a part that has none.</p>
 ${pair('analysis-dc', 'DC sweep of a voltage divider.', 'analysis-op', 'Operating point table with its filter.')}
 `;
