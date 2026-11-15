@@ -94,19 +94,27 @@ impl Namespaces {
                     if ren.get(k, key).is_some() {
                         continue;
                     }
-                    if let Some(prev) = self.defined.get(&(k, key.clone())) {
-                        if *prev != text {
-                            let base = if key.eq_ignore_ascii_case(root) { "2".to_string() } else { tag.clone() };
-                            let mut n = format!("{key}__{base}");
-                            let mut i = 2;
-                            while self.taken.contains(&n) || own.contains(&n) || chosen.contains(&n) {
-                                n = format!("{key}__{base}_{i}");
-                                i += 1;
-                            }
-                            chosen.insert(n.clone());
-                            ren.insert(k, key, n);
-                            changed = true;
+                    // ngspice keeps one name space for `.param` and `.subckt` names: a parameter named like a subcircuit of
+                    // another library is "Undefined parameter" (`.subckt GAIN` from one library, `.param GAIN=3` and
+                    // `{GAIN}` in another), so a name the other kind already has clashes whatever its text
+                    let cross = match k {
+                        Kind::Param => Some(Kind::Subckt),
+                        Kind::Subckt => Some(Kind::Param),
+                        Kind::Model => None,
+                    };
+                    let other_kind = cross.is_some_and(|ck| self.defined.contains_key(&(ck, key.clone())));
+                    let same_kind_differs = self.defined.get(&(k, key.clone())).map(|prev| *prev != text);
+                    if same_kind_differs == Some(true) || other_kind {
+                        let base = if key.eq_ignore_ascii_case(root) { "2".to_string() } else { tag.clone() };
+                        let mut n = format!("{key}__{base}");
+                        let mut i = 2;
+                        while self.taken.contains(&n) || own.contains(&n) || chosen.contains(&n) {
+                            n = format!("{key}__{base}_{i}");
+                            i += 1;
                         }
+                        chosen.insert(n.clone());
+                        ren.insert(k, key, n);
+                        changed = true;
                     }
                 }
             }
@@ -344,6 +352,12 @@ fn model_min_index(letter: char) -> Option<usize> {
     })
 }
 
+/// A token after a device's model name that is a value, not the model: a number, `OFF`, or an expression (`{x3}`, `'w*2'`).
+/// TI's OPA2674 writes `Q_Q1 $N_0005 Vbias $N_0006 PNP8 {x3}`: the area as an expression, the model name before it.
+fn is_device_value(t: &str) -> bool {
+    crate::text::spice_num(t).is_some() || t.eq_ignore_ascii_case("off") || t.starts_with(['{', '\'', '"'])
+}
+
 /// Replace `old` (lower case) at the start of `tok` with its new name, keeping the rest of the token.
 fn rename_prefix(tok: &str, ren: &Renames, k: Kind) -> Option<String> {
     let end = tok.find(['(', '{']).unwrap_or(tok.len());
@@ -435,7 +449,7 @@ fn render(card: &str, ren: &Renames) -> String {
                                 repl.push((k, r));
                             }
                         }
-                    } else if let Some(k) = (1..h).rev().find(|&k| crate::text::spice_num(tok(k)).is_none() && !tok(k).eq_ignore_ascii_case("off")) {
+                    } else if let Some(k) = (1..h).rev().find(|&k| !is_device_value(tok(k))) {
                         if k >= min {
                             if let Some(r) = rename_prefix(tok(k), ren, Kind::Model) {
                                 repl.push((k, r));
@@ -670,5 +684,36 @@ mod tests {
         let r = ns.add(&v(".model q1 NPN(BF=50)\n.subckt B c q1 e\nQ1 c q1 e q1\nR1 q1 e 1k\n.ends"), Kind::Subckt, "B");
         let t = r.lines.join("\n");
         assert!(t.contains("Q1 c q1 e q1__B") && t.contains("R1 q1 e 1k") && t.contains(".subckt B c q1 e"), "{t}");
+    }
+
+    /// HP1: a device whose area (or value) after the model name is an expression: TI's OPA2674 writes
+    /// `Q_Q1 $N_0005 Vbias $N_0006 PNP8 {x3}`. The model token before the expression is the one to rename, or the
+    /// second library's transistors run the first library's model.
+    #[test]
+    fn a_model_name_before_an_expression_area_is_renamed() {
+        let mut ns = Namespaces::new();
+        ns.add(&v(".subckt DA a b\nD1 a b DX {1}\n.ends\n.model DX D(IS=1e-14)"), Kind::Subckt, "DA");
+        let r = ns.add(&v(".subckt DB a b\nD1 a b DX {1}\nQ1 a b 0 QX {2*1}\nR1 a b RX 'k*2'\n.ends\n.model DX D(IS=1e-10)\n.model QX NPN(BF=50)\n.model RX R(TC1=0)"), Kind::Subckt, "DB");
+        let t = r.lines.join("\n");
+        assert!(t.contains("D1 a b DX__DB {1}") && t.contains(".model DX__DB D(IS=1e-10)"), "{t}");
+        // models only B defines keep their names
+        assert!(t.contains("Q1 a b 0 QX {2*1}") && t.contains("R1 a b RX 'k*2'"), "{t}");
+    }
+
+    /// HP2: ngspice has one name space for `.param` and `.subckt` names: `.subckt GAIN` from one library and
+    /// `.param GAIN=3` with `{GAIN}` from another stopped the deck with "Undefined parameter [gain]".
+    #[test]
+    fn a_parameter_named_like_a_subcircuit_of_another_library_is_renamed() {
+        let mut ns = Namespaces::new();
+        ns.add(&v(".subckt QA a b\nX1 a b GAIN\n.ends\n.subckt GAIN a b\nE1 b 0 a 0 2\n.ends"), Kind::Subckt, "QA");
+        let r = ns.add(&v(".param GAIN=3\n.subckt QB a b\nE1 b 0 a 0 {GAIN}\n.ends"), Kind::Subckt, "QB");
+        let t = r.lines.join("\n");
+        assert!(t.contains(".param GAIN__QB=3") && t.contains("E1 b 0 a 0 {GAIN__QB}"), "{t}");
+        // and the other way round: a subcircuit named like an earlier library's parameter
+        let mut ns = Namespaces::new();
+        ns.add(&v(".param GAIN=3\n.subckt QB a b\nE1 b 0 a 0 {GAIN}\n.ends"), Kind::Subckt, "QB");
+        let r = ns.add(&v(".subckt QA a b\nX1 a b GAIN\n.ends\n.subckt GAIN a b\nE1 b 0 a 0 2\n.ends"), Kind::Subckt, "QA");
+        let t = r.lines.join("\n");
+        assert!(t.contains("X1 a b GAIN__QA") && t.contains(".subckt GAIN__QA a b"), "{t}");
     }
 }
