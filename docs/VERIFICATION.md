@@ -137,8 +137,9 @@ parts are listed as SKIP with the parts named.
 - A folder run reports a `.bsc` without a sidecar as an error (D18); sheets used by another circuit of the folder are
   not, and vendor circuits are SKIP (they are compared by `--all`).
 - Threads: Auto is at most 6, and any count is lowered to what the free memory holds (512 MB plus 256 MB per thread);
-  an ngspice refusal for memory reads "RAM short" (D17). `--all` caches ngspice results by deck hash and ngspice version
-  in `BSPICE_VERIFY_CACHE` (default `<temp>/bspice-verify-cache`); `--no-cache` turns it off.
+  an ngspice refusal for memory reads "RAM short" (D17). `--all` can cache ngspice results by deck hash and ngspice version
+  (`--cache <dir>` or `BSPICE_VERIFY_CACHE`, off by default: the examples take about 9 GB, and a warm run of `verify
+  examples --all` saves only about 20 %, 204 s against 257 s on 4 threads, because the engine side is not cached).
 
 `verification/circuits/gen/` is written by `python verification/tools/gen_suite.py --specs` from `verification/gen/`
 (see the README there).

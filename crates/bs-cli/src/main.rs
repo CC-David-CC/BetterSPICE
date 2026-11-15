@@ -28,7 +28,7 @@ USAGE
   bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all] [--grid union|ngspice]
                                              engine vs ngspice (exit 1 on any FAIL); --all also runs
                                              circuits without a .verify.json (auto spec, e.g. examples/),
-                                             with an ngspice result cache (--no-cache: off); a folder run
+                                             with an ngspice result cache (--cache <dir> or BSPICE_VERIFY_CACHE); a folder run
                                              reports circuits without a sidecar as errors
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
@@ -108,7 +108,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out"],
         "ngspice" => &["analysis", "a", "out", "o"],
-        "verify" => &["all", "grid", "failures", "html", "json", "no-cache"],
+        "verify" => &["all", "grid", "failures", "html", "json", "no-cache", "cache"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
         "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme"],
@@ -659,9 +659,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
         eprintln!("{w}");
     }
     bs_engine::threads::set(Some(threads));
-    // verify examples --all: ngspice results are cached by deck hash and ngspice version (--no-cache: off)
-    if all && !args.flags.iter().any(|f| f == "no-cache") {
-        let d = bs_verify::suite::default_cache_dir();
+    // verify examples --all: ngspice results cached by deck hash and ngspice version, opt-in (--cache <dir> or
+    // BSPICE_VERIFY_CACHE): the examples fill about 9 GB, and the engine side, which is not cached, is most of the time
+    let cache = args.opt(&["cache"]).map(PathBuf::from).or_else(|| std::env::var_os("BSPICE_VERIFY_CACHE").map(PathBuf::from));
+    if let (true, Some(d), false) = (all, cache, args.flags.iter().any(|f| f == "no-cache")) {
         eprintln!("ngspice result cache: {} (--no-cache to run every deck)", d.display());
         bs_verify::suite::set_cache(Some(d));
     }

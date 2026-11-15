@@ -599,7 +599,7 @@ pub fn cache_stats() -> (usize, usize) {
 }
 static NG_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-/// Turn the ngspice result cache on (a folder) or off. `bspice verify --all` turns it on.
+/// Turn the ngspice result cache on (a folder) or off. `bspice verify --all --cache <dir>` (or BSPICE_VERIFY_CACHE) turns it on.
 pub fn set_cache(dir: Option<PathBuf>) {
     if let Some(d) = &dir {
         let _ = std::fs::create_dir_all(d);
