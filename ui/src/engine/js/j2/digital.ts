@@ -5,13 +5,16 @@
 // and drained by takeDigital as { t, ch, value } with NaN for an unknown value.
 // A part of this engine gives its values with a method digital(out) (j2 parts: mcu, its GPIO block, ctrl, display, fsm,
 // dac, ws2812); the devices.ts types whose Rust parts have channels are read here (logic.rs Logic, mixed.rs PwmGen,
-// ics.rs Comparator and Timer555, digital.rs Chip for gate, thermal.rs Fuse) and so are the ports of J1 and J4 that have
-// channels in Rust (logic, relay, amux, pwmctl, ledctl, vco, can, hbridge2).
+// ics.rs Comparator and Timer555, digital.rs Chip for gate, thermal.rs Fuse and ThermR for pptc) and so are the ports of J1
+// and J4 that have channels in Rust (logic, relay, amux, pwmctl, ledctl, vco, can, hbridge2, sw, pfd, divider, hbridge,
+// gatedrv, pir / ultrasonic / touch, xo).
 import type { Dev } from '../devices';
 
 /** [name, width, value]: value NaN = unknown (Rust DigitalValue::UNKNOWN) */
 export type DigOut = [string, number, number][];
 const b = (v: unknown) => (v ? 1 : 0);
+/** a part whose load gave an error (it is not built in Rust, so it has no channels); a warning keeps them */
+const bad = (d: Dev) => d.loadDiags.some(x => x.severity !== 'warning');
 const LOGIC = new Set(['not', 'and', 'or', 'nand', 'nor', 'xor']);
 const FLOPS = new Set(['dff', 'jkff', 'tff', 'dlatch', 'srlatch']);
 
@@ -27,6 +30,11 @@ export function digitalOf(d: Dev, out: DigOut): boolean {
     case 'pwmgen': case 'comparator': out.push(['out', 1, b(x.high)]); return true;
     case 'timer555': out.push(['q', 1, b(x.q)]); return true;
     case 'fuse': out.push(['blown', 1, b(x.blown)]); return true;
+    // thermal.rs ThermR (a pptc only): tripped while R at the last linearisation temperature (t_last, the solve's own,
+    // not the accepted one) is above 100 r_ref, r_ref the post-trip one after the first trip
+    case 'pptc':
+      if (x.pptc === null || x.pptc === undefined || typeof x.r !== 'function' || !x.law) return false;
+      out.push(['tripped', 1, b(x.r(x.tLast)[0] > 100 * x.pptc)]); return true;
     case 'gate': out.push(['in', Math.min(64, Number(x.nin) || 1), Number(x.lv) || 0], ['out', 1, Number(x.outNow) || 0]); return true;
     // the ports of J1 (j1/) and J4 (j4/), read from their fields: digital.rs Chip, relay.rs Relay, amux.rs Amux, ctrl_pwm.rs
     // PwmCtl (pwmctl, ledctl), blocks.rs Vco, iface.rs Can, power2.rs Hbridge2
@@ -46,6 +54,19 @@ export function digitalOf(d: Dev, out: DigOut): boolean {
     case 'vco': if (d.loadDiags.length) return false; out.push(['out', 1, b(x.high)]); return true;
     case 'can': if (typeof x.bits !== 'number' || d.loadDiags.length) return false; out.push(['dominant', 1, b(x.bits & 4)]); return true;
     case 'hbridge2': if (!x.ok || !Array.isArray(x.ins) || d.loadDiags.length) return false; out.push(['in', x.ins.length, Number(x.lv) || 0]); return true;
+    // switch.rs Sw, blocks.rs Pfd and Divider, ctrl.rs Hbridge and GateDrv, modules.rs Module, osc.rs Xo (J4's j4/ ports)
+    case 'sw': if (!x.ok || typeof x.width !== 'number') return false; out.push(['state', x.width, x.width === 1 ? b(x.state !== 0) : Number(x.state) || 0]); return true;
+    case 'pfd': if (!x.up?.edge || !x.dn?.edge || bad(d)) return false; out.push(['up', 1, b(x.up.edge.target > 0)], ['dn', 1, b(x.dn.edge.target > 0)]); return true;
+    case 'divider': if (typeof x.high !== 'function' || !x.out || bad(d)) return false; out.push(['out', 1, b(x.high())]); return true;
+    case 'hbridge': if (!x.ok || !Array.isArray(x.lv) || bad(d)) return false; out.push(['in1', 1, b(x.lv[0])], ['in2', 1, b(x.lv[1])]); return true;
+    case 'gatedrv': {
+      if (!x.ok || !Array.isArray(x.outs) || !x.outs.length || bad(d)) return false;
+      const names = x.outs.length === 2 ? ['ho', 'lo'] : x.outs[0][2] ? ['ho'] : ['out'];
+      x.outs.forEach((o: [{ high: () => boolean }, number, boolean], k: number) => out.push([names[k], 1, b(o[0].high())]));
+      return true;
+    }
+    case 'pir': case 'ultrasonic': case 'touch': if (!x.ok || !x.lvl || bad(d)) return false; out.push(['out', 1, b(x.lvl.target > 0.5)]); return true;
+    case 'xo': if (!x.edge || bad(d)) return false; out.push(['out', 1, b(x.running && x.edge.target > 0.5)]); return true;
   }
   return false;
 }
