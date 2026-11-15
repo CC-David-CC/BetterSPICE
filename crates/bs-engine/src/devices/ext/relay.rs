@@ -647,7 +647,8 @@ impl Device for Relay {
         let mut s = vec![self.arm.a0, self.arm.t0, self.arm.dir as f64, self.energized[0] as f64, self.energized[1] as f64];
         // the contacts too: with make at the travel end and break early in it, a contact's state is not a function of the
         // armature position alone (beta hunt HK1)
-        s.extend(self.poles.iter().map(|p| p.c.closed() as u8 as f64));
+        // (closed + 2 for a NO contact, so a restore into another contact layout is noticed)
+        s.extend(self.poles.iter().map(|p| (p.c.closed() as u8 + 2 * p.is_no as u8) as f64));
         s
     }
 
@@ -657,12 +658,12 @@ impl Device for Relay {
             self.arm.t0 = s[1];
             self.arm.dir = s[2] as i8;
             self.energized = [s[3] as i8, s[4] as i8];
-            if s.len() == 5 + self.poles.len() {
+            if s.len() == 5 + self.poles.len() && self.poles.iter().zip(&s[5..]).all(|(p, &c)| (c >= 2.0) == p.is_no) {
                 // the contacts as they were: the next accept moves them on from there. Syncing them to the armature at
                 // `t0` (the start of its present motion) opened a closed NO contact of an energised relay at every live
                 // edit, and it closed again with its bounce
                 for (p, &c) in self.poles.iter_mut().zip(&s[5..]) {
-                    p.c.set_now(c > 0.5);
+                    p.c.set_now(c % 2.0 > 0.5);
                 }
             } else {
                 let t = self.arm.t0;
