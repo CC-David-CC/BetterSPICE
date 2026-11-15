@@ -1,0 +1,416 @@
+{
+ "note": "4017 decade counter (one-hot, clocked on the rising edge from 1 us, 1 MHz) and 4511 BCD to 7-segment decoder showing 5 (segments a c d f g), CMOS on 5 V",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "4017",
+    "4511"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.1e-05,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_0)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_1)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_2)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_3)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_4)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_5)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_6)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_7)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_8)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_9)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 0 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_0)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_1)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_2)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_3)",
+   "at": 3.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_4)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_5)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_6)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_7)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_8)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_9)",
+   "at": 3.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 3 rising edges: only Q3 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_0)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_1)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_2)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_3)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_4)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_5)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_6)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_7)",
+   "at": 7.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_8)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_9)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 7 rising edges: only Q7 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_0)",
+   "at": 1.05e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_1)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_2)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_3)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_4)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_5)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_6)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_7)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_8)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_9)",
+   "at": 1.05e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 after 10 rising edges: only Q0 high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_CO)",
+   "at": 3.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4017 CO high for counts 0 to 4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4017_CO)",
+   "at": 7.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4017 CO low for counts 5 to 9"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_A)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4511 BCD 0101 = 5: segment a on"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_B)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4511 BCD 0101 = 5: segment b off"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_C)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4511 BCD 0101 = 5: segment c on"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_D)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4511 BCD 0101 = 5: segment d on"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_E)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4511 BCD 0101 = 5: segment e off"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_F)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4511 BCD 0101 = 5: segment f on"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_SEG_G)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4511 BCD 0101 = 5: segment g on"
+  }
+ ]
+}

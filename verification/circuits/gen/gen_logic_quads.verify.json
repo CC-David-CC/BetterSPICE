@@ -1,0 +1,165 @@
+{
+ "note": "Quad 2-input packages 7400, 7408, 7432, 7486 and 7402 (its own pin order) on 5 V: gate k gets inputs 00, 01, 10, 11, so each package shows its whole truth table",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "00",
+    "08",
+    "32",
+    "86",
+    "02"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P00_1Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7400 gate 1: 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P00_2Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7400 gate 2: 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P00_3Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7400 gate 3: 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P00_4Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7400 gate 4: 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P08_1Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7408 gate 1: 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P08_2Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7408 gate 2: 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P08_3Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7408 gate 3: 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P08_4Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7408 gate 4: 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P32_1Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7432 gate 1: 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P32_2Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7432 gate 2: 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P32_3Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7432 gate 3: 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P32_4Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7432 gate 4: 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P86_1Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7486 gate 1: 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P86_2Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7486 gate 2: 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P86_3Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7486 gate 3: 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P86_4Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7486 gate 4: 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P02_1Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7402 gate 1: 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P02_2Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7402 gate 2: 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P02_3Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7402 gate 3: 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P02_4Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7402 gate 4: 1 1"
+  }
+ ]
+}

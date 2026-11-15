@@ -1,0 +1,121 @@
+{
+ "note": "Decoder and multiplexers on 5 V: 74138 with C B A = 101 (only nY5 low), 74151 selecting D5 of 01100110, 74157 with S high (B inputs)",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "138",
+    "151",
+    "157"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y0)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y1)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y2)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY2"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y3)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY3"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y4)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY4"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y5)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74138 C B A = 101: nY5"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y6)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY6"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P138_Y7)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74138 C B A = 101: nY7"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P151_Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74151 selects D5"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P151_W)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74151 nW = not Y"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P157_1Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74157 S high selects B: 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P157_2Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74157 S high selects B: 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P157_3Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74157 S high selects B: 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P157_4Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74157 S high selects B: 0"
+  }
+ ]
+}

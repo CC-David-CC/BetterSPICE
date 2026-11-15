@@ -1,0 +1,49 @@
+{
+ "note": "74HC123 monostable on 5 V, REXT 10 k, CEXT 100 nF, triggered by B rising at 10 us with nA low: the engine charges the real CEXT, so the pulse lasts about 0.45 REXT CEXT = 450 us",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "123"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0008,
+   "maxStep": 2e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_123_Q)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 0.00046,
+   "formula": "HC123 pulse width 0.45 REXT CEXT (datasheet, CEXT > 1 nF)",
+   "rel": 0.05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_123_Q)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "inside the pulse"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_123_NQ)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "nQ inside the pulse"
+  }
+ ]
+}

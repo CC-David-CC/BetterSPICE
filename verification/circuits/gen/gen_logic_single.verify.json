@@ -1,0 +1,76 @@
+{
+ "note": "Single-gate SOT-23 packages (1G00, 1G08, 1G32, 1G86, 1G04, 1G14, 1G125) on 5 V",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "1g00",
+    "1g08",
+    "1g32",
+    "1g86",
+    "1g04",
+    "1g14",
+    "1g125"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P1g00_Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "741g00 {'A': 'H', 'B': 'H'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g08_Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "741g08 {'A': 'H', 'B': '0'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g32_Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "741g32 {'A': '0', 'B': 'H'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g86_Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "741g86 {'A': 'H', 'B': '0'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g04_Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "741g04 {'A': '0'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g14_Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "741g14 {'A': 'H'}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1g125_Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "741g125 {'A': 'H', 'nOE': '0'}"
+  }
+ ]
+}

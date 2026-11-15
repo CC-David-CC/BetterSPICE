@@ -1,0 +1,257 @@
+{
+ "note": "Shift registers on 5 V from a clock rising at 1, 2, 3 us (stopped after 3): 74164 shifting in ones, 74595 shifting SER high and latching on RCLK at 4.5 us, 74165 loading 10110010 (A..H) while SH_nLD is low and shifting out H, G, F, E",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "164",
+    "595",
+    "165"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 5e-06,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_A)",
+   "at": 3.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_B)",
+   "at": 3.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_C)",
+   "at": 3.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_D)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_E)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_F)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_G)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_164_H)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "164 after 3 clocks: QA..QC = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_A)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_A)",
+   "at": 4.75e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_B)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_B)",
+   "at": 4.75e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_C)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_C)",
+   "at": 4.75e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_D)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_D)",
+   "at": 4.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_E)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_E)",
+   "at": 4.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_F)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_F)",
+   "at": 4.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_G)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_G)",
+   "at": 4.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_H)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 outputs before RCLK: latch still 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_595_H)",
+   "at": 4.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_165_QH)",
+   "at": 9e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "165 loaded: QH = H = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_165_QH)",
+   "at": 1.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "165 one shift: QH = G = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_165_QH)",
+   "at": 2.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "two shifts: F = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_165_QH)",
+   "at": 3.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "three shifts: E = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_165_NQH)",
+   "at": 1.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "nQH = not QH"
+  }
+ ]
+}

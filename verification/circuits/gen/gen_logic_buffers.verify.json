@@ -1,0 +1,134 @@
+{
+ "note": "Octal buffers on 5 V: 74244 with 1nOE low (1Y = 1A) and 2nOE high (released), 74245 with DIR high (A to B) and nOE low",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "244",
+    "245"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P244_1Y1)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74244 1A1 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_2Y1)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74244 2nOE high: released"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_1Y2)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74244 1A2 = 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_2Y2)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74244 2nOE high: released"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_1Y3)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74244 1A3 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_2Y3)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74244 2nOE high: released"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_1Y4)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74244 1A4 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P244_2Y4)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74244 2nOE high: released"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B1)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74245 DIR high: B1 = A1 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B2)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74245 DIR high: B2 = A2 = 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B3)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74245 DIR high: B3 = A3 = 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B4)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74245 DIR high: B4 = A4 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B5)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74245 DIR high: B5 = A5 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B6)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74245 DIR high: B6 = A6 = 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B7)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74245 DIR high: B7 = A7 = 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P245_B8)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74245 DIR high: B8 = A8 = 1"
+  }
+ ]
+}

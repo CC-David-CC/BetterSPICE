@@ -1,0 +1,141 @@
+{
+ "note": "A buffer with supply pins in every logic family (cd4000 at 10 V) driven by a step at 100 ns into 100 k: delay to the 50 % level within 0.4 to 2.5 times the family's typical tpd, and the high level (ls: Vcc - 1.5 V)",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "buf_p"
+   ],
+   "keys": [
+    "family=hc",
+    "family=hct",
+    "family=ahc",
+    "family=lvc",
+    "family=cd4000",
+    "family=ls"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.5e-06,
+   "maxStep": 2e-10
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O_HC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 1.036e-07,
+   "max": 1.225e-07,
+   "formula": "hc: typical tpd 9 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_HC)",
+   "at": 8e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "hc high level"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_HCT)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 1.048e-07,
+   "max": 1.3e-07,
+   "formula": "hct: typical tpd 12 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_HCT)",
+   "at": 8e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "hct high level"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_AHC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 1.02e-07,
+   "max": 1.125e-07,
+   "formula": "ahc: typical tpd 5 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_AHC)",
+   "at": 8e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "ahc high level"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_LVC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 1.016e-07,
+   "max": 1.1e-07,
+   "formula": "lvc: typical tpd 4 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_LVC)",
+   "at": 8e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "lvc high level"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_CD4000)",
+   "measure": "cross",
+   "level": 5.0,
+   "edge": "rise",
+   "min": 1.2e-07,
+   "max": 2.25e-07,
+   "formula": "cd4000: typical tpd 50 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd; CD4050B datasheet 50 ns typ at 10 V. W1-08: the engine keeps the 5 V delay (125 ns at 5, 10 and 15 V)",
+   "bug": "W1-08"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_CD4000)",
+   "at": 8e-07,
+   "min": 9.7,
+   "max": 10.1,
+   "formula": "cd4000 high level"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_LS)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 1.04e-07,
+   "max": 1.25e-07,
+   "formula": "ls: typical tpd 10 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_LS)",
+   "at": 8e-07,
+   "min": 3.395,
+   "max": 3.535,
+   "formula": "ls high level VOH = Vcc - 1.5 V (74LS datasheet VOH 3.4 V typ). W1-09: the engine drives ls high to the full supply",
+   "bug": "W1-09"
+  }
+ ]
+}

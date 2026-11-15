@@ -1,0 +1,140 @@
+{
+ "note": "Gate units and / nand with 2, 3, 4 and 8 inputs on 5 V (hc): every input at one level, and one input at the other; outputs pulled to 2.5 V through 10 k (high 4.85 to 5.05 V, low below 0.15 V)",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "and2",
+    "and3",
+    "and4",
+    "and8",
+    "nand2",
+    "nand3",
+    "nand4",
+    "nand8"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(AND2_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "and2 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND2_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "and2 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND2_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nand2 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND2_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nand2 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND3_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "and3 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND3_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "and3 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND3_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nand3 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND3_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nand3 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND4_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "and4 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND4_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "and4 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND4_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nand4 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND4_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nand4 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND8_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "and8 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND8_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "and8 with one input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND8_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nand8 with every input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND8_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nand8 with one input low"
+  }
+ ]
+}

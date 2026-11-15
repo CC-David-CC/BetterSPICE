@@ -1,0 +1,200 @@
+{
+ "note": "74161 synchronous counter (counts on CLK rising, enables high) and 4040 ripple counter (counts on the falling edge, CMOS on 5 V) from a 1 MHz clock starting at 1 us: Q = number of counted edges",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "161",
+    "4040"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.6e-05,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_A)",
+   "at": 5.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 5 rising edges: count 5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_B)",
+   "at": 5.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "161 after 5 rising edges: count 5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_C)",
+   "at": 5.25e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 5 rising edges: count 5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_D)",
+   "at": 5.25e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "161 after 5 rising edges: count 5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_A)",
+   "at": 1.025e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "161 after 10 rising edges: count 10"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_B)",
+   "at": 1.025e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 10 rising edges: count 10"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_C)",
+   "at": 1.025e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "161 after 10 rising edges: count 10"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_D)",
+   "at": 1.025e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 10 rising edges: count 10"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_A)",
+   "at": 1.525e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 15 rising edges: count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_B)",
+   "at": 1.525e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 15 rising edges: count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_C)",
+   "at": 1.525e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 15 rising edges: count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_D)",
+   "at": 1.525e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 after 15 rising edges: count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_RCO)",
+   "at": 1.525e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "161 RCO = ENT and count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_161_RCO)",
+   "at": 1.425e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "161 RCO low at count 14"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_1)",
+   "at": 6.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4040 after 6 falling edges: count 6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_2)",
+   "at": 6.75e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4040 after 6 falling edges: count 6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_3)",
+   "at": 6.75e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4040 after 6 falling edges: count 6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_4)",
+   "at": 6.75e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4040 after 6 falling edges: count 6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_1)",
+   "at": 1.375e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4040 after 13 falling edges: count 13"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_2)",
+   "at": 1.375e-05,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "4040 after 13 falling edges: count 13"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_3)",
+   "at": 1.375e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4040 after 13 falling edges: count 13"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4040_4)",
+   "at": 1.375e-05,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "4040 after 13 falling edges: count 13"
+  }
+ ]
+}

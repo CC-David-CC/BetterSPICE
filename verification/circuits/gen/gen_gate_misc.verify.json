@@ -1,0 +1,182 @@
+{
+ "note": "Gate units xor2, xnor2 (all four input pairs), buf, inv, buf_st, inv_st (both levels) and tri_buf, tri_inv (oe active low: enabled, and released to the 2.5 V pull) on 5 V",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "xor2",
+    "xnor2",
+    "buf",
+    "inv",
+    "buf_st",
+    "inv_st",
+    "tri_buf",
+    "tri_inv"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(XOR2_00)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "xor2 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XOR2_01)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "xor2 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XOR2_10)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "xor2 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XOR2_11)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "xor2 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XNOR2_00)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "xnor2 0 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XNOR2_01)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "xnor2 0 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XNOR2_10)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "xnor2 1 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XNOR2_11)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "xnor2 1 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_0)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "buf in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_1)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "buf in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_0)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "inv in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_1)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "inv in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_ST_0)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "buf_st in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_ST_1)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "buf_st in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_ST_0)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "inv_st in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_ST_1)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "inv_st in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_BUF_10)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "tri_buf in 1, oe 0 (active low)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_BUF_00)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "tri_buf in 0, oe 0 (active low)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_BUF_11)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "tri_buf in 1, oe 1 (active low)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_INV_10)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "tri_inv in 1, oe 0 (active low)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_INV_00)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "tri_inv in 0, oe 0 (active low)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_INV_11)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "tri_inv in 1, oe 1 (active low)"
+  }
+ ]
+}

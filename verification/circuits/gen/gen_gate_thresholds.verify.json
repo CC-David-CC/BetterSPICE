@@ -1,0 +1,78 @@
+{
+ "note": "Input thresholds from a 0 to 5 V ramp over 10 us and back (DEVICES_EXT 0.3 din): hc switches at the mid-band snap 2.5 V both ways, hct at 1.4 V, the Schmitt buffer rises above and falls below mid supply",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "buf_p",
+    "buf_st_p"
+   ],
+   "keys": [
+    "family",
+    "schmitt"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 2.4e-05,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(B_HC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 5e-06,
+   "formula": "hc: mid-band snap at (VIL + VIH) / 2 = 2.5 V on the rising ramp",
+   "abs": 5e-08
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_HC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 1.6000000000000003e-05,
+   "formula": "hc: 2.5 V on the falling ramp",
+   "abs": 5e-08
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_HCT)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 2.8e-06,
+   "formula": "hct: (0.8 + 2.0) / 2 = 1.4 V",
+   "abs": 5e-08
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_ST)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "min": 5.2e-06,
+   "max": 8.000000000000001e-06,
+   "formula": "Schmitt: rising threshold above mid supply"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_ST)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "min": 1.62e-05,
+   "max": 1.9e-05,
+   "formula": "Schmitt: falling threshold below mid supply"
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "note": "CD4060 with its RC oscillator (Rt 10 k, Ct 10 nF, Rs 100 k) on 5 V: the oscillator is built from the package's own gates, Q4 and Q5 divide by 16 and 32",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "4060"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.02,
+   "maxStep": 5e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4060_Q4)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.002,
+   "to": 0.02,
+   "min": 203.80434782608694,
+   "max": 339.67391304347825,
+   "formula": "CD4060 RC oscillator f = 1 / (2.3 Rt Ct), Q4 = f / 16, datasheet spread 25 %"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_4060_Q5)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.002,
+   "to": 0.02,
+   "min": 101.90217391304347,
+   "max": 169.83695652173913,
+   "formula": "Q5 = f / 32"
+  }
+ ]
+}

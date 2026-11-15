@@ -1,0 +1,7733 @@
+[
+ {
+  "id": "gen_gate_and_nand",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "and2",
+     "and3",
+     "and4",
+     "and8",
+     "nand2",
+     "nand3",
+     "nand4",
+     "nand8"
+    ]
+   }
+  ],
+  "note": "Gate units and / nand with 2, 3, 4 and 8 inputs on 5 V (hc): every input at one level, and one input at the other; outputs pulled to 2.5 V through 10 k (high 4.85 to 5.05 V, low below 0.15 V)",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U_AND2_ALL",
+    "type": "gate",
+    "variant": "and2",
+    "nets": [
+     "H",
+     "H",
+     "AND2_ALL"
+    ]
+   },
+   {
+    "id": "U_AND2_ONE",
+    "type": "gate",
+    "variant": "and2",
+    "nets": [
+     "0",
+     "H",
+     "AND2_ONE"
+    ]
+   },
+   {
+    "id": "U_NAND2_ALL",
+    "type": "gate",
+    "variant": "nand2",
+    "nets": [
+     "H",
+     "H",
+     "NAND2_ALL"
+    ]
+   },
+   {
+    "id": "U_NAND2_ONE",
+    "type": "gate",
+    "variant": "nand2",
+    "nets": [
+     "0",
+     "H",
+     "NAND2_ONE"
+    ]
+   },
+   {
+    "id": "U_AND3_ALL",
+    "type": "gate",
+    "variant": "and3",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "AND3_ALL"
+    ]
+   },
+   {
+    "id": "U_AND3_ONE",
+    "type": "gate",
+    "variant": "and3",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "AND3_ONE"
+    ]
+   },
+   {
+    "id": "U_NAND3_ALL",
+    "type": "gate",
+    "variant": "nand3",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "NAND3_ALL"
+    ]
+   },
+   {
+    "id": "U_NAND3_ONE",
+    "type": "gate",
+    "variant": "nand3",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "NAND3_ONE"
+    ]
+   },
+   {
+    "id": "U_AND4_ALL",
+    "type": "gate",
+    "variant": "and4",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "AND4_ALL"
+    ]
+   },
+   {
+    "id": "U_AND4_ONE",
+    "type": "gate",
+    "variant": "and4",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "H",
+     "AND4_ONE"
+    ]
+   },
+   {
+    "id": "U_NAND4_ALL",
+    "type": "gate",
+    "variant": "nand4",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "NAND4_ALL"
+    ]
+   },
+   {
+    "id": "U_NAND4_ONE",
+    "type": "gate",
+    "variant": "nand4",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "H",
+     "NAND4_ONE"
+    ]
+   },
+   {
+    "id": "U_AND8_ALL",
+    "type": "gate",
+    "variant": "and8",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "AND8_ALL"
+    ]
+   },
+   {
+    "id": "U_AND8_ONE",
+    "type": "gate",
+    "variant": "and8",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "AND8_ONE"
+    ]
+   },
+   {
+    "id": "U_NAND8_ALL",
+    "type": "gate",
+    "variant": "nand8",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "NAND8_ALL"
+    ]
+   },
+   {
+    "id": "U_NAND8_ONE",
+    "type": "gate",
+    "variant": "nand8",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "NAND8_ONE"
+    ]
+   },
+   {
+    "id": "RP_AND2_ALL",
+    "type": "res",
+    "nets": [
+     "AND2_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND2_ONE",
+    "type": "res",
+    "nets": [
+     "AND2_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND2_ALL",
+    "type": "res",
+    "nets": [
+     "NAND2_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND2_ONE",
+    "type": "res",
+    "nets": [
+     "NAND2_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND3_ALL",
+    "type": "res",
+    "nets": [
+     "AND3_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND3_ONE",
+    "type": "res",
+    "nets": [
+     "AND3_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND3_ALL",
+    "type": "res",
+    "nets": [
+     "NAND3_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND3_ONE",
+    "type": "res",
+    "nets": [
+     "NAND3_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND4_ALL",
+    "type": "res",
+    "nets": [
+     "AND4_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND4_ONE",
+    "type": "res",
+    "nets": [
+     "AND4_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND4_ALL",
+    "type": "res",
+    "nets": [
+     "NAND4_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND4_ONE",
+    "type": "res",
+    "nets": [
+     "NAND4_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND8_ALL",
+    "type": "res",
+    "nets": [
+     "AND8_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND8_ONE",
+    "type": "res",
+    "nets": [
+     "AND8_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND8_ALL",
+    "type": "res",
+    "nets": [
+     "NAND8_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND8_ONE",
+    "type": "res",
+    "nets": [
+     "NAND8_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(AND2_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "and2 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND2_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "and2 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND2_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nand2 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND2_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nand2 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND3_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "and3 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND3_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "and3 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND3_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nand3 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND3_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nand3 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND4_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "and4 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND4_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "and4 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND4_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nand4 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND4_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nand4 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND8_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "and8 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND8_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "and8 with one input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND8_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nand8 with every input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND8_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nand8 with one input low"
+   }
+  ]
+ },
+ {
+  "id": "gen_gate_or_nor",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "or2",
+     "or3",
+     "or4",
+     "or8",
+     "nor2",
+     "nor3",
+     "nor4",
+     "nor8"
+    ]
+   }
+  ],
+  "note": "Gate units or / nor with 2, 3, 4 and 8 inputs on 5 V (hc): every input at one level, and one input at the other; outputs pulled to 2.5 V through 10 k (high 4.85 to 5.05 V, low below 0.15 V)",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U_OR2_ALL",
+    "type": "gate",
+    "variant": "or2",
+    "nets": [
+     "0",
+     "0",
+     "OR2_ALL"
+    ]
+   },
+   {
+    "id": "U_OR2_ONE",
+    "type": "gate",
+    "variant": "or2",
+    "nets": [
+     "H",
+     "0",
+     "OR2_ONE"
+    ]
+   },
+   {
+    "id": "U_NOR2_ALL",
+    "type": "gate",
+    "variant": "nor2",
+    "nets": [
+     "0",
+     "0",
+     "NOR2_ALL"
+    ]
+   },
+   {
+    "id": "U_NOR2_ONE",
+    "type": "gate",
+    "variant": "nor2",
+    "nets": [
+     "H",
+     "0",
+     "NOR2_ONE"
+    ]
+   },
+   {
+    "id": "U_OR3_ALL",
+    "type": "gate",
+    "variant": "or3",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "OR3_ALL"
+    ]
+   },
+   {
+    "id": "U_OR3_ONE",
+    "type": "gate",
+    "variant": "or3",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "OR3_ONE"
+    ]
+   },
+   {
+    "id": "U_NOR3_ALL",
+    "type": "gate",
+    "variant": "nor3",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "NOR3_ALL"
+    ]
+   },
+   {
+    "id": "U_NOR3_ONE",
+    "type": "gate",
+    "variant": "nor3",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "NOR3_ONE"
+    ]
+   },
+   {
+    "id": "U_OR4_ALL",
+    "type": "gate",
+    "variant": "or4",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "OR4_ALL"
+    ]
+   },
+   {
+    "id": "U_OR4_ONE",
+    "type": "gate",
+    "variant": "or4",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "0",
+     "OR4_ONE"
+    ]
+   },
+   {
+    "id": "U_NOR4_ALL",
+    "type": "gate",
+    "variant": "nor4",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "NOR4_ALL"
+    ]
+   },
+   {
+    "id": "U_NOR4_ONE",
+    "type": "gate",
+    "variant": "nor4",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "0",
+     "NOR4_ONE"
+    ]
+   },
+   {
+    "id": "U_OR8_ALL",
+    "type": "gate",
+    "variant": "or8",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "OR8_ALL"
+    ]
+   },
+   {
+    "id": "U_OR8_ONE",
+    "type": "gate",
+    "variant": "or8",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "OR8_ONE"
+    ]
+   },
+   {
+    "id": "U_NOR8_ALL",
+    "type": "gate",
+    "variant": "nor8",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "NOR8_ALL"
+    ]
+   },
+   {
+    "id": "U_NOR8_ONE",
+    "type": "gate",
+    "variant": "nor8",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "NOR8_ONE"
+    ]
+   },
+   {
+    "id": "RP_OR2_ALL",
+    "type": "res",
+    "nets": [
+     "OR2_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR2_ONE",
+    "type": "res",
+    "nets": [
+     "OR2_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR2_ALL",
+    "type": "res",
+    "nets": [
+     "NOR2_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR2_ONE",
+    "type": "res",
+    "nets": [
+     "NOR2_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR3_ALL",
+    "type": "res",
+    "nets": [
+     "OR3_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR3_ONE",
+    "type": "res",
+    "nets": [
+     "OR3_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR3_ALL",
+    "type": "res",
+    "nets": [
+     "NOR3_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR3_ONE",
+    "type": "res",
+    "nets": [
+     "NOR3_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR4_ALL",
+    "type": "res",
+    "nets": [
+     "OR4_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR4_ONE",
+    "type": "res",
+    "nets": [
+     "OR4_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR4_ALL",
+    "type": "res",
+    "nets": [
+     "NOR4_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR4_ONE",
+    "type": "res",
+    "nets": [
+     "NOR4_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR8_ALL",
+    "type": "res",
+    "nets": [
+     "OR8_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR8_ONE",
+    "type": "res",
+    "nets": [
+     "OR8_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR8_ALL",
+    "type": "res",
+    "nets": [
+     "NOR8_ALL",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR8_ONE",
+    "type": "res",
+    "nets": [
+     "NOR8_ONE",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(OR2_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "or2 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR2_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "or2 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR2_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nor2 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR2_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nor2 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR3_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "or3 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR3_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "or3 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR3_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nor3 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR3_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nor3 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR4_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "or4 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR4_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "or4 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR4_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nor4 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR4_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nor4 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR8_ALL)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "or8 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR8_ONE)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "or8 with one input high"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR8_ALL)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nor8 with every input low"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR8_ONE)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "nor8 with one input high"
+   }
+  ]
+ },
+ {
+  "id": "gen_gate_misc",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "xor2",
+     "xnor2",
+     "buf",
+     "inv",
+     "buf_st",
+     "inv_st",
+     "tri_buf",
+     "tri_inv"
+    ]
+   }
+  ],
+  "note": "Gate units xor2, xnor2 (all four input pairs), buf, inv, buf_st, inv_st (both levels) and tri_buf, tri_inv (oe active low: enabled, and released to the 2.5 V pull) on 5 V",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U_XOR2_00",
+    "type": "gate",
+    "variant": "xor2",
+    "nets": [
+     "0",
+     "0",
+     "XOR2_00"
+    ]
+   },
+   {
+    "id": "U_XOR2_01",
+    "type": "gate",
+    "variant": "xor2",
+    "nets": [
+     "0",
+     "H",
+     "XOR2_01"
+    ]
+   },
+   {
+    "id": "U_XOR2_10",
+    "type": "gate",
+    "variant": "xor2",
+    "nets": [
+     "H",
+     "0",
+     "XOR2_10"
+    ]
+   },
+   {
+    "id": "U_XOR2_11",
+    "type": "gate",
+    "variant": "xor2",
+    "nets": [
+     "H",
+     "H",
+     "XOR2_11"
+    ]
+   },
+   {
+    "id": "U_XNOR2_00",
+    "type": "gate",
+    "variant": "xnor2",
+    "nets": [
+     "0",
+     "0",
+     "XNOR2_00"
+    ]
+   },
+   {
+    "id": "U_XNOR2_01",
+    "type": "gate",
+    "variant": "xnor2",
+    "nets": [
+     "0",
+     "H",
+     "XNOR2_01"
+    ]
+   },
+   {
+    "id": "U_XNOR2_10",
+    "type": "gate",
+    "variant": "xnor2",
+    "nets": [
+     "H",
+     "0",
+     "XNOR2_10"
+    ]
+   },
+   {
+    "id": "U_XNOR2_11",
+    "type": "gate",
+    "variant": "xnor2",
+    "nets": [
+     "H",
+     "H",
+     "XNOR2_11"
+    ]
+   },
+   {
+    "id": "U_BUF_0",
+    "type": "gate",
+    "variant": "buf",
+    "nets": [
+     "0",
+     "BUF_0"
+    ]
+   },
+   {
+    "id": "U_BUF_1",
+    "type": "gate",
+    "variant": "buf",
+    "nets": [
+     "H",
+     "BUF_1"
+    ]
+   },
+   {
+    "id": "U_INV_0",
+    "type": "gate",
+    "variant": "inv",
+    "nets": [
+     "0",
+     "INV_0"
+    ]
+   },
+   {
+    "id": "U_INV_1",
+    "type": "gate",
+    "variant": "inv",
+    "nets": [
+     "H",
+     "INV_1"
+    ]
+   },
+   {
+    "id": "U_BUF_ST_0",
+    "type": "gate",
+    "variant": "buf_st",
+    "nets": [
+     "0",
+     "BUF_ST_0"
+    ]
+   },
+   {
+    "id": "U_BUF_ST_1",
+    "type": "gate",
+    "variant": "buf_st",
+    "nets": [
+     "H",
+     "BUF_ST_1"
+    ]
+   },
+   {
+    "id": "U_INV_ST_0",
+    "type": "gate",
+    "variant": "inv_st",
+    "nets": [
+     "0",
+     "INV_ST_0"
+    ]
+   },
+   {
+    "id": "U_INV_ST_1",
+    "type": "gate",
+    "variant": "inv_st",
+    "nets": [
+     "H",
+     "INV_ST_1"
+    ]
+   },
+   {
+    "id": "U_TRI_BUF_10",
+    "type": "gate",
+    "variant": "tri_buf",
+    "nets": [
+     "H",
+     "0",
+     "TRI_BUF_10"
+    ]
+   },
+   {
+    "id": "U_TRI_BUF_00",
+    "type": "gate",
+    "variant": "tri_buf",
+    "nets": [
+     "0",
+     "0",
+     "TRI_BUF_00"
+    ]
+   },
+   {
+    "id": "U_TRI_BUF_11",
+    "type": "gate",
+    "variant": "tri_buf",
+    "nets": [
+     "H",
+     "H",
+     "TRI_BUF_11"
+    ]
+   },
+   {
+    "id": "U_TRI_INV_10",
+    "type": "gate",
+    "variant": "tri_inv",
+    "nets": [
+     "H",
+     "0",
+     "TRI_INV_10"
+    ]
+   },
+   {
+    "id": "U_TRI_INV_00",
+    "type": "gate",
+    "variant": "tri_inv",
+    "nets": [
+     "0",
+     "0",
+     "TRI_INV_00"
+    ]
+   },
+   {
+    "id": "U_TRI_INV_11",
+    "type": "gate",
+    "variant": "tri_inv",
+    "nets": [
+     "H",
+     "H",
+     "TRI_INV_11"
+    ]
+   },
+   {
+    "id": "RP_XOR2_00",
+    "type": "res",
+    "nets": [
+     "XOR2_00",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XOR2_01",
+    "type": "res",
+    "nets": [
+     "XOR2_01",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XOR2_10",
+    "type": "res",
+    "nets": [
+     "XOR2_10",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XOR2_11",
+    "type": "res",
+    "nets": [
+     "XOR2_11",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XNOR2_00",
+    "type": "res",
+    "nets": [
+     "XNOR2_00",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XNOR2_01",
+    "type": "res",
+    "nets": [
+     "XNOR2_01",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XNOR2_10",
+    "type": "res",
+    "nets": [
+     "XNOR2_10",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XNOR2_11",
+    "type": "res",
+    "nets": [
+     "XNOR2_11",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_0",
+    "type": "res",
+    "nets": [
+     "BUF_0",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_1",
+    "type": "res",
+    "nets": [
+     "BUF_1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_0",
+    "type": "res",
+    "nets": [
+     "INV_0",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_1",
+    "type": "res",
+    "nets": [
+     "INV_1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_ST_0",
+    "type": "res",
+    "nets": [
+     "BUF_ST_0",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_ST_1",
+    "type": "res",
+    "nets": [
+     "BUF_ST_1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_ST_0",
+    "type": "res",
+    "nets": [
+     "INV_ST_0",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_ST_1",
+    "type": "res",
+    "nets": [
+     "INV_ST_1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_BUF_10",
+    "type": "res",
+    "nets": [
+     "TRI_BUF_10",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_BUF_00",
+    "type": "res",
+    "nets": [
+     "TRI_BUF_00",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_BUF_11",
+    "type": "res",
+    "nets": [
+     "TRI_BUF_11",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_INV_10",
+    "type": "res",
+    "nets": [
+     "TRI_INV_10",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_INV_00",
+    "type": "res",
+    "nets": [
+     "TRI_INV_00",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_INV_11",
+    "type": "res",
+    "nets": [
+     "TRI_INV_11",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(XOR2_00)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "xor2 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XOR2_01)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "xor2 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XOR2_10)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "xor2 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XOR2_11)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "xor2 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XNOR2_00)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "xnor2 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XNOR2_01)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "xnor2 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XNOR2_10)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "xnor2 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XNOR2_11)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "xnor2 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_0)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "buf in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_1)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "buf in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_0)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "inv in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_1)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "inv in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_ST_0)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "buf_st in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_ST_1)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "buf_st in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_ST_0)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "inv_st in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_ST_1)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "inv_st in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_BUF_10)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "tri_buf in 1, oe 0 (active low)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_BUF_00)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "tri_buf in 0, oe 0 (active low)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_BUF_11)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "tri_buf in 1, oe 1 (active low)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_INV_10)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "tri_inv in 1, oe 0 (active low)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_INV_00)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "tri_inv in 0, oe 0 (active low)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_INV_11)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "tri_inv in 1, oe 1 (active low)"
+   }
+  ]
+ },
+ {
+  "id": "gen_gate_supply_pins",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "and2_p",
+     "nand2_p",
+     "or2_p",
+     "nor2_p",
+     "xor2_p",
+     "xnor2_p",
+     "buf_p",
+     "inv_p",
+     "buf_st_p",
+     "inv_st_p",
+     "tri_buf_p",
+     "tri_inv_p",
+     "and3_p",
+     "or4_p",
+     "nand8_p",
+     "nor8_p"
+    ]
+   }
+  ],
+  "note": "Gate units with supply pins (_p) on 3.3 V: outputs at their own VCC pin (high 3.2 to 3.33 V), pulled to 1.65 V through 10 k",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 1.65
+    }
+   },
+   {
+    "id": "U_AND2_P",
+    "type": "gate",
+    "variant": "and2_p",
+    "nets": [
+     "H",
+     "H",
+     "AND2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_NAND2_P",
+    "type": "gate",
+    "variant": "nand2_p",
+    "nets": [
+     "H",
+     "H",
+     "NAND2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_OR2_P",
+    "type": "gate",
+    "variant": "or2_p",
+    "nets": [
+     "0",
+     "0",
+     "OR2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_NOR2_P",
+    "type": "gate",
+    "variant": "nor2_p",
+    "nets": [
+     "0",
+     "0",
+     "NOR2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_XOR2_P",
+    "type": "gate",
+    "variant": "xor2_p",
+    "nets": [
+     "H",
+     "0",
+     "XOR2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_XNOR2_P",
+    "type": "gate",
+    "variant": "xnor2_p",
+    "nets": [
+     "H",
+     "0",
+     "XNOR2_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_BUF_P",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "H",
+     "BUF_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_INV_P",
+    "type": "gate",
+    "variant": "inv_p",
+    "nets": [
+     "H",
+     "INV_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_BUF_ST_P",
+    "type": "gate",
+    "variant": "buf_st_p",
+    "nets": [
+     "0",
+     "BUF_ST_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_INV_ST_P",
+    "type": "gate",
+    "variant": "inv_st_p",
+    "nets": [
+     "0",
+     "INV_ST_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_TRI_BUF_P",
+    "type": "gate",
+    "variant": "tri_buf_p",
+    "nets": [
+     "H",
+     "0",
+     "TRI_BUF_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_TRI_INV_P",
+    "type": "gate",
+    "variant": "tri_inv_p",
+    "nets": [
+     "H",
+     "H",
+     "TRI_INV_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_AND3_P",
+    "type": "gate",
+    "variant": "and3_p",
+    "nets": [
+     "H",
+     "H",
+     "0",
+     "AND3_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_OR4_P",
+    "type": "gate",
+    "variant": "or4_p",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "H",
+     "OR4_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_NAND8_P",
+    "type": "gate",
+    "variant": "nand8_p",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "NAND8_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "U_NOR8_P",
+    "type": "gate",
+    "variant": "nor8_p",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "NOR8_P",
+     "H",
+     "0"
+    ]
+   },
+   {
+    "id": "RP_AND2_P",
+    "type": "res",
+    "nets": [
+     "AND2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND2_P",
+    "type": "res",
+    "nets": [
+     "NAND2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR2_P",
+    "type": "res",
+    "nets": [
+     "OR2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR2_P",
+    "type": "res",
+    "nets": [
+     "NOR2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XOR2_P",
+    "type": "res",
+    "nets": [
+     "XOR2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_XNOR2_P",
+    "type": "res",
+    "nets": [
+     "XNOR2_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_P",
+    "type": "res",
+    "nets": [
+     "BUF_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_P",
+    "type": "res",
+    "nets": [
+     "INV_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_BUF_ST_P",
+    "type": "res",
+    "nets": [
+     "BUF_ST_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_INV_ST_P",
+    "type": "res",
+    "nets": [
+     "INV_ST_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_BUF_P",
+    "type": "res",
+    "nets": [
+     "TRI_BUF_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_TRI_INV_P",
+    "type": "res",
+    "nets": [
+     "TRI_INV_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_AND3_P",
+    "type": "res",
+    "nets": [
+     "AND3_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_OR4_P",
+    "type": "res",
+    "nets": [
+     "OR4_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NAND8_P",
+    "type": "res",
+    "nets": [
+     "NAND8_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_NOR8_P",
+    "type": "res",
+    "nets": [
+     "NOR8_P",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(AND2_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "and2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND2_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "nand2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR2_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "or2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR2_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "nor2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XOR2_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "xor2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(XNOR2_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "xnor2_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "buf_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "inv_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(BUF_ST_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "buf_st_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(INV_ST_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "inv_st_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_BUF_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "tri_buf_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(TRI_INV_P)",
+    "min": "1.485",
+    "max": "1.815",
+    "formula": "tri_inv_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(AND3_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "and3_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(OR4_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "or4_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NAND8_P)",
+    "min": "-0.165",
+    "max": "0.099",
+    "formula": "nand8_p"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(NOR8_P)",
+    "min": "3.201",
+    "max": "3.333",
+    "formula": "nor8_p"
+   }
+  ]
+ },
+ {
+  "id": "gen_gate_families",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "buf_p"
+    ],
+    "keys": [
+     "family=hc",
+     "family=hct",
+     "family=ahc",
+     "family=lvc",
+     "family=cd4000",
+     "family=ls"
+    ]
+   }
+  ],
+  "note": "A buffer with supply pins in every logic family (cd4000 at 10 V) driven by a step at 100 ns into 100 k: delay to the 50 % level within 0.4 to 2.5 times the family's typical tpd, and the high level (ls: Vcc - 1.5 V)",
+  "parts": [
+   {
+    "id": "V5",
+    "type": "vdc",
+    "nets": [
+     "V5",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V10",
+    "type": "vdc",
+    "nets": [
+     "V10",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "VI5",
+    "type": "vpulse",
+    "nets": [
+     "IN5",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-07,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "VI10",
+    "type": "vpulse",
+    "nets": [
+     "IN10",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 10,
+     "delay": 1e-07,
+     "rise": 1e-10,
+     "fall": 1e-10,
+     "width": 1e-06,
+     "period": 2e-06
+    }
+   },
+   {
+    "id": "U_HC",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN5",
+     "O_HC",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "hc"
+    }
+   },
+   {
+    "id": "RL_HC",
+    "type": "res",
+    "nets": [
+     "O_HC",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_HCT",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN5",
+     "O_HCT",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "hct"
+    }
+   },
+   {
+    "id": "RL_HCT",
+    "type": "res",
+    "nets": [
+     "O_HCT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_AHC",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN5",
+     "O_AHC",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "ahc"
+    }
+   },
+   {
+    "id": "RL_AHC",
+    "type": "res",
+    "nets": [
+     "O_AHC",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_LVC",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN5",
+     "O_LVC",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "lvc"
+    }
+   },
+   {
+    "id": "RL_LVC",
+    "type": "res",
+    "nets": [
+     "O_LVC",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_CD4000",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN10",
+     "O_CD4000",
+     "V10",
+     "0"
+    ],
+    "p": {
+     "family": "cd4000"
+    }
+   },
+   {
+    "id": "RL_CD4000",
+    "type": "res",
+    "nets": [
+     "O_CD4000",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_LS",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "IN5",
+     "O_LS",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "ls"
+    }
+   },
+   {
+    "id": "RL_LS",
+    "type": "res",
+    "nets": [
+     "O_LS",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1.5e-06,
+    "maxStep": 2e-10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O_HC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "1.036e-07",
+    "max": "1.225e-07",
+    "formula": "hc: typical tpd 9 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_HC)",
+    "at": 8e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "hc high level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_HCT)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "1.048e-07",
+    "max": "1.3e-07",
+    "formula": "hct: typical tpd 12 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_HCT)",
+    "at": 8e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "hct high level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_AHC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "1.02e-07",
+    "max": "1.125e-07",
+    "formula": "ahc: typical tpd 5 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_AHC)",
+    "at": 8e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "ahc high level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_LVC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "1.016e-07",
+    "max": "1.1e-07",
+    "formula": "lvc: typical tpd 4 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_LVC)",
+    "at": 8e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "lvc high level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_CD4000)",
+    "measure": "cross",
+    "level": 5.0,
+    "edge": "rise",
+    "min": "1.2e-07",
+    "max": "2.25e-07",
+    "formula": "cd4000: typical tpd 50 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd; CD4050B datasheet 50 ns typ at 10 V. W1-08: the engine keeps the 5 V delay (125 ns at 5, 10 and 15 V)",
+    "bug": "W1-08"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_CD4000)",
+    "at": 8e-07,
+    "min": "9.7",
+    "max": "10.1",
+    "formula": "cd4000 high level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_LS)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "1.04e-07",
+    "max": "1.25e-07",
+    "formula": "ls: typical tpd 10 ns (DEVICES_EXT 0.5), window 0.4 to 2.5 tpd"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O_LS)",
+    "at": 8e-07,
+    "min": "3.395",
+    "max": "3.535",
+    "formula": "ls high level VOH = Vcc - 1.5 V (74LS datasheet VOH 3.4 V typ). W1-09: the engine drives ls high to the full supply",
+    "bug": "W1-09"
+   }
+  ]
+ },
+ {
+  "id": "gen_gate_thresholds",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "gate",
+    "variant": [
+     "buf_p",
+     "buf_st_p"
+    ],
+    "keys": [
+     "family",
+     "schmitt"
+    ]
+   }
+  ],
+  "note": "Input thresholds from a 0 to 5 V ramp over 10 us and back (DEVICES_EXT 0.3 din): hc switches at the mid-band snap 2.5 V both ways, hct at 1.4 V, the Schmitt buffer rises above and falls below mid supply",
+  "parts": [
+   {
+    "id": "V5",
+    "type": "vdc",
+    "nets": [
+     "V5",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VR",
+    "type": "vpulse",
+    "nets": [
+     "RAMP",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 1e-06,
+     "period": 4e-05
+    }
+   },
+   {
+    "id": "U_B_HC",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "RAMP",
+     "B_HC",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "hc"
+    }
+   },
+   {
+    "id": "RL_B_HC",
+    "type": "res",
+    "nets": [
+     "B_HC",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_B_HCT",
+    "type": "gate",
+    "variant": "buf_p",
+    "nets": [
+     "RAMP",
+     "B_HCT",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "hct"
+    }
+   },
+   {
+    "id": "RL_B_HCT",
+    "type": "res",
+    "nets": [
+     "B_HCT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U_B_ST",
+    "type": "gate",
+    "variant": "buf_st_p",
+    "nets": [
+     "RAMP",
+     "B_ST",
+     "V5",
+     "0"
+    ],
+    "p": {
+     "family": "hc"
+    }
+   },
+   {
+    "id": "RL_B_ST",
+    "type": "res",
+    "nets": [
+     "B_ST",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 2.4e-05,
+    "maxStep": 5e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(B_HC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "2.5/5*1e-5",
+    "tol": "5e-8",
+    "formula": "hc: mid-band snap at (VIL + VIH) / 2 = 2.5 V on the rising ramp"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(B_HC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "1e-5 + 1e-6 + (5-2.5)/5*1e-5",
+    "tol": "5e-8",
+    "formula": "hc: 2.5 V on the falling ramp"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(B_HCT)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "1.4/5*1e-5",
+    "tol": "5e-8",
+    "formula": "hct: (0.8 + 2.0) / 2 = 1.4 V"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(B_ST)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "min": "2.6/5*1e-5",
+    "max": "4.0/5*1e-5",
+    "formula": "Schmitt: rising threshold above mid supply"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(B_ST)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "min": "1.1e-5 + (5-2.4)/5*1e-5",
+    "max": "1.1e-5 + (5-1.0)/5*1e-5",
+    "formula": "Schmitt: falling threshold below mid supply"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_quads",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "00",
+     "08",
+     "32",
+     "86",
+     "02"
+    ]
+   }
+  ],
+  "note": "Quad 2-input packages 7400, 7408, 7432, 7486 and 7402 (its own pin order) on 5 V: gate k gets inputs 00, 01, 10, 11, so each package shows its whole truth table",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U00",
+    "type": "logic",
+    "variant": "00",
+    "nets": [
+     "0",
+     "0",
+     "P00_1Y",
+     "0",
+     "H",
+     "P00_2Y",
+     "0",
+     "P00_3Y",
+     "H",
+     "0",
+     "P00_4Y",
+     "H",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "U08",
+    "type": "logic",
+    "variant": "08",
+    "nets": [
+     "0",
+     "0",
+     "P08_1Y",
+     "0",
+     "H",
+     "P08_2Y",
+     "0",
+     "P08_3Y",
+     "H",
+     "0",
+     "P08_4Y",
+     "H",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "U32",
+    "type": "logic",
+    "variant": "32",
+    "nets": [
+     "0",
+     "0",
+     "P32_1Y",
+     "0",
+     "H",
+     "P32_2Y",
+     "0",
+     "P32_3Y",
+     "H",
+     "0",
+     "P32_4Y",
+     "H",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "U86",
+    "type": "logic",
+    "variant": "86",
+    "nets": [
+     "0",
+     "0",
+     "P86_1Y",
+     "0",
+     "H",
+     "P86_2Y",
+     "0",
+     "P86_3Y",
+     "H",
+     "0",
+     "P86_4Y",
+     "H",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "U02",
+    "type": "logic",
+    "variant": "02",
+    "nets": [
+     "P02_1Y",
+     "0",
+     "0",
+     "P02_2Y",
+     "0",
+     "H",
+     "0",
+     "H",
+     "0",
+     "P02_3Y",
+     "H",
+     "H",
+     "P02_4Y",
+     "H"
+    ]
+   },
+   {
+    "id": "RP_P00_1Y",
+    "type": "res",
+    "nets": [
+     "P00_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P00_2Y",
+    "type": "res",
+    "nets": [
+     "P00_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P00_3Y",
+    "type": "res",
+    "nets": [
+     "P00_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P00_4Y",
+    "type": "res",
+    "nets": [
+     "P00_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P08_1Y",
+    "type": "res",
+    "nets": [
+     "P08_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P08_2Y",
+    "type": "res",
+    "nets": [
+     "P08_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P08_3Y",
+    "type": "res",
+    "nets": [
+     "P08_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P08_4Y",
+    "type": "res",
+    "nets": [
+     "P08_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P32_1Y",
+    "type": "res",
+    "nets": [
+     "P32_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P32_2Y",
+    "type": "res",
+    "nets": [
+     "P32_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P32_3Y",
+    "type": "res",
+    "nets": [
+     "P32_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P32_4Y",
+    "type": "res",
+    "nets": [
+     "P32_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P86_1Y",
+    "type": "res",
+    "nets": [
+     "P86_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P86_2Y",
+    "type": "res",
+    "nets": [
+     "P86_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P86_3Y",
+    "type": "res",
+    "nets": [
+     "P86_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P86_4Y",
+    "type": "res",
+    "nets": [
+     "P86_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P02_1Y",
+    "type": "res",
+    "nets": [
+     "P02_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P02_2Y",
+    "type": "res",
+    "nets": [
+     "P02_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P02_3Y",
+    "type": "res",
+    "nets": [
+     "P02_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P02_4Y",
+    "type": "res",
+    "nets": [
+     "P02_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P00_1Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7400 gate 1: 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P00_2Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7400 gate 2: 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P00_3Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7400 gate 3: 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P00_4Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7400 gate 4: 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P08_1Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7408 gate 1: 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P08_2Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7408 gate 2: 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P08_3Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7408 gate 3: 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P08_4Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7408 gate 4: 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P32_1Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7432 gate 1: 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P32_2Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7432 gate 2: 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P32_3Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7432 gate 3: 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P32_4Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7432 gate 4: 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P86_1Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7486 gate 1: 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P86_2Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7486 gate 2: 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P86_3Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7486 gate 3: 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P86_4Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7486 gate 4: 1 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P02_1Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7402 gate 1: 0 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P02_2Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7402 gate 2: 0 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P02_3Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7402 gate 3: 1 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P02_4Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7402 gate 4: 1 1"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_hex_tri",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "04",
+     "14",
+     "125"
+    ]
+   }
+  ],
+  "note": "Hex inverters 7404, 7414 (inputs alternating) and the quad tri-state buffer 74125 (nOE low: driven, high: released to the 2.5 V pull) on 5 V",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U04",
+    "type": "logic",
+    "variant": "04",
+    "nets": [
+     "H",
+     "P04_1Y",
+     "0",
+     "P04_2Y",
+     "H",
+     "P04_3Y",
+     "0",
+     "P04_4Y",
+     "0",
+     "P04_5Y",
+     "H",
+     "P04_6Y",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U14",
+    "type": "logic",
+    "variant": "14",
+    "nets": [
+     "H",
+     "P14_1Y",
+     "0",
+     "P14_2Y",
+     "H",
+     "P14_3Y",
+     "0",
+     "P14_4Y",
+     "0",
+     "P14_5Y",
+     "H",
+     "P14_6Y",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U125",
+    "type": "logic",
+    "variant": "125",
+    "nets": [
+     "0",
+     "H",
+     "P125_1Y",
+     "0",
+     "0",
+     "P125_2Y",
+     "0",
+     "P125_3Y",
+     "H",
+     "H",
+     "P125_4Y",
+     "0",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "RP_P04_1Y",
+    "type": "res",
+    "nets": [
+     "P04_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P04_2Y",
+    "type": "res",
+    "nets": [
+     "P04_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P04_3Y",
+    "type": "res",
+    "nets": [
+     "P04_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P04_4Y",
+    "type": "res",
+    "nets": [
+     "P04_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P04_5Y",
+    "type": "res",
+    "nets": [
+     "P04_5Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P04_6Y",
+    "type": "res",
+    "nets": [
+     "P04_6Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_1Y",
+    "type": "res",
+    "nets": [
+     "P14_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_2Y",
+    "type": "res",
+    "nets": [
+     "P14_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_3Y",
+    "type": "res",
+    "nets": [
+     "P14_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_4Y",
+    "type": "res",
+    "nets": [
+     "P14_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_5Y",
+    "type": "res",
+    "nets": [
+     "P14_5Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P14_6Y",
+    "type": "res",
+    "nets": [
+     "P14_6Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P125_1Y",
+    "type": "res",
+    "nets": [
+     "P125_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P125_2Y",
+    "type": "res",
+    "nets": [
+     "P125_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P125_3Y",
+    "type": "res",
+    "nets": [
+     "P125_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P125_4Y",
+    "type": "res",
+    "nets": [
+     "P125_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P04_1Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7404 inverter 1: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P04_2Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7404 inverter 2: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P04_3Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7404 inverter 3: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P04_4Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7404 inverter 4: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P04_5Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7404 inverter 5: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P04_6Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7404 inverter 6: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_1Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7414 inverter 1: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_2Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7414 inverter 2: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_3Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7414 inverter 3: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_4Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7414 inverter 4: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_5Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "7414 inverter 5: in 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P14_6Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "7414 inverter 6: in 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P125_1Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74125 buffer 1: in 1, nOE 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P125_2Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74125 buffer 2: in 0, nOE 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P125_3Y)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74125 buffer 3: in 1, nOE 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P125_4Y)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74125 buffer 4: in 0, nOE 1"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_single",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "1g00",
+     "1g08",
+     "1g32",
+     "1g86",
+     "1g04",
+     "1g14",
+     "1g125"
+    ]
+   }
+  ],
+  "note": "Single-gate SOT-23 packages (1G00, 1G08, 1G32, 1G86, 1G04, 1G14, 1G125) on 5 V",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U1g00",
+    "type": "logic",
+    "variant": "1g00",
+    "nets": [
+     "H",
+     "H",
+     "0",
+     "P1g00_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g08",
+    "type": "logic",
+    "variant": "1g08",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "P1g08_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g32",
+    "type": "logic",
+    "variant": "1g32",
+    "nets": [
+     "0",
+     "H",
+     "0",
+     "P1g32_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g86",
+    "type": "logic",
+    "variant": "1g86",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "P1g86_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g04",
+    "type": "logic",
+    "variant": "1g04",
+    "nets": [
+     "",
+     "0",
+     "0",
+     "P1g04_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g14",
+    "type": "logic",
+    "variant": "1g14",
+    "nets": [
+     "",
+     "H",
+     "0",
+     "P1g14_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "U1g125",
+    "type": "logic",
+    "variant": "1g125",
+    "nets": [
+     "0",
+     "H",
+     "0",
+     "P1g125_Y",
+     "H"
+    ]
+   },
+   {
+    "id": "RP_P1g00_Y",
+    "type": "res",
+    "nets": [
+     "P1g00_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g08_Y",
+    "type": "res",
+    "nets": [
+     "P1g08_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g32_Y",
+    "type": "res",
+    "nets": [
+     "P1g32_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g86_Y",
+    "type": "res",
+    "nets": [
+     "P1g86_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g04_Y",
+    "type": "res",
+    "nets": [
+     "P1g04_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g14_Y",
+    "type": "res",
+    "nets": [
+     "P1g14_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P1g125_Y",
+    "type": "res",
+    "nets": [
+     "P1g125_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P1g00_Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "741g00 {'A': 'H', 'B': 'H'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g08_Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "741g08 {'A': 'H', 'B': '0'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g32_Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "741g32 {'A': '0', 'B': 'H'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g86_Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "741g86 {'A': 'H', 'B': '0'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g04_Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "741g04 {'A': '0'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g14_Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "741g14 {'A': 'H'}"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P1g125_Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "741g125 {'A': 'H', 'nOE': '0'}"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_decoders",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "138",
+     "151",
+     "157"
+    ]
+   }
+  ],
+  "note": "Decoder and multiplexers on 5 V: 74138 with C B A = 101 (only nY5 low), 74151 selecting D5 of 01100110, 74157 with S high (B inputs)",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U138",
+    "type": "logic",
+    "variant": "138",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "0",
+     "0",
+     "H",
+     "P138_Y7",
+     "0",
+     "P138_Y6",
+     "P138_Y5",
+     "P138_Y4",
+     "P138_Y3",
+     "P138_Y2",
+     "P138_Y1",
+     "P138_Y0",
+     "H"
+    ]
+   },
+   {
+    "id": "U151",
+    "type": "logic",
+    "variant": "151",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "0",
+     "P151_Y",
+     "P151_W",
+     "0",
+     "0",
+     "H",
+     "0",
+     "H",
+     "0",
+     "H",
+     "H",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U157",
+    "type": "logic",
+    "variant": "157",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "P157_1Y",
+     "H",
+     "0",
+     "P157_2Y",
+     "0",
+     "P157_3Y",
+     "H",
+     "H",
+     "P157_4Y",
+     "0",
+     "0",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "RP_P138_Y0",
+    "type": "res",
+    "nets": [
+     "P138_Y0",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y1",
+    "type": "res",
+    "nets": [
+     "P138_Y1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y2",
+    "type": "res",
+    "nets": [
+     "P138_Y2",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y3",
+    "type": "res",
+    "nets": [
+     "P138_Y3",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y4",
+    "type": "res",
+    "nets": [
+     "P138_Y4",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y5",
+    "type": "res",
+    "nets": [
+     "P138_Y5",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y6",
+    "type": "res",
+    "nets": [
+     "P138_Y6",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P138_Y7",
+    "type": "res",
+    "nets": [
+     "P138_Y7",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P151_Y",
+    "type": "res",
+    "nets": [
+     "P151_Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P151_W",
+    "type": "res",
+    "nets": [
+     "P151_W",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P157_1Y",
+    "type": "res",
+    "nets": [
+     "P157_1Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P157_2Y",
+    "type": "res",
+    "nets": [
+     "P157_2Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P157_3Y",
+    "type": "res",
+    "nets": [
+     "P157_3Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P157_4Y",
+    "type": "res",
+    "nets": [
+     "P157_4Y",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y0)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y1)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y2)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y3)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY3"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y4)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY4"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y5)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74138 C B A = 101: nY5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y6)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY6"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P138_Y7)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74138 C B A = 101: nY7"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P151_Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74151 selects D5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P151_W)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74151 nW = not Y"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P157_1Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74157 S high selects B: 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P157_2Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74157 S high selects B: 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P157_3Y)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74157 S high selects B: 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P157_4Y)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74157 S high selects B: 0"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_buffers",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "244",
+     "245"
+    ]
+   }
+  ],
+  "note": "Octal buffers on 5 V: 74244 with 1nOE low (1Y = 1A) and 2nOE high (released), 74245 with DIR high (A to B) and nOE low",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5.0
+    }
+   },
+   {
+    "id": "VM",
+    "type": "vdc",
+    "nets": [
+     "MID",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "U244",
+    "type": "logic",
+    "variant": "244",
+    "nets": [
+     "0",
+     "H",
+     "P244_2Y4",
+     "0",
+     "P244_2Y3",
+     "H",
+     "P244_2Y2",
+     "H",
+     "P244_2Y1",
+     "0",
+     "H",
+     "P244_1Y4",
+     "H",
+     "P244_1Y3",
+     "H",
+     "P244_1Y2",
+     "H",
+     "P244_1Y1",
+     "H",
+     "H"
+    ]
+   },
+   {
+    "id": "U245",
+    "type": "logic",
+    "variant": "245",
+    "nets": [
+     "H",
+     "H",
+     "0",
+     "0",
+     "H",
+     "H",
+     "H",
+     "0",
+     "H",
+     "0",
+     "P245_B8",
+     "P245_B7",
+     "P245_B6",
+     "P245_B5",
+     "P245_B4",
+     "P245_B3",
+     "P245_B2",
+     "P245_B1",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "RP_P244_1Y1",
+    "type": "res",
+    "nets": [
+     "P244_1Y1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_2Y1",
+    "type": "res",
+    "nets": [
+     "P244_2Y1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_1Y2",
+    "type": "res",
+    "nets": [
+     "P244_1Y2",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_2Y2",
+    "type": "res",
+    "nets": [
+     "P244_2Y2",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_1Y3",
+    "type": "res",
+    "nets": [
+     "P244_1Y3",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_2Y3",
+    "type": "res",
+    "nets": [
+     "P244_2Y3",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_1Y4",
+    "type": "res",
+    "nets": [
+     "P244_1Y4",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P244_2Y4",
+    "type": "res",
+    "nets": [
+     "P244_2Y4",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B1",
+    "type": "res",
+    "nets": [
+     "P245_B1",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B2",
+    "type": "res",
+    "nets": [
+     "P245_B2",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B3",
+    "type": "res",
+    "nets": [
+     "P245_B3",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B4",
+    "type": "res",
+    "nets": [
+     "P245_B4",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B5",
+    "type": "res",
+    "nets": [
+     "P245_B5",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B6",
+    "type": "res",
+    "nets": [
+     "P245_B6",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B7",
+    "type": "res",
+    "nets": [
+     "P245_B7",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RP_P245_B8",
+    "type": "res",
+    "nets": [
+     "P245_B8",
+     "MID"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P244_1Y1)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74244 1A1 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_2Y1)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74244 2nOE high: released"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_1Y2)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74244 1A2 = 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_2Y2)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74244 2nOE high: released"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_1Y3)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74244 1A3 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_2Y3)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74244 2nOE high: released"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_1Y4)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74244 1A4 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P244_2Y4)",
+    "min": "2.25",
+    "max": "2.75",
+    "formula": "74244 2nOE high: released"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B1)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74245 DIR high: B1 = A1 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B2)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74245 DIR high: B2 = A2 = 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B3)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74245 DIR high: B3 = A3 = 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B4)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74245 DIR high: B4 = A4 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B5)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74245 DIR high: B5 = A5 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B6)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74245 DIR high: B6 = A6 = 1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B7)",
+    "min": "-0.25",
+    "max": "0.15",
+    "formula": "74245 DIR high: B7 = A7 = 0"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P245_B8)",
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74245 DIR high: B8 = A8 = 1"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_flipflops",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "74",
+     "574",
+     "573"
+    ]
+   }
+  ],
+  "note": "74 dual D flip-flop (FF1 D high clocked at 1 us, FF2 held cleared), 574 octal flip-flop (D = 10101010 clocked at 1 us), 573 octal latch transparent (LE high), on 5 V",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VCLK",
+    "type": "vpulse",
+    "nets": [
+     "CLK",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U74",
+    "type": "logic",
+    "variant": "74",
+    "nets": [
+     "H",
+     "H",
+     "CLK",
+     "H",
+     "Q_74_1Q",
+     "Q_74_1NQ",
+     "0",
+     "Q_74_2NQ",
+     "Q_74_2Q",
+     "H",
+     "CLK",
+     "H",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U574",
+    "type": "logic",
+    "variant": "574",
+    "nets": [
+     "0",
+     "H",
+     "0",
+     "H",
+     "0",
+     "H",
+     "0",
+     "H",
+     "0",
+     "0",
+     "CLK",
+     "Q_574_8",
+     "Q_574_7",
+     "Q_574_6",
+     "Q_574_5",
+     "Q_574_4",
+     "Q_574_3",
+     "Q_574_2",
+     "Q_574_1",
+     "H"
+    ]
+   },
+   {
+    "id": "U573",
+    "type": "logic",
+    "variant": "573",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "H",
+     "0",
+     "0",
+     "H",
+     "0",
+     "0",
+     "0",
+     "H",
+     "Q_573_8",
+     "Q_573_7",
+     "Q_573_6",
+     "Q_573_5",
+     "Q_573_4",
+     "Q_573_3",
+     "Q_573_2",
+     "Q_573_1",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_74_1Q",
+    "type": "res",
+    "nets": [
+     "Q_74_1Q",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_74_1NQ",
+    "type": "res",
+    "nets": [
+     "Q_74_1NQ",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_74_2NQ",
+    "type": "res",
+    "nets": [
+     "Q_74_2NQ",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_74_2Q",
+    "type": "res",
+    "nets": [
+     "Q_74_2Q",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_8",
+    "type": "res",
+    "nets": [
+     "Q_574_8",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_7",
+    "type": "res",
+    "nets": [
+     "Q_574_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_6",
+    "type": "res",
+    "nets": [
+     "Q_574_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_5",
+    "type": "res",
+    "nets": [
+     "Q_574_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_4",
+    "type": "res",
+    "nets": [
+     "Q_574_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_3",
+    "type": "res",
+    "nets": [
+     "Q_574_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_2",
+    "type": "res",
+    "nets": [
+     "Q_574_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_574_1",
+    "type": "res",
+    "nets": [
+     "Q_574_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_8",
+    "type": "res",
+    "nets": [
+     "Q_573_8",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_7",
+    "type": "res",
+    "nets": [
+     "Q_573_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_6",
+    "type": "res",
+    "nets": [
+     "Q_573_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_5",
+    "type": "res",
+    "nets": [
+     "Q_573_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_4",
+    "type": "res",
+    "nets": [
+     "Q_573_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_3",
+    "type": "res",
+    "nets": [
+     "Q_573_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_2",
+    "type": "res",
+    "nets": [
+     "Q_573_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_573_1",
+    "type": "res",
+    "nets": [
+     "Q_573_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 2e-06,
+    "maxStep": 2e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_74_1Q)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "74 FF1 before the clock: powers up low"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_74_1Q)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "74 FF1 after the clock: Q = D = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_74_1NQ)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "nQ"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_74_2Q)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "74 FF2 held by nCLR low"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_74_2NQ)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "nQ while cleared"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_1)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "574 Q1 = D1 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_2)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q2 = D2 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_3)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "574 Q3 = D3 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_4)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q4 = D4 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_5)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "574 Q5 = D5 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_6)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q6 = D6 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_7)",
+    "at": 1.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "574 Q7 = D7 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_8)",
+    "at": 1.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q8 = D8 after the clock"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_1)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q1 before the clock (powers up low)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_574_3)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "574 Q3 before the clock (powers up low)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_1)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q1 = D1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_2)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q2 = D2"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_3)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "573 transparent: Q3 = D3"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_4)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q4 = D4"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_5)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q5 = D5"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_6)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "573 transparent: Q6 = D6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_7)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q7 = D7"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_573_8)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "573 transparent: Q8 = D8"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_counters",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "161",
+     "4040"
+    ]
+   }
+  ],
+  "note": "74161 synchronous counter (counts on CLK rising, enables high) and 4040 ripple counter (counts on the falling edge, CMOS on 5 V) from a 1 MHz clock starting at 1 us: Q = number of counted edges",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VCLK",
+    "type": "vpulse",
+    "nets": [
+     "CLK",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 5e-07,
+     "period": 1e-06
+    }
+   },
+   {
+    "id": "U161",
+    "type": "logic",
+    "variant": "161",
+    "nets": [
+     "H",
+     "CLK",
+     "0",
+     "0",
+     "0",
+     "0",
+     "H",
+     "0",
+     "H",
+     "H",
+     "Q_161_D",
+     "Q_161_C",
+     "Q_161_B",
+     "Q_161_A",
+     "Q_161_RCO",
+     "H"
+    ]
+   },
+   {
+    "id": "U4040",
+    "type": "logic",
+    "variant": "4040",
+    "nets": [
+     "Q_4040_12",
+     "Q_4040_6",
+     "Q_4040_5",
+     "Q_4040_7",
+     "Q_4040_4",
+     "Q_4040_3",
+     "Q_4040_2",
+     "0",
+     "Q_4040_1",
+     "CLK",
+     "0",
+     "Q_4040_9",
+     "Q_4040_8",
+     "Q_4040_10",
+     "Q_4040_11",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_161_D",
+    "type": "res",
+    "nets": [
+     "Q_161_D",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_161_C",
+    "type": "res",
+    "nets": [
+     "Q_161_C",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_161_B",
+    "type": "res",
+    "nets": [
+     "Q_161_B",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_161_A",
+    "type": "res",
+    "nets": [
+     "Q_161_A",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_161_RCO",
+    "type": "res",
+    "nets": [
+     "Q_161_RCO",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_12",
+    "type": "res",
+    "nets": [
+     "Q_4040_12",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_6",
+    "type": "res",
+    "nets": [
+     "Q_4040_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_5",
+    "type": "res",
+    "nets": [
+     "Q_4040_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_7",
+    "type": "res",
+    "nets": [
+     "Q_4040_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_4",
+    "type": "res",
+    "nets": [
+     "Q_4040_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_3",
+    "type": "res",
+    "nets": [
+     "Q_4040_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_2",
+    "type": "res",
+    "nets": [
+     "Q_4040_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_1",
+    "type": "res",
+    "nets": [
+     "Q_4040_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_9",
+    "type": "res",
+    "nets": [
+     "Q_4040_9",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_8",
+    "type": "res",
+    "nets": [
+     "Q_4040_8",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_10",
+    "type": "res",
+    "nets": [
+     "Q_4040_10",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4040_11",
+    "type": "res",
+    "nets": [
+     "Q_4040_11",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1.6e-05,
+    "maxStep": 5e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_A)",
+    "at": 5.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 5 rising edges: count 5"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_B)",
+    "at": 5.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "161 after 5 rising edges: count 5"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_C)",
+    "at": 5.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 5 rising edges: count 5"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_D)",
+    "at": 5.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "161 after 5 rising edges: count 5"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_A)",
+    "at": 1.025e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "161 after 10 rising edges: count 10"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_B)",
+    "at": 1.025e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 10 rising edges: count 10"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_C)",
+    "at": 1.025e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "161 after 10 rising edges: count 10"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_D)",
+    "at": 1.025e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 10 rising edges: count 10"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_A)",
+    "at": 1.525e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 15 rising edges: count 15"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_B)",
+    "at": 1.525e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 15 rising edges: count 15"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_C)",
+    "at": 1.525e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 15 rising edges: count 15"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_D)",
+    "at": 1.525e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 after 15 rising edges: count 15"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_RCO)",
+    "at": 1.525e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "161 RCO = ENT and count 15"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_161_RCO)",
+    "at": 1.425e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "161 RCO low at count 14"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_1)",
+    "at": 6.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4040 after 6 falling edges: count 6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_2)",
+    "at": 6.75e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4040 after 6 falling edges: count 6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_3)",
+    "at": 6.75e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4040 after 6 falling edges: count 6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_4)",
+    "at": 6.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4040 after 6 falling edges: count 6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_1)",
+    "at": 1.375e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4040 after 13 falling edges: count 13"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_2)",
+    "at": 1.375e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4040 after 13 falling edges: count 13"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_3)",
+    "at": 1.375e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4040 after 13 falling edges: count 13"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4040_4)",
+    "at": 1.375e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4040 after 13 falling edges: count 13"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_shift",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "164",
+     "595",
+     "165"
+    ]
+   }
+  ],
+  "note": "Shift registers on 5 V from a clock rising at 1, 2, 3 us (stopped after 3): 74164 shifting in ones, 74595 shifting SER high and latching on RCLK at 4.5 us, 74165 loading 10110010 (A..H) while SH_nLD is low and shifting out H, G, F, E",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VCLK",
+    "type": "vpwl",
+    "nets": [
+     "CLK",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       1e-06,
+       0
+      ],
+      [
+       1.001e-06,
+       5
+      ],
+      [
+       1.5e-06,
+       5
+      ],
+      [
+       1.501e-06,
+       0
+      ],
+      [
+       2e-06,
+       0
+      ],
+      [
+       2.001e-06,
+       5
+      ],
+      [
+       2.5e-06,
+       5
+      ],
+      [
+       2.501e-06,
+       0
+      ],
+      [
+       3e-06,
+       0
+      ],
+      [
+       3.001e-06,
+       5
+      ],
+      [
+       3.5e-06,
+       5
+      ],
+      [
+       3.501e-06,
+       0
+      ],
+      [
+       6e-06,
+       0
+      ]
+     ]
+    }
+   },
+   {
+    "id": "VRCLK",
+    "type": "vpulse",
+    "nets": [
+     "RCLK",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 4.5e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 2e-07,
+     "period": 1
+    }
+   },
+   {
+    "id": "VLD",
+    "type": "vpulse",
+    "nets": [
+     "LD",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 8e-07,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U164",
+    "type": "logic",
+    "variant": "164",
+    "nets": [
+     "H",
+     "H",
+     "Q_164_A",
+     "Q_164_B",
+     "Q_164_C",
+     "Q_164_D",
+     "0",
+     "CLK",
+     "H",
+     "Q_164_E",
+     "Q_164_F",
+     "Q_164_G",
+     "Q_164_H",
+     "H"
+    ]
+   },
+   {
+    "id": "U595",
+    "type": "logic",
+    "variant": "595",
+    "nets": [
+     "Q_595_B",
+     "Q_595_C",
+     "Q_595_D",
+     "Q_595_E",
+     "Q_595_F",
+     "Q_595_G",
+     "Q_595_H",
+     "0",
+     "Q_595_HS",
+     "H",
+     "CLK",
+     "RCLK",
+     "0",
+     "H",
+     "Q_595_A",
+     "H"
+    ]
+   },
+   {
+    "id": "U165",
+    "type": "logic",
+    "variant": "165",
+    "nets": [
+     "LD",
+     "CLK",
+     "0",
+     "0",
+     "H",
+     "0",
+     "Q_165_NQH",
+     "0",
+     "Q_165_QH",
+     "0",
+     "H",
+     "0",
+     "H",
+     "H",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_164_A",
+    "type": "res",
+    "nets": [
+     "Q_164_A",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_B",
+    "type": "res",
+    "nets": [
+     "Q_164_B",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_C",
+    "type": "res",
+    "nets": [
+     "Q_164_C",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_D",
+    "type": "res",
+    "nets": [
+     "Q_164_D",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_E",
+    "type": "res",
+    "nets": [
+     "Q_164_E",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_F",
+    "type": "res",
+    "nets": [
+     "Q_164_F",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_G",
+    "type": "res",
+    "nets": [
+     "Q_164_G",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_164_H",
+    "type": "res",
+    "nets": [
+     "Q_164_H",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_B",
+    "type": "res",
+    "nets": [
+     "Q_595_B",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_C",
+    "type": "res",
+    "nets": [
+     "Q_595_C",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_D",
+    "type": "res",
+    "nets": [
+     "Q_595_D",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_E",
+    "type": "res",
+    "nets": [
+     "Q_595_E",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_F",
+    "type": "res",
+    "nets": [
+     "Q_595_F",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_G",
+    "type": "res",
+    "nets": [
+     "Q_595_G",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_H",
+    "type": "res",
+    "nets": [
+     "Q_595_H",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_HS",
+    "type": "res",
+    "nets": [
+     "Q_595_HS",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_595_A",
+    "type": "res",
+    "nets": [
+     "Q_595_A",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_165_NQH",
+    "type": "res",
+    "nets": [
+     "Q_165_NQH",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_165_QH",
+    "type": "res",
+    "nets": [
+     "Q_165_QH",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 5e-06,
+    "maxStep": 5e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_A)",
+    "at": 3.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_B)",
+    "at": 3.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_C)",
+    "at": 3.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_D)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_E)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_F)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_G)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_164_H)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "164 after 3 clocks: QA..QC = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_A)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_A)",
+    "at": 4.75e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_B)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_B)",
+    "at": 4.75e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_C)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_C)",
+    "at": 4.75e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_D)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_D)",
+    "at": 4.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_E)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_E)",
+    "at": 4.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_F)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_F)",
+    "at": 4.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_G)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_G)",
+    "at": 4.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_H)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 outputs before RCLK: latch still 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_595_H)",
+    "at": 4.75e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "595 after RCLK at 4.5 us: QA..QC = 1 (three shifts)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_165_QH)",
+    "at": 9e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "165 loaded: QH = H = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_165_QH)",
+    "at": 1.25e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "165 one shift: QH = G = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_165_QH)",
+    "at": 2.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "two shifts: F = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_165_QH)",
+    "at": 3.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "three shifts: E = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_165_NQH)",
+    "at": 1.25e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "nQH = not QH"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_4017_4511",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "4017",
+     "4511"
+    ]
+   }
+  ],
+  "note": "4017 decade counter (one-hot, clocked on the rising edge from 1 us, 1 MHz) and 4511 BCD to 7-segment decoder showing 5 (segments a c d f g), CMOS on 5 V",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VCLK",
+    "type": "vpulse",
+    "nets": [
+     "CLK",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 5e-07,
+     "period": 1e-06
+    }
+   },
+   {
+    "id": "U4017",
+    "type": "logic",
+    "variant": "4017",
+    "nets": [
+     "Q_4017_5",
+     "Q_4017_1",
+     "Q_4017_0",
+     "Q_4017_2",
+     "Q_4017_6",
+     "Q_4017_7",
+     "Q_4017_3",
+     "0",
+     "Q_4017_8",
+     "Q_4017_4",
+     "Q_4017_9",
+     "Q_4017_CO",
+     "0",
+     "CLK",
+     "0",
+     "H"
+    ]
+   },
+   {
+    "id": "U4511",
+    "type": "logic",
+    "variant": "4511",
+    "nets": [
+     "0",
+     "H",
+     "H",
+     "H",
+     "0",
+     "0",
+     "H",
+     "0",
+     "Q_SEG_E",
+     "Q_SEG_D",
+     "Q_SEG_C",
+     "Q_SEG_B",
+     "Q_SEG_A",
+     "Q_SEG_G",
+     "Q_SEG_F",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_4017_5",
+    "type": "res",
+    "nets": [
+     "Q_4017_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_1",
+    "type": "res",
+    "nets": [
+     "Q_4017_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_0",
+    "type": "res",
+    "nets": [
+     "Q_4017_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_2",
+    "type": "res",
+    "nets": [
+     "Q_4017_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_6",
+    "type": "res",
+    "nets": [
+     "Q_4017_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_7",
+    "type": "res",
+    "nets": [
+     "Q_4017_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_3",
+    "type": "res",
+    "nets": [
+     "Q_4017_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_8",
+    "type": "res",
+    "nets": [
+     "Q_4017_8",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_4",
+    "type": "res",
+    "nets": [
+     "Q_4017_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_9",
+    "type": "res",
+    "nets": [
+     "Q_4017_9",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4017_CO",
+    "type": "res",
+    "nets": [
+     "Q_4017_CO",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_E",
+    "type": "res",
+    "nets": [
+     "Q_SEG_E",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_D",
+    "type": "res",
+    "nets": [
+     "Q_SEG_D",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_C",
+    "type": "res",
+    "nets": [
+     "Q_SEG_C",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_B",
+    "type": "res",
+    "nets": [
+     "Q_SEG_B",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_A",
+    "type": "res",
+    "nets": [
+     "Q_SEG_A",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_G",
+    "type": "res",
+    "nets": [
+     "Q_SEG_G",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_SEG_F",
+    "type": "res",
+    "nets": [
+     "Q_SEG_F",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1.1e-05,
+    "maxStep": 5e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_0)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_1)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_2)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_3)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_4)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_5)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_6)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_7)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_8)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_9)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 0 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_0)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_1)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_2)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_3)",
+    "at": 3.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_4)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_5)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_6)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_7)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_8)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_9)",
+    "at": 3.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 3 rising edges: only Q3 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_0)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_1)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_2)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_3)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_4)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_5)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_6)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_7)",
+    "at": 7.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_8)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_9)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 7 rising edges: only Q7 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_0)",
+    "at": 1.05e-05,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_1)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_2)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_3)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_4)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_5)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_6)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_7)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_8)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_9)",
+    "at": 1.05e-05,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 after 10 rising edges: only Q0 high"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_CO)",
+    "at": 3.5e-06,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4017 CO high for counts 0 to 4"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4017_CO)",
+    "at": 7.5e-06,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4017 CO low for counts 5 to 9"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_A)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4511 BCD 0101 = 5: segment a on"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_B)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4511 BCD 0101 = 5: segment b off"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_C)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4511 BCD 0101 = 5: segment c on"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_D)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4511 BCD 0101 = 5: segment d on"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_E)",
+    "at": 5e-07,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "4511 BCD 0101 = 5: segment e off"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_F)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4511 BCD 0101 = 5: segment f on"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_SEG_G)",
+    "at": 5e-07,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "4511 BCD 0101 = 5: segment g on"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_123",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "123"
+    ]
+   }
+  ],
+  "note": "74HC123 monostable on 5 V, REXT 10 k, CEXT 100 nF, triggered by B rising at 10 us with nA low: the engine charges the real CEXT, so the pulse lasts about 0.45 REXT CEXT = 450 us",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VTRIG",
+    "type": "vpulse",
+    "nets": [
+     "TRIG",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-05,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "RX",
+    "type": "res",
+    "nets": [
+     "H",
+     "RX"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "CX",
+    "type": "cap",
+    "nets": [
+     "CX",
+     "RX"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "U123",
+    "type": "logic",
+    "variant": "123",
+    "nets": [
+     "0",
+     "TRIG",
+     "H",
+     "Q_123_NQ",
+     "",
+     "",
+     "",
+     "0",
+     "H",
+     "0",
+     "H",
+     "",
+     "Q_123_Q",
+     "CX",
+     "RX",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_123_NQ",
+    "type": "res",
+    "nets": [
+     "Q_123_NQ",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_123_Q",
+    "type": "res",
+    "nets": [
+     "Q_123_Q",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0008,
+    "maxStep": 2e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_123_Q)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "1e-5 + 0.45*1e4*1e-7",
+    "tol": "5%",
+    "formula": "HC123 pulse width 0.45 REXT CEXT (datasheet, CEXT > 1 nF)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_123_Q)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "inside the pulse"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_123_NQ)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.15",
+    "formula": "nQ inside the pulse"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_4060",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "logic",
+    "variant": [
+     "4060"
+    ]
+   }
+  ],
+  "note": "CD4060 with its RC oscillator (Rt 10 k, Ct 10 nF, Rs 100 k) on 5 V: the oscillator is built from the package's own gates, Q4 and Q5 divide by 16 and 32",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "PHOB",
+     "X"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "CT",
+    "type": "cap",
+    "nets": [
+     "PHO",
+     "X"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "X",
+     "PHI"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "U4060",
+    "type": "logic",
+    "variant": "4060",
+    "nets": [
+     "",
+     "",
+     "",
+     "",
+     "Q_4060_Q5",
+     "",
+     "Q_4060_Q4",
+     "0",
+     "PHO",
+     "PHOB",
+     "PHI",
+     "0",
+     "",
+     "",
+     "",
+     "H"
+    ]
+   },
+   {
+    "id": "RL_Q_4060_Q5",
+    "type": "res",
+    "nets": [
+     "Q_4060_Q5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_Q_4060_Q4",
+    "type": "res",
+    "nets": [
+     "Q_4060_Q4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.02,
+    "maxStep": 5e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4060_Q4)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 0.002,
+    "to": 0.02,
+    "min": "0.75/(2.3*1e4*1e-8)/16",
+    "max": "1.25/(2.3*1e4*1e-8)/16",
+    "formula": "CD4060 RC oscillator f = 1 / (2.3 Rt Ct), Q4 = f / 16, datasheet spread 25 %"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q_4060_Q5)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 0.002,
+    "to": 0.02,
+    "min": "0.75/(2.3*1e4*1e-8)/32",
+    "max": "1.25/(2.3*1e4*1e-8)/32",
+    "formula": "Q5 = f / 32"
+   }
+  ]
+ },
+ {
+  "id": "gen_lvlshift",
+  "group": "digital",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "lvlshift",
+    "variant": [
+     "1t45",
+     "2t45",
+     "txs2",
+     "txs8"
+    ]
+   }
+  ],
+  "note": "Level translators between 1.8 V (A) and 3.3 V (B): 1T45 A to B (DIR high), 2T45 B to A (DIR low), TXS auto-direction both ways, outputs into 1 M",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vdc",
+    "nets": [
+     "VA",
+     "0"
+    ],
+    "p": {
+     "v": 1.8
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vdc",
+    "nets": [
+     "VB",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "lvlshift",
+    "variant": "1t45",
+    "nets": [
+     "VA",
+     "0",
+     "VA",
+     "Q_1T45_B",
+     "VA",
+     "VB"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "lvlshift",
+    "variant": "2t45",
+    "nets": [
+     "VA",
+     "Q_2T45_A1",
+     "Q_2T45_A2",
+     "0",
+     "0",
+     "0",
+     "VB",
+     "VB"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "lvlshift",
+    "variant": "txs2",
+    "nets": [
+     "VA",
+     "VB",
+     "VA",
+     "0",
+     "VA",
+     "Q_TXS_A2",
+     "Q_TXS_B1",
+     "0"
+    ]
+   },
+   {
+    "id": "U4",
+    "type": "lvlshift",
+    "variant": "txs8",
+    "nets": [
+     "VA",
+     "VB",
+     "VA",
+     "0",
+     "VA",
+     "0",
+     "VA",
+     "0",
+     "VA",
+     "0",
+     "VA",
+     "0",
+     "Q_TXS8_B1",
+     "Q_TXS8_B2",
+     "Q_TXS8_B3",
+     "Q_TXS8_B4",
+     "Q_TXS8_B5",
+     "Q_TXS8_B6",
+     "Q_TXS8_B7",
+     "Q_TXS8_B8"
+    ]
+   },
+   {
+    "id": "RL_Q_1T45_B",
+    "type": "res",
+    "nets": [
+     "Q_1T45_B",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_2T45_A1",
+    "type": "res",
+    "nets": [
+     "Q_2T45_A1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_2T45_A2",
+    "type": "res",
+    "nets": [
+     "Q_2T45_A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS_A2",
+    "type": "res",
+    "nets": [
+     "Q_TXS_A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS_B1",
+    "type": "res",
+    "nets": [
+     "Q_TXS_B1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B1",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B2",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B3",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B3",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B4",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B5",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B5",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B6",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B6",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B7",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B7",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RL_Q_TXS8_B8",
+    "type": "res",
+    "nets": [
+     "Q_TXS8_B8",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(Q_1T45_B)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "1T45 DIR high: A (1.8 V high) to B at VCCB"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_2T45_A1)",
+    "min": "1.74",
+    "max": "1.82",
+    "formula": "2T45 DIR low: B1 high to A1 at VCCA"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_2T45_A2)",
+    "min": "-0.05",
+    "max": "0.06",
+    "formula": "2T45: B2 low to A2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS_B1)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "TXS: A1 high to B1 at VCCB"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS_A2)",
+    "min": "-0.05",
+    "max": "0.06",
+    "formula": "TXS: B2 low to A2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B1)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "TXS8: A1 high to B1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B2)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "TXS8: A2 low to B2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B3)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "TXS8: A3 high to B3"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B4)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "TXS8: A4 low to B4"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B5)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "TXS8: A5 high to B5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B6)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "TXS8: A6 low to B6"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B7)",
+    "min": "3.2",
+    "max": "3.33",
+    "formula": "TXS8: A7 high to B7"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Q_TXS8_B8)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "TXS8: A8 low to B8"
+   }
+  ]
+ }
+]

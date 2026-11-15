@@ -1,0 +1,209 @@
+{
+ "note": "74 dual D flip-flop (FF1 D high clocked at 1 us, FF2 held cleared), 574 octal flip-flop (D = 10101010 clocked at 1 us), 573 octal latch transparent (LE high), on 5 V",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "74",
+    "574",
+    "573"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 2e-06,
+   "maxStep": 2e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q_74_1Q)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "74 FF1 before the clock: powers up low"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_74_1Q)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74 FF1 after the clock: Q = D = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_74_1NQ)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "nQ"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_74_2Q)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "74 FF2 held by nCLR low"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_74_2NQ)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nQ while cleared"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_1)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "574 Q1 = D1 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_2)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q2 = D2 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_3)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "574 Q3 = D3 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_4)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q4 = D4 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_5)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "574 Q5 = D5 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_6)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q6 = D6 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_7)",
+   "at": 1.5e-06,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "574 Q7 = D7 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_8)",
+   "at": 1.5e-06,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q8 = D8 after the clock"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_1)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q1 before the clock (powers up low)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_574_3)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "574 Q3 before the clock (powers up low)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_1)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q1 = D1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_2)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q2 = D2"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_3)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "573 transparent: Q3 = D3"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_4)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q4 = D4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_5)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q5 = D5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_6)",
+   "at": 5e-07,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "573 transparent: Q6 = D6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_7)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q7 = D7"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q_573_8)",
+   "at": 5e-07,
+   "min": -0.05,
+   "max": 0.15,
+   "formula": "573 transparent: Q8 = D8"
+  }
+ ]
+}

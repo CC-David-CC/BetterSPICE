@@ -1,0 +1,148 @@
+{
+ "note": "Gate units with supply pins (_p) on 3.3 V: outputs at their own VCC pin (high 3.2 to 3.33 V), pulled to 1.65 V through 10 k",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "and2_p",
+    "nand2_p",
+    "or2_p",
+    "nor2_p",
+    "xor2_p",
+    "xnor2_p",
+    "buf_p",
+    "inv_p",
+    "buf_st_p",
+    "inv_st_p",
+    "tri_buf_p",
+    "tri_inv_p",
+    "and3_p",
+    "or4_p",
+    "nand8_p",
+    "nor8_p"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(AND2_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "and2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND2_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "nand2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR2_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "or2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR2_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "nor2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XOR2_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "xor2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(XNOR2_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "xnor2_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "buf_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "inv_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(BUF_ST_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "buf_st_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(INV_ST_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "inv_st_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_BUF_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "tri_buf_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TRI_INV_P)",
+   "min": 1.485,
+   "max": 1.815,
+   "formula": "tri_inv_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(AND3_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "and3_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR4_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "or4_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NAND8_P)",
+   "min": -0.165,
+   "max": 0.099,
+   "formula": "nand8_p"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR8_P)",
+   "min": 3.201,
+   "max": 3.333,
+   "formula": "nor8_p"
+  }
+ ]
+}

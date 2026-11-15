@@ -1,0 +1,115 @@
+{
+ "note": "Level translators between 1.8 V (A) and 3.3 V (B): 1T45 A to B (DIR high), 2T45 B to A (DIR low), TXS auto-direction both ways, outputs into 1 M",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "lvlshift",
+   "variant": [
+    "1t45",
+    "2t45",
+    "txs2",
+    "txs8"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(Q_1T45_B)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "1T45 DIR high: A (1.8 V high) to B at VCCB"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_2T45_A1)",
+   "min": 1.74,
+   "max": 1.82,
+   "formula": "2T45 DIR low: B1 high to A1 at VCCA"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_2T45_A2)",
+   "min": -0.05,
+   "max": 0.06,
+   "formula": "2T45: B2 low to A2"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS_B1)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "TXS: A1 high to B1 at VCCB"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS_A2)",
+   "min": -0.05,
+   "max": 0.06,
+   "formula": "TXS: B2 low to A2"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B1)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "TXS8: A1 high to B1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B2)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "TXS8: A2 low to B2"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B3)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "TXS8: A3 high to B3"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B4)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "TXS8: A4 low to B4"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B5)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "TXS8: A5 high to B5"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B6)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "TXS8: A6 low to B6"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B7)",
+   "min": 3.2,
+   "max": 3.33,
+   "formula": "TXS8: A7 high to B7"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Q_TXS8_B8)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "TXS8: A8 low to B8"
+  }
+ ]
+}

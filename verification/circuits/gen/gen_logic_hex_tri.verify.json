@@ -1,0 +1,135 @@
+{
+ "note": "Hex inverters 7404, 7414 (inputs alternating) and the quad tri-state buffer 74125 (nOE low: driven, high: released to the 2.5 V pull) on 5 V",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "logic",
+   "variant": [
+    "04",
+    "14",
+    "125"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P04_1Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7404 inverter 1: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P04_2Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7404 inverter 2: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P04_3Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7404 inverter 3: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P04_4Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7404 inverter 4: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P04_5Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7404 inverter 5: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P04_6Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7404 inverter 6: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_1Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7414 inverter 1: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_2Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7414 inverter 2: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_3Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7414 inverter 3: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_4Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7414 inverter 4: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_5Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "7414 inverter 5: in 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P14_6Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "7414 inverter 6: in 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P125_1Y)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "74125 buffer 1: in 1, nOE 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P125_2Y)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "74125 buffer 2: in 0, nOE 0"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P125_3Y)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74125 buffer 3: in 1, nOE 1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P125_4Y)",
+   "min": 2.25,
+   "max": 2.75,
+   "formula": "74125 buffer 4: in 0, nOE 1"
+  }
+ ]
+}

@@ -1,0 +1,140 @@
+{
+ "note": "Gate units or / nor with 2, 3, 4 and 8 inputs on 5 V (hc): every input at one level, and one input at the other; outputs pulled to 2.5 V through 10 k (high 4.85 to 5.05 V, low below 0.15 V)",
+ "priority": "P1",
+ "group": "digital",
+ "covers": [
+  {
+   "type": "gate",
+   "variant": [
+    "or2",
+    "or3",
+    "or4",
+    "or8",
+    "nor2",
+    "nor3",
+    "nor4",
+    "nor8"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OR2_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "or2 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR2_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "or2 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR2_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nor2 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR2_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nor2 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR3_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "or3 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR3_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "or3 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR3_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nor3 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR3_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nor3 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR4_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "or4 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR4_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "or4 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR4_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nor4 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR4_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nor4 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR8_ALL)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "or8 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OR8_ONE)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "or8 with one input high"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR8_ALL)",
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "nor8 with every input low"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(NOR8_ONE)",
+   "min": -0.25,
+   "max": 0.15,
+   "formula": "nor8 with one input high"
+  }
+ ]
+}
