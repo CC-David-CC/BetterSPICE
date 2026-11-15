@@ -75,5 +75,6 @@ test('D49: a bridge rectifier keeps its AC nodes where the junction capacitances
 test('D49: the script subset has the bit operators and the array methods', () => {
   const s = new Script('fn f(s) { let a = []; for i in 0..8 { a.push((0x41 >> i) & 1); } s.n = a.len(); s.x = 5; s.x <<= 2; s.y = 6 ^ 3; s.z = a.pop(); s.w = true & false; }', { builtins: {}, budget: 1e5 });
   const st = {}; s.call('f', [st]);
-  assert.deepEqual(st, { n: 8, x: 20, y: 5, z: 0, w: false });
+  // the integers are Rhai's i64 (bigints in the subset since beta J5)
+  assert.deepEqual(st, { n: 8n, x: 20n, y: 5n, z: 0n, w: false });
 });

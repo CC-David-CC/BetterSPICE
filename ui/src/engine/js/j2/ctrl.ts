@@ -7,30 +7,31 @@
 // Pins: in0..in(N-1), out0..out(M-1), gnd. The mcu with a Rhai program on a pinmap (mcu-gpio.ts McuAlt) runs on it.
 import type { BscPart } from '../../types';
 import { Dev, Edge, nv, stG, stI, type Ctx, type ParamSpec } from '../devices';
-import { Script, ScriptError } from '../rhai';
+import { Script, ScriptError, NO_FN, toStr, f64ToI64, rustMax, rustMin } from '../rhai';
 import { Thresh } from './dac';
 import { reached, atInstant } from './fsm';
 import { eng } from './mcu-pins';
 
 const MAX_OPS = 100000;
 const pnum = (sp: Record<string, any>, k: string, d: number) => { const v = sp[k]; return v === undefined || v === null || v === '' || !isFinite(Number(v)) ? d : Number(v); };
-/** ctrl.rs num_of: a number (a bool as 0 / 1), NaN for anything else */
-const numOf = (d: unknown) => (typeof d === 'number' ? d : typeof d === 'boolean' ? (d ? 1 : 0) : NaN);
+/** ctrl.rs num_of: an f64 or an i64 as f64 (a bool as 0 / 1), NaN for anything else */
+const numOf = (d: unknown) => (typeof d === 'number' ? d : typeof d === 'bigint' ? Number(d) : typeof d === 'boolean' ? (d ? 1 : 0) : NaN);
 const boolOf = (d: unknown) => (typeof d === 'boolean' ? d : numOf(d) > 0.5);
-const mapNum = (m: any, k: string) => { if (!m || typeof m !== 'object' || !(k in m)) return null; const x = numOf(m[k]); return Number.isFinite(x) ? x : null; };
-/** a Rhai i64 argument: the rhai.ts number must be whole (Rhai finds no function for a float there) */
-const int = (name: string, v: unknown) => { if (typeof v !== 'number' || !Number.isInteger(v)) throw new Error(`function '${name}' not found for a ${typeof v === 'number' ? 'f64' : typeof v} channel`); return v; };
-/** Rhai's to_string of a logged value (a whole number prints as an integer: rhai.ts has no separate float type) */
-function rhaiStr(v: unknown): string {
-  if (v === undefined || v === null) return '';
-  if (typeof v === 'number') return Number.isInteger(v) || !Number.isFinite(v) ? String(v) : String(v);
-  if (typeof v === 'string') return v;
-  if (Array.isArray(v)) return `[${v.map(x => (typeof x === 'string' ? JSON.stringify(x) : rhaiStr(x))).join(', ')}]`;
-  if (typeof v === 'object') return `#{${Object.entries(v as Record<string, unknown>).map(([k, x]) => `${JSON.stringify(k)}: ${typeof x === 'string' ? JSON.stringify(x) : rhaiStr(x)}`).join(', ')}}`;
-  return String(v);
-}
+const isMap = (m: unknown): m is Record<string, unknown> => !!m && typeof m === 'object' && !Array.isArray(m) && !(m as { __range?: boolean }).__range;
+const mapNum = (m: any, k: string) => { if (!isMap(m) || !(k in m)) return null; const x = numOf(m[k]); return Number.isFinite(x) ? x : null; };
+/** an i64 parameter of a registered function (ctrl.rs `ch: i64`): any other type finds no function, as in Rhai */
+const int = (v: unknown) => { if (typeof v !== 'bigint') throw NO_FN; return Number(v); };
+const i64 = (v: unknown) => { if (typeof v !== 'bigint') throw NO_FN; return v; };
+const f64 = (v: unknown) => { if (typeof v !== 'number') throw NO_FN; return v; };
+/** an f64 or i64 parameter of the functions ctrl.rs registers for both (sqrt, exp, ln, sin, cos) */
+const fi = (v: unknown) => { if (typeof v === 'number') return v; if (typeof v === 'bigint') return Number(v); throw NO_FN; };
+/** Dynamic::to_string of a logged value (Rhai's Display: an f64 with ".0" when whole, arrays and maps with their items' Debug) */
+const rhaiStr = toStr;
 const Q15_ONE = 32768;
-const q15Sat = (x: number) => Math.min(Math.max(x, -32768), 32767);
+const q15Sat = (x: bigint) => (x < -32768n ? -32768n : x > 32767n ? 32767n : x);
+const I64_MIN = -(1n << 63n), I64_MAX = (1n << 63n) - 1n;
+/** Rust i64 saturating arithmetic */
+const sat64 = (x: bigint) => (x < I64_MIN ? I64_MIN : x > I64_MAX ? I64_MAX : x);
 
 interface PwmCfg { freq: number; duty: number; center: boolean; dt: number }
 const sane = (c: PwmCfg): PwmCfg => ({
@@ -123,44 +124,57 @@ export class CtrlRs extends Dev {
     if (prev) this.restore(prev);
   }
   ok() { return !this.loadDiags.length; }
+  /** the functions ctrl.rs registers (make_rhai, script_math) with their parameter types; a call whose types do not match
+   *  goes on to Rhai's own functions (rhai.ts), as Rhai's search does */
   builtins(): Record<string, (...a: any[]) => any> {
     const q = (c: Cmd) => { this.cmds.push(c); };
     const log = (m: unknown) => { if (this.queued < 20) { this.queued++; this.logs.push({ t: this.t, text: rhaiStr(m) }); } };
-    const f1 = (f: (x: number) => number) => (x: unknown) => { if (typeof x !== 'number') throw new Error('expected a number'); return f(x); };
+    const f1 = (f: (x: number) => number) => (x: unknown) => f(f64(x));
+    const fi1 = (f: (x: number) => number) => (x: unknown) => f(fi(x));
+    const n = (k: number, a: unknown[]) => { if (a.length !== k) throw NO_FN; };
     return {
-      pwm: (ch, f, d) => q({ k: 'pwm', ch: int('pwm', ch), f: numOf(f), d: numOf(d) }),
-      timer_pwm: (ch, f, d, o) => {
-        const c = int('timer_pwm', ch);
-        if (o === undefined) { q({ k: 'timerPwm', ch: c, cfg: { freq: numOf(f), duty: numOf(d), center: false, dt: 0 }, comp: null, phase: 0 }); return; }
-        const cfg = { freq: numOf(f), duty: numOf(d), center: o && 'center_aligned' in o ? boolOf(o.center_aligned) : false, dt: Math.max(mapNum(o, 'deadtime') ?? 0, 0) };
-        const comp = o && typeof o.complementary === 'number' && Number.isInteger(o.complementary) ? o.complementary : null;
+      pwm: (...a) => { n(3, a); q({ k: 'pwm', ch: int(a[0]), f: numOf(a[1]), d: numOf(a[2]) }); },
+      timer_pwm: (...a) => {
+        if (a.length === 3) { q({ k: 'timerPwm', ch: int(a[0]), cfg: { freq: numOf(a[1]), duty: numOf(a[2]), center: false, dt: 0 }, comp: null, phase: 0 }); return; }
+        n(4, a);
+        const c = int(a[0]), o = a[3];
+        if (!isMap(o)) throw NO_FN;
+        const cfg = { freq: numOf(a[1]), duty: numOf(a[2]), center: 'center_aligned' in o ? boolOf(o.center_aligned) : false, dt: Math.max(mapNum(o, 'deadtime') ?? 0, 0) };
+        const comp = typeof o.complementary === 'bigint' ? Number(o.complementary) : null;
         q({ k: 'timerPwm', ch: c, cfg, comp, phase: mapNum(o, 'phase') ?? 0 });
       },
-      pwm_off: ch => q({ k: 'pwmOff', ch: int('pwm_off', ch) }),
-      timer_every: (p, name) => q({ k: 'every', p: numOf(p), name: String(name) }),
-      adc_config: (ch, o) => q({ k: 'adc', ch: int('adc_config', ch), bits: mapNum(o, 'bits'), fs: mapNum(o, 'fs'), trigger: o && typeof o.trigger === 'string' ? o.trigger : null }),
-      comp_config: (ch, o) => q({ k: 'comp', ch: int('comp_config', ch), ain: o && typeof o.ain === 'number' && Number.isInteger(o.ain) ? o.ain : ch, th: mapNum(o, 'threshold') ?? 1, hyst: Math.max(mapNum(o, 'hyst') ?? 0, 0) }),
-      dout: (ch, b) => q({ k: 'dout', ch: int('dout', ch), b: boolOf(b) }),
-      dac: (ch, v) => q({ k: 'dac', ch: int('dac', ch), v: numOf(v) }),
-      // log(x) of a float is Rhai's log10 (a registered f64 function before the Dynamic one), log(x, b) the log to base b
-      log: (m, b) => { if (b !== undefined) return Math.log(numOf(m)) / Math.log(numOf(b)); if (typeof m === 'number' && !Number.isInteger(m)) return Math.log10(m); log(m); return undefined; },
-      print: m => log(m),
-      clamp: (x, lo, hi) => { const [a, l, h] = [numOf(x), numOf(lo), numOf(hi)]; return a < l ? l : a > h ? h : a; },
-      sat: (x, lo, hi) => { const a = numOf(x), l = numOf(lo), h = numOf(hi); const m = isNaN(a) ? l : isNaN(l) ? a : Math.max(a, l); return isNaN(m) ? h : isNaN(h) ? m : Math.min(m, h); },
-      q15: x => { const r = numOf(x) * Q15_ONE; return q15Sat(isNaN(r) ? 0 : r < 0 ? -Math.round(-r) : Math.round(r)); },
-      q15_to_f: x => int('q15_to_f', x) / Q15_ONE,
-      q15_mul: (a, b) => q15Sat(Math.floor(int('q15_mul', a) * int('q15_mul', b) / 32768)),
-      q15_add: (a, b) => q15Sat(int('q15_add', a) + int('q15_add', b)),
-      q15_sub: (a, b) => q15Sat(int('q15_sub', a) - int('q15_sub', b)),
-      min: (a, b) => { const x = numOf(a), y = numOf(b); return isNaN(x) ? y : isNaN(y) ? x : Math.min(x, y); },
-      max: (a, b) => { const x = numOf(a), y = numOf(b); return isNaN(x) ? y : isNaN(y) ? x : Math.max(x, y); },
-      abs: f1(Math.abs), pi: () => Math.PI, sqrt: f1(Math.sqrt), exp: f1(Math.exp), ln: f1(Math.log),
-      sin: f1(Math.sin), cos: f1(Math.cos), tan: f1(Math.tan), sinh: f1(Math.sinh), cosh: f1(Math.cosh), tanh: f1(Math.tanh),
+      pwm_off: (...a) => { n(1, a); q({ k: 'pwmOff', ch: int(a[0]) }); },
+      timer_every: (...a) => { n(2, a); if (typeof a[1] !== 'string') throw NO_FN; q({ k: 'every', p: numOf(a[0]), name: a[1] }); },
+      adc_config: (...a) => { n(2, a); const ch = int(a[0]), o = a[1]; if (!isMap(o)) throw NO_FN; q({ k: 'adc', ch, bits: mapNum(o, 'bits'), fs: mapNum(o, 'fs'), trigger: typeof o.trigger === 'string' ? o.trigger : null }); },
+      comp_config: (...a) => { n(2, a); const ch = int(a[0]), o = a[1]; if (!isMap(o)) throw NO_FN; q({ k: 'comp', ch, ain: typeof o.ain === 'bigint' ? Number(o.ain) : ch, th: mapNum(o, 'threshold') ?? 1, hyst: Math.max(mapNum(o, 'hyst') ?? 0, 0) }); },
+      dout: (...a) => { n(2, a); q({ k: 'dout', ch: int(a[0]), b: boolOf(a[1]) }); },
+      dac: (...a) => { n(2, a); q({ k: 'dac', ch: int(a[0]), v: numOf(a[1]) }); },
+      // log(x) of an f64 is the registered log10 (found before the Dynamic one), log(x, b) of two f64 the log to base b;
+      // anything else is logged as text
+      log: (...a) => {
+        if (a.length === 2) return Math.log(f64(a[0])) / Math.log(f64(a[1]));
+        n(1, a);
+        if (typeof a[0] === 'number') return Math.log10(a[0]);
+        log(a[0]); return undefined;
+      },
+      print: (...a) => { n(1, a); log(a[0]); },
+      clamp: (...a) => { n(3, a); const [x, l, h] = [numOf(a[0]), numOf(a[1]), numOf(a[2])]; return x < l ? l : x > h ? h : x; },
+      sat: (...a) => { n(3, a); return rustMin(rustMax(numOf(a[0]), numOf(a[1])), numOf(a[2])); },
+      // Q15: i64 codes in -32768..32767, saturating (q15 rounds half away from zero, `as i64` saturates, NaN 0)
+      q15: (...a) => { n(1, a); const r = numOf(a[0]) * Q15_ONE; return q15Sat(f64ToI64(r < 0 ? -Math.round(-r) : Math.round(r))); },
+      q15_to_f: (...a) => { n(1, a); return Number(i64(a[0])) / Q15_ONE; },
+      q15_mul: (...a) => { n(2, a); return q15Sat(sat64(i64(a[0]) * i64(a[1])) >> 15n); },
+      q15_add: (...a) => { n(2, a); return q15Sat(sat64(i64(a[0]) + i64(a[1]))); },
+      q15_sub: (...a) => { n(2, a); return q15Sat(sat64(i64(a[0]) - i64(a[1]))); },
+      // min / max of (f64, f64), (i64, f64), (f64, i64): f64::min / max (NaN gives the other); two i64 stay Rhai's (an i64)
+      min: (...a) => { n(2, a); if (typeof a[0] === 'bigint' && typeof a[1] === 'bigint') throw NO_FN; return rustMin(fi(a[0]), fi(a[1])); },
+      max: (...a) => { n(2, a); if (typeof a[0] === 'bigint' && typeof a[1] === 'bigint') throw NO_FN; return rustMax(fi(a[0]), fi(a[1])); },
+      pi: (...a) => { n(0, a); return Math.PI; },
+      sqrt: fi1(Math.sqrt), exp: fi1(Math.exp), ln: fi1(Math.log), sin: fi1(Math.sin), cos: fi1(Math.cos),
+      tan: f1(Math.tan), sinh: f1(Math.sinh), cosh: f1(Math.cosh), tanh: f1(Math.tanh),
       asin: f1(Math.asin), acos: f1(Math.acos), asinh: f1(Math.asinh), acosh: f1(Math.acosh), atanh: f1(Math.atanh),
-      atan: (x, y) => (y === undefined ? Math.atan(numOf(x)) : Math.atan2(numOf(x), numOf(y))),
-      hypot: (x, y) => Math.hypot(numOf(x), numOf(y)),
-      floor: f1(Math.floor), ceil: f1(Math.ceil), round: f1(v => (v < 0 ? -Math.round(-v) : Math.round(v))),
-      to_float: x => Number(x), to_int: x => Math.trunc(Number(x)), range: (a, b) => ({ __range: true, a, b }),
+      atan: (...a) => (a.length === 1 ? Math.atan(f64(a[0])) : (n(2, a), Math.atan2(f64(a[0]), f64(a[1])))),
+      hypot: (...a) => { n(2, a); return Math.hypot(f64(a[0]), f64(a[1])); },
     };
   }
   quantize(v: number, bits: number) {
@@ -334,7 +348,7 @@ export class CtrlRs extends Dev {
   convert(c: Ctx, k: number, t: number, dc: boolean) {
     const v = this.quantize(this.ain(c, k), this.adcs[k].bits);
     this.ainLast[k] = v;
-    if (this.hasOnAdc && this.ensureInit(t) && this.call('on_adc', [this.state, k, v], t)) return this.applyCmds(t, dc);
+    if (this.hasOnAdc && this.ensureInit(t) && this.call('on_adc', [this.state, BigInt(k), v], t)) return this.applyCmds(t, dc);
     return false;
   }
   sample(c: Ctx, t: number, dc: boolean) {
@@ -374,13 +388,13 @@ export class CtrlRs extends Dev {
     for (let k = 0; k < this.comps.length; k++) {
       const cp = this.comps[k], v = this.ain(c, cp.ain);
       if (dc) { cp.th.init(v); continue; }
-      if (cp.th.update(v) && this.hasOnComp && this.ensureInit(t) && this.call('on_comp', [this.state, k, cp.th.state], t)) { if (this.applyCmds(t, dc)) changed = true; }
+      if (cp.th.update(v) && this.hasOnComp && this.ensureInit(t) && this.call('on_comp', [this.state, BigInt(k), cp.th.state], t)) { if (this.applyCmds(t, dc)) changed = true; }
     }
     // GPIO edges
     for (let k = 0; k < this.edges.length; k++) {
       const v = this.ain(c, k);
       if (dc) { this.edges[k].init(v); continue; }
-      if (this.edges[k].update(v) && this.ensureInit(t) && this.call('on_edge', [this.state, k, this.edges[k].state], t)) { if (this.applyCmds(t, dc)) changed = true; }
+      if (this.edges[k].update(v) && this.ensureInit(t) && this.call('on_edge', [this.state, BigInt(k), this.edges[k].state], t)) { if (this.applyCmds(t, dc)) changed = true; }
     }
     // periodic timers
     for (let k = 0; k < this.timers.length; k++) {

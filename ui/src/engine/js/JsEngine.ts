@@ -353,7 +353,8 @@ export class JsEngine implements LiveEngine {
     };
     if (!this.dcSolve()) return fail();
     const disc = this.devs.filter(d => DISCRETE.has(d.part.type));
-    const sig = () => JSON.stringify(disc.map(d => d.save()));
+    // a ctrl script's state holds Rhai i64s (bigints): written as text with a mark
+    const sig = () => JSON.stringify(disc.map(d => d.save()), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
     const seen = [sig()];
     for (let round = 0; round < 20 && disc.length; round++) {
       const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
@@ -990,7 +991,9 @@ export class JsEngine implements LiveEngine {
         rep.diags.push(diag(d.fatal.code, d.fatal.message, d.fatal.fix, [d.id], [], 'error', this.t));
         d.fatal = null; fatal = true;
       }
-      if (fatal) { this.ok = false; rep.halted = true; break; }
+      // the Console lines a part wrote before its error are kept (WASM takes them with the error: a ctrl script's print
+      // before a division by zero)
+      if (fatal) { this.takePartLogs(); this.ok = false; rep.halted = true; break; }
       for (const d of this.devs) if (d.events.length) {
         for (const e of d.events) rep.diags.push(diag('W_EVENT', e, `Replace ${d.id} or reduce the current.`, [d.id], d.part.pins.slice(0, 1), 'warning', this.t));
         d.events.length = 0;
@@ -1001,7 +1004,7 @@ export class JsEngine implements LiveEngine {
       }
       // Console lines are collected after every accepted step, part by part, at the engine's time (engine.rs
       // collect_dev_diags), so lines of two parts keep the order of their steps
-      for (const d of this.logDevs) for (const l of (d as Talker).takeLog!()) if (this.logBuf.length < 10000) this.logBuf.push({ t: this.t, part: d.id, text: l.text });
+      this.takePartLogs();
       this.dig?.record(this.t);
       if (fatal) break;
       if (this.dbgDevs.length && this.debugHalted()) break;
@@ -1175,6 +1178,8 @@ export class JsEngine implements LiveEngine {
   private talkDevs: Dev[] = [];
   private logDevs: Dev[] = [];
   private logBuf: { t: number; part: string; text: string }[] = [];
+  /** the parts' new Console lines into the engine's buffer, at the engine's time */
+  private takePartLogs() { for (const d of this.logDevs) for (const l of (d as Talker).takeLog!()) if (this.logBuf.length < 10000) this.logBuf.push({ t: this.t, part: d.id, text: l.text }); }
   /** Console lines the parts wrote since the last call (an MCU's print), as the WASM engine's takeLogs. */
   takeLogs(): { t: number; part: string; text: string }[] { const out = this.logBuf; this.logBuf = []; return out; }
 
