@@ -220,12 +220,19 @@ async function lr4(m) {
   }
   const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
   for (const [name, d] of docs) {
+    // the JS engine takes engine.rs's steps (the first ones a hundredth of the live step, shorter ones after an event or a
+    // breakpoint), so the time is no longer steps x dt: as for WASM, every step is a row (onStep), the rows strictly
+    // increase, the last is the frame time, and the reported simTime adds up to it; whole live steps are asked for
     const js = new JsEngine(); js.load(clone(d)); js.setDt(1e-6);
-    let acc = 0, sum = 0, steps = 0; const t0 = js.frame().t;
-    for (let k = 0; k < 997; k++) { acc += k % 3 === 0 ? 3.7e-6 : 1.3e-5; const a = js.advance(acc, 1e6); acc -= a.simTime; sum += a.simTime; steps += a.steps; }
+    let acc = 0, sum = 0, steps = 0, rows = 0, last = -Infinity, bad = ''; const t0 = js.frame().t;
+    js.onStep = () => { const t = js.frame().t; if (!(t > last) && !bad) bad = `row time ${t} after ${last}`; last = t; rows++; };
+    for (let k = 0; k < 997; k++) { acc += k % 3 === 0 ? 3.7e-6 : 1.3e-5; const a = js.advance(acc, 1e6); acc -= a.simTime; sum += a.simTime; steps += a.steps; if (acc < -1e-6 + 1e-15) bad ||= `carried ${acc} below -dt`; }
+    js.onStep = null;
     const ft = js.frame().t - t0;
-    const ok = Math.abs(ft - sum) <= 1e-12 * Math.max(ft, 1e-9) && Math.abs(ft - steps * 1e-6) <= 1e-9 * ft;
-    res.push(check(`LV-LR4:js:${name}`, ok, `frame t ${ft}, simTime sum ${sum}, ${steps} steps x 1 us = ${steps * 1e-6}, carried ${acc.toExponential(2)} s`));
+    if (!bad && rows !== steps) bad = `${rows} rows for ${steps} steps`;
+    if (!bad && last !== js.frame().t) bad = `last row ${last}, frame ${js.frame().t}`;
+    if (!bad && !(Math.abs(ft - sum) <= 1e-12 * Math.max(ft, 1e-9))) bad = `frame t ${ft}, simTime sum ${sum}`;
+    res.push(check(`LV-LR4:js:${name}`, !bad, bad || `frame t ${ft} = simTime sum ${sum}, ${steps} steps, ${rows} rows, carried ${acc.toExponential(2)} s`));
   }
   return res;
 }
