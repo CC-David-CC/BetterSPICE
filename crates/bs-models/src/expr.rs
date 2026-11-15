@@ -664,6 +664,301 @@ impl Parser<'_> {
     }
 }
 
+// ---------------------------------------------------------------- symbolic evaluator (LAPLACE of subcircuit parameters)
+
+/// A coefficient of a polynomial in s that depends on subcircuit parameters: a number, or an ngspice expression of the
+/// parameters. A LAPLACE inside `.subckt S_XFER 1 2 PARAMS: c2_den=.. c1_den=..` is instantiated with other values
+/// (`XA1 IL ILS S_XFER PARAMS: c2_den=6.48e-14 c1_den=0.0`, TI LMR14203X), so its coefficients cannot be numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Sym {
+    N(f64),
+    E(String),
+}
+
+impl Sym {
+    /// The coefficient as ngspice expression text (a number in the shortest form that reads back as the same f64).
+    pub fn expr(&self) -> String {
+        match self {
+            Sym::N(x) if *x < 0.0 => format!("({x:e})"),
+            Sym::N(x) => format!("{x:e}"),
+            Sym::E(e) => e.clone(),
+        }
+    }
+    fn is_zero(&self) -> bool {
+        matches!(self, Sym::N(x) if *x == 0.0)
+    }
+    pub fn add(&self, o: &Sym) -> Sym {
+        match (self, o) {
+            (Sym::N(a), Sym::N(b)) => Sym::N(a + b),
+            _ if self.is_zero() => o.clone(),
+            _ if o.is_zero() => self.clone(),
+            _ => Sym::E(format!("({}+{})", self.expr(), o.expr())),
+        }
+    }
+    pub fn neg(&self) -> Sym {
+        match self {
+            Sym::N(a) => Sym::N(-a),
+            Sym::E(e) => Sym::E(format!("(-{e})")),
+        }
+    }
+    pub fn mul(&self, o: &Sym) -> Sym {
+        match (self, o) {
+            (Sym::N(a), Sym::N(b)) => Sym::N(a * b),
+            _ if self.is_zero() || o.is_zero() => Sym::N(0.0),
+            (Sym::N(a), _) if *a == 1.0 => o.clone(),
+            (_, Sym::N(b)) if *b == 1.0 => self.clone(),
+            _ => Sym::E(format!("({}*{})", self.expr(), o.expr())),
+        }
+    }
+    pub fn div(&self, o: &Sym) -> Sym {
+        match (self, o) {
+            (Sym::N(a), Sym::N(b)) => Sym::N(a / b),
+            (_, Sym::N(b)) if *b == 1.0 => self.clone(),
+            _ if self.is_zero() => Sym::N(0.0),
+            _ => Sym::E(format!("({}/{})", self.expr(), o.expr())),
+        }
+    }
+    fn call(name: &str, a: &[Sym]) -> Result<Sym, String> {
+        if let Some(c) = a.iter().map(|x| if let Sym::N(v) = x { Some(*v) } else { None }).collect::<Option<Vec<f64>>>() {
+            let v = match (name, c.len()) {
+                ("sqrt", 1) => c[0].sqrt(),
+                ("exp", 1) => c[0].exp(),
+                ("log" | "ln", 1) => c[0].ln(),
+                ("log10", 1) => c[0].log10(),
+                ("abs", 1) => c[0].abs(),
+                ("pow" | "pwr", 2) => c[0].powf(c[1]),
+                ("min", 2) => c[0].min(c[1]),
+                ("max", 2) => c[0].max(c[1]),
+                ("sin", 1) => c[0].sin(),
+                ("cos", 1) => c[0].cos(),
+                ("tan", 1) => c[0].tan(),
+                ("atan", 1) => c[0].atan(),
+                _ => return Err(format!("function {name}() is not supported here")),
+            };
+            return Ok(Sym::N(v));
+        }
+        // the names ngspice's numparam knows
+        let f = match (name, a.len()) {
+            ("sqrt" | "exp" | "log10" | "abs" | "sin" | "cos" | "tan" | "atan", 1) => name,
+            ("log" | "ln", 1) => "ln",
+            ("pow" | "pwr", 2) => "pow",
+            ("min" | "max", 2) => name,
+            _ => return Err(format!("function {name}() is not supported here")),
+        };
+        Ok(Sym::E(format!("{f}({})", a.iter().map(|x| x.expr()).collect::<Vec<_>>().join(","))))
+    }
+}
+
+/// Polynomial in s with [`Sym`] coefficients, ascending.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymPoly(pub Vec<Sym>);
+
+impl SymPoly {
+    fn trim(mut self) -> SymPoly {
+        while self.0.len() > 1 && self.0.last().is_some_and(|c| c.is_zero()) {
+            self.0.pop();
+        }
+        self
+    }
+    fn add(&self, o: &SymPoly) -> SymPoly {
+        let n = self.0.len().max(o.0.len());
+        let z = Sym::N(0.0);
+        SymPoly((0..n).map(|i| self.0.get(i).unwrap_or(&z).add(o.0.get(i).unwrap_or(&z))).collect()).trim()
+    }
+    fn mul(&self, o: &SymPoly) -> SymPoly {
+        let mut v = vec![Sym::N(0.0); self.0.len() + o.0.len() - 1];
+        for (i, a) in self.0.iter().enumerate() {
+            for (j, b) in o.0.iter().enumerate() {
+                v[i + j] = v[i + j].add(&a.mul(b));
+            }
+        }
+        SymPoly(v).trim()
+    }
+    fn neg(&self) -> SymPoly {
+        SymPoly(self.0.iter().map(|c| c.neg()).collect())
+    }
+    fn constant(&self) -> Option<&Sym> {
+        if self.0.len() == 1 {
+            self.0.first()
+        } else {
+            None
+        }
+    }
+}
+
+/// num(s) / den(s) with [`Sym`] coefficients.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymRational {
+    pub num: SymPoly,
+    pub den: SymPoly,
+}
+
+impl SymRational {
+    fn c(x: Sym) -> SymRational {
+        SymRational { num: SymPoly(vec![x]), den: SymPoly(vec![Sym::N(1.0)]) }
+    }
+    fn constant(&self) -> Option<Sym> {
+        Some(self.num.constant()?.div(self.den.constant()?))
+    }
+    fn add(&self, o: &SymRational) -> SymRational {
+        if self.den == o.den {
+            return SymRational { num: self.num.add(&o.num), den: self.den.clone() };
+        }
+        SymRational { num: self.num.mul(&o.den).add(&o.num.mul(&self.den)), den: self.den.mul(&o.den) }
+    }
+    fn neg(&self) -> SymRational {
+        SymRational { num: self.num.neg(), den: self.den.clone() }
+    }
+    fn mul(&self, o: &SymRational) -> SymRational {
+        SymRational { num: self.num.mul(&o.num), den: self.den.mul(&o.den) }
+    }
+    fn div(&self, o: &SymRational) -> Option<SymRational> {
+        if o.num.0.iter().all(|x| x.is_zero()) {
+            return None;
+        }
+        Some(SymRational { num: self.num.mul(&o.den), den: self.den.mul(&o.num) })
+    }
+}
+
+/// [`eval_rational`] with the names in `keep` (lower case: the open subcircuit's own parameters) left as names, so the
+/// coefficients are expressions that ngspice evaluates per instance. Other names come from `env` as numbers.
+pub fn eval_rational_sym(src: &str, env: &HashMap<String, f64>, keep: &std::collections::HashSet<String>) -> Result<SymRational, String> {
+    let toks = lex(src)?;
+    let mut p = SymParser { t: toks, i: 0, env, keep, depth: 0 };
+    let r = p.expr()?;
+    if p.i < p.t.len() {
+        return Err(format!("unexpected `{}`", p.t[p.i].text()));
+    }
+    Ok(r)
+}
+
+struct SymParser<'a> {
+    t: Vec<Tok>,
+    i: usize,
+    env: &'a HashMap<String, f64>,
+    keep: &'a std::collections::HashSet<String>,
+    depth: usize,
+}
+
+impl SymParser<'_> {
+    fn peek(&self) -> Option<&Tok> {
+        self.t.get(self.i)
+    }
+    fn expr(&mut self) -> Result<SymRational, String> {
+        let mut a = self.term()?;
+        while let Some(Tok::Op(c)) = self.peek().cloned() {
+            if c != '+' && c != '-' {
+                break;
+            }
+            self.i += 1;
+            let b = self.term()?;
+            a = if c == '+' { a.add(&b) } else { a.add(&b.neg()) };
+        }
+        Ok(a)
+    }
+    fn term(&mut self) -> Result<SymRational, String> {
+        let mut a = self.unary()?;
+        while let Some(Tok::Op(c)) = self.peek().cloned() {
+            if c != '*' && c != '/' {
+                break;
+            }
+            self.i += 1;
+            let b = self.unary()?;
+            a = if c == '*' { a.mul(&b) } else { a.div(&b).ok_or("division by zero")? };
+        }
+        Ok(a)
+    }
+    fn unary(&mut self) -> Result<SymRational, String> {
+        self.depth += 1;
+        if self.depth > MAX_NEST {
+            return Err("expression is nested too deeply".into());
+        }
+        let r = match self.peek() {
+            Some(Tok::Op('-')) => {
+                self.i += 1;
+                self.unary().map(|x| x.neg())
+            }
+            Some(Tok::Op('+')) => {
+                self.i += 1;
+                self.unary()
+            }
+            _ => self.power(),
+        };
+        self.depth -= 1;
+        r
+    }
+    fn power(&mut self) -> Result<SymRational, String> {
+        let base = self.primary()?;
+        if let Some(Tok::Pow) = self.peek() {
+            self.i += 1;
+            let e = self.unary()?;
+            let e = e.constant().ok_or("exponent depends on s")?;
+            if let Some(b) = base.constant() {
+                return Sym::call("pow", &[b, e]).map(SymRational::c);
+            }
+            let Sym::N(e) = e else { return Err("s raised to a parameter power".into()) };
+            if e.fract() != 0.0 || e.abs() > 32.0 {
+                return Err(format!("s raised to the non-integer power {e}"));
+            }
+            let mut r = SymRational::c(Sym::N(1.0));
+            for _ in 0..(e.abs() as i32) {
+                r = r.mul(&base);
+            }
+            if e < 0.0 {
+                r = SymRational::c(Sym::N(1.0)).div(&r).ok_or("division by zero")?;
+            }
+            return Ok(r);
+        }
+        Ok(base)
+    }
+    fn primary(&mut self) -> Result<SymRational, String> {
+        let t = self.peek().cloned().ok_or("expression ends early")?;
+        self.i += 1;
+        match t {
+            Tok::Num(x) => Ok(SymRational::c(Sym::N(x))),
+            Tok::LP => {
+                let r = self.expr()?;
+                match self.peek() {
+                    Some(Tok::RP) => {
+                        self.i += 1;
+                        Ok(r)
+                    }
+                    _ => Err("missing `)`".into()),
+                }
+            }
+            Tok::Id(name) => {
+                if let Some(Tok::LP) = self.peek() {
+                    self.i += 1;
+                    let mut args = vec![];
+                    loop {
+                        args.push(self.expr()?.constant().ok_or_else(|| format!("{name}() of s is not rational"))?);
+                        match self.peek() {
+                            Some(Tok::Comma) => self.i += 1,
+                            Some(Tok::RP) => {
+                                self.i += 1;
+                                break;
+                            }
+                            _ => return Err(format!("bad arguments of {name}()")),
+                        }
+                    }
+                    return Sym::call(&name, &args).map(SymRational::c);
+                }
+                if name == "s" {
+                    return Ok(SymRational { num: SymPoly(vec![Sym::N(0.0), Sym::N(1.0)]), den: SymPoly(vec![Sym::N(1.0)]) });
+                }
+                if self.keep.contains(&name) {
+                    return Ok(SymRational::c(Sym::E(name)));
+                }
+                if name == "pi" {
+                    return Ok(SymRational::c(Sym::N(std::f64::consts::PI)));
+                }
+                self.env.get(&name).map(|v| SymRational::c(Sym::N(*v))).ok_or_else(|| format!("unknown parameter `{name}`"))
+            }
+            other => Err(format!("unexpected `{}`", other.text())),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

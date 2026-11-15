@@ -76,6 +76,12 @@ pub const NGSPICE_REQUIRED_RULES: &[&str] = &[
     "LTspice OTA->B-source (approximate)",
     // `G n+ n- ctrl+ ctrl- table={(x y, ...)}` (UC3525A): ngspice stops on "bad syntax" (the same unrecoverable failure)
     "LTspice I tbl=(V,I)->B-source",
+    // ngspice has no LAPLACE source in any form (PSpice `E1 2 0 LAPLACE {V(1)}={H}` with or without spaces, LTspice
+    // `E1 out 0 in 0 Laplace=H`, `B1 out 0 V=V(in) laplace=H`): the raw text stops with "Undefined parameter [v]" and the
+    // same unrecoverable failure (TI LM5116 averaged model, the sync-buck-lm5116 example: Simulate failed). 39 catalog
+    // models use the rational form and 194 the skin-effect K/sqrt(s) form
+    "LAPLACE->state-space",
+    "LAPLACE K/sqrt(s)->pole ladder (approximate)",
 ];
 
 /// A leakage source in parallel with a diode (Panjit zeners, TVS diodes and rectifiers: `d1 A K zener` and `g1 K A value = {...exp(vc3*v(K,A))...}`)
@@ -4643,6 +4649,19 @@ fn inv_sqrt_s(cx: &mut Ctx, k: usize, name: &str, np: &str, nm: &str, is_g: bool
 /// and capacitors (frequency-scaled for conditioning). Exact at DC, in AC and transient.
 #[allow(clippy::too_many_arguments)]
 fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, is_g: bool, input: &str, h: &str) {
+    // coefficients that use the open subcircuit's own parameters are evaluated per instance by ngspice: frozen at the
+    // header's defaults, `XA1 IL ILS S_XFER PARAMS: c2_den=6.48e-14 c1_den=0.0` (TI LMR14203X) ran the default
+    // c2_den=1.58e-13 c1_den=-2.58e-7, and `PARAMS: c1_den={c1_den}` (LMZ13608 and five more) ignored the value set from
+    // the module's VIN and VOUT
+    let own: std::collections::HashSet<String> = cx.scope.iter().filter(|n| !cx.globals.contains(*n) && n.as_str() != "pi").map(|n| n.to_ascii_lowercase()).collect();
+    if !own.is_empty() {
+        if let Ok(r) = crate::expr::eval_rational_sym(h, &cx.env, &own) {
+            if r.num.0.iter().chain(r.den.0.iter()).any(|c| matches!(c, crate::expr::Sym::E(_))) && eval_rational(h, &cx.env, true).is_ok() {
+                laplace_params(cx, k, line, name, np, nm, is_g, input, h, &r);
+                return;
+            }
+        }
+    }
     let r = match eval_rational(h, &cx.env, true) {
         Ok(r) => r,
         Err(_) if inv_sqrt_gain(h, &cx.env).is_some() => {
@@ -4702,6 +4721,65 @@ fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, i
     }
     let y = if terms.is_empty() { "0".to_string() } else { terms.join("+") };
     cx.emit(k, format!("B{name} {np} {nm} {out_kw}={y}"));
+}
+
+/// [`laplace`] for a transfer function whose coefficients use the subcircuit's own parameters: the same
+/// controllable-canonical network, its normalised coefficients and frequency scale as `.param`s of the subcircuit, so
+/// each instance gets its own H(s). The degrees are the ones the header's defaults give (checked numerically by the
+/// caller), a coefficient that an instance makes 0 is fine except the leading one of the denominator.
+#[allow(clippy::too_many_arguments)]
+fn laplace_params(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, is_g: bool, input: &str, h: &str, r: &crate::expr::SymRational) {
+    use crate::expr::Sym;
+    let (num, den) = (&r.num.0, &r.den.0);
+    let n = den.len() - 1;
+    let m = num.len() - 1;
+    if m > n {
+        cx.err(k, format!("{name}: LAPLACE `{}` has a numerator of higher order ({m}) than the denominator ({n}). It is not realisable.", super::parse::shorten(h, 80)), line);
+        cx.emit(k, format!("* unsupported: {line}"));
+        return;
+    }
+    let inp = bexpr(cx, k, input);
+    let out_kw = if is_g { "I" } else { "V" };
+    cx.rule("LAPLACE->state-space");
+    cx.rule("LAPLACE of subckt parameters->per-instance coefficients");
+    let pre = format!("{}_lx", name);
+    let p = |s: &str| format!("{}{s}", pre.to_ascii_lowercase());
+    let an = den[n].expr();
+    if n == 0 {
+        cx.emit(k, format!(".param {}={{({})/({an})}}", p("g"), num[0].expr()));
+        cx.emit(k, format!("B{name} {np} {nm} {out_kw}={}*({inp})", p("g")));
+        return;
+    }
+    // frequency scale w0 = |a0/an|^(1/n), 1 when a0 is 0 (as the numeric realisation)
+    let a0 = den[0].expr();
+    let w0 = if matches!(den[0], Sym::N(x) if x == 0.0) { "1".to_string() } else { format!("((abs({a0})>0) ? pow(abs(({a0})/({an})),{}) : 1)", 1.0 / n as f64) };
+    cx.emit(k, format!(".param {}={{{w0}}}", p("w0")));
+    let w = p("w0");
+    // c_i w0^i / (a_n w0^n), as the numeric realisation
+    let norm = |c: &Sym, i: usize| format!("({})*pow({w},{})/({an})", c.expr(), i as i32 - n as i32);
+    for i in 0..n {
+        cx.emit(k, format!(".param {}={{{}}}", p(&format!("a{i}")), norm(&den[i], i)));
+    }
+    let zero = Sym::N(0.0);
+    for i in 0..=n {
+        let c = num.get(i).unwrap_or(&zero);
+        cx.emit(k, format!(".param {}={{{}}}", p(&format!("b{i}")), if c == &zero { "0".to_string() } else { norm(c, i) }));
+    }
+    let cap = format!("{{1/{w}}}");
+    for i in 1..n {
+        cx.emit(k, format!("B{pre}{i} 0 {pre}{i} I=V({pre}{})", i + 1));
+        cx.emit(k, format!("C{pre}{i} {pre}{i} 0 {cap}"));
+        cx.emit(k, format!("R{pre}{i} {pre}{i} 0 1e15"));
+    }
+    let fb: Vec<String> = (0..n).map(|i| format!("{}*V({pre}{})", p(&format!("a{i}")), i + 1)).collect();
+    cx.emit(k, format!("B{pre}{n} 0 {pre}{n} I=({inp})-({})", fb.join("+")));
+    cx.emit(k, format!("C{pre}{n} {pre}{n} 0 {cap}"));
+    cx.emit(k, format!("R{pre}{n} {pre}{n} 0 1e15"));
+    // y = sum (b_i - b_n a_i) x_{i+1} + b_n u
+    let bn = p(&format!("b{n}"));
+    let mut terms: Vec<String> = (0..n).map(|i| format!("({}-{bn}*{})*V({pre}{})", p(&format!("b{i}")), p(&format!("a{i}")), i + 1)).collect();
+    terms.push(format!("{bn}*({inp})"));
+    cx.emit(k, format!("B{name} {np} {nm} {out_kw}={}", terms.join("+")));
 }
 
 fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
