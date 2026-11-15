@@ -161,3 +161,155 @@ test('ocp: a fault tdelay after V(cs) reaches vth, released after tretry when no
   assert.equal(dn.length, 1);
   assert.ok(Math.abs(dn[0] - (0.755e-3 + 5e-9)) < 2e-9, `U2 fault ${dn[0]}`);
 });
+
+// ------------------------------------------------------------------ analog.rs: mult, inamp, audioamp, bridge_sensor, pot_dual, timer556, digipot
+
+const SUP = [V('VP', 'VP', '0', 15), V('VN', 'VN', '0', -15)];
+
+test('mult: w = (x1 - x2)(y1 - y2) / scale + z through its 1 MHz pole, the supply current 4 mA tanh(v / 0.3), as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('mult', 1e-6, [
+    ...SUP, ['VX', 'vsin', ['X', '0'], { amp: 2, freq: 1000 }], V('VY', 'Y', '0', 3), V('VZ', 'Z', '0', 0.5),
+    ['U1', 'mult', ['X', '0', 'Y', '0', 'Z', 'W', 'VP', 'VN'], { scale: 10 }], R('RL', 'W', '0', 1e4),
+  ]);
+  const pins = [['U1', 5], ['U1', 6], ['U1', 7]];
+  const { j, w } = both(d, 3e-3, ['W'], pins);
+  assertClose(j.rows, w.rows, ['W', 'I(w)', 'I(v+)', 'I(v-)'], [1e-9, 1e-9, 1e-9, 1e-9]);
+  // closed form: the target 0.6 sin + 0.5, smoothly clamped 1 V inside the rails (num.rs sclamp, corner 20 mV), one pole
+  // tau = 1 / (2 pi 1 MHz) behind, into 10 kOhm through 1 ohm (within 10 uV: the trapezoidal rule on the 0.16 us pole at the
+  // 1 us step)
+  const tau = 1 / (2 * Math.PI * 1e6), k = 1e4 / (1e4 + 1);
+  const smax = (a, b, wd) => 0.5 * (a + b + Math.sqrt((a - b) ** 2 + wd * wd)), smin = (a, b, wd) => 0.5 * (a + b - Math.sqrt((a - b) ** 2 + wd * wd));
+  for (const t of [1.1e-3, 1.37e-3, 2.05e-3]) {
+    const want = k * smin(smax(0.6 * Math.sin(2 * Math.PI * 1000 * (t - tau)) + 0.5, -14, 0.02), 14, 0.02);
+    assert.ok(Math.abs(at(j.rows, t, 1) - want) < 1e-5, `W at ${t}: ${at(j.rows, t, 1)} against ${want}`);
+  }
+  // the v+ pin: 4 mA tanh(30 V / 0.3) plus the load current sourced from v+
+  const t = 1.25e-3, iw = at(j.rows, t, 1) / 1e4;
+  assert.ok(Math.abs(at(j.rows, t, 3) - (4e-3 * Math.tanh(30 / 0.3) + iw)) < 1e-6, `I(v+) ${at(j.rows, t, 3)}`);
+});
+
+test('inamp rg, fixed and diff: gain 1 + 2 rf / rg (rg 247 ohm: 201) and gain, the input offset and the common-mode error, as the WASM engine', { skip: noWasm }, () => {
+  // the rg form's target carries rf / rbuf = 2.47e6 times its buffers' residuals; with +-15 V the forward-difference steps of
+  // its row stay inside the rails (see the report: at +-5 V the two engines part by up to 5 mV)
+  const d = circ('inamp', 1e-6, [
+    V('VP', 'VP', '0', 15), V('VN', 'VN', '0', -15),
+    ['VA', 'vsin', ['A', '0'], { amp: 0.004, freq: 1000, offset: 2.505 }], V('VB', 'B', '0', 2.5),
+    ['U1', 'inamp', ['A', 'B', 'G1', 'G2', '0', 'O1', 'VP', 'VN'], {}, { variant: 'rg' }], R('RG', 'G1', 'G2', 247),
+    ['U2', 'inamp', ['A', 'B', '0', 'O2', 'VP', 'VN'], { gain: 3, rail: 0.05 }, { variant: 'fixed' }],
+    ['U3', 'inamp', ['A', 'B', '0', 'O3', 'VP', 'VN'], { gain: 10, vos: 0, cmrr_db: 60 }, { variant: 'diff' }],
+    R('R1', 'O1', '0', 1e4), R('R2', 'O2', '0', 1e4), R('R3', 'O3', '0', 1e4),
+  ]);
+  const { j, w } = both(d, 3e-3, ['O1', 'O2', 'O3', 'G1']);
+  assertClose(j.rows, w.rows, ['O1', 'O2', 'O3', 'G1'], [2e-5, 1e-9, 1e-9, 1e-12]);
+  // at the sine's crest (no lag through the poles) vd = 9 mV, vcm = 2.5045 V: U1 201 (vd + vos + vcm / CMRR), U2 3 (the
+  // same), U3 10 (vd + vcm / 1000)
+  const k = 1e4 / (1e4 + 1), t = 2.25e-3;
+  // (the rg form's buffers drive rg through rbuf = 10 mOhm each: the gain is (1 + 2 rf / rg) / (1 + 2 rbuf / rg); its pole
+  // tau = 10 / (2 pi gbw) puts the crest of the 4 mV sine phi = 2 pi 1 kHz tau = 0.01 late: cos(phi) / sqrt(1 + phi^2) of it;
+  // within 30 uV, the trapezoidal rule at the 1 us step)
+  const g1 = 201 / (1 + 0.02 / 247), phi = 0.01, ac = Math.cos(phi) / Math.sqrt(1 + phi * phi);
+  assert.ok(Math.abs(at(j.rows, t, 1) - k * g1 * (5e-3 + 4e-3 * ac + 50e-6 + 1e-5 * 2.5045)) < 3e-5, `U1 ${at(j.rows, t, 1)}`);
+  assert.ok(Math.abs(at(j.rows, t, 2) - k * 3 * (9e-3 + 50e-6 + 1e-5 * 2.5045)) < 1e-5, `U2 ${at(j.rows, t, 2)}`);
+  assert.ok(Math.abs(at(j.rows, t, 3) - k * 10 * (9e-3 + 1e-3 * 2.5045)) < 1e-5, `U3 ${at(j.rows, t, 3)}`);
+});
+
+test('audioamp lm386, se with its SD pin and btl class D: the outputs and the supply as the WASM engine, SD located as an event', { skip: noWasm }, () => {
+  const d = circ('audio', 1e-6, [
+    V('VS', 'VS', '0', 9), ['VI', 'vsin', ['IN', '0'], { amp: 0.01, freq: 1000 }],
+    ['U1', 'audioamp', ['G1', '0', 'IN', '0', 'O1', 'VS', 'BYP', 'G8'], {}, { variant: 'lm386' }],
+    ['C1', 'cap', ['O1', 'SPK'], { c: 220e-6 }], R('RL', 'SPK', '0', 8),
+    PULSE('VSD', 'SD', '0', { v1: 5, v2: 0, delay: 1.2e-3, rise: 1e-6, fall: 1e-6, width: 0.6e-3, period: 10 }),
+    ['U2', 'audioamp', ['IN', 'O2', 'VS', '0', 'SD'], { gain: 10 }, { variant: 'se' }], R('R2', 'O2', '0', 1e3),
+    ['U3', 'audioamp', ['IN', '0', 'P3', 'M3', 'VS', '0', 'SD'], { gain: 20 }, { variant: 'btl' }], R('R3', 'P3', 'M3', 8),
+  ]);
+  const pins = [['U3', 4], ['U2', 2]];
+  const { j, w } = both(d, 3e-3, ['O1', 'SPK', 'O2', 'P3', 'M3'], pins);
+  assertClose(j.rows, w.rows, ['O1', 'SPK', 'O2', 'P3', 'M3', 'I(U3 VDD)', 'I(U2 VDD)'], 1e-6);
+  // lm386: VS / 2 + 20 vin (gain 20 without the gain capacitor), the 0.5 ohm output into the 8 ohm load
+  assert.ok(Math.abs(at(j.rows, 1.0e-3, 1) - 4.5) < 0.05 && Math.abs(at(j.rows, 2.25e-3, 1) - at(j.rows, 2.75e-3, 1) - 2 * 20 * 0.01 * 8 / 8.5) < 0.01, `lm386 ${at(j.rows, 2.25e-3, 1)} ${at(j.rows, 2.75e-3, 1)}`);
+  // se: VDD / 2 + gain vin until SD goes low at 1.2 ms (outputs at 1 GOhm), back after 0.6 ms
+  assert.ok(Math.abs(at(j.rows, 0.25e-3, 3) - (4.5 + 0.1) * 1e3 / (1e3 + 0.2)) < 5e-3, `se ${at(j.rows, 0.25e-3, 3)}`);
+  assert.ok(Math.abs(at(j.rows, 1.5e-3, 3)) < 1e-3, `se in shutdown ${at(j.rows, 1.5e-3, 3)}`);
+  // btl: the load sees gain vin across it (each half 0.2 ohm)
+  assert.ok(Math.abs(at(j.rows, 0.25e-3, 4) - at(j.rows, 0.25e-3, 5) - 20 * 0.01 * 8 / 8.4) < 5e-3, `btl ${at(j.rows, 0.25e-3, 4) - at(j.rows, 0.25e-3, 5)}`);
+});
+
+test('bridge_sensor and pot_dual: the bridge unbalanced by (sens x + zero) mV/V, the ganged pots on their linear and log tapers, in closed form and as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('res', 1e-5, [
+    V('VE', 'E', '0', 5),
+    ['B1', 'bridge_sensor', ['E', '0', 'OP', 'OM'], { r_bridge: 350, sens: 2, x: 0.5, zero: 0.1 }, { variant: 'loadcell' }],
+    ['P1', 'pot_dual', ['E', '0', 'W1', 'E', '0', 'W2'], { r: 10e3, pos: 0.3 }],
+    ['P2', 'pot_dual', ['E', '0', 'W3', 'E', '0', 'W4'], { r: 10e3, pos: 0.5 }, { variant: 'log' }],
+  ]);
+  const { j, w } = both(d, 1e-4, ['OP', 'OM', 'W1', 'W3']);
+  assertClose(j.rows, w.rows, ['OP', 'OM', 'W1', 'W3'], 1e-12);
+  const dl = (2 * 0.5 + 0.1) * 1e-3;
+  assert.ok(Math.abs(at(j.rows, 5e-5, 1) - 5 * (1 + dl) / 2) < 1e-12 && Math.abs(at(j.rows, 5e-5, 2) - 5 * (1 - dl) / 2) < 1e-12, `bridge ${at(j.rows, 5e-5, 1)} ${at(j.rows, 5e-5, 2)}`);
+  // the wiper from a: rr f + r_end (r_end 0.5 % of r), to b: rr (1 - f) + r_end; log f = (10^(2 pos) - 1) / 99
+  const wip = f => 5 * (10e3 * (1 - f) + 50) / (10e3 + 100);
+  assert.ok(Math.abs(at(j.rows, 5e-5, 3) - wip(0.3)) < 1e-12, `pot ${at(j.rows, 5e-5, 3)}`);
+  assert.ok(Math.abs(at(j.rows, 5e-5, 4) - wip(9 / 99)) < 1e-12, `log pot ${at(j.rows, 5e-5, 4)}`);
+});
+
+test('timer556: two 555 astables on one package, each half as the WASM engine, the periods 0.693 (R1 + 2 R2) C', { skip: noWasm }, () => {
+  // pins DIS1 THR1 CTRL1 RST1 OUT1 TRIG1 GND TRIG2 OUT2 RST2 CTRL2 THR2 DIS2 VCC
+  const d = circ('556', 1e-6, [
+    V('VCC', 'VCC', '0', 9),
+    ['U1', 'timer556', ['D1', 'T1', 'C1', 'VCC', 'Q1', 'T1', '0', 'T2', 'Q2', 'VCC', 'C2', 'T2', 'D2', 'VCC']],
+    R('RA1', 'VCC', 'D1', 1e3), R('RB1', 'D1', 'T1', 4.7e3), ['CT1', 'cap', ['T1', '0'], { c: 100e-9 }],
+    R('RA2', 'VCC', 'D2', 2.2e3), R('RB2', 'D2', 'T2', 10e3), ['CT2', 'cap', ['T2', '0'], { c: 47e-9 }],
+    ['CC1', 'cap', ['C1', '0'], { c: 10e-9 }], ['CC2', 'cap', ['C2', '0'], { c: 10e-9 }],
+    R('RL1', 'Q1', '0', 1e4), R('RL2', 'Q2', '0', 1e4),
+  ]);
+  // an astable has no DC state: the 556 keeps no saved state, so both engines take the DC point's 20 rounds
+  const { j, w } = both(d, 8e-3, ['Q1', 'Q2', 'T1', 'T2']);
+  assertClose(j.rows, w.rows, ['Q1', 'Q2', 'T1', 'T2'], [1e-3, 1e-3, 1e-4, 1e-4]);
+  for (const [k, ra, rb, c] of [[1, 1e3, 4.7e3, 100e-9], [2, 2.2e3, 10e3, 47e-9]]) {
+    const up = rising(j.rows, 4.5, k), per = (up[up.length - 1] - up[1]) / (up.length - 2), want = Math.LN2 * (ra + 2 * rb) * c;
+    assert.ok(Math.abs(per / want - 1) < 0.05, `half ${k}: period ${per} s against ${want} s`);
+    const uw = rising(w.rows, 4.5, k);
+    assert.equal(up.length, uw.length);
+    for (let q = 0; q < up.length; q++) assert.ok(Math.abs(up[q] - uw[q]) < 1e-8, `edge ${q} of half ${k}: ${up[q]} against ${uw[q]}`);
+  }
+});
+
+/** a vpwl through levels (each [time, high]) with 50 ns ramps */
+function levels(seq, lo, hi) {
+  const pts = [[0, seq[0][1] ? hi : lo]];
+  for (let k = 1; k < seq.length; k++) { const [t, h] = seq[k], v = h ? hi : lo, last = pts[pts.length - 1][1]; if (v === last) continue; pts.push([t, last], [t + 50e-9, v]); }
+  return pts;
+}
+test('digipot up / down, SPI and I2C: the wiper moved by nINC, by a 16-bit write and by an I2C write to address 47, as the WASM engine', { skip: noWasm }, () => {
+  // up / down (X9C): nCS low, U/nD high for 5 nINC falls, then low for 2
+  const inc = [[0, 1]], ud = [[0, 1], [5.2e-4, 0]];
+  for (let k = 0; k < 7; k++) inc.push([1e-4 + k * 1e-4, 0], [1.5e-4 + k * 1e-4, 1]);
+  // SPI (MCP41x1): nCS low from 50 us, 16 SCK rises every 10 us with the word 0000 00 + 77 on SDI, nCS high at 250 us
+  const word = 77, sck = [[0, 0]], sdi = [[0, 0]];
+  for (let b = 0; b < 16; b++) { const t = 60e-6 + b * 10e-6; sdi.push([t, (word >> (15 - b)) & 1]); sck.push([t + 5e-6, 1], [t + 9e-6, 0]); }
+  // I2C (MCP4017): START, 0x5E (address 47, write), ACK, 0x55, ACK, STOP; the bit period 10 us, SDA through 1 kOhm
+  const bytes = [0x5e, 0x55], scl = [[0, 1], [10e-6, 0]], sda = [[0, 1], [5e-6, 0]];
+  let t = 10e-6;
+  for (const by of bytes) {
+    for (let b = 0; b < 9; b++) { sda.push([t + 2e-6, b < 8 ? (by >> (7 - b)) & 1 : 1]); scl.push([t + 5e-6, 1], [t + 10e-6, 0]); t += 10e-6; }
+  }
+  sda.push([t + 2e-6, 0]); scl.push([t + 5e-6, 1]); sda.push([t + 7e-6, 1]);
+  const d = circ('digipot', 1e-6, [
+    V('V5', 'V5', '0', 5),
+    PWL('VI', 'INC', '0', levels(inc, 0, 5)), PWL('VU', 'UD', '0', levels(ud, 0, 5)),
+    ['U1', 'digipot', ['INC', 'UD', 'V5', '0', 'W1', '0', '0', 'V5'], {}, { variant: 'updown' }], R('R1', 'W1', '0', 1e6),
+    PULSE('VCS', 'CS', '0', { v1: 5, v2: 0, delay: 50e-6, rise: 50e-9, fall: 50e-9, width: 200e-6, period: 1 }),
+    PWL('VK', 'SCK', '0', levels(sck, 0, 5)), PWL('VD', 'SDI', '0', levels(sdi, 0, 5)),
+    ['U2', 'digipot', ['CS', 'SCK', 'SDI', '0', 'V5', 'W2', '0', 'V5'], {}, { variant: 'spi' }], R('R2', 'W2', '0', 1e6),
+    PWL('VC', 'SCL', '0', levels(scl, 0, 5)), PWL('VA', 'SDAM', '0', levels(sda, 0, 5)), R('RS', 'SDAM', 'SDA', 1e3),
+    ['U3', 'digipot', ['V5', '0', 'SCL', 'SDA', 'W3', '0'], {}, { variant: 'i2c' }], R('RW', 'V5', 'W3', 1e4),
+  ]);
+  const { j, w } = both(d, 1e-3, ['W1', 'W2', 'W3', 'SDA']);
+  assertClose(j.rows, w.rows, ['W1', 'W2', 'W3', 'SDA'], [1e-9, 1e-9, 1e-9, 1e-6]);
+  for (const id of ['U1', 'U2', 'U3']) assert.equal(j.frame.extra[id].code, w.frame.extra[id].code, `${id} code`);
+  assert.equal(j.frame.extra.U1.code, 53); assert.equal(j.frame.extra.U2.code, 77); assert.equal(j.frame.extra.U3.code, 0x55);
+  // up / down wiper at code 53 of 99 steps, r_w 75 ohm in series, into 1 MOhm
+  const f = 53 / 99, rh = 1e4 * (1 - f) + 75, rl = 1e4 * f + 75, rp = rl * 1e6 / (rl + 1e6);
+  assert.ok(Math.abs(at(j.rows, 0.9e-3, 1) - 5 * rp / (rp + rh)) < 1e-9, `W1 ${at(j.rows, 0.9e-3, 1)}`);
+  // the target's ACK after the address pulls SDA low through 100 ohm against the master's 1 kOhm
+  assert.ok(Math.abs(at(j.rows, 10e-6 + 8 * 10e-6 + 7e-6, 4) - 5 * 100 / 1100) < 0.05, `SDA at the address ACK ${at(j.rows, 97e-6, 4)}`);
+});
