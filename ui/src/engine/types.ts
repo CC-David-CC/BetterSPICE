@@ -193,6 +193,12 @@ export const isGroundPower = (p: BscPower) => p.style === 'gnd' || /^(gnd|0)$/i.
 /** Isolated ground domain of a gnd part (its `net` parameter, e.g. "ISO1"); '' for the main ground (no name, GND or 0).
  *  Rule 3a of SYMBOLS.md; bs-engine circuit.rs gnd_domain agrees. */
 export const gndDomain = (p?: Record<string, any>) => { const n = String(p?.net ?? '').trim(); return !n || n === '0' || /^gnd$/i.test(n) ? '' : n; };
+/** The kind of a `reg` block as both engines read it (bs-engine devices/ics.rs reg_kind): its `kind` parameter, else its
+ *  variant (a block placed or imported as variant buck with no `kind` is a buck, D07), else ldo. */
+export const regKind = (part: { variant?: string; p?: Record<string, any> }) => {
+  const k = typeof part.p?.kind === 'string' ? part.p.kind.trim() : '';
+  return k || part.variant || 'ldo';
+};
 
 const BUS_RE = /^(.*?)\[(\d+)(?:\.\.|:)(\d+)\]$/;
 /** Widest bus whose members are listed (a typed `D[0..1000000]` must not freeze the editor); bs-engine hier.rs agrees. */

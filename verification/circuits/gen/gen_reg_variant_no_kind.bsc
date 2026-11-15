@@ -2,7 +2,7 @@
  "bsc": 1,
  "name": "gen_reg_variant_no_kind",
  "category": "Verification",
- "description": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 runs as an LDO (D07)",
+ "description": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 ran as an LDO (D07: the variant now implies the kind)",
  "parts": [
   {
    "id": "VIN1",

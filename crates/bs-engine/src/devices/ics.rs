@@ -825,9 +825,15 @@ pub struct Reg {
     cap: Cap2,
 }
 
+/// The kind of a `reg` block: its `kind` parameter, else its variant (a block placed or imported as variant buck with no
+/// `kind` is a buck, D07), else an LDO. The JS engine reads it the same way (ui/src/engine/js/devices.ts, regKind).
+pub fn reg_kind(p: &Part) -> &str {
+    p.str("kind").map(str::trim).filter(|k| !k.is_empty()).or(p.variant.as_deref()).unwrap_or("ldo")
+}
+
 impl Reg {
     pub fn new(p: &Part) -> Reg {
-        let kind = match p.str("kind").unwrap_or("ldo") {
+        let kind = match reg_kind(p) {
             "buck" => RegKind::Buck,
             "boost" => RegKind::Boost,
             "buckboost" => RegKind::BuckBoost,
@@ -836,7 +842,7 @@ impl Reg {
             "ref" => RegKind::Ref,
             _ => RegKind::Ldo,
         };
-        let mult_default = if p.str("kind") == Some("doubler") { 2.0 } else { -1.0 };
+        let mult_default = if reg_kind(p) == "doubler" { 2.0 } else { -1.0 };
         // temperature drift of the set voltage (the same tc / tc2 / temp / tnom as the voltage reference)
         let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
         let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);

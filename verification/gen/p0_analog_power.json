@@ -281,9 +281,9 @@
   "tranTol": 0.01
  },
  {
-  "id": "gen_reg_ldo_dropout_sweep", "group": "reg", "priority": "P0", "bug": "D11",
+  "id": "gen_reg_ldo_dropout_sweep", "group": "reg", "priority": "P0",
   "covers": [{"type": "reg", "variant": ["ldo"], "keys": ["vdo", "vset", "rout"]}],
-  "note": "Power block kind ldo, vset 5 V, vdo 2 V, 10 ohm load, input swept 0 to 12 V in 50 mV steps through dropout (D11: E_NEWTON at 0.55 V). Closed form: out = min(vset, vin - vdo) behind rout",
+  "note": "Power block kind ldo, vset 5 V, vdo 2 V, 10 ohm load, input swept 0 to 12 V in 50 mV steps through dropout (D11 was E_NEWTON at 0.55 V, where the block comes out of its undervoltage lockout: the sweep now runs again with the patient DC solve). Closed form: out = min(vset, vin - vdo) behind rout",
   "parts": [
    {"id": "VIN", "type": "vdc", "nets": ["IN", "0"], "p": {"v": 12}},
    {"id": "U1", "type": "reg", "variant": "ldo", "nets": ["IN", "OUT", "0"], "p": {"kind": "ldo", "vset": 5, "vdo": 2}},
@@ -298,7 +298,7 @@
  {
   "id": "gen_reg_variant_no_kind", "group": "reg", "priority": "P0",
   "covers": [{"type": "reg", "variant": ["buck"], "keys": ["kind"]}],
-  "note": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 runs as an LDO (D07)",
+  "note": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 ran as an LDO (D07: the variant now implies the kind)",
   "vars": {"VO": "5*10/10.05", "PO": "VO**2/10", "IIN": "PO/(0.9*12) + 1e-3"},
   "parts": [
    {"id": "VIN1", "type": "vdc", "nets": ["IN1", "0"], "p": {"v": 12}},
@@ -310,7 +310,7 @@
   ],
   "analyses": [{"type": "op"}],
   "expect": [
-   {"analysis": "op", "signal": "I(VIN1)", "value": "-IIN", "tol": "1%", "bug": "D07"},
+   {"analysis": "op", "signal": "I(VIN1)", "value": "-IIN", "tol": "1%"},
    {"analysis": "op", "signal": "I(VIN2)", "value": "-IIN", "tol": "1%"}
   ]
  },

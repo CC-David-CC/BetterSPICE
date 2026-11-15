@@ -1,7 +1,7 @@
 // Document geometry for rendering and hit testing: per-part transforms, body boxes, current-dot paths,
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscLabel, BscPart, Pt } from '../engine/types';
-import { pkey } from '../engine/types';
+import { pkey, regKind } from '../engine/types';
 import { engv, partNum } from '../engine/format';
 import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
@@ -147,7 +147,7 @@ export function valueText(part: BscPart): string {
     }
     case 'led': { if (part.variant === 'laser') return 'Laser'; const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
     case 'nmos': case 'pmos': return 'Vth ' + engv(p.vto ?? (part.type === 'nmos' ? 2 : -2), 'V');
-    case 'reg': return kindName(part.variant || p.kind) + ' ' + engv(p.vset ?? 5, 'V');
+    case 'reg': return kindName(regKind(part)) + ' ' + engv(p.vset ?? 5, 'V');
     case 'vref': return engv(p.v ?? 2.5, 'V');
     case 'opamp': return 'GBW ' + engv(p.gbw ?? 1e6, 'Hz');
     case 'pwmgen': return engv(p.freq ?? 1e5, 'Hz');

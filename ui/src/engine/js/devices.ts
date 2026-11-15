@@ -1,7 +1,7 @@
 // Device models for the JS live engine. Backward-Euler companion models, Newton for junctions.
 // Pin currents are reported INTO the part (docs/DEVICES.md).
 import type { BscPart } from '../types';
-import { gndDomain } from '../types';
+import { gndDomain, regKind } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal, otherWaveAt } from '../sourcewave';
@@ -1122,7 +1122,7 @@ class Reg extends Dev {
   Tf = 0;            // filtered target state (switchers)
   vinLp = NaN;       // low-passed input for PSRR
   iout = 0; iin = 0; iinN = 0;
-  setup() { this.kind = String(this.part.variant || this.p.kind || 'ldo'); }
+  setup() { this.kind = regKind(this.part); }
   vin(c: Ctx) { return nv(c, this.n[0]) - nv(c, this.n[2]); }
   target(c: Ctx): number {
     const vin = this.vin(c), p = this.p;

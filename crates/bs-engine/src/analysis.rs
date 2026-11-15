@@ -1144,6 +1144,39 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
 /// `dc_sweep_with` keeping only the series with `keep[k]` set (index as in `series_names`); the others are left out of
 /// the result. A long sweep of a big circuit then holds just the signals asked for (the WASM `dcSweep` with names).
 pub fn dc_sweep_keep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    // the same convergence ladder as an operating point (`op_with`): a sweep point that plain Newton cannot solve (a
+    // regulator coming out of its undervoltage lockout, whose finite-difference Jacobian steps across the 1 uA knee of its
+    // output, D11) is not the end of the sweep; the whole sweep runs again with the first rung that solves it
+    let secs = crate::doctor::stopwatch();
+    let first = dc_sweep_once(c, source, start, stop, step, o, keep);
+    let took = secs();
+    let Err(errs) = first else { return first };
+    if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
+        return Err(errs);
+    }
+    let mut tried: Vec<String> = Vec::new();
+    let budget = crate::doctor::Budget::new(took);
+    for r in crate::doctor::rungs(o, 0.0, false) {
+        if budget.spent() {
+            break;
+        }
+        match dc_sweep_once(c, source, start, stop, step, &r.opts, keep) {
+            Ok(mut res) => {
+                res.diags.insert(0, crate::doctor::success(c, &errs, &r, 0.0));
+                return Ok(res);
+            }
+            Err(e) if crate::doctor::is_convergence_failure(&e) => tried.push(r.words.to_string()),
+            Err(_) => break,
+        }
+    }
+    let mut out = errs;
+    if !tried.is_empty() {
+        out.push(crate::doctor::failure(c, &out, &tried));
+    }
+    Err(out)
+}
+
+fn dc_sweep_once(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
     let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     let Some(si) = c.part_index(source) else {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);

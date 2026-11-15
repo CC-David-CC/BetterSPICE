@@ -276,7 +276,7 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
     let nd = |s: &str| format!("{pre}_{s}");
     let bx = |t: &str| elem(&format!("{id}_{t}"), 'B');
     let tp = 2.0 * std::f64::consts::PI;
-    let kind = match p.str("kind").unwrap_or("ldo") {
+    let kind = match crate::devices::ics::reg_kind(p) {
         "buck" => "buck",
         "boost" => "boost",
         "buckboost" => "buckboost",
@@ -285,7 +285,7 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
         "ref" => "ref",
         _ => "ldo",
     };
-    let mult_default = if p.str("kind") == Some("doubler") { 2.0 } else { -1.0 };
+    let mult_default = if crate::devices::ics::reg_kind(p) == "doubler" { 2.0 } else { -1.0 };
     let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
     let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
     let vset0 = p.num("vset", 5.0);
