@@ -68,3 +68,111 @@ test('loadsw ideal_diode: two supplies ORed, the higher one carries the load, no
   const i2 = at(j.rows, 0.25e-3, 3);
   assert.ok(Math.abs(i2) < 1e-6, `U2 at A's crest ${i2} A`);
 });
+
+test('charger tp4056: constant current k_prog / R(PROG) into a 3.7 V cell, a tenth below v_trickle, as the WASM engine', { skip: noWasm }, () => {
+  for (const vb of [3.7, 2.5]) {
+    const d = circ('chg', 2e-4, [
+      ['V1', 'vdc', ['VCC', '0'], { v: 5 }], ['VB', 'vdc', ['CELL', '0'], { v: vb }], ['RB', 'res', ['CELL', 'BAT'], { r: 0.2 }],
+      ['U1', 'charger', ['0', 'PROG', '0', 'VCC', 'BAT', 'SB', 'CH', 'VCC'], { vfloat: 4.2 }, { variant: 'tp4056' }],
+      ['RP', 'res', ['PROG', '0'], { r: 2000 }], ['R1', 'res', ['VCC', 'SB'], { r: 1000 }], ['R2', 'res', ['VCC', 'CH'], { r: 1000 }],
+    ]);
+    const j = jsRun(d, 5e-3, ['BAT', 'CH', 'SB'], [['U1', 4]]), w = wasmRun(d, 5e-3, ['BAT', 'CH', 'SB'], [['U1', 4]]);
+    assertClose(j.rows, w.rows, ['BAT', 'CH', 'SB', 'I(U1.BAT)'], [1e-6, 1e-6, 1e-6, 1e-7]);
+    // PROG at 1 V: 0.5 mA, so 1200 x 0.5 mA = 0.6 A (0.06 A below v_trickle 2.9 V), out of BAT
+    const ich = 1200 * 0.5e-3 * (vb > 2.9 ? 1 : 0.1), i = -at(j.rows, 4e-3, 4);
+    assert.ok(Math.abs(i - ich) < 2e-3 * ich, `charge current ${i} A at a ${vb} V cell, closed form ${ich} A`);
+    assert.ok(Math.abs(at(j.rows, 4e-3, 2) - 5 * 50 / 1050) < 1e-6 && at(j.rows, 4e-3, 3) > 4.99, `CHRG low, STDBY high: ${at(j.rows, 4e-3, 2)} / ${at(j.rows, 4e-3, 3)} V`);
+    assert.deepEqual(j.frame.extra.U1.state, w.frame.extra.U1.state);
+    assert.ok(Math.abs(j.frame.extra.U1.i_chg - w.frame.extra.U1.i_chg) < 1e-7);
+  }
+});
+
+test('charger mcp73831: a full cell at vfloat terminates after the 1 ms deglitch (state 2, STAT released), as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('chg2', 1e-4, [
+    ['V1', 'vdc', ['VDD', '0'], { v: 5 }], ['VB', 'vdc', ['CELL', '0'], { v: 4.2 }], ['RB', 'res', ['CELL', 'BAT'], { r: 0.2 }],
+    ['U1', 'charger', ['ST', '0', 'BAT', 'VDD', 'PROG'], {}, { variant: 'mcp73831' }],
+    ['RP', 'res', ['PROG', '0'], { r: 2000 }], ['R1', 'res', ['VDD', 'ST'], { r: 1000 }],
+  ]);
+  const j = jsRun(d, 4e-3, ['BAT', 'ST'], [['U1', 2]]), w = wasmRun(d, 4e-3, ['BAT', 'ST'], [['U1', 2]]);
+  assertClose(j.rows, w.rows, ['BAT', 'ST', 'I(U1.VBAT)'], [1e-6, 1e-6, 1e-7]);
+  const up = rising(j.rows, 2.5, 2), uw = rising(w.rows, 2.5, 2);
+  assert.equal(up.length, 1); assert.equal(uw.length, 1);
+  assert.ok(Math.abs(up[0] - uw[0]) < 1e-9 && up[0] > 1e-3 && up[0] < 1.1e-3, `STAT released at ${up[0]} s (WASM ${uw[0]} s), 1 ms after the start`);
+  assert.equal(j.frame.extra.U1.state, 2); assert.equal(w.frame.extra.U1.state, 2);
+});
+
+test('batprot: VCC ramped through v_oc turns OC off t_oc after the crossing and back on 100 mV lower, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('bp', 1e-5, [
+    ['V1', 'vpwl', ['VCC', '0'], { points: [[0, 3.7], [5e-3, 4.4], [10e-3, 4.4], [15e-3, 3.7]] }],
+    ['U1', 'batprot', ['OD', '0', 'OC', '0', 'VCC', '0'], { t_oc: 1e-3 }],
+    ['R1', 'res', ['OD', '0'], { r: 1e6 }], ['R2', 'res', ['OC', '0'], { r: 1e6 }],
+  ]);
+  const j = jsRun(d, 15e-3, ['OC', 'OD', 'VCC']), w = wasmRun(d, 15e-3, ['OC', 'OD', 'VCC']);
+  assertClose(j.rows, w.rows, ['OC', 'OD', 'VCC'], 1e-6);
+  // VCC crosses 4.25 V at (4.25 - 3.7) / 0.7 x 5 ms, OC falls 1 ms later; back on below 4.15 V on the way down
+  const tx = (4.25 - 3.7) / 0.7 * 5e-3, tb = 10e-3 + (4.4 - 4.15) / 0.7 * 5e-3;
+  const dn = falling(j.rows, 2, 1), up = rising(j.rows, 2, 1);
+  assert.equal(dn.length, 1); assert.equal(up.length, 1);
+  assert.ok(Math.abs(dn[0] - (tx + 1e-3)) < 2e-6, `OC off at ${dn[0]} s, closed form ${tx + 1e-3} s`);
+  assert.ok(Math.abs(up[0] - tb) < 2e-6, `OC on at ${up[0]} s, closed form ${tb} s`);
+  assert.ok(at(j.rows, 7e-3, 2) > 4.3, `OD stays high ${at(j.rows, 7e-3, 2)} V`);
+});
+
+test('boostic async: 3.3 V to 5 V at 1.2 MHz, the switch edges and the output within the WASM run, the duty readout', { skip: noWasm }, () => {
+  const d = circ('boost', 1e-7, [
+    ['V1', 'vdc', ['VIN', '0'], { v: 3.3 }], ['L1', 'ind', ['VIN', 'SW'], { l: 4.7e-6 }],
+    ['U1', 'boostic', ['SW', '0', 'FB', 'VIN', 'VIN'], { ss_time: 1e-4 }, { variant: 'async' }],
+    ['D1', 'diode', ['SW', 'OUT'], { is: 1e-8, n: 1.05 }], ['C1', 'cap', ['OUT', '0'], { c: 22e-6 }], ['RL', 'res', ['OUT', '0'], { r: 50 }],
+    ['RA', 'res', ['OUT', 'FB'], { r: 7330 }], ['RB', 'res', ['FB', '0'], { r: 1000 }],
+  ]);
+  const stop = 6e-5;
+  const j = jsRun(d, stop, ['OUT', 'SW', 'FB'], [['U1', 0]]), w = wasmRun(d, stop, ['OUT', 'SW', 'FB'], [['U1', 0]]);
+  assertClose(j.rows, w.rows, ['OUT', 'SW', 'FB', 'I(U1.SW)'], [1e-6, 1e-4, 1e-7, 1e-6]);
+  // the switch closes on every clock tick of 1 / 1.2 MHz once the soft start lets the command above 1 mA x ilim
+  const fall = falling(j.rows, 1.65, 2), fw = falling(w.rows, 1.65, 2);
+  assert.equal(fall.length, fw.length);
+  assert.ok(fall.length > 30, `${fall.length} switch edges`);
+  for (let k = 0; k < fall.length; k++) assert.ok(Math.abs(fall[k] - fw[k]) < 1e-12, `switch edge ${k}: ${fall[k]} s, WASM ${fw[k]} s`);
+  for (let k = 1; k < fall.length; k++) assert.ok(Math.abs(fall[k] - fall[k - 1] - 1 / 1.2e6) < 2e-9, `edge spacing ${fall[k] - fall[k - 1]} s`);
+  assert.ok(Math.abs(j.frame.extra.U1.duty - w.frame.extra.U1.duty) < 1e-9);
+  // sync: the rectifier switch with its 10 ns of dead time and the body diodes in place of D1
+  const ds = structuredClone(d);
+  const u = ds.parts.find(p => p.id === 'U1'); u.variant = 'sync'; u.pins.push([u.pins[0][0], 15]); ds.labels.push({ name: 'OUT', at: [u.pins[0][0], 15] });
+  ds.parts = ds.parts.filter(p => p.id !== 'D1');
+  const js = jsRun(ds, stop, ['OUT', 'SW'], [['U1', 5]]), ws = wasmRun(ds, stop, ['OUT', 'SW'], [['U1', 5]]);
+  assertClose(js.rows, ws.rows, ['OUT', 'SW', 'I(U1.VOUT)'], [1e-6, 1e-4, 1e-6]);
+  assert.ok(falling(js.rows, 1.65, 2).length > 30);
+});
+
+test('psu_module dcdc: 5 V behind rout with its 65 kHz ripple, the input drawing P / eff, EN low turns it off, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('psu', 1e-6, [
+    ['V1', 'vdc', ['VIN', '0'], { v: 5 }], ['VE', 'vpulse', ['EN', '0'], { v1: 5, v2: 0, delay: 1e-3, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }],
+    ['U1', 'psu_module', ['VIN', '0', 'OUT', 'EN'], { vout: 3.3, vin_min: 4.5, vin_max: 5.5 }, { variant: 'dcdc' }],
+    ['RL', 'res', ['OUT', '0'], { r: 10 }],
+  ]);
+  const j = jsRun(d, 1.5e-3, ['OUT'], [['U1', 0]]), w = wasmRun(d, 1.5e-3, ['OUT'], [['U1', 0]]);
+  assertClose(j.rows, w.rows, ['OUT', 'I(U1.VIN)'], [1e-6, 1e-6]);
+  // averaged: 3.3 x 10 / 10.05 V, the ripple 0.05 V p-p about it, the input current P / (eff VIN)
+  const mean = j.rows.filter(r => r[0] > 0.2e-3 && r[0] < 0.9e-3).reduce((s, r, _, a) => s + r[1] / a.length, 0);
+  assert.ok(Math.abs(mean - 3.3 * 10 / 10.05) < 2e-3, `mean ${mean} V`);
+  const vo = 3.3 * 10 / 10.05, iin = vo * vo / 10 / (0.75 * 5);
+  assert.ok(Math.abs(at(j.rows, 0.5e-3, 2) - iin) < 0.03 * iin, `input current ${at(j.rows, 0.5e-3, 2)} A, about ${iin} A`);
+  assert.ok(Math.abs(at(j.rows, 1.4e-3)) < 1e-3, `off after EN: ${at(j.rows, 1.4e-3)} V`);
+});
+
+test('offline buck: the switch passes clamp(0.2 e + C, 0, ilim / 2) within its headroom over rds_on, BP regulated from D, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('off', 1e-5, [
+    ['V1', 'vdc', ['D', '0'], { v: 100 }],
+    ['U1', 'offline', ['D', 'S', 'FB', 'BP'], {}, { variant: 'buck' }],
+    ['VF', 'vdc', ['FB', 'S'], { v: 1.0 }], ['CB', 'cap', ['BP', 'S'], { c: 1e-6 }], ['RBP', 'res', ['BP', 'S'], { r: 100e3 }], ['RL', 'res', ['S', '0'], { r: 100 }],
+  ]);
+  const j = jsRun(d, 5e-3, ['S', 'BP'], [['U1', 0]]), w = wasmRun(d, 5e-3, ['S', 'BP'], [['U1', 0]]);
+  assertClose(j.rows, w.rows, ['S', 'BP', 'I(U1.D)'], [1e-6, 1e-6, 1e-9]);
+  // the error 0.65 V holds the integrator past the clamp: the switch passes ilim / 2 = 125 mA into 100 ohm, and BP sits
+  // 5.85 V x 100k / 101k above S (1 kOhm from D into the 100 kOhm load)
+  const vbp = at(j.rows, 4.9e-3, 2) - at(j.rows, 4.9e-3, 1), vs = (0.125 + vbp / 100e3) * 100;
+  // the load carries the switch current and the supply pin's current back through RBP
+  assert.ok(Math.abs(at(j.rows, 4.9e-3) - vs) < 1e-4, `V(S) ${at(j.rows, 4.9e-3)} V, closed form ${vs} V`);
+  assert.ok(Math.abs(vbp - 5.85 * 100 / 101) < 1e-3, `BP ${vbp} V above S, closed form ${5.85 * 100 / 101} V`);
+  assert.ok(Math.abs(j.frame.extra.U1.i_sw - 0.125) < 1e-4, `i_sw ${j.frame.extra.U1.i_sw} A`);
+});
