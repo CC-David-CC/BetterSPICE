@@ -296,8 +296,11 @@ export function hasDrive(doc) {
 
 /** Class of a reference signal: 'smooth' (no edge), 'switching' (edges, driven), 'oscillator' (periodic, free running). */
 export function classify(name, t, v, stop, step, doc) {
-  const t0 = stop * WINDOW.from; const { mn, mx } = scaleOf(name, v);
-  const sw = mx - mn; if (!(sw > 0)) return 'smooth';
+  const t0 = stop * WINDOW.from; const { mn, mx, scale } = scaleOf(name, v);
+  // a swing under 1e-4 of the signal's scale is round-off or settling, not a waveform (a DC LED node moved by 3e-15 V
+  // counted as an oscillator, and its period was compared): it is smooth, and the pointwise limit (2e-2 of the scale for
+  // the JS engine, 5e-3 for Exact) bounds it with room to spare
+  const sw = mx - mn; if (!(sw > 1e-4 * scale)) return 'smooth';
   // an edge: the signal crosses half its range within 3 reference steps somewhere
   let edge = false;
   for (let k = 1, j = 0; k < t.length && !edge; k++) {

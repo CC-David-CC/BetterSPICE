@@ -120,12 +120,26 @@ function jsBug(doc, halted, startDiff) {
   return tags.join(' ');
 }
 
-async function js2(m, it, json, doc, T, stop, names) {
+/** The document the live view gives its engine (state/sim.ts engineInput): flattened when it has sheets, else with the
+ *  labels of custom symbols' extra pins. The JS engine reads no sheets itself (WASM does), so a hierarchical example fed
+ *  to it raw ran its top level only: the sheets' gates and latches were missing, not wrong. */
+export async function engineInput(doc) {
+  const F = await viteLoad('/src/editor/flatten.ts');
+  return F.hasSheets(doc) ? F.flatten(doc).doc : F.withAuxLabels(doc);
+}
+
+async function js2(m, it, json0, doc0, T, stop, names) {
   const id = `LV-JS2:${short(it.f)}`; const t0 = performance.now();
   const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
+  const doc = await engineInput(structuredClone(doc0)), json = JSON.stringify(doc);
   const js = new JsEngine();
-  const ld = js.load(structuredClone(doc)).filter(x => x.severity === 'error');
+  const all = js.load(structuredClone(doc));
+  const ld = all.filter(x => x.severity === 'error');
   if (ld.length) return check(id, true, `JS refuses it: ${ld.map(x => x.code).join(',')} (LV-JS1 checks the message)`, 0, true);
+  // a part type the JS engine has no model for is left open and named (E_MODEL warning): not comparable, as a part
+  // ngspice cannot simulate is in the verify suite (owner rule of 15 Nov). Its accuracy is the WASM engine's (LV-EX1).
+  const open = all.filter(x => x.code === 'E_MODEL');
+  if (open.length) return check(id, true, `not comparable: the JS engine has no model for ${[...new Set(open.flatMap(x => (x.parts || []).map(pid => doc.parts.find(q => q.id === pid)?.type ?? pid)))].join(', ')} and says so (E_MODEL, parts left open: ${open.flatMap(x => x.parts || []).join(" ")})`, 0, true);
   js.setDt(T.dtExact);
   let e; try { e = new m.Engine(json); } catch { return check(id, true, 'WASM refuses it', 0, true); }
   e.setDt(T.dtExact);
@@ -135,6 +149,7 @@ async function js2(m, it, json, doc, T, stop, names) {
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
   if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
   const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
+  if (!cmp.length) return check(id, false, `no signal of ${names.join(', ')} found in both runs: nothing compared`, performance.now() - t0);
   const bad = worstOf(cmp);
   if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
@@ -150,7 +165,7 @@ async function js1(it) {
     const id = `LV-JS1:${short(f)}`; const t0 = performance.now();
     const doc = JSON.parse(readText(f)); const T = docTimes(doc);
     const js = new JsEngine();
-    let ld; try { ld = js.load(structuredClone(doc)); } catch (e) { res.push(check(id, false, `untriaged: load threw ${String(e.message).slice(0, 200)}`)); continue; }
+    let ld; try { ld = js.load(await engineInput(structuredClone(doc))); } catch (e) { res.push(check(id, false, `untriaged: load threw ${String(e.message).slice(0, 200)}`)); continue; }
     const err = ld.filter(x => x.severity === 'error');
     if (err.length) { const clear = err.every(x => x.code && x.message && x.message.length >= 12); res.push(check(id, clear, `refused: ${err.map(x => `${x.code} ${String(x.message).slice(0, 80)}`).join(' | ')}`, performance.now() - t0)); continue; }
     const dt = Math.min(doc.sim?.dt > 0 ? doc.sim.dt : 20e-6, T.speed / 200);

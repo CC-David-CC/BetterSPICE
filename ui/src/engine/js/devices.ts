@@ -8,7 +8,8 @@ import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal, otherWaveAt } from 
 import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
 
-export const VT = 0.025852;
+// the thermal voltage at 300.15 K, the Rust engine's num::VT (k / q x 300.15): 0.025852 (300 K) put every junction about 0.05 % off
+export const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
 
 export interface Ctx {
   S: number;
@@ -130,9 +131,17 @@ export class IsoGnd extends Dev {
   restore(s: any) { if (Array.isArray(s)) this.vprev = s[0]; }
 }
 class Pot extends Dev {
-  spec: ParamSpec = { r: { def: 10000, gt: 0 }, pos: { def: 0.5, min: 0, max: 1 } };
+  spec: ParamSpec = { r: { def: 10000, gt: 0 }, pos: { def: 0.5, min: 0, max: 1 }, r_end: { def: undefined } };
   r1 = 0; r2 = 0;
-  setup() { const p = Math.min(0.999, Math.max(0.001, this.p.pos)); this.r1 = this.p.r * p; this.r2 = this.p.r * (1 - p); }
+  // Rust passive.rs pot_split: the taper of the variant (log, rlog, else linear) and the end resistance r_end (0.5 % of r
+  // by default) on both sides; the JS split had no end resistance, so a 10 k pot at 0.7 was 7000 / 3000 ohm, not 7050 / 3050
+  setup() {
+    const pos = Math.min(1, Math.max(0, this.p.pos)), r = this.p.r;
+    const log = (x: number) => (Math.pow(10, 2 * x) - 1) / 99;
+    const v = this.part.variant, f = v === 'log' ? log(pos) : v === 'rlog' ? 1 - log(1 - pos) : pos;
+    const re = Number(this.p.r_end), rEnd = Number.isFinite(re) && this.p.r_end !== undefined && this.p.r_end !== null && this.p.r_end !== '' ? Math.max(0, re) : 0.005 * r;
+    this.r1 = Math.max(r * f + rEnd, 1e-3); this.r2 = Math.max(r * (1 - f) + rEnd, 1e-3);
+  }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[2], 1 / this.r1); stG(c, this.n[2], this.n[1], 1 / this.r2); }
   accept(c: Ctx) {
     const va = nv(c, this.n[0]), vb = nv(c, this.n[1]), vw = nv(c, this.n[2]);
@@ -142,21 +151,24 @@ class Pot extends Dev {
 }
 class Cap extends Dev {
   spec: ParamSpec = { c: { def: 1e-6, gt: 0 }, ic: { def: undefined }, esr: { def: 0, min: 0 } };
+  /** vprev: the voltage of the capacitance itself (behind the ESR), iprev: its current */
   vprev = 0; iprev = 0;
   /** `ic` seeds the voltage once: a later value edit (setParam re-runs setup) keeps the voltage the part holds. */
   seeded = false;
   setup() { this.p.c = capValue(this.part, this.p.c); if (!this.seeded && typeof this.p.ic === 'number') this.vprev = this.p.ic; this.seeded = true; }
-  trap(c: Ctx) { return !!c.trap && !this.p.esr; }
-  geq(c: Ctx) { return this.trap(c) ? 2 * this.p.c / c.dt : 1 / (c.dt / this.p.c + this.p.esr); }
+  // trapezoidal with or without ESR (the ESR is in series: v = esr i + vc), as the Rust engine integrates every capacitor;
+  // backward Euler only when the circuit asks for it (an ESR used to switch this part to backward Euler, which damps
+  // ringing: an LC tank with a 0.1 ohm loss decayed in a few cycles instead of hundreds)
+  k(c: Ctx) { return c.trap ? c.dt / (2 * this.p.c) : c.dt / this.p.c; }
+  geq(c: Ctx) { return 1 / (this.k(c) + this.p.esr); }
+  hist(c: Ctx) { return this.vprev + (c.trap ? this.k(c) * this.iprev : 0); }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
-  stampZ(c: Ctx) {
-    const g = this.geq(c);
-    stI(c, this.n[0], this.n[1], this.trap(c) ? -(g * this.vprev + this.iprev) : -g * this.vprev);
-  }
+  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], -this.geq(c) * this.hist(c)); }
   accept(c: Ctx) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]), g = this.geq(c);
-    if (this.trap(c)) { const i = g * (v - this.vprev) - this.iprev; this.vprev = v; this.iprev = i; }
-    else { const i = g * (v - this.vprev); this.vprev += i * c.dt / this.p.c; this.iprev = i; }
+    const v = nv(c, this.n[0]) - nv(c, this.n[1]), k = this.k(c);
+    const i = this.geq(c) * (v - this.hist(c));
+    this.vprev += k * (i + (c.trap ? this.iprev : 0));
+    this.iprev = i;
     this.pinI[0] = this.iprev; this.pinI[1] = -this.iprev;
   }
   save() { return [this.vprev, this.iprev]; }
@@ -164,22 +176,21 @@ class Cap extends Dev {
 }
 class Ind extends Dev {
   spec: ParamSpec = { l: { def: 1e-3, gt: 0 }, ic: { def: undefined }, dcr: { def: 0, min: 0 } };
+  /** iprev: the current, vprev: the voltage across the inductance itself (without the DCR drop) */
   iprev = 0; vprev = 0;
   /** `ic` seeds the current once: a later value edit (setParam re-runs setup) keeps the current the part carries. */
   seeded = false;
   setup() { if (!this.seeded && typeof this.p.ic === 'number') this.iprev = this.p.ic; this.seeded = true; }
-  trap(c: Ctx) { return !!c.trap && !this.p.dcr; }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.trap(c) ? c.dt / (2 * this.p.l) : 1 / (this.p.l / c.dt + this.p.dcr)); }
-  stampZ(c: Ctx) {
-    if (this.trap(c)) { stI(c, this.n[0], this.n[1], this.iprev + c.dt / (2 * this.p.l) * this.vprev); return; }
-    const k = this.p.l / c.dt; stI(c, this.n[0], this.n[1], k * this.iprev / (k + this.p.dcr));
-  }
+  // trapezoidal with or without DCR (v = dcr i + L di/dt), as the Rust engine; backward Euler only when asked for
+  k(c: Ctx) { return c.trap ? c.dt / (2 * this.p.l) : c.dt / this.p.l; }
+  geq(c: Ctx) { const k = this.k(c); return k / (1 + k * this.p.dcr); }
+  hist(c: Ctx) { const k = this.k(c); return (this.iprev + (c.trap ? k * this.vprev : 0)) / (1 + k * this.p.dcr); }
+  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
+  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], this.hist(c)); }
   accept(c: Ctx) {
     const v = nv(c, this.n[0]) - nv(c, this.n[1]);
-    let i: number;
-    if (this.trap(c)) i = this.iprev + c.dt / (2 * this.p.l) * (v + this.vprev);
-    else { const k = this.p.l / c.dt; i = (v + k * this.iprev) / (k + this.p.dcr); }
-    this.iprev = i; this.vprev = v; this.pinI[0] = i; this.pinI[1] = -i;
+    const i = this.hist(c) + this.geq(c) * v;
+    this.iprev = i; this.vprev = v - this.p.dcr * i; this.pinI[0] = i; this.pinI[1] = -i;
   }
   save() { return [this.iprev, this.vprev]; }
   restore(s: any) { if (Array.isArray(s)) { this.iprev = s[0]; this.vprev = s[1]; } else if (typeof s === 'number') this.iprev = s; }
@@ -831,58 +842,118 @@ class Led extends Diode {
   }
 }
 
+/** ngspice bjtload.c jdiode as bs-engine bjt.rs: exponential above -3 nVt, the cubic reverse tail below. */
+function bjtDiode(v: number, is: number, vtn: number): [number, number] {
+  if (v >= -3 * vtn) { const e = Math.exp(Math.min(v / vtn, 80)); return [is * (e - 1), is * e / vtn]; }
+  let a = 3 * vtn / (v * Math.E); a = a * a * a;
+  return [-is * (1 + a), is * 3 * a / v];
+}
+/** Depletion charge and capacitance of a junction (bjt.rs: SPICE with the linear extension above fc pot). */
+function depletion(v: number, cz: number, pot: number, mj: number, fc: number): [number, number] {
+  if (!(cz > 0)) return [0, 0];
+  const fv = fc * pot;
+  if (v < fv) { const arg = 1 - v / pot, sarg = Math.exp(-mj * Math.log(arg)); return [pot * cz * (1 - arg * sarg) / (1 - mj), cz * sarg]; }
+  const f1 = pot * (1 - Math.pow(1 - fc, 1 - mj)) / (1 - mj), f2 = Math.pow(1 - fc, 1 + mj), f3 = 1 - fc * (1 + mj);
+  return [cz * f1 + cz / f2 * (f3 * (v - fv) + (mj / (2 * pot)) * (v * v - fv * fv)), cz / f2 * (f3 + mj * v / pot)];
+}
 class Bjt extends Dev {
-  spec: ParamSpec = { is: { def: 1e-14, gt: 0 }, bf: { def: 100, gt: 0 }, br: { def: 1, gt: 0 }, vaf: { def: Infinity, gt: 0 }, rb: { def: 0 }, cje: { def: 0 }, cjc: { def: 0 } };
+  // The Gummel-Poon subset of the Rust engine (devices/semi/bjt.rs, ngspice bjtload.c) at the nominal temperature:
+  // IS, BF, BR, NF, NR, VAF, VAR, IKF, IKR, ISE / NE, ISC / NC, RB, RE, RC, depletion charges CJE / VJE / MJE and
+  // CJC / VJC / MJC with FC, transit times TF and TR, gmin across both junctions. The JS model before had no Early
+  // effect, no high injection, no series resistances and constant junction capacitances (VAF is set on 90 of the 106
+  // example transistors).
+  spec: ParamSpec = {
+    is: { def: 1e-14, gt: 0 }, bf: { def: 100, gt: 0 }, br: { def: 1, gt: 0 }, nf: { def: 1, gt: 0 }, nr: { def: 1, gt: 0 },
+    vaf: { def: Infinity, gt: 0 }, var: { def: Infinity, gt: 0 }, ikf: { def: Infinity, gt: 0 }, ikr: { def: Infinity, gt: 0 },
+    ise: { def: 0, min: 0 }, ne: { def: 1.5, gt: 0 }, isc: { def: 0, min: 0 }, nc: { def: 2, gt: 0 },
+    rb: { def: 0, min: 0 }, re: { def: 0, min: 0 }, rc: { def: 0, min: 0 },
+    cje: { def: 0, min: 0 }, vje: { def: 0.75, gt: 0 }, mje: { def: 0.33, min: 0 }, cjc: { def: 0, min: 0 }, vjc: { def: 0.75, gt: 0 }, mjc: { def: 0.33, min: 0 },
+    fc: { def: 0.5, min: 0 }, tf: { def: 0, min: 0 }, tr: { def: 0, min: 0 },
+  };
   nl = true; iter = true;
   pol = 1;
   be = new Junction(); bc = new Junction();
-  /** the junction capacitances cje (b-e) and cjc (b-c), constant here (bjt.rs: depletion charges with vje / mje): without
-   *  them a regenerative pair (astable, Schmitt trigger) has no solution at its switching instant at any step (D14) */
   cbe = new JCapState(); cbc = new JCapState();
-  setup() { this.pol = this.part.type === 'pnp' ? -1 : 1; this.be.set(this.p.is, 1, Infinity); this.bc.set(this.p.is, 1, Infinity); }
+  ivaf = 0; ivar = 0; iikf = 0; iikr = 0;
+  /** charges at the last accepted point (polarity frame) */
+  qprev: [number, number] = [0, 0];
+  setup() {
+    this.pol = this.part.type === 'pnp' ? -1 : 1;
+    const inv = (x: number) => (Number.isFinite(x) && x !== 0 && Math.abs(x) < 1e30 ? 1 / x : 0);
+    this.ivaf = inv(this.p.vaf); this.ivar = inv(this.p.var); this.iikf = inv(this.p.ikf); this.iikr = inv(this.p.ikr);
+    this.p.fc = Math.min(this.p.fc, 0.9999);
+    this.be.set(this.p.is, this.p.nf, Infinity); this.bc.set(this.p.is, this.p.nr, Infinity);
+    this.nInternal = (this.p.rc > 0 ? 1 : 0) + (this.p.rb > 0 ? 1 : 0) + (this.p.re > 0 ? 1 : 0);
+  }
+  /** the intrinsic collector, base and emitter (internal nodes behind RC, RB, RE) */
+  nodes(): [number, number, number] {
+    let k = 0;
+    const c = this.p.rc > 0 ? this.internal[k++] : this.n[0];
+    const b = this.p.rb > 0 ? this.internal[k++] : this.n[1];
+    const e = this.p.re > 0 ? this.internal[k++] : this.n[2];
+    return [c, b, e];
+  }
+  /** bjt.rs eval: collector and base currents, their derivatives and the charges at the junction voltages (polarity frame) */
+  op(vbe: number, vbc: number) {
+    const p = this.p, gmin = 1e-12;
+    const [cbe, gbe] = bjtDiode(vbe, p.is, p.nf * VT);
+    let [cben, gben] = p.ise > 0 ? bjtDiode(vbe, p.ise, p.ne * VT) : [0, 0];
+    gben += gmin; cben += gmin * vbe;
+    const [cbc, gbc] = bjtDiode(vbc, p.is, p.nr * VT);
+    let [cbcn, gbcn] = p.isc > 0 ? bjtDiode(vbc, p.isc, p.nc * VT) : [0, 0];
+    gbcn += gmin; cbcn += gmin * vbc;
+    const q1 = 1 / (1 - this.ivaf * vbc - this.ivar * vbe);
+    let qb: number, dqbdve: number, dqbdvc: number;
+    if (this.iikf === 0 && this.iikr === 0) { qb = q1; dqbdve = q1 * qb * this.ivar; dqbdvc = q1 * qb * this.ivaf; }
+    else {
+      const q2 = this.iikf * cbe + this.iikr * cbc, arg = Math.max(1 + 4 * q2, 0), sq = arg !== 0 ? Math.sqrt(arg) : 1;
+      qb = q1 * (1 + sq) / 2;
+      dqbdve = q1 * (qb * this.ivar + this.iikf * gbe / sq); dqbdvc = q1 * (qb * this.ivaf + this.iikr * gbc / sq);
+    }
+    const cc = (cbe - cbc) / qb - cbc / p.br - cbcn, cb = cbe / p.bf + cben + cbc / p.br + cbcn;
+    const gpi = gbe / p.bf + gben, gmu = gbc / p.br + gbcn;
+    const go = (gbc + (cbe - cbc) * dqbdvc / qb) / qb, gm = (gbe - (cbe - cbc) * dqbdve / qb) / qb - go;
+    // charges: transit (TF on the forward current over qb, TR on the reverse) and depletion
+    let qde = 0, cde = 0;
+    if (p.tf > 0) { if (vbe > 0) { qde = p.tf * cbe / qb; cde = p.tf * (gbe - cbe / qb * dqbdve) / qb; } else { qde = p.tf * cbe; cde = p.tf * gbe; } }
+    const [qje, cje] = depletion(vbe, p.cje, p.vje, p.mje, p.fc), [qjc, cjc] = depletion(vbc, p.cjc, p.vjc, p.mjc, p.fc);
+    return { cc, cb, gpi, gmu, gm, go, qbe: qde + qje, capbe: cde + cje, qbc: p.tr * cbc + qjc, capbc: p.tr * gbc + cjc };
+  }
+  hasQ() { return this.p.cje > 0 || this.p.cjc > 0 || this.p.tf > 0 || this.p.tr > 0; }
   stampA(c: Ctx) {
-    const [nc, nb, ne] = this.n;
-    if (this.p.cje > 0) stG(c, nb, ne, this.cbe.k(c) * this.p.cje);
-    if (this.p.cjc > 0) stG(c, nb, nc, this.cbc.k(c) * this.p.cjc);
-  }
-  stampZ(c: Ctx) {
-    const [nc, nb, ne] = this.n;
-    if (this.p.cje > 0) stI(c, nb, ne, this.cbe.hist(c, this.p.cje * this.cbe.v));
-    if (this.p.cjc > 0) stI(c, nb, nc, this.cbc.hist(c, this.p.cjc * this.cbc.v));
-  }
-  currents(vbe: number, vbc: number) {
-    const [ie, ge] = this.be.ig(vbe), [ic, gc] = this.bc.ig(vbc);
-    const bf = this.p.bf, br = this.p.br;
-    // transport model: Ic = If - Ir - Ir/br, Ib = If/bf + Ir/br
-    const Ic = ie - ic - ic / br, Ib = ie / bf + ic / br;
-    return { Ic, Ib, ge, gc, bf, br };
+    const [ci, bi, ei] = this.nodes();
+    if (this.p.rc > 0) stG(c, this.n[0], ci, 1 / this.p.rc);
+    if (this.p.rb > 0) stG(c, this.n[1], bi, 1 / this.p.rb);
+    if (this.p.re > 0) stG(c, this.n[2], ei, 1 / this.p.re);
   }
   stampNL(c: Ctx) {
-    const [nc, nb, ne] = this.n, P = this.pol;
+    const [nc, nb, ne] = this.nodes(), P = this.pol;
     const vbe = this.be.vd, vbc = this.bc.vd;
-    const { Ic, Ib, ge, gc, bf, br } = this.currents(vbe, vbc);
-    // partial derivatives (in polarity-normalised frame)
-    const dIc_dvbe = ge, dIc_dvbc = -gc - gc / br;
-    const dIb_dvbe = ge / bf, dIb_dvbc = gc / br;
-    // linearised: Ic = Ic0 + dIc_dvbe*(vbe-vbe0) + dIc_dvbc*(vbc-vbc0); vbe = P*(Vb-Ve), vbc = P*(Vb-Vc)
+    const o = this.op(vbe, vbc);
     const S = c.S, A = c.A;
     const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) A[(r - 1) * S + col - 1] += v; };
-    // collector current INTO collector = P*Ic ; base current INTO base = P*Ib; emitter = -(both)
+    // current into the part at `node` = sign P (I0 + dvbe (vbe - vbe0) + dvbc (vbc - vbc0)), vbe = P (Vb - Ve), vbc = P (Vb - Vc)
     const stampCur = (node: number, sign: number, I0: number, dvbe: number, dvbc: number) => {
-      // current into device at node = sign*P*(I0 + dvbe*(dvbe') + ...) ; leaving the node => KCL row gets +
       const ieq = I0 - dvbe * vbe - dvbc * vbc;
-      // d/dVb: P*dvbe + P*dvbc ; d/dVe: -P*dvbe ; d/dVc: -P*dvbc ; multiplied by P again for current direction
       add(node, nb, sign * (dvbe + dvbc));
       add(node, ne, sign * -dvbe);
       add(node, nc, sign * -dvbc);
       if (node > 0) c.z[node - 1] -= sign * P * ieq;
     };
-    stampCur(nc, 1, Ic, dIc_dvbe, dIc_dvbc);
-    stampCur(nb, 1, Ib, dIb_dvbe, dIb_dvbc);
-    stampCur(ne, -1, Ic + Ib, dIc_dvbe + dIb_dvbe, dIc_dvbc + dIb_dvbc);
+    // charges: the integrated current k (q(v) - q_prev) + history, linearised at the junction voltage
+    let ibe0 = 0, gbeq = 0, ibc0 = 0, gbcq = 0;
+    if (this.hasQ()) {
+      const k = this.cbe.k(c);
+      ibe0 = k * o.qbe + this.cbe.hist(c, this.qprev[0]); gbeq = k * o.capbe;
+      ibc0 = k * o.qbc + this.cbc.hist(c, this.qprev[1]); gbcq = k * o.capbc;
+    }
+    // collector: cc minus the b-c charge current; base: cb plus both charge currents; emitter: the rest
+    stampCur(nc, 1, o.cc - ibc0, o.gm + o.go, -o.go - o.gmu - gbcq);
+    stampCur(nb, 1, o.cb + ibe0 + ibc0, o.gpi + gbeq, o.gmu + gbcq);
+    stampCur(ne, -1, o.cc + o.cb + ibe0, o.gm + o.go + o.gpi + gbeq, -o.go);
   }
   update(c: Ctx) {
-    const [nc, nb, ne] = this.n, P = this.pol;
+    const [nc, nb, ne] = this.nodes(), P = this.pol;
     const vbe = this.be.limit(P * (nv(c, nb) - nv(c, ne)));
     const vbc = this.bc.limit(P * (nv(c, nb) - nv(c, nc)));
     const d = Math.max(Math.abs(vbe - this.be.vd), Math.abs(vbc - this.bc.vd));
@@ -890,17 +961,45 @@ class Bjt extends Dev {
     return d > 1e-6 + 1e-4 * Math.abs(vbe) ? d : 0;
   }
   accept(c: Ctx) {
-    const [nc, nb, ne] = this.n, P = this.pol;
-    const { Ic, Ib } = this.currents(P * (nv(c, nb) - nv(c, ne)), P * (nv(c, nb) - nv(c, nc)));
+    const [nc, nb, ne] = this.nodes(), P = this.pol;
+    const vbe = P * (nv(c, nb) - nv(c, ne)), vbc = P * (nv(c, nb) - nv(c, nc));
+    const o = this.op(vbe, vbc);
     let ibe = 0, ibc = 0;
-    if (this.p.cje > 0) { const v = nv(c, nb) - nv(c, ne); this.cbe.accept(c, this.p.cje * v, this.p.cje * this.cbe.v, v); ibe = this.cbe.i; }
-    if (this.p.cjc > 0) { const v = nv(c, nb) - nv(c, nc); this.cbc.accept(c, this.p.cjc * v, this.p.cjc * this.cbc.v, v); ibc = this.cbc.i; }
-    this.pinI = [P * Ic - ibc, P * Ib + ibe + ibc, -P * (Ic + Ib) - ibe];
+    if (this.hasQ()) {
+      this.cbe.accept(c, o.qbe, this.qprev[0], vbe); this.cbc.accept(c, o.qbc, this.qprev[1], vbc);
+      this.qprev = [o.qbe, o.qbc]; ibe = this.cbe.i; ibc = this.cbc.i;
+    }
+    // pin currents into the part (the series resistances carry the same currents)
+    this.pinI = [P * (o.cc - ibc), P * (o.cb + ibe + ibc), -P * (o.cc + o.cb + ibe)];
   }
-  save() { return [this.be.vd, this.bc.vd, this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i]; }
-  restore(s: any) { if (Array.isArray(s)) { this.be.vd = s[0]; this.bc.vd = s[1]; if (s.length >= 6) [this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i] = s.slice(2, 6); } }
+  save() { return [this.be.vd, this.bc.vd, this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i, this.qprev[0], this.qprev[1]]; }
+  restore(s: any) {
+    if (!Array.isArray(s)) return;
+    this.be.vd = s[0]; this.bc.vd = s[1];
+    if (s.length >= 6) [this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i] = s.slice(2, 6);
+    if (s.length >= 8) this.qprev = [s[6], s[7]];
+    else { const o = this.op(this.be.vd, this.bc.vd); this.qprev = [o.qbe, o.qbc]; }
+  }
 }
 
+/** ngspice DEVfetlim / DEVlimvds (bs-engine num.rs fetlim, limvds; BSD-3). */
+function fetlim(vnew: number, vold: number, vto: number): number {
+  const vtsthi = Math.abs(2 * (vold - vto)) + 2, vtstlo = 0.5 * vtsthi + 2, vtox = vto + 3.5, delv = vnew - vold;
+  let v = vnew;
+  if (vold >= vto) {
+    if (vold >= vtox) {
+      if (delv <= 0) { if (vnew >= vtox) { if (-delv > vtstlo) v = vold - vtstlo; } else v = Math.max(vnew, vto + 2); }
+      else if (delv >= vtsthi) v = vold + vtsthi;
+    } else if (delv <= 0) v = Math.max(vnew, vto - 0.5);
+    else v = Math.min(vnew, vto + 4);
+  } else if (delv <= 0) { if (-delv > vtsthi) v = vold - vtsthi; }
+  else { const vtemp = vto + 0.5; if (vnew <= vtemp) { if (delv > vtstlo) v = vold + vtstlo; } else v = vtemp; }
+  return v;
+}
+function limvds(vnew: number, vold: number): number {
+  if (vold >= 3.5) { if (vnew > vold) return Math.min(vnew, 3 * vold + 2); if (vnew < 3.5) return Math.max(vnew, 2); return vnew; }
+  return vnew > vold ? Math.min(vnew, 4) : Math.max(vnew, -0.5);
+}
 class Mos extends Dev {
   spec: ParamSpec = { vto: { def: 2 }, kp: { def: 0.1, gt: 0 }, lambda: { def: 0.01, min: 0 }, bodyDiode: { def: 0 }, cgs: { def: 0 }, cgd: { def: 0 }, rds_on: { def: undefined } };
   nl = true; iter = true;
@@ -908,6 +1007,19 @@ class Mos extends Dev {
   vgs = 0; vds = 0;
   body = new Junction();
   hasBody = false;
+  /** the fixed gate capacitances cgs and cgd (mos.rs cgs_ext / cgd_ext, Cap2 between the pins): they were in the spec but
+   *  never stamped, so a gate behind a resistor switched with no delay and drew no charge current */
+  ccgs = new JCapState(); ccgd = new JCapState();
+  stampA(c: Ctx) {
+    const [nd, ng, ns] = this.n;
+    if (this.p.cgs > 0) stG(c, ng, ns, this.ccgs.k(c) * this.p.cgs);
+    if (this.p.cgd > 0) stG(c, ng, nd, this.ccgd.k(c) * this.p.cgd);
+  }
+  stampZ(c: Ctx) {
+    const [nd, ng, ns] = this.n;
+    if (this.p.cgs > 0) stI(c, ng, ns, this.ccgs.hist(c, this.p.cgs * this.ccgs.v));
+    if (this.p.cgd > 0) stI(c, ng, nd, this.ccgd.hist(c, this.p.cgd * this.ccgd.v));
+  }
   setup() {
     this.pol = this.part.type === 'pmos' ? -1 : 1;
     const variant = this.part.variant;
@@ -961,10 +1073,12 @@ class Mos extends Dev {
   update(c: Ctx) {
     const P = this.pol, [nd, ng, ns] = this.n;
     let vgs = P * (nv(c, ng) - nv(c, ns)), vds = P * (nv(c, nd) - nv(c, ns));
-    // simple FET limiting
-    const lim = (vn: number, vo: number, m: number) => Math.abs(vn - vo) > m ? vo + Math.sign(vn - vo) * m : vn;
-    vgs = lim(vgs, this.vgs, 0.5 + Math.abs(this.vgs - this.vto));
-    vds = lim(vds, this.vds, 2 + Math.abs(this.vds));
+    // ngspice's FET limiting as mos.rs does it (DEVfetlim on vgs or vgd, DEVlimvds on vds): the simple step limit before
+    // let a CMOS full adder and a NOR latch built from transistors halt at an input edge (E_NEWTON, E_SINGULAR)
+    let vgd = vgs - vds;
+    const vgdo = this.vgs - this.vds, von = this.vto;
+    if (this.vds >= 0) { vgs = fetlim(vgs, this.vgs, von); vds = vgs - vgd; vds = limvds(vds, this.vds); }
+    else { vgd = fetlim(vgd, vgdo, von); vds = vgs - vgd; vds = -limvds(-vds, -this.vds); vgs = vgd + vds; }
     let d = Math.max(Math.abs(vgs - this.vgs), Math.abs(vds - this.vds));
     this.vgs = vgs; this.vds = vds;
     if (this.hasBody) {
@@ -985,10 +1099,13 @@ class Mos extends Dev {
       const ib = this.body.ig(vb)[0];
       id -= P * ib;
     }
-    this.pinI = this.n.length > 3 ? [id, 0, -id, 0] : [id, 0, -id];
+    let igs = 0, igd = 0;
+    if (this.p.cgs > 0) { const v = nv(c, ng) - nv(c, ns); this.ccgs.accept(c, this.p.cgs * v, this.p.cgs * this.ccgs.v, v); igs = this.ccgs.i; }
+    if (this.p.cgd > 0) { const v = nv(c, ng) - nv(c, nd); this.ccgd.accept(c, this.p.cgd * v, this.p.cgd * this.ccgd.v, v); igd = this.ccgd.i; }
+    this.pinI = this.n.length > 3 ? [id - igd, igs + igd, -id - igs, 0] : [id - igd, igs + igd, -id - igs];
   }
-  save() { return [this.vgs, this.vds, this.body.vd]; }
-  restore(s: any) { if (Array.isArray(s)) { this.vgs = s[0]; this.vds = s[1]; this.body.vd = s[2]; } }
+  save() { return [this.vgs, this.vds, this.body.vd, this.ccgs.v, this.ccgs.i, this.ccgd.v, this.ccgd.i]; }
+  restore(s: any) { if (Array.isArray(s)) { this.vgs = s[0]; this.vds = s[1]; this.body.vd = s[2]; if (s.length >= 7) [this.ccgs.v, this.ccgs.i, this.ccgd.v, this.ccgd.i] = s.slice(3, 7); } }
   nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
 }
 
@@ -1113,11 +1230,15 @@ class Comparator extends Dev {
   restore(s: any) { this.high = !!s; }
 }
 class Timer555 extends Dev {
-  // datasheet values (ics.rs Timer555); the threshold and trigger pin currents and the output edge time are not in this engine
+  // datasheet values (ics.rs Timer555: the low level vol 0.1 V and the supply current iq 3 mA, faded in from 1.2 to
+  // 2.2 V of supply, are the Rust defaults; this engine had 0 V and a 100 kohm load); the threshold and trigger pin
+  // currents and the output edge time are not in this engine
   spec: ParamSpec = {
-    rdiv: { def: 5000, gt: 0 }, voh_drop: { def: 1.7, min: 0 }, vol: { def: 0 }, rout: { def: 10, gt: 0 }, rdis: { def: 10, gt: 0 },
-    vreset: { def: 0.7 }, kthr: { def: 1, gt: 0 }, ktrig: { def: 0.5, gt: 0 },
+    rdiv: { def: 5000, gt: 0 }, voh_drop: { def: 1.7, min: 0 }, vol: { def: 0.1 }, rout: { def: 10, gt: 0 }, rdis: { def: 10, gt: 0 },
+    vreset: { def: 0.7 }, kthr: { def: 1, gt: 0 }, ktrig: { def: 0.5, gt: 0 }, iq: { def: 3e-3, min: 0 },
   };
+  /** ics.rs: iq powered(vcc - gnd, 2.2, 1) */
+  iqNow(c: Ctx) { const u = Math.max(0, Math.min(1, nv(c, this.n[7]) - nv(c, this.n[0]) - 1.2)); return this.p.iq * u * u * (3 - 2 * u); }
   perStep = true;
   q = false;
   // pins: gnd, trig, out, reset, ctrl, thr, dis, vcc
@@ -1126,12 +1247,12 @@ class Timer555 extends Dev {
     stG(c, vcc, ctrl, 1 / this.p.rdiv); stG(c, ctrl, gnd, 1 / (2 * this.p.rdiv));
     stG(c, out, gnd, 1 / this.p.rout);
     if (!this.q) stG(c, dis, gnd, 1 / this.p.rdis);
-    stG(c, vcc, gnd, 1 / 1e5);
   }
   stampZ(c: Ctx) {
     const [gnd, , out, , , , , vcc] = this.n;
     if (this.q) stI(c, gnd, out, Math.max(0, nv(c, vcc) - nv(c, gnd) - this.p.voh_drop) / this.p.rout);
     else if (this.p.vol) stI(c, gnd, out, this.p.vol / this.p.rout);
+    if (this.p.iq > 0) stI(c, vcc, gnd, this.iqNow(c));
   }
   accept(c: Ctx) {
     const [gnd, trig, out, reset, ctrl, thr, dis, vcc] = this.n;
@@ -1143,7 +1264,7 @@ class Timer555 extends Dev {
     const vout = nv(c, out) - vg;
     const iout = ((this.q ? Math.max(0, nv(c, vcc) - vg - this.p.voh_drop) : this.p.vol) - vout) / this.p.rout; // out of the out pin
     const idis = this.q ? 0 : (nv(c, dis) - vg) / this.p.rdis;
-    const ivcc = (nv(c, vcc) - nv(c, ctrl)) / this.p.rdiv + (nv(c, vcc) - vg) / 1e5 + Math.max(0, iout);
+    const ivcc = (nv(c, vcc) - nv(c, ctrl)) / this.p.rdiv + this.iqNow(c) + Math.max(0, iout);
     const ictrl = (nv(c, ctrl) - vg) / (2 * this.p.rdiv) - (nv(c, vcc) - nv(c, ctrl)) / this.p.rdiv;
     this.pinI = [-(ivcc + ictrl + idis - iout), 0, -iout, 0, ictrl, 0, idis, ivcc];
     if (q !== this.q) { this.q = q; this.matrixChanged = true; }
@@ -1154,6 +1275,10 @@ class Timer555 extends Dev {
 }
 
 /* ------------------------------------------------------------ power blocks */
+/** Smooth min / max of a and b with corner width w, and the smooth positive part (bs-engine num.rs smin, smax, pos). */
+const smin2 = (a: number, b: number, w: number) => 0.5 * (a + b - Math.sqrt((a - b) * (a - b) + w * w));
+const smax2 = (a: number, b: number, w: number) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + w * w));
+const posW = (x: number, w: number) => (x <= 0 ? 0 : x < w ? x * x / (2 * w) : x - 0.5 * w);
 class Reg extends Dev {
   spec: ParamSpec = {
     kind: { def: 'ldo', str: true }, vset: { def: 5 }, vdo: { def: 0.3, min: 0 }, rout: { def: 0.05, gt: 0 }, iq: { def: 1e-3, min: 0 },
@@ -1164,7 +1289,10 @@ class Reg extends Dev {
     // the isolated form (kind iso, 4 pins in, out, gnd, gnd2): the barrier between the two grounds
     r_iso: { def: 1e9, gt: 0 }, c_iso: { def: 1e-11, min: 0 },
   };
-  iter = true;
+  // the output is a Newton stamp of the Rust engine's smooth current limit (ics.rs Reg: x / (1 + (x / ilim)^4)^(1/4) with
+  // x = (target - vout) / rout): a hard limit that moved the Norton target to the last iterate's vout was a fixed-point
+  // iteration, which diverged in current limit with a load below about 12 rout (linear-cccv-charger, heat-dropper: E_NEWTON)
+  iter = true; nl = true;
   kind = 'ldo';
   /** barrier capacitor voltage gnd - gnd2 at the last accepted step (4-pin form) */
   vbar = 0;
@@ -1177,64 +1305,125 @@ class Reg extends Dev {
   iout = 0; iin = 0; iinN = 0;
   setup() { this.kind = regKind(this.part); }
   vin(c: Ctx) { return nv(c, this.n[0]) - nv(c, this.n[2]); }
-  target(c: Ctx): number {
-    const vin = this.vin(c), p = this.p;
+  target(c: Ctx, vin = this.vin(c)): number {
+    const p = this.p;
     // the set voltage with its drift and line regulation (lnr in mV/V around vin_nom)
     const vset = p.vset * tempFactor(p) + (p.lnr ? p.lnr * 1e-3 * (vin - (p.vin_nom ?? p.vset + p.vdo + 1)) : 0);
     let T: number;
     switch (this.kind) {
-      case 'buck': T = Math.min(vset, vin * 0.95); break;
+      case 'buck': T = smin2(vset, vin * 0.95, 0.02); break;
       case 'boost': T = Math.max(vset, vin - 0.4); break;
       case 'buckboost': T = vset; break;
       case 'chargepump': T = p.vset < 0 ? -vin : 2 * vin; break;
       case 'iso': T = vset; break;
       // a reference with a dropout set (the key, not the default) loses regulation near its input
-      case 'ref': T = this.part.p?.vdo !== undefined ? Math.min(vset, vin - p.vdo) : vset; break;
+      case 'ref': T = this.part.p?.vdo !== undefined ? smin2(vset, vin - p.vdo, 0.02) : vset; break;
       default: {
         const lp = isNaN(this.vinLp) ? vin : this.vinLp;
         const ripple = (vin - lp) * Math.pow(10, -p.psrr_db / 20);
-        T = Math.min(vset + ripple, vin - p.vdo);
+        // ics.rs target: smax(smin(vset, vin - vdo, 0.02), 0, 0.02), smooth through dropout (a hard corner made Newton cycle)
+        T = smin2(vset + ripple, vin - p.vdo, 0.02);
       }
     }
-    if (this.kind !== 'chargepump') T = Math.max(0, T);
+    if (this.kind !== 'chargepump') T = this.kind === 'ldo' || this.kind === 'ref' || this.kind === 'buck' ? smax2(T, 0, 0.02) : Math.max(0, T);
     if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
       const a = c.dt / p.tau;
       T = (this.Tf + a * T) / (1 + a);
       if (vin > 1) T += p.ripple * (2 * Math.abs(((c.t * p.fsw) % 1) * 2 - 1) - 1);
     }
-    // current limit: lower the Norton target so that the output current stays at ilim
-    const vout = nv(c, this.n[1]) - nv(c, this.og);
-    if ((T - vout) / p.rout > p.ilim) T = vout + p.ilim * p.rout;
     return T;
   }
+  /** the output current (from the output return into the output) and its conductance at vout */
+  outI(T: number, vout: number): [number, number] {
+    const p = this.p, x = (T - vout) / p.rout, r = x / p.ilim, q = 1 + r * r * r * r;
+    return [x / Math.sqrt(Math.sqrt(q)), 1 / (p.rout * q * Math.sqrt(Math.sqrt(q)))];
+  }
   stampA(c: Ctx) {
-    stG(c, this.n[1], this.og, 1 / this.p.rout);
     if (this.n.length > 3) stG(c, this.n[2], this.n[3], this.bar(c));
   }
-  stampZ(c: Ctx) {
-    const T = this.target(c), p = this.p;
-    this.T = T;
-    stI(c, this.og, this.n[1], T / p.rout);
-    if (this.n.length > 3) stI(c, this.n[2], this.n[3], -(p.c_iso / c.dt) * this.vbar);
-    const vin = this.vin(c), vout = nv(c, this.n[1]) - nv(c, this.og);
-    const iout = (T - vout) / p.rout;
+  /** the input current at vin and the output current iout */
+  inI(vin: number, vout: number, iout: number): number {
+    const p = this.p;
     let iin: number;
-    if (this.kind === 'ldo' || this.kind === 'ref') iin = Math.max(0, iout) + p.iq;
+    if (this.kind === 'ldo' || this.kind === 'ref') iin = posW(iout, 1e-6) + p.iq;
     else iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
-    if (this.kind === 'iso') iin = Math.max(0, vout * iout) / (p.eff * Math.max(vin, 0.5)) + p.iq;
     // an unpowered block draws nothing (keeps an open input from being pulled negative)
-    iin *= Math.max(0, Math.min(1, vin / 0.5));
-    stI(c, this.n[0], this.n[2], iin);
-    this.iinN = iin;
+    return iin * Math.max(0, Math.min(1, vin / 0.5));
   }
-  update(_c: Ctx) {
-    const d = Math.abs(this.T - this.Tl) + Math.abs(this.iinN - this.iin) * this.p.rout;
+  /** currents into the pins (in, out, gnd[, gnd2]) at pin voltages v */
+  pinCur(c: Ctx, v: number[], out: number[]) {
+    const og = this.n.length > 3 ? 3 : 2;
+    const vin = v[0] - v[2], vout = v[1] - v[og];
+    const T = this.target(c, vin), [io] = this.outI(T, vout), ii = this.inI(vin, vout, io);
+    out.fill(0);
+    out[0] += ii; out[2] -= ii; out[1] -= io; out[og] += io;
+    return T;
+  }
+  // a Newton stamp of the whole block (forward differences, like bs-engine's FdBlock): the target follows the input in
+  // dropout and the input current follows the output, so a regulator fed through a resistor (heat-dropper, 22 ohm) had a
+  // loop gain of hundreds in the old fixed-point iteration and halted with E_NEWTON
+  /** the input and output voltages the block was last linearised at, each moved at most 1 V per Newton iteration and
+   *  bracketed (bs-engine FdLim, dv0 1 V): an iterate Newton leaves upwards is a lower bound, one it leaves downwards an
+   *  upper bound (and so is one where Newton turns back), and once both exist the midpoint is taken. In current limit the output current is flat, and Newton's
+   *  jump from a flat region bounced between the source and the sink limit forever (0 V -> +16.7 V -> -16.7 V ...) */
+  lin = [{ last: NaN, lo: -Infinity, hi: Infinity, step: 0 }, { last: NaN, lo: -Infinity, hi: Infinity, step: 0 }];
+  kt = NaN; kdt = NaN;
+  limit(k: number, d: number): number {
+    const L = this.lin[k];
+    let dl = d;
+    if (Number.isFinite(L.last)) {
+      // also a step that turns back (Newton cycling between the source and the sink limit with steps under 1 V)
+      const step = d - L.last, inside = d > L.lo && d < L.hi, back = step * L.step < 0 && Math.abs(step) > 1e-3;
+      L.step = step;
+      if (Math.abs(step) > 1 || !inside || back) {
+        if (step > 0) L.lo = Math.max(L.lo, L.last); else L.hi = Math.min(L.hi, L.last);
+        dl = Number.isFinite(L.lo) && Number.isFinite(L.hi) ? 0.5 * (L.lo + L.hi) : Math.abs(step) > 1 ? L.last + Math.sign(step) : d;
+        if (L.hi - L.lo < 1e-9) { L.lo = -Infinity; L.hi = Infinity; }
+      } else { L.lo = -Infinity; L.hi = Infinity; }
+    }
+    L.last = dl;
+    return dl;
+  }
+  stampNL(c: Ctx) {
+    const n = this.n.length, v = this.n.map(k => nv(c, k)), f0 = new Array(n).fill(0), f1 = new Array(n).fill(0);
+    const og = n > 3 ? 3 : 2;
+    // a new step or a new try of one (FdLim: cx.init) starts without a bracket
+    if (c.t !== this.kt || c.dt !== this.kdt) { this.kt = c.t; this.kdt = c.dt; for (const L of this.lin) { L.lo = -Infinity; L.hi = Infinity; L.step = 0; } }
+    v[0] = v[2] + this.limit(0, v[0] - v[2]);
+    v[1] = v[og] + this.limit(1, v[1] - v[og]);
+    this.T = this.pinCur(c, v, f0);
+    const vout0 = v[1] - v[n > 3 ? 3 : 2], vin0 = v[0] - v[2];
+    this.iinN = this.inI(vin0, vout0, this.outI(this.T, vout0)[0]);
+    const J: number[][] = f0.map(() => new Array(n).fill(0));
+    for (let col = 0; col < n; col++) {
+      if (this.n[col] === 0) continue;
+      const d = 1e-6 * Math.max(1, Math.abs(v[col])), vv = v.slice(); vv[col] += d;
+      this.pinCur(c, vv, f1);
+      for (let rr = 0; rr < n; rr++) J[rr][col] = (f1[rr] - f0[rr]) / d;
+    }
+    for (let rr = 0; rr < n; rr++) {
+      const row = this.n[rr]; if (row === 0) continue;
+      let jv = 0;
+      for (let col = 0; col < n; col++) { const cn = this.n[col]; if (cn === 0) continue; c.A[(row - 1) * c.S + cn - 1] += J[rr][col]; jv += J[rr][col] * v[col]; }
+      // current into the part at row: f0 + J (v - v0) -> KCL row gets -(f0 - J v0) on the right side
+      c.z[row - 1] -= f0[rr] - jv;
+    }
+  }
+  stampZ(c: Ctx) {
+    const p = this.p;
+    if (this.n.length > 3) stI(c, this.n[2], this.n[3], -(p.c_iso / c.dt) * this.vbar);
+  }
+  update(c: Ctx) {
+    const vo = nv(c, this.n[1]) - nv(c, this.og);
+    const vi = this.vin(c), lag = (Number.isFinite(this.lin[0].last) ? Math.abs(vi - this.lin[0].last) : 0) + (Number.isFinite(this.lin[1].last) ? Math.abs(vo - this.lin[1].last) : 0);
+    const d = Math.abs(this.T - this.Tl) + Math.abs(this.iinN - this.iin) * this.p.rout + lag;
     this.Tl = this.T; this.iin = this.iinN;
     return d > 1e-6 ? d : 0;
   }
   accept(c: Ctx) {
     const vout = nv(c, this.n[1]) - nv(c, this.og);
-    this.iout = (this.T - vout) / this.p.rout;
+    this.lin = [{ last: this.vin(c), lo: -Infinity, hi: Infinity, step: 0 }, { last: vout, lo: -Infinity, hi: Infinity, step: 0 }];
+    this.iout = this.outI(this.T, vout)[0];
     this.iin = this.iinN;
     if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
       const a = c.dt / this.p.tau, vin = this.vin(c), p = this.p;
