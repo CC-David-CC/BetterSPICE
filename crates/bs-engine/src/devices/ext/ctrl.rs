@@ -21,7 +21,7 @@ use crate::device::{Cap2, Device, DigitalValue, Edge, G2};
 use crate::diag::{codes, Diag};
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
-pub const TYPES: &[&str] = &["gatedrv", "hbridge", "supervisor", "pwmctl", "ledctl", "chgctl"];
+pub const TYPES: &[&str] = &["gatedrv", "hbridge", "supervisor", "pwmctl", "ledctl", "chgctl", "uc384x"];
 pub const GATEDRV_VARIANTS: &[&str] = &["low", "high_boot", "half_bridge", "isolated"];
 pub const HBRIDGE_VARIANTS: &[&str] = &["pwm_dir", "in1_in2"];
 pub const SUP_VARIANTS: &[&str] = &["reset", "uvlo", "window"];
@@ -57,6 +57,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "pwmctl" => P_PWM,
         "ledctl" => P_LED,
         "chgctl" => P_CHG,
+        "uc384x" => uc::P_UC,
         _ => return None,
     })
 }
@@ -108,6 +109,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         ],
         "ledctl" => vec![gt0("vcs"), gt0("fsw"), ge0("blanking"), gt0("gate_drive"), gt0("vclamp"), range("dmax", 0.0, 1.0), gt0("uvlo_on")],
         "chgctl" => vec![gt0("ichg"), gt0("vfloat"), ge0("iterm"), ge0("precharge"), gt0("rsense"), gt0("vpre"), gt0("gate_drive")],
+        "uc384x" => uc::specs(),
         _ => return None,
     })
 }
@@ -147,6 +149,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "supervisor" => Supervisor::build(p),
         "pwmctl" => pwm::PwmCtl::build(p),
         "ledctl" => pwm::PwmCtl::build_led(p),
+        "uc384x" => uc::Uc384x::build(p),
         _ => pwm::Chg::build(p),
     }
 }
@@ -855,3 +858,5 @@ impl Device for Supervisor {
 
 #[path = "ctrl_pwm.rs"]
 pub mod pwm;
+#[path = "ctrl_uc.rs"]
+pub mod uc;

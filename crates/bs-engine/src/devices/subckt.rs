@@ -350,7 +350,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
             let lib = p.str("lib").map(|l| format!(" from {l}")).unwrap_or_default();
             Diag::warning(
                 codes::E_MODEL,
-                format!("{} (vendor model {m}{lib}) is accurate-only: it runs in Simulate (ngspice). The live view leaves its pins open.", p.id),
+                format!("{} (vendor model {m}{lib}) is accurate-only: the live view has no stand-in for this model, so it leaves its pins open. Simulate runs it in ngspice.", p.id),
                 format!("Press Simulate to run {}, or give it a behavioural equivalent (equiv).", p.id),
             )
         }

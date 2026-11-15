@@ -3,7 +3,7 @@
 //   node tools/qa/live/suite.mjs --tier quick|prerelease [--jobs 6] [--only identity,accuracy,...] [--grep LV-ID2]
 //        [--tmp DIR] [--item-timeout 600] [--no-build]  (else build.mjs first: the WASM pkg and the native driver from the commit under test)
 // Groups: identity (ID1-4, ID6, ED6, HB1, LR4 native), accuracy (EX1, BA1, ST1, SET1, JS1, JS2), edits (ED1, ED3, ED4,
-// LR4), page (FA1, PR1, PR2), vendor (VS6, VS1). LV-JS3 is ui/tests/params-js-parity + w2b-js-parity (tiers.d/wp2.json).
+// LR4), page (FA1, PR1, PR2), vendor (VS6, VS1: stand-ins against the vendor model in Simulate). LV-JS3 is ui/tests/params-js-parity + w2b-js-parity (tiers.d/wp2.json).
 import { fork, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +50,8 @@ await new Promise(done => {
     // an item over ITEM_S seconds is stopped (its worker killed by PID) and reported, the run goes on
     const give = () => {
       clearTimeout(timer);
-      if (next < list.length) { cur = list[next++]; w.send(cur); timer = setTimeout(() => { out({ id: `LV-TIMEOUT:${cur.group}:${cur.kind}`, ok: false, skip: false, ms: ITEM_S * 1000, msg: `over ${ITEM_S} s: ${JSON.stringify(cur).slice(0, 300)}` }); cur = null; w.kill(); }, ITEM_S * 1000); }
+      // an item may ask for more time (LV-VS1 runs a vendor model in ngspice: the flyback takes about 20 min the first time)
+      if (next < list.length) { cur = list[next++]; w.send(cur); const lim = Math.max(ITEM_S, cur.timeoutS ?? 0); timer = setTimeout(() => { out({ id: `LV-TIMEOUT:${cur.group}:${cur.kind}`, ok: false, skip: false, ms: lim * 1000, msg: `over ${lim} s: ${JSON.stringify(cur).slice(0, 300)}` }); cur = null; w.kill(); }, lim * 1000); }
       else { cur = null; w.send(null); }
     };
     w.on('message', msg => { for (const c of msg.checks) out(c); give(); });
