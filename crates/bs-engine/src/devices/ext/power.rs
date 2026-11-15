@@ -30,7 +30,7 @@ use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
-use crate::num::{sigmoid, smax, smin};
+use crate::num::{sigmoid, smax, smin, smoothstep};
 
 pub const LDO_VARIANTS: &[&str] = &["fixed3", "adj3", "en5", "en_pg", "neg3", "ams1117", "adj5"];
 pub const BUCK_VARIANTS: &[&str] = &["async", "sync", "module"];
@@ -164,6 +164,9 @@ struct LdoLoop {
     rol: f64,
 }
 
+/// adj3: the overvoltage (V) at which the error amplifier sinks its full `isink` into ADJ.
+const ADJ_SINK_V: f64 = 0.02;
+
 /// Node order: IN, OUT, REF (GND or ADJ), EN, PG (missing ones are 0), then the two loop pole nodes when there is a loop.
 /// `lp_in` is the low-passed input (NaN: none yet), `ss` the soft-start factor 0..1.
 fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
@@ -214,7 +217,7 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
     // OUT is never flat on the high side, so Newton cannot run away upwards
     // (adj5 has no OUT target of its own: ADJ forced above vref just turns the pass element off)
     let ovp = if p.gadj { 0.0 } else { 1e-2 * ramp2(vout - vr - target - 0.05, 0.01).0 };
-    let ip = en * (smax(ip, -isink, 0.1 * isink) - ovp);
+    let ipr = ip;
     // quiescent current ramps in smoothly over the first volt (no kink at IN = REF, where an
     // unpowered regulator on a floating island sits)
     let iq = p.iq * (ramp2(vin - vr, 0.2).0 - ramp2(vin - vr - 1.0, 0.2).0);
@@ -224,8 +227,23 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
     // the sourced part comes from IN, the sunk part goes to REF (never back into IN: an
     // unpowered IN on a weak net would otherwise be driven by the sink current)
     // (zero at ip = 0: no phantom current circulating IN -> REF at zero load)
-    let isrc = ip * sigmoid(ip / (0.01 * isink));
-    let isnk = ip - isrc;
+    let wsp = 0.01 * isink;
+    let (ip, isrc, isnk) = if p.adj {
+        // adj3 (LM317): REF is the ADJ pin, held only by the divider. The sink goes into ADJ with a transconductance of its
+        // own (isink at ADJ_SINK_V of overvoltage), not through the pass element's 1 / rout and the split below: with those
+        // the KCL of ADJ went from the divider's 2 mS to 50 S within a microvolt, and the split's slope above 1 next to
+        // zero gave it three solutions there, so as OUT came down into regulation from above the solution jumped and the
+        // step fell to 1e-12 s (D48: lm317-adjustable-regulator with R1 1234.5 ohm, live and Simulate both stalled). In
+        // regulation at more than 0.4 mA the currents are the bits they were.
+        let s1 = en * smax(ipr, -isink, 0.1 * isink);
+        let src = s1 * sigmoid(s1 / wsp);
+        let snk = en * (isink * smoothstep((vout - vr - target) / ADJ_SINK_V) + ovp);
+        (src - snk, src, 0.0 - snk)
+    } else {
+        let ip = en * (smax(ipr, -isink, 0.1 * isink) - ovp);
+        let isrc = ip * sigmoid(ip / wsp);
+        (ip, isrc, ip - isrc)
+    };
     // currents into the part: IN gives isrc + iq, OUT takes ip, REF takes iq - isnk (adj: iadj out of ADJ)
     i[0] = s * (isrc + iq);
     i[1] = -s * ip + s * ipd;

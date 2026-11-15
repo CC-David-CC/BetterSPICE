@@ -225,6 +225,33 @@ pub fn starts_at_rest(c: &Circuit) -> bool {
     c.file.sim.extra.get("start").and_then(|v| v.as_str()) == Some("rest")
 }
 
+/// The note the live engines give at load when the circuit's Setup asks for an integration method other than the
+/// trapezoidal rule or for its own gmin (D30): the live view steps with the trapezoidal rule and the default gmin, so a
+/// Gear circuit can part from Simulate (the BJT astable after 14 ms). None when the Setup leaves both at their defaults.
+fn setup_note_of(c: &Circuit) -> Option<Diag> {
+    use crate::analysis::{Method, SimOptions};
+    let (o, d) = (SimOptions::for_circuit(c), SimOptions::default());
+    let mut what = Vec::new();
+    if o.method != d.method {
+        what.push(format!("the {} method", if o.method == Method::Gear { "Gear" } else { "backward Euler" }));
+    }
+    if o.gmin != d.gmin {
+        what.push(format!("a gmin of {}", crate::diag::eng(o.gmin, "S")));
+    }
+    if what.is_empty() {
+        return None;
+    }
+    Some(Diag::warning(
+        "W_LIVE_SETUP",
+        format!(
+            "The Setup asks for {}, which Simulate uses. The live view steps with the trapezoidal rule and a gmin of {}, so its waveforms can part from Simulate's.",
+            what.join(" and "),
+            crate::diag::eng(d.gmin, "S")
+        ),
+        "Run Simulate for results with the Setup's method and gmin.",
+    ))
+}
+
 fn live_dt(c: &Circuit) -> f64 {
     match (c.file.sim.dt, c.file.sim.speed) {
         (Some(dt), _) if dt > 0.0 => dt.max(MIN_DT),
@@ -234,6 +261,11 @@ fn live_dt(c: &Circuit) -> f64 {
 }
 
 impl Live {
+    /// The load note of the live engines when the Setup's method or gmin is not the live view's (D30), see setup_note_of.
+    pub fn setup_note(c: &Circuit) -> Option<Diag> {
+        setup_note_of(c)
+    }
+
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
         Live::new_with(c, &crate::analysis::SimOptions::default())
@@ -308,7 +340,15 @@ impl Live {
         if !(dt > 0.0) {
             return;
         }
-        self.eng.set_max_step(dt.max(MIN_DT));
+        // Before the first step the first step is taken from this max step, as Simulate takes it from its own (D44: the
+        // document's sim.dt went through serde_json's float parser, which is not correctly rounded, so 9.999999999999999e-6
+        // came in as 1e-5 and the first step was 1.0000000000000002e-7 where Simulate's was 1e-7; every later step then
+        // differed). After that only the limit changes.
+        if self.eng.steps == 0 {
+            self.eng.start_tran(dt.max(MIN_DT));
+        } else {
+            self.eng.set_max_step(dt.max(MIN_DT));
+        }
     }
 
     fn now_ms(&mut self) -> Option<f64> {
@@ -675,7 +715,14 @@ impl Live {
             self.ramps.retain(|r| !(r.pi == pi && r.key == key));
             self.ramp_seen.retain(|r| !(r.0 == pi && r.1 == key));
         }
-        self.apply_param(pi, part, key, value).map(|_| ())
+        let same = self.circuit.parts[pi].p.get(key).and_then(|v| v.as_f64()) == Some(value);
+        // a value set outright is a new circuit from here: the integration starts again with a short step (D46); a ramp's
+        // small moves (apply_ramps) keep the step
+        self.apply_param(pi, part, key, value).map(|inplace| {
+            if inplace && !same {
+                self.eng.restart_step();
+            }
+        })
     }
 
     /// A parameter turned like a real potentiometer while running (a slider being dragged): instead of jumping to
@@ -853,9 +900,11 @@ impl Live {
         // fast path: same parts on the same nets (moves, parameter edits): update devices in place
         if self.same_topology(c) {
             let mut ok = true;
+            let mut changed = false;
             for (i, p) in c.parts.iter().enumerate() {
                 let o = &self.circuit.parts[i];
                 if o.p != p.p || o.variant != p.variant {
+                    changed = true;
                     let pre = self.eng.charges_of(i);
                     match if crate::devices::needs_rebuild(o, p) { Ok(false) } else { self.eng.devs[i].update(p) } {
                         Ok(true) => self.eng.keep_on_update(i, o, p, pre),
@@ -875,6 +924,10 @@ impl Live {
                 // a new sim.dt (or speed without one) is the live max step from now on, as on the slow path
                 if live_dt(c) != live_dt(&self.circuit) {
                     self.eng.set_max_step(live_dt(c));
+                }
+                // a changed value: the integration starts again with a short step, as set_param does (D46)
+                if changed {
+                    self.eng.restart_step();
                 }
                 self.circuit = c.clone();
                 self.circuit.diags = d;

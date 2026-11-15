@@ -2240,6 +2240,21 @@ impl Engine {
         self.npts = 0;
     }
 
+    /// After a part's value changed while running (`Live::set_param`, a document edit), the integration starts again as a
+    /// transient does from its starting point (`start_tran`): order 1 and the first step min(tstep / 10, 0.1 gap to the
+    /// next breakpoint) / 10, from which the truncation control grows it again. The history before the edit says nothing
+    /// about the new circuit, so with `reset_order` alone the next step was the full step at order 1 with no truncation
+    /// check: an RC whose time constant became 10 steps was 1 % off a fresh Simulate from the same state (D46).
+    pub fn restart_step(&mut self) {
+        self.reset_order();
+        let ms = self.effective_max();
+        let tstep = if ms.is_finite() { ms } else { 1e-6 };
+        let nb = self.next_breakpoint();
+        let gap = if nb.is_finite() { nb - self.t } else { f64::INFINITY };
+        let delta = (tstep / 10.0).min(0.1 * gap) / 10.0;
+        self.h = self.h.min(delta).max(self.delmin);
+    }
+
     /// Time `n` refactorizations + solves of the present matrix (dev profiling).
     pub fn bench_lu(&mut self, n: usize) -> (u32, usize) {
         for _ in 0..n {

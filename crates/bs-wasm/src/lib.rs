@@ -248,7 +248,8 @@ mod imp {
         #[wasm_bindgen(constructor)]
         pub fn new(bsc_json: &str) -> Result<Engine, JsValue> {
             let c = load(bsc_json)?;
-            let load_diags = c.diags.clone();
+            let mut load_diags = c.diags.clone();
+            load_diags.extend(e::Live::setup_note(&c));
             let live = make_live(&c)?;
             let nop = to_js(&c.net_of_point);
             Ok(Engine { live, load_diags, last_diags: vec![], nop, fjs: None, rjs: ReportJs::new() })
@@ -445,6 +446,7 @@ mod imp {
         pub fn edit(&mut self, bsc_json: &str) -> Result<(), JsValue> {
             let c = load(bsc_json)?;
             self.load_diags = c.diags.clone();
+            self.load_diags.extend(e::Live::setup_note(&c));
             self.nop = to_js(&c.net_of_point);
             self.fjs = None;
             self.live.edit(&c).map_err(|d| throw(&d))

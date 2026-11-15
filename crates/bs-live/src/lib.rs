@@ -309,6 +309,7 @@ impl Session {
             Err(d) => return failed(&d),
         };
         self.load_diags = c.diags.clone();
+        self.load_diags.extend(e::Live::setup_note(&c));
         self.last_diags.clear();
         self.nop = serde_json::to_value(&c.net_of_point).unwrap_or(Value::Null);
         self.live = Some(live);
@@ -322,6 +323,7 @@ impl Session {
         };
         let Some(live) = self.live.as_mut() else { return io_error("no engine is loaded") };
         self.load_diags = c.diags.clone();
+        self.load_diags.extend(e::Live::setup_note(&c));
         self.nop = serde_json::to_value(&c.net_of_point).unwrap_or(Value::Null);
         match live.edit(&c) {
             Ok(()) => Reply::ok(),
@@ -682,7 +684,36 @@ pub fn head_f64(buf: &[u8], key: &str) -> f64 {
     let hl = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
     let h = std::str::from_utf8(&buf[4..4 + hl]).unwrap_or("");
     let pat = format!("\"{key}\":");
-    let Some(i) = h.find(&pat) else { return f64::NAN };
+    // the key of the header object itself, not one inside a nested value: a console line in `logs` has a "t" of its own,
+    // and the first "t": of the text was taken for the advance's time on every call in which an MCU or ctrl part printed
+    // (D45: the native and WASM hashes of the live identity check parted on exactly the circuits with a script part)
+    let (mut depth, mut in_str, mut esc) = (0i32, false, false);
+    let mut at = None;
+    for (k, c) in h.char_indices() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match c {
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            '"' => {
+                if depth == 1 && h[k..].starts_with(&pat) {
+                    at = Some(k);
+                    break;
+                }
+                in_str = true;
+            }
+            _ => {}
+        }
+    }
+    let Some(i) = at else { return f64::NAN };
     let rest = &h[i + pat.len()..];
     let end = rest.find([',', '}']).unwrap_or(rest.len());
     rest[..end].parse().unwrap_or(f64::NAN)
