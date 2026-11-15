@@ -252,20 +252,20 @@
     23.4
    ],
    "wrap": 66,
-   "text": "DESIGN. At 230 V AC the peak is 325 V. The loop settles at an on-time of 2.9 us (2.7 to 3.3 us in the last cycle, 27 % duty). At the line peak the inductor current reaches 325 V x 2.9 us / 500 uH = 1.9 A and needs 500 uH x 1.9 A / (424 V - 325 V) = 9.6 us to fall, so on plus off is 12.5 us against the 9.8 us period: near the peaks the converter is in continuous conduction and the current is no longer proportional to the voltage. That bends the 50 Hz envelope and is why the 50 Hz band reaches 0.955 and not 1. The rest of the gap to 0.81 is the switching ripple of the line current: there is no EMI filter, so the 2 A pulses of the inductor reach the source (0.35 A rms of ripple). RCS is 0.05 ohm, a token value, because the chip must not cut the pulse on current."
+   "text": "DESIGN. At 230 V AC the peak is 325 V. The on-time is 2.9 us (2.7 to 3.3 us over the last two line cycles, 27 % duty), set by the ramp on CS as WATCH explains. At the line peak the inductor current reaches 325 V x 2.9 us / 500 uH = 1.9 A and needs 500 uH x 1.9 A / (424 V - 325 V) = 9.6 us to fall, so on plus off is 12.5 us against the 9.8 us period: near the peaks the converter is in continuous conduction and the current is no longer proportional to the voltage. That bends the 50 Hz envelope and is why the 50 Hz band reaches 0.955 and not 1. The rest of the gap to 0.81 is the switching ripple of the line current: there is no EMI filter, so the 2 A pulses of the inductor reach the source (0.35 A rms of ripple). RCS is 0.05 ohm, a token value, because the chip must not cut the pulse on current."
   },
   {
    "at": [
     61,
-    32.8
+    33.5
    ],
    "wrap": 66,
-   "text": "WATCH: Over the last two line cycles the input takes 124.3 W for 120.1 W out (96.7 %). The line current is 0.667 A rms with 0.542 A in the fundamental, the power factor is 0.810 and the current THD of harmonics 2 to 21 is 29.9 %. Counting only the 50 Hz band (0.566 A rms) the power factor is 0.955, and the 0.35 A rms of switching ripple makes up the rest. The output is 424.5 V, above the 400 V that R1 and R2 ask for: the cause is traced: the error amplifier is at its low limit (COMP sits at 0.28 V, FB at 2.58 V instead of 2.5 V), so the loop has stopped regulating and the on-time of 2.9 us is the least the chip and the drive give, which delivers 120 W at 424 V into this load. A 10 times faster compensation capacitor gives the same 424.5 V, so the slow loop is not the cause. A real design needs a heavier minimum load or a shorter minimum on-time. The drain peaks at 432 V."
+   "text": "WATCH: Over the last two line cycles the input takes 124.0 W for 119.9 W out (96.7 %). The line current is 0.666 A rms with 0.541 A in the fundamental, the power factor is 0.809 and the current THD of harmonics 2 to 21 is 30.3 %. Counting only the 50 Hz band (0.565 A rms) the power factor is 0.954, and the 0.35 A rms of switching ripple makes up the rest. The output is 424.1 V, above the 402.5 V that R1 and R2 ask for (2.5 V x (1 + 1.6M / 10k)). The error amplifier sits at its low clamp (COMP 0.694 V, FB 2.54 V instead of 2.5 V), so the loop has stopped regulating. With COMP that low the current-sense threshold of the chip is 0 V. CS sees only the ramp from the oscillator through CSL, and that ramp is AC coupled: every cycle starts with CS at -0.57 V, and the pulse ends about 0.22 us after CS crosses 0 V. That is the 2.7 to 3.3 us on-time, and it delivers 120 W at 424 V into this load. The chip itself ends a pulse 150 ns after its threshold (datasheet), so the ramp, not the chip, sets this shortest pulse. A real design needs a heavier minimum load or a CS ramp that starts at 0 V. The drain peaks at 432 V."
   },
   {
    "at": [
     61,
-    43.5
+    46.6
    ],
    "wrap": 66,
    "text": "TRY: set L1 to 150 uH and RL to 3 kohm. The inductor enters continuous conduction at the peaks, the input power rises to 180 W, the output voltage runs up to 532 V (drain peak 551 V), the power factor falls to 0.64 and the line current to 1.23 A rms. The run is not settled, but the trend is the point: a boost PFC for 230 V needs a current loop (or transition mode) and a multiplier."
