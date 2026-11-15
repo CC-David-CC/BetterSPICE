@@ -320,14 +320,14 @@ async function js2(m, it, json0, doc0, T, stop, names) {
       const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}, mean ${(r[3] * kM * L.oscMean).toFixed(4)}`;
       // HL7 (beta FX2): a start decided at the reproducibility floor (startAtFloor) is compared from the second cycle on,
       // the second WASM run as well, at the same limits
-      const why = (rw.some(r => r > 1) || rj.some(r => r > 1)) ? startAtFloor() : null;
-      const a1 = why && oscFig(wl, x.name, 1), b1 = why && oscFig(jl, x.name, 1), c1 = why && oscFig(tw, x.name, 1);
+      const whyStart = (rw.some(r => r > 1) || rj.some(r => r > 1)) ? startAtFloor() : null;
+      const a1 = whyStart && oscFig(wl, x.name, 1), b1 = whyStart && oscFig(jl, x.name, 1), c1 = whyStart && oscFig(tw, x.name, 1);
       if (a1 && b1 && c1) {
         const rj1 = off(b1, a1), rw1 = off(c1, a1);
-        if (rw1.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures from the second cycle on (${fmt(rw1)}; the start is decided at the reproducibility floor: ${why})`); continue; }
-        if (rj1.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM), the start at the reproducibility floor (${why}); figures from the second cycle on beyond the JS limits: ${fmt(rj1)}`]; continue; }
+        if (rw1.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures from the second cycle on (${fmt(rw1)}; the start is decided at the reproducibility floor: ${whyStart})`); continue; }
+        if (rj1.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM), the start at the reproducibility floor (${whyStart}); figures from the second cycle on beyond the JS limits: ${fmt(rj1)}`]; continue; }
         x.ok = true;
-        notes.push(`${x.name} by its figures from the second cycle on (${fmt(rj1)} over ${a1.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a ${twWhat} step; from the first cycle ${fmt(rj)}; the start is decided at the reproducibility floor: ${why})`);
+        notes.push(`${x.name} by its figures from the second cycle on (${fmt(rj1)} over ${a1.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a ${twWhat} step; from the first cycle ${fmt(rj)}; the start is decided at the reproducibility floor: ${whyStart})`);
         continue;
       }
       if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
