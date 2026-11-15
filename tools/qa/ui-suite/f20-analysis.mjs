@@ -159,3 +159,21 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|the last ngspice run of this circuit was heading for that many when it stopped)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
   await t.ev(() => window.__bs.A.cancelPreRun());
 });
+
+// Hunt HN11: an ngspice Keep less keeps the probed signals only, and with no probe it keeps every signal (bs_models
+// save_for_run). The pre-run notice of a big vendor-model run with no probe offered Keep less anyway ("The 0 probed signals
+// at every step (7 MB), the other signals left out"); it now says to add a probe, as the memory warning and the stop do.
+check({ id: 'B3-20-noprobe', tier: 'prerelease', prio: 'P2', family: 'b3-20', timeout: 120000, bug: 'HN11' }, async t => {
+  await t.ev(f => window.__bs.openExamplePath(f), FLYBACK);
+  t.ok(await t.waitFor(() => window.__bsState.C.root?.value?.parts?.length > 40, [], 15000), 'the flyback example opened');
+  await t.ev(async () => { const d = JSON.parse(JSON.stringify(window.__bsState.C.doc.peek())); d.probes = []; await window.__bs.openDocJson(d, 'flyback-noprobe'); });
+  await sleep(800);
+  await t.ev(() => window.__bs.A.setParam('tran', 'stop', '180m'));
+  await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
+  const pre = await t.waitFor(() => window.__bs.A.preRun.value && document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
+  const n = await t.ev(() => window.__bs.A.preRun.value && { probes: window.__bs.A.preRun.value.probes, ngspice: window.__bs.A.preRun.value.ngspice });
+  const thin = await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]')?.title ?? null);
+  await t.shot('hn11-pre-run-no-probe');
+  t.sub('B3-20-noprobe/no-keep-less', !!pre && n?.ngspice && n.probes === 0 && thin === null, `${JSON.stringify(n)} thin: ${thin} | ${(pre ?? 'no notice').slice(0, 200)}`);
+  await t.ev(() => window.__bs.A.cancelPreRun());
+});

@@ -662,6 +662,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const n = preRun.value!;
         const o = n.offer;
         const step = eng(n.maxStep, 's').replace(/⁠/g, '');
+        // an ngspice Keep less keeps the probed signals only, and with no probe it keeps every signal (bs_models
+        // save_for_run): not offered then, as the run's memory warning and the E_MEMORY box do not (hunt HN11)
+        const noProbeNg = !!n.ngspice && !n.probes;
         return (
           <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
             {n.lowerBound
@@ -677,14 +680,16 @@ function AnalysisBody({ popout }: { popout?: number }) {
                 ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}). The probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
                 : 'Every signal is kept at every step.'}</div>
             {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
-              <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes((n.ngspice ? 0 : Math.min(n.allBytes, ALL_BUDGET * 8)) + n.steps * Math.max(1, n.probes) * 8)}.</div>
+              <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. {noProbeNg
+                ? 'Keep less keeps the probed signals, and this circuit has no probe yet. Add one (P) on each signal you need.'
+                : `Keep less needs ${fmtBytes((n.ngspice ? 0 : Math.min(n.allBytes, ALL_BUDGET * 8)) + n.steps * Math.max(1, n.probes) * 8)}.`}</div>
             )}
             {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step. {o.saves} {o.drawbacks.join(' ')}</div>}
             <div class="an-notice-btns">
               <button class="btn2 sm pri" onClick={confirmPreRun}>Run</button>
-              {n.slice != null && n.desktop && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
+              {n.slice != null && n.desktop && !noProbeNg && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
                 title={n.ngspice
-                  ? `The ${n.probes} probed signals at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), the other signals left out`
+                  ? `The ${n.probes} probed signal${n.probes > 1 ? 's' : ''} at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), the other signals left out`
                   : `The probes at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), every other signal as the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))})`}>Keep less</button>}
               {o && <button class="btn2 sm" onClick={fasterPreRun}>Gear, {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
               <button class="btn2 sm" onClick={cancelPreRun}>Cancel</button>
