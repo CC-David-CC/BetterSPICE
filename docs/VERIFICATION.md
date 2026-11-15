@@ -201,6 +201,23 @@ of range), never PASS / FAIL. Without an equivalent the circuit is SKIP ("accura
 `verification/circuits/vendor/lm358_equiv.bsc` (LM358/NS vs the op-amp macromodel: APPROX ±26.8 %, on the
 virtual-ground node; the output is within 0.36 % of range).
 
+From 0.8.0 the vendor side of `verify` is the deck Simulate and `bspice tran` run (`bs_models::accurate`): the model files
+are found through the same roots (`BSPICE_MODELS`, the installed Model library, the circuit's folder, the LTspice
+library), with KiCad-Spice-Library as the fallback for the fixtures, and a missing file names every place looked. The
+APPROX figure of a switching vendor circuit is its steady state (last-quarter means, switching frequency and duty), with
+the pointwise figure beside it (boost-uc3843: 2.1 % against 192.1 % pointwise). A circuit compared by its op alone takes
+the op's node-voltage error as its figure. Only ngspice's own non-convergence counts as "no DC operating point" (not
+comparable). A missing ngspice or model file is an error. A run that compares nothing is a SKIP with the reason and exits
+1, never "0 / 0 pass" or APPROX 0.00 %. A circuit over the 64 MB text limit is an error row of its own, as in every other
+command.
+
+**Not comparable is not a failure.** A comparison with ngspice fails only when ngspice has the function (a model or
+element for the part) and the results disagree. Parts ngspice cannot simulate (the MCU, ctrl scripts, behavioural blocks
+with no ngspice element) are checked on the engine's own result against a closed form or a datasheet window (`expect`),
+and the run notes "closed-form checks on bs-engine's result (no ngspice reference for these parts)". 162 of the 438
+circuits are checked that way. Where ngspice has an equivalent element and the export lacks it, that is a gap to close
+(the voltage-controlled switch got its export in 0.8.0).
+
 ## Approximate class
 
 `bspice verify-approx` (and the "Approximate class" section of verification/report.html) runs each

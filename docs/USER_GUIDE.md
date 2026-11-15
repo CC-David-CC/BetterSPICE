@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.7.0 (14 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.8.0 (15 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -14,7 +14,10 @@ app. When something is known to be broken, the guide says so.
 | Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity, Modules (the pins of the modules on the sheet, Alt+8) |
-| Status bar | engine and its state (`Live MNA · WASM · running`; `· native` for a circuit of 100 parts or more in the desktop app, `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only) |
+| Status bar | engine and its state (`Live MNA · WASM · running`, with `· native` for a circuit of 100 parts or more in the desktop app, `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only). In a narrow window the optional readouts shrink and then hide, so the diagnostics count and the **F1** badge are never covered or cut |
+
+The window needs at least 1024 x 640 pixels, so it fits a 1366 x 768 laptop screen. It is laid out for 1440 x 900 and
+up, and opens at 1600 x 1000. In a narrow window the Analysis toolbar row wraps instead of running under the Inspector.
 
 The app opens with a splash that shows the BetterSPICE logo, and the same wordmark stands at the left of the menu bar and
 on the welcome card.
@@ -85,7 +88,9 @@ included, alone or in a selection, and keeps its turn when copied.
   voltage (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
   "V12" "+12V"; typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
   source; two voltages on one name is an error naming both flags, and another source on the net is the usual
-  parallel-source error. A flag without a voltage only names the net, as before.
+  parallel-source error. A flag without a voltage only names the net, as before. A +5V and a -5V flag in one circuit
+  are two sources (the sign is part of the source's name, `PWR_P5V` and `PWR_N5V`), so a split supply drawn with flags
+  runs. The flag's voltage slider has the accent colour of every other Inspector slider.
 - **Paste, duplicate and place on the mouse**: **Ctrl+V** and **Paste here** in the canvas menu put the middle of the
   copied group on the grid point under the mouse. Ctrl+D with the pointer on the canvas does the same for the copy, unless
   the pointer is over the selection itself (then the copy steps 2 grid units down and right). The menu Paste and the menu
@@ -192,6 +197,23 @@ included, alone or in a selection, and keeps its turn when copied.
   ngspice does, because their results are per unit of the source.
 - **VDMOS curves**: a power MOSFET, GaN or SiC part can take Rds(on) against temperature and gate charge as curves in the
   curve editor. The model fits its own parameters (the temperature coefficients and the capacitances) to the points.
+- **Datasheet values that act** (from 0.8.0, each checked against ngspice, a closed form or the datasheet): a ceramic
+  capacitor's `dc_bias` and `vrated` lower its capacitance with the DC voltage on it, a trimmer is `cmin + pos (cmax -
+  cmin)`, an inductor with `isat` saturates as `l / (1 + (i / isat)²)`, a CD4000 chip with supply pins takes its delay,
+  edge and output resistance from its supply, a 74LS output's high level is the datasheet's Vcc - 1.5 V, an
+  instrumentation or difference amplifier adds its offset, an OTA's output resistance follows 1 / Iabc, an LDR is
+  `min(r_dark, r10 (lux / 10)^-gamma)`, CAN and RS-485 drivers give 2 V into their standard loads, a typed Rds(on) on a
+  power MOSFET counts, an off IGBT shows its Cres, and an IGBT's Vce(sat) helper includes the channel drop. A power
+  block placed or imported with a variant and no kind (a buck) runs and shows the fields of that variant. A fresh state
+  machine with no states sits in one idle state with its outputs low. A dead-time generator starts with outB set by the
+  operating point and puts its edges at the input crossing. Self-heating with a thermal capacitance heats at every step,
+  however small the step. No fuse opens at the operating point: an overloaded fuse blows in the transient.
+- **Relay timing as on the datasheet**: a relay's **Operate time** `t_op` and **Release time** `t_rel` mean what a
+  relay datasheet means. A step to the rated coil voltage closes the NO contact `t_op` later, the rise of the coil
+  current to pick-up included, and removing the coil power closes the NC contact `t_rel` later (a relay with NO
+  contacts only opens them then). A lower coil voltage, a hot coil or a flyback diode across the coil makes the relay
+  slower, as on the bench. A latching relay's set and reset times work the same way. See
+  [DEVICES_EXT.md](DEVICES_EXT.md) for the parameters.
 - **Inspector groups, reset and nudging**: a part with four or more fields gets headings. A source has **Levels**,
   **Timing** and **Edges**, each with a short summary such as "0 V to 5 V" or "82 kHz, 81.9 % duty". Op-amps, regulators,
   the PWM generator, controllers and transformers have groups of their own. A resistor or a DC source looks as before.
@@ -312,7 +334,8 @@ stopped.
 - **Reading values**: hover over any waveform to see the value of every trace at that instant. Right-click a
   scope for its menu: show/hide/move/remove traces, FFT, scale (auto, max hold, fixed), time ×2 / ÷2, trigger on
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
-  cursors, hold, and CSV export.
+  cursors, hold, **Readout digits** and CSV export. Each scope's header has the **− Digits Auto +** control beside its
+  trace values (see *Readout digits* in section 4: one setting for the scopes and the Analysis).
 - **Energy view** (**Alt+E**, the lightning bolt in the toolbar, View → Energy view): shows where the power of the running circuit
   comes from and where it goes. It is off when the app starts and replaces the current dots while it is on.
   - *Flow bands*: a band lies on every wire that carries power. Its width grows with the power on a log scale (the
@@ -397,9 +420,23 @@ stopped.
   a spike shorter than that does not count, and voltage and current are peaks. The live view shows a warning for 2.5 s
   after the last frame that went over, so a pulsed load does not flicker. Operating points, transients and
   `get_diags` report the same codes. The notes are not read by the simulation.
-- A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
-  supervisors. Such a part is left out of the live run (no physics, zero current) and a `W_SYMBOL_ONLY` warning names it.
-  The library tags these parts. The rest of the circuit keeps running on the fast engine (QA B-03).
+- **The live view and Simulate agree.** The live engine is the Simulate engine: its first step is exactly Simulate's,
+  a value you set while it runs (typed or picked, not dragged) starts its step again from first order as a fresh run
+  would, and a frequency or period you change while it runs becomes that source's step limit at once. A parameter that
+  rebuilds the part, such as a capacitor's ESR, keeps the step the timebase and Live quality set. A relay keeps its
+  contacts as they were through an edit. The live view always steps with the trapezoidal rule and gmin 1 pS: when the
+  Simulation setup asks for Gear or another gmin, a `W_LIVE_SETUP` note says so (Simulate uses the setup).
+- **Vendor chips in the live view.** A vendor subcircuit runs in Simulate (ngspice). In the live view it runs on its
+  fitted stand-in where it has one: the four UC3843 examples (boost, SEPIC, mains flyback, boost PFC) run live on the
+  `uc384x` controller with fitted TL431 and opto parts, checked against the vendor models in Simulate (Simulate keeps
+  running the vendor models). A vendor part with no stand-in, such as TI's averaged PWM models, has its pins open in
+  the live view, and its message says that it is accurate-only and that Simulate runs it in ngspice.
+- **The JavaScript fallback.** When the WASM engine cannot load, the live view runs on a JavaScript engine and the
+  status bar says `· JS`. From 0.8.0 it runs every part type the main engine has (microcontrollers and their programs,
+  ctrl scripts, logic packages, motors, converters and the rest) on the same device equations, solves the operating
+  point when the circuit loads, finds switching edges and breakpoints, and sizes its steps by the truncation error, as
+  the main engine does. It is slower than WASM. A part the engine cannot simulate is left out of the live run (no
+  physics, zero current), a `W_SYMBOL_ONLY` warning names it, and the rest of the circuit keeps running.
 
 ## 4. Simulate and analyses
 
@@ -431,6 +468,23 @@ default, fits each pane's vertical axis to the zoomed part of the run and follow
 **Fixed** and **Manual** flags. Turn it off to keep the range of the whole run. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+**Axis labels.** Every plot (Analysis, Split, pop-outs, the live scope, Bode and FFT) writes its ticks so that no two read
+the same. An ordinary axis looks as it always did. When a label would need more than 6 significant digits or would not fit
+the axis, as with a 0.2 nV ripple on 15 V, the base is written once in the pane's corner ("15.0579 V +") and the ticks
+show the offset from it ("+88 µV", "+98 µV"). The time axis does the same when you zoom far in ("86.5933 µs +", then
+"+90 ps" to "+130 ps"). dB and degree axes get more decimals, or an offset with one exponent far below one.
+
+**Readout digits.** **− Digits Auto +** at the right end of the Analysis legend strip (also in Split and the pop-out) and
+in each live scope's header sets how many significant digits the readouts show, from 3 to 9. **−** and **+** step it, the
+mouse wheel over it steps too, and a click on the number goes back to **Auto** (4 digits in tooltips and chips, 3 in
+tables, as before). The scope's right-click menu has it as **Readout digits** under Scale, and in a narrow dock the word
+"Digits" is left out, or the control moves into that menu. One setting serves the Analysis and every scope, so a value
+read in two places shows the same digits, and it is remembered. It covers the hover tooltip, the playhead values, the
+cursor table, the trace chips, the signal list, the statistics, the operating point table and Measurements. A number
+keeps its trailing zeros, so a readout keeps its width while the value moves ("15.0580 V" at 6 digits where Auto reads
+"15.06 V"). It changes only what is shown: CSV export and **Copy as table** write every digit. Time readouts already
+follow the zoom and keep their own digits.
 
 **Notes about a result.** Warnings about a result (a node held only by leakage, a switch to Gear after ringing and
 the like) are one small chip at the end of the plot's legend, such as "4 notes". Click it to read them in a panel
@@ -519,7 +573,8 @@ probes at every step and every other signal as the lowest and highest value of e
 sizes). The Gear button (it names the new step) switches to Gear-2 with a maximum step four times larger and runs that, and
 **Cancel** runs nothing. It also states Gear's two drawbacks. A setup you ran is not asked about again in the session, and
 keeps the choice you made. While the run goes, the bar
-shows the percentage and the time left. The time left is projected from the speed of the last seconds of the run (the last
+shows the step ("Step 5 of 6: Simulating in ngspice" until the engine is done, then "Wrapping up"), the percentage and
+the time left. The time left is projected from the speed of the last seconds of the run (the last
 quarter of the run so far, at least 3 s) and follows the run. A run that slows down, as a switching circuit does once its
 start-up is over, says "at least", since the end can be slower again. A run that will take longer than 30 s shows the
 same figure in a notice, with the Gear choice. That choice cuts only the steps the maximum step sets, so it promises no time.
@@ -533,6 +588,8 @@ least" while each part of the run makes more points than the part before. **Stop
 signals, each at every step. **Keep going** lets it run. A run heading over the limit stops by itself and keeps nothing, with
 the ways out: a shorter stop time, a larger maximum step, or **Keep less and run again**. The next run of the circuit counts
 with the points the last one made, so its notice gives the real size. Nothing is thinned unless you choose Keep less.
+Keep less in ngspice keeps only the probed signals, so a circuit with no probe is not offered it: the notice, the warning
+and the stop box say to add a probe first.
 
 **The run so far.** While a long Simulate transient goes in the desktop app, the Analysis view draws the waveform so far,
 updated about once a second, and an **In progress** chip shows how far the run is. The picture is thinned (a spike shorter
@@ -736,6 +793,34 @@ models that fit the part.
 The inspector shows the assigned model. Discrete vendor models (diodes, BJTs, MOSFETs, JFETs) run in the live view
 with ngspice's equations. Subcircuit models (op-amps, regulators) run in ngspice under Simulate in the desktop app.
 
+### How Simulate runs vendor models
+
+Simulate writes one netlist for ngspice from the circuit and the vendor libraries its parts use. From 0.8.0:
+
+- **Several vendor libraries in one circuit.** Vendor macromodels reuse helper names with different contents (two TI
+  op-amps both have a `VNSE_0` with their own noise figures). Each library now gets a namespace of its own: a
+  `.subckt`, `.model`, `.param` or `.func` that an earlier library or the circuit defines differently is renamed in
+  that library's lines only, and a comment in the netlist lists the renames. A circuit with one vendor model gets the
+  same netlist as before. `bspice export-spice` writes the netlist Simulate runs for every circuit with a vendor model.
+- **Library sections.** `.lib "file" SECTION` reads only that section of the file, as ngspice and HSPICE do.
+- **LTspice OTAs and flip-flops** are converted as LTspice defines them: the source and sink current limits (`Isrc`,
+  `Isink`, a default `Iout` of 10 µA), `PowerUp` and `Ioffset`. In an SR or D flip-flop, reset wins over set.
+- **PSpice LAPLACE blocks** take the coefficients each instance sets, and a leading denominator coefficient of 0 runs
+  the lower-order transfer function, as PSpice does. ngspice has no LAPLACE source, so the conversion runs from the start.
+- **PSpice voltage-controlled switches** keep their off resistance: a 1 TΩ ROFF is 1 TΩ (it ran as 17.6 MΩ, which made
+  the clamps of TI op-amps leak).
+- **The operating point.** When ngspice finds the DC point only through its transient fallback, Simulate runs Newton
+  iteration again from that state with every node set, so TI macromodels such as the OPA2990 land on the point PSpice
+  gives. Transients, DC sweeps and AC analyses start from that point.
+- **Encrypted models.** A circuit with a Cadence-encrypted model runs in PSpice for TI. Where two of its libraries
+  define a subcircuit of the same name, the later part is called through a small wrapper library, so each part gets its
+  own model.
+- **Op-amp pins by name.** An op-amp model whose pin names give each of in+, in-, out, V+ and V- once is placed by those
+  names. The MAX4091 was stored with its input on the supply pin and now buffers as it should.
+- **Time and memory.** A vendor transient has the same memory limit as the CLI and MCP, and a warning while it runs
+  when it heads for a big result (see *Vendor-model runs* in section 4). The mains flyback and the boost PFC examples
+  run Gear from the start, because their trapezoidal run always rang and was run again with Gear.
+
 ### Key figures of a vendor model
 
 A part with a vendor model has a **Key figures** section in the inspector, under **Model**. The same list is in the
@@ -879,6 +964,10 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
 The circuit opens in a new tab. The **Import report** lists matched parts (with the rule and pin map), parts
 kept as boxes, and warnings. CLI: `bspice import <file> --out x.bsc --report r.json`.
 
+A bare resistor value from KiCad or EasyEDA, such as `500`, is 500 Ω. The three-digit marking code (`104` = 100 nF)
+is read on capacitors only. An `.epro` that holds an entry over 256 MB is refused at once with a short message, before
+anything is unpacked.
+
 Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
 nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
 source. LTspice hierarchical blocks and digital gates come in as boxes.
@@ -886,15 +975,16 @@ Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
 
-Press **E** (or use the Examples menu) to browse 714 circuits in 40 categories: basics, filters, op-amp circuits,
+Press **E** (or use the Examples menu) to browse 715 circuits in 40 categories: basics, filters, op-amp circuits,
 switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines,
 logic families, data converters, PLLs, motors and more. Among them are 8 regulators built on vendor chips and 50 commonly
 botched circuits, each with a note on the usual mistake. Each opens running, with probes on the signals worth watching.
 
 The category **Vendor-chip regulators** holds complete regulators built around a real vendor controller model from the
 model library (UC3843, TPS40195, TPS40210, TL431 and others), with the power stage drawn as discrete parts. They carry the tag
-*needs the model library*: the live view leaves a chip without a behavioural equivalent open and says it is accurate-only,
-and **Simulate** runs the vendor model in ngspice (a few minutes for a switching converter, seconds for an averaged
+*needs the model library*. In the live view the four UC3843 converters run on fitted stand-ins (the `uc384x`
+controller, a TL431 and an opto fitted to the vendor models), and a chip without a stand-in is left open with a message
+that it is accurate-only. **Simulate** runs the vendor model in ngspice (a few minutes for a switching converter, seconds for an averaged
 model). Without the Model library package Simulate stops with a message that names the file and says how to install the
 library. Each sheet ends with notes (what it does, how it works, the design numbers, what to watch and a TRY item that
 shows the classic mistake). From the command line `bspice tran` and `bspice ac` run such a circuit the same way.
@@ -990,7 +1080,10 @@ on(BTN, FALLING, debounce: 20ms) {
 - **Export** in the Code tab saves a program in the Arduino style as an Arduino sketch (`.ino`) or an STM32 HAL
   file (`main_app.c`) with the same pin names. It is a starting point: board pin numbers, the PWM frequency, the ADC
   and the timers are marked TODO where the chip needs a choice.
-- The MCU language needs the WASM engine. `ctrl` blocks keep their Rhai API.
+- The MCU language runs on the WASM engine and, from 0.8.0, on the JavaScript fallback too, with the same pins,
+  timing, buses, messages, debugger and displays (details in [MCU_PERIPHERALS.md](MCU_PERIPHERALS.md)). `ctrl`
+  blocks keep their Rhai API, and on the JavaScript fallback a Rhai program runs on a subset of Rhai that follows its
+  integer and float rules.
 
 **Debugging.** Click a line number in the Code tab gutter to set a breakpoint (an orange dot, or a hollow dot when that line
 holds no statement, so it never stops). When the program reaches it, the simulation stops at that instant, the line is
@@ -1015,12 +1108,32 @@ edits the same document you see, with the same operations as your own clicks.
   touched. Parts last changed by an agent carry an **AI** badge in the inspector.
 - Agents can also run analyses, tolerance analyses and named measurements, read waveforms, take screenshots, build reports, verify against
   ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
+- **Safe for several agents at once** (from 0.8.0). `bspice app --file` commands that edit a file hold a lock on it
+  from the open to the save (waiting up to 120 s for another run), so parallel runs on one file keep every edit. An MCP
+  session remembers the file text it last read or wrote and refuses to save over a file another session changed,
+  naming the cause and `open_circuit` as the way on. No command writes its output over the circuit it reads
+  (`export-spice x.bsc -o x.bsc` is refused with `E_FILE`). An error message cuts a long argument to 1,000 characters.
+- **Time and memory budget.** A transient from the command line or MCP is estimated before it runs and refused with
+  `E_MEMORY` when it would not fit (the limit is 80 % of the free memory, or `--max-memory`, `maxMemory`,
+  `BSPICE_MAX_MEMORY`), with the ways out: `--max-step`, `--stop`, `--probes` (keep only the named signals, every step
+  of them) or a larger limit. A watchdog stops a run that grows past the limit (`E_MEMORY`) or past `--timeout`
+  (`E_TIMEOUT`), vendor-model runs in ngspice included. `--timeout` takes plain seconds, `s`, `min` or `h` (`30`, `5min`,
+  `2h`), and `--max-memory` takes bytes with `k`, `meg`, `G` or `T` (`500meg`, `2G`). A bare `m` is refused, because in
+  SPICE values it means milli: write `2min` or `500meg`. Every step is kept, nothing is thinned.
+- **Headless placement gives the library part.** `apply` with an `add` places every library row as the library tile
+  does: its variant, its pins and its catalog defaults (a zener at bv 5.075 V, an NMOS with cgs 20 pF).
+- **validate catches more**: a vendor model file that is not on this computer (`E_MODEL`, naming the file and where it
+  looked), a net label that looks like a slip (VCX beside VCC, the same name in another case) or a part none of whose
+  pins reaches anything (`E_UNCONNECTED_PIN`), a format version other than 1 or a part without an id (`E_PARSE`), and
+  absurd model values such as a diode IS over 1 A (`E_PARAM`). A file that writes its version as `1.0` opens as version 1.
 
 ## 12. Files, export and reports
 
 - **.bsc** files are plain JSON ([ARCHITECTURE.md](ARCHITECTURE.md)). Use Ctrl+N new, Ctrl+O open, Ctrl+S save
   and Ctrl+Shift+S save as. The browser saves by download. The desktop app uses native dialogs, keeps recent
-  files, and reloads a file in place when it changes on disk.
+  files, and reloads a file in place when it changes on disk. A circuit dropped on the window opens as an unsaved
+  copy, because a dropped file brings no path: when it has sheet files, a notice says so and names **File → Open**,
+  which finds them.
 - **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
   window closes, crashes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
@@ -1038,8 +1151,10 @@ edits the same document you see, with the same operations as your own clicks.
   comment). CLI: `bspice export-spice f.bsc -o out.cir`.
   From 0.7.0 the export also writes comparators, the 555 and 556 timers, regulators of every kind, LDOs, supercapacitors,
   three-terminal capacitors, ferrite beads, crystals, resonators and varistors, with the datasheet fields they carry.
-  Each one is checked against ngspice. Relays, switches, motors, self-heating thermal parts, memories and
-  microcontrollers have no netlist equivalent and are still listed in the comment.
+  Each one is checked against ngspice. From 0.8.0 the voltage-controlled switch exports with the engine's own smooth
+  law and is compared point by point. Relays, manual switches, motors, self-heating thermal parts, memories and
+  microcontrollers have no netlist equivalent and are still listed in the comment. For a circuit with a vendor model,
+  `bspice export-spice` writes the netlist Simulate runs (see section 5).
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
@@ -1115,9 +1230,21 @@ Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, 
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
 runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
-parallel Rp and Cp included. The current result is 177 of 177 circuits and 2,458 of 2,458 signals within tolerance. Approximate-class blocks (power
-blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
-[VERIFICATION.md](VERIFICATION.md).
+parallel Rp and Cp included. The current result (0.8.0) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
+signals within tolerance, and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
+`bspice verify examples --all` compares 193 of the 715 examples point by point (3,415 signals). Approximate-class blocks
+(power blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports.
+
+A comparison fails only when ngspice can simulate the part and the results disagree. Parts ngspice cannot simulate (the
+MCU, ctrl scripts, behavioural blocks) are not comparable: 162 of the 438 circuits check them on BetterSPICE's own result
+against a closed form or a datasheet window instead, and the run says so in a note. A run that compares nothing says SKIP
+with the reason, never a pass. Details: [VERIFICATION.md](VERIFICATION.md).
+
+**The beta test suite.** One runner, `python tools/test/run_tier.py quick | prerelease | weekly`, checks a build before a
+release: verify, the parameter circuits, the live view against Simulate and the native engine against WASM, about 1,100
+checks in the real app with screenshot baselines, edge cases and fuzzers for the command line, MCP and the file readers,
+the update path, and the Rust and UI test suites. A skip is never counted as a pass. See
+[tools/test/README.md](../tools/test/README.md).
 
 **Robustness against ngspice and LTspice.** [ROBUSTNESS.md](ROBUSTNESS.md) counts how often each simulator reads a netlist and
 runs it to the end. The same 722 analyses (153 verification circuits and 160 example circuits) went through BetterSPICE,
@@ -1162,7 +1289,8 @@ The viewer is a second build of the same UI for people who only need to look at 
 any current browser, as plain static files. It has the schematic canvas, the live scope (the Scope, FFT, Logic, Console,
 Diagnostics and Modules tabs), **Run / Pause**, step, restart, the **Timebase**, and the Inspector. It leaves out what needs the
 desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the
-AC sweep.
+AC sweep. It runs the WASM engine, and where the browser cannot load it, the JavaScript fallback, which runs every part
+type (section 3).
 
 **What a viewer user can do**
 
@@ -1215,7 +1343,12 @@ There are 17 calculators in four groups.
 box (a tooltip says *Work this value out from the others*). Press it on the value you want to find, the label then reads
 **SOLVED** and the others stay as you typed them. A field that can read a selected part or a measured value of the running
 circuit has a second small label beside it that says what it reads (for example a selected resistor's value), and a click
-copies that value in. Values take SI prefixes and units. **Reset to the defaults** clears the card. The right side shows the
+copies that value in. Values take SI prefixes and units, and engineering forms: `4k7`, `10k`, `1.5M`, `4R7`, and the
+unit letter as the decimal point (`3V3` is 3.3 V). A number with no unit is in the unit the field's menu shows. A number
+written with its prefix or base unit is that value whatever the menu shows (`4k7` or `470Ω` in a field shown in kΩ is
+4.7 kΩ or 470 Ω), and so is a number written with one of the menu's units (`10mil`, `1in`, `3cm`, `1oz`), and the menu
+switches to it. Text that is not a number, or an emptied field, puts back the value the field had before. **Reset to the
+defaults** clears the card. The right side shows the
 formulas, the result tiles, warnings in amber (a value outside the range of the method) and plain notes, then drawings
 of the circuit, the board or the curve. **Copy values** puts the inputs and results on the clipboard as text.
 
@@ -1225,6 +1358,18 @@ transient, DC or the live view). The chip *Results checked by the simulator* mar
 this way. The placed circuit is one undo step, and its part names and net names are changed (V1 to V2, OUT to OUT2)
 when the open circuit already uses them. **Apply to the selected ...** writes the result into the parts you have
 selected, also one undo step.
+
+**The voltage divider.** **Mode** at the top of the card picks one of two. **Solve for any value**, the default, has
+Vs, R1, R2 and Vout, each with a **SOLVE** label: press it on the unknown and fill in the other three. The results are
+Vout, the ratio Vout / Vs, the divider current, the power in R1 and in R2, the output (Thevenin) resistance R1 ∥ R2 and
+the total power. A solved R1 or R2 names the nearest E24 and E96 values. **Load on the output** set to **Resistor**
+adds a load across R2 that counts in every result, and the output with no load and the power in the load are shown
+beside them, with a warning when the load is heavy. Impossible inputs (Vout at or above Vs, a negative value, a zero
+resistor, a load that makes the output unreachable) give a plain message and no results. A plot shows the output against
+R2. **Pick from a series** is the mode of earlier versions: the best E12, E24 or E96 pairs for an output, ranked by the
+error they really give, in a table. Both modes have **Place and run live**, **Place and check the operating point** and
+**Apply to selected resistors**. With two resistors selected the calculator opens in Solve mode with R1 from the first
+and R2 from the second.
 
 **The PCB calculators.**
 
