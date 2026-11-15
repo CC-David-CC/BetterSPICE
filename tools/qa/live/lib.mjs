@@ -270,13 +270,13 @@ export function crossings(t, v, t0, mid, swing) {
   return { up, down };
 }
 
-/** Period, duty and amplitude after `skip` periods (null when fewer than WINDOW.minPeriods remain). */
-export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods) {
+/** Period, duty and amplitude after `skip` periods (null when fewer than `minPeriods`, by default WINDOW.minPeriods, remain). */
+export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods, minPeriods = WINDOW.minPeriods) {
   const t0 = stop * WINDOW.from;
   let mn = Infinity, mx = -Infinity; for (let k = 0; k < t.length; k++) if (t[k] >= t0) { if (v[k] < mn) mn = v[k]; if (v[k] > mx) mx = v[k]; }
   const mid = (mn + mx) / 2, sw = mx - mn;
   const c = crossings(t, v, t0, mid, sw);
-  if (c.up.length < skip + WINDOW.minPeriods + 1) return null;
+  if (c.up.length < skip + minPeriods + 1) return null;
   const up = c.up.slice(skip);
   const period = (up[up.length - 1] - up[0]) / (up.length - 1);
   let hiT = 0;

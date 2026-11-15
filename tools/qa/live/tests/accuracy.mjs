@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -150,8 +150,44 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
   const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
   if (!cmp.length) return check(id, false, `no signal of ${names.join(', ')} found in both runs: nothing compared`, performance.now() - t0);
-  const bad = worstOf(cmp);
+  let bad = worstOf(cmp);
   if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
+  // The reference's own reproducibility: WASM again with a max step 1e-12 longer, a change with no meaning for the circuit
+  // that only moves the numbers at round-off. Where that run is itself beyond the JS limits from the first, the waveform's
+  // detail is not set by the circuit (F17: a free-running oscillator's every regenerative switch amplifies the numerical
+  // noise, opamp-relaxation's fourth edge moves 6 us = 12 steps under a 1e-13 change of the step; the DC point's residual,
+  // within the Newton tolerance, seeds its start). For a free-running oscillator (no periodic source) such a signal is
+  // compared by its phase-independent figures (period, duty, amplitude) at the JS limits, which the second WASM run must
+  // meet as well. Every other signal and circuit keeps the pointwise comparison; a failure there names how far the second
+  // WASM run is, as evidence only.
+  const e2 = new m.Engine(json); e2.setDt(T.dtExact * (1 + 1e-12));
+  const tw = runRows(e2, stop, names); e2.free();
+  const notes = [];
+  const failing = cmp.filter(c => !c.ok && !tw.stopped && tw.s[c.name]);
+  const twin = new Map(failing.map(x => [x.name, compareSignal(x.name, wl, tw, stop, T.dtExact, TOL.js, doc, T.dtExact)]));
+  // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared by
+  // their figures (each against the reference's own second run as well)
+  const phaseFree = !hasDrive(doc) && [...twin.values()].some(y => !y.ok);
+  for (const x of failing) {
+    const y = twin.get(x.name);
+    if (hasDrive(doc)) { if (!y.ok) x.fails.push(`WASM at a 1e-12 longer max step is ${y.ratio.toFixed(2)}x from WASM`); continue; }
+    if (!phaseFree) continue;
+    // over at least two periods from the first rising crossing in the window (2 % of the stop time on: the start-up's first
+    // half period is before it; the run may hold only a few periods of a slow oscillator)
+    const fig = r => oscMetrics(r.t, r.s[x.name], stop, 0, 2);
+    const a = fig(wl), b = fig(jl), c = fig(tw);
+    if (!a || !b || !c) { x.fails.push(`WASM at a 1e-12 longer max step is ${y.ratio.toFixed(2)}x from WASM, too few periods for the phase-independent figures`); continue; }
+    const sc = Math.max(a.amp, 1e-12), L = TOL.js;
+    const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp];
+    const rj = off(b, a), rw = off(c, a);
+    const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}`;
+    if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (WASM at a 1e-12 longer max step ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
+    if (rj.some(r => r > 1)) { x.fails = [`phase set by round-off (WASM at a 1e-12 longer max step ${y.ratio.toFixed(2)}x from WASM); figures beyond the JS limits: ${fmt(rj)}`]; continue; }
+    x.ok = true;
+    notes.push(`${x.name} by its figures (${fmt(rj)} over ${a.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a 1e-12 longer step)`);
+  }
+  bad = worstOf(cmp);
+  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V); phase set by round-off: ${notes.join('; ')}`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
   return check(id, false, `${tag || 'D49 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
 }
