@@ -44,3 +44,26 @@ fn an_ac_coupled_cs_ramp_at_the_comp_clamp_gives_a_pulse_every_cycle() {
     assert!(cycles >= 15, "oscillator cycles {cycles}");
     assert_eq!(pulses, cycles, "a pulse in every cycle: {pulses} pulses in {cycles} cycles");
 }
+
+/// VREF's line regulation (`ref_lnr` V per V of VCC away from `ref_vnom`): the vendor model's reference follows its UVLO
+/// Schmitt output N004, which R1 (8 Mohm from VCC) lifts through the Schmitt's 1 kohm output: 2 x 1k / 8M = 0.25 mV per V.
+#[test]
+fn vref_moves_with_vcc_by_its_line_regulation() {
+    let vref_at = |vcc: f64| {
+        let doc = format!(
+            r#"{{"bsc":1,"name":"uc","parts":[
+            {{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{{"v":{vcc}}}}},{{"id":"G1","type":"gnd","pins":[[0,4]]}},
+            {{"id":"U1","type":"uc384x","pins":[[10,0],[10,2],[10,4],[10,6],[10,8],[14,0],[14,2],[14,4]],"p":{{"ref_lnr":2.5e-4,"ref_vnom":12,"vref":4.994}}}},
+            {{"id":"G2","type":"gnd","pins":[[10,8]]}},{{"id":"RV","type":"res","pins":[[20,0],[20,4]],"p":{{"r":1e6}}}},{{"id":"G3","type":"gnd","pins":[[20,4]]}},
+            {{"id":"RF","type":"res","pins":[[22,0],[22,4]],"p":{{"r":1e4}}}},{{"id":"G4","type":"gnd","pins":[[22,4]]}}],
+            "wires":[],"labels":[{{"name":"VCC","at":[0,0]}},{{"name":"VCC","at":[14,2]}},{{"name":"VREF","at":[14,4]}},{{"name":"VREF","at":[20,0]}},
+            {{"name":"FB","at":[10,2]}},{{"name":"FB","at":[22,0]}}],"probes":[]}}"#
+        );
+        let c = bs_engine::load(&doc).unwrap();
+        let w = bs_engine::analysis::tran(&c, 1e-4, 1e-6).unwrap();
+        *w.series.iter().find(|s| s.name == "V(VREF)").unwrap().values.last().unwrap()
+    };
+    let (a, b) = (vref_at(12.0), vref_at(20.0));
+    assert!((a - 4.994).abs() < 1e-4, "VREF at 12 V {a}");
+    assert!(((b - a) - 8.0 * 2.5e-4).abs() < 1e-5, "VREF 12 V -> 20 V moved {} V, want 2 mV", b - a);
+}

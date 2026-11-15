@@ -4,7 +4,8 @@
 //!
 //! - UVLO on VCC (`uvlo_on` / `uvlo_off`); below it the output is low, VREF is off (`ref_roff` to GND) and VCC draws
 //!   `iq_off`, above it `iq_on`. A clamp (`vz`, `rz`) holds VCC like the internal zener.
-//! - VREF: `vref` behind `ref_rout`, current limit `ref_ilim`, the current drawn from VCC.
+//! - VREF: `vref` behind `ref_rout`, current limit `ref_ilim`, the current drawn from VCC; line regulation `ref_lnr` (V per
+//!   V of VCC away from `ref_vnom`, 0 by default).
 //! - Error amplifier: transconductance `ea_gm` from FB against `ea_ratio` x V(VREF) (the 2.5 V internal reference) into
 //!   COMP, output resistance `ea_rout` and capacitance `ea_cout`, source / sink limits `ea_isrc` / `ea_isink`, COMP held
 //!   between `ea_vlo` and `ea_vhi`.
@@ -53,6 +54,8 @@ pub struct UcP {
     ref_rout: f64,
     ref_ilim: f64,
     ref_roff: f64,
+    ref_lnr: f64,
+    ref_vnom: f64,
     ea_gm: f64,
     ea_rout: f64,
     ea_cout: f64,
@@ -95,6 +98,8 @@ impl UcP {
             ref_rout: n("ref_rout", 0.3),
             ref_ilim: n("ref_ilim", 0.1),
             ref_roff: n("ref_roff", 1e5),
+            ref_lnr: n("ref_lnr", 0.0),
+            ref_vnom: n("ref_vnom", 12.0),
             ea_gm: n("ea_gm", 1.26),
             ea_rout: n("ea_rout", 25e3),
             ea_cout: n("ea_cout", 5e-12),
@@ -136,6 +141,7 @@ pub fn specs() -> Vec<Spec> {
         gt0("ref_rout"),
         gt0("ref_ilim"),
         gt0("ref_roff"),
+        gt0("ref_vnom"),
         gt0("ea_gm"),
         gt0("ea_rout"),
         ge0("ea_cout"),
@@ -190,7 +196,8 @@ fn currents(p: &UcP, v: &[f64], run: bool, wd: f64, wo: f64, i: &mut [f64]) {
     add(i, RTCT, G_LEAK * vt);
     // VREF: on above UVLO (current from VCC), else a resistance to GND
     if run {
-        let iout = lim4((p.vref - vr) / p.ref_rout, p.ref_ilim);
+        let vset = if p.ref_lnr != 0.0 { p.vref + p.ref_lnr * (vcc - p.ref_vnom) } else { p.vref };
+        let iout = lim4((vset - vr) / p.ref_rout, p.ref_ilim);
         i[VREF] -= iout;
         i[VCC] += iout;
     } else {
