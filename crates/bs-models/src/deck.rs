@@ -512,7 +512,10 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
 pub fn body_include_lines(lib: &Library, file: usize, card: &str) -> Option<Vec<String>> {
     let arg = card.split_whitespace().nth(1)?.trim_matches('"').trim_matches('\'');
     let base = lib.files.get(file)?.path.parent()?.to_path_buf();
-    let path = if std::path::Path::new(arg).is_absolute() { std::path::PathBuf::from(arg) } else { base.join(arg.replace('\\', "/")) };
+    // relative to the card's file, every part of the path matched without case on a case-sensitive file system: a deck
+    // made on Windows writes `.INC BODY.INC` for body.inc (D58, ETech 78xx.sub)
+    let rel = arg.replace('\\', "/");
+    let path = if std::path::Path::new(arg).is_absolute() { std::path::PathBuf::from(arg) } else { crate::parse::join_any_case(&base, &rel).unwrap_or_else(|| base.join(&rel)) };
     let meta = std::fs::metadata(&path).ok()?;
     if !meta.is_file() || meta.len() > 200_000 {
         return None;

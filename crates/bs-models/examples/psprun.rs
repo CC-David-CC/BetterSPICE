@@ -1,5 +1,14 @@
 //! `cargo run -p bs-models --example psprun -- <dir> <file.cir> [timeout_s]`: one invisible PSpice batch run of a
-//! hand-written file (debugging the PSpice batch mode); stops when the listing stops growing for 8 s.
+//! hand-written file (debugging the PSpice batch mode); stops when the listing stops growing for 8 s. Windows only: the
+//! dialog helpers of pspice_proc exist there alone, so elsewhere the example only says so (D60: it broke
+//! `cargo test --workspace` on Linux, which builds every example).
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("psprun drives the PSpice dialogs and runs on Windows only");
+    std::process::exit(2);
+}
+
+#[cfg(windows)]
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let exe = bs_models::pspice::find_pspice().expect("pspice.exe not found");

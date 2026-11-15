@@ -389,8 +389,12 @@ pub fn resolve_root(spec: &str, bases: &[PathBuf]) -> PathBuf {
         }
     }
     let p = Path::new(&spec);
-    if p.is_absolute() {
-        if p.is_dir() {
+    // D57: an absolute root written on another system is absolute here too: a Windows drive (`D:/...`) or UNC path
+    // on Linux and macOS, a POSIX one (`/home/...`) on Windows. Joined to a base it named a folder below the base
+    let b = spec.as_bytes();
+    let foreign = (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/') || spec.starts_with('/');
+    if p.is_absolute() || foreign {
+        if p.is_absolute() && p.is_dir() {
             return p.to_path_buf();
         }
         let low = spec.to_ascii_lowercase();
@@ -439,8 +443,12 @@ mod tests {
         assert_eq!(resolve_root("sources/models/KiCad", &bases), a.join("sources/models/KiCad"));
         // missing everywhere: first candidate (check reports the files missing)
         assert_eq!(resolve_root("nowhere/x", &bases), a.join("nowhere/x"));
-        // an absolute root from another machine: retried by its tail
+        // an absolute root from another machine: retried by its tail (D57: a drive path on Linux and macOS, a POSIX
+        // path on Windows)
         assert_eq!(resolve_root("D:\\Other\\BetterSPICE\\library\\raw", &bases), b.join("library/raw"));
+        assert_eq!(resolve_root("/home/other/BetterSPICE/sources/models/KiCad", &bases), a.join("sources/models/KiCad"));
+        // missing on every base: the foreign path itself, never a folder below a base
+        assert_eq!(resolve_root("D:/Other/nothing", &bases), PathBuf::from("D:/Other/nothing"));
         // ${VAR}: environment expansion
         std::env::set_var("BS_ROOT_TEST_VAR", &a);
         assert_eq!(resolve_root("${BS_ROOT_TEST_VAR}/sources/models/KiCad", &bases), a.join("sources/models/KiCad"));

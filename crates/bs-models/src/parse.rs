@@ -913,6 +913,13 @@ impl Library {
                 return Some(c);
             }
         }
+        // a deck written on Windows names its files in any case (`.INC BODY.INC` for body.inc): on a case-sensitive file
+        // system every part of the path is matched without case (D58), then the bare file name in each folder
+        for d in &dirs {
+            if let Some(c) = join_any_case(d, &t) {
+                return Some(c);
+            }
+        }
         let fname = p.file_name()?.to_string_lossy().to_ascii_lowercase();
         for d in &dirs {
             if let Ok(rd) = std::fs::read_dir(d) {
@@ -1029,9 +1036,44 @@ pub enum DefRef {
     Subckt(usize),
 }
 
+
+/// `dir` joined with the relative path `rel` (`/`-separated), each part matched without regard to case when the exact
+/// name is not there: the include lookup of a deck written on Windows, on Linux and macOS (D58). `None` when no file.
+pub(crate) fn join_any_case(dir: &Path, rel: &str) -> Option<PathBuf> {
+    let mut cur = dir.to_path_buf();
+    for part in rel.split('/').filter(|s| !s.is_empty() && *s != ".") {
+        if part == ".." {
+            cur.push("..");
+            continue;
+        }
+        let exact = cur.join(part);
+        if exact.exists() {
+            cur = exact;
+            continue;
+        }
+        let low = part.to_ascii_lowercase();
+        let hit = std::fs::read_dir(&cur).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_ascii_lowercase() == low)?;
+        cur = hit.path();
+    }
+    cur.is_file().then_some(cur)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D58: an include written in another case than the file on disk is found on a case-sensitive file system too.
+    #[test]
+    fn includes_are_found_in_any_case() {
+        let d = std::env::temp_dir().join(format!("bs-anycase-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("Sub")).unwrap();
+        std::fs::write(d.join("Sub").join("Body.inc"), "R1 a b 1\n").unwrap();
+        let hit = join_any_case(&d, "SUB/BODY.INC").expect("found without case");
+        assert_eq!(std::fs::read_to_string(hit).unwrap(), "R1 a b 1\n");
+        assert!(join_any_case(&d, "sub/other.inc").is_none());
+        assert!(join_any_case(&d, "sub").is_none(), "a folder is not a file");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     const LIB: &str = "* test library
 .param GAIN=2
