@@ -711,6 +711,30 @@ pub mod budget {
     /// The share of the run from which the projection is trusted.
     pub const FROM: f64 = 0.03;
 
+    /// A count of points as the app writes it (ui/src/panels/analysis/runMemory.ts `fmtCount`): "445,511", "1.8 million"
+    /// from 1e6 up. The stop box said "445511 points" and "1.76e6 points" under a warning that said "35,262" and "2.0
+    /// million" (HN10).
+    pub fn count(n: f64) -> String {
+        if !n.is_finite() {
+            return format!("{n}");
+        }
+        if n >= 1e6 {
+            return format!("{:.1} million", n / 1e6);
+        }
+        let digits = format!("{:.0}", n.round().abs());
+        let mut out = String::new();
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i) % 3 == 0 {
+                out.push(',');
+            }
+            out.push(c);
+        }
+        if n.round() < 0.0 {
+            out.insert(0, '-');
+        }
+        out
+    }
+
     /// "2.7 GB", "240 MB".
     pub fn bytes(b: f64) -> String {
         if b >= 1e9 {
@@ -731,8 +755,10 @@ pub mod budget {
         let need = result * b.factor;
         (need > b.limit).then(|| {
             format!(
-                "ngspice stopped this transient at {:.0} % of the way: it has made {points} points so far, so at the rate so far the whole run makes {total:.2e} points of {} signals ({} of results, {} of memory). The limit is {} ({}). ngspice adds a point at every switching edge, so the run makes far more points than its stop time over its maximum step, and a switching circuit makes more points per step once its start-up is over, so the whole run can be larger still.",
+                "ngspice stopped this transient at {:.0} % of the way: it has made {} points so far, so at the rate so far the whole run makes {} points of {} signals ({} of results, {} of memory). The limit is {} ({}). ngspice adds a point at every switching edge, so the run makes far more points than its stop time over its maximum step, and a switching circuit makes more points per step once its start-up is over, so the whole run can be larger still.",
                 frac * 100.0,
+                count(points as f64),
+                count(total),
                 vectors.saturating_sub(1),
                 bytes(result),
                 bytes(need),
@@ -751,12 +777,20 @@ pub mod budget {
             let b = Budget { limit: 4e9, factor: 3.0, from: "--max-memory".into(), advice: "x".into() };
             // the mains flyback at 3 %: 154,800 points of 92 vectors make 5.16e6 points, 3.8 GB of results, 11.4 GB
             let m = over(&b, 154_800, 92, 0.03).expect("over");
-            assert!(m.contains("5.16e6 points of 91 signals") && m.contains("3.8 GB of results") && m.contains("11.4 GB of memory") && m.contains("4.0 GB (--max-memory)"), "{m}");
+            assert!(m.contains("made 154,800 points so far") && m.contains("5.2 million points of 91 signals") && m.contains("3.8 GB of results") && m.contains("11.4 GB of memory") && m.contains("4.0 GB (--max-memory)"), "{m}");
             // beta F20: the average so far is no promise (the flyback stopped at 25 % with "about 1.76e6 points" and makes 4.95e6)
-            assert!(m.contains("at the rate so far the whole run makes 5.16e6") && m.contains("can be larger still") && !m.contains("about"), "{m}");
+            assert!(m.contains("at the rate so far the whole run makes 5.2 million") && m.contains("can be larger still") && !m.contains("about"), "{m}");
             assert!(over(&b, 154_800, 92, 0.02).is_none(), "before 3 % of the run");
             assert!(over(&b, 900, 92, 0.5).is_none(), "a handful of points");
             assert!(over(&Budget { limit: 2e10, ..b.clone() }, 154_800, 92, 0.03).is_none(), "within the limit");
+        }
+
+        /// HN10: the app's number style, as runMemory.ts fmtCount (`toLocaleString('en-US')`, "x.x million").
+        #[test]
+        fn counts_are_written_as_the_app_writes_them() {
+            for (n, t) in [(0.0, "0"), (999.0, "999"), (1000.0, "1,000"), (35_262.0, "35,262"), (445_511.0, "445,511"), (999_999.0, "999,999"), (1e6, "1.0 million"), (1.76e6, "1.8 million"), (4.95e6, "5.0 million"), (2.5e9, "2500.0 million")] {
+                assert_eq!(count(n), t, "{n}");
+            }
         }
 
         #[test]
