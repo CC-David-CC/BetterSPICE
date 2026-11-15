@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { check, DIVIDER, sleep, root } from './core.mjs';
-import { SCENES, scene } from './f15-layout.mjs';
+import { SCENES, scene, unscene } from './f15-layout.mjs';
 
 const DIR = path.join(root, 'tests', 'fixtures', 'ui-baseline');
 const UPDATE = process.env.BS_UPDATE_BASELINES === '1';
@@ -59,6 +59,7 @@ async function run(t, sizes, themes) {
             if (r.size) t.sub(tag, false, 'size ' + r.size);
             else { if (r.frac > FRAC) writeFileSync(path.join(t.shots, 'diff-' + id + '.png'), png); t.sub(tag, r.frac <= FRAC, r.frac > FRAC ? `${(r.frac * 100).toFixed(2)} percent of the pixels differ (limit ${FRAC * 100}), in the box ${r.box?.join(',')}` : `${(r.frac * 100).toFixed(3)} percent differ`); }
           }
+          await unscene(t, sc); // the predictor scene turns it off again
           if (cur !== theme || (await t.ev(() => window.__bs.uiState().theme)) !== 'dark') { await t.ev(() => { if (window.__bs.uiState().theme !== 'dark') window.__bs.run('view.theme'); }); }
         } catch (e) { t.sub(tag, false, 'scene failed: ' + String(e.message).slice(0, 150)); }
       }

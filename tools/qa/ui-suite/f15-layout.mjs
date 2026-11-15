@@ -44,7 +44,7 @@ export async function scene(t, sc) {
 }
 
 /** After the scene: the predictor goes off again, so later scenes and checks run exact. */
-async function unscene(t, sc) {
+export async function unscene(t, sc) {
   if (!sc[1]?.startsWith('pred:')) return;
   if (await t.ev(() => !!document.querySelector('[data-testid="predictor-note"]'))) await t.run('sim.predictor');
   await t.ev(() => document.querySelectorAll('.toasts .toast').forEach(x => x.click()));
