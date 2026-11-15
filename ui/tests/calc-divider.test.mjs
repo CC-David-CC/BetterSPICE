@@ -222,7 +222,8 @@ test('text with its own prefix is the value in the base unit, whatever the unit 
   for (const t of ['4.7', '10', '1e3', '3.3', '5', '12e']) assert.ok(!ownPrefix(t), t);
 });
 test('a value written with the base unit is in that unit, whatever the menu shows (hunt HN2: 470Ω in a field shown in kΩ was 470 kΩ)', () => {
-  const kOhm = (t) => fieldValue(t, 'Ω', true, 1e3, parseEng);
+  const RU = [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]];
+  const kOhm = (t) => { const r = fieldValue(t, 'Ω', RU, 1e3, parseEng); return { si: r.si, own: r.own }; };
   // the field shows kΩ: a plain number is in kΩ, text with a prefix or with the unit itself is in ohms
   assert.deepEqual(kOhm('470'), { si: 470e3, own: false });
   assert.deepEqual(kOhm('470Ω'), { si: 470, own: true });
@@ -235,16 +236,16 @@ test('a value written with the base unit is in that unit, whatever the menu show
   assert.equal(kOhm('2.2 MΩ').si, 2.2e6);
   assert.ok(Number.isNaN(kOhm('abc').si) && Number.isNaN(kOhm('1,5').si) && Number.isNaN(kOhm('kΩ').si));
   // a field in kHz: 50Hz is 50 Hz, 50 is 50 kHz
-  assert.equal(fieldValue('50Hz', 'Hz', true, 1e3, parseEng).si, 50);
-  assert.equal(fieldValue('50', 'Hz', true, 1e3, parseEng).si, 50e3);
+  assert.equal(fieldValue('50Hz', 'Hz', [['Hz', 1], ['kHz', 1e3]], 1e3, parseEng).si, 50);
+  assert.equal(fieldValue('50', 'Hz', [['Hz', 1], ['kHz', 1e3]], 1e3, parseEng).si, 50e3);
   // a field in mm (base unit m, itself the milli letter): 2m is 2 milli as before, 2mm too
-  assert.equal(fieldValue('2m', 'm', true, 1e-3, parseEng).si, 2e-3);
-  assert.equal(fieldValue('2mm', 'm', true, 1e-3, parseEng).si, 2e-3);
-  assert.equal(fieldValue('2', 'm', true, 1e-3, parseEng).si, 2e-3);
+  assert.equal(fieldValue('2m', 'm', [['mm', 1e-3], ['mil', 25.4e-6]], 1e-3, parseEng).si, 2e-3);
+  assert.equal(fieldValue('2mm', 'm', [['mm', 1e-3], ['mil', 25.4e-6]], 1e-3, parseEng).si, 2e-3);
+  assert.equal(fieldValue('2', 'm', [['mm', 1e-3], ['mil', 25.4e-6]], 1e-3, parseEng).si, 2e-3);
   // a field without a unit menu (Vs): 3V3, 12V, 5 as before
-  assert.deepEqual(fieldValue('3V3', 'V', false, 1, parseEng), { si: 3.3, own: false });
-  assert.equal(fieldValue('12V', 'V', false, 1, parseEng).si, 12);
-  assert.equal(fieldValue('10mV', 'V', false, 1, parseEng).si, 0.01);
+  assert.deepEqual(fieldValue('3V3', 'V', undefined, 1, parseEng), { si: 3.3, own: false });
+  assert.equal(fieldValue('12V', 'V', undefined, 1, parseEng).si, 12);
+  assert.equal(fieldValue('10mV', 'V', undefined, 1, parseEng).si, 0.01);
 });
 test('two resistors selected: R1 offers the first, R2 the second (hunt HN6: both chips said "from RA" with RA\'s value)', async () => {
   const { fromParts } = await vite.ssrLoadModule('/src/calc/lib/fromParts.ts');
@@ -255,4 +256,16 @@ test('two resistors selected: R1 offers the first, R2 the second (hunt HN6: both
   assert.deepEqual(fromValue(f('r2'), ctx), { v: 2000, why: 'from RB' });
   // one resistor selected: R1 takes it, R2 has nothing to offer
   assert.equal(fromValue(f('r2'), { ...ctx, selection: ctx.selection.slice(0, 1) }), null);
+});
+test('a number written with one of the menu units is in that unit (hunt HN7: 10mil in a mil field was 0.01 mil, 1in was 1 m, 1oz 1 mil)', () => {
+  const MIL = 25.4e-6, W = [['mm', 1e-3], ['in', 0.0254], ['mil', MIL], ['cm', 1e-2]], T = [['µm', 1e-6], ['mil', MIL], ['oz', 35e-6]];
+  const near = (a, b, t) => assert.ok(Math.abs(a / b - 1) < 1e-12, `${t}: ${a} vs ${b}`);
+  for (const [t, units, mult, want, menu] of [['10mil', W, MIL, 10 * MIL, MIL], ['10 mil', W, MIL, 10 * MIL, MIL], ['1in', W, MIL, 0.0254, 0.0254], ['0.25mm', W, MIL, 0.25e-3, 1e-3],
+    ['2cm', W, 1e-3, 0.02, 1e-2], ['1oz', T, 1e-6, 35e-6, 35e-6], ['35µm', T, MIL, 35e-6, 1e-6], ['4.7kΩ', [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], 1e6, 4700, 1e3]]) {
+    const r = fieldValue(t, 'm', units, mult, parseEng);
+    near(r.si, want, t); assert.equal(r.menu, menu, t);
+  }
+  // plain numbers, prefixes and the old forms are unchanged
+  near(fieldValue('10', 'm', W, MIL, parseEng).si, 10 * MIL, '10');
+  near(fieldValue('35um', 'm', T, MIL, parseEng).si, 35e-6, '35um');
 });

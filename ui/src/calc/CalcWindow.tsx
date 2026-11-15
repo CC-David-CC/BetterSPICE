@@ -60,10 +60,11 @@ function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: Ca
     const restore = () => { if (!Number.isNaN(start.current) && s.v[f.key] !== start.current) setState(def, { ...s, v: { ...s.v, [f.key]: start.current } }); };
     if (!t || t === shown.current) { restore(); return; }
     // "4.7k" carries its own prefix, "470Ω" its own unit: the value in the base unit whatever the menu says (num.ts)
-    const { si, own } = fieldValue(t, f.unit, !!f.units?.length, mult, parseEng);
+    const { si, own, menu } = fieldValue(t, f.unit, f.units, mult, parseEng);
     if (!isFinite(si)) { restore(); return; }
     setState(def, { ...s, v: { ...s.v, [f.key]: si } });
-    if (own && f.units?.length) { const u = [...f.units].sort((a, b) => a[1] - b[1]).filter((q, i) => i === 0 || Math.abs(si) >= q[1] * 0.9995).pop(); if (u) setUnit(def, f.key, u[1]); }
+    if (menu !== undefined) setUnit(def, f.key, menu);
+    else if (own && f.units?.length) { const u = [...f.units].sort((a, b) => a[1] - b[1]).filter((q, i) => i === 0 || Math.abs(si) >= q[1] * 0.9995).pop(); if (u) setUnit(def, f.key, u[1]); }
   };
   const id = `calc-f-${def.id}-${f.key}`;
   return (
@@ -77,7 +78,7 @@ function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: Ca
         <input id={id} class="input" inputMode="decimal" spellcheck={false} readOnly={isSolved} aria-invalid={bad || undefined}
           value={draft ?? fmtIn(v / mult)}
           onFocus={e => { if (!isSolved) { start.current = v; locked.current = unitOf(def, f, v); shown.current = fmtIn(v / mult); setDraft(shown.current); (e.currentTarget as HTMLInputElement).select(); } }}
-          onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const { si } = fieldValue(t, f.unit, !!f.units?.length, mult, parseEng); if (isFinite(si) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: si } }); }}
+          onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const { si } = fieldValue(t, f.unit, f.units, mult, parseEng); if (isFinite(si) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: si } }); }}
           onBlur={e => { commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; }}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; (e.currentTarget as HTMLInputElement).blur(); } }} />
         {f.units?.length ? (
