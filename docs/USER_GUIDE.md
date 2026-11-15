@@ -438,7 +438,8 @@ the like) are one small chip at the end of the plot's legend, such as "4 notes".
 each time step's Newton solve from a point extrapolated from the last two steps. Measured on 92 circuits it is not
 faster on most of them (up to 1.55x on smooth analog circuits, 1.14x on a 578-part board) and changes results
 slightly (typically under 0.001 %, up to 6 % of a signal's swing near switching edges), so leave it off unless a long
-analog run needs it. A run made with it says so in a chip in its header. `bspice tran --predictor` does the same, and
+analog run needs it. A run made with it says so with a "Newton predictor on" chip beside its trace names, the measured differences in the
+chip's tooltip and in the notes. `bspice tran --predictor` does the same, and
 verify always runs exact.
 
 **Plot drawing.** The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with

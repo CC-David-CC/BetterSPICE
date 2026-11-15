@@ -277,7 +277,8 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .update-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 
 /* Energy view: the loss ledger on the canvas (shell/EnergyLedger.tsx). Hairlines, flat, one accent. */
-.en-panel { position: absolute; right: 14px; top: 12px; z-index: 3; width: 292px; max-height: calc(100% - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; color: var(--text); }
+/* max-height leaves the bottom 48 px free: the sheet's Overview toggle sits there (bottom right), it was drawn over the list at 1024x640 */
+.en-panel { position: absolute; right: 14px; top: 12px; z-index: 3; width: 292px; max-height: calc(100% - 60px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; color: var(--text); }
 .en-panel.en-tl { right: auto; left: 14px; }
 .en-panel.en-br { top: auto; bottom: 48px; }
 .en-panel.en-tc { right: auto; left: 50%; transform: translateX(-50%); }

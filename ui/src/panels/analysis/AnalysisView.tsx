@@ -595,6 +595,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const later = (r?.rerun ?? []).filter(l => !ov.removed.includes(l));
   const miss = (r?.missing ?? []).filter(l => !r?.rerun?.includes(l));
   const points = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.f.length : r.waves.t.length) : 0;
+  // a run made with the Newton predictor says so beside its traces (the legend strip wraps and has room, the toolbar row
+  // cut the whole sentence at 1024 px): a short chip, the note and its detail in the tooltip and in the notes
+  const predChip = r?.predictor
+    ? <span class="chip an-pred" data-testid="predictor-note" title={`${predictorNote()}. ${predictorDetail()}`}>Newton predictor on</span>
+    : null;
   return (
     <main class="analysis" aria-label="Analysis" ref={mainRef}>
       <div class="an-bar">
@@ -733,12 +738,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
           const capText = `${KIND_LABEL[lr?.kind ?? r.kind]}${lr?.desc ? ` · ${lr.desc}` : ''}${when ? ` · ${when}` : ''} · ${took}`;
           return <>
             {edited && <span class="chip an-edited" title="Parts or wires changed after this run: Run again for the current circuit">Circuit edited since this run</span>}
-            {r.predictor && <span class="chip an-pred" data-testid="predictor-note" title={predictorDetail()}>{predictorNote()}</span>}
+            {r.predictor && !view && predChip}
             <span class="an-cap" title={`${capText}${points ? ` · ${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
               {capText}</span>
           </>;
         })()}
-        <span class="an-hint">{viewMode.value === 'split' ? 'Alt+click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
+        {(() => { const hint = `${viewMode.value === 'split' ? 'Alt+click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets`; return <span class="an-hint" title={hint}>{hint}</span>; })()}
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
         <div class="an-margins">
@@ -779,6 +784,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
           paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}
           onPaneClose={isTran ? (i => paneActions.removePane?.(view.paneOf ? view.paneOf[i] ?? i : i)) : undefined} legendExtra={<>
+          {r?.predictor && predChip}
           <NotesChip items={[
             ...(!all && miss.length ? [{ key: 'miss', text: `Not in this run: ${miss.map(prettyName).join(', ')}` }] : []),
             ...noteLines(r?.note).map((t, k) => ({ key: 'n' + k, text: t })),
