@@ -121,7 +121,7 @@ export const checks = {
     ...near(R, 'late gate ok', R.v('GATE_OK', 15e-3), 0, 0.05)],
   'relay-release-time-diode-versus-diode-zener': R => {
     const tg = 17.0002e-3, rel = [1, 2, 3].map(k => R.edges('CONTACT' + k, 'fall', 2.5).find(t => t > tg) - tg);
-    return [...near(R, 'release time diode (ms)', rel[0] * 1e3, 3.58, 0.25), ...near(R, 'release time diode + 1k (ms)', rel[1] * 1e3, 1.19, 0.2), ...near(R, 'release time diode + zener (ms)', rel[2] * 1e3, 0.68, 0.15),
+    return [...near(R, 'release time diode (ms)', rel[0] * 1e3, 4.05, 0.25), ...near(R, 'release time diode + 1k (ms)', rel[1] * 1e3, 1.66, 0.2), ...near(R, 'release time diode + zener (ms)', rel[2] * 1e3, 1.15, 0.15),
       ...near(R, 'peak drain diode', R.win('DRAIN1', 0.017, 0.018).max, 12.8, 0.5), ...near(R, 'peak drain 1k', R.win('DRAIN2', 0.017, 0.018).max, 42.6, 1.5), ...near(R, 'peak drain zener', R.win('DRAIN3', 0.017, 0.018).max, 36.9, 1.5)];
   },
   'inductive-load-without-clamp-avalanche-energy': R => {

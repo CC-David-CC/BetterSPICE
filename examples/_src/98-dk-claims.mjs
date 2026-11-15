@@ -116,8 +116,8 @@ export const checks = {
   // 8 x 2R legs + 7 x R + the 2R termination = 16 resistors
   'r2r-dac-8bit-counter-ramp': (R, doc) => [...keep(dac, 'r2r-dac-8bit-counter-ramp')(R, doc), ...(doc.parts.filter(p => p.type === 'res').length === 16 ? [] : [`resistor count ${doc.parts.filter(p => p.type === 'res').length}, expected 16 (8 x 2R, 7 x R, 2R termination)`])],
   'pptc-short-circuit': R => is(R, 'I(F1)', 2.0, 2.3, 'max', 28.2, 1.5, 'fault peak'),
-  // measured period 0.4 ms
-  'relay-buzzer-self-interrupting': R => [...keep(rel, 'relay-buzzer-self-interrupting')(R), ...val(R, 1 / period(R, 'COILN', 6, 0.01, 0.02), 2500, 150, 'buzz frequency, Hz')],
+  // period = t_op + t_rel + the coil current's fall through D1 to drop-out (75 us ln 10 = 0.17 ms) = 5 + 3 + 0.14 ms (measured 8.14 ms)
+  'relay-buzzer-self-interrupting': R => [...keep(rel, 'relay-buzzer-self-interrupting')(R), ...val(R, 1 / period(R, 'COILN', 6, 0.004, 0.05), 123, 5, 'buzz frequency, Hz')],
 };
 
 export const acChecks = {

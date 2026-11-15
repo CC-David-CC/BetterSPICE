@@ -3076,7 +3076,7 @@
     "family": "electromech",
     "slug": "relay-buzzer-self-interrupting",
     "name": "Relay buzzer (self-interrupting coil)",
-    "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (about 2.5 kHz in this model). It is how the first electric doorbells buzzed.",
+    "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose period is the relay’s operate time plus its release time (5 ms + 3 ms, about 120 Hz in this model). It is how the first electric doorbells buzzed.",
     "file": "electromechanical/relay-buzzer-self-interrupting.bsc"
   },
   {

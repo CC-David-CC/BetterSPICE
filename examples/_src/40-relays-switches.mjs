@@ -56,8 +56,8 @@ export default function (def0) {
   });
 
   def({ slug: 'relay-buzzer-self-interrupting', category: cat, name: 'Relay buzzer (self-interrupting coil)',
-    description: 'The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (about 2.5 kHz in this model). It is how the first electric doorbells buzzed.',
-    sim: sim(20e-3, 2e-3, 4e-6) }, L => {
+    description: 'The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose period is the relay’s operate time plus its release time (5 ms + 3 ms, about 120 Hz in this model). It is how the first electric doorbells buzzed.',
+    sim: sim(50e-3, 2e-3, 4e-6) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     relay(L, 'K1', [30, 22], 'spst_nc', 'V12', 'COILN', ['COILN', 'GND'], { t_op: 5e-3, t_rel: 3e-3 });
     L.two('D1', 'diode', [22, 30], 'u', 6, {}, 'rectifier', ['COILN', 'V12']);
@@ -127,7 +127,7 @@ export const checks = {
     return bad;
   },
   'relay-timer-555-monostable': R => { const u = R.edges('OUT', 'rise', 4)[0], d = R.edges('OUT', 'fall', 4)[0], l = R.edges('LAMP', 'rise', 4)[0]; if (!u || !d) return ['no output pulse']; const w = d - u; return w > 25e-3 && w < 36e-3 && l > u ? [] : [`pulse ${(w * 1e3).toFixed(1)} ms, lamp at ${l}`]; },
-  'relay-buzzer-self-interrupting': R => { const f = R.freq('COILN', 5e-3, 20e-3, 6); return f > 300 && f < 8000 ? [] : [`buzz frequency ${f.toFixed(0)} Hz`]; },
+  'relay-buzzer-self-interrupting': R => { const f = R.freq('COILN', 4e-3, 50e-3, 6); return f > 80 && f < 200 ? [] : [`buzz frequency ${f.toFixed(0)} Hz`]; },
   'relay-logic-gates-and-or-not': R => R.truth(40e-3, 4, ['A', 'B'], ([a, b]) => ({ AND: a & b, OR: a | b, NOT: 1 - a }), { thr: 6, phase: 0.9 }),
   'high-side-pmos-load-switch': R => R.each(2.5e-3, 3, (t) => { const en = R.b('EN', t, 1.6), v = R.v('LOAD', t); return (en ? v > 11 : v < 0.5) ? undefined : `EN ${en} LOAD ${v.toFixed(2)} V`; }, { phase: 0.8, t0: 0.5e-3 }),
   'low-side-nmos-load-switch': R => R.each(10e-3, 3, (t) => { const en = R.b('EN', t, 1.6), v = R.v('DRAIN', t); return (en ? v < 0.5 : v > 11) ? undefined : `EN ${en} DRAIN ${v.toFixed(2)} V`; }, { phase: 0.8, t0: 0 }),
