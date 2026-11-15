@@ -2,5 +2,6 @@
 import type { Mod } from './index';
 import * as board from './board';
 import * as sensors from './sensors';
+import * as modules from './modules';
 
-export const MODS: Mod[] = [board, sensors];
+export const MODS: Mod[] = [board, sensors, modules];
