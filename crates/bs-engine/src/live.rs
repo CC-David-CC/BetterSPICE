@@ -851,6 +851,9 @@ impl Live {
             Ok(true) => {
                 self.eng.keep_on_update(pi, &self.circuit.parts[pi], &np, pre);
                 self.eng.refresh_part_ref(pi, &np);
+                // a frequency or period set while running is the device's own step limit from now on, as `edit` takes it
+                // (hunt HL1: a sine raised from 50 Hz to 10 kHz by the Inspector kept the 33 us step, 3 steps a cycle)
+                self.eng.refresh_dev_max_step();
                 self.circuit.parts[pi] = np;
                 if let Some(fp) = self.circuit.file.parts.get_mut(pi) {
                     fp.p.insert(key.to_string(), serde_json::json!(value));
