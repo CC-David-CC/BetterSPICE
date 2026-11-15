@@ -135,3 +135,9 @@ export function parseFieldText(text: string, unit: string, parse: (s: string) =>
   }
   return parse(t);
 }
+
+/** True when typed text carries its own prefix ("4.7k", "1meg", "4k7", "2u2", "4R7"): it is then the value in the base unit
+ *  whatever the unit menu of the field says. */
+export function ownPrefix(body: string): boolean {
+  return (/([kKMGTmuµnpf]|meg)$/i.test(body) && !/e$/i.test(body)) || /^[-+]?\d+([TGMkKmuUnNpPfµμRr]|meg)\d+$/i.test(body);
+}

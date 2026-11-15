@@ -13,7 +13,7 @@ after(() => vite.close());
 const divider = (await vite.ssrLoadModule('/src/calc/defs/divider.ts')).default;
 const D = await vite.ssrLoadModule('/src/calc/defs/divider.ts');
 const { parseEng } = await vite.ssrLoadModule('/src/engine/format.ts');
-const { parseFieldText } = await vite.ssrLoadModule('/src/calc/lib/num.ts');
+const { parseFieldText, ownPrefix } = await vite.ssrLoadModule('/src/calc/lib/num.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 const P = await vite.ssrLoadModule('/src/calc/prep.ts');
 
@@ -216,4 +216,8 @@ test('engineering input: 4k7, 10k, 1.5M, 3V3 (the unit letter as the decimal poi
   assert.ok(Number.isNaN(p('1V5', '')), 'a V is no decimal point in a field without that unit');
   assert.ok(Number.isNaN(p('abc', 'V'))); assert.ok(Number.isNaN(p('3V3V', 'V'))); assert.ok(Number.isNaN(p('', 'V')));
   assert.equal(p('-3V3', 'V'), -3.3, 'a negative value parses (the calculator then says why it cannot use it)');
+});
+test('text with its own prefix is the value in the base unit, whatever the unit menu says (4k7 typed in a field shown in kΩ was read as 4.7 MΩ in the app)', () => {
+  for (const t of ['4k7', '4.7k', '1M5', '1meg', '2u2', '4R7', '10k', '33m']) assert.ok(ownPrefix(t), t);
+  for (const t of ['4.7', '10', '1e3', '3.3', '5', '12e']) assert.ok(!ownPrefix(t), t);
 });
