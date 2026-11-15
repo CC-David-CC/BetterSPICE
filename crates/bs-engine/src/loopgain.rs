@@ -493,11 +493,11 @@ fn side(c: &Circuit, n: usize, skip: usize) -> String {
 /// Check the sweep settings shared with the ngspice path.
 pub fn check_sweep(f_start: f64, f_stop: f64, ppd: u32) -> Result<(), Vec<Diag>> {
     if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
-        return Err(bad(format!("The loop-gain sweep needs 0 < start < stop with finite values (got {f_start} to {f_stop} Hz)."), "Set a positive, finite frequency range, for example 10 Hz to 10 MHz."));
+        return Err(bad(format!("The loop-gain sweep needs 0 < start < stop with finite values (got {} to {}).", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz")), "Set a positive, finite frequency range, for example 10 Hz to 10 MHz."));
     }
     let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= crate::analysis::MAX_AC_POINTS as f64) {
-        return Err(bad(format!("A loop-gain sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points. The limit is {}.", crate::analysis::MAX_AC_POINTS), "Narrow the frequency range or lower the points per decade."));
+        return Err(bad(format!("A loop-gain sweep from {} to {} at {ppd} points per decade has about {want:.3e} points. The limit is {}.", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz"), crate::analysis::MAX_AC_POINTS), "Narrow the frequency range or lower the points per decade."));
     }
     Ok(())
 }

@@ -308,7 +308,7 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     let took = secs();
     let Err(errs) = first else { return first };
     if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
-        return Err(errs);
+        return Err(crate::checks::explain_singular(c, errs));
     }
     let mut tried: Vec<String> = Vec::new();
     let budget = crate::doctor::Budget::new(took);
@@ -329,7 +329,7 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     if !tried.is_empty() {
         out.push(crate::doctor::failure(c, &out, &tried));
     }
-    Err(out)
+    Err(crate::checks::explain_singular(c, out))
 }
 
 fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
@@ -410,7 +410,7 @@ pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     // the convergence doctor runs only after a failure: a run that converges is never touched
     let Err(errs) = first else { return first };
     if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
-        return Err(errs);
+        return Err(crate::checks::explain_singular(c, errs));
     }
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     let mut tried: Vec<String> = Vec::new();
@@ -438,7 +438,7 @@ pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     if !tried.is_empty() {
         out.push(crate::doctor::failure(c, &out, &tried));
     }
-    Err(out)
+    Err(crate::checks::explain_singular(c, out))
 }
 
 fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
@@ -1009,7 +1009,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     if !(f_start > 0.0 && f_stop >= f_start && f_stop.is_finite()) {
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("AC needs 0 < f_start <= f_stop with finite values (got {f_start} to {f_stop} Hz)."),
+            format!("AC needs 0 < f_start <= f_stop with finite values (got {} to {}).", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz")),
             "Set a positive, finite frequency range.",
         )]);
     }
@@ -1017,7 +1017,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     if !(want_pts <= MAX_AC_POINTS as f64) {
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("AC sweep from {f_start} to {f_stop} Hz at {pts_per_dec} points per decade has about {want_pts:.0} points. The limit is {MAX_AC_POINTS}."),
+            format!("AC sweep from {} to {} at {pts_per_dec} points per decade has about {want_pts:.3e} points. The limit is {MAX_AC_POINTS}.", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz")),
             "Narrow the frequency range or lower the points per decade.",
         )]);
     }

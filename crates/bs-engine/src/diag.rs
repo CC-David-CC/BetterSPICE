@@ -148,6 +148,10 @@ pub fn eng(v: f64, unit: &str) -> String {
         // below femto: plain exponent (time steps of 1e-19 s must not read as "0 s")
         return format!("{v:.2e} {unit}");
     }
+    if a >= 1e15 {
+        // past tera: an exponent too (1e300 s was written out in 289 digits, D32)
+        return format!("{v:.3e} {unit}");
+    }
     const P: [(f64, &str); 10] = [
         (1e12, "T"),
         (1e9, "G"),

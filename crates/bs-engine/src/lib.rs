@@ -80,5 +80,7 @@ pub fn load_path(path: &std::path::Path) -> Result<Circuit, Vec<Diag>> {
 
 /// Run every pre-solve check on a circuit (errors and warnings).
 pub fn validate(c: &Circuit) -> Vec<Diag> {
-    checks::check(c)
+    let mut d = checks::check(c);
+    checks::check_model_values(c, &mut d);
+    d
 }

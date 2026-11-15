@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
+use crate::math::CrMath as _;
 use crate::params;
 
 /// Warning: a floating island that is normal on real boards (isolated ground, open connector).
@@ -332,20 +333,121 @@ fn check_iso_grounds(c: &Circuit, out: &mut Vec<Diag>) {
     }
 }
 
+/// Model values no real part has (D35): the parameter ranges only ask for a positive number, so a diode with IS = 1e18 A
+/// passed validate and the operating point then failed with E_NEWTON. IS is the reverse saturation current: the largest
+/// power and Schottky diodes have about 1e-4 A (the leakage a datasheet gives is nA to mA), and a junction with IS of
+/// an ampere or more has a forward voltage at or below 0 V at any current a part carries (Vf = N Vt ln(I / IS)). N, the
+/// emission coefficient, is 1 to 2 for one junction and a few tens for a string of junctions modelled as one. Errors
+/// at validate only: the analyses still run the values given (and name the part when they fail).
+pub fn check_model_values(c: &Circuit, out: &mut Vec<Diag>) {
+    const LIMITS: [(&[&str], &str, f64, &str); 4] = [
+        (&["diode", "led"], "is", 1.0, "a real diode has 1e-15 to 1e-4 A"),
+        (&["npn", "pnp"], "is", 1.0, "a real transistor has 1e-16 to 1e-9 A"),
+        (&["diode", "led"], "n", 1000.0, "one junction has 1 to 2, a string of junctions modelled as one a few tens"),
+        (&["npn", "pnp"], "nf", 1000.0, "a real transistor has about 1"),
+    ];
+    for p in &c.parts {
+        for (kinds, key, max, real) in LIMITS {
+            if !kinds.contains(&p.kind.as_str()) {
+                continue;
+            }
+            let Some(x) = p.p.get(key).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::params::parse_value))) else { continue };
+            if x.is_finite() && x > max {
+                out.push(
+                    Diag::error(
+                        codes::E_PARAM,
+                        format!("{} parameter {key} = {} is far outside what a real part has ({real}). The limit here is {}.", p.id, crate::diag::eng(x, "").trim(), crate::diag::eng(max, "").trim()),
+                        format!("Check {} {key}: a unit or exponent slip (1e18 for 1e-18) is the usual cause.", p.id),
+                    )
+                    .with_parts([p.id.clone()])
+                    .with_at(p.pins.first().copied()),
+                );
+            }
+        }
+    }
+}
+
+/// D33: the engine's E_SINGULAR at a net advises "Connect net X to ground", which is right for a floating net. When the
+/// net has a DC path to ground the matrix is singular because it is too badly conditioned (values over 30 decades: a
+/// 1e15 ohm and a 1e-15 ohm resistor on one net), and that advice sent the user looking for an open that is not there.
+/// Such errors get the cause and a fix that names the extreme values.
+pub fn explain_singular(c: &Circuit, mut errs: Vec<Diag>) -> Vec<Diag> {
+    let advice = |d: &Diag| d.code == codes::E_SINGULAR && d.fix.starts_with("Connect net ");
+    if !errs.iter().any(advice) {
+        return errs;
+    }
+    // nets joined by DC paths (resistors, sources, inductors, closed switches), as `check_floating` builds them
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for p in &c.parts {
+        for gr in &dc_info(p).groups {
+            let nets: Vec<usize> = gr.iter().filter_map(|&k| if k == GND { Some(0) } else { p.nets.get(k).copied() }).collect();
+            for w in nets.windows(2) {
+                let (ra, rb) = (find(&mut parent, w[0]), find(&mut parent, w[1]));
+                if ra != rb {
+                    parent[ra.max(rb)] = ra.min(rb);
+                }
+            }
+        }
+    }
+    // the smallest and the largest resistance, the usual pair behind a matrix that spans many decades
+    let rs: Vec<(&str, f64)> = c.parts.iter().filter(|p| p.kind == "res").filter_map(|p| p.p.get("r").and_then(|v| v.as_f64()).filter(|r| *r > 0.0).map(|r| (p.id.as_str(), r))).collect();
+    let lo = rs.iter().cloned().min_by(|a, b| a.1.total_cmp(&b.1));
+    let hi = rs.iter().cloned().max_by(|a, b| a.1.total_cmp(&b.1));
+    for d in errs.iter_mut().filter(|d| advice(d)) {
+        let name = d.fix.trim_start_matches("Connect net ").split(" to ground").next().unwrap_or("").to_string();
+        let Some(n) = (1..nn).find(|&n| c.nets[n].name == name) else { continue };
+        let r0 = find(&mut parent, 0);
+        if find(&mut parent, n) != r0 {
+            continue;
+        }
+        let spread = match (lo, hi) {
+            (Some(a), Some(b)) if b.1 / a.1 > 1e9 => format!(
+                " The resistances span {:.0} decades ({} {} to {} {}).",
+                (b.1 / a.1).cr_log10(),
+                a.0,
+                crate::diag::eng(a.1, "Ω"),
+                b.0,
+                crate::diag::eng(b.1, "Ω")
+            ),
+            _ => String::new(),
+        };
+        d.message = format!("{} Net {name} has a DC path to ground, so it is not floating: the equations are too badly conditioned to solve in double precision.{spread}", d.message);
+        d.fix = match (lo, hi) {
+            (Some(a), Some(b)) if b.1 / a.1 > 1e9 => format!(
+                "Bring the extreme values closer together: use a wire for {} or leave {} out (a resistance under a milliohm or over a gigaohm is rarely needed in a circuit simulation).",
+                a.0, b.0
+            ),
+            _ => "Bring the extreme part values closer together (a resistance under a milliohm or over a gigaohm, a capacitance under a femtofarad), or replace them by a wire or an open.".to_string(),
+        };
+    }
+    errs
+}
+
 fn net_pin_count(c: &Circuit, n: usize) -> usize {
     c.nets[n].pins.iter().filter(|r| c.parts[r.part].kind != "gnd").count()
 }
 
 fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
-    // nets that carry a (non-bus) label count as connected
-    let mut labeled = vec![false; c.nets.len()];
+    // the (non-bus) label on each net. A label joins only the pins under labels of the same name: one that nothing else
+    // carries (a lone or misspelt label, VCX for VCC) leaves its pin as open as no label at all (D06, check_drawing
+    // already said so). A net named by a sheet port or a global joins pins of another sheet: those count as connected.
+    let mut labeled: Vec<Option<&str>> = vec![None; c.nets.len()];
     for l in &c.file.labels {
         if !crate::hier::is_bus_name(&l.name) {
             if let Some(n) = c.net_at(l.at) {
-                labeled[n] = true;
+                labeled[n] = Some(l.name.as_str());
             }
         }
     }
+    let elsewhere = |name: &str| c.file.ports.iter().chain(&c.file.globals).any(|g| g.name == name);
     for (pi, p) in c.parts.iter().enumerate() {
         if p.kind == "gnd" {
             continue;
@@ -357,13 +459,19 @@ fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
             }
             let net = &c.nets[n];
             let alone = net.pins.len() == 1 && net.pins[0].part == pi;
-            if alone && !labeled[n] {
+            if alone && labeled[n].is_some_and(elsewhere) {
+                continue;
+            }
+            if alone {
+                let (msg, fix) = match labeled[n] {
+                    Some(name) => (
+                        format!("{} is not connected: only label {name} is on it, and nothing else carries {name}.", p.pin_label(k)),
+                        format!("Check the spelling of label {name} (a label joins only pins under labels of the same name), or wire {} to the circuit.", p.pin_label(k)),
+                    ),
+                    None => (format!("{} is not connected to anything.", p.pin_label(k)), format!("Wire {} to the circuit or delete the part.", p.pin_label(k))),
+                };
                 out.push(
-                    Diag::warning(
-                        codes::E_UNCONNECTED_PIN,
-                        format!("{} is not connected to anything.", p.pin_label(k)),
-                        format!("Wire {} to the circuit or delete the part.", p.pin_label(k)),
-                    )
+                    Diag::warning(codes::E_UNCONNECTED_PIN, msg, fix)
                     .with_parts([p.id.clone()])
                     .with_at([p.pins[k]]),
                 );

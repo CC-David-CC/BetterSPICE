@@ -254,14 +254,14 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
     }
     if !(f_start > 0.0 && f_stop >= f_start && f_stop.is_finite()) {
         return Err(bad(
-            format!("Noise needs 0 < f_start <= f_stop with finite values (got {f_start} to {f_stop} Hz)."),
+            format!("Noise needs 0 < f_start <= f_stop with finite values (got {} to {}).", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz")),
             "Set a positive, finite frequency range.",
         ));
     }
     let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= MAX_NOISE_POINTS as f64) {
         return Err(bad(
-            format!("A noise sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points. The limit is {MAX_NOISE_POINTS}."),
+            format!("A noise sweep from {} to {} at {ppd} points per decade has about {want:.3e} points. The limit is {MAX_NOISE_POINTS}.", crate::diag::eng(f_start, "Hz"), crate::diag::eng(f_stop, "Hz")),
             "Narrow the frequency range or lower the points per decade.",
         ));
     }
