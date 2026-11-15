@@ -128,6 +128,32 @@ async function run0(it) {
       let big = 0, pt = tE; for (let j = 0; j < o.length; j += 2) { big = Math.max(big, o[j] - pt); pt = o[j]; }
       res.push(check(name, big <= 1e-7 * (1 + 1e-9), `largest step after the edit ${big.toExponential(3)} s, setDt 1e-7 s (the document's sim.dt 1e-5 s)`, performance.now() - t0));
     }
+    // a slider drag (rampParam, the scope's and the Inspector's sliders while running): the value moves linearly over the
+    // span live.rs ramp_param documents (the first span times RAMP_LEAD 2, here 200 us) and ends exactly on the value
+    // given, so the part is then as if it had been set directly. Only LV-ED6 ran ramps before, native against WASM, which
+    // a ramp ending short of its value passes (hunt HL negative control: 2 % short passed the whole quick tier).
+    {
+      const name = 'LV-ED1:rampParam V1.v 5 -> 2 over 200 us ends on the value'; const t0 = performance.now();
+      const d = { ...circuit('rc'), sim: { dt: 1e-6, speed: 1e-3 } };
+      const e = new m.Engine(JSON.stringify(d)); e.setDt(1e-6); const k = e.netNames().indexOf('A');
+      const kin = e.netNames().indexOf('N@0,0'), vin = () => e.frame().nodeV[kin];
+      let t = 0; while (t < 1e-4) t = e.advance(1e-4 - t, 1e9).t;
+      const tR = e.frame().t; e.rampParam('V1', 'v', 2, 1e-4, 1e-3);
+      let worstLin = 0, mono = true, prev = vin();
+      while (e.frame().t < tR + 3e-4) {
+        e.advance(1e-6, 1e9); const tt = e.frame().t - tR, v = vin();
+        if (v > prev + 1e-12) mono = false; prev = v;
+        // the linear ramp at the engine's steps: the value given before a step is the ramp's at the step's end
+        if (tt < 2e-4) worstLin = Math.max(worstLin, Math.abs(v - (5 - 3 * tt / 2e-4)));
+      }
+      const end = vin(); const vA = e.frame().nodeV[k]; e.free();
+      const fails = [];
+      if (end !== 2) fails.push(`V1 ends at ${end} V, not 2 V`);
+      if (!mono) fails.push('the ramp went back up');
+      // values are given at most 1024 times a ramp: within 3 / 1024 V of the line, plus a step
+      if (worstLin > 3 / 1024 + 3 * 1e-6 / 2e-4) fails.push(`${worstLin.toExponential(2)} V off the linear ramp`);
+      res.push(check(name, !fails.length, fails.join('; ') || `ends on 2 V exactly, within ${worstLin.toExponential(2)} V of the linear ramp, V(A) ${vA.toFixed(4)} V`, performance.now() - t0));
+    }
   } else if (it.kind === 'ed4') {
     const te = 6.1e-4, span = 3e-3;
     const rc = circuit('rc');
@@ -224,6 +250,35 @@ function ed3(m) {
     const worst = Math.max(...bad);
     // 1 ns edges on breakpoints: the interpolated crossing within 2 ns (the rise / fall time) + 1e-6 of the period
     res.push(check(id, worst <= 2e-9 + JUMP * period2, `edges ${edges.slice(0, 2).map(x => x[0].toExponential(4)).join(', ')} s after the edit, the kept cycle fraction ${frac.toFixed(4)} wants ${want.map(x => x[0].toExponential(4)).join(', ')} s`, performance.now() - t0));
+  }
+  // setDt while running (the timebase or Live quality changed, core.ts applyDt / tuneDt): the steps follow the new max step
+  // at once, finer and coarser (hunt HL negative control: a finer step ignored passed every other check)
+  {
+    const id = 'LV-ED3:setDt while running takes the new max step'; const t0 = performance.now();
+    const e = new m.Engine(JSON.stringify(src('vsin', { amp: 1, freq: 50 }))); e.setDt(1e-4);
+    e.setSampler(Int32Array.from([e.netNames().indexOf('A')]), new Uint32Array(0), 1e-300);
+    const span = (tt, want) => {
+      e.takeSamples(new Float64Array(e.sampledLen()));
+      const tA = e.frame().t; while (e.frame().t < tA + tt) e.advance(tt / 10, 1e9);
+      const o = new Float64Array(e.sampledLen()); e.takeSamples(o);
+      let big = 0, pt = tA; for (let j = 0; j < o.length; j += 2) { big = Math.max(big, o[j] - pt); pt = o[j]; }
+      return `${big.toExponential(3)} s (want ${want.toExponential(1)})${big <= want * (1 + 1e-9) && big >= want * 0.5 ? '' : ' BAD'}`;
+    };
+    let t = 0; while (t < 0.01) t = e.advance(0.01 - t, 1e9).t;
+    const a = span(2e-3, 1e-4); e.setDt(1e-6); const b = span(1e-4, 1e-6); e.setDt(5e-5); const c = span(2e-3, 5e-5); e.free();
+    res.push(check(id, ![a, b, c].some(x => x.endsWith('BAD')), `largest steps: at 1e-4 ${a}, after setDt(1e-6) ${b}, after setDt(5e-5) ${c}`, performance.now() - t0));
+  }
+  // the logic analyzer (Live::set_logic): a channel's edge is where the voltage crosses its threshold, on the straight line
+  // between the two steps around it (live.rs LogicWatch); a 1 V/ms ramp through 2.5 V crosses at exactly 2.5 ms after its start
+  {
+    const id = 'LV-ED3:logic channel edge at the threshold crossing'; const t0 = performance.now();
+    const e = new m.Engine(JSON.stringify({ ...src('vpwl', { points: [[0, 0], [1e-3, 0], [6e-3, 5]] }), sim: { dt: 3.3e-4, speed: 0.1 } })); e.setDt(3.3e-4);
+    e.setLogic(Int32Array.from([e.netNames().indexOf('A')]), Float64Array.from([2.5]));
+    let t = 0; while (t < 8e-3) t = e.advance(8e-3 - t, 1e9).t;
+    const lg = [...e.takeLogic()]; e.free();
+    const up = []; for (let j = 3; j + 2 < lg.length + 1; j += 3) if (lg[j + 2] === 1) up.push(lg[j]);
+    const err = up.length === 1 ? Math.abs(up[0] - 3.5e-3) : Infinity;
+    res.push(check(id, err <= 1e-12, `rising edges ${up.map(x => x.toExponential(6)).join(', ') || 'none'}, the ramp crosses 2.5 V at 3.5e-3 s`, performance.now() - t0));
   }
   return res;
 }
