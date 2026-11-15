@@ -124,3 +124,65 @@ test('Rhai strings, strict variables and statements against the WASM ctrl block 
   }
   assert.ok(lines > 80, `lines compared: ${lines}`);
 });
+
+// ------------------------------------------------------------------ logic-analyzer channels of J6's ports (HM2-4)
+const root = path.join(here, '..', '..');
+const example = rel => JSON.parse(fs.readFileSync(path.join(root, 'examples', rel), 'utf8'));
+/** both engines' channels and every edge to `stop` (edges past it, where the JS engine's last whole step ends, dropped) */
+function edges(doc, stop) {
+  const dt = doc.sim.dt, out = [];
+  const w = new wasm.Engine(JSON.stringify(doc)); w.setDt(dt);
+  const j = new JsEngine();
+  const ld = j.load(structuredClone(doc));
+  assert.equal(ld.filter(d => d.severity === 'error' || d.code === 'E_MODEL').length, 0, JSON.stringify(ld));
+  j.setDt(dt);
+  const eng = [
+    { t: () => w.frame().t, adv: s => w.advance(s, 1e9), ch: () => [...w.digitalChannels()].map(c => ({ name: c.name, width: c.width, part: c.part })), take: () => w.takeDigital() },
+    { t: () => j.frame().t, adv: s => j.advance(Math.max(s, dt), 1e9), ch: () => j.digitalChannels(), take: () => j.takeDigital() },
+  ];
+  for (const e of eng) {
+    const ch = e.ch(), ev = ch.map(() => []);
+    const drain = () => { const r = e.take(); for (let k = 0; k < r.t.length; k++) if (r.t[k] <= stop) ev[r.ch[k]].push([r.t[k], r.value[k]]); };
+    drain();
+    for (let n = 0; e.t() < stop - 1e-15 && n < 1e6; n++) { const r = e.adv(Math.min(stop / 40, stop - e.t())); drain(); assert.ok(!r.stopped, JSON.stringify(r.diags)); }
+    out.push({ ch, ev });
+  }
+  w.free();
+  return out;
+}
+const J6_CHANNELS = [
+  ['batteries-and-charging/tp4056-liion-charger.bsc', ['U1.charging']], ['electromechanical/rotary-encoder-direction.bsc', ['SW1.A', 'SW1.B']],
+  ['electromechanical/ssr-zero-cross-lamp.bsc', ['K1.state']], ['hobby-circuits/burglar-alarm-scr-latch.bsc', ['Q1.on']],
+  ['interface/digital-isolator-ground-shift.bsc', ['U1.in']], ['interface/i2c-level-shifter-txs0102.bsc', ['U1.io']],
+  ['interface/level-shifter-74lvc1t45.bsc', ['U1.io']], ['interface/optocoupler-6n137-high-speed.bsc', ['U1.out_low']],
+  ['interface/rs232-level-shifter-max3232.bsc', ['U1.in']], ['interface/rs485-link.bsc', ['U1.RO', 'U2.RO']],
+  ['oscillators/diac-relaxation-oscillator.bsc', ['D1.on']], ['oscillators/neon-lamp-relaxation-oscillator.bsc', ['G1.on']],
+  ['power-and-drives/scr-half-wave-phase-control.bsc', ['Q1.on']], ['power-and-drives/triac-lamp-dimmer.bsc', ['Q1.on', 'D1.on']],
+  ['protection/scr-crowbar.bsc', ['SCR1.on']], ['protection/three-stage-surge-protection.bsc', ['G1.on']], ['sensors/hall-switch-and-linear.bsc', ['U1.out_low']],
+  ['vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc', ['U1.out', 'U1.run']], ['vendor-chip-regulators/sepic-uc3843-12v-slope-compensation.bsc', ['U1.out', 'U1.run']],
+];
+
+test("channels of J6's ports (uc384x in a subckt, the thyristors, ssr, opto, charger, encoder, level shifters, rs485, rs232, isolator, hall): the same lists as WASM", { skip: noWasm }, () => {
+  for (const [f, want] of J6_CHANNELS) {
+    const doc = example(f);
+    const w = new wasm.Engine(JSON.stringify(doc)), W = [...w.digitalChannels()].map(c => ({ name: c.name, width: c.width, part: c.part })); w.free();
+    const j = new JsEngine(); j.load(structuredClone(doc));
+    assert.deepEqual(j.digitalChannels(), W, f);
+    for (const n of want) assert.ok(W.some(c => c.name === n), `${f}: ${n}`);
+  }
+});
+
+test("edges of J6's ports' channels against WASM: every value equal, every time within 1e-9 s", { skip: noWasm }, () => {
+  let n = 0;
+  for (const [f, stop] of [['interface/rs485-link.bsc', 2e-5], ['interface/level-shifter-74lvc1t45.bsc', 3e-5], ['interface/digital-isolator-ground-shift.bsc', 4e-5],
+    ['interface/optocoupler-6n137-high-speed.bsc', 6e-5], ['oscillators/diac-relaxation-oscillator.bsc', 0.02], ['electromechanical/rotary-encoder-direction.bsc', 0.1],
+    ['interface/i2c-level-shifter-txs0102.bsc', 5e-5]]) {
+    const [W, J] = edges(example(f), stop);
+    assert.deepEqual(J.ch, W.ch, f);
+    W.ch.forEach((c, k) => {
+      assert.deepEqual(J.ev[k].map(e => e[1]), W.ev[k].map(e => e[1]), `${f}: ${c.name} values`);
+      W.ev[k].forEach((e, i) => { assert.ok(Math.abs(J.ev[k][i][0] - e[0]) <= 1e-9, `${f}: ${c.name} edge ${i}: JS ${J.ev[k][i][0]}, WASM ${e[0]}`); n++; });
+    });
+  }
+  assert.ok(n > 60, `edges compared: ${n}`);
+});

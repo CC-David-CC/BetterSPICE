@@ -23,6 +23,15 @@ export function digitalOf(d: Dev, out: DigOut): boolean {
   const f = (d as unknown as { digital?: (o: DigOut) => void }).digital;
   if (typeof f === 'function') { f.call(d, out); return true; }
   const x = d as unknown as Record<string, any>, t = d.part.type;
+  // subckt.rs Equiv (j6/subckt.ts, its part the equivalent's): one unit's channels as they are, several units' with the
+  // unit number after each name
+  if (Array.isArray(x.units) && x.units.length && Array.isArray(x.units[0]) && x.units[0][0]?.part) {
+    if (bad(d)) return false;
+    if (x.units.length === 1) return digitalOf(x.units[0][0], out);
+    const n0 = out.length;
+    x.units.forEach(([u]: [Dev], k: number) => { const v: DigOut = []; digitalOf(u, v); for (const [nm, w, val] of v) out.push([`${nm}${k + 1}`, w, val]); });
+    return out.length > n0;
+  }
   if (LOGIC.has(t)) { out.push(['out', 1, b(x.out?.[0])]); return true; }
   if (FLOPS.has(t)) { out.push(['q', 1, b(x.out?.[0])]); return true; }
   switch (t) {
@@ -67,6 +76,49 @@ export function digitalOf(d: Dev, out: DigOut): boolean {
     }
     case 'pir': case 'ultrasonic': case 'touch': if (!x.ok || !x.lvl || bad(d)) return false; out.push(['out', 1, b(x.lvl.target > 0.5)]); return true;
     case 'xo': if (!x.edge || bad(d)) return false; out.push(['out', 1, b(x.running && x.edge.target > 0.5)]); return true;
+  }
+  return j6Digital(d, x, t, out);
+}
+
+/** The channels of J6's ports (j6/), read from their fields as each Rust part's Device::digital gives them (beta hunt HM2-4:
+ *  none of them had a channel): ctrl_uc.rs Uc384x, prot.rs Thyristor, ssr.rs Ssr, opto.rs Opto, power2.rs Charger, mech.rs
+ *  Encoder and Solenoid, iface.rs LvlShift / Rs485 / Rs232 / Isolator, sensors.rs Hall, blocks.rs Adc / Sh / Deadtime / Uvlo /
+ *  Ocp, analog.rs Timer556, ctrl.rs Supervisor, motors.rs Bldc, modules.rs PdmMic, models_b.rs Irrx (subckt.rs Equiv in digitalOf). */
+function j6Digital(d: Dev, x: Record<string, any>, t: string, out: DigOut): boolean {
+  if (x.ok === false || bad(d)) return false;
+  switch (t) {
+    case 'uc384x': if (!x.eo) return false; out.push(['out', 1, b(x.eo.target > 0.5)], ['run', 1, b(x.run)]); return true;
+    case 'scr': case 'triac': case 'diac': case 'gdt': if (!x.th?.main) return false; out.push(['on', 1, b(x.th.main.on())]); return true;
+    case 'ssr': if (typeof x.on !== 'function' || !x.input) return false; out.push(['state', 1, b(x.on())]); return true;
+    case 'opto':
+      if (!x.out) return false;
+      if (x.out.kind === 'triac') { out.push(['state', 1, b(x.out.tr.on())]); return true; }
+      if (x.out.kind === 'logic') { out.push(['out_low', 1, b(x.out.on)]); return true; }
+      return false;
+    // power2.rs ChgState::Charging (j6/power2.ts const enum Chg: Off 0, Charging 1, Done 2)
+    case 'charger': if (typeof x.st !== 'number' || !x.pv) return false; out.push(['charging', 1, b(x.st === 1)]); return true;
+    case 'encoder': if (!x.a?.closed || !x.b?.closed) return false; out.push(['A', 1, b(x.a.closed())], ['B', 1, b(x.b.closed())]); return true;
+    case 'solenoid': if (typeof x.x !== 'number' || typeof x.stroke !== 'number') return false; out.push(['in', 1, b(x.x > 0.5 * x.stroke)]); return true;
+    case 'lvlshift': if (!Array.isArray(x.ch) || !x.ch.length) return false; out.push(['io', 2 * x.ch.length + 1, Number(x.bits) || 0]); return true;
+    case 'rs485': if (typeof x.bits !== 'number' || !x.ro) return false; out.push(['RO', 1, b((x.bits & 8) === 8)]); return true;
+    case 'rs232': if (typeof x.bits !== 'number' || !x.vp) return false; out.push(['in', 4, x.bits]); return true;
+    case 'isolator': if (!Array.isArray(x.chans) || !x.chans.length) return false; out.push(['in', x.chans.length, x.bits & 0xff]); return true;
+    case 'hall': if (typeof x.kind !== 'string' || x.kind === 'linear') return false; out.push(['out_low', 1, b(x.on)]); return true;
+    case 'adc':
+      if (typeof x.code !== 'number' || !x.built) return false;
+      out.push(['d', Math.min(64, x.bits), x.code]);
+      if (x.sd) out.push(['bs', 1, b(x.bit)]);
+      return true;
+    case 'sh': if (!x.ctrl || !x.track) return false; out.push(['track', 1, b(x.ctrl.state)]); return true;
+    case 'deadtime': if (!x.a?.edge || !x.b?.edge) return false; out.push(['outA', 1, b(x.a.edge.target > 0)], ['outB', 1, b(x.b.edge.target > 0)]); return true;
+    case 'uvlo': if (!x.th || !x.out) return false; out.push(['ok', 1, b(x.th.state)]); return true;
+    case 'ocp': if (!x.out) return false; out.push(['fault', 1, b(x.fault)]); return true;
+    // analog.rs Timer556: both halves' Timer555 channels, one after the other (the same names twice, as Rust)
+    case 'timer556': { if (!x.a || !x.b) return false; const n0 = out.length; digitalOf(x.a, out); digitalOf(x.b, out); return out.length > n0; }
+    case 'supervisor': if (!x.out || typeof x.out.high !== 'function') return false; out.push(['out', 1, b(x.out.high())]); return true;
+    case 'bldc': if (!Array.isArray(x.halls) || !x.halls.length) return false; out.push(['hall', 3, Number(x.hallBits) || 0]); return true;
+    case 'mic': if (d.part.variant !== 'mems_pdm' || !x.drive) return false; out.push(['data', 1, b(x.bit)]); return true;
+    case 'irrx': if (!x.lvl) return false; out.push(['out', 1, b(x.lvl.target > 0.5)]); return true;
   }
   return false;
 }
