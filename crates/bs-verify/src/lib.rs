@@ -365,7 +365,7 @@ pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
     Ok(Spec {
         options,
         note: if vendor {
-            "auto spec (no .verify.json), vendor subckt with behavioural equivalent: ngspice runs the vendor model at its default reltol 1e-3 (as Simulate does), bs-engine the equivalent".into()
+            "auto spec (no .verify.json), vendor subckt with behavioural equivalent: ngspice runs the vendor model as Simulate runs it (its deck, the circuit's simulate options, reltol 1e-3 unless they set one, from 0 V when it has no operating point), bs-engine the equivalent".into()
         } else {
             "auto spec (no .verify.json): op, transient from sim.simulate, AC on the first sine source".into()
         },
@@ -542,8 +542,8 @@ thread_local! {
     static VENDOR: std::cell::RefCell<Option<(Option<PathBuf>, Option<PathBuf>)>> = const { std::cell::RefCell::new(None) };
 }
 
-/// ngspice deck: the circuit (vendor `subckt` parts through `vendor::export_with_vendor` when the
-/// circuit has any), analysis / option lines, `.end`.
+/// ngspice deck: the circuit (with vendor `subckt` parts, the deck Simulate runs: `vendor::simulate_deck`), analysis /
+/// option lines, `.end`.
 fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, String> {
     if let Some(body) = REF_DECK.with(|r| r.borrow().clone()) {
         let mut d = body;
@@ -555,17 +555,50 @@ fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, 
         return Ok(d);
     }
     let ctx = VENDOR.with(|v| v.borrow().clone());
+    let vendor = ctx.is_some();
     let d = match ctx {
-        Some((base, lib)) => vendor::export_with_vendor(c, base.as_deref(), lib.as_deref(), ac_source)?,
+        Some((base, lib)) => vendor::simulate_deck(c, base.as_deref(), lib.as_deref(), ac_source)?,
         None => bs_engine::export::to_spice_ac(c, ac_source),
     };
     let mut d = sense_inductors(c, &d);
+    // Simulate's .save cards: the circuit's own nets and element currents, not the thousands of vectors inside the
+    // vendor subcircuits (the mains flyback's 5.2 million points with every internal vector ended its worker process)
+    if vendor {
+        d.push_str(&bs_models::accurate::save_cards(c, &d, lines.iter().any(|l| l.starts_with(".ac"))));
+    }
     for l in lines {
+        // a vendor circuit's transient runs with the circuit's own simulate options, as Simulate runs it (after the
+        // suite's line, so they win where both set one)
+        if vendor && l.starts_with(".tran") {
+            if let Some(o) = file_options(c) {
+                d.push_str(&format!(".options {o}\n"));
+            }
+        }
         d.push_str(l);
         d.push('\n');
     }
     d.push_str(".end\n");
     Ok(d)
+}
+
+/// `sim.simulate.options` of the circuit file: only `name=value` words, as Simulate takes them.
+fn file_options(c: &Circuit) -> Option<String> {
+    let t = c.file.sim.simulate.as_ref()?.extra.get("options")?.as_str()?;
+    let ok = |w: &&str| {
+        w.split_once('=').is_some_and(|(k, v)| {
+            k.chars().next().is_some_and(|ch| ch.is_ascii_alphabetic())
+                && k.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+                && !v.is_empty()
+                && v.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '+'))
+        })
+    };
+    let w: Vec<&str> = t.split_whitespace().filter(ok).collect();
+    (!w.is_empty()).then(|| w.join(" "))
+}
+
+/// True while a circuit with vendor parts is verified on this thread.
+fn vendor_run_ctx() -> bool {
+    VENDOR.with(|v| v.borrow().is_some())
 }
 
 fn has_vendor(c: &Circuit) -> bool {
@@ -806,6 +839,14 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
             continue;
         }
         let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
+        // a vendor model without a DC operating point in ngspice (a controller's oscillator and latch): Simulate's .op
+        // fails the same way, even with its convergence aids, so there is nothing to compare with. Not comparable, not
+        // a failure (the owner's rule for verify), and the circuit's other analyses still count
+        if vendor_run_ctx() && matches!(a, AnalysisSpec::Op { .. }) && ar.error.as_deref().is_some_and(|e| e.starts_with("ngspice op failed")) {
+            let why = format!("op not comparable: ngspice finds no DC operating point of the vendor model, and Simulate's .op stops the same way ({})", ar.error.as_deref().unwrap_or("").chars().take(160).collect::<String>());
+            r.note = if r.note.is_empty() { why } else { format!("{}. {why}", r.note) };
+            continue;
+        }
         // ngspice gives up on some switching circuits at the suite's tight reltol ("Timestep too small" a few ns after a
         // gate edge, whatever the options): the circuit is then compared at the next looser reltol it completes at,
         // for both simulators, and the analysis says so
@@ -825,7 +866,9 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
                 }
             }
         }
-        if ar.error.is_none() && ar.signals.iter().any(|s| !s.pass) {
+        // a vendor circuit is measured as approximate (the stand-in against the vendor model), never PASS / FAIL: the
+        // finer reference re-runs only explain a FAIL, and on the mains examples they cost minutes of ngspice
+        if ar.error.is_none() && !vendor_run_ctx() && ar.signals.iter().any(|s| !s.pass) {
             match a {
                 AnalysisSpec::Tran { stop, max_step, .. } => with_refine_limit(&mut ar, |ar| refine_tran(&c, *stop, *max_step, reltol, ar)),
                 AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => with_refine_limit(&mut ar, |ar| refine_static(&c, a, reltol, &spec.signals, ar)),
@@ -928,11 +971,65 @@ fn options_line(reltol: f64) -> String {
 type NgRun = Result<bs_ngspice::NgWaves, bs_ngspice::NgError>;
 fn side_by_side<T>(ours: impl FnOnce() -> T, deck: Option<&str>) -> (T, f64, Option<NgRun>, f64) {
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    // read on this thread: ngspice may run on another one
+    let vendor = VENDOR.with(|v| v.borrow().is_some());
+    let note = std::sync::Mutex::new(None::<String>);
     let ng = |d: &str| {
         let t1 = Instant::now();
-        let r = suite::run_ngspice_cached(d);
+        let r = if vendor {
+            let (r, n) = run_vendor_ngspice(d);
+            *note.lock().unwrap_or_else(|e| e.into_inner()) = n;
+            r
+        } else {
+            suite::run_ngspice_cached(d)
+        };
         (r, ms(t1))
     };
+    let out = side_by_side_run(ours, deck, ng);
+    if let Some(n) = note.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        NG_NOTE.with(|x| *x.borrow_mut() = Some(n));
+    }
+    out
+}
+
+thread_local! {
+    /// What the ngspice run of a vendor circuit needed beyond the first try (for the analysis note).
+    static NG_NOTE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// ngspice on a vendor circuit's deck, retried as Simulate retries it (bs_models::accurate::simulate_accurate): a
+/// transient whose DC operating point ngspice cannot find starts again from 0 V (`uic`, like a power-up), and a run that
+/// still stops on convergence runs once more with Simulate's convergence aids (`aided_card`). The vendor model is the
+/// reference here, so verify compares with what Simulate shows. Returns the result and what the run needed.
+fn run_vendor_ngspice(deck: &str) -> (NgRun, Option<String>) {
+    use bs_models::accurate::{aided_card, convergence_failure};
+    let first = suite::run_ngspice_cached(deck);
+    let Err(e) = &first else { return (first, None) };
+    let lines: Vec<&str> = deck.lines().collect();
+    let is_card = |l: &&str| matches!(l.split_whitespace().next().unwrap_or("").to_ascii_lowercase().as_str(), ".op" | ".tran" | ".ac" | ".dc");
+    let Some(k) = lines.iter().rposition(is_card) else { return (first, None) };
+    let (head, card, tail) = (lines[..k].join("\n"), lines[k].trim_end(), lines[k + 1..].join("\n"));
+    let mut errs = vec![e.clone()];
+    let op_failed = |x: &bs_ngspice::NgError| format!("{} {}", x.message, x.log.join(" ")).to_ascii_lowercase().contains("operating point");
+    if card.starts_with(".tran") && !card.ends_with(" uic") && op_failed(e) {
+        match suite::run_ngspice_cached(&format!("{head}\n{card} uic\n{tail}\n")) {
+            Ok(w) => return (Ok(w), Some("ngspice found no DC operating point of the vendor model, so its transient started from 0 V (uic), as Simulate does. bs-engine starts from its operating point".into())),
+            Err(e2) => errs.push(e2),
+        }
+    }
+    let fails: Vec<_> = errs.iter().filter_map(convergence_failure).collect();
+    let Some((aided, words)) = aided_card(card, &fails) else { return (first, None) };
+    match suite::run_ngspice_cached(&format!("{head}\n{aided}\n{tail}\n")) {
+        Ok(w) => (Ok(w), Some(format!("ngspice stopped on the first run, so it ran again with Simulate's convergence aids: {}", words.join(", ")))),
+        Err(mut e3) => {
+            e3.message = format!("{} (also with Simulate's convergence aids: {})", e3.message.trim_end_matches('.'), words.join(", "));
+            (Err(e3), None)
+        }
+    }
+}
+
+fn side_by_side_run<T>(ours: impl FnOnce() -> T, deck: Option<&str>, ng: impl Fn(&str) -> (NgRun, f64) + Sync) -> (T, f64, Option<NgRun>, f64) {
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     let Some(d) = deck else {
         let t0 = Instant::now();
         let r = ours();
@@ -958,6 +1055,15 @@ fn side_by_side<T>(ours: impl FnOnce() -> T, deck: Option<&str>) -> (T, f64, Opt
 }
 
 fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, default_sig: &[String]) -> AnalysisResult {
+    NG_NOTE.with(|x| *x.borrow_mut() = None);
+    let mut ar = run_analysis_inner(c, a, reltol, ng_reltol, default_sig);
+    if let Some(n) = NG_NOTE.with(|x| x.borrow_mut().take()) {
+        ar.note = if ar.note.is_empty() { n } else { format!("{}. {n}", ar.note) };
+    }
+    ar
+}
+
+fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, default_sig: &[String]) -> AnalysisResult {
     let mut ar = AnalysisResult { kind: a.kind().into(), label: a.label(), ..Default::default() };
     let o = opts(reltol);
     let opt_line = options_line(ng_reltol);

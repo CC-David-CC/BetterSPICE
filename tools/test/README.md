@@ -7,6 +7,10 @@ Build the binaries first and point CARGO_TARGET_DIR at a folder on D: (the prefl
     cargo build --profile quick -p bs-cli --bin bspice      # target/quick/bspice.exe, version and mtime are checked
     scripts/build-wasm.ps1                                  # ui/src/engine/wasm/pkg, checked against the engine sources
 
+Vendor models: a bspice in target/ has no models folder beside it. Entries whose env asks for `{models}` (verify-examples) get
+BSPICE_MODELS from the environment, else from the `bspice_models` line of the git-ignored local-tests.txt (the installed Model library: the folder with catalog/ and library/ in it). The preflight line `models` says which folder it passes.
+Without one, the four UC3843 examples fail with "model file not found" and the message lists where it looked.
+
 Reports: D:/BetterSPICE-temp/test-runs/<tier>-<timestamp>/report.json, report.html, run.log, logs/<id>.log.
 
 Entries live in tiers.json plus tiers.d/<wp>.json (one file per work package). Entry fields: id, tier (lowest tier it runs in,

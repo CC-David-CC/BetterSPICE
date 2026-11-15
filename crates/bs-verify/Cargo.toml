@@ -7,5 +7,7 @@ description = "Verification of bs-engine against ngspice (bspice verify) and cir
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 bs-ngspice = { path = "../bs-ngspice" }
+# the vendor-model deck Simulate runs (model lookup and converter), so verify finds and converts models as the app does
+bs-models = { path = "../bs-models" }
 serde.workspace = true
 serde_json.workspace = true

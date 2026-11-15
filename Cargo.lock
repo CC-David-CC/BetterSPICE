@@ -491,6 +491,7 @@ name = "bs-verify"
 version = "0.7.1"
 dependencies = [
  "bs-engine",
+ "bs-models",
  "bs-ngspice",
  "serde",
  "serde_json",

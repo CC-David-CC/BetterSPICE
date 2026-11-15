@@ -211,7 +211,10 @@
     "--threads",
     "4"
    ],
-   "timeout_s": 1500,
+   "env": {
+    "BSPICE_MODELS": "{models}"
+   },
+   "timeout_s": 2400,
    "lane": "verify2",
    "needs": [
     "bspice",
@@ -219,8 +222,8 @@
    ],
    "parse": "verify",
    "p0": false,
-   "est_s": 290,
-   "doc": "every example against ngspice: of the 715 files 193 exact-class circuits are compared point by point (0.8.0 beta, 3,415 signals), vendor circuits APPROX against their models, the rest approximate class and skipped"
+   "est_s": 800,
+   "doc": "every example against ngspice: of the 715 files 193 exact-class circuits are compared point by point (0.8.0 beta, 3,415 signals), the 4 UC3843 vendor examples APPROX against their vendor models (BSPICE_MODELS from {models}; the mains flyback alone is about 12 min of ngspice), the rest approximate class and skipped"
   },
   {
    "id": "cargo-workspace",

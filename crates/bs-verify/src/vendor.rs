@@ -489,6 +489,28 @@ pub fn export_with_vendor(c: &bs_engine::Circuit, base: Option<&Path>, library: 
     Ok(out)
 }
 
+/// The ngspice netlist `bspice verify` runs for a circuit with vendor parts: the deck Simulate runs
+/// (`bs_models::accurate::prepare_accurate_ac`), so each `p.lib` / `modelId` is found exactly as the app and
+/// `bspice tran` find it (the catalog's source roots under `BSPICE_MODELS`, the installed Model library, the
+/// circuit's folder, the LTspice library) and the model goes through the same converter. Only a model that lookup
+/// does not know falls back to [`export_with_vendor`] (the KiCad-Spice-Library of the vendor fixtures). When neither
+/// finds the file, the error names it and every place both lookups tried.
+pub fn simulate_deck(c: &bs_engine::Circuit, base: Option<&Path>, library: Option<&Path>, ac_source: Option<&str>) -> Result<String, String> {
+    let dir = base.filter(|b| !b.as_os_str().is_empty()).map(|b| b.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
+    match bs_models::accurate::prepare_accurate_ac(c, &dir, ac_source) {
+        Ok((deck, _)) => Ok(deck),
+        Err(sim) => export_with_vendor(c, base, library, ac_source).map_err(|kicad| {
+            let found: Vec<String> = sim.iter().map(|d| d.message.trim_end_matches('.').to_string()).collect();
+            let models = std::env::var_os("BSPICE_MODELS").map(|m| m.to_string_lossy().to_string()).filter(|m| !m.trim().is_empty());
+            let where_lib = match models {
+                Some(m) => format!("BSPICE_MODELS is {m}"),
+                None => "BSPICE_MODELS is not set, so the Model library was looked for only next to bspice and in the app data folder".to_string(),
+            };
+            format!("{}. {where_lib}. The verification library lookup did not find it either: {}.", found.join(". "), kicad.trim_end_matches('.'))
+        }),
+    }
+}
+
 /// One vendor-model fixture.
 pub struct Fixture {
     pub name: &'static str,

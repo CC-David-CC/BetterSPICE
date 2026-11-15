@@ -93,6 +93,25 @@ def find_bspice():
     return max(cands, key=os.path.getmtime) if cands else os.path.join(t, 'release', 'bspice.exe')
 
 
+def local_test_path(key):
+    """`key = path` of the git-ignored local-tests.txt at the repo root (files on this PC only), '' when absent."""
+    try:
+        for ln in open(os.path.join(REPO, 'local-tests.txt'), encoding='utf-8'):
+            k, sep, v = ln.partition('=')
+            if sep and not ln.lstrip().startswith('#') and k.strip() == key:
+                return v.strip()
+    except OSError:
+        pass
+    return ''
+
+
+def models_dir():
+    """The vendor model library for Simulate-class runs (verify examples, LV-VS1): BSPICE_MODELS, else local-tests.txt
+    bspice_models. A bspice built into target/ has no models folder beside it, so without this the vendor-chip examples
+    stop at "model file not found"."""
+    return os.environ.get('BSPICE_MODELS') or local_test_path('bspice_models')
+
+
 def harness_paths():
     d = os.environ.get('BS_HARNESS_DIR', 'D:/BetterSPICE-temp/agents/wp5/harness')
     return os.path.join(d, 'cg-app.exe'), d
@@ -330,6 +349,11 @@ def preflight(tier, entries, ctx, args):
     if any('port1_free' in e.get('uses', []) for e in entries) or True:
         l1 = listening(1)
         add('port-1', not l1, 'nothing listens on 127.0.0.1:1' if not l1 else 'something listens on 127.0.0.1:1 (a real-exe app or a leftover): CLI tests that expect "nothing listens" would fail')
+    md = ctx.get('models', '')
+    if any('{models}' in json.dumps(e.get('env', {})) for e in entries):
+        okm = bool(md) and os.path.isdir(md)
+        add('models', okm, (f'vendor model library {md} (BSPICE_MODELS or local-tests.txt bspice_models), passed as BSPICE_MODELS to the entries that ask for {{models}}' if okm else
+                            f'no vendor model library ({md or "set BSPICE_MODELS or bspice_models in local-tests.txt"}): verify examples reports the vendor-chip examples as "model file not found"'), hard=False)
     add('owner-app', True, 'owner app port 47800 ' + ('is listening: the runner never uses it, children get BSPICE_PORT=1 or their own port' if listening(47800) else 'is quiet'), hard=False)
     if 'wsl' in needs:
         ok = bool(shutil.which('wsl'))
@@ -548,7 +572,7 @@ def main():
     hx, hd = harness_paths()
     ctx = {'repo': REPO.replace('\\', '/'), 'py': sys.executable, 'node': shutil.which('node') or 'node', 'bspice': find_bspice().replace('\\', '/'),
            'target': target_dir().replace('\\', '/'), 'run': run_dir.replace('\\', '/'), 'harness_exe': hx.replace('\\', '/'), 'harness_dir': hd.replace('\\', '/'),
-           'tier': tier}
+           'tier': tier, 'models': models_dir().replace('\\', '/')}
     lf = open(os.path.join(run_dir, 'run.log'), 'w', encoding='utf-8')
     t00 = time.time()
 
