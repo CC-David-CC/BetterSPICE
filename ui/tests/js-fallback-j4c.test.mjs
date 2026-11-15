@@ -164,3 +164,40 @@ test('chip generic: idd tanh(V / 0.3) from each supply pin, 1 GOhm on the others
   for (const k of [1, 2]) assert.ok(worst(r.js, r.w, k) < 1e-9, `off WASM by ${worst(r.js, r.w, k)}`);
   assert.ok(Math.abs(r.jextra('U2').idd - 2e-3 * Math.tanh(3.3 / 0.3)) < 1e-12);
 });
+
+/** a 12 V to 3.3 V buck around buckic: L 10 uH, 47 uF, the divider 31.6 k / 10 k, a 6.6 ohm load */
+const buck = (variant, p, en, extra = []) => circuit('buck', [
+  ['VIN', 'vdc', ['VIN', '0'], { v: 12 }], en,
+  ['U1', 'buckic', variant === 'sync' ? ['VIN', 'SW', '0', 'FB', 'EN', 'BST', 'PG'] : ['VIN', 'SW', '0', 'FB', 'EN', 'BST'], { vref: 0.8, fsw: 5e5, ilim: 3, ss_time: 1e-3, ...p }, variant],
+  ['CB', 'cap', ['BST', 'SW'], { c: 1e-7 }], ['L1', 'ind', ['SW', 'VOUT'], { l: 1e-5 }], ['CO', 'cap', ['VOUT', '0'], { c: 4.7e-5 }],
+  ['R1', 'res', ['VOUT', 'FB'], { r: 31600 }], ['R2', 'res', ['FB', '0'], { r: 10000 }], ['RL', 'res', ['VOUT', '0'], { r: 6.6 }], ...extra,
+], { dt: 2e-8 });
+
+test('buckic averaged: EN at 0.2 ms soft-starts vref over 1 ms, then V(FB) settles to vref (1 nS leak aside) and VOUT = vref (1 + R1 / R2), as the WASM engine', { skip: noWasm }, () => {
+  const doc = buck('async', {}, ['VE', 'vpulse', ['EN', '0'], { v1: 0, v2: 5, delay: 2e-4, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }]);
+  doc.sim.dt = 1e-6;
+  const r = runs(doc, 20e-3, ['FB', 'VOUT', 'SW']);
+  assert.ok(Math.abs(at(r.js, 0.15e-3, 2)) < 1e-3, `off before EN: ${at(r.js, 0.15e-3, 2)}`);
+  for (const k of [1, 2, 3]) assert.ok(worst(r.js, r.w, k) < 1e-6, `off WASM by ${worst(r.js, r.w, k)}`);
+  // during the soft start FB rises behind the ramp vref (t - 0.2 ms) / 1 ms (the integrator's lag)
+  for (const t of [0.4e-3, 0.7e-3, 1e-3]) { const f = at(r.js, t, 1); assert.ok(f > 0 && f < 0.8 * (t - 0.2e-3) / 1e-3, `FB ${f} at ${t}`); }
+  const fb = at(r.js, 20e-3, 1), vo = at(r.js, 20e-3, 2);
+  assert.ok(Math.abs(fb - 0.8) < 1e-5, `FB ${fb}`);
+  assert.ok(Math.abs(vo - fb * (31600 + 10000) / 10000) < 1e-6, `VOUT ${vo}`);
+  for (const k of [1, 2, 3]) assert.ok(worst(r.js, r.w, k) < 1e-6, `off WASM by ${worst(r.js, r.w, k)}`);
+});
+
+test('buckic sync ripple: peak current mode at fsw 500 kHz with the dead time, PG released above 0.92 vref, as the WASM engine', { skip: noWasm }, () => {
+  const doc = buck('sync', { ripple: 1, deadtime: 2e-8 }, ['VE', 'vdc', ['EN', '0'], { v: 5 }], [['RP', 'res', ['PG', 'VIN'], { r: 100e3 }]]);
+  const r = runs(doc, 0.2e-3, ['SW', 'VOUT', 'FB', 'PG']);
+  const rises = R => R.filter((x, i) => i > 0 && x[0] > 0.1e-3 && x[0] <= 0.2e-3 && R[i - 1][1] < 6 && x[1] >= 6).length;
+  assert.equal(rises(r.js), 50, `SW rising edges in 0.1 ms: ${rises(r.js)}`);
+  assert.equal(rises(r.w), 50);
+  assert.ok(at(r.js, 0.2e-3, 4) > 11.9, `PG ${at(r.js, 0.2e-3, 4)}`);
+  // the first cycle step for step: the engines then part where Newton's halving of a reversing update (engine.rs newton,
+  // JsEngine stepOnce) is decided by the sign of a sum that is round-off in both (-2e-19 A^2 from the inductor current at
+  // 2.0035 us): JS halves the 12.5 V rise of SW and cuts that step, WASM takes it whole; the edges, the output and PG agree
+  const w1 = r.w.filter(x => x[0] <= 2.0e-6), j1 = r.js.filter(x => x[0] <= 2.0e-6 + 1e-15);
+  for (const k of [1, 2, 3, 4]) assert.ok(worst(j1, w1, k) < 1e-9, `${k} off WASM in the first cycle by ${worst(j1, w1, k)}`);
+  assert.ok(worst(r.js, r.w, 2) < 1e-3 && worst(r.js, r.w, 3) < 1e-4 && worst(r.js, r.w, 4) < 1e-6, `VOUT ${worst(r.js, r.w, 2)} FB ${worst(r.js, r.w, 3)} PG ${worst(r.js, r.w, 4)}`);
+});
