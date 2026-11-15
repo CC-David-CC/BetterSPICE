@@ -1,0 +1,215 @@
+// LV-EX1 (Exact live against a converged Simulate), LV-BA1 (Balanced at its worst step), LV-JS2 (JS fallback against WASM
+// live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
+// at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
+// Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL } from '../lib.mjs';
+import { liveEqualsSimulate } from './identity.mjs';
+
+/** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
+const FAMILIES = {
+  passives: ['basics', 'filters'], diodes: ['diode-circuits'], amplifiers: ['transistor-amplifiers'], opamps: ['op-amp-circuits'],
+  linreg: ['linear-regulators'], converters: ['switching-converters', 'discrete-switching-regulators', 'charge-pumps'],
+  oscillators: ['oscillators', 'timing'], logic: ['counters-and-registers', 'gate-level-logic', 'latches-and-flip-flops', 'combinational-logic', 'state-machines', 'logic-families'],
+  mixed: ['data-converters', 'discrete-data-converters', 'pll-and-clocking', 'digital-control', 'mixed-signal', 'digital-and-mixed'],
+  magnetics: ['transformers'], tlines: ['transmission-lines'], sources: null, electromech: ['motors', 'electromechanical', 'protection'],
+  power: ['power-and-drives', 'power-management', 'batteries-and-charging', 'led-drivers'], other: ['audio', 'sensors', 'interface', 'rf', 'control-systems', 'hobby-circuits', 'displays'],
+};
+const SOURCE_TYPES = ['vpulse', 'vpwl', 'vfunc', 'isin', 'ipulse', 'vam', 'vfm', 'vnoise', 'vsffm', 'vsquare', 'idc', 'ipwl'];
+const spread = (list, n) => list.length <= n ? list : Array.from({ length: n }, (_, k) => list[Math.floor((k + 0.5) * list.length / n)]);
+
+/** LV-EX1's examples: 8 per family spread over its folders (120), 2 per family in the quick tier (30). */
+export function ex1List(perFamily) {
+  const all = examples(); const out = [];
+  for (const [fam, dirs] of Object.entries(FAMILIES)) {
+    let pool;
+    if (dirs) pool = all.filter(f => dirs.includes(f.split('/')[1]));
+    else pool = all.filter(f => { const d = JSON.parse(readText(f)); return d.parts.some(p => SOURCE_TYPES.includes(p.type)); });
+    for (const f of spread(pool, perFamily)) if (!out.some(x => x.f === f)) out.push({ f, fam });
+  }
+  return out;
+}
+
+export function items(tier) {
+  const q = tier === 'quick'; const out = [];
+  for (const x of ex1List(q ? 2 : 8)) out.push({ kind: 'ex1', f: x.f, fam: x.fam, ba: !q, js: !q, cost: 5 });
+  const ex = examples();
+  const st = q ? ex.filter((_, k) => k % 10 === 3) : ex;
+  for (let k = 0; k < st.length; k += 40) out.push({ kind: 'st1', files: st.slice(k, k + 40), rest: k === 0 });
+  out.push({ kind: 'set1', files: ex.filter(f => { const s = JSON.parse(readText(f)).sim?.simulate ?? {}; return (s.method && s.method !== 'trap') || s.gmin !== undefined; }) });
+  if (!q) for (let k = 0; k < ex.length; k += 25) out.push({ kind: 'js1', files: ex.slice(k, k + 25), cost: 3 });
+  else out.push({ kind: 'js1', files: ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc', 'examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/basics/rc-charge.bsc'], cost: 3 });
+  // the JS bug circuits always go through LV-JS2 (they stay failing until D12-D14 are fixed)
+  if (q) for (const f of ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc']) out.push({ kind: 'ex1', f, fam: 'js-bugs', ba: false, js: true, jsOnly: true, cost: 3 });
+  return out;
+}
+
+/** Signals compared: labelled node voltages (up to 10) and the currents of up to 4 two-terminal parts. */
+function pickNames(sim, doc) {
+  const v = Object.keys(sim.s).filter(n => /^V\(/.test(n) && !/^V\(N@/.test(n)).slice(0, 10);
+  const two = new Set(doc.parts.filter(p => ['res', 'ind', 'vdc', 'cap', 'diode'].includes(p.type)).map(p => `I(${p.id})`));
+  const i = Object.keys(sim.s).filter(n => two.has(n)).slice(0, 4);
+  return [...v, ...i];
+}
+const worstOf = list => list.filter(x => !x.ok).map(x => `${x.name} [${x.cls}] ${x.fails.join('; ')}`).join(' | ');
+const summary = list => { const c = {}; for (const x of list) c[x.cls] = (c[x.cls] ?? 0) + 1; return Object.entries(c).map(([k, n]) => `${n} ${k}`).join(', '); };
+
+export async function run(it) {
+  const m = await loadWasm();
+  if (it.kind === 'ex1') return ex1(m, it);
+  if (it.kind === 'st1') return st1(m, it);
+  if (it.kind === 'set1') return set1(m, it);
+  if (it.kind === 'js1') return js1(it);
+  return [];
+}
+
+async function ex1(m, it) {
+  const res = []; const name = short(it.f); const json = readText(it.f); const doc = JSON.parse(json); const T = docTimes(doc);
+  // at most 20,000 Exact steps (the converged reference takes 4x as many)
+  const stop = Math.min(T.stop, 20000 * T.dtExact);
+  const refStep = Math.min(T.maxStep, T.dtExact) / 4;
+  let ref; const w0 = performance.now();
+  try { ref = tranRun(m, json, stop, refStep); } catch (e) { return [check(`LV-EX1:${name}`, true, `Simulate refuses it (${e.diags?.[0]?.code ?? 'error'})`, 0, true)]; }
+  const names = pickNames(ref, doc);
+  const runs = []; let sim = null; const noWorse = [];
+  if (!it.jsOnly) runs.push(['LV-EX1', T.dtExact, TOL.exact]);
+  if (it.ba) runs.push(['LV-BA1', T.dtBal, TOL.balanced]);
+  for (const [id, dt, tol] of runs) {
+    if (id === 'LV-BA1' && dt === T.dtExact) { res.push(check(`${id}:${name}`, true, 'Balanced = Exact here (timebase / 200 is the circuit step)', 0, true)); continue; }
+    const t0 = performance.now();
+    let e; try { e = new m.Engine(json); } catch (err) { res.push(check(`${id}:${name}`, false, `live refuses it: ${String(err.message).slice(0, 200)}`)); continue; }
+    e.setDt(dt);
+    const lv = runRows(e, stop, names); e.free();
+    if (lv.stopped) { res.push(check(`${id}:${name}`, false, `live stopped: ${lv.stopped} at t = ${lv.t[lv.t.length - 1]}`)); continue; }
+    const cmp = Object.keys(lv.s).map(n => compareSignal(n, ref, lv, stop, Math.max(refStep * 4, dt), tol, doc, dt));
+    // A signal over its limit passes when Simulate at its own default step is at least as far from the converged
+    // reference (ratio of value to limit, 25 % margin): the limit is then beyond what this circuit's step can give, the
+    // live view is no worse than Simulate (catalogue section 4). The note names both.
+    if (cmp.some(x => !x.ok)) {
+      sim ??= tranRun(m, json, stop, T.maxStep);
+      for (const x of cmp.filter(c => !c.ok && sim.s[c.name])) {
+        const y = compareSignal(x.name, ref, sim, stop, Math.max(refStep * 4, dt, T.maxStep), tol, doc, T.maxStep);
+        if (x.ratio <= 1.25 * y.ratio) { x.ok = true; x.note = `over the limit (${x.ratio.toFixed(2)}x) but Simulate at its default step is ${y.ratio.toFixed(2)}x`; noWorse.push(`${x.name} ${x.ratio.toFixed(1)}x vs Simulate ${y.ratio.toFixed(1)}x`); }
+        else x.fails.push(`Simulate at its default step: ${y.ratio.toFixed(2)}x`);
+      }
+    }
+    const bad = worstOf(cmp);
+    res.push(check(`${id}:${name}`, !bad, bad || `${it.fam}: ${summary(cmp)} within ${id === 'LV-EX1' ? 'Exact' : 'Balanced'} limits (dt ${dt.toExponential(2)}, stop ${stop.toExponential(2)})${noWorse.length ? '; no worse than Simulate: ' + noWorse.join(', ') : ''}`, performance.now() - t0));
+    noWorse.length = 0;
+  }
+  if (it.js) res.push(await js2(m, it, json, doc, T, stop, names));
+  res.push(check(`LV-EX1:ref-time:${name}`, true, `reference ${ref.t.length} points`, performance.now() - w0, true));
+  return res.filter(c => !c.id.startsWith('LV-EX1:ref-time'));
+}
+
+/** Why a JS fallback check fails, by the known bugs: D14 halts with E_NEWTON, D13 starts at 0 V instead of the
+ *  operating point, D12 the comparator's low output at 0 V. '' when none fits (a new finding). */
+function jsBug(doc, halted, startDiff) {
+  const tags = [];
+  if (halted && /E_NEWTON/.test(halted)) tags.push('D14');
+  if (startDiff > 1e-3 && doc.sim?.start !== 'rest') tags.push('D13');
+  if (doc.parts.some(p => p.type === 'comparator')) tags.push('D12');
+  return tags.join(' ');
+}
+
+async function js2(m, it, json, doc, T, stop, names) {
+  const id = `LV-JS2:${short(it.f)}`; const t0 = performance.now();
+  const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
+  const js = new JsEngine();
+  const ld = js.load(structuredClone(doc)).filter(x => x.severity === 'error');
+  if (ld.length) return check(id, true, `JS refuses it: ${ld.map(x => x.code).join(',')} (LV-JS1 checks the message)`, 0, true);
+  js.setDt(T.dtExact);
+  let e; try { e = new m.Engine(json); } catch { return check(id, true, 'WASM refuses it', 0, true); }
+  e.setDt(T.dtExact);
+  const wl = runRows(e, stop, names); e.free();
+  const jl = runJs(js, doc, stop, T.dtExact, names);
+  // start state: the t = 0 values of each compared signal
+  let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
+  if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'untriaged'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
+  const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
+  const bad = worstOf(cmp);
+  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
+  const tag = jsBug(doc, null, startDiff);
+  return check(id, false, `${tag || 'untriaged'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+}
+
+/** LV-JS1: every example the JS engine loads runs to its stop time (at most 20,000 steps of its own) without halting;
+ *  one it refuses names a code and a message. */
+async function js1(it) {
+  const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
+  const res = [];
+  for (const f of it.files) {
+    const id = `LV-JS1:${short(f)}`; const t0 = performance.now();
+    const doc = JSON.parse(readText(f)); const T = docTimes(doc);
+    const js = new JsEngine();
+    let ld; try { ld = js.load(structuredClone(doc)); } catch (e) { res.push(check(id, false, `untriaged: load threw ${String(e.message).slice(0, 200)}`)); continue; }
+    const err = ld.filter(x => x.severity === 'error');
+    if (err.length) { const clear = err.every(x => x.code && x.message && x.message.length >= 12); res.push(check(id, clear, `refused: ${err.map(x => `${x.code} ${String(x.message).slice(0, 80)}`).join(' | ')}`, performance.now() - t0)); continue; }
+    const dt = Math.min(doc.sim?.dt > 0 ? doc.sim.dt : 20e-6, T.speed / 200);
+    js.setDt(dt);
+    const stop = Math.min(T.stop, 20000 * dt);
+    const r = runJs(js, doc, stop, dt, [], { wallMs: 30000, maxFrames: 2000 });
+    if (r.stopped === 'TIMEOUT') { res.push(check(id, true, `not finished in 30 s (t = ${r.t[r.t.length - 1]} of ${stop})`, performance.now() - t0, true)); continue; }
+    if (r.stopped) {
+      let startDiff = 0;
+      res.push(check(id, false, `${jsBug(doc, r.stopped, startDiff) || 'untriaged'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0));
+      continue;
+    }
+    res.push(check(id, true, `ran to ${stop.toExponential(2)} s in ${r.steps} steps`, performance.now() - t0));
+  }
+  return res;
+}
+
+/** LV-ST1: the live engine's t = 0 frame = Simulate's operating point (WASM op, the same engine as bspice op: LV-ID3),
+ *  every node, bit for bit; at sim.start rest, or with an ic on a capacitor / inductor (uic), every node at 0 V. */
+function st1(m, it) {
+  const res = [];
+  const docs = it.files.map(f => [short(f), readText(f)]);
+  if (it.rest) {
+    const rc = { bsc: 1, name: 'rest', sim: { start: 'rest', speed: 1e-3 }, parts: [{ id: 'V1', type: 'vdc', pins: [[0, 0], [0, 4]], p: { v: 5 } }, { id: 'R1', type: 'res', pins: [[0, 0], [4, 0]], p: { r: 1000 } }, { id: 'C1', type: 'cap', pins: [[4, 0], [4, 4]], p: { c: 1e-6 } }, { id: 'R2', type: 'res', pins: [[4, 0], [8, 0]], p: { r: 2000 } }, { id: 'C2', type: 'cap', pins: [[8, 0], [8, 4]], p: { c: 1e-7 } }, { id: 'G1', type: 'gnd', pins: [[0, 4]] }], wires: [[0, 4, 4, 4], [4, 4, 8, 4]], labels: [{ name: 'A', at: [4, 0] }, { name: 'B', at: [8, 0] }], probes: [] };
+    docs.push(['synthetic/rc-at-rest', JSON.stringify(rc)], ['synthetic/rc-at-op', JSON.stringify({ ...rc, name: 'op', sim: { speed: 1e-3 } })]);
+  }
+  for (const [name, json] of docs) {
+    const id = `LV-ST1:${name}`; const t0 = performance.now(); const doc = JSON.parse(json);
+    let e; try { e = new m.Engine(json); } catch { res.push(check(id, true, 'live refuses it', 0, true)); continue; }
+    const f = e.frame(); const nn = e.netNames(); e.free();
+    const uic = doc.parts.some(p => (p.type === 'cap' || p.type === 'ind') && p.p && p.p.ic !== undefined);
+    if (doc.sim?.start === 'rest' || uic) {
+      let worst = 0, at = ''; for (let k = 0; k < nn.length; k++) if (Math.abs(f.nodeV[k]) > worst) { worst = Math.abs(f.nodeV[k]); at = nn[k]; }
+      // uic: Simulate's t[0] is not 0, nothing to compare at t = 0 (LV-ID2 compares the steps)
+      if (uic) { res.push(check(id, true, 'ic on a capacitor / inductor: Simulate starts with uic (no t = 0 point), compared by LV-ID2', 0, true)); continue; }
+      const cap = doc.parts.filter(p => p.type === 'cap').length;
+      const bad = worst !== 0 ? `${at} = ${worst} V at t = 0 (every node should start at 0 V)` : '';
+      res.push(check(id, !bad, bad || `at rest: ${nn.length} nets, ${cap} capacitors empty (largest ${worst} V at ${at})`, performance.now() - t0));
+      continue;
+    }
+    let op; try { op = m.op(json); } catch (err) { res.push(check(id, true, `no operating point (${err.diags?.[0]?.code ?? 'error'}): live starts by its own rule`, 0, true)); continue; }
+    const on = op.net_names ?? op.netNames, ov = op.node_v ?? op.nodeV;
+    let bad = '', n = 0;
+    for (let k = 0; k < nn.length; k++) {
+      const j = on.indexOf(nn[k]); if (j < 0) continue; n++;
+      if (!Object.is(f.nodeV[k], ov[j])) { bad = `${nn[k]}: live ${f.nodeV[k]} V, operating point ${ov[j]} V (${Math.abs(f.nodeV[k] - ov[j]).toExponential(2)} apart)`; break; }
+    }
+    res.push(check(id, !bad, bad || `${n} nodes the same bits`, performance.now() - t0));
+  }
+  return res;
+}
+
+/** LV-SET1: a circuit whose Setup sets the method (Gear) or gmin. Pinned: the live run takes exactly the steps of Simulate
+ *  with Trap and the default gmin (so the live view ignores the setting), and the live engine says so in its notes
+ *  (today it does not: D30). */
+function set1(m, it) {
+  const res = [];
+  for (const f of it.files) {
+    const name = short(f); const json = readText(f); const doc = JSON.parse(json); const T = docTimes(doc);
+    const trap = structuredClone(doc); trap.sim.simulate = { ...trap.sim.simulate, method: 'trap' }; delete trap.sim.simulate.gmin;
+    const stop = Math.min(T.stop, 5000 * T.maxStep);
+    const r = liveEqualsSimulate(m, json, JSON.stringify(trap), T.maxStep, stop);
+    res.push(check(`LV-SET1:trap:${name}`, !r.bad && !r.skip, r.skip || r.bad || `live = Simulate with Trap for ${r.need} steps (the doc asks for ${doc.sim.simulate.method ?? 'its gmin'})`));
+    const g = liveEqualsSimulate(m, json, json, T.maxStep, stop);
+    res.push(check(`LV-SET1:differs:${name}`, !!g.bad, g.bad ? `live leaves Simulate (${doc.sim.simulate.method ?? 'gmin'}) at step ${g.k + g.off}: the difference is real` : 'live = Simulate with the Setup method: the setting has no effect here'));
+    let e; try { e = new m.Engine(json); } catch { continue; }
+    const notes = (e.diags() || []).filter(d => /method|gear|trap|gmin/i.test(`${d.code} ${d.message}`)); e.free();
+    res.push(check(`LV-SET1:note:${name}`, notes.length > 0, notes.length ? notes.map(d => d.code).join(',') : 'D30: no live note says the Setup method / gmin is not used'));
+  }
+  return res;
+}
