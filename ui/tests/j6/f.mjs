@@ -105,3 +105,51 @@ test('net_tie: its pins joined (a micro-ohm link here, one net in the WASM engin
   const j = jsRun(d, 1e-5, ['A', 'B']).rows;
   assert.ok(Math.abs(at(j, 5e-6, 1) - 2.5) < 1e-6 && Math.abs(at(j, 5e-6, 2) - 2.5) < 1e-6, `A ${at(j, 5e-6, 1)} V, B ${at(j, 5e-6, 2)} V, closed form 2.5 V`);
 });
+
+// ------------------------------------------------------------------ sensors (sensors.rs)
+
+test('hall switch: b set below brp while running releases the open-drain output after its 100 ns edge, as the WASM engine; hall linear VCC / 2 + sens B VCC / 5 V', { skip: noWasm }, () => {
+  const d = ckt('hall', 1e-6, [
+    ['V1', 'vdc', ['V', '0'], { v: 5 }], ['U1', 'hall', ['V', '0', 'O'], { b: 15, bop: 10, brp: 7 }, { variant: 'switch' }], ['RP', 'res', ['V', 'O'], { r: 10e3 }],
+    ['U2', 'hall', ['V', '0', 'L'], { b: 15, sens: 14 }, { variant: 'linear' }],
+  ]);
+  const { j, w, tsJ, tsW } = withSet(d, ['O', 'L'], 1e-4, ['U1', 'b', 5], 3e-4);
+  const low = 5 * (25 / (1 + 25e-9)) / (10e3 + 25 / (1 + 25e-9));
+  assert.ok(Math.abs(at(j, 5e-5, 1) - low) < 1e-5, `on: OUT ${at(j, 5e-5, 1)} V, closed form ${low} V (25 ohm against 10 k)`);
+  const k = 0.5 + 14e-3 * 15 / 5;
+  assert.ok(Math.abs(at(j, 5e-5, 2) - 5 * k) < 1e-9, `linear: ${at(j, 5e-5, 2)} V, closed form ${5 * k} V`);
+  const js = since(j, tsJ), ws = since(w, tsW);
+  for (const c of [1, 2]) { const [worst, when] = worstAt(js, ws, c, 1.9e-4); assert.ok(worst < 1e-6, `after the set, column ${c} within 1 uV of WASM, worst ${worst} at ${when}`); }
+  assert.ok(at(js, 5e-6, 1) > 4.99, `released: OUT ${at(js, 5e-6, 1)} V`);
+});
+
+test('ldr: a lux step set while running moves log R with the t_rise lag, R = r10 (lux / 10)^-gamma, as the WASM engine', { skip: noWasm }, () => {
+  const d = ckt('ldr', 1e-4, [['V1', 'vdc', ['V', '0'], { v: 5 }], ['L1', 'ldr', ['V', 'A'], { lux: 2 }], ['R1', 'res', ['A', '0'], { r: 10e3 }]]);
+  const { j, w, tsJ, tsW } = withSet(d, ['A'], 10e-3, ['L1', 'lux', 100], 0.1);
+  const R = l => Math.min(15e3 * Math.pow(l / 10, -0.7), 1e6), v = r => 5 * 10e3 / (10e3 + r);
+  assert.ok(Math.abs(at(j, 5e-3) - v(R(2))) < 1e-9, `2 lux: ${at(j, 5e-3)} V, closed form ${v(R(2))} V`);
+  const js = since(j, tsJ), ws = since(w, tsW), [worst, when] = worstAt(js, ws, 1, 0.08);
+  assert.ok(worst < 1e-6, `after the set within 1 uV of WASM, worst ${worst} at ${when}`);
+  const lnR = t => Math.log(R(100)) + (Math.log(R(2)) - Math.log(R(100))) * Math.exp(-t / 20e-3);
+  for (const t of [5e-3, 20e-3, 60e-3]) assert.ok(Math.abs(at(js, t) - v(Math.exp(lnR(t)))) < 2e-4, `${t} s after: ${at(js, t)} V, closed form ${v(Math.exp(lnR(t)))} V`);
+});
+
+test('photodiode and phototr: the photocurrent s_lux lux into 10 k, a lux step on the phototransistor with its tr lag, as the WASM engine', { skip: noWasm }, () => {
+  const d = ckt('pd', 1e-6, [
+    ['V1', 'vdc', ['V', '0'], { v: 5 }], ['D1', 'photodiode', ['A', 'V'], { lux: 1000, s_lux: 5e-8 }], ['R1', 'res', ['A', '0'], { r: 10e3 }],
+    ['Q1', 'phototr', ['V', 'E'], { lux: 100 }], ['R2', 'res', ['E', '0'], { r: 1e3 }],
+    ['Q2', 'phototr', ['V', 'E2', 'B2'], { lux: 50 }, { variant: '3pin' }], ['R3', 'res', ['E2', '0'], { r: 1e3 }], ['R4', 'res', ['B2', '0'], { r: 1e6 }],
+  ]);
+  const { j, w, tsJ, tsW } = withSet(d, ['A', 'E', 'E2'], 2e-4, ['Q1', 'lux', 300], 4e-4);
+  // the photodiode reverse biased: V(A) = 10 k (iph + i_dark (1 - exp(-v / Vt)))
+  const ip = 5e-8 * 1000 + 2e-9;
+  assert.ok(Math.abs(at(j, 1e-4, 1) - 1e4 * ip) < 1e-6, `photodiode: ${at(j, 1e-4, 1)} V, closed form ${1e4 * ip} V`);
+  const js = since(j, tsJ), ws = since(w, tsW);
+  for (const c of [1, 2, 3]) { const [worst, when] = worstAt(js, ws, c, 1.9e-4); assert.ok(worst < 1e-6, `after the set, column ${c} within 1 uV of WASM, worst ${worst} at ${when}`); }
+  for (const c of [1, 2, 3]) { const [worst, when] = worstAt(j.filter(r => r[0] <= tsJ), w.filter(r => r[0] <= tsW), c, tsJ); assert.ok(worst < 1e-9, `before the set, column ${c} within 1 nV, worst ${worst} at ${when}`); }
+  // the 2-pin phototransistor: the base takes the photocurrent ip = (s_lux lux + i_dark) / bf less the 1 nS base leak, ic = bf
+  // times that (Ebers-Moll, vce large), the emitter ic + ip into 1 k
+  const ie = l => { const ip = (1e-6 * l + 1e-7) / 500; let ic = 500 * ip; for (let k = 0; k < 50; k++) ic = 500 * (ip - 1e-9 * VT * Math.log(ic / 1e-14 + 1)); return ic + ip; };
+  assert.ok(Math.abs(at(j, 1e-4, 2) - 1e3 * ie(100)) < 1e-4 * 1e3 * ie(100), `phototr: ${at(j, 1e-4, 2)} V, closed form ${1e3 * ie(100)} V`);
+  assert.ok(Math.abs(at(js, 1.5e-4, 2) - 1e3 * ie(300)) < 1e-4 * 1e3 * ie(300), `phototr after the lux step: ${at(js, 1.5e-4, 2)} V, closed form ${1e3 * ie(300)} V`);
+});
