@@ -35,7 +35,10 @@ pub fn empty_doc(name: &str) -> Value {
 pub fn normalize(doc: &mut Value) -> Result<(), String> {
     let Some(o) = doc.as_object_mut() else { return Err(e("The circuit is not a JSON object.")) };
     match o.get("bsc") {
-        Some(v) if v.as_i64() == Some(1) => {}
+        // any number equal to 1, as the app reads it (`raw.bsc !== 1`): Python's json writes 1.0 (HO8); saved as 1
+        Some(v) if v.as_f64() == Some(1.0) => {
+            o.insert("bsc".into(), Value::from(1));
+        }
         other => return Err(format!("Unsupported .bsc version: \"bsc\" is {}, expected 1.", other.map(|v| v.to_string()).unwrap_or("missing".into()))),
     }
     for k in ["parts", "wires", "labels", "probes"] {
@@ -1117,6 +1120,18 @@ fn sheets_summary(doc: &Value, prefix: &str) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HO8: `"bsc": 1.0` opens as in the app (a JSON number equal to 1) and is written back as 1; 1.5 and 2 are refused.
+    #[test]
+    fn a_format_version_written_as_a_float_one_is_version_one() {
+        let mut d = json!({"bsc": 1.0, "parts": []});
+        normalize(&mut d).unwrap();
+        assert_eq!(d["bsc"].to_string(), "1");
+        for bad in [json!(1.5), json!(2), json!("1"), json!(null)] {
+            let e = normalize(&mut json!({"bsc": bad.clone(), "parts": []})).unwrap_err();
+            assert_eq!(e, format!("Unsupported .bsc version: \"bsc\" is {bad}, expected 1."));
+        }
+    }
 
     #[test]
     fn engineering_text_for_a_numeric_parameter_is_stored_as_its_number() {

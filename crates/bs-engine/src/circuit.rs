@@ -14,7 +14,7 @@ use crate::diag::{codes, Diag};
 /// Raw `.bsc` file (version 1). Unknown keys are kept in `extra`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct BscFile {
-    #[serde(default = "one")]
+    #[serde(default = "one", deserialize_with = "format_version")]
     pub bsc: u32,
     #[serde(default)]
     pub name: String,
@@ -137,6 +137,24 @@ impl SheetDef {
 
 fn one() -> u32 {
     1
+}
+
+/// Start of the error `format_version` raises, so `parse_file` can tell it from a JSON syntax error.
+const VERSION_ERR: &str = "Unsupported .bsc version: ";
+
+/// The format version as the app reads it (ui/src/editor/docops.ts `normalizeDoc`: `raw.bsc !== 1`): any JSON number
+/// equal to 1, so `1.0` (Python's json writes a float) opens as in the app (HO8). Anything else (1.5, 2, "1", true,
+/// null) is refused with the value and the one version there is.
+fn format_version<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    let v = Value::deserialize(d)?;
+    if v.as_f64() == Some(1.0) {
+        return Ok(1);
+    }
+    let mut shown = v.to_string();
+    if shown.chars().count() > 40 {
+        shown = shown.chars().take(40).collect::<String>() + "...";
+    }
+    Err(serde::de::Error::custom(format!("{VERSION_ERR}\"bsc\" is {shown}, expected 1.")))
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -387,6 +405,12 @@ impl Dsu {
 /// Parse `.bsc` JSON into the raw file model.
 pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
     serde_json::from_str::<BscFile>(json).map_err(|e| {
+        let text = e.to_string();
+        if let Some(i) = text.find(VERSION_ERR) {
+            // the message without serde's " at line 1 column 12"
+            let msg = &text[i..text.rfind(" at line ").filter(|&j| j > i).unwrap_or(text.len())];
+            return vec![Diag::error(codes::E_PARSE, msg.to_string(), "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.")];
+        }
         vec![Diag::error(
             codes::E_PARSE,
             format!("The circuit file is not valid .bsc JSON at line {}, column {}: {}.", e.line(), e.column(), e),
