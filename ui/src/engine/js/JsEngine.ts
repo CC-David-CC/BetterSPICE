@@ -490,6 +490,7 @@ export class JsEngine implements LiveEngine {
     this.rustDevs = this.devs.filter(d => d.rust);
     // the parts that raise warnings while they run (an MCU's W_MCU_BUS) or write Console lines (its print)
     this.talkDevs = this.devs.filter(d => typeof (d as Talker).takeDiags === 'function');
+    this.logDevs = this.devs.filter(d => typeof (d as Talker).takeLog === 'function');
     // the parts a frame asks for extras: an own extra(), or a junction temperature (heat())
     this.extraDevs = this.devs.filter(d => d.hasExtra || d.part.type === 'reg' || d.part.type === 'vref' || d.part.type === 'opamp');
     // engine.rs records every integration state at the last Newton load: every part but those with a discrete state (which
@@ -939,6 +940,9 @@ export class JsEngine implements LiveEngine {
         rep.diags.push(diag(e.code, e.message, e.fix, [d.id], [], e.severity || 'warning', e.time ?? this.t));
         if (e.halt) { this.ok = false; rep.halted = true; fatal = true; }
       }
+      // Console lines are collected after every accepted step, part by part, at the engine's time (engine.rs
+      // collect_dev_diags), so lines of two parts keep the order of their steps
+      for (const d of this.logDevs) for (const l of (d as Talker).takeLog!()) if (this.logBuf.length < 10000) this.logBuf.push({ t: this.t, part: d.id, text: l.text });
       if (fatal) break;
       if ((++k & 15) === 15 && performance.now() - t0 > maxMs) break;
     }
@@ -1108,12 +1112,10 @@ export class JsEngine implements LiveEngine {
 
   /** the parts whose takeDiags / takeLog the engine drains (j2/mcu.ts) */
   private talkDevs: Dev[] = [];
+  private logDevs: Dev[] = [];
+  private logBuf: { t: number; part: string; text: string }[] = [];
   /** Console lines the parts wrote since the last call (an MCU's print), as the WASM engine's takeLogs. */
-  takeLogs(): { t: number; part: string; text: string }[] {
-    const out: { t: number; part: string; text: string }[] = [];
-    for (const d of this.talkDevs) { const f = (d as Talker).takeLog; if (f) for (const l of f.call(d)) out.push({ t: l.t, part: d.id, text: l.text }); }
-    return out;
-  }
+  takeLogs(): { t: number; part: string; text: string }[] { const out = this.logBuf; this.logBuf = []; return out; }
 
   frame(): Frame {
     const pinI = this.devOfPart.map((d, i) => (d ? d.pinI : this.pinZero[i]));
