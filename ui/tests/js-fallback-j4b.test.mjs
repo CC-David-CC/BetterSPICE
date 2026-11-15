@@ -117,3 +117,30 @@ test('bridge: a 10 V 50 Hz full-wave rectifier into 1 kOhm peaks at 10 V less tw
   assert.ok(Math.abs(crest - vo) < 1e-3, `crest ${crest} V, closed form ${vo} V`);
   assert.ok(Math.abs(trough - vo) < 1e-3, `negative half rectified to ${trough} V`);
 });
+
+test('gatedrv: half_bridge HO / LO after tpd, LO with the dead time, levels of the Norton drive into 1 kOhm, as the WASM engine', { skip: noWasm }, () => {
+  // U1 HIN (0,0) LIN (2,0) VDD (4,0) GND (6,0) HO (8,0) HS (10,0) LO (12,0) VB (14,0); HS on ground, 100 nF VB - HS
+  const d = doc('gatedrv', 1e-9, [
+    P('VH', 'vpulse', [[0, 0], [0, 10]], { v1: 0, v2: 5, delay: 1e-6, rise: 1e-8, fall: 1e-8, width: 2e-6, period: 6e-6 }),
+    P('VL', 'vpulse', [[2, 0], [2, 10]], { v1: 0, v2: 5, delay: 3.5e-6, rise: 1e-8, fall: 1e-8, width: 2e-6, period: 6e-6 }),
+    P('VD', 'vdc', [[4, 0], [4, 10]], { v: 12 }),
+    P('U1', 'gatedrv', [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0], [12, 0], [14, 0]], { deadtime: 1e-7 }, { variant: 'half_bridge' }),
+    P('CB', 'cap', [[14, 0], [14, 10]], { c: 1e-7 }), P('RH', 'res', [[8, 0], [8, 10]], { r: 1000 }), P('RL', 'res', [[12, 0], [12, 10]], { r: 1000 }),
+    P('G0', 'gnd', [[0, 10]]), P('G1', 'gnd', [[2, 10]]), P('G2', 'gnd', [[4, 10]]), P('G3', 'gnd', [[6, 0]]), P('G4', 'gnd', [[10, 0]]),
+    P('G5', 'gnd', [[8, 10]]), P('G6', 'gnd', [[12, 10]]), P('G7', 'gnd', [[14, 10]]),
+  ], [], [['HO', [8, 0]], ['LO', [12, 0]], ['VB', [14, 0]], ['LIN', [2, 0]]]);
+  const stop = 6e-6, names = ['HO', 'LO', 'VB', 'LIN'], j = jsRun(d, stop, names), w = wasmRun(d, stop, names);
+  for (const k of [1, 2, 3]) { const [worst, when] = worstAt(j, w, k, stop); assert.ok(worst < 1e-6, `${names[k - 1]} within 1 uV of WASM, worst ${worst} V at ${when}`); }
+  // LO high: VDD through rs = 10 V / src_a 2 A = 5 ohm into 1 kOhm
+  assert.ok(Math.abs(at(j, 5e-6, 2) - 12 * 0.2 / 0.201) < 1e-4, `LO high ${at(j, 5e-6, 2)} V`);
+  // LO's edge starts tpd 20 ns + dead time 100 ns after LIN crosses vth + vhys / 2 = 2.05 V (rise 10 ns from 3.5 us), the
+  // crossing located within EVENT_TOL 1 ns: at the edge's middle (2.5 ns in) w = 0.5, g = 0.5 / 5 + 0.5 / (10 / 3), V(LO) =
+  // g w 12 / (g + 1 mS)
+  const t0 = 3.5e-6 + 1e-8 * 2.05 / 5 + 20e-9 + 100e-9, g = 0.5 / 5 + 0.5 / (10 / 3), vmid = g * 0.5 * 12 / (g + 1e-3);
+  const tmid = rising(j.filter(r => r[0] > 3.5e-6), vmid, 2)[0];
+  assert.ok(tmid >= t0 + 2.5e-9 - 1e-12 && tmid <= t0 + 3.5e-9, `LO's edge middle at ${tmid}, closed form ${t0 + 2.5e-9} + up to 1 ns`);
+  const tmidW = rising(w.filter(r => r[0] > 3.5e-6), vmid, 2)[0];
+  assert.ok(Math.abs(tmid - tmidW) < 1e-12, `LO's edge middle ${tmid} vs WASM ${tmidW}`);
+  // HO before VB charged: the bootstrap diode charges VB to about VDD - 0.6 V, HO high follows VB
+  assert.ok(at(j, 2.5e-6, 3) > 10.5 && Math.abs(at(j, 2.5e-6, 1) - at(j, 2.5e-6, 3) * 0.2 / 0.201) < 0.05, `HO ${at(j, 2.5e-6, 1)} V on VB ${at(j, 2.5e-6, 3)} V`);
+});
