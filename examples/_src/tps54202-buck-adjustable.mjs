@@ -91,6 +91,11 @@ const doc = {
   sim: { dt: 2e-8, speed: 0.0001, vRange: 12, simulate: { stop: 6e-3, maxStep: 2e-8 } },
   parts, wires, labels, probes, graphics,
 };
-const out = path.resolve(here, '..', 'switching-converters', 'tps54202-buck-adjustable.bsc');
-fs.writeFileSync(out, JSON.stringify(doc, null, 1));
-console.log('wrote', out, parts.length, 'parts');
+// the file is written only when this generator is run itself (node examples/_src/tps54202-buck-adjustable.mjs), never on
+// import: tools/validate-examples/behave.mjs imports every examples/_src module for its checks
+const isMain = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const out = path.resolve(here, '..', 'switching-converters', 'tps54202-buck-adjustable.bsc');
+  fs.writeFileSync(out, JSON.stringify(doc, null, 1));
+  console.log('wrote', out, parts.length, 'parts');
+}
