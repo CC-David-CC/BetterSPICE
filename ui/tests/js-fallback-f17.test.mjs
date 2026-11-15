@@ -168,11 +168,15 @@ function stepTimes(file, stop) {
   e.free();
   return { tj, tw, rejected: j.rejected };
 }
-test('Newton and integration states as engine.rs: the BJT Schmitt trigger, the PWM dimmer and the SEPIC take the WASM engine\'s steps over the whole run', { skip: noWasm }, () => {
+test('Newton and integration states as engine.rs: the BJT Schmitt trigger, the PWM dimmer, the SEPIC, the synchronous boost and the tracking ADC take the WASM engine\'s steps', { skip: noWasm }, () => {
   // the same accepted steps to 1e-6 of their time: the Newton failures at 20 to 25 iterations (h / 8) and the truncation
   // rejections at the same points. Before F17 the Schmitt trigger parted at its first regenerative edge (step 428), the
   // dimmer where Rust's Newton gave up at 20 iterations and the JS one converged in 27, the SEPIC at its second step.
-  for (const [f, stop] of [['examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 4e-3], ['examples/led-drivers/led-pwm-dimmer-comparator-triangle.bsc', 2e-2], ['examples/switching-converters/sepic.bsc', 2e-4]]) {
+  // The synchronous boost starts at rest (CC has an ic): its NOR gate starts high as engine.rs uic_start's accept at 0 V
+  // gives it (it started low, the gate drive 5 V apart); the tracking ADC's controller outputs follow ctrl.rs's 10 ns edge
+  // (they jumped).
+  for (const [f, stop] of [['examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 4e-3], ['examples/led-drivers/led-pwm-dimmer-comparator-triangle.bsc', 2e-2], ['examples/switching-converters/sepic.bsc', 2e-4],
+    ['examples/discrete-switching-regulators/boost-synchronous-dead-time-gates.bsc', 4e-4], ['examples/discrete-data-converters/tracking-adc-up-down-counter.bsc', 5e-4]]) {
     const { tj, tw } = stepTimes(f, stop);
     const n = tw.filter(t => t <= stop).length;
     assert.ok(tj.length >= n, `${f}: ${tj.length} JS steps, ${n} WASM`);

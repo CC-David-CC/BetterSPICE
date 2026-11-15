@@ -139,6 +139,8 @@ export abstract class Dev {
   atLoad = false;
   /** Whether the part has a discrete state (an own event()): its accept() decides at the solution, so it keeps c.x. */
   get discrete(): boolean { return this.event !== Dev.prototype.event; }
+  /** Whether the part gives frame extras (an own extra()). */
+  get hasExtra(): boolean { return this.extra !== Dev.prototype.extra; }
   /** The limiting of the Rust part's load (Device::load): the solution in c.x limited against the point of the last load,
    *  kept as the point the next stamps linearise at. `pred`: the first iteration of a transient point takes the solution
    *  as it is (ngspice MODEINITPRED). Returns noncon, whether a junction was limited. */
@@ -2483,6 +2485,10 @@ class Ctrl extends Dev {
     this.N = Math.round(this.p.inputs); this.M = Math.round(this.p.outputs);
     while (this.outs.length < this.M) this.outs.push({ mode: 'off', freq: 0, duty: 0, v: 0 });
     this.outs.length = this.M;
+    // ctrl.rs OutCh: every output follows an Edge of rise time tr (smoothstep) to its new level, from where it is
+    while (this.edges.length < this.M) this.edges.push(new Edge(0, Math.max(this.p.tr, 1e-12)));
+    this.edges.length = this.M;
+    for (const e of this.edges) e.tr = Math.max(this.p.tr, 1e-12);
     const code = String(this.p.code || '');
     if (code === this.lastCode) return;
     this.lastCode = code;
@@ -2537,9 +2543,12 @@ class Ctrl extends Dev {
     for (let k = 0; k < this.N; k++) stG(c, this.n[k], g, 1e-6);
     for (let j = 0; j < this.M; j++) stG(c, this.n[this.N + j], g, 1 / this.p.rout);
   }
+  /** the output edges (ctrl.rs OutCh edge): the level the script or the PWM asks for, reached over tr. Before, an output
+   *  jumped to its level at once (a tracking ADC's bits stepped where WASM's took 10 ns, and the steps after differed). */
+  edges: Edge[] = [];
   stampZ(c: Ctx) {
     const g = this.gndNode();
-    for (let j = 0; j < this.M; j++) { const v = this.outV(this.outs[j], c.t); if (v) stI(c, g, this.n[this.N + j], v / this.p.rout); }
+    for (let j = 0; j < this.M; j++) { const v = this.edges[j].value(c.t); if (v) stI(c, g, this.n[this.N + j], v / this.p.rout); }
   }
   run(fnName: string, args: any[], t: number): boolean {
     if (!this.script || this.fatal) return false;
@@ -2558,7 +2567,7 @@ class Ctrl extends Dev {
     let ig = 0;
     for (let k = 0; k < this.N; k++) { const i = (nv(c, this.n[k]) - vg) * 1e-6; pin[k] = i; ig -= i; }
     for (let j = 0; j < this.M; j++) {
-      const i = -(this.outV(this.outs[j], c.t) - (nv(c, this.n[this.N + j]) - vg)) / this.p.rout;
+      const i = -(this.edges[j].value(c.t) - (nv(c, this.n[this.N + j]) - vg)) / this.p.rout;
       pin[this.N + j] = i; ig -= i;
     }
     pin[this.N + this.M] = ig;
@@ -2566,6 +2575,7 @@ class Ctrl extends Dev {
     // the output levels at this point: a change restarts the integration (ctrl.rs accept returns changed)
     const lvl = this.outs.map(o => this.outV(o, c.t));
     if (lvl.some((v, j) => v !== this.lastLvl[j])) { this.changed = this.lastLvl.length > 0; this.lastLvl = lvl; }
+    this.levels(c);
     if (!this.script) return;
     const before = JSON.stringify(this.outs);
     if (!this.started) { this.started = true; if (this.script.has('init')) this.run('init', [this.state], c.t); }
@@ -2583,12 +2593,22 @@ class Ctrl extends Dev {
     }
     if (guard >= 1000) this.nextSample = c.t + Ts;
     if (JSON.stringify(this.outs) !== before) { this.changed = true; this.lastLvl = this.outs.map(o => this.outV(o, c.t)); }
+    this.levels(c);
+  }
+  /** ctrl.rs set_level: an output whose level changed starts its edge there (at the DC point it is there at once) */
+  levels(c: Ctx) {
+    for (let j = 0; j < this.M; j++) {
+      const v = this.outV(this.outs[j], c.t), e = this.edges[j];
+      if (e.target === v) continue;
+      if (c.dc) this.edges[j] = new Edge(v, e.tr); else e.go(c.t, v);
+    }
   }
   lastLvl: number[] = [];
   /** ctrl.rs next_breakpoint: the next sample, and the edges of the PWM outputs (this engine's PWM runs from t = 0) */
   nextBreakpoint(t: number) {
     const Ts = 1 / this.p.fs;
     let b = this.nextSample > t ? this.nextSample : this.nextSample + Ts;
+    for (const e of this.edges) { const x = e.nextBreakpoint(t); if (x > t && x < b) b = x; }
     for (const o of this.outs) {
       if (o.mode !== 'pwm' || !(o.freq > 0) || o.duty <= 0 || o.duty >= 1) continue;
       const per = 1 / o.freq, k = Math.floor(t * o.freq);
@@ -2596,8 +2616,14 @@ class Ctrl extends Dev {
     }
     return b;
   }
-  save() { return { state: this.state, outs: this.outs, nextSample: this.nextSample, started: this.started, code: this.lastCode }; }
-  restore(s: any) { if (s && s.code === this.lastCode) { this.state = s.state; this.outs = s.outs.slice(0, this.M); this.nextSample = s.nextSample; this.started = s.started; } }
+  save() { return { state: this.state, outs: this.outs, nextSample: this.nextSample, started: this.started, code: this.lastCode, edges: this.edges.map(e => e.clone()), lastLvl: this.lastLvl.slice() }; }
+  restore(s: any) {
+    if (s && s.code === this.lastCode) {
+      this.state = s.state; this.outs = s.outs.slice(0, this.M); this.nextSample = s.nextSample; this.started = s.started;
+      if (Array.isArray(s.edges) && s.edges.length === this.M) this.edges = s.edges.map((e: Edge) => e.clone());
+      if (Array.isArray(s.lastLvl)) this.lastLvl = s.lastLvl.slice();
+    }
+  }
   extra() {
     const e: Record<string, number> = {};
     this.outs.forEach((o, j) => { if (o.mode === 'pwm') e[`out${j}_duty`] = o.inv ? 1 - o.duty : o.duty; });

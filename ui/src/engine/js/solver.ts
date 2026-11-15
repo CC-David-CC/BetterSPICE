@@ -6,33 +6,45 @@ export class Lu {
   M = new Float64Array(0);
   perm = new Int32Array(0);
   idx = new Int32Array(0);
+  /** the rows below the pivot with a nonzero in its column (factor's work list) */
+  rows = new Int32Array(0);
   /** Column index where factoring failed (singular), or -1. */
   failCol = -1;
 
   /** Factor a copy of A (S x S). Returns false when singular. */
   factor(A: Float64Array, S: number): boolean {
-    if (this.S !== S) { this.S = S; this.M = new Float64Array(S * S); this.perm = new Int32Array(S); this.idx = new Int32Array(S); }
-    const M = this.M, perm = this.perm;
+    if (this.S !== S) {
+      this.S = S; this.M = new Float64Array(S * S); this.perm = new Int32Array(S); this.idx = new Int32Array(S); this.rows = new Int32Array(S);
+    }
+    const M = this.M, perm = this.perm, idx = this.idx, rows = this.rows;
     M.set(A.subarray(0, S * S));
     for (let i = 0; i < S; i++) perm[i] = i;
     this.failCol = -1;
     for (let c = 0; c < S; c++) {
-      let piv = c, max = Math.abs(M[c * S + c]);
-      for (let r = c + 1; r < S; r++) { const v = Math.abs(M[r * S + c]); if (v > max) { max = v; piv = r; } }
+      // the pivot (the largest |M[r][c]|, r >= c, the first of equals) and the rows below with a nonzero in column c, in one
+      // pass: the elimination then visits only those rows (each row's update is its own, so the order of the rows does not
+      // change a bit, and a row whose entry is 0 was skipped before as well)
+      const dc = M[c * S + c];
+      let piv = c, max = Math.abs(dc), nr = 0;
+      for (let r = c + 1; r < S; r++) {
+        const e = M[r * S + c];
+        if (e !== 0) { rows[nr++] = r; const v = Math.abs(e); if (v > max) { max = v; piv = r; } }
+      }
       if (max < 1e-18) { this.failCol = c; return false; }
       if (piv !== c) {
         const o1 = c * S, o2 = piv * S;
         for (let k = 0; k < S; k++) { const t = M[o1 + k]; M[o1 + k] = M[o2 + k]; M[o2 + k] = t; }
         const tp = perm[c]; perm[c] = perm[piv]; perm[piv] = tp;
+        // row piv now holds the old row c: it stays in the list only when that row had a nonzero in column c
+        if (dc === 0) { let w = 0; for (let j = 0; j < nr; j++) if (rows[j] !== piv) rows[w++] = rows[j]; nr = w; }
       }
       const oc = c * S, d = M[oc + c];
       // the nonzero columns of the pivot row once, then only those in every row below (the same operations in the same
       // order as the full loop that skipped the zeros, so the same bits)
-      const idx = this.idx;
       let nk = 0;
       for (let k = c + 1; k < S; k++) if (M[oc + k] !== 0) idx[nk++] = k;
-      for (let r = c + 1; r < S; r++) {
-        const or = r * S;
+      for (let q = 0; q < nr; q++) {
+        const r = rows[q], or = r * S;
         const f = M[or + c];
         if (f === 0) continue;
         const m = f / d;
@@ -62,9 +74,6 @@ export class Lu {
   }
 }
 
-/** ngspice DEVpnjlim as bs-engine num.rs pnjlim, with the 3f5 reverse limiting: a junction going into reverse moves at most
- *  to -vold - 1 (from forward bias) or 2 vold - 1 per iteration. The JS engine had no reverse branch, so a diode turning
- *  off jumped to its new reverse voltage in one iteration where the Rust engine walks there. */
 export function pnjlim(vnew: number, vold: number, nvt: number, vcrit: number): number {
   if (vnew > vcrit && Math.abs(vnew - vold) > nvt + nvt) {
     if (vold > 0) {

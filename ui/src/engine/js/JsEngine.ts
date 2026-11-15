@@ -151,6 +151,17 @@ export class JsEngine implements LiveEngine {
       diags.push(diag('W_OP', 'The JS live engine found no operating point, so this circuit starts with every node at 0 V.',
         'Use the WASM engine or Simulate for the starting values.', [], [], 'warning', 0));
     }
+    // engine.rs uic_start: every node at 0 V, then every part's accept at the DC point there, so a part with a discrete state
+    // takes the state its inputs at 0 V give (a NOR gate with both inputs low starts high, where it started low here: the
+    // synchronous boost's gate drive began 5 V apart from WASM's)
+    if (this.ok && rest && this.S > 0) {
+      const c: Ctx = { S: this.S, A: this.A, z: this.z, x: this.x, t: 0, dt: OP_DT, trap: false, dc: true, ms: this._dt };
+      for (const d of this.devs) {
+        if (!DISCRETE.has(d.part.type)) continue;
+        d.changed = false; d.dcAccept(c); d.changed = false;
+        if (d.matrixChanged) { d.matrixChanged = false; this.linDirty = true; this.factorValid = false; }
+      }
+    }
     this.startTran();
     return diags;
   }
@@ -466,6 +477,8 @@ export class JsEngine implements LiveEngine {
     this.hasNL = this.devs.some(d => d.nl);
     this.hasIter = this.devs.some(d => d.iter || d.nl);
     this.rustDevs = this.devs.filter(d => d.rust);
+    // the parts a frame asks for extras: an own extra(), or a junction temperature (heat())
+    this.extraDevs = this.devs.filter(d => d.hasExtra || d.part.type === 'reg' || d.part.type === 'vref' || d.part.type === 'opamp');
     // engine.rs records every integration state at the last Newton load: every part but those with a discrete state (which
     // decide at the solution) takes its states and history at that iterate
     this.atLoadDev = this.devs.map(d => d.atLoad || (!d.discrete && !DISCRETE.has(d.part.type)));
@@ -647,6 +660,7 @@ export class JsEngine implements LiveEngine {
   }
   /** the parts on engine.rs newton's device interface (limitLoad, converged) and the others with update() */
   private rustDevs: Dev[] = [];
+  private extraDevs: Dev[] = [];
   /** per part: lte() and accept() at the iterate of the last Newton load (engine.rs States), else at the solution */
   private atLoadDev: boolean[] = [];
   private oldDevs: Dev[] = [];
@@ -1048,7 +1062,7 @@ export class JsEngine implements LiveEngine {
   frame(): Frame {
     const pinI = this.devOfPart.map((d, i) => (d ? d.pinI : this.pinZero[i]));
     const extra: Record<string, Record<string, number>> = {};
-    for (const d of this.devs) { const e = d.extra(), tj = (d as { tj?: number }).tj; if (e || tj !== undefined) extra[d.id] = { ...(e ?? {}), ...(tj !== undefined ? { tj } : {}) }; }
+    for (const d of this.extraDevs) { const e = d.extra(), tj = (d as { tj?: number }).tj; if (e || tj !== undefined) extra[d.id] = { ...(e ?? {}), ...(tj !== undefined ? { tj } : {}) }; }
     return { t: this.t, nodeV: this.v, pinI, netOfPoint: this.topo ? this.topo.netOf : new Map(), extra };
   }
 }

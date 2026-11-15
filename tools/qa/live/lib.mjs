@@ -48,12 +48,16 @@ export function loadWasm() {
 }
 
 let vite = null;
-/** A vite server in middleware mode for ssrLoadModule of ui/src (the JS fallback engine, core.ts, probe.ts). */
+/** A vite server in middleware mode for ssrLoadModule of ui/src (the JS fallback engine, core.ts, probe.ts). No file watcher:
+ *  a test reads the sources once. */
 export async function viteLoad(mod) {
   if (!vite) {
     const req = createRequire(path.join(root, 'ui', 'package.json'));
     const { createServer } = await import(pathToFileURL(req.resolve('vite')).href);
-    vite = await createServer({ root: path.join(root, 'ui'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+    vite = await createServer({ root: path.join(root, 'ui'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+    // vite keeps a file watcher even with watch null: its events (every write in the repo by a build or another run) took
+    // 9 to 15 % of a JS engine run's time; the modules are read once, nothing needs it
+    await vite.watcher?.close();
   }
   return vite.ssrLoadModule(mod);
 }
