@@ -388,6 +388,7 @@ export async function runCurrentAnalysis() {
   let polling = false;
   /** the last size an ngspice transient reported (simulate_progress `memory`) */
   let memSeen: D.SimMemory | null = null;
+  const keptLess = kind === 'tran' && preRunThin.has(preRunKey(analysisParams.peek().tran));
   const timer = setInterval(async () => {
     if (polling || !runStatus.peek()) return;
     polling = true;
@@ -409,7 +410,8 @@ export async function runCurrentAnalysis() {
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
     // an ngspice transient heading for far more points than its setup gives: say so while it runs (runMemory.ts)
-    const mem = kind === 'tran' && next.ngspice && memSeen ? memoryWarning(memSeen, setupSteps, ALL_BUDGET, MEM_FACTOR) : null;
+    // (a Keep less run is warned about only when its memory need nears the limit: the user already chose to keep less)
+    const mem = kind === 'tran' && next.ngspice && memSeen ? memoryWarning(memSeen, setupSteps, keptLess ? Infinity : ALL_BUDGET, MEM_FACTOR) : null;
     if (mem && !memoryAnswered && runStatus.peek()) runMemory.value = { ...mem, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length };
     if (kind === 'tran' && !runNotice.peek()) {
       const frac = next.percent != null ? next.percent / 100 : analysisProgress.peek();

@@ -665,9 +665,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {n.lowerBound
               ? <div data-testid="pre-run-lower-bound"><b>At least {fmtDuration(n.seconds)}</b>: at least {Math.round(n.steps).toLocaleString('en-US')} steps of {step}. ngspice adds a step at every switching edge, so a switching circuit makes many more. The run says where it is heading once it starts.</div>
               : n.ratio !== undefined
-                ? <div data-testid="pre-run-measured"><b>{n.ratioFinal ? 'About' : 'At least about'} {fmtDuration(n.seconds)}</b>: {n.ratioFinal ? 'about' : 'at least about'} {fmtCount(n.steps)} points, {n.ratio >= 1.5 ? `${Math.round(n.ratio)} times the stop time over the ${step} step, ` : ''}{n.ratioFinal
-                  ? 'as the last ngspice run of this circuit made.'
-                  : 'what the last ngspice run of this circuit was heading for when it stopped. The start of a run makes fewer points, so it can be more.'}</div>
+                ? <div data-testid="pre-run-measured"><b>{n.ratioFinal ? 'About' : 'At least about'} {fmtDuration(n.seconds)}</b>: {n.ratioFinal ? 'about' : 'at least about'} {fmtCount(n.steps)} points{n.ratio >= 1.5 ? ` (${Math.round(n.ratio)} times the stop time over the ${step} step)` : ''}{n.ratioFinal
+                  ? ', as the last ngspice run of this circuit made.'
+                  : ': the last ngspice run of this circuit was heading for that many when it stopped. The start of a run makes fewer points, so it can be more.'}</div>
                 : <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>}
             {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {n.lowerBound ? 'at least ' : ''}{fmtBytes(n.allBytes)}.{' '}

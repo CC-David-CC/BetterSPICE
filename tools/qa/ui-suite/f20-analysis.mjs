@@ -79,7 +79,7 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const mem = await t.ev(() => window.__bs.A.runMemory.value);
   await t.shot('f19-run-memory-warning');
   if (mem) {
-    t.sub('B3-20-mem/warning', /This run is heading for about [\d.,]+( million)? points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /GB of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
+    t.sub('B3-20-mem/warning', /This run is heading for about [\d.,]+( million)? points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /[MG]B of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
     t.sub('B3-20-mem/projection', mem.projected > 4 * mem.setupSteps && mem.setupSteps === 90000, `projected ${mem.projected} points against ${mem.setupSteps}`);
   }
   const low = mem?.limit != null && mem.limit < 7e9;
@@ -92,16 +92,25 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
     await t.shot('f19-run-memory-stop');
     const d = await t.ev(() => window.__bs.A.analysisErrorDiags.value.find(x => x.code === 'E_MEMORY'));
     t.sub('B3-20-mem/stop', !!stop && !!d && /^ngspice stopped this transient at \d+ % of the way/.test(d.message) && /shorter stop time or a larger maximum step/.test(stop) && !!(await t.ev(() => document.querySelector('[data-testid="run-memory-keep-less"]'))), (stop ?? 'no stop box').slice(0, 400));
+    // Keep less and run again: the run starts again with the probes only and is not warned about (it fits)
+    await t.ev(() => document.querySelector('[data-testid="run-memory-keep-less"]')?.click());
+    const busy = await t.waitFor(() => window.__bs.A.analysisBusy.value && !window.__bs.A.analysisError.value, [], 10000);
+    await sleep(30000);
+    const st = await t.ev(() => ({ busy: window.__bs.A.analysisBusy.value, warn: !!window.__bs.A.runMemory.value, err: window.__bs.A.analysisError.value, pct: window.__bs.A.runStatus.value?.percent }));
+    await t.shot('f19-keep-less-rerun');
+    t.sub('B3-20-mem/keep-less-rerun', !!busy && st.busy && !st.warn && !st.err && st.pct > 0, JSON.stringify(st));
+    await t.ev(() => window.__bs.A.cancelAnalysis());
   } else {
     await t.ev(() => window.__bs.A.cancelAnalysis());
   }
   await t.until(async () => !(await t.ev(() => window.__bs.A.analysisBusy.value)), 20000);
   await t.ev(() => { window.__bs.A.analysisError.value = null; });
-  // 4. the next run counts with the points the last one made (or was heading for)
+  // 4. the next run counts with the points the last one made (or was heading for); 17 ms: a setup not run yet this session
+  await t.ev(() => window.__bs.A.setParam('tran', 'stop', '17m'));
   await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
   const again = await t.waitFor(() => document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
   await t.shot('f19-pre-run-measured');
   const n = await t.ev(() => window.__bs.A.preRun.value);
-  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|what the last ngspice run of this circuit was heading for when it stopped)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
+  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /(as the last ngspice run of this circuit made|the last ngspice run of this circuit was heading for that many when it stopped)/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
   await t.ev(() => window.__bs.A.cancelPreRun());
 });
