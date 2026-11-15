@@ -994,6 +994,7 @@ class Diode extends Dev {
     this.cjo = Math.max(0, num(['cjo', 'cj0', 'cj'], 0)); this.vjn = Math.max(0.01, num(['vj', 'pb'], 1));
     this.mj = Math.min(0.9, Math.max(0.01, num(['m', 'mj'], 0.5))); this.fcj = Math.min(0.95, Math.max(0, num(['fc'], 0.5)));
     this.tt = Math.max(0, Number(this.p.tt) || 0);
+    this.qv = NaN;
   }
   /** the junction capacitance and transit time (D49: without them a bridge's AC nodes, held only by the reverse-biased
    *  junctions, sat 38 to 41 % of their range away from the WASM engine's) */
@@ -1014,6 +1015,9 @@ class Diode extends Dev {
     return [q, cap];
   }
   hasQ() { return this.cjo > 0 || this.tt > 0; }
+  /** the charge at the last accepted voltage, computed once per voltage (the step's Newton iterations all need it) */
+  qv = NaN; qp = 0; capLin = 0;
+  qPrev() { if (!Object.is(this.qv, this.qs.v)) { this.qv = this.qs.v; this.qp = this.qc(this.qs.v)[0]; } return this.qp; }
   ja() { return this.nInternal ? this.internal[0] : this.n[0]; }
   stampA(c: Ctx) {
     if (this.nInternal) stG(c, this.n[0], this.internal[0], 1 / this.p.rs);
@@ -1031,7 +1035,8 @@ class Diode extends Dev {
     if (this.hasQ()) {
       const [q, cap] = this.qc(this.j.vd), k = this.qs.k(c);
       stG(c, this.ja(), this.n[1], k * cap);
-      stI(c, this.ja(), this.n[1], k * q + this.qs.hist(c, this.qc(this.qs.v)[0]) - k * cap * this.j.vd);
+      this.capLin = cap;
+      stI(c, this.ja(), this.n[1], k * q + this.qs.hist(c, this.qPrev()) - k * cap * this.j.vd);
     }
   }
   update(c: Ctx) {
@@ -1049,7 +1054,7 @@ class Diode extends Dev {
     if (Math.abs(dv) > 1e-3 * Math.max(Math.abs(vnew), Math.abs(vold)) + 1e-6) return Math.abs(dv);
     let [cd, gd] = this.j.ig(vold);
     if (this.gleak) { const e = Math.exp(Math.min(0, vold) / (3 * this.j.nvt)); cd -= this.gleak * (1 - e); if (vold < 0) gd += this.gleak * e / (3 * this.j.nvt); }
-    if (this.hasQ() && !c.dc) gd += this.qs.k(c) * this.qc(vold)[1];
+    if (this.hasQ() && !c.dc) gd += this.qs.k(c) * this.capLin;
     const di = gd * dv, chat = cd + di;
     return Math.abs(di) > 1e-3 * Math.max(Math.abs(chat), Math.abs(cd)) + 1e-12 ? Math.abs(dv) + 1e-9 : 0;
   }
@@ -1057,13 +1062,13 @@ class Diode extends Dev {
     const v = nv(c, this.ja()) - nv(c, this.n[1]);
     const [i0] = this.j.ig(v);
     let i = this.gleak ? i0 - this.gleak * (1 - Math.exp(Math.min(0, v) / (3 * this.j.nvt))) : i0;
-    if (this.hasQ()) { this.qs.accept(c, this.qc(v)[0], this.qc(this.qs.v)[0], v); i += this.qs.i; }
+    if (this.hasQ()) { this.qs.accept(c, this.qc(v)[0], this.qPrev(), v); i += this.qs.i; }
     this.pinI[0] = i; this.pinI[1] = -i;
   }
   lte(c: Ctx, o: LteRec) {
     if (!this.hasQ()) return;
     const v = nv(c, this.ja()) - nv(c, this.n[1]);
-    this.qs.rec(c, o, this.qc(v)[0], this.qc(this.qs.v)[0]);
+    this.qs.rec(c, o, this.qc(v)[0], this.qPrev());
   }
   save() { return this.hasQ() ? [this.j.vd, this.qs.v, this.qs.i] : this.j.vd; }
   restore(s: any) { if (typeof s === 'number') this.j.vd = s; else if (Array.isArray(s)) { this.j.vd = s[0]; this.qs.v = s[1]; this.qs.i = s[2]; } }

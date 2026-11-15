@@ -188,3 +188,18 @@ test('dc motor (motors.rs DcMotor): stall current V / R at start, then the speed
   assert.ok(Math.abs(i1 - 0.05) < 1e-3, `no-load current ${i1}`);
   assert.ok(Math.abs(rpm - 9000) < 20, `no-load speed ${rpm}`);
 });
+
+test('solar cell (sensors.rs Solar): open-circuit voltage and short-circuit current of the single-diode model (closed form)', () => {
+  // isc 0.1 A, voc 0.6 V, n 1.3, rs 0.1, rsh 1 k at 1000 W/m2: i0 = isc / (exp(voc / (n Vt)) - 1)
+  const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15, nvt = 1.3 * VT, i0 = 0.1 / (Math.exp(0.6 / nvt) - 1);
+  const cell = rl => ({ bsc: 1, name: 'pv', sim: { dt: 1e-5 }, parts: [P('SC', 'solar', [[0, 0], [0, 4]], { isc: 0.1, voc: 0.6, cells: 1, g: 1000 }), P('RL', 'res', [[0, 0], [4, 0]], { r: rl }), P('G1', 'gnd', [[0, 4]])], wires: [[4, 0, 4, 4], [0, 4, 4, 4]], labels: [{ name: 'V', at: [0, 0] }], probes: [] });
+  const run = rl => { const e = new JsEngine(); assert.deepEqual(e.load(structuredClone(cell(rl))).filter(x => x.code === 'E_MODEL' || x.severity === 'error'), []); e.advance(1e-4, 60000); const f = e.frame(); return f.nodeV[f.netOfPoint.get('0,0')]; };
+  // open circuit: iph = i0 (exp(v / nvt) - 1) + v / rsh (+ the 2 pS of the junction), by bisection
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 100; k++) { const v = 0.5 * (lo + hi), f = 0.1 - i0 * (Math.exp(v / nvt) - 1) - v / 1e3 - 2e-12 * v - v / 1e9; if (f > 0) lo = v; else hi = v; }
+  const voc = run(1e9);
+  assert.ok(Math.abs(voc - lo) < 1e-6, `open circuit ${voc} vs ${lo}`);
+  // 1 mohm load: the current is the photocurrent less the shunt's share of rs i (the diode is off at 0.1 mV)
+  const v = run(1e-3), isc = v / 1e-3, want = 0.1 * 1e3 / (1e3 + 0.1 + 1e-3);
+  assert.ok(Math.abs(isc - want) < 1e-5, `short circuit ${isc} vs ${want}`);
+});
