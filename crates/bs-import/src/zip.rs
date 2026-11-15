@@ -14,6 +14,23 @@ pub const MAX_ENTRY: usize = 256 << 20;
 /// memory ends the program without a word.
 pub const MAX_TOTAL: usize = 1 << 30;
 
+/// An entry name as an error message shows it: at most 120 characters.
+fn shown_name(name: &str) -> String {
+    if name.chars().count() <= 120 {
+        return name.to_string();
+    }
+    let head: String = name.chars().take(117).collect();
+    format!("{head}...")
+}
+
+/// The message for an entry over the limit (a damaged file or a zip bomb).
+fn too_big(name: &str, max_entry: usize) -> String {
+    format!(
+        "ZIP entry {name} unpacks to more than {} MB, the limit for one file of a schematic project. The archive is damaged or is not a schematic export (a zip bomb)",
+        max_entry >> 20
+    )
+}
+
 /// All file entries (directories skipped) as (name, bytes).
 pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     read_with_limit(b, MAX_ENTRY)
@@ -61,22 +78,33 @@ fn read_with_limits(b: &[u8], max_entry: usize, max_total: usize) -> Result<Vec<
         if name.ends_with('/') {
             continue;
         }
+        // the name as messages show it: a directory record may carry a 64 kB name
+        let shown = shown_name(&name);
         if b.get(local..local + 4) != Some(&[0x50, 0x4b, 0x03, 0x04]) {
-            return Err(format!("damaged ZIP entry header for {name}"));
+            return Err(format!("damaged ZIP entry header for {shown}"));
         }
         let ln = u16le(b, local + 26).ok_or("truncated local header")? as usize;
         let lx = u16le(b, local + 28).ok_or("truncated local header")? as usize;
         let start = local + 30 + ln + lx;
-        let data = b.get(start..start + csize).ok_or_else(|| format!("ZIP entry {name} is truncated"))?;
+        let data = b.get(start..start + csize).ok_or_else(|| format!("ZIP entry {shown} is truncated"))?;
+        // the size the directory declares: an entry that says it is too large is refused before anything is inflated
+        // (0xFFFFFFFF is the ZIP64 marker, the real size is elsewhere: the inflate limit below still holds)
+        if usize_ != 0xFFFF_FFFF && usize_ > max_entry {
+            return Err(too_big(&shown, max_entry));
+        }
         let bytes = match method {
+            0 if data.len() > max_entry => return Err(too_big(&shown, max_entry)),
             0 => data.to_vec(),
-            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, max_entry).map_err(|e| format!("ZIP entry {name}: deflate error {e:?} (an entry may not inflate to more than {} MB)", max_entry >> 20))?,
-            m => return Err(format!("ZIP entry {name} uses compression method {m}. Only store and deflate are supported")),
+            // the error carries the bytes inflated so far: never print it (D01, a 1 GB message), only what went wrong
+            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, max_entry).map_err(|e| match e.status {
+                miniz_oxide::inflate::TINFLStatus::HasMoreOutput => too_big(&shown, max_entry),
+                st => format!("ZIP entry {shown} is damaged: its deflate data does not unpack ({st:?}). Export the project again"),
+            })?,
+            m => return Err(format!("ZIP entry {shown} uses compression method {m}. Only store and deflate are supported")),
         };
-        let _ = usize_;
         total += bytes.len();
         if total > max_total {
-            return Err(format!("the archive unpacks to more than {} MB (at {name}), too much for a schematic project", max_total >> 20));
+            return Err(format!("the archive unpacks to more than {} MB (at {shown}), too much for a schematic project", max_total >> 20));
         }
         out.push((name, bytes));
     }
@@ -140,6 +168,25 @@ mod tests {
         assert!(z.len() < 20_000, "the bomb is {} bytes", z.len());
         assert_eq!(read(&z).unwrap()[0].1.len(), 4 << 20);
         let e = read_with_limit(&z, 1 << 20).unwrap_err();
-        assert!(e.contains("a.txt") && e.contains("may not inflate"), "{e}");
+        assert!(e.contains("a.txt") && e.contains("unpacks to more than 1 MB"), "{e}");
+    }
+
+    /// D01: a bomb whose directory claims a small size is stopped by the inflate limit, and the message holds only the
+    /// name and the limit, never the bytes inflated so far (it was 1,073,742,133 bytes for a 1 GB entry).
+    #[test]
+    fn a_bomb_that_lies_about_its_size_gives_a_short_message() {
+        let mut z = deflated_zip("project.json", &vec![b' '; 4 << 20]);
+        let eocd = z.len() - 22;
+        let cd_off = u32::from_le_bytes(z[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+        z[cd_off + 24..cd_off + 28].copy_from_slice(&100u32.to_le_bytes());
+        let e = read_with_limit(&z, 1 << 20).unwrap_err();
+        assert!(e.len() < 300 && e.contains("project.json") && e.contains("1 MB"), "{} bytes: {}", e.len(), &e[..e.len().min(300)]);
+        // damaged deflate data names the entry, not the bytes
+        let mut z = deflated_zip("a.txt", &vec![7u8; 1000]);
+        let start = 30 + 5;
+        z[start] = 0xff;
+        z[start + 1] = 0xff;
+        let e = read(&z).unwrap_err();
+        assert!(e.len() < 300 && e.contains("a.txt"), "{e}");
     }
 }
