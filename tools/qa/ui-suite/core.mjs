@@ -119,6 +119,8 @@ export class Ctx {
     this.report({ id, ok: ok || skip, skip, ms: now - (this.subT ?? this.t0), msg: m.slice(0, 400) }, ok, skip);
     this.subT = Date.now();
   }
+  /** A fresh page, as at the start of the run (panes, library groups, sizes back to their defaults). */
+  async reload() { await this.page.goto(this.page.url().split('?')[0] + '?e2e=1', { waitUntil: 'load' }); await this.page.waitForFunction(() => !!window.__bs && !!window.__bsState && !!window.__bsEditor, { timeout: 60000 }); await hardReset(this.page); this.subMark = this.log.errors.length; }
   async reset() { await hardReset(this.page); this.subMark = this.log.errors.length; }
 }
 

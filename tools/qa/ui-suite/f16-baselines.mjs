@@ -14,7 +14,8 @@ const DIR = path.join(root, 'tests', 'fixtures', 'ui-baseline');
 const UPDATE = process.env.BS_UPDATE_BASELINES === '1';
 const PIX = 12, FRAC = 0.003;
 // regions that change by themselves, in CSS pixels from the bottom or top edge of the window
-const MASKS = [{ from: 'bottom', h: 30 }, { from: 'top', h: 0 }];
+// and the library list under its chips (x 0 to 280, from y 199 down): which groups are open depends on how far the catalog has loaded
+const MASKS = [{ from: 'bottom', h: 30 }, { rect: [0, 199, 280, 975] }];
 
 const DIFF = async (now, base, masks) => {
   const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image did not load')); i.src = src; });
@@ -27,6 +28,7 @@ const DIFF = async (now, base, masks) => {
   for (let y = 0; y < H; y++) {
     if (masks.some(m => m.h && (m.from === 'bottom' ? y >= H - m.h * dpr : y < m.h * dpr))) continue;
     for (let x = 0; x < W; x++) {
+      if (masks.some(m => m.rect && x >= m.rect[0] * dpr && x < m.rect[2] * dpr && y >= m.rect[1] * dpr && y < m.rect[3] * dpr)) continue;
       n++; const i = (y * W + x) * 4;
       if (Math.abs(A.data[i] - B.data[i]) > 12 || Math.abs(A.data[i + 1] - B.data[i + 1]) > 12 || Math.abs(A.data[i + 2] - B.data[i + 2]) > 12) { bad++; if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
     }
@@ -36,6 +38,7 @@ const DIFF = async (now, base, masks) => {
 
 async function run(t, sizes, themes) {
   mkdirSync(DIR, { recursive: true });
+  await t.reload(); // the baselines were taken from a fresh start: earlier checks leave panes, library groups and sizes changed
   for (const [w, h] of sizes) {
     await t.page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
     for (const theme of themes) {
@@ -43,10 +46,11 @@ async function run(t, sizes, themes) {
         const id = `${w}x${h}-${theme}-${sc[0]}`, tag = `B3-16/${id}`, file = path.join(DIR, id + '.png');
         try {
           await scene(t, sc);
+          await t.run('sim.reset'); // the run before the pause left a few steps on the scope and a time on the clock
           const cur = await t.ev(() => window.__bs.uiState().theme);
           if (cur !== theme) { await t.run('view.theme'); await sleep(200); }
           await sleep(500); // the first frames after a scene change still move (the view settles, the dots stop)
-          await t.ev(() => { document.activeElement?.blur?.(); document.querySelectorAll('#toast').forEach(e => e.remove?.()); });
+          await t.ev(() => { for (const e of document.querySelectorAll('aside.lib *')) if (e.children.length === 0 && /^Stored in /.test(e.textContent)) e.style.visibility = 'hidden'; /* the scratch folder of this run */ document.activeElement?.blur?.(); document.querySelectorAll('#toast').forEach(e => e.remove?.()); });
           const png = await t.page.screenshot({ type: 'png' });
           if (UPDATE) { writeFileSync(file, png); t.sub(tag, true, 'baseline written'); }
           else if (!existsSync(file)) t.sub(tag, true, 'no baseline (BS_UPDATE_BASELINES=1 takes it): skipped', { skip: true });
