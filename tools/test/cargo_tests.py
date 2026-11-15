@@ -34,13 +34,13 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'quick'
     base = ['cargo', 'test', '--profile', PROFILE]
     if mode == 'workspace':
-        return run(base + ['--workspace', '--', '--nocapture']).returncode
+        return run(base + ['--workspace', '--no-fail-fast', '--', '--nocapture']).returncode
     m = meta()
     pk = {p['name']: p for p in m['packages']}
     dirs = {os.path.relpath(os.path.dirname(p['manifest_path']), REPO).replace(os.sep, '/'): n for n, p in pk.items()}
     if mode == 'crate':
         names = sys.argv[2:]
-        return run(base + sum((['-p', n] for n in names), []) + ['--', '--nocapture']).returncode
+        return run(base + sum((['-p', n] for n in names), []) + ['--no-fail-fast', '--', '--nocapture']).returncode
     since = 'HEAD~1'
     if '--since' in sys.argv:
         since = sys.argv[sys.argv.index('--since') + 1]
@@ -80,7 +80,7 @@ def main():
         for t in tg:
             if 'test' in t['kind'] and t['name'] not in slow:
                 cmd += ['--test', t['name']]
-        cmd += ['--', '--nocapture']  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
+        cmd += ['--no-fail-fast', '--', '--nocapture']  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
         print('+', ' '.join(cmd), flush=True)
         rc = max(rc, run(cmd).returncode)
     return rc
