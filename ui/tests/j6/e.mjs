@@ -303,3 +303,43 @@ test('bldc: three-phase drive spins the rotor, each winding current and the spee
   const i10 = at(js.rows, 10e-6, 4), R = 1.001, want = 1 / R * (1 - Math.exp(-10e-6 * R / 400e-6));
   assert.ok(Math.abs(i10 - want) < 1e-3 * want, `i(10 us) ${i10} A, closed form ${want} A`);
 });
+
+test('psu_module acdc and dcdc_iso: 230 V mains through the peak detector, an isolated output, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('acdc', 1e-5, [
+    ['V1', 'vsin', ['L', 'N'], { amp: 325, freq: 50 }], ['RN', 'res', ['N', '0'], { r: 1 }],
+    ['U1', 'psu_module', ['L', 'N', 'VP', 'VM'], { vout: 12, pout: 10 }, { variant: 'acdc' }],
+    ['RL', 'res', ['VP', 'VM'], { r: 24 }], ['RG', 'res', ['VM', '0'], { r: 1e3 }],
+    ['V2', 'vdc', ['IN', '0'], { v: 5 }],
+    ['U2', 'psu_module', ['IN', '0', 'OP', 'OM'], { vout: 12, vin_min: 4.5, vin_max: 5.5 }, { variant: 'dcdc_iso' }],
+    ['RL2', 'res', ['OP', 'OM'], { r: 100 }], ['RG2', 'res', ['OM', '0'], { r: 1e6 }],
+  ]);
+  const j = jsRun(d, 60e-3, ['VP', 'VM', 'OP', 'OM'], [['U1', 0], ['U2', 0]]), w = wasmRun(d, 60e-3, ['VP', 'VM', 'OP', 'OM'], [['U1', 0], ['U2', 0]]);
+  assertClose(j.rows, w.rows, ['VP', 'VM', 'OP', 'OM', 'I(U1.L)', 'I(U2.VIN+)'], [1e-6, 1e-6, 1e-6, 1e-6, 1e-7, 1e-7]);
+  // 12 V into 24 ohm (rout 50 mOhm): the mains side a conductance P / (eff Vrms^2), so its current peaks with the line
+  const vo = at(j.rows, 50e-3, 1) - at(j.rows, 50e-3, 2);
+  assert.ok(Math.abs(vo - 12 * 24 / 24.05) < 0.02, `acdc output ${vo} V`);
+  // at the crest (45 ms) of the line
+  const g = (12 * 24 / 24.05) ** 2 / 24 / (0.75 * (325 / Math.SQRT2) ** 2), ipk = at(j.rows, 45e-3, 5);
+  assert.ok(Math.abs(ipk - g * 325) < 1e-3 * g * 325, `mains current at the crest ${ipk} A, P / (eff Vrms^2) x 325 V = ${g * 325} A`);
+  assert.ok(Math.abs(at(j.rows, 50e-3, 3) - at(j.rows, 50e-3, 4) - 12 * 100 / 100.05) < 0.03, `iso output ${at(j.rows, 50e-3, 3) - at(j.rows, 50e-3, 4)} V`);
+});
+
+test('encoder 5pin: pos set while running turns the shaft one detent per 20 ms, the push switch with its bounce, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('enc5', 1e-5, [
+    ['V1', 'vdc', ['V5', '0'], { v: 5 }], ['SW1', 'encoder', ['A', '0', 'B', 'S1', '0'], { ppr: 20, detents: 20, bounce: 1e-3 }, { variant: '5pin' }],
+    ['RA', 'res', ['V5', 'A'], { r: 10e3 }], ['RB', 'res', ['V5', 'B'], { r: 10e3 }], ['RS', 'res', ['V5', 'S1'], { r: 10e3 }],
+  ]);
+  const pos = withSet(d, ['A', 'B'], 1e-3, ['SW1', 'pos', 3], 80e-3);
+  const js = since(pos.j, pos.tsJ), ws = since(pos.w, pos.tsW);
+  assertClose(js, ws, ['A', 'B'], 1e-6, 75e-3);
+  // three detents = three electrical cycles in 60 ms: A closes three times, 20 ms apart, each closing chattering (four
+  // makes in the 1 ms bounce)
+  const fa = falling(js, 2.5, 1);
+  assert.equal(fa.length, 12);
+  for (const k of [4, 8]) assert.ok(Math.abs(fa[k] - fa[k - 4] - 20e-3) < 2e-6, `A closings ${fa[k - 4]} and ${fa[k]} s`);
+  assert.ok(fa[3] - fa[0] < 1e-3, 'the chatter within the bounce time');
+  const pu = withSet(d, ['S1'], 1e-3, ['SW1', 'push', 1], 6e-3);
+  const jp = since(pu.j, pu.tsJ), wp = since(pu.w, pu.tsW);
+  assertClose(jp, wp, ['S1'], 1e-6, 4e-3);
+  assert.equal(falling(jp, 2.5, 1).length, 4);
+});
