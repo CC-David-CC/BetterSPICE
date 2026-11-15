@@ -206,9 +206,10 @@ export async function runAll(opts) {
         if (e instanceof Skip) { skip = true; msg = e.message.includes('skipped') ? e.message : e.message + ': skipped'; } else { ok = false; msg = (e instanceof Fail ? e.message : 'error: ' + String(e?.stack ?? e).split('\n').slice(0, 2).join(' ')).slice(0, 400); dirty = true; }
       }
       if (c.bug && !ok) msg = `${c.bug}: ${msg}`;
-      if (c.bug && ok) msg = (msg ? msg + '; ' : '') + `${c.bug} fixed? this check passes now`;
-      // a sweep that reported its own lines needs no line of its own, unless it failed as a whole
-      if (!t.subs || !ok) { emit({ id: c.id, ok: ok || skip, skip, ms: Date.now() - t0, msg }); if (skip) counts.skipped++; else if (ok) counts.pass++; else counts.bad++; }
+      if (c.bug && ok && !skip) msg = (msg ? msg + '; ' : '') + `${c.bug} fixed? this check passes now`;
+      // a sweep that reported its own lines needs no line of its own, unless it failed or was skipped as a whole (a skip
+      // after a sub said nothing: B3-20-mem without the vendor models, HN9)
+      if (!t.subs || !ok || skip) { emit({ id: c.id, ok: ok || skip, skip, ms: Date.now() - t0, msg }); if (skip) counts.skipped++; else if (ok) counts.pass++; else counts.bad++; }
     }
   } finally {
     clearTimeout(watchdog);

@@ -81,6 +81,26 @@ const honest = (t, name, x) => {
   if (x.mem) t.sub(`B3-20-mem/${name}-points`, x.projected > 2e6 || /at least/.test(x.mem.split('\n')[0]), `${x.projected} points: ${x.mem.split('\n')[0]}`);
 };
 
+/** The run's error once it has ended with one (null while it runs, and for the memory stop the check waits for). */
+const runError = t => t.ev(() => {
+  const A = window.__bs.A;
+  if (!A.analysisError.value || A.analysisBusy.value || (A.analysisErrorDiags.value ?? []).some(d => d.code === 'E_MEMORY')) return null;
+  return String(A.analysisError.value);
+});
+/** A flyback run that ended with an error: a skip that says so when the vendor models are not installed (HN9: the run
+ *  stopped at once and the check died 241 s later with puppeteer's "Waiting failed", naming neither), else a failure. */
+const endedWith = (t, err) => {
+  if (/Model library, which is not installed|BSPICE_MODELS/.test(err)) t.skip(`the vendor models are not installed (set BSPICE_MODELS to the Model library): ${err.slice(0, 200)}`);
+  t.fail(`the flyback run ended with an error: ${err.slice(0, 300)}`);
+};
+/** Poll the page from node (a page-side wait past puppeteer's 180 s protocol timeout died with "Waiting failed"); ends early
+ *  when the run ends with an error. */
+const waitRun = async (t, fn, timeout) => {
+  const v = await t.until(async () => (await t.ev(fn)) || ((await runError(t)) ? 'error' : null), timeout, 250);
+  if (v === 'error') endedWith(t, await runError(t));
+  return v;
+};
+
 check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeout: process.env.BS_F20_HALF === '1' ? 1500000 : 600000, bug: 'F19' }, async t => {
   await t.ev(f => window.__bs.openExamplePath(f), FLYBACK);
   const named = await t.waitFor(() => window.__bsState.C.root?.value?.parts?.length > 40, [], 15000);
@@ -98,13 +118,13 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   // 2. the file's own setup: no notice claims a small run, and the run notice warns while it goes
   await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
   // early in the run (8 s): the line, the time and the points as they are then
-  const early = await t.waitFor(() => (window.__bs.A.runStatus.value?.elapsedMs ?? 0) > 8000 && window.__bs.A.runStatus.value?.percent > 0, [], 60000);
+  const early = await waitRun(t, () => (window.__bs.A.runStatus.value?.elapsedMs ?? 0) > 8000 && window.__bs.A.runStatus.value?.percent > 0, 60000);
   if (early) {
     const x = await runTexts(t);
     await t.shot('f20-run-early');
     honest(t, 'early', x);
   }
-  const w = await t.waitFor(() => (document.querySelector('[data-testid="run-memory"]') || document.querySelector('[data-testid="run-memory-stop"]'))?.innerText, [], 200000);
+  const w = await waitRun(t, () => (document.querySelector('[data-testid="run-memory"]') || document.querySelector('[data-testid="run-memory-stop"]'))?.innerText, 200000);
   t.ok(w, 'a memory warning or stop while the flyback runs', await t.ev(() => JSON.stringify({ busy: window.__bs.A.analysisBusy.value, err: window.__bs.A.analysisError.value?.slice(0, 200) })));
   const mem = await t.ev(() => window.__bs.A.runMemory.value);
   await t.shot('f19-run-memory-warning');
@@ -115,7 +135,7 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   const low = mem?.limit != null && mem.limit < 7e9;
   if (low || !mem) {
     // 3. a limit under the run's need: it stops with E_MEMORY, every way out named, Keep less one click away
-    const stop = await t.waitFor(() => document.querySelector('[data-testid="run-memory-stop"]')?.innerText, [], 200000);
+    const stop = await t.until(() => t.ev(() => document.querySelector('[data-testid="run-memory-stop"]')?.innerText), 200000, 250);
     // the toast (5 s) goes first: the picture shows the box's buttons
     await t.until(async () => !(await t.ev(() => /memory limit/.test(document.querySelector('.toast, [role="status"].toast')?.innerText ?? ''))), 8000);
     await sleep(5200);
