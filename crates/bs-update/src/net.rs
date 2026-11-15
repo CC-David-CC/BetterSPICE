@@ -21,9 +21,28 @@ const API: &str = "https://api.github.com";
 
 /// The API address. BS_UPDATE_API replaces it for the update tests (a mock server on this PC), and only for a local
 /// address, so no setting can send the token to another host.
+/// True only when the host of `v` is exactly a loopback address: "http://localhost.example.com" or
+/// "http://127.0.0.1.example.com" must not pass, or a setting could send the token to another host.
+fn is_local_base(v: &str) -> bool {
+    let Some(rest) = v.strip_prefix("http://") else { return false };
+    let host_end = rest.find(|c| c == '/' || c == '?' || c == '#').unwrap_or(rest.len());
+    let auth = &rest[..host_end];
+    if auth.contains('@') {
+        return false;
+    }
+    // the authority is the host, then nothing or ":port" with digits only
+    let (host, rest) = if auth.starts_with('[') {
+        match auth.find(']') { Some(i) => (&auth[..=i], &auth[i + 1..]), None => return false }
+    } else {
+        match auth.find(':') { Some(i) => (&auth[..i], &auth[i..]), None => (auth, "") }
+    };
+    let port_ok = rest.is_empty() || (rest.len() > 1 && rest.starts_with(':') && rest[1..].bytes().all(|c| c.is_ascii_digit()));
+    port_ok && matches!(host, "127.0.0.1" | "localhost" | "[::1]")
+}
+
 fn api_base() -> String {
     match std::env::var("BS_UPDATE_API") {
-        Ok(v) if v.starts_with("http://127.0.0.1") || v.starts_with("http://localhost") || v.starts_with("http://[::1]") => v.trim_end_matches('/').to_string(),
+        Ok(v) if is_local_base(&v) => v.trim_end_matches('/').to_string(),
         _ => API.to_string(),
     }
 }
@@ -498,5 +517,19 @@ mod tests {
         assert!(in_future > 300_000);
         assert!(days_until("2000-01-01 00:00:00 UTC").unwrap() < 0);
         assert!(days_until("").is_none());
+    }
+}
+
+#[cfg(test)]
+mod local_base_tests {
+    use super::is_local_base;
+    #[test]
+    fn only_exact_loopback_hosts_pass() {
+        for ok in ["http://127.0.0.1:8080", "http://localhost:9000/api", "http://[::1]:5000", "http://localhost"] {
+            assert!(is_local_base(ok), "{ok}");
+        }
+        for bad in ["http://localhost.evil.com", "http://127.0.0.1.nip.io", "http://localhost@evil.com", "https://localhost", "http://[::1].evil", "http://evil.com/localhost"] {
+            assert!(!is_local_base(bad), "{bad}");
+        }
     }
 }
