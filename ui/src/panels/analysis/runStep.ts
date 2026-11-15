@@ -43,3 +43,15 @@ function stepOf(s: RunState | null | undefined, pct: number | null, phase: Phase
   if (pct != null && pct > 0) return at(3, pct / 100);
   return at(pct === 0 ? 2 : 1, null);
 }
+
+/** A simulate_progress reply into the run's state (the window's poll, state.ts). `eng`: the reply's engine ("ngspice",
+ *  "pspice" or "bs-engine"). Busy: the engine's own step, percentage and status. Not busy while the run has not come back:
+ *  the window is wrapping up (receiving, reading, drawing). Only a reply that is not busy marks the engine done: in
+ *  0.8.0 beta F19 that branch was chained to the ngspice size branch, so every busy reply without a size (the first
+ *  seconds of an ngspice transient, every built-in run) marked it done, and the line said "Step 6 of 6: Wrapping up ·
+ *  reading the results" while the flyback example was at 18 %. */
+export function applyProgress<S extends RunState & { percent: number | null; status: string }>(s: S, p: { busy: boolean; percent: number | null; status: string; prep?: RunState['prep'] | null; wrap?: string | null }, eng?: string): S {
+  if (p.busy) return { ...s, ngspice: p.wrap ? s.ngspice : eng !== 'bs-engine', pspice: p.wrap ? s.pspice : eng === 'pspice', percent: p.percent, status: p.status, prep: p.prep ?? null, wrap: p.wrap ?? null, engineDone: s.engineDone || !!p.wrap };
+  if (s.percent != null || s.prep || s.wrap) return { ...s, prep: null, wrap: null, percent: 100, engineDone: true };
+  return s;
+}

@@ -20,7 +20,7 @@ import { PzView } from './PzView';
 import { LoopView } from './LoopView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
-import { fmtDuration, projectFromProgress } from './estimate';
+import { fmtDuration } from './estimate';
 import { ALL_BUDGET } from './tranCore';
 import { liveResult } from './live';
 import './live.css';
@@ -640,9 +640,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
         // ngspice reports its own percentage; a run in the WASM pool its transient progress
         const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
         const secs = s ? s.elapsedMs / 1000 : 0;
-        // time left: projected from the progress once there is some, else the estimate made before the run
-        const total = (pct != null ? projectFromProgress(secs, pct / 100) : null) ?? s?.estimate ?? null;
+        // time left: projected from the recent progress once there is some (state.ts, "at least" while the run slows
+        // down), else the estimate made before the run
+        const total = s?.proj?.total ?? s?.estimate ?? null;
         const left = total != null ? Math.max(1, total - secs) : null;
+        const atLeast = !!s?.proj?.lowerBound;
         const st = runStep(s, pct, runPhase.value);
         return (
           <div class="an-run" role="status" aria-live="polite" data-testid="run-status">
@@ -650,7 +652,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <span class="an-run-txt">
               Step {st.step} of {st.steps}: {st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
               {st.detail ? ` · ${st.detail}` : ''}{st.simulating && pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
-              {st.simulating && left != null && secs >= 1 ? ` · about ${fmtDuration(left)} left` : ''}
+              {st.simulating && left != null && secs >= 1 ? ` · ${atLeast ? 'at least' : 'about'} ${fmtDuration(left)} left` : ''}
               {secs > 15 ? ' · Cancel stops it' : ''}
             </span>
           </div>
@@ -677,7 +679,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
               <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes((n.ngspice ? 0 : Math.min(n.allBytes, ALL_BUDGET * 8)) + n.steps * Math.max(1, n.probes) * 8)}.</div>
             )}
-            {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step, about {fmtDuration(o.seconds)}. {o.drawbacks.join(' ')}</div>}
+            {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step. {o.saves} {o.drawbacks.join(' ')}</div>}
             <div class="an-notice-btns">
               <button class="btn2 sm pri" onClick={confirmPreRun}>Run</button>
               {n.slice != null && n.desktop && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
@@ -713,10 +715,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const o = n.offer;
         return (
           <div class="an-notice" role="status" aria-live="polite" data-testid="run-notice">
-            <div><b>This run is estimated to take {n.early ? 'about ' : 'at least '}{fmtDuration(n.seconds)}.</b>{' '}
-              <span class="dock-meta">{n.early ? 'Projected from the progress so far.' : 'The stop time over the maximum step, at the speed measured for this circuit.'}</span></div>
+            <div><b>This run is estimated to take {n.lowerBound || !n.early ? 'at least ' : 'about '}{fmtDuration(n.seconds)}.</b>{' '}
+              <span class="dock-meta">{!n.early ? 'The stop time over the maximum step, at the speed measured for this circuit.'
+                : n.lowerBound ? 'Projected from the speed of the last seconds. The run is slowing down as it goes, so it can take longer. This figure follows the run.'
+                  : 'Projected from the speed of the last seconds. This figure follows the run.'}</span></div>
             <div>
-              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}, about ${fmtDuration(o.seconds)}. It costs this:` : 'The setup already uses a damped method, so a larger maximum step or a looser tolerance is the only way to speed it up.'}
+              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}. ${o.saves} It costs this:` : 'The setup already uses a damped method, so a larger maximum step or a looser tolerance is the only way to speed it up.'}
             </div>
             {o && <ul class="an-drawbacks">{o.drawbacks.map(d => <li key={d}>{d}</li>)}</ul>}
             <div class="an-notice-btns">

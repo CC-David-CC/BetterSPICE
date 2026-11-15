@@ -17,7 +17,7 @@ import { noiseDefaults } from './noisePz';
 import { loopDefaults, breakFromClick } from './loopGain';
 import { setupProblem } from './setup-check';
 import { referenceOf, addReference, MAX_REFS, type Reference } from './reference';
-import { LONG_RUN_S, estimateRun, projectFromProgress, fasterOffer, fmtDuration, type Offer } from './estimate';
+import { LONG_RUN_S, estimateRun, projectRest, fasterOffer, fmtDuration, type Offer, type Projection, type ProgressSample } from './estimate';
 import { usPerStep } from '@/shell/adapters';
 import { analysisProgress } from './engineRun';
 import { summarizeEngineError, type ErrorDiag } from './engineError';
@@ -27,7 +27,7 @@ import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 import { liveResult, liveView } from './live';
 import { runPhase } from '@/state/runPhase';
-import { reachedStep } from './runStep';
+import { reachedStep, applyProgress } from './runStep';
 /** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
 export { liveResult, liveView };
 /** The Analysis view's CSV export writes to this file in the temp folder instead of asking with the Save dialog (exe QA scripts). */
@@ -164,12 +164,15 @@ export interface RunStatus { startedAt: number; elapsedMs: number; percent: numb
   /** ngspice's preparation step (finding the vendor models, loading the netlist, operating point) */ prep?: D.SimPrep | null;
   /** the app packing the finished result */ wrap?: string | null; /** the engine finished at least once in this run */ engineDone?: boolean;
   /** the run time estimated before it started (s), for the time left until the progress gives a better one */
-  estimate?: number; /** the furthest step shown so far in this run (runStep.ts reachedStep) */ reached?: number }
+  estimate?: number; /** the furthest step shown so far in this run (runStep.ts reachedStep) */ reached?: number;
+  /** the whole run time projected from the recent progress (estimate.ts projectRest), "at least" while the run slows down */
+  proj?: Projection | null }
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
  *  until the user clicks Switch, and the default method stays trapezoidal. */
-export interface RunNotice { seconds: number; early: boolean; method: string; maxStep: number; offer: Offer | null }
+export interface RunNotice { seconds: number; early: boolean; method: string; maxStep: number; offer: Offer | null;
+  /** the run is slowing down: the time is a lower bound (said "at least") */ lowerBound?: boolean }
 export const runNotice = signal<RunNotice | null>(null);
 /** The user answered the notice of the run in flight (Keep): the progress projection must not raise it again. Reset when a run starts. */
 let noticeAnswered = false;
@@ -233,7 +236,7 @@ async function preRunCheck(): Promise<PreRun | null> {
   const desktop = D.isDesktop();
   const memFree = desktop && over ? await D.memoryAvailable() : null;
   return { seconds: est.seconds, measured: est.fromRun && !est.lowerBound, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
-    allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why,
+    allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep) : null, key, why,
     ...(est.ngspice ? { ngspice: true, lowerBound: est.lowerBound, ratio: est.ratio, ratioFinal: est.ratioFinal } : {}) };
 }
 /** Run: start it, and do not ask again for this setup. */
@@ -273,11 +276,19 @@ export function fasterPreRun() {
 }
 export function cancelPreRun() { preRun.value = null; }
 
-/** Raise the notice for a transient estimated to take `seconds`, once per run. */
-function noteLongRun(seconds: number, early: boolean) {
-  if (noticeAnswered || runNotice.peek() || !(seconds > LONG_RUN_S)) return;
+/** Raise the notice for a transient projected to take `pr.total` seconds, once per run, and keep its time up to date
+ *  while the run goes (it was raised once from the first seconds and never moved: the mains flyback example said
+ *  "about 31 s" for a run of 639 s). */
+function noteLongRun(pr: Projection) {
+  if (noticeAnswered) return;
+  const n = runNotice.peek();
+  if (n) {
+    if (n.seconds !== pr.total || n.lowerBound !== pr.lowerBound) runNotice.value = { ...n, seconds: pr.total, lowerBound: pr.lowerBound };
+    return;
+  }
+  if (!(pr.total > LONG_RUN_S)) return;
   const p = resolveTran(analysisParams.peek().tran, analysisDoc().doc), maxStep = parseEng(p.maxStep);
-  runNotice.value = { seconds, early, method: p.method || 'trap', maxStep, offer: isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, seconds) : null };
+  runNotice.value = { seconds: pr.total, early: true, lowerBound: pr.lowerBound, method: p.method || 'trap', maxStep, offer: isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep) : null };
 }
 
 /** "Switch": write the faster choice into the transient setup (undoable like any Setup edit), say so, and run again. */
@@ -388,6 +399,8 @@ export async function runCurrentAnalysis() {
   let polling = false;
   /** the last size an ngspice transient reported (simulate_progress `memory`) */
   let memSeen: D.SimMemory | null = null;
+  /** this run's progress polls: elapsed seconds against the share done, and an ngspice run's points against its share */
+  const timeSeen: ProgressSample[] = [], pointsSeen: ProgressSample[] = [];
   const keptLess = kind === 'tran' && preRunThin.has(preRunKey(analysisParams.peek().tran));
   const timer = setInterval(async () => {
     if (polling || !runStatus.peek()) return;
@@ -399,24 +412,37 @@ export async function runCurrentAnalysis() {
         // engine: "ngspice" (vendor models), "pspice" (Cadence-encrypted vendor models) or "bs-engine" (a plain
         // circuit's native transient / DC sweep)
         const eng = (p as { engine?: string }).engine;
-        if (p.busy) next = { ...next, ngspice: p.wrap ? next.ngspice : eng !== 'bs-engine', pspice: p.wrap ? next.pspice : eng === 'pspice', percent: p.percent, status: p.status, prep: p.prep ?? null, wrap: p.wrap ?? null, engineDone: next.engineDone || !!p.wrap };
+        next = applyProgress(next, p, eng);
         if (p.busy && kind === 'tran' && eng === 'ngspice' && p.memory) {
           memSeen = p.memory;
-          // what the run is heading for, per step of the setup: the next pre-run notice of this circuit counts with it
-          if (p.memory.projected_points && setupSteps > 0) pointRatio.set(circuitKey(), { ratio: p.memory.projected_points / setupSteps, final: false });
+          const m = p.memory;
+          if (m.projected_points && m.projected_points > 0) {
+            const f = m.points / m.projected_points;
+            if (f < (pointsSeen[pointsSeen.length - 1]?.f ?? 0) - 0.05) pointsSeen.length = 0;
+            pointsSeen.push({ t: next.elapsedMs / 1000, f, q: m.points });
+          }
         }
-        // the engine is no longer busy but the run has not come back: the window is wrapping up (receiving, reading, drawing)
-        else if (next.percent != null || next.prep || next.wrap) next = { ...next, prep: null, wrap: null, percent: 100, engineDone: true };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
     // an ngspice transient heading for far more points than its setup gives: say so while it runs (runMemory.ts)
     // (a Keep less run is warned about only when its memory need nears the limit: the user already chose to keep less)
-    const mem = kind === 'tran' && next.ngspice && memSeen ? memoryWarning(memSeen, setupSteps, keptLess ? Infinity : ALL_BUDGET, MEM_FACTOR) : null;
+    // the points projected from the recent progress (a fast start-up flatters the average bs_ngspice projects with)
+    const ptsProj = projectRest(pointsSeen);
+    // what the run is heading for, per step of the setup: the next pre-run notice of this circuit counts with it
+    if (memSeen?.projected_points && setupSteps > 0) pointRatio.set(circuitKey(), { ratio: Math.max(memSeen.projected_points, ptsProj?.total ?? 0) / setupSteps, final: false });
+    const mem = kind === 'tran' && next.ngspice && memSeen ? memoryWarning(memSeen, setupSteps, keptLess ? Infinity : ALL_BUDGET, MEM_FACTOR, ptsProj) : null;
     if (mem && !memoryAnswered && runStatus.peek()) runMemory.value = { ...mem, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length };
-    if (kind === 'tran' && !runNotice.peek()) {
-      const frac = next.percent != null ? next.percent / 100 : analysisProgress.peek();
-      const total = frac != null ? projectFromProgress(next.elapsedMs / 1000, frac) : null;
-      if (total) noteLongRun(total, true);
+    // the run time from the recent progress, kept up to date (the progress line's time left and the run notice)
+    {
+      const frac = next.engineDone ? null : next.percent != null ? next.percent / 100 : analysisProgress.peek();
+      if (frac != null && frac > 0 && frac < 1) {
+        // a run inside the run (the Gear run after a trapezoidal one that rang) starts its share again from 0
+        if (frac < (timeSeen[timeSeen.length - 1]?.f ?? 0) - 0.05) timeSeen.length = 0;
+        timeSeen.push({ t: next.elapsedMs / 1000, f: frac, q: next.elapsedMs / 1000 });
+      }
+      const proj = projectRest(timeSeen);
+      next = { ...next, proj };
+      if (kind === 'tran' && proj) noteLongRun(proj);
     }
     // the furthest step shown so far: a retry inside the run does not put the line back on an earlier step (runStep)
     const ap = analysisProgress.peek();

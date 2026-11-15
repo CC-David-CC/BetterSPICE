@@ -9,7 +9,7 @@ import { createServer } from 'vite';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 after(() => vite.close());
-const { runStep, reachedStep } = await vite.ssrLoadModule('/src/panels/analysis/runStep.ts');
+const { runStep, reachedStep, applyProgress } = await vite.ssrLoadModule('/src/panels/analysis/runStep.ts');
 
 test('an ngspice run goes through 6 steps, with counts and percentages where there are some', () => {
   const ng = (o, pct = null, phase = null) => runStep({ ngspice: true, status: '', ...o }, pct, phase);
@@ -78,4 +78,27 @@ test('a built-in engine run keeps its steps: a later run of the same Simulate (a
   assert.equal(runStep(be, 40, null).step, 3);
   assert.equal(runStep(be, null, null).step, 3);
   assert.equal(runStep({ ...be, reached: 2 }, null, null).step, 2);
+});
+
+// beta F20: the flyback example in the real exe read "Step 6 of 6: Wrapping up · reading the results" from its first
+// poll at 15 % to the end. A busy reply without a size (bs_ngspice sends one only from 3 % of the transient and 1000
+// points) fell into the branch for a finished engine.
+test('a busy reply keeps the run on Simulating, only a reply that is not busy wraps up', () => {
+  let s = { percent: null, status: '', ngspice: false };
+  const shown = [];
+  for (const p of [
+    { busy: true, percent: 15.3, status: 'tran: 15.3%' },
+    { busy: true, percent: 18.0, status: 'tran: 18%', memory: { points: 77702, signals: 70, projected_points: 434089 } },
+    { busy: true, percent: 50, status: 'tran: 50%' },
+    { busy: false, percent: null, status: '' },
+  ]) {
+    s = applyProgress(s, p, 'ngspice');
+    const st = runStep(s, s.percent, null);
+    shown.push(`${st.step} ${st.label}`);
+  }
+  assert.deepEqual(shown, ['5 Simulating', '5 Simulating', '5 Simulating', '6 Wrapping up']);
+  // the built-in engine the same way
+  let b = applyProgress({ percent: null, status: '', ngspice: false }, { busy: true, percent: 40, status: '' }, 'bs-engine');
+  assert.equal(runStep(b, b.percent, null).label, 'Simulating');
+  assert.equal(b.engineDone, false);
 });

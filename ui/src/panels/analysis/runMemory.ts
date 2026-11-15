@@ -14,19 +14,29 @@ export interface MemoryWarning {
   /** the memory limit the run stops at (null: none known) and where it comes from */ limit: number | null; from: string;
   /** the setup's own count, stop / max step, and how many times that the run is heading for */ setupSteps: number; times: number;
   /** the projection is over the limit: the run is stopping */ over: boolean;
+  /** the recent part of the run makes clearly more points per share than the part before it: the run can make more again,
+   *  so the figures are said as "at least" */ rising: boolean;
+  /** the share of the run done (0 to 1) */ frac: number;
 }
 
 /** The warning for a run heading for a big result, or null. Big: the whole result over `budget` values (the size the
  *  pre-run notice asks about, ALL_BUDGET) or its memory need over half the limit. `factor`: bytes of memory per byte of
- *  result when the progress does not give the need (MEM_FACTOR). */
-export function memoryWarning(m: SimMemory | null | undefined, setupSteps: number, budget: number, factor: number): MemoryWarning | null {
-  const projected = m?.projected_points;
-  if (!m || projected === undefined || !(projected > 0) || !isFinite(projected)) return null;
-  const bytes = m.projected_bytes ?? projected * (m.signals + 1) * 8;
-  const need = m.projected_need ?? bytes * factor;
+ *  result when the progress does not give the need (MEM_FACTOR).
+ *  `recent`: the whole run's points projected from the recent progress (estimate.ts projectRest over the polls of this
+ *  run). bs_ngspice projects from the average so far, which a fast start-up flatters: the mains flyback example was
+ *  "heading for about 432,768 points" at 18 % and made 4.95 million. The larger of the two is shown, "at least" while
+ *  the points per share of the run still rise. The stop itself (E_MEMORY) stays bs_ngspice's. */
+export function memoryWarning(m: SimMemory | null | undefined, setupSteps: number, budget: number, factor: number, recent?: { total: number; lowerBound: boolean } | null): MemoryWarning | null {
+  const avg = m?.projected_points;
+  if (!m || avg === undefined || !(avg > 0) || !isFinite(avg)) return null;
+  const projected = recent && isFinite(recent.total) && recent.total > avg ? recent.total : avg;
+  const rising = !!recent?.lowerBound;
+  const bytes = (m.projected_bytes ?? avg * (m.signals + 1) * 8) * (projected / avg);
+  const need = (m.projected_need !== undefined && m.projected_bytes ? m.projected_need / m.projected_bytes : factor) * bytes;
   const limit = m.limit ?? null;
   if (!(projected * m.signals > budget || (limit !== null && need > limit / 2))) return null;
-  return { points: m.points, signals: m.signals, projected, bytes, need, limit, from: m.limit_from ?? '', setupSteps, times: setupSteps > 0 ? projected / setupSteps : NaN, over: limit !== null && need > limit };
+  const over = limit !== null && m.projected_need !== undefined && m.projected_need > limit;
+  return { points: m.points, signals: m.signals, projected, bytes, need, limit, from: m.limit_from ?? '', setupSteps, times: setupSteps > 0 ? projected / setupSteps : NaN, over, rising, frac: m.points / avg };
 }
 
 /** 2.7 GB, 240 MB, 12 kB */
@@ -36,12 +46,17 @@ export const fmtCount = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} mill
 
 /** The warning's two lines, in words. */
 export function memoryWarningText(w: MemoryWarning): { head: string; detail: string } {
-  const times = isFinite(w.times) && w.times >= 1.5 ? `, ${Math.round(w.times)} times the ${fmtCount(w.setupSteps)} steps its stop time over its maximum step gives` : '';
-  const head = `This run is heading for about ${fmtCount(w.projected)} points of ${w.signals} signals${times}.`;
+  const times = isFinite(w.times) && w.times >= 1.5 ? `, ${w.rising ? 'at least ' : ''}${Math.round(w.times)} times the ${fmtCount(w.setupSteps)} steps its stop time over its maximum step gives` : '';
+  const q = w.rising ? 'at least' : 'about';
+  const head = `This run is heading for ${q} ${fmtCount(w.projected)} points of ${w.signals} signals${times}.`;
+  const so = `It has made ${fmtCount(w.points)} in the first ${Math.max(1, Math.round(w.frac * 100))} % of the way.`
+    + (w.rising ? ' Each part of the run makes more points than the part before, so it can be more.' : ' The figure is projected from the recent progress and moves as the run goes.');
   const limit = w.limit === null ? '' : w.over
     ? ` That is over the limit of ${fmtBytes(w.limit)} (${w.from}), so the run stops now and keeps nothing.`
-    : ` The limit is ${fmtBytes(w.limit)} (${w.from}). If the run heads over it, it stops and keeps nothing.`;
-  return { head, detail: `That is about ${fmtBytes(w.bytes)} of results and ${fmtBytes(w.need)} of memory while they come in.${limit} ngspice adds a point at every switching edge, so the setup alone cannot tell.` };
+    : w.need > w.limit
+      ? ` At this rate it heads over the limit of ${fmtBytes(w.limit)} (${w.from}) and stops before the end, keeping nothing.`
+      : ` The limit is ${fmtBytes(w.limit)} (${w.from}). If the run heads over it, it stops and keeps nothing.`;
+  return { head, detail: `${so} That is ${q} ${fmtBytes(w.bytes)} of results and ${fmtBytes(w.need)} of memory while they come in.${limit} ngspice adds a point at every switching edge, so the setup alone cannot tell.` };
 }
 
 /** The pre-run count of an ngspice transient: stop / max step, times the points per step this circuit's last run made

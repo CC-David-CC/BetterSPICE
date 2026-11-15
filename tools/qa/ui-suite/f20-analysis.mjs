@@ -57,8 +57,31 @@ check({ id: 'B3-20', tier: 'quick', prio: 'P0', family: 'b3-20', timeout: 240000
 // Keep less, and the next run's pre-run notice counts with the points the last one made. Reference: ngspice's own point count.
 // Needs the vendor models (BSPICE_MODELS) and ngspice. With BSPICE_MAX_MEMORY under the run's need (about 8.4 GB) the run
 // stops and the stop is checked too.
+// beta F20: the run's texts are checked while it goes (screenshots early, at about 25 % and, with BS_F20_HALF=1, at 50 %):
+// the progress line says "Simulating in ngspice" (it said "Step 6 of 6: Wrapping up" from the first poll at 15 %), the
+// time is projected from the recent progress and says "at least" while the run slows (the notice said "about 31 s" for
+// a run of 640 to 870 s and never moved), and the points are projected from the recent progress (the warning said
+// "heading for about 432,768 points" at 18 % for a run that made 4.95 million).
 const FLYBACK = 'vendor-chip-regulators/offline-flyback-uc3843-230vac-12v.bsc';
-check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeout: 300000, bug: 'F19' }, async t => {
+/** The run's texts now: the progress line, the time notice, the memory warning, the percentage and the projections. */
+const runTexts = t => t.ev(() => {
+  const A = window.__bs.A, q = s => document.querySelector(s)?.innerText ?? '';
+  return { line: q('[data-testid="run-status"]'), notice: q('[data-testid="run-notice"]'), mem: q('[data-testid="run-memory"]'), pct: A.runStatus.value?.percent ?? null,
+    el: (A.runStatus.value?.elapsedMs ?? 0) / 1000, proj: A.runStatus.value?.proj ?? null, seconds: A.runNotice.value?.seconds ?? null, projected: A.runMemory.value?.projected ?? null };
+});
+/** Honest texts at one point of the flyback run: Simulating (not Wrapping up), a time that is never under the time already
+ *  spent and says "at least" unless it is near the real run (640 s alone, 870 s beside other work), points heading for
+ *  millions or said as "at least". */
+const honest = (t, name, x) => {
+  t.sub(`B3-20-mem/${name}-stage`, /Step 5 of 6: Simulating in ngspice/.test(x.line) && !/Wrapping up/.test(x.line), x.line.slice(0, 160));
+  const lb = /at least/.test(x.notice) || /at least .* left/.test(x.line);
+  const sec = x.seconds ?? x.proj?.total ?? null;
+  const ok = sec == null || (sec >= x.el && (lb || sec > 400));
+  t.sub(`B3-20-mem/${name}-time`, ok && !/[;!\u2014]/.test(x.notice + x.line), `${x.el.toFixed(0)} s at ${x.pct} %: ${x.notice.split('\n')[0]} | ${x.line}`);
+  if (x.mem) t.sub(`B3-20-mem/${name}-points`, x.projected > 2e6 || /at least/.test(x.mem.split('\n')[0]), `${x.projected} points: ${x.mem.split('\n')[0]}`);
+};
+
+check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeout: process.env.BS_F20_HALF === '1' ? 1500000 : 600000, bug: 'F19' }, async t => {
   await t.ev(f => window.__bs.openExamplePath(f), FLYBACK);
   const named = await t.waitFor(() => window.__bsState.C.root?.value?.parts?.length > 40, [], 15000);
   t.ok(named, 'the flyback example opened');
@@ -74,12 +97,19 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
   await t.ev(() => window.__bs.A.setParam('tran', 'stop', '18m'));
   // 2. the file's own setup: no notice claims a small run, and the run notice warns while it goes
   await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
+  // early in the run (8 s): the line, the time and the points as they are then
+  const early = await t.waitFor(() => (window.__bs.A.runStatus.value?.elapsedMs ?? 0) > 8000 && window.__bs.A.runStatus.value?.percent > 0, [], 60000);
+  if (early) {
+    const x = await runTexts(t);
+    await t.shot('f20-run-early');
+    honest(t, 'early', x);
+  }
   const w = await t.waitFor(() => (document.querySelector('[data-testid="run-memory"]') || document.querySelector('[data-testid="run-memory-stop"]'))?.innerText, [], 200000);
   t.ok(w, 'a memory warning or stop while the flyback runs', await t.ev(() => JSON.stringify({ busy: window.__bs.A.analysisBusy.value, err: window.__bs.A.analysisError.value?.slice(0, 200) })));
   const mem = await t.ev(() => window.__bs.A.runMemory.value);
   await t.shot('f19-run-memory-warning');
   if (mem) {
-    t.sub('B3-20-mem/warning', /This run is heading for about [\d.,]+( million)? points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /[MG]B of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
+    t.sub('B3-20-mem/warning', /This run is heading for (about|at least) [\d.,]+( million)? points of \d+ signals, (at least )?\d+ times the 90,000 steps/.test(w) && /[MG]B of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
     t.sub('B3-20-mem/projection', mem.projected > 4 * mem.setupSteps && mem.setupSteps === 90000, `projected ${mem.projected} points against ${mem.setupSteps}`);
   }
   const low = mem?.limit != null && mem.limit < 7e9;
@@ -101,6 +131,15 @@ check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeou
     t.sub('B3-20-mem/keep-less-rerun', !!busy && st.busy && !st.warn && !st.err && st.pct > 0, JSON.stringify(st));
     await t.ev(() => window.__bs.A.cancelAnalysis());
   } else {
+    // no low limit: the run goes on. Its texts at about 25 % (and at 50 % with BS_F20_HALF=1, about 7 more minutes)
+    await t.ev(() => document.querySelector('[data-testid="run-memory-keep-going"]')?.click());
+    for (const [pct, name] of [[25, 'run-25'], ...(process.env.BS_F20_HALF === '1' ? [[50, 'run-50']] : [])]) {
+      const at = await t.waitFor(p => window.__bs.A.runStatus.value?.percent >= p, [pct], pct === 25 ? 300000 : 900000);
+      if (!at) { t.sub(`B3-20-mem/${name}-stage`, false, `the run did not reach ${pct} %`); break; }
+      const x = await runTexts(t);
+      await t.shot(`f20-${name}`);
+      honest(t, name.replace('run-', 'at'), x);
+    }
     await t.ev(() => window.__bs.A.cancelAnalysis());
   }
   await t.until(async () => !(await t.ev(() => window.__bs.A.analysisBusy.value)), 20000);

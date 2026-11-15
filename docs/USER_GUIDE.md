@@ -517,13 +517,17 @@ probes at every step and every other signal as the lowest and highest value of e
 sizes). The Gear button (it names the new step) switches to Gear-2 with a maximum step four times larger and runs that, and
 **Cancel** runs nothing. It also states Gear's two drawbacks. A setup you ran is not asked about again in the session, and
 keeps the choice you made. While the run goes, the bar
-shows the percentage and the time left.
+shows the percentage and the time left. The time left is projected from the speed of the last seconds of the run (the last
+quarter of the run so far, at least 3 s) and follows the run. A run that slows down, as a switching circuit does once its
+start-up is over, says "at least", since the end can be slower again. A run that will take longer than 30 s shows the
+same figure in a notice, with the Gear choice. That choice cuts only the steps the maximum step sets, so it promises no time.
 
 **Vendor-model runs (ngspice).** ngspice adds a point at every switching edge, so a switching circuit makes far more points
 than its stop time over its maximum step: the mains flyback example makes about 4.95 million where its setup gives 90,000.
 Before the first run of such a circuit the notice counts "at least" that many steps. While the run goes, from 3 % of the way
 on, the Analysis view says where it is heading when that is big: the points, the result size, the memory it needs and the
-limit (80 % of the memory free when the run started). **Stop and keep less** stops it and runs it again with only the probed
+limit (80 % of the memory free when the run started). The points are projected from the recent progress, and said as "at
+least" while each part of the run makes more points than the part before. **Stop and keep less** stops it and runs it again with only the probed
 signals, each at every step. **Keep going** lets it run. A run heading over the limit stops by itself and keeps nothing, with
 the ways out: a shorter stop time, a larger maximum step, or **Keep less and run again**. The next run of the circuit counts
 with the points the last one made, so its notice gives the real size. Nothing is thinned unless you choose Keep less.
