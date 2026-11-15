@@ -1521,6 +1521,7 @@ mod tests {
     /// library that `.LIB`s its own file (PSpice finds a name called from inside a library in that library first), the
     /// first and every part of the first file keep the plain name.
     #[test]
+    #[cfg(windows)] // reads the wrapper path from the deck, which is in Windows form (on Linux the Wine form Z:...)
     fn a_subcircuit_name_of_two_libraries_is_called_through_a_wrapper() {
         let dir = std::env::temp_dir().join(format!("bs-psp-wrap-{}", std::process::id()));
         write(&dir, "enc.lib", "* vendor\n.SUBCKT ENCBUF in out vcc vee\n$CDNENCSTART\n0011223344556677\n$CDNENCFINISH\n.ENDS ENCBUF\n");
