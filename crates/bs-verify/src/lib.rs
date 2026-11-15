@@ -756,6 +756,17 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                 let tran = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan() && s.unit == "V").map(|s| 100.0 * s.secondary).fold(f64::NAN, f64::max);
                 let ac = res.analyses.iter().filter(|a| a.kind == "ac").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan()).map(|s| 100.0 * (10f64.powf(s.max_abs / 20.0) - 1.0)).fold(f64::NAN, f64::max);
                 let worst = if tran.is_finite() { tran } else if ac.is_finite() { ac } else { 0.0 };
+                // the means' floor: 1 % of the circuit's largest level (Steady::with_floor), and the details say so
+                let top = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter_map(|s| s.steady.as_ref()).map(|st| st.mean_ref.abs()).fold(0.0f64, f64::max);
+                for sg in res.analyses.iter_mut().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter_mut()) {
+                    if let Some(st) = sg.steady.as_mut() {
+                        st.with_floor(0.01 * top);
+                        if let Some(i) = sg.detail.find(" | steady state over the last quarter") {
+                            sg.detail.truncate(i);
+                        }
+                        sg.detail = format!("{} | {}", sg.detail, st.detail());
+                    }
+                }
                 // a switching circuit (a signal with a switching frequency in the reference): the steady-state figures, as
                 // LV-VS1 reads these circuits. The pointwise figure there measures edge timing and the start (bs-engine
                 // starts from its operating point, ngspice from 0 V when it has none), about 100 % for a converter that agrees
@@ -770,7 +781,7 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                     } else if st.duty_pts.is_some_and(|d| d >= w) {
                         format!("duty {w:.2} points")
                     } else {
-                        format!("mean {w:.2} % of its scale")
+                        format!("mean {w:.2} % of its level or range")
                     };
                     let freqs: Vec<String> = steady.iter().filter_map(|(n, s)| s.freq_pct.map(|f| format!("{n} {f:.2} %"))).collect();
                     res.approximate = Some(w);

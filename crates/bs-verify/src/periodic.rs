@@ -211,7 +211,10 @@ pub struct Steady {
     pub mean_ref: f64,
     /// The reference's scale: its range over [2 %, 100 %] of the run, at least 1 % of its magnitude and the floor.
     pub scale: f64,
-    /// |mean_ours - mean_ref| in % of `scale`.
+    /// What the mean difference is a share of: the larger of `scale` and the reference's level |mean_ref| (a regulated
+    /// node, FB at 2.5 V with 0.1 V of range, is judged by its level), at least the circuit's floor ([`Steady::with_floor`]).
+    pub norm: f64,
+    /// |mean_ours - mean_ref| in % of `norm`.
     pub mean_pct: f64,
     /// Switching signals only (the reference swings by at least half its scale in the window, with at least five
     /// evenly spaced crossings): frequency (Hz) and duty (0..1) of each, None where that simulator's wave is not periodic.
@@ -232,6 +235,15 @@ pub struct Steady {
 }
 
 impl Steady {
+    /// At least `floor` as the mean's measure: verify gives 1 % of the circuit's largest level, so a node that sits a few
+    /// millivolts off ground (an isolated secondary's ground, held only by a Y capacitor) is not judged by its millivolts.
+    pub fn with_floor(&mut self, floor: f64) {
+        if floor > self.norm {
+            self.norm = floor;
+            self.mean_pct = 100.0 * (self.mean_ours - self.mean_ref).abs() / self.norm;
+        }
+    }
+
     /// The largest of the mean, frequency and duty figures (%).
     pub fn worst(&self) -> f64 {
         [Some(self.mean_pct), self.freq_pct, self.duty_pts].into_iter().flatten().fold(0.0f64, f64::max)
@@ -240,8 +252,8 @@ impl Steady {
     /// One line for the signal's detail.
     pub fn detail(&self) -> String {
         let mut s = format!(
-            "steady state over the last quarter ({:.4e} to {:.4e} s): mean {:.5e} vs {:.5e} ({:.3} % of the scale {:.3e})",
-            self.from, self.to, self.mean_ours, self.mean_ref, self.mean_pct, self.scale
+            "steady state over the last quarter ({:.4e} to {:.4e} s): mean {:.5e} vs {:.5e} ({:.3} % of {:.3e}, the larger of its level and its range)",
+            self.from, self.to, self.mean_ours, self.mean_ref, self.mean_pct, self.norm
         );
         if let Some(fr) = self.freq_ref {
             let fo = self.freq_ours.map(|f| format!("{f:.5e}")).unwrap_or_else(|| "not periodic".into());
@@ -300,7 +312,8 @@ pub fn steady(to: &[f64], yo: &[f64], tr: &[f64], yr: &[f64], stop: f64, floor: 
         return None;
     }
     let scale = (smax - smin).max(0.01 * smax.abs().max(smin.abs())).max(floor);
-    let mut s = Steady { from: a, to: b, mean_ours: mo, mean_ref: mr, scale, mean_pct: 100.0 * (mo - mr).abs() / scale, ..Default::default() };
+    let norm = scale.max(mr.abs());
+    let mut s = Steady { from: a, to: b, mean_ours: mo, mean_ref: mr, scale, norm, mean_pct: 100.0 * (mo - mr).abs() / norm, ..Default::default() };
     // a switching signal: the reference swings by at least half its scale in the window
     let (wmin, wmax) = tr.iter().zip(yr).filter(|(t, _)| **t >= a && **t <= b).fold((f64::MAX, f64::MIN), |m, (_, &v)| (m.0.min(v), m.1.max(v)));
     if wmax - wmin >= 0.5 * scale {
@@ -358,11 +371,18 @@ mod tests {
         let (_, c) = train(0.0011, 0.00032 / 1.02, 0.30, 200000, 1e-6);
         let s = steady(&t, &c, &t, &b, 0.2, 1e-3).expect("steady");
         assert!((s.freq_pct.unwrap() - 2.0).abs() < 0.3 && (s.duty_pts.unwrap() - 5.0).abs() < 0.5, "{}", s.detail());
-        // a flat output with a small ripple: the mean alone
+        // a flat output with a small ripple: the mean alone, as a share of its level (0.1 % high)
         let flat: Vec<f64> = t.iter().map(|x| 24.0 + 0.01 * (x * 3e4).sin()).collect();
         let f2: Vec<f64> = flat.iter().map(|v| v * 1.001).collect();
         let s = steady(&t, &f2, &t, &flat, 0.2, 1e-3).expect("steady");
-        assert!(s.freq_ref.is_none() && s.mean_pct > 0.0 && s.mean_pct < 15.0, "{}", s.detail());
+        assert!(s.freq_ref.is_none() && (s.mean_pct - 0.1).abs() < 0.001, "{}", s.detail());
+        // a node a few millivolts off ground: judged against the circuit's floor, not its millivolts
+        let g: Vec<f64> = t.iter().map(|x| -0.002 + 0.001 * (x * 3e4).sin()).collect();
+        let g2: Vec<f64> = g.iter().map(|v| v + 0.0015).collect();
+        let mut s = steady(&t, &g2, &t, &g, 0.2, 1e-3).expect("steady");
+        assert!(s.mean_pct > 50.0, "{}", s.detail());
+        s.with_floor(5.0);
+        assert!((s.mean_pct - 0.03).abs() < 0.001, "{}", s.detail());
     }
 
     #[test]
