@@ -311,7 +311,10 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<(Resu
     // the cores are shared by the runs going at once: each worker's OpenMP threads get its share (oversubscribed
     // OpenMP threads spin and slow every run down)
     let share = (PARALLEL.load(Ordering::Relaxed) / (REMOTE.load(Ordering::SeqCst) + 1)).clamp(1, crate::omp_threads().max(1));
-    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share, "scripts": crate::DECK_SCRIPTS.load(Ordering::SeqCst) });
+    // the caller's memory budget and point cap are thread-local here: the job carries them, or a run in a worker had no
+    // limit (RV1: every run after a deck that called ngspice's exit handler goes to a worker since FX4)
+    let budget = crate::budget::current().map(|b| json!({ "limit": b.limit, "factor": b.factor, "from": b.from, "advice": b.advice }));
+    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share, "scripts": crate::DECK_SCRIPTS.load(Ordering::SeqCst), "budget": budget, "max_points": crate::budget::max_points() });
     writeln!(w.stdin, "{job}").and_then(|_| w.stdin.flush()).map_err(|e| format!("cannot send the job ({e})"))?;
     let mut line = String::new();
     loop {
@@ -351,7 +354,8 @@ fn strs(v: &Value) -> Vec<String> {
 }
 
 fn code_of(s: &str) -> &'static str {
-    const CODES: [&str; 13] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_OP_STALLED", "NG_RUN", "NG_STALLED", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
+    // NG_MEMORY and NG_POINTS: the budget and the point cap a job carries ([`run_in`])
+    const CODES: [&str; 15] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_MEMORY", "NG_NETLIST", "NG_NO_VECTOR", "NG_OP_STALLED", "NG_POINTS", "NG_RUN", "NG_STALLED", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
     CODES.iter().find(|c| **c == s).copied().unwrap_or("NG_RUN")
 }
 
@@ -465,7 +469,23 @@ pub fn worker_main() -> i32 {
                 std::thread::sleep(Duration::from_millis(200));
             }
         });
-        let r = crate::run_local(job["netlist"].as_str().unwrap_or(""), job["analysis"].as_str());
+        // the caller's memory budget and point cap ([`run_in`]), for this job only
+        let budget = job["budget"]["limit"].as_f64().map(|limit| crate::budget::Budget {
+            limit,
+            factor: job["budget"]["factor"].as_f64().unwrap_or(1.0),
+            from: job["budget"]["from"].as_str().unwrap_or("").to_string(),
+            advice: job["budget"]["advice"].as_str().unwrap_or("").to_string(),
+        });
+        let cap = job["max_points"].as_u64();
+        let run = || crate::run_local(job["netlist"].as_str().unwrap_or(""), job["analysis"].as_str());
+        let capped = || match cap {
+            Some(n) => crate::budget::with_max_points(n, run),
+            None => run(),
+        };
+        let r = match budget {
+            Some(b) => crate::budget::with(b, capped),
+            None => capped(),
+        };
         done.store(true, Ordering::SeqCst);
         let _ = ticker.join();
         // its ngspice cannot run anything more (STUCK), or this deck called ngspice's exit handler (SUSPECT: another

@@ -625,8 +625,8 @@ static VECTORS: AtomicU64 = AtomicU64::new(0);
 /// circuits with vendor models). The points ngspice makes are not known before the run: it adds a point at every
 /// switching edge, so the mains flyback example made 5.16 million points where its stop / maximum step is 90,000.
 /// From 3 % of the run on, the points so far over the share of the run done give the result's size, and a run heading
-/// over the limit stops at once (`NG_MEMORY`) instead of taking the memory. Set per calling thread; runs in a worker
-/// process (pool.rs) have no budget.
+/// over the limit stops at once (`NG_MEMORY`) instead of taking the memory. Set per calling thread; a run sent to a worker
+/// process (pool.rs) takes it with the job.
 pub mod budget {
     use std::cell::RefCell;
 
@@ -715,8 +715,8 @@ pub mod budget {
     }
     /// Run `f` with every transient this thread's ngspice makes in it stopped once it has made more than `points` points
     /// (`NG_POINTS`, not a final error): for a helper run whose caller only wants it when it stays that short (the
-    /// settling power-up of bs_models::accurate, which gives a switching circuit up at 5,000 points anyway). Runs in a
-    /// worker process (pool.rs) are not capped.
+    /// settling power-up of bs_models::accurate, which gives a switching circuit up at 5,000 points anyway). A run sent
+    /// to a worker process (pool.rs) takes the cap with the job.
     pub fn with_max_points<T>(points: u64, f: impl FnOnce() -> T) -> T {
         struct Reset(Option<u64>);
         impl Drop for Reset {
