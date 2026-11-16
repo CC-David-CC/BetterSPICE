@@ -6,6 +6,13 @@ use std::path::Path;
 /// not freeze the window while hundreds of megabytes cross the IPC bridge, or fill the CLI's memory).
 pub const MAX_TEXT_BYTES: u64 = 64 * 1024 * 1024;
 
+/// Two paths that name one existing file, however they are written (case, `.` and `..`, a trailing dot on Windows).
+/// The outputs of `bspice app -o` and the MCP `get_report` `out` are checked with it against the open circuit (RV3-2:
+/// both wrote over the circuit file, as HO6 found for the plain commands).
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y)
+}
+
 /// Read a UTF-8 text file. Errors name the cause: a folder ("Access is denied" on Windows before), a missing file,
 /// UTF-16, a binary or non-UTF-8 file, a file too large to be a circuit. A UTF-8 byte-order mark (Notepad adds
 /// one) is dropped so the JSON parses.

@@ -472,11 +472,15 @@ impl Headless {
         let text = serde_json::to_string_pretty(d).map_err(|e| tool_err(format!("Cannot serialise the circuit: {e}.")))?;
         if let Some((dp, was)) = self.disk.borrow().as_ref() {
             // a file that is gone or unreadable now is written as before; one with other contents is someone else's save
-            if dp == p && crate::fsx::read_text(p).is_ok_and(|now| now != *was) {
-                return Err(tool_err(format!(
-                    "{} was changed on disk by another program or agent after this session read it, so this edit was not saved (saving would have removed their changes). Call open_circuit on the file again, then repeat the edit.",
-                    p.display()
-                )));
+            // the same file in another spelling counts (RV3-3: open_circuit "t.bsc", then save_circuit with its full path
+            // wrote this session's stale copy over another session's edits)
+            if (dp == p || crate::fsx::same_file(dp, p)) && crate::fsx::read_text(p).is_ok_and(|now| now != *was) {
+                // E_FILE in data.diags, as docs/AGENT_API.md names it (RV3-1: the answer had no code at all)
+                return Err(diags_err(vec![DiagJson::error(
+                    "E_FILE",
+                    format!("{} was changed on disk by another program or agent after this session read it, so this edit was not saved (saving would have removed their changes).", p.display()),
+                    "Call open_circuit on the file again, then repeat the edit.",
+                )]));
             }
         }
         crate::fsx::write_text(p, &text).map_err(tool_err)?;
@@ -1128,6 +1132,10 @@ pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Resu
             }
         },
     };
+    // RV3-2: `out` naming the circuit file wrote the HTML over the circuit
+    if path.is_some_and(|p| crate::fsx::same_file(p, &out)) {
+        return Err(format!("The report output {} is the circuit file itself, so it was not written (it would replace the circuit). Pass another `out`.", out.display()));
+    }
     std::fs::write(&out, &html).map_err(|e| format!("Cannot write the report to {}: {e}. Pass `out` with a folder you can write to.", out.display()))?;
     let max = a.get("maxChars").and_then(|v| v.as_u64()).unwrap_or(12000) as usize;
     let mut r = json!({"out": out.to_string_lossy(), "bytes": html.len(), "text": html_text(&html, max)});
@@ -2250,10 +2258,19 @@ mod platform_tests {
         a.call("apply", &add("RC", 20)).unwrap();
         let e = b.call("apply", &add("RB", 10)).err().expect("b's copy is stale");
         assert!(e.message.contains("changed on disk") && e.message.contains("open_circuit"), "{}", e.message);
+        // RV3-1: the code AGENT_API.md names, in data.diags as every -32010
+        assert_eq!(e.code, -32010);
+        assert_eq!(e.data.as_ref().and_then(|d| d["diags"][0]["code"].as_str()), Some("E_FILE"), "{:?}", e.data);
         let ids = |p: &std::path::Path| -> Vec<String> {
             let v: Value = serde_json::from_str(&crate::fsx::read_text(p).unwrap()).unwrap();
             v["parts"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap().to_string()).collect()
         };
+        assert_eq!(ids(&f), ["RA", "RC"]);
+        // RV3-3: the same file in another spelling (save_circuit with another path to it) is the same conflict
+        std::fs::create_dir_all(dir.join("x")).unwrap();
+        let other = dir.join("x").join("..").join("t.bsc");
+        let e = b.call("save_circuit", &json!({"path": other.to_string_lossy()})).err().expect("b's stale copy is not saved through another spelling");
+        assert!(e.message.contains("changed on disk"), "{}", e.message);
         assert_eq!(ids(&f), ["RA", "RC"]);
         b.call("open_circuit", &open).unwrap();
         b.call("apply", &add("RB", 10)).unwrap();

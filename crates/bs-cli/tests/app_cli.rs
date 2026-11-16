@@ -699,3 +699,26 @@ window:   {}", ha.lines().nth(at).unwrap_or(""), hb.lines().nth(at).unwrap_or(""
         assert_eq!(oh.json()["bytes"].as_u64().is_some(), true);
     }
 }
+
+/// RV3-2: `-o` naming the open circuit wrote the result JSON over the circuit (exit 0, "written"), and the MCP
+/// `get_report` `out` the report HTML. Both are refused with E_FILE and the circuit stays, in any spelling of its path.
+#[test]
+fn an_output_that_is_the_open_circuit_is_refused() {
+    let env = Env::new("same-out", "1", None);
+    let rc = env.rc("Same é.bsc");
+    let before = std::fs::read_to_string(&rc).unwrap();
+    let upper = env.path("SAME é.BSC");
+    for out in [rc.as_str(), upper.as_str()] {
+        let o = env.run(&["--file", &rc, "simulate", "op", "-o", out]);
+        o.expect(1);
+        assert!(o.stderr.contains("E_FILE") && o.stderr.contains("is the circuit file itself"), "{}", o.stderr);
+        assert_eq!(std::fs::read_to_string(&rc).unwrap(), before, "the circuit was overwritten through {out}");
+    }
+    let o = env.run(&["--file", &rc, "get-report", "--out", &upper]);
+    o.expect(1);
+    assert!(o.stderr.contains("is the circuit file itself"), "{}", o.stderr);
+    assert_eq!(std::fs::read_to_string(&rc).unwrap(), before, "the report replaced the circuit");
+    // another output file is written as before
+    env.run(&["--file", &rc, "simulate", "op", "-o", &env.path("op.json")]).expect(0);
+    assert!(std::fs::read_to_string(env.path("op.json")).unwrap().contains("nodeVoltages"));
+}

@@ -157,8 +157,8 @@ Exit codes of the plain commands: 0 ok, 1 diagnostics with errors (or any `verif
 the temp folder named after the circuit's full path) from the open to the save and waits up to 120 s for another run, so
 parallel runs on one file keep every edit. An MCP session remembers the text it last read or wrote and refuses to save over
 a file another session changed (`E_FILE`, naming `open_circuit` as the way on); `apply` keeps its rollback. An output that
-is the circuit file itself (`export-spice x.bsc -o x.bsc`, `tran --out x.bsc`, `render --png x.bsc`, `report --html x.bsc`)
-is refused with `E_FILE`. Every error string of MCP and `bspice app` is cut to 1,000 characters. A `.bsc` that writes its
+is the circuit file itself (`export-spice x.bsc -o x.bsc`, `tran --out x.bsc`, `render --png x.bsc`, `report --html x.bsc`, `bspice app --file x.bsc ... -o x.bsc`)
+is refused with `E_FILE`. An MCP `get_report` whose `out` is the circuit is refused too (a tool error naming the file). Every error string of MCP and `bspice app` is cut to 1,000 characters. A `.bsc` that writes its
 format version as `1.0` loads as version 1; any other version is refused with `E_PARSE` and the value.
 
 **Headless placement (0.8.0).** `apply` with `add` on a headless file places a library row as the library tile does: the

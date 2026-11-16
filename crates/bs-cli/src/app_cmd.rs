@@ -774,6 +774,17 @@ fn err_out(cmd: &str, e: &RpcError) {
 
 /// Run one tool and shape its result for output (`-o`: the file is written, the result says so).
 fn run_tool(s: &mut Session, tool: &str, args: &Value, output: Option<&str>) -> Result<Value, RpcError> {
+    // RV3-2: `-o` naming the open circuit file wrote the result JSON over the circuit (exit 0, "written"). Refused
+    // before the tool runs, as the plain commands refuse it (HO6, docs/AGENT_API.md)
+    if let (Some(o), Some(c)) = (output, s.headless_mut().path.clone()) {
+        if crate::fsx::same_file(Path::new(o), &c) {
+            return Err(RpcError {
+                code: -32010,
+                message: format!("The output {o} is the circuit file itself, so nothing was run or written (it would replace the circuit). Choose another output file name."),
+                data: Some(json!({"diags": [crate::diag::DiagJson::error("E_FILE", format!("The output {o} is the circuit file itself, so nothing was run or written (it would replace the circuit)."), "Choose another output file name.")]})),
+            });
+        }
+    }
     let (v, mode) = s.call_tool(tool, args)?;
     if mode == "headless" {
         if let Some(p) = s.app_problem() {
