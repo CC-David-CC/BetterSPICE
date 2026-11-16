@@ -43,7 +43,15 @@ const VS1_EXAMPLES = [
   // the PFC runs at COMP's low clamp, where the threshold is 0 V and the AC-coupled oscillator ramp on CS sets the shortest
   // pulse (2.9 us): the vendor model holds 424 V there (F12, after the OTA's limits came into the conversion), and so must
   // the stand-in, whose latch the oscillator pulse sets once the comparator releases it, as the part's does
-  { f: `${VS_DIR}/dcm-boost-pfc-uc3843-230vac-400v.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)', refStep: 1e-7 },
+  // `datasheet`: a documented difference where the stand-in follows the datasheet and the vendor model does not (beta hunt
+  // HK2, .claude/agent-reports/hunt080-HK-engine.md): TI SLUS223H 7.3.8, COMP pulled below two diode drops shuts the
+  // output down (the reset-dominant latch keeps OUT low), and the uc384x does so since cabe28898. The bordodynov
+  // UC3843.sub does not (D3 off, N011 at 0 V through 1 Mohm, its comparator trips only above 2 mV), so with COMP at its
+  // 0.69 V clamp for most of the PFC run the live pulses end sooner: live V(OUT) 424.75 V before HK2 (0.74x the limit),
+  // 423.35 V after, Simulate 425.23 V. That signal is held to the example's own stated agreement (its how text, FX1
+  // cd3357f35: within 0.6 % of Simulate) instead of the Balanced limit; every other signal and the gate keep theirs
+  { f: `${VS_DIR}/dcm-boost-pfc-uc3843-230vac-400v.bsc`, sig: ['V(OUT)', 'V(COMP)', 'V(VREF)', 'I(L1)'], gate: 'V(GATE)', refStep: 1e-7,
+    datasheet: { 'V(OUT)': { rel: 0.006, why: 'HK2: the uc384x shuts down with COMP below two diode drops (TI SLUS223H 7.3.8), the vendor UC3843.sub does not' } } },
 ];
 
 export function items(tier) {
@@ -206,6 +214,14 @@ async function vs1Example(it) {
     const a = ref.sig[n], b = got.sig[n]; if (!a || !b) { bad.push(`${n} missing (${a ? 'live' : 'Simulate'})`); continue; }
     const err = Math.abs(b.mean - a.mean) / a.scale;
     parts.push(`${n} ${b.mean.toPrecision(5)} vs ${a.mean.toPrecision(5)} (${(100 * (b.mean - a.mean) / Math.abs(a.mean || 1)).toFixed(2)} %, ${(err / tol.mean).toFixed(2)}x)`);
+    const ds = it.datasheet?.[n];
+    if (!(err <= tol.mean) && ds) {
+      // a documented datasheet difference (VS1_EXAMPLES `datasheet`): held to its own stated bound, said in the message
+      const rel = Math.abs(b.mean - a.mean) / Math.abs(a.mean);
+      parts.push(`known difference on ${n}: ${ds.why}, ${(100 * rel).toFixed(2)} % (limit ${100 * ds.rel} %)`);
+      if (!(rel <= ds.rel)) bad.push(`${n} mean ${b.mean.toPrecision(5)} vs ${a.mean.toPrecision(5)}: ${(100 * rel).toFixed(2)} %, over the documented ${100 * ds.rel} %`);
+      continue;
+    }
     if (!(err <= tol.mean)) bad.push(`${n} mean ${b.mean.toPrecision(5)} vs ${a.mean.toPrecision(5)}: ${(err / tol.mean).toFixed(2)}x the limit`);
   }
   if (ref.gate && got.gate) {
