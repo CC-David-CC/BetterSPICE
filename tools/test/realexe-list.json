@@ -164,6 +164,9 @@
   },
   {
    "name": "an-toolbar-exe"
+  },
+  {
+   "name": "plot-zero-height-exe"
   }
  ]
 }
