@@ -738,7 +738,11 @@ impl Engine {
             self.iters = it + 1;
             self.total_iters += 1;
             // rhs now holds the new solution
-            let mut conv = !noncon && (it > 0 || self.all_linear);
+            // ngspice niiter.c returns only in MODEINITFLOAT: after the MODEINITJCT load (`init`) comes one MODEINITFIX
+            // iteration that may switch to FLOAT but never ends the solve. A MOSFET whose terminals are all held by sources
+            // had its gate limited (fetlim, no noncon) into cut-off by the second load, where gm = 0 passes its current
+            // test, and the solve ended there with the drain current of the cut-off channel (RV2-6)
+            let mut conv = !noncon && (it > u32::from(init) || self.all_linear);
             let mut finite = true;
             // round-off floor of the branch currents: they come out of KCL rows whose terms
             // (C/h * v at tiny steps) can be many orders larger than the current itself
