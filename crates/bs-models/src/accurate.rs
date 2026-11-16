@@ -1791,7 +1791,7 @@ fn end_state(t: &bs_ngspice::NgWaves) -> bs_ngspice::NgWaves {
 /// 1. ngspice's own fallback state (10 us after power-up), every node,
 /// 2. the end of a power-up transient with the circuit's sources ramped from 0 (over 1 ms, run 3 ms, then 10 ms, run
 ///    30 ms), Gear then trapezoidal (a step of every source at once stopped the user circuit's power-up at 0.93 us with
-///    "timestep too small", ramped it ran in 0.9 s),
+///    "timestep too small", ramped it ran in 0.9 s); the 30 ms one only when the 3 ms one did not switch,
 /// 3. the power-up run on until it settles ([`settle_state`]), when `settle`.
 fn find_dc_state(all: &str, op_card: &str, settle: bool) -> Result<(Option<DcState>, Option<bs_ngspice::NgWaves>), Vec<Diag>> {
     let run = format!("{all}{op_card}\n.end\n");
@@ -1809,7 +1809,15 @@ fn find_dc_state(all: &str, op_card: &str, settle: bool) -> Result<(Option<DcSta
     }
     let src = dc_sources(all);
     let f = crate::text::fmt_num;
+    let mut switching = false;
     for (ramp, stop) in [(1e-3, 3e-3), (1e-2, 3e-2)] {
+        if switching {
+            // the shorter power-up switched (more points than SETTLE_POINTS, settle_state's own rule for a circuit that
+            // never settles) and Newton iteration from its end did not converge: a ten times longer one ends mid-cycle too.
+            // FX5: the UC3843 boost and SEPIC examples' 30 ms power-ups took 143 s and 134 s (981,365 and 975,552 points)
+            // before every Simulate, then Newton failed from them as well (0.7.1 went straight to the 0 V start)
+            break;
+        }
         let ramped = ramp_sources(&src, ramp);
         // Gear first: the end state is what counts, and trapezoidal integration crawled on a ramped OPA2990 supply (over
         // 100 s for 3 ms, where Gear took 0.2 s)
@@ -1820,6 +1828,7 @@ fn find_dc_state(all: &str, op_card: &str, settle: bool) -> Result<(Option<DcSta
                     if let Some(op) = op_from(all, op_card, &end_state(&t), 0)? {
                         return Ok((Some(DcState::Newton(op, format!("a power-up of the circuit (its sources ramped from 0 over {})", eng(ramp, "s")))), fallback));
                     }
+                    switching = t.x.len() > SETTLE_POINTS;
                     break;
                 }
                 Ok(_) => {}
