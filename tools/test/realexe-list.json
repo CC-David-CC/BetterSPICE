@@ -167,6 +167,9 @@
   },
   {
    "name": "plot-zero-height-exe"
+  },
+  {
+   "name": "panel-error-exe"
   }
  ]
 }
