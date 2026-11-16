@@ -71,6 +71,8 @@ if (phase === 1) {
   say('F07-session-damaged-named', /damaged copy was not reopened/.test(note), note.slice(0, 200) || 'no note within 60 s');
   // USER_GUIDE (Autosave): the next start reopens the unsaved circuits "and says so", on this path too (FX5)
   say('F07-session-said', /Reopened 1 unsaved circuit from .*Save to keep it/.test(note), note.slice(0, 200) || 'no note within 60 s');
+  // BS_SHOTS=<dir>: a picture of the note, to look at
+  if (process.env.BS_SHOTS) await page.screenshot({ path: `${process.env.BS_SHOTS}/f07-session-note.png` }).catch(() => {});
   const failed = await ev(k => localStorage.getItem(k), FAILED);
   say('F07-session-failed-copy-kept', keptDamaged(failed), (failed ?? 'nothing under ' + FAILED).slice(0, 160));
   await sleep(2500); // autosave writes the reopened unsaved tab again
