@@ -12,9 +12,9 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.7.1">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.8.0">
   <br>
-  <img src="docs/readme/brand/badge-ngspice.svg" alt="2,478 of 2,478 signals within tolerance of ngspice">
+  <img src="docs/readme/brand/badge-ngspice.svg" alt="3,797 of 3,797 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
   <img src="docs/readme/brand/badge-examples.svg" alt="715 examples">
 </p>
@@ -43,20 +43,20 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **2,478 of 2,478** signals within tolerance of ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
+| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.7.1 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify`, run again on 0.7.1 on 14 November 2026: every circuit of the suite passes, 25 new device circuits included.
+**Version 0.8.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. 0.8.0 is the beta test release: a full test suite of 52 entries now checks every release, and most of the bugs it found are fixed here, each reproduced first and proved fixed with the same run. The accuracy figures are from that suite's run on 0.8.0 on 16 November 2026: every one of the 438 test circuits passes, 259 of them new since 0.7.1.
 
 ## Live, from the first wire
 
 <img src="docs/manual/img/live-run.jpg" width="100%" alt="An active high-pass filter running: wire colour shows voltage, dots show current, the scope shows input and output">
 
-An active high-pass filter, running. Select any part and change its value while the simulation runs, and the waveforms follow. Keys **1** to **4** change the speed and **Ctrl+R** runs or pauses, a dragged slider ramps the value in run time instead of jumping once per screen frame, and a capacitor keeps its voltage and an inductor its current when you edit its value while the circuit runs, so a 50 Hz rectifier and a 1 MHz converter can both be watched at a pace you can follow. When a circuit is too heavy for the timebase you set, the toolbar says how fast it really runs, and **Live quality** Balanced or Fast keeps the timebase at reduced accuracy, always with a banner that says what changed.
+An active high-pass filter, running. Select any part and change its value while the simulation runs, and the waveforms follow. Keys **1** to **4** change the speed and **Ctrl+R** runs or pauses, a dragged slider ramps the value in run time instead of jumping once per screen frame, and a capacitor keeps its voltage and an inductor its current when you edit its value while the circuit runs, so a 50 Hz rectifier and a 1 MHz converter can both be watched at a pace you can follow. When a circuit is too heavy for the timebase you set, the toolbar says how fast it really runs, and **Live quality** Balanced or Fast keeps the timebase at reduced accuracy, always with a banner that says what changed. A slider's Min, Max and Log stay with its part until the part is deleted, through Undo, copy and save.
 
 The wires use one voltage scale from 1 mV to 1 kV, so the same voltage always has the same colour: pale yellow for millivolts, through lime to green at 48 V, then teal into blue past 50 V, and red to purple for negative voltages. A lighter wire always means a smaller voltage. Current dots grow from small dots into long dashes as the current rises and only race for large currents. **View > Live look** switches back to Classic at any time. A slim legend shows the scale and marks the wire under the pointer, pointing at a pin shows its voltage, current and the part's power, and after an operating point (**F9**) the DC voltages and currents can be written on the schematic.
 
-The live engine is written in Rust and compiled to WebAssembly, and the desktop app also runs it natively for big boards. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start.
+The live engine is written in Rust and compiled to WebAssembly, and the desktop app also runs it natively for big boards. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start. The live view starts on exactly the step Simulate takes, so at the same step the two give the same points, and the test suite checks the live view against Simulate and the native engine against WebAssembly on every example, about 6,350 checks. Where WebAssembly is not available, a JavaScript engine takes over, and in 0.8.0 it runs the parts with the Rust engine's own device equations.
 
 <table>
 <tr>
@@ -112,6 +112,12 @@ A circuit of 100 parts or more runs its live view on the native engine in the de
 </tr>
 </table>
 
+### Digits and axes
+
+<img src="docs/readme/axis-digits.jpg" width="100%" alt="A 15 V signal with a ripple of a few microvolts: the Y axis writes the base 15.0579 V once and labels the ticks as offsets in microvolts, the Digits control in the legend strip is set to 6 and the hover box reads 15.0580 V">
+
+**Digits** sets how many significant digits the readouts show, Auto or 3 to 9, in the Analysis, the Split view, pop-outs and every scope: the hover box, the cursors, the chips, the signal list, the statistics, the operating point table and Measurements. It changes only what is shown, and CSV export and Copy as table write every digit. An axis never shows the same label on every tick: when a large value moves by a tiny amount, the base is written once in the corner and the ticks show the offset from it, on the time axis too.
+
 ### Plots on the graphics card
 
 <table>
@@ -129,13 +135,15 @@ The **Newton predictor** (**Simulate > Newton predictor**, off by default) start
 
 ### Long runs and many signals
 
-<img src="docs/readme/signal-list.jpg" width="100%" alt="All signals on a class-D amplifier: a list of 25 signals beside the plot, eight of them plotted, with the values at the pointer">
+<img src="docs/readme/signal-list.jpg" width="100%" alt="All signals on a class-D amplifier: a list of 25 signals beside the plot, seven of them plotted, with the values at the pointer">
 
 **All signals** opens a list of every net voltage and part current beside the plot. Type in the filter, pick voltages or currents, and click a row to plot it. Each row shows the value at the pointer, and hovering it marks the net on the schematic. Drag rows onto a chart, or onto **New chart** to make one, and **Delete** or a trace's **x** takes it off. A plot of 100 and more traces stays quick, and the hover box lists the traces nearest the pointer. The Analysis view also pops out into its own window, with the schematic in the main one.
 
-<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: about 21 minutes for 200,000,000 steps and 30.4 GB of data, the memory it needs, with Run, Keep less, Gear and Cancel">
+<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: up to about 26 minutes for 200,000,000 steps and 30.4 GB of data, the memory it needs, with Run, Keep less, Gear and Cancel">
 
 Before a long or data-heavy transient starts, Simulate says how long it will take and how much data it holds, with **Run**, **Keep less**, a faster Gear setting or **Cancel**. After a circuit's first run the estimate uses its measured speed. Run keeps every signal at every step, gigabytes too (a 2.4 GB run of 12 million steps takes about a minute), and the notice says when that needs more memory than is free. Keep less keeps the probes at every step and the other signals as the lowest and highest value of each short time slice, only when you choose it. While a long run goes, the plot draws the waveform so far with the percentage and the time left, and Export CSV writes every row of the result.
+
+A run of vendor models in ngspice gets the same care. From a few percent into the run its final size is projected from the points so far, a warning shows while it heads for a big result, and a run that would pass the memory limit stops with its figures and **Keep less** one click away. The result is held once on its way to the plot, so a mains flyback with every step kept needs 3.1 GB where it needed 11.6 GB.
 
 ## Tolerance, measurements and probes
 
@@ -147,7 +155,7 @@ Named measurements (rise time, overshoot, settling, ripple, -3 dB frequency, pha
 
 <table>
 <tr>
-<td width="50%"><img src="docs/readme/probe-vi.jpg" alt="One probe set to voltage and current: volts on the left axis, amps on the right"><br><sub>A probe can measure voltage, current or both. Both puts one trace of each on the scope, and the tag on the canvas reads <code>OUT 4.98 V 1.21 A</code>.</sub></td>
+<td width="50%"><img src="docs/readme/probe-vi.jpg" alt="One probe set to voltage and current: its volts and its amps on two charts of the scope"><br><sub>A probe can measure voltage, current or both. Both puts one trace of each on the scope, the volts and the amps on charts of their own.</sub></td>
 <td width="50%"><img src="docs/readme/fft.jpg" alt="The FFT tab with peaks, harmonics and distortion readouts"><br><sub>The FFT tab on the scope: window, averaging and units, with peaks, harmonics, THD, SNR, SINAD, SFDR and ENOB of the strongest tone.</sub></td>
 </tr>
 <tr>
@@ -160,14 +168,16 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 ## Checked against ngspice, signal by signal
 
-`bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point.
+`bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result on 14 November 2026, 0.7.1 | |
+| Result on 16 November 2026, 0.8.0 | |
 |---|---|
-| Circuits | **178 of 178** pass |
-| Analyses | **399 of 399** pass |
-| Signals | **2,478 of 2,478** pass |
-| Part parameters (`verification/params`) | **74 of 74** circuits, **417 of 417** signals pass |
+| Circuits (`verification/circuits`) | **438 of 438** pass, 259 of them new |
+| Analyses | **791 of 791** pass |
+| Signals | **4,892 of 4,892** pass: 3,797 against ngspice, 1,095 against a closed form or a datasheet window |
+| Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
+| Examples (`bspice verify examples --all`) | **193 of 193** examples compared point by point, **3,415 of 3,415** signals pass. The other 522 hold approximate-class parts |
+| Live view (`tools/qa/live`) | about **6,350** checks of the live view against Simulate and of the native engine against WebAssembly |
 
 | Analysis | Tolerance |
 |---|---|
@@ -183,14 +193,14 @@ bspice verify verification/circuits
 
 Vendor models get the same treatment across systems. A TI TLV9062 follower, with 1 V in and a 5 V supply, reads 1.00011272134857 V on Windows, Ubuntu and Arch, and 1.00011272134821 V on NixOS with its older ngspice. That is a difference of about 0.36 picovolts.
 
-**Checked against two other simulators.** The same netlists went through BetterSPICE, ngspice 47 and LTspice 26.1.1 (batch mode): 153 verification circuits and 160 example circuits, 722 analyses in all. BetterSPICE ran all 722 to the end with its convergence rescue switched off, the same footing as the other two, and also with it on (the rescue retries a run that failed to converge with other settings, such as a patient DC solve, a larger gmin or a smaller step, and it never fired in this test). ngspice stopped with "Timestep too small" or an early stop in 5, and LTspice could not read 3 because they use ngspice-only parameters. The agreement row uses a strict point-by-point rule that is stricter than `bspice verify`, which passes 1,850 of 1,850 signals, so 638 of 717 is not a contradiction. Within that strict rule BetterSPICE matches ngspice in 638 of 717 analyses and LTspice in 450 of 714 (ten times looser: 679 and 564), because LTspice's device models differ from ngspice's. Method, failure messages, versions and limits are in [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md).
+**Checked against two other simulators.** The same netlists went through BetterSPICE, ngspice 47 and LTspice 26.1.1 (batch mode): 271 verification circuits and 193 example circuits, 1,061 analyses in all. BetterSPICE ran 1,060 of the 1,061 to the end with its convergence rescue switched off, the same footing as the other two, and 1,061 with it on (the rescue retries a run that failed to converge with other settings, such as a patient DC solve, a larger gmin or a smaller step, and it fired once). ngspice did not finish 8. LTspice was not run again for this release: its column holds the runs of 8 November 2026 for the 678 analyses whose netlist is byte for byte the same as then, and leaves out the other 383. The agreement row uses a strict point-by-point rule that is stricter than `bspice verify`, which passes every signal of the suite, so a lower count here is not a contradiction. Within that strict rule BetterSPICE matches ngspice in 929 of 1,052 analyses and LTspice matches ngspice in 420 of 672 (ten times looser: 983 and 528), because LTspice's device models differ from ngspice's. Method, failure messages, versions and limits are in [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md).
 
-| | BetterSPICE (rescue off, like ngspice and LTspice) | BetterSPICE (default, with rescue) | ngspice | LTspice |
+| | BetterSPICE (rescue off, like ngspice and LTspice) | BetterSPICE (default, with rescue) | ngspice | LTspice (runs of 8 November 2026, unchanged netlists) |
 |---|---:|---:|---:|---:|
-| Netlist read (722 analyses) | 722 | 722 | 722 | 719 |
-| Ran to the end | 722 | 722 | 717 | 719 |
-| Within the strict verify tolerances of ngspice | 638 of 717 | 638 of 717 | reference | 450 of 714 |
-| Median time per run, process start to exit | 0.04 s | 0.04 s | 0.05 s | 0.53 s |
+| Netlist read (1,061 analyses) | 1,061 | 1,061 | 1,061 | 675 of 678 |
+| Ran to the end | 1,060 | 1,061 | 1,053 | 675 of 678 |
+| Within the strict verify tolerances of ngspice | 929 of 1,052 | 930 of 1,053 | reference | 420 of 672 |
+| Median time per run, process start to exit | 0.06 s | 0.06 s | 0.08 s | 0.51 s |
 
 ## 169,574 vendor models, ready to assign
 
@@ -199,6 +209,8 @@ Vendor models get the same treatment across systems. A TI TLV9062 follower, with
 Search the whole catalog from the library panel, filter by source or by verified models, and assign a part's model with its parameters in view. Each family opens into outlined groups, each with its symbols and its vendor models apart: every model is listed once, in its own group (switching regulators apart from LDOs, passives by kind, logic by function), verified models first, and **Show all** opens the whole group with its own search and maker filters. The catalog covers Texas Instruments, Analog Devices, Infineon, Vishay, Murata, Würth Elektronik, Rohm, NXP and more than 60 others.
 
 The **Full** package carries the library itself: 207,849 files, about 3 GB. BetterSPICE runs those subcircuits in ngspice 47 and converts LTspice, PSpice and HSPICE dialects on the way in.
+
+Models from several vendor libraries work side by side in one circuit: each library gets a namespace of its own, so two TI op-amps whose libraries both define a helper of the same name each run their own. A `.lib` card with a section reads that section, a PSpice LAPLACE block runs the coefficients each instance sets, and LTspice's OTA converts with its documented current limits. Where ngspice finds no operating point for a macromodel and falls back to its power-up state, as TI's OPA2990 family can, Simulate finds the operating point by Newton iteration from that state and starts the transient, the DC sweep or the AC analysis there. The UC3843 converter examples run live on stand-ins fitted to the vendor model, and the test suite holds them to Simulate of that model.
 
 <table>
 <tr>
@@ -223,6 +235,8 @@ Parts can also carry a package and a rating. A 1/4 W resistor running at 1.2 W s
 
 Some values on a part are a curve, not one number: a capacitor's capacitance against DC bias, an inductor's inductance against current, a battery's voltage against charge, an LED's I-V curve, a comparator's delay against overdrive, a reference's voltage against temperature and a converter's INL. The **curve editor** in the Inspector shows the points as a table with a preview plot. Type into a cell, paste two columns from a spreadsheet or a datasheet table, or take the whole table as text, and every change is one undo step. Passives, sources, diodes, transistors, references, op-amps, comparators, regulators, logic, timers, controllers, converters and solar cells also have more of their datasheet numbers as values (temperature coefficients, noise, series resistance, delays, soft start, foldback and more). All of them are off until a part sets them, and a circuit that does not use them gives exactly the numbers it gave before. A part with a thermal resistance (diodes, LEDs, transistors, regulators, references and op-amps) heats itself, and its junction temperature is solved with the circuit. The four controlled sources take a POLY form. The ngspice export, used when you run vendor models or ask for a netlist, now covers comparators, 555 and 556 timers, regulators, LDOs, supercapacitors, ferrites, crystals and varistors, and a power MOSFET keeps its on-resistance against temperature and its gate charge. The list is in [docs/DEVICES.md](docs/DEVICES.md).
 
+In 0.8.0 the values a part's documentation names all act, each proved by a new test circuit against a closed form, a datasheet or ngspice: a ceramic capacitor's DC bias and rated voltage, a trimmer's position, an inductor's saturation current, a relay's datasheet operate and release times, CD4000 delays that follow the supply, the 74LS output high level, an instrumentation amplifier's offset, an OTA with no bias current, an LDR's dark resistance, CAN and RS-485 drive into their bus loads, a power MOSFET's typed Rds(on) and an IGBT's Cres. A part with a thermal capacitance heats step by step, a synchronous boost IC rectifies through the body diodes of its switches, and a +5V and a -5V flag in one circuit each drive their own rail. The voltage-controlled switch now exports to ngspice and is compared with it point by point.
+
 A **power flag with a voltage is a source**: place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library or the **Place** menu, or give any flag a voltage in the Inspector, and its net is driven by one ideal DC source against the main ground. All flags of one name share that source.
 
 **Fuses** follow their datasheets: very fast, fast and slow families and breakers with a time-current curve and a melting I²t, a visible pop when one blows, a rating warning when the current at the blow is above the breaking capacity, and **Replace fuse** or **Reset breaker** on the part. A resettable PPTC fuse follows its datasheet, also at high current, and the catalog has real fuse parts to place.
@@ -231,7 +245,7 @@ A **power flag with a voltage is a source**: place **Rail +5V**, **+3.3V**, **+1
 
 ## Calculators
 
-Press **Ctrl+Shift+C** (or **Tools > Calculators**) from anywhere, type a word such as "filter", "led", "via" or "dB" and press Enter. There are 17 calculators: voltage divider, low-pass and high-pass filter, LC resonance, reactance, time constant and attenuator pads, LED resistor, op-amp gain, 555 timer, buck and boost stage, crystal load capacitors, heatsink and junction temperature, PCB trace current and width, via current and parasitics, trace impedance, wire gauge and fusing, and dB and unit conversion. With parts selected, the picker offers the calculators that fit them, with their values filled in. A button beside a field works that value out from the others, the formulas and drawings sit beside the result, and a value outside the range of a method gets an amber warning.
+Press **Ctrl+Shift+C** (or **Tools > Calculators**) from anywhere, type a word such as "filter", "led", "via" or "dB" and press Enter. There are 17 calculators: voltage divider, low-pass and high-pass filter, LC resonance, reactance, time constant and attenuator pads, LED resistor, op-amp gain, 555 timer, buck and boost stage, crystal load capacitors, heatsink and junction temperature, PCB trace current and width, via current and parasitics, trace impedance, wire gauge and fusing, and dB and unit conversion. With parts selected, the picker offers the calculators that fit them, with their values filled in. A button beside a field works that value out from the others, the formulas and drawings sit beside the result, and a value outside the range of a method gets an amber warning. The voltage divider solves any one of Vs, R1, R2 and Vout from the other three, with the divider current, the power in each resistor, the output resistance, the nearest E24 and E96 values and an optional load. Fields take engineering input such as 4k7, 1.5M and 3V3, and a value typed with its own unit keeps that unit whatever the field's unit menu shows.
 
 A calculator can place the circuit it worked out, drawn with library symbols and wires with its source and probes, and run the analysis that checks it. It can also write its result into the parts you selected. Each is one undo step. The PCB calculators use IPC-2221 and IPC-2152, and the differential impedance figures are the IPC-2141A estimates, not a field solver, and the window says so.
 
@@ -242,7 +256,7 @@ A calculator can place the circuit it worked out, drawn with library symbols and
 </tr>
 <tr>
 <td width="50%"><img src="docs/readme/fuse-pop.jpg" alt="Three fuses on the same overload: two blown and drawn open, the third still carrying current, with Replace fuse in the Inspector"><br><sub>Very fast, fast and slow fuses on the same overload. The first two have blown and say so, and Replace fuse puts a new one in.</sub></td>
-<td width="50%"><img src="docs/readme/calculator.jpg" alt="The low-pass filter calculator: inputs, solved cutoff, formulas, the circuit and its response"><br><sub>A calculator: the cutoff is worked out from R and C, with the circuit and the response drawn beside it.</sub></td>
+<td width="50%"><img src="docs/readme/calculator.jpg" alt="The voltage divider calculator solving R1 for 3.3 V out of 5 V with R2 10 kOhm: R1 5.15 kOhm, the nearest E24 and E96 values, the current and the power in each resistor"><br><sub>The voltage divider solves for any value: here R1 for 3.3 V out of 5 V, with the nearest E24 and E96 values.</sub></td>
 </tr>
 </table>
 
@@ -295,13 +309,13 @@ Click a line number in the Code tab to set a breakpoint: the whole circuit stops
 </tr>
 </table>
 
-Every part turns with **Space** and mirrors with **Ctrl+E**, and keeps its turn when copied (when a button has the focus, Space presses that button instead). Paste, duplicate and a part you place land centred on the pointer, and a wire you draw goes exactly where you drew it and joins the pins and wires it crosses. The app starts where you left off: saved files are read again from disk, and examples and unsaved circuits come back still marked unsaved.
+Every part turns with **Space** and mirrors with **Ctrl+E**, and keeps its turn when copied (when a button has the focus, Space presses that button instead). Paste, duplicate and a part you place land centred on the pointer, and a wire you draw goes exactly where you drew it and joins the pins and wires it crosses. The app starts where you left off: saved files are read again from disk, and examples and unsaved circuits come back still marked unsaved. The window fits a small laptop screen, down to 1024 x 640.
 
 <img src="docs/readme/ltspice-import.jpg" width="100%" alt="LTspice's astable multivibrator imported: its symbols and wiring on the schematic, two 2N3904 transistors, and a transient where the oscillation starts and settles">
 
 **LTspice schematics** (`.asc`) come in through **File > Import** or by dropping the file on the window: parts, wiring, LTspice's own symbols and the SPICE models the schematic names, from its `.model` lines, the files it includes and LTspice's standard libraries. On LTspice's 61 example schematics the imported connections match LTspice's own netlists, and every part has the model LTspice uses for it. Above, its astable multivibrator with two 2N3904s, simulated. Any part's pins can also be moved like in a symbol editor (**Inspector > Symbol > Move pins**), and text notes are typed in place on the schematic.
 
-Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics. While it runs, a panel shows which step it is on, a bar, the time so far and **Cancel**, and when it is done it asks where to save the page.
+Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. A bare resistor value in a KiCad or EasyEDA schematic is read as ohms (500 is 500 ohm, not a marking code), and a damaged or oversized EasyEDA archive gives a short message. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics. While it runs, a panel shows which step it is on, a bar, the time so far and **Cancel**, and when it is done it asks where to save the page.
 
 <table>
 <tr>
@@ -321,6 +335,8 @@ Connect Claude Code through `bspice mcp`, or any tool through the WebSocket cont
 Scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
 
 **Drawing for the user.** Whatever an agent draws where you will see it follows the rules an engineer would: library symbols instead of boxes, real part numbers for generic transistors and op-amps, wires instead of nets tied together with labels, and no shorts or wires through parts. An edit that breaks a rule is refused with the fix, and `check_drawing` runs the same check on any file. The rules are in [docs/AGENT_API.md](docs/AGENT_API.md#drawing-for-the-user).
+
+**Safe for scripts.** A transient that would not fit in memory is refused at once with `E_MEMORY` and the ways out (`--max-step`, `--stop`, `--probes`, `--max-memory`), and `--timeout` stops a run in time, on the command line and in MCP alike, with every step of a run that fits still kept. Agents that edit one file at the same time keep every edit: `bspice app --file` locks the file for each edit, and an MCP session never saves over a file another session changed. No command writes its output over the circuit it reads. `bspice validate` catches a missing vendor library, a misspelt or lone net label, a wrong format version and absurd model values before a run starts, and a part placed headless is the library part, with its pins, variant and catalog defaults.
 
 ## 715 circuits to start from
 
@@ -366,6 +382,8 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**0.8.0** (Windows, Ubuntu, Arch, NixOS and the AppImage). The beta test release. **A full test suite** with quick, pre-release and full tiers (52 entries): 438 verify circuits (259 new) for nearly every part type, 74 parameter circuits, every example that can be compared with ngspice, about 6,350 checks of the live view against Simulate, a real-app suite of about 1,100 checks with screenshot baselines, edge cases, fuzzers for MCP and for documents, and update tests on a mock server. A part that ngspice cannot simulate is checked against a closed form or a datasheet instead, never counted as a failure or an ngspice pass. **Digits**: the readouts show 3 to 9 significant digits in the Analysis and every scope, and an axis never repeats one label (the base written once, the ticks as offsets). **The voltage divider solves for any value**, with current, power, output resistance, the nearest E24 and E96 values and a load. **Part values that act**: capacitor DC bias, trimmer position, inductor saturation, relay operate and release times, CD4000 and 74LS levels and delays, OTA, LDR, CAN, RS-485, power MOSFET Rds(on), IGBT Cres, self-heating with thermal capacitance, and a +5V and a -5V flag in one circuit. **Vendor models**: several vendor libraries in one circuit, `.lib` sections, per-instance LAPLACE, the operating point of the OPA2990 family, the UC3843 examples live on fitted stand-ins, and a memory warning and limit for big vendor runs (a mains flyback in 3.1 GB instead of 11.6 GB). **Safe for scripts**: memory and time budgets on the command line and MCP, parallel edits of one file that keep every edit, and `validate` catches more. **The JavaScript fallback engine** runs the parts with the Rust engine's device equations. **Slider ranges stay** with their part, through Undo. Fixes: KiCad and EasyEDA resistor values in ohms, a short message for a zip bomb, the live step after an edit, an LM317 edited while it runs, a window minimum of 1024 x 640, a status bar that fits narrow windows, the power flag slider in the accent colour, and the contrast of library labels. Every bug fixed was reproduced first and the fix proved with the same run.
 
 **0.7.1** (Windows, Ubuntu, Arch, NixOS and the AppImage; macOS stays on 0.7.0). A power flag named after its voltage follows it (+5V set to 10 V is +10V, one label). The isolated DC/DC and the isolated gate driver have an input ground and an output ground. After Simulate the Analysis shows exactly the probes of the live view, with their names and colours, and each analysis tab and view keeps its zoom when you switch. On Windows the app finds shortcut keys another program holds for the whole PC (a graphics driver's recording keys can take Ctrl+Shift+C) and marks them in Keyboard shortcuts.
 
@@ -447,6 +465,11 @@ $env:TAURI_APP_PATH = "../src-tauri"
 npm run tauri dev
 ```
 
+```powershell
+# the test suite: quick, prerelease or weekly (the full suite), with a JSON and an HTML report
+python tools/test/run_tier.py quick
+```
+
 Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The [user manual](docs/manual/BetterSPICE-User-Manual.pdf) and [user guide](docs/USER_GUIDE.md) cover everything else.
 
 <details>
@@ -471,12 +494,13 @@ Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STA
 | `ui` | TypeScript and Preact UI |
 | `examples` | Example circuits (`.bsc`) |
 | `parts` | `.bspart` library and templates |
-| `verification` | The ngspice comparison suite |
+| `verification` | The accuracy suite: circuits compared with ngspice, closed forms and datasheet windows, and the generator of the new ones |
 | `docs` | Contracts and guides |
 | `scripts` | Installers, and `scripts/release/release.py` for releases |
 | `nix`, `flake.nix` | The NixOS package |
 | `.github/workflows` | A Mac build on GitHub Actions, started by hand |
 | `codemagic.yaml` | The Mac release builds on Codemagic |
-| `tools` | End-to-end tests, UI audit, QA sweeps, model indexer |
+| `tools/test` | The test suite runner `run_tier.py` (quick, pre-release and full tiers) and its entries |
+| `tools` | End-to-end tests, the real-app UI suite, the live suite, edge cases and fuzzers, model indexer |
 
 </details>

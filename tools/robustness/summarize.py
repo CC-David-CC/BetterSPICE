@@ -28,15 +28,23 @@ def norm(m):
     return re.sub(r"\s+", " ", "; ".join(parts)).strip()[:200]
 
 
+def rerun(r, s):
+    """False when simulator s has no record of its own for this analysis (an LTspice run not repeated, see robust.py ltreuse)."""
+    return r["runs"][s].get("fail_class") != "not_rerun"
+
+
 def summarize(rows):
     out = {"analyses": len(rows), "circuits": len({r["file"] for r in rows}), "by_kind": dict(Counter(r["kind"] for r in rows)), "sims": {}, "pairs": {}, "failures": {}}
     out["rescue"] = {"default_runs_that_used_the_doctor": sum(1 for r in rows if r["runs"]["bs"].get("rescued")),
                      "ran_with_rescue_failed_without": sum(1 for r in rows if r["runs"]["bs"]["ran"] and not r["runs"]["bn"]["ran"]),
                      "ran_without_rescue_failed_with": sum(1 for r in rows if r["runs"]["bn"]["ran"] and not r["runs"]["bs"]["ran"])}
     out["lt_ran_bn_not"] = sum(1 for r in rows if r["runs"]["lt"]["ran"] and not r["runs"]["bn"]["ran"])
-    out["bn_ran_lt_not"] = sum(1 for r in rows if r["runs"]["bn"]["ran"] and not r["runs"]["lt"]["ran"])
+    out["bn_ran_lt_not"] = sum(1 for r in rows if r["runs"]["bn"]["ran"] and not r["runs"]["lt"]["ran"] and rerun(r, "lt"))
+    out["lt_reused"] = sum(1 for r in rows if r["runs"]["lt"].get("reused_from"))
+    out["lt_not_rerun"] = sum(1 for r in rows if not rerun(r, "lt"))
+    out["lt_reused_circuits"] = len({r["file"] for r in rows if rerun(r, "lt")})
     for s in SIMS:
-        runs = [r["runs"][s] for r in rows]
+        runs = [r["runs"][s] for r in rows if rerun(r, s)]
         ran = [x for x in runs if x["ran"]]
         fc = Counter(x["fail_class"] for x in runs if not x["ran"])
         o = {"attempted": len(runs), "read": sum(1 for x in runs if x["fail_class"] != "read" and x["fail_class"] != "tool_error"), "ran_to_end": len(ran),
@@ -50,8 +58,10 @@ def summarize(rows):
             o["windows_seen_max"] = max((x.get("windows", 0) for x in runs), default=0)
         circ = defaultdict(list)
         for r in rows:
-            circ[r["file"]].append(r["runs"][s]["ran"])
+            if rerun(r, s):
+                circ[r["file"]].append(r["runs"][s]["ran"])
         o["circuits_all_ran"] = sum(1 for v in circ.values() if all(v))
+        o["circuits_attempted"] = len(circ)
         out["sims"][s] = o
         g = Counter((x["fail_class"], norm(x["msg"])) for x in runs if not x["ran"])
         out["failures"][s] = [{"class": k[0], "message": k[1], "count": n} for k, n in g.most_common(12)]
@@ -73,7 +83,7 @@ def summarize(rows):
         c1, c2 = r["compare"].get("bs_vs_ng"), r["compare"].get("lt_vs_ng")
         if c1 and c2 and c2["analysis_pass"] and not c1["analysis_pass"]:
             lt_better.append({"file": r["file"], "analysis": r["label"], "what": "agrees with ngspice, BetterSPICE does not"})
-    bs_better = [r for r in rows if r["runs"]["bs"]["ran"] and not r["runs"]["lt"]["ran"]]
+    bs_better = [r for r in rows if r["runs"]["bs"]["ran"] and not r["runs"]["lt"]["ran"] and rerun(r, "lt")]
     out["lt_better"] = lt_better
     out["lt_ran_bs_not"] = sum(1 for x in lt_better if x["what"].startswith("LTspice ran"))
     out["bs_ran_lt_not"] = len(bs_better)

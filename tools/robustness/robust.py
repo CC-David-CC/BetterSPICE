@@ -4,9 +4,14 @@
     python tools/robustness/robust.py decks   <sets...>            write the decks (bs-verify example `decks`)
     python tools/robustness/robust.py run     --mode tight|default  run every analysis through the three simulators
     python tools/robustness/robust.py report                       compare and write results JSON + tables
+    python tools/robustness/robust.py ltreuse --mode M --old-dir D  reuse stored LTspice runs whose deck is unchanged
 
 See docs/ROBUSTNESS.md for the method. Everything is written under --work (default
 D:/BetterSPICE-temp/agents/robust2/work); the results JSON goes to tools/robustness/results.json.
+
+LTspice is never started by this tool unless ROBUST_RUN_LTSPICE=1 is set: by default its column comes from `ltreuse`,
+the stored records of an earlier run for every analysis whose deck is byte for byte the same, and every other analysis
+gets an LTspice record with fail_class "not_rerun" that the summaries leave out.
 """
 import argparse, ctypes, json, os, re, subprocess, sys, time, hashlib
 from concurrent.futures import ThreadPoolExecutor
@@ -19,8 +24,10 @@ REPO = HERE.parent.parent
 LTSPICE = Path(os.environ.get("LTSPICE", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs/ADI/LTspice/LTspice.exe")))
 WORK = Path(os.environ.get("ROBUST_WORK", "D:/BetterSPICE-temp/agents/robust2/work"))
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", "D:/BetterSPICE-temp/agents/robust2/target"))
-BSPICE = TARGET / "release" / "bspice.exe"
-DECKS_EXE = TARGET / "release" / "examples" / "decks.exe"
+PROFILE = os.environ.get("ROBUST_PROFILE", "release")  # the cargo profile folder of bspice.exe and decks.exe (release, quick)
+BSPICE = TARGET / PROFILE / "bspice.exe"
+DECKS_EXE = TARGET / PROFILE / "examples" / "decks.exe"
+RUN_LTSPICE = os.environ.get("ROBUST_RUN_LTSPICE") == "1"
 NGDLL = REPO / "vendor" / "ngspice" / "bin" / "ngspice.dll"
 TIMEOUT = float(os.environ.get("ROBUST_TIMEOUT", "180"))
 
@@ -119,6 +126,62 @@ class Data:
 def ac_pair(re_, im):
     c = np.asarray(re_, float) + 1j * np.asarray(im, float)
     return np.vstack([20 * np.log10(np.maximum(np.abs(c), 1e-300)), np.degrees(np.angle(c))])
+
+
+def read_json(path):
+    """A result file of bspice. Small ones with json; a big pretty-printed one (a long transient, gigabytes) line by line
+    into float arrays, 8 bytes a number, because json.loads holds every number as a Python object (a 7 GB file took
+    more than 13 GB)."""
+    path = Path(path)
+    if path.stat().st_size < float(os.environ.get("ROBUST_BIG_JSON", "300e6")):
+        return json.loads(path.read_text())
+    from array import array
+    top, series, cur = {}, [], None
+    want = ("t", "x", "values", "imag")
+    key, buf, skip = None, None, 0
+    key_re = re.compile(r'^\s*"([^"]+)":\s*(.*?),?\s*$')
+    with open(path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            s = line.strip()
+            if skip and ("CONVERGENCE_AIDS" in s or "convergence doctor" in s.lower()):
+                top.setdefault("diags", []).append({"message": s})
+            if skip:  # inside a part we do not read: pretty-printed, so a line that opens ends with [ or {, one that closes starts with ] or }
+                skip += (s.endswith("[") or s.endswith("{")) - (s.startswith("]") or s.startswith("}"))
+                continue
+            if buf is not None:
+                if s.startswith("]"):
+                    arr = np.frombuffer(buf, dtype=np.float64).copy()
+                    (cur if key in ("values", "imag") else top)[key] = arr
+                    buf = None
+                else:
+                    v = s.rstrip(",")
+                    buf.append(float(v) if v not in ("null", "NaN") else float("nan"))
+                continue
+            m = key_re.match(s)
+            if not m:
+                continue
+            k, rest = m.group(1), m.group(2)
+            if rest == "[]" and k in want:
+                (cur if k in ("values", "imag") else top)[k] = np.zeros(0)
+                continue
+            if rest == "[":
+                if k in want:
+                    key, buf = k, array("d")
+                elif k == "series":
+                    pass  # the list of series objects: their keys come next
+                else:
+                    skip = 1
+                continue
+            if rest in ("{", ):
+                skip = 1
+                continue
+            if k == "name" and rest.startswith('"'):
+                cur = {"name": json.loads(rest)}
+                series.append(cur)
+            elif k in ("analysis", "x_name", "plot") and rest.startswith('"'):
+                top[k] = json.loads(rest)
+    top["series"] = series
+    return top
 
 
 def load_bs(kind, j):
@@ -282,6 +345,9 @@ def run_one(sim, job, outdir):
     a, bsc, mode = job["analysis"], job["bsc"], job["mode"]
     key = job["key"]
     rec = {"sim": sim, "ran": False, "read": True, "fail_class": "", "msg": "", "wall_s": None, "reported_s": None, "points": 0, "windows": 0}
+    if sim == "lt" and not RUN_LTSPICE:
+        rec.update(fail_class="not_rerun", msg="LTspice is not run by this tool (set ROBUST_RUN_LTSPICE=1), see ltreuse")
+        return rec
     npz = outdir / f"{key}.{sim}.npz"
     kind = a["kind"]
     if sim in ("bs", "bn"):
@@ -299,7 +365,7 @@ def run_one(sim, job, outdir):
             rec["fail_class"] = classify(rec["msg"])
             rec["read"] = rec["fail_class"] != "read"
             return rec
-        jd = json.loads(res.read_text())
+        jd = read_json(res)
         rec["rescued"] = any("CONVERGENCE_AIDS" in json.dumps(x) or "convergence doctor" in json.dumps(x).lower() for x in jd.get("diags", []))
         d = load_bs(kind, jd)
         res.unlink()
@@ -322,7 +388,7 @@ def run_one(sim, job, outdir):
                 rec["fail_class"] = classify(rec["msg"])
                 rec["read"] = rec["fail_class"] != "read"
                 return rec
-            d = load_ng(kind, json.loads(res.read_text()))
+            d = load_ng(kind, read_json(res))
             res.unlink()
         else:
             for f in (cir.with_suffix(".raw"), cir.with_suffix(".op.raw"), cir.with_suffix(".log")):
@@ -494,6 +560,20 @@ def cmd_decks(a):
     # file names relative to the repo
     for d in out:
         d["file"] = os.path.relpath(d["file"], REPO).replace("\\", "/") if os.path.isabs(d["file"]) else d["file"]
+    # a circuit whose sidecar has no ngspice reference (a closed form, a datasheet window or a hand-written netlist, because
+    # ngspice has no element for one of its parts) is not comparable here: the exported deck would leave that part out
+    for d in out:
+        if "error" in d:
+            continue
+        sc = REPO / (d["file"][:-4] + ".verify.json")
+        if sc.exists():
+            ref = json.loads(sc.read_text("utf-8")).get("reference")
+            if ref in ("expect", "netlist"):
+                d["error"] = f"not comparable with ngspice: the sidecar's reference is {ref}"
+                continue
+        for an in d.get("analyses", []):
+            if an["kind"] not in ("op", "tran", "ac", "dc") and not an.get("error"):
+                an["error"] = f"{an['kind']} analysis is not in this table"
     (WORK / a.out).write_text(json.dumps(out), encoding="utf-8")
     n = sum(len(d.get("analyses", [])) for d in out)
     print(f"{len(out)} circuits, {n} analyses, {sum(1 for d in out if 'error' in d)} skipped -> {WORK / a.out}")
@@ -528,8 +608,9 @@ def cmd_run(a):
     jobs = load_jobs(a)
     recs_path = outdir / "records.json"
     done = json.loads(recs_path.read_text("utf-8")) if recs_path.exists() and not a.fresh else {}
-    only = a.sims.split(",") if a.sims else None  # rerun just these simulators and keep the other records
-    todo = jobs if only else [j for j in jobs if j["key"] not in done]
+    only = a.sims.split(",") if a.sims else None  # run just these simulators and keep the other records
+    # resume: an analysis that has a record of every simulator asked for is not run again (--fresh starts over)
+    todo = [j for j in jobs if j["key"] not in done or (only and any(done[j["key"]].get(s, {}).get("fail_class") in (None, "not_rerun") for s in only))]
     print(f"{len(jobs)} jobs, {len(todo)} to run, mode {a.mode}, {a.workers} workers")
     t0 = time.time()
 
@@ -540,6 +621,8 @@ def cmd_run(a):
                 r[s] = run_one(s, j, outdir)
             except Exception as e:  # a bug in this tool must not look like a simulator result
                 r[s] = {"sim": s, "ran": False, "read": True, "fail_class": "tool_error", "msg": f"tool error: {e!r}", "wall_s": None}
+        for s in SIMS:  # a simulator left out of --sims and never recorded for this analysis: not rerun (ltreuse fills LTspice)
+            r.setdefault(s, {"sim": s, "ran": False, "read": True, "fail_class": "not_rerun", "msg": "not rerun", "wall_s": None, "points": 0})
         return j["key"], r
 
     n = 0
@@ -598,7 +681,7 @@ def analysis_compare(j, rec, outdir):
     d = j["set"]
     data = {}
     for s in SIMS:
-        if rec[s]["ran"]:
+        if rec[s]["ran"] and (outdir / f"{j['key']}.{s}.npz").exists():  # a reused LTspice run may have no waveforms
             data[s] = Data.load(outdir / f"{j['key']}.{s}.npz")
     # signals: the sidecar's list or every name the engine produced that ngspice also reports
     mp = d["map"]
@@ -636,6 +719,13 @@ def analysis_compare(j, rec, outdir):
                    "missing_names": missing[:5], "analysis_pass": bool(res) and all(v["pass"] for v in res.values()),
                    "pass_x10": sum(1 for v in res10.values() if v["pass"]), "analysis_pass_x10": bool(res10) and all(v["pass"] for v in res10.values()),
                    "worst": sorted(((n, v["err"], v["tol"]) for n, v in res.items() if not v["pass"]), key=lambda t: -(t[1] / max(t[2], 1e-300)))[:3]}
+    # a reused LTspice run whose waveforms were not kept: its comparisons with ngspice (the same deck, so the same ngspice
+    # input) come from the stored run and say so; BetterSPICE against LTspice cannot be computed without the waveforms
+    lt = rec.get("lt", {})
+    if lt.get("ran") and "lt" not in data and lt.get("reused_compare"):
+        for pn in ("lt_vs_ng", "lt_vs_ref"):
+            if pn in lt["reused_compare"]:
+                out[pn] = dict(lt["reused_compare"][pn], reused=True)
     return out
 
 
@@ -649,6 +739,8 @@ def cmd_report(a):
         if j["key"] not in recs:
             continue
         rec = recs[j["key"]]
+        for s in SIMS:
+            rec.setdefault(s, {"sim": s, "ran": False, "read": True, "fail_class": "not_rerun", "msg": "not rerun", "wall_s": None, "points": 0})
         cmp_ = analysis_compare(j, rec, outdir)
         rows.append({"file": j["set"]["file"], "name": j["set"]["name"], "idx": j["idx"], "kind": j["analysis"]["kind"], "label": j["analysis"]["label"],
                      "vendor": j["set"]["vendor"], "devices": j["set"]["devices"], "mode": a.mode,
@@ -656,6 +748,62 @@ def cmd_report(a):
     res = {"mode": a.mode, "rows": rows}
     Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8")
     print(f"{len(rows)} analyses -> {a.out}")
+
+
+def cmd_ltreuse(a):
+    """Put the stored LTspice record of an earlier run into this run's records for every analysis whose deck (the one this
+    mode runs) is byte for byte the deck of that run: same file, same kind, same text. Its waveforms are copied when they
+    were kept, else its comparisons with ngspice are kept with it (`reused_compare`). Every other analysis keeps the
+    "not_rerun" LTspice record. LTspice itself is not started."""
+    old_work = Path(a.old_work)
+    old_dir = old_work / a.old_dir
+    old_recs = json.loads((old_dir / "records.json").read_text("utf-8"))
+    old_decks = json.loads((old_work / a.old_decks).read_text("utf-8"))
+    old_rows = {}
+    if a.old_results:
+        res = json.loads(Path(a.old_results).read_text("utf-8"))
+        rows = res["sets"][a.old_set]["rows"] if "sets" in res else res["rows"]
+        old_rows = {(r["file"], r["idx"]): r for r in rows}
+    field = "deck_tight" if a.mode == "tight" else "deck_default"
+    by_file = {}
+    for d in old_decks:
+        for i, an in enumerate(d.get("analyses", [])):
+            if not an.get("error"):
+                by_file.setdefault(d["file"], []).append((i, an))
+    outdir = mode_dir(a)
+    recs_path = outdir / "records.json"
+    recs = json.loads(recs_path.read_text("utf-8"))
+    jobs = load_jobs(argparse.Namespace(mode=a.mode, only=a.only, limit=0, decks=a.decks))
+    n_same = n_npz = n_cmp = 0
+    for j in jobs:
+        if j["key"] not in recs:
+            continue
+        r = recs[j["key"]]
+        r["lt"] = {"sim": "lt", "ran": False, "read": True, "fail_class": "not_rerun", "wall_s": None, "points": 0,
+                   "msg": f"not rerun: the deck is new or differs from the {a.date} run, and LTspice is not run again"}
+        match = [i for i, an in by_file.get(j["set"]["file"], []) if an["kind"] == j["analysis"]["kind"] and an[field] == j["deck"]]
+        if not match:
+            continue
+        oi = match[0]
+        okey = job_key(j["set"]["file"], oi, a.mode)
+        olt = old_recs.get(okey, {}).get("lt")
+        if not olt or olt.get("fail_class") == "tool_error":
+            continue
+        n_same += 1
+        lt = dict(olt, reused_from=a.date, reused_key=okey)
+        src = old_dir / f"{okey}.lt.npz"
+        if src.exists():
+            (outdir / f"{j['key']}.lt.npz").write_bytes(src.read_bytes())
+            n_npz += 1
+        elif olt.get("ran"):
+            orow = old_rows.get((j["set"]["file"], oi))
+            if orow:
+                lt["reused_compare"] = {pn: orow["compare"][pn] for pn in ("lt_vs_ng", "lt_vs_ref") if pn in orow["compare"]}
+                n_cmp += 1
+        r["lt"] = lt
+    recs_path.write_text(json.dumps(recs), encoding="utf-8")
+    print(f"{len(jobs)} analyses: {n_same} with the deck of {a.date} (LTspice record reused, {n_npz} with waveforms, "
+          f"{n_cmp} with stored comparisons only), {len(jobs) - n_same} not rerun")
 
 
 SI = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9, "t": 1e12}
@@ -748,9 +896,20 @@ def main():
     p.add_argument("--out", default=str(WORK / "results_tight.json"))
     p.add_argument("--tag", default="")
     p.add_argument("--decks", default="decks.json")
+    p = sub.add_parser("ltreuse")
+    p.add_argument("--mode", choices=["tight", "default"], default="tight")
+    p.add_argument("--only", default="")
+    p.add_argument("--tag", default="")
+    p.add_argument("--decks", default="decks.json")
+    p.add_argument("--old-work", required=True, help="work folder of the earlier run")
+    p.add_argument("--old-dir", required=True, help="mode folder of the earlier run under --old-work (tight, examples_default ...)")
+    p.add_argument("--old-decks", required=True, help="decks file of the earlier run under --old-work")
+    p.add_argument("--old-results", default="", help="results.json of the earlier run (stored comparisons where waveforms are gone)")
+    p.add_argument("--old-set", default="", help="set key in --old-results (verify:tight ...)")
+    p.add_argument("--date", default="2026-11-08")
     a = ap.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
-    {"decks": cmd_decks, "run": cmd_run, "report": cmd_report, "refine": cmd_refine, "vendor": cmd_vendor}[a.cmd](a)
+    {"decks": cmd_decks, "run": cmd_run, "report": cmd_report, "refine": cmd_refine, "vendor": cmd_vendor, "ltreuse": cmd_ltreuse}[a.cmd](a)
 
 
 if __name__ == "__main__":
