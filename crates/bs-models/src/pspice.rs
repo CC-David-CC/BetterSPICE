@@ -973,14 +973,39 @@ fn write_wrapper(name: &str, model: &str, pins: &[String], file: &Path) -> Resul
         "* BetterSPICE: {model} of {lib} as {name} (another library of the circuit defines {model} too)\r\n.SUBCKT {name} {p}\r\nX1 {p} {model}\r\n.ENDS {name}\r\n.LIB \"{lib}\"\r\n",
         p = pins.join(" ")
     );
+    write_wrap_file(&text)
+}
+
+/// A library file that defines `name` as a copy of the `.model` card `card` (named `model`) of `file`, and a `.LIB` of
+/// `file` for the names the card uses: the `.model` form of [`write_wrapper`]. PSpice gives every device of the netlist
+/// the first `.model` of its name in the order of the `.LIB` cards, as it does for subcircuits (RV1-4: two diodes DX
+/// from two libraries, IS 1e-14 and 1e-10, behind 1 kohm from 1 V both read 0.6294 V in PSpice, where ngspice with the
+/// libraries' namespaces reads 0.6294 V and 0.4035 V).
+fn write_model_wrapper(name: &str, model: &str, card: &str, file: &Path) -> Result<PathBuf, String> {
+    let lib = plain(&pspice_readable(file));
+    // the card with its name replaced: `.model DX D(...)` -> `.model DX__2 D(...)`
+    let t = card.trim_start();
+    let kw = t.split_whitespace().next().unwrap_or("");
+    let rest = t[kw.len()..].trim_start();
+    let named = rest.len() >= model.len() && rest.is_char_boundary(model.len()) && rest[..model.len()].eq_ignore_ascii_case(model);
+    if !kw.eq_ignore_ascii_case(".model") || !named {
+        return Err(format!("the .model card of {model} could not be read"));
+    }
+    let body = rest[model.len()..].replace("\r\n", "\n").replace('\n', "\r\n");
+    let text = format!("* BetterSPICE: {model} of {lib} as {name} (another library of the circuit defines {model} too)\r\n{kw} {name}{body}\r\n.LIB \"{lib}\"\r\n");
+    write_wrap_file(&text)
+}
+
+/// `text` as `%TEMP%\bspice-pspice\wrap\<hash>.lib`, written once.
+fn write_wrap_file(text: &str) -> Result<PathBuf, String> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     let dir = std::env::temp_dir().join("bspice-pspice").join("wrap");
     let path = dir.join(format!("{:016x}.lib", h.finish()));
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(text) {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(path)
 }
@@ -1090,6 +1115,33 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         // .LIBs the second file calls the second file's AMP: 0.5 mA). The part is called through such a wrapper.
         let mut call = v.model.clone();
         let mut card = format!(".LIB \"{}\"", plain(&pspice_readable(&v.path)));
+        // the same for a `.model` (a plain card: an encrypted one cannot be copied), in the name space of models (RV1-4)
+        if let DefRef::Model(mi) = def {
+            let m = &lib.models[mi];
+            let key = format!("model:{}", v.model.to_ascii_uppercase());
+            let first = root_file.entry(key.clone()).or_insert_with(|| v.path.clone()).clone();
+            if first != v.path && !m.encrypted && m.parent.is_none() {
+                let known = wrapped.get(&(v.path.clone(), key.clone())).cloned();
+                let name = match known {
+                    Some(n) => n,
+                    None => {
+                        let n = (2..).map(|k| format!("{}__{k}", v.model)).find(|n| !root_file.contains_key(&format!("model:{}", n.to_ascii_uppercase())) && !wrapped.values().any(|w| w.eq_ignore_ascii_case(n))).unwrap_or_default();
+                        wrapped.insert((v.path.clone(), key.clone()), n.clone());
+                        n
+                    }
+                };
+                match write_model_wrapper(&name, &v.model, &m.card, &v.path) {
+                    Ok(w) => {
+                        call = name;
+                        card = format!(".LIB \"{}\"", plain(&w));
+                    }
+                    Err(e) => {
+                        errors.push(err(format!("{}: {} is also the name of a .model in {}, and the wrapper that keeps them apart could not be written ({e}).", p.id, v.model, first.display()), "Check that the temporary folder is writable.", vec![p.id.clone()]));
+                        continue;
+                    }
+                }
+            }
+        }
         if let DefRef::Subckt(si) = def {
             let key = v.model.to_ascii_uppercase();
             let first = root_file.entry(key.clone()).or_insert_with(|| v.path.clone()).clone();
@@ -1139,7 +1191,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
                     nodes.push(nodes[2].clone());
                 }
                 let id = crate::accurate::free_name(&mut taken, prefix, &id);
-                inst.push_str(&format!("{prefix}{id} {} {}\n", nodes.join(" "), v.model));
+                inst.push_str(&format!("{prefix}{id} {} {call}\n", nodes.join(" ")));
             }
             DefRef::Subckt(si) => {
                 let id = crate::accurate::free_name(&mut taken, 'X', &id);
@@ -1514,6 +1566,38 @@ mod tests {
         // PSpice errors name our parts
         assert_eq!(parts_in("ERROR(ORPSIM-15108): Subcircuit NOPE used by XU2 is undefined", &c), vec!["U2".to_string()]);
         assert_eq!(parts_in("Convergence: XU1.X2.E1 failed", &c), vec!["U1".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RV1-4: a `.model` name two libraries of a PSpice-path circuit define: PSpice gives both devices the first one (two
+    /// diodes DX, IS 1e-14 and 1e-10, behind 1 kohm from 1 V read 0.6294 V both, where ngspice with the namespaces reads
+    /// 0.6294 V and 0.4035 V). The second device calls a renamed copy of its own library's card.
+    #[test]
+    #[cfg(windows)] // reads the wrapper path from the deck, which is in Windows form
+    fn a_model_name_of_two_libraries_is_called_through_a_wrapper() {
+        let dir = std::env::temp_dir().join(format!("bs-psp-mwrap-{}", std::process::id()));
+        write(&dir, "enc.lib", "* vendor\n.SUBCKT ENCBUF in out vcc vee\n$CDNENCSTART\n0011223344556677\n$CDNENCFINISH\n.ENDS ENCBUF\n");
+        write(&dir, "c.lib", "* lib c\n.model DX D(IS=1e-14 N=1)\n");
+        write(&dir, "d.lib", "* lib d\n.model DX D(IS=1e-10\n+ N=1)\n");
+        let json = r#"{"bsc":1,"name":"w","parts":[
+              {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+              {"id":"VP","type":"vdc","pins":[[0,8],[0,4]],"p":{"v":5}},
+              {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,8],[0,4]],"p":{"model":"ENCBUF","lib":"enc.lib"}},
+              {"id":"DA","type":"subckt","pins":[[0,0],[0,4]],"p":{"model":"DX","lib":"c.lib"}},
+              {"id":"DB","type":"subckt","pins":[[0,0],[0,4]],"p":{"model":"DX","lib":"d.lib"}},
+              {"id":"DC","type":"subckt","pins":[[0,0],[0,4]],"p":{"model":"DX","lib":"d.lib"}},
+              {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+        let c = bs_engine::load(json).unwrap();
+        let (net, _) = pspice_netlist(&c, &dir, None).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(net.contains("DDA N_0_0 0 DX\n"), "{net}");
+        assert!(net.contains("DDB N_0_0 0 DX__2\n") && net.contains("DDC N_0_0 0 DX__2\n"), "{net}");
+        let named = |f: &str| net.lines().any(|l| l.starts_with(".LIB") && (l.ends_with(&format!("\\{f}\"")) || l.ends_with(&format!("/{f}\""))));
+        assert!(named("c.lib") && !named("d.lib"), "d.lib only through the wrapper: {net}");
+        let wrap = net.lines().find(|l| l.starts_with(".LIB") && l.contains("bspice-pspice")).unwrap_or_else(|| panic!("{net}"));
+        let path = wrap.trim_start_matches(".LIB \"").trim_end_matches('"');
+        let t = std::fs::read_to_string(path).unwrap();
+        // its own card under the new name, the .LIB of its file, CRLF line ends throughout
+        assert!(t.contains("\r\n.model DX__2 D(IS=1e-10") && t.contains("N=1)\r\n.LIB \"") && t.ends_with("d.lib\"\r\n") && !t.replace("\r\n", "").contains('\n'), "{t:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
