@@ -1,11 +1,12 @@
 // The notice after start-up when another program on this PC holds keys the app uses (heldKeys.ts): which commands
 // cannot get their key, a button to Keyboard shortcuts, Don't show again (for that set of keys) and Close.
 import { heldNotice, heldNoticeText, dismissHeldNotice } from './heldKeys';
-import { openDialog } from '@/state/ui';
+import { openDialog, dialog, openMenu } from '@/state/ui';
 
 export function HeldKeysNotice() {
   const uses = heldNotice.value;
-  if (!uses) return null;
+  // dialogs and menus stay on top: the notice waits while one is open (RV4-2: it covered What's new and the View menu)
+  if (!uses || dialog.value !== null || openMenu.value !== null) return null;
   return (
     <div class="held-note" role="status" aria-live="polite" data-testid="held-keys-notice">
       <div class="held-note-h"><b>{uses.length === 1 ? 'A key does not reach BetterSPICE' : 'Some keys do not reach BetterSPICE'}</b>
