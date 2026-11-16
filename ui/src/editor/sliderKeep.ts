@@ -48,22 +48,20 @@ export function carryViewSettings(from: BscDoc, to: BscDoc): BscDoc {
 }
 
 /**
- * `to` (a state in the undo or redo history) with the view settings parts `ids` of the sheet at `path` have in `from`
- * (the state now), or null when one of them is not in `to` (the state before the part was added or after it was deleted).
- * A setting set now holds in every state of the part's life, so Undo past the part's add and Redo bring it back with it.
+ * `to` (a state in the undo or redo history) with the view settings part `fromId` of the sheet at `path` has in `from` (the
+ * state now), given to its part `toId` (the same part under the name it had then, before or after a rename), or null when
+ * `to` has no such part (the state before the part was added or after it was deleted). A setting set now holds in every
+ * state of the part's life, so Undo past the part's add or its rename and Redo keep it.
  */
-export function carryPartsAt(from: BscDoc, to: BscDoc, path: SheetRef[], ids: ReadonlySet<string>): BscDoc | null {
+export function carryPartsAt(from: BscDoc, to: BscDoc, path: SheetRef[], fromId: string, toId = fromId): BscDoc | null {
   const fd = resolvePath(from, path), td = resolvePath(to, path);
   if (!fd || !td) return null;
-  const byId = new Map(fd.parts.map(p => [p.id, p]));
-  let n = 0, changed = false;
-  const parts = td.parts.map(p => {
-    if (!ids.has(p.id)) return p;
-    n++;
-    const q = carryPart(byId.get(p.id), p);
-    if (q !== p) changed = true;
-    return q;
-  });
-  if (n < ids.size) return null;
-  return changed ? replaceAtPath(to, path, { ...td, parts }) : to;
+  const k = td.parts.findIndex(p => p.id === toId);
+  if (k < 0) return null;
+  const src = fd.parts.find(p => p.id === fromId);
+  const q = carryPart(src, td.parts[k]);
+  if (q === td.parts[k]) return to;
+  const parts = td.parts.slice();
+  parts[k] = q;
+  return replaceAtPath(to, path, { ...td, parts });
 }

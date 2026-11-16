@@ -123,7 +123,16 @@ function emit(e: ChangeEvent) {
 }
 
 /* ------------------------------------------------------------ undo */
-interface Step { before: BscDoc; after: BscDoc; path: SheetRef[]; summary: string; merge?: string; time: number }
+interface Step {
+  before: BscDoc; after: BscDoc; path: SheetRef[]; summary: string; merge?: string; time: number;
+  /** parts this step renamed (sheet path as ids joined by '/'): a view setting set later follows the part to its old name */
+  renames?: { at: string; from: string; to: string }[];
+}
+/** a history state that differs from `origin` (a state as saved or opened) only in view settings (editor/sliderKeep.ts):
+ *  Undo or Redo back to it reads as saved when its view settings are the saved ones again */
+const viewOrigin = new WeakMap<BscDoc, BscDoc>();
+const keepOrigin = (was: BscDoc, now: BscDoc) => { if (now !== was) viewOrigin.set(now, viewOrigin.get(was) ?? was); return now; };
+const histPathKey = (p: SheetRef[]) => p.map(r => r.id).join('/');
 const undoStack: Step[] = [];
 /** activity entry of the drag being merged (ApplyOptions.mergeAny) */
 let mergedAct: { key: string; id: number } | null = null;
@@ -207,27 +216,39 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
   if (opts.history === false || opts.view) { /* not an edit of the circuit: nothing to undo */ }
   else if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
-  else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
+  else {
+    const renames = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string').map(o => ({ at: histPathKey(basePath), from: o.id, to: String(o.value) }));
+    undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now, ...(renames.length ? { renames } : {}) });
+    if (undoStack.length > 300) undoStack.shift();
+  }
   if (opts.history !== false && !opts.view) redoStack.length = 0;
   if (opts.view) {
-    // a view setting holds in every history state of the part's life as it is now (editor/sliderKeep.ts): placed, given a
-    // range, moved, then Undo past the place and Redo lost the range (Redo went back to states taken before it was set)
+    // a view setting holds in every history state of the part's life as it is now (editor/sliderKeep.ts), under the name the
+    // part had in each: placed, given a range, moved, then Undo past the place and Redo lost the range (Redo went back to
+    // states taken before it was set), and Undo of a rename brought back the range the part had before it
     const ids = new Set(list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && (VIEW_KEYS as readonly string[]).includes(o.key)).map(o => o.id));
-    const keep = (st: BscDoc) => carryPartsAt(newRoot, st, basePath, ids);
-    if (ids.size) {
+    const at = histPathKey(basePath);
+    for (const id0 of ids) {
+      const keep = (st: BscDoc, id: string) => { const r = carryPartsAt(newRoot, st, basePath, id0, id); return r && keepOrigin(st, r); };
+      let id = id0;
       for (let i = undoStack.length - 1; i >= 0; i--) {
-        const s = undoStack[i], a = keep(s.after);
+        const s = undoStack[i], a = keep(s.after, id);
         if (!a) break;
         s.after = a;
-        const b = keep(s.before);
+        const rn = s.renames?.find(r => r.at === at && r.to === id);
+        if (rn) id = rn.from;
+        const b = keep(s.before, id);
         if (!b) break;
         s.before = b;
       }
+      id = id0;
       for (let i = redoStack.length - 1; i >= 0; i--) {
-        const s = redoStack[i], b = keep(s.before);
+        const s = redoStack[i], b = keep(s.before, id);
         if (!b) break;
         s.before = b;
-        const a = keep(s.after);
+        const rn = s.renames?.find(r => r.at === at && r.from === id);
+        if (rn) id = rn.to;
+        const a = keep(s.after, id);
         if (!a) break;
         s.after = a;
       }
@@ -327,13 +348,19 @@ export function noteJoinedNames(before: BscDoc, after: BscDoc) {
 }
 export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.peek().filter(d => d.code !== code) : []; }
 
+/** `r` is the state as saved (or opened clean), or that state with only view settings changed back to the saved ones. */
+function isClean(r: BscDoc): boolean {
+  if (r === savedRoot || r === cleanRoot) return true;
+  const o = viewOrigin.get(r);
+  return !!o && (o === savedRoot || o === cleanRoot) && carryViewSettings(o, r) === r;
+}
 function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   const prev = doc.peek();
   let p = path, d = resolvePath(r, p);
   if (!d) { p = []; d = r; }
   const view = d;
   const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
-  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = r !== savedRoot && r !== cleanRoot; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = !isClean(r); pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
@@ -341,14 +368,14 @@ export function undo(author: Author = 'user'): boolean {
   const s = undoStack.pop();
   if (!s) return false;
   redoStack.push(s);
-  restore(carryViewSettings(root.peek(), s.before), s.path, author, `Undo: ${s.summary}`);
+  restore(keepOrigin(s.before, carryViewSettings(root.peek(), s.before)), s.path, author, `Undo: ${s.summary}`);
   return true;
 }
 export function redo(author: Author = 'user'): boolean {
   const s = redoStack.pop();
   if (!s) return false;
   undoStack.push(s);
-  restore(carryViewSettings(root.peek(), s.after), s.path, author, `Redo: ${s.summary}`);
+  restore(keepOrigin(s.after, carryViewSettings(root.peek(), s.after)), s.path, author, `Redo: ${s.summary}`);
   return true;
 }
 

@@ -165,14 +165,32 @@ test('review RV2: a source type change keeps the range, also through Undo and Re
   assert.ok(C.undo()); assert.equal(part('V1').type, 'vdc'); assert.deepEqual(part('V1').sliders, RANGE);
   assert.ok(C.redo()); assert.deepEqual(part('V1').sliders, RANGE);
 });
-test('review RV2: a range set after a rename comes back with Redo of the rename', () => {
+test('review RV2: a range set after a rename stays through Undo and Redo of the rename (RV2-2)', () => {
   C.openDoc(DOC());
+  typeEnd('V1', 'v', 'max', 20);         // a range before the rename
   C.applyOps({ op: 'set', id: 'V1', key: 'id', value: 'V9' });
-  typeEnd('V9', 'v', 'max', 30);
+  drag('V9', 'v', 7);
+  typeEnd('V9', 'v', 'max', 30);         // changed after it
+  assert.ok(C.undo()); assert.ok(C.undo());
+  assert.equal(part('V1').sliders?.v?.max, 30, 'Undo of the rename brought back the old range');
+  typeEnd('V1', 'v', 'min', -5);         // set while the rename is undone
+  assert.ok(C.redo()); assert.deepEqual([part('V9').sliders?.v?.min, part('V9').sliders?.v?.max], [-5, 30]);
+  assert.ok(C.redo()); assert.equal(part('V9').p.v, 7); assert.deepEqual([part('V9').sliders?.v?.min, part('V9').sliders?.v?.max], [-5, 30]);
+});
+
+test('review RV2: a range changed and set back to the saved one: Undo to the saved state reads as saved (RV2-3)', () => {
+  C.openDoc({ ...DOC(), parts: DOC().parts.map(p => (p.id === 'V1' ? { ...p, sliders: RANGE } : p)) });
+  drag('V1', 'v', 9);
+  typeEnd('V1', 'v', 'max', 40);
+  typeEnd('V1', 'v', 'max', 30);
+  assert.deepEqual(part('V1').sliders, RANGE);
   assert.ok(C.undo());
-  const u = part('V1').sliders?.v?.max;
-  assert.ok(C.redo());
-  assert.deepEqual([u, part('V9').sliders?.v?.max], [undefined, 30]);
+  assert.equal(C.dirty.value, false, 'nothing differs from the file');
+  assert.ok(C.redo()); assert.equal(C.dirty.value, true);
+  typeEnd('V1', 'v', 'max', 40);
+  assert.ok(C.undo());
+  assert.equal(part('V1').sliders.v.max, 40);
+  assert.equal(C.dirty.value, true, 'the range differs from the file');
 });
 
 test('review RV2: a new part under a deleted part id: the deleted part keeps its own range', () => {
