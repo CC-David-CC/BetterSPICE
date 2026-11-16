@@ -1,7 +1,7 @@
 // Minimal Rhai-subset interpreter for `ctrl` blocks in the JS live engine (the WASM engine runs real Rhai 1.26, the
 // engine's features: checked arithmetic, i64 integers and f64 floats).
 // Supports: fn definitions, let/const, assignment (incl. s.x, a[i], += -= *= /= %= **= and the bit op=), if / else if /
-// else (also as expression), while, loop, for x in a..b / a..=b / range(a, b) / array, break, continue, return, numbers,
+// else (also as expression), while, loop, for x in a..b / a..=b / range(a, b) / range(a, b, step) / array, break, continue, return, numbers,
 // strings, bools, (), arrays [..], maps #{ k: v }, member access, indexing, calls, unary - + !, binary ** * / % + - < > <=
 // >= == != && ||, the bit operators & | ^ << >>, the array / string methods len push pop shift clear insert remove truncate
 // contains is_empty and the number functions of Rhai's standard packages.
@@ -563,6 +563,16 @@ in call to function '${name}'`, at.line, at.col);
           const big = typeof it.a === 'bigint';
           const a = BigInt(it.a), b = BigInt(it.b) + (it.incl ? 1n : 0n);
           for (let x = a; x < b; x++) if (!run(big ? x : Number(x))) break;
+        } else if (it && it.__step) {
+          // range(from, to, step): packages/iter_basic.rs StepRange::next, an overflowing step ends it before its value
+          let cur = it.from, dir = it.dir;
+          while (dir !== 0) {
+            const v = cur, nx = stepAdd(cur, it.step);
+            if (nx === null) break;
+            cur = nx;
+            if ((dir > 0 && cur >= it.to) || (dir < 0 && cur <= it.to)) dir = 0;
+            if (!run(v)) break;
+          }
         } else throw new ScriptError('for-loop needs a range or an array', n.it.line, n.it.col);
         return undefined;
       }
@@ -576,12 +586,12 @@ in call to function '${name}'`, at.line, at.col);
         if (t.k === 'id') { this.lookup(scope, t.name, t)[t.name] = v; return undefined; }
         const o = this.eval(t.o, scope);
         if (t.k === 'member') {
-          if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`No writable property '${t.name}' - a setter is not registered for type '${typeName(o)}' to handle '${typeName(v)}'`, t.line, t.col);
+          if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range || o.__step) throw new ScriptError(`No writable property '${t.name}' - a setter is not registered for type '${typeName(o)}' to handle '${typeName(v)}'`, t.line, t.col);
           o[t.name] = v; return undefined;
         }
         const idx = this.eval(t.idx, scope);
         if (Array.isArray(o)) { o[arrayIdx(o, idx, t.idx)] = v;
-        } else if (o && typeof o === 'object' && !o.__range) o[String(idx)] = v;
+        } else if (o && typeof o === 'object' && !o.__range && !o.__step) o[String(idx)] = v;
         else throw new ScriptError(`cannot index ${typeName(o)}`, t.line, t.col);
         return undefined;
       }
@@ -622,14 +632,14 @@ in call to function '${name}'`, at.line, at.col);
           const r = GETTERS.has(n.name) ? stdCall(n.name, [o]) : NO_FN;
           if (r !== NO_FN) return r;
         }
-        if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`Unknown property '${n.name}' - a getter is not registered for type '${typeName(o)}'`, n.line, n.col);
+        if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range || o.__step) throw new ScriptError(`Unknown property '${n.name}' - a getter is not registered for type '${typeName(o)}'`, n.line, n.col);
         // a map without the property gives () (Rhai without fail_on_invalid_map_property)
         return Object.prototype.hasOwnProperty.call(o, n.name) ? o[n.name] : undefined;
       }
       case 'index': {
         const o = this.eval(n.o, scope), idx = this.eval(n.idx, scope);
         if (Array.isArray(o)) return o[arrayIdx(o, idx, n.idx)];
-        if (o && typeof o === 'object' && !o.__range) { const key = String(idx); return Object.prototype.hasOwnProperty.call(o, key) ? o[key] : undefined; }
+        if (o && typeof o === 'object' && !o.__range && !o.__step) { const key = String(idx); return Object.prototype.hasOwnProperty.call(o, key) ? o[key] : undefined; }
         throw new ScriptError(`cannot index ${typeName(o)}`, n.line, n.col);
       }
       case 'un': {
@@ -856,6 +866,10 @@ function stdCall(name: string, a: any[]): any {
     if (name === 'to_string') return toStr(x);
     if (name === 'to_debug') return toDebug(x);
   }
+  if (a.length === 3 && name === 'range') {
+    const z = a[2];
+    if ((typeof x === 'bigint' && typeof y === 'bigint' && typeof z === 'bigint') || (typeof x === 'number' && typeof y === 'number' && typeof z === 'number')) return stepRange(x, y, z);
+  }
   if (a.length === 2) {
     if (typeof x === 'number' && typeof y === 'number') {
       switch (name) {
@@ -876,6 +890,23 @@ function stdCall(name: string, a: any[]): any {
     if (isNum(x) && isNum(y) && (name === 'max' || name === 'min')) { const p = Number(x), q = Number(y); return name === 'max' ? (p >= q ? p : q) : (p <= q ? p : q); }
   }
   return NO_FN;
+}
+/** from + step for a StepRange: checked for i64 (null on overflow), plain for f64 (packages/iter_basic.rs) */
+function stepAdd(p: any, q: any): any {
+  if (typeof p === 'bigint') { const r = p + (q as bigint); return ovf(r) ? null : r; }
+  return p + q;
+}
+/** range(from, to, step) of i64 or f64 (packages/iter_basic.rs StepRange::new): a step that does not move `from` is an
+ *  error, a step away from `to` (or from == to) gives an empty range */
+function stepRange(from: any, to: any, step: any) {
+  let dir = 0;
+  const n = stepAdd(from, step);
+  if (n !== null) {
+    if (n === from) arith("step value cannot be zero\nin call to function 'range'");
+    if (from < to && n > from) dir = 1;
+    else if (from > to && n < from) dir = -1;
+  }
+  return { __step: true, from, to, step, dir };
 }
 function checkedAbs(x: bigint): bigint { if (x === I64_MIN) arith(`Negation overflow: -${x}`); return -x; }
 export { rmax as rustMax, rmin as rustMin };
@@ -944,7 +975,7 @@ export function toStr(v: any): string {
   if (typeof v === 'bigint') return v.toString();
   if (typeof v === 'number') return floatStr(v);
   if (typeof v === 'boolean') return v ? 'true' : 'false';
-  if (typeof v === 'object') return v.__range ? rangeStr(v) : items(v);
+  if (typeof v === 'object') return v.__range ? rangeStr(v) : v.__step ? 'range' : items(v);
   return String(v);
 }
 /** Rhai's to_debug of a value (the items of an array or a map) */
@@ -958,7 +989,7 @@ export function toDebug(v: any): string {
 function typeName(v: any): string {
   if (v === undefined || v === null) return '()';
   if (Array.isArray(v)) return 'array';
-  if (typeof v === 'object') return v.__range ? 'range' : 'map';
+  if (typeof v === 'object') return v.__range || v.__step ? 'range' : 'map';
   if (typeof v === 'bigint') return 'i64';
   if (typeof v === 'number') return 'f64';
   if (typeof v === 'boolean') return 'bool';

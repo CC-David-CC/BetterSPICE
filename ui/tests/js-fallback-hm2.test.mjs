@@ -186,3 +186,34 @@ test("edges of J6's ports' channels against WASM: every value equal, every time 
   }
   assert.ok(n > 60, `edges compared: ${n}`);
 });
+
+// Review RV2-4 (0.8.0): range(from, to, step) as packages/iter_basic.rs StepRange (it was "Function not found" in the JS
+// engine): i64 and f64, a negative step, a step away from the end or from == to (empty), a zero step (an error at the
+// call), and an i64 step that overflows ends the range before that value. Expected values are those Rhai 1.26.1 prints
+// in the WASM engine (checked against it too when a package is there).
+test('Rhai range(from, to, step): steps, empty ranges, the zero-step error and overflow (RV2-4)', () => {
+  const cases = [
+    ['for k in range(0, 10, 4) { print(k); }', ['0', '4', '8']],
+    ['let a = []; for k in range(3, -3, -2) { a.push(k); } print(a);', ['[3, 1, -1]']],
+    ['for k in range(10, 0, -3) { print(k); }', ['10', '7', '4', '1']],
+    ['for k in range(0, 10, -1) { print(k); } print("e");', ['e']],
+    ['for k in range(10, 0, 2) { print(k); } print("e");', ['e']],
+    ['for k in range(5, 5, 1) { print(k); } print("e");', ['e']],
+    ['for k in range(0.0, 1.0, 0.25) { print(k); }', ['0.0', '0.25', '0.5', '0.75']],
+    ['for k in range(1.0, 0.0, -0.5) { print(k); }', ['1.0', '0.5']],
+    ['for k in range(9223372036854775800, 9223372036854775807, 3) { print(k); }', ['9223372036854775800', '9223372036854775803']],
+    ['let r = range(0, 10, 4); print(r); for k in r { print(k); }', ['range', '0', '4', '8']],
+  ];
+  for (const [code, want] of cases) {
+    const { W, J } = rhaiBoth(code);
+    assert.deepEqual(J.errs, [], code);
+    assert.deepEqual(J.logs, want, code);
+    if (wasm) assert.deepEqual(W.logs, want, `WASM: ${code}`);
+  }
+  for (const code of ['for k in range(0, 3, 0) { print(k); }', 'for k in range(0.0, 1.0, 0.0) { print(k); }']) {
+    const { W, J } = rhaiBoth(code);
+    assert.equal(J.logs.length, 0, code);
+    assert.match(J.errs.join(' '), /step value cannot be zero\nin call to function 'range'/, code);
+    if (wasm) assert.deepEqual(J.errs, W.errs, `WASM: ${code}`);
+  }
+});
