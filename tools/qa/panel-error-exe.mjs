@@ -21,7 +21,7 @@ await ev(async () => { const A = window.__bs.A; A.analysisKind.value = 'tran'; a
 await page.waitForFunction(() => !window.__bs.A.analysisBusy.value && !!window.__bs.A.analysisResult.value, { timeout: 60000 });
 await ev(() => [...document.querySelectorAll('.viewsw button')].find(b => b.textContent.trim() === 'Split')?.click());
 await sleep(800);
-const parts = await ev(() => window.__bs.doc.value.parts.filter(p => p.type !== 'gnd').map(p => p.id));
+const parts = await ev(() => window.__bsState.C.doc.value.parts.filter(p => p.type !== 'gnd').map(p => p.id));
 console.log('parts', JSON.stringify(parts));
 const inspText = () => ev(() => document.querySelector('.insp-panel')?.textContent ?? '');
 const errorPanels = () => ev(() => [...document.querySelectorAll('[data-testid="panel-error"]')].map(e => e.dataset.panel));
