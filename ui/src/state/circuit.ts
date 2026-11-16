@@ -10,7 +10,7 @@ import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
 import { companion } from '../engine/probepair';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
-import { carryViewSettings } from '../editor/sliderKeep';
+import { carryPartsAt, carryViewSettings, VIEW_KEYS } from '../editor/sliderKeep';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant } from '../editor/symbols/catalog';
 
@@ -209,6 +209,30 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   else if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
   else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
   if (opts.history !== false && !opts.view) redoStack.length = 0;
+  if (opts.view) {
+    // a view setting holds in every history state of the part's life as it is now (editor/sliderKeep.ts): placed, given a
+    // range, moved, then Undo past the place and Redo lost the range (Redo went back to states taken before it was set)
+    const ids = new Set(list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && (VIEW_KEYS as readonly string[]).includes(o.key)).map(o => o.id));
+    const keep = (st: BscDoc) => carryPartsAt(newRoot, st, basePath, ids);
+    if (ids.size) {
+      for (let i = undoStack.length - 1; i >= 0; i--) {
+        const s = undoStack[i], a = keep(s.after);
+        if (!a) break;
+        s.after = a;
+        const b = keep(s.before);
+        if (!b) break;
+        s.before = b;
+      }
+      for (let i = redoStack.length - 1; i >= 0; i--) {
+        const s = redoStack[i], b = keep(s.before);
+        if (!b) break;
+        s.before = b;
+        const a = keep(s.after);
+        if (!a) break;
+        s.after = a;
+      }
+    }
+  }
   batch(() => {
     // bookkeeping on an unedited document (an equivalent attached on open, the analysis last run) keeps it unedited:
     // undo back to this state cleared `dirty` only for the root as opened, so an edit and its undo left it "unsaved"

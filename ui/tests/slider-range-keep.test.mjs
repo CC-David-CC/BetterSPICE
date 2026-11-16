@@ -135,3 +135,62 @@ test('carryViewSettings: by part id, into sheets held in the circuit, the same o
   const gone = { ...now, parts: now.parts.filter(p => p.id !== 'V1') };
   assert.deepEqual(K.carryViewSettings(gone, mk(RANGE, null)).parts.find(p => p.id === 'V1').sliders, RANGE);
 });
+
+// Review RV2 (0.8.0): Redo went back to history states taken before a range was set, so a range on a part whose
+// place was undone and redone was lost. The range now holds in every history state of the part's life.
+test('review RV2: a part placed, given a range, then Undo of the place and Redo keeps the range', () => {
+  C.openDoc(DOC());
+  C.applyOps({ op: 'add', part: { type: 'vdc', id: 'V5', at: [-12, 2] } });
+  typeEnd('V5', 'v', 'max', 30);
+  assert.ok(C.undo()); assert.equal(part('V5'), undefined);
+  assert.ok(C.redo());
+  assert.deepEqual(part('V5').sliders?.v?.max, 30, 'range lost after undo/redo of the add');
+});
+test('review RV2: placed, given a range, moved, two Undo and two Redo keep the range', () => {
+  C.openDoc(DOC());
+  C.applyOps({ op: 'add', part: { type: 'vdc', id: 'V5', at: [-12, 2] } });
+  typeEnd('V5', 'v', 'max', 30);
+  drag('V5', 'v', 12);
+  assert.ok(C.undo()); assert.ok(C.undo());
+  assert.ok(C.redo()); assert.ok(C.redo());
+  assert.equal(part('V5').p.v, 12);
+  assert.deepEqual(part('V5').sliders?.v?.max, 30, 'range lost');
+});
+test('review RV2: a source type change keeps the range, also through Undo and Redo', () => {
+  C.openDoc(DOC());
+  setOwnerRange();
+  C.applyOps({ op: 'set', id: 'V1', key: 'type', value: 'vsin' });
+  assert.equal(part('V1').type, 'vsin');
+  assert.deepEqual(part('V1').sliders, RANGE);
+  assert.ok(C.undo()); assert.equal(part('V1').type, 'vdc'); assert.deepEqual(part('V1').sliders, RANGE);
+  assert.ok(C.redo()); assert.deepEqual(part('V1').sliders, RANGE);
+});
+test('review RV2: a range set after a rename comes back with Redo of the rename', () => {
+  C.openDoc(DOC());
+  C.applyOps({ op: 'set', id: 'V1', key: 'id', value: 'V9' });
+  typeEnd('V9', 'v', 'max', 30);
+  assert.ok(C.undo());
+  const u = part('V1').sliders?.v?.max;
+  assert.ok(C.redo());
+  assert.deepEqual([u, part('V9').sliders?.v?.max], [undefined, 30]);
+});
+
+test('review RV2: a new part under a deleted part id: the deleted part keeps its own range', () => {
+  C.openDoc(DOC());
+  C.applyOps({ op: 'del', ids: ['V1'] });
+  C.applyOps({ op: 'add', part: { type: 'vdc', id: 'V1', at: [-12, 2] } });
+  typeEnd('V1', 'v', 'max', 30);
+  assert.ok(C.undo()); assert.equal(part('V1'), undefined);
+  assert.ok(C.undo()); assert.equal(part('V1').sliders, undefined, 'the old V1 had none');
+  assert.ok(C.redo()); assert.ok(C.redo()); assert.equal(part('V1').sliders?.v?.max, 30);
+});
+test('review RV2: a part placed inside an open sheet keeps its range through Undo and Redo of the place', async () => {
+  const sub = { bsc: 1, name: 's', sim: {}, wires: [], labels: [], probes: [], parts: [{ id: 'R9', type: 'res', pins: [[0, 0], [0, 4]], p: { r: 1 } }] };
+  C.openDoc({ ...DOC(), sheets: [{ id: 'S1', name: 'box', at: [20, 0], size: [4, 4], pins: [{ name: 'A', side: 'l', offset: 0 }], doc: sub }] });
+  await C.openSheet('S1');
+  assert.equal(C.sheetPath.value.length, 1);
+  C.applyOps({ op: 'add', part: { type: 'res', id: 'R10', at: [-12, 2] } });
+  saveRange('R10', 'r', { min: 1, max: 100, log: true }, 'Ω');
+  assert.ok(C.undo()); assert.ok(C.redo());
+  assert.equal(C.doc.value.parts.find(p => p.id === 'R10').sliders?.r?.max, 100);
+});
