@@ -364,6 +364,7 @@ ${bullets([
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
   'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run doesn\'t fail.',
   'When ngspice finds the DC point only through its transient fallback, Simulate runs Newton iteration again from that state with every node set, so a TI macromodel such as the OPA2990 lands on the point PSpice gives. Transients, DC sweeps and AC analyses start from that point.',
+  'A switching circuit with no DC point, such as the UC3843 boost and SEPIC examples, never settles. The search then stops after a short power-up and the run starts from 0 V with a warning. The search never stops a run for memory: a helper run over the memory limit is skipped.',
   'The bar names the step: <i>Step 5 of 6: Simulating in ngspice</i> until the engine is done, then <i>Wrapping up</i>.',
 ])}
 <h3>Threads</h3>

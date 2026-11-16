@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.8.0 (15 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.8.0 (16 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -35,7 +35,8 @@ there is checked at once. Pick another key, or free it in the program that holds
 
 **Start where you left off.** The tabs you had open come back at the next start, in order, with the tab you were
 on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
-back from their kept text, still marked unsaved. With nothing to reopen the app starts with a blank sheet.
+back from their kept text, still marked unsaved. When unsaved circuits come back, a note says so: "Reopened 2 unsaved
+circuits from <time>. Save to keep them." With nothing to reopen the app starts with a blank sheet.
 **File → Reopen the last session on start** turns this off for a blank start every time.
 
 ## 2. Drawing
@@ -811,7 +812,9 @@ Simulate writes one netlist for ngspice from the circuit and the vendor librarie
   the clamps of TI op-amps leak).
 - **The operating point.** When ngspice finds the DC point only through its transient fallback, Simulate runs Newton
   iteration again from that state with every node set, so TI macromodels such as the OPA2990 land on the point PSpice
-  gives. Transients, DC sweeps and AC analyses start from that point.
+  gives. Transients, DC sweeps and AC analyses start from that point. A switching circuit with no DC point, such as the
+  UC3843 boost and SEPIC examples, never settles, so the search stops after a short power-up and the run starts from 0 V
+  with a note. The search never stops a run for memory: a helper run over the limit is skipped.
 - **Encrypted models.** A circuit with a Cadence-encrypted model runs in PSpice for TI. Where two of its libraries
   define a subcircuit of the same name, the later part is called through a small wrapper library, so each part gets its
   own model.
@@ -1231,7 +1234,7 @@ transformer) is compared with ngspice-47 on the same netlist: `bspice verify ver
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
 runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
 parallel Rp and Cp included. The current result (0.8.0) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
-signals within tolerance, and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
+signals within tolerance (3,797 against ngspice, 1,095 against a closed form or a datasheet window), and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
 `bspice verify examples --all` compares 193 of the 715 examples point by point (3,415 signals). Approximate-class blocks
 (power blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports.
 
@@ -1247,11 +1250,12 @@ the update path, and the Rust and UI test suites. A skip is never counted as a p
 [tools/test/README.md](../tools/test/README.md).
 
 **Robustness against ngspice and LTspice.** [ROBUSTNESS.md](ROBUSTNESS.md) counts how often each simulator reads a netlist and
-runs it to the end. The same 722 analyses (153 verification circuits and 160 example circuits) went through BetterSPICE,
-ngspice 47 and LTspice 26.1.1. BetterSPICE ran all 722 to the end with its convergence rescue switched off
-(`bspice --rescue off`), and also with it on. ngspice stopped early in 5 and LTspice could not read 3. The page also gives
-agreement within the strict point-by-point rule of `bspice verify` without its refinements (638 of 717 against ngspice, 450
-of 714 for LTspice), and median run times. The tool and its results are in `tools/robustness/`.
+runs it to the end. The same 1,061 analyses (271 verification circuits and 193 example circuits) went through BetterSPICE
+and ngspice 47 on 16 November 2026. BetterSPICE ran 1,060 to the end with its convergence rescue switched off
+(`bspice --rescue off`) and all 1,061 with it on. ngspice did not finish 8. LTspice 26.1.1 was not run again: its column
+holds the runs of 8 November 2026 for the 678 analyses whose netlist has not changed since, and it could not read 3 of them.
+The page also gives agreement within the strict point-by-point rule of `bspice verify` without its refinements (929 of
+1,052 against ngspice, 420 of 672 for LTspice), and median run times. The tool and its results are in `tools/robustness/`.
 
 ## 14. Transmission lines, PCB traces and cables
 

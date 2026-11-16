@@ -18,7 +18,7 @@ import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
 export const VERSION = '0.8.0';
-export const DATE = '15 November 2026';
+export const DATE = '16 November 2026';
 export const FRONT = FRONT_PAGES;
 
 const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
