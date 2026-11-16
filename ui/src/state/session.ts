@@ -9,7 +9,7 @@ import * as C from './circuit';
 import * as D from '../agent/desktop';
 import { showToast, rememberPref } from './ui';
 import { AUTOSAVE_FAILED_KEY } from './autosave';
-import { buildSession, parseSession, planRestore, skippedNote, type SessionTab } from './sessionCore';
+import { buildSession, parseSession, planRestore, reopenedNote, skippedNote, type SessionTab } from './sessionCore';
 
 export const SESSION_KEY = 'bspice.session.v1';
 
@@ -67,7 +67,10 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
   if (asked) C.switchTab(asked.id);
   else for (let k = plan.active; k >= 0; k--) { const id = ids[k]; if (id != null) { C.switchTab(id); break; } }
   if (failed.length) { try { localStorage.setItem(AUTOSAVE_FAILED_KEY, JSON.stringify({ time: savedAt, docs: failed })); } catch { /* storage unavailable */ } }
-  const note = skippedNote(skipped);
+  // the unsaved circuits that came back are said, as the autosave recovery says them (state/autosave.ts), with any
+  // tab that did not
+  const unsaved = plan.tabs.filter((t, k) => t.dirty && ids[k] != null).length;
+  const note = [reopenedNote(unsaved, new Date(savedAt).toLocaleString()), skippedNote(skipped)].filter(Boolean).join(' ');
   const n = ids.filter(x => x != null).length;
   if (note) showToast(note, 9000);
   return n;

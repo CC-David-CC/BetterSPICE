@@ -79,3 +79,10 @@ export function skippedNote(skipped: { title: string; why: string }[]): string {
     ? `${names} was not reopened: ${skipped[0].why}.`
     : `${skipped.length} files were not reopened (${names}): they are missing or unreadable.`;
 }
+
+/** Short note for the unsaved circuits a start reopened (what a crash or a forced close left), `when` the time they were
+ *  kept. USER_GUIDE: "the next start reopens those circuits in their own tabs, marked unsaved, and says so". */
+export function reopenedNote(unsaved: number, when: string): string {
+  if (!(unsaved > 0)) return '';
+  return `Reopened ${unsaved} unsaved circuit${unsaved > 1 ? 's' : ''} from ${when}. Save to keep ${unsaved > 1 ? 'them' : 'it'}.`;
+}

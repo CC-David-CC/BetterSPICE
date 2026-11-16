@@ -69,6 +69,8 @@ if (phase === 1) {
   // the real start (no test hooks): what it reopened, its note and the stores
   const note = await waitToast(/damaged copy/);
   say('F07-session-damaged-named', /damaged copy was not reopened/.test(note), note.slice(0, 200) || 'no note within 60 s');
+  // USER_GUIDE (Autosave): the next start reopens the unsaved circuits "and says so", on this path too (FX5)
+  say('F07-session-said', /Reopened 1 unsaved circuit from .*Save to keep it/.test(note), note.slice(0, 200) || 'no note within 60 s');
   const failed = await ev(k => localStorage.getItem(k), FAILED);
   say('F07-session-failed-copy-kept', keptDamaged(failed), (failed ?? 'nothing under ' + FAILED).slice(0, 160));
   await sleep(2500); // autosave writes the reopened unsaved tab again

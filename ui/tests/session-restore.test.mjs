@@ -73,3 +73,9 @@ test('the note for skipped files is short and names them', () => {
   assert.equal(S.skippedNote([{ title: 'a.bsc', why: 'the file is missing' }]), 'a.bsc was not reopened: the file is missing.');
   assert.match(S.skippedNote([{ title: 'a', why: 'x' }, { title: 'b', why: 'y' }]), /^2 files were not reopened \(a, b\)/);
 });
+
+test('the unsaved circuits a start reopened are said, with the time they were kept (FX5)', () => {
+  assert.equal(S.reopenedNote(0, 'then'), '');
+  assert.equal(S.reopenedNote(1, '11/16/2026, 02:00:00'), 'Reopened 1 unsaved circuit from 11/16/2026, 02:00:00. Save to keep it.');
+  assert.equal(S.reopenedNote(3, 'then'), 'Reopened 3 unsaved circuits from then. Save to keep them.');
+});
