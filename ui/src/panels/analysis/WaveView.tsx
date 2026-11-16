@@ -284,6 +284,9 @@ export function WaveView(props: WaveViewProps) {
     const dpr = (c.ownerDocument.defaultView ?? window).devicePixelRatio || 1;
     // Resizing the canvas reallocates its backing store: only do it when the size actually changed.
     const cw = Math.round(size.w * dpr), ch = Math.round(size.h * dpr);
+    // a plot squeezed to no height (notices above it in a short Analysis pane) has nothing to draw: drawImage of its
+    // 0-high picture threw here, and the error, thrown again in every later render, stopped all of the window's updates
+    if (cw < 1 || ch < 1) return;
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const g = c.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
