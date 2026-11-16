@@ -9,7 +9,7 @@ Every app gets its own BSPICE_PORT (a free one, never port 1: D40) and its own s
 time (live runs, streams, frame rates) and run one at a time on the original exe after the parallel ones.
 Prints one JSON line per script (runner contract): ok = exit code 0 and no line containing FAIL.
 """
-import argparse, concurrent.futures, json, os, queue, re, shutil, socket, subprocess, sys, time
+import argparse, concurrent.futures, hashlib, json, os, queue, re, shutil, socket, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -43,7 +43,11 @@ def patched_copy(src, k):
 
 def run_one(item, exe, ident, port, d, scratch_root, timeout):
     name = item['name']
-    sc = os.path.join(scratch_root, re.sub(r'\W', '_', name + ' ' + item.get('args', '')))
+    # the scratch folder's name: the script and a short hash of its arguments. The whole argument text (live-native-exe's
+    # four example paths) made a path the app's WebView2 folders could not live under: it exited before its debug port
+    # opened (exit 101), in every run of the list
+    args = item.get('args', '')
+    sc = os.path.join(scratch_root, re.sub(r'\W', '_', name) + ('_' + hashlib.sha1(args.encode()).hexdigest()[:8] if args else ''))
     shutil.rmtree(sc, ignore_errors=True); os.makedirs(sc, exist_ok=True)
     script = os.path.join('tools', 'qa', name + '.mjs')
     t0 = time.time()
