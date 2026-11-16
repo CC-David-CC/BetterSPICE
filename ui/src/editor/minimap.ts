@@ -110,7 +110,7 @@ export class Minimap {
     const ctx = this.canvas.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = T.bg; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(this.cache, 0, 0);
+    if (this.cache.width > 0 && this.cache.height > 0) ctx.drawImage(this.cache, 0, 0); // drawImage of a 0-sized canvas throws
     // visible area
     const [vx0, vy0] = this.ed.toWorld(0, 0), [vx1, vy1] = this.ed.toWorld(this.ed.w, this.ed.h);
     const rx = (this.x0 + vx0 * this.k) * d, ry = (this.y0 + vy0 * this.k) * d, rw = (vx1 - vx0) * this.k * d, rh = (vy1 - vy0) * this.k * d;

@@ -81,12 +81,18 @@ select.input { padding-right: 4px; }
   border-left: 3px solid var(--info); border-radius: var(--radius-surface); font-weight: 500; cursor: pointer; overflow-wrap: anywhere;
 }
 .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--danger); }
-/* keys another program holds (shell/HeldKeysNotice.tsx): once per start, top centre of the window */
-.held-note { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 92; width: min(560px, calc(100vw - 32px)); display: grid; gap: 8px;
+/* keys another program holds (shell/HeldKeysNotice.tsx): once per start, top centre of the window. Under the menu bar (30),
+   menus and dialogs (35-40), and hidden while a dialog or menu is open (RV4-2) */
+.held-note { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 29; width: min(560px, calc(100vw - 32px)); display: grid; gap: 8px;
   padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--warn); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.35); line-height: 1.45; }
 .held-note-h { display: flex; align-items: center; gap: 10px; }
 .held-note-h b { flex: 1; color: var(--warn); }
 .held-note-a { display: flex; gap: 8px; }
+/* a panel that threw (shell/ErrorBoundary.tsx): its message and Reload panel in the panel's place */
+.panel-error { display: grid; align-content: start; justify-items: start; gap: 6px; padding: 14px; min-width: 0; min-height: 0; overflow: auto; font-size: 12px; color: var(--muted); }
+.panel-error-window { position: fixed; inset: 0; padding: 40px; background: var(--ground); }
+.panel-error b { color: var(--warn); font-size: 13px; }
+.panel-error-msg { font-family: var(--font-mono, monospace); color: var(--text); overflow-wrap: anywhere; }
 /* File > Generate report: the report being made */
 .rep-prog { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 95; width: min(440px, calc(100vw - 32px)); display: grid; gap: 8px;
   padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.35); }

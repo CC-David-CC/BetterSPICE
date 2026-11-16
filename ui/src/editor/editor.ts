@@ -647,6 +647,7 @@ export class Editor {
     // copy only the visible window of the overscanned layer (same pixel count as the canvas)
     const sx = Math.round((M - (this.ox - this.baseView.ox)) * d), sy = Math.round((M - (this.oy - this.baseView.oy)) * d);
     const cw = this.canvas.width, chh = this.canvas.height;
+    // (the base layer is never 0-sized: it has the overscan margin on every side, so its drawImage cannot throw)
     const glOn = this.glOn;
     if (glOn) ctx.clearRect(0, 0, cw, chh);
     if (this.scale !== this.baseView.scale) {
@@ -812,9 +813,12 @@ export class Editor {
     const c = document.createElement('canvas');
     c.width = this.canvas.width; c.height = this.canvas.height;
     const x = c.getContext('2d')!;
-    x.drawImage(this.gl!.canvas, 0, 0);
+    // drawImage of a canvas with no width or height throws (InvalidStateError): a collapsed editor has nothing to copy
+    const has = (v: { width: number; height: number }) => v.width > 0 && v.height > 0;
+    if (!has(c)) return c;
+    if (has(this.gl!.canvas)) x.drawImage(this.gl!.canvas, 0, 0);
     x.drawImage(this.canvas, 0, 0);
-    if (this.dotsGL && !this.dotsGL.lost) x.drawImage(this.dotsGL.canvas, 0, 0);
+    if (this.dotsGL && !this.dotsGL.lost && has(this.dotsGL.canvas)) x.drawImage(this.dotsGL.canvas, 0, 0);
     return c;
   }
 

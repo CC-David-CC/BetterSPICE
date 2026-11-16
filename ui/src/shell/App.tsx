@@ -57,6 +57,8 @@ import { ReportProgress } from '@/panels/report/ReportProgress';
 import { installGuideKeys } from '@/guide/context';
 import { HeldKeysNotice } from './HeldKeysNotice';
 import { checkHeldAtStart } from './heldKeys';
+import { PanelBoundary, setPanelErrorSink } from './ErrorBoundary';
+import { pushConsole } from '@/state/ui';
 
 registerCoreCommands();
 installGuideKeys();
@@ -68,20 +70,22 @@ installTestHooks();
 registerTaxonomyHotkeys();
 registerManual().catch(e => console.warn('Help > User manual not offered', e));
 loadStressDoc().catch(e => console.error('stress doc failed', e));
+// a panel that threw (shell/ErrorBoundary.tsx): its error in the Console panel too
+setPanelErrorSink((panel, msg) => pushConsole('BetterSPICE', `The ${panel} panel stopped after an error: ${msg}`, 'error'));
 
 function Side() {
   return (
     <aside class="side" aria-label="Inspector and measurements">
       <Resizer v="--side-w" edge="left" min={260} max={() => window.innerWidth * 0.45} label="the inspector" />
-      <section class="panel insp-panel"><h2>Inspector</h2><Inspector /></section>
-      <Measurements />
+      <section class="panel insp-panel"><h2>Inspector</h2><PanelBoundary name="inspector" label="The Inspector"><Inspector /></PanelBoundary></section>
+      <PanelBoundary name="measurements" label="Measurements"><Measurements /></PanelBoundary>
     </aside>
   );
 }
 
 function Center() {
   const m = viewMode.value;
-  if (m === 'analysis') return <div class="center-an"><AnalysisView /></div>;
+  if (m === 'analysis') return <div class="center-an"><PanelBoundary name="analysis" label="The Analysis view"><AnalysisView /></PanelBoundary></div>;
   return <div class="center-sch"><DocTabs /><LiveQualityBanner /><CanvasSlot /></div>;
 }
 
@@ -140,10 +144,10 @@ export function App() {
       class={`app m-${m === 'split' && analysisOut.value ? 'schematic' : m}` + (dockOut.value && (m !== 'split' || analysisOut.value) ? ' dock-out' : '') + hiddenPanes.value.map(p => ' hide-' + p).join('')}>
       <MenuBar />
       <Toolbar />
-      <Library />
+      <PanelBoundary name="library" label="The Library" class="lib"><Library /></PanelBoundary>
       <Center />
       <Side />
-      {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
+      {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><PanelBoundary name="analysis" label="The Analysis view"><AnalysisView /></PanelBoundary></div> : <PanelBoundary name="dock" label="The scope dock" class="scope"><Dock /></PanelBoundary>}
       <StatusBar />
       <Popouts />
       <GuideFloat />

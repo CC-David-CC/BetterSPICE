@@ -177,6 +177,8 @@ export async function saveCsv(name: string, text: string) {
 export function exportPlotPng(host: Element | null, kind: string) {
   const cv = host?.querySelector<HTMLCanvasElement>('canvas[aria-label="Waveform plot"]');
   if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
+  // a plot squeezed to no width or height: drawImage of it would throw
+  if (cv.width < 1 || cv.height < 1) { showToast('Nothing to export: the plot has no room. Make the Analysis pane larger and try again.'); return; }
   const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off)') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
   const dpr = cv.width / Math.max(1, cv.clientWidth);
   const lh = names.length ? 22 * dpr : 0;

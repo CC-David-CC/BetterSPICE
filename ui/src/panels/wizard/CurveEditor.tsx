@@ -136,6 +136,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
     } else if (s.stage === 'colour') {
       const im = new Image();
       im.onload = () => {
+        if (!im.naturalWidth || !im.naturalHeight) { setMsg('This image has no size to read colours from'); return; }
         const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
         const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
         const d = g.getImageData(Math.max(0, Math.min(cv.width - 1, Math.round(px))), Math.max(0, Math.min(cv.height - 1, Math.round(py))), 1, 1).data;
@@ -149,6 +150,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
     if (!ready) { setMsg('Calibrate both axes first'); return; }
     const im = new Image();
     im.onload = () => {
+      if (!im.naturalWidth || !im.naturalHeight) { setMsg('This image has no size to trace'); return; }
       const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
       const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
       const data = g.getImageData(0, 0, cv.width, cv.height);
