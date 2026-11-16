@@ -116,7 +116,7 @@ A circuit of 100 parts or more runs its live view on the native engine in the de
 
 <img src="docs/readme/axis-digits.jpg" width="100%" alt="A 15 V signal with a ripple of a few microvolts: the Y axis writes the base 15.0579 V once and labels the ticks as offsets in microvolts, the Digits control in the legend strip is set to 6 and the hover box reads 15.0580 V">
 
-**Digits** sets how many significant digits the readouts show, Auto or 3 to 9, in the Analysis, the Split view, pop-outs and every scope: the hover box, the cursors, the chips, the signal list, the statistics, the operating point table and Measurements. It changes only what is shown, and CSV export and Copy as table write every digit. An axis never shows the same label on every tick: when a large value moves by a tiny amount, the base is written once in the corner and the ticks show the offset from it, on the time axis too.
+**Digits** sets how many significant digits the readouts show, Auto or 3 to 9, in the Analysis, the Split view, pop-outs and every scope: the hover box, the cursors, the chips, the signal list, the statistics, the operating point table and the named measurements of the Analysis. The live Measurements panel beside the Inspector keeps its own short values. It changes only what is shown, and CSV export and Copy as table write every digit. An axis never shows the same label on every tick: when a large value moves by a tiny amount, the base is written once in the corner and the ticks show the offset from it, on the time axis too.
 
 ### Plots on the graphics card
 
@@ -336,13 +336,13 @@ Scripts and agents without MCP use the same tools from the shell: `bspice app ad
 
 **Drawing for the user.** Whatever an agent draws where you will see it follows the rules an engineer would: library symbols instead of boxes, real part numbers for generic transistors and op-amps, wires instead of nets tied together with labels, and no shorts or wires through parts. An edit that breaks a rule is refused with the fix, and `check_drawing` runs the same check on any file. The rules are in [docs/AGENT_API.md](docs/AGENT_API.md#drawing-for-the-user).
 
-**Safe for scripts.** A transient that would not fit in memory is refused at once with `E_MEMORY` and the ways out (`--max-step`, `--stop`, `--probes`, `--max-memory`), and `--timeout` stops a run in time, on the command line and in MCP alike, with every step of a run that fits still kept. Agents that edit one file at the same time keep every edit: `bspice app --file` locks the file for each edit, and an MCP session never saves over a file another session changed. No command writes its output over the circuit it reads. `bspice validate` catches a missing vendor library, a misspelt or lone net label, a wrong format version and absurd model values before a run starts, and a part placed headless is the library part, with its pins, variant and catalog defaults.
+**Safe for scripts.** A transient that would not fit in memory is refused at once with `E_MEMORY` and the ways out (`--max-step`, `--stop`, `--probes`, `--max-memory`), and `--timeout` stops a run in time, on the command line and in MCP alike, with every step of a run that fits still kept. Agents that edit one file at the same time keep every edit: `bspice app --file` locks the file for each edit, and an MCP session never saves over a file another session changed. No command writes its output over the circuit it reads. `bspice validate` catches a missing vendor library, a net label that looks misspelt (VCX for VCC) or leaves a part with nothing connected, a wrong format version and absurd model values before a run starts, and a part placed headless is the library part, with its pins, variant and catalog defaults.
 
 ## 715 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
-Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with a description of what it shows. **F1** opens the user manual, and the guided tours walk you through the app.
+Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with a description of what it shows. **F1** opens the user guide, and the guided tours walk you through the app.
 
 ## Get BetterSPICE
 

@@ -14,7 +14,7 @@ app. When something is known to be broken, the guide says so.
 | Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity, Modules (the pins of the modules on the sheet, Alt+8) |
-| Status bar | engine and its state (`Live MNA · WASM · running`, with `· native` for a circuit of 100 parts or more in the desktop app, `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only). In a narrow window the optional readouts shrink and then hide, so the diagnostics count and the **F1** badge are never covered or cut |
+| Status bar | engine and its state (`Live MNA · WASM · running`, `native` in place of `WASM` for a circuit of 100 parts or more in the desktop app, `JS` for the fallback, then `· paused` or `· halted`, and `Live MNA · idle` on an empty sheet), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only). In a narrow window the optional readouts shrink and then hide, so the diagnostics count and the **F1** badge are never covered or cut |
 
 The window needs at least 1024 x 640 pixels, so it fits a 1366 x 768 laptop screen. It is laid out for 1440 x 900 and
 up, and opens at 1600 x 1000. In a narrow window the Analysis toolbar row wraps instead of running under the Inspector.
@@ -482,7 +482,8 @@ mouse wheel over it steps too, and a click on the number goes back to **Auto** (
 tables, as before). The scope's right-click menu has it as **Readout digits** under Scale, and in a narrow dock the word
 "Digits" is left out, or the control moves into that menu. One setting serves the Analysis and every scope, so a value
 read in two places shows the same digits, and it is remembered. It covers the hover tooltip, the playhead values, the
-cursor table, the trace chips, the signal list, the statistics, the operating point table and Measurements. A number
+cursor table, the trace chips, the signal list, the statistics, the operating point table and the named measurements
+of the Analysis. The live Measurements panel beside the Inspector keeps its own short values. A number
 keeps its trailing zeros, so a readout keeps its width while the value moves ("15.0580 V" at 6 digits where Auto reads
 "15.06 V"). It changes only what is shown: CSV export and **Copy as table** write every digit. Time readouts already
 follow the zoom and keep their own digits.
