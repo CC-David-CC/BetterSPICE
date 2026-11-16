@@ -55,4 +55,23 @@ fn a_run_in_a_worker_keeps_the_callers_budget_and_point_cap() {
     // and neither stays with the worker: the next plain run is whole
     let again = bs_ngspice::run_ngspice(SWITCHING, None).expect("the run after them");
     assert_eq!(again.x.len(), full.x.len());
+    // RV1-2: while the run is in a worker, progress() projects its size with the caller's budget, as for a run here
+    let runner = std::thread::spawn(|| {
+        let b = bs_ngspice::budget::Budget { limit: 4e10, factor: 3.0, from: "--max-memory".into(), advice: String::new() };
+        bs_ngspice::budget::with(b, || bs_ngspice::run_ngspice(&SWITCHING.replace(".tran 1u 10m", ".tran 1u 0.1"), None))
+    });
+    let mut seen = None;
+    while !runner.is_finished() {
+        if let Some(m) = bs_ngspice::progress().memory.filter(|m| m.projected_need.is_some()) {
+            seen = Some(m);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let w = runner.join().unwrap().expect("the 0.1 s run within its budget");
+    let m = seen.expect("a projection while the worker ran");
+    assert_eq!(m.signals, 3, "{m:?}");
+    assert!(m.points > 1000 && (m.points as usize) < w.x.len(), "{m:?} of {}", w.x.len());
+    assert_eq!((m.limit, m.limit_from.as_deref()), (Some(4e10), Some("--max-memory")), "{m:?}");
+    let need = m.projected_need.unwrap();
+    assert!((need - 3.0 * m.projected_bytes.unwrap()).abs() < 1.0, "{m:?}");
 }

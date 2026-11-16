@@ -36,6 +36,17 @@ static REMOTE: AtomicUsize = AtomicUsize::new(0);
 /// Bumped by cancel(): a run whose worker was killed after its start reports NG_CANCELLED.
 static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
 static STATUS: Mutex<String> = Mutex::new(String::new());
+/// The size of the transient a worker is running, from its `%#points vectors` lines, and the caller's budget of it
+/// (limit, factor, where from), for [`crate::progress`]'s `memory` while only workers run (RV1-2: the run notice had no
+/// projection for a run in a worker). The last worker to report wins when several run.
+static REMOTE_POINTS: AtomicU64 = AtomicU64::new(0);
+static REMOTE_VECTORS: AtomicU64 = AtomicU64::new(0);
+static REMOTE_BUDGET: Mutex<Option<(f64, f64, String)>> = Mutex::new(None);
+
+/// (points, vectors, budget) of the worker run in flight, for [`crate::progress`].
+pub(crate) fn remote_memory() -> (u64, u64, Option<(f64, f64, String)>) {
+    (REMOTE_POINTS.load(Ordering::Relaxed), REMOTE_VECTORS.load(Ordering::Relaxed), REMOTE_BUDGET.lock().map(|b| b.clone()).unwrap_or(None))
+}
 static IDLE: Mutex<Vec<(Worker, Instant)>> = Mutex::new(Vec::new());
 /// Children of the runs in flight and their jobs' groups, for cancel() and cancel_group().
 static BUSY: Mutex<Vec<(Arc<Mutex<Child>>, Option<u64>)>> = Mutex::new(Vec::new());
@@ -315,6 +326,11 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<(Resu
     // limit (RV1: every run after a deck that called ngspice's exit handler goes to a worker since FX4)
     let budget = crate::budget::current().map(|b| json!({ "limit": b.limit, "factor": b.factor, "from": b.from, "advice": b.advice }));
     let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share, "scripts": crate::DECK_SCRIPTS.load(Ordering::SeqCst), "budget": budget, "max_points": crate::budget::max_points() });
+    REMOTE_POINTS.store(0, Ordering::Relaxed);
+    REMOTE_VECTORS.store(0, Ordering::Relaxed);
+    if let Ok(mut b) = REMOTE_BUDGET.lock() {
+        *b = crate::budget::current().map(|b| (b.limit, b.factor, b.from));
+    }
     writeln!(w.stdin, "{job}").and_then(|_| w.stdin.flush()).map_err(|e| format!("cannot send the job ({e})"))?;
     let mut line = String::new();
     loop {
@@ -326,6 +342,12 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<(Resu
         if let Some(s) = l.strip_prefix("%%") {
             if let Ok(mut st) = STATUS.lock() {
                 *st = s.to_string();
+            }
+        } else if let Some(c) = l.strip_prefix("%#") {
+            let mut it = c.split(' ').map(|x| x.parse::<u64>().ok());
+            if let (Some(Some(p)), Some(Some(v))) = (it.next(), it.next()) {
+                REMOTE_POINTS.store(p, Ordering::Relaxed);
+                REMOTE_VECTORS.store(v, Ordering::Relaxed);
             }
         } else if let Some(m) = l.strip_prefix("@@") {
             let meta: Value = serde_json::from_str(m).map_err(|e| format!("bad reply ({e})"))?;
@@ -458,12 +480,20 @@ pub fn worker_main() -> i32 {
         let d2 = done.clone();
         let ticker = std::thread::spawn(move || {
             let mut last = String::new();
+            let mut last_n = (0, 0);
             while !d2.load(Ordering::SeqCst) {
                 let p = crate::progress();
                 if p.busy && p.status != last && !p.status.contains('\n') {
                     last = p.status.clone();
                     let mut o = std::io::stdout().lock();
                     let _ = writeln!(o, "%%{last}");
+                    let _ = o.flush();
+                }
+                // the transient's size so far (points, vectors with the scale), for the caller's run notice (RV1-2)
+                if let Some(m) = p.memory.as_ref().map(|m| (m.points, m.signals + 1)).filter(|n| *n != last_n) {
+                    last_n = m;
+                    let mut o = std::io::stdout().lock();
+                    let _ = writeln!(o, "%#{} {}", m.0, m.1);
                     let _ = o.flush();
                 }
                 std::thread::sleep(Duration::from_millis(200));

@@ -172,7 +172,10 @@ pub fn progress() -> Progress {
         // only worker processes are running (a parameter step's other values)
         let status = pool::remote_status();
         let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
-        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms, prep: None, memory: None };
+        // the size the worker reports, projected with the caller's budget (RV1-2)
+        let (points, vectors, b) = pool::remote_memory();
+        let memory = budget::memory_with(points, vectors, tran_percent(&status).map(|p| p / 100.0), b);
+        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms, prep: None, memory };
     }
     // before ngspice reports a transient percentage: the preparation step (the operating point once ngspice says "op")
     let pr = if percent.is_some() && tran_percent(&status).is_some() {
@@ -676,10 +679,14 @@ pub mod budget {
 
     /// [`Memory`] for `points` of `vectors` vectors (the scale included) at `frac` of the run; None before the first point.
     pub fn memory(points: u64, vectors: u64, frac: Option<f64>) -> Option<Memory> {
+        memory_with(points, vectors, frac, RUNNING.lock().unwrap_or_else(|e| e.into_inner()).clone())
+    }
+
+    /// [`memory`] with the budget `b` (limit, factor, where from) instead of the run in flight's.
+    pub(crate) fn memory_with(points: u64, vectors: u64, frac: Option<f64>, b: Option<(f64, f64, String)>) -> Option<Memory> {
         if points == 0 || vectors == 0 {
             return None;
         }
-        let b = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let total = frac.filter(|f| *f >= FROM && *f <= 1.0 && points >= 1000).map(|f| points as f64 / f);
         let bytes = total.map(|t| t * vectors as f64 * 8.0);
         Some(Memory {
