@@ -710,6 +710,28 @@ pub mod budget {
         B.with(|x| x.borrow().clone())
     }
 
+    thread_local! {
+        static CAP: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    }
+    /// Run `f` with every transient this thread's ngspice makes in it stopped once it has made more than `points` points
+    /// (`NG_POINTS`, not a final error): for a helper run whose caller only wants it when it stays that short (the
+    /// settling power-up of bs_models::accurate, which gives a switching circuit up at 5,000 points anyway). Runs in a
+    /// worker process (pool.rs) are not capped.
+    pub fn with_max_points<T>(points: u64, f: impl FnOnce() -> T) -> T {
+        struct Reset(Option<u64>);
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                CAP.with(|c| c.set(self.0));
+            }
+        }
+        let _r = Reset(CAP.with(|c| c.replace(Some(points))));
+        f()
+    }
+
+    pub(crate) fn max_points() -> Option<u64> {
+        CAP.with(|c| c.get())
+    }
+
     /// The share of the run from which the projection is trusted.
     pub const FROM: f64 = 0.03;
 
@@ -1883,6 +1905,8 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     let budget = budget::current();
     budget::set_running(budget.as_ref());
     let mut over_budget: Option<String> = None;
+    let cap = budget::max_points();
+    let mut over_cap = false;
     // background thread so progress() / cancel() work while it runs (a foreground `run` blocks the caller)
     *shared().running.lock().unwrap() = true;
     s.ng.raw_command("bg_run")?;
@@ -1917,7 +1941,10 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         if let (Some(b), Some(p)) = (&budget, pct) {
             over_budget = budget::over(b, POINTS.load(Ordering::Relaxed), VECTORS.load(Ordering::Relaxed), p / 100.0);
         }
-        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() || over_budget.is_some() {
+        if let Some(n) = cap {
+            over_cap = POINTS.load(Ordering::Relaxed) > n;
+        }
+        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() || over_budget.is_some() || over_cap {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
@@ -1934,6 +1961,14 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             let stuck = STUCK.load(Ordering::SeqCst);
             if let (Some(why), Some(b)) = (over_budget, &budget) {
                 return Err(NgError { code: "NG_MEMORY", message: why, fix: b.advice.clone(), log: full_log(&out) });
+            }
+            if over_cap && !CANCEL.load(Ordering::SeqCst) && !job_cancelled() {
+                return Err(NgError {
+                    code: "NG_POINTS",
+                    message: format!("the run was stopped after {} points (budget::with_max_points)", POINTS.load(Ordering::Relaxed)),
+                    fix: String::new(),
+                    log: full_log(&out),
+                });
             }
             if let Some(lim) = op_over {
                 let mut e = NgError {

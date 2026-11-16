@@ -1823,6 +1823,10 @@ fn find_dc_state(all: &str, op_card: &str, settle: bool) -> Result<(Option<DcSta
                     break;
                 }
                 Ok(_) => {}
+                // a helper run over the memory budget (it keeps every node and current: the UC3843 boost example's 30 ms
+                // power-up made 981,365 points) is a start this circuit cannot have, not the end of the user's run: that
+                // run is held to the budget itself (FX5)
+                Err(e) if e.code == "NG_MEMORY" => break,
                 Err(e) if is_final(&e) => return Err(final_diag(&e)),
                 Err(_) => {}
             }
@@ -1837,6 +1841,9 @@ fn find_dc_state(all: &str, op_card: &str, settle: bool) -> Result<(Option<DcSta
     };
     Ok((state, fallback))
 }
+
+/// The most points a settling power-up ([`settle_state`]) may make: more is a switching or oscillating circuit.
+const SETTLE_POINTS: usize = 5000;
 
 /// The power-up transient of `all` (its sources at their DC values from 0 s, uic) run on (0.1 s, 0.3 s, 1 s, 3 s, ...
 /// up to 100 s) until its end state agrees with the end state of the run before it (1 s at the least): the settled
@@ -1861,11 +1868,15 @@ fn settle_state(all: &str) -> Result<Option<(bs_ngspice::NgWaves, f64)>, Vec<Dia
         let card = format!(".tran {} {} 0 {} uic\n.end\n", f((stop / 500.0).min(2e-6)), f(stop), f(stop / 50.0));
         let mut got = None;
         for method in ["", ".options method=gear\n"] {
-            match bs_ngspice::run_ngspice(&format!("{head}{method}{card}"), None) {
+            // a run past SETTLE_POINTS is a switching circuit, given up below once its run has ended: it is stopped there
+            // now, as that run would be given up (FX5: the UC3843 boost example's 0.1 s power-up switched at 100 kHz for
+            // minutes holding every node and current, and its projected size stopped the whole Simulate with E_MEMORY)
+            match bs_ngspice::budget::with_max_points(SETTLE_POINTS as u64, || bs_ngspice::run_ngspice(&format!("{head}{method}{card}"), None)) {
                 Ok(t) => {
                     got = Some(t);
                     break;
                 }
+                Err(e) if e.code == "NG_POINTS" || e.code == "NG_MEMORY" => return Ok(None),
                 Err(e) if is_final(&e) => return Err(final_diag(&e)),
                 Err(_) => {}
             }
@@ -1873,7 +1884,7 @@ fn settle_state(all: &str) -> Result<Option<(bs_ngspice::NgWaves, f64)>, Vec<Dia
         let Some(t) = got else { continue };
         let n = t.x.len();
         // a switching or oscillating circuit makes many points and never settles
-        if n < 3 || n > 5000 {
+        if n < 3 || n > SETTLE_POINTS {
             return Ok(None);
         }
         let op = end_state(&t);
