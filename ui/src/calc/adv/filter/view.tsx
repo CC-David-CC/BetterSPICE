@@ -97,6 +97,7 @@ export default function View(p: AdvViewProps) {
       <Plot fill={full} o={{ w, h, logx: true, series: [{ pts: r.gdel.map(q => [q[0], q[1] * u[0]] as [number, number]), c: '#FF6B00' }], xl: 'frequency', yl: `delay (${u[1]})`, fx: v => eng(v, 'Hz', 2), fy: v => String(+v.toPrecision(3)), y0fix: 0, vl: [{ x: o.fc, c: '#888', t: `fc ${eng(o.fc, 'Hz')}` }] }} /></>;
   };
   const step = (w?: number, h = 190) => {
+    if (!r.step.length) return <Note>No step response for these values.</Note>;   // a 0 Hz cutoff left the response empty
     const u: [number, string] = r.step[r.step.length - 1][0] < 1e-3 ? [1e6, 'µs'] : [1e3, 'ms'];
     return <><Legend items={[['#FF6B00', 'step, rounded parts'], ['#888', r.low ? '±1 % band' : 'zero', true]]} />
       <Plot fill={full} o={{ w, h, series: [{ pts: r.step.map(q => [q[0] * u[0], q[1]] as [number, number]), c: '#FF6B00' }], xl: `time (${u[1]})`, yl: 'V(out) / V(in)', fx: v => String(+v.toPrecision(3)), fy: v => String(+v.toPrecision(3)),
