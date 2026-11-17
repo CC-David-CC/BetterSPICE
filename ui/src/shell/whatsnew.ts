@@ -7,6 +7,19 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.8.1',
+    items: [
+      { title: 'Simple and Advanced calculators', text: "Every one of the 17 calculators keeps the view you know as Simple and gains an Advanced view: corners, tolerance and temperature, checks with their margin, the parts to order, warnings that say what to change, and plots over the whole range. Values typed in one view carry to the other." },
+      { title: 'Full screen calculators', text: "F11 or the Full screen button gives the calculator window the whole screen, with every section of the Advanced view at once." },
+      { title: 'Power stage design', text: "The buck and boost calculator sizes the inductor from the three peak currents (full load, current limit, start-up) at every input corner, with losses and efficiency, output and input capacitors after DC bias, the power stage response and a frequency sweep." },
+      { title: 'Parts from the library', text: "Pick the inductor and the regulator of a buck or boost, and the op-amp of a gain stage, from the model library: every part runs the whole design and is ranked by the figure that matters, then placed with its own model." },
+      { title: 'Checked in the simulator', text: "Each Advanced view places its circuit and runs it: corners, step, Monte Carlo, noise and AC runs, with the calculator's numbers as the pass limits." },
+      { title: 'Calculators that are right', text: "Trace widths over a plane follow the IPC-2152 data (they came out about twice too wide), differential impedance uses the coupled-line model of the simulator, wire current comes from a heat balance, and via plating follows IPC-6012." },
+      { title: 'LEDs and heat', text: "An LED's forward voltage now falls with temperature as real LEDs do (it rose before). The 555 takes a bipolar or CMOS family and a propagation delay." },
+      { title: 'Steadier vendor runs', text: "ngspice no longer opens \"Assertion failed\" message boxes, and a vendor model next to a capacitor with a DC-bias curve no longer crashes the run. Vishay inductors saturate in the live view too." },
+    ],
+  },
+  {
     version: '0.8.0',
     items: [
       { title: 'Readout digits and clear axes', text: 'A Digits control beside the trace values in the Analysis and in every scope sets the readouts from 3 to 9 digits. Axes never repeat a label: a tiny change on a large value is written as offsets from one base.' },
