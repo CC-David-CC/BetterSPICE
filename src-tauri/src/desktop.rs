@@ -397,7 +397,10 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
         return;
     }
     let tauri::WindowEvent::CloseRequested { api, .. } = ev else { return };
-    save_window(w);
+    // browser mode's hidden host window must not overwrite the real window's saved size and place
+    if !crate::browser::active() {
+        save_window(w);
+    }
     let app = w.app_handle().clone();
     let Some(st) = app.try_state::<DesktopState>() else { return };
     let Some(what) = close_prompt(&st) else { return };

@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { dialog, openDialog, closeDialog, showToast } from '@/state/ui';
 import { isDesktop, tauriInvoke as invoke } from '@/agent/desktop';
+import { isBrowserMode } from '@/shell/browserMode';
 
 export interface UpdateInfo { version: string; date: string; commit: string; notes: string; prerelease: boolean; package: { asset: string; kind: string; size: number } | null }
 interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null } | null }
@@ -69,7 +70,8 @@ async function run(cmd: string, args?: Record<string, unknown>) {
 
 /** Once, after the window shows: what the last update left to say, then the quiet check. */
 export async function startUpdates() {
-  if (!isDesktop()) return;
+  // the window installs updates; a browser tab of the app (browser mode) neither checks nor offers them
+  if (!isDesktop() || isBrowserMode()) return;
   const { listen } = await import('@tauri-apps/api/event');
   await listen<{ stage: 'download' | 'install'; done: number; total: number }>('update://progress', ev => {
     if (step.peek().s === 'work') step.value = { s: 'work', ...ev.payload };

@@ -21,6 +21,7 @@
 //!   `held_hotkeys({ keys })` (the keys another program holds as a global hotkey, hotkeys.rs)
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
+//! - `browser_open`: View > Open in browser (browser.rs: `--browser` serves this UI to a browser on 127.0.0.1:47810)
 
 /// `eprintln!` plus a line in `%APPDATA%/BetterSPICE/betterspice.log`: the release app has no console (windows
 /// subsystem), so everything it reported on stderr used to vanish. The log is the place to look (About shows it).
@@ -30,6 +31,7 @@ macro_rules! log {
 
 mod accurate;
 mod agent_api;
+mod browser; // 0.8.2: the app in a web browser (betterspice --browser, View > Open in browser)
 mod commands;
 mod desktop;
 mod hotkeys; // 0.7.1: keys another program holds as a global hotkey (Keyboard shortcuts marks them)
@@ -85,6 +87,21 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Browser mode: a hidden webview that only carries Tauri's command dispatcher for the page in the browser
+/// (browser.rs). It is called "main" so the app's capability and the commands that look for the main window apply.
+/// Built from the main window's own config: WebView2 lets a second process share the profile folder of a running
+/// window only with the same browser arguments (else "The group or resource is not in the correct state").
+fn create_browser_host(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let mut cfg = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or_else(|| tauri::Error::WindowNotFound)?;
+    cfg.url = tauri::WebviewUrl::App("browser-host.html".into());
+    cfg.title = "BetterSPICE (browser mode)".into();
+    cfg.visible = false;
+    cfg.skip_taskbar = true;
+    cfg.center = false;
+    tauri::WebviewWindowBuilder::from_config(app, &cfg)?.build()?;
+    Ok(())
+}
+
 /// Linux only, before any WebView exists: WebKitGTK's DMA-BUF renderer aborts with "Could not create GBM EGL display:
 /// EGL_NOT_INITIALIZED" when it cannot open the GPU through the libraries it was given (NixOS running the AppImage,
 /// some NVIDIA and VM setups). With it off WebKitGTK still composites and runs WebGL on the GPU; only the zero-copy
@@ -107,19 +124,31 @@ pub fn run() {
     if args.get(1).map(String::as_str) == Some("--apply-patch") {
         std::process::exit(update::apply_patch_cli(&args));
     }
+    // browser mode while one already runs: only a new tab
+    let in_browser = browser::requested();
+    if in_browser {
+        if let Some(url) = browser::running_url() {
+            browser::open_url(&url);
+            return;
+        }
+    }
     update::at_start();
     #[cfg(target_os = "linux")]
     linux_webkit_env();
     desktop::log_panics();
-    tauri::Builder::default()
-        // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| desktop::on_second_instance(app, argv, cwd)))
+    let mut builder = tauri::Builder::default();
+    if !in_browser {
+        // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits.
+        // Not in browser mode: that process must start beside the window, and opened files stay the window's.
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| desktop::on_second_instance(app, argv, cwd)));
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .manage(update::UpdateState::default())
         .register_asynchronous_uri_scheme_protocol("bslive", |_ctx, request, responder| live_native::handle(request, responder))
-        .setup(|app| {
+        .setup(move |app| {
             // Everything here runs on the main thread before the event loop starts, i.e. before the window can paint.
             // Timed into betterspice.log so a slow start can be told apart from a slow page.
             use tauri::Manager;
@@ -127,14 +156,25 @@ pub fn run() {
             // Threads: Auto (cores - 1, or BSPICE_THREADS) until the UI sends its saved setting (set_threads)
             bs_cli::threads::apply(bs_engine::threads::setting());
             bs_cli::threads::enable_ngspice_workers(&["--ngspice-worker"]);
-            create_main_window(app.handle())?;
+            if in_browser {
+                create_browser_host(app.handle())?;
+                let url = browser::start(app.handle().clone()).map_err(|e| {
+                    log!("BetterSPICE browser mode cannot start: {e}");
+                    e
+                })?;
+                browser::open_url(&url);
+            } else {
+                create_main_window(app.handle())?;
+            }
             let t_window = t0.elapsed();
             // the window is built hidden and shown once it has its saved size and place (it used to appear centred
-            // and then jump)
-            desktop::restore_window(app.handle());
-            if let Some(w) = app.get_webview_window("main") {
-                if let Err(e) = w.show() {
-                    log!("BetterSPICE: cannot show the main window: {e}");
+            // and then jump). Browser mode's host window stays hidden.
+            if !in_browser {
+                desktop::restore_window(app.handle());
+                if let Some(w) = app.get_webview_window("main") {
+                    if let Err(e) = w.show() {
+                        log!("BetterSPICE: cannot show the main window: {e}");
+                    }
                 }
             }
             let t_shown = t0.elapsed();
@@ -204,6 +244,7 @@ pub fn run() {
             agent_api::agent_reply,
             agent_api::agent_emit,
             agent_api::agent_info,
+            browser::browser_open,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {

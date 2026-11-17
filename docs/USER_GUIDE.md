@@ -34,6 +34,14 @@ after start-up the desktop app on Windows checks its keys: Keyboard shortcuts ma
 names the commands that cannot get their key (**Don't show again** turns it off for that set of keys), and a key you pick
 there is checked at once. Pick another key, or free it in the program that holds it.
 
+**The app in your browser.** **View → Open in browser** (or `betterspice.exe --browser`) runs the installed app in a
+tab of your web browser at `http://127.0.0.1:47810/`, with everything the window has: ngspice and PSpice, the vendor
+library, your parts, native Open and Save, reports and agents. A second BetterSPICE process with no window does the
+work; it answers only on this computer and only to the page it served (with the key in
+`%APPDATA%\BetterSPICE\browser-token`), and it quits about 90 s after its last tab closed. The page keeps its own
+theme, keys and autosave copy. Keys the browser keeps (Ctrl+W, Ctrl+T, Ctrl+N) never reach the app, and updates install
+from the window.
+
 **Start where you left off.** The tabs you had open come back at the next start, in order, with the tab you were
 on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
 back from their kept text, still marked unsaved. When unsaved circuits come back, a note says so: "Reopened 2 unsaved

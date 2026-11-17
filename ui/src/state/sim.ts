@@ -16,6 +16,7 @@ import { probeValue as probeValueOf, probePin } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
 import { nativeBase } from '../engine/live/native';
+import { browserLiveBase } from '@/shell/browserMode';
 import { isDesktop } from '../agent/desktop';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
@@ -802,7 +803,7 @@ function sendNativeConfig() {
   let slice = true;
   let loop = true, par = false;
   try { slice = localStorage.getItem('bs.liveNativeSlice') !== 'off'; loop = localStorage.getItem('bs.liveNativeLoop') !== 'off'; par = localStorage.getItem('bs.liveNativePar') === 'on'; } catch { /* no storage */ }
-  client.send({ t: 'native', base: ok ? nativeBase(navigator.userAgent, location.protocol) : null, mode, slice, loop, par });
+  client.send({ t: 'native', base: ok ? (browserLiveBase() ?? nativeBase(navigator.userAgent, location.protocol)) : null, mode, slice, loop, par });
 }
 
 /* ------------------------------------------------------------ traces */

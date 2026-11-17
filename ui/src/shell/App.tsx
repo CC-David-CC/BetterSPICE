@@ -14,6 +14,7 @@ import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
 import { installAutosave } from '@/state/autosave';
+import { isBrowserMode } from '@/shell/browserMode';
 import { watchModelNotices } from '@/panels/library/modelNotices';
 import { watchEquivs } from '@/panels/library/watchEquivs';
 import { docDiags } from '@/state/circuit';
@@ -98,7 +99,7 @@ export function App() {
     // the start-up session (reopen last time's tabs, else one blank sheet) is for real users: automated runs keep the built-in
     // example they were written against unless ?session=1
     const auto = navigator.webdriver || q.has('e2e');
-    if (!auto || q.has('autosave') || q.has('session')) installAutosave({ desktop: isDesktop(), session: !auto || q.has('session') });
+    if (!auto || q.has('autosave') || q.has('session')) installAutosave({ desktop: isDesktop() && !isBrowserMode(), session: !auto || q.has('session') });
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;

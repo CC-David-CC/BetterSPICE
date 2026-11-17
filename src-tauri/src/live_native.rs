@@ -21,7 +21,9 @@ use tauri::http::{header, Request, Response, StatusCode};
 use tauri::UriSchemeResponder;
 
 /// A call for a session's thread: operation, body, and where the reply goes.
-type Job = (String, Vec<u8>, UriSchemeResponder);
+/// Where a call's answer goes: the `bslive` scheme's responder in the window, an HTTP reply in browser mode (browser.rs).
+pub type Respond = Box<dyn FnOnce(Response<Vec<u8>>) + Send>;
+type Job = (String, Vec<u8>, Respond);
 
 fn sessions() -> &'static Mutex<HashMap<u64, Sender<Job>>> {
     static S: OnceLock<Mutex<HashMap<u64, Sender<Job>>>> = OnceLock::new();
@@ -85,11 +87,11 @@ fn serve(id: u64, rx: Receiver<Job>) {
     let answer = |s: &mut bs_live::Session, (op, body, responder): Job| -> bool {
         let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.call(&op, &body)));
         match out {
-            Ok(buf) => responder.respond(reply(StatusCode::OK, buf, Some(id))),
+            Ok(buf) => responder(reply(StatusCode::OK, buf, Some(id))),
             Err(_) => {
                 // a model panicked: this engine is gone; the page reloads (on WASM when it repeats)
                 *s = bs_live::Session::new();
-                responder.respond(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
+                responder(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
             }
         }
         op != "free"
@@ -134,8 +136,13 @@ fn serve(id: u64, rx: Receiver<Job>) {
 
 /// The `bslive` URI scheme handler (registered in lib.rs).
 pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
+    handle_with(request, Box::new(move |r| responder.respond(r)));
+}
+
+/// The handler with any responder: the scheme's (above) or browser mode's HTTP server (browser.rs, `/bslive/...`).
+pub fn handle_with(request: Request<Vec<u8>>, responder: Respond) {
     if request.method() == tauri::http::Method::OPTIONS {
-        responder.respond(reply(StatusCode::NO_CONTENT, Vec::new(), None));
+        responder(reply(StatusCode::NO_CONTENT, Vec::new(), None));
         return;
     }
     let uri = request.uri();
@@ -150,7 +157,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
             Some(tx) => (id, tx.clone()),
             None => {
                 drop(map);
-                responder.respond(reply(StatusCode::GONE, b"no such session".to_vec(), None));
+                responder(reply(StatusCode::GONE, b"no such session".to_vec(), None));
                 return;
             }
         },
@@ -163,7 +170,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
             }
             let Some(tx) = spawn(id, par) else {
                 drop(map);
-                responder.respond(reply(StatusCode::SERVICE_UNAVAILABLE, b"no thread".to_vec(), None));
+                responder(reply(StatusCode::SERVICE_UNAVAILABLE, b"no thread".to_vec(), None));
                 return;
             };
             map.insert(id, tx.clone());
@@ -171,7 +178,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
         }
         None => {
             drop(map);
-            responder.respond(reply(StatusCode::BAD_REQUEST, b"no session".to_vec(), None));
+            responder(reply(StatusCode::BAD_REQUEST, b"no session".to_vec(), None));
             return;
         }
     };
@@ -182,7 +189,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     if let Err(e) = tx.send((op, body, responder)) {
         // the thread ended (panic while ending): answer instead of leaving the page waiting
         let (_, _, responder) = e.0;
-        responder.respond(reply(StatusCode::GONE, b"session ended".to_vec(), None));
+        responder(reply(StatusCode::GONE, b"session ended".to_vec(), None));
         sessions().lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
     }
 }

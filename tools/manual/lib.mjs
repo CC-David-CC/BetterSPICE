@@ -190,7 +190,7 @@ h4 { font-size:10pt; line-height:14pt; font-weight:700; margin:5mm 0 1.5mm; colo
 h3 .hn { display:inline-block; min-width:11mm; font-size:8pt; font-weight:600; color:var(--muted); letter-spacing:.04em; font-variant-numeric:tabular-nums; }
 p { margin:0 0 5pt; max-width:var(--measure); orphans:3; widows:3; text-wrap:pretty; }
 b, strong { font-weight:700; color:var(--black); }
-code { font-family:Barlow, sans-serif; font-weight:600; font-size:.94em; }
+code { font-family:Barlow, sans-serif; font-weight:600; font-size:.94em; font-variant-ligatures:none; font-feature-settings:"liga" 0, "clig" 0, "calt" 0; } /* no ligatures: "--port" stays two hyphens, never a long dash */
 pre.code { font-family:Consolas, 'Cascadia Mono', monospace; /* exception to Barlow only: code needs a monospace face */ font-size:8.3pt; line-height:12.2pt; background:var(--panel); border-left:2.5pt solid var(--black); padding:2.4mm 3.2mm; margin:2mm 0 4mm; white-space:pre-wrap; word-break:break-word; break-inside:avoid; }
 .dim { color:var(--muted); } .small { font-size:8.5pt; line-height:11.8pt; }
 .lead { font-size:12pt; line-height:17pt; font-weight:500; color:var(--black); margin:0 0 5mm; max-width:140mm; }

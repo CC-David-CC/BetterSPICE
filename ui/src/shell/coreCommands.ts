@@ -1,6 +1,10 @@
 // Shell commands: every action gets a menu entry, a hotkey and a palette entry.
 import { checkForUpdates, installPatchFile } from './Updates';
 import { isDesktop } from '@/agent/desktop';
+import { isBrowserMode } from '@/shell/browserMode';
+/** The desktop window itself (not the app in a browser tab, which reaches the same app through browser.rs). */
+const inWindow = () => isDesktop() && !isBrowserMode();
+const UPDATE_HINT = 'Updates install from the BetterSPICE window (in a browser tab the app keeps running underneath).';
 import { currentSpeed, setCurrentSpeed, energyView, energyAverage, setEnergyAverage } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
@@ -137,6 +141,16 @@ function escape() {
   activeTool.value = 'select'; editor.setTool('select');
 }
 
+/** View > Open in browser: the app's browser mode (src-tauri/src/browser.rs) opens a tab in the default browser. */
+async function openInBrowser() {
+  try {
+    await (await import('@/agent/desktop')).tauriInvoke('browser_open');
+    showToast('Opening BetterSPICE in your web browser (http://127.0.0.1:47810). It keeps running until its last tab has been closed for a minute and a half.', 8000);
+  } catch (e) {
+    showToast(`Could not open BetterSPICE in the browser: ${e}`, 8000);
+  }
+}
+
 export function registerCoreCommands() {
   const cmds: Command[] = [
     // File
@@ -207,6 +221,7 @@ export function registerCoreCommands() {
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     ...THEMES.map(t => ({ id: `view.theme.${t.id}`, label: `Theme: ${t.label} (${t.note})`, menuPath: `View/Theme/${t.label}`, group: 3, run: () => pickTheme(t.id), checked: () => themeId.value === t.id })),
     { id: 'view.theme', label: 'Next theme (Dark, Graphite, Gray, Light)', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Theme/Next theme', group: 3, run: nextTheme },
+    { id: 'view.openBrowser', label: 'Open in browser (the app in a tab of your web browser)', menuPath: 'View/Open in browser', group: 10, enabled: inWindow, disabledHint: 'This tab is BetterSPICE in your browser already.', run: () => { void openInBrowser(); } },
     { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
@@ -351,8 +366,8 @@ export function registerCoreCommands() {
     { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: () => dialog.value === null || dialog.value === 'examples', run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
-    { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: isDesktop, run: () => checkForUpdates() },
-    { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: isDesktop, run: () => { void installPatchFile(); } },
+    { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => checkForUpdates() },
+    { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { void installPatchFile(); } },
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 2, run: () => openDialog('about') },
   ];
   registerAll(cmds);
