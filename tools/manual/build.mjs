@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 import { emitGuide } from './guide.mjs';
-import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS, FONTDIR } from './lib.mjs';
+import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS, FONTDIR, writeSure } from './lib.mjs';
 import { PARTS, FRONT, VERSION, DATE, INDEX_SEE, INDEX_DEFINED } from './content/index.mjs';
 
 const require = createRequire(path.join(root, 'ui', 'package.json'));
@@ -338,7 +338,7 @@ print(json.dumps({"pages": len(r.pages), "dests": out}))
 `;
 
 async function render(browser, html, file) {
-  writeFileSync(path.join(outDir, 'manual.html'), html);
+  writeSure(path.join(outDir, 'manual.html'), html);
   const page = await browser.newPage();
   await page.goto(pathToFileURL(path.join(outDir, 'manual.html')).href, { waitUntil: 'load', timeout: 120000 });
   await page.evaluate(() => document.fonts.ready);

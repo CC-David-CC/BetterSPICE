@@ -241,7 +241,7 @@ const SEQS = [
 const SCENES = [
   // ---- the window
   { name: 'window', steps: [warm(0.12), select(['U1']), wait(1500)], regions: true },
-  { name: 'window-light', steps: [run('view.theme'), warm(0.12), select(['C1']), wait(1500)] },
+  { name: 'window-light', steps: [run('view.theme.light'), warm(0.12), select(['C1']), wait(1500)] },
   ...['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'].map(m => ({ name: 'menu-' + m.toLowerCase(), steps: [pause, ...menu(m)], clip: clipSel('nav.menu .drop, nav.menu .mbtn[aria-expanded=true]', 10) })),
   { name: 'palette', steps: [pause, key('k', 'Control'), wait(500)] },
   { name: 'shortcuts', steps: [pause, key('?'), wait(600)] },

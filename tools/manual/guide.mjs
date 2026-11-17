@@ -6,7 +6,7 @@
 import { writeFileSync, readFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { root, imgDir } from './lib.mjs';
+import { root, imgDir, writeSure } from './lib.mjs';
 
 export const guideDir = path.join(root, 'ui', 'public', 'guide');
 const MAXW = 1400;
@@ -38,7 +38,7 @@ export function emitGuide(a, { PARTS, VERSION, DATE }, { check = false } = {}) {
   const json = JSON.stringify({ version: VERSION, date: DATE, parts, units, anchors });
   // check: say whether public/guide/guide.json is what the manual sources write now (ui/tests/guide-fresh.test.mjs)
   if (check) { const cur = existsSync(path.join(guideDir, 'guide.json')) ? readFileSync(path.join(guideDir, 'guide.json'), 'utf8') : ''; return { fresh: cur === json, units: units.length }; }
-  writeFileSync(path.join(guideDir, 'guide.json'), json);
+  writeSure(path.join(guideDir, 'guide.json'), json);
   // pictures: only those the text uses, to webp at no more than MAXW pixels wide
   const todo = [...used].filter(f => {
     const src = path.join(imgDir, f + '.jpg'), out = path.join(guideDir, 'img', f + '.webp');

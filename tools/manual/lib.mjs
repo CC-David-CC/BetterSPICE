@@ -2,11 +2,20 @@
 // Layout: A4, dark cover and part openers, white body pages, Barlow
 // only, one orange accent used as a shape (bars, rules, pins), hairline tables, no shadows, radii 0 or 2 px, every
 // colour a token on :root.
-import { readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** writeFileSync that tries again for up to 3 s: on Windows a file watcher or the virus scanner can hold a file it just saw
+ *  change for a moment, and the write then fails with UNKNOWN / EBUSY / EPERM. */
+export function writeSure(file, data) {
+  for (let i = 0; ; i++) {
+    try { return writeFileSync(file, data); }
+    catch (e) { if (i >= 30 || !/UNKNOWN|EBUSY|EPERM|EACCES/.test(e.code ?? '')) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+  }
+}
 export const root = path.resolve(here, '../..');
 export const outDir = path.join(root, 'docs', 'manual');
 export const imgDir = path.join(outDir, 'img');
@@ -83,7 +92,7 @@ export const pins = list => list.map(([n, x, y]) => `<span class="pin" style="le
 export const pin = n => `<span class="pin inline">${n}</span>`;
 
 // ------------------------------------------------------------------ text blocks
-export const tbl = (head, rows, cls = '', caption = '') => `<table class="${cls}">${caption ? `<caption>${caption}</caption>` : ''}<thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+export const tbl = (head, rows, cls = '', caption = '') => `<table class="${[cls, rows.length <= 6 ? 'keep' : ''].filter(Boolean).join(' ')}">${caption ? `<caption>${caption}</caption>` : ''}<thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 /** Mouse and touch gestures look like actions, never like key caps. */
 const GESTURE = /click|drag|wheel|pinch|scroll|middle|hover|tap/i;
 /** A key or a chord: "Ctrl+Shift+S", alternatives separated by " / ". Gestures are passed to act(). */
@@ -212,6 +221,7 @@ table { border-collapse:collapse; width:100%; font-size:8.8pt; line-height:12.4p
 caption.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 caption { caption-side:top; text-align:left; font:600 7.4pt/10pt Barlow; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); padding:0 0 1.2mm; }
 tr { break-inside:avoid; }
+table.keep { break-inside:avoid; } /* a short table stays on one page, so its header never ends a page alone */
 thead { display:table-header-group; }
 th, td { text-align:left; padding:1.3mm 3mm 1.3mm 0; border-bottom:.5pt solid var(--rule); vertical-align:top; }
 th { font:600 7.4pt/10pt Barlow; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); border-bottom:.8pt solid var(--black); }

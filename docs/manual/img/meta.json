@@ -1010,6 +1010,16 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "window-graphite": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "window-gray": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -1559,8 +1569,36 @@
    "menu": "View"
   },
   {
+   "id": "view.theme.dark",
+   "label": "Theme: Dark (near-black, the default)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.theme.graphite",
+   "label": "Theme: Graphite (dark gray, softer than Dark)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.theme.gray",
+   "label": "Theme: Gray (light gray, softer than Light)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.theme.light",
+   "label": "Theme: Light (white panels)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "view.theme",
-   "label": "Light theme",
+   "label": "Next theme (Dark, Graphite, Gray, Light)",
    "hotkey": "Ctrl+Shift+L",
    "scope": "shell",
    "menu": "View"
@@ -1595,7 +1633,7 @@
   },
   {
    "id": "view.opOnSchematic",
-   "label": "Operating point on the schematic (net voltages and part currents of the last F9 run)",
+   "label": "Operating point on the schematic (net voltages and part currents of the last operating-point run)",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -2378,6 +2416,13 @@
    "menu": "Tools"
   },
   {
+   "id": "calc.trace",
+   "label": "Calculator: Trace current and width",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
    "id": "calc.atten",
    "label": "Calculator: Attenuator pads",
    "hotkey": "",
@@ -2415,13 +2460,6 @@
   {
    "id": "calc.filter",
    "label": "Calculator: Low pass / high pass filter",
-   "hotkey": "",
-   "scope": "shell",
-   "menu": ""
-  },
-  {
-   "id": "calc.trace",
-   "label": "Calculator: Trace current and width",
    "hotkey": "",
    "scope": "shell",
    "menu": ""
