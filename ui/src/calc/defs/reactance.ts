@@ -7,6 +7,7 @@ import { eng } from '../../shell/format';
 import type { El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaultsReact } from '../adv/reactance/data';
 
 const TWO_PI = 2 * Math.PI;
 const isC = (s: CalcState) => s.c.tab === 'C';
@@ -96,6 +97,12 @@ const def: CalcDef = {
   solveDefault: 'x',
   solve, visuals, actions,
   formulas: s => ({ title: isC(s) ? 'Capacitive reactance' : 'Inductive reactance', items: isC(s) ? [{ lhs: 'X<sub>C</sub>', num: '1', den: '2πfC' }, { lhs: 'C', num: '1', den: '2πfX<sub>C</sub>' }, { lhs: 'f', num: '1', den: '2πCX<sub>C</sub>' }] : [{ lhs: 'X<sub>L</sub>', num: '2πfL' }, { lhs: 'L', num: 'X<sub>L</sub>', den: '2πf' }, { lhs: 'f', num: 'X<sub>L</sub>', den: '2πL' }] }),
+  advanced: {
+    load: () => import('../adv/reactance/view'),
+    defaults: defaultsReact,
+    links: [{ simple: 'f', adv: 'v.f' }, { simple: 'l', adv: 'v.l' }, { simple: 'c', adv: 'v.c' }, { simple: 'x', adv: 'v.x' }],
+    choiceLinks: [{ simple: 'tab', adv: 'head.part', map: { L: 'L', C: 'C' } }],
+  },
   related: ['filter', 'lc', 'tau'],
   source: 'Reactance of ideal parts. A real capacitor has ESL and a real inductor winding capacitance: past their self-resonance the curves turn over.',
   suggest: (sel): CalcSuggestion | null => {

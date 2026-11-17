@@ -7,6 +7,7 @@ import { eng } from '../../shell/format';
 import { ladderH, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaultsLC } from '../adv/lc/data';
 
 const TWO_PI = 2 * Math.PI;
 const parallel = (s: CalcState) => s.c.tab === 'parallel';
@@ -99,7 +100,7 @@ const def: CalcDef = {
     { key: 'l', label: 'Inductance', unit: 'H', units: [['nH', 1e-9], ['µH', 1e-6], ['mH', 1e-3]], value: 10e-6, solvable: true, min: 0, from: 'part:l' },
     { key: 'c', label: 'Capacitance', unit: 'F', units: [['pF', 1e-12], ['nF', 1e-9], ['µF', 1e-6]], value: 100e-12, solvable: true, min: 0, from: 'part:c' },
     { key: 'f', label: 'Resonant frequency', unit: 'Hz', units: [['Hz', 1], ['kHz', 1e3], ['MHz', 1e6]], value: 5.033e6, solvable: true, min: 0 },
-    { key: 'r', label: 'Resistance', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3]], value: 10, min: 0, note: 'In series with L and C, or feeding the tank.', from: 'part:r' },
+    { key: 'r', label: 'Resistance', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3]], value: 10, min: 0, note: 'In series with L and C, or feeding the tank. The Advanced view separates source, load and part losses.', from: 'part:r' },
   ],
   solveDefault: 'f',
   solve, visuals, actions,
@@ -112,6 +113,12 @@ const def: CalcDef = {
       { lhs: 'BW', num: 'f<sub>0</sub>', den: 'Q' },
     ],
   }),
+  advanced: {
+    load: () => import('../adv/lc/view'),
+    defaults: defaultsLC,
+    links: [{ simple: 'l', adv: 'v.l' }, { simple: 'c', adv: 'v.c' }, { simple: 'f', adv: 'v.f' }],
+    choiceLinks: [{ simple: 'tab', adv: 'head.topo', map: { series: 'series', parallel: 'parallel' } }],
+  },
   related: ['reactance', 'filter', 'tau', 'atten'],
   source: 'Second-order resonance: textbook formulas (any circuit theory text, e.g. Hayt and Kemmerly). The plot is the response of the circuit placed by the buttons.',
   suggest: (sel): CalcSuggestion | null => {

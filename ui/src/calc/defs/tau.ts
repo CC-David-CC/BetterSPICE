@@ -7,6 +7,7 @@ import { eng } from '../../shell/format';
 import type { El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaultsTau } from '../adv/tau/data';
 
 const isRL = (s: CalcState) => s.c.tab === 'RL';
 
@@ -115,6 +116,16 @@ const def: CalcDef = {
       { lhs: 't<sub>r</sub>', num: 'τ ln 9' },
     ],
   }),
+  advanced: {
+    load: () => import('../adv/tau/view'),
+    defaults: defaultsTau,
+    links: [
+      { simple: 'r', adv: 'p.r', toAdv: (x, s) => (isRL(s) ? NaN : x) }, { simple: 'r', adv: 'l.dcr', toAdv: (x, s) => (isRL(s) ? x : NaN) },
+      { simple: 'c', adv: 'p.c' }, { simple: 'l', adv: 'l.l' }, { simple: 'pct', adv: 'd.pct' },
+      { simple: 'vs', adv: 'd.v1', toAdv: (x, s) => (isRL(s) ? NaN : x) }, { simple: 'vs', adv: 'l.vs', toAdv: (x, s) => (isRL(s) ? x : NaN) },
+    ],
+    choiceLinks: [{ simple: 'tab', adv: 'head.ckt', map: { RC: 'RC', RL: 'RL' } }],
+  },
   related: ['filter', 'reactance', 'lc', 'divider'],
   source: 'First-order step response (any circuit theory text). The placed check measures the 10 to 90 % rise (τ ln 9) and the 2 % settling time (τ ln 50).',
   suggest: (sel): CalcSuggestion | null => {

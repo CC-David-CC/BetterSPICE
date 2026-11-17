@@ -6,6 +6,7 @@
 // the user's choice, so the calculator writes the load capacitors and the crystal's CL instead.
 import { register, type CalcDef, type CalcState, type Solved, type Visual } from '../types';
 import type { Op } from '../../editor/docops';
+import { defaultsXtal } from '../adv/crystal/data';
 
 const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
 const stdNear = (x: number) => { if (!(x > 0) || !isFinite(x)) return x; const d0 = Math.floor(Math.log10(x)); let best = x, e = Infinity; for (let d = d0 - 1; d <= d0 + 1; d++) for (const k of E12) { const v = +(k * 10 ** d).toPrecision(3); const q = Math.abs(Math.log(v / x)); if (q < e) { e = q; best = v; } } return best; };
@@ -30,7 +31,7 @@ export const gmCrit = (esr: number, f: number, c0: number, cl: number) => 4 * es
 function solve(s: CalcState): Solved {
   const v: Record<string, number> = { ...s.v };
   const warnings: string[] = [];
-  const { cstray, freq, ppm, c0, cm, esr } = s.v;
+  const { cstray, freq, ppm, c0, cm, esr, gm: gmAmp } = s.v;
   if (s.solve === 'cl') v.cl = loadCap(s.v.c1, s.v.c1, cstray); else v.c1 = loadCapsFor(s.v.cl, cstray);
   const cl = v.cl;
   const c1 = v.c1;
@@ -38,13 +39,15 @@ function solve(s: CalcState): Solved {
   const c1s = c1 > 0 ? stdNear(c1) : 0;
   const clAct = c1s > 0 ? loadCap(c1s, c1s, cstray) : NaN;
   const pull = pullability(cm, c0, cl);
-  // a larger load capacitance pulls the crystal below its marked frequency (f = fs (1 + C1 / (2 (C0 + CL)))), so the error is minus
-  const errPpm = -(clAct - cl) * 1e12 * pull;
+  // a larger load capacitance pulls the crystal below its marked frequency: f = fs (1 + Cm / (2 (C0 + CL))), so the exact
+  // error is Cm / 2 (1 / (C0 + CL') - 1 / (C0 + CL)), the relation the engine's xtal uses (the pulling figure is its slope)
+  const errPpm = cm / 2 * (1 / (c0 + clAct) - 1 / (c0 + cl)) * 1e6;
   const df = freq * ppm * 1e-6;
   const gm = gmCrit(esr, freq, c0, cl);
   if (c1 > 0 && c1 < 5e-12) warnings.push('Load capacitors under about 5 pF are dominated by the pin and trace capacitance. Treat the result as a starting point and measure the stray capacitance.');
   if (Math.abs(errPpm) > 10) warnings.push(`The standard E12 capacitor puts the crystal ${+Math.abs(errPpm).toFixed(1)} ppm ${errPpm < 0 ? 'below' : 'above'} its marked frequency. Use two capacitors in parallel or tune on the board.`);
   if (cl > 0 && cl < 6e-12) warnings.push('Crystals with a CL under 6 pF are very sensitive to stray capacitance.');
+  if (gmAmp / gm < 5) warnings.push(`The amplifier gm of ${+(gmAmp * 1e3).toPrecision(3)} mA/V gives a gain margin of ${+(gmAmp / gm).toPrecision(2)}, below the 5 that AN2867 asks for. Use a crystal with a lower ESR or CL, or an amplifier with at least ${+(gm * 5e3).toPrecision(3)} mA/V.`);
   if (cl > 32e-12) warnings.push('A CL above 32 pF is unusual and makes start-up harder because the amplifier needs more gain.');
   const outputs: Solved['outputs'] = [
     { label: s.solve === 'cl' ? 'Load capacitance CL' : 'C1 = C2', value: s.solve === 'cl' ? cl : c1, unit: 'F', accent: true },
@@ -52,7 +55,8 @@ function solve(s: CalcState): Solved {
     { label: 'Tolerance', value: df, unit: 'Hz', text: `±${fmt(df, 'Hz')}` },
     { label: 'Pulling', value: pull, unit: 'ppm/pF' },
     { label: 'gm critical', value: gm, unit: 'S', text: `${+(gm * 1e3).toPrecision(3)} mA/V` },
-    { label: 'gm to use, 5 times', value: gm * 5, unit: 'S', text: `${+(gm * 5e3).toPrecision(3)} mA/V` },
+    { label: 'Gain margin', value: gmAmp / gm, unit: '', text: `${+(gmAmp / gm).toPrecision(3)}×` },
+    { label: 'gm for margin 5', value: gm * 5, unit: 'S', text: `${+(gm * 5e3).toPrecision(3)} mA/V` },
   ];
   return { v, outputs, warnings, extra: { cl, c1, c1s, cs: cstray, df, pull, gm, errPpm } };
 }
@@ -88,6 +92,7 @@ const def: CalcDef = {
     { key: 'c0', label: 'Shunt capacitance C0', unit: 'F', units: [['pF', 1e-12]], value: 3e-12, min: 1e-13, from: 'part:c0' },
     { key: 'cm', label: 'Motional capacitance C1 of the crystal', unit: 'F', units: [['fF', 1e-15]], value: 7e-15, min: 1e-16, from: 'part:cm' },
     { key: 'esr', label: 'ESR', unit: 'Ω', value: 40, min: 1, from: 'part:esr' },
+    { key: 'gm', label: 'Amplifier gm', unit: 'A/V', units: [['µA/V', 1e-6], ['mA/V', 1e-3]], value: 5e-3, min: 1e-7, note: 'From the MCU datasheet. The gain margin is gm over gm critical and must be 5 or more.' },
   ],
   solveDefault: 'c1',
   solve,
@@ -116,6 +121,14 @@ const def: CalcDef = {
       },
     },
   ],
+  advanced: {
+    load: () => import('../adv/crystal/view'),
+    defaults: defaultsXtal,
+    links: [
+      { simple: 'cl', adv: 'x.cl' }, { simple: 'cstray', adv: 'b.cs' }, { simple: 'c1', adv: 'b.c1' }, { simple: 'freq', adv: 'x.f' }, { simple: 'ppm', adv: 'x.tol' },
+      { simple: 'c0', adv: 'x.c0' }, { simple: 'cm', adv: 'x.cm' }, { simple: 'esr', adv: 'x.esr' }, { simple: 'gm', adv: 'o.gm' },
+    ],
+  },
   related: ['timer555', 'led', 'thermal'],
   source: 'Crystal makers\' application notes (Abracon, NXP AN2867, Epson): CL = C1 C2 / (C1 + C2) + Cstray, pulling from the motional capacitance, critical transconductance 4 ESR (2 pi f)^2 (C0 + CL)^2.',
 };

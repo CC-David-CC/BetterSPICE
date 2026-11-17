@@ -1,0 +1,13 @@
+/* Pieces shared by the timing and resonance Advanced views (tokens only). */
+.adv-tm-bud { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(60px, 1fr); gap: 5px 10px; align-items: center; font-size: 12.5px; }
+.adv-tm-bud .m { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.adv-tm-bud .b { font-weight: 600; }
+.adv-tm-bud .bar { height: 6px; background: var(--accent); border-radius: 1px; }
+.adv-tm-bud .bar.b { background: var(--text); }
+.adv-tm-mut { color: var(--faint); margin-left: 6px; }
+.adv-tm-star { color: var(--warn); }
+.adv-tm-svg { width: 100%; display: block; }
+.adv-tm-svg text { font-family: var(--font-sans); }
+.adv-tm-state.ok { color: var(--ok); } .adv-tm-state.warn { color: var(--warn); } .adv-tm-state.bad { color: var(--danger); }
+.adv-tm-pad { margin-top: 8px; }
+.adv-tm-gap { margin-left: 5px; }

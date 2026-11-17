@@ -6,6 +6,7 @@
 import { register, type CalcDef, type CalcOpen, type CalcState, type Solved, type Visual, type CalcContext } from '../types';
 import { placePins, defaultVariant } from '../../editor/symbols/catalog';
 import type { Op } from '../../editor/docops';
+import { defaults555 } from '../adv/timer555/data';
 
 type Pt = [number, number];
 const LN2 = Math.LN2;
@@ -63,8 +64,8 @@ function solve(s: CalcState): Solved {
   if (v.rb < 1e3) warnings.push('RB below 1 kΩ is outside the datasheet range of 1 kΩ to 10 MΩ.');
   if (v.ra + v.rb > 10e6) warnings.push('RA + RB above 10 MΩ is limited by the threshold input current.');
   if (!diode && q.duty <= 0.5 + 1e-9) warnings.push('The duty cannot go under 50 % without the diode across RB.');
-  if (!diode && q.duty < 0.55) warnings.push('The duty is close to 50 %. Make RB much larger than RA for a square wave, or add the diode across RB for exactly 50 % with RA = RB.');
-  if (q.f > 500e3) warnings.push('Above about 500 kHz a bipolar 555 no longer keeps these equations. Use a CMOS 555 and a smaller capacitor.');
+  if (!diode && q.duty < 0.55) warnings.push('The duty is close to 50 %. Make RB much larger than RA for a square wave, or add the diode across RB for 50 % with RA = RB.');
+  if (q.f > 500e3) warnings.push('Above about 500 kHz a bipolar 555 drifts from these equations. Use a CMOS 555 and a smaller capacitor.');
   if (q.th < 10e-6 || q.tl < 10e-6) warnings.push('A phase shorter than a few microseconds is limited by the 555 propagation delays, so the real frequency is lower.');
   const outputs = [
     { label: 'Frequency', value: q.f, unit: 'Hz', accent: true },
@@ -115,7 +116,7 @@ function visuals(s: CalcState, r: Solved): Visual[] {
 const pins = (type: string, at: Pt, rot = 0, p?: Record<string, any>, variant?: string) => placePins(type, variant ?? defaultVariant(type), at, { r: rot, m: false }, p) as Pt[];
 const sh = (c: Pt, dx: number, dy: number): Pt => [c[0] + dx, c[1] + dy];
 
-function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
+export function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   const e = r.extra, mono = !!e.mono, diode = !!e.diode;
   const c: Pt = [ctx.placeAt[0] + 22, ctx.placeAt[1] + 16];
   const ops: Op[] = [];
@@ -250,6 +251,15 @@ const def: CalcDef = {
       },
     },
   ],
+  advanced: {
+    load: () => import('../adv/timer555/view'),
+    defaults: defaults555,
+    links: [
+      { simple: 'vcc', adv: 'sup.vnom' }, { simple: 'ra', adv: 'p.ra' }, { simple: 'rb', adv: 'p.rb' }, { simple: 'rm', adv: 'p.r' },
+      { simple: 'c', adv: 'p.c', toAdv: (x, _s, a) => x }, { simple: 'f', adv: 't.f' }, { simple: 'duty', adv: 't.duty' }, { simple: 'width', adv: 't.width' }, { simple: 'vd', adv: 'p.vd' },
+    ],
+    choiceLinks: [{ simple: 'tab', adv: 'head.mode', map: { astable: 'astable', monostable: 'mono' } }, { simple: 'diode', adv: 'head.net', map: { plain: 'plain', diode: 'diode' } }],
+  },
   related: ['led', 'opamp', 'buck'],
   source: 'NE555 datasheet (TI SLFS022): astable f = 1.44 / ((RA + 2 RB) C), monostable t = 1.1 R C. The diode across RB is the usual way to a duty under 50 %.',
 };
