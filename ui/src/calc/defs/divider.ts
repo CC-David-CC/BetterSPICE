@@ -191,6 +191,8 @@ const actions: CalcAction[] = [
 ];
 
 const RU: [string, number][] = [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]];
+/** a Simple value that is still the field's default (NaN: not typed, so it does not override the Advanced default) */
+const ty = (k: string, x: number) => (x === def.fields.find(f => f.key === k)?.value ? NaN : x);
 const def: CalcDef = {
   id: 'divider', title: 'Voltage divider', group: 'Circuit',
   icon: '<path d="M15 2v6M15 22v6"/><rect x="12" y="8" width="6" height="5"/><rect x="12" y="17" width="6" height="5"/><path d="M18 15h9"/>',
@@ -227,20 +229,21 @@ const def: CalcDef = {
   advanced: {
     load: () => import('../adv/divider/view'),
     defaults: () => advDefaults(),
-    // the supply of the Solve mode and the input of the Pick mode are the Advanced nominal input (min and max ±10 % on
-    // the way in); the output, the total, R1, R2 and the load resistor are shared; a solved Simple field is left alone
+    // values typed in Simple carry over (an untouched Simple default leaves the Advanced default alone): the supply of
+    // the Solve mode and the input of the Pick mode are the nominal input (min and max ±10 % on the way in); the output,
+    // the total, R1, R2 and the load resistor are shared; a solved Simple field is left alone
     links: [
-      { simple: 'vs', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? NaN : x) },
-      { simple: 'vs', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? NaN : x * 0.9), toSimple: () => NaN },
-      { simple: 'vs', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? NaN : x * 1.1), toSimple: () => NaN },
-      { simple: 'vin', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? x : NaN) },
-      { simple: 'vin', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? x * 0.9 : NaN), toSimple: () => NaN },
-      { simple: 'vin', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? x * 1.1 : NaN), toSimple: () => NaN },
-      { simple: 'vo', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? NaN : x) },
-      { simple: 'vout', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? x : NaN) },
-      { simple: 'rtot', adv: 'rtot' }, { simple: 'r1', adv: 'r1' }, { simple: 'r2', adv: 'r2' }, { simple: 'rl', adv: 'rl' },
+      { simple: 'vs', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? NaN : ty('vs', x)) },
+      { simple: 'vs', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? NaN : ty('vs', x) * 0.9), toSimple: () => NaN },
+      { simple: 'vs', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? NaN : ty('vs', x) * 1.1), toSimple: () => NaN },
+      { simple: 'vin', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? ty('vin', x) : NaN) },
+      { simple: 'vin', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? ty('vin', x) * 0.9 : NaN), toSimple: () => NaN },
+      { simple: 'vin', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? ty('vin', x) * 1.1 : NaN), toSimple: () => NaN },
+      { simple: 'vo', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? NaN : ty('vo', x)) },
+      { simple: 'vout', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? ty('vout', x) : NaN) },
+      ...['rtot', 'r1', 'r2', 'rl'].map(k => ({ simple: k, adv: k, toAdv: (x: number) => ty(k, x) })),
     ],
-    choiceLinks: [{ simple: 'mode', adv: 'mode', map: { solve: 'typed', pick: 'pick' } }, { simple: 'e', adv: 'series', map: { E24: 'E24', E96: 'E96' } }],
+    choiceLinks: [{ simple: 'mode', adv: 'mode', map: { pick: 'pick' } }],
   },
   suggest: (sel): CalcSuggestion | null => {
     const rs = sel.filter(p => p.type === 'res' && +p.p?.r > 0);

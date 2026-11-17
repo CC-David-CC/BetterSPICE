@@ -8,6 +8,7 @@ import { eng } from '../../shell/format';
 import { ladderH, lcLadder, find3db, cdb, unitOf, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaults as advDefaults } from '../adv/filter/defaults';
 
 const TWO_PI = 2 * Math.PI;
 const isLadder = (s: CalcState) => s.c.cfg === 'PI' || s.c.cfg === 'T';
@@ -67,7 +68,7 @@ function solve(s: CalcState): Solved {
     outputs.push({ label: 'Rolloff', value: 20 * d.els.length, unit: '', text: `${20 * d.els.length} dB/dec` });
     outputs.push({ label: 'Load', value: d.rl, unit: 'Ω' });
     if (s.c.apx === 'cheb') notes.push(`The cutoff of a Chebyshev filter is the edge of its 0.5 dB ripple band. The gain is 3 dB down at ${eng(d.f3, 'Hz')}.`);
-    if (d.els.length % 2 === 0 && s.c.apx === 'cheb') notes.push(`An even order Chebyshev filter needs a load of ${eng(d.rl, 'Ω')}, not the line impedance, for the response shown.`);
+    if (d.els.length % 2 === 0 && s.c.apx === 'cheb') notes.push(`An even-order Chebyshev filter needs a load of ${eng(d.rl, 'Ω')} for the response shown.`);
     if ((s.c.e ?? 'exact') !== 'exact') notes.push(`With ${s.c.e} values the −3 dB point moves ${((d.f3 / (s.c.apx === 'cheb' ? find3dbExact(s) : d.fc) - 1) * 100).toFixed(1)} % from the exact design.`);
   }
   if (!(d.fc > 0) || !isFinite(d.fc)) warnings.push('Enter positive values to get a cutoff.');
@@ -171,10 +172,12 @@ const actions: CalcAction[] = [
   },
 ];
 
+/** a Simple value that is still the field's default (NaN: not typed, so it does not override the Advanced default) */
+const ty = (k: string, x: number) => (x === def.fields.find(f => f.key === k)?.value ? NaN : x);
 const def: CalcDef = {
   id: 'filter', title: 'Low pass / high pass filter', group: 'Circuit',
   icon: '<path d="M3 6h9c4 0 6 10 15 10" /><path d="M3 4v22h26" /><path d="M14 4v22" stroke-dasharray="2 2"/>',
-  blurb: 'Pick the type and the parts, enter any two values and the third follows. Ladder filters (Pi, T) are designed from the cutoff and the line impedance. The plot is the real response of the values shown, worked out the same way the AC analysis does it.',
+  blurb: 'Pick the type and the parts, enter any two values and the third follows. Ladder filters (Pi, T) are designed from the cutoff and the line impedance. The plot is the response of the values shown, worked out the way the AC analysis does it.',
   keywords: ['filter', 'low pass', 'high pass', 'lowpass', 'highpass', 'rc', 'rl', 'lc', 'butterworth', 'chebyshev', 'cutoff', 'corner', 'bode', '-3 db', 'pi', 't', 'ladder'],
   choices: [
     { key: 'tab', label: 'Pass', value: 'low', options: [{ value: 'low', label: 'Low pass' }, { value: 'high', label: 'High pass' }] },
@@ -195,6 +198,17 @@ const def: CalcDef = {
   solve, formulas, visuals, actions,
   related: ['reactance', 'tau', 'atten', 'divider', 'lc'],
   source: 'RC and RL: first-order sections into an open output. Ladders: prototype values of Matthaei, Young and Jones (1964), between a source and a load of the line impedance. The plot and the −3 dB point come from the parts as placed.',
+  advanced: {
+    load: () => import('../adv/filter/view'),
+    defaults: () => advDefaults(),
+    // the active filter of the Advanced view shares the pass, the response and the cutoff a value typed in Simple sets
+    // (the RC / RL cutoff, or the ladder cutoff); an untouched Simple default leaves the Advanced default alone
+    links: [
+      { simple: 'f', adv: 'fc', toAdv: (x, s) => (isLadder(s) ? NaN : ty('f', x)) },
+      { simple: 'fl', adv: 'fc', toAdv: (x, s) => (isLadder(s) ? ty('fl', x) : NaN) },
+    ],
+    choiceLinks: [{ simple: 'tab', adv: 'pass' }, { simple: 'apx', adv: 'apx', map: { butter: 'butter', cheb: 'cheb' } }],
+  },
   suggest: (sel): CalcSuggestion | null => {
     const R = sel.find(p => p.type === 'res'), C = sel.find(p => p.type === 'cap'), L = sel.find(p => p.type === 'ind');
     const r = +R?.p?.r, c = +C?.p?.c, l = +L?.p?.l;

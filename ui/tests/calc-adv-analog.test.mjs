@@ -24,6 +24,8 @@ const ATP = await vite.ssrLoadModule('/src/calc/adv/atten/place.ts');
 const DV = await vite.ssrLoadModule('/src/calc/adv/divider/model.ts');
 const DVP = await vite.ssrLoadModule('/src/calc/adv/divider/place.ts');
 const N = await vite.ssrLoadModule('/src/calc/lib/num.ts');
+const FL = await vite.ssrLoadModule('/src/calc/adv/filter/model.ts');
+const FLP = await vite.ssrLoadModule('/src/calc/adv/filter/place.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 
 /* ---------- the simulator ---------- */
@@ -177,5 +179,55 @@ test('divider: placed with no load, a load resistor and the ADC pin (Cf, leakage
     const v = opV(o, 'OUT');
     if (process.env.SHOW) console.log(name, v, DV.vOutPlaced(r));
     near(v, DV.vOutPlaced(r), 1e-3, name); assert.ok(v >= m.min && v <= m.max, name + ' within the placed limits');
+  }
+});
+
+/* ================================================================ active filter */
+const flSt = over => ({ ...FL.defaults(), ...over });
+const qs = (apx, n, extra = {}) => FL.sections(FL.normPoles({ apx, ripple: 0.5, cnorm: 'edge', ...extra }, n));
+test('filter: section Q and frequency scaling against the TI SLOA049 tables (Butterworth, Bessel, Chebyshev 0.5 dB)', () => {
+  const b4 = qs('butter', 4).map(x => x.q); close(b4[0], 0.5412, 1e-4, 'Butterworth 4, Q1'); close(b4[1], 1.3066, 1e-4, 'Butterworth 4, Q2');
+  const be2 = qs('bessel', 2)[0]; close(be2.w, 1.2720, 1e-4, 'Bessel 2 FSF'); close(be2.q, 0.5774, 1e-4, 'Bessel 2 Q');
+  const be4 = qs('bessel', 4); close(be4[0].w, 1.4302, 1e-4, 'Bessel 4 FSF1'); close(be4[0].q, 0.5219, 1e-4, 'Bessel 4 Q1'); close(be4[1].w, 1.6034, 1e-4, 'Bessel 4 FSF2'); close(be4[1].q, 0.8055, 1e-4, 'Bessel 4 Q2');
+  close(qs('cheb', 2)[0].q, 0.8637, 1e-4, 'Chebyshev 0.5 dB, 2'); const c4 = qs('cheb', 4); close(c4[0].q, 0.7051, 1e-4, 'Chebyshev 4 Q1'); close(c4[1].q, 2.9406, 1e-4, 'Chebyshev 4 Q2');
+  // a 5th-order Butterworth: a real pole at fc and Q 0.618 / 1.618 (Williams and Taylor)
+  const b5 = qs('butter', 5); assert.equal(b5[0].ord, 1); close(b5[1].q, 0.618, 1e-3, 'B5 Q1'); close(b5[2].q, 1.618, 1e-3, 'B5 Q2');
+});
+test('filter: the rounded 4th-order Butterworth at 1 kHz: −3 dB within 1 %, 10.8 % step overshoot, DC group delay 2.613 / ωc', () => {
+  const r = FL.flSolve(flSt({}));
+  near(r.f3c, 1000, 0.01, 'f3 with E12 C and E96 R');
+  close(r.os, 0.108, 0.003, 'overshoot');
+  near(r.gdel[0][1], 2.6131 / (2 * Math.PI * 1000), 0.01, 'group delay at DC');
+  // each section's parts give its f0 and Q (SLOA049 Sallen-Key equations) within the rounding
+  for (const s of r.st) { near(s.act.f0, s.f0, 0.02, 'f0'); near(s.act.q, s.q, 0.03, 'Q'); }
+});
+test('filter: stopband order per family against the closed forms: 30 dB at 3 fc needs Butterworth 4, Chebyshev 0.5 dB 3, Bessel 6', () => {
+  const r = FL.flSolve(flSt({}));
+  const nb = Math.ceil(Math.log10(10 ** 3 - 1) / (2 * Math.log10(3))), nc = Math.ceil(Math.acosh(Math.sqrt((10 ** 3 - 1) / (10 ** 0.05 - 1))) / Math.acosh(3));
+  assert.deepEqual(r.orders.map(x => x.n), [nb, 6, nc]);
+  assert.deepEqual([nb, nc], [4, 3]);
+});
+test("filter: GBW the Q 1.31 section needs (0.2 dB from its ideal) is near AB-034's 100 Q³ f0", () => {
+  const r = FL.flSolve(flSt({})), s = r.st[1];
+  near(r.gbwNeed[1], 100 * s.q ** 3 * s.f0, 0.1, 'GBW need');
+});
+test('filter: MFB sections give their gain and the parts reproduce f0 and Q (SLOA049 MFB equations), high pass too', () => {
+  for (const pass of ['low', 'high']) {
+    const r = FL.flSolve(flSt({ topo: 'mfb', pass, gain: 2, n: 4, fstop: pass === 'low' ? 3e3 : 300 }));
+    close(r.Kt, 2, 1e-12, pass + ' gain');
+    for (const s of r.st) { near(s.act.f0, s.f0, 0.03, pass + ' f0'); near(s.act.q, s.q, 0.04, pass + ' Q'); }
+  }
+});
+test("filter: placed chains (Sallen-Key and MFB, low and high pass, odd orders) draw with 0 faults and the AC run matches the calculator's real-op-amp response", { ...sim }, () => {
+  const cases = [['sk-lp4', {}], ['sk-lp3', { n: 3 }], ['sk-hp3', { pass: 'high', n: 3, fstop: 300 }], ['mfb-lp3', { topo: 'mfb', n: 3, gain: 2 }], ['mfb-hp5', { pass: 'high', topo: 'mfb', n: 5, gain: 2, fstop: 300 }], ['mfb-lp2-cheb', { topo: 'mfb', apx: 'cheb', n: 2 }], ['sk-hp2-bessel', { pass: 'high', apx: 'bessel', n: 2, fstop: 300 }]];
+  for (const [name, over] of cases) {
+    const r = FL.flSolve(flSt(over)), doc = build(FLP.placeOps(r, [10, 10]), 'filter ' + name);
+    noFaults(doc, 'fl-' + name);
+    const file = save(doc, 'fl-' + name), v = FL.flVerifyPoints(r);
+    for (const [f, want, tol] of [[v.fRef, v.gRef, 0.02], [v.f3, v.g3, 0.05], [v.fStop, v.gStop, 0.1]]) {
+      const g = acAt(file, 'V1', f, ['V(OUT)'], 1.5)['V(OUT)'];
+      if (process.env.SHOW) console.log(name, f.toPrecision(5), g.toFixed(4), want.toFixed(4));
+      close(g, want, tol, `${name} at ${f.toPrecision(4)} Hz`);
+    }
   }
 });
