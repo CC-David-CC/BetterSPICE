@@ -134,7 +134,7 @@ export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dma
         onKeyDown={e => e.stopPropagation()} />
       <div class="ps-lims">
         {lim('min')}
-        <label class={'ps-log' + (canLog ? '' : ' off')} title={canLog ? 'Logarithmic: equal steps per decade' : 'Log needs Min and Max on the same side of zero (both positive or both negative)'}>
+        <label class={'ps-log' + (canLog ? '' : ' off')} aria-disabled={canLog ? undefined : 'true'} title={canLog ? 'Logarithmic: equal steps per decade' : 'Log needs Min and Max on the same side of zero (both positive or both negative)'}>
           <input type="checkbox" aria-label={`${label} slider logarithmic`} checked={log} disabled={!canLog} onChange={e => set({ log: (e.currentTarget as HTMLInputElement).checked })} />Log
         </label>
         {lim('max')}

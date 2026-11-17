@@ -36,7 +36,7 @@
  * dark voltage colours, so the orange-and-blue choice (data-vcolor) still applies there. */
 :root[data-ground="dark"][data-theme="graphite"] {
   --ground: #1E1E1E; --surface: #282828; --raised: #313131; --rule: #3A3A3A;
-  --text: #F0F0F0; --muted: #9E9E9E; --faint: #858585;
+  --text: #F0F0F0; --muted: #9E9E9E; --faint: #949494;
   --danger: #F26464; --info: #4D8EF7; --info-text: #6AA6FF; --ai: #9D7BF8;
   --sch-bg: #1E1E1E; --sch-grid: #2D2D2D; --sch-body: #D4D4D4;
   --label: #9E9E9E; --label-value: #F0F0F0; --scope-bg: #1E1E1E;
