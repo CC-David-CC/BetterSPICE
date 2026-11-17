@@ -307,7 +307,7 @@ function Picker({ o, r, lib, set, use, place, full }: { o: OpampState; r: OpampR
     <div class="adv-scroll">{sel ? <Detail x={sel} o={o} use={use} place={place} setPlace={(on: boolean) => set({ 'pick.place': on })} /> : <Note>Pick a row.</Note>}</div>
   </section>;
   const budgetTop = <section class="adv-card"><div class="adv-ct">DC error budget, top parts</div><div class="adv-scroll"><BudgetTop rows={ranked} o={o} sel={selId} onSel={id => set({ 'pick.sel': id })} /></div></section>;
-  const how = <section class="adv-card"><div class="adv-ct">How each figure was found</div><div class="adv-scroll">{sel ? <How x={sel} o={o} /> : null}</div></section>;
+  const how = <section class="adv-card"><div class="adv-ct">Bench per figure</div><div class="adv-scroll">{sel ? <How x={sel} o={o} /> : null}</div></section>;
   return <PickerShell title="Op-amp from library" need={need} onBack={() => set({ 'pick.open': false })}
     right={<span class="adv-hp"><span class="l">Worst case from</span><Pills value={o.basis} options={[['max', 'Estimated max'], ['typ', 'Model typical']]} onChange={v => set({ basis: v })} /></span>}
     filters={filters} table={table} detail={detail} bottomLeft={budgetTop} bottomRight={how} />;

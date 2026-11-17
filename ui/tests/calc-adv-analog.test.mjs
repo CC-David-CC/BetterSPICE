@@ -311,3 +311,25 @@ test('op-amp: the stage placed with a library part carries its catalog model id 
   assert.equal(ops.find(o => o.op === 'add' && o.part.id === 'U_OA').part.p.modelId, q.id);
   noFaults(build(ops, 'oa model'), 'oa-model');
 });
+
+/* ================================================================ Simple and Advanced */
+test('links: a value typed in Simple goes to the Advanced path, an untouched Simple default leaves the Advanced default alone', async () => {
+  const defs = Object.fromEntries(await Promise.all(['opamp', 'filter', 'divider', 'atten'].map(async id => [id, (await vite.ssrLoadModule(`/src/calc/defs/${id}.ts`)).default ?? (await vite.ssrLoadModule('/src/calc/types.ts')).CALCS.find(d => d.id === id)])));
+  const st = (d, c = {}) => ({ v: Object.fromEntries(d.fields.map(f => [f.key, f.value])), c: { ...Object.fromEntries((d.choices ?? []).map(x => [x.key, x.value])), ...c }, solve: d.solveDefault });
+  const link = (id, simple, adv) => defs[id].advanced.links.find(l => l.simple === simple && l.adv === adv);
+  const to = (id, simple, adv, x, c) => { const l = link(id, simple, adv), s = st(defs[id], c); return l.toAdv ? l.toAdv(x, s, {}) : x; };
+  // op-amp: gain 20 typed carries, the default 10 does not; A0 in V/V is Aol in dB; ±15 V rails
+  assert.equal(to('opamp', 'gain', 'gain', 20), 20); assert.ok(Number.isNaN(to('opamp', 'gain', 'gain', 10)));
+  close(to('opamp', 'a0', 'a0db', 1e6), 120, 1e-9, 'A0 in dB'); close(link('opamp', 'a0', 'a0db').toSimple(120), 1e6, 1e-6, 'Aol back to V/V');
+  assert.equal(to('opamp', 'vs', 'vn', 12), -12);
+  // filter: the RC cutoff carries when typed, the ladder cutoff only for a ladder
+  assert.equal(to('filter', 'f', 'fc', 2e3), 2e3); assert.ok(Number.isNaN(to('filter', 'f', 'fc', 2e3, { cfg: 'PI' })));
+  assert.equal(to('filter', 'fl', 'fc', 5e6, { cfg: 'PI' }), 5e6);
+  // divider: the Solve supply sets the nominal input and ±10 % around it; the Pick input only in Pick mode
+  assert.equal(to('divider', 'vs', 'vinNom', 24), 24); close(to('divider', 'vs', 'vinMax', 24), 26.4, 1e-12, 'max'); assert.ok(Number.isNaN(to('divider', 'vin', 'vinNom', 24)));
+  assert.equal(to('divider', 'vin', 'vinNom', 24, { mode: 'pick' }), 24);
+  // pads: Pi / T and the series map across
+  assert.deepEqual(defs.atten.advanced.choiceLinks.find(l => l.simple === 'tab').map, { PI: 'pi', T: 't' });
+  // the Advanced defaults the four views open with
+  for (const id of ['opamp', 'filter', 'divider', 'atten']) assert.ok(defs[id].advanced.defaults().tab === 'design', id);
+});

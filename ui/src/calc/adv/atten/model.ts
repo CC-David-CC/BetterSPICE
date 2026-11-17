@@ -77,9 +77,10 @@ export function atSolve(o: AttenState): AttenResult {
   const need = worstP.map(p => p * o.margin);
   // Monte Carlo
   const dr = drawer(o.dist, 3), att: number[] = [], rls: number[] = [];
-  for (let i = 0; i < 2000; i++) { const v2 = vals.map(v => v * (1 + o.tol / 100 * dr())), e = atEval(topo, v2, z1, z2, 1e3)!; att.push(e.att); rls.push(e.rl); }
+  for (let i = 0; i < 2000; i++) { const v2 = vals.map(v => v * (1 + o.tol / 100 * dr())), e = atEval(topo, v2, z1, z2, 1e3); if (e) { att.push(e.att); rls.push(e.rl); } }
+  if (!att.length) { att.push(fw.att); rls.push(fw.rl); }
   // frequency with the package parasitics
-  const FF = logspace(1e6, Math.max(o.fmax, 1.1e6), 110), fr = FF.map(f => atEval(topo, vals, z1, z2, f, 'match', 'fwd', o.esl, o.cp)!);
+  const FF = logspace(1e6, isFinite(o.fmax) ? Math.max(o.fmax, 1.1e6) : 1e9, 110), fr = FF.map(f => atEval(topo, vals, z1, z2, f, 'match', 'fwd', o.esl, o.cp) ?? fw);
   const fBad = FF.find((_, i) => Math.abs(fr[i].att - fw.att) > 0.5 || fr[i].rl < 20);
   // error across settings, by series
   const settings = Array.from({ length: 79 }, (_, i) => 1 + i * 0.5);
