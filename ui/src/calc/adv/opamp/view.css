@@ -1,0 +1,18 @@
+/* Op-amp gain stage, Advanced view and its picker. Tokens only. */
+.adv-oa-gap { margin-top: 8px; }
+.adv-oa-src { font-size: 12px; line-height: 1.9; color: var(--muted); }
+.adv-oa-rank td, .adv-oa-rank th { padding: 4px 5px; }
+.adv-oa-pn { text-transform: none; letter-spacing: .02em; font-size: 12.5px; color: var(--text); }
+.adv-oa-pn > span { color: var(--muted); margin-left: 6px; }
+.adv-oa-eb { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.adv-oa-eb .row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 64px; gap: 8px; align-items: center; font-size: 12.5px; cursor: pointer; }
+.adv-oa-eb .row.sel .n { color: var(--accent-text); }
+.adv-oa-eb .bar { position: relative; height: 12px; background: var(--raised); display: flex; }
+.adv-oa-eb .bar i { display: block; height: 100%; }
+.adv-oa-eb .bar b { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--danger); }
+.adv-oa-eb .v { text-align: right; font-variant-numeric: tabular-nums; }
+.adv-oa-rank .adv-ic { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
+.adv-oa-rank td .adv-oa-sub { display: block; font-size: 10.5px; line-height: 13px; color: var(--faint); }
+/* the picker covers the body: in a window the panels under it can be taller than the picker, so they are hidden */
+.adv-win:has(> .adv-picker[aria-label="Op-amp from library"]) > .adv-content { visibility: hidden; }
+.adv-oa-how td { white-space: normal; }

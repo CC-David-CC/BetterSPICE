@@ -6,6 +6,7 @@
 import { register, type CalcDef, type CalcOpen, type CalcState, type Solved, type Visual, type CalcContext } from '../types';
 import { placePins, defaultVariant } from '../../editor/symbols/catalog';
 import type { Op } from '../../editor/docops';
+import { defaults as advDefaults } from '../adv/opamp/defaults';
 
 type Pt = [number, number];
 const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
@@ -86,9 +87,9 @@ function solve(s: CalcState): Solved {
   const zin = mode === 'inverting' ? r1 : mode === 'summing' ? r1 : mode === 'difference' ? 2 * r1 : Infinity;
   if (Math.min(r1, rf) < 1e3) warnings.push('A resistor under 1 kΩ loads the output hard. Scale both resistors up by the same factor.');
   if (Math.max(r1, rf) > 1e6) warnings.push('A resistor over 1 MΩ adds noise and makes the input bias current matter. Scale both down.');
-  if (fc < 20e3) warnings.push(`The bandwidth is ${fmt(fc, 'Hz')}. A signal near it loses gain and picks up phase shift. Use an op-amp with more gain-bandwidth.`);
+  if (fc < 20e3) warnings.push(`The bandwidth is ${fmt(fc, 'Hz')}. A signal near it loses gain and shifts in phase. Use an op-amp with more gain-bandwidth.`);
   if (gErr > 1) warnings.push(`The finite open-loop gain costs ${+gErr.toPrecision(2)} % of the gain. Use an op-amp with more DC gain or a lower stage gain.`);
-  if (mode === 'summing' && Math.abs(r1 - r2) / r1 > 0.5) warnings.push('The two input resistors differ a lot, so the inputs are weighted unequally. That is the point of a weighted sum, so check it is what you want.');
+  if (mode === 'summing' && Math.abs(r1 - r2) / r1 > 0.5) warnings.push(`R1 and R2 differ by ${Math.round(Math.abs(r2 / r1 - 1) * 100)} %. Input 1 is weighted ${+(-rf / r1).toPrecision(3)} V/V and input 2 ${+(-rf / r2).toPrecision(3)} V/V. Use equal resistors for an equal sum.`);
   const outputs: Solved['outputs'] = [
     { label: 'Gain', value: g, unit: 'V/V', accent: true },
     { label: 'Gain in dB', value: 20 * Math.log10(Math.abs(g)), unit: 'dB' },
@@ -212,6 +213,8 @@ const openFor = (_s: CalcState, r: Solved): CalcOpen => {
   };
 };
 
+/** a Simple value that is still the field's default (NaN: not typed, so it does not override the Advanced default) */
+const ty = (k: string, x: number) => (x === def.fields.find(f => f.key === k)?.value ? NaN : x);
 const def: CalcDef = {
   id: 'opamp', title: 'Op-amp gain', group: 'Parts',
   icon: '<path d="M6 4v22l20-11z"/><path d="M9 11h3M9 19h3M10.5 17.5v3"/>',
@@ -222,11 +225,11 @@ const def: CalcDef = {
     { key: 'series', label: 'Resistor series', value: 'E24', options: [{ value: 'E12', label: 'E12' }, { value: 'E24', label: 'E24' }, { value: 'E96', label: 'E96' }], when: s => s.solve === 'rf' },
   ],
   fields: [
-    { key: 'gain', label: 'Target gain', unit: 'V/V', value: 10, min: 0.001, max: 1e5, when: s => s.solve === 'rf', note: 'The gain size. Inverting and difference stages give a gain of at least 0, non-inverting at least 1.' },
-    { key: 'r1', label: 'R1', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 1, note: 'The input resistor. In the non-inverting stage it is the resistor to ground.' },
-    { key: 'r2', label: 'R2', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 1, when: s => s.c.tab === 'summing', note: 'The second input resistor.' },
-    { key: 'rf', label: 'Rf', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 100e3, min: 1, solvable: true, note: 'The feedback resistor. In the difference stage R4 is the same value.' },
-    { key: 'gbw', label: 'Gain-bandwidth product', unit: 'Hz', units: [['kHz', 1e3], ['MHz', 1e6]], value: 1e6, min: 1, from: 'part:gbw', note: 'From the op-amp datasheet, or from the selected op-amp part.' },
+    { key: 'gain', label: 'Target gain', unit: 'V/V', value: 10, min: 0.001, max: 1e5, when: s => s.solve === 'rf', note: 'Gain magnitude. Inverting and difference stages give 0 or more, non-inverting 1 or more.' },
+    { key: 'r1', label: 'R1', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 1, note: 'Input resistor. In the non-inverting stage, the resistor to ground.' },
+    { key: 'r2', label: 'R2', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 10e3, min: 1, when: s => s.c.tab === 'summing', note: 'Second input resistor.' },
+    { key: 'rf', label: 'Rf', unit: 'Ω', units: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], value: 100e3, min: 1, solvable: true, note: 'Feedback resistor. In the difference stage R4 has the same value.' },
+    { key: 'gbw', label: 'Gain-bandwidth product', unit: 'Hz', units: [['kHz', 1e3], ['MHz', 1e6]], value: 1e6, min: 1, from: 'part:gbw', note: 'From the op-amp datasheet or the selected op-amp part.' },
     { key: 'a0', label: 'Open-loop DC gain', unit: 'V/V', value: 1e5, min: 10, from: 'part:gain' },
     { key: 'vs', label: 'Supply, plus and minus', unit: 'V', value: 15, min: 1.5, max: 100, note: 'Sets the rails of the placed circuit.' },
   ],
@@ -259,5 +262,18 @@ const def: CalcDef = {
   ],
   related: ['led', 'timer555', 'thermal'],
   source: 'Ideal op-amp gain equations as in the textbooks (Horowitz and Hill, The Art of Electronics). Bandwidth from the single-pole model of a compensated op-amp: fc = GBW / (1 + Rf / R1).',
+  advanced: {
+    load: () => import('../adv/opamp/view'),
+    defaults: () => advDefaults(),
+    // values typed in Simple carry over (an untouched Simple default leaves the Advanced default alone); the summing
+    // stage has no Advanced view and leaves the Advanced stage as it is
+    links: [
+      { simple: 'gain', adv: 'gain', toAdv: x => ty('gain', x) }, { simple: 'r1', adv: 'r1', toAdv: x => ty('r1', x) }, { simple: 'rf', adv: 'rf', toAdv: x => ty('rf', x) },
+      { simple: 'gbw', adv: 'gbw', toAdv: x => ty('gbw', x) },
+      { simple: 'a0', adv: 'a0db', toAdv: x => 20 * Math.log10(ty('a0', x)), toSimple: x => 10 ** (x / 20) },
+      { simple: 'vs', adv: 'vp', toAdv: x => ty('vs', x) }, { simple: 'vs', adv: 'vn', toAdv: x => -ty('vs', x), toSimple: () => NaN },
+    ],
+    choiceLinks: [{ simple: 'tab', adv: 'mode', map: { inverting: 'inv', noninverting: 'noninv', difference: 'diff' } }, { simple: 'series', adv: 'series', map: { E12: 'E12', E96: 'E96' } }],
+  },
 };
 register(def);

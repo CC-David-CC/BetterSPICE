@@ -56,32 +56,61 @@ export type El =
   | ['E', number, number, number, number, C]
   | ['G', number, number, number, number, number];
 
-/** Modified nodal analysis of N nodes: the node voltages [V0 = 0, V1 .. VN], or null when the circuit is singular. */
+/** Modified nodal analysis of N nodes: the node voltages [V0 = 0, V1 .. VN], or null when the circuit is singular.
+ *  (Flat real and imaginary arrays and an in-place elimination: the op-amp view runs some ten thousand of these.) */
 export function mna(N: number, els: El[]): C[] | null {
-  const nv = els.filter(e => e[0] === 'V' || e[0] === 'E').length, n = N + nv;
-  const M: C[][] = Array.from({ length: n }, () => Array.from({ length: n }, () => [0, 0] as C)), b: C[] = Array.from({ length: n }, () => [0, 0] as C);
-  const at = (r: number, c: number, v: C) => { if (r > 0 && c > 0) M[r - 1][c - 1] = cx.add(M[r - 1][c - 1], v); };
+  let nv = 0;
+  for (const e of els) if (e[0] === 'V' || e[0] === 'E') nv++;
+  const n = N + nv, Mr = new Float64Array(n * n), Mi = new Float64Array(n * n), br = new Float64Array(n), bi = new Float64Array(n);
+  const at = (r: number, c: number, re: number, im: number) => { if (r > 0 && c > 0) { const k = (r - 1) * n + c - 1; Mr[k] += re; Mi[k] += im; } };
+  const put = (r: number, c: number, re: number, im: number) => { const k = r * n + c; Mr[k] += re; Mi[k] += im; };
   let k = N;
   for (const e of els) {
-    if (e[0] === 'Y') { const [, a, q, Y] = e, nY: C = [-Y[0], -Y[1]]; at(a, a, Y); at(q, q, Y); at(a, q, nY); at(q, a, nY); }
-    else if (e[0] === 'I') { const [, a, q, I] = e; if (a > 0) b[a - 1] = cx.add(b[a - 1], I); if (q > 0) b[q - 1] = cx.sub(b[q - 1], I); }
-    else if (e[0] === 'G') { const [, a, q, p, nn, g] = e; at(a, p, [-g, 0]); at(a, nn, [g, 0]); at(q, p, [g, 0]); at(q, nn, [-g, 0]); }
+    if (e[0] === 'Y') { const [, a, q, Y] = e; at(a, a, Y[0], Y[1]); at(q, q, Y[0], Y[1]); at(a, q, -Y[0], -Y[1]); at(q, a, -Y[0], -Y[1]); }
+    else if (e[0] === 'I') { const [, a, q, I] = e; if (a > 0) { br[a - 1] += I[0]; bi[a - 1] += I[1]; } if (q > 0) { br[q - 1] -= I[0]; bi[q - 1] -= I[1]; } }
+    else if (e[0] === 'G') { const [, a, q, p, nn, g] = e; at(a, p, -g, 0); at(a, nn, g, 0); at(q, p, g, 0); at(q, nn, -g, 0); }
     else if (e[0] === 'V') {
       const [, a, q, V] = e;
-      if (a > 0) { M[k][a - 1] = cx.add(M[k][a - 1], [1, 0]); M[a - 1][k] = cx.add(M[a - 1][k], [1, 0]); }
-      if (q > 0) { M[k][q - 1] = cx.add(M[k][q - 1], [-1, 0]); M[q - 1][k] = cx.add(M[q - 1][k], [-1, 0]); }
-      b[k] = V; k++;
+      if (a > 0) { put(k, a - 1, 1, 0); put(a - 1, k, 1, 0); }
+      if (q > 0) { put(k, q - 1, -1, 0); put(q - 1, k, -1, 0); }
+      br[k] = V[0]; bi[k] = V[1]; k++;
     } else {
       const [, o, r, p, nn, A] = e;
-      if (o > 0) { M[k][o - 1] = cx.add(M[k][o - 1], [1, 0]); M[o - 1][k] = cx.add(M[o - 1][k], [1, 0]); }
-      if (r > 0) { M[k][r - 1] = cx.add(M[k][r - 1], [-1, 0]); M[r - 1][k] = cx.add(M[r - 1][k], [-1, 0]); }
-      if (p > 0) M[k][p - 1] = cx.sub(M[k][p - 1], A);
-      if (nn > 0) M[k][nn - 1] = cx.add(M[k][nn - 1], A);
+      if (o > 0) { put(k, o - 1, 1, 0); put(o - 1, k, 1, 0); }
+      if (r > 0) { put(k, r - 1, -1, 0); put(r - 1, k, -1, 0); }
+      if (p > 0) put(k, p - 1, -A[0], -A[1]);
+      if (nn > 0) put(k, nn - 1, A[0], A[1]);
       k++;
     }
   }
-  const x = csolve(M, b);
-  return x ? [[0, 0] as C, ...x.slice(0, N)] : null;
+  // Gaussian elimination with partial pivoting
+  for (let i = 0; i < n; i++) {
+    let p = i, best = Mr[i * n + i] ** 2 + Mi[i * n + i] ** 2;
+    for (let r = i + 1; r < n; r++) { const a = Mr[r * n + i] ** 2 + Mi[r * n + i] ** 2; if (a > best) { best = a; p = r; } }
+    if (!(best > 0)) return null;
+    if (p !== i) {
+      for (let c = 0; c < n; c++) { const a = i * n + c, b = p * n + c; let t = Mr[a]; Mr[a] = Mr[b]; Mr[b] = t; t = Mi[a]; Mi[a] = Mi[b]; Mi[b] = t; }
+      let t = br[i]; br[i] = br[p]; br[p] = t; t = bi[i]; bi[i] = bi[p]; bi[p] = t;
+    }
+    const dr = Mr[i * n + i], di = Mi[i * n + i], dd = dr * dr + di * di;
+    for (let r = i + 1; r < n; r++) {
+      const xr = Mr[r * n + i], xi = Mi[r * n + i];
+      if (xr === 0 && xi === 0) continue;
+      const fr = (xr * dr + xi * di) / dd, fi = (xi * dr - xr * di) / dd;
+      for (let c = i; c < n; c++) { const a = i * n + c, b = r * n + c; Mr[b] -= fr * Mr[a] - fi * Mi[a]; Mi[b] -= fr * Mi[a] + fi * Mr[a]; }
+      br[r] -= fr * br[i] - fi * bi[i]; bi[r] -= fr * bi[i] + fi * br[i];
+    }
+  }
+  const xr = new Float64Array(n), xi = new Float64Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let sr = br[i], si = bi[i];
+    for (let c = i + 1; c < n; c++) { const a = i * n + c; sr -= Mr[a] * xr[c] - Mi[a] * xi[c]; si -= Mr[a] * xi[c] + Mi[a] * xr[c]; }
+    const dr = Mr[i * n + i], di = Mi[i * n + i], dd = dr * dr + di * di;
+    xr[i] = (sr * dr + si * di) / dd; xi[i] = (si * dr - sr * di) / dd;
+  }
+  const out: C[] = [[0, 0]];
+  for (let i = 0; i < N; i++) out.push([xr[i], xi[i]]);
+  return out;
 }
 /** admittance of a resistor (Infinity: open) and of a capacitor at f */
 export const Gy = (r: number): C => [isFinite(r) ? 1 / r : 0, 0];

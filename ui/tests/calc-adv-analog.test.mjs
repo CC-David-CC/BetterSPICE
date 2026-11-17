@@ -19,6 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 after(() => vite.close());
 const L = await vite.ssrLoadModule('/src/calc/adv/analog-lib.ts');
+const OA_KT4 = L.KT4;
 const AT = await vite.ssrLoadModule('/src/calc/adv/atten/model.ts');
 const ATP = await vite.ssrLoadModule('/src/calc/adv/atten/place.ts');
 const DV = await vite.ssrLoadModule('/src/calc/adv/divider/model.ts');
@@ -26,6 +27,10 @@ const DVP = await vite.ssrLoadModule('/src/calc/adv/divider/place.ts');
 const N = await vite.ssrLoadModule('/src/calc/lib/num.ts');
 const FL = await vite.ssrLoadModule('/src/calc/adv/filter/model.ts');
 const FLP = await vite.ssrLoadModule('/src/calc/adv/filter/place.ts');
+const OA = await vite.ssrLoadModule('/src/calc/adv/opamp/model.ts');
+const OAP = await vite.ssrLoadModule('/src/calc/adv/opamp/place.ts');
+const OAD = await vite.ssrLoadModule('/src/calc/adv/opamp/data.ts');
+const OAS = await vite.ssrLoadModule('/src/calc/adv/opamp/data-sample.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 
 /* ---------- the simulator ---------- */
@@ -230,4 +235,79 @@ test("filter: placed chains (Sallen-Key and MFB, low and high pass, odd orders) 
       close(g, want, tol, `${name} at ${f.toPrecision(4)} Hz`);
     }
   }
+});
+
+/* ================================================================ op-amp gain stage */
+const oaSt = over => ({ ...OA.defaults(), ...over });
+// a single-pole op-amp with no load effects: the textbook stage
+const ideal = { pm: 90, cin: 0, cl: 0, cf: 0, ro: 1e-3, rl: 1e9, rs: 0, a0db: 140, fce: 0, inn: 0 };
+test('op-amp: single-pole gain-10 stage, −3 dB at GBW / NG, the step reaches 63 % at 1 / (2π f3)', () => {
+  const r = OA.oaSolve(oaSt({ ...ideal, rsrc: 'typed', r1: 1e3, rf: 9e3 }));
+  close(r.ng, 10, 1e-12, 'noise gain'); near(r.f3, 10e6 / 10, 1e-4, '−3 dB');
+  const s = r.stepS, v0 = r.stS.v0, vf = r.stS.vf, tau = 1 / (2 * Math.PI * r.f3);
+  const k = s.findIndex(p => p[0] >= tau), a = s[k - 1], b = s[k], v = a[1] + (b[1] - a[1]) * (tau - a[0]) / (b[0] - a[0]);
+  close((v - v0) / (vf - v0), 1 - Math.exp(-1), 0.006, 'fraction of the step at τ');
+});
+test('op-amp: en and R1 noise through the nodal transfer against ADI MT-049 (en·NG and √(4kTR1)·Rf/R1 over the single-pole band)', () => {
+  const o = oaSt({ ...ideal, rsrc: 'typed', r1: 1e3, rf: 9e3, band: 'full', fL: 1e-3, en: 10e-9 }), r = OA.oaSolve(o);
+  const band = r.f3 * Math.atan(r.fH / r.f3);   // ∫ df / (1 + (f/f3)²) from 0 to fH
+  near(r.tot.en, 10e-9 * 10 * Math.sqrt(band), 0.003, 'en at the output');
+  near(r.tot.r1, Math.sqrt(OA_KT4 * 1e3) * 9 * Math.sqrt(band), 0.003, 'R1 thermal');
+  near(r.tot.en, 10e-9 * 10 * Math.sqrt(1.57 * r.f3), 0.015, 'MT-049 brick-wall form (the band ends at 50 f3)');
+});
+test('op-amp: a two-pole unity buffer (PM 60°) overshoots as ζ = ½ √(p2/ωt) gives (6.4 %)', () => {
+  const r = OA.oaSolve(oaSt({ ...ideal, pm: 60, mode: 'noninv', rsrc: 'typed', r1: 1e12, rf: 1e-3, gain: 1 }));
+  const z = 0.5 * Math.sqrt(Math.tan(60 * Math.PI / 180)), os = Math.exp(-Math.PI * z / Math.sqrt(1 - z * z));
+  close(os, 0.064, 0.001, 'analytic'); close(r.stS.os, os, 0.006, 'overshoot of the small step');
+});
+test('op-amp: isolation resistor, TI SBOA418 start value and the bisection that gives the target phase margin with 10 nF', () => {
+  const o = oaSt({ mode: 'noninv', gain: 1.5, cl: 10e-9 }), r = OA.oaSolve(o);
+  assert.ok(r.lp.pm < 5, `gain 1.5 into 10 nF is at the edge of oscillation: PM ${r.lp.pm}`);
+  near(r.riso0, (Math.sqrt(1 + 8 * Math.PI * o.ro * o.cl * o.gbw) - 1) / (4 * Math.PI * o.cl * o.gbw), 1e-12, 'SBOA418 formula');
+  const w = OA.oaSolve({ ...o, riso: r.risoNeed });
+  close(w.lp.pm, r.pmTarget, 0.5, 'PM with the Riso found'); near(r.risoNeed, r.riso0, 0.25, 'near the SBOA418 start value');
+});
+test('op-amp: DC budget terms (MT-037 / MT-038 / MT-068): Vos·NG, CMOS Ib doubling per 10 °C, the difference stage mismatch term Vcm·4t·G/(1+G)', () => {
+  const r = OA.oaSolve(oaSt({ rsrc: 'typed', r1: 1e3, rf: 9e3, rs: 1e3 }));
+  near(r.budget[0][1], 150e-6 * 10, 1e-12, 'Vos × NG'); near(r.ibT, 10e-12 * 2 ** 6, 1e-12, 'Ib at 85 °C');
+  const rn = 1e3 * 9e3 / 10e3;
+  near(r.budget[2][1], (Math.abs(r.ibT * (1e3 - rn)) + 5e-12 * 2 ** 6 / 2 * (1e3 + rn)) * 10, 1e-12, 'bias current term');
+  const d = OA.oaSolve(oaSt({ mode: 'diff', rsrc: 'typed', r1: 10e3, rf: 20e3, rs: 0, vdc: 2, rtol: 0.1 })), mm = d.budget.find(b => b[0].startsWith('Resistor mismatch'));
+  near(mm[1], 2 * 4 * 1e-3 * 2 / 3, 1e-6, 'mismatch common mode (CMRR = (1 + G) / 4t)');
+});
+test('op-amp: E96 pairs for the target gain are the best of the series, and a library part sets the fields (estimated maximum: Vos × 4, Ib × 3, CMRR − 10 dB)', () => {
+  const r = OA.oaSolve(oaSt({ mode: 'noninv', gain: 10, series: 'E96' }));
+  const all = N.seriesValues('E96', 1e2, 1e6);
+  let best = Infinity;
+  for (const b of all) if (b >= 10e3 / 3.2 && b <= 10e3 * 3.2) for (const a of all) best = Math.min(best, Math.abs((1 + b / a) / 10 - 1));
+  close(Math.abs(r.gerr), best, 1e-12, 'no E96 pair with Rf within 3.2× of 10 kΩ does better');
+  const q = OAS.SAMPLE.find(x => x.mpn === 'OPA197'), mx = OAD.partFields(q, 'max'), ty = OAD.partFields(q, 'typ');
+  near(mx.v.vos, 4 * ty.v.vos, 1e-12, 'Vos max'); near(mx.v.ib, 3 * ty.v.ib, 1e-12, 'Ib max'); close(mx.v.cmrr, ty.v.cmrr - 10, 1e-9, 'CMRR min');
+  assert.equal(mx.v.intype, 'cmos'); close(ty.v.gbw, q.fig.gbw, 0, 'GBW');
+  const k = { ...OA.defaults().pick, gbwMin: 0, srMin: 0, swMax: 10, iqMax: 1 }, ranked = OAD.rankLight(oaSt({}), OAD.rankQuick(oaSt({}), OAS.SAMPLE, k), 40, null);
+  const firstFail = ranked.findIndex(x => x.fail);
+  assert.ok(firstFail < 0 || ranked.slice(firstFail).every(x => x.fail), 'failing parts last');
+  const ok = ranked.filter(x => !x.fail);
+  for (let i = 1; i < ok.length; i++) assert.ok(ok[i].r.errWorst >= ok[i - 1].r.errWorst - 1e-15, 'ranked by DC error');
+});
+test('op-amp: placed stages (non-inverting, inverting, difference, Riso with Cf and 10 nF) draw with 0 faults; bspice AC gain, −3 dB, loop-gain phase margin and output noise match the calculator', { ...sim }, () => {
+  for (const [name, over] of [['noninv', {}], ['inv', { mode: 'inv', gain: 4 }], ['diff', { mode: 'diff', gain: 2, vdc: 1 }], ['riso', { riso: 20, cf: 10e-12, cl: 10e-9 }]]) {
+    const r = OA.oaSolve(oaSt(over)), doc = build(OAP.placeOps(r, [10, 10]), 'oa ' + name);
+    noFaults(doc, 'oa-' + name);
+    const file = save(doc, 'oa-' + name), open = OAP.placeOpen(r), a = open.analysis.args;
+    const o = json(run(['ac', file, '--source', a.source, '--fstart', String(a.fStart), '--fstop', String(a.fStop), '--ppd', '80', '--out', 'json']));
+    const m = o.series.find(x => x.name === 'V(OUT)').mag_db, ref = m[0], k = m.findIndex(x => x <= ref - 3.0103);
+    const f3 = o.f[k - 1] * Math.pow(o.f[k] / o.f[k - 1], (m[k - 1] - (ref - 3.0103)) / (m[k - 1] - m[k]));
+    close(ref, open.measurements[0].min + 0.1, 0.02, name + ' passband gain'); near(f3, r.f3, 0.01, name + ' −3 dB');
+    const lg = json(run(['loopgain', file, '--at', 'U_OA.out', '--fstart', '10', '--fstop', String(r.o.gbw * 30), '--ppd', '40', '--out', 'json']));
+    close(lg.crossings.find(c => c.kind === 'gain').margin, r.lp.pm, 0.5, name + ' phase margin');
+    const ns = json(run(['noise', file, '--output', 'OUT', '--source', a.source, '--fstart', String(r.o.fL), '--fstop', String(r.fH), '--ppd', '20', '--out', 'json']));
+    near(ns.onoise_total, r.vn, 0.03, name + ' output noise');
+    if (process.env.SHOW) console.log(name, ref, f3, r.f3, lg.crossings[0].margin, r.lp.pm, ns.onoise_total, r.vn);
+  }
+});
+test('op-amp: the stage placed with a library part carries its catalog model id and draws with 0 faults (the run needs the model library installed)', { ...sim }, () => {
+  const q = OAS.SAMPLE.find(x => x.mpn === 'OPA197'), r = OA.oaSolve(oaSt({ ...OAD.partFields(q, 'typ').v })), ops = OAP.placeOps(r, [10, 10], q.id);
+  assert.equal(ops.find(o => o.op === 'add' && o.part.id === 'U_OA').part.p.modelId, q.id);
+  noFaults(build(ops, 'oa model'), 'oa-model');
 });
