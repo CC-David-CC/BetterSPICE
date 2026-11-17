@@ -164,3 +164,6 @@
 .calc-win.adv-on .calc-rail { display: none; }
 .calc-win.adv-on:not(.full) .calc-main { padding: 16px 20px 20px; }
 .calc-main.advanced .calc-head { border-bottom: 0; padding-bottom: 6px; }
+
+/* µ and Greek letters keep their case inside upper-cased labels */
+.adv .nocap, .adv-picker .nocap { text-transform: none; }

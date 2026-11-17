@@ -10,7 +10,7 @@ type Pt = [number, number];
 type Box = [number, number, number, number];
 
 /** Where the analysis setups live in a circuit (doc.sim.<key>), as the Analysis view saves them. */
-export const SIM_KEY: Record<string, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op' };
+export const SIM_KEY: Record<string, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz', loop: 'loopgain' };
 
 export const labelOf = (a: CalcAction, s: CalcState, ctx: CalcContext) => (typeof a.label === 'function' ? a.label(s, ctx) : a.label);
 export const openOf = (a: CalcAction, s: CalcState, r: Solved, ctx: CalcContext): CalcOpen | undefined => (typeof a.open === 'function' ? a.open(s, r, ctx) : a.open);

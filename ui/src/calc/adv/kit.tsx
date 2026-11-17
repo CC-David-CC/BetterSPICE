@@ -10,6 +10,11 @@ import { eng, plotSvg, type PlotOpts } from './plot';
 import './adv.css';
 
 export type St = 'ok' | 'warn' | 'bad' | 'info';
+/** A label shown in capitals: µ and Greek letters keep their case (capitalised, "εr" reads "ER" and "µH" "MH"). */
+export function Caps({ s }: { s: string }) {
+  const parts = String(s).split(/([µα-ωϑϕϵ]+)/);
+  return <>{parts.map((t, i) => (i % 2 ? <span key={i} class="nocap">{t}</span> : t))}</>;
+}
 const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ');
 
 /* ---------------------------------------------------------------- shell */
@@ -56,7 +61,7 @@ export function HeadPills({ groups }: { groups: { label: string; value: string; 
 export function Card(p: { title: ComponentChildren; right?: ComponentChildren; span?: 2 | 3; row?: string; fit?: boolean; scroll?: boolean; cls?: string; children?: ComponentChildren }) {
   return (
     <section class={cx('adv-card', p.span && `span${p.span}`, p.fit && 'fit', p.cls)} style={p.row ? { gridRow: p.row } : undefined}>
-      <div class="adv-ct">{p.title}{p.right !== undefined && <span class="r">{p.right}</span>}</div>
+      <div class="adv-ct">{typeof p.title === 'string' ? <Caps s={p.title} /> : p.title}{p.right !== undefined && <span class="r">{p.right}</span>}</div>
       {p.scroll ? <div class="adv-scroll">{p.children}</div> : p.children}
     </section>
   );
@@ -66,7 +71,7 @@ export function Group(p: { title: string; badge?: ComponentChildren; badgeState?
   const [closed, setClosed] = useState(!!p.closed);
   return (
     <div class={cx('adv-grp', closed && 'closed')}>
-      <button class="adv-gh" aria-expanded={!closed} onClick={() => setClosed(!closed)}>{p.title}{p.badge !== undefined && <span class={cx('badge', p.badgeState)}>{p.badge}</span>}</button>
+      <button class="adv-gh" aria-expanded={!closed} onClick={() => setClosed(!closed)}><Caps s={p.title} />{p.badge !== undefined && <span class={cx('badge', p.badgeState)}>{p.badge}</span>}</button>
       {!closed && <div class="adv-gb">{p.children}</div>}
     </div>
   );
@@ -99,7 +104,7 @@ export function Num(p: { label: string; value: number; unit?: string; scale?: nu
   };
   return (
     <div class={cx('adv-fld', p.solved && 'solved', p.part && 'frompart', bad && 'bad')} title={p.title}>
-      <label>{p.solved && <span class="chip">SOLVED</span>}{p.part && <span class="chip">PART</span>}{p.label}</label>
+      <label>{p.solved && <span class="chip">SOLVED</span>}{p.part && <span class="chip">PART</span>}<Caps s={p.label} /></label>
       <div class="row">
         <input inputMode="decimal" spellcheck={false} readOnly={ro} aria-label={p.label} aria-invalid={bad || undefined} value={draft ?? shown}
           onFocus={e => { if (!ro) { start.current = shown; setDraft(shown); (e.currentTarget as HTMLInputElement).select(); } }}
@@ -136,7 +141,7 @@ export interface Tile { k: string; v: ComponentChildren; s?: ComponentChildren; 
 export function Tiles({ items, cols = 4 }: { items: Tile[]; cols?: number }) {
   return (
     <div class="adv-tiles" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-      {items.map((t, i) => <div key={i}><div class="k" title={t.k}>{t.k}</div><div class={cx('v', t.accent && 'a', t.state)}>{t.v}</div>{t.s !== undefined && <div class="s">{t.s}</div>}</div>)}
+      {items.map((t, i) => <div key={i}><div class="k" title={t.k}><Caps s={t.k} /></div><div class={cx('v', t.accent && 'a', t.state)}>{t.v}</div>{t.s !== undefined && <div class="s">{t.s}</div>}</div>)}
       {Array.from({ length: (cols - (items.length % cols)) % cols }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}
     </div>
   );
@@ -182,7 +187,7 @@ export const Note = ({ children }: { children?: ComponentChildren }) => <p class
 export function Table(p: { head: ComponentChildren[]; rows: ComponentChildren[][]; hl?: number; onRow?: (i: number) => void; rowCls?: (i: number) => string; left?: number[]; cls?: string; title?: (i: number) => string }) {
   return (
     <table class={cx('adv-t', p.onRow && 'click', p.cls)}>
-      <thead><tr>{p.head.map((h, i) => <th key={i} class={p.left?.includes(i) ? 'l' : ''}>{h}</th>)}</tr></thead>
+      <thead><tr>{p.head.map((h, i) => <th key={i} class={p.left?.includes(i) ? 'l' : ''}>{typeof h === 'string' ? <Caps s={h} /> : h}</th>)}</tr></thead>
       <tbody>{p.rows.map((r, i) => <tr key={i} class={cx(i === p.hl && 'hl', p.rowCls?.(i))} title={p.title?.(i)} onClick={p.onRow ? () => p.onRow!(i) : undefined}>{r.map((c, k) => <td key={k} class={p.left?.includes(k) ? 'l' : ''}>{c}</td>)}</tr>)}</tbody>
     </table>
   );

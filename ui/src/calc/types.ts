@@ -106,7 +106,9 @@ export interface CalcOpen {
   /** args: the setup fields as the circuit saves them, in the same undo step: ac {source, fStart, fStop, ppd},
    *  tran {stop, maxStep?, start?}, dc {source, start, stop, step}, op {}. A function gets the state (a stop time that
    *  follows a delay). */
-  analysis?: { kind: 'ac' | 'tran' | 'op' | 'dc'; args: Record<string, any> | ((s: CalcState, r: Solved) => Record<string, any>) };
+  /** 0.8.1: every kind of the Analysis view (tol = tolerance / Monte Carlo with args {mode, runs, seed, base}, noise
+   *  {out, source, fStart, fStop}, step, fft, pz, loop), saved where that view keeps its setup */
+  analysis?: { kind: 'ac' | 'tran' | 'op' | 'dc' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop'; args: Record<string, any> | ((s: CalcState, r: Solved) => Record<string, any>) };
   /** saved in the circuit (replacing ones of the same name); args are merged in (at, level, low, high, band ...) */
   measurements?: { name: string; kind: string; signal: string; min?: number; max?: number; args?: Record<string, any> }[];
   live?: boolean;
