@@ -5,6 +5,7 @@
 import { register, type CalcDef, type CalcState, type Solved, type Visual, type CalcContext } from '../types';
 import { placePins, defaultVariant } from '../../editor/symbols/catalog';
 import type { Op } from '../../editor/docops';
+import { ledDefaults } from '../adv/led/model';
 
 type Pt = [number, number];
 
@@ -59,7 +60,7 @@ function solve(s: CalcState): Solved {
   const v: Record<string, number> = { ...s.v, count: cnt };
   let iT: number, rExact: number;
   const warnings: string[] = [];
-  if (s.v.count > 50) warnings.push('At most 50 LEDs in one string are worked out here.');
+  if (s.v.count > 50) warnings.push('At most 50 LEDs in one string.');
   if (s.solve === 'i') {
     rExact = Math.max(s.v.r, 1e-6);
     iT = currentWith(vs, cnt, rExact, m);
@@ -70,7 +71,7 @@ function solve(s: CalcState): Solved {
   }
   const vfT = m.v(iT);
   if (rExact <= 0) {
-    warnings.push(`The supply of ${fmt(vs, 'V')} cannot drive ${cnt} LED${cnt > 1 ? 's' : ''} of ${fmt(cnt * vfT, 'V')} in series at ${fmt(iT, 'A')}. Raise the supply or use fewer LEDs in series.`);
+    warnings.push(`Supply ${fmt(vs, 'V')} is below the string voltage ${fmt(cnt * vfT, 'V')} at ${fmt(iT, 'A')}. Raise the supply or use fewer LEDs in series.`);
     rExact = 0;
   }
   const [lo, hi] = rExact > 0 ? around(rExact, series) : [0, 0];
@@ -83,11 +84,11 @@ function solve(s: CalcState): Solved {
   const pTot = vs * iAct;
   if (s.solve !== 'i') v.r = rStd;
   const rating = RATINGS.find(x => x >= pR * 2) ?? RATINGS[RATINGS.length - 1];
-  if (pR > 0.25) warnings.push(`The resistor dissipates ${fmt(pR, 'W')}, more than a quarter watt part can take. Use a ${fmt(rating, 'W')} resistor or lower the supply.`);
-  else if (pR > 0.125) warnings.push(`The resistor dissipates ${fmt(pR, 'W')}. A 1/8 W part would run hot, so use a 1/4 W or larger resistor.`);
-  if (iAct > 0.03) warnings.push(`${fmt(iAct, 'A')} is above the 20 to 30 mA an indicator LED can take. Check the LED's absolute maximum current.`);
-  if (rExact > 0 && s.solve !== 'i' && Math.abs(iAct / iT - 1) > 0.1) warnings.push(`The nearest ${series} value gives ${fmt(iAct, 'A')}, ${Math.round(Math.abs(iAct / iT - 1) * 100)} % away from the target. A finer series (E96) or two resistors in series gets closer.`);
-  if (cnt * vfT > vs * 0.9 && rExact > 0) warnings.push('The LEDs drop most of the supply, so the current changes a lot with the supply and the LED voltage. A current source is steadier.');
+  if (pR > 0.25) warnings.push(`Resistor ${fmt(pR, 'W')} is above the 0.25 W of a quarter-watt part. Use a ${fmt(rating, 'W')} resistor or lower the supply.`);
+  else if (pR > 0.125) warnings.push(`Resistor ${fmt(pR, 'W')}. A 1/8 W part runs hot, use 1/4 W or larger.`);
+  if (iAct > 0.03) warnings.push(`Current ${fmt(iAct, 'A')} is above the 20 to 30 mA of an indicator LED. Check the LED's absolute maximum current.`);
+  if (rExact > 0 && s.solve !== 'i' && Math.abs(iAct / iT - 1) > 0.1) warnings.push(`Nearest ${series} value gives ${fmt(iAct, 'A')}, ${Math.round(Math.abs(iAct / iT - 1) * 100)} % off target. Use E96 or two resistors in series.`);
+  if (cnt * vfT > vs * 0.9 && rExact > 0) warnings.push('The LEDs drop over 90 % of the supply, so the current follows the supply and Vf closely. A current source holds it steadier.');
   const designing = s.solve !== 'i';
   const outputs = [
     designing ? { label: 'Standard value', value: rStd, unit: 'Ω', accent: true } : { label: 'LED current', value: iAct, unit: 'A', accent: true },
@@ -182,6 +183,12 @@ const def: CalcDef = {
       ops: (_s, r, c) => c.selection.filter(p => p.type === 'res').map(p => ({ op: 'set', id: p.id, key: 'r', value: r.extra.rUsed } as Op)),
     },
   ],
+  advanced: {
+    load: () => import('../adv/led/view'),
+    defaults: ledDefaults,
+    links: [{ simple: 'vs', adv: 'vsNom' }, { simple: 'vf', adv: 'vfTyp' }, { simple: 'ift', adv: 'ift' }, { simple: 'count', adv: 'n' }, { simple: 'i', adv: 'iT' }],
+    choiceLinks: [{ simple: 'color', adv: 'color' }, { simple: 'series', adv: 'series' }],
+  },
   related: ['timer555', 'opamp', 'thermal'],
   source: 'Ohm\'s law across the series resistor. LED forward voltage by the Shockley equation fitted to the datasheet Vf at the test current, as the BetterSPICE LED part does (docs/DEVICES.md). Standard values from IEC 60063.',
 };
