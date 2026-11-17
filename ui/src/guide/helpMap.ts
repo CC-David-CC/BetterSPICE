@@ -159,8 +159,11 @@ export const RULES: Rule[] = [
   { sel: '.dlg.pal, .pal', to: 'menus#Command palette', what: 'Command palette' },
   { sel: '.dlg.rep, .dlg.report', to: 'export#Generate report', what: 'Report' },
   { sel: '.dlg.upd', to: 'install#Install the desktop app', what: 'Update' },
-  { sel: '.calc-pal, .calc-pbox, .calc-view, .calc-bar, .calc-body, .calc-side, .calc-main, .calc-rail', to: 'calculators', what: 'Calculators' },
-  { sel: '#calc-f-divider-vs, #calc-f-divider-r1, #calc-f-divider-r2, #calc-f-divider-vo', to: 'calculators#The voltage divider', what: 'Voltage divider calculator' },
+  { sel: '#calc-f-divider-vs, #calc-f-divider-r1, #calc-f-divider-r2, #calc-f-divider-vo', to: 'calc-divider#The voltage divider', what: 'Voltage divider calculator' },
+  { sel: '.calc-viewsw', to: 'calculators#Simple and Advanced', what: 'the Simple | Advanced switch' },
+  { sel: '.calc-fs', to: 'calculators#Full screen', what: 'calculator full screen' },
+  { sel: '.calc-main', to: '@calc', what: 'the open calculator: its chapter' },
+  { sel: '.calc-pal, .calc-pbox, .calc-bar, .calc-body, .calc-side, .calc-rail', to: 'calculators', what: 'Calculators' },
   { sel: '.dig-ctl', to: 'analysis-view#Axis labels and readout digits', what: 'Readout digits (Digits control)' },
   { sel: '[data-testid="run-memory"], [data-testid="run-memory-stop"]', to: 'accurate#Integration method and long runs', what: 'memory warning of a vendor-model run' },
   { sel: '.dlg', to: 'tour', what: 'a dialog' },
@@ -287,3 +290,12 @@ export const REGIONS: { name: string; sel: string }[] = [
   { name: 'dock', sel: '.scope' }, { name: 'dock tabs', sel: '.scope .stabs' }, { name: 'dock header buttons', sel: '.scope .scope-h .r' },
   { name: 'scope plot', sel: '.scope .wave-plot' }, { name: 'status bar', sel: '.status' },
 ];
+
+// the calculator open in the calculator window -> its chapter of the manual (Part VII, one chapter per calculator)
+export const CALC_CHAPTER: Record<string, string> = {
+  'Voltage divider': 'calc-divider', 'Low pass / high pass filter': 'calc-filter', 'LC resonance and Q': 'calc-lc', 'Reactance': 'calc-reactance',
+  'Time constant': 'calc-tau', 'Attenuator pads': 'calc-atten', 'LED resistor': 'calc-led', 'Op-amp gain': 'calc-opamp', '555 timer': 'calc-555',
+  'Buck and boost stage': 'calc-buck', 'Crystal load capacitors': 'calc-crystal', 'Heatsink and junction': 'calc-thermal',
+  'Trace current and width': 'calc-trace', 'Via current and parasitics': 'calc-via', 'Trace impedance': 'calc-impedance',
+  'Wire gauge and fusing': 'calc-wire', 'dB and unit converter': 'calc-db',
+};

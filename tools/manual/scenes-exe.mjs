@@ -227,3 +227,28 @@ export function NEW080(h) {
       async p => { for (let i = 0; i < 900; i++) { if (await p.evaluate(() => !!document.querySelector('[data-testid="run-memory"]')?.innerText)) break; await sleep(250); } await sleep(6000); }] },
   ];
 }
+
+// ---- 0.8.1: the calculators' Simple and Advanced views, full screen, the library pickers and Verify in simulation
+export function NEW081(h) {
+  const { ev: e, wait, sleep } = h;
+  const IDS = ['divider', 'filter', 'lc', 'reactance', 'tau', 'atten', 'led', 'opamp', 'timer555', 'buck', 'crystal', 'thermal', 'trace', 'via', 'impedance', 'wire', 'db'];
+  const until = (fn, ms = 15000) => async p => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn)) return; await sleep(150); } throw new Error('timed out: ' + String(fn).slice(0, 80)); };
+  const btn = (sel, src) => async p => { const ok = await p.evaluate((sel, src) => { const r = new RegExp(src); const b = [...document.querySelectorAll(sel)].find(b => r.test(b.textContent.trim()) && b.getBoundingClientRect().width > 0); b?.click(); return !!b; }, sel, src); if (!ok) throw new Error(`no button ${src} in ${sel}`); await sleep(500); };
+  const full = want => async p => { const on = await p.evaluate(() => !!document.querySelector('.calc-win.full')); if (on !== want) { await p.keyboard.press('F11'); await sleep(1200); } };
+  const open = id => [e(() => { try { sessionStorage.removeItem('bs.calc.session'); } catch { /* none */ } }), e(id => window.__bs.run('calc.' + id), id), until(() => !!document.querySelector('.calc-main .calc-head')), wait(600)];
+  const adv = id => [...open(id), btn('.calc-viewsw button', '^Advanced$'), until(() => !!document.querySelector('.calc-main .adv')), wait(900)];
+  const simple = id => [...open(id), full(false), btn('.calc-viewsw button', '^Simple$'), until(() => !!document.querySelector('.calc-view')), wait(700)];
+  const blank = e(() => window.__bsState.C.openDoc({ bsc: 1, name: 'calc', sim: {}, parts: [], wires: [], labels: [], probes: [] }));
+  const verify = (id, re) => [blank, wait(600), ...adv(id), full(false), wait(800), e(() => { const b = [...document.querySelectorAll('.calc-main button')].find(x => /Back$/.test(x.textContent.trim())); b?.click(); }), wait(900), until(() => !!document.querySelector('.adv-tabs')), btn('.adv-tabs button', 'Verify in simulation'), btn('.calc-main .adv-btn', re),
+    until(() => /all pass/i.test(document.body.innerText), 120000), wait(1500)];
+  return [
+    { name: 'calc-switch', steps: [...simple('divider')] },
+    ...IDS.map(id => ({ name: 'calc-adv-' + id, steps: [...adv(id), full(true), wait(1200)] })),
+    { name: 'calc-adv-window', steps: [...adv('buck'), full(false), wait(800)] },
+    { name: 'calc-pick-ind', steps: [...adv('buck'), full(false), btn('.calc-main button', '^Inductor from library$'), wait(3000)] },
+    { name: 'calc-pick-reg', steps: [...adv('buck'), full(false), btn('.calc-main button', '^Regulator from library$'), wait(2500)] },
+    { name: 'calc-pick-opamp', steps: [...adv('opamp'), full(false), btn('.calc-main button', '^Op-amp from library$'), wait(4000)] },
+    { name: 'calc-verify-lc', steps: verify('lc', '^Place circuit and run AC$') },
+    { name: 'calc-verify-buck', steps: verify('buck', '^Place circuit and run$') },
+  ];
+}

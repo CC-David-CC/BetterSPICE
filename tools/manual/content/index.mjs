@@ -14,11 +14,22 @@ import { models, wizard, symbols, templates } from './parts-models.mjs';
 import { importCh, exportCh, examples, verify, viewerCh } from './part5.mjs';
 import { mcuCh } from './mcu.mjs';
 import { calculators } from './calculators.mjs';
+import { calcDivider } from './calc-divider.mjs';
+import { calcFilter, calcAtten } from './calc-filter.mjs';
+import { calcTau, calcLc } from './calc-tau.mjs';
+import { calcCrystal, calcReactance } from './calc-crystal.mjs';
+import { calcLed, calcThermal } from './calc-led.mjs';
+import { calcOpamp } from './calc-opamp.mjs';
+import { calc555 } from './calc-555.mjs';
+import { calcBuck } from './calc-buck.mjs';
+import { calcTrace } from './calc-pcb.mjs';
+import { calcVia, calcImpedance, calcWire } from './calc-pcb2.mjs';
+import { calcDb } from './calc-db.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
-export const VERSION = '0.8.0';
-export const DATE = '16 November 2026';
+export const VERSION = '0.8.1';
+export const DATE = '17 November 2026';
 export const FRONT = FRONT_PAGES;
 
 const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
@@ -58,9 +69,28 @@ export const PARTS = [
     { ...ref('models'), title: 'The model dialog', body: models },
     { ...ref('wizard'), title: 'Part Wizard', body: wizard, indexHeadings: 'sub' },
     { ...ref('symbols'), title: 'Symbol editor and My parts', short: 'Symbol editor', body: symbols },
-    { ...ref('calculators'), title: 'Calculators', body: calculators },
   ] },
-  { id: 'p7', roman: 'VII', reference: true, title: 'Files and integration', tab: 'Files', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
+  { id: 'pcalc', roman: 'VII', reference: true, title: 'Design calculators', tab: 'Calculators', blurb: 'The calculator window, then each of the 17 calculators: its Simple and Advanced views, every field, result, check and warning, the library pickers, how it places and checks its circuit in the simulator, its method and sources, and worked examples.', chapters: [
+    { ...ref('calculators'), title: 'The calculator window', short: 'Calculators', body: calculators },
+    { ...ref('calc-divider'), title: 'Voltage divider', body: calcDivider },
+    { ...ref('calc-filter'), title: 'Low pass and high pass filters', short: 'Filters', body: calcFilter },
+    { ...ref('calc-lc'), title: 'LC resonance and Q', body: calcLc },
+    { ...ref('calc-reactance'), title: 'Reactance', body: calcReactance },
+    { ...ref('calc-tau'), title: 'Time constant', body: calcTau },
+    { ...ref('calc-atten'), title: 'Attenuator pads', body: calcAtten },
+    { ...ref('calc-led'), title: 'LED resistor and LED driver', short: 'LED driver', body: calcLed },
+    { ...ref('calc-opamp'), title: 'Op-amp gain', body: calcOpamp },
+    { ...ref('calc-555'), title: '555 timer', body: calc555 },
+    { ...ref('calc-buck'), title: 'Buck and boost stage', short: 'Buck and boost', body: calcBuck },
+    { ...ref('calc-crystal'), title: 'Crystal load capacitors', short: 'Crystal', body: calcCrystal },
+    { ...ref('calc-thermal'), title: 'Heatsink and junction', body: calcThermal },
+    { ...ref('calc-trace'), title: 'Trace current and width', short: 'Trace current', body: calcTrace },
+    { ...ref('calc-via'), title: 'Via current and parasitics', short: 'Vias', body: calcVia },
+    { ...ref('calc-impedance'), title: 'Trace impedance', body: calcImpedance },
+    { ...ref('calc-wire'), title: 'Wire gauge and fusing', short: 'Wire gauge', body: calcWire },
+    { ...ref('calc-db'), title: 'dB and unit converter', short: 'dB converter', body: calcDb },
+  ] },
+  { id: 'p7', roman: 'VIII', reference: true, title: 'Files and integration', tab: 'Files', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
     { ...ref('files'), title: 'Files and formats', body: R.files },
     { ...ref('import'), title: 'Importing KiCad and EasyEDA Pro', short: 'Import', body: importCh },
     { ...ref('export'), title: 'Export and reports', body: exportCh },
@@ -68,7 +98,7 @@ export const PARTS = [
     { ...ref('agents'), title: 'Working with an AI agent', short: 'AI agents', body: R.agents },
     { ...ref('cli'), title: 'The command line (bspice)', short: 'Command line', body: R.cli, indexHeadings: 'sub' },
   ] },
-  { id: 'p8', roman: 'VIII', reference: true, title: 'Lists and data', tab: 'Lists', blurb: 'Example circuits worth opening first, every Part Wizard template field, environment variables, install details and how the engine is verified.', chapters: [
+  { id: 'p8', roman: 'IX', reference: true, title: 'Lists and data', tab: 'Lists', blurb: 'Example circuits worth opening first, every Part Wizard template field, environment variables, install details and how the engine is verified.', chapters: [
     { ...ref('examples'), title: 'Example circuits', body: examples, indexHeadings: 'sub' },
     { ...ref('templates'), title: 'Part templates reference', short: 'Part templates', body: templates, indexHeadings: 'sub' },
     { ...ref('env'), title: 'Environment variables and files', short: 'Environment variables', body: R.env },

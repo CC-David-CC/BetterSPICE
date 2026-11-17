@@ -34,6 +34,7 @@ const targets = () => {
   for (const [k, v] of Object.entries(M.SETUPTAB)) out.push([`setup tab ${k}`, v]);
   for (const [k, v] of Object.entries(M.MODELTAB)) out.push([`model tab ${k}`, v]);
   M.WIZSTEP.forEach((v, i) => out.push([`wizard step ${i + 1}`, v]));
+  for (const [k, v] of Object.entries(M.CALC_CHAPTER)) out.push([`calculator ${k}`, v]);
   return out;
 };
 

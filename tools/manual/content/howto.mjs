@@ -598,6 +598,80 @@ T('howto-io', 'Hand a task to an AI agent and check what it did', ['Claude', 'AI
 }),
 ].join('');
 
+// ------------------------------------------------------------------ design with the calculators (0.8.1)
+const calc = () => [
+T('howto-calc', 'Size a part with a calculator and place it', ['calculator', 'design a filter', 'led resistor', 'divider resistors', 'calculate a value'], {
+  goal: 'Work a value out with one of the 17 calculators and put it into the circuit.',
+  before: 'An open circuit. To fill the calculator from parts, select them first.',
+  steps: [
+    'Press ' + k('Ctrl+Shift+C') + ' and type what you want, for example <code>led</code> or <code>divider</code>, then ' + k('Enter') + '.' + see('The calculator window opens on it. With parts selected, the calculators that fit them are listed first, with their values filled in.'),
+    'Type the values you know. Press <b>SOLVE</b> above the value you want worked out.' + see('That field reads SOLVED and shows the result. The tiles, warnings and plot follow every change.'),
+    'Read the amber warnings: each says what is off and what to change.',
+    'Press the orange place button, such as <b>Place and run AC analysis</b>, or <b>Apply to the selected …</b> to write the value into the parts you selected.',
+  ],
+  result: 'The circuit is placed at a free spot with its source and probes, and its analysis runs. One ' + k('Ctrl+Z') + ' takes it all away again.',
+  ifNot: [
+    ['<b>Apply to the selected …</b> is missing or greyed', 'It needs the right parts selected: two resistors for the divider, an inductor and a capacitor for LC.'],
+    ['Names changed to V2 or OUT2', 'The circuit already used those names. The measurements follow the new names.'],
+    ['The values are not the ones you typed last time', 'Values are kept while the app runs. <b>Reset to the defaults</b> starts over.'],
+  ],
+  seeAlso: `${ref('calculators')}, and each calculator’s own chapter.`,
+}),
+T('howto-calc', 'Check a calculator design in the simulator', ['verify in simulation', 'calculator check', 'pass fail limits', 'advanced calculator'], {
+  goal: 'Run the design a calculator gives in the simulator, with the calculator’s numbers as the pass limits.',
+  steps: [
+    'In the calculator, press <b>Advanced</b> beside its title.' + see('The Advanced view: tabs with green, amber or red dots, the inputs on the left, the cards on the right.'),
+    'Fix what the red and amber checks say, then open the last tab, <b>Verify in simulation</b>.' + see('A table of each check, the calculator’s value, the analysis that checks it and its limit.'),
+    'Press the place-and-run button, such as <b>Place circuit and run AC</b> or <b>Run corners</b>.',
+  ],
+  result: 'The circuit is placed and run, and the Measurements list marks each check <b>PASS</b> or <b>FAIL</b>, with <b>All pass</b> in its header when every one passes.',
+  ifNot: [
+    ['A row says <i>not simulated</i>', 'The engine has no model for it (light output, board heat, antennas). The row says why.'],
+    ['A measurement fails', 'Read its value against its limits in the Measurements list, then the Verify table’s method column: it names what the simulator does differently.'],
+  ],
+  seeAlso: `${ref('calculators#Placing the circuit and checking it')}.`,
+}),
+T('howto-calc', 'Design a buck or boost stage and pick its inductor', ['smps', 'switching regulator', 'inductor selection', 'power stage', 'dc-dc converter'], {
+  goal: 'Size a switching stage over its input range and choose a real inductor and regulator from the library.',
+  steps: [
+    'Open the buck and boost stage (type <code>buck</code>) and press <b>Advanced</b>. Choose Buck or Boost, the rectifier and the control.',
+    'Type the input range, the output, the load, the switching frequency and the ripple target.' + see('L needed, the three peak currents (full load, current limit, start-up), the efficiency and the warnings.'),
+    'Open the <b>Inductor</b> tab and press <b>From library</b>.' + see('The inductors that fit the L window, each with the whole design worked out, the best first.'),
+    'Select a row and press <b>Use this part</b>. For the controller, press <b>Regulator from library</b> in Controller limits.',
+    'Open <b>Verify in simulation</b> and press <b>Run three corners</b>.',
+  ],
+  result: 'The stage runs at Vin min, nominal and max with the part’s own saturation curve, and twelve measurements pass against the calculator.',
+  ifNot: [
+    ['No inductor passes', 'Widen the L window or the size filters, or tick <b>Parts with no Isat in the catalog</b>.'],
+    ['<i>On-time at Vin max is … under the … minimum</i>', 'Lower the switching frequency to the value the warning gives.'],
+  ],
+  seeAlso: `${ref('calc-buck')}.`,
+}),
+T('howto-calc', 'Choose an op-amp for a gain stage', ['op-amp selection', 'opamp picker', 'offset budget', 'find an op amp'], {
+  goal: 'Find the op-amps of the library that meet a gain stage’s swing, speed, stability and DC error.',
+  steps: [
+    'Open the op-amp gain (type <code>op amp</code>), press <b>Advanced</b>, and set the stage, gain, rails, signal and load.',
+    'Press <b>Op-amp from library</b>.' + see('The filters are set from the design. Every op-amp in them is worked out, the best 30 get the full circuit analysis, and the table lists them by worst-case DC error.'),
+    'Select a row to see where each of its figures comes from, then press <b>Use this part</b>.',
+    'Type the datasheet maximum for any figure the model lacks (the notes name them), then open <b>Verify in simulation</b> and press <b>Place with</b> the part.',
+  ],
+  result: 'The stage runs with the part’s vendor model, and its gain is checked against the calculator.',
+  ifNot: [['The part you want is not in the 30', 'Narrow the filters (GBW, slew, vendor, input type): the 30 are the best of what passes them.'], ['A DC error far over the limit after Use this part', 'The model has no offset and 3 mV stands in for it. Type the datasheet Vos max.']],
+  seeAlso: `${ref('calc-opamp#The op-amp picker')}.`,
+}),
+T('howto-calc', 'Size a PCB trace and check it in the circuit', ['trace width', 'track current', 'pcb ampacity', 'insert in wire', 'copper width'], {
+  goal: 'Find the trace width for a current, then put the trace into a wire of your circuit with its hot resistance.',
+  steps: [
+    'Open Trace current and width (type <code>trace</code>) and press <b>Advanced</b>. Type the current, the rise allowed, the copper and the length.' + see('<b>Width to draw</b>, sized on the thinnest copper and the narrowest etch.'),
+    'Close the window, click the wire the current flows in, and open the calculator again.',
+    'Open <b>Verify in simulation</b> and press <b>Insert in wire and run</b>.',
+  ],
+  result: 'R_TRACE sits in the wire at the trace temperature, the live view runs, and two measurements check the current and the drop against the calculator.',
+  ifNot: [['<b>Insert in wire and run</b> is greyed', 'Select a straight horizontal or vertical wire at least 4 grid units long (8 for a via).'], ['Both measurements fail', 'The wire carries more than the design current. Raise the current in the calculator.']],
+  seeAlso: `${ref('calc-trace')}, ${ref('calc-via')}, ${ref('calc-wire')}.`,
+}),
+].join('');
+
 // ------------------------------------------------------------------ the task index
 // Extra phrases readers use that lead to a troubleshooting or reference page rather than a task.
 const PHRASES = [
@@ -616,7 +690,7 @@ const PHRASES = [
   ['Script a control block (PWM, state machine)', 'ctrl'],
 ];
 // Built once at load, so TASKS is complete before the task index and the index use it.
-const BODIES = { draw: draw(), sim: sim(), parts: parts(), io: io() };
+const BODIES = { draw: draw(), sim: sim(), parts: parts(), io: io(), calc: calc() };
 const taskIndex = () => {
   const rows = [
     ...TASKS.map(t => ({ goal: t.title, syn: t.syn, ref: `${t.group}#${t.title}` })),
@@ -636,4 +710,5 @@ export const HOWTO = { id: 'p2', roman: 'II', title: 'How do I…?', tab: 'How d
   { key: 'howto-sim', title: 'Simulate and measure', kind: 'howto', body: () => BODIES.sim, indexHeadings: false },
   { key: 'howto-parts', title: 'Build parts and choose models', short: 'Parts and models', kind: 'howto', body: () => BODIES.parts, indexHeadings: false },
   { key: 'howto-io', title: 'Bring work in and out', kind: 'howto', body: () => BODIES.io, indexHeadings: false },
+  { key: 'howto-calc', title: 'Design with the calculators', short: 'Calculators', kind: 'howto', body: () => BODIES.calc, indexHeadings: false },
 ] };

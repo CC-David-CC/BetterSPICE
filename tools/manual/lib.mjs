@@ -311,6 +311,8 @@ figcaption { display:flex; gap:2.5mm; margin-top:1.8mm; padding-top:1.4mm; borde
 .partpage p { font:500 12pt/17pt Barlow; max-width:125mm; color:var(--on-dark); margin:0; }
 .partpage .plist { margin-top:auto; }
 .partpage .plist a { display:grid; grid-template-columns:14mm 1fr auto; padding:2.2mm 0; border-top:.5pt solid var(--dark-rule); font-size:10.5pt; color:var(--on-dark); }
+.partpage .plist.two { display:grid; grid-template-columns:1fr 1fr; grid-auto-flow:column; column-gap:8mm; }
+.partpage .plist.two a { padding:1.6mm 0; font-size:9.5pt; grid-template-columns:10mm 1fr auto; }
 .partpage .plist .tn, .partpage .plist .pg { color:var(--on-dark-muted); font-variant-numeric:tabular-nums; font-weight:600; }
 .partpage.refdiv .pnum { font-size:60pt; color:var(--on-dark); }
 /* front matter */

@@ -176,7 +176,7 @@ function assemble(pages, guide = false) {
 <div class="plist">${rparts.map(p => `<a href="#${p.id}"><span class="tn">${p.roman}</span><span>${p.title}</span>${pg(p.id)}</a>`).join('')}</div></div>`);
     }
     const partHtml = `<div class="partpage" id="${part.id}"><div class="pnum"><span>Part</span>${part.roman}</div><h1 class="part">${part.title}</h1><div class="rule"></div><p>${part.blurb}</p>`
-      + `<div class="plist">${pc.map(c => `<a href="#s${c.num}"><span class="tn">${c.num}</span><span>${c.title}</span>${pg('s' + c.num)}</a>`).join('')}</div></div>`;
+      + `<div class="plist${pc.length > 14 ? ' two' : ''}"${pc.length > 14 ? ` style="grid-template-rows:repeat(${Math.ceil(pc.length / 2)},auto)"` : ''}>${pc.map(c => `<a href="#s${c.num}"><span class="tn">${c.num}</span><span>${c.title}</span>${pg('s' + c.num)}</a>`).join('')}</div></div>`;
     sections.push(partHtml);
     units.push({ key: part.id, partPage: true, title: part.title, roman: part.roman, html: partHtml });
     for (const c of pc) {
@@ -383,7 +383,9 @@ writeGuide();
   console.log('pages by kind:', JSON.stringify(tally));
   // edge tabs: each part's chapter pages (not its dark opener), stamped after the render
   const tabs = PARTS.map((part, k) => { const cs = b.chapters.filter(c => c.part === part); const i0 = b.chapters.indexOf(cs[0]), i1 = b.chapters.indexOf(cs[cs.length - 1]);
-    return { k, n: PARTS.length, label: `${part.roman}  ${(part.tab ?? part.title).toUpperCase()}`, from: starts[i0], to: (starts[i1 + 1] ?? end) - 1 }; });
+    // the tab stops before the next dark page (the next part's opener or the Reference divider), not at the next chapter
+    const next = [starts[i1 + 1], info.dests[PARTS[k + 1]?.id], info.dests.refdiv].filter(p => p != null && p > starts[i0]);
+    return { k, n: PARTS.length, label: `${part.roman}  ${(part.tab ?? part.title).toUpperCase()}`, from: starts[i0], to: (next.length ? Math.min(...next) : end) - 1 }; });
   writeFileSync(path.join(tmp, 'bs_manual_tabs.json'), JSON.stringify(tabs));
   writeFileSync(path.join(tmp, 'bs_manual_kinds.json'), JSON.stringify({ chapters: b.kinds.map((k, i) => ({ ...k, start: starts[i], pages: (starts[i + 1] ?? end) - starts[i] })), tally, pages: info.pages, index: info.dests.index }, null, 1));
 }

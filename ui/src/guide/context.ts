@@ -58,8 +58,10 @@ const text = (n: Element) => (n.textContent ?? '').replace(/\s+/g, ' ').trim();
 const activeText = (root: Element | null, sel: string) => { const b = root?.querySelector(sel); return b ? text(b) : ''; };
 const byPrefix = (t: string, table: Record<string, string>) => { for (const k of Object.keys(table).sort((a, b) => b.length - a.length)) if (t.startsWith(k)) return table[k]; return null; };
 
+
 function dynamic(token: string, n: Element): string | null {
   switch (token) {
+    case '@calc': { const h = n.closest('.calc-main')?.querySelector('.calc-head h2'); return M.CALC_CHAPTER[h ? text(h) : ''] ?? 'calculators'; }
     case '@command': { const id = n.getAttribute('data-cmd'); return id ? cmdHelp(id) : null; }
     case '@toolbutton': { const c = cmdByLabel(n.getAttribute('aria-label') ?? ''); return c ? cmdHelp(c.id) : null; }
     case '@libpart': { const t = libraryType(n); return t ? typeHelp(t) : null; }
