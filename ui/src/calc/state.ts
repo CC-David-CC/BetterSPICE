@@ -94,10 +94,13 @@ export function setAdv(d: CalcDef, patch: AdvState) {
 }
 export function resetAdv(d: CalcDef) { delete saved.adv[d.id]; save(); calcVersion.value++; }
 const num = (x: any) => typeof x === 'number' && isFinite(x);
+/** The first time Advanced opens: the values the user changed in Simple come along (an untouched Simple default does
+ *  not replace the Advanced default, agent B 2026-11-17). */
 function linkFromSimple(d: CalcDef, s: CalcState, a: AdvState): AdvState {
   let out = a;
-  for (const l of d.advanced?.links ?? []) { const x = s.v[l.simple]; if (num(x)) { const y = l.toAdv ? l.toAdv(x, s, out) : x; if (num(y)) out = setPath(out, l.adv, y); } }
-  for (const l of d.advanced?.choiceLinks ?? []) { const x = s.c[l.simple]; if (typeof x === 'string') { const y = l.map ? l.map[x] : x; if (y !== undefined) out = setPath(out, l.adv, y); } }
+  const fd = Object.fromEntries(d.fields.map(f => [f.key, f.value])), cd = Object.fromEntries((d.choices ?? []).map(c => [c.key, c.value]));
+  for (const l of d.advanced?.links ?? []) { const x = s.v[l.simple]; if (num(x) && x !== fd[l.simple]) { const y = l.toAdv ? l.toAdv(x, s, out) : x; if (num(y)) out = setPath(out, l.adv, y); } }
+  for (const l of d.advanced?.choiceLinks ?? []) { const x = s.c[l.simple]; if (typeof x === 'string' && x !== cd[l.simple]) { const y = l.map ? l.map[x] : x; if (y !== undefined) out = setPath(out, l.adv, y); } }
   return out;
 }
 /** a Simple edit: the linked values that changed go into the saved Advanced state */

@@ -26,12 +26,14 @@ export interface AdvTab { id: string; label: string; status?: St | '' }
 export function AdvShell(p: {
   full: boolean; tabs: AdvTab[]; tab: string; setTab: (t: string) => void;
   inputs: ComponentChildren; panels: ComponentChildren;
-  /** full-screen grid: CSS grid-template-columns / -rows (default 3 columns, rows 1.4fr 1fr 1fr) */
+  /** full-screen grid: CSS grid-template-columns / -rows (default 3 columns, rows 1.4fr 1fr 1fr). `overlay` (a library
+   *  picker) is shown in place of the tabs, inputs and panels while it is given. */
   cols?: string; rows?: string;
   overlay?: ComponentChildren;
 }) {
   return (
     <div class={cx('adv', p.full ? 'adv-full' : 'adv-win')}>
+      {p.overlay ? p.overlay : <>
       {!p.full && (
         <div class="adv-tabs" role="tablist">
           {p.tabs.map(t => (
@@ -45,7 +47,7 @@ export function AdvShell(p: {
         <div class="adv-inputs">{p.inputs}</div>
         <div class="adv-panels" style={p.full ? { gridTemplateColumns: p.cols ?? 'repeat(3, minmax(0, 1fr))', gridTemplateRows: p.rows ?? 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr)' } : p.cols ? { gridTemplateColumns: p.cols } : undefined}>{p.panels}</div>
       </div>
-      {p.overlay}
+      </>}
     </div>
   );
 }

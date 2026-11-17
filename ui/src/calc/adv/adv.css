@@ -79,7 +79,7 @@
 .adv .ok { color: var(--ok); } .adv .warn { color: var(--warn); } .adv .bad { color: var(--danger); } .adv .info { color: var(--info); }
 .adv .adv-dot.ok, .adv .adv-dot.warn, .adv .adv-dot.bad, .adv .adv-dot.info { color: inherit; }
 .adv-ic { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
-.adv-chk { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 0 8px; align-items: center; font-size: 12.5px; }
+.adv-chk { display: grid; grid-template-columns: 18px minmax(min(150px, 40%), max-content) minmax(0, 1fr) auto; gap: 0 8px; align-items: center; font-size: 12.5px; }
 .adv-chk > div { padding: 3px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .adv-chk .m { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .adv-chk .r { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -96,7 +96,7 @@
 .adv-t th:first-child, .adv-t td:first-child, .adv-t .l { text-align: left; }
 .adv-t th { color: var(--muted); font-weight: 600; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
 .adv-t tr.hl td { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
-.adv-t td .sub { display: block; font-size: 10.5px; color: var(--faint); }
+.adv-t td .sub, .adv .sub { display: block; font-size: 10.5px; color: var(--faint); padding: 0; background: none; border: 0; }
 .adv-t.click tbody tr { cursor: pointer; }
 .adv-t.click tbody tr:hover td { background: var(--raised); }
 .adv-t tr.sel td { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
@@ -133,7 +133,9 @@
 .adv-stat > span:first-child { color: var(--muted); }
 
 /* library picker */
-.adv-picker { position: absolute; inset: 0; background: var(--ground); z-index: 5; display: flex; flex-direction: column; }
+.adv-picker { position: relative; background: var(--ground); display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 6px; }
+.adv-win .adv-picker { min-height: 720px; }
+.adv-win .adv-picker .pb { grid-template-rows: minmax(380px, auto) minmax(300px, auto); }
 .adv-picker .ph { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; border-bottom: 1px solid var(--rule); flex: none; flex-wrap: wrap; }
 .adv-picker .ph h3 { font-size: 17px; font-weight: 600; margin: 0; }
 .adv-picker .ph .need { color: var(--muted); font-size: 12.5px; }
@@ -167,3 +169,8 @@
 
 /* µ and Greek letters keep their case inside upper-cased labels */
 .adv .nocap, .adv-picker .nocap { text-transform: none; }
+
+/* window mode: the head pills drop their group labels and the title stays on one line (agent B, 2026-11-17) */
+.calc-win:not(.full) .adv-hp .l { display: none; }
+.calc-win:not(.full) .adv-headpills { gap: 10px; }
+.calc-main.advanced .calc-head h2 { white-space: nowrap; }
