@@ -965,7 +965,10 @@ pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
         let lname = name.to_ascii_lowercase();
         match lname.as_bytes()[0] {
             b'v' | b'l' | b'e' | b'h' => saves.push(format!("i({lname})")),
-            b'r' | b'c' if !ac => saves.push(format!("@{lname}[i]")),
+            // (an R or C whose value is an expression of the circuit, `q='...v(a,0)...'` for a DC-bias capacitor, `r='...'`,
+            // has no `[i]` vector in ngspice: saving it next to another device current crashed ngspice 47 with an
+            // access violation, `bspice tran` died with exit 139)
+            b'r' | b'c' if !ac && !behavioural_value(&low) => saves.push(format!("@{lname}[i]")),
             b'd' if !ac => saves.push(format!("@{lname}[id]")),
             _ => {}
         }
@@ -975,6 +978,18 @@ pub fn save_list(c: &Circuit, deck: &str, ac: bool) -> Vec<String> {
     let own = part_elements(c);
     v.extend(saves.into_iter().filter(|s| own_current(s, &own)));
     v
+}
+
+/// Whether the element line (lower case) gives its value as an expression of the circuit's own voltages or currents
+/// (`q='..v(a,0)..'`, `c='..'`, `r='..i(v1)..'`, `time`), a behavioural R / C in ngspice.
+fn behavioural_value(low: &str) -> bool {
+    let body = low.split_whitespace().skip(3).collect::<Vec<_>>().join(" ");
+    if !body.contains('\'') && !body.contains('{') {
+        return false;
+    }
+    let b = body.as_bytes();
+    let at_word = |i: usize| i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
+    ["v(", "i(", "time", "q=", "@"].iter().any(|k| body.match_indices(k).any(|(i, _)| at_word(i)))
 }
 
 /// The deck ids of the circuit's parts, lower case and cleaned up as the exporter writes them (`bs_engine::export::elem`
@@ -2308,6 +2323,46 @@ R1 a b 4k
         assert_eq!((s.as_str(), parts, t), ("timestep too small at 2.158 ms near Q1", vec!["Q1".to_string()], Some(0.00215845)));
         let (s, _, _) = failure_summary(&c, &ng(&["Timestep too small; time = 1e-3, timestep = 1e-16: trouble with node \"drive\""]));
         assert_eq!(s, "timestep too small at 1 ms near node drive");
+    }
+
+    /// A capacitor with a DC-bias curve (`cbias`, exported as `q='...v(a,0)...'`) next to a vendor subcircuit: Simulate
+    /// takes the ngspice path, and `.save @c1[i] @r2[i]` (a device current of a behavioural capacitor followed by another)
+    /// made ngspice 47 crash with an access violation (`bspice tran`: Segmentation fault, exit 139).
+    #[test]
+    fn a_dc_bias_capacitor_next_to_a_vendor_part_does_not_crash_ngspice() {
+        let dir = std::env::temp_dir().join(format!("bs-models-cbias-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor
+.subckt BUF in out vcc vee
+E1 out 0 in 0 1
+R1 vcc vee 10k
+.ends
+").unwrap();
+        let json = r#"{"bsc":1,"name":"cb","sim":{"simulate":{"stop":2e-4,"maxStep":1e-6}},"parts":[
+          {"id":"V1","type":"vpulse","pins":[[0,0],[0,4]],"p":{"v1":0,"v2":2,"width":5e-5,"period":1e-4,"rise":1e-6,"fall":1e-6}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[16,0]],"p":{"r":100}},
+          {"id":"C1","type":"cap","pins":[[16,0],[0,4]],"p":{"c":1e-6,"cbias":[[0,1],[1,0.8],[2,0.5]]}},
+          {"id":"R3","type":"res","pins":[[16,0],[0,4]],"p":{"r":1000}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[16,0]}]}"#;
+        let c = bs_engine::parse(json).unwrap();
+        assert!(needs_accurate(&c));
+        let (deck, _) = accurate_deck(&c, &dir, &[".op"]).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(deck.contains("q='"), "the capacitor must be exported as a charge expression: {deck}");
+        // no device current of the behavioural capacitor is asked for
+        let saves = save_list(&c, &deck, false);
+        assert!(!saves.iter().any(|s| s == "@c1[i]"), "{saves:?}");
+        assert!(saves.iter().any(|s| s == "@r2[i]") && saves.iter().any(|s| s == "@r3[i]"), "{saves:?}");
+        if bs_ngspice::find_library().is_some() {
+            let r = simulate_accurate(json, "tran", &serde_json::json!({}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+            let out = w.get("V(OUT)").expect("V(OUT)");
+            assert!(out.values.len() > 20 && out.values.iter().cloned().fold(0.0, f64::max) > 1.0, "{} points", out.values.len());
+            assert!(w.get("I(R2)").is_some_and(|s| !s.values.is_empty()));
+        }
+        // the plain resistor / capacitor lines keep their current
+        assert!(!behavioural_value("c1 a 0 1u") && !behavioural_value("r1 a b 'rval*2'") && !behavioural_value("c1 a b {cval}"));
+        assert!(behavioural_value("c1 a 0 q='1u*v(a,0)'") && behavioural_value("r1 a 0 r='1k*(1+i(v1))'"));
     }
 
     #[test]
