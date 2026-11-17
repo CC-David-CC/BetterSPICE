@@ -104,7 +104,7 @@ export function ViewerApp() {
   useEffect(() => {
     installViewerKeys();
     const rootEl = document.getElementById('app');
-    if (rootEl) installTouch(rootEl);
+    if (rootEl) installTouch(rootEl, isEmbed());
     void loadFromPage();
     const onHash = () => { void loadFromPage(); };
     window.addEventListener('hashchange', onHash);
@@ -141,7 +141,7 @@ export function ViewerApp() {
         {state === 'ready' && <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>}
         <span class="grow" />
         <span class="hint-keys">{isTouch()
-          ? <>Tap a part for its values · drag a part to move it · Wire tool: tap pin, corners, end · two fingers pan and zoom</>
+          ? (isEmbed() ? <>One finger scrolls the page · two fingers move and zoom the circuit · tap a part for its values · Wire button, then tap a pin, the corners, the end</> : <>Tap a part for its values · drag a part to move it · Wire tool: tap pin, corners, end · two fingers move and zoom</>)
           : <><kbd>W</kbd> wire · drag from a pin to wire · drag a part to move · <kbd>Del</kbd> delete · <kbd>Ctrl+Z</kbd> undo · <kbd>Space</kbd> run / pause · wheel zoom · click a part for its values</>}</span>
       </footer>
       {toasts.value.length > 0 && (
