@@ -8,9 +8,9 @@ import type { AdvViewProps } from '../../types';
 import { AdvShell, HeadPills, Card, Group, F2, F3, Num, Choice, Sub, Pills, Check, Tiles, Warn, Note, Table, Legend, Plot, Spec, Btn, Acts, StateWord, PickerShell, Tag, Icon, type Tile, type SrcTag } from '../kit';
 import { RowChecks, Bars, Svg, Sq } from '../analog-ui';
 import { cx, db, eng, pct, sgn, clamp, logspace, histPts, nearestS, worstOf, TWO_PI } from '../analog-lib';
-import { oaSolve, oaChecks, oaWarnings, oaNet, noiseNames, gbwFor1pct, NOISE_KEYS, NOISE_COL, type OpampResult, type OpampState } from './model';
+import { oaSolve, oaChecks, oaWarnings, oaNet, noiseNames, gbwFor1pct, oaWorstDC, riseTime, NOISE_KEYS, NOISE_COL, type OpampResult, type OpampState } from './model';
 import { loadParts, partFields, rankQuick, rankLight, vendorOf, simText, PARTKEYS, VENDORS, LABEL, type OpPart, type Ranked, type PartSource, type Tag as PTag } from './data';
-import { placeOps, placeOpen, fLow } from './place';
+import { placeOps, placeOpen, stepOpen, worstOpen, modelOpen, fLow, type ModelRef } from './place';
 import './view.css';
 
 const MODE_NAME = { inv: 'Inverting', noninv: 'Non-inverting', diff: 'Difference' };
@@ -203,21 +203,38 @@ export default function View(p: AdvViewProps) {
     ]} />
     <Acts><Btn onClick={copySpec}>Copy</Btn><Btn onClick={findOpamps}>Find op-amps</Btn></Acts>
   </>;
-  const place = (run: boolean, model?: string | null) => p.place(model ? `Place with ${part?.mpn ?? 'the part'}` : run ? 'Place and run AC' : 'Place circuit', ctx => placeOps(r, ctx.placeAt, model), run || model ? placeOpen(r) : { view: 'schematic', note: 'Placed the stage with the op-amp datasheet values, its load, and probes on IN and OUT.' });
+  type Kind = 'ac' | 'step' | 'worst' | 'plain';
+  const LABEL_OF: Record<Kind, string> = { ac: 'Place and run AC', step: 'Place and run step', worst: 'Place and run worst case', plain: 'Place circuit' };
+  const place = (k: Kind) => p.place(LABEL_OF[k], ctx => placeOps(r, ctx.placeAt, null, k === 'step' ? 'step' : k === 'worst' ? 'worst' : 'sin'),
+    k === 'ac' ? placeOpen(r) : k === 'step' ? stepOpen(r) : k === 'worst' ? worstOpen(r) : { view: 'schematic', note: 'Placed the stage with the op-amp datasheet values, its load, and probes on IN and OUT.' });
+  // a library part as its vendor model: the pin map from its fit, else from its pin names (as the library places it)
+  const [modelErr, setModelErr] = useState('');
+  const placeModel = async (q: OpPart) => {
+    setModelErr('');
+    const [{ modelById, fitById }, { rolePinmap }] = await Promise.all([import('@/panels/library/catalog'), import('@/panels/library/pinroles')]);
+    const [m, f] = await Promise.all([modelById('opamp', q.id), fitById('opamp', q.id)]);
+    const pinmap = (f && Array.isArray((f as any).pinmap) ? (f as any).pinmap : null) ?? (m?.pins?.length ? rolePinmap('opamp', '5pin', m.pins) : null);
+    if (!pinmap && m?.pins?.length) { setModelErr(`The pins of ${q.mpn} (${m.pins.join(' ')}) do not name the inputs, the supplies and the output. Place it from the library and wire it by hand.`); return; }
+    const ref: ModelRef = { id: q.id, pinmap, fit: (f as any)?.params ?? null };
+    await p.place(`Place with ${q.mpn}`, ctx => placeOps(r, ctx.placeAt, ref), modelOpen(r, q.mpn));
+  };
   const applySel = () => p.place('Apply to selection', ctx => { const rs = ctx.selection.filter(x => x.type === 'res').sort((a, b) => a.id.localeCompare(b.id)); return rs.slice(0, 2).map((x, i) => ({ op: 'set', id: x.id, key: 'r', value: [r.r1, r.rf][i] })) as any; });
   const nRes = p.ctx.selection.filter(x => x.type === 'res').length;
+  const w = oaWorstDC(r), rise = riseTime(r.stepL);
   const verify = <>
     <Table left={[2]} head={['Check', 'Calculator', 'Analysis, measurement', 'Limit']} rows={[
       [`Gain at ${eng(fLow(r), 'Hz')}`, `${db(r.h0).toFixed(2)} dB`, 'AC, gain of V(OUT)', '± 0.1 dB'],
       ['−3 dB bandwidth', eng(r.f3, 'Hz'), 'AC, bw3db of V(OUT)', '± 3 %'],
       ['Phase margin', isFinite(r.lp.pm) ? r.lp.pm.toFixed(1) + '°' : '–', 'Loop gain, break at the output pin', '± 1°'],
       ['Output noise', eng(r.vn, 'V'), `Noise, ${eng(o.fL, 'Hz')} to ${eng(r.fH, 'Hz')}`, '± 5 %'],
-      ['Overshoot, small step', done ? pct(r.stS.os, 0) : '…', 'the macro-model in the calculator', 'not placed'],
-      ['Offset spread', `±${eng(o.vos * r.ng, 'V')}`, 'Tolerance (Monte Carlo), vos_max on the op-amp, tol on R1, Rf', 'within the worst case'],
+      ['Overshoot, small step', done ? pct(r.stS.os, 1) : '…', 'Step run: transient, overshoot of V(OUT)', '± 5 points'],
+      [r.g < 0 ? 'Fall time, full swing' : 'Rise time, full swing', done ? eng(rise, 's') : '…', `Step run: transient, ${r.g < 0 ? 'fall' : 'rise'} 10-90 % of V(OUT)`, '± 15 %'],
+      ['Output, worst case', `${eng(w.min, 'V', 5)} … ${eng(w.max, 'V', 5)}`, `Worst case: operating point, ${eng(w.vin, 'V')} DC in, tol on R1, Rf${o.mode === 'diff' ? ', R3, R4' : ''}, vos_max on the op-amp`, 'every corner inside'],
     ]} />
-    <Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn><Btn onClick={() => place(false)}>Place circuit</Btn>{part && <Btn onClick={() => place(true, part.id)}>Place with {part.mpn}</Btn>}<Btn disabled={nRes < 2} onClick={applySel} title="R1 to the first selected resistor, Rf to the second">Apply to selection</Btn></Acts>
-    {part && <Note>Place with {part.mpn} places the vendor model {part.sub ?? part.mpn} instead of the datasheet values, so the run checks the calculator against the vendor model.</Note>}
-    <Note>The placed op-amp carries the datasheet values above (gbw, gain, pm, slew, vos, vos_tc, ib, ios, rail_hi / rail_lo, icmr_hi / icmr_lo, rout, isc, cmrr_db, psrr_db, cin, en, en_fc, inoise). R1 and Rf carry tol and tc1. The load is RL and CL behind Riso. The run marks each measurement pass or fail.</Note>
+    <Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn><Btn onClick={() => place('plain')}>Place circuit</Btn>{part && <Btn onClick={() => void placeModel(part)}>Place with {part.mpn}</Btn>}<Btn disabled={nRes < 2} onClick={applySel} title="R1 to the first selected resistor, Rf to the second">Apply to selection</Btn></Acts>
+    {modelErr ? <Warn items={[modelErr]} /> : null}
+    {part && <Note>Place with {part.mpn} places the vendor model {part.sub ?? part.mpn} instead of the datasheet values. Its gain and offset follow the calculator. Its bandwidth and phase margin come from the vendor model's own poles and output stage, which the two-pole model of the calculator only approximates.</Note>}
+    <Note>The placed op-amp carries the datasheet values above (gbw, gain, pm, slew, vos, vos_tc, ib, ios, rail_hi / rail_lo, icmr_hi / icmr_lo, rout, isc, cmrr_db, psrr_db, cin, en, en_fc, inoise). R1 and Rf carry tol and tc1. The load is RL and CL behind Riso. The step run steps the input by 2 % of the swing, then by the full swing. The worst case sets the bias currents off and the other parts exact. Each run marks its measurements pass or fail. The DC error budget terms other than Vos and the resistors (drift, bias current, PSRR, CMRR) stay calculator-only.</Note>
   </>;
   const pmRight = <span class={r.lp.pm < 45 ? 'warn' : 'ok'}>PM {isFinite(r.lp.pm) ? r.lp.pm.toFixed(0) : '–'}°</span>;
   const errRight = <span class={r.errWorst > o.errMax ? 'warn' : 'ok'}>{eng(r.errWorst, 'V')} worst</span>;
@@ -225,7 +242,7 @@ export default function View(p: AdvViewProps) {
   if (full) panels = <>
     <Card title="Result"><Tiles items={tiles(r, done)} /><div class="adv-scroll">{stageDrawing(r)}<Warn items={W} /></div></Card>
     <Card title="Closed loop and loop gain" fit right={pmRight}>{plotBode(r, true)}</Card>
-    <Card title="Parts" scroll>{spec}<Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn></Acts></Card>
+    <Card title="Parts" scroll>{spec}<Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn></Acts></Card>
     <Card title="Checks" scroll right={<StateWord rows={ch} />}><RowChecks rows={ch} /></Card>
     <Card title="Output swing vs frequency" fit>{plotSwing(r, true)}</Card>
     <Card title="DC error budget" scroll right={errRight}>{budget(r, part?.mpn ?? null)}</Card>
@@ -246,7 +263,7 @@ export default function View(p: AdvViewProps) {
   else panels = <Card title="Calculator vs simulation" span={2}>{verify}</Card>;
   const dots: Record<string, any> = { design: cw, bw: r.lp.pm >= 45 ? 'ok' : r.lp.pm >= 30 ? 'warn' : 'bad', dc: r.errWorst <= o.errMax ? 'ok' : 'warn', noise: r.snr >= 90 ? 'ok' : 'warn', verify: '' };
   const tabs = [{ id: 'design', label: 'Design' }, { id: 'bw', label: 'Bandwidth and stability' }, { id: 'dc', label: 'DC accuracy' }, { id: 'noise', label: 'Noise' }, { id: 'verify', label: 'Verify in simulation' }];
-  const overlay = pk.open ? <Picker o={o} r={light} lib={lib} set={set} use={use} place={(q: OpPart) => place(true, q.id)} full={full} /> : undefined;
+  const overlay = pk.open ? <Picker o={o} r={light} lib={lib} set={set} use={use} place={(q: OpPart) => void placeModel(q)} full={full} /> : undefined;
   return <>{head}<AdvShell full={full} tabs={tabs.map(t => ({ ...t, status: dots[t.id] }))} tab={tab} setTab={t => set({ tab: t })} inputs={inputs} panels={panels} overlay={overlay} /></>;
 }
 
@@ -259,7 +276,7 @@ function Picker({ o, r, lib, set, use, place, full }: { o: OpampState; r: OpampR
   // the leading rows through the nodal analysis, out of render
   const [rows, setRows] = useState<{ key: string; rows: Ranked[] } | null>(null);
   const rkey = design + filt + quick.length + (k.sel ?? '');
-  useEffect(() => { const id = setTimeout(() => setRows({ key: rkey, rows: rankLight(o, quick, 30, k.sel) }), 10); return () => clearTimeout(id); }, [rkey]);
+  useEffect(() => { const id = setTimeout(() => setRows({ key: rkey, rows: rankLight(o, quick, 30, k.sel, lib?.rows) }), 10); return () => clearTimeout(id); }, [rkey]);
   const ranked = rows?.key === rkey ? rows.rows : quick.slice(0, 30);
   const selId = k.sel && ranked.some(x => x.q.id === k.sel) ? k.sel : (ranked.find(x => !x.fail) ?? ranked[0])?.q.id ?? null;
   const sel = ranked.find(x => x.q.id === selId) ?? null, nPass = quick.filter(x => !x.fail).length;
@@ -282,7 +299,7 @@ function Picker({ o, r, lib, set, use, place, full }: { o: OpampState; r: OpampR
     </Group>
     <Group title="Sources">
       <div class="adv-oa-src"><Tag src="m" /> measured on the vendor model<br /><Tag src="h" /> the vendor header lists it as modelled<br /><Tag src="d" /> datasheet value<br /><Tag src="a" /> estimate: typical scaled to a maximum, or a placeholder<br /><Tag src={{ c: 'a', t: 'not in catalog' }} /> the typed value is used</div>
-      <Note>Ranked by worst-case DC error at the output, then by the number of warnings. A part that fails a check is listed last.</Note>
+      <Note>Ranked by worst-case DC error at the output, then by the number of warnings. A part that fails a check is listed last. A part with a figure not in the catalog is ranked with the library's 90th percentile for it (or the typed value if that is worse) and after the parts with every figure.</Note>
     </Group>
   </>;
   let n = 0;
@@ -296,7 +313,7 @@ function Picker({ o, r, lib, set, use, place, full }: { o: OpampState; r: OpampR
       q.rating?.vsmax ? <span class={over ? 'bad' : ''}>{q.rating.vsmax} V</span> : <span class="warn">–</span>, eng(q.fig.gbw, 'Hz', 2), ...(compact ? [] : [eng(q.fig.slew, 'V/s', 2)]),
       <>{eng(v.vos ?? o.vos, 'V', 2)}{vosT ? <Tag src={tagOf(vosT === 'a' ? 'a' : vosT)!} /> : null}</>, x.pf.tags.ib === 'n' ? <span class="warn">n/a</span> : eng(v.ibHot || v.ib || 0, 'A', 2),
       ...(compact ? [] : [x.pf.noiseOk ? eng(v.en!, 'V', 2) : <span class="warn">n/a</span>, x.full ? <span class={x.r.lp.pm < 45 ? 'warn' : ''}>{x.r.lp.pm.toFixed(0)}°</span> : '…']),
-      <b>{eng(x.r.errWorst, 'V')}</b>, ...(compact ? [] : [x.full ? eng(x.r.vn, 'V') : '…', <Tag src={{ c: q.sim === 'runs' || q.sim === 'converted' ? 'm' : 'a', t: simText(q) }} />]), <Icon st={st} />];
+      x.gaps.length ? <span title={`Not in the catalog: ${x.gaps.map(g => LABEL[g] ?? g).join(', ')}`}><b class="warn">{eng(x.r.errWorst, 'V')}</b><Tag src={{ c: 'a', t: 'gaps' }} /></span> : <b>{eng(x.r.errWorst, 'V')}</b>, ...(compact ? [] : [x.full ? eng(x.r.vn, 'V') : '…', <Tag src={{ c: q.sim === 'runs' || q.sim === 'converted' ? 'm' : 'a', t: simText(q) }} />]), <Icon st={st} />];
   };
   const table = <section class="adv-card">
     <div class="adv-ct">Ranked parts<span class="r"><span class="ok">{nPass} of {quick.length} pass</span></span></div>

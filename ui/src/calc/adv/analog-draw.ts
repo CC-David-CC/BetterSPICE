@@ -7,15 +7,17 @@ type Pt = [number, number];
 /** a drawing in grid units: parts, wires, and the wire splitter */
 export class Draw {
   ops: Op[] = []; segs: [Pt, Pt][] = []; pins: Pt[] = []; g = 0;
+  /** keys every resistor / capacitor drawn gets (the tolerance of a Monte Carlo run) */
+  xR: Record<string, any> = {}; xC: Record<string, any> = {};
   constructor(public tag: string) {}
   part(id: string, type: string, at: Pt, rot: number, p: Record<string, any>, pins: Pt[], variant?: string) {
     this.ops.push({ op: 'add', part: { id, type, at, rot, p, ...(variant ? { variant } : {}) } });
     this.pins.push(...pins);
   }
   /** a resistor or capacitor: horizontal (rot 0) or vertical (rot 1), pins 2 either side of `at` */
-  rc(kind: 'R' | 'C', id: string, at: Pt, vert: boolean, v: number, extra: Record<string, number> = {}) {
+  rc(kind: 'R' | 'C', id: string, at: Pt, vert: boolean, v: number, extra: Record<string, any> = {}) {
     const pins: Pt[] = vert ? [[at[0], at[1] - 2], [at[0], at[1] + 2]] : [[at[0] - 2, at[1]], [at[0] + 2, at[1]]];
-    this.part(id, kind === 'R' ? 'res' : 'cap', at, vert ? 1 : 0, { ...(kind === 'R' ? { r: +v.toPrecision(6) } : { c: +v.toPrecision(6) }), ...extra }, pins);
+    this.part(id, kind === 'R' ? 'res' : 'cap', at, vert ? 1 : 0, { ...(kind === 'R' ? { r: +v.toPrecision(6), ...this.xR } : { c: +v.toPrecision(6), ...this.xC }), ...extra }, pins);
   }
   /** an op the drawing does not wire (a power flag, a label, a probe); `pin` is a point wires may end on */
   raw(op: Op, pin?: Pt) { this.ops.push(op); if (pin) this.pins.push(pin); }

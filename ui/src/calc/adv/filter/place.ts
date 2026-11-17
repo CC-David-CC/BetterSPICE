@@ -1,4 +1,4 @@
-// Placing the active filter: V1 (a 1 V sine, the AC source) and the sections left to right, each an op-amp (3-pin, the
+// Placing the active filter: V_FL (a 1 V sine, the AC source; a unit step for the step run) and the sections left to right, each an op-amp (3-pin, the
 // calculator's GBW, A0 and Ro) with its resistors and capacitors drawn with library symbols and wires. Signal row on y,
 // feedback parts above it, shunt parts below to their own ground symbol. Every wire ends on a pin or on another wire's
 // end (T junctions are split), so the drawing check finds no dangling or crossing wire. IN and OUT are labelled and
@@ -57,15 +57,29 @@ function section(d: Draw, s: Stage, n: number, x0: number, y: number, amp: Recor
   return x0 + 20;
 }
 
-export function placeOps(r: FilterResult, o: Pt): Op[] {
+/** 'sin' the AC source, 'step' a 0 to 1 V step (the transient run), 'tol' the AC source with every R and C at its
+ *  tolerance and the AC setup the Monte Carlo repeats */
+export type Src = 'sin' | 'step' | 'tol';
+const p6 = (x: number) => +x.toPrecision(6);
+/** the step run's timing: the edge at t0, the run Tend after it (the calculator's step span) */
+export function stepTiming(r: FilterResult) { const T = r.step[r.step.length - 1][0], t0 = p6(T * 0.05); return { t0, stop: p6(t0 + T), maxStep: p6(T / 2000), T }; }
+/** the AC sweep of the checks (also what the Monte Carlo repeats) */
+export function acArgs(r: FilterResult) { const v = flVerifyPoints(r); return { source: 'V_FL', fStart: +(r.low ? v.fRef / 1.01 : Math.min(r.o.fstop, r.o.fc) / 20).toPrecision(4), fStop: +(r.low ? Math.max(r.o.fstop, r.o.fc) * 20 : v.fRef * 1.01).toPrecision(4), ppd: 100 }; }
+
+export function placeOps(r: FilterResult, o: Pt, src: Src = 'sin'): Op[] {
   const [X, Y] = o, d = new Draw('FL'), amp = { gbw: +r.o.gbw.toPrecision(6), gain: +(10 ** (r.o.a0db / 20)).toPrecision(6), rout: +r.o.ro.toPrecision(6) };
-  d.part('V1', 'vsin', [X, Y + 4], 0, { amp: 1, freq: +r.o.fc.toPrecision(6) }, [[X, Y + 2], [X, Y + 6]]);
+  const dist = r.o.dist === 'uniform' ? 'uniform' : 'gauss';
+  if (src === 'tol') { d.xR = { tol: p6(r.o.rtol), tolDist: dist }; d.xC = { tol: p6(r.o.ctol), tolDist: dist }; }
+  const tm = stepTiming(r);
+  d.part('V_FL', src === 'step' ? 'vpulse' : 'vsin', [X, Y + 4], 0, src === 'step' ? { v1: 0, v2: 1, delay: tm.t0, rise: p6(tm.T / 1e5), fall: p6(tm.T / 1e5), width: p6(tm.T * 10), period: p6(tm.T * 20) } : { amp: 1, freq: +r.o.fc.toPrecision(6) }, [[X, Y + 2], [X, Y + 6]]);
   d.gnd([X, Y + 6]); d.w([X, Y], [X, Y + 2]); d.w([X, Y], [X + 2, Y]);
   let x = X + 2;
   r.st.forEach((s, i) => { const xe = section(d, s, i + 1, x, Y, amp); d.w([xe, Y], [xe + 2, Y]); x = xe + 2; });
   const ops = [...d.ops, ...d.wires()];
   ops.push({ op: 'label', name: 'IN', at: [X, Y] }, { op: 'probe', probe: { label: 'V IN', kind: 'v', at: [X, Y] } });
   ops.push({ op: 'label', name: 'OUT', at: [x, Y] }, { op: 'probe', probe: { label: 'V OUT', kind: 'v', at: [x, Y] } });
+  // the Monte Carlo repeats the AC analysis with the setup of its own tab
+  if (src === 'tol') ops.push({ op: 'set', id: '$doc', key: 'sim.ac', value: acArgs(r) } as Op);
   return ops;
 }
 
@@ -78,8 +92,38 @@ export function placeOpen(r: FilterResult): CalcOpen {
   m.push({ name: 'Filter stopband gain', kind: 'gain', signal: 'V(OUT)', args: { at: +v.fStop.toPrecision(6) }, min: +(v.gStop - 0.5).toFixed(3), max: +(v.gStop + 0.5).toFixed(3) });
   return {
     view: 'split',
-    analysis: { kind: 'ac', args: { source: 'V1', fStart: +(r.low ? v.fRef / 1.01 : Math.min(r.o.fstop, r.o.fc) / 20).toPrecision(4), fStop: +(r.low ? Math.max(r.o.fstop, r.o.fc) * 20 : v.fRef * 1.01).toPrecision(4), ppd: 100 } },
+    analysis: { kind: 'ac', args: acArgs(r) },
     measurements: m,
-    note: `Placed ${r.st.length} op-amp section${r.st.length > 1 ? 's' : ''} with V1 and ran the AC analysis. The −3 dB point must read ${eng(v.f3, 'Hz')} and the stopband ${v.gStop.toFixed(1)} dB at ${eng(v.fStop, 'Hz')}.`,
+    note: `Placed ${r.st.length} op-amp section${r.st.length > 1 ? 's' : ''} with V_FL and ran the AC analysis. The −3 dB point must read ${eng(v.f3, 'Hz')} and the stopband ${v.gStop.toFixed(1)} dB at ${eng(v.fStop, 'Hz')}.`,
+  };
+}
+
+/** the step run: overshoot and 1 % settling of a low pass, the undershoot of a high pass, against the calculator's
+ *  step of the rounded parts (ideal op-amps; the placed op-amps have the GBW typed) */
+export function stepOpen(r: FilterResult): CalcOpen {
+  const tm = stepTiming(r), m: NonNullable<CalcOpen['measurements']> = [];
+  if (r.low) {
+    const os = r.os * 100;
+    m.push({ name: 'Step overshoot', kind: 'overshoot', signal: 'V(OUT)', min: +Math.max(0, os - 1).toFixed(2), max: +(os + 1).toFixed(2), args: { from: tm.t0, to: tm.stop } });
+    m.push({ name: 'Settling to 1 %', kind: 'settling', signal: 'V(OUT)', min: p6(r.ts * 0.95), max: p6(r.ts * 1.05), args: { from: tm.t0, to: tm.stop, band: 0.01 } });
+  } else {
+    const ys = r.step.map(q => q[1]), kp = r.st.reduce((a, s) => a * s.act.k, 1), ext = kp > 0 ? Math.min(...ys) : Math.max(...ys), tol = 0.03 * Math.abs(kp);
+    m.push({ name: kp > 0 ? 'Step undershoot' : 'Step overshoot (inverted)', kind: kp > 0 ? 'min' : 'max', signal: 'V(OUT)', min: p6(ext - tol), max: p6(ext + tol), args: { from: p6(tm.t0 + tm.T * 0.01), to: tm.stop } });
+  }
+  return {
+    view: 'split', analysis: { kind: 'tran', args: { stop: tm.stop, maxStep: tm.maxStep } }, measurements: m,
+    note: `Placed the chain with a 1 V step at ${eng(tm.t0, 's')} and ran the transient. ${r.low ? `The overshoot must read ${(r.os * 100).toFixed(1)} % and the 1 % settling ${eng(r.ts, 's')}.` : 'The undershoot is checked against the calculator.'}`,
+  };
+}
+/** the Monte Carlo run: every R and C drawn inside its tolerance, the AC analysis repeated; the −3 dB point (low pass)
+ *  or the gain at the −3 dB point (high pass) within the calculator's tolerance band */
+export function tolOpen(r: FilterResult): CalcOpen {
+  const v = flVerifyPoints(r), lo = Math.min(...r.f3s), hi = Math.max(...r.f3s), w = (hi - lo) * 0.25;
+  const m: NonNullable<CalcOpen['measurements']> = r.low
+    ? [{ name: 'Filter -3 dB, Monte Carlo', kind: 'bw3db', signal: 'V(OUT)', min: p6(r.f3c * (1 + lo - w)), max: p6(r.f3c * (1 + hi + w)) }]
+    : [{ name: 'Filter gain at -3 dB, Monte Carlo', kind: 'gain', signal: 'V(OUT)', args: { at: p6(v.f3) }, min: +(v.g3 - 3).toFixed(2), max: +(v.g3 + 3).toFixed(2) }];
+  return {
+    view: 'split', analysis: { kind: 'tol', args: { mode: 'mc', base: 'ac', runs: 200, seed: 1 } }, measurements: m,
+    note: `Placed the chain with R at ±${r.o.rtol} % and C at ±${r.o.ctol} % and ran 200 Monte Carlo AC runs. The −3 dB spread must stay near ±${(Math.max(Math.abs(lo), Math.abs(hi)) * 100).toFixed(1)} %.`,
   };
 }

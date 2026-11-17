@@ -107,36 +107,66 @@ export function partFields(q: OpPart, basis: 'max' | 'typ'): PartFields {
 }
 export const LABEL: Record<string, string> = { gbw: 'GBW', a0db: 'Aol', pm: 'phase margin', sr: 'slew rate', ro: 'Ro', swHi: 'swing to V+', swLo: 'swing to V−', vos: 'Vos', tcvos: 'Vos drift', ib: 'Ib', ios: 'Ios', cmrr: 'CMRR', psrr: 'PSRR', icmLo: 'input range to V−', icmHi: 'input range to V+', isc: 'Isc', en: 'en', fce: '1/f corner', inn: 'in', vmax: 'supply rating' };
 
-export interface Ranked { q: OpPart; pf: PartFields; r: OpampResult; fail: boolean; nWarn: number; why: string[]; full: boolean }
-/** a part run through the stage at a level (quick: closed forms; light: with the nodal analysis) */
-export function runPart(o: OpampState, q: OpPart, level: 'quick' | 'light', res?: { r1: number; rf: number }): Ranked {
+export interface Ranked { q: OpPart; pf: PartFields; r: OpampResult; fail: boolean; nWarn: number; why: string[]; full: boolean; /** figures the catalog does not carry, filled in pessimistically for the ranking */ gaps: string[] }
+/** Which way each figure is worse (1: higher is worse, −1: lower is worse). */
+const WORSE: Partial<Record<keyof OpampState, 1 | -1>> = { vos: 1, tcvos: 1, ib: 1, ios: 1, cmrr: -1, psrr: -1, swHi: 1, swLo: 1, icmLo: 1, icmHi: 1, isc: -1, en: 1, fce: 1, inn: 1, ro: 1, sr: -1, pm: -1, a0db: -1 };
+const keyOf = (rows: OpPart[], basis: string) => `${rows.length}|${rows[0]?.id ?? ''}|${basis}`;
+let pessMemo: { key: string; v: Partial<OpampState> } | null = null;
+/** For a figure the catalog does not carry, the ranking takes the worse of the typed value and the library's 90th
+ *  percentile in the bad direction, so a missing figure never ranks a part better than a measured one would. */
+export function pessimistic(rows: OpPart[], basis: 'max' | 'typ'): Partial<OpampState> {
+  const key = keyOf(rows, basis);
+  if (pessMemo?.key === key) return pessMemo.v;
+  const vals: Record<string, number[]> = {};
+  for (const q of rows) { if (!q.fig || !(q.fig.gbw > 0)) continue; const f = partFields(q, basis); for (const k of Object.keys(WORSE)) { const x = (f.v as any)[k]; if (f.tags[k] !== 'n' && num(x)) (vals[k] ??= []).push(x); } }
+  const v: Partial<OpampState> = {};
+  for (const [k, dir] of Object.entries(WORSE) as [keyof OpampState, 1 | -1][]) {
+    const xs = (vals[k] ?? []).sort((a, b) => a - b);
+    if (xs.length) (v as any)[k] = xs[Math.min(xs.length - 1, Math.max(0, Math.round((dir > 0 ? 0.9 : 0.1) * (xs.length - 1))))];
+  }
+  pessMemo = { key, v };
+  return v;
+}
+/** a part run through the stage at a level (quick: closed forms; light: with the nodal analysis); `pess`: the values a
+ *  missing figure is ranked with (see pessimistic) */
+export function runPart(o: OpampState, q: OpPart, level: 'quick' | 'light', res?: { r1: number; rf: number }, pess?: Partial<OpampState>): Ranked {
   // the resistors do not depend on the part: worked out once by the caller
-  const pf = partFields(q, o.basis), o2: OpampState = { ...o, ...pf.v, part: q.id, ...(res ? { rsrc: 'typed' as const, r1: res.r1, rf: res.rf } : {}) };
+  const pf = partFields(q, o.basis), fill: Partial<OpampState> = {}, gaps: string[] = [];
+  for (const k of pf.missing as (keyof OpampState)[]) {
+    const dir = WORSE[k], typed = o[k] as number, p = pess?.[k] as number | undefined;
+    if (!dir) continue;
+    gaps.push(k);
+    (fill as any)[k] = num(p) ? (dir > 0 ? Math.max(typed, p) : Math.min(typed, p)) : typed;
+  }
+  const o2: OpampState = { ...o, ...pf.v, ...fill, part: q.id, ...(res ? { rsrc: 'typed' as const, r1: res.r1, rf: res.rf } : {}) };
   const r = oaSolve(o2, level), ch = oaChecks(r).filter(c => c.label !== 'Gain, standard parts');
   const bad = ch.filter(c => c.st === 'bad').map(c => c.label), warn = ch.filter(c => c.st === 'warn').map(c => c.label);
-  return { q, pf, r, fail: bad.length > 0, nWarn: warn.length + pf.notes.length, why: [...bad, ...warn], full: level === 'light' };
+  const why = [...bad, ...warn, ...(gaps.length ? [`Not in the catalog: ${gaps.map(g => LABEL[g] ?? g).join(', ')} (ranked with the library's 90th percentile, after the parts with every figure)`] : [])];
+  return { q, pf, r, fail: bad.length > 0, nWarn: warn.length + pf.notes.length, why, full: level === 'light', gaps };
 }
+/** the order of the ranked rows: passing first, then complete before incomplete, then DC error, then warnings */
+export const rankOrder = (a: Ranked, b: Ranked) => (+a.fail - +b.fail) || (+(a.gaps.length > 0) - +(b.gaps.length > 0)) || (a.r.errWorst - b.r.errWorst) || (a.nWarn - b.nWarn);
 export interface PickFilter { gbwMin: number; srMin: number; swMax: number; iqMax: number; intype: 'any' | 'cmos' | 'bipolar'; vend: Record<string, boolean>; hideOver: boolean; hideFail: boolean }
 /** the parts in the filters, every one through the closed forms, ranked */
 export function rankQuick(o: OpampState, rows: OpPart[], k: PickFilter): Ranked[] {
-  const span = o.vp - o.vn, out: Ranked[] = [], b = oaSolve(o, 'quick'), res = { r1: b.r1, rf: b.rf };
+  const span = o.vp - o.vn, out: Ranked[] = [], b = oaSolve(o, 'quick'), res = { r1: b.r1, rf: b.rf }, pess = pessimistic(rows, o.basis);
   for (const q of rows) {
     const f = q.fig;
     if (!(f.gbw >= k.gbwMin && f.slew >= k.srMin && (!num(f.iq) || f.iq <= k.iqMax) && k.vend[vendorOf(q)] !== false)) continue;
     const vs = num(f.vs) ? f.vs : 5, sw = Math.max(vs - f.vout_max, f.vout_min + vs);
     if (num(sw) && sw > k.swMax) continue;
     if (k.hideOver && q.rating?.vsmax && q.rating.vsmax < span) continue;
-    const x = runPart(o, q, 'quick', res);
+    const x = runPart(o, q, 'quick', res, pess);
     if (k.intype !== 'any' && (x.pf.v.intype ?? o.intype) !== k.intype) continue;
     if (k.hideFail && x.fail) continue;
     out.push(x);
   }
-  return out.sort((a, b) => (+a.fail - +b.fail) || (a.r.errWorst - b.r.errWorst) || (a.nWarn - b.nWarn));
+  return out.sort(rankOrder);
 }
 /** the leading rows again with the nodal analysis (phase margin with the load, noise, flatness), re-ranked */
-export function rankLight(o: OpampState, quick: Ranked[], n: number, sel: string | null): Ranked[] {
+export function rankLight(o: OpampState, quick: Ranked[], n: number, sel: string | null, rows?: OpPart[]): Ranked[] {
   const top = quick.slice(0, n), s = sel ? quick.find(x => x.q.id === sel) : undefined;
   if (s && !top.includes(s)) top.push(s);
-  const k = o.pick, b = oaSolve(o, 'quick'), res = { r1: b.r1, rf: b.rf };
-  return top.map(x => runPart(o, x.q, 'light', res)).filter(x => !(k.hideFail && x.fail)).sort((a, b) => (+a.fail - +b.fail) || (a.r.errWorst - b.r.errWorst) || (a.nWarn - b.nWarn));
+  const k = o.pick, b = oaSolve(o, 'quick'), res = { r1: b.r1, rf: b.rf }, pess = rows ? pessimistic(rows, o.basis) : undefined;
+  return top.map(x => runPart(o, x.q, 'light', res, pess)).filter(x => !(k.hideFail && x.fail)).sort(rankOrder);
 }

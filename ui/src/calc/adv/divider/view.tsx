@@ -7,7 +7,7 @@ import { AdvShell, HeadPills, Card, Group, F3, Num, Choice, Sub, Tiles, Warn, No
 import { RowChecks, Bars } from '../analog-ui';
 import { eng, pct, sgn, worstOf, logspace, histPts, par } from '../analog-lib';
 import { dvSolve, dvChecks, dvWarnings, sampErr, pkgNeed, vOutPlaced, errFromTarget, PKG_ORDER, type DividerResult, type DividerState } from './model';
-import { placeOps, placeOpen } from './place';
+import { placeOps, placeOpen, worstOpen, sampleOpen, hotCorners, sampledValue } from './place';
 import './view.css';
 
 const DIST: [string, string][] = [['gauss', 'Normal'], ['uniform', 'Uniform']];
@@ -134,24 +134,25 @@ export default function View(p: AdvViewProps) {
     ]} />
     <Acts><Btn onClick={copy}>Copy</Btn></Acts>
   </>;
-  const place = (run: boolean) => p.place(run ? 'Place and run operating point' : 'Place circuit', ctx => placeOps(r, ctx.placeAt), run ? placeOpen(r) : { view: 'schematic', note: 'Placed the divider with its source and load, and OUT probed.' });
+  const place = (k: 'op' | 'worst' | 'sample' | 'plain') => p.place({ op: 'Place and run operating point', worst: 'Place and run worst case', sample: 'Place and run sampling', plain: 'Place circuit' }[k], ctx => placeOps(r, ctx.placeAt, k === 'worst' ? 'worst' : k === 'sample' ? 'sample' : 'op'),
+    k === 'op' ? placeOpen(r) : k === 'worst' ? worstOpen(r) : k === 'sample' ? sampleOpen(r) : { view: 'schematic', note: 'Placed the divider with its source and load, and OUT probed.' });
   const apply = () => p.place('Apply to selection', ctx => { const rs = ctx.selection.filter(x => x.type === 'res'); return rs.length >= 2 ? [{ op: 'set', id: rs[0].id, key: 'r', value: r.r1 }, { op: 'set', id: rs[1].id, key: 'r', value: r.r2 }] as any : []; });
   const nRes = p.ctx.selection.filter(x => x.type === 'res').length;
   const verify = <>
     <Table left={[2]} head={['Check', 'Calculator', 'Analysis, measurement', 'Limit']} rows={[
       ['Output at Vin nominal', eng(vOutPlaced(r), 'V', 5), `Operating point, value of V(OUT)${o.load === 'adc' ? ', pin leakage placed' : ''}`, '± 0.1 %'],
-      ['Output over Vin', `${eng(o.vinMin * r.k, 'V')} … ${eng(o.vinMax * r.k, 'V')}`, 'the ratio, linear', 'not placed'],
-      ['Tolerance spread', `±${pct(r.errTol, 2)}`, 'Monte Carlo in the calculator', 'not placed'],
-      ...(o.load === 'adc' ? [['Sampling dip', `${(r.se / r.lsb).toFixed(2)} LSB`, 'charge-sharing steady state in the calculator', 'not placed']] : []),
+      [`Worst high at ${o.tmax} °C`, eng(hotCorners(r).max, 'V', 5), `Worst case: operating point, tol on R1, R2, tc1 raising the output, temp ${o.tmax} °C`, 'every corner inside'],
+      ...(o.load === 'adc' ? [['Sampled value', `${eng(sampledValue(r), 'V', 5)} (${(r.se / r.lsb).toFixed(2)} LSB low)`, `Sampling run: transient, switch (Rsw) and Cs at ${eng(o.fsamp, 'Hz')}, V(CS) at the end of the last sample`, '± 10 % of the dip']] : []),
+      ['Output over Vin', `${eng(o.vinMin * r.k, 'V')} … ${eng(o.vinMax * r.k, 'V')}`, 'calculator only: a linear ratio, the operating point checks it', '–'],
     ]} />
-    <Acts><Btn pri onClick={() => place(true)}>Place and run operating point</Btn><Btn onClick={() => place(false)}>Place circuit</Btn><Btn disabled={nRes < 2} onClick={apply} title="R1 to the first selected resistor, R2 to the second">Apply to selection</Btn></Acts>
-    <Note>The ADC pin is placed as Cf and a current source for the pin leakage. The operating point shows the leakage drop through Rth.</Note>
+    <Acts><Btn pri onClick={() => place('op')}>Place and run operating point</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn>{o.load === 'adc' && <Btn onClick={() => place('sample')}>Place and run sampling</Btn>}<Btn onClick={() => place('plain')}>Place circuit</Btn><Btn disabled={nRes < 2} onClick={apply} title="R1 to the first selected resistor, R2 to the second">Apply to selection</Btn></Acts>
+    <Note>The ADC pin is placed as Cf and a current source for the pin leakage. The operating point shows the leakage drop through Rth. The worst case puts the tempco in the direction that raises the output, so its highest run is the worst high at T max. The sampling run adds the ADC's switch and Cs (emptied between samples) and runs to the steady state. The Monte Carlo histograms stay calculator-only (the worst case bounds them).</Note>
   </>;
   let panels: any;
   if (full) panels = <>
     <Card title="Result"><Tiles items={tiles(r)} /><div class="adv-scroll">{W.length ? <Warn items={W} /> : <Note>No warnings.</Note>}</div></Card>
     <Card title={`Best ${o.series} pairs`} scroll>{pairsTable}</Card>
-    <Card title="Parts" scroll>{spec}<Acts><Btn pri onClick={() => place(true)}>Place and run operating point</Btn></Acts></Card>
+    <Card title="Parts" scroll>{spec}<Acts><Btn pri onClick={() => place('op')}>Place and run operating point</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn></Acts></Card>
     <Card title="Worst case" scroll>{cornersCard}</Card>
     <Card title="Ratio error vs temperature" fit>{plotTemp()}</Card>
     <Card title="Tolerance spread (Monte Carlo)" fit>{plotHist()}</Card>

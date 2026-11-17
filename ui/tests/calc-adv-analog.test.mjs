@@ -129,7 +129,7 @@ test('pads: placed Pi, T 75 → 50, bridged T and L pads draw with 0 faults, and
   for (const [name, over] of [['pi-e24', {}], ['t-75-50', { topo: 't', z1: 75, z2: 50, db: 12, series: 'E96' }], ['bt', { topo: 'bt', db: 6, series: 'E96' }], ['l-75-50', { topo: 'L', z1: 75, z2: 50, series: 'E96' }], ['l-50-75', { topo: 'L', z1: 50, z2: 75, series: 'E96' }]]) {
     const r = AT.atSolve(atSt(over)), doc = build(ATP.placeOps(r, [10, 10]), 'pad ' + name);
     noFaults(doc, 'pad-' + name);
-    const open = ATP.placeOpen(r), g = acAt(save(doc, 'pad-' + name), 'V1', 1000, ['V(OUT)', 'V(IN)']);
+    const open = ATP.placeOpen(r), g = acAt(save(doc, 'pad-' + name), 'V_PAD', 1000, ['V(OUT)', 'V(IN)']);
     const [mo, mi] = open.measurements;
     if (process.env.SHOW) console.log(name, g, AT.voutGainDb(r), AT.vinGainDb(r));
     close(g['V(OUT)'], AT.voutGainDb(r), 0.02, name + ' V(OUT)'); assert.ok(g['V(OUT)'] >= mo.min && g['V(OUT)'] <= mo.max, name + ' within the placed limits');
@@ -230,7 +230,7 @@ test("filter: placed chains (Sallen-Key and MFB, low and high pass, odd orders) 
     noFaults(doc, 'fl-' + name);
     const file = save(doc, 'fl-' + name), v = FL.flVerifyPoints(r);
     for (const [f, want, tol] of [[v.fRef, v.gRef, 0.02], [v.f3, v.g3, 0.05], [v.fStop, v.gStop, 0.1]]) {
-      const g = acAt(file, 'V1', f, ['V(OUT)'], 1.5)['V(OUT)'];
+      const g = acAt(file, 'V_FL', f, ['V(OUT)'], 1.5)['V(OUT)'];
       if (process.env.SHOW) console.log(name, f.toPrecision(5), g.toFixed(4), want.toFixed(4));
       close(g, want, tol, `${name} at ${f.toPrecision(4)} Hz`);
     }
@@ -332,4 +332,120 @@ test('links: a value typed in Simple goes to the Advanced path, an untouched Sim
   assert.deepEqual(defs.atten.advanced.choiceLinks.find(l => l.simple === 'tab').map, { PI: 'pi', T: 't' });
   // the Advanced defaults the four views open with
   for (const id of ['opamp', 'filter', 'divider', 'atten']) assert.ok(defs[id].advanced.defaults().tab === 'design', id);
+});
+
+/* ================================================================ the runs beyond AC (0.8.1 analyses): step, worst case, Monte Carlo, sampling, parasitics */
+const msOf = open => JSON.stringify(open.measurements.map(m => { const { args, ...rest } = m; return { ...rest, ...(args ?? {}) }; }));
+const runIn = (args, input) => { try { return execFileSync(EXE, args, { env, encoding: 'utf8', timeout: 170000, input, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
+/** a transient run then the open's measurements, as the app runs them after placing: [{name, value, pass}] */
+function tranMeasure(file, open) {
+  const a = open.analysis.args, out = runIn(['app', '--file', file, '--scratch', 'batch', '-'], `simulate tran --stop ${a.stop} --max-step ${a.maxStep}\n{"tool":"measure","args":{"measurements":${msOf(open)}}}\n`);
+  const line = out.split('\n').find(l => l.startsWith('{"line":2'));
+  assert.ok(line, out.slice(0, 600));
+  return JSON.parse(line).result.results;
+}
+/** the tolerance run of an open (worst case or Monte Carlo) on base 'op' or 'ac' (ac: the setup the placement stored) */
+function tolRun(file, open, ac) {
+  const a = open.analysis.args, args = ['app', '--file', file, '--scratch', 'tolerance', a.base, '--mode', a.mode, '--runs', String(a.runs), '--seed', String(a.seed), '--measurements', msOf(open)];
+  if (ac) args.push('--source', ac.source, '--f-start', String(ac.fStart), '--f-stop', String(ac.fStop), '--pts-per-dec', String(ac.ppd));
+  const out = runIn(args, '');
+  return json(out).measurements[0];
+}
+const placeTo = (ops, name) => { const doc = build(ops, name); noFaults(doc, name); return save(doc, name); };
+
+test('op-amp: the placed step run (small step, then full swing) gives the calculator\'s overshoot within 3 points and its 10-90 % time within 12 %', { ...sim }, () => {
+  for (const [name, over] of [['noninv', {}], ['inv', { mode: 'inv', gain: 4 }], ['diff', { mode: 'diff', gain: 2, vdc: 0 }], ['riso', { riso: 20, cf: 10e-12, cl: 10e-9 }]]) {
+    const r = OA.oaSolve(oaSt(over)), open = OAP.stepOpen(r), res = tranMeasure(placeTo(OAP.placeOps(r, [10, 10], null, 'step'), 'oa-step-' + name), open);
+    close(res[0].value, r.stS.os * 100, 3, name + ' overshoot %'); near(res[1].value, OA.riseTime(r.stepL), 0.12, name + ' edge time');
+    assert.ok(res.every(x => x.pass), name + ' ' + JSON.stringify(res));
+  }
+});
+test('op-amp: the placed worst case (R1, Rf, R3, R4 at their tolerance, Vos as vos_max) spans the calculator\'s corners', { ...sim }, () => {
+  for (const [name, over] of [['noninv', {}], ['inv', { mode: 'inv', gain: 4 }], ['diff', { mode: 'diff', gain: 2, vdc: 0 }], ['riso', { riso: 20, cl: 10e-9 }]]) {
+    const r = OA.oaSolve(oaSt(over)), w = OA.oaWorstDC(r), m = tolRun(placeTo(OAP.placeOps(r, [10, 10], null, 'worst'), 'oa-worst-' + name), OAP.worstOpen(r));
+    near(m.max, w.max, 2e-5, name + ' max'); near(m.min, w.min, 2e-5, name + ' min'); near(m.nominal, w.nom, 2e-5, name + ' nominal');
+    assert.equal(m.yieldPct, 100, name + ' every corner inside the placed limits');
+  }
+});
+test('filter: the placed step run gives the overshoot within 1 point and the 1 % settling within 5 % (low pass), the undershoot within 3 % of the gain (high pass)', { ...sim }, () => {
+  for (const [name, over] of [['sk-lp4', {}], ['bessel5', { apx: 'bessel', n: 5 }], ['mfb-hp3', { pass: 'high', topo: 'mfb', n: 3, gain: 2, fstop: 300 }]]) {
+    const r = FL.flSolve(flSt(over)), res = tranMeasure(placeTo(FLP.placeOps(r, [10, 10], 'step'), 'fl-step-' + name), FLP.stepOpen(r));
+    if (r.low) { close(res[0].value, r.os * 100, 1, name + ' overshoot'); near(res[1].value, r.ts, 0.05, name + ' settling'); }
+    assert.ok(res.every(x => x.pass), name + ' ' + JSON.stringify(res));
+  }
+});
+test('filter: the placed Monte Carlo (200 AC runs, every R and C at its tolerance) spreads the −3 dB point as the calculator does', { ...sim }, () => {
+  for (const [name, over] of [['sk-lp4', {}], ['bessel5', { apx: 'bessel', n: 5 }]]) {
+    const r = FL.flSolve(flSt(over)), open = FLP.tolOpen(r), ops = FLP.placeOps(r, [10, 10], 'tol');
+    const ac = ops.find(o => o.op === 'set' && o.id === '$doc').value;
+    const m = tolRun(placeTo(ops.filter(o => !(o.op === 'set' && o.id === '$doc')), 'fl-tol-' + name), open, ac);
+    const sd = Math.sqrt(r.f3s.reduce((s, x) => s + x * x, 0) / r.f3s.length) * r.f3c;
+    near(m.mean, r.f3c, 0.01, name + ' mean −3 dB'); near(m.sigma, sd, 0.25, name + ' sigma of the −3 dB point'); assert.ok(m.yieldPct >= 99, name + ' inside the band');
+  }
+});
+test('divider: the placed worst case at T max (tolerance corners, tempco raising the output) gives the calculator\'s corners', { ...sim }, () => {
+  for (const [name, over] of [['adc', {}], ['res', { load: 'res', rl: 100e3 }], ['net', { trk: 'network', tol: 0.05 }]]) {
+    const r = DV.dvSolve(dvSt(over)), h = DVP.hotCorners(r), m = tolRun(placeTo(DVP.placeOps(r, [10, 10], 'worst'), 'dv-worst-' + name), DVP.worstOpen(r));
+    near(m.max, h.max, 1e-9, name + ' max'); near(m.min, h.min, 1e-9, name + ' min');
+    close(h.max, r.o.vinNom * r.corner(r.o.tmax)[1] - (r.o.load === 'adc' ? 0 : 0), r.o.load === 'adc' ? 2e-3 : 1e-12, name + ' the calculator\'s worst high at T max');
+  }
+});
+test('divider: the placed sampling run (switch, Cs emptied between samples) holds the calculator\'s sampled value on Cs', { ...sim }, () => {
+  for (const [name, over] of [['cf', {}], ['no-cf', { cf: 0, tacq: 0.3e-6 }], ['cf-fast', { fsamp: 50e3, cf: 10e-9 }]]) {
+    const r = DV.dvSolve(dvSt(over)), res = tranMeasure(placeTo(DVP.placeOps(r, [10, 10], 'sample'), 'dv-sample-' + name), DVP.sampleOpen(r));
+    const se = r.vNom - r.leak - DVP.sampledValue(r);
+    close(res[0].value, DVP.sampledValue(r), Math.max(0.1 * se, r.lsb / 20), name + ` sampled (error ${(se / r.lsb).toFixed(2)} LSB)`);
+    assert.ok(res[0].pass, name);
+  }
+});
+test('pads: the placed pad with ESL and Cp on each resistor gives the calculator\'s response at fmax within 0.05 dB, and the worst case of the tolerance its corners', { ...sim }, () => {
+  for (const [name, over] of [['pi-e24', {}], ['bt', { topo: 'bt', db: 6, series: 'E96' }], ['l-75-50', { topo: 'L', z1: 75, z2: 50, series: 'E96', fmax: 3e9 }]]) {
+    const r = AT.atSolve(atSt(over)), g = ATP.parGains(r, r.o.fmax);
+    const a = acAt(placeTo(ATP.placeOps(r, [10, 10], 'par'), 'pad-par-' + name), 'V_PAD', r.o.fmax, ['V(OUT)', 'V(IN)'], 1.2);
+    close(a['V(OUT)'], g.out, 0.05, name + ' V(OUT) at fmax'); close(a['V(IN)'], g.inp, 0.05, name + ' V(IN) at fmax');
+    const ops = ATP.placeOps(r, [10, 10], 'worst'), w = ATP.worstGains(r);
+    const m = tolRun(placeTo(ops.filter(o => !(o.op === 'set' && o.id === '$doc')), 'pad-worst-' + name), ATP.worstOpen(r), ATP.WORST_AC);
+    close(m.max, w.max, 0.002, name + ' worst max'); close(m.min, w.min, 0.002, name + ' worst min'); assert.equal(m.yieldPct, 100, name);
+  }
+});
+
+test('picker: a figure the catalog does not carry shows "not in catalog" and never ranks a part better (90th percentile fill, ranked after complete parts)', () => {
+  const base = OAS.SAMPLE.find(x => x.mpn === 'OPA197');
+  // a twin with the bench's Ib, CMRR and drift missing, and one with an excellent (but missing) offset story
+  const twin = { ...base, id: 'twin', mpn: 'TWIN', bench: { ...base.bench, ib: null, ios: null, cmrr: null, drift: null } };
+  const rows = [...OAS.SAMPLE, twin];
+  const pf = OAD.partFields(twin, 'max');
+  assert.deepEqual(pf.missing.sort(), ['cmrr', 'ib', 'inn', 'ios', 'tcvos']);   // in: CMOS or bipolar is not known without Ib for (const k of pf.missing) assert.equal(pf.tags[k], 'n', k + ' tagged not in catalog');
+  const pess = OAD.pessimistic(rows, 'max'), typed = OA.defaults();
+  assert.ok(pess.ib >= 0 && pess.cmrr > 0, 'percentiles');
+  const k = { ...typed.pick, gbwMin: 0, srMin: 0, swMax: 10, iqMax: 1 }, ranked = OAD.rankQuick(oaSt({}), rows, k);
+  const iT = ranked.findIndex(x => x.q.id === 'twin'), iB = ranked.findIndex(x => x.q.id === base.id), t = ranked[iT], b = ranked[iB];
+  assert.deepEqual(t.gaps.sort(), ['cmrr', 'ib', 'inn', 'ios', 'tcvos']);
+  assert.ok(t.r.errWorst >= b.r.errWorst - 1e-15, `the twin's DC error ${t.r.errWorst} is not better than the complete part's ${b.r.errWorst}`);
+  if (t.fail === b.fail) assert.ok(iT > iB, 'the incomplete twin ranks after the complete part');
+  // each filled figure is at least as bad as the typed value and as the library's 90th percentile
+  const o2 = oaSt({}); assert.ok(t.r.o.ib >= Math.max(o2.ib, pess.ib) * (1 - 1e-12) && t.r.o.cmrr <= Math.min(o2.cmrr, pess.cmrr) + 1e-12, 'pessimistic fill');
+});
+
+/* ---------- the vendor models (the model library installed with the app; ngspice runs from a folder outside the repo) */
+const MODEL_EXE = [process.env.BSPICE_MODELS, 'D:/BetterSPICE-temp/agents/lead/bspice081/bspice.exe', EXE].find(p => p && fs.existsSync(p));
+const runOut = args => { try { return execFileSync(MODEL_EXE, args, { env, cwd: path.dirname(work), encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
+const modelsReady = (() => { if (!MODEL_EXE) return false; const d = path.dirname(MODEL_EXE); return fs.existsSync(path.join(d, 'vendor')) || fs.existsSync('D:/BetterSPICETest/vendor'); })();
+test('op-amp: placed with the vendor model of OPA197, OPA2156 and the bipolar OPAx211 (pins mapped by name), the AC gain matches the calculator within 0.05 dB and the DC output stays inside its offset budget', { skip: EXE && modelsReady ? false : 'no bspice with the model library' }, async () => {
+  const PR = await vite.ssrLoadModule('/src/panels/library/pinroles.ts');
+  const rows = JSON.parse(fs.readFileSync(path.join(here, '..', 'public', 'catalog', 'picker', 'opamps.json'), 'utf8')).rows, list = JSON.parse(fs.readFileSync(path.join(here, '..', 'public', 'catalog', 'models-opamp.json'), 'utf8'));
+  for (const mpn of ['OPA197', 'OPA2156', 'OPAx211']) {
+    const q = rows.find(x => x.mpn === mpn), m = list.find(x => x.id === q.id), pinmap = PR.rolePinmap('opamp', '5pin', m.pins);
+    assert.deepEqual(pinmap, [0, 1, 4, 2, 3], mpn + ' IN+ IN- VCC VEE OUT');
+    const f = OAD.partFields(q, 'typ'), r = OA.oaSolve(oaSt({ ...f.v, mode: 'noninv', cl: 0 }));
+    const doc = build(OAP.placeOps(r, [10, 10], { id: q.id, pinmap }), 'oa vendor ' + mpn); noFaults(doc, 'oa-vendor-' + mpn);
+    const file = save(doc, 'oa-vendor-' + mpn), a = OAP.modelOpen(r, mpn).analysis.args;
+    const o = json(runOut(['ac', file, '--source', a.source, '--fstart', String(a.fStart), '--fstop', String(a.fStop), '--ppd', '20', '--out', 'json']));
+    const mag = o.series.find(x => x.name === 'V(OUT)').mag_db, k = mag.findIndex(x => x <= mag[0] - 3.0103);
+    close(mag[0], 20 * Math.log10(r.h0), 0.05, mpn + ' gain');
+    // the model's own offset (the catalog bench Vos) times the noise gain, give or take the bias-current term of the budget
+    const op = json(runOut(['op', file])), vo = op.node_v[op.net_names.indexOf('OUT')], dc = q.fig.vos * r.ng, off = r.budget[2][1] * 1.05 + 1e-6;
+    assert.ok(Math.abs(vo - dc) <= off, `${mpn} DC output ${vo} against Vos·NG ${dc}, bias term ±${off}`);
+    if (process.env.SHOW) console.log(mpn, 'gain', mag[0], 'f3', o.f[k], 'calc', r.f3, 'Vout', vo, 'budget', off);
+  }
 });

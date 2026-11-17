@@ -8,7 +8,7 @@ import { AdvShell, HeadPills, Card, Group, F3, Num, Choice, Tiles, Warn, Note, T
 import { Svg, RowChecks } from '../analog-ui';
 import { cx, eng, sgn, worstOf, histPts } from '../analog-lib';
 import { atSolve, atChecks, atWarnings, atWhyBad, atFormula, attSpread, pkgFor, voutGainDb, PADPKG, PADPKG_ORDER, TOPO_NAME, type AttenResult, type AttenState, type Topo } from './model';
-import { placeOps, placeOpen } from './place';
+import { placeOps, placeOpen, parOpen, worstOpen, parGains, worstGains } from './place';
 import './view.css';
 
 const SERIES: [string, string][] = [['exact', 'Exact'], ['E12', 'E12'], ['E24', 'E24'], ['E96', 'E96']];
@@ -133,17 +133,19 @@ export default function View(p: AdvViewProps) {
       panels={<Card title="Result" span={full ? undefined : 2}><div class="adv-warn adv-at-bad">{atWhyBad(r)}</div></Card>} /></>;
   }
   const ch = atChecks(r), cw = worstOf(ch), W = atWarnings(r);
-  const place = (run: boolean) => p.place(run ? 'Place and run AC' : 'Place circuit', ctx => placeOps(r, ctx.placeAt), run ? placeOpen(r) : { view: 'schematic', note: 'Placed the pad with its source and load, and probes IN and OUT.' });
+  const place = (k: 'ac' | 'par' | 'worst' | 'plain') => p.place({ ac: 'Place and run AC', par: 'Place and run with parasitics', worst: 'Place and run worst case', plain: 'Place circuit' }[k], ctx => placeOps(r, ctx.placeAt, k === 'par' ? 'par' : k === 'worst' ? 'worst' : 'sin'),
+    k === 'ac' ? placeOpen(r) : k === 'par' ? parOpen(r) : k === 'worst' ? worstOpen(r) : { view: 'schematic', note: 'Placed the pad with its source and load, and probes IN and OUT.' });
   const copy = () => { try { void navigator.clipboard?.writeText([`${TOPO_NAME[r.topo]} pad, ${r.fw.att.toFixed(3)} dB, ${eng(r.z1, 'Ω')} to ${eng(r.z2, 'Ω')}`, ...r.vals.map((v, i) => `${r.ex.names[i]}: ${eng(v, 'Ω', 4)}, ${eng(r.need[i], 'W')}`)].join('\n')); } catch { /* no clipboard */ } };
   const titleCircuit = `Circuit, ${TOPO_NAME[r.topo]} pad`;
   const verify = <>
     <Table left={[2]} head={['Check', 'Calculator', 'Analysis, measurement', 'Limit']} rows={[
       ['Gain of V(OUT) at 1 kHz', `${voutGainDb(r).toFixed(3)} dB`, `AC with a source of ${eng(r.z1, 'Ω')}, load of ${eng(r.z2, 'Ω')}`, '± 0.02 dB'],
       ['Input match', `${Math.min(r.fw.rl, 99).toFixed(1)} dB RL`, 'AC, gain of V(IN): 20·log|Zin / (Z1 + Zin)|', '± 0.05 dB'],
-      ['Attenuation with parasitics', r.fBad ? `off by ${eng(r.fBad, 'Hz')}` : 'flat', `the model to ${eng(o.fmax, 'Hz')}, ESL and Cp on each resistor`, 'not placed'],
-      ['Spread', `±${attSpread(r).toFixed(3)} dB`, 'Monte Carlo in the calculator', 'not placed'],
+      [`Gain of V(OUT) at ${eng(o.fmax, 'Hz')}`, `${parGains(r, o.fmax).out.toFixed(2)} dB`, `Parasitics run: AC to ${eng(o.fmax, 'Hz')}, esl and cp on each pad resistor`, '± 0.05 dB'],
+      ['Gain of V(OUT), worst case', `${worstGains(r).min.toFixed(3)} … ${worstGains(r).max.toFixed(3)} dB`, `Worst case: AC, tol ${o.tol} % on each pad resistor`, 'every corner inside'],
+      ['Power per resistor', eng(Math.max(...r.worstP), 'W'), 'calculator only: V²/R from the node voltages the AC run checks, for four load cases', '–'],
     ]} />
-    <Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn><Btn onClick={() => place(false)}>Place circuit</Btn></Acts>
+    <Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('par')}>Place and run with parasitics</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn><Btn onClick={() => place('plain')}>Place circuit</Btn></Acts>
     <Note>Gain of V(OUT) = pad attenuation + 6.02 dB of the matched source{r.z1 !== r.z2 ? ' and the impedance step 10·log(Z1/Z2)' : ''}. The run marks each measurement pass or fail.</Note>
   </>;
   let panels: any;
@@ -153,7 +155,7 @@ export default function View(p: AdvViewProps) {
     <Card title="Parts" scroll>{specCard(r, copy)}</Card>
     <Card title="Input match vs load match" fit>{plotIso(r, true)}</Card>
     <Card title="Power per resistor" scroll>{powerTable(r)}</Card>
-    <Card title="Checks" right={<StateWord rows={ch} />} scroll><RowChecks rows={ch} /><Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn></Acts></Card>
+    <Card title="Checks" right={<StateWord rows={ch} />} scroll><RowChecks rows={ch} /><Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('worst')}>Place and run worst case</Btn></Acts></Card>
     <Card title="Response with parasitics" fit>{plotFreq(r, true)}</Card>
     <Card title="Attenuation spread" fit>{plotHist(r, true)}</Card>
     <Card title={r.topo === 'L' ? 'Minimum loss vs impedance ratio' : 'Error across settings'} fit>{plotAcross(r, true)}</Card>

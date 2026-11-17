@@ -8,7 +8,7 @@ import { AdvShell, HeadPills, Card, Group, F3, Num, Choice, Sub, Pills, Tiles, W
 import { RowChecks, Svg } from '../analog-ui';
 import { eng, pct, sgn, worstOf, db } from '../analog-lib';
 import { flSolve, flChecks, flWarnings, flVerifyPoints, f3spread, stK, STAGE_NAME, COMP_ORDER, type FilterResult, type FilterState } from './model';
-import { placeOps, placeOpen } from './place';
+import { placeOps, placeOpen, stepOpen, tolOpen } from './place';
 import './view.css';
 
 const DIST: [string, string][] = [['gauss', 'Normal'], ['uniform', 'Uniform']];
@@ -126,24 +126,26 @@ export default function View(p: AdvViewProps) {
     <Acts><Btn onClick={copyBom}>Copy BOM</Btn></Acts>
   </>;
   const v = flVerifyPoints(r);
-  const place = (run: boolean) => p.place(run ? 'Place and run AC' : 'Place circuit', ctx => placeOps(r, ctx.placeAt), run ? placeOpen(r) : { view: 'schematic', note: `Placed ${r.st.length} op-amp sections with V1, IN and OUT probed.` });
+  const place = (k: 'ac' | 'step' | 'tol' | 'plain') => p.place({ ac: 'Place and run AC', step: 'Place and run step', tol: 'Place and run Monte Carlo', plain: 'Place circuit' }[k], ctx => placeOps(r, ctx.placeAt, k === 'step' ? 'step' : k === 'tol' ? 'tol' : 'sin'),
+    k === 'ac' ? placeOpen(r) : k === 'step' ? stepOpen(r) : k === 'tol' ? tolOpen(r) : { view: 'schematic', note: `Placed ${r.st.length} op-amp sections with V_FL, IN and OUT probed.` });
   const verify = <>
     <Table left={[2]} head={['Check', 'Calculator', 'Analysis, measurement', 'Limit']} rows={[
       ['−3 dB point', eng(r.f3r, 'Hz'), r.low ? 'AC, bw3db of V(OUT)' : `AC, gain of V(OUT) at ${eng(r.f3r, 'Hz')}: ${v.g3.toFixed(2)} dB`, r.low ? '± 1 %' : '± 0.15 dB'],
       ['Passband gain', `${v.gRef.toFixed(2)} dB`, `AC, gain at ${eng(v.fRef, 'Hz')}`, '± 0.1 dB'],
       ['Stopband', `${v.gStop.toFixed(1)} dB`, `AC, gain at ${eng(o.fstop, 'Hz')}`, '± 0.5 dB'],
-      ['Step overshoot', pct(r.os, 1), 'the cascade in the calculator', 'not placed'],
-      ['−3 dB spread', `±${(f3spread(r) * 100).toFixed(1)} %`, 'Monte Carlo in the calculator', 'not placed'],
+      ...(r.low ? [['Step overshoot', pct(r.os, 1), 'Step run: transient, overshoot of V(OUT), 1 V step', '± 1 point'], ['Settling to 1 %', eng(r.ts, 's'), 'Step run: transient, settling of V(OUT), band 1 %', '± 5 %']]
+        : [[stepOpen(r).measurements![0].name, `${(((stepOpen(r).measurements![0].min ?? 0) + (stepOpen(r).measurements![0].max ?? 0)) / 2).toFixed(3)} V`, 'Step run: transient, extreme of V(OUT) after the edge', '± 3 % of the gain']]),
+      [r.low ? '−3 dB spread' : 'Gain at −3 dB, spread', `±${(f3spread(r) * 100).toFixed(1)} %`, `Monte Carlo: 200 AC runs, tol ${o.rtol} % on every R, ${o.ctol} % on every C`, 'inside the calculator band'],
     ]} />
-    <Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn><Btn onClick={() => place(false)}>Place circuit</Btn></Acts>
-    <Note>The placed chain uses an op-amp with this GBW, Aol and Ro. The calculator's values with the op-amp come from one nodal analysis of the whole chain, so each section loads the one before it. The AC run gives the blue dashed curve.</Note>
+    <Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn><Btn onClick={() => place('tol')}>Place and run Monte Carlo</Btn><Btn onClick={() => place('plain')}>Place circuit</Btn></Acts>
+    <Note>The placed chain uses an op-amp with this GBW, Aol and Ro. The calculator's values with the op-amp come from one nodal analysis of the whole chain, so each section loads the one before it. The AC run gives the blue dashed curve. The step run uses a 1 V step through the same chain. The Monte Carlo repeats the AC run with the setup it stores in the AC tab. The group delay and the sensitivities stay calculator-only.</Note>
   </>;
 
   let panels: any;
   if (full) panels = <>
     <Card title="Result"><Tiles items={tiles(r)} /><div class="adv-scroll">{blocks(r)}<Warn items={W} /></div></Card>
     <Card title="Response" fit>{bode()}</Card>
-    <Card title="Bill of materials" scroll>{bom}<Acts><Btn pri onClick={() => place(true)}>Place and run AC</Btn></Acts></Card>
+    <Card title="Bill of materials" scroll>{bom}<Acts><Btn pri onClick={() => place('ac')}>Place and run AC</Btn><Btn onClick={() => place('step')}>Place and run step</Btn></Acts></Card>
     <Card title="Sections" scroll>{stageTable}{sensTable}</Card>
     <Card title="Group delay" fit>{delay()}</Card>
     <Card title="Checks" scroll right={<StateWord rows={ch} />}><RowChecks rows={ch} /></Card>

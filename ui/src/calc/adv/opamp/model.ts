@@ -133,7 +133,7 @@ export interface OpampResult {
   vhi: number; vlo: number; headHi: number; headLo: number; cm0: number; cm1: number; icm0: number; icm1: number; cmHead: number; srNeed: number; fpbw: number; ampAtFmax: number;
   FB: number[]; H: C[]; h0: number; f3: number; peak: number; atFmax: number; T: C[]; lp: { fc: number; pm: number }; lp0: { fc: number; pm: number }; riso0: number; risoNeed: number; pmTarget: number;
   tot: NoiseDens; vn: number; FP: number[]; NP: NoiseDens[]; fH: number; snr: number; budget: Budget; errWorst: number; errRss: number; offWorst: number; gains: number[]; gw: number; ipk: number;
-  stepL: [number, number][]; stepS: [number, number][]; stL: ReturnType<typeof stepStats>; stS: ReturnType<typeof stepStats>; pairs: Pair[]; rn: number; rp: number; dT: number; ibT: number; level: Level;
+  stepL: [number, number][]; stepS: [number, number][]; Tend: number; stL: ReturnType<typeof stepStats>; stS: ReturnType<typeof stepStats>; pairs: Pair[]; rn: number; rp: number; dT: number; ibT: number; level: Level;
 }
 
 export function oaSolve(o: OpampState, level: Level = 'full'): OpampResult {
@@ -205,13 +205,12 @@ export function oaSolve(o: OpampState, level: Level = 'full'): OpampResult {
   // output current: load, feedback network and the load capacitor at fmax
   const ipk = voPk / (o.rl + o.riso) + voPk / (m === 'noninv' ? rf + r1 : rf) + TWO_PI * o.fmax * o.cl * voPk;
   // step responses (large: the full input swing; small: 1 % of it, scaled to the same height)
-  const tauCl = ng / (TWO_PI * o.gbw), slewT = 2 * voPk / o.sr;
-  const Tend = Math.max(45 * tauCl, 2.4 * slewT + 20 * tauCl, isFinite(lp.fc) ? 30 / (TWO_PI * lp.fc) : 0, 8 * (o.riso + 1) * o.cl);
+  const Tend = stepTend(o, ng, voPk, lp.fc);
   const stepL = light ? [] : oaStep(o, R, A0, o.vinPk, vodc, vlo, vhi, Tend), stepS = light ? [] : oaStep(o, R, A0, o.vinPk * 0.01, vodc, -1e9, 1e9, Tend);
   const stL = stepStats(stepL), stS = stepStats(stepS);
   return { o, m, A0, R, r1, rf, r1e, ng, g, ga, gerr, voPk, vodc, vhi, vlo, headHi, headLo, cm0, cm1, icm0, icm1, cmHead, srNeed, fpbw, ampAtFmax,
     FB, H, h0, f3, peak, atFmax, T, lp, lp0, riso0, risoNeed, pmTarget, tot, vn, FP, NP, fH, snr, budget, errWorst, errRss, offWorst, gains, gw, ipk,
-    stepL, stepS, stL, stS, pairs, rn, rp, dT, ibT, level };
+    stepL, stepS, Tend, stL, stS, pairs, rn, rp, dT, ibT, level };
 }
 
 export const NOISE_COL: Record<NoiseKey, string> = { en: '#FF6B00', inn: '#FFE14D', inp: '#A783E3', r1: '#3B82F6', rf: '#22C55E', rp: '#888' };
@@ -254,3 +253,42 @@ export function oaWarnings(r: OpampResult, partNotes: string[] = []): string[] {
 }
 /** GBW the stage needs to stay within 1 % to fmax with a single-pole op-amp: NG fmax / 0.1425 */
 export const gbwFor1pct = (r: OpampResult) => r.ng * r.o.fmax / 0.1425;
+
+/** the time the step plots and the placed step run span (each step of the placed run gets this long) */
+export function stepTend(o: OpampState, ng: number, voPk: number, fc: number): number {
+  const tauCl = ng / (TWO_PI * o.gbw), slewT = 2 * voPk / o.sr;
+  return Math.max(45 * tauCl, 2.4 * slewT + 20 * tauCl, isFinite(fc) ? 30 / (TWO_PI * fc) : 0, 8 * (o.riso + 1) * o.cl);
+}
+/** 10 % to 90 % time of a step (from its first to its last value) */
+export function riseTime(pts: [number, number][]): number {
+  if (pts.length < 2) return NaN;
+  const v0 = pts[0][1], v1 = pts[pts.length - 1][1], d = v1 - v0;
+  const at = (frac: number) => {
+    const lv = v0 + frac * d;
+    for (let i = 1; i < pts.length; i++) { const a = (pts[i - 1][1] - lv) * Math.sign(d), b = (pts[i][1] - lv) * Math.sign(d); if (a < 0 && b >= 0) return pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * (-a) / (b - a); }
+    return NaN;
+  };
+  return at(0.9) - at(0.1);
+}
+/** The DC output of the stage with a DC input of the input peak at its corners: R1 and Rf at ± their tolerance (in the
+ *  difference stage also R3 and R4) and the offset at ± Vos, bias currents off: what the placed worst-case run gives.
+ *  Op-amp DC with the finite open-loop gain: Vout = (V+ + vos) NG / (1 + NG / A0), the input through R1 + Rs in the
+ *  inverting stage. */
+export function oaWorstDC(r: OpampResult): { vin: number; nom: number; min: number; max: number } {
+  const o = r.o, t = o.rtol / 100, vin = o.vinPk, A0 = r.A0, s = [-1, 1], kl = o.rl / (o.rl + o.riso);
+  const out = (r1: number, rf: number, r3: number, r4: number, vos: number) => kl * pin(r1, rf, r3, r4, vos);
+  const pin = (r1: number, rf: number, r3: number, r4: number, vos: number) => {
+    if (r.m === 'noninv') { const ng = 1 + rf / r1; return (vin + vos) * ng / (1 + ng / A0); }
+    if (r.m === 'inv') { const r1e = r1 + o.rs, ng = 1 + rf / r1e; return (-vin * rf / r1e + vos * ng) / (1 + ng / A0); }
+    const ng = 1 + rf / r1, vp = vin * r4 / (r3 + o.rs + r4);
+    return (vp + vos) * ng / (1 + ng / A0);
+  };
+  const r1n = r.m === 'diff' ? r.r1e : r.r1, nom = out(r1n, r.rf, r.r1, r.rf, 0);
+  let min = Infinity, max = -Infinity;
+  const ds = r.m === 'diff' ? s : [0];
+  for (const a of s) for (const b of s) for (const c of ds) for (const d of ds) for (const e of s) {
+    const v = out(r1n * (1 + a * t), r.rf * (1 + b * t), r.r1 * (1 + c * t), r.rf * (1 + d * t), e * o.vos);
+    min = Math.min(min, v); max = Math.max(max, v);
+  }
+  return { vin, nom, min, max };
+}

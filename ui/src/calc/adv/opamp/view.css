@@ -13,6 +13,4 @@
 .adv-oa-eb .v { text-align: right; font-variant-numeric: tabular-nums; }
 .adv-oa-rank .adv-ic { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
 .adv-oa-rank td .adv-oa-sub { display: block; font-size: 10.5px; line-height: 13px; color: var(--faint); }
-/* the picker covers the body: in a window the panels under it can be taller than the picker, so they are hidden */
-.adv-win:has(> .adv-picker[aria-label="Op-amp from library"]) > .adv-content { visibility: hidden; }
 .adv-oa-how td { white-space: normal; }
