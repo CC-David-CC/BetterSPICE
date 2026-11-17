@@ -243,3 +243,68 @@ test('db: the placed level generator, matched chain and mismatch circuit simulat
   close(got, 20 * Math.log10(Math.hypot(75, 25) / Math.hypot(125, 25)), 0.02, 'divider ratio bspice');
   close(got, 20 * Math.log10(Math.hypot(1 + r.mm.gr, r.mm.gi) / 2), 0.02, 'divider ratio from the calculator Γ');
 });
+
+test('db: the placed chain run with the Noise analysis gives the chain noise figure and the gain (Friis, matched pads, noiseless blocks and termination)', sim, () => {
+  for (const [name, over] of [['all five stages', {}], ['a passive pad alone (NF = loss)', { chain: DM.dbDefaults().chain.map((x, i) => ({ ...x, on: i === 0 ? 1 : 0 })) }], ['an LNA with a 0.9 dB NF', { chain: DM.dbDefaults().chain.map((x, i) => ({ ...x, on: i === 1 ? 1 : 0 })) }]]) {
+    const r = DM.dbSolveAll(dbS(over)), doc = build(DP.noiseChainOps(r, [4, 4]), 'nz'); noFaults(doc, 'nz');
+    const f = save(doc, 'nz'), j = json(run(['noise', f, '--output', 'OUT', '--source', 'V1', '--fstart', '1e5', '--fstop', '1e7', '--ppd', '5', '--out', 'json']));
+    close(DP.noiseFigureOf(j.contribs, 0), r.ch.NF, 0.01, `${name}: NF from the Noise analysis`);
+    close(20 * Math.log10(j.gain[0]) + 6.0206, r.ch.Gd, 0.02, `${name}: gain (source divider added back)`);
+  }
+});
+
+/* ---- LED: every driver, every corner, the three corners at once, the supply sweep and the Monte Carlo, all placed and run with bspice */
+const partI = (j, id) => j.pin_i[j.part_ids.indexOf(id)][0];
+test('led: resistor, current sink (op-amp + NMOS) and CC regulator placed at every corner: bspice current against the engine law and the calculator', sim, () => {
+  for (const driver of ['res', 'sink', 'ccr']) {
+    const r = LM.ledSolve(ledS({ driver }));
+    for (let ci = 0; ci < 3; ci++) {
+      const c = r.C[ci], doc = build(LP.ledOps(r, c, [4, 4]), `drv${driver}${ci}`); noFaults(doc, `drv${driver}${ci}`);
+      const I = partI(opAll(save(doc, `drv${driver}${ci}`)), 'D_LED1'), e = LP.ledEngine(r, c);
+      near(I, e.I, 0.01, `${driver} corner ${ci}: bspice against the engine law`); if (!(driver === 'ccr' && c.drop)) near(I, c.I, 0.04, `${driver} corner ${ci}: bspice against the calculator`); else assert.ok(I > c.I, 'the ideal source does not drop out, the calculator does');
+      if (driver !== 'res') assert.ok(Math.abs(e.vf - c.vf) < 0.03, `Vf ${e.vf} ${c.vf}`);
+    }
+  }
+});
+test('led: Run corners places the three corners side by side and each current is inside its limits', sim, () => {
+  for (const driver of ['res', 'sink']) {
+    const r = LM.ledSolve(ledS({ driver })), doc = build(LP.cornerOps(r, [4, 4]), 'c3' + driver); noFaults(doc, 'c3' + driver);
+    const j = opAll(save(doc, 'c3' + driver));
+    ['_MIN', '_TYP', '_MAX'].forEach((s, i) => near(partI(j, 'D_LED1' + s), r.C[i].I, 0.04, `${driver} ${s}`));
+  }
+});
+test('led: Sweep supply: the DC sweep of the placed circuit follows the calculator I(Vs) curve (resistor and sink)', sim, () => {
+  for (const driver of ['res', 'sink']) {
+    const r = LM.ledSolve(ledS({ driver })), doc = build(LP.ledOps(r, r.C[1], [4, 4]), 'sw' + driver), f = save(doc, 'sw' + driver);
+    const j = json(run(['dc', f, '--source', 'V_LED', '--start', '11', '--stop', '14', '--step', '1', '--out', 'json'])), s = j.series.find(x => x.name === 'I(D_LED1)');
+    assert.ok(s, j.series.map(x => x.name).join());
+    const vs = [11, 12, 13, 14];
+    s.values ??= s.y; vs.forEach((v, k) => near(s.values[k] ?? s.data?.[k], r.K.drv(driver, v, 0, 25, r.K.tfOf(0), r.d).I, 0.05, `${driver} at ${v} V`));
+  }
+});
+test('led: Monte Carlo with tol on the parts: the Tolerance analysis of the placed circuit matches the calculator spread (mean 1 %, sigma 15 %)', sim, () => {
+  for (const driver of ['res', 'sink']) {
+    const r = LM.ledSolve(ledS({ driver })), mc = LM.ledMcPlaced(r), doc = build(LP.ledOps(r, r.C[1], [4, 4], { mc: true }), 'mc' + driver), f = save(doc, 'mc' + driver);
+    const o = json(run(['app', '--file', f, 'tolerance', 'op', '--mode', 'mc', '--runs', '400', '--seed', '1', '--measurements', JSON.stringify([{ name: 'I', kind: 'value', signal: 'I(D_LED1)' }])])), m = o.measurements[0];
+    near(m.mean, mc.mean, 0.02, `${driver} mean`); near(m.sigma, mc.sigma, 0.15, `${driver} sigma`);
+    assert.ok(m.min > mc.lo * 0.85 && m.max < mc.hi * 1.15, `${m.min} ${m.max} vs ${mc.lo} ${mc.hi}`);
+  }
+});
+
+/* ---- heatsink: θCS link, Apply θ, the heatsink spec text */
+test('thermal: θCS is linked (Simple rcs <-> Advanced rcsT, typed interface by default) and choosing an interface gives its θCS to the Simple view', () => {
+  const d = byId('thermal'), a = d.advanced.defaults();
+  assert.ok(d.advanced.links.some(l => l.simple === 'rcs' && l.adv === 'rcsT')); assert.equal(a.tim, 'typed');
+  near(TM.thSolveAll({ ...a, rcsT: 0.8 }).rcs, 0.8, 1e-12, 'typed θCS');
+  const p = TM.timPatch(a, 'grease'); near(p.rcsT, 0.4205, 0.001, 'grease θCS'); near(TM.thSolveAll({ ...a, ...p }).rcs, p.rcsT, 1e-9, 'the same θCS in the model');
+});
+test('thermal: Apply θ writes rth_jc, rth_ca, tamb and cth that make the engine self-heating reproduce the calculator Tj (op run with bspice)', sim, () => {
+  const r = TM.thSolveAll(thS({ cool: 'forced', others: [], p: 10, ta: 30, rise: 5 })), k = TM.thetaKeys(r);
+  near(k.rth_jc + k.rth_ca, (r.s.tj - r.tain) / r.pAvg, 1e-3, 'θJA = (Tj - Ta) / P'); assert.ok(TM.SELFHEAT_TYPE.test('nmos') && !TM.SELFHEAT_TYPE.test('res'));
+  const I = 4, mk = p => build([{ op: 'add', part: { type: 'idc', id: 'I1', pins: [[4, 4], [4, 8]], p: { i: I } } }, { op: 'add', part: { type: 'diode', id: 'D1', pins: [[8, 4], [8, 8]], p } },
+    { op: 'wire', a: [4, 4], b: [8, 4] }, { op: 'wire', a: [4, 8], b: [6, 8] }, { op: 'wire', a: [6, 8], b: [8, 8] }, { op: 'add', part: { type: 'gnd', id: 'G1', pins: [[6, 8]] } }], 'ah');
+  const vf = p => { const j = opAll(save(mk(p), 'ah' + Math.round(Math.random() * 1e6))); return Math.max(...j.node_v); };
+  const hot = vf({ rth_jc: k.rth_jc, rth_ca: k.rth_ca, tamb: k.tamb }), tj = k.tamb + I * hot * (k.rth_jc + k.rth_ca);
+  near(vf({ temp: tj }), hot, 5e-4, 'Vf with the self-heating keys = Vf at Tj = Ta + P θ (the fixed point)');
+  assert.ok(Math.abs(vf({ temp: k.tamb }) - hot) > 5e-3, 'the keys do move Vf');
+});

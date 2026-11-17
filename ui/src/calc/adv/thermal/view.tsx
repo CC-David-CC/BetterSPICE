@@ -4,7 +4,7 @@ import type { AdvViewProps } from '../../types';
 import { AdvShell, Card, Group, F2, F3, Sub, Num, Text, Check, Tiles, Checks, Spec, Warn, Note, Table, Legend, Plot, Btn, Acts, HeadPills, StateWord, Pills, StackBar, Icon, type Tile, type CheckRow } from '../kit';
 import { eng, pct, clamp } from '../plot';
 import { VerifyTable } from '../pcbui';
-import { thSolveAll, PKGT, TIMS, KCU, degC, pkgPatch, mountPatch, timPatch, type Row } from './model';
+import { thSolveAll, PKGT, TIMS, KCU, degC, pkgPatch, mountPatch, timPatch, thetaKeys, SELFHEAT_TYPE, type Row } from './model';
 import { thOps, thVerify } from './place';
 import '../parts.css';
 
@@ -115,7 +115,7 @@ function Multi({ r }: { r: any }) {
   return <><Table head={['Part', 'P', 'θJC', 'θCS', 'Tj', 'Limit', '']} left={[0]} hl={w} rows={rows} />
     <Note>Heatsink {degC(r.s.ts, 1)} carrying {eng(r.pAvg + r.pOth, 'W')} at θSA {r.s.th.toFixed(2)} °C/W. Ts = Ta + ΣP · θSA, each Tj = Ts + P (θJC + θCS). Highlighted: least margin. A part far from the fins runs hotter than this model.</Note></>;
 }
-function Parts({ r, copy }: { r: any; copy: () => void }) {
+function Parts({ r, copy, copyLabel }: { r: any; copy: () => void; copyLabel: string }) {
   const T = r.T, K = r.K;
   let rows: any[] = [];
   if (T.mount === 'sink') {
@@ -142,7 +142,7 @@ function Parts({ r, copy }: { r: any; copy: () => void }) {
       { k: 'Layers', v: `${T.layers} (inner planes tied to the tab help most)` },
       { k: 'Power limit', v: <><b>{eng(r.pLim, 'W')}</b> at {T.ta} °C for Tj {T.tjDes} °C</> }];
   } else rows = [{ k: 'Package', v: <>θJA ≤ <b>{((T.tjDes - r.tain) / r.pAvg).toFixed(0)} °C/W</b> for {eng(r.pAvg, 'W')}</> }, { k: 'Power limit', v: <b>{eng(r.pLim, 'W')}</b> }];
-  return <><Spec rows={rows} /><Acts><Btn onClick={copy}>Copy</Btn></Acts></>;
+  return <><Spec rows={rows} /><Acts><Btn onClick={copy}>{copyLabel}</Btn></Acts></>;
 }
 
 export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
@@ -167,7 +167,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <F2><Num label="θJC" value={r.rjc} unit="°C/W" onChange={x => set({ rjc: x })} /></F2>
   </Group>;
   const gTim = <Group key="tim" title="Interface (TIM)">
-    {pills('tim', [...Object.keys(TIMS).map(k => [k, (TIMS as any)[k].n.replace(' (insulating)', '')] as [string, string]), ['typed', 'Typed']], v => timPatch(v))}
+    {pills('tim', [...Object.keys(TIMS).map(k => [k, (TIMS as any)[k].n.replace(' (insulating)', '')] as [string, string]), ['typed', 'Typed']], v => timPatch(a, v))}
     {a.tim === 'typed' ? <F2>{num('θCS', 'rcsT', '°C/W')}</F2> : <><F3>{num('Thickness', 'timT', 'µm', 1e-6)}{num('k', 'timK', 'W/mK')}{num('Contact area', 'timA', 'cm²', 1e-4)}</F3><F2><Num label="θCS" value={r.rcs} unit="°C/W" solved /></F2></>}
   </Group>;
   const gHs = <Group key="hs" title="Heatsink">
@@ -196,16 +196,23 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const warns = r.warns.map((w: any) => w.t);
   const dots: Record<string, any> = { design: r.lv, pulses: r.pulsed ? (r.tjPk > T.tjMax ? 'bad' : r.tjPk > T.tjDes || r.tjPk - r.tjLo > 40 ? 'warn' : 'ok') : '', mount: r.tj > T.tjMax ? 'bad' : r.tj > T.tjDes ? 'warn' : 'ok', derate: r.pAvg <= r.pLim ? 'ok' : 'bad', multi: m !== 'sink' || !r.othT.length ? '' : r.othT.some((o: any) => o.tjv > o.tj) ? 'bad' : r.othT.some((o: any) => o.tjv > o.tj - 25) ? 'warn' : 'ok' };
   const tabs = [['design', 'Design'], ['pulses', 'Pulses'], ['mount', 'Heatsink and board'], ['derate', 'Derating'], ['multi', 'Shared heatsink'], ['verify', 'Verify in simulation']].map(([id, label]) => ({ id, label, status: dots[id] })) as any;
-  const copy = () => navigator.clipboard?.writeText(`Thermal: ${eng(r.pAvg, 'W')} at ${T.ta} °C outside, Tj ${degC(r.tj)} (limit ${T.tjDes} °C), θJC ${r.rjc.toFixed(2)} °C/W${m === 'sink' ? `, θCS ${r.rcs.toFixed(2)}, θSA ${r.s.th.toFixed(2)} °C/W` : m === 'pcb' ? `, board ${r.s.th.toFixed(1)} °C/W` : ''}.`);
+  const n = r.need, nat = r.K.sinkTheta(r.pAvg + r.pOth, 'nat');
+  const copyLabel = m === 'sink' ? 'Copy heatsink spec' : m === 'pcb' ? 'Copy copper spec' : 'Copy';
+  const specText = m === 'sink'
+    ? `Heatsink for ${eng(r.pAvg, 'W')}${r.pOth > 0 ? ` (${eng(r.pAvg + r.pOth, 'W')} with the other parts)` : ''} at ${T.ta} °C outside, Tj ≤ ${T.tjDes} °C: θSA ≤ ${n.rsa > 0 ? n.rsa.toFixed(2) + ' °C/W' : 'not possible'}${T.cool === 'forced' ? ` in ${T.v} m/s air` : n.rsa > 0 ? ` at ΔT ${n.dT.toFixed(0)} °C, catalogue ≤ ${n.r75.toFixed(2)} °C/W at ΔT 75 °C${nat <= n.rsa ? '' : n.vFor <= 6 ? `, or forced air ≥ ${Math.max(n.vFor, 0.5).toFixed(1)} m/s` : ''}` : ''}. Interface ${r.K.TIMN(T.tim).n}, θCS ${r.rcs.toFixed(2)} °C/W${r.K.TIMN(T.tim).ins ? ', insulating' : ''}. θJC ${r.rjc.toFixed(2)} °C/W. Power limit ${eng(r.pLim, 'W')}.`
+    : m === 'pcb' ? `Copper for ${eng(r.pAvg, 'W')} at ${T.ta} °C outside, Tj ≤ ${T.tjDes} °C: ${isFinite(n.a2) ? `≥ ${(n.a2 * 1e4).toFixed(1)} cm² of 2 oz per layer` : 'copper alone is not enough'}, ${Math.max(T.vias, 6)} or more vias of ${eng(T.drill, 'm')}, ${T.layers} layers. Power limit ${eng(r.pLim, 'W')}.`
+    : `Thermal: ${eng(r.pAvg, 'W')} at ${T.ta} °C outside, Tj ${degC(r.tj)} (limit ${T.tjDes} °C), θJA ${T.rja} °C/W.`;
+  const copy = () => navigator.clipboard?.writeText(specText);
+  const theta = thetaKeys(r), targets = ctx.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type));
   const run = async (label: string, ops: Parameters<AdvViewProps['place']>[1], open: Parameters<AdvViewProps['place']>[2]) => { if (busy) return; setBusy(true); try { await place(label, ops, open); } finally { setBusy(false); } };
   const verify = <>
     <VerifyTable rows={thVerify(r)} full={full} extra={<Note>Thermal network: current source of the average power ({eng(r.pAvg, 'A')}, 1 A = 1 W), the junction-case stages, the interface and the {m === 'sink' ? 'heatsink' : m === 'pcb' ? 'board' : 'package'} stage as R in parallel with C = τ / R, and a {eng(r.tain, 'V')} source for the ambient (1 Ω = 1 °C/W, 1 F = 1 J/K, 1 V = 1 °C). A transient gives Tj(t) as V(TJ). Self-heating on a placed part: rth_jc, rth_ca, cth and tamb give the steady Tj in the operating point. cth is a single time constant, so pulses need the network.</Note>} />
-    <Acts><Btn pri disabled={busy} onClick={() => run('Place thermal network', c => thOps(r, c.placeAt), { view: 'split', live: true, note: 'Placed the thermal network. V(TJ) is the junction temperature in °C.' })}>Place thermal network</Btn></Acts>
+    <Acts><Btn disabled={!targets.length} title={targets.length ? `Writes rth_jc ${theta.rth_jc}, rth_ca ${theta.rth_ca}, tamb ${theta.tamb} and cth ${theta.cth} on the selected part` : 'Select a diode, LED, transistor, regulator or op-amp'} onClick={() => run('Apply θ', c => c.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type)).flatMap((p: any) => (['rth_jc', 'rth_ca', 'tamb', 'cth'] as const).map(k => ({ op: 'set', id: p.id, key: k, value: (theta as any)[k] }) as any)), undefined)}>Apply θ</Btn><Btn pri disabled={busy} onClick={() => run('Place thermal network', c => thOps(r, c.placeAt), { view: 'split', live: true, note: 'Placed the thermal network. V(TJ) is the junction temperature in °C.' })}>Place thermal network</Btn></Acts>
   </>;
   const mountTitle = m === 'sink' ? (T.cool === 'forced' ? 'Heatsink, forced air' : 'Heatsink, natural air') : m === 'pcb' ? 'PCB copper area' : 'Free air by package';
   const cRes = <Card title="Result" scroll={full} span={full ? undefined : 2}><Tiles items={tiles(r)} /><Ladder r={r} /><Warn items={warns} /></Card>;
   const cHeat = <Card title={r.pulsed ? 'Tj, pulse train' : 'Warm-up'} fit>{heatPlot(r, full)}</Card>;
-  const cParts = <Card title="Parts" scroll={full}><Parts r={r} copy={copy} /></Card>;
+  const cParts = <Card title="Parts" scroll={full}><Parts r={r} copy={copy} copyLabel={copyLabel} /></Card>;
   const cChk = <Card title="Checks" scroll={full} right={<StateWord rows={rows} />}><Checks rows={rows} /></Card>;
   const cZth = <Card title="Transient thermal impedance" fit>{zthPlot(r, full)}</Card>;
   const cMount = m === 'air' ? <Card title={mountTitle} scroll={full}>{mountPlot(r, false)}</Card> : <Card title={mountTitle} fit>{mountPlot(r, full)}</Card>;
@@ -219,7 +226,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const panels = full ? <>{cRes}{cHeat}{cParts}{cChk}{cZth}{cMount}{cThird}{cDer}{cTim}</> : (
     tab === 'design' ? <>{cRes}{cParts}{cChk}</> :
     tab === 'pulses' ? <>{cZth}{cHeat}{pulseCard}</> :
-    tab === 'mount' ? <>{cMount}{m === 'sink' ? <Card title="Interface materials"><Tim r={r} /></Card> : m === 'pcb' ? <><Card title="Board changes"><Options r={r} /></Card><Card title="Thermal vias"><Vias r={r} /></Card></> : <Card title="Heatsink option"><AirSink r={r} /></Card>}<Card title="Parts" span={m === 'pcb' ? undefined : 2}><Parts r={r} copy={copy} /></Card></> :
+    tab === 'mount' ? <>{cMount}{m === 'sink' ? <Card title="Interface materials"><Tim r={r} /></Card> : m === 'pcb' ? <><Card title="Board changes"><Options r={r} /></Card><Card title="Thermal vias"><Vias r={r} /></Card></> : <Card title="Heatsink option"><AirSink r={r} /></Card>}<Card title="Parts" span={m === 'pcb' ? undefined : 2}><Parts r={r} copy={copy} copyLabel={copyLabel} /></Card></> :
     tab === 'derate' ? <>{cDer}{cChk}</> :
     tab === 'multi' ? <Card title="Shared heatsink" span={2}><Multi r={r} />{m === 'sink' && <Ladder r={r} />}</Card> :
     <Card title="Calculator vs simulation" span={2}>{verify}</Card>

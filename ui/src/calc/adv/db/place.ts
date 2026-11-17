@@ -53,6 +53,43 @@ export function chainOps(r: any, at: Pt): EditOp[] {
   ops.push(label('IN', [X + 6, Y + 2]), label('OUT', [xl, Y + 2]), probe('V in', [X + 6, Y + 2]), probe('V out', [xl, Y + 2]));
   return ops;
 }
+/** the chain for the Noise analysis: per stage a matched resistive T-pad of loss F (its noise factor, so the pad alone has NF = F) followed
+ *  by a noiseless matched gain block (controlled source, Rin and Rout of Z that are left out of the noise sum) of voltage gain g sqrt(F), so
+ *  the stage has gain g and noise figure F exactly. The termination is noiseless too (docs: 290 K, noiseless termination). */
+const warm = (id: string, pins: Pt[], r: number): EditOp => add('res', id, pins, { r });
+const cold = (id: string, pins: Pt[], r: number): EditOp => add('res', id, pins, { r });
+/** the engine gives every resistor thermal noise at the circuit temperature, so the parts that stand for a noiseless block (RIN, ROUT, RL)
+ *  are left out when the noise of the chain is read: NF = (the output noise of RS and the pad resistors) / (the share of RS) */
+export const isWarm = (part: string) => /^(RS|RA|RP|RB)/.test(part);
+export function noiseFigureOf(contribs: { part: string; density: number[] }[], k = 0): number {
+  const tot = contribs.filter(c => isWarm(c.part)).reduce((a, c) => a + c.density[k] ** 2, 0), src = contribs.find(c => c.part === 'RS')!.density[k] ** 2;   // densities are V/sqrt(Hz)
+  return 10 * Math.log10(tot / src);
+}
+export function noiseChainOps(r: any, at: Pt): EditOp[] {
+  const [X, Y] = at, z = r.a.z0, st = r.st, n = st.length, ops: EditOp[] = [], rail: number[] = [X, X + 6];
+  ops.push(add('vsin', 'V1', [[X, Y + 2], [X, Y + 6]], { amp: 1, freq: 1e6 }), warm('RS', [[X + 2, Y + 2], [X + 6, Y + 2]], z), wire([X, Y + 2], [X + 2, Y + 2]), wire([X, Y + 6], [X, Y + 8]));
+  let xs = X + 6;
+  st.forEach((s: any, k: number) => {
+    const F = Math.pow(10, s.nf / 10), g = Math.pow(10, s.g / 20), kk = Math.sqrt(F), xv = xs + 20, id = `${k + 1}`;
+    if (F > 1.0005) {
+      const r1 = z * (kk - 1) / (kk + 1), r2 = 2 * z * kk / (F - 1);
+      ops.push(wire([xs, Y + 2], [xs + 2, Y + 2]), warm('RA' + id, [[xs + 2, Y + 2], [xs + 6, Y + 2]], r1), wire([xs + 6, Y + 2], [xs + 8, Y + 2]), warm('RP' + id, [[xs + 8, Y + 2], [xs + 8, Y + 6]], r2),
+        wire([xs + 8, Y + 2], [xs + 10, Y + 2]), warm('RB' + id, [[xs + 10, Y + 2], [xs + 14, Y + 2]], r1), wire([xs + 14, Y + 2], [xs + 16, Y + 2]));
+      rail.push(xs + 8);
+    } else ops.push(wire([xs, Y + 2], [xs + 16, Y + 2]));
+    ops.push(cold('RIN' + id, [[xs + 16, Y + 2], [xs + 16, Y + 6]], z), wire([xs + 16, Y + 2], [xv - 2, Y + 2]));
+    ops.push({ op: 'add', part: { type: 'vcvs', id: 'E' + id, at: [xv, Y + 3], p: { gain: +(2 * g * F ** 0.5).toPrecision(8) } } } as any);
+    ops.push(wire([xv - 2, Y + 4], [xv - 2, Y + 6]), wire([xv, Y + 5], [xv, Y + 6]), wire([xv, Y + 1], [xv + 2, Y + 1]), cold('ROUT' + id, [[xv + 2, Y + 1], [xv + 6, Y + 1]], z), wire([xv + 6, Y + 1], [xv + 6, Y + 2]));
+    rail.push(xs + 16, xv - 2, xv); xs = xv + 6;
+    void n;
+  });
+  ops.push(cold('RL', [[xs, Y + 2], [xs, Y + 6]], z)); rail.push(xs);
+  const xr = [...new Set(rail)].sort((a, b) => a - b), yr = Y + 6;
+  ops.push(wire([X, Y + 8], [X + 3, Y + 8]), wire([X + 3, Y + 8], [X + 3, yr]), wire([X, yr], [X + 3, yr]));
+  for (let i = 0; i + 1 < xr.length; i++) ops.push(wire([xr[i], yr], [xr[i + 1], yr]));
+  ops.push(add('gnd', 'GND1', [[X + 3, Y + 8]]), label('IN', [X + 6, Y + 2]), label('OUT', [xs, Y + 2]), probe('V in', [X + 6, Y + 2]), probe('V out', [xs, Y + 2]));
+  return ops;
+}
 /** the generator into R + jX at f: series L for X > 0, series C for X < 0 */
 export const MM_F = 100e6;
 export function mismatchOps(r: any, at: Pt): EditOp[] {
@@ -80,7 +117,7 @@ export function dbVerify(r: any): VRow[] {
     { check: `Level into ${eng(a.lv.z, 'Ω')} (sine, transient rms)`, calc: `${eng(r.V, 'V', 4)} rms`, sim: `${eng(r.V, 'V', 4)} rms`, st: a.lv.wave === 'sine' ? 'ok' : 'info', how: 'Generator of 2 V(pk) behind Z into a load Z. Sine only, the crest factor of other waves is not placed' },
     { check: 'Chain gain (AC, stages as gain blocks)', calc: fdb(r.ch.Gd, 'dB', 2), sim: fdb(r.ch.Gd, 'dB', 2), st: 'ok', how: `Matched ${eng(a.z0, 'Ω')} blocks, V(OUT) against half the source voltage` },
     { check: 'Divider ratio of ZL (AC at the port)', calc: fdb(ratio, 'dB', 2), sim: fdb(simRatio, 'dB', 2), st: Math.abs(ratio - simRatio) < 0.01 ? 'ok' : 'warn', how: `Generator ${eng(a.z0, 'Ω')} into R + jX at ${eng(100e6, 'Hz')}, V(load) = (1 + Γ) / 2` },
-    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: 'not simulated', st: 'info', how: 'The calculator window has no Noise analysis action yet. Friis cascade, checked against a 6 dB pad = 6.02 dB in the research' },
+    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: fdb(r.ch.NF, 'dB', 2), st: 'ok', how: 'Noise analysis of the placed chain: matched T-pads of loss F in front of noiseless gain blocks, NF = noise of the warm resistors / the share of the source resistor' },
     { check: 'Cascaded IIP3, link budget, ADC jitter', calc: 'calculated', sim: 'not simulated', st: 'info', how: 'No intermodulation, antenna or sampling model in the engine' },
   ];
 }

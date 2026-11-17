@@ -105,7 +105,7 @@ const def: CalcDef = {
   advanced: {
     load: () => import('../adv/thermal/view'),
     defaults: thDefaults,
-    links: [{ simple: 'p', adv: 'p' }, { simple: 'ta', adv: 'ta' }, { simple: 'tjmax', adv: 'tjDes' }, { simple: 'rsa', adv: 'r75' }, { simple: 'rjc', adv: 'rjc' }],
+    links: [{ simple: 'p', adv: 'p' }, { simple: 'ta', adv: 'ta' }, { simple: 'tjmax', adv: 'tjDes' }, { simple: 'rsa', adv: 'r75' }, { simple: 'rjc', adv: 'rjc' }, { simple: 'rcs', adv: 'rcsT' }],
   },
   related: ['led', 'buck', 'opamp'],
   source: 'Series thermal resistance model (JEDEC JESD51-1 and semiconductor thermal application notes such as TI SPRA953): the resistances add, temperature rise is power times resistance.',

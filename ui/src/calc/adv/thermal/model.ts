@@ -12,7 +12,7 @@ export const thDefaults = () => ({
   tab: 'design', mount: 'sink', cool: 'nat', load: 'cont', orient: 'vert',
   p: 12, ppk: 60, tp: 5e-3, per: 50e-3, ta: 40, rise: 10, tjDes: 125, tjMax: 150, pkg: 'TO-220',
   fos: [{ r: 0.06, t: 3e-5 }, { r: 0.2, t: 6e-4 }, { r: 0.39, t: 6e-3 }, { r: 0.25, t: 4e-2 }],
-  tim: 'grease', rcsT: 0.5, timT: 25e-6, timK: 0.8, timA: 1.1e-4,
+  tim: 'typed', rcsT: 0.5, timT: 25e-6, timK: 0.8, timA: 1.1e-4,
   r75: 3.0, mass: 0.08, rv: 1.2, vref: 2, v: 2, bw: 0.05, bl: 0.06, bt: 0.004, spread: 'off',
   pcbA: 6.45e-4, board: 50e-4, around: 'off', oz: 2, layers: 2, pcbA2: 6.45e-4, vias: 9, drill: 0.3e-3, plate: 25e-6, thick: 1.6e-3, eps: 0.9,
   rja: 62, rjc: 0.9,
@@ -158,4 +158,12 @@ export function mountPatch(T, v) {
   if (v === 'sink' && !(T.pkg === 'TO-220' || T.pkg === 'TO-247')) Object.assign(o, pkgPatch(T, 'TO-220'));
   return o;
 }
-export function timPatch(k) { return TIMS[k] ? { tim: k, timT: TIMS[k].t, timK: TIMS[k].k } : { tim: k }; }
+/** an interface choice: its thickness and k, and the θCS it gives for this contact area (so the Simple θCS follows) */
+export function timPatch(T, k) { return TIMS[k] ? { tim: k, timT: TIMS[k].t, timK: TIMS[k].k, rcsT: TIMS[k].t / (TIMS[k].k * T.timA) + TIMS[k].rc / T.timA } : { tim: k }; }
+/** the thermal keys the Apply θ action writes on a selected part (docs/DEVICES.md "Junction self-heating"): junction-case, case-ambient
+ *  (interface + heatsink or board), the inside ambient and one time constant, the mount's warm-up, as cth = τ / θJA */
+export function thetaKeys(r) {
+  const T = r.T, rjc = r.rjc, rja = r.pAvg > 0 ? (r.s.tj - r.tain) / r.pAvg : rjc, rca = Math.max(rja - rjc, 0);
+  return { rth_jc: +rjc.toPrecision(4), rth_ca: +rca.toPrecision(4), tamb: +r.tain.toPrecision(4), cth: +(r.tauMount / Math.max(rja, 1e-9)).toPrecision(4), rja };
+}
+export const SELFHEAT_TYPE = /^(d|diode|zener|schottky|led|npn|pnp|nmos|pmos|njf|pjf|jfet|igbt|mosfet|bjt|reg|ldo|vref|opamp)$/;

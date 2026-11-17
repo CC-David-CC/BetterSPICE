@@ -217,3 +217,18 @@ export function ledPart(r: A, c: A): Record<string, any> {
 /** one-LED placed-string current with vf_dev (the engine's LED) at the supply and temperature of a corner, the same maths the
  *  placed circuit runs */
 export function sinkRs(r: A) { return r.d.rs; }
+
+/** the Monte Carlo the placed circuit runs (Tolerance analysis, gauss, 3 sigma = the limits): ambient at its nominal, the supply drawn
+ *  like the other tolerances (3 sigma = half the range), the Vf bin centred on typical. Seeded, so the limits it gives are stable. */
+export function ledMcPlaced(r: A, N = 3000) {
+  const L = r.L, K = r.K, rnd = rng(23), out: number[] = [], sg = (L.vfMax - L.vfMin) / 6;
+  for (let k = 0; k < N; k++) {
+    let dsum = 0; for (let q = 0; q < L.n; q++) dsum += gauss3(rnd) * sg;   // every LED of the string draws its own Vf shift
+    const vs = L.vsNom + gauss3(rnd) * (L.vsMax - L.vsMin) / 6, dev = dsum / L.n;
+    const tf = { r: gauss3(rnd) * L.rtol / 300, v: gauss3(rnd) * L.vtol / 300, s: gauss3(rnd) * L.stol / 300, c: gauss3(rnd) * L.ccrTol / 300 };
+    out.push(K.drv(L.driver, vs, dev, L.taNom, tf, r.d).I);
+  }
+  const m = out.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(out.reduce((a, b) => a + (b - m) ** 2, 0) / N);
+  out.sort((a, b) => a - b);
+  return { mean: m, sigma: sd, lo: out[Math.floor(N * 0.00135)], hi: out[Math.ceil(N * 0.99865) - 1], min: out[0], max: out[N - 1] };
+}
