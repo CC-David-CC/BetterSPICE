@@ -849,6 +849,8 @@ export class Editor {
     finally {
       this.exportOpts = null;
       Object.assign(this, { ctx: keep.ctx, w: keep.w, h: keep.h, ox: keep.ox, oy: keep.oy, scale: keep.scale, dpr: keep.dpr, theme: keep.theme, colorCache: keep.cache });
+      // a Light export retuned the light live-look colours to #FAFAFA: back to the canvas on screen (Gray's #E6E6E6)
+      if (opts.theme && opts.theme !== 'current' && document.documentElement.dataset.ground === 'light') setLightCanvas(rgb(keep.theme.bg));
       this.pen.ctx = keep.ctx; this.applyThemeToPen(); this.markDirty();
     }
     return { w, h };
