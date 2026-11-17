@@ -265,7 +265,7 @@ test('buck: TI SLVA477 equations', () => {
   assert.ok(buckMod.capacitorFor(false, 2, st.d, 500e3, st.dil, st.ipk, 0.02, 0.01) > buckMod.capacitorFor(false, 2, st.d, 500e3, st.dil, st.ipk, 0.02, 0));
   const r = d.solve(state(d, {}, {}, 'l'));
   near(out(r, 'Inductance, exact').value, 9.722e-6, 1e-3);
-  assert.equal(out(r, 'Inductance, E12').value, 10e-6);
+  assert.equal(out(r, 'Inductance, E6').value, 10e-6);   // 0.8.1: power inductors come in E6 steps (was E12)
   near(out(r, 'Duty cycle').value, 41.667, 1e-4);
   assert.equal(out(r, 'Mode at this load').text, 'CCM');
 });
@@ -277,11 +277,16 @@ test('boost: TI SLVA372 equations, D = 1 - Vin / Vout and the CCM boundary', () 
   near(st.icrit, (1 - st.d) * st.dil / 2, 1e-12);
   near(buckMod.capacitorFor(true, 1, st.d, 500e3, st.dil, st.ipk, 0.1, 0), 1 * st.d / (500e3 * 0.1), 1e-12);
 });
-test('buck: ripple past the CCM boundary warns and reports DCM', () => {
+test('buck: ripple past the CCM boundary warns: DCM with a diode, negative inductor current with a synchronous switch', () => {
   const d = calc('buck');
-  const r = d.solve(state(d, { l: 1e-7, iout: 0.1 }));
+  // 0.8.1: a synchronous stage in forced PWM does not go discontinuous (TI SLVA057 2.2), the placed circuit's I(L)
+  // goes negative (ui/tests/calc-adv-power.test.mjs simulates it); only the diode stage reports DCM
+  const r = d.solve(state(d, { l: 1e-7, iout: 0.1 }, { rect: 'diode' }));
   assert.equal(out(r, 'Mode at this load').text, 'DCM');
   assert.ok(r.warnings.some(w => /discontinuous/.test(w)));
+  const s = d.solve(state(d, { l: 1e-7, iout: 0.1 }));
+  assert.equal(out(s, 'Mode at this load').text, 'CCM, I(L) < 0');
+  assert.ok(s.warnings.some(w => /goes negative/.test(w)));
   assert.ok(d.solve(state(d, { vin: 5, vout: 12 })).warnings.some(w => /below the input/.test(w)));
 });
 test('buck and boost: place (sync switch and diode), 0 faults, simulated ripple within 10 % and mean at the target', { ...sim }, () => {

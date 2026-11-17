@@ -7,13 +7,22 @@
 //          dVout(ESR) = ESR Ipeak
 // Capacitor ripple and ESR ripple are added (the capacitor current's peak is at the same moment as the ESR step for
 // the buck, the usual worst-case sum of both documents).
-import { register, type CalcDef, type CalcOpen, type CalcState, type Solved, type Visual, type CalcContext } from '../types';
+import { register, type AdvLink, type AdvState, type CalcDef, type CalcOpen, type CalcState, type Solved, type Visual, type CalcContext } from '../types';
 import type { Op } from '../../editor/docops';
 
 type Pt = [number, number];
 const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
 const stdValues = (x: number) => { const out: number[] = []; const d0 = Math.floor(Math.log10(x)) - 1; for (let d = d0; d <= d0 + 3; d++) for (const k of E12) out.push(+(k * 10 ** d).toPrecision(3)); return out; };
-const nearestStd = (x: number) => !(x > 0) || !isFinite(x) ? x : stdValues(x).reduce((b, v) => Math.abs(Math.log(v / x)) < Math.abs(Math.log(b / x)) ? v : b);
+/** the next E6 inductor value at or above x (3 % slack): power inductors come mostly in E6 steps (1, 1.5, 2.2, 3.3, 4.7,
+ *  6.8), so an E12 value may not exist, and rounding down puts the ripple above the target */
+const E6 = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];
+export function indStd(x: number): number {
+  if (!(x > 0) || !isFinite(x)) return x;
+  const d = Math.floor(Math.log10(x));
+  let best = Infinity;
+  for (const e of [d - 1, d, d + 1]) for (const k of E6) { const v = +(k * 10 ** e).toPrecision(3); if (v >= x * 0.97 && v < best) best = v; }
+  return best;
+}
 const stdAtLeast = (x: number) => !(x > 0) || !isFinite(x) ? x : stdValues(x).find(v => v >= x * (1 - 1e-9)) ?? x;
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n'], [1e-12, 'p']];
 function fmt(v: number, unit = ''): string {
@@ -65,16 +74,16 @@ function solve(s: CalcState): Solved {
   const v: Record<string, number> = { ...s.v };
   const warnings: string[] = [];
   if (boost ? vout <= vin : vout >= vin) {
-    warnings.push(boost ? 'A boost stage needs an output voltage above the input.' : 'A buck stage needs an output voltage below the input.');
+    warnings.push(boost ? 'A boost stage needs an output voltage above the input. Raise the output or lower the input.' : 'A buck stage needs an output voltage below the input. Lower the output or raise the input.');
     return { v, outputs: [], warnings, extra: { bad: true } };
   }
   const vd = s.c.rect === 'diode' ? s.v.vd : 0;
   const d0 = dutyOf(boost, vin, vout, eta, vd);
-  if (d0 >= 0.95) warnings.push('The duty is above 95 %. Real controllers cannot make such a short off time, and losses limit the step-up.');
+  if (d0 >= 0.95) warnings.push(`Duty is ${+(d0 * 100).toPrecision(3)} %, above 95 %. Controllers cannot make an off-time that short, and losses limit the step-up. Lower the step-up ratio or use two stages.`);
   const iavg0 = boost ? iout / (1 - d0) : iout;
   let l: number;
   if (s.solve === 'l') { l = inductorFor(boost, vin, vout, fs, s.v.ripple / 100 * iavg0, eta, vd); v.l = l; } else l = s.v.l;
-  const lStd = nearestStd(l);
+  const lStd = indStd(l);
   const useL = s.solve === 'l' ? lStd : l;
   const st = stage(boost, vin, vout, iout, fs, eta, useL, vd);
   v.ripple = st.dil / st.iavg * 100;
@@ -82,16 +91,19 @@ function solve(s: CalcState): Solved {
   const cStd = isFinite(cMin) ? stdAtLeast(cMin) : Infinity;
   const dvAct = isFinite(cStd) ? rippleWave(boost, iout, st.d, fs, st.imin, st.ipk, cStd, esr) : NaN;
   const dvSum = isFinite(cStd) ? rippleVoltage(boost, iout, st.d, fs, st.dil, st.ipk, cStd, esr) : NaN;
-  const dcm = iout < st.icrit;
-  if (!isFinite(cMin)) warnings.push(`The ESR alone gives ${fmt(esr * (boost ? st.ipk : st.dil), 'V')} of ripple, more than the ${fmt(dv, 'V')} allowed. Use a lower ESR capacitor or accept more ripple.`);
-  if (dcm) warnings.push(`The load current is below the CCM boundary of ${fmt(st.icrit, 'A')}. The stage runs in discontinuous mode, and the duty and ripple equations above do not hold. Raise the inductance or the frequency.`);
-  else if (st.dil / st.iavg > 1.2) warnings.push(`The ripple current is ${Math.round(st.dil / st.iavg * 100)} % of the average current. It is close to the CCM boundary at ${Math.round(st.icrit / iout * 100)} % of the load, so light loads go discontinuous.`);
-  else if (st.dil / st.iavg < 0.1) warnings.push('A ripple current under 10 % needs a large inductor. 20 to 40 % is the usual compromise.');
-  if (eta < 1) warnings.push('The duty includes the efficiency you set, so it is a little higher than the ideal ratio.');
+  // below the boundary a diode stage goes discontinuous; a synchronous stage in forced PWM stays in CCM with the
+  // inductor current going negative (TI SLVA057 2.2, Erickson and Maksimovic ch. 5): the placed circuit does that
+  const below = iout < st.icrit, sync = s.c.rect !== 'diode', dcm = below && !sync;
+  if (!isFinite(cMin)) warnings.push(`ESR ripple alone is ${fmt(esr * (boost ? st.ipk : st.dil), 'V')}, over the ${fmt(dv, 'V')} allowed. Use a capacitor with lower ESR or allow more ripple.`);
+  if (dcm) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. The stage runs in discontinuous mode and the duty and ripple equations do not hold. Raise the inductance or the frequency.`);
+  else if (below) warnings.push(`Load current ${fmt(iout, 'A')} is below the CCM boundary of ${fmt(st.icrit, 'A')}. With a synchronous switch in forced PWM the inductor current goes negative to ${fmt(st.imin, 'A')} and the stage stays in CCM. The light-load loss stays high. Raise the inductance or the frequency, or use diode emulation.`);
+  else if (st.dil / st.iavg > 1.2) warnings.push(`Ripple current is ${Math.round(st.dil / st.iavg * 100)} % of the average current. The CCM boundary is at ${Math.round(st.icrit / iout * 100)} % of the load, so light loads ${sync ? 'drive the inductor current negative' : 'go discontinuous'}. Raise the inductance.`);
+  else if (st.dil / st.iavg < 0.1) warnings.push('Ripple current is under 10 %, which needs a large inductor. 20 to 40 % is usual.');
+  if (eta < 1) warnings.push('The duty includes the efficiency set above, so it is a little above the ideal ratio.');
   const outputs: Solved['outputs'] = [
     { label: 'Duty cycle', value: st.d * 100, unit: '%', accent: true },
     { label: s.solve === 'l' ? 'Inductance, exact' : 'Inductance', value: l, unit: 'H' },
-    ...(s.solve === 'l' ? [{ label: 'Inductance, E12', value: lStd, unit: 'H' }] : []),
+    ...(s.solve === 'l' ? [{ label: 'Inductance, E6', value: lStd, unit: 'H' }] : []),
     { label: 'Inductor ripple current', value: st.dil, unit: 'A' },
     { label: 'Peak inductor current', value: st.ipk, unit: 'A' },
     { label: 'Valley inductor current', value: st.imin, unit: 'A' },
@@ -100,10 +112,10 @@ function solve(s: CalcState): Solved {
     { label: 'Output ripple with that capacitor', value: dvAct, unit: 'V', text: isFinite(dvAct) ? undefined : '-' },
     { label: 'Ripple, datasheet worst case sum', value: dvSum, unit: 'V', text: isFinite(dvSum) ? undefined : '-' },
     { label: 'CCM boundary (load current)', value: st.icrit, unit: 'A' },
-    { label: 'Mode at this load', value: dcm ? 0 : 1, unit: '', text: dcm ? 'DCM' : 'CCM' },
+    { label: 'Mode at this load', value: dcm ? 0 : 1, unit: '', text: dcm ? 'DCM' : below ? 'CCM, I(L) < 0' : 'CCM' },
     ...(boost ? [{ label: 'Input current', value: st.iavg, unit: 'A' }] : [{ label: 'Diode average current', value: iout * (1 - st.d), unit: 'A' }]),
   ];
-  return { v, outputs, warnings, extra: { boost, dvSum, ...st, l: useL, lExact: l, cMin, cStd, dvAct, eta, dcm, vin, vout, iout, fs, esr, dv } };
+  return { v, outputs, warnings, extra: { boost, dvSum, ...st, l: useL, lExact: l, cMin, cStd, dvAct, eta, dcm, below, vin, vout, iout, fs, esr, dv } };
 }
 
 function visuals(s: CalcState, r: Solved): Visual[] {
@@ -125,8 +137,17 @@ function visuals(s: CalcState, r: Solved): Visual[] {
 }
 
 /* ---------- placing the circuit ---------- */
-function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
-  const e = r.extra, boost = !!e.boost, sync = s.c.rect !== 'diode';
+/** What the placed stage is made of. The Simple view places the ideal stage (switch Ron 10 mΩ, L and C with their
+ *  ESR); the Advanced view's Verify tab adds the switch Ron = Rds(on), the inductor's DCR and saturation (`isat` or
+ *  `lisat`) and the capacitor's ESL and DC-bias curve. */
+export interface StageSpec {
+  boost: boolean; sync: boolean; vin: number; d: number; fs: number; rload: number;
+  ind: Record<string, any>; cap: Record<string, any>;
+  /** switch on-resistance of the high-side (buck) / output (boost) switch and of the other one; absent: the default */
+  rhs?: number; rls?: number;
+}
+export function placeStage(e: StageSpec, ctx: CalcContext): Op[] {
+  const boost = e.boost, sync = e.sync;
   const [ox, oy] = ctx.placeAt, ops: Op[] = [];
   const P = (x: number, y: number): Pt => [ox + x, oy + y];
   let g = 0;
@@ -136,20 +157,19 @@ function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   const chain = (...pts: Pt[]) => { for (let i = 0; i + 1 < pts.length; i++) w(pts[i], pts[i + 1]); };
   const T = 1 / e.fs, ton = e.d * T, edge = T / 1000;
   const pwm = (id: string, at: Pt, inv: boolean) => add(id, 'vpulse', at, 0, { v1: inv ? 1 : 0, v2: inv ? 0 : 1, delay: 0, rise: edge, fall: edge, width: ton - edge, period: T });
-  const rload = e.vout / e.iout;
-  const lPart = { l: e.l, ic: e.iavg };
-  const cPart = { c: isFinite(e.cStd) ? e.cStd : 100e-6, esr: e.esr, ic: e.vout };
+  const ron = (r?: number) => (r !== undefined && isFinite(r) && r > 0 ? { ron: r } : undefined);
+  const lPart = e.ind, cPart = e.cap;
   add('V_IN_PS', 'vdc', P(4, 4), 0, { v: e.vin }); gnd(P(4, 6));
   let outX: number;
   if (!boost) {
     // Vin - S_HI - switch node - (S_LO or diode to ground) - L - OUT
-    add('S_HI_PS', 'vswitch', P(12, 2));
+    add('S_HI_PS', 'vswitch', P(12, 2), 0, ron(e.rhs));
     w(P(4, 2), P(10, 2)); w(P(14, 2), P(22, 2));
     // control of S_HI: PWM source left below, minus side to its own ground
     chain(P(11, 4), P(11, 6), P(8, 6)); pwm('V_PWM_PS', P(8, 8), false); gnd(P(8, 10));
     w(P(13, 4), P(13, 5)); gnd(P(13, 5));
     if (sync) {
-      add('S_LO_PS', 'vswitch', P(22, 6), 1);
+      add('S_LO_PS', 'vswitch', P(22, 6), 1, ron(e.rls));
       w(P(22, 2), P(22, 4)); w(P(22, 8), P(22, 9)); gnd(P(22, 9));
       chain(P(20, 5), P(19, 5), P(19, 4), P(17, 4)); pwm('V_PWMB_PS', P(17, 6), true);
       chain(P(20, 7), P(19, 7), P(19, 9), P(17, 9), P(17, 8)); gnd(P(17, 9));
@@ -162,12 +182,12 @@ function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   } else {
     // Vin - L - switch node - (S_HI or diode) - OUT, S_LO from the switch node to ground
     add('L_PS', 'ind', P(8, 2), 0, lPart); w(P(4, 2), P(6, 2)); w(P(10, 2), P(12, 2));
-    add('S_LO_PS', 'vswitch', P(12, 6), 1);
+    add('S_LO_PS', 'vswitch', P(12, 6), 1, ron(e.rls));
     w(P(12, 2), P(12, 4)); w(P(12, 8), P(12, 9)); gnd(P(12, 9));
     chain(P(10, 5), P(9, 5), P(9, 4), P(7, 4)); pwm('V_PWM_PS', P(7, 6), false);
     chain(P(10, 7), P(9, 7), P(9, 9), P(7, 9), P(7, 8)); gnd(P(7, 9));
     if (sync) {
-      add('S_HI_PS', 'vswitch', P(20, 2));
+      add('S_HI_PS', 'vswitch', P(20, 2), 0, ron(e.rhs));
       w(P(12, 2), P(18, 2)); w(P(22, 2), P(24, 2));
       chain(P(19, 4), P(19, 6), P(17, 6)); pwm('V_PWMB_PS', P(17, 8), true); gnd(P(17, 10));
       w(P(21, 4), P(21, 5)); gnd(P(21, 5));
@@ -180,11 +200,15 @@ function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   ops.push({ op: 'label', name: 'OUT', at: P(outX, 2) });
   add('C_OUT_PS', 'cap', P(outX, 5), 1, cPart); w(P(outX, 2), P(outX, 3)); gnd(P(outX, 7));
   w(P(outX, 2), P(outX + 4, 2));
-  add('R_LOAD_PS', 'res', P(outX + 4, 5), 1, { r: rload }); w(P(outX + 4, 2), P(outX + 4, 3)); gnd(P(outX + 4, 7));
+  add('R_LOAD_PS', 'res', P(outX + 4, 5), 1, { r: e.rload }); w(P(outX + 4, 2), P(outX + 4, 3)); gnd(P(outX + 4, 7));
   ops.push({ op: 'probe', probe: { label: 'V out', kind: 'v', at: P(outX, 2) } });
   ops.push({ op: 'probe', probe: { label: 'I L_PS', kind: 'i', part: 'L_PS' } });
   ops.push({ op: 'probe', probe: { label: 'V sw', kind: 'v', at: boost ? P(12, 2) : P(22, 2) } });
   return ops;
+}
+function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
+  const e = r.extra;
+  return placeStage({ boost: !!e.boost, sync: s.c.rect !== 'diode', vin: e.vin, d: e.d, fs: e.fs, rload: e.vout / e.iout, ind: { l: e.l, ic: e.iavg }, cap: { c: isFinite(e.cStd) ? e.cStd : 100e-6, esr: e.esr, ic: e.vout } }, ctx);
 }
 
 const openFor = (s: CalcState, r: Solved): CalcOpen => {
@@ -202,6 +226,41 @@ const openFor = (s: CalcState, r: Solved): CalcOpen => {
     note: `Placed the ${e.boost ? 'boost' : 'buck'} stage with an ideal switch pair and ran a transient. Output ripple should read about ${fmt(e.dvAct, 'V')}, inductor ripple ${fmt(e.dil, 'A')}.`,
   };
 };
+
+/* ---------- the Advanced view (0.8.1): ui/src/calc/adv/buck, mockup the design mockup ---------- */
+/** the operating range, controller limits and parts each stage starts from (Advanced; the Simple view's buck and
+ *  boost defaults are the nominal values) */
+export const STAGE_DEFAULTS: Record<'buck' | 'boost', AdvState> = {
+  buck: {
+    p: { vinMin: 9, vinNom: 12, vinMax: 16, vout: 5, ioutMax: 2, ioutMin: 0.1, fs: 500e3, ripple: 30, ta: 40, ilim: 3.5, tdly: 80e-9, tonMin: 80e-9, toffMin: 150e-9, tss: 1e-3, se: 0.5e6 },
+    ind: { src: 'part', l: 15e-6, tol: 20, isat: 4.5, satDef: 30, satT: 25, irms: 4, dcr: 0.03, mat: 'comp', coreK: 1, curve: null, part: null },
+    cout: { c: 22e-6, n: 2, vr: 10, pkg: '1206', esr: 0.02, esl: 0.4e-9, dvMax: 0.02, step: 1, fcFrac: 10 },
+    cin: { c: 10e-6, n: 2, vr: 25, pkg: '1206', esr: 0.004 },
+  },
+  boost: {
+    p: { vinMin: 3.3, vinNom: 5, vinMax: 5.5, vout: 12, ioutMax: 1, ioutMin: 0.05, fs: 500e3, ripple: 30, ta: 40, ilim: 6.5, tdly: 80e-9, tonMin: 80e-9, toffMin: 150e-9, tss: 2e-3, se: 0.6e6 },
+    ind: { src: 'part', l: 10e-6, tol: 20, isat: 9, satDef: 30, satT: 25, irms: 7.5, dcr: 0.02, mat: 'comp', coreK: 1, curve: null, part: null },
+    cout: { c: 22e-6, n: 4, vr: 25, pkg: '1210', esr: 0.003, esl: 0.4e-9, dvMax: 0.12, step: 0.5, fcFrac: 10 },
+    cin: { c: 22e-6, n: 2, vr: 10, pkg: '0805', esr: 0.004 },
+  },
+};
+const advDefaults = (): AdvState => ({
+  stage: 'buck', rect: 'sync', ctl: 'pcm', tab: 'design', corner: 2, picker: '', reg: null,
+  ...JSON.parse(JSON.stringify(STAGE_DEFAULTS.buck)),
+  sw: { rhs: 0.018, rls: 0.008, qg: 8e-9, qgd: 2e-9, coss: 300e-12, vdrv: 5, rg: 2.5, vpl: 2.6, tdead: 20e-9, vfb: 0.7, qrr: 10e-9, vf: 0.4, rthHS: 60, rthLS: 60, vramp: 1 },
+  pick: { auto: true, lmin: 9e-6, lmax: 25e-6, isatM: 1.0, irmsM: 1.2, side: 13.5, hmax: 7, vend: {}, satOnly: false, noIsat: false, hideFail: false, prio: 'bal', sel: null, placeAs: 'fit', place: false },
+  rp: { vinM: 1.1, rect: 'any', kind: 'any', simOnly: false, hideFail: false, sel: null },
+});
+/* Shared values (as the mockup's Simple / Advanced sync): input voltage = Vin nominal, output voltage, output current =
+   load max, switching frequency, ripple target, inductance (when typed in Simple), output ripple allowed, capacitor
+   ESR = the bank's ESR (ESR each / count), diode Vf, the stage and the rectifier. Efficiency is Simple only. */
+const advLinks: AdvLink[] = [
+  { simple: 'vin', adv: 'p.vinNom' }, { simple: 'vout', adv: 'p.vout' }, { simple: 'iout', adv: 'p.ioutMax' }, { simple: 'fs', adv: 'p.fs' }, { simple: 'ripple', adv: 'p.ripple' },
+  { simple: 'l', adv: 'ind.l', toAdv: (x, s, a) => (s.solve === 'l' || a.ind?.src === 'lib' ? NaN : x) },
+  { simple: 'dv', adv: 'cout.dvMax' },
+  { simple: 'esr', adv: 'cout.esr', toAdv: (x, _s, a) => x * (a.cout?.n || 1), toSimple: (x, a) => x / (a.cout?.n || 1) },
+  { simple: 'vd', adv: 'sw.vf' },
+];
 
 const def: CalcDef = {
   id: 'buck', title: 'Buck and boost stage', group: 'Parts',
@@ -251,6 +310,7 @@ const def: CalcDef = {
     },
   ],
   related: ['led', 'timer555', 'thermal'],
+  advanced: { load: () => import('../adv/buck/view'), defaults: advDefaults, links: advLinks, choiceLinks: [{ simple: 'tab', adv: 'stage' }, { simple: 'rect', adv: 'rect' }] },
   source: 'TI SLVA477 (buck power stage) and SLVA372 (boost power stage) design equations. The ripple voltage is the capacitor term plus the ESR term.',
 };
 register(def);
