@@ -115,7 +115,7 @@ def parse_page(h):
     f['iq'] = num('Iq (typ) (A)')
     # Rds(on): "Integrated 26 mΩ and 19 mΩ MOSFETs", "7-mΩ high-side and 4.3-mΩ low-side FET switches", "32-mΩ Integrated FET Switches"
     rds = None
-    M = r'm(?:Ω||(?=\s))'
+    M = r'm(?:Ω||(?=\s))'
     par = r'(?:\s*\([^)]{0,30}\))?'
     m = re.search(r'(\d+(?:\.\d+)?)\s*-?\s*' + M + par + r'(?:\s*(?:high-side|HS|high side|top))?\s*(?:and|/|,|&)\s*(\d+(?:\.\d+)?)\s*-?\s*' + M, b, re.I)
     if m:
@@ -124,7 +124,7 @@ def parse_page(h):
         m = re.search(r'(\d+(?:\.\d+)?)\s*-?\s*' + M + par + r'\s*(?:[\w-]+\s+){0,3}?(FET|MOSFET|switch|power switch)', b, re.I)
         if m:
             v = float(m.group(1)) * 1e-3
-            rds = [v, v] if re.search(r'switches|MOSFETs|FETs|Two', b[max(0, m.start() - 6):m.end() + 12], re.I) else [v, None]
+            rds = [v, v] if re.search(r'switches|MOSFETs|FETs|Two', b[max(0, m.start() - 6):m.end() + 12], re.I) else [v, None]
     f['rds'] = rds
     # switching frequency: a range "(500 kHz to 1.5 MHz)" / "200-kHz to 1.6-MHz Switching Frequency", or one fixed value
     fs = fx = None
@@ -144,6 +144,10 @@ def parse_page(h):
         if cands and len(set(cands)) == 1 and not family:
             fx = cands[0]
             fs = [fx, fx]
+    # a switcher above 10 MHz or below 1 kHz is a misread (units): no value, flagged
+    f['fsSuspect'] = bool(fs and (fs[1] > 1e7 or fs[0] < 1e3))
+    if f['fsSuspect']:
+        fs, fx = None, None
     f['fs'], f['fsFixed'] = fs, fx
     # a switch current figure in the bullets, when the table has none ("6-A Switch", "5-A MOSFET")
     if f['ilim'] is None:
@@ -153,8 +157,27 @@ def parse_page(h):
             f['ilimFrom'] = 'bullet'
     m = re.search(r'minimum on-?time[^0-9]{0,25}(\d+(?:\.\d+)?)\s*ns', t, re.I)
     f['ton'] = float(m.group(1)) * 1e-9 if m else None
-    m = re.search(r'(\d+(?:\.\d+)?)\s*V\s*(?:±\s*\d+(?:\.\d+)?\s*%\s*)?(?:Voltage |Internal )?Reference', b, re.I) or re.search(r'Reference Voltage[^0-9]{0,20}(\d+(?:\.\d+)?)\s*V', b, re.I)
-    f['vref'] = float(m.group(1)) if m else None
+    # reference / feedback voltage: "0.8 V ±1% Voltage Reference", "1.5% voltage reference ... 0.6-V", "Feedback voltage of 0.6 V", "VFB = 0.8 V"
+    f['vref'] = None
+    f['vrefSrc'] = None
+    pats = [r'(\d+(?:\.\d+)?)\s*-?\s*V\s*(?:±\s*\d+(?:\.\d+)?\s*%\s*)?(?:(?:internal|precision|feedback|voltage|system|bandgap|accurate)\s+)*(?:reference|feedback)(?!\s+design)',
+            r'(?:reference|feedback)\s+voltage[^0-9.]{0,40}(\d+(?:\.\d+)?)\s*-?\s*V',
+            r'V\s?FB[^0-9.]{0,20}(\d+(?:\.\d+)?)\s*-?\s*V',
+            r'(?:reference|feedback)[^.]{0,30}?(\d+(?:\.\d+)?)\s*-?\s*V\s*(?:±|\+/-)']
+    for src, txt in (('d', b), ('d', t)):
+        for pt in pats:
+            for m in re.finditer(pt, txt, re.I):
+                v = float(m.group(1))
+                if 0.3 <= v <= 5.0:
+                    f['vref'], f['vrefSrc'] = v, src
+                    break
+            if f['vref'] is not None:
+                break
+        if f['vref'] is not None:
+            break
+    # an adjustable buck regulates its feedback pin at the reference: the lowest output voltage of the table is that reference
+    if f['vref'] is None and 'buck' in (f['topos'] or [''])[:1] and f['vout'][0] is not None and 0.3 <= f['vout'][0] <= 1.5:
+        f['vref'], f['vrefSrc'] = f['vout'][0], 'a'
     m = re.search(r'([A-Z]{2,8}[A-Z0-9 -]{0,10}\([A-Z0-9]+\)\s*\d+)', t[:t.find('mm²')] if 'mm²' in t else t)
     f['pkg'] = m.group(1).strip()[-40:] if m else None
     f['_title'] = (re.search(r'<title>(.*?)</title>', h, re.S).group(1).strip() if re.search(r'<title>', h) else '')
@@ -241,10 +264,14 @@ def main():
         r['ss'] = 'pin' if has('ss', 'sstr', 'tr', 'sstrk', 'css', 'cssoft', 'soft') else ('fixed' if pg else None)
         r['vref'] = g.get('vref')
         r['pkg'] = g.get('pkg')
+        if g.get('fsSuspect'):
+            r['flags'] = ['fs-suspect']
         r['rtPin'] = has('rt', 'rtclk', 'freq', 'fsw', 'rton', 'ron', 'fsel')
         for k in ('sync', 'vin', 'vout', 'iout', 'ilim', 'fs', 'fsFixed', 'ctl', 'rds', 'ton', 'vref', 'pkg'):
             if r.get(k) not in (None, '') and pg:
                 src[k] = 'd'
+        if r.get('vref') is not None and pg and g.get('vrefSrc') == 'a':
+            src['vref'] = 'a'
         src['comp'] = 'h'
         src['ss'] = 'h'
         src['ilimProg'] = 'h'

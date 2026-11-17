@@ -116,25 +116,31 @@ def main():
             if b.get('ok'):
                 bn = {k: sig(b.get(k), 4) for k in ('ib', 'ios', 'cmrr', 'psrr', 'drift', 'en1k', 'en10', 'in1k', 'vcmLo', 'vcmHi', 'isc', 'ib125')}
                 bn['noiseSrc'] = b.get('noiseSrc')
-                # figures that cannot be physical
-                if bn['en1k'] is not None and (bn['en1k'] > 1e-6 or bn['en1k'] < 1e-10):
-                    raw['en1k'] = bn['en1k']
-                    bn['en1k'] = bn['en10'] = bn['in1k'] = None
-                    flags.append('noise')
+                # figures that cannot be physical go out as null with a flag ("not physical in the model"), the raw value in `raw`
+                def drop(keys, flag):
+                    for k in keys:
+                        if bn.get(k) is not None:
+                            raw[k] = bn[k]
+                            bn[k] = None
+                    flags.append(flag)
+                en = bn['en1k']
+                linear = re.search(r'(^|/)(linear\.lib|lt\.lib|ltc[^/]*\.lib|opltc[^/]*\.lib|ltc_[^/]*|lt\d+\.boyle)$', e['file'], re.I) is not None
+                if en is not None and (en > 1e-6 or en < 0.3e-9):
+                    drop(['en1k', 'en10', 'in1k'], 'noise')
+                elif en is not None and linear:
+                    # the Linear Technology macromodels of this library carry a generic noise source (one value for dozens of parts:
+                    # LT1028 and LT1124 both 40.7 nV, LT1126 61.9 nV against a datasheet 2.7 nV)
+                    drop(['en1k', 'en10', 'in1k'], 'noise-generic')
                 elif bn['en10'] is not None and bn['en10'] > 1e-5:
-                    raw['en10'] = bn['en10']
-                    bn['en10'] = None
-                    flags.append('noise10')
-                if bn['psrr'] is not None and bn['psrr'] < 20:
-                    raw['psrr'] = bn['psrr']
-                    bn['psrr'] = None
-                    flags.append('psrr')
-                if bn['cmrr'] is not None and bn['cmrr'] < 20:
-                    raw['cmrr'] = bn['cmrr']
-                    bn['cmrr'] = None
-                    flags.append('cmrr')
-                if bn['en1k'] is not None and bn['en1k'] > 0 and bn['en1k'] < 1e-5:
-                    pass
+                    drop(['en10'], 'noise10')
+                if bn['in1k'] is not None and not (1e-15 <= bn['in1k'] <= 1e-10):
+                    drop(['in1k'], 'in')
+                if bn['psrr'] is not None and (bn['psrr'] < 20 or bn['psrr'] > 160):
+                    drop(['psrr'], 'psrr')
+                if bn['cmrr'] is not None and (bn['cmrr'] < 20 or bn['cmrr'] > 160):
+                    drop(['cmrr'], 'cmrr')
+                if bn['ib'] is not None and bn['ib'] > 50e-6:
+                    drop(['ib', 'ios', 'ib125'], 'ib')
                 # figures the model does not hold (macromodels without them)
                 v = fig.get('vos')
                 if v is not None and abs(v) < 20e-6:
@@ -147,9 +153,9 @@ def main():
                 stat['bench'] += 1
             else:
                 stat['bench_err'] += 1
-                flags.append('ngspice-internal-check' if 'internal check' in b.get('err', '') else 'bench-failed')
+                flags.append('bench-not-run' if 'not retried' in b.get('err', '') else ('ngspice-internal-check' if 'internal check' in b.get('err', '') else 'bench-failed'))
         sl = fig.get('slew')
-        if sl is not None and sl > 1e10:
+        if sl is not None and sl >= 1e10:
             raw['slew'] = sl
             fig['slew'] = None
             flags.append('slew')
