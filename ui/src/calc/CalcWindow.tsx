@@ -2,7 +2,7 @@
 // Circuit / Parts / PCB / Units with a search, the calculator in the middle (title, blurb, tabs and pill choices,
 // fields with unit menus and SOLVE / SOLVED chips, the formulas with real fractions, the headline results, the visuals,
 // the buttons and notes) and related calculators on the right. It renders any CalcDef the same way.
-import { Fragment } from 'preact';
+import { Component, Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast } from '@/state/ui';
 import { hotkeyOf } from '@/shell/commands';
@@ -192,10 +192,21 @@ function AdvHost({ def }: { def: CalcDef }) {
   };
   if (err) return <><Head /><p class="calc-warn">The Advanced view could not load: {err}</p></>;
   if (!View) return <><Head /><p class="calc-load">Loading the Advanced view…</p></>;
-  let body: any;
-  try { body = <View def={def} a={a} set={p => setAdv(def, p)} reset={() => resetAdv(def)} full={full} ctx={ctx} place={place} Head={Head} />; }
-  catch (e) { body = <><Head /><p class="calc-warn">The Advanced view stopped: {e instanceof Error ? e.message : String(e)}</p></>; }
-  return body;
+  // a view that throws on odd input (0 Hz, 4700 dBm...) stops inside the calculator, not the whole window: the message shows
+  // until a value changes, then the view is tried again
+  return (
+    <AdvBoundary ver={calcVersion.value} fallback={err => <><Head /><p class="calc-warn">The Advanced view cannot work these values out ({err}). Change a value or <button class="btn2 sm" onClick={() => resetAdv(def)}>reset the Advanced values</button>.</p></>}>
+      <View def={def} a={a} set={p => setAdv(def, p)} reset={() => resetAdv(def)} full={full} ctx={ctx} place={place} Head={Head} />
+    </AdvBoundary>
+  );
+}
+class AdvBoundary extends Component<{ ver: number; fallback: (err: string) => any; children?: any }, { err: string }> {
+  state = { err: '' };
+  private errVer = -1;
+  static getDerivedStateFromError(e: unknown) { return { err: e instanceof Error ? e.message : String(e) }; }
+  componentDidCatch(e: unknown) { console.error(e); this.errVer = this.props.ver; }
+  componentDidUpdate() { if (this.state.err && this.props.ver !== this.errVer) this.setState({ err: '' }); }
+  render() { return this.state.err ? this.props.fallback(this.state.err) : this.props.children; }
 }
 
 /* ---------------------------------------------------------------- one calculator */
