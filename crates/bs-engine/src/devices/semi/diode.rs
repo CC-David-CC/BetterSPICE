@@ -102,12 +102,33 @@ impl DiodeModel {
         } else {
             (1e-14, 1.0, 0.0)
         };
-        let mut m = DiodeModel::from_pr(&Pr::new(p), d);
+        let pr = Pr::new(p);
+        let mut m = DiodeModel::from_pr(&pr, d);
         // `vf_dev` (V): the forward voltage of this part sits that much above the nominal (the datasheet spread; the
         // Tolerance analysis draws it from `vf_tol`): the saturation current scales by exp(-vf_dev / (n Vt)) at 27 C
         let dv = p.num("vf_dev", 0.0);
         if dv != 0.0 && dv.is_finite() {
             m.is *= (-dv / (m.n * crate::num::VT)).cr_exp();
+        }
+        if led && pr.get(&["eg"]).is_none() && m.tlev <= 1 {
+            // Band-gap default (0.8.1). With EG at the silicon 1.11 eV the IS(T) law of the level-1 diode makes Vf rise
+            // about 2.4 mV/K for a red LED (dVf/dT = (Vj - EG - XTI Vt) / T), where real LEDs fall by 2 to 3 mV/K. EG is
+            // chosen so the law gives the datasheet tempco at the reference current: EG = Vj - XTI Vt - T TC, with Vj the
+            // junction voltage at `if_test` (20 mA) at the model's own IS, N and RS (so a datasheet `vf` or `iv` curve,
+            // or a typed `is`, keeps the tempco). `vf_tc` (V/K) overrides the colour's value.
+            let tk = m.tnom.unwrap_or(REFTEMP);
+            let vt = KOQ * tk;
+            let it = pr.or(&["if_test"], 0.02);
+            let vj = m.n * vt * (it / m.is + 1.0).cr_ln();
+            let tc = pr.get(&["vf_tc"]).unwrap_or_else(|| match p.str("color").unwrap_or("red").to_ascii_lowercase().as_str() {
+                "green" | "blue" | "white" | "uv" | "violet" | "pink" => -3.0e-3,
+                "ir" | "infrared" => -1.3e-3,
+                _ => -2.5e-3,
+            });
+            let eg = vj - m.xti * vt - tk * tc;
+            if eg.is_finite() && eg > 0.0 {
+                m.eg = eg;
+            }
         }
         m
     }

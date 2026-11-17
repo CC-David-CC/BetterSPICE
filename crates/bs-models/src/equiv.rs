@@ -917,6 +917,60 @@ RSER s a 1m" } else { "V1 a 0 DC 0 AC 1" };
     }
 }
 
+impl Rig<'_> {
+    /// Saturation of a fitted inductor from a current ramp (0.8.1): a current source ramps the part from 0 to `imax` in 200 us and
+    /// L(i) = (v - i DCR) / (di/dt), the small-signal inductance at each current. A first ramp to 100 A looks for saturation (the
+    /// vendor models of Wuerth, TDK and Coilcraft stay flat); where L has fallen to half (else to 80 %) a second ramp to three times
+    /// that current gives the curve: ten points [[A, L(i) / L0]] for the engine's `lisat` (flux = integral, exact energy). None for a
+    /// part that does not saturate up to 100 A, or when the ramp does not run (the part then stays linear, as before).
+    fn lisat(&mut self, l: f64, dcr: f64) -> Option<Vec<[f64; 2]>> {
+        const T: f64 = 200e-6;
+        if !(l > 0.0 && l.is_finite()) {
+            return None;
+        }
+        let mut ramp = |rig: &mut Rig<'_>, imax: f64| -> Option<Vec<(f64, f64)>> {
+            let src = format!("I1 0 a PWL(0 0 {} {})", fmt_num(T), fmt_num(imax));
+            let t = rig.timeout;
+            rig.timeout = Duration::from_secs(8);
+            let p = rig.run("equiv bias", &src, &format!(".tran {} {}", fmt_num(T / 500.0), fmt_num(T)));
+            rig.timeout = t;
+            let p = p.ok()?;
+            let v = p.get("v(a)")?;
+            let slope = imax / T;
+            let pts: Vec<(f64, f64)> = p.x.iter().zip(v).map(|(&t, &v)| (t * slope, (v - t * slope * dcr) / slope)).filter(|(i, l)| *i >= 0.02 * imax && l.is_finite()).collect();
+            (pts.len() >= 20).then_some(pts)
+        };
+        let ratio_at = |pts: &[(f64, f64)], i: f64, width: f64| -> f64 {
+            let near: Vec<f64> = pts.iter().filter(|(x, _)| (x - i).abs() <= width).map(|(_, y)| y / l).collect();
+            if near.is_empty() {
+                let k = pts.iter().min_by(|a, b| (a.0 - i).abs().partial_cmp(&(b.0 - i).abs()).unwrap_or(std::cmp::Ordering::Equal)).unwrap();
+                k.1 / l
+            } else {
+                near.iter().sum::<f64>() / near.len() as f64
+            }
+        };
+        let first = ramp(self, 100.0)?;
+        let min = first.iter().map(|p| p.1 / l).fold(f64::INFINITY, f64::min);
+        if min >= 0.9 {
+            return None;
+        }
+        let cross = |lvl: f64| first.iter().find(|p| p.1 / l < lvl).map(|p| p.0);
+        let i_ref = cross(0.5).or_else(|| cross(0.8)).or_else(|| cross(0.9))?;
+        let imax = (3.0 * i_ref).min(100.0);
+        let pts = if (imax - 100.0).abs() < 1e-9 { first } else { ramp(self, imax)? };
+        let mut out: Vec<[f64; 2]> = vec![[0.0, 1.0]];
+        let mut last = 1.0_f64;
+        for k in 1..=10 {
+            let i = imax * k as f64 / 10.0;
+            // never rising: the model's noise at the start of the ramp must not make the curve rise
+            let r = ratio_at(&pts, i, imax / 40.0).clamp(1e-3, 1.0).min(last);
+            last = r;
+            out.push([sig(i), sig(r)]);
+        }
+        Some(out)
+    }
+}
+
 /// How a DC probe at +-1 V classifies the part.
 #[derive(Debug, PartialEq)]
 enum Dc {
@@ -1108,7 +1162,26 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
             }
             let (fit, best) = fit_passive(&z);
             Ok(match fit {
-                Some(f) => EquivOut::fitted(job, f),
+                Some(f) => {
+                    // an inductor: look for saturation (the live view otherwise keeps a linear inductor of a saturating model)
+                    let ind = (f.ty == "ind").then(|| (f.p.get("l").copied().unwrap_or(0.0), f.p.get("dcr").copied().unwrap_or(0.0)));
+                    let mut o = EquivOut::fitted(job, f);
+                    if let Some((l, dcr)) = ind {
+                        if let Some(pts) = rig.lisat(l, dcr) {
+                            if let Some(Value::Object(eq)) = o.equiv.as_mut() {
+                                if let Some(Value::Object(pm)) = eq.get_mut("p") {
+                                    pm.insert("lisat".into(), json!(pts));
+                                }
+                            }
+                            let half = pts.iter().find(|q| q[1] <= 0.5).map(|q| q[0]);
+                            o.how += &match half {
+                                Some(i) => format!(", saturation from a current ramp (L falls to 50 % at {} A)", fmt_num(i)),
+                                None => format!(", saturation from a current ramp (L is {:.0} % at {} A)", pts.last().map(|q| q[1] * 100.0).unwrap_or(100.0), fmt_num(pts.last().map(|q| q[0]).unwrap_or(0.0))),
+                            };
+                        }
+                    }
+                    o
+                }
                 None => {
                     let mut o = EquivOut::rejected(job, "z-no-match", format!("no capacitor, inductor or resistor matches |Z| (best RMS error {:.0} %)", best.unwrap_or(f64::NAN) * 100.0));
                     o.err = best.map(sig).unwrap_or(0.0);
@@ -1903,6 +1976,46 @@ C1 2 port2 1u
         assert!(deck.contains("XU1 ") && deck.contains(" MYCAP
 ") && deck.contains(".subckt MYCAP"), "{deck}");
         assert!(!deck.contains("CU1 "), "{deck}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 0.8.1: a saturating vendor inductor (the Vishay IHLP form, `flux = L0 a 2 tanh(x / 2 / a)`) gets its `lisat` curve from the
+    /// current ramp; L(i) = L0 sech^2(i / 2a), so at i = a the ratio is 0.786 and at i = 2a 0.42. A flat inductor gets none.
+    #[test]
+    fn a_saturating_inductor_gets_its_lisat_curve() {
+        if bs_ngspice::NgSpice::get(None).is_err() {
+            eprintln!("ngspice.dll not found: skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-equiv-sat-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sat.sub");
+        std::fs::write(
+            &file,
+            "* Vishay style\n.subckt IHLPTEST_4.7uH 1 2\nL1 1 2 flux=4.7u*10*2*tanh(x/2/10)\n+ Rser = 37m\n+ Rpar = 6.17k\n+ Cpar = 8.6p\n+ Ipk = 5.5\n.ends IHLPTEST_4.7uH\n.subckt FLATIND 1 2\nL1 1 2 4.7u\nR1 1 2 6k\n.ends FLATIND\n",
+        )
+        .unwrap();
+        let mut w = EquivWorker::new(vec![]);
+        let job = |name: &str, line: usize| EquivJob { id: name.into(), mpn: name.into(), kind: "other".into(), path: file.clone(), line, native_only: false, mode: String::new() };
+        let o = w.run(&job("IHLPTEST_4.7uH", 2));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "ind"), "{}", o.reason);
+        let p = &o.equiv.as_ref().unwrap()["p"];
+        near(p["l"].as_f64().unwrap(), 4.7e-6, 0.05, "L");
+        let pts: Vec<(f64, f64)> = p["lisat"].as_array().unwrap_or_else(|| panic!("no lisat: {o:?}")).iter().map(|q| (q[0].as_f64().unwrap(), q[1].as_f64().unwrap())).collect();
+        let at = |i: f64| {
+            let k = pts.iter().position(|q| q.0 >= i).unwrap_or(pts.len() - 1).max(1);
+            let ((x0, y0), (x1, y1)) = (pts[k - 1], pts[k]);
+            y0 + (y1 - y0) * (i - x0) / (x1 - x0)
+        };
+        let sech2 = |u: f64| 1.0 / u.cosh().powi(2);
+        for i in [5.0, 10.0, 20.0] {
+            let want = sech2(i / 20.0);
+            assert!((at(i) - want).abs() < 0.04, "L({i} A) / L0 = {} against {want}", at(i));
+        }
+        assert!(o.how.contains("saturation"), "{}", o.how);
+        let o = w.run(&job("FLATIND", 10));
+        assert_eq!(o.status, "fit", "{}", o.reason);
+        assert!(o.equiv.as_ref().unwrap()["p"].get("lisat").is_none(), "{o:?}");
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -416,7 +416,7 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         "not" | "and" | "or" | "nand" | "nor" | "xor" | "dff" | "counter4" | "jkff" | "tff" | "dlatch" | "srlatch" => {
             vec![gt0("vdd"), ge0("tpd"), gt0("rout"), any("vil"), any("vih"), any("voh"), any("vol"), gt0("tplh"), gt0("tphl"), ge0("cin")]
         }
-        "timer555" => vec![gt0("rdiv"), ge0("voh_drop"), any("vol"), gt0("rout"), gt0("rdis"), ge0("iq"), gt0("tpd"), any("vreset"), gt0("kthr"), gt0("ktrig"), any("ithr"), any("itrig")],
+        "timer555" => vec![gt0("rdiv"), ge0("voh_drop"), any("vol"), gt0("rout"), gt0("rdis"), ge0("iq"), gt0("tpd"), ge0("tdelay"), any("vreset"), gt0("kthr"), gt0("ktrig"), any("ithr"), any("itrig")],
         "pwmgen" => vec![gt0("freq"), any("vramp_lo"), any("vramp_hi"), any("vhi"), gt0("rout"), gt0("tr")],
         "adc" => vec![range("bits", 1.0, 32.0), ge0("fs"), gt0("vref"), ge0("tconv"), range("osr", 2.0, 1e6), any("vhi"), any("vth"), ge0("hyst"), gt0("rout"), gt0("tr"), any("ofs_lsb"), any("gain_err"), any("inl"), ge0("dnl")],
         "dac" => vec![range("bits", 1.0, 32.0), any("vref"), gt0("tsettle"), any("vth"), ge0("hyst"), gt0("rout"), any("ofs_lsb"), any("gain_err"), any("inl"), ge0("dnl")],

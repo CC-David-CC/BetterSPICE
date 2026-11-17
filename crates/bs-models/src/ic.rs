@@ -3312,6 +3312,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     o.m.insert("negative".into(), 1.0);
                     // the live regulator is positive-only
                     o.reason = "Negative regulator: regulates in the bench (values as magnitudes). No live-view fit.".into();
+                } else if switching_part(&job.mpn, name, eff_pins) {
+                    // 0.8.1: a switcher whose DC bench happened to settle (TPS61178 boost, LM5122 controller, NCP12xx) got the fit of a linear
+                    // regulator (`reg` / `ldo`, vset 1.14 V for a boost converter): the live view then showed an LDO. It has no live-view fit
+                    // and Simulate runs the vendor model, as every other switcher.
+                    o.reason = "A switching regulator or controller: no live-view fit (a linear-regulator fit would be wrong), Simulate runs the vendor model.".into();
                 } else {
                     o.fit = fit_regulator_at(&m, roles, vmax);
                 }
@@ -4575,6 +4580,17 @@ PINATTR SpiceOrder 2
         // LT1580 `POWER` / `CONTROL`
         assert_eq!(name_role("POWER", Class::Regulator), Some("in"));
         assert_eq!(name_role("CONTROL", Class::Regulator), Some("en"));
+    }
+
+    #[test]
+    fn boost_and_controller_models_that_settle_in_the_dc_bench_are_still_switchers() {
+        // the pin lists of the catalog entries that carried an LDO fit (0.8.1): none may be taken for a linear regulator
+        let p = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let tps61178 = p(&["AGND", "BST", "COMP", "DISDRV", "EN", "FB", "FREQ_SYNC", "ILIMIT", "PGND", "SW", "VCC", "VIN", "VOUT"]);
+        let lm5122 = p(&["SLOPE", "RES", "FB", "HO", "LO", "SS", "SW", "PGND", "MODE", "AGND", "BST", "COMP", "SYNC_OUT", "SYNC_RT_IN", "CSN", "CSP", "VCC", "VIN", "UVLO", "OPT", "EP"]);
+        assert!(switching_part("TPS61178_TRANS", "TPS61178_TRANS", &tps61178));
+        assert!(switching_part("LM5122_TRANS", "LM5122_TRANS", &lm5122));
+        assert!(!switching_part("TPS73001_TRANS", "TPS73001_TRANS", &p(&["EN", "FB", "IN", "NR", "OUT", "GND"])), "an LDO keeps its fit");
     }
 
     #[test]

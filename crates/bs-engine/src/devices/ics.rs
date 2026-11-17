@@ -1159,6 +1159,8 @@ pub struct Timer555 {
     ktrig: f64,
     ithr: f64,
     itrig: f64,
+    /// propagation delay (s) from the comparator trip to the start of the output and discharge edge (`tdelay`, 0)
+    tdelay: f64,
     bias: Option<(G2, G2)>,
 }
 
@@ -1167,6 +1169,11 @@ impl Timer555 {
         let mut n = [0; 8];
         n.copy_from_slice(&p.nets[..8]);
         let tr = p.num("tpd", 1e-7).max(1e-12);
+        // `family` (0.8.1): `cmos` (TLC555, LMC555, ICM7555) defaults: rail-to-rail output (no drop, 200 ohm from the TLC555 VOH 4.8 V
+        // typ at -1 mA), 100 k divider, 180 uA supply, 10 pA threshold and trigger currents; any key given wins. `bipolar` (NE555)
+        // is the default set.
+        let cmos = p.str("family").is_some_and(|f| f.eq_ignore_ascii_case("cmos"));
+        let d = |bip: f64, cm: f64| if cmos { cm } else { bip };
         Timer555 {
             n,
             mid: 0,
@@ -1177,18 +1184,19 @@ impl Timer555 {
             r2: G2::default(),
             r3: G2::default(),
             fd: FdBlock::default(),
-            rdiv: p.num("rdiv", 5000.0).max(1.0),
-            voh_drop: p.num("voh_drop", 1.7),
-            vol: p.num("vol", 0.1),
-            rout: p.num("rout", 10.0).max(1e-3),
+            rdiv: p.num("rdiv", d(5000.0, 1e5)).max(1.0),
+            voh_drop: p.num("voh_drop", d(1.7, 0.0)),
+            vol: p.num("vol", d(0.1, 0.0)),
+            rout: p.num("rout", d(10.0, 200.0)).max(1e-3),
             rdis: p.num("rdis", 10.0).max(1e-3),
-            iq: p.num("iq", 3e-3),
+            iq: p.num("iq", d(3e-3, 180e-6)),
             tr,
             vreset: p.num("vreset", 0.7),
             kthr: p.num("kthr", 1.0),
             ktrig: p.num("ktrig", 0.5),
-            ithr: p.num("ithr", 0.0),
-            itrig: p.num("itrig", 0.0),
+            ithr: p.num("ithr", d(0.0, 10e-12)),
+            itrig: p.num("itrig", d(0.0, 10e-12)),
+            tdelay: p.num("tdelay", 0.0).max(0.0),
             bias: None,
         }
     }
@@ -1268,6 +1276,8 @@ impl Device for Timer555 {
             self.q = w;
             if a.dc {
                 self.edge = Edge::new(w as u8 as f64, self.tr);
+            } else if self.tdelay > 0.0 {
+                self.edge.go_delayed(a.t, self.tdelay, w as u8 as f64);
             } else {
                 self.edge.go(a.t, w as u8 as f64);
             }
