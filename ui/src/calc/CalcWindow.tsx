@@ -331,7 +331,7 @@ export function CalcWindow() {
             {!q.trim() && <button class={'calc-item' + (id === 'all' ? ' on' : '')} onClick={() => openCalc('all')}><CalcIcon calc /><span>All calculators</span></button>}
             {!list.length && <p class="calc-none">No calculator matches. Try filter, LED, via or dB.</p>}
           </nav>
-          <div class={'calc-main' + (adv ? ' advanced' : '')} ref={main}>{def ? (adv ? <AdvHost key={def.id} def={def} /> : <CalcView key={def.id} def={def} />) : <Overview />}</div>
+          <div class={'calc-main' + (adv ? ' advanced' : '')} ref={main}>{def ? (adv ? <AdvHost key={def.id} def={def} /> : <AdvBoundary key={def.id} ver={calcVersion.value} fallback={err => <p class="calc-warn">This calculator cannot work these values out ({err}). Change a value or <button class="btn2 sm" onClick={() => resetState(def)}>reset the values</button>.</p>}><CalcView def={def} /></AdvBoundary>) : <Overview />}</div>
           <aside class="calc-rail">
             <div class="calc-lbl">Related</div>
             {related.map(d => <button key={d.id} class="calc-rel" onClick={() => openCalc(d.id)}><CalcIcon def={d} size={30} /><span>{d.title}</span></button>)}

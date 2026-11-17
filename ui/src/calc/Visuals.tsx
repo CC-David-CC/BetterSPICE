@@ -30,8 +30,8 @@ function niceStep(span: number, n: number) {
   const raw = span / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
 }
-function linTicks(a: number, b: number, n = 5) { const st = niceStep(b - a, n), out: number[] = []; for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + st * 1e-9; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v); return out; }
-function logTicks(a: number, b: number) { const out: number[] = []; for (let d = Math.ceil(Math.log10(a) - 1e-9); d <= Math.log10(b) + 1e-9; d++) out.push(10 ** d); return out; }
+function linTicks(a: number, b: number, n = 5) { const st = niceStep(b - a, n), out: number[] = []; if (!(st > 0) || !isFinite(st) || !isFinite(a) || !isFinite(b)) return out; for (let v = Math.ceil(a / st - 1e-9) * st; v <= b + st * 1e-9 && out.length < 200; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v); return out; }
+function logTicks(a: number, b: number) { const out: number[] = []; if (!(a > 0) || !isFinite(b) || Math.log10(b / a) > 60) return out; for (let d = Math.ceil(Math.log10(a) - 1e-9); d <= Math.log10(b) + 1e-9; d++) out.push(10 ** d); return out; }
 const fmtAx = (v: number, unit: string) => (unit === '%' || unit === 'dB' || unit === '°' ? `${+v.toPrecision(3)}` : eng(v, unit, 3).replace(/⁠/g, ''));
 
 function Tip({ at, children }: { at: { x: number; y: number } | null; children: any }) {
