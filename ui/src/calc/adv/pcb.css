@@ -1,0 +1,8 @@
+/* PCB Advanced views (trace, via, impedance, wire): drawings and the verify table. Tokens only. */
+.adv-pcb-pic { display: block; width: 100%; min-height: 0; flex: 1; }
+.adv-pcb-pic svg { width: 100%; height: 100%; max-height: 260px; display: block; font-family: inherit; }
+.adv-win .adv-pcb-pic { flex: none; }
+.adv-pcb-pic svg text { font-family: inherit; }
+.adv-pcb-how { display: block; white-space: normal; text-align: left; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.adv-t td.w { color: var(--accent-text); font-weight: 600; }
+.adv-t td.okc { color: var(--ok); } .adv-t td.badc { color: var(--danger); }

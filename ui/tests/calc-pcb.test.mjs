@@ -203,26 +203,26 @@ test('delay: FR-4 stripline er 4.5 is 180 ps/in (the usual figure), er 4 is 6.67
   const z = out(r4, 'Z0').value, L = out(r4, 'L per length').value, C = out(r4, 'C per length').value;
   near(Math.sqrt(L / C), z, 0.01); near(1 / Math.sqrt(L * C), 299792458 / 2, 0.01);
 });
-test('differential pair: IPC-2141A coupling, wider spacing tends to 2 Z0, solve the width for 100 ohm', () => {
+test('differential pair: the engine coupled-line model (bspice tline-calc), wider spacing tends to 2 Z0, solve the width for 100 ohm', () => {
   const s = st('impedance', { h: 0.2e-3, er: 4.3, s: 0.15e-3, zt: 100 }, { type: 'dmicro' }, 'w');
   const r = byId('impedance').solve(s);
   near(out(r, 'Differential Zdiff').value, 100, 0.01);
-  const z0 = out(r, 'Single-ended Z0').value;
-  near(out(r, 'Differential Zdiff').value, 2 * z0 * (1 - 0.48 * Math.exp(-0.96 * 0.15 / 0.2)), 0.01);
   near(out(r, 'Odd mode Zodd').value, 50, 0.01);
   const far = byId('impedance').solve(st('impedance', { s: 20e-3 }, { type: 'dmicro' }));
   near(out(far, 'Differential Zdiff').value, 2 * out(far, 'Single-ended Z0').value, 0.1);
-  const sl = byId('impedance').solve(st('impedance', { h: 0.2e-3, er: 4.2, w: 0.1e-3, s: 0.15e-3 }, { type: 'dstrip' }));
-  const b = 0.4e-3 + 35e-6;
-  near(out(sl, 'Differential Zdiff').value, 2 * out(sl, 'Single-ended Z0').value * (1 - 0.347 * Math.exp(-2.9 * 0.15e-3 / b)), 0.01);
+  // bspice tline-calc microstrip --diff w=0.35e-3 s=20e-3 h=0.2e-3 t=35e-6 er=4.3: zdiff 101.4086
+  near(out(far, 'Differential Zdiff').value, 101.40864013533356, 0.01);
+  // stripline pair, er 4.2, w 0.1 mm, gap 0.15 mm, h 0.2 mm: zdiff 98.2136
+  const sl = byId('impedance').solve(st('impedance', { h: 0.2e-3, er: 4.2, w: 0.1e-3, s: 0.15e-3, t: 35e-6 }, { type: 'dstrip' }));
+  near(out(sl, 'Differential Zdiff').value, 98.21356412194156, 0.01);
 });
-test('differential microstrip against the engine calculator (Kirschning-Jansen), within 8 %', { skip: noExe }, () => {
+test('differential microstrip against the engine calculator (Kirschning-Jansen), within 0.1 %', { skip: noExe }, () => {
   for (const [w, s, h, er] of [[0.15e-3, 0.15e-3, 0.1e-3, 4.2], [0.2e-3, 0.2e-3, 0.15e-3, 4.3]]) {
     const j = JSON.parse(run(['tline-calc', 'microstrip', '--diff', `w=${w}`, `s=${s}`, `h=${h}`, `t=35e-6`, `er=${er}`]));
     const zd = byId('impedance').solve(st('impedance', { w, s, h, er, t: 35e-6 }, { type: 'dmicro' })).extra.zd;
     const ref = j.zdiff ?? j.zDiff ?? j.z_diff;
     assert.ok(ref > 20, JSON.stringify(j).slice(0, 200));
-    near(zd, ref, 8, `w ${w}`);
+    near(zd, ref, 0.1, `w ${w}`);
   }
 });
 test('impedance warnings: outside the Hammerstad range, unreachable target', () => {
@@ -250,12 +250,20 @@ test('wire: mm2 mode, stranded wire (7 x AWG 30 is about AWG 22 area), temperatu
   const hot = byId('wire').solve(st('wire', { awg: 22, T: 100 })), cold = byId('wire').solve(st('wire', { awg: 22, T: 20 }));
   near(hot.extra.Rm / cold.extra.Rm, 1 + 0.00393 * 80, 0.01);
 });
-test('wire ampacity tables (chassis wiring / power transmission): 22 AWG 7 A / 0.92 A, 10 AWG 55 A / 15 A, 0000 380 / 302', () => {
-  const t = n => W.ampacity(n);
-  for (const [n, a, b] of [[22, 7, 0.92], [10, 55, 15], [-3, 380, 302]]) { near(t(n)[0], a, 1e-9); near(t(n)[1], b, 1e-9); }
-  const mid = t(22.5); assert.ok(mid[0] < 7 && mid[0] > 4.7);
-  assert.ok(byId('wire').solve(st('wire', { awg: 22, I: 5 })).warnings.some(w => /power transmission/.test(w)));
-  assert.ok(byId('wire').solve(st('wire', { awg: 22, I: 9 })).warnings.some(w => /chassis/.test(w)));
+const WM = await vite.ssrLoadModule('/src/calc/adv/wire/model.ts');
+test('wire ampacity from the heat balance against NEC Table 310.17 (single conductor in free air, 30 C): 12 AWG 30 / 35 / 40 A at 60 / 75 / 90 C, 14 AWG 90 C 35 A, 10 AWG 90 C 55 A, within 8 %', () => {
+  const amp = (awg, rating) => WM.wAmp(WM.wGeom({ cond: 'solid', size: 'awg', awg }), { ins: 'pvc70', wall: 0.5e-3, Ta: 30, emis: 0.9 }, rating);
+  for (const [awg, rating, nec] of [[12, 60, 30], [12, 75, 35], [12, 90, 40], [14, 90, 35], [10, 90, 55]]) near(amp(awg, rating), nec, 8, `${awg} AWG at ${rating} C`);
+  // the ampacity follows the insulation class, the wall and the ambient
+  const base = amp(12, 90);
+  assert.ok(WM.wAmp(WM.wGeom({ cond: 'solid', size: 'awg', awg: 12 }), { ins: 'sil', wall: 0.5e-3, Ta: 30, emis: 0.9 }, 180) > 1.5 * base, 'silicone at 180 C carries far more than PVC');
+  assert.ok(WM.wAmp(WM.wGeom({ cond: 'solid', size: 'awg', awg: 12 }), { ins: 'pvc70', wall: 0.5e-3, Ta: 50, emis: 0.9 }, 90) < base, 'a hot ambient lowers it');
+  // the calculator warns above the ampacity and shows it
+  const hi = byId('wire').solve(st('wire', { awg: 22, I: 30 }));
+  assert.ok(hi.warnings.some(w => /ampacity/.test(w)), hi.warnings.join('|'));
+  const lo = byId('wire').solve(st('wire', { awg: 22, I: 1 }));
+  assert.ok(!lo.warnings.some(w => /ampacity/.test(w)));
+  near(out(lo, 'Ampacity').value, W.ampacity(22, 'pvc105', 0.4e-3, 25), 1e-9);
 });
 test('fusing: Onderdonk 30 AWG (100.5 cmil) 1 s is 14.7 A, time scales 1/I^2, Preece 10.3 A, solve both ways', () => {
   const A = W.awgAreaMm2(30), cmil = 10.03 * 10.03;

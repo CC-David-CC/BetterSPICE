@@ -2,6 +2,7 @@
 import { register } from '../types';
 import type { CalcDef, CalcState, Solved, Output, Visual } from '../types';
 import { pickWire, seriesOps } from './trace';
+import { viDefaults, platingReq } from '../adv/via/model';
 
 const MIL = 2.54e-5, IN = 0.0254;
 const RHO20 = 1.724e-8, TC = 0.00393, K_CU = 385; // W/(m K)
@@ -38,15 +39,16 @@ function solve(s: CalcState): Solved {
   const warnings: string[] = [];
   if (v.D2 <= v.D1) warnings.push('The antipad must be larger than the pad, or the capacitance has no meaning.');
   if (v.D1 < v.d + 2 * v.tp) warnings.push('The pad is smaller than the plated hole.');
-  if (v.h / v.d > 10) warnings.push('Aspect ratio over 10 to 1: plating that thin in a deep hole is hard to make, ask the fabricator.');
+  if (v.h / v.d > 10) warnings.push('Aspect ratio over 10 to 1. Plating in a hole this deep is hard to make, so ask the fabricator or use a larger hole.');
   if (v.h < v.d) warnings.push('The inductance formula assumes a via longer than it is wide.');
   if (v.I / n > m.Imax) warnings.push(`${num(v.I / n, 3)} A per via is more than one via carries for +${num(v.dT, 3)} °C. Use ${need} or more.`);
-  if (v.tp < 18e-6) warnings.push('IPC class 2 asks for at least 20 µm of plating in the hole on average.');
+  const need6012 = platingReq('through', s.c.cls ?? '2');
+  if (v.tp < need6012) warnings.push(`Plating ${num(v.tp * 1e6, 3)} µm is under the IPC-6012 class ${s.c.cls ?? '2'} average of ${need6012 * 1e6} µm. Specify at least ${need6012 * 1e6} µm in the hole.`);
   const outputs: Output[] = [
     { label: 'Resistance', value: Rn, unit: 'Ω', accent: true, digits: 3, text: eng(Rn, 'Ω') + (n > 1 ? ` (${n} in parallel)` : '') },
     { label: 'Inductance', value: Ln, unit: 'H', digits: 3, text: eng(Ln, 'H') },
     { label: 'Capacitance', value: Cn, unit: 'F', digits: 3, text: eng(Cn, 'F') },
-    { label: 'One via carries', value: m.Imax, unit: 'A', digits: 3, text: eng(m.Imax, 'A') },
+    { label: 'Current per via', value: m.Imax, unit: 'A', digits: 3, text: eng(m.Imax, 'A') },
     { label: 'Vias needed', value: need, unit: '', digits: 0, text: String(need) },
     { label: 'Voltage drop', value: v.I * Rn, unit: 'V', digits: 3, text: eng(v.I * Rn, 'V') },
     { label: 'Thermal resistance', value: m.Rth / n, unit: 'K/W', digits: 3, text: `${num(m.Rth / n, 3)} K/W` },
@@ -95,6 +97,7 @@ const def: CalcDef = {
   icon: '<circle cx="15" cy="15" r="9"/><circle cx="15" cy="15" r="4"/><path d="M3 15h3M24 15h3"/>',
   blurb: 'Resistance, inductance, capacitance, current capacity and thermal resistance of a plated through via, and how many vias a current needs.',
   keywords: ['via', 'plated', 'hole', 'barrel', 'parasitic', 'inductance', 'capacitance', 'current', 'thermal', 'pcb'],
+  choices: [{ key: 'cls', label: 'IPC-6012 class', options: [{ value: '2', label: 'Class 2' }, { value: '3', label: 'Class 3' }], value: '2' }],
   fields: [
     { key: 'd', label: 'Hole diameter (finished)', unit: 'm', units: [['mm', 1e-3], ['mil', MIL]], value: 0.3e-3, min: 5e-5, max: 5e-3 },
     { key: 'tp', label: 'Plating thickness', unit: 'm', units: [['µm', 1e-6], ['mil', MIL]], value: 25e-6, min: 1e-6, max: 1e-4 },
@@ -120,7 +123,7 @@ const def: CalcDef = {
     ],
   }),
   visuals: (s, r): Visual[] => [
-    { kind: 'pcb', title: 'On the board, top view', svg: topSvg(r.v.d, r.v.tp, r.v.D1, r.v.D2), w: 360, h: 260 },
+    { kind: 'pcb', title: 'Top view', svg: topSvg(r.v.d, r.v.tp, r.v.D1, r.v.D2), w: 360, h: 260 },
     { kind: 'svg', title: 'Cross section of the barrel', svg: crossSvg(r.v.d, r.v.tp, r.v.h, r.v.D1), w: 360, h: 230 },
   ],
   actions: [
@@ -132,8 +135,14 @@ const def: CalcDef = {
     },
   ],
   solveDefault: 'n',
+  advanced: {
+    load: () => import('../adv/via/view'),
+    defaults: viDefaults,
+    links: [['d', 'd'], ['tp', 'tp'], ['h', 'h'], ['D1', 'pad'], ['D2', 'anti'], ['er', 'er'], ['I', 'I'], ['dT', 'dT'], ['Ta', 'Ta']].map(([simple, adv]) => ({ simple, adv })),
+    choiceLinks: [{ simple: 'cls', adv: 'cls' }],
+  },
   related: ['trace', 'impedance', 'wire'],
-  source: 'Barrel resistance and thermal resistance from the copper cross section of the plated wall (ρ = 1.724e-8 Ω m, k = 385 W/(m K)). Inductance and capacitance: Howard Johnson and Martin Graham, High-Speed Digital Design, chapter on vias (L = 5.08 h [ln(4h/d) + 1] nH, C = 1.41 εr T D1 / (D2 − D1) pF, lengths in inch). Current capacity: IPC-2221 chart fit I = 0.048 ΔT^0.44 A^0.725 on the barrel section. Several vias in parallel divide R and L and add their capacitance.',
+  source: 'Barrel resistance and thermal resistance from the copper cross section of the plated wall (ρ = 1.724e-8 Ω m, k = 385 W/(m K)). Inductance and capacitance: Howard Johnson and Martin Graham, High-Speed Digital Design, chapter on vias (L = 5.08 h [ln(4h/d) + 1] nH, C = 1.41 εr T D1 / (D2 − D1) pF, lengths in inch). Current capacity: IPC-2221 chart fit I = 0.048 ΔT^0.44 A^0.725 on the barrel section. Plating: IPC-6012 class 2 average 20 µm, class 3 25 µm. Several vias in parallel divide R and L and add their capacitance.',
 };
 register(def);
 export default def;

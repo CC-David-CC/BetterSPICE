@@ -3,6 +3,7 @@ import { register } from '../types';
 import type { CalcDef, CalcState, Solved, Output, Visual } from '../types';
 import type { Op as EditOp } from '../../editor/docops';
 import { pickWire } from './trace';
+import { zLine as advLine, zDefaults } from '../adv/impedance/model';
 
 const MIL = 2.54e-5, IN = 0.0254;
 const ETA0 = 376.730313668, C0 = 299792458;
@@ -98,7 +99,8 @@ function at(s: CalcState, w: number): { z0: number; eeff: number; zd: number } {
   if (k === 'micro' || k === 'dmicro') m = microstrip(w, h, t, er);
   else if (k === 'emb') m = embedded(w, h, t, er, h2);
   else m = stripline(w, h, t, er);
-  const zd = k === 'dmicro' ? zdiffMicro(m.z0, gap, h) : k === 'dstrip' ? zdiffStrip(m.z0, gap, 2 * h + t) : 0;
+  // a pair: the engine's coupled-line model (Kirschning-Jansen microstrip, Cohn stripline), Zdiff = 2 Zodd
+  const zd = isDiff(k) ? advLine({ type: k, w, s: gap, h, t, er, etch: 0, mask: 0, emask: 1, useMask: false }).z : 0;
   return { ...m, zd };
 }
 /** width for a target (Z0, or Zdiff for pairs): bisection, impedance falls as the strip widens */
@@ -136,7 +138,7 @@ function solve(s: CalcState): Solved {
   if (isDiff(k)) {
     const sh = k === 'dmicro' ? v.s / v.h : v.s / (2 * v.h + v.t);
     if (sh > 4) warnings.push('The pair is so far apart that it is nearly two single lines, the coupling formula is least reliable there.');
-    warnings.push('Estimate: the differential value uses the IPC-2141A empirical coupling factor (Johnson and Graham), which agrees within about 8 % with the Kirschning-Jensen coupled-line model of the engine. For a tight design check with a field solver.');
+    warnings.push('Estimate within a few percent: the pair uses the Kirschning-Jansen (microstrip) and Cohn (stripline) coupled-line model of the engine tline_diff part. Check a tight design with a field solver.');
   }
   if (k === 'emb') warnings.push('Estimate: the buried microstrip cover correction blends the surface value into the fully covered one with an exponential in the cover thickness (IPC-2141 form), it is not a closed-form solution.');
   if (k === 'emb' && v.h2 < 0.2 * v.h) warnings.push('A thin cover behaves almost like a surface trace, solder mask is not a full dielectric cover.');
@@ -243,7 +245,7 @@ const def: CalcDef = {
   title: 'Trace impedance',
   group: 'PCB',
   icon: '<path d="M3 24h24"/><path d="M3 9h24" stroke-dasharray="2 2"/><rect x="11" y="13" width="8" height="3"/><path d="M15 16v8"/>',
-  blurb: 'Characteristic impedance, effective permittivity and delay of microstrip, buried microstrip, stripline and edge-coupled differential pairs, and the width for a target impedance.',
+  blurb: 'Characteristic impedance, effective permittivity and delay of microstrip, buried microstrip, stripline and edge-coupled differential pairs, with the width for a target impedance.',
   keywords: ['impedance', 'microstrip', 'stripline', 'differential', 'z0', 'delay', 'transmission line', 'controlled impedance', 'pcb', 'width', 'tline', 'hammerstad'],
   choices: [
     { key: 'type', label: 'Structure', value: 'micro', options: [
@@ -268,7 +270,7 @@ const def: CalcDef = {
     if (k === 'strip' || k === 'dstrip') return { title: 'Stripline (Cohn, Wheeler)', items: [
       { lhs: 'Z0', num: '94.15 / √εr', den: 'w / (b (1 − t/b)) + Cf' },
       { text: 'w / (b − t) under 0.35: Z0 = 60 / √εr · ln(4 b / (π d)), d the round wire equivalent' },
-      ...(k === 'dstrip' ? [{ lhs: 'Zdiff', num: '2 Z0 (1 − 0.347 e^(−2.9 s / b))' } as const] : []),
+      ...(k === 'dstrip' ? [{ lhs: 'Zdiff', num: '2 Zodd (Cohn coupled stripline)' } as const] : []),
       { text: 'b = 2 h + t, delay = √εr / c' },
     ] };
     return { title: k === 'emb' ? 'Buried microstrip (Hammerstad-Jensen, cover)' : 'Microstrip (Hammerstad-Jensen)', items: [
@@ -276,7 +278,7 @@ const def: CalcDef = {
       { lhs: 'εeff', num: '(εr + 1) / 2 + (εr − 1) / 2 · (1 + 10 / u)^(−a b)' },
       { text: 'u = w / h, the copper thickness widens u a little (Δu). F is a fit in u' },
       ...(k === 'emb' ? [{ text: 'cover: εeff → εr as 1 − e^(−1.55 h2 / h) (IPC-2141 form)' } as const] : []),
-      ...(k === 'dmicro' ? [{ lhs: 'Zdiff', num: '2 Z0 (1 − 0.48 e^(−0.96 s / h))' } as const] : []),
+      ...(k === 'dmicro' ? [{ lhs: 'Zdiff', num: '2 Zodd (Kirschning-Jansen coupled microstrip)' } as const] : []),
       { text: 'delay = √εeff / c' },
     ] };
   },
@@ -293,7 +295,7 @@ const def: CalcDef = {
   },
   actions: [
     {
-      id: 'place-line', label: 'Place a line test circuit and run', primary: true,
+      id: 'place-line', label: 'Place line test and run', primary: true,
       ops: (s, r, ctx) => testCircuit(s, r, ctx.placeAt),
       open: { view: 'split', live: true, note: 'A pulse through the line, source and load matched to Z0: V out follows V in after the delay.' },
     },
@@ -323,8 +325,14 @@ const def: CalcDef = {
     },
   ],
   solveDefault: 'w',
+  advanced: {
+    load: () => import('../adv/impedance/view'),
+    defaults: zDefaults,
+    links: [['w', 'w'], ['h', 'h'], ['t', 't'], ['er', 'er'], ['s', 's'], ['h2', 'h2'], ['zt', 'zt'], ['len', 'len']].map(([simple, adv]) => ({ simple, adv })),
+    choiceLinks: [{ simple: 'type', adv: 'type' }],
+  },
   related: ['trace', 'via', 'wire'],
-  source: 'Microstrip: E. Hammerstad and O. Jensen, "Accurate models for microstrip computer-aided design", IEEE MTT-S 1980, with the thickness correction, as in Brian Wadell, Transmission Line Design Handbook (1991), 3.2. Stripline: Cohn (1955) thick strip formula and Wheeler (1978) round wire form, Wadell chapter 4. Buried microstrip: the cover blend uses the exp(-1.55 h2 / h) form of IPC-2141 (Controlled Impedance Circuit Boards and High Speed Logic Design). Differential: IPC-2141A empirical coupling factors, as in Johnson and Graham, High-Speed Digital Design. The line test places the ideal tline part with the Z0 and delay found here.',
+  source: 'Microstrip: E. Hammerstad and O. Jensen, "Accurate models for microstrip computer-aided design", IEEE MTT-S 1980, with the thickness correction, as in Brian Wadell, Transmission Line Design Handbook (1991), 3.2. Stripline: Cohn (1955) thick strip formula and Wheeler (1978) round wire form, Wadell chapter 4. Buried microstrip: the cover blend uses the exp(-1.55 h2 / h) form of IPC-2141 (Controlled Impedance Circuit Boards and High Speed Logic Design). Differential: Kirschning and Jansen (IEEE MTT-32, 1984) coupled microstrip and Cohn (1955) coupled stripline, as in the engine tline_diff part. The line test places the ideal tline part with the Z0 and delay found here.',
 };
 register(def);
 export default def;

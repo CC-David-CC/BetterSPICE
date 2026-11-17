@@ -2,6 +2,7 @@
 import { register } from '../types';
 import type { CalcDef, CalcState, Solved, Output, CalcContext, Visual } from '../types';
 import type { Op as EditOp } from '../../editor/docops';
+import { trMods, trDefaults } from '../adv/trace/model';
 
 const MIL = 2.54e-5;            // m
 const OZ_MIL = 1.378;           // 1 oz copper, mil
@@ -55,13 +56,14 @@ function fit2152(inner: boolean, oz: number, wMil: number): [number, number, num
   const f = FIT_INT[String(near)];
   return [kOf(f.k, wMil), f.a, f.b, f.c];
 }
-/** IPC-2152 section 5 effects on the temperature rise, as multipliers on the baseline rise: a copper plane next to the
- *  trace lowers it, a thinner board runs hotter. These two factors are engineering estimates of the published
- *  correction charts (they are charts, not equations), clamped to the range the charts cover. */
-export function mod2152(plane: boolean, boardM: number): number {
-  const fp = plane ? 0.75 : 1;
-  const fb = Math.min(1.3, Math.max(0.8, Math.pow(1.6e-3 / Math.max(boardM, 1e-4), 0.2)));
-  return fp * fb;
+/** IPC-2152 section 5 effects on the temperature rise, as a multiplier on the baseline rise at a fixed width: the board
+ *  thickness, the distance to a copper plane and the laminate conductivity, from the IPC-2152 modifier charts as fitted
+ *  by NinjaCalc (area multipliers: board 24.93 t^-0.755, plane 0.00313 d + 0.4045, t and d in mil). An area multiplier m
+ *  becomes a rise multiplier m^(-b) at a fixed width, b the exponent of the width in the baseline fit. Clamped to the chart
+ *  ranges (board 0.72 to 2.36 mm, plane 0.14 to 2.4 mm). A plane 0.2 mm under a 1 oz outer trace gives about x0.38. */
+export function mod2152(plane: boolean, boardM: number, pdM = 0.2e-3, b = -1.15): number {
+  const m = trMods({ ...trDefaults(), tb: boardM, pd: pdM, plane: plane ? 'yes' : 'no' }).m;
+  return Math.pow(m, -b);
 }
 export function rise2152(I: number, wMil: number, thMil: number, inner: boolean, oz: number, f = 1): number {
   const [K, a, b, c] = fit2152(inner, oz, wMil);
@@ -92,14 +94,17 @@ const ozOf = (s: CalcState) => parseFloat(s.c.oz || '1');
 const isInner = (s: CalcState) => s.c.layer === 'int';
 const is2152 = (s: CalcState) => s.c.method === 'ipc2152';
 
+/** the rise multiplier of the board and the plane for this state and copper */
+function fmod(s: CalcState, inner: boolean, oz: number): number { return mod2152(s.c.plane === 'adj', s.v.tb ?? 1.6e-3, s.v.pd ?? 0.2e-3, fit2152(inner, oz, 50)[2]); }
+
 function widthFor(s: CalcState, I: number, dT: number): number {
   const oz = ozOf(s), th = oz * OZ_MIL, inner = isInner(s);
-  if (is2152(s)) return width2152(I, dT, th, inner, oz, mod2152(s.c.plane === 'adj', s.v.tb ?? 1.6e-3));
+  if (is2152(s)) return width2152(I, dT, th, inner, oz, fmod(s, inner, oz));
   return width2221(I, dT, th, inner);
 }
 function currentFor(s: CalcState, wMil: number, dT: number): number {
   const oz = ozOf(s), th = oz * OZ_MIL, inner = isInner(s);
-  if (is2152(s)) return current2152(wMil, dT, th, inner, oz, mod2152(s.c.plane === 'adj', s.v.tb ?? 1.6e-3));
+  if (is2152(s)) return current2152(wMil, dT, th, inner, oz, fmod(s, inner, oz));
   return current2221(wMil, dT, th, inner);
 }
 
@@ -117,7 +122,7 @@ function solve(s: CalcState): Solved {
   const area = wMil * thMil;
   const warnings: string[] = [];
   const notes: string[] = [];
-  if (is2152(s) && (s.c.plane === 'adj' || Math.abs((s.v.tb ?? 1.6e-3) - 1.6e-3) > 1e-9)) notes.push('Estimate: the plane and the board thickness change the rise by factors read from the IPC-2152 correction charts, which are charts without an equation. Brooks and Adam simulate a 1 oz, 200 mil trace at 15 A with a plane 10 mil away and find the rise falls to a third, so a plane can do much more than the 0.75 used here, and much less at small rises. Use it as a safe estimate.');
+  if (is2152(s) && (s.c.plane === 'adj' || Math.abs((s.v.tb ?? 1.6e-3) - 1.6e-3) > 1e-9)) notes.push('Estimate: the board thickness and the plane distance change the rise by factors fitted to the IPC-2152 modifier charts by a third party. They agree with the Brooks and Adam plane simulation within about 10 %. Check a tight design with a thermal model.');
   if (!is2152(s)) {
     if (v.I > 35) warnings.push('IPC-2221 charts stop at 35 A. Above that the formula is an extrapolation, check with a thermal model.');
     if (wMil > 400) warnings.push('IPC-2221 charts stop at 400 mil (10.2 mm) wide. Use a polygon or several traces in parallel.');
@@ -218,7 +223,7 @@ const def: CalcDef = {
   title: 'Trace current and width',
   group: 'PCB',
   icon: '<path d="M3 24h24"/><rect x="9" y="17" width="12" height="4"/><path d="M9 12h12M9 10v4M21 10v4"/>',
-  blurb: 'How wide a copper trace must be for a current and a temperature rise (IPC-2221 or IPC-2152), and what it costs in resistance, voltage drop and heat over its length.',
+  blurb: 'Width of a copper trace for a current and a temperature rise (IPC-2221 or IPC-2152), with its resistance, voltage drop and heat over the length.',
   keywords: ['trace', 'track', 'width', 'current', 'ipc-2221', 'ipc-2152', 'copper', 'pcb', 'temperature rise', 'ampacity', 'resistance', 'drop'],
   choices: [
     { key: 'method', label: 'Method', options: [{ value: 'ipc2221', label: 'IPC-2221' }, { value: 'ipc2152', label: 'IPC-2152' }], value: 'ipc2221' },
@@ -232,14 +237,15 @@ const def: CalcDef = {
     { key: 'dT', label: 'Temperature rise', unit: '°C', value: 10, min: 1, max: 150 },
     { key: 'L', label: 'Trace length', unit: 'm', units: [['mm', 1e-3], ['in', 0.0254], ['mil', MIL], ['cm', 1e-2]], value: 0.05, min: 1e-4, max: 5 },
     { key: 'Ta', label: 'Ambient', unit: '°C', value: 25, min: -55, max: 125 },
-    { key: 'tb', label: 'Board thickness', unit: 'm', units: [['mm', 1e-3], ['mil', MIL]], value: 1.6e-3, min: 2e-4, max: 6e-3, when: s => s.c.method === 'ipc2152', note: 'Thin boards run hotter' },
+    { key: 'tb', label: 'Board thickness', unit: 'm', units: [['mm', 1e-3], ['mil', MIL]], value: 1.6e-3, min: 2e-4, max: 6e-3, when: s => s.c.method === 'ipc2152', note: 'Thin boards run hotter. Chart range 0.72 to 2.36 mm.' },
+    { key: 'pd', label: 'Distance to the plane', unit: 'm', units: [['mm', 1e-3], ['mil', MIL]], value: 0.2e-3, min: 5e-5, max: 5e-3, when: s => s.c.method === 'ipc2152' && s.c.plane === 'adj', note: 'Chart range 0.14 to 2.4 mm.' },
   ],
   solve,
   formulas: s => is2152(s)
     ? { title: 'IPC-2152 fit (Brooks and Adam)', items: [
       { lhs: 'ΔT', num: 'K · I^a · W^b · Th^c' },
       { text: `a, b, c = ${fit2152(isInner(s), ozOf(s), 50).slice(1).join(', ')}, K = ${isInner(s) ? FIT_INT[String(ozNear(ozOf(s)))].k.map(q => q[1]).filter((x, i, a) => a.indexOf(x) === i).join(' to ') : '215.3'} (W and Th in mil, K by width for internal 0.5 and 3 oz, Appendix 6)` },
-      { text: 'estimate: plane next to the trace ΔT × 0.75, board thinner than 1.6 mm ΔT × (1.6 / t)^0.2' },
+      { text: 'board and plane: area × 24.93 t^−0.755 (board, mil) × (0.00313 d + 0.4045) (plane distance d, mil), ΔT × area^(−b)' },
       { lhs: 'R', num: 'ρ(T) · L', den: 'W · t' },
       { text: 'ρ(T) = 1.724e-8 Ω m · (1 + 0.00393 (T − 20))' },
     ] }
@@ -253,14 +259,14 @@ const def: CalcDef = {
     const x = r.extra, oz = x.oz, th = oz * OZ_MIL;
     const inner = isInner(s), method2152 = is2152(s);
     const tbl = [0.5, 1, 2, 3, 4].map(o => {
-      const t2 = o * OZ_MIL, f = method2152 ? mod2152(s.c.plane === 'adj', s.v.tb ?? 1.6e-3) : 1;
-      const wo = method2152 ? width2152(r.v.I, r.v.dT, t2, false, o, f) : width2221(r.v.I, r.v.dT, t2, false);
-      const wi = method2152 ? width2152(r.v.I, r.v.dT, t2, true, o, f) : width2221(r.v.I, r.v.dT, t2, true);
+      const t2 = o * OZ_MIL, fp = s.c.plane === 'adj', tb = s.v.tb ?? 1.6e-3, pd = s.v.pd ?? 0.2e-3;
+      const wo = method2152 ? width2152(r.v.I, r.v.dT, t2, false, o, mod2152(fp, tb, pd, fit2152(false, o, 50)[2])) : width2221(r.v.I, r.v.dT, t2, false);
+      const wi = method2152 ? width2152(r.v.I, r.v.dT, t2, true, o, mod2152(fp, tb, pd, fit2152(true, o, 50)[2])) : width2221(r.v.I, r.v.dT, t2, true);
       return [`${o} oz (${num(o * 35, 3)} µm)`, `${num(wo * MIL * 1e3, 3)} mm / ${num(wo, 3)} mil`, `${num(wi * MIL * 1e3, 3)} mm / ${num(wi, 3)} mil`];
     });
     void th;
     const out: Visual[] = [
-      { kind: 'pcb', title: 'On the board, top view', svg: pcbSvg(x.wMm, r.v.L * 1e3, r.v.dT, r.v.I, x.R, inner), w: 560, h: 300 },
+      { kind: 'pcb', title: 'Top view', svg: pcbSvg(x.wMm, r.v.L * 1e3, r.v.dT, r.v.I, x.R, inner), w: 560, h: 300 },
       { kind: 'svg', title: 'Cross section', svg: xsSvg(x.wMm, oz, inner, s.c.plane === 'adj'), w: 360, h: 190 },
       { kind: 'table', title: `Width for ${eng(r.v.I, 'A')} and +${num(r.v.dT, 3)} °C, by copper`, head: ['Copper', 'Outer layer', 'Inner layer'], rows: tbl, highlight: [0.5, 1, 2, 3, 4].indexOf(oz) },
     ];
@@ -284,8 +290,14 @@ const def: CalcDef = {
     },
   ],
   solveDefault: 'w',
+  advanced: {
+    load: () => import('../adv/trace/view'),
+    defaults: trDefaults,
+    links: ['I', 'w', 'dT', 'L', 'Ta', 'tb'].map(k => ({ simple: k, adv: k })),
+    choiceLinks: [{ simple: 'layer', adv: 'layer' }, { simple: 'oz', adv: 'oz', map: { '0.5': '0.5', '1': '1', '2': '2', '3': '3', '4': '3' } }, { simple: 'plane', adv: 'plane', map: { none: 'no', adj: 'yes' } }],
+  },
   related: ['via', 'impedance', 'wire', 'thermal'],
-  source: 'IPC-2221 (generic standard on printed board design, section 6.2 and chart 6-4, the I = k dT^0.44 A^0.725 fit). IPC-2152 (Standard for determining current-carrying capacity in printed board design, 2009): the baseline curves are charts, this uses the Brooks and Adam closed-form fit of them ("Trace Currents and Temperatures Revisited", 2015). The plane and board thickness factors are estimates of IPC-2152 section 5 charts. Copper: 1 oz = 1.378 mil, ρ = 1.724e-8 Ω m, 0.393 % per K.',
+  source: 'IPC-2221 (generic standard on printed board design, section 6.2 and chart 6-4, the I = k dT^0.44 A^0.725 fit). IPC-2152 (Standard for determining current-carrying capacity in printed board design, 2009): the baseline curves are charts, this uses the Brooks and Adam closed-form fit of them ("Trace Currents and Temperatures Revisited", 2015). The board thickness and plane distance factors are the IPC-2152 section 5 modifier charts as fitted by NinjaCalc. Copper: 1 oz = 1.378 mil, ρ = 1.724e-8 Ω m, 0.393 % per K.',
 };
 register(def);
 export default def;

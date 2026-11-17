@@ -117,7 +117,9 @@ test('trace IPC-2221: A = (I / (k dT^0.44))^(1/0.725), W = A / (1.378 oz); IPC-2
     near(r.v.w / MIL, (I / (k * dT ** 0.44)) ** (1 / 0.725) / (oz * 1.378), 1e-6, `${I} A`);
   }
   const r = run('trace', { method: 'ipc2152', layer: 'ext', oz: '1', plane: 'none' }, { w: 50 * MIL, dT: 10, L: 0.1, Ta: 25, tb: 1.6e-3 }, 'I');
-  near(r.v.I, Math.sqrt(10 / (215.3 * 50 ** -1.15 * 1.378 ** -1)), 1e-9, '2152 current');
+  // the IPC-2152 board modifier of the 1.6 mm board (area x 24.93 t^-0.755 with t in mil, laminate k 0.25 W/(m K): x 0.9906) turns into a rise factor m^1.15
+  const m = 24.929779905 * (1.6e-3 / 25.4e-6) ** -0.75501997929 * (-1.4210148167 * (0.25 / 1.730735) + 1.1958174134);
+  near(r.v.I, Math.sqrt(10 / (215.3 * 50 ** -1.15 * 1.378 ** -1 * m ** 1.15)), 1e-9, '2152 current');
 });
 
 test('via: finished hole d, plating t: A = pi t (d + t), L = 5.08 h (ln(4h/d) + 1) nH (inches), C = 1.41 er T D1 / (D2 - D1) pF, IPC-2221 current', () => {
@@ -127,7 +129,7 @@ test('via: finished hole d, plating t: A = pi t (d + t), L = 5.08 h (ln(4h/d) + 
   const hIn = 1.6e-3 / 0.0254, dIn = 0.3e-3 / 0.0254;
   near(out(r, 'Inductance'), 5.08 * hIn * (Math.log(4 * hIn / dIn) + 1) * 1e-9, 1e-3, 'L');
   near(out(r, 'Capacitance'), 1.41 * 4.5 * hIn * 0.6 / 0.4 * 1e-12, 1e-3, 'C');
-  near(out(r, 'One via'), 0.048 * 10 ** 0.44 * (A / (2.54e-5) ** 2) ** 0.725, 1e-3, 'current');
+  near(out(r, 'Current per via'), 0.048 * 10 ** 0.44 * (A / (2.54e-5) ** 2) ** 0.725, 1e-3, 'current');
 });
 
 test('microstrip: Hammerstad-Jensen Z0 worked out independently (thickness corrected) within 0.2 %, the line delay is sqrt(eeff) / c', () => {
@@ -276,11 +278,12 @@ test('HF2 what is an estimate says so: the plane and board thickness factors of 
   assert.match(run('impedance', { type: 'emb' }, {}, 'w').warnings.join(' '), /Estimate/);
 });
 
-test('HF2 differential impedance: IPC-2141A (Johnson and Graham) Zdiff = 2 Z0 (1 - 0.48 exp(-0.96 s/h)) and stripline 2 Z0 (1 - 0.347 exp(-2.9 s/b))', () => {
+test('HF2 differential impedance: the engine tline_diff model (Kirschning-Jansen microstrip, Cohn stripline), Zdiff = 2 Zodd, values of bspice tline-calc', () => {
   const m = run('impedance', { type: 'dmicro' }, { w: 0.15e-3, h: 0.2e-3, t: 35e-6, er: 4.3, s: 0.15e-3, zt: 100 }, null);
-  near(out(m, 'Differential'), 2 * out(m, 'Single-ended') * (1 - 0.48 * Math.exp(-0.96 * 0.15 / 0.2)), 1e-9, 'microstrip pair');
+  near(out(m, 'Differential'), 116.21213903409871, 1e-4, 'microstrip pair');
+  near(out(m, 'Odd mode'), 58.106069517049356, 1e-4, 'microstrip odd mode');
   const s = run('impedance', { type: 'dstrip' }, { w: 0.1e-3, h: 0.2e-3, t: 35e-6, er: 4.3, s: 0.15e-3, zt: 100 }, null);
-  near(out(s, 'Differential'), 2 * out(s, 'Single-ended') * (1 - 0.347 * Math.exp(-2.9 * 0.15e-3 / (0.4e-3 + 35e-6))), 1e-9, 'stripline pair');
+  near(out(s, 'Differential'), 97.06482794796891, 1e-4, 'stripline pair');
 });
 
 test('HF2 placing a calculator circuit again renames part ids and nets, and every measurement still finds its probe (V(OUT2) -> "V OUT2", I(L_PS2) -> "I L_PS2"), up to four copies', async () => {

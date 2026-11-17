@@ -2,6 +2,7 @@
 import { register } from '../types';
 import type { CalcDef, CalcState, Solved, Output, Visual } from '../types';
 import { pickWire, seriesOps } from './trace';
+import { wGeom, wAmp, wTemp, INS, wDefaults } from '../adv/wire/model';
 
 const RHO20 = 1.7241e-8;       // ohm m, annealed copper 100 % IACS (ASTM B258)
 const TC = 0.00393;
@@ -24,23 +25,13 @@ export const awgDiaMm = (n: number) => 0.127 * Math.pow(92, (36 - n) / 39);
 export const awgAreaMm2 = (n: number) => Math.PI / 4 * awgDiaMm(n) ** 2;
 export const awgOfArea = (a: number) => 36 - 39 * Math.log(Math.sqrt(4 * a / Math.PI) / 0.127) / Math.log(92);
 
-/** Maximum current in A, copper wire: [chassis wiring, power transmission], AWG 0000 (first row) to 40. The usual published
- *  table: chassis wiring is a single wire in free air, power transmission is for bundled wire in a cable or conduit. */
-const AMP: [number, number][] = [
-  [380, 302], [328, 239], [283, 190], [245, 150], [211, 119], [181, 94], [158, 75], [135, 60], [118, 47], [101, 37],
-  [89, 30], [73, 24], [64, 19], [55, 15], [47, 12], [41, 9.3], [35, 7.4], [32, 5.9], [28, 4.7], [22, 3.7],
-  [19, 2.9], [16, 2.3], [14, 1.8], [11, 1.5], [9, 1.2], [7, 0.92], [4.7, 0.729], [3.5, 0.577], [2.7, 0.457], [2.2, 0.361],
-  [1.7, 0.288], [1.4, 0.226], [1.2, 0.182], [0.86, 0.142], [0.7, 0.113], [0.53, 0.091], [0.43, 0.072], [0.33, 0.057], [0.27, 0.045], [0.21, 0.036],
-  [0.17, 0.028], [0.13, 0.0226], [0.11, 0.0175], [0.09, 0.0137],
-];
-/** AWG n (−3 ... 40, fractions interpolated on the log of the current) -> [chassis, transmission] */
-export function ampacity(n: number): [number, number] {
-  if (Number.isNaN(n)) return [NaN, NaN]; // a zero or negative size has no AWG
-  const x = Math.min(40, Math.max(-3, n)) + 3, i = Math.min(AMP.length - 2, Math.floor(x)), f = x - i;
-  const g = (k: 0 | 1) => Math.exp(Math.log(AMP[i][k]) * (1 - f) + Math.log(AMP[i + 1][k]) * f);
-  return [g(0), g(1)];
+/** Ampacity from a heat balance of the insulated wire in still air (Churchill and Chu convection plus radiation, the wall as a
+ *  thermal resistance): the current at which the conductor reaches the rating of the insulation. It follows the ambient, the
+ *  insulation class and its wall. Checked against NEC Table 310.17 (single conductor in free air) within 8 %. */
+export function ampacity(awg: number, insKey: string, wall: number, Ta: number): number {
+  const g = wGeom({ cond: 'solid', size: 'awg', awg }), W = { ins: insKey, wall, Ta, emis: 0.9 };
+  return wAmp(g, W, INS[insKey].T);
 }
-
 /** Onderdonk: I = A √( log10(1 + (Tm − Ta) / (234 + Ta)) / (33 t) ), A in circular mil, t in s (adiabatic heating of copper). */
 const onderK = (Ta: number) => Math.log10(1 + (T_MELT - Ta) / (234 + Ta)) / 33;
 export function onderdonkI(areaMm2: number, t: number, Ta: number): number { return areaMm2 * CMIL_PER_MM2 * Math.sqrt(onderK(Ta) / t); }
@@ -64,16 +55,17 @@ function solve(s: CalcState): Solved {
   const Rm = rho * lay / (A * 1e-6);                      // ohm per metre
   const R = Rm * v.L, drop = v.I * R, loss = v.I * v.I * R;
   const awgEq = awgOfArea(A);
-  const [amC, amT] = ampacity(awgEq);
+  const insKey = s.c.ins ?? 'pvc105', ins = INS[insKey] ?? INS.pvc105;
+  const Wm = { size: sizeIsAwg(s) ? 'awg' : 'mm2', cond: s.c.cond ?? 'solid', awg: v.awg, mm2: A, ns: v.ns, sawg: v.sawg, ins: insKey, wall: v.wall, Ta: v.Ta, emis: 0.9 };
+  const gm = wGeom(Wm), amp = wAmp(gm, Wm, ins.T), Tc = wTemp(gm, v.I, Wm);
   const prc = preeceI(A);
   const mode = s.solve === 'If' ? 'If' : 'tf';
   if (mode === 'If') v.If = onderdonkI(A, v.tf, v.Ta); else v.tf = onderdonkT(A, v.If, v.Ta);
   const warnings: string[] = [];
-  if (v.I > amC) warnings.push(`${num(v.I, 3)} A is above the chassis wiring limit of ${num(amC, 3)} A for this size.`);
-  else if (v.I > amT) warnings.push(`${num(v.I, 3)} A is above the power transmission limit of ${num(amT, 3)} A. Fine for a single wire in free air, too much in a bundle.`);
+  if (v.I > amp) warnings.push(`${num(v.I, 3)} A is above the ampacity of ${num(amp, 3)} A for ${ins.name} at ${num(v.Ta, 3)} °C. Use a larger size or a higher insulation class.`);
   if (v.tf < 0.005) warnings.push('Under 5 ms the heating is not adiabatic for thick wire and Onderdonk is optimistic at the short end. Check the fuse maker curves.');
   if (v.tf > 10) warnings.push('Onderdonk assumes no heat leaves the wire, which fails for long times. Beyond about 10 s use Preece, the steady melting current.');
-  if (awgEq < -3 || awgEq > 40) warnings.push('The size is outside the AWG 0000 to 40 range of the ampacity table.');
+  if (awgEq < -3 || awgEq > 40) warnings.push('The size is outside the AWG 0000 to 40 range.');
   if (v.T > 105) warnings.push('Above 105 °C most insulation is past its rating.');
   if (v.If < v.I) warnings.push('The fault current is below the operating current.');
   const outputs: Output[] = [
@@ -82,13 +74,13 @@ function solve(s: CalcState): Solved {
     { label: 'Voltage drop', value: drop, unit: 'V', digits: 3, text: eng(drop, 'V') },
     { label: 'Power loss', value: loss, unit: 'W', digits: 3, text: eng(loss, 'W') },
     { label: 'Cross section', value: A, unit: 'mm²', digits: 3, text: `${num(A, 4)} mm²` },
-    { label: 'Chassis ampacity', value: amC, unit: 'A', digits: 3, text: eng(amC, 'A') },
-    { label: 'Power ampacity', value: amT, unit: 'A', digits: 3, text: eng(amT, 'A') },
+    { label: 'Ampacity', value: amp, unit: 'A', digits: 3, text: eng(amp, 'A') },
+    { label: 'Conductor temp', value: Tc, unit: '°C', digits: 3, text: `${num(Tc, 3)} °C` },
     { label: 'Fusing current', value: v.If, unit: 'A', accent: mode === 'If', digits: 3, text: eng(v.If, 'A') },
     { label: 'Fusing time', value: v.tf, unit: 's', accent: mode === 'tf', digits: 3, text: eng(v.tf, 's') },
-    { label: 'Melts at (Preece)', value: prc, unit: 'A', digits: 3, text: eng(prc, 'A') },
+    { label: 'Melting current (Preece)', value: prc, unit: 'A', digits: 3, text: eng(prc, 'A') },
   ];
-  return { v, outputs, warnings, extra: { A, Rm, R, drop, loss, awgEq, amC, amT, prc } };
+  return { v, outputs, warnings, extra: { A, Rm, R, drop, loss, awgEq, amp, Tc, prc } };
 }
 
 function fuseSeries(A: number, Ta: number): [number, number][] {
@@ -102,10 +94,11 @@ const def: CalcDef = {
   title: 'Wire gauge and fusing',
   group: 'PCB',
   icon: '<path d="M3 15c6-8 18 8 24 0"/><path d="M3 21c6-8 18 8 24 0"/>',
-  blurb: 'Resistance, voltage drop and ampacity of a copper wire by AWG or mm², solid or stranded, and the current and time that fuse it.',
+  blurb: 'Resistance, voltage drop and ampacity of a copper wire by AWG or mm², solid or stranded, with the current and time that fuse it.',
   keywords: ['wire', 'awg', 'gauge', 'mm2', 'resistance', 'ampacity', 'fusing', 'fuse', 'onderdonk', 'preece', 'cable', 'drop', 'stranded'],
   choices: [
     { key: 'size', label: 'Size in', value: 'awg', options: [{ value: 'awg', label: 'AWG' }, { value: 'mm2', label: 'mm²' }], when: s => s.c.cond !== 'str' },
+    { key: 'ins', label: 'Insulation', value: 'pvc105', options: Object.entries(INS).map(([value, x]) => ({ value, label: x.name })) },
     { key: 'cond', label: 'Conductor', value: 'solid', options: [{ value: 'solid', label: 'Solid' }, { value: 'str', label: 'Stranded' }] },
   ],
   fields: [
@@ -118,7 +111,8 @@ const def: CalcDef = {
     { key: 'I', label: 'Operating current', unit: 'A', units: [['A', 1], ['mA', 1e-3]], value: 0.5, min: 0, max: 1000, from: 'signal:I' },
     { key: 'If', label: 'Fault current', unit: 'A', value: 100, solvable: true, min: 0.01, max: 1e5 },
     { key: 'tf', label: 'Time to fuse', unit: 's', units: [['s', 1], ['ms', 1e-3]], value: 0.1, solvable: true, min: 1e-4, max: 100 },
-    { key: 'Ta', label: 'Ambient for fusing', unit: '°C', value: 25, min: -55, max: 125 },
+    { key: 'Ta', label: 'Ambient', unit: '°C', value: 25, min: -55, max: 125 },
+    { key: 'wall', label: 'Insulation wall', unit: 'm', units: [['mm', 1e-3], ['mil', 2.54e-5]], value: 0.4e-3, min: 0, max: 5e-3 },
   ],
   solve,
   formulas: () => ({
@@ -137,8 +131,8 @@ const def: CalcDef = {
     const rows: (string | number)[][] = [];
     // n0 can be huge or not finite for a wild input: n++ would then never move (a hang), so only the sizes of the table are walked
     for (let n = Math.max(-3, n0 - 3); n <= Math.min(40, n0 + 3); n++) {
-      const a = awgAreaMm2(n), am = ampacity(n);
-      rows.push([n < 1 ? ['0', '00', '000', '0000'][-n] : String(n), num(a, 3), num(RHO20 * (1 + TC * (r.v.T - 20)) / (a * 1e-6) * 1e3, 4), num(am[0], 3), num(am[1], 3)]);
+      const a = awgAreaMm2(n), am = ampacity(n, s.c.ins ?? 'pvc105', r.v.wall, r.v.Ta);
+      rows.push([n < 1 ? ['0', '00', '000', '0000'][-n] : String(n), num(a, 3), num(RHO20 * (1 + TC * (r.v.T - 20)) / (a * 1e-6) * 1e3, 4), num(am, 3)]);
     }
     return [
       {
@@ -146,7 +140,7 @@ const def: CalcDef = {
         series: [{ name: `${num(x.A, 3)} mm²`, pts: fuseSeries(x.A, r.v.Ta), color: '#FF6B00' }],
         markers: [{ x: r.v.tf, y: r.v.If, label: `${eng(r.v.If, 'A')} fuses in ${eng(r.v.tf, 's')}` }],
       },
-      { kind: 'table', title: 'Neighbouring sizes', head: ['AWG', 'mm²', 'Ω/km', 'Chassis A', 'Power A'], rows, highlight: rows.findIndex(q => q[0] === String(n0)) },
+      { kind: 'table', title: 'Neighbouring sizes', head: ['AWG', 'mm²', 'Ω/km', 'Ampacity A'], rows, highlight: rows.findIndex(q => q[0] === String(n0)) },
     ];
   },
   actions: [
@@ -158,8 +152,17 @@ const def: CalcDef = {
     },
   ],
   solveDefault: 'tf',
+  advanced: {
+    load: () => import('../adv/wire/view'),
+    defaults: wDefaults,
+    links: [
+      ...['L', 'I', 'Ta', 'If', 'awg', 'ns', 'sawg', 'wall'].map(k => ({ simple: k, adv: k })),
+      { simple: 'area', adv: 'mm2', toAdv: (x: number) => x * 1e6, toSimple: (x: number) => x * 1e-6 },
+    ],
+    choiceLinks: [{ simple: 'cond', adv: 'cond' }, { simple: 'size', adv: 'size' }, { simple: 'ins', adv: 'ins' }],
+  },
   related: ['trace', 'via', 'db'],
-  source: 'AWG diameters and copper resistance: ASTM B258 (100 % IACS, 1.7241e-8 Ω m, 0.393 % per K). Ampacity: the long-published chassis wiring and power transmission current tables for copper wire by AWG size. Fusing: W. M. Onderdonk (adiabatic, I = A √(log10(1 + (Tm − Ta) / (234 + Ta)) / 33 t), A in circular mil) and Preece (I = K d^1.5, K = 10244 for copper, d in inch). Stranded wire: strand area times count, 2 % longer for the lay.',
+  source: 'AWG diameters and copper resistance: ASTM B258 (100 % IACS, 1.7241e-8 Ω m, 0.393 % per K). Ampacity: a heat balance of the insulated wire in still air (Churchill and Chu natural convection, radiation, the wall as a thermal resistance) at the rating of the insulation, within 8 % of NEC Table 310.17 for a single conductor in free air. Fusing: W. M. Onderdonk (adiabatic, I = A √(log10(1 + (Tm − Ta) / (234 + Ta)) / 33 t), A in circular mil) and Preece (I = K d^1.5, K = 10244 for copper, d in inch). Stranded wire: strand area times count, 2 % longer for the lay.',
 };
 register(def);
 export default def;
