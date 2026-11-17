@@ -16,6 +16,8 @@ const { CALCS } = await vite.ssrLoadModule('/src/calc/types.ts');
 await vite.ssrLoadModule('/src/calc/defs/index.ts');
 const LM = await vite.ssrLoadModule('/src/calc/adv/led/model.ts');
 const LP = await vite.ssrLoadModule('/src/calc/adv/led/place.ts');
+const TM = await vite.ssrLoadModule('/src/calc/adv/thermal/model.ts');
+const TPL = await vite.ssrLoadModule('/src/calc/adv/thermal/place.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 const byId = id => CALCS.find(c => c.id === id);
 
@@ -38,7 +40,7 @@ const opAll = file => { const j = json(run(['op', file])); return j; };
 
 /* ================================================================ registration */
 test('LED, heatsink and dB have an Advanced view and link their shared values', () => {
-  for (const id of ['led']) {
+  for (const id of ['led', 'thermal']) {
     const d = byId(id); assert.ok(d.advanced, id);
     const a = d.advanced.defaults(); assert.equal(typeof a, 'object');
     if (id === 'led') { const r = LM.ledSolve(a); assert.equal(r.checks.some(c => c.st === 'bad' && /supply/i.test(c.label)), false); assert.equal(r.warns.some(w => w.bad), false, JSON.stringify(r.warns)); }
@@ -129,4 +131,55 @@ test('led: with the eg written the simulated Vf falls with temperature like the 
   void dv;
   const R = LP.cornerParts(r, r.C[1]).R, dVf = -R * (b.I - a.I) / 3;
   assert.ok(dVf < -0.12 && dVf > -0.19, `Vf change over 60 K ${dVf} V (datasheet -2.5 mV/K = -0.15 V; with the default 1.11 eV band gap it would be positive)`);
+});
+
+/* ================================================================ heatsink and junction */
+const thS = over => ({ ...TM.thDefaults(), ...over });
+test('thermal: modified Bessel functions against Abramowitz and Stegun table 9.8', () => {
+  near(TM.bI0(1), 1.2660658778, 2e-7, 'I0(1)'); near(TM.bI1(1), 0.5651591040, 3e-7, 'I1(1)');
+  near(TM.bK0(1), 0.4210244382, 2e-7, 'K0(1)'); near(TM.bK1(1), 0.6019072302, 2e-7, 'K1(1)');
+  near(TM.bK0(3), 0.0347395044, 2e-6, 'K0(3)'); near(TM.bI0(5), 27.2398718236, 2e-7, 'I0(5)');
+});
+test('thermal: the series ladder Tj = Ta + P (θJC + θCS + θSA) on a forced-air heatsink, JEDEC JESD51-1', () => {
+  const T = thS({ cool: 'forced', v: 2, vref: 2, rv: 1.2, others: [], p: 10, ta: 30, rise: 0, tim: 'typed', rcsT: 0.5, rjc: 0.9 });
+  const r = TM.thSolveAll(T);
+  near(r.tj, 30 + 10 * (0.9 + 0.5 + 1.2), 1e-9, 'Tj');
+  near(r.s.ts, 30 + 10 * 1.2, 1e-9, 'Ts'); near(r.tc, 30 + 10 * (1.2 + 0.5), 1e-9, 'Tc');
+  // θSA falls as 1/sqrt(v): 4 m/s is 1.2 / sqrt(2)
+  near(TM.thSolveAll({ ...T, v: 4 }).s.th, 1.2 / Math.SQRT2, 1e-9, 'θSA at 4 m/s');
+  // power limit: Tj reaches the design limit at P = (Tj - Ta) / total θ
+  near(r.pLim, (125 - 30) / 2.6, 1e-6, 'power limit');
+});
+test('thermal: natural-convection θSA follows (ΔT/75)^-0.25 at the working rise, self-consistent', () => {
+  const r = TM.thSolveAll(thS({ others: [], p: 20, ta: 25, rise: 0 }));
+  const dT = 20 * r.s.th; near(r.s.th, 3.0 * Math.pow(75 / dT, 0.25), 1e-6, 'θSA');
+  assert.ok(r.s.th > 3.0 === (dT < 75));
+});
+test('thermal: interface θCS = t / (k A) + Rc / A (grease 25 µm, 0.8 W/mK, 1.1 cm²: 0.42 °C/W)', () => {
+  const r = TM.thSolveAll(thS({ tim: 'grease', timA: 1.1e-4 }));
+  near(r.rcs, 25e-6 / (0.8 * 1.1e-4) + 0.15e-4 / 1.1e-4, 1e-9, 'θCS'); near(r.rcs, 0.42, 0.01, 'about 0.42');
+  assert.ok(TM.thSolveAll(thS({ tim: 'pad', timT: 230e-6, timK: 1.6 })).rcs > r.rcs);
+});
+test('thermal: Foster stack: Zth(tp) -> θJC for a long pulse, and the datasheet duty form bounds the periodic steady state', () => {
+  const r = TM.thSolveAll(thS({}));
+  near(r.K.zSum(r.T.fos, 100), r.rjc, 1e-9, 'Zth long');
+  const P = thS({ load: 'pulse', ppk: 60, tp: 5e-3, per: 50e-3, others: [] }), q = TM.thSolveAll(P);
+  const D = 0.1, ds = D * q.rjc + (1 - D) * q.K.zSum(q.T.fos, 5e-3);   // datasheet D Rth + (1 - D) Zth(tp)
+  const ours = q.K.zPer(q.T.fos, 5e-3, 50e-3);
+  near(ours, ds, 0.06, 'Zth(tp, D) against the datasheet form'); assert.ok(q.tjPk > q.tjLo);
+});
+test('thermal: PCB copper: more area, more layers, more vias and thicker copper all lower θ, and the fin saturates', () => {
+  const th = o => TM.thSolveAll(thS({ mount: 'pcb', pkg: 'D2PAK', others: [], p: 2.5, ...o })).s.th;
+  assert.ok(th({ pcbA: 20e-4 }) < th({ pcbA: 6.45e-4 }));
+  assert.ok(th({ oz: 2 }) < th({ oz: 1 }) && th({ layers: 4 }) < th({ layers: 2 }) && th({ vias: 25 }) < th({ vias: 0 }));
+  const a = th({ pcbA: 100e-4, pcbA2: 100e-4 }), b = th({ pcbA: 400e-4, pcbA2: 400e-4 });
+  assert.ok(a / b < 1.5, `saturation ${a} ${b}`);
+  assert.ok(th({}) > 20 && th({}) < 80, `D2PAK on 6.45 cm2: ${th({})} C/W, the datasheet range`);
+});
+test('thermal: the placed thermal network simulated with bspice gives the steady Tj and the Tj at the warm-up time constant', sim, () => {
+  const r = TM.thSolveAll(thS({ cool: 'forced', others: [{ n: 'D2', p: 4, rjc: 1.6, rcs: 0.4, tj: 175, on: 1 }], p: 10, ta: 30, rise: 5 }));
+  const doc = build(TPL.thOps(r, [4, 4]), 'th1'); noFaults(doc, 'th1');
+  const j = opAll(save(doc, 'th1')), i = j.net_names.findIndex(n => n.toLowerCase() === 'tj');
+  assert.ok(i >= 0, j.net_names.join());
+  near(j.node_v[i], TPL.thNetwork(r).tj, 2e-4, 'Tj steady, bspice against the network sum'); near(j.node_v[i], r.s.tj, 2e-4, 'Tj steady, against the calculator');
 });

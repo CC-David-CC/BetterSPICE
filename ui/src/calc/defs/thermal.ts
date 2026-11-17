@@ -5,6 +5,7 @@
 // semiconductor makers' thermal application notes, for example TI SPRA953).
 import { register, type CalcDef, type CalcState, type Solved, type Visual } from '../types';
 import type { Op } from '../../editor/docops';
+import { thDefaults } from '../adv/thermal/model';
 
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u']];
 function fmt(v: number, unit = ''): string {
@@ -30,13 +31,13 @@ function solve(s: CalcState): Solved {
   const { p, ta, rjc, rcs, tjmax } = s.v;
   if (s.solve === 'rsa') v.rsa = rsaFor(p, ta, tjmax, rjc, rcs);
   const rsa = v.rsa;
-  if (s.solve === 'rsa' && rsa <= 0) warnings.push(`Even a perfect heatsink cannot hold ${fmt(p, 'W')} at ${tjmax} °C. The junction to case and case to sink resistances alone give ${fmt(ta + p * (rjc + rcs), '°C')}. Lower the power, the ambient temperature or the resistances.`);
+  if (s.solve === 'rsa' && rsa <= 0) warnings.push(`θJC and θCS alone give Tj ${fmt(ta + p * (rjc + rcs), '°C')} at ${fmt(p, 'W')}. No heatsink holds ${tjmax} °C. Lower the power, the ambient or the resistances.`);
   const t = ladder(p, ta, rjc, rcs, Math.max(rsa, 0));
   const pMax = powerFor(ta, tjmax, rjc, rcs, Math.max(rsa, 0));
-  if (s.solve !== 'rsa' && t.tj > tjmax) warnings.push(`The junction reaches ${+t.tj.toFixed(1)} °C, above the limit of ${tjmax} °C. Use a heatsink of at most ${+rsaFor(p, ta, tjmax, rjc, rcs).toFixed(2)} °C/W or lower the power.`);
-  else if (s.solve !== 'rsa' && t.tj > tjmax - 15) warnings.push('The junction is within 15 °C of its limit. Leave margin for hot days and the rise of thermal resistance with age.');
-  if (t.ts > 90) warnings.push('The heatsink itself is above 90 °C, hot enough to burn and to cook neighbouring parts.');
-  if (rcs > 2) warnings.push('A case to sink resistance above 2 °C/W is a poor interface. Check the pad or paste and the mounting torque.');
+  if (s.solve !== 'rsa' && t.tj > tjmax) warnings.push(`Tj ${+t.tj.toFixed(1)} °C is above the ${tjmax} °C limit. Use θSA ≤ ${+rsaFor(p, ta, tjmax, rjc, rcs).toFixed(2)} °C/W or lower the power.`);
+  else if (s.solve !== 'rsa' && t.tj > tjmax - 15) warnings.push('Tj is within 15 °C of the limit. Keep margin for hot days and for θ rising with age.');
+  if (t.ts > 90) warnings.push('Heatsink above 90 °C, hot enough to burn skin and to heat nearby parts.');
+  if (rcs > 2) warnings.push('θCS above 2 °C/W points to a poor interface. Check the pad or paste and the mounting torque.');
   const outputs: Solved['outputs'] = [
     s.solve === 'rsa' ? { label: 'Heatsink needed', value: rsa, unit: '°C/W', accent: true } : { label: 'Junction Tj', value: t.tj, unit: '°C', accent: true },
     ...(s.solve === 'rsa' ? [{ label: 'Junction Tj', value: t.tj, unit: '°C' }] : []),
@@ -101,6 +102,11 @@ const def: CalcDef = {
       return [{ op: 'graphic', g: { kind: 'text', at: c.placeAt, text } } as Op];
     },
   }],
+  advanced: {
+    load: () => import('../adv/thermal/view'),
+    defaults: thDefaults,
+    links: [{ simple: 'p', adv: 'p' }, { simple: 'ta', adv: 'ta' }, { simple: 'tjmax', adv: 'tjDes' }, { simple: 'rsa', adv: 'r75' }, { simple: 'rjc', adv: 'rjc' }],
+  },
   related: ['led', 'buck', 'opamp'],
   source: 'Series thermal resistance model (JEDEC JESD51-1 and semiconductor thermal application notes such as TI SPRA953): the resistances add, temperature rise is power times resistance.',
 };

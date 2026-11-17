@@ -129,11 +129,11 @@ test('LED: a string, the nearest E12 / E24 values and the power', () => {
   near(out(r, 'Resistor power').value, 0.0182 ** 2 * 330, 0.02);
   // a resistor of 1 ohm at 24 V is far above a quarter watt
   r = d.solve(state(d, { vs: 24, vf: 2, i: 0.03, count: 1 }));
-  assert.ok(r.warnings.some(w => /quarter watt/.test(w)));
+  assert.ok(r.warnings.some(w => /quarter-watt/.test(w)));
 });
 test('LED: the supply cannot drive the string; solving the current from a given resistor', () => {
   const d = calc('led');
-  assert.ok(d.solve(state(d, { vs: 3, vf: 2, count: 2 })).warnings.some(w => /cannot drive/.test(w)));
+  assert.ok(d.solve(state(d, { vs: 3, vf: 2, count: 2 })).warnings.some(w => /below the string voltage/.test(w)));
   const r = d.solve(state(d, { vs: 5, vf: 2, ift: 0.02, r: 150 }, {}, 'i'));
   near(out(r, 'LED current').value, 0.02, 0.01);
 });
@@ -346,7 +346,7 @@ test('thermal: the series ladder, Tj = Ta + P (JC + CS + SA), and the heatsink f
   near(out(s, 'Heatsink needed').value, 8, 1e-12);
   near(out(s, 'Junction Tj').value, 125, 1e-12);
   assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5, rsa: 4 })).warnings.some(w => /above the limit/.test(w)));
-  assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5 }, {}, 'rsa')).warnings.some(w => /perfect heatsink/.test(w)));
+  assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5 }, {}, 'rsa')).warnings.some(w => /No heatsink holds/.test(w)));
 });
 test('thermal: the note action writes the result as a text graphic', () => {
   const { ops, doc } = placed('thermal', {}, {}, undefined, 'note');
