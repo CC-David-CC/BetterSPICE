@@ -10,7 +10,7 @@ import { placeStage, STAGE_DEFAULTS } from '../../defs/buck';
 import * as M from './model';
 import type { Design, Result, Ind } from './model';
 import { loadLibs, libsNow, type Libs } from './lib';
-import { designOf, placeSpec } from './place';
+import { designOf, placeSpec, cornersSpec } from './place';
 import { IndPicker, RegPicker } from './pickers';
 import './view.css';
 
@@ -123,6 +123,10 @@ export default function View(P: AdvViewProps) {
     const s = placeSpec(d, r, corner);
     await P.place(`Place the ${B ? 'boost' : 'buck'} stage`, (ctx: CalcContext) => placeStage(s.spec, ctx), s.open);
   }
+  async function doCorners() {
+    const s = cornersSpec(d, r);
+    await P.place(`Place the ${B ? 'boost' : 'buck'} stage at three input corners`, (ctx: CalcContext) => s.ops(ctx), s.open);
+  }
   async function doApply() {
     const s = placeSpec(d, r, (a.corner ?? 2) as 0 | 1 | 2);
     await P.place('Apply to the selected inductor and capacitor', (ctx: CalcContext) => {
@@ -174,7 +178,7 @@ export default function View(P: AdvViewProps) {
   } else if (tab === 'sweep') {
     panels = <Card title="Efficiency and inductor size vs frequency" span={2}><SweepPlot d={d} r={r} /></Card>;
   } else {
-    panels = <Card title="Calculator vs simulation" span={2}><Verify d={d} r={r} corner={(a.corner ?? 2) as 0 | 1 | 2} setCorner={c => set({ corner: c })} onPlace={() => doPlace((a.corner ?? 2) as 0 | 1 | 2)} onApply={doApply} canApply={P.ctx.selection.some(q => q.type === 'ind' || q.type === 'cap')} /></Card>;
+    panels = <Card title="Calculator vs simulation" span={2}><Verify d={d} r={r} corner={(a.corner ?? 2) as 0 | 1 | 2} setCorner={c => set({ corner: c })} onPlace={() => doPlace((a.corner ?? 2) as 0 | 1 | 2)} onCorners={doCorners} onApply={doApply} canApply={P.ctx.selection.some(q => q.type === 'ind' || q.type === 'cap')} /></Card>;
   }
 
   const capSt: KSt = r.ripW.tot > d.cout.dvMax ? 'bad' : 'ok';
@@ -182,8 +186,8 @@ export default function View(P: AdvViewProps) {
     { id: 'design', label: 'Design', status: (W.length ? 'warn' : 'ok') as KSt }, { id: 'inductor', label: 'Inductor', status: indSt as KSt }, { id: 'caps', label: 'Capacitors', status: capSt },
     { id: 'losses', label: 'Losses and heat' }, { id: 'loop', label: 'Power stage response', status: 'ok' as KSt }, { id: 'sweep', label: 'Frequency' }, { id: 'verify', label: 'Verify in simulation' },
   ];
-  const overlay = a.picker === 'ind' ? <IndPicker d={d} r={r} a={a} set={set} full={full} libs={libs} onClose={() => set({ picker: '' })} />
-    : a.picker === 'reg' ? <RegPicker d={d} r={r} a={a} set={set} full={full} libs={libs} onClose={() => set({ picker: '' })} /> : undefined;
+  const overlay = a.picker === 'ind' ? <IndPicker d={d} r={r} a={a} set={set} full={full} libs={libs} onClose={() => set({ picker: '' })} place={P.place} />
+    : a.picker === 'reg' ? <RegPicker d={d} r={r} a={a} set={set} full={full} libs={libs} onClose={() => set({ picker: '' })} place={P.place} /> : undefined;
   return <>
     <Head right={<HeadPills groups={[
       { label: 'Stage', value: d.stage, options: [['buck', 'Buck'], ['boost', 'Boost']], onChange: setStage },
@@ -314,7 +318,7 @@ function TopLib({ d, r, libs, pick, onOpen }: { d: Design; r: Result; libs: Libs
     <Note>Each row is the whole design run with that part: its own L(I) curve, tolerance, DCR and rating. Ranked for {M.PRIO[pk.prio ?? 'bal'].t.toLowerCase()}.</Note>
   </>;
 }
-function Verify({ d, r, corner, setCorner, onPlace, onApply, canApply }: { d: Design; r: Result; corner: 0 | 1 | 2; setCorner: (c: number) => void; onPlace: () => void; onApply: () => void; canApply: boolean }) {
+function Verify({ d, r, corner, setCorner, onPlace, onCorners, onApply, canApply }: { d: Design; r: Result; corner: 0 | 1 | 2; setCorner: (c: number) => void; onPlace: () => void; onCorners: () => void; onApply: () => void; canApply: boolean }) {
   const s = useMemo(() => placeSpec(d, r, corner), [r, corner]);
   const pl = s.pl, ms = s.open.measurements!;
   const lim = (n: string) => { const m = ms.find(x => x.name === n)!; return `${eng(m.min!, n.startsWith('Inductor') ? 'A' : 'V')} to ${eng(m.max!, n.startsWith('Inductor') ? 'A' : 'V')}`; };
@@ -326,7 +330,7 @@ function Verify({ d, r, corner, setCorner, onPlace, onApply, canApply }: { d: De
   return <>
     <div class="adv-buck-row"><Sub>Corner</Sub><Pills small value={String(corner)} options={CORNER.map((n, i) => [String(i), `${n} ${eng(r.vins[i], 'V')}`] as [string, string])} onChange={v => setCorner(+v)} /></div>
     <Table head={['Check', 'Calculator', 'Measurement passes at']} left={[0]} rows={rows} />
-    <Acts><Btn pri onClick={onPlace}>Place circuit and run</Btn><Btn disabled={!canApply} onClick={onApply} title={canApply ? '' : 'Select an inductor or a capacitor in the schematic first'}>Apply to selected L and C</Btn></Acts>
+    <Acts><Btn pri onClick={onPlace}>Place circuit and run</Btn><Btn onClick={onCorners} title={`The stage at Vin ${r.vins.map(v => eng(v, 'V')).join(', ')}, one under the other, one transient, twelve measurements`}>Run three corners</Btn><Btn disabled={!canApply} onClick={onApply} title={canApply ? '' : 'Select an inductor or a capacitor in the schematic first'}>Apply to selected L and C</Btn></Acts>
     {ind.src === 'lib' && ind.mpn ? <Note>Inductor {ind.mpn} from the model library, placed as the fitted inductor: its L, DCR and the L(I) curve as an lisat table, so the live view runs it too.</Note> : null}
     <Note>The placed circuit has ideal switches with Ron = Rds(on){pl.sync ? '' : ' and a Schottky diode'}, the inductor with DCR {eng(pl.ind.dcr, 'Ω')} and its saturation, the output bank as one capacitor of {eng(pl.cap.c, 'F')} with ESR {eng(pl.cap.esr, 'Ω')} and its DC-bias curve, and the load {eng(pl.rload, 'Ω')}. The duty {pct(pl.d)} gives {eng(pl.vout, 'V')} with the conduction drops.{pl.ind.isat ? ` A typed Isat becomes the simulator's 50 % point: × ${(1 / Math.sqrt(ind.satDef / 100 / (1 - ind.satDef / 100))).toFixed(2)} for a ${ind.satDef} % drop.` : ''} The measurements check the calculator in the Measurements panel after the run.</Note>
     <Note>The capacitor ESL is left out of the placed circuit: the ESL spike {eng(r.rip(r.B ? r.wPk : r.wRip).dVesl, 'V')} is in the ripple figure of the Capacitors tab.{!pl.sync ? ' The diode drop at the load current sets the output mean, so its limits are wider.' : ''}</Note>

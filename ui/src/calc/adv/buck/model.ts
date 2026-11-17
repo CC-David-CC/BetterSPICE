@@ -46,7 +46,7 @@ export interface Reg {
   id: string; vendor: string; mpn: string; model: string; lib: string; avg?: string; st: string; enc?: boolean;
   topo: string; kind: 'conv' | 'ctrl'; sync: boolean; vin: [number, number]; vout: [number, number]; iout: number | null; ilim: number | null; ilimProg: boolean;
   fs: number[]; fsSel?: boolean; ctl: string; rds: [number | null, number | null]; comp: string; ss: string; pkg: string;
-  vref: number | null; vrefSrc?: string; ton: number | null; toff: number | null; pins?: string; liveLdo?: boolean; src?: Record<string, string>;
+  vref: number | null; vrefSrc?: string; ton: number | null; toff: number | null; pins?: string; pinList?: string[]; topos?: string[]; liveLdo?: boolean; src?: Record<string, string>;
 }
 
 export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -374,8 +374,24 @@ export function indFromLib(q: LibInd): Ind {
   return { src: 'lib', part: q.id, mpn: q.mpn, vendor: q.vendor, fam: q.fam, size: q.sz, sim: q.sim, satModel: q.satModel, ck: q.ck,
     l: q.L, tol: q.tol, isat: q.isat ? q.isat.v : NaN, satDef: q.isat ? q.isat.drop : 30, satT: 25, irms: q.irms ? q.irms.v : NaN, dcr: q.dcrMax ?? q.dcr * DCR_MAX, mat: q.mat, coreK: 1, curve: q.curve ? { ...q.curve } as Curve : null };
 }
-export interface Ranked { q: LibInd; noData?: boolean; r?: Result; i30hot: number; mLim: number; area: number; lossPct: number; J: number; fail: boolean; why: string[]; warn: boolean; Lpk: number; Llim: number; chk?: ReturnType<typeof indCheck> }
-/** every library part through the whole design: the same solve() and indCheck() as a typed-in part */
+export interface Ranked { q: LibInd; noData?: boolean; r?: Result; i30hot: number; mLim: number; area: number; lossPct: number; J: number; fail: boolean; why: string[]; warn: boolean; Lpk: number; Llim: number; chk?: ReturnType<typeof indCheck>; /** the footprint is unknown, or the part stores more energy per volume than any power inductor can */ sizeBad?: 'unknown' | 'implausible' }
+/** Energy a power inductor can store per volume at its 30 % current: the catalog's parts with a full size reach
+ *  0.05 to 2.6 µJ/mm³ (Murata 12xxAS 0.2, DFE 0.8, Vishay IHLP-2525CZ 2.6); 8 µJ/mm³ and more is a size the catalog
+ *  read wrong (a case code taken in the wrong unit). */
+export const E_PER_MM3_MAX = 8;
+/** whether a part's size can be trusted for ranking: the footprint known and the stored energy plausible for it
+ *  (an unknown height counts as the height filter) */
+export function sizeCheck(q: LibInd, hmax: number): 'unknown' | 'implausible' | undefined {
+  const [l, w, h] = q.sz;
+  if (!(l > 0 && w > 0)) return 'unknown';
+  if (!q.curve) return undefined;
+  const i30 = iAtDrop(q.curve, 0.3);
+  if (!isFinite(i30)) return undefined;
+  const e = 0.5 * q.L * i30 * i30 * 1e6, vol = l * w * (h > 0 ? h : Math.max(hmax, 1));
+  return e / vol > E_PER_MM3_MAX ? 'implausible' : undefined;
+}
+/** every library part through the whole design: the same solve() and indCheck() as a typed-in part. In Balanced and
+ *  Smallest a part whose size is unknown or implausible ranks after every part with a size that can be trusted. */
 export function rankLib(d: Design, lib: LibInd[], pk: Pick): Ranked[] {
   const w = PRIO[pk.prio], out: Ranked[] = [], p = d.p;
   for (const q of lib) {
@@ -395,9 +411,11 @@ export function rankLib(d: Design, lib: LibInd[], pk: Pick): Ranked[] {
     if (r.LlimHot / q.L < 0.5) why.push('L under 50 % at the limit peak');
     for (const b of chk.badRows) if (!/^(Isat vs current-limit|Irms rating)/.test(b)) why.push(b);
     const J = w.E * lossPct + w.T * r.dTind / 40 + w.S * area / 50 + w.M * 5 * Math.max(0, 1.2 - mLim);
-    out.push({ q, r, chk, i30hot, mLim, area, lossPct, J, fail: why.length > 0, why, warn: chk.warn, Lpk: r.LpkHot / q.L, Llim: r.LlimHot / q.L });
+    const sizeBad = sizeCheck(q, pk.hmax);
+    out.push({ q, r, chk, i30hot, mLim, area, lossPct, J, fail: why.length > 0, why, warn: chk.warn, Lpk: r.LpkHot / q.L, Llim: r.LlimHot / q.L, sizeBad });
   }
-  out.sort((a, b) => (+!!a.noData - +!!b.noData) || (+a.fail - +b.fail) || (a.J - b.J));
+  const tier = (x: Ranked) => (pk.prio !== 'eff' && x.sizeBad ? 1 : 0);
+  out.sort((a, b) => (+!!a.noData - +!!b.noData) || (+a.fail - +b.fail) || (tier(a) - tier(b)) || (a.J - b.J));
   return out;
 }
 /** the L window of the picker from the design: 0.8 × to 2.2 × the ripple target's L */
@@ -466,7 +484,7 @@ export function regCheck(d: Design, r: Result, q: Reg, vinM: number): Row[] {
     const fc = Math.min(r.fs / 10, r.frhp / 4);
     rows.push(row('RHP zero vs crossover', eng(r.frhp, 'Hz'), q.comp === 'ext' ? `fc ≤ ${eng(fc, 'Hz')}` : 'fixed fc n/s', q.comp === 'ext' ? verdict(r.frhp / 4 / (r.fs / 10), 1, 0) : 'warn', q.comp === 'ext' ? (r.frhp / 4 >= r.fs / 10 ? 'OK' : 'limits fc') : 'datasheet'));
   }
-  rows.push(row('Simulate', simTxt(q), q.avg ? `averaged ${q.avg}` : 'transient only', q.st === 'pspice' || q.st === 'broken' ? 'warn' : 'ok', q.st === 'pspice' ? 'PSpice' : q.st === 'broken' ? 'no' : 'runs'));
+  rows.push(row('Simulate', simTxt(q), q.avg ? `averaged ${q.avg}` : 'transient only', q.st === 'pspice' || q.st === 'broken' ? 'warn' : 'ok', q.st === 'pspice' ? 'PSpice' : q.st === 'broken' ? 'no' : 'model loads'));
   return rows;
 }
 export interface RankedReg { q: Reg; d: Design; r: Result; rows: Row[]; fail: boolean; why: string[]; warn: number; J: number; eta: number; ind: ReturnType<typeof indCheck> }
@@ -475,7 +493,7 @@ export interface RankedReg { q: Reg; d: Design; r: Result; rows: Row[]; fail: bo
 export function rankRegs(d: Design, regs: Reg[], rp: RegPick): RankedReg[] {
   const out: RankedReg[] = [], r0 = solve(d);
   for (const q of regs) {
-    if (q.topo !== d.stage) continue;
+    if (q.topo !== d.stage && !q.topos?.includes(d.stage)) continue;
     if (rp.rect !== 'any' && (rp.rect === 'sync') !== q.sync) continue;
     if (rp.kind !== 'any' && rp.kind !== q.kind) continue;
     if (rp.simOnly && (q.st === 'pspice' || q.st === 'broken')) continue;
@@ -541,9 +559,11 @@ export function rippleWaveL(boost: boolean, iout: number, d: number, fs: number,
   for (let k = 0; k < N; k++) { const t = (k + 0.5) * dt, i = ic(t); vc += i * dt / c; const v = vc + esr * i + esl * didt(t); lo = Math.min(lo, v); hi = Math.max(hi, v); }
   return hi - lo;
 }
-export function placed(d: Design, r: Result, corner: 0 | 1 | 2): Placed {
+/** opt.ind: the inductor is a vendor model, with its own L, DCR and L(i) law (the prediction follows the model: a
+ *  model without saturation stays flat) */
+export function placed(d: Design, r: Result, corner: 0 | 1 | 2, opt: { ind?: { l: number; dcr: number; ratio: (i: number) => number } } = {}): Placed {
   const p = d.p, B = r.B, sync = d.rect === 'sync', vin = r.vins[corner], vout = p.vout, iout = p.ioutMax, fs = p.fs;
-  const rhs = d.sw.rhs, rls = d.sw.rls, vf = d.sw.vf, dcr = d.ind.dcr, ind = d.ind;
+  const rhs = d.sw.rhs, rls = d.sw.rls, vf = d.sw.vf, dcr = opt.ind?.dcr ?? d.ind.dcr, ind = opt.ind ? { ...d.ind, l: opt.ind.l, curve: null, isat: NaN } : d.ind;
   // the inductor as placed
   let pi: Placed['ind'];
   if (ind.curve) pi = { l: ind.l, dcr, lisat: lisatPts(ind.curve), ic: 0 };
@@ -563,7 +583,7 @@ export function placed(d: Design, r: Result, corner: 0 | 1 | 2): Placed {
   for (let k = 0; k < 50; k++) { const D = (lo + hi) / 2; if (short(D)) lo = D; else hi = D; }
   const D = (lo + hi) / 2;
   const iavg = B ? iout / (1 - D) : iout;
-  const ratio = placedRatio(pi);
+  const ratio = opt.ind?.ratio ?? placedRatio(pi);
   const vl = B ? vin - iavg * (dcr + rls) : vin - vout - iavg * (rhs + dcr);
   const dil = rippleFlux(ind.l, ratio, iavg, vl * D / fs);
   pi.ic = iavg;

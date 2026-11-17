@@ -47,12 +47,13 @@ export function regRow(o: any): Reg | null {
   if (!o?.id || !o.mpn || !Array.isArray(o.vin)) return null;
   const fs: number[] = Array.isArray(o.fs) ? o.fs.filter((x: any) => num(x) !== null) : [];
   return {
-    id: String(o.id), vendor: String(o.vendor ?? 'TI'), mpn: String(o.mpn), model: String(o.model ?? o.mpn), lib: String(o.lib ?? ''), st: o.sim === 'pspice' ? 'pspice' : o.sim === 'converted' ? 'converted' : o.sim === 'broken' ? 'broken' : 'works',
+    id: String(o.id), vendor: String(o.vendor ?? 'TI').replace(/^Texas Instruments$/, 'TI'), mpn: String(o.mpn).replace(/_TRANS$/i, ''), model: String(o.model ?? o.mpn), lib: String(o.lib ?? ''), st: o.sim === 'pspice' ? 'pspice' : o.sim === 'converted' ? 'converted' : o.sim === 'broken' ? 'broken' : 'works',
+    topos: Array.isArray(o.topos) ? o.topos.map(String) : undefined,
     topo: String(o.topo ?? ''), kind: o.kind === 'ctrl' ? 'ctrl' : 'conv', sync: !!o.sync, vin: [num(o.vin[0]) ?? 0, num(o.vin[1]) ?? 0], vout: Array.isArray(o.vout) ? [num(o.vout[0]) ?? 0, num(o.vout[1]) ?? 1e9] : [0, 1e9],
     iout: num(o.iout), ilim: num(o.ilim), ilimProg: !!o.ilimProg,
     fs: o.fsFixed || (fs.length === 2 && fs[0] === fs[1]) ? [fs[fs.length - 1]] : fs.length ? fs : [0, 1e9],
     ctl: String(o.ctl ?? ''), rds: Array.isArray(o.rds) ? [num(o.rds[0]), num(o.rds[1])] : [null, null], comp: o.comp === 'int' ? 'int' : 'ext', ss: String(o.ss ?? 'n/s'), pkg: String(o.pkg ?? ''),
-    vref: num(o.vref), vrefSrc: o.src?.vref ?? 'd', ton: num(o.ton), toff: num(o.toff), pins: typeof o.pins === 'string' ? o.pins : undefined, src: o.src ?? undefined,
+    vref: num(o.vref), vrefSrc: o.src?.vref ?? 'd', ton: num(o.ton), toff: num(o.toff), pins: Array.isArray(o.pins) ? o.pins.join(' ') : typeof o.pins === 'string' ? o.pins : undefined, pinList: Array.isArray(o.pins) ? o.pins.map(String) : typeof o.pins === 'string' ? o.pins.split(/\s+/) : undefined, src: o.src ?? undefined,
   };
 }
 async function getJson(name: string): Promise<any | null> {

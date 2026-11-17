@@ -28,6 +28,7 @@ const buck = await vite.ssrLoadModule('/src/calc/defs/buck.ts');
 const lib = await vite.ssrLoadModule('/src/calc/adv/buck/lib.ts');
 const data = await vite.ssrLoadModule('/src/calc/adv/buck/data.ts');
 const view = await vite.ssrLoadModule('/src/calc/adv/buck/place.ts');
+const RP = await vite.ssrLoadModule('/src/calc/adv/buck/regplace.ts');
 const def = types.CALCS.find(c => c.id === 'buck');
 
 const exeCandidates = [process.env.BSPICE, 'D:/BetterSPICETest/bspice.exe', path.join(here, '..', '..', 'target', 'release', 'bspice.exe')].filter(Boolean);
@@ -247,4 +248,94 @@ test('Simple (fix): the placed synchronous stage below the boundary keeps CCM wi
   assert.ok(Math.min(...il) < -0.5, `valley ${Math.min(...il)}`);
   near(Math.min(...il), r.extra.imin, 0.1, 'valley');
   assert.equal(out(r, 'Mode at this load').text, 'CCM, I(L) < 0');
+});
+
+/* ---------- 5. 0.8.1 follow-up: ranking sizes, three corners, top 3 as vendor models, L(I) bench, regulator ---------- */
+const place = view;
+const MODELS = process.env.BSPICE_MODELS || 'D:/BetterSPICETest/models';
+const runM = args => { try { return execFileSync(EXE, args, { env: { ...process.env, BSPICE_PORT: '1', BSPICE_MODELS: MODELS }, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
+const simV = { skip: !EXE ? 'no bspice' : !fs.existsSync(path.join(MODELS, 'library', 'raw', 'vishay')) ? 'no vendor model library (BSPICE_MODELS)' : false };
+const pickerFile = path.join(here, '..', 'public', 'catalog', 'picker', 'inductors.json');
+function runPlacement(name, pl, measure = true) {
+  let doc = docops.emptyDoc(name);
+  for (const o of pl.ops({ selection: [], placeAt: [10, 10] })) doc = docops.applyOp(doc, o).doc;
+  const c = drawing(doc, name);
+  assert.equal(c.faults, 0, JSON.stringify(c.lines)); assert.equal(c.todo, 0, JSON.stringify(c.lines));
+  if (!measure) return null;
+  const p = path.join(work, name + '.bsc'); fs.writeFileSync(p, JSON.stringify(doc));
+  const a = pl.open.analysis.args, sigs = [...new Set(pl.open.measurements.map(m => m.signal))].join(',');
+  const txt = runM(['tran', p, '--stop', String(a.stop), '--max-step', String(a.maxStep), '--probes', sigs, '--out', 'json', ...(a.method ? ['--method', a.method] : [])]);
+  const o = json(txt), got = {};
+  for (const m of pl.open.measurements) {
+    const v = o.series.find(s => s.name === m.signal).values;
+    if (m.kind === 'at') { const k = o.t.findIndex(t => t >= m.args.at); got[m.name] = v[k]; }
+    else { const y = []; for (let k = 0; k < o.t.length; k++) if (o.t[k] >= m.args.from) y.push(v[k]); got[m.name] = m.kind === 'mean' ? mean(y) : m.kind === 'max' ? Math.max(...y) : pp(y); }
+    if (m.min !== undefined) assert.ok(got[m.name] >= m.min && got[m.name] <= m.max, `${name} ${m.name} ${got[m.name]} not in [${m.min}, ${m.max}]`);
+  }
+  return got;
+}
+test('picker: a part with no footprint or a size too small for its energy never ranks first in Balanced or Smallest', () => {
+  // a 60 A, 12 µH part read as 2.8 × 1.8 mm: 21.6 mJ in 35 mm³ is beyond any power inductor (the catalog's best: 2.6 µJ/mm³)
+  const fake = { ...data.SAMPLE_INDS.find(q => q.mpn === 'IHLP-4040DZ-01 10 µH'), id: 'fake', mpn: 'FAKE', sz: [2.79, 1.78, NaN], curve: { k: 'tanh', a: 60 } };
+  assert.equal(M.sizeCheck(fake, 7), 'implausible');
+  assert.equal(M.sizeCheck({ ...fake, sz: [NaN, NaN, NaN] }, 7), 'unknown');
+  assert.equal(M.sizeCheck(data.SAMPLE_INDS.find(q => q.mpn === 'IHLP-2525CZ-01 4.7 µH'), 7), undefined);
+  const d = design('buck'), r = M.solve(d);
+  const rows = fs.existsSync(pickerFile) ? JSON.parse(fs.readFileSync(pickerFile, 'utf8')).rows.map(lib.indRow).filter(Boolean) : data.SAMPLE_INDS;
+  for (const prio of ['bal', 'small']) {
+    const ranked = M.rankLib(d, [fake, ...rows], { ...M.pickWindow(r.lReq), isatM: 1, irmsM: 1.2, side: 13.5, hmax: 7, vend: {}, satOnly: false, noIsat: false, hideFail: false, prio, sel: null });
+    const ok = x => !x.fail && !x.noData;
+    assert.ok(!ranked[0].sizeBad, `${prio}: ${ranked[0].q.mpn} first`);
+    const firstBad = ranked.findIndex(x => ok(x) && x.sizeBad), lastGood = ranked.map(x => ok(x) && !x.sizeBad).lastIndexOf(true);
+    if (firstBad >= 0 && lastGood >= 0) assert.ok(firstBad > lastGood, `${prio}: a part with a bad size ranks before a trusted one`);
+  }
+});
+test('Run three corners: the stage at Vin min, nominal and max in one circuit, every measurement inside its limits', { ...sim }, () => {
+  const d = design('buck'), r = M.solve(d), s = place.cornersSpec(d, r);
+  assert.equal(s.open.measurements.length, 12);
+  const got = runPlacement('corners', s);
+  // the ripple grows with Vin for a buck
+  assert.ok(got['Inductor ripple current, MIN'] < got['Inductor ripple current, NOM'] && got['Inductor ripple current, NOM'] < got['Inductor ripple current, MAX']);
+});
+test('Compare top 3 in simulation: the vendor models in the stage (Vishay saturates, Würth flat) land inside the limits', { ...simV }, () => {
+  const d = design('buck', { p: { vout: 3.3, ioutMax: 4, ilim: 6.5 }, ind: { l: 4.7e-6 } }), r = M.solve(d);
+  const ranked = M.rankLib(d, data.SAMPLE_INDS, { ...M.pickWindow(r.lReq), isatM: 1, irmsM: 1.2, side: 13.5, hmax: 7, vend: {}, satOnly: false, noIsat: false, hideFail: false, prio: 'bal', sel: null });
+  const s = place.compareSpec(d, r, ranked);
+  assert.equal(s.run.length, 3);
+  assert.ok(s.run.every(x => x.q.sim !== 'pspice'));
+  assert.equal(s.open.analysis.args.method, 'gear');
+  runPlacement('top3', s);
+});
+test('Measure L(I): the bench of a Vishay model reads its tanh law, a Würth model reads flat', { ...simV }, () => {
+  const d = design('buck'), r = M.solve(d);
+  const v = data.SAMPLE_INDS.find(q => q.mpn === 'IHLP-2525CZ-01 4.7 µH'), b = place.benchSpec(v, r);
+  assert.ok(b.open.measurements.length >= 4 && b.open.measurements.every(m => m.min !== undefined));
+  const got = runPlacement('bench-vishay', b);
+  // the 30 % point reads 0.7 L0
+  const m30 = b.open.measurements.find(m => /30 % point/.test(m.name));
+  near(got[m30.name], 0.7 * v.Lm * 1e6, 0.01, '30 % point');
+  // the Würth vendor network has no saturation: flat at its model L
+  const w = data.SAMPLE_INDS.find(q => q.mpn === '74439334047'), bw = place.benchSpec(w, r);
+  const gw = runPlacement('bench-wurth', bw);
+  for (const m of bw.open.measurements) near(gw[m.name], w.Lm * 1e6, 0.02, m.name);
+});
+test('Regulator: placed with its vendor model, drawn with 0 faults; parts that cannot be placed say why', () => {
+  const rows = (() => { const f = path.join(here, '..', 'public', 'catalog', 'picker', 'regulators.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).rows.map(lib.regRow).filter(Boolean) : data.SAMPLE_REGS; })();
+  let placed = 0;
+  for (const q of rows.filter((_, i) => i % 9 === 0)) {
+    const st = q.topo === 'boost' ? 'boost' : 'buck', d = design(st, { rect: q.sync ? 'sync' : 'diode' }), r = M.solve(d);
+    const c = RP.regPlaceable(q, st, q.vref ?? 0.8);
+    if (!c.ok) { assert.ok(c.why && c.why.endsWith('.'), q.mpn); continue; }
+    const pl = RP.regPlacement(d, r, q, q.vref ?? 0.8);
+    if (EXE) runPlacement('reg-' + q.mpn.replace(/[^\w.-]/g, '_'), pl, false);
+    placed++;
+    assert.ok(/no tested bench|PSpice|does not run/.test(pl.open.note), pl.open.note);
+  }
+  assert.ok(placed > 10, `${placed} placed`);
+  // the divider: Vout = Vref (1 + R1 / R2)
+  const q = data.SAMPLE_REGS.find(x => x.mpn === 'TPS54620'), d = design('buck'), pl = RP.regPlacement(d, M.solve(d), { ...q, pinList: ['PWRGD', 'PVIN', 'VIN', 'EN', 'RT_CLK', 'SS_TR', 'GND', 'COMP', 'VSENSE', 'PH', 'BOOT'] }, 0.8);
+  near(0.8 * (1 + pl.r1 / pl.r2), 5, 1e-3);
+  assert.deepEqual(pl.chk.open, ['PWRGD', 'RT_CLK']);
+  assert.equal(RP.regPlaceable({ ...q, pinList: ['VIN', 'SW', 'GND', 'FB'], vref: null }, 'buck', null).ok, false);
+  assert.equal(RP.pinRole('PH'), 'sw'); assert.equal(RP.pinRole('VSENSE'), 'fb'); assert.equal(RP.pinRole('PGND_1'), 'gnd'); assert.equal(RP.pinRole('ON_OFF_N'), 'open');
 });

@@ -6,6 +6,11 @@ import { PickerShell, Card, Group, F2, Sub, Num, Pills, Check, Checks, Spec, War
 import * as M from './model';
 import type { Design, Result } from './model';
 import type { Libs } from './lib';
+import type { AdvViewProps, CalcContext } from '../../types';
+import { benchSpec, compareSpec } from './place';
+import { regPlacement, regPlaceable } from './regplace';
+
+type PlaceFn = AdvViewProps['place'];
 
 const { eng, pct } = M;
 type SetFn = (p: Record<string, any>) => void;
@@ -16,7 +21,7 @@ const word = (s: 'ok' | 'warn' | 'bad') => <span class={s}>{{ ok: 'Passes', warn
 const Stat = ({ a, b, c }: { a: string; b: string; c?: string }) => <><div class="adv-buck-stat"><span>{a}</span><span>{b}</span></div>{c ? <div class="adv-buck-statn">{c}</div> : null}</>;
 
 /* ---------------------------------------------------------------- inductor */
-export function IndPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r: Result; a: any; set: SetFn; full: boolean; libs: Libs | null; onClose: () => void }) {
+export function IndPicker({ d, r, a, set, full, libs, onClose, place }: { d: Design; r: Result; a: any; set: SetFn; full: boolean; libs: Libs | null; onClose: () => void; place: PlaceFn }) {
   const pick = a.pick ?? {};
   const pk: M.Pick = { ...pick, vend: pick.vend ?? {}, ...(pick.auto !== false ? M.pickWindow(r.lReq) : {}) };
   const rows = useMemo(() => (libs ? M.rankLib(d, libs.inds, pk) : []), [r, libs, JSON.stringify(pk)]);
@@ -36,13 +41,13 @@ export function IndPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r:
     <Group title="Library">{libs ? <>{libs.indStats.map(([x, y, z]) => <Stat key={x} a={x} b={y} c={z} />)}<Note>{libs.indFrom === 'sample' ? `Sample in this view: ${libs.inds.length} catalog parts.` : `${libs.inds.length.toLocaleString('en-US')} power inductors from the model catalog.`}</Note></> : <Note>Loading the library.</Note>}</Group>
     <Group title="Sources">
       <div class="adv-buck-src"><Tag src="m" /> the vendor SPICE model<br /><Tag src="d" /> datasheet value<br /><Tag src="h" /> model header, description or case code<br /><Tag src="a" /> estimate: one rating in the catalog</div>
-      <Note>Ranked by inductor loss, temperature rise, footprint and Isat margin, weighted by the rank mode. A part that fails a check is listed last. A part with no size in the catalog ranks as one larger than the size filter.</Note>
+      <Note>Ranked by inductor loss, temperature rise, footprint and Isat margin, weighted by the rank mode. A part that fails a check is listed last. In Balanced and Smallest a part with no footprint in the catalog, or a size too small for the energy it stores, ranks after the parts with a trusted size.</Note>
     </Group>
   </>;
   let n = 0;
   const head = compact ? ['#', 'Part', 'L', 'I 30 % hot', 'Irms', 'L at limit', 'Loss', 'ΔT', ''] : ['#', 'Part', 'L', 'I 30 % hot', 'Irms', 'DCR', 'L at limit', 'Loss', 'ΔT', 'Eff.', 'Simulate', ''];
   const body = list.map(x => {
-    const q = x.q, part = <span class="adv-buck-pn">{q.mpn}<span class="sub">{q.vendor} {q.fam} · {sizeTxt(q)} mm</span></span>;
+    const q = x.q, part = <span class="adv-buck-pn">{q.mpn}<span class="sub">{q.vendor} {q.fam} · {sizeTxt(q)} mm{x.sizeBad ? <span class="warn"> · size {x.sizeBad === 'unknown' ? 'unknown' : 'implausible'}</span> : null}</span></span>;
     if (x.noData) return [<span />, part, eng(q.L, 'H'), <span class="adv-buck-muted">no Isat or Irms in the catalog</span>, ...Array(head.length - 4).fill('')];
     if (!x.fail) n++;
     const isrc = q.isat?.src ?? 'a', rsrc = q.irms?.src ?? 'a';
@@ -56,15 +61,15 @@ export function IndPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r:
     {libs && !rows.length ? <Note>No part matches the filters. Widen the L window, the size or the vendors.</Note> : null}
   </Card>;
   const detail = <Card title={sel ? <span class="adv-buck-ttl">{sel.q.mpn} <span>{sel.q.vendor}</span></span> : 'Part'} right={sel && !sel.noData ? word(stOf(sel)) : undefined} scroll>
-    {sel ? <IndDetail x={sel} r={r} ta={p.ta} pk={pk} set={set} onUse={() => { set({ ind: { ...M.indFromLib(sel.q), mpn: sel.q.mpn }, picker: '' }); onClose(); }} /> : <Note>Pick a row.</Note>}
+    {sel ? <IndDetail x={sel} r={r} ta={p.ta} pk={pk} set={set} place={place} onUse={() => { set({ ind: { ...M.indFromLib(sel.q), mpn: sel.q.mpn }, picker: '' }); onClose(); }} /> : <Note>Pick a row.</Note>}
   </Card>;
   const plot = <Card title="L vs I(L), top parts" fit>{libs ? <LibPlot rows={rows} r={r} sel={sel} fill w={compact ? 520 : 700} h={compact ? 260 : 270} /> : null}</Card>;
-  const cmp = <Card title="Top 3, curve against the vendor model" scroll><LibCompare d={d} rows={rows} r={r} compact={compact} /></Card>;
+  const cmp = <Card title="Top 3, curve against the vendor model" scroll><LibCompare d={d} rows={rows} r={r} compact={compact} place={place} /></Card>;
   const need = <>{B ? 'Boost' : 'Buck'} {eng(r.vins[0], 'V')} to {eng(r.vins[2], 'V')} in, {eng(p.vout, 'V')} out, {eng(p.ioutMax, 'A')}, {eng(p.fs, 'Hz')} · L ≥ <b>{eng(r.lReq, 'H')}</b> · peak <b>{eng(r.wPk.Ipk, 'A')}</b> full load, <b>{eng(r.IpkLim, 'A')}</b> at the limit · RMS <b>{eng(r.ILrmsW, 'A')}</b></>;
   const right = <span class="adv-hp"><span class="l">Rank for</span><Pills value={pk.prio ?? 'bal'} options={Object.entries(M.PRIO).map(([k, v]) => [k, v.t]) as [string, string][]} onChange={v => set({ 'pick.prio': v })} /></span>;
   return <PickerShell title="Inductor from library" need={need} right={right} onBack={onClose} filters={filters} table={table} detail={detail} bottomLeft={plot} bottomRight={cmp} />;
 }
-function IndDetail({ x, r, ta, pk, set, onUse }: { x: M.Ranked; r: Result; ta: number; pk: M.Pick; set: SetFn; onUse: () => void }) {
+function IndDetail({ x, r, ta, pk, set, onUse, place }: { x: M.Ranked; r: Result; ta: number; pk: M.Pick; set: SetFn; onUse: () => void; place: PlaceFn }) {
   const q = x.q, c = q.curve;
   const sat = c ? (c.k === 'tanh' ? <>{eng(M.iAtDrop(c, 0.1), 'A')} at 10 % · {eng(M.iAtDrop(c, 0.2), 'A')} at 20 % · {eng(M.iAtDrop(c, 0.3), 'A')} at 30 %<Tag src={{ c: 'm', t: 'model tanh' }} /></> : q.ck === 'assume' ? <>Imax {eng(q.isat!.v, 'A')} (drop not stated)<Tag src="a" /></> : <>{q.isat?.i10 ? `${eng(q.isat.i10, 'A')} at 10 % · ` : ''}{q.isat ? `${eng(q.isat.v, 'A')} at ${q.isat.drop} %` : `${eng(M.iAtDrop(c, 0.3), 'A')} at 30 %`}<Tag src={q.ck === 'model' ? 'm' : 'd'} /></>) : 'not in the catalog';
   const rows: { k: string; v: any }[] = [
@@ -86,7 +91,8 @@ function IndDetail({ x, r, ta, pk, set, onUse }: { x: M.Ranked; r: Result; ta: n
       { k: 'Rise', v: `${x.r!.dTind.toFixed(0)} °C`, state: ta + x.r!.dTind > 105 ? 'warn' : undefined, s: `hot spot ${(ta + x.r!.dTind).toFixed(0)} °C` },
     ]} /></div>}
     {!x.noData && x.why.length ? <Warn items={[`${x.why.map(w => w[0].toUpperCase() + w.slice(1)).join('. ')}.`]} /> : null}
-    <Acts>{q.curve && q.irms ? <Btn pri onClick={onUse}>Use this part</Btn> : null}<Btn onClick={() => set({ 'pick.place': !pk.place })}>{pk.place ? 'Hide the placement' : 'Placement'}</Btn></Acts>
+    <Acts>{q.curve && q.irms ? <Btn pri onClick={onUse}>Use this part</Btn> : null}<Btn onClick={() => { const b = benchSpec(q, r); place(`Measure L(I) of ${q.mpn}`, (c: CalcContext) => b.ops(c), b.open); }} title={q.sim === 'pspice' ? 'The model is encrypted: Simulate runs the bench only in PSpice for TI' : 'A 1 A/µs current ramp through the vendor model'}>Measure L(I)</Btn><Btn onClick={() => set({ 'pick.place': !pk.place })}>{pk.place ? 'Hide the placement' : 'Placement'}</Btn></Acts>
+    {q.sim === 'pspice' ? <Note>The model is encrypted: Simulate runs it, and the L(I) bench, only in PSpice for TI.</Note> : null}
     {pk.place ? <>
       {/^W[üu]rth/.test(q.vendor) ? <div class="adv-buck-mt"><Pills small value={pk.placeAs ?? 'fit'} options={[['fit', 'Fitted inductor with saturation'], ['vendor', 'Vendor model as is']]} onChange={v => set({ 'pick.placeAs': v })} /></div> : null}
       <Pre>{placeText(q, pk.placeAs ?? 'fit')}</Pre>
@@ -119,21 +125,23 @@ function LibPlot({ rows, r, sel, fill, w, h }: { rows: M.Ranked[]; r: Result; se
     <Note>Solid: the vendor model's own curve. Dashed: through the datasheet 10 % and 30 % points. Dotted: from one rating. Currents scaled for 100 °C (ferrite × 0.78, composite × 0.93, powder × 0.97).</Note>
   </>;
 }
-function LibCompare({ d, rows, r, compact }: { d: Design; rows: M.Ranked[]; r: Result; compact?: boolean }) {
+function LibCompare({ d, rows, r, compact, place }: { d: Design; rows: M.Ranked[]; r: Result; compact?: boolean; place: PlaceFn }) {
   const res = useMemo(() => M.libCompare(d, rows, r), [rows]);
   if (!res.length) return <Note>No part passes. Widen the filters.</Note>;
-  const w = r.wPk;
+  const w = r.wPk, cmp = useMemo(() => compareSpec(d, r, rows), [rows]);
   const cell = (a: number, b: number | null | undefined, u: string) => <>{eng(a, u)}<span class="sub">{b === null || b === undefined ? 'PSpice' : eng(b, u)}</span></>;
   return <>
     <Note>The three best parts at the worst-peak corner, Vin {eng(w.vin, 'V')}, {eng(w.iout, 'A')}. Top line: the calculator with the part's curve. Second line: the vendor model as it runs in Simulate (a model without saturation shows the flat-L numbers).</Note>
     <Table head={['Part', 'Peak I(L)', 'Ripple', 'L at peak', 'Loss in L', ...(compact ? [] : ['Simulate'])]} left={[0]} rows={res.map(({ x, calc, asIs }) => [
       <span class="adv-buck-pn">{x.q.mpn}<span class="sub">{x.q.vendor} {x.q.fam}</span></span>, cell(calc.Ipk, asIs?.Ipk, 'A'), cell(calc.dI, asIs?.dI, 'A'), cell(calc.L, asIs?.L, 'H'), cell(calc.Pdcr + calc.Pcore, asIs ? asIs.Pdcr + asIs.Pcore : null, 'W'), ...(compact ? [] : [simTag(x.q)])])} />
     {res.some(o => o.asIs && !o.x.q.satModel) ? <Warn items={['A Würth or TDK vendor model has no saturation, so Simulate with it shows a lower peak than the part reaches. Place it as the fitted inductor (the same L, DCR, Cp and Rp plus the datasheet curve) to see the peak.']} /> : null}
+    <Acts><Btn pri disabled={!cmp} onClick={() => cmp && place('Compare the top 3 in simulation', (c: CalcContext) => cmp.ops(c), cmp.open)}>Compare top 3 in simulation</Btn></Acts>
+    {cmp ? <Note>Places the stage three times, with {cmp.run.map(x => x.q.mpn).join(', ')} as their vendor models, and runs one transient. The measurements carry the second line's figures as limits.{cmp.skipped.length ? ` PSpice only, left out: ${cmp.skipped.map(x => x.q.mpn).join(', ')}.` : ''}</Note> : <Note>None of the passing parts runs without PSpice.</Note>}
   </>;
 }
 
 /* ---------------------------------------------------------------- regulator */
-export function RegPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r: Result; a: any; set: SetFn; full: boolean; libs: Libs | null; onClose: () => void }) {
+export function RegPicker({ d, r, a, set, full, libs, onClose, place }: { d: Design; r: Result; a: any; set: SetFn; full: boolean; libs: Libs | null; onClose: () => void; place: PlaceFn }) {
   const rp: M.RegPick = { vinM: 1.1, rect: 'any', kind: 'any', simOnly: false, hideFail: false, sel: null, ...(a.rp ?? {}) };
   const rows = useMemo(() => (libs ? M.rankRegs(d, libs.regs, rp) : []), [r, libs, JSON.stringify(rp), d.stage]);
   const B = r.B, p = d.p, compact = !full;
@@ -164,7 +172,7 @@ export function RegPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r:
     return [x.fail ? '–' : String(n), <span class="adv-buck-pn">{q.mpn}<span class="sub">{q.kind === 'ctrl' ? 'controller' : 'converter'}, {q.sync ? 'sync' : 'diode'} · {q.pkg}</span></span>,
       <>{q.vin[0]} to {q.vin[1]} V<Tag src={src(q, 'vin')} /></>, cur, M.fsTxt(q), ...(compact ? [] : [M.ctlTxt(q.ctl)]),
       ...(compact ? [] : [q.kind === 'ctrl' ? 'ext.' : q.rds[0] ? `${eng(q.rds[0], 'Ω', 2)}${q.rds[1] ? ' / ' + eng(q.rds[1], 'Ω', 2) : ''}` : 'n/s', q.comp === 'ext' ? 'COMP' : 'int.']),
-      pct(x.eta), ...(compact ? [] : [q.st === 'pspice' ? <Tag src={{ c: 'a', t: 'PSpice' }} /> : q.st === 'converted' ? <Tag src={{ c: 'm', t: 'conv.' }} /> : q.st === 'broken' ? <Tag src={{ c: 'a', t: 'broken' }} /> : <Tag src={{ c: 'm', t: 'runs' }} />]),
+      pct(x.eta), ...(compact ? [] : [q.st === 'pspice' ? <Tag src={{ c: 'a', t: 'PSpice' }} /> : q.st === 'converted' ? <Tag src={{ c: 'm', t: 'conv.' }} /> : q.st === 'broken' ? <Tag src={{ c: 'a', t: 'broken' }} /> : <Tag src={{ c: 'm', t: 'ngspice' }} />]),
       <Icon st={x.fail ? 'bad' : x.warn > 2 ? 'warn' : 'ok'} />];
   });
   const table = <Card title="Ranked regulators" right={<span class="ok">{nPass} of {rows.length} pass</span>} scroll>
@@ -192,10 +200,17 @@ export function RegPicker({ d, r, a, set, full, libs, onClose }: { d: Design; r:
     <Checks rows={sel.rows} />
     <Note>With {sel.q.mpn}: fs {eng(sel.d.p.fs, 'Hz')}, limit {eng(sel.d.p.ilim, 'A')}, {sel.d.rect === 'sync' ? 'synchronous' : 'diode'}, {M.ctlTxt(sel.d.ctl).toLowerCase()}. Inductor check: {sel.ind.bad ? 'fails' : sel.ind.warn ? 'marginal' : 'passes'}.</Note>
   </> : null}</Card>;
-  const place = <Card title="Circuit" scroll>{sel ? <>
+  const vref: number | null = sel ? (sel.q.vref ?? (a.rp?.vrefIn?.[sel.q.id] ?? null)) : null;
+  const pc = sel ? regPlaceable(sel.q, d.stage, vref) : null;
+  const plc = sel && pc?.ok ? regPlacement(sel.d, sel.r, sel.q, vref) : null;
+  const circuit = <Card title="Circuit" scroll>{sel ? <>
     <Pre>{M.regPlaceLines(sel.d, sel.q).join('\n')}</Pre>
-    <Note>{sel.q.st === 'pspice' ? 'Simulate runs the encrypted model in PSpice for TI. Without PSpice installed the part does not simulate.' : `Simulate runs the vendor transient model in ngspice${sel.q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. A 2 ms start-up takes minutes.${sel.q.avg ? ` The averaged model ${sel.q.avg} gives the loop response in seconds.` : ''}`} The live view keeps the ideal-switch stage of the Verify tab.</Note>
+    {sel.q.vref || sel.q.kind === 'ctrl' ? null : <div class="adv-buck-mt"><F2><Num label="Vref (datasheet)" value={vref ?? NaN} unit="V" onChange={x => set({ [`rp.vrefIn.${sel.q.id}`]: x })} /></F2></div>}
+    <Acts><Btn pri disabled={!plc} title={pc?.why} onClick={() => plc && place(`Place ${sel.q.mpn}`, (c: CalcContext) => plc.ops(c), plc.open)}>Place with this model</Btn></Acts>
+    {pc && !pc.ok ? <Warn items={[pc.why!]} /> : null}
+    {pc?.ok && pc.open.length ? <Note>Left open: {pc.open.join(', ')}. Set them as the datasheet says.</Note> : null}
+    <Note>{sel.q.st === 'pspice' ? 'The model is encrypted: Simulate runs it only in PSpice for TI. Without PSpice it does not simulate.' : sel.q.st === 'broken' ? 'The model does not run in ngspice.' : `The model loads in ngspice${sel.q.st === 'converted' ? ' after the BetterSPICE conversion' : ''}. This circuit has no tested bench. ngspice may not find the operating point of a vendor switching model: set Start from initial conditions to Yes in Setup (F6), then run a transient past the soft-start (minutes for 2 ms) and check the output.`}{sel.q.avg ? ` The averaged model ${sel.q.avg} gives the loop response in seconds.` : ''} The live view keeps the ideal-switch stage of the Verify tab.</Note>
   </> : null}</Card>;
   const need = <>{B ? 'Boost' : 'Buck'} {eng(r.vins[0], 'V')} to {eng(r.vins[2], 'V')} in, {eng(p.vout, 'V')} out, {eng(p.ioutMax, 'A')} · Vin max <b>{eng(r.vins[2] * rp.vinM, 'V')}</b> with margin · peak <b>{eng(r.wPk.Ipk, 'A')}</b> · fs <b>{eng(p.fs, 'Hz')}</b></>;
-  return <PickerShell title="Regulator from library" need={need} onBack={onClose} filters={filters} table={table} detail={detail} bottomLeft={checks} bottomRight={place} />;
+  return <PickerShell title="Regulator from library" need={need} onBack={onClose} filters={filters} table={table} detail={detail} bottomLeft={checks} bottomRight={circuit} />;
 }

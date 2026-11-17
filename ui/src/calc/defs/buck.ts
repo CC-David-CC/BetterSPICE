@@ -145,20 +145,39 @@ export interface StageSpec {
   ind: Record<string, any>; cap: Record<string, any>;
   /** switch on-resistance of the high-side (buck) / output (boost) switch and of the other one; absent: the default */
   rhs?: number; rls?: number;
+  /** several stages in one circuit: a tag ('MIN') goes on every id (L_PS_MIN), the output label (OUT_MIN) and the probe
+   *  labels; absent: the plain names */
+  tag?: string;
+  /** the inductor as another part (a vendor model as a subckt box) and the half distance between its two pins (2 for
+   *  the built-in inductor); the stage widens to fit */
+  lPart?: { type: string; p: Record<string, any> }; lw?: number;
+  /** the switch-node probe (default on) */
+  probeSw?: boolean;
+  /** a 0 V source in series with the inductor (V_IL_PS): its current is the inductor current also when the inductor is a
+   *  vendor subcircuit, whose own current Simulate does not report */
+  isense?: boolean;
+  /** synchronous stage: the body diode of the switch that takes the inductor current in the dead time of the edges.
+   *  Without it the ideal switch pair has no path for a nanosecond and the switch node spikes (bspice: ±17 A spikes
+   *  through a vendor model's Cpar) */
+  bodyDiode?: boolean;
+  /** PWM edge time as a share of the period (default 1/1000). Given, the pulse width is set so the switch conducts for
+   *  D·T: the ideal switch turns on near the top of its control edge (90 %) and off near the start of the falling one */
+  edge?: number;
 }
 export function placeStage(e: StageSpec, ctx: CalcContext): Op[] {
-  const boost = e.boost, sync = e.sync;
+  const boost = e.boost, sync = e.sync, sfx = e.tag ? `_${e.tag}` : '', lw = e.lw ?? 2, a = e.isense ? 4 : 0, dx = 2 * lw - 4 + a;
   const [ox, oy] = ctx.placeAt, ops: Op[] = [];
-  const P = (x: number, y: number): Pt => [ox + x, oy + y];
+  // a wider inductor moves everything to its right (boost: the switch and the rest; buck: the output side)
+  const P = (x: number, y: number): Pt => [ox + (boost && x >= 7 ? x + dx : x), oy + y];
   let g = 0;
-  const add = (id: string, type: string, at: Pt, rot = 0, p?: Record<string, any>, variant?: string) => ops.push({ op: 'add', part: { id, type, at, rot, p, ...(variant ? { variant } : {}) } });
+  const add = (id: string, type: string, at: Pt, rot = 0, p?: Record<string, any>, variant?: string) => ops.push({ op: 'add', part: { id: id + sfx, type, at, rot, p, ...(variant ? { variant } : {}) } });
   const gnd = (at: Pt) => add(`GND_PS_${++g}`, 'gnd', at);
   const w = (a: Pt, b: Pt) => ops.push({ op: 'wire', a, b });
   const chain = (...pts: Pt[]) => { for (let i = 0; i + 1 < pts.length; i++) w(pts[i], pts[i + 1]); };
-  const T = 1 / e.fs, ton = e.d * T, edge = T / 1000;
-  const pwm = (id: string, at: Pt, inv: boolean) => add(id, 'vpulse', at, 0, { v1: inv ? 1 : 0, v2: inv ? 0 : 1, delay: 0, rise: edge, fall: edge, width: ton - edge, period: T });
+  const T = 1 / e.fs, ton = e.d * T, edge = T * (e.edge ?? 1e-3), width = e.edge ? ton - 0.2 * edge : ton - edge;
+  const pwm = (id: string, at: Pt, inv: boolean) => add(id, 'vpulse', at, 0, { v1: inv ? 1 : 0, v2: inv ? 0 : 1, delay: 0, rise: edge, fall: edge, width, period: T });
   const ron = (r?: number) => (r !== undefined && isFinite(r) && r > 0 ? { ron: r } : undefined);
-  const lPart = e.ind, cPart = e.cap;
+  const lType = e.lPart?.type ?? 'ind', lPart = e.lPart?.p ?? e.ind, cPart = e.cap;
   add('V_IN_PS', 'vdc', P(4, 4), 0, { v: e.vin }); gnd(P(4, 6));
   let outX: number;
   if (!boost) {
@@ -173,15 +192,21 @@ export function placeStage(e: StageSpec, ctx: CalcContext): Op[] {
       w(P(22, 2), P(22, 4)); w(P(22, 8), P(22, 9)); gnd(P(22, 9));
       chain(P(20, 5), P(19, 5), P(19, 4), P(17, 4)); pwm('V_PWMB_PS', P(17, 6), true);
       chain(P(20, 7), P(19, 7), P(19, 9), P(17, 9), P(17, 8)); gnd(P(17, 9));
+      if (e.bodyDiode) { add('D_BODY_PS', 'diode', P(25, 6), 3); w(P(25, 2), P(25, 4)); w(P(25, 8), P(25, 9)); gnd(P(25, 9)); }
     } else {
       add('D_PS', 'diode', P(22, 6), 3, {}, 'schottky');
       w(P(22, 2), P(22, 4)); w(P(22, 8), P(22, 9)); gnd(P(22, 9));
     }
-    add('L_PS', 'ind', P(26, 2), 0, lPart); w(P(22, 2), P(24, 2)); w(P(28, 2), P(30, 2));
-    outX = 30;
+    // the body diode sits between the low-side switch and the inductor, which moves 2 to the right for it
+    const b = sync && e.bodyDiode ? 2 : 0, lx = 24 + b;
+    outX = 26 + 2 * lw + a + b;
+    add('L_PS', lType, P(lx + lw, 2), 0, lPart); w(P(lx + 2 * lw + a, 2), P(outX, 2));
+    if (b) { w(P(22, 2), P(25, 2)); w(P(25, 2), P(lx, 2)); } else w(P(22, 2), P(lx, 2));
+    if (a) add('V_IL_PS', 'vdc', P(lx + 2 * lw + 2, 2), 3, { v: 0 });
   } else {
     // Vin - L - switch node - (S_HI or diode) - OUT, S_LO from the switch node to ground
-    add('L_PS', 'ind', P(8, 2), 0, lPart); w(P(4, 2), P(6, 2)); w(P(10, 2), P(12, 2));
+    add('L_PS', lType, [ox + 6 + a + lw, oy + 2], 0, lPart); w(P(4, 2), P(6, 2)); w([ox + 6 + a + 2 * lw, oy + 2], P(12, 2));
+    if (a) add('V_IL_PS', 'vdc', [ox + 8, oy + 2], 3, { v: 0 });
     add('S_LO_PS', 'vswitch', P(12, 6), 1, ron(e.rls));
     w(P(12, 2), P(12, 4)); w(P(12, 8), P(12, 9)); gnd(P(12, 9));
     chain(P(10, 5), P(9, 5), P(9, 4), P(7, 4)); pwm('V_PWM_PS', P(7, 6), false);
@@ -191,19 +216,23 @@ export function placeStage(e: StageSpec, ctx: CalcContext): Op[] {
       w(P(12, 2), P(18, 2)); w(P(22, 2), P(24, 2));
       chain(P(19, 4), P(19, 6), P(17, 6)); pwm('V_PWMB_PS', P(17, 8), true); gnd(P(17, 10));
       w(P(21, 4), P(21, 5)); gnd(P(21, 5));
+      if (e.bodyDiode) { add('D_BODY_PS', 'diode', P(20, -1), 0); w(P(18, 2), P(18, -1)); w(P(22, -1), P(22, 2)); }
     } else {
       add('D_PS', 'diode', P(18, 2), 0, {}, 'schottky');
       w(P(12, 2), P(16, 2)); w(P(20, 2), P(24, 2));
     }
     outX = 24;
   }
-  ops.push({ op: 'label', name: 'OUT', at: P(outX, 2) });
-  add('C_OUT_PS', 'cap', P(outX, 5), 1, cPart); w(P(outX, 2), P(outX, 3)); gnd(P(outX, 7));
-  w(P(outX, 2), P(outX + 4, 2));
-  add('R_LOAD_PS', 'res', P(outX + 4, 5), 1, { r: e.rload }); w(P(outX + 4, 2), P(outX + 4, 3)); gnd(P(outX + 4, 7));
-  ops.push({ op: 'probe', probe: { label: 'V out', kind: 'v', at: P(outX, 2) } });
-  ops.push({ op: 'probe', probe: { label: 'I L_PS', kind: 'i', part: 'L_PS' } });
-  ops.push({ op: 'probe', probe: { label: 'V sw', kind: 'v', at: boost ? P(12, 2) : P(22, 2) } });
+  const O = (y: number) => P(outX, y), R = (y: number) => P(outX + 4, y);
+  ops.push({ op: 'label', name: 'OUT' + sfx, at: O(2) });
+  add('C_OUT_PS', 'cap', O(5), 1, cPart); w(O(2), O(3)); gnd(O(7));
+  w(O(2), R(2));
+  add('R_LOAD_PS', 'res', R(5), 1, { r: e.rload }); w(R(2), R(3)); gnd(R(7));
+  // probe labels follow the measurement signals: "V out_MIN" is V(OUT_MIN), "I L_PS_MIN" is I(L_PS_MIN)
+  const il = (e.isense ? 'V_IL_PS' : 'L_PS') + sfx;
+  ops.push({ op: 'probe', probe: { label: 'V out' + sfx, kind: 'v', at: O(2) } });
+  ops.push({ op: 'probe', probe: { label: 'I ' + il, kind: 'i', part: il } });
+  if (e.probeSw !== false) ops.push({ op: 'probe', probe: { label: 'V sw' + sfx, kind: 'v', at: boost ? P(12, 2) : P(22, 2) } });
   return ops;
 }
 function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
