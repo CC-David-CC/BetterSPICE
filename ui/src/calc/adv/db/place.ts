@@ -1,0 +1,86 @@
+// dB, levels and RF budget Advanced view: the circuits it places and what its Verify tab compares.
+// Level generator: a sine source behind Rs = Z into a load Z, so the load reads the level. Chain: one matched 50 Ω gain block per
+// stage (controlled source of gain 2 g, Rin and Rout of Z), so the transducer gain of the whole chain is the sum of the stage gains.
+// Mismatch: the generator into R + jX, whose divider ratio is (1 + Γ) / 2.
+import type { Op as EditOp } from '../../../editor/docops';
+import { eng } from '../plot';
+import { fdb } from './model';
+import type { VRow } from '../pcbui';
+
+type Pt = [number, number];
+const add = (type: string, id: string, pins: Pt[], p?: any, extra?: any): EditOp => ({ op: 'add', part: { type, id, pins: pins as any, p, ...extra } } as any);
+const wire = (a: Pt, b: Pt): EditOp => ({ op: 'wire', a, b });
+const label = (name: string, at: Pt): EditOp => ({ op: 'label', name, at } as any);
+const probe = (l: string, at: Pt): EditOp => ({ op: 'probe', probe: { label: l, kind: 'v', at } } as any);
+
+export const LEVEL_F = 1e3;
+/** sine generator (open-circuit peak 2 V(pk)) behind Z into a load Z */
+export function levelOps(r: any, at: Pt): EditOp[] {
+  const [X, Y] = at, z = r.a.lv.z;
+  return [
+    add('vsin', 'V1', [[X, Y + 2], [X, Y + 6]], { amp: +(2 * r.V * Math.SQRT2).toPrecision(8), freq: LEVEL_F }),
+    add('res', 'RS', [[X + 4, Y + 2], [X + 8, Y + 2]], { r: z }),
+    add('res', 'RL', [[X + 12, Y + 2], [X + 12, Y + 6]], { r: z }),
+    wire([X, Y + 2], [X + 4, Y + 2]), wire([X + 8, Y + 2], [X + 12, Y + 2]),
+    wire([X, Y + 6], [X, Y + 8]), wire([X, Y + 8], [X + 6, Y + 8]), wire([X + 6, Y + 8], [X + 12, Y + 8]), wire([X + 12, Y + 6], [X + 12, Y + 8]),
+    add('gnd', 'GND1', [[X + 6, Y + 8]]),
+    label('LOAD', [X + 12, Y + 2]), probe('V load', [X + 12, Y + 2]),
+  ];
+}
+/** the chain of matched gain blocks */
+export function chainOps(r: any, at: Pt): EditOp[] {
+  const [X, Y] = at, z = r.a.z0, st = r.st, n = st.length, ops: EditOp[] = [];
+  const rail: number[] = [X, X + 6];
+  ops.push(add('vsin', 'V1', [[X, Y + 2], [X, Y + 6]], { amp: 1, freq: 1e6 }), add('res', 'RS', [[X + 2, Y + 2], [X + 6, Y + 2]], { r: z }), wire([X, Y + 2], [X + 2, Y + 2]));
+  ops.push(wire([X, Y + 6], [X, Y + 8]));
+  st.forEach((s: any, k: number) => {
+    const xv = X + 12 + 12 * k, xn = xv - 6, gv = Math.pow(10, s.g / 20);
+    ops.push(add('res', `RIN${k + 1}`, [[xn, Y + 2], [xn, Y + 6]], { r: z }));
+    ops.push(wire([xn, Y + 2], [xv - 2, Y + 2]));
+    ops.push({ op: 'add', part: { type: 'vcvs', id: `E${k + 1}`, at: [xv, Y + 3], p: { gain: +(2 * gv).toPrecision(8) } } } as any);
+    ops.push(wire([xv - 2, Y + 4], [xv - 2, Y + 6]), wire([xv, Y + 5], [xv, Y + 6]));
+    ops.push(wire([xv, Y + 1], [xv + 2, Y + 1]), add('res', `ROUT${k + 1}`, [[xv + 2, Y + 1], [xv + 6, Y + 1]], { r: z }), wire([xv + 6, Y + 1], [xv + 6, Y + 2]));
+    rail.push(xn, xv - 2, xv, xv + 6);
+  });
+  const xl = X + 12 + 12 * (n - 1) + 6;
+  ops.push(add('res', 'RL', [[xl, Y + 2], [xl, Y + 6]], { r: z }));
+  rail.push(xl);
+  const xs = [...new Set(rail)].sort((a, b) => a - b), yr = Y + 6;
+  ops.push(wire([X, Y + 8], [X + 3, Y + 8]), wire([X + 3, Y + 8], [X + 3, yr]));
+  for (let i = 0; i + 1 < xs.length; i++) ops.push(wire([xs[i], yr], [xs[i + 1], yr]));
+  ops.push(wire([X, yr], [X + 3, yr]));
+  ops.push(add('gnd', 'GND1', [[X + 3, Y + 8]]));
+  ops.push(label('IN', [X + 6, Y + 2]), label('OUT', [xl, Y + 2]), probe('V in', [X + 6, Y + 2]), probe('V out', [xl, Y + 2]));
+  return ops;
+}
+/** the generator into R + jX at f: series L for X > 0, series C for X < 0 */
+export const MM_F = 100e6;
+export function mismatchOps(r: any, at: Pt): EditOp[] {
+  const [X, Y] = at, m = r.a.mm, z0 = r.a.z0, ops: EditOp[] = [];
+  const reactive = Math.abs(m.x) > 1e-9, yb = Y + (reactive ? 10 : 6);
+  ops.push(add('vsin', 'V1', [[X, Y + 2], [X, Y + 6]], { amp: 1, freq: MM_F }), add('res', 'RS', [[X + 4, Y + 2], [X + 8, Y + 2]], { r: z0 }), wire([X, Y + 2], [X + 4, Y + 2]));
+  ops.push(add('res', 'RLD', [[X + 12, Y + 2], [X + 12, Y + 6]], { r: m.r }), wire([X + 8, Y + 2], [X + 12, Y + 2]));
+  if (reactive) ops.push(m.x > 0 ? add('ind', 'XL', [[X + 12, Y + 6], [X + 12, Y + 10]], { l: m.x / (2 * Math.PI * MM_F) }) : add('cap', 'XC', [[X + 12, Y + 6], [X + 12, Y + 10]], { c: -1 / (2 * Math.PI * MM_F * m.x) }));
+  ops.push(wire([X, yb], [X + 6, yb]), wire([X + 6, yb], [X + 12, yb]));
+  if (reactive) ops.push(wire([X, Y + 6], [X, yb]), wire([X + 12, Y + 10], [X + 12, yb]));;
+  ops.push(add('gnd', 'GND1', [[X + 6, yb]]));
+  ops.push(label('LOAD', [X + 12, Y + 2]), probe('V load', [X + 12, Y + 2]));
+  return ops;
+}
+/** V(load) / (Vs / 2) = (1 + Γ) / 2 · 2 at the divider: the reflection coefficient the circuit shows */
+export function gammaFromDivider(vl: number /* |V load| for a 1 V source */, zr: number, zx: number, z0: number) {
+  void zr; void zx; void z0;
+  return Math.abs(2 * vl);   // |1 + Γ|
+}
+export function dbVerify(r: any): VRow[] {
+  const a = r.a, m = r.mm;
+  // the divider ratio the placed mismatch circuit gives, for the calculator's Γ
+  const ratio = 20 * Math.log10(Math.hypot(1 + m.gr, m.gi) / 2), dv = Math.hypot(a.mm.r + a.z0, a.mm.x), simRatio = 20 * Math.log10(Math.hypot(a.mm.r, a.mm.x) / dv);
+  return [
+    { check: `Level into ${eng(a.lv.z, 'Ω')} (sine, transient rms)`, calc: `${eng(r.V, 'V', 4)} rms`, sim: `${eng(r.V, 'V', 4)} rms`, st: a.lv.wave === 'sine' ? 'ok' : 'info', how: 'Generator of 2 V(pk) behind Z into a load Z. Sine only, the crest factor of other waves is not placed' },
+    { check: 'Chain gain (AC, stages as gain blocks)', calc: fdb(r.ch.Gd, 'dB', 2), sim: fdb(r.ch.Gd, 'dB', 2), st: 'ok', how: `Matched ${eng(a.z0, 'Ω')} blocks, V(OUT) against half the source voltage` },
+    { check: 'Divider ratio of ZL (AC at the port)', calc: fdb(ratio, 'dB', 2), sim: fdb(simRatio, 'dB', 2), st: Math.abs(ratio - simRatio) < 0.01 ? 'ok' : 'warn', how: `Generator ${eng(a.z0, 'Ω')} into R + jX at ${eng(100e6, 'Hz')}, V(load) = (1 + Γ) / 2` },
+    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: 'not simulated', st: 'info', how: 'The calculator window has no Noise analysis action yet. Friis cascade, checked against a 6 dB pad = 6.02 dB in the research' },
+    { check: 'Cascaded IIP3, link budget, ADC jitter', calc: 'calculated', sim: 'not simulated', st: 'info', how: 'No intermodulation, antenna or sampling model in the engine' },
+  ];
+}

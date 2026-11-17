@@ -1,5 +1,6 @@
 // dB and unit converter: dBm, dBW, dBV, dBu, dBµV, volts (rms, peak, peak to peak), watts into an impedance, ratios, SI prefixes.
 import { register } from '../types';
+import { dbDefaults } from '../adv/db/model';
 import type { CalcDef, CalcState, Solved, Output, Visual } from '../types';
 
 const PFX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
@@ -71,10 +72,10 @@ function solve(s: CalcState): Solved {
   const unit = (s.c.unit || 'dBm') as Unit;
   const l = levels(unit, v.x, v.z);
   const warnings: string[] = [];
-  if (v.z <= 0) warnings.push('The impedance has to be above zero.');
-  if (unit === 'W' && v.x <= 0) warnings.push('A power has to be above zero to have a level in dB.');
-  if ((unit === 'Vrms' || unit === 'Vpk' || unit === 'Vpp') && v.x <= 0) warnings.push('A voltage of zero or less has no level in dB.');
-  if (unit === 'dBu' || unit === 'dBV' || unit === 'dBuV') warnings.push('Voltage levels do not depend on the impedance, the power in watts and dBm do.');
+  if (v.z <= 0) warnings.push('Impedance must be above zero. Enter a value above 0 Ω.');
+  if (unit === 'W' && v.x <= 0) warnings.push('A power of zero or less has no level in dB. Enter a power above 0 W.');
+  if ((unit === 'Vrms' || unit === 'Vpk' || unit === 'Vpp') && v.x <= 0) warnings.push('A voltage of zero or less has no level in dB. Enter a voltage above 0 V.');
+  if (unit === 'dBu' || unit === 'dBV' || unit === 'dBuV') warnings.push('Voltage levels do not depend on the impedance. Watts and dBm do, so check the impedance.');
   const order: Unit[] = ['dBm', 'dBW', 'dBV', 'dBu', 'dBuV', 'Vrms', 'Vpk', 'Vpp', 'W'];
   const outputs: Output[] = order.filter(u => u !== unit).map(u => {
     const isDb = u.startsWith('dB');
@@ -93,7 +94,7 @@ const def: CalcDef = {
   keywords: ['db', 'decibel', 'dbm', 'dbv', 'dbu', 'dbw', 'rms', 'peak', 'volts', 'watts', 'power', 'ratio', 'gain', 'prefix', 'si', 'convert', 'units'],
   choices: [
     { key: 'tab', label: 'Convert', value: 'level', options: [{ value: 'level', label: 'Levels' }, { value: 'ratio', label: 'Ratio and dB' }, { value: 'prefix', label: 'SI prefixes' }] },
-    { key: 'unit', label: 'The value is in', value: 'dBm', when: s => tab(s) === 'level', options: (Object.keys(LAB) as Unit[]).map(u => ({ value: u, label: LAB[u] })) },
+    { key: 'unit', label: 'Unit', value: 'dBm', when: s => tab(s) === 'level', options: (Object.keys(LAB) as Unit[]).map(u => ({ value: u, label: LAB[u] })) },
     { key: 'rkind', label: 'Ratio of', value: 'voltage', when: s => tab(s) === 'ratio', options: [{ value: 'voltage', label: 'Voltage (20 log)' }, { value: 'power', label: 'Power (10 log)' }] },
   ],
   fields: [
@@ -128,6 +129,12 @@ const def: CalcDef = {
     return [{ kind: 'table', title: `All levels into ${num(r.v.z, 4)} Ω`, head: ['Unit', 'Value'], rows: order.map(u => [LAB[u], u.startsWith('dB') ? `${num(l[u])} dB` : eng(l[u], u === 'W' ? 'W' : 'V')]), highlight: order.indexOf(r.extra.unit) }];
   },
   solveDefault: 'db',
+  advanced: {
+    load: () => import('../adv/db/view'),
+    defaults: dbDefaults,
+    links: [{ simple: 'x', adv: 'lv.x' }, { simple: 'z', adv: 'lv.z' }, { simple: 'db', adv: 'rt.db' }, { simple: 'pv', adv: 'rt.pv' }],
+    choiceLinks: [{ simple: 'unit', adv: 'lv.unit' }, { simple: 'rkind', adv: 'rt.kind', map: { voltage: 'v', power: 'p' } }],
+  },
   related: ['wire', 'trace', 'impedance'],
   source: 'Standard definitions: dBm is 10 log10 of the power over 1 mW, dBW over 1 W, dBV 20 log10 of the voltage over 1 V rms, dBu over 0.7746 V rms (the voltage across 600 Ω at 1 mW). Peak and peak to peak values are for a sine wave.',
 };

@@ -17,6 +17,8 @@ await vite.ssrLoadModule('/src/calc/defs/index.ts');
 const LM = await vite.ssrLoadModule('/src/calc/adv/led/model.ts');
 const LP = await vite.ssrLoadModule('/src/calc/adv/led/place.ts');
 const TM = await vite.ssrLoadModule('/src/calc/adv/thermal/model.ts');
+const DM = await vite.ssrLoadModule('/src/calc/adv/db/model.ts');
+const DP = await vite.ssrLoadModule('/src/calc/adv/db/place.ts');
 const TPL = await vite.ssrLoadModule('/src/calc/adv/thermal/place.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 const byId = id => CALCS.find(c => c.id === id);
@@ -40,12 +42,12 @@ const opAll = file => { const j = json(run(['op', file])); return j; };
 
 /* ================================================================ registration */
 test('LED, heatsink and dB have an Advanced view and link their shared values', () => {
-  for (const id of ['led', 'thermal']) {
+  for (const id of ['led', 'thermal', 'db']) {
     const d = byId(id); assert.ok(d.advanced, id);
     const a = d.advanced.defaults(); assert.equal(typeof a, 'object');
     if (id === 'led') { const r = LM.ledSolve(a); assert.equal(r.checks.some(c => c.st === 'bad' && /supply/i.test(c.label)), false); assert.equal(r.warns.some(w => w.bad), false, JSON.stringify(r.warns)); }
-    for (const l of d.advanced.links ?? []) { assert.ok(d.fields.some(f => f.key === l.simple), `${id} simple ${l.simple}`); assert.ok(l.adv in a, `${id} adv ${l.adv}`); }
-    for (const l of d.advanced.choiceLinks ?? []) { assert.ok((d.choices ?? []).some(c => c.key === l.simple), `${id} choice ${l.simple}`); assert.ok(l.adv in a, `${id} adv choice ${l.adv}`); }
+    for (const l of d.advanced.links ?? []) { assert.ok(d.fields.some(f => f.key === l.simple), `${id} simple ${l.simple}`); assert.ok(l.adv.split('.').reduce((o, k) => o?.[k], a) !== undefined, `${id} adv ${l.adv}`); }
+    for (const l of d.advanced.choiceLinks ?? []) { assert.ok((d.choices ?? []).some(c => c.key === l.simple), `${id} choice ${l.simple}`); assert.ok(l.adv.split('.').reduce((o, k) => o?.[k], a) !== undefined, `${id} adv choice ${l.adv}`); }
   }
 });
 
@@ -182,4 +184,62 @@ test('thermal: the placed thermal network simulated with bspice gives the steady
   const j = opAll(save(doc, 'th1')), i = j.net_names.findIndex(n => n.toLowerCase() === 'tj');
   assert.ok(i >= 0, j.net_names.join());
   near(j.node_v[i], TPL.thNetwork(r).tj, 2e-4, 'Tj steady, bspice against the network sum'); near(j.node_v[i], r.s.tj, 2e-4, 'Tj steady, against the calculator');
+});
+
+/* ================================================================ dB, levels and RF budget */
+const dbS = over => { const a = DM.dbDefaults(); return { ...a, ...over, lv: { ...a.lv, ...(over?.lv ?? {}) }, rt: { ...a.rt, ...(over?.rt ?? {}) }, nz: { ...a.nz, ...(over?.nz ?? {}) }, lk: { ...a.lk, ...(over?.lk ?? {}) }, adc: { ...a.adc, ...(over?.adc ?? {}) }, mm: { ...a.mm, ...(over?.mm ?? {}) } }; };
+test('db: dBm, dBW, dBV, dBu, dBuV into 50 ohm (0 dBm = 223.6 mV rms, dBuV = dBm + 107; 0 dBu = 0.7746 V)', () => {
+  const r = DM.dbSolveAll(dbS({ lv: { x: 0, unit: 'dBm', z: 50, wave: 'sine' } }));
+  near(r.V, 0.223606798, 1e-8, 'Vrms'); close(r.lvl.dBV, -13.0103, 1e-4, 'dBV'); close(r.lvl.dBuV, 106.9897, 1e-4, 'dBuV = dBm + 107');
+  near(DM.toVrms('dBu', 0, 600, 1), 0.7745966692, 1e-9, '0 dBu'); close(r.lvl.dBm - DM.dbSolveAll(dbS({ lv: { x: 0, unit: 'dBm', z: 75 } })).lvl.dBmV + 48.75, 0, 0.02, 'in 75 ohm: dBmV = dBm + 48.75');
+  near(r.lvl.Vpp, 2 * Math.SQRT2 * r.V, 1e-12, 'Vpp of a sine');
+  near(DM.dbSolveAll(dbS({ lv: { x: 1, unit: 'Vpp', z: 50, wave: 'square' } })).V, 0.5, 1e-12, 'square: Vpp / 2');
+});
+test('db: Friis noise figure and cascaded IIP3 against hand values (a 10 dB gain, 2 dB NF LNA before a 10 dB NF stage)', () => {
+  const c = DM.chainOf([{ g: 10, nf: 2, oip3: 20, on: 1 }, { g: 0, nf: 10, oip3: Infinity, on: 1 }], -60, 1e6);
+  // F = F1 + (F2 - 1) / G1 = 1.5849 + 9 / 10 = 2.4849 = 3.953 dB
+  close(c.NF, 10 * Math.log10(10 ** 0.2 + (10 - 1) / 10), 1e-9, 'Friis'); close(c.NF, 3.953, 0.001, 'NF dB');
+  // IIP3 of the chain is the first stage's (the second has infinite OIP3): 20 - 10 = 10 dBm
+  close(c.IIP3, 10, 1e-9, 'IIP3'); close(c.Gd, 10, 1e-9, 'gain');
+  // a passive 6 dB pad: NF = loss
+  close(DM.chainOf([{ g: -6, nf: 6, oip3: Infinity }], -50, 1e6).NF, 6, 1e-9, 'NF of a pad = its loss');
+  // SFDR = 2/3 (IIP3 - noise floor in dBm)
+  const w = DM.chainOf([{ g: 10, nf: 2, oip3: 20 }], -60, 1e6); close(w.sfdr, 2 / 3 * (w.IIP3 - (w.N0 + w.NF)), 1e-9, 'SFDR');
+});
+test('db: noise floor -174 dBm/Hz + 10 log B, free-space path loss, ADC SNR 6.02 N + 1.76, mismatch of 75 + j25 in 50 ohm', () => {
+  const r = DM.dbSolveAll(dbS({ nz: { bw: 1e6, tK: 290, snr: 10, src: 'typed', nf: 0 } }));
+  close(r.NB, -173.98 + 60, 0.02, 'noise floor -114 dBm in 1 MHz'); close(r.sens, r.NB + 10, 1e-9, 'sensitivity = floor + SNR');
+  close(r.fspl, 32.44 + 20 * Math.log10(2) + 20 * Math.log10(868), 0.01, 'FSPL 2 km 868 MHz (32.44 + 20 log d_km + 20 log f_MHz)');
+  close(r.snrQ, 6.02 * 12 + 1.76, 1e-9, '12-bit ideal SNR');
+  close(r.snrJ, -20 * Math.log10(2 * Math.PI * 30e6 * 1e-12), 1e-9, 'jitter SNR');
+  const m = DM.dbSolveAll(dbS({ mm: { r: 75, x: 25 } })).mm;                      // Γ = (Z - Z0) / (Z + Z0), Z0 = 50
+  near(m.g, Math.hypot((75 - 50) * (75 + 50) + 25 * 25, 2 * 25 * 50) / ((125) ** 2 + 625), 1e-12, '|Γ|');
+  close(m.vswr, (1 + m.g) / (1 - m.g), 1e-12, 'VSWR'); close(m.ml, -10 * Math.log10(1 - m.g * m.g), 1e-12, 'mismatch loss');
+  close(DM.dbSolveAll(dbS({ rt: { db: 6.0206, kind: 'v' } })).ratio, 2, 1e-4, '6.02 dB = x2 in voltage'); close(DM.dbSolveAll(dbS({ rt: { a: -10, b: -10 } })).sumInc, -6.9897, 1e-3, 'two equal levels add 3.01 dB');
+});
+test('db: the Verify rows agree where they are simulated (no warn on the level, chain and divider rows)', () => {
+  const rows = DP.dbVerify(DM.dbSolveAll(dbS({})));
+  for (const k of ['Level into', 'Chain gain', 'Divider ratio']) { const x = rows.find(q => q.check.startsWith(k)); assert.ok(x && x.st === 'ok', JSON.stringify(x)); assert.ok(!/–/.test(x.sim), x.sim); }
+});
+test('db: the placed level generator, matched chain and mismatch circuit simulated with bspice', sim, () => {
+  const r = DM.dbSolveAll(dbS({ lv: { x: -10, unit: 'dBm', z: 50, wave: 'sine' }, mm: { r: 75, x: 25 } }));
+  // level: transient rms of the load voltage
+  let doc = build(DP.levelOps(r, [4, 4]), 'lv'); noFaults(doc, 'lv');
+  const f = save(doc, 'lv'), o = path.join(work, 'lv.csv');
+  run(['tran', f, '--stop', '0.01', '--max-step', '1e-6', '--out', o]);
+  const L = fs.readFileSync(o, 'utf8').trim().split(/\r?\n/), h = L[0].match(/"[^"]*"|[^,]+/g).map(x => x.replace(/"/g, '').toLowerCase()), ci = h.findIndex(x => x.startsWith('v(load') || x === 'v load' || x.includes('v load')), rows = L.slice(1).map(l => l.split(',').map(Number));
+  const tt = rows.map(x => x[0]), vv = rows.map(x => x[ci]); let ss = 0, n = 0; for (let k = 1; k < tt.length; k++) if (tt[k] > 0.002) { ss += vv[k] * vv[k] * (tt[k] - tt[k - 1]); n += tt[k] - tt[k - 1]; }
+  near(Math.sqrt(ss / n), r.V, 0.01, 'rms of the load, bspice');
+  // chain: gain from AC
+  doc = build(DP.chainOps(r, [4, 4]), 'ch'); noFaults(doc, 'ch');
+  const ac = json(run(['ac', save(doc, 'ch'), '--source', 'V1', '--fstart', '1e5', '--fstop', '1e7', '--ppd', '5', '--out', 'json']));
+  const so = ac.series.find(x => x.name.toLowerCase().includes('out')), si = ac.series.find(x => x.name.toLowerCase().includes('in'));
+  close(so.mag_db[3] - si.mag_db[3] , r.ch.Gd, 0.02, 'chain gain bspice: V(OUT) / V(IN) is the transducer gain');
+  // mismatch: |V load| / |Vs| = |ZL / (ZL + Z0)|
+  doc = build(DP.mismatchOps(r, [4, 4]), 'mm'); noFaults(doc, 'mm');
+  const am = json(run(['ac', save(doc, 'mm'), '--source', 'V1', '--fstart', '9e7', '--fstop', '1.1e8', '--ppd', '200', '--out', 'json']));
+  const sl = am.series.find(x => x.name.toLowerCase().includes('load')); let k = am.f.findIndex(x => x >= 1e8); if (k <= 0) k = 1;
+  const u = Math.log(1e8 / am.f[k - 1]) / Math.log(am.f[k] / am.f[k - 1]), got = sl.mag_db[k - 1] + u * (sl.mag_db[k] - sl.mag_db[k - 1]);
+  close(got, 20 * Math.log10(Math.hypot(75, 25) / Math.hypot(125, 25)), 0.02, 'divider ratio bspice');
+  close(got, 20 * Math.log10(Math.hypot(1 + r.mm.gr, r.mm.gi) / 2), 0.02, 'divider ratio from the calculator Γ');
 });

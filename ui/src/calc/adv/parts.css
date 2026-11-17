@@ -7,3 +7,6 @@
 .adv-parts-bar { height: 14px; border-radius: 3px; background: var(--rule); position: relative; overflow: hidden; }
 .adv-parts-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
 .adv-parts-ruler { width: 100%; }
+.adv-parts-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; margin-bottom: 8px; }
+.adv-parts-oth { border-top: 1px solid var(--rule); padding: 6px 0 4px; display: flex; flex-direction: column; gap: 4px; }
+.adv-parts-acc { color: var(--accent); }
