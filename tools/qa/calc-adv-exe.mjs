@@ -40,7 +40,7 @@ for (const id of IDS) {
 }
 
 // Verify in simulation: place, run, all measurements pass, one Undo removes it
-const VERIFY = [['buck', /^Place circuit and run$/], ['filter', /^Place and run AC$/], ['divider', /^Place and run operating point$/], ['tau', /^Place circuit and run transient$/], ['lc', /^Place circuit and run AC$/], ['led', /^Place and run$/], ['opamp', /^Place and run AC$/],
+const VERIFY = [['buck', /^Place circuit and run$/], ['filter', /^Place and run AC$/], ['divider', /^Place and run operating point$/], ['tau', /^Place circuit and run transient$/], ['lc', /^Place circuit and run AC$/], ['led', /^Run corners$/], ['opamp', /^Place and run AC$/],
   // 0.8.1 PCB and parts: the button that places the circuit AND runs its analysis with measurements (Insert in wire needs a selected wire, so it is not clicked here)
   ['trace', /^Place line and run AC$/], ['via', /^Place stub test and run AC$/], ['impedance', /^Place TDR test and run$/], ['wire', /^Place fault test$/], ['thermal', /^Place thermal network$/], ['db', /^Place chain, run AC$/]];
 for (const [id, re] of VERIFY) {
