@@ -46,3 +46,44 @@
   .vbar .vright { margin-left: auto; }
   .vbar .speedgrp small, .vbar .speed-unit { display: none; }
 }
+/* the edit group (select, wire, delete, undo, redo) and the keys strip */
+.vbar .vedit .tb:disabled { opacity: .35; cursor: default; }
+.status .hint-keys { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status .hint-keys kbd { font: 600 10px/1 var(--font, inherit); padding: 2px 4px; border: 1px solid var(--rule); border-radius: 2px; color: var(--text); background: var(--surface); }
+.app.viewer .vside-x { display: none; margin-left: auto; }
+.app.viewer .insp-panel > h2 { display: flex; align-items: center; }
+/* the canvas takes the touches (src/viewer/touch.ts): no browser scrolling or zooming on it */
+.app.viewer main.canvas canvas { touch-action: none; }
+/* in a page of the website */
+.app.viewer.embed .vbar .vright .vnote { display: none; }
+/* small screens: the Inspector comes up over the scope while a part is selected, with a close button */
+@media (max-width: 760px) {
+  .app.viewer.has-sel > .side { display: block; position: absolute; left: 0; right: 0; bottom: 26px; height: min(60%, 340px); z-index: 7; border-top: 2px solid var(--accent); background: var(--ground); }
+  .app.viewer.has-sel > .side > .resizer { display: none; }
+  .app.viewer .vside-x { display: inline-flex; }
+  .status .hint-keys { display: inline; font-size: 11px; }
+  .app.viewer { position: relative; }
+}
+/* in a page of the website: a smaller scope, so the circuit keeps most of the frame */
+.app.viewer.embed { grid-template-rows: 50px minmax(0, 1fr) var(--dock-h, clamp(120px, 30vh, 220px)) 26px; }
+@media (max-width: 1100px) { .app.viewer.embed { grid-template-rows: auto minmax(0, 1fr) var(--dock-h, clamp(120px, 30vh, 220px)) 26px; } }
+@media (max-width: 760px) {
+  .app.viewer.embed { grid-template-rows: auto minmax(0, 1fr) var(--dock-h, clamp(120px, 30vh, 200px)) 26px; }
+  /* the page around the frame has the circuit list; the Inspector comes up by itself when a part is tapped */
+  .app.viewer.embed .vbar .vright, .app.viewer.embed .vbar button[aria-label="Inspector"] { display: none; }
+}
+/* a phone turned sideways (or any short window): the circuit on the left, the scope on the right, one row of buttons that
+   scrolls sideways, and the Inspector over the right side while a part is selected */
+@media (max-height: 520px) {
+  .app.viewer, .app.viewer.embed { position: relative; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto minmax(0, 1fr) 0;
+    grid-template-areas: "tool tool" "canvas scope" "status status"; }
+  .app.viewer.v-none { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tool" "canvas" "status"; }
+  .app.viewer > .status { display: none; }
+  .app.viewer > .scope { border-left: 1px solid var(--rule); }
+  .app.viewer > .side { display: none; }
+  .app.viewer.has-sel > .side { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: min(320px, 50%); z-index: 7; border-left: 2px solid var(--accent); background: var(--ground); }
+  .app.viewer.has-sel > .side > .resizer { display: none; }
+  .app.viewer .vside-x { display: inline-flex; }
+  .vbar .tool-row { flex-wrap: nowrap; overflow-x: auto; }
+  .vbar .vnote, .vbar .read, .vbar .vright, .vbar button[aria-label="Inspector"] { display: none; }
+}

@@ -200,7 +200,7 @@ export const viewerCh = () => `
 ${bullets([
   'Open a share link (<code>…#c=&lt;circuit&gt;</code>), or an <code>.bsc</code> file with <b>Open file</b>, or drop a file on the page. A file on another site opens with <code>…#u=&lt;address of the .bsc file&gt;</code> when that site allows it (it must send <code>Access-Control-Allow-Origin</code>, or sit on the same host as the viewer).',
   'See the schematic, the live scope (the Scope, FFT, Logic, Console, Diagnostics and Modules tabs), <b>Run / Pause</b>, step, restart, the <b>Timebase</b> and the inspector.',
-  'Change values with the inspector fields and their sliders, move parts and change the timebase. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
+  'Change values with the inspector fields and their sliders, move parts and change the timebase. Draw wires with the Wire button or ' + k('W') + ' (or drag from a pin), delete with the bin button or ' + k('Del') + ', and undo and redo with ' + k('Ctrl+Z') + ' and ' + k('Ctrl+Y') + '. On a phone or tablet, tap a part for its values and use two fingers to pan and zoom. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
   'Press ' + k('Ctrl+R') + ' to run or pause.',
 ])}
 <p>The viewer leaves out what needs the desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the AC sweep.</p>

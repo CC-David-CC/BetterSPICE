@@ -23,6 +23,7 @@ const ICONS: Record<string, string> = {
   link: 'M8 12 L12 8 M9.5 5.5 L11 4 A3.6 3.6 0 0 1 16 9 L14.5 10.5 M10.5 14.5 L9 16 A3.6 3.6 0 0 1 4 11 L5.5 9.5',
   select: 'M4 2 L4 16 L8 12 L11 18 L13 17 L10 11 L16 11 Z',
   wire: 'M3 16 L3 10 L17 10 L17 4',
+  trash: 'M3 5 L17 5 M8 5 L8 3 L12 3 L12 5 M5 5 L6 17 L14 17 L15 5 M8.5 8 L8.5 14 M11.5 8 L11.5 14',
   label: 'M2 7 L13 7 L18 10 L13 13 L2 13 Z',
   gnd: 'M10 2 L10 10 M3 10 L17 10 M6 13.5 L14 13.5 M8.5 17 L11.5 17',
   probe: 'M3 17 L9 11 M8 6 L14 12 M11 3 L17 9 L14 12 L8 6 Z',

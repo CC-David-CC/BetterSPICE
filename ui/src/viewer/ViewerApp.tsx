@@ -19,6 +19,15 @@ import { viewFit, dirty } from '@/state/circuit';
 import { haltReason, emptySheet } from '@/shell/CanvasSlot';
 import { pickFile } from '@/shell/files';
 import { loaded, vendorNote, loadFromPage, loadFile, revert } from './load';
+import { installViewerKeys, runViewerCommand } from './keys';
+import { installTouch } from './touch';
+import { activeTool } from '@/state/ui';
+import { selection, canUndo, canRedo } from '@/state/circuit';
+
+/** In a page of the website (?embed): no wordmark, name or theme button (the page around it shows them). Read when drawn:
+ *  the bundle can render before this module's top level has run. */
+const isEmbed = () => /[?&]embed/.test(location.search);
+const isTouch = () => navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
 
 const Inspector = lazyComponent(() => import('@/panels/inspector/Inspector').then(m => m.Inspector));
 
@@ -33,8 +42,8 @@ function Bar() {
   return (
     <div class="tool vbar" role="toolbar" aria-label="Viewer">
       <div class="tool-row">
-        <div class="tg vmark"><Wordmark height={18} /><span>Viewer</span></div>
-        <div class="tg vname" title={ready ? doc.value.name : ''}><span>{ready ? doc.value.name : 'No circuit'}</span></div>
+        {!isEmbed() && <div class="tg vmark"><Wordmark height={18} /><span>Viewer</span></div>}
+        {!isEmbed() && <div class="tg vname" title={ready ? doc.value.name : ''}><span>{ready ? doc.value.name : 'No circuit'}</span></div>}
         {ready && <>
           <div class="tg wide">
             {haltReason.value
@@ -43,6 +52,13 @@ function Bar() {
             <button class="tb" title="Step the simulation" aria-label="Step" onClick={() => sim.step()}><Icon name="step" /></button>
             <button class="tb" title="Restart the simulation from time zero" aria-label="Restart" onClick={() => { sim.reset(); }}><Icon name="reset" /></button>
             <div class="read"><small>Sim time</small><span class="figure">{simTimeText()}</span></div>
+          </div>
+          <div class="tg vedit" role="group" aria-label="Edit">
+            <button class={'tb' + (activeTool.value === 'select' ? ' on' : '')} title="Select and move (Esc)" aria-label="Select" aria-pressed={activeTool.value === 'select'} onClick={() => runViewerCommand('tool.select')}><Icon name="select" /></button>
+            <button class={'tb' + (activeTool.value === 'wire' ? ' on' : '')} title="Draw a wire (W): click a pin, click the corners, click the end. Esc stops" aria-label="Wire" aria-pressed={activeTool.value === 'wire'} onClick={() => runViewerCommand('tool.wire')}><Icon name="wire" /></button>
+            <button class="tb" title="Delete the selection (Del)" aria-label="Delete" disabled={!selection.value.length} onClick={() => runViewerCommand('edit.delete')}><Icon name="trash" /></button>
+            <button class="tb" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo.value} onClick={() => runViewerCommand('edit.undo')}><Icon name="undo" /></button>
+            <button class="tb" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!canRedo.value} onClick={() => runViewerCommand('edit.redo')}><Icon name="redo" /></button>
           </div>
           <div class="tg wide"><Timebase /></div>
           <div class="tg">
@@ -54,7 +70,7 @@ function Bar() {
         <div class="tg last vright">
           {ready && <span class="vnote" title="Edits in this window are never saved or sent anywhere. Reload the page or Revert to start again.">Edits are not saved</span>}
           <button class="btn2 sm" title="Open a .bsc circuit file from this computer" onClick={async () => { const f = await pickFile('.bsc,.json,application/json'); if (f) void loadFile(f); }}>Open file</button>
-          <button class="btn2 sm" title="Next theme: Dark, Graphite, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>
+          {!isEmbed() && <button class="btn2 sm" title="Next theme: Dark, Graphite, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>}
         </div>
       </div>
     </div>
@@ -86,6 +102,9 @@ function Notice() {
 
 export function ViewerApp() {
   useEffect(() => {
+    installViewerKeys();
+    const rootEl = document.getElementById('app');
+    if (rootEl) installTouch(rootEl);
     void loadFromPage();
     const onHash = () => { void loadFromPage(); };
     window.addEventListener('hashchange', onHash);
@@ -106,7 +125,7 @@ export function ViewerApp() {
   const hideSide = hiddenPanes.value.includes('side');
   const state = loaded.value.state;
   return (
-    <div class={'app viewer' + (hideSide ? ' hide-side' : '') + (state === 'ready' ? '' : ' v-none')}>
+    <div class={'app viewer' + (hideSide ? ' hide-side' : '') + (state === 'ready' ? '' : ' v-none') + (isEmbed() ? ' embed' : '') + (selection.value.length ? ' has-sel' : '')}>
       <Bar />
       <main class="canvas" aria-label="Schematic">
         <EditorCanvas />
@@ -115,13 +134,15 @@ export function ViewerApp() {
       </main>
       <aside class="side" aria-label="Inspector">
         <Resizer v="--side-w" edge="left" min={240} max={() => window.innerWidth * 0.45} label="the inspector" />
-        <section class="panel insp-panel"><h2>Inspector</h2><Inspector /></section>
+        <section class="panel insp-panel"><h2>Inspector<button class="tb vside-x" title="Close (tap an empty spot of the sheet)" aria-label="Close the Inspector" onClick={() => { selection.value = []; }}><Icon name="close" size={14} /></button></h2><Inspector /></section>
       </aside>
       <Dock />
       <footer class="status">
         {state === 'ready' && <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>}
         <span class="grow" />
-        <span class="hint-keys">Space or Ctrl+R run / pause · drag to move, wheel to zoom · click a part for its values</span>
+        <span class="hint-keys">{isTouch()
+          ? <>Tap a part for its values · drag a part to move it · Wire tool: tap pin, corners, end · two fingers pan and zoom</>
+          : <><kbd>W</kbd> wire · drag from a pin to wire · drag a part to move · <kbd>Del</kbd> delete · <kbd>Ctrl+Z</kbd> undo · <kbd>Space</kbd> run / pause · wheel zoom · click a part for its values</>}</span>
       </footer>
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">

@@ -1311,7 +1311,9 @@ type (section 3).
 - Open a share link (`…#c=<circuit>`), or an `.bsc` file with **Open file**, or drop a file on the page. Another
   site's file can be opened with `…#u=<address of the .bsc file>` when that site allows it (it must send
   `Access-Control-Allow-Origin`, or sit on the same host as the viewer).
-- Change values with the Inspector fields and their sliders, move parts, change the timebase. All of it stays in
+- Change values with the Inspector fields and their sliders, move parts, change the timebase. Draw wires with the Wire
+  button or **W** (or drag from a pin), delete with the bin button or **Del**, undo and redo with **Ctrl+Z** and
+  **Ctrl+Y**. On a phone or tablet, tap a part for its values and use two fingers to pan and zoom. All of it stays in
   the window. **Revert edits** opens the circuit again as it arrived, and reloading the page does the same. Nothing is
   saved or sent anywhere.
 - Press **Space** or **Ctrl+R** to run or pause.
