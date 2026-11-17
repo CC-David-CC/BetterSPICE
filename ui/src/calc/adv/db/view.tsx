@@ -5,7 +5,7 @@ import { AdvShell, Card, Group, F2, F3, Sub, Num, Text, Check, Tiles, Warn, Note
 import { eng, pct } from '../plot';
 import { Pic, VerifyTable } from '../pcbui';
 import { dbSolveAll, UNITS, fmtLv, fdb, KB, C0 } from './model';
-import { levelOps, chainOps, noiseChainOps, mismatchOps, dbVerify } from './place';
+import { levelOps, chainOps, noiseChainOps, mismatchOps, dbVerify, levelOpen, chainOpen, mismatchOpen } from './place';
 import '../parts.css';
 
 const log10 = Math.log10, dbp = (x: number) => 10 * log10(x);
@@ -146,9 +146,9 @@ export default function View({ a, set, full, Head, place }: AdvViewProps) {
     <VerifyTable rows={dbVerify(r)} full={full} extra={<Note>Placed chain: one {eng(a.z0, 'Ω')} gain block per stage, a controlled source of twice its voltage gain with {eng(a.z0, 'Ω')} in and out, so the transducer gain of the chain is the sum of the stage gains. The Noise chain puts a matched resistive pad of loss F in front of a noiseless gain block per stage (a pad alone has NF = F), and the noise figure is the noise of the source and pad resistors over the share of the source. The block resistors and the termination are left out of that sum (noiseless termination). The simulator runs at 27 °C (300.15 K), 0.15 dB above the 290 K of the NF definition in absolute floor, which cancels in the ratio.</Note>} />
     <Acts>
       <Btn pri disabled={busy} onClick={() => run('Place noise chain', c => noiseChainOps(r, c.placeAt), { view: 'split', analysis: { kind: 'noise', args: { out: 'OUT', source: 'V1', fStart: 1e5, fStop: 1e7, ppd: 10 } } })}>Place chain, run Noise</Btn>
-      <Btn disabled={busy} onClick={() => run('Place chain', c => chainOps(r, c.placeAt), { view: 'split', analysis: { kind: 'ac', args: { source: 'V1', fStart: 1e5, fStop: 1e7, ppd: 10 } } })}>Place chain, run AC</Btn>
-      <Btn disabled={busy} onClick={() => run('Place source and load', c => levelOps(r, c.placeAt), { view: 'split', live: true })}>Place source and load</Btn>
-      <Btn disabled={busy} onClick={() => run('Place mismatch', c => mismatchOps(r, c.placeAt), { view: 'split', analysis: { kind: 'ac', args: { source: 'V1', fStart: 9e7, fStop: 1.1e8, ppd: 50 } } })}>Place mismatch, run AC</Btn>
+      <Btn disabled={busy} onClick={() => run('Place chain', c => chainOps(r, c.placeAt), chainOpen(r))}>Place chain, run AC</Btn>
+      <Btn disabled={busy} onClick={() => run('Place source and load', c => levelOps(r, c.placeAt), levelOpen(r))}>Place source and load</Btn>
+      <Btn disabled={busy} onClick={() => run('Place mismatch', c => mismatchOps(r, c.placeAt), mismatchOpen(r))}>Place mismatch, run AC</Btn>
     </Acts>
   </>;
   const rl = r.mm.rl;

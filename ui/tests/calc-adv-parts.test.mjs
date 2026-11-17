@@ -308,3 +308,35 @@ test('thermal: Apply θ writes rth_jc, rth_ca, tamb and cth that make the engine
   near(vf({ temp: tj }), hot, 5e-4, 'Vf with the self-heating keys = Vf at Tj = Ta + P θ (the fixed point)');
   assert.ok(Math.abs(vf({ temp: k.tamb }) - hot) > 5e-3, 'the keys do move Vf');
 });
+
+/* ================================================================ the measurements each place-and-run button adds (0.8.1): run the analysis of the open, then its measurements, as the app does */
+const msOf = open => JSON.stringify(open.measurements.map(m => { const { args, ...rest } = m; return { ...rest, ...(args ?? {}) }; }));
+function measureOpen(file, open) {
+  const a = open.analysis.args, k = open.analysis.kind;
+  const simCmd = k === 'op' ? 'simulate op' : k === 'tran' ? `simulate tran --stop ${a.stop} --max-step ${a.maxStep}` : `simulate ac --source ${a.source} --f-start ${a.fStart} --f-stop ${a.fStop} --pts-per-dec ${a.ppd}`;
+  let out; try { out = execFileSync(EXE, ['app', '--file', file, '--scratch', 'batch', '-'], { env, encoding: 'utf8', timeout: 60000, input: `${simCmd}\n{"tool":"measure","args":{"measurements":${msOf(open)}}}\n`, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
+  const line = out.split('\n').find(l => l.startsWith('{"line":2'));
+  assert.ok(line, out.slice(0, 800));
+  const res = JSON.parse(line).result.results;
+  console.log('# ' + res.map(x => `${x.name}: ${x.value} [${x.min ?? ''}, ${x.max ?? ''}] ${x.pass ? 'PASS' : 'FAIL'}`).join(' | '));
+  return res;
+}
+const allPass = (res, what) => assert.ok(res.length > 0 && res.every(x => x.pass), what + ' ' + JSON.stringify(res));
+
+test('measurements: the thermal network reads Tj and the heatsink node against the calculator for every mounting', sim, () => {
+  for (const [name, over] of [['sink', { cool: 'forced', others: [{ n: 'D2', p: 4, rjc: 1.6, rcs: 0.4, tj: 175, on: 1 }], p: 10, ta: 30, rise: 5 }], ['default', {}], ['air', { mount: 'air' }], ['pcb', { mount: 'pcb' }]]) {
+    const r = TM.thSolveAll(thS(over)), doc = build(TPL.thOps(r, [4, 4]), 'thm-' + name); noFaults(doc, 'thm-' + name);
+    const open = TPL.thOpen(r); console.log('# thermal ' + name + ' mount ' + r.T.mount + ' measurements ' + open.measurements.length);
+    allPass(measureOpen(save(doc, 'thm-' + name), open), 'thermal ' + name);
+  }
+});
+test('measurements: dB level (rms and peak), matched chain gain and mismatch divider ratio read the calculator', sim, () => {
+  const r = DM.dbSolveAll(dbS({ lv: { x: -10, unit: 'dBm', z: 50, wave: 'sine' }, mm: { r: 75, x: 25 } }));
+  for (const [name, ops, open] of [['lv', DP.levelOps(r, [4, 4]), DP.levelOpen(r)], ['ch', DP.chainOps(r, [4, 4]), DP.chainOpen(r)], ['mm', DP.mismatchOps(r, [4, 4]), DP.mismatchOpen(r)]]) {
+    const doc = build(ops, name + 'm'); noFaults(doc, name + 'm');
+    allPass(measureOpen(save(doc, name + 'm'), open), 'db ' + name);
+  }
+  for (const mm of [{ r: 50, x: 0 }, { r: 20, x: -30 }, { r: 200, x: 80 }]) {
+    const q = DM.dbSolveAll(dbS({ mm })), doc = build(DP.mismatchOps(q, [4, 4]), 'mmx'); allPass(measureOpen(save(doc, 'mmx'), DP.mismatchOpen(q)), 'mismatch ' + JSON.stringify(mm));
+  }
+});

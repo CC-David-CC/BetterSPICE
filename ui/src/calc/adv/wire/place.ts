@@ -1,8 +1,8 @@
 // Wire Advanced view: the circuits it places and the numbers its Verify tab compares.
 import type { Op as EditOp } from '../../../editor/docops';
-import type { CalcContext } from '../../types';
+import type { CalcContext, CalcOpen } from '../../types';
 import { eng, degC } from '../pcbphys';
-import { seriesParts, copperRes } from '../pcbplace';
+import { seriesParts, copperRes, seriesMeasures, p6 } from '../pcbplace';
 import type { VRow } from '../pcbui';
 import { engineRacWire, type WResult } from './model';
 
@@ -23,8 +23,27 @@ export function faultTestOps(r: WResult, at: [number, number]): EditOp[] {
     { op: 'wire', a: [X, Y + 8], b: [X + 12, Y + 8] },
     { op: 'wire', a: [X + 12, Y + 6], b: [X + 12, Y + 8] },
     { op: 'add', part: { type: 'gnd', id: 'GND1', pins: [[X + 6, Y + 8]] as any } },
-    { op: 'probe', probe: { label: 'I fuse', kind: 'i', part: 'F1' } as any },
+    { op: 'probe', probe: { label: 'I F1', kind: 'i', part: 'F1' } as any },
   ];
+}
+/** the operating point of the circuit the wire sits in: its current against the design current, its drop against the calculator's */
+export function wireSeriesOpen(r: WResult): CalcOpen {
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Wire', 'R_WIRE', r.W.I, r.R), note: 'The wire is in the circuit as R_WIRE at its conductor temperature. The Measurements panel checks its current and drop against the calculator.' };
+}
+/** the fault run: the fuse carries the fault current, is still closed at 0.6 of the calculator's opening time, open at 1.4 of it and before the insulation limit */
+export function faultOpen(r: WResult): CalcOpen {
+  const W = r.W, stop = Math.max(5 * r.tFuse, 1e-3), I = r.W.If, tIns = Math.min(r.tIns, stop * 0.999);
+  return {
+    view: 'split',
+    analysis: { kind: 'tran', args: { stop: p6(stop), maxStep: p6(r.tFuse / 200) } },
+    measurements: [
+      { name: 'Fault current', kind: 'at', signal: 'I(F1)', args: { at: p6(r.tFuse * 0.2) }, min: p6(I * 0.9), max: p6(I * 1.1) },
+      { name: 'Fuse still closed', kind: 'at', signal: 'I(F1)', args: { at: p6(r.tFuse * 0.6) }, min: p6(I * 0.5), max: p6(I * 1.1) },
+      { name: 'Fuse open', kind: 'at', signal: 'I(F1)', args: { at: p6(r.tFuse * 1.4) }, min: -p6(I * 0.1), max: p6(I * 0.1) },
+      { name: 'Open before the insulation limit', kind: 'at', signal: 'I(F1)', args: { at: p6(tIns) }, min: -p6(I * 0.1), max: p6(I * 0.1) },
+    ],
+    note: `Placed the ${r.fuse} A fast fuse and ran the transient. It must open at about ${eng(r.tFuse, 's')}, before the ${eng(r.tIns, 's')} insulation limit.`,
+  };
 }
 export function wireVerify(r: WResult): VRow[] {
   const W = r.W, rEng = engineRacWire(r);

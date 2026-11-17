@@ -2,6 +2,7 @@
 // numbers its Verify tab compares. Foster stages are R in parallel with C = τ / R, in series from the junction to the ambient
 // source, a current source of the average power into the junction (and of the other parts' power into the heatsink node).
 import type { Op as EditOp } from '../../../editor/docops';
+import type { CalcOpen } from '../../types';
 import { eng } from '../plot';
 import { degC } from './model';
 import type { VRow } from '../pcbui';
@@ -45,9 +46,16 @@ export function thOps(r: any, at: Pt): EditOp[] {
   ops.push(w([X, Y + 4], [X, Y + 6]), w([X, Y + 6], [gx, Y + 6]), w([gx, Y + 6], [xe, Y + 6]), w([xe, Y + 4], [xe, Y + 6]));
   ops.push({ op: 'add', part: { type: 'gnd', id: 'GND_TH', pins: [[gx, Y + 6]] } } as any);
   ops.push({ op: 'label', name: 'TJ', at: [X, Y] } as any);
+  if (r.T.mount !== 'air' && n >= 2) ops.push({ op: 'label', name: 'TS', at: [xs(n - 2) + 4, Y] } as any);
   ops.push({ op: 'probe', probe: { label: 'Tj', kind: 'v', at: [X, Y] } } as any);
   if (r.T.mount !== 'air') { const tx = r.T.mount === 'sink' ? xs(tsStage + 1) - 1 : xs(n - 1) - 1; void tx; }
   return ops;
+}
+/** the operating point of the network: V(TJ) is the junction temperature in degC, V(TS) the node before the last stage (case, board or heatsink) */
+export function thOpen(r: any): CalcOpen {
+  const tj = r.s.tj, m: NonNullable<CalcOpen['measurements']> = [{ name: 'Junction temperature', kind: 'final', signal: 'V(TJ)', min: +(tj - 0.1).toFixed(3), max: +(tj + 0.1).toFixed(3) }];
+  if (r.T.mount !== 'air' && r.stages.length >= 2) m.push({ name: r.T.mount === 'sink' ? 'Heatsink temperature' : 'Board temperature', kind: 'final', signal: 'V(TS)', min: +(r.s.ts - 0.1).toFixed(3), max: +(r.s.ts + 0.1).toFixed(3) });
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: m, note: `Placed the thermal network and ran the operating point. V(TJ) is the junction temperature in °C and must read ${tj.toFixed(1)} °C.` };
 }
 export function thVerify(r: any): VRow[] {
   const T = r.T, net = thNetwork(r), tau = thNetwork(r, r.tauMount), zs = r.K.zSum(T.fos, T.tp);

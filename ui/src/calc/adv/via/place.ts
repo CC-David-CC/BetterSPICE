@@ -1,8 +1,9 @@
 // Via Advanced view: the circuits it places and the numbers its Verify tab compares.
 import type { Op as EditOp } from '../../../editor/docops';
-import type { CalcContext } from '../../types';
+import type { CalcContext, CalcOpen } from '../../types';
 import { C0, eng, degC } from '../pcbphys';
-import { seriesParts, copperRes } from '../pcbplace';
+import { seriesParts, copperRes, seriesMeasures, p6, HALF_DB } from '../pcbplace';
+import { s21Stub } from './model';
 import type { VRow } from '../pcbui';
 import type { ViResult } from './model';
 
@@ -32,10 +33,25 @@ export function stubTestOps(r: ViResult, at: [number, number]): EditOp[] {
     { op: 'wire', a: [X + 14, Y + 8], b: [X + 18, Y + 8] },
     { op: 'wire', a: [X + 18, Y + 6], b: [X + 18, Y + 8] },
     { op: 'add', part: { type: 'gnd', id: 'GND1', pins: [[X + 8, Y + 8]] as any } },
-    { op: 'label', name: 'IN', at: [X + 8, Y + 2] },
+    { op: 'label', name: 'IN', at: [X, Y + 2] },
+    { op: 'label', name: 'OUT', at: [X + 18, Y + 2] },
     { op: 'probe', probe: { label: 'V in', kind: 'v', at: [X, Y + 2] } as any },
     { op: 'probe', probe: { label: 'V out', kind: 'v', at: [X + 18, Y + 2] } as any },
   ];
+}
+/** the operating point of the circuit the via sits in: its current against the design current, its drop against the calculator's */
+export function viaSeriesOpen(r: ViResult): CalcOpen {
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Via', 'R_VIA', r.V.I, r.R), note: 'The via is in the circuit as R_VIA and L_VIA. The Measurements panel checks its current and drop against the calculator.' };
+}
+/** the sweep of the stub test: from 100 MHz to twice the notch, at least four times the Nyquist */
+export function stubSweep(r: ViResult) { return { source: 'V1', fStart: 1e8, fStop: Math.min(5e10, Math.max(2 * r.fStub, 4 * r.fNyq)), ppd: 40 }; }
+/** the stub test: the node OUT (the stub's node, the load sits on it) reads the divider of the 50 ohm source and the stub, so half the quarter-wave frequency must read the calculator's
+ *  S21 (the engine line and the calculator's formula agree to 0.05 dB) and the quarter wave itself the notch, when the sweep reaches them */
+export function stubOpen(r: ViResult): CalcOpen {
+  const sw = stubSweep(r), f0 = r.fStub, m: NonNullable<CalcOpen['measurements']> = [];
+  if (f0 / 2 >= sw.fStart && f0 / 2 <= sw.fStop) { const g = HALF_DB + s21Stub(r, f0 / 2, r.stub); m.push({ name: `Via stub loss at ${eng(f0 / 2, 'Hz')}`, kind: 'gain', signal: 'V(OUT)', args: { at: p6(f0 / 2) }, min: p6(g - 0.1), max: p6(g + 0.1) }); }
+  if (f0 >= sw.fStart && f0 <= sw.fStop) m.push({ name: `Via stub notch at ${eng(f0, 'Hz')}`, kind: 'gain', signal: 'V(OUT)', args: { at: p6(f0) }, max: -15 });
+  return { view: 'split', analysis: { kind: 'ac', args: sw }, measurements: m, note: `Placed the ${eng(r.stub, 'm')} stub test and ran the AC analysis. The notch must sit at the quarter wave, ${eng(f0, 'Hz')}.` };
 }
 export function viaVerify(r: ViResult): VRow[] {
   const V = r.V, fRes = r.fStub;

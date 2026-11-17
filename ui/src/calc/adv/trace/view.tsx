@@ -7,7 +7,7 @@ import { MIL, RHO, MU0, skinDepth, kAdi, bisect, n3, mm, um, degC, mil } from '.
 import { Pic, VerifyTable, toCheck, stOf, type VRow } from '../pcbui';
 import { trSolve, trChecks, trWarn, trRise, trThk, trMods, racRatio, widthFor2, type TrResult } from './model';
 import { trXs } from './pic';
-import { traceLineOps, traceVerify, traceSeriesOps } from './place';
+import { traceLineOps, traceVerify, traceSeriesOps, traceSeriesOpen, traceLineOpen } from './place';
 
 const OZ: [string, string][] = [['0.5', '0.5 oz'], ['1', '1 oz'], ['2', '2 oz'], ['3', '3 oz']];
 
@@ -150,8 +150,8 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <>
       <VerifyTable rows={vrows} full={full} />
       <Acts>
-        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => traceSeriesOps(r, c) ?? [], { view: 'split', live: true, note: 'The trace is in the circuit as R_TRACE at its trace temperature, its drop shows in the live view.' })}>Insert in wire and run</Btn>
-        <Btn disabled={busy} onClick={() => run('Place line', c => traceLineOps(r, c.placeAt), { view: 'split', analysis: { kind: 'ac', args: { source: 'V1', fStart: 1e5, fStop: 1e8, ppd: 20 } } })}>Place line and run AC</Btn>
+        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => traceSeriesOps(r, c) ?? [], { ...traceSeriesOpen(r), live: true })}>Insert in wire and run</Btn>
+        <Btn disabled={busy} onClick={() => run('Place line', c => traceLineOps(r, c.placeAt), traceLineOpen(r))}>Place line and run AC</Btn>
       </Acts>
       <Note>Simulation column: the run results worked out the same way. R_TRACE is a resistor with the copper tempco at the trace temperature. The AC line is the tline microstrip variant with the same width, copper and length.</Note>
     </>

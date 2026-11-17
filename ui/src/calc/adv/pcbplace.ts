@@ -1,6 +1,6 @@
 // Circuits the PCB Advanced views place (drawing rules: library symbols, drawn wires, no label ties, a source and probes).
 import type { Op as EditOp } from '../../editor/docops';
-import type { CalcContext } from '../types';
+import type { CalcContext, CalcOpen } from '../types';
 import { pickWire, seriesOps } from '../defs/trace';
 
 export { pickWire, seriesOps };
@@ -37,3 +37,19 @@ export function seriesParts(ctx: CalcContext, parts: { type: string; id: string;
 }
 /** the copper resistor: r at 20 °C with the tempco, running at `temp` */
 export const copperRes = (id: string, r20: number, temp: number) => ({ type: 'res', id, p: { r: r20, tc1: 0.00393, tnom: 20, temp: Math.round(temp * 100) / 100 } });
+
+type Meas = NonNullable<CalcOpen['measurements']>;
+export const p6 = (x: number) => +x.toPrecision(6);
+/** the loss of a matched line in the AC test reads as V(OUT) = V1 / 2 less the line loss: -6.02 dB minus the loss */
+export const HALF_DB = -6.020599913;
+/** What the series parts of an "Insert in wire" action are checked by on the operating point of the circuit they sit in: the
+ *  current the wire really carries against the current the calculator designed it for, and the drop I x R of the placed
+ *  resistor against the calculator's drop at that current (the expression is read from I(id) alone, so no net name of the
+ *  user's circuit is needed). A wire that carries more than its design current fails both. */
+export function seriesMeasures(what: string, id: string, iDesign: number, r: number): Meas {
+  const lim = p6(iDesign * 1.001);
+  return [
+    { name: `${what} current against the calculator`, kind: 'rms', signal: `I(${id})`, min: 0, max: lim },
+    { name: `${what} drop, % of the calculator's`, kind: 'efficiency', signal: `I(${id})*${p6(r)}`, args: { signal2: String(p6(iDesign * r)) }, min: 0, max: 100.1 },
+  ];
+}

@@ -207,7 +207,7 @@ test('via action: the stub test is drawn clean and the AC notch is at the quarte
   noFaults(doc, 'via-stub');
   const file = save(doc, 'via-stub'), f0 = r.fStub;
   const o = json(run(['ac', file, '--source', 'V1', '--fstart', String(f0 / 5), '--fstop', String(f0 * 2), '--ppd', '400', '--out', 'json']));
-  const s = o.series.find(x => x.name.toLowerCase() === 'v(in)'); assert.ok(s, o.series.map(x => x.name).join());
+  const s = o.series.find(x => x.name.toLowerCase() === 'v(out)'); assert.ok(s, o.series.map(x => x.name).join());
   let k = 0; s.mag_db.forEach((m, i) => { if (m < s.mag_db[k]) k = i; });
   console.log(`# via stub: notch calculated ${(f0 / 1e9).toFixed(3)} GHz, simulated ${(o.f[k] / 1e9).toFixed(3)} GHz, depth ${s.mag_db[k].toFixed(1)} dB`);
   near(o.f[k], f0, 0.02, 'notch frequency');
@@ -323,4 +323,60 @@ test('wire action: the fault test is drawn clean and the fast fuse opens at 0.7 
   console.log(`# fault: fuse ${r.fuse} A, opens at ${(t * 1e3).toFixed(3)} ms, calculated ${(r.tFuse * 1e3).toFixed(3)} ms, peak ${peak.toFixed(1)} A`);
   near(t, r.tFuse, 0.25, 'opening time');
   assert.ok(t < r.tIns, 'it opens before the insulation limit');
+});
+
+/* ================================================================ the measurements each place-and-run button adds (0.8.1): run the analysis of the open, then its measurements, as the app does */
+const msOf = open => JSON.stringify(open.measurements.map(m => { const { args, ...rest } = m; return { ...rest, ...(args ?? {}) }; }));
+function measureOpen(file, open) {
+  const a = open.analysis.args, k = open.analysis.kind;
+  const simCmd = k === 'op' ? 'simulate op' : k === 'tran' ? `simulate tran --stop ${a.stop} --max-step ${a.maxStep}` : `simulate ac --source ${a.source} --f-start ${a.fStart} --f-stop ${a.fStop} --pts-per-dec ${a.ppd}`;
+  let out; try { out = execFileSync(EXE, ['app', '--file', file, '--scratch', 'batch', '-'], { env, encoding: 'utf8', timeout: 60000, input: `${simCmd}\n{"tool":"measure","args":{"measurements":${msOf(open)}}}\n`, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
+  const line = out.split('\n').find(l => l.startsWith('{"line":2'));
+  assert.ok(line, out.slice(0, 800));
+  const res = JSON.parse(line).result.results;
+  console.log('# ' + res.map(x => `${x.name}: ${x.value} [${x.min ?? ''}, ${x.max ?? ''}] ${x.pass ? 'PASS' : 'FAIL'}`).join(' | '));
+  return res;
+}
+const allPass = (res, what) => assert.ok(res.length > 0 && res.every(x => x.pass), what + ' ' + JSON.stringify(res));
+
+test('measurements: Insert in wire (trace, via, wire) checks the current and the drop of the placed part against the calculator, and fails when the wire carries more than its design current', sim, () => {
+  const cases = [
+    ['trace', () => { const r = TM.trSolve(trS({ I: 3, dT: 10, L: 0.1, Ta: 25 })); return [r, TP.traceSeriesOps(r, ctxFor()), TP.traceSeriesOpen(r)]; }],
+    ['via', () => { const r = VM.viSolve(viS({ I: 3 })); return [r, VP.viaSeriesOps(r, ctxFor()), VP.viaSeriesOpen(r)]; }],
+    ['wire', () => { const r = WM.wSolve(wS({ cond: 'solid', size: 'awg', awg: 22, L: 1.5, I: 3, nb: 1, Ta: 25 })); return [r, WP.wireSeriesOps(r, ctxFor()), WP.wireSeriesOpen(r)]; }],
+  ];
+  for (const [name, mk] of cases) {
+    const [r, ops, open] = mk();
+    assert.equal(open.analysis.kind, 'op', name);
+    // 12 V behind the part and 4 ohm: just under 3 A
+    allPass(measureOpen(save(build(ops, name + '-m', baseDoc(4)), name + '-m'), open), name + ' at the design current');
+    // 2 ohm: 6 A in a part designed for 3 A
+    const bad = measureOpen(save(build(ops, name + '-m2', baseDoc(2)), name + '-m2'), open);
+    assert.ok(bad.every(x => !x.pass), name + ' over its design current must fail both ' + JSON.stringify(bad));
+  }
+});
+test('measurements: trace Place line and run AC reads the calculator loss at the ripple frequency', sim, () => {
+  const r = TM.trSolve(trS({ mode: 'check', w: 0.5e-3, etch: 0, L: 0.5, fac: 5e6, Iac: 0, pd: 0.2e-3 }));
+  const open = TP.traceLineOpen(r), doc = build(TP.traceLineOps(r, [4, 4]), 'trm'); noFaults(doc, 'trm');
+  allPass(measureOpen(save(doc, 'trm'), open), 'trace line');
+});
+test('measurements: via stub test reads the calculator S21 below the notch and the notch at the quarter wave', sim, () => {
+  const r = VM.viSolve(viS({ depth: 0.2e-3, back: 'no', er: 4.3, tand: 0 })), open = VP.stubOpen(r);
+  assert.equal(open.measurements.length, 2, 'the sweep reaches the notch');
+  const doc = build(VP.stubTestOps(r, [4, 4]), 'vim'); noFaults(doc, 'vim');
+  allPass(measureOpen(save(doc, 'vim'), open), 'via stub');
+});
+test('measurements: impedance TDR reads the Z0 plateau and the far end delay, the AC line the loss, for every geometry', sim, () => {
+  for (const type of ['micro', 'strip', 'cpwg', 'emb', 'dmicro', 'dstrip']) {
+    const r = ZM.zSolve(zS({ type, ...(ZM.ZTYPE[type] ?? {}), mode: 'check', len: 0.3, f: 2e9 }));
+    let doc = build(ZP.tdrOps(r, [4, 4]), 'zt-' + type); noFaults(doc, 'zt-' + type);
+    allPass(measureOpen(save(doc, 'zt-' + type), ZP.tdrOpen(r)), 'TDR ' + type);
+    doc = build(ZP.lineAcOps(r, [4, 4]), 'za-' + type); noFaults(doc, 'za-' + type);
+    allPass(measureOpen(save(doc, 'za-' + type), ZP.lineAcOpen(r)), 'AC ' + type);
+  }
+});
+test('measurements: wire fault test reads the fault current, the fuse closed at 0.6 and open at 1.4 of the opening time and before the insulation limit', sim, () => {
+  const r = WM.wSolve(wS({ cond: 'solid', size: 'awg', awg: 18, I: 8, If: 150, Vs: 12, nb: 1, Ta: 25 }));
+  const doc = build(WP.faultTestOps(r, [4, 4]), 'wfm'); noFaults(doc, 'wfm');
+  allPass(measureOpen(save(doc, 'wfm'), WP.faultOpen(r)), 'fault test');
 });

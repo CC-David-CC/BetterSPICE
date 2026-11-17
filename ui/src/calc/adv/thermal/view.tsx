@@ -5,7 +5,7 @@ import { AdvShell, Card, Group, F2, F3, Sub, Num, Text, Check, Tiles, Checks, Sp
 import { eng, pct, clamp } from '../plot';
 import { VerifyTable } from '../pcbui';
 import { thSolveAll, PKGT, TIMS, KCU, degC, pkgPatch, mountPatch, timPatch, thetaKeys, SELFHEAT_TYPE, type Row } from './model';
-import { thOps, thVerify } from './place';
+import { thOps, thVerify, thOpen } from './place';
 import '../parts.css';
 
 const n1 = (v: number, d = 1) => (isFinite(v) ? v.toFixed(d) : '–');
@@ -207,7 +207,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const run = async (label: string, ops: Parameters<AdvViewProps['place']>[1], open: Parameters<AdvViewProps['place']>[2]) => { if (busy) return; setBusy(true); try { await place(label, ops, open); } finally { setBusy(false); } };
   const verify = <>
     <VerifyTable rows={thVerify(r)} full={full} extra={<Note>Thermal network: current source of the average power ({eng(r.pAvg, 'A')}, 1 A = 1 W), the junction-case stages, the interface and the {m === 'sink' ? 'heatsink' : m === 'pcb' ? 'board' : 'package'} stage as R in parallel with C = τ / R, and a {eng(r.tain, 'V')} source for the ambient (1 Ω = 1 °C/W, 1 F = 1 J/K, 1 V = 1 °C). A transient gives Tj(t) as V(TJ). Self-heating on a placed part: rth_jc, rth_ca, cth and tamb give the steady Tj in the operating point. cth is a single time constant, so pulses need the network.</Note>} />
-    <Acts><Btn disabled={!targets.length} title={targets.length ? `Writes rth_jc ${theta.rth_jc}, rth_ca ${theta.rth_ca}, tamb ${theta.tamb} and cth ${theta.cth} on the selected part` : 'Select a diode, LED, transistor, regulator or op-amp'} onClick={() => run('Apply θ', c => c.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type)).flatMap((p: any) => (['rth_jc', 'rth_ca', 'tamb', 'cth'] as const).map(k => ({ op: 'set', id: p.id, key: k, value: (theta as any)[k] }) as any)), undefined)}>Apply θ</Btn><Btn pri disabled={busy} onClick={() => run('Place thermal network', c => thOps(r, c.placeAt), { view: 'split', live: true, note: 'Placed the thermal network. V(TJ) is the junction temperature in °C.' })}>Place thermal network</Btn></Acts>
+    <Acts><Btn disabled={!targets.length} title={targets.length ? `Writes rth_jc ${theta.rth_jc}, rth_ca ${theta.rth_ca}, tamb ${theta.tamb} and cth ${theta.cth} on the selected part` : 'Select a diode, LED, transistor, regulator or op-amp'} onClick={() => run('Apply θ', c => c.selection.filter((p: any) => SELFHEAT_TYPE.test(p.type)).flatMap((p: any) => (['rth_jc', 'rth_ca', 'tamb', 'cth'] as const).map(k => ({ op: 'set', id: p.id, key: k, value: (theta as any)[k] }) as any)), undefined)}>Apply θ</Btn><Btn pri disabled={busy} onClick={() => run('Place thermal network', c => thOps(r, c.placeAt), { ...thOpen(r), live: true })}>Place thermal network</Btn></Acts>
   </>;
   const mountTitle = m === 'sink' ? (T.cool === 'forced' ? 'Heatsink, forced air' : 'Heatsink, natural air') : m === 'pcb' ? 'PCB copper area' : 'Free air by package';
   const cRes = <Card title="Result" scroll={full} span={full ? undefined : 2}><Tiles items={tiles(r)} /><Ladder r={r} /><Warn items={warns} /></Card>;

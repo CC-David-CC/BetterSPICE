@@ -6,7 +6,7 @@ import { eng, pct } from '../plot';
 import { RHO, skinDepth, n3, mm, um, degC } from '../pcbphys';
 import { VerifyTable, toCheck, stOf } from '../pcbui';
 import { wSolve, wChecks, wWarn, wGeom, wTemp, wRp, awgD, awgName, awgOfA, skinRatio, INS, type WResult } from './model';
-import { wireSeriesOps, faultTestOps, wireVerify } from './place';
+import { wireSeriesOps, faultTestOps, wireVerify, wireSeriesOpen, faultOpen } from './place';
 
 function tempPlot(r: WResult, fill: boolean) {
   const W = r.W, a: [number, number][] = [], b: [number, number][] = [];
@@ -95,8 +95,8 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <>
       <VerifyTable rows={wireVerify(r)} full={full} />
       <Acts>
-        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => wireSeriesOps(r, c) ?? [], { view: 'split', live: true, note: 'The wire is in the circuit as R_WIRE at its conductor temperature, its drop shows in the live view.' })}>Insert in wire and run</Btn>
-        <Btn disabled={busy} onClick={() => run('Place fault test', c => faultTestOps(r, c.placeAt), { view: 'split', analysis: { kind: 'tran', args: { stop: Math.max(5 * r.tFuse, 1e-3), maxStep: r.tFuse / 200 } } })}>Place fault test</Btn>
+        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => wireSeriesOps(r, c) ?? [], { ...wireSeriesOpen(r), live: true })}>Insert in wire and run</Btn>
+        <Btn disabled={busy} onClick={() => run('Place fault test', c => faultTestOps(r, c.placeAt), faultOpen(r))}>Place fault test</Btn>
       </Acts>
       <Note>Simulation column: the run results worked out the same way.</Note>
     </>

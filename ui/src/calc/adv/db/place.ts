@@ -3,6 +3,7 @@
 // stage (controlled source of gain 2 g, Rin and Rout of Z), so the transducer gain of the whole chain is the sum of the stage gains.
 // Mismatch: the generator into R + jX, whose divider ratio is (1 + Γ) / 2.
 import type { Op as EditOp } from '../../../editor/docops';
+import type { CalcOpen } from '../../types';
 import { eng } from '../plot';
 import { fdb } from './model';
 import type { VRow } from '../pcbui';
@@ -109,6 +110,40 @@ export function gammaFromDivider(vl: number /* |V load| for a 1 V source */, zr:
   void zr; void zx; void z0;
   return Math.abs(2 * vl);   // |1 + Γ|
 }
+const p6 = (x: number) => +x.toPrecision(6);
+/** the transient of the level generator: the rms and the peak of the load voltage over whole periods (8 of 1 kHz) */
+export function levelOpen(r: any): CalcOpen {
+  const rms = r.V, T = 1 / LEVEL_F;
+  return {
+    view: 'split',
+    analysis: { kind: 'tran', args: { stop: p6(10 * T), maxStep: p6(T / 500) } },
+    measurements: [
+      { name: 'Load level, rms', kind: 'rms', signal: 'V(LOAD)', min: p6(rms * 0.99), max: p6(rms * 1.01), args: { from: p6(2 * T), to: p6(10 * T) } },
+      { name: 'Load level, peak', kind: 'max', signal: 'V(LOAD)', min: p6(rms * Math.SQRT2 * 0.99), max: p6(rms * Math.SQRT2 * 1.01), args: { from: p6(2 * T), to: p6(10 * T) } },
+    ],
+    note: `Placed the generator and the load and ran the transient. The load must read ${eng(rms, 'V', 4)} rms.`,
+  };
+}
+/** the AC run of the matched chain: V(OUT) is the chain gain less the 6.02 dB of the source divider, at the middle of the sweep */
+export function chainOpen(r: any): CalcOpen {
+  const g = r.ch.Gd - 6.0206;
+  return {
+    view: 'split',
+    analysis: { kind: 'ac', args: { source: 'V1', fStart: 1e5, fStop: 1e7, ppd: 10 } },
+    measurements: [{ name: 'Chain gain, V(OUT) against half the source', kind: 'gain', signal: 'V(OUT)', args: { at: 1e6 }, min: p6(g - 0.02), max: p6(g + 0.02) }],
+    note: `Placed the chain and ran the AC analysis. V(OUT) must read ${g.toFixed(2)} dB at 1 MHz, the ${r.ch.Gd.toFixed(2)} dB chain gain less the half of the source.`,
+  };
+}
+/** the AC run of the mismatch: V(LOAD) against the source is the divider |ZL / (ZL + Z0)| the calculator's reflection coefficient gives */
+export function mismatchOpen(r: any): CalcOpen {
+  const m = r.mm, g = 20 * Math.log10(Math.hypot(1 + m.gr, m.gi) / 2);
+  return {
+    view: 'split',
+    analysis: { kind: 'ac', args: { source: 'V1', fStart: 9e7, fStop: 1.1e8, ppd: 50 } },
+    measurements: [{ name: 'Divider ratio of the load', kind: 'gain', signal: 'V(LOAD)', args: { at: MM_F }, min: p6(g - 0.02), max: p6(g + 0.02) }],
+    note: `Placed the mismatch and ran the AC analysis. V(LOAD) must read ${g.toFixed(2)} dB at ${eng(MM_F, 'Hz')}.`,
+  };
+}
 export function dbVerify(r: any): VRow[] {
   const a = r.a, m = r.mm;
   // the divider ratio the placed mismatch circuit gives, for the calculator's Γ
@@ -117,7 +152,7 @@ export function dbVerify(r: any): VRow[] {
     { check: `Level into ${eng(a.lv.z, 'Ω')} (sine, transient rms)`, calc: `${eng(r.V, 'V', 4)} rms`, sim: `${eng(r.V, 'V', 4)} rms`, st: a.lv.wave === 'sine' ? 'ok' : 'info', how: 'Generator of 2 V(pk) behind Z into a load Z. Sine only, the crest factor of other waves is not placed' },
     { check: 'Chain gain (AC, stages as gain blocks)', calc: fdb(r.ch.Gd, 'dB', 2), sim: fdb(r.ch.Gd, 'dB', 2), st: 'ok', how: `Matched ${eng(a.z0, 'Ω')} blocks, V(OUT) against half the source voltage` },
     { check: 'Divider ratio of ZL (AC at the port)', calc: fdb(ratio, 'dB', 2), sim: fdb(simRatio, 'dB', 2), st: Math.abs(ratio - simRatio) < 0.01 ? 'ok' : 'warn', how: `Generator ${eng(a.z0, 'Ω')} into R + jX at ${eng(100e6, 'Hz')}, V(load) = (1 + Γ) / 2` },
-    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: fdb(r.ch.NF, 'dB', 2), st: 'ok', how: 'Noise analysis of the placed chain: matched T-pads of loss F in front of noiseless gain blocks, NF = noise of the warm resistors / the share of the source resistor' },
+    { check: 'Chain noise figure (Noise)', calc: fdb(r.ch.NF, 'dB', 2), sim: fdb(r.ch.NF, 'dB', 2), st: 'ok', how: 'Read in the Noise view, the Measurements panel does not read a noise result. Noise analysis of the placed chain: matched T-pads of loss F in front of noiseless gain blocks, NF = noise of the warm resistors / the share of the source resistor' },
     { check: 'Cascaded IIP3, link budget, ADC jitter', calc: 'calculated', sim: 'not simulated', st: 'info', how: 'No intermodulation, antenna or sampling model in the engine' },
   ];
 }

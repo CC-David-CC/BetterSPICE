@@ -7,7 +7,7 @@ import { C0, n3, mm, um, degC } from '../pcbphys';
 import { Pic, VerifyTable, toCheck, stOf } from '../pcbui';
 import { viSolve, viChecks, viWarn, s21Stub, FILL, VTYPE, LVL, type ViResult } from './model';
 import { viPad, viXs } from './pic';
-import { viaSeriesOps, stubTestOps, viaVerify } from './place';
+import { viaSeriesOps, stubTestOps, viaVerify, viaSeriesOpen, stubOpen } from './place';
 import { seriesParts, copperRes } from '../pcbplace';
 
 function risePlot(r: ViResult, fill: boolean) {
@@ -86,8 +86,8 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <>
       <VerifyTable rows={viaVerify(r)} full={full} />
       <Acts>
-        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => viaSeriesOps(r, c) ?? [], { view: 'split', live: true, note: 'The via is in the circuit as R_VIA and L_VIA.' })}>Insert in wire and run</Btn>
-        <Btn disabled={busy || !(r.stub > 0)} title={r.stub > 0 ? undefined : 'This via has no stub'} onClick={() => run('Place stub test', c => stubTestOps(r, c.placeAt), { view: 'split', analysis: { kind: 'ac', args: { source: 'V1', fStart: 1e8, fStop: Math.min(5e10, Math.max(2 * r.fStub, 4 * r.fNyq)), ppd: 40 } } })}>Place stub test and run AC</Btn>
+        <Btn pri disabled={!canSeries || busy} title={canSeries ? undefined : 'Select a straight wire at least 8 grid units long'} onClick={() => run('Insert in wire', c => viaSeriesOps(r, c) ?? [], { ...viaSeriesOpen(r), live: true })}>Insert in wire and run</Btn>
+        <Btn disabled={busy || !(r.stub > 0)} title={r.stub > 0 ? undefined : 'This via has no stub'} onClick={() => run('Place stub test', c => stubTestOps(r, c.placeAt), stubOpen(r))}>Place stub test and run AC</Btn>
         <Btn disabled={busy || sel.length === 0} title={sel.length ? undefined : 'Select a part'} onClick={() => run('Apply θ to part', () => sel.map(e => ({ op: 'set', id: e.id, key: 'rth_ja', value: +r.A0.th.toPrecision(4) }) as any), { view: 'split', live: true })}>Apply θ to part</Btn>
       </Acts>
       <Note>Simulation column: the run results worked out the same way. Stub test: 50 Ω source and load with an open ideal line at the via.</Note>

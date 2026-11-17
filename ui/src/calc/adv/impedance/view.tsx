@@ -7,7 +7,7 @@ import { n3, mm, um, mil } from '../pcbphys';
 import { Pic, VerifyTable, toCheck, stOf } from '../pcbui';
 import { zSolve, zChecks, zWarn, zLine, zAtF, dsModel, isDiff, isMs, ZTYPE, FOIL, type ZResult } from './model';
 import { zXs } from './pic';
-import { tdrOps, lineAcOps, applyOps, zVerify } from './place';
+import { tdrOps, lineAcOps, applyOps, zVerify, tdrOpen, lineAcOpen } from './place';
 
 function wPlot(r: ZResult, fill: boolean) {
   const p = r.p, cols = ['#FF6B00', '#3B82F6', '#A783E3'];
@@ -110,8 +110,8 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <>
       <VerifyTable rows={zVerify(r)} full={full} how="Difference" />
       <Acts>
-        <Btn pri disabled={busy} onClick={() => run('Place TDR test', c => tdrOps(r, c.placeAt), { view: 'split', analysis: { kind: 'tran', args: { stop: 6 * r.tpd * p.len, maxStep: r.tpd * p.len / 100 } } })}>Place TDR test and run</Btn>
-        <Btn disabled={busy} onClick={() => run('Place line', c => lineAcOps(r, c.placeAt), { view: 'split', analysis: { kind: 'ac', args: { source: 'V1', fStart: p.f / 100, fStop: p.f * 4, ppd: 20 } } })}>Place line and run AC</Btn>
+        <Btn pri disabled={busy} onClick={() => run('Place TDR test', c => tdrOps(r, c.placeAt), tdrOpen(r))}>Place TDR test and run</Btn>
+        <Btn disabled={busy} onClick={() => run('Place line', c => lineAcOps(r, c.placeAt), lineAcOpen(r))}>Place line and run AC</Btn>
         <Btn disabled={busy || selTl.length === 0} title={selTl.length ? undefined : 'Select a tline part'} onClick={() => run('Apply to tline', () => applyOps(r, selTl), { view: 'split', live: true })}>Apply to tline</Btn>
       </Acts>
       <Note>Simulation column: the engine tline model for this geometry, worked out the same way ({d ? 'a pair is placed as its odd mode' : 'tline'}). The difference is the mask, roughness and εr(f), which the tline part does not model.</Note>

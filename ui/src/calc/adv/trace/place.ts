@@ -2,8 +2,8 @@
 import type { Op as EditOp } from '../../../editor/docops';
 import { MU0, RHO, eng, n3, degC } from '../pcbphys';
 import { zLine } from '../impedance/model';
-import type { CalcContext } from '../../types';
-import { lineTestOps, seriesParts, copperRes } from '../pcbplace';
+import type { CalcContext, CalcOpen } from '../../types';
+import { lineTestOps, seriesParts, copperRes, seriesMeasures, p6, HALF_DB } from '../pcbplace';
 import type { TrResult } from './model';
 import type { VRow } from '../pcbui';
 
@@ -29,6 +29,21 @@ export function traceLineOps(r: TrResult, at: [number, number]): EditOp[] {
 export function traceEngineRac(r: TrResult) {
   const T = r.T, W = r.W, ln = traceLine(r), rdc = RHO / (W.w * W.t);
   return Math.sqrt(rdc * rdc + ln.ks * ln.ks * T.fac) / rdc;
+}
+/** the operating point of the circuit the trace sits in: its current against the design current, its drop against the calculator's */
+export function traceSeriesOpen(r: TrResult): CalcOpen {
+  return { view: 'split', analysis: { kind: 'op', args: {} }, measurements: seriesMeasures('Trace', 'R_TRACE', r.T.I, r.W.R), note: 'The trace is in the circuit as R_TRACE at its trace temperature. The Measurements panel checks its current and drop against the calculator.' };
+}
+/** the AC run of the line: the loss at the ripple frequency between the calculator's R(f) and the engine's skin form with the plane return
+ *  term (the Verify row), 8 % and 0.01 dB around both */
+export function traceLineOpen(r: TrResult): CalcOpen {
+  const T = r.T, W = r.W, ln = traceLine(r), rdc = RHO / (W.w * W.t), k = 8.686 * rdc * T.L / (2 * ln.z0), lc = k * W.rac, le = k * traceEngineRac(r), loss = lc, lo = Math.min(lc, le), hi = Math.max(lc, le);
+  return {
+    view: 'split',
+    analysis: { kind: 'ac', args: { source: 'V1', fStart: p6(Math.min(1e5, T.fac / 10)), fStop: p6(Math.max(1e8, T.fac * 10)), ppd: 20 } },
+    measurements: [{ name: `Trace loss at ${eng(T.fac, 'Hz')}`, kind: 'gain', signal: 'V(OUT)', args: { at: p6(T.fac) }, min: p6(HALF_DB - hi * 1.08 - 0.01), max: p6(HALF_DB - lo * 0.92 + 0.01) }],
+    note: `Placed the ${eng(T.L, 'm')} line and ran the AC analysis. V(OUT) must read ${(HALF_DB - loss).toFixed(3)} dB at ${eng(T.fac, 'Hz')}: half the source less the calculator's ${loss.toFixed(3)} dB of copper loss.`,
+  };
 }
 export function traceVerify(r: TrResult): VRow[] {
   const T = r.T, W = r.W, rEng = traceEngineRac(r);
