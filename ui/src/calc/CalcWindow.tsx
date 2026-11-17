@@ -4,6 +4,7 @@
 // the buttons and notes) and related calculators on the right. It renders any CalcDef the same way.
 import { Component, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { closeDialog, showToast } from '@/state/ui';
 import { hotkeyOf } from '@/shell/commands';
 import * as C from '@/state/circuit';
@@ -170,11 +171,18 @@ function CalcHead({ def, right }: { def: CalcDef; right?: any }) {
   );
 }
 
+/** A phone or a window narrower than 820 px: the calculator already fills it and the list is hidden, so there is no
+ *  full screen (its side-by-side sections cannot fit; they drew over each other) and the window layout is used. */
+const narrowMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 820px)') : null;
+const narrow = signal(!!narrowMq?.matches);
+narrowMq?.addEventListener?.('change', e => { narrow.value = e.matches; });
+const fullNow = () => calcFull.value && !narrow.value;
+
 /* ---------------------------------------------------------------- Advanced view */
 const loaded = new Map<string, AdvView>();
 function AdvHost({ def }: { def: CalcDef }) {
   calcVersion.value;
-  const full = calcFull.value;
+  const full = fullNow();
   const [View, setV] = useState<AdvView | null>(() => loaded.get(def.id) ?? null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -301,7 +309,7 @@ export function CalcWindow() {
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, []);
-  const full = calcFull.value;
+  const full = fullNow();
   calcVersion.value;
   const adv = !!def && viewOf(def) === 'advanced';
   const list = CALCS.filter(d => !q.trim() || matches(d, q));
@@ -312,10 +320,10 @@ export function CalcWindow() {
         <div class="calc-bar">
           <span class="calc-crumbs">Tools › Calculators › <b>{def?.title ?? 'All'}</b></span>
           <button class="calc-hk" title={`Find a calculator${hotkeyOf('tools.calc') ? ` (${hotkeyOf('tools.calc')})` : ''}`} onClick={() => openPicker('calc')}>Find a calculator{hotkeyOf('tools.calc').split('+').filter(Boolean).map(k => <kbd key={k}>{k}</kbd>)}</button>
-          <button class={'calc-fs' + (full ? ' on' : '')} aria-pressed={full} title={full ? 'Back to the window (F11)' : 'Full screen: every section at once (F11)'} onClick={() => setFull(!full)}>
+          {!narrow.value && <button class={'calc-fs' + (full ? ' on' : '')} aria-pressed={full} title={full ? 'Back to the window (F11)' : 'Full screen: every section at once (F11)'} onClick={() => setFull(!full)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">{full ? <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" /> : <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />}</svg>
             {full ? 'Window' : 'Full screen'}<kbd>F11</kbd>
-          </button>
+          </button>}
           <button class="btn2 sm" onClick={closeDialog}>Close</button>
         </div>
         <div class="calc-body">

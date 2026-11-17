@@ -175,3 +175,21 @@
 .calc-win:not(.full) .adv-hp .l { display: none; }
 .calc-win:not(.full) .adv-headpills { gap: 10px; }
 .calc-main.advanced .calc-head h2 { white-space: nowrap; }
+
+/* phones and narrow windows (the list column is hidden at 820 px): full screen keeps one column too (its 52 px icon
+   rail took the calculator itself, a word per line), and the Advanced view stacks its inputs over the results */
+@media (max-width: 820px) {
+  .calc-win.full .calc-body, .calc-win.adv-on:not(.full) .calc-body { grid-template-columns: minmax(0, 1fr); }
+  .calc-win.full .calc-main, .calc-win.adv-on:not(.full) .calc-main { padding: 14px 14px 28px; }
+  .calc-win.full .calc-main.advanced { overflow: auto; }
+  .adv-win .adv-content, .adv-full .adv-content { grid-template-columns: minmax(0, 1fr); }
+  .adv-win .adv-panels, .adv-full .adv-panels { grid-template-columns: minmax(0, 1fr); }
+  .adv-picker .pb, .adv-win .adv-picker .pb { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .adv-picker .pf { grid-row: auto; }
+  .adv-full .adv-inputs, .adv-full .adv-panels { overflow: visible; padding-right: 0; }
+  .adv-card.span2 { grid-column: 1 / -1; }
+  /* the sections take their own height and the page scrolls (squeezed to the window height, the inputs ran under the results) */
+  .calc-main.advanced { overflow: auto; }
+  .adv-content { flex: none; min-height: auto; }
+  .adv-inputs, .adv-panels { min-height: auto; }
+}

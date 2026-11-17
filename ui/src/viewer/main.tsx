@@ -31,6 +31,9 @@ render(<ViewerApp />, document.getElementById('app')!);
   }),
   doc: () => C.doc.peek(),
   view: () => ({ ...C.view.peek(), viewport: C.viewport.peek() }),
+  /** The website pauses the demo while the page scrolls on a phone, and runs it again when the reader comes back. */
+  pause: () => S.pause(),
+  play: () => S.play(),
   /** The scope history as numbers: samples and the lowest and highest value of every trace. */
   scope: () => {
     const sl = S.traceSlice(null, 600);
