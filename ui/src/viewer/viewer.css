@@ -75,7 +75,7 @@
 }
 /* a phone turned sideways (or any short window): the circuit on the left, the scope on the right, one row of buttons that
    scrolls sideways, and the Inspector over the right side while a part is selected */
-@media (max-height: 520px) {
+@media (max-height: 520px) and (orientation: landscape) {
   .app.viewer, .app.viewer.embed { position: relative; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto minmax(0, 1fr) 0;
     grid-template-areas: "tool tool" "canvas scope" "status status"; }
   .app.viewer.v-none { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tool" "canvas" "status"; }
@@ -87,4 +87,17 @@
   .app.viewer .vside-x { display: inline-flex; }
   .vbar .tool-row { flex-wrap: nowrap; overflow-x: auto; }
   .vbar .vnote, .vbar .read, .vbar .vright, .vbar button[aria-label="Inspector"] { display: none; }
+}
+/* a phone, in a page of the website: one row of icon buttons (run, select, wire, delete, undo, redo, fit), no timebase,
+   step, restart or Revert (Undo does that), no status line (the page lists the keys), so the circuit gets the room */
+@media (max-width: 760px) and (orientation: portrait) {
+  .app.viewer.embed { grid-template-rows: auto minmax(0, 1fr) var(--dock-h, clamp(120px, 28vh, 180px)) 0; }
+  .app.viewer.embed > .status { display: none; }
+  .app.viewer.embed .vbar .tool-row { flex-wrap: nowrap; overflow-x: auto; }
+  .app.viewer.embed .vbar .vtime, .app.viewer.embed .vbar .vrevert, .app.viewer.embed .vbar .read,
+  .app.viewer.embed .vbar button[aria-label="Step"], .app.viewer.embed .vbar button[aria-label="Restart"] { display: none; }
+  .app.viewer.embed .vbar .run { min-width: 40px; width: 40px; padding: 0; font-size: 0; gap: 0; }
+  .app.viewer.embed .vbar .tg { padding: 0 2px; border: 0; }
+  .app.viewer.embed .vbar .tb { width: 36px; }
+  .app.viewer.embed.has-sel > .side { bottom: 0; }
 }

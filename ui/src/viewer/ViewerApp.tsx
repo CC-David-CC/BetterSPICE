@@ -45,7 +45,7 @@ function Bar() {
         {!isEmbed() && <div class="tg vmark"><Wordmark height={18} /><span>Viewer</span></div>}
         {!isEmbed() && <div class="tg vname" title={ready ? doc.value.name : ''}><span>{ready ? doc.value.name : 'No circuit'}</span></div>}
         {ready && <>
-          <div class="tg wide">
+          <div class="tg wide vrun">
             {haltReason.value
               ? <button class="run halt" title="The engine stopped on an error: open the Diagnostics tab below" onClick={() => { sim.reset(); sim.play(); }}><Icon name="close" size={16} />Halted</button>
               : <button class="run" aria-label="Run or pause (Space or Ctrl+R)" title="Run or pause (Space or Ctrl+R)" onClick={() => sim.toggle()}><Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
@@ -60,12 +60,12 @@ function Bar() {
             <button class="tb" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo.value} onClick={() => runViewerCommand('edit.undo')}><Icon name="undo" /></button>
             <button class="tb" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!canRedo.value} onClick={() => runViewerCommand('edit.redo')}><Icon name="redo" /></button>
           </div>
-          <div class="tg wide"><Timebase /></div>
+          <div class="tg wide vtime"><Timebase /></div>
           <div class="tg">
             <button class="tb" title="Fit the circuit in the window" aria-label="Fit" onClick={viewFit}><Icon name="fit" /></button>
             <button class={'tb' + (hiddenPanes.value.includes('side') ? '' : ' on')} title="Show or hide the Inspector" aria-label="Inspector" aria-pressed={!hiddenPanes.value.includes('side')} onClick={() => togglePane('side')}><Icon name="pane" /></button>
           </div>
-          {dirty.value && <div class="tg"><button class="btn2 sm" title="Open the circuit again as it arrived. Your edits are dropped." onClick={revert}>Revert edits</button></div>}
+          {dirty.value && <div class="tg vrevert"><button class="btn2 sm" title="Open the circuit again as it arrived. Your edits are dropped." onClick={revert}>Revert edits</button></div>}
         </>}
         <div class="tg last vright">
           {ready && <span class="vnote" title="Edits in this window are never saved or sent anywhere. Reload the page or Revert to start again.">Edits are not saved</span>}

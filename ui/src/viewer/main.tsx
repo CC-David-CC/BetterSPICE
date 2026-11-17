@@ -30,6 +30,7 @@ render(<ViewerApp />, document.getElementById('app')!);
     engine: S.engineName.peek(), thread: S.engineThread.peek(), halted: S.halted.peek(), probes: C.doc.peek().probes.length,
   }),
   doc: () => C.doc.peek(),
+  view: () => ({ ...C.view.peek(), viewport: C.viewport.peek() }),
   /** The scope history as numbers: samples and the lowest and highest value of every trace. */
   scope: () => {
     const sl = S.traceSlice(null, 600);

@@ -36,7 +36,9 @@ function open(doc: unknown, via: 'embedded' | 'link' | 'url' | 'file', name?: st
   // larger one: fit again once that layout has settled, so the whole sheet shows on opening
   requestAnimationFrame(() => requestAnimationFrame(() => viewFit()));
   setTimeout(viewFit, 400);
+  // again once the scope and the bar have settled: a later layout change refits the whole sheet
   setTimeout(() => fitParts(d), 480);
+  setTimeout(() => fitParts(d), 1400);
 }
 
 /** A small window (a phone, a frame in a web page): the whole sheet with its text notes leaves the circuit tiny, so the
