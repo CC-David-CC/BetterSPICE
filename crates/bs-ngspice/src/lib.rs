@@ -15,6 +15,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 mod pool;
+pub mod crtquiet;
 pub use pool::{fresh_runs, remote_runs, set_parallel, set_worker_command, worker_main};
 
 use libloading::Library;
@@ -1138,6 +1139,10 @@ impl NgSpice {
                 *s
             }};
         }
+        // ngspice's own C runtime opens "Assertion failed" message boxes on the user's screen: silence them (crtquiet.rs)
+        if let Some(dir) = path.parent() {
+            crtquiet::quiet_folder(dir);
+        }
         let init: FnInit = sym!(FnInit, "ngSpice_Init");
         let command: FnCommand = sym!(FnCommand, "ngSpice_Command");
         let circ: FnCirc = sym!(FnCirc, "ngSpice_Circ");
@@ -1177,6 +1182,11 @@ impl NgSpice {
         }
         // LTspice + PSpice compatibility for vendor models.
         let _ = ng.raw_command("set ngbehavior=ltpsa");
+        // the XSPICE code models are loaded now: their runtimes get the same treatment
+        if let Some(dir) = ng.path.parent() {
+            crtquiet::quiet_folder(dir);
+        }
+        let _ = crtquiet::take();
         Ok(ng)
     }
 
@@ -1465,6 +1475,15 @@ impl Session {
 
     fn check_run_output(&mut self) -> Result<(), NgError> {
         let out = self.take_output();
+        let asserts = crtquiet::take();
+        if !asserts.is_empty() {
+            return Err(NgError {
+                code: "NG_RUN",
+                message: format!("ngspice stopped on an internal check: {}", asserts.join(" | ")),
+                fix: "A device model drove ngspice outside what it handles. Check the vendor model named in the netlist, or simulate with the built-in engine.".into(),
+                log: full_log(&out),
+            });
+        }
         let errs = error_reasons(&out);
         if !errs.is_empty() {
             return Err(NgError {
