@@ -557,7 +557,7 @@ T('howto-io', 'Send a circuit to someone who has no BetterSPICE', ['share', 'lin
     'If the dialog says the link is too long or too big, choose ' + m('File', 'Export interactive HTML…') + ' instead and attach the file.',
   ],
   result: 'The circuit travels inside the link, after the <code>#</code>, and nothing is uploaded. The other person sees it running with the scope, the sliders and the inspector.',
-  ifNot: [['The dialog offers no link', 'The viewer address is still the placeholder. Type your viewer address in the dialog, or use Export interactive HTML.'], ['A part runs as a generic device in the viewer', 'The viewer has no vendor model library. Open the circuit in the desktop app once, so it stores the live equivalent in the file.']],
+  ifNot: [['The reader cannot open the link', 'The link needs the internet: it opens the viewer on bspicesim.com. For a reader who is offline, use Export interactive HTML and send the file.'], ['A part runs as a generic device in the viewer', 'The viewer has no vendor model library. Open the circuit in the desktop app once, so it stores the live equivalent in the file.']],
   seeAlso: `${ref('export#Share link and interactive HTML')}, ${ref('viewer')}.`,
 }),
 T('howto-io', 'Export a netlist for another simulator', ['netlist', 'ngspice', 'cir', 'LTspice', 'SPICE export'], {

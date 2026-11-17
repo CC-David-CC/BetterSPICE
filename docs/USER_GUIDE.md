@@ -1321,8 +1321,8 @@ part with a vendor model runs in the viewer only when its live-view equivalent i
 adds it when it opens a circuit that uses the model, and it goes into the saved file and into share links). Other vendor parts run as generic devices or not at
 all, and the viewer says which parts at the top of the canvas. Share does the same check and warns the sender.
 
-**Where the viewer lives.** Links start with the viewer address, one setting. The default is a placeholder
-(`https://betterspice.app/view`) until a host is chosen, and while it is the placeholder the Share dialog makes no link (it has nowhere to open) and offers Export interactive HTML instead. To use another address, type it in the Share dialog (it is kept
+**Where the viewer lives.** Links start with the viewer address, one setting. The default is the viewer on the BetterSPICE website
+(`https://bspicesim.com/view/`), so a link opens for anyone with a web browser. To use your own copy of the viewer instead, type it in the Share dialog (it is kept
 in the browser as `bs.viewerUrl`), or build the app with `VITE_VIEWER_URL=https://example.org/view`.
 
 **Building and hosting it.** In `ui/`: `npm run build:viewer` writes `ui/dist-viewer/`. That folder is the whole viewer:

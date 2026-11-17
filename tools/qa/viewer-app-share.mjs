@@ -68,7 +68,7 @@ try {
     await page.waitForSelector('#share-link', { timeout: 15000 });
     let clip = null;
     try { clip = await page.evaluate(() => navigator.clipboard.readText()); } catch { /* no permission in this harness */ }
-    if (clip !== null && id === 'rc') check('the link was copied to the clipboard when the dialog opened', clip.startsWith('https://betterspice.app/view#c='), clip.slice(0, 60));
+    if (clip !== null && id === 'rc') check('the link was copied to the clipboard when the dialog opened', clip.startsWith('https://bspicesim.com/view/#c='), clip.slice(0, 60));
     // the viewer address is the one setting: point it at the local viewer
     await page.$eval('#share-base', el => { el.value = ''; });
     await page.type('#share-base', view.url + 'index.html');
