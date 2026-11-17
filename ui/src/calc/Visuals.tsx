@@ -72,11 +72,13 @@ export function Bode({ v, wide }: { v: V<'bode'>; wide?: boolean }) {
   const Y = (d: number) => Y0 + (maxDb - Math.max(minDb, Math.min(maxDb, d))) / (maxDb - minDb) * (Y1 - Y0);
   const YP = (p: number) => Y0 + (pHi - p) / (pHi - pLo) * (Y1 - Y0);
   const dbStep = maxDb - minDb > 60 ? 20 : 10;
-  const gain = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.f).toFixed(1)} ${Y(p.db).toFixed(1)}`).join('');
-  const phase = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.f).toFixed(1)} ${YP(Math.max(pLo, Math.min(pHi, p.ph))).toFixed(1)}`).join('');
+  const path = (xy: (p: typeof pts[number]) => [number, number]) => pts.map(xy).filter(q => isFinite(q[0]) && isFinite(q[1])).map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
+  const gain = path(p => [X(p.f), Y(p.db)]);
+  const phase = path(p => [X(p.f), YP(Math.max(pLo, Math.min(pHi, p.ph)))]);
   const phStep = pHi - pLo > 360 ? 180 : 90;
   let hp: typeof pts[number] | null = null;
   if (hov) { const f = v.fStart * (v.fStop / v.fStart) ** ((hov.sx - X0) / (X1 - X0)); const h = v.h(f); hp = { f, db: 20 * Math.log10(Math.hypot(h[0], h[1])), ph: pts.reduce((b, p) => (Math.abs(p.f / f - 1) < Math.abs(b.f / f - 1) ? p : b), pts[0]).ph }; }
+  if (![maxDb, minDb, pLo, pHi, X(v.fStart), X(v.fStop)].every(isFinite)) return <p class="calc-none">No response to draw for these values.</p>;   // a NaN gain or a 0 Hz start left NaN in every path
   return (
     <div class="calc-plot">
       <div class="calc-legend"><span>gain <i class="lg-gain" /></span><span>phase <i class="lg-phase" /></span></div>
@@ -130,7 +132,7 @@ export function XY({ v, wide }: { v: V<'xy'>; wide?: boolean }) {
         {yt.map(y => <g key={'y' + y}><path d={`M${X0} ${Y(y)}H${X1}`} class="grid" /><text x={X0 - 6} y={Y(y) + 4} class="ax" text-anchor="end">{fmtAx(y, yu)}</text></g>)}
         <text x={X1} y={Y1 + 32} class="ax" text-anchor="end">{v.xLabel}</text>
         {(!yu || yu === '%' || yu === 'dB' || yu === '°') && <text x={X0 - 6} y={Y0 - 6} class="ax" text-anchor="end">{yu || v.yLabel}</text>}
-        {(v.markers ?? []).map((m, i) => (m.x >= xa && m.x <= xb) && <g key={'m' + i}><path d={`M${X(m.x)} ${Y0}V${Y1}`} class="mark" />{m.y !== undefined && <circle cx={X(m.x)} cy={Y(m.y)} r="4" class="dot" />}<text x={X(m.x) + 6} y={(m.y !== undefined ? Y(m.y) : Y0 + 12) - 7 + (i % 2) * 0} class="mk" text-anchor={X(m.x) > (X0 + X1) / 2 + 80 ? 'end' : 'start'}>{m.label}</text></g>)}
+        {(v.markers ?? []).map((m, i) => (m.x >= xa && m.x <= xb && (m.y === undefined || isFinite(Y(m.y)))) && <g key={'m' + i}><path d={`M${X(m.x)} ${Y0}V${Y1}`} class="mark" />{m.y !== undefined && <circle cx={X(m.x)} cy={Y(m.y)} r="4" class="dot" />}<text x={X(m.x) + 6} y={(m.y !== undefined ? Y(m.y) : Y0 + 12) - 7 + (i % 2) * 0} class="mk" text-anchor={X(m.x) > (X0 + X1) / 2 + 80 ? 'end' : 'start'}>{m.label}</text></g>)}
         {v.series.map((s, i) => <path key={i} d={s.pts.filter(p => isFinite(p[1]) && (!logY || p[1] > 0)).map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('')} class="line" style={{ stroke: tok(s.color ?? COLS[i % COLS.length]) }} />)}
         {hp && <path d={`M${X(hp.x)} ${Y0}V${Y1}`} class="cross" />}
       </svg>
@@ -140,10 +142,12 @@ export function XY({ v, wide }: { v: V<'xy'>; wide?: boolean }) {
 }
 
 /* ---------------------------------------------------------------- drawings and tables */
+/** a drawing built from NaN or infinite numbers: attribute values get 0 (the browser refuses the whole attribute and logs an error), text gets a dash */
+const noNaN = (svg: string) => svg.replace(/="([^"]*)"/g, (m, v: string) => (/NaN|Infinity/.test(v) ? `="${v.replace(/-?Infinity|NaN/g, '0')}"` : m)).replace(/-?Infinity|NaN/g, '–');
 export function Drawing({ v }: { v: V<'schematic'> | V<'pcb'> | V<'svg'> }) {
   // an <svg> wrapper sent by mistake is taken apart: its inside is drawn in our own viewBox
   const inner = v.svg.trim().startsWith('<svg') ? v.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '') : v.svg;
-  return <svg class={`calc-draw calc-${v.kind}`} viewBox={`0 0 ${v.w} ${v.h}`} width="100%" role="img" aria-label={v.title ?? v.kind} dangerouslySetInnerHTML={{ __html: themed(inner) }} />;
+  return <svg class={`calc-draw calc-${v.kind}`} viewBox={`0 0 ${v.w} ${v.h}`} width="100%" role="img" aria-label={v.title ?? v.kind} dangerouslySetInnerHTML={{ __html: noNaN(themed(inner)) }} />;
 }
 export function Table({ v }: { v: V<'table'> }) {
   const num = (c: string | number) => typeof c === 'number' || /^[-+−]?[\d.]/.test(String(c));

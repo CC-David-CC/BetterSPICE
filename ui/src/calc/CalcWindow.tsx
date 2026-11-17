@@ -3,7 +3,7 @@
 // fields with unit menus and SOLVE / SOLVED chips, the formulas with real fractions, the headline results, the visuals,
 // the buttons and notes) and related calculators on the right. It renders any CalcDef the same way.
 import { Component, Fragment } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast } from '@/state/ui';
 import { hotkeyOf } from '@/shell/commands';
 import * as C from '@/state/circuit';
@@ -289,6 +289,12 @@ export function CalcWindow() {
   const main = useRef<HTMLDivElement>(null);
   useEffect(() => watchMeasured(), []);
   useEffect(() => { main.current?.scrollTo?.({ top: 0 }); }, [id]);
+  // the numbers of a calculator can be NaN or infinite for values that mean nothing (0 Ω, 0 Hz, 4700 dBm): the text never shows the words, a dash stands in
+  useLayoutEffect(() => {
+    const el = main.current; if (!el) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) if (/NaN|Infinity/.test(n.data)) n.data = n.data.replace(/-?Infinity|NaN/g, '–');
+  });
   // F11 switches between the window and full screen while the calculators are open
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'F11') { e.preventDefault(); e.stopPropagation(); setFull(!calcFull.peek()); } };
