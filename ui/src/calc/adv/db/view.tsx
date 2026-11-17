@@ -23,6 +23,7 @@ function Levels({ r, wide }: { r: any; wide: boolean }) {
   );
 }
 function Ruler({ r, wide }: { r: any; wide: boolean }) {
+  if (![r.lvl.dBV, r.lvl.dBm, r.lvl.dBu].every(isFinite)) return <Note>The level is outside the range the ruler can draw.</Note>;   // an infinite level made the tick loop run until the string overflowed
   const W = wide ? 1000 : 520, H = 118, l = 50, rr = 10, span = wide ? 90 : 60, x0 = r.lvl.dBV - span, x1 = r.lvl.dBV + span, X = (v: number) => l + (v - x0) / (x1 - x0) * (W - l - rr);
   const sc: [string, number][] = [['dBm', r.lvl.dBm - r.lvl.dBV], ['dBV', 0], ['dBu', r.lvl.dBu - r.lvl.dBV], ['dBµV', 120]];
   let g = '';
