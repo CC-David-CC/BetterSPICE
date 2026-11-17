@@ -18,7 +18,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createServer } from 'vite';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,7 @@ const MXT = await vite.ssrLoadModule('/src/calc/adv/crystal/model.ts');
 const PXT = await vite.ssrLoadModule('/src/calc/adv/crystal/place.ts');
 const MRX = await vite.ssrLoadModule('/src/calc/adv/reactance/model.ts');
 const PRX = await vite.ssrLoadModule('/src/calc/adv/reactance/place.ts');
+const TOLRUN = await vite.ssrLoadModule('/src/calc/adv/timing/tolrun.ts');
 const common = await vite.ssrLoadModule('/src/calc/adv/timing/common.ts');
 
 /* ---------- the simulator ---------- */
@@ -100,7 +101,7 @@ test('Advanced wording: no em dash, semicolon or exclamation mark in the warning
   for (const f of [s => s, s => { s.head.ckt = 'RL'; s.l.clamp = 'zener'; }, s => { s.head.ev = 'discharge'; s.p.diel = 'elec'; }]) { const s = calc('tau').advanced.defaults(); f(s); const r = MTAU.solveTau(s); texts.push(...r.W, ...rows(r)); }
   for (const f of [s => s, s => { s.head.topo = 'series'; s.head.solve = 'c'; s.ind.srf = 6e6; s.cap.diel = 'x7r'; }]) { const s = calc('lc').advanced.defaults(); f(s); const r = MLC.lcSolve(s); texts.push(...r.W, ...rows(r)); }
   for (const f of [s => s, s => { s.o.gm = 1e-3; s.x.dl = 10e-6; s.o.req = 10; }]) { const s = calc('crystal').advanced.defaults(); f(s); const r = MXT.xtSolve(s); texts.push(...r.W, ...rows(r)); }
-  for (const f of [s => s, s => { s.v.f = 50e6; s.head.part = 'L'; }, s => { s.v.f = 20e6; }, s => { s.two.zt = 0.5; }]) { const s = calc('reactance').advanced.defaults(); f(s); const r = MRX.rxSolve(s); texts.push(...r.W, ...rows(r)); }
+  for (const f of [s => s, s => { s.v.f = 50e6; s.head.part = 'L'; }, s => { s.v.f = 20e6; }, s => { s.two.zt = 0.5; }]) { const s = calc('reactance').advanced.defaults(); s.head.part = 'C'; f(s); const r = MRX.rxSolve(s); texts.push(...r.W, ...rows(r)); }
   assert.ok(texts.length > 40);
   for (const t of texts) { assert.ok(!bad.test(t), `"${t}"`); assert.ok(!/^(What|Where|Which|How|Why)\b/.test(t), t); }
 });
@@ -273,7 +274,7 @@ test('tau: place the coil with its clamp, 0 faults, the simulated switch peak ma
 });
 
 /* ====================================================================== LC */
-const dlc = f => { const s = calc('lc').advanced.defaults(); f?.(s); return s; };
+const dlc = f => { const s = calc('lc').advanced.defaults(); s.head.topo = 'parallel'; Object.assign(s.ckt, { mode: 'parallel', rs: 10e3, rl: 10e3, bw: 300e3 }); f?.(s); return s; };
 const ideal = s => { s.ind.q = 1e9; s.ind.srf = 1e12; s.ind.dcr = 1e-9; s.ind.tc = 0; s.cap.df = 0; s.cap.esl = 1e-15; s.v.cs = 0; };
 test('LC: near-ideal parts give f0 = 1 / 2 pi sqrt(LC) = 5.03292 MHz, series BW = R / 2 pi L, parallel BW = f0 Z0 / Rs', () => {
   const ser = lcs => lcs;
@@ -384,7 +385,7 @@ test('crystal: place the load check, 0 faults, the loop phase at the calculated 
 });
 
 /* ====================================================================== reactance */
-const drx = f => { const s = calc('reactance').advanced.defaults(); f?.(s); return s; };
+const drx = f => { const s = calc('reactance').advanced.defaults(); s.head.part = 'C'; f?.(s); return s; };
 test('reactance: XL = 2 pi f L, XC = 1 / 2 pi f C and the solved part and frequency', () => {
   let r = MRX.rxSolve(drx(s => { s.head.part = 'L'; s.v.l = 10e-6; s.v.f = 1e6; s.ind.srf = 1e12; s.ind.dcr = 0; s.ind.rp = 1e15; }));
   near(Math.abs(r.Xi), 2 * Math.PI * 1e6 * 10e-6, 1e-12);                 // 62.83 ohm
@@ -444,4 +445,86 @@ test('timing common: E-series rounding, neighbours, bias curve and complex helpe
   near(common.biasLeft(0, 16, '0603'), 1, 1e-12); assert.ok(common.biasLeft(16, 16, '0603') < 0.2);
   assert.equal(common.stdVolt(11), 16);
   const p = common.cx.par([10, 0], [10, 0]); abs(p[0], 5, 1e-12); abs(p[1], 0, 1e-12);
+});
+
+/* ====================================================================== tolerance runs (Monte Carlo through `bspice mcp`, tool tolerance) */
+// A calculator action opens the Tolerance analysis with measurements whose limits are the calculator's numbers. Headless the same run is
+// the MCP tool `tolerance` on the placed circuit (the base analysis comes from the setup the action saved in the document).
+const flat = ms => ms.map(m => ({ name: m.name, kind: m.kind, signal: m.signal, min: m.min, max: m.max, ...(m.args ?? {}) }));
+function tolRun(doc, name, open, extra = {}, exe = EXE) {
+  const p = save(doc, name), a = open.analysis.args;
+  const msgs = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'open_circuit', arguments: { path: p } } },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'tolerance', arguments: { analysis: a.base, mode: a.mode, runs: a.runs, seed: a.seed, measurements: flat(open.measurements), ...extra } } }];
+  const r = spawnSync(exe, ['mcp'], { input: msgs.map(m => JSON.stringify(m)).join('\n') + '\n', env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 170000, maxBuffer: 1 << 28 });
+  const line = r.stdout.split('\n').filter(Boolean).map(l => JSON.parse(l)).find(x => x.id === 3);
+  assert.ok(line && !line.error && !line.result?.isError, name + ' ' + r.stdout.slice(-600));
+  return JSON.parse(line.result.content[0].text);
+}
+const rel = m => m.sigma / Math.abs(m.mean);
+test('tolerance runs: the actions set the base setup, tol on the parts and a tol analysis with measurements', () => {
+  const r = M555.solve555(d555()), ops = P555.tolOps555(r, ctx), open = P555.tolOpen555(r);
+  assert.equal(open.analysis.kind, 'tol'); assert.equal(open.analysis.args.mode, 'mc'); assert.equal(open.analysis.args.base, 'tran');
+  assert.ok(ops.some(o => o.op === 'set' && o.key === 'sim.simulate' && o.value.stop > 0));
+  const m = open.measurements[0]; assert.ok(m.min < r.N.f && r.N.f < m.max);
+  const rl = MLC.lcSolve(dlc()), o2 = PLC.tolOpsLC(rl, ctx);
+  assert.ok(o2.some(o => o.op === 'set' && o.key === 'sim.ac'));
+  assert.equal(PLC.tolOpenLC(rl).analysis.args.base, 'ac');
+});
+test('tolerance run 555: the simulated frequency spread of R and C matches the calculator Monte Carlo (chip error left out), astable and monostable', { ...sim }, () => {
+  for (const [name, patch, over] of [['a', s => { s.head.how = 'check'; s.t.cm = 'fixed'; s.p.ra = 2870; s.p.rb = 5760; s.p.c = 100e-9; s.chip.err = 0; }, {}], ['m', s => { s.head.mode = 'mono'; M555.chipLoad(s); s.chip.err = 0; }, { 't.width': 5e-3 }]]) {
+    const s = st555(over, patch), r = M555.solve555(s);
+    const doc = build(P555.tolOps555(r, ctx), 'tol555-' + name), open = P555.tolOpen555(r, 80);
+    assert.equal(drawing(doc, 'tol555-' + name).faults, 0);
+    const o = tolRun(doc, 'tol555-' + name, open), m = o.measurements[0];
+    assert.equal(o.failedRuns, 0);
+    near(rel(m), r.mcSig, 0.25, name + ' sigma');                                         // 80 runs: about 8 % statistical
+    near(m.mean, r.mono ? 20 : r.N.f, 0.02, name + ' mean');
+    assert.ok(m.yieldPct >= 95, name + ' yield ' + m.yieldPct);                           // inside the 10 % accuracy target
+    assert.ok(o.parts.some(p => p.id === 'CT_555' && p.tolPct === 5) && o.parts.some(p => /^R/.test(p.id) && p.tolPct === 1));
+  }
+});
+test('tolerance run tau RC: the rise time spread is sqrt(Rtol^2 + Ctol^2) / 3 and stays inside the calculator band', { ...sim }, () => {
+  const s = dtau(s => { s.p.diel = 'c0g'; s.p.c = 100e-9; s.p.r = 22e3; s.p.rs = 0; s.p.ctol = 5; s.p.rtol = 1; }), r = MTAU.solveTau(s);
+  const doc = build(PTAU.tolOpsRC(r, ctx), 'tolrc'), open = PTAU.tolOpenRC(r, 100);
+  const o = tolRun(doc, 'tolrc', open), m = o.measurements[0];
+  near(rel(m), Math.sqrt(0.01 ** 2 + 0.05 ** 2) / 3, 0.2, 'sigma');
+  near(m.mean, r.tr[1], 0.02, 'mean');
+  assert.ok(m.min >= r.tr[1] * r.kmin * 0.98 && m.max <= r.tr[1] * r.kmax * 1.02, `${m.min} ${m.max}`);
+  assert.equal(m.yieldPct, 100);
+});
+test('tolerance run LC: the yield of f0 inside the -3 dB band matches the normal estimate from the L and C tolerances', { ...sim }, () => {
+  const s = dlc(s => { s.ckt.rs = 100e3; s.ckt.rl = 100e3; s.ind.q = 100; }), r = MLC.lcSolve(s);
+  const doc = build(PLC.tolOpsLC(r, ctx), 'tollc'), open = PLC.tolOpenLC(r, 150);
+  const o = tolRun(doc, 'tollc', open, { source: 'V1', fStart: r.f0 / 1.2, fStop: r.f0 * 1.2, ptsPerDec: 400 }), m = o.measurements[0];
+  assert.equal(o.failedRuns, 0);
+  // delta f / f = -(1/2)(dL + (C / Ctot) dC), Ctot = C + Cp + Cs; sigma = tol / 3 of each
+  const Ct = r.C + r.Cp + s.v.cs, sig = 0.5 * Math.sqrt((s.ind.tol / 300) ** 2 + (r.C / Ct * s.cap.tol / 300) ** 2) * r.f0;
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const want = erf((r.bw / 2) / (sig * Math.SQRT2)) * 100;
+  abs(m.yieldPct, want, 10, `yield ${m.yieldPct} vs normal estimate ${want.toFixed(1)}`);
+});
+
+/* ====================================================================== 0.8.1 engine keys (family, tdelay), when a build that has them exists */
+const EXE2 = [process.env.BSPICE_NEW, 'D:/BetterSPICE-temp/agents/E/target/release/bspice.exe'].filter(Boolean).find(p => fs.existsSync(p));
+test('the placed 555 carries family and tdelay for the engine that reads them', () => {
+  const r = M555.solve555(st555({}, s => { s.head.chip = 'tlc555'; M555.chipLoad(s); }));
+  const u = build(P555.place555(r, ctx, false), 'fam').parts.find(p => p.id === 'U_555');
+  assert.equal(u.p.family, 'cmos'); assert.equal(u.p.tdelay, 100e-9);
+  assert.equal(build(P555.place555(M555.solve555(d555()), ctx, false), 'fam2').parts.find(p => p.id === 'U_555').p.family, undefined);
+});
+test('555 with a 2 us propagation delay: the 0.8.1 engine (tdelay) matches the model with the delay, not without it', { skip: EXE2 ? false : 'no engine build with tdelay (set BSPICE_NEW)' }, () => {
+  for (const chip of ['ne555', 'tlc555']) {
+    // the parts are designed for 20 kHz with no delay, then the same parts run with a 2 us delay
+    const b = st555({ 't.f': 20e3, 't.duty': 55 }, s => { s.head.chip = chip; M555.chipLoad(s); s.chip.td = 0; s.chip.err = 0; }), rb = M555.solve555(b);
+    const fix = td => { const s = st555({}, s => { s.head.chip = chip; M555.chipLoad(s); s.chip.td = td; s.chip.err = 0; s.head.how = 'check'; s.t.cm = 'fixed'; s.p.ra = rb.P.ra; s.p.rb = rb.P.rb; s.p.c = rb.P.c; }); return s; };
+    const s = fix(2e-6), r = M555.solve555(s), r0 = M555.solve555(fix(0));
+    const doc = build(P555.place555(r, ctx, false), 'td-' + chip), open = P555.open555(r), a = open.analysis.args;
+    const run2 = args => { try { return execFileSync(EXE2, args, { env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
+    const o = json(run2(['tran', save(doc, 'td-' + chip), '--stop', String(a.stop), '--max-step', String(a.maxStep / 4), '--out', 'json']));
+    const fd = freqDuty(o, ser(o, 'V(OUT)').values, open.measurements[0].args.from);
+    near(fd.f, r.N.f, 0.012, chip + ' with the delay');
+    assert.ok(Math.abs(r0.N.f / r.N.f - 1) > 0.03, 'the delay is a visible part of this case');
+    assert.ok(Math.abs(fd.f / r0.N.f - 1) > 0.02, chip + ' differs from the no-delay model');
+  }
 });

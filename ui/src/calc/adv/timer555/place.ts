@@ -1,16 +1,21 @@
 // The circuit the 555 Advanced view places: the def's drawn astable / monostable with the chip's keys on the timer555
 // (pin current, discharge Ron, output level), and with `tol` on R and C for the tolerance run.
-// Engine facts (DEVICES.md): `tpd` is the output edge time, not a propagation delay, so the delay part of the model's
-// error is not simulated. The `family` key (bipolar / CMOS) is not read yet: the CMOS presets are plain keys.
+// Engine facts: `tpd` is the output edge time; the propagation delay is `tdelay` (0.8.1 engine, ignored by older ones) and
+// `family` (bipolar / cmos) loads the CMOS defaults.
 import type { Op } from '../../../editor/docops';
 import type { CalcContext, CalcOpen } from '../../types';
 import { placeOps } from '../../defs/timer555';
 import { CHIPS, type Solved555 } from './model';
+import { baseSetup, tolOpen } from '../timing/tolrun';
 
 /** the keys the placed timer555 gets for the chip: the numbers the model uses at the nominal corner */
-export function chipKeys(r: Solved555): Record<string, number> {
+export function chipKeys(r: Solved555): Record<string, any> {
   const ch = CHIPS[r.H.chip], s = r.s, cmos = ch.tech !== 'bipolar';
-  const k: Record<string, number> = { rdis: s.chip.ron, iq: r.iq };
+  const k: Record<string, any> = { rdis: s.chip.ron, iq: r.iq };
+  // 0.8.1 engine: `family` sets the CMOS defaults and `tdelay` is the propagation delay the model uses. Every key is also written
+  // out, so an engine without them (0.8.0) gives the same circuit apart from the delay.
+  if (cmos) k.family = 'cmos';
+  if (s.chip.td > 0) k.tdelay = s.chip.td;
   if (s.chip.ith > 0) k.ithr = s.chip.ith * ch.ithT / ch.ith;
   if (cmos) { k.voh_drop = 0; k.rout = Math.max(s.chip.roh, 1); } else { k.voh_drop = r.drop; }
   return k;
@@ -47,4 +52,19 @@ export function open555(r: Solved555, tol = 0.015): CalcOpen {
     { name: 'Output frequency', kind: 'freq', signal: 'V(OUT)', min: N.f * (1 - tol), max: N.f * (1 + tol), args: { from: N.T * 3 } },
     { name: 'Output duty', kind: 'duty', signal: 'V(OUT)', min: N.duty * 100 - 1, max: N.duty * 100 + 1, args: { from: N.T * 3 } },
   ] };
+}
+
+/** the tolerance run: R and C with their tolerances, the transient setup saved, Monte Carlo of the output frequency (duty
+ *  share for the monostable) against the accuracy target. The chip's own error and drift are not parts, so they stay in the
+ *  calculator's budget only. */
+export function tolOps555(r: Solved555, ctx: CalcContext): Op[] {
+  const o = open555(r).analysis!.args as Record<string, any>;
+  return [...place555(r, ctx, true), baseSetup('tran', { stop: o.stop, maxStep: o.maxStep })];
+}
+export function tolOpen555(r: Solved555, runs = 100): CalcOpen {
+  const N = r.N, acc = r.s.t.acc / 100, o = open555(r);
+  const m = r.mono
+    ? [{ name: 'Pulse width (duty of the 5 widths period)', kind: 'duty', signal: 'V(OUT)', min: 20 * (1 - acc), max: 20 * (1 + acc), args: o.measurements![1].args }]
+    : [{ name: 'Output frequency', kind: 'freq', signal: 'V(OUT)', min: N.f * (1 - acc), max: N.f * (1 + acc), args: o.measurements![0].args }];
+  return tolOpen('tran', runs, m, `Monte Carlo of R and C tolerances, ${runs} runs. The yield is the share of boards within ±${r.s.t.acc} % of the target.`);
 }

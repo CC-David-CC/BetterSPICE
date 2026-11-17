@@ -7,6 +7,7 @@ import type { CalcContext, CalcOpen } from '../../types';
 import { ladderOps } from '../../lib/ladder';
 import { placePins, defaultVariant } from '../../../editor/symbols/catalog';
 import { biasLeft, DIEL } from '../timing/common';
+import { baseSetup, tolOpen } from '../timing/tolrun';
 
 type Pt = [number, number];
 const r6 = (x: number) => +x.toPrecision(6);
@@ -85,4 +86,14 @@ export function openRL(r: any): CalcOpen {
   return { view: 'split', analysis: { kind: 'tran', args: { stop: r6(tOff + Math.min(Math.max(r.sel.tRel * 4, r.tau), 20 * r.tau)), maxStep: r6(Math.min(r.tau, r.sel.tRel) / 200) } }, measurements: [
     { name: 'Switch peak at turn-off', kind: 'max', signal: 'V(SW)', min: r6(vpk * (1 - pad)), max: r6(vpk * (1 + pad)), args: { from: tOff * 0.9 } },
   ], note: `Switch opens at ${r6(tOff)} s. With the ${L.clamp} clamp the switch node should peak near ${r6(vpk)} V.` };
+}
+
+/** the tolerance run of the RC: R and C carry tol, Monte Carlo of the 10 to 90 % time against the calculator's corner band (tolerance and temperature) */
+export function tolOpsRC(r: any, ctx: CalcContext): Op[] {
+  const a = openRC(r).analysis!.args as Record<string, any>;
+  return [...placeRC(r, ctx), baseSetup('tran', { stop: a.stop, maxStep: a.maxStep })];
+}
+export function tolOpenRC(r: any, runs = 100): CalcOpen {
+  const tr = r.tr[1], m = openRC(r).measurements![0];
+  return tolOpen('tran', runs, [{ ...m, name: (r.up ? 'Rise time' : 'Fall time') + ' against the tau band', min: r6(tr * r.kmin), max: r6(tr * r.kmax) }], `Monte Carlo of R and C tolerances, ${runs} runs, against the band the calculator gives for tolerance and temperature.`);
 }

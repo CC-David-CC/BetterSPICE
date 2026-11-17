@@ -8,7 +8,7 @@ import { Budget, VerifyTable, binder, rows } from '../timing/parts';
 import { eng, pct, sp, clamp, range, DIEL, stdVolt, fin } from '../timing/common';
 import { histogram } from '../plot';
 import { chipLoad, CHIPS, at555, m555, env555, simple555, solve555, wave555, type Solved555 } from './model';
-import { place555, open555 } from './place';
+import { place555, open555, tolOps555, tolOpen555 } from './place';
 
 const hex = (c: string) => c;
 
@@ -172,16 +172,15 @@ export default function View(p: AdvViewProps) {
   };
   const hasSel = ctx.selection.some(x => x.type === 'res' || x.type === 'cap');
   const Verify = () => dead ? <Note>No timing to check: the circuit does not oscillate with these values.</Note> : <>
-    <VerifyTable rows={r.mono
-      ? [{ name: 'Output frequency', calc: eng(1 / (N.tw * 5), 'Hz'), range: '±1 %' }, { name: 'Pulse width (duty of the 5 widths period)', calc: `${eng(N.tw, 's')}, duty 20 %`, range: '19.7 to 20.3 %', st: 'info' }]
-      : [{ name: 'Frequency', calc: eng(N.f, 'Hz'), range: `${eng(N.f * 0.985, 'Hz')} to ${eng(N.f * 1.015, 'Hz')}` }, { name: 'Duty', calc: pct(N.duty), range: `${(N.duty * 100 - 1).toFixed(1)} to ${(N.duty * 100 + 1).toFixed(1)} %` }, { name: 'Capacitor peak (overshoot)', calc: eng(N.vH, 'V'), range: 'not measured' }, { name: 'Capacitor valley', calc: eng(N.vL, 'V'), range: 'not measured' }]} />
-    <VerifyTable rows={[{ name: 'Spread, Monte Carlo 99.7 %', calc: `±${(r.mcSig * 300).toFixed(1)} %`, range: 'Tolerance analysis' }]} />
+    <VerifyTable rows={[...(r.mono
+      ? [{ name: 'Output frequency', calc: eng(1 / (N.tw * 5), 'Hz'), range: '±1 %' }, { name: 'Pulse width (duty of the 5 widths period)', calc: `${eng(N.tw, 's')}, duty 20 %`, range: '19.7 to 20.3 %', st: 'info' as const }]
+      : [{ name: 'Frequency', calc: eng(N.f, 'Hz'), range: `${eng(N.f * 0.985, 'Hz')} to ${eng(N.f * 1.015, 'Hz')}` }, { name: 'Duty', calc: pct(N.duty), range: `${(N.duty * 100 - 1).toFixed(1)} to ${(N.duty * 100 + 1).toFixed(1)} %` }, { name: 'Capacitor peak (overshoot)', calc: eng(N.vH, 'V'), range: 'not measured' }, { name: 'Capacitor valley', calc: eng(N.vL, 'V'), range: 'not measured' }]), { name: 'Spread, Monte Carlo 99.7 %', calc: `±${(r.mcSig * 300).toFixed(1)} %`, range: `yield within ±${a.t.acc} %` }]} />
     <Acts>
       <Btn pri onClick={() => place('Place circuit and run transient', c => place555(r, c, false), open555(r))}>Place circuit and run transient</Btn>
-      <Btn onClick={() => place('Place circuit with tolerances', c => place555(r, c, true), open555(r, 0.05))}>Place with R and C tolerances</Btn>
+      <Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOps555(r, c), tolOpen555(r))}>Run tolerance analysis</Btn>
       <Btn disabled={!hasSel} onClick={() => place('Apply to selected R and C', () => apply())}>Apply to selected R and C</Btn>
     </Acts>
-    <Note>The placed {r.ch.name} carries ithr {eng(a.chip.ith * r.ch.ithT / r.ch.ith, 'A')}, rdis {eng(a.chip.ron, 'Ω')}, the output level and iq. The tolerance button adds tol to R and C, and the Tolerance analysis gives the spread. The engine key tpd sets the output edge time only, so the delay part of the error is not simulated and the frequency limits cover the model without it.</Note>
+    <Note>The placed {r.ch.name} carries ithr {eng(a.chip.ith * r.ch.ithT / r.ch.ith, 'A')}, rdis {eng(a.chip.ron, 'Ω')}, the output level and iq. The tolerance button places it with tol on R and C and runs 100 Monte Carlo boards of the output (the chip's own error is not a part and stays in the budget). The engine key tdelay carries the propagation delay (0.8.1 engine and newer), and the frequency limits are those of the model.</Note>
   </>;
 
   const WarnBox = () => <><Warn items={r.W} /></>;

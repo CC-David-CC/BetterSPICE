@@ -8,7 +8,7 @@ import { AdvShell, Card, Group, F3, Sub, Pills, Tiles, Checks, StateWord, Spec, 
 import { Budget, VerifyTable, binder, rows } from '../timing/parts';
 import { eng, sp, range, clamp, cx, DIEL, stdVolt, neighbours, fin } from '../timing/common';
 import { lcSolve, lcModel, lcIdealZ } from './model';
-import { placeLC, openLC } from './place';
+import { placeLC, openLC, tolOpsLC, tolOpenLC } from './place';
 
 const db = (M: any, f: number) => 20 * Math.log10(cx.abs(M.H(f)));
 function Resp({ r, full }: { r: any; full: boolean }) {
@@ -92,8 +92,8 @@ export default function View(p: AdvViewProps) {
   const hasSel = ctx.selection.some(x => x.type === 'ind' || x.type === 'cap');
   const g0 = 20 * Math.log10(r.peak);
   const Verify = () => <>
-    <VerifyTable rows={[{ name: 'Gain at f0', calc: `${g0.toFixed(2)} dB`, range: `${(g0 - 0.3).toFixed(2)} to ${(g0 + 0.3).toFixed(2)} dB` }, { name: 'Resonance (gain peak)', calc: eng(r.f0, 'Hz'), range: 'AC sweep around f0' }, { name: '−3 dB bandwidth', calc: eng(r.bw, 'Hz'), range: 'read from the AC plot' }, { name: 'f0 spread', calc: `±${eng(r.spread, 'Hz')}`, range: 'Tolerance analysis' }]} />
-    <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeLC(r, c), openLC(r))}>Place circuit and run AC</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected L and C', () => applyOps())}>Apply to selected L and C</Btn></Acts>
+    <VerifyTable rows={[{ name: 'Gain at f0', calc: `${g0.toFixed(2)} dB`, range: `${(g0 - 0.3).toFixed(2)} to ${(g0 + 0.3).toFixed(2)} dB` }, { name: 'Resonance (gain peak)', calc: eng(r.f0, 'Hz'), range: 'AC sweep around f0' }, { name: '−3 dB bandwidth', calc: eng(r.bw, 'Hz'), range: 'read from the AC plot' }, { name: 'f0 spread', calc: `±${eng(r.spread, 'Hz')}`, range: 'yield inside the −3 dB band' }]} />
+    <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeLC(r, c), openLC(r))}>Place circuit and run AC</Btn><Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOpsLC(r, c), tolOpenLC(r))}>Run tolerance analysis</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected L and C', () => applyOps())}>Apply to selected L and C</Btn></Acts>
     <Note>The placed circuit has the source with {eng(a.ckt.rs, 'Ω')}, the {r.par ? 'tank' : 'series L C'} and the {eng(a.ckt.rl, 'Ω')} load. The inductor carries dcr set to R_ac at f0 and srf (the engine derives cp). The capacitor carries esr from DF and esl. {r.par ? 'The stray is a separate capacitor.' : 'The stray is added to C.'} The engine inductor has a fixed series R, so the skirts far from f0 differ slightly.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
