@@ -37,7 +37,7 @@ function tiles(r: AttenResult): Tile[] {
     { k: 'Zin', v: eng(cx.abs(r.fw.zin), 'Ω', 4), s: `Zout ${eng(cx.abs(r.rv.zin), 'Ω', 4)}` },
     { k: 'Spread', v: `±${attSpread(r).toFixed(3)} dB`, s: `RL ≥ ${Math.min(...r.rls, 99).toFixed(1)} dB` },
     { k: 'Power in', v: `${o.pin} dBm`, s: eng(r.pW, 'W') },
-    { k: 'Hottest R', v: eng(hot, 'W'), s: `${r.ex.names[r.worstP.indexOf(hot)].split(' ')[0]}, worst case`, state: Math.max(...r.need) > PADPKG[o.pkg].p ? 'warn' : undefined },
+    { k: 'Hottest R', v: eng(hot, 'W'), s: `${(r.ex.names[Math.max(0, r.worstP.indexOf(hot))] ?? '').split(' ')[0]}, worst case`, state: Math.max(...r.need) > PADPKG[o.pkg].p ? 'warn' : undefined },
     { k: 'Out, matched', v: `${(o.pin - r.fw.att).toFixed(2)} dBm`, s: eng(r.pW * 10 ** (-r.fw.att / 10), 'W') },
     { k: 'Flat to', v: r.fBad ? eng(r.fBad, 'Hz') : `> ${eng(o.fmax, 'Hz')}`, s: `${o.pkg} parasitics`, state: r.fBad && r.fBad < o.fmax ? 'warn' : undefined },
   ];
