@@ -5,7 +5,7 @@ import './library.css';
 import { Resizer } from '@/shell/Resizer';
 import { signal, computed, effect } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { showToast, rememberPref } from '@/state/ui';
+import { showToast, rememberPref, showPane } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
@@ -27,6 +27,8 @@ import { tool, startPower } from '@/state/circuit';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
+/** Show the library with this search typed in (the calculators' "Find …" buttons: "op-amp 10 MHz", "100 Ω 0603"). */
+export function searchLibrary(q: string) { showPane('lib'); query.value = q; }
 // QA hooks (tools/qa/library-place.mjs, library-perf.mjs): placement and search over the real catalog
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e'))
   (window as unknown as { __bsLib: unknown }).__bsLib = { placementOf, placementTarget, statusText, filterModels, models, ensureAll, loadCatalog, chips, query, mismatchOfModel };

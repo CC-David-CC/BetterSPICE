@@ -1,7 +1,7 @@
 // LED driver, Advanced view (0.8.1). Layout of the design mockup (LED driver).
 import { useMemo, useState } from 'preact/hooks';
 import type { AdvViewProps } from '../../types';
-import { AdvShell, Card, Group, F2, F3, Sub, Num, Tiles, Checks, Spec, Warn, Note, Table, Legend, Plot, Btn, Acts, HeadPills, StateWord, Pills, type Tile, type CheckRow } from '../kit';
+import { AdvShell, Card, Group, F2, F3, Sub, Num, Tiles, Checks, Spec, Warn, Note, Table, Legend, Plot, Btn, Acts, HeadPills, StateWord, Pills, type Tile, type CheckRow, findInLibrary } from '../kit';
 import { eng, pct } from '../plot';
 import { VerifyTable } from '../pcbui';
 import { ledSolve, ledEg, colourPatch, LCOL, RPKO, RPKG, rangeA, degC, sharingL, nearest, ledMcPlaced, type LedResult } from './model';
@@ -140,7 +140,7 @@ function Parts({ r, copy }: { r: LedResult; copy: () => void }) {
       <Spec rows={rows} />
       <Sub>Driver options</Sub>
       <Table head={['Driver', 'Current', 'Spread', 'Loss', 'Regulates']} left={[0]} hl={['res', 'sink', 'ccr'].indexOf(L.driver)} rows={dr} />
-      <Acts><Btn onClick={copy}>Copy</Btn>{L.driver === 'res' && <Btn title="Resistor value, tolerance, package and rating as one line for a bill of materials" onClick={() => navigator.clipboard?.writeText(`${eng(r.d.R, 'Ω', 3)} ±${L.rtol} % ${L.rtc} ppm/°C thick film ${r.pkgNeed} or larger, ≥ ${eng(r.needRating, 'W')} at 70 °C, ≥ ${eng(mx.vR * 1.5, 'V')}, ${L.series}${r.str.m > 1 ? `, ${r.str.m} pcs` : ''}`)}>Copy BOM line</Btn>}</Acts>
+      <Acts><Btn onClick={copy}>Copy</Btn>{L.driver === 'res' && <Btn title="Resistor value, tolerance, package and rating as one line for a bill of materials" onClick={() => navigator.clipboard?.writeText(`${eng(r.d.R, 'Ω', 3)} ±${L.rtol} % ${L.rtc} ppm/°C thick film ${r.pkgNeed} or larger, ≥ ${eng(r.needRating, 'W')} at 70 °C, ≥ ${eng(mx.vR * 1.5, 'V')}, ${L.series}${r.str.m > 1 ? `, ${r.str.m} pcs` : ''}`)}>Copy BOM line</Btn>}{L.driver === 'res' && <Btn title="Show the library with a resistor of this value to place" onClick={() => void findInLibrary(eng(r.d.R, 'Ω', 3).replace(/⁠/g, ''))}>Find resistors</Btn>}</Acts>
     </>
   );
 }

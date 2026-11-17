@@ -251,3 +251,9 @@ export function PickerShell(p: { title: string; need: ComponentChildren; right?:
 const MAP: Record<string, string> = { '#ff6b00': 'var(--accent)', '#ff8800': 'var(--accent-hi)', '#888': 'var(--muted)', '#888888': 'var(--muted)', '#6e6e6e': 'var(--faint)', '#ffe14d': 'var(--tr1)', '#22c55e': 'var(--ok)', '#3b82f6': 'var(--info)', '#ef4444': 'var(--danger)', '#f59e0b': 'var(--warn)', '#a783e3': 'var(--ai)', '#8b5cf6': 'var(--ai)', '#fff': 'var(--text)', '#ffffff': 'var(--text)', '#2a2a2a': 'var(--rule)', '#555': 'var(--faint)' };
 export const tokc = (c: string) => MAP[c.toLowerCase()] ?? c;
 export { eng };
+/** Close the calculator window and show the library searched for `q` (the "Find …" buttons). */
+export async function findInLibrary(q: string) {
+  const [{ searchLibrary }, { closeDialog }] = await Promise.all([import('@/panels/library/Library'), import('@/state/ui')]);
+  closeDialog();
+  searchLibrary(q);
+}
