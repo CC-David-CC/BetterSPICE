@@ -44,6 +44,9 @@ const lum8 = (c: number[]) => { const [r, g, b] = c.map(v => lin(v / 255)); retu
 /** WCAG contrast of two [r, g, b] 0..255 colours */
 export function contrast(p: number[], q: number[]): number { const x = lum8(p), y = lum8(q); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 export const LIGHT_CANVAS = [250, 250, 250];
+/** the canvas the light-branch colours are tuned against: the light theme's #FAFAFA, or the Gray theme's darker canvas
+ *  (0.8.2). setLightCanvas() is called with the canvas of the theme in use; the light tables are rebuilt when it changes. */
+let lightCanvas = LIGHT_CANVAS;
 
 const GREEN = oklch('#22C55E'), YELLOW = oklch('#FFE14D'), BLUE = oklch('#3B82F6'), RED = oklch('#EF4444');
 const lg = Math.log10;
@@ -69,7 +72,7 @@ function colourAt(x: number, positive: boolean, light: boolean): number[] {
   if (!light) return lch(L, C, H);
   L = 0.34 + (L - 0.44) * (0.62 - 0.34) / (0.92 - 0.44);
   let c = lch(L, C, H);
-  while (contrast(c, LIGHT_CANVAS) < 3.0 && L > 0.2) { L -= 0.005; c = lch(L, C, H); }
+  while (contrast(c, lightCanvas) < 3.0 && L > 0.2) { L -= 0.005; c = lch(L, C, H); }
   return c;
 }
 /** exact colour of a node voltage (no table), [r, g, b] 0..255; |V| below 1 mV takes the 1 mV colour */
@@ -114,6 +117,20 @@ export function lutIndex(x: number): number {
 }
 /** the neutral grey at 0 V (the default theme greys, as on the reference page) */
 export const ZERO_DARK = [122, 122, 122], ZERO_LIGHT = [154, 154, 154];
+let zeroLight = ZERO_LIGHT;
+/** Tune the light-branch voltage colours and the 0 V grey to this canvas colour [r, g, b]. The 0 V grey keeps the
+ *  contrast it has on #FAFAFA (#9A9A9A, a quiet neutral): on a darker canvas it is darkened to match. */
+export function setLightCanvas(canvas: number[]) {
+  if (canvas.length < 3 || canvas.every((v, i) => v === lightCanvas[i])) return;
+  lightCanvas = canvas.slice(0, 3);
+  luts[2] = luts[3] = null;
+  const want = contrast(ZERO_LIGHT, LIGHT_CANVAS);
+  let g = ZERO_LIGHT[0];
+  while (g > 60 && contrast([g, g, g], lightCanvas) < want) g--;
+  zeroLight = [g, g, g];
+}
+/** the neutral grey at 0 V for this base (dark or light) */
+export const zeroFor = (light: boolean) => (light ? zeroLight : ZERO_DARK);
 /** below this |V| the wire blends from the neutral grey (0 V) to the 1 mV colour, linear in |V| */
 export const V_FLOOR = 1e-3;
 const BLEND_STEPS = 64;

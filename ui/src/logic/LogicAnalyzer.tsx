@@ -122,7 +122,7 @@ export function LogicAnalyzer(props: { class?: string }) {
     const ro = new ResizeObserver(() => { dirty = true; });
     ro.observe(pc);
     const mo = new MutationObserver(() => { th = readTheme(h); dirty = true; });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'class', 'style'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-theme', 'data-vcolor', 'class', 'style'] });
     const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; logicScroll.value; dirty = true; });
     const loop = () => {
       raf = requestAnimationFrame(loop);

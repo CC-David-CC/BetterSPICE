@@ -593,7 +593,7 @@ await run('running', async () => {
 await run('themes', async () => {
   await resetUi();
   for (const th of ['dark', 'light']) {
-    await ev(th => { const want = th === 'light'; const cur = document.documentElement.dataset.ground === 'light'; if (want !== cur) window.__bs.run('view.theme'); }, th); await sleep(300);
+    await ev(th => { const want = th === 'light'; const cur = document.documentElement.dataset.ground === 'light'; if (want !== cur) window.__bs.run(want ? 'view.theme.light' : 'view.theme.dark'); }, th); await sleep(300);
     await f1On('.menu .mbtn[data-menu="File"]', 'menus#File', `theme ${th}: open at File menu`);
     await ev(() => { document.querySelector('.gd-main').scrollTop += 0; });
     const c = await ev(() => {
@@ -612,7 +612,7 @@ await run('themes', async () => {
     check(`theme ${th}: muted text contrast >= 4.5`, c.muted === null || c.muted >= 4.5, JSON.stringify(c));
     await shot(`gb-guide-${th}`);
   }
-  await ev(() => { if (document.documentElement.dataset.ground === 'light') window.__bs.run('view.theme'); }); await sleep(200);
+  await ev(() => { if (document.documentElement.dataset.ground === 'light') window.__bs.run('view.theme.dark'); }); await sleep(200);
 });
 
 await run('small window', async () => {

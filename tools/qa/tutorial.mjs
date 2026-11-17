@@ -195,10 +195,10 @@ async function scSteps() {
       c = await cardInfo(h);
       ok(!!c && c.vw === 1600 && overlaps(c).length === 0, `${id}: back at 1600x1000 the card is clear of the targets`);
       // ---- theme switch mid-step
-      await h.ev(() => window.__bs.run('view.theme')); await sleep(400);
+      await h.ev(() => window.__bs.run('view.theme.light')); await sleep(400);
       const light = await h.ev(() => ({ g: document.documentElement.dataset.ground, bg: getComputedStyle(document.querySelector('.tut-card')).backgroundColor, still: !!document.querySelector('.tut-card') }));
       ok(light.g === 'light' && light.still && /255, 255, 255/.test(light.bg), `${id}: switching to the light theme restyles the card (${light.bg})`);
-      await h.ev(() => window.__bs.run('view.theme')); await sleep(300);
+      await h.ev(() => window.__bs.run('view.theme.dark')); await sleep(300);
       ok((await h.st()).step === id, `${id}: ... and the tour is still on the step after both switches`);
       // ---- Skip step (a Try-it)
       if (isTry) {
@@ -365,7 +365,7 @@ async function scSmallLight(name, size, light) {
   const h = await open('', size);
   h.prefix = light ? 'light-' : 'small-';
   await sleep(1200);
-  if (light) await h.ev(() => window.__bs.run('view.theme'));
+  if (light) await h.ev(() => window.__bs.run('view.theme.light'));
   await sleep(300);
   await h.ev(() => window.__bsTour.at('quick', 0, 0)); await sleep(500);
   await walk(h, 'quick', [0]);

@@ -8,7 +8,7 @@ import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
-import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, showPane, docTitle, docSaved } from '@/state/ui';
+import { viewMode, dialog, theme, themeId, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, showPane, docTitle, docSaved } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
@@ -63,7 +63,7 @@ import { pushConsole } from '@/state/ui';
 registerCoreCommands();
 installGuideKeys();
 // theme attributes change synchronously, before any canvas redraws
-effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
+effect(() => { const el = document.documentElement; el.dataset.ground = theme.value; el.dataset.theme = themeId.value; el.dataset.vcolor = voltageColours.value; });
 // window / taskbar title: the open file and an unsaved-changes dot (the desktop window follows document.title)
 effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'} - BetterSPICE`; });
 installTestHooks();

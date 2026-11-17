@@ -8,7 +8,7 @@ import { resetLayout } from './Resizer';
 import { registerAll, hotkeyParen, type Command } from './commands';
 import { registerCalcCommands } from '@/calc/commands';
 import {
-  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, liveLook, pickLiveLook, followAI, agentPresence, takeOver,
+  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, themeId, THEMES, pickTheme, nextTheme, voltageColours, liveLook, pickLiveLook, followAI, agentPresence, takeOver,
   activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane, consoleLog,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
@@ -205,7 +205,8 @@ export function registerCoreCommands() {
     { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+6', menuPath: 'View/Diagnostics', group: 2, run: () => { toDock(); dockExtra.value = 'diagnostics'; } },
     { id: 'view.activity', label: 'Activity', hotkey: 'Alt+7', menuPath: 'View/Activity', group: 2, run: () => { toDock(); dockExtra.value = 'activity'; } },
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
-    { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
+    ...THEMES.map(t => ({ id: `view.theme.${t.id}`, label: `Theme: ${t.label} (${t.note})`, menuPath: `View/Theme/${t.label}`, group: 3, run: () => pickTheme(t.id), checked: () => themeId.value === t.id })),
+    { id: 'view.theme', label: 'Next theme (Dark, Graphite, Gray, Light)', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Theme/Next theme', group: 3, run: nextTheme },
     { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },

@@ -9,7 +9,7 @@
 .lib .cat .cl { color: var(--text); font-weight: 600; }
 .lib .cat em { font-size: 12px; font-weight: 400; }
 .lib .cat .psym { color: var(--muted); }
-.lib .cat.open .car, .lib .cat.open .psym { color: var(--accent); }
+.lib .cat.open .car, .lib .cat.open .psym { color: var(--accent-text); }
 
 /* a family's group chips: one group, or all of them */
 .lib .fchips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 12px 10px 14px; background: var(--surface); }

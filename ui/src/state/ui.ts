@@ -39,14 +39,31 @@ export const sidePanel = signal<SidePanel>('inspector');
 // from the defaults every time so one test's choice cannot leak into the next.
 const VIEW_KEY = 'bs.view';
 const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search)));
-function savedView(): { theme?: string; vcolor?: string; look?: string; lookPicked?: boolean } {
+function savedView(): { theme?: string; themeId?: string; vcolor?: string; look?: string; lookPicked?: boolean } {
   if (automated) return {};
   try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
 /** no `bs.view` yet: a new install (every earlier version writes it on its first start) */
 export const freshView = !automated && (() => { try { return localStorage.getItem(VIEW_KEY) === null; } catch { return false; } })();
 const view0 = savedView();
-export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
+/** View > Theme (0.8.2): Dark (the default), Graphite (dark, lifted), Gray (light, no white) and Light. Each sits on a
+ *  base ground, dark or light (`theme`), which the canvas, the plots, exports and reports follow; the variant adds its
+ *  own colours on top (data-theme, styles/tokens.css). Up to 0.8.1 only `theme` was saved: a saved light stays Light. */
+export type ThemeId = 'dark' | 'graphite' | 'gray' | 'light';
+export const THEMES: { id: ThemeId; label: string; base: 'dark' | 'light'; note: string }[] = [
+  { id: 'dark', label: 'Dark', base: 'dark', note: 'near-black, the default' },
+  { id: 'graphite', label: 'Graphite', base: 'dark', note: 'dark gray, softer than Dark' },
+  { id: 'gray', label: 'Gray', base: 'light', note: 'light gray, softer than Light' },
+  { id: 'light', label: 'Light', base: 'light', note: 'white panels' },
+];
+const isThemeId = (t: unknown): t is ThemeId => THEMES.some(x => x.id === t);
+export const themeId = signal<ThemeId>(isThemeId(view0.themeId) ? view0.themeId : view0.theme === 'light' ? 'light' : 'dark');
+/** the base ground of the theme in use: 'dark' or 'light' */
+export const theme = computed<'dark' | 'light'>(() => THEMES.find(x => x.id === themeId.value)?.base ?? 'dark');
+/** pick a theme (View > Theme, the command palette, the browser viewer's button) */
+export function pickTheme(t: ThemeId) { themeId.value = t; }
+/** Ctrl+Shift+L: the next theme in the menu's order, Dark > Graphite > Gray > Light > Dark */
+export function nextTheme() { const i = THEMES.findIndex(x => x.id === themeId.peek()); themeId.value = THEMES[(i + 1) % THEMES.length].id; }
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
 /** View > Live look: Classic (the look up to 0.3.x) or New (one absolute voltage scale, dots sized by current).
  *  New is the default for everyone (0.4.1); a look the user picked in the menu is kept. (0.4.0 saved its default
@@ -57,7 +74,7 @@ export const liveLook = signal<'classic' | 'new'>(lookPicked.peek() && (view0.lo
 export function pickLiveLook(l: 'classic' | 'new') { lookPicked.value = true; liveLook.value = l; }
 rememberPref('viewMode', viewMode, v => v === 'schematic' || v === 'analysis' || v === 'split');
 if (!automated) effect(() => {
-  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value, look: liveLook.value, ...(lookPicked.value ? { lookPicked: true } : {}) });
+  const v = JSON.stringify({ theme: theme.value, themeId: themeId.value, vcolor: voltageColours.value, look: liveLook.value, ...(lookPicked.value ? { lookPicked: true } : {}) });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
 });
 /** Panes the user hid (View > Hide library / inspector / dock), remembered per viewer like the theme. */

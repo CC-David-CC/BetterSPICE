@@ -7,7 +7,7 @@ import { signal } from '@preact/signals';
 import { liveLook, rememberPref } from '../state/ui';
 import { energyView } from './signals';
 import { eng } from '../engine/format';
-import { voltPacked, ZERO_DARK, ZERO_LIGHT } from './looks';
+import { voltPacked, zeroFor } from './looks';
 import { legendY, legendVolt, LEGEND_TICKS, spreadLabels } from './legendScale';
 import type { Editor } from './editor';
 
@@ -110,7 +110,7 @@ export class VoltLegend {
     const x = c.getContext('2d')!;
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, c.width, c.height);
-    const zero = light ? ZERO_LIGHT : ZERO_DARK;
+    const zero = zeroFor(light);
     const bx = Math.round(BAR_X * d), bw = Math.round(BAR * d), by = Math.round(PAD * d), bh = Math.round(h * d);
     const img = x.createImageData(bw, bh);
     for (let r = 0; r < bh; r++) {

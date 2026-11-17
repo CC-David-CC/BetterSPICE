@@ -14,7 +14,7 @@ import { Timebase } from '@/shell/Timebase';
 import { lazyComponent } from '@/shell/lazy';
 import { Icon, Wordmark } from '@/shell/icons';
 import { eng } from '@/shell/format';
-import { theme, voltageColours, toasts, dismissToast, holdToast, hiddenPanes, togglePane, docTitle } from '@/state/ui';
+import { theme, themeId, THEMES, nextTheme, voltageColours, toasts, dismissToast, holdToast, hiddenPanes, togglePane, docTitle } from '@/state/ui';
 import { viewFit, dirty } from '@/state/circuit';
 import { haltReason, emptySheet } from '@/shell/CanvasSlot';
 import { pickFile } from '@/shell/files';
@@ -22,7 +22,7 @@ import { loaded, vendorNote, loadFromPage, loadFile, revert } from './load';
 
 const Inspector = lazyComponent(() => import('@/panels/inspector/Inspector').then(m => m.Inspector));
 
-effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
+effect(() => { const el = document.documentElement; el.dataset.ground = theme.value; el.dataset.theme = themeId.value; el.dataset.vcolor = voltageColours.value; });
 effect(() => { const l = loaded.value; document.title = l.state === 'ready' ? `${docTitle.value.replace(/\.bsc$/, '')} - BetterSPICE viewer` : 'BetterSPICE viewer'; });
 
 const simTimeText = () => eng(simTime.value, 's', 4);
@@ -54,7 +54,7 @@ function Bar() {
         <div class="tg last vright">
           {ready && <span class="vnote" title="Edits in this window are never saved or sent anywhere. Reload the page or Revert to start again.">Edits are not saved</span>}
           <button class="btn2 sm" title="Open a .bsc circuit file from this computer" onClick={async () => { const f = await pickFile('.bsc,.json,application/json'); if (f) void loadFile(f); }}>Open file</button>
-          <button class="btn2 sm" title="Switch between the dark and the light theme" aria-label="Theme" onClick={() => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }}>{theme.value === 'dark' ? 'Light' : 'Dark'}</button>
+          <button class="btn2 sm" title="Next theme: Dark, Graphite, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>
         </div>
       </div>
     </div>

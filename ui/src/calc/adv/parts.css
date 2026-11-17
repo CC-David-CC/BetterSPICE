@@ -9,4 +9,4 @@
 .adv-parts-ruler { width: 100%; }
 .adv-parts-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; margin-bottom: 8px; }
 .adv-parts-oth { border-top: 1px solid var(--rule); padding: 6px 0 4px; display: flex; flex-direction: column; gap: 4px; }
-.adv-parts-acc { color: var(--accent); }
+.adv-parts-acc { color: var(--accent-text); }

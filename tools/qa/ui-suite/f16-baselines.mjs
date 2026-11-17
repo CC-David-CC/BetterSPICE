@@ -48,7 +48,7 @@ async function run(t, sizes, themes) {
           await scene(t, sc);
           await t.run('sim.reset'); // the run before the pause left a few steps on the scope and a time on the clock
           const cur = await t.ev(() => window.__bs.uiState().theme);
-          if (cur !== theme) { await t.run('view.theme'); await sleep(200); }
+          if (cur !== theme) { await t.run('view.theme.' + theme); await sleep(200); }
           await sleep(500); // the first frames after a scene change still move (the view settles, the dots stop)
           await t.ev(() => { for (const e of document.querySelectorAll('aside.lib *, [role="dialog"] *')) if (e.children.length === 0 && (/^Stored in /.test(e.textContent) || /appdata/i.test(e.textContent))) e.textContent = 'the scratch folder of this run'; /* its length changes the line breaks */ document.activeElement?.blur?.(); document.querySelectorAll('#toast').forEach(e => e.remove?.()); });
           const png = await t.page.screenshot({ type: 'png' });
@@ -60,7 +60,7 @@ async function run(t, sizes, themes) {
             else { if (r.frac > FRAC) writeFileSync(path.join(t.shots, 'diff-' + id + '.png'), png); t.sub(tag, r.frac <= FRAC, r.frac > FRAC ? `${(r.frac * 100).toFixed(2)} percent of the pixels differ (limit ${FRAC * 100}), in the box ${r.box?.join(',')}` : `${(r.frac * 100).toFixed(3)} percent differ`); }
           }
           await unscene(t, sc); // the predictor scene turns it off again
-          if (cur !== theme || (await t.ev(() => window.__bs.uiState().theme)) !== 'dark') { await t.ev(() => { if (window.__bs.uiState().theme !== 'dark') window.__bs.run('view.theme'); }); }
+          if (cur !== theme || (await t.ev(() => window.__bs.uiState().theme)) !== 'dark') { await t.ev(() => { if (window.__bs.uiState().theme !== 'dark') window.__bs.run('view.theme.dark'); }); }
         } catch (e) { t.sub(tag, false, 'scene failed: ' + String(e.message).slice(0, 150)); }
       }
     }

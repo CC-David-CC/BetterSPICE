@@ -103,11 +103,11 @@ await ev(() => [...document.querySelectorAll('.dlg.keys .keys-confirm button')].
 check((await keyOf('edit.rotate')) === 'Space' && (await keyOf('place.cap')) === 'C' && (await keyOf('place.res')) === 'R', 'Reset all puts every default back');
 
 // ---- light theme
-await ev(() => window.__bs.run('view.theme')); await sleep(400);
+await ev(() => window.__bs.run('view.theme.light')); await sleep(400);
 await page.screenshot({ path: path.join(OUT, 'keys-light.png') });
 await clickIn('Rotate', 'Edit'); await page.keyboard.press('F4'); await sleep(250);
 await page.screenshot({ path: path.join(OUT, 'keys-changed-light.png') });
-await ev(() => window.__bs.run('view.theme'));
+await ev(() => window.__bs.run('view.theme.dark'));
 const errs = B.takeErrors();
 check(errs.length === 0, 'no console errors', errs.slice(0, 3).join(' | '));
 console.log(fails ? `FAILED: ${fails}` : 'ALL PASS');

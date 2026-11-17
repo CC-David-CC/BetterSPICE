@@ -78,7 +78,7 @@ check({ id: 'B3-34', tier: 'prerelease', prio: 'P1', family: 'b3-34', timeout: 2
   for (const theme of ['dark', 'light']) {
     await t.reset(); await t.openDoc(DIVIDER());
     const cur = await t.ev(() => window.__bs.uiState().theme);
-    if (cur !== theme) await t.run('view.theme');
+    if (cur !== theme) await t.run('view.theme.' + theme);
     await sleep(300);
     for (const [name, cmd] of SCREENS.slice(0, 4)) {
       if (cmd) { await t.run(cmd); await sleep(300); }
@@ -87,7 +87,7 @@ check({ id: 'B3-34', tier: 'prerelease', prio: 'P1', family: 'b3-34', timeout: 2
       await t.press('Escape');
       await t.run('view.schematic');
     }
-    if ((await t.ev(() => window.__bs.uiState().theme)) !== 'dark') await t.run('view.theme');
+    if ((await t.ev(() => window.__bs.uiState().theme)) !== 'dark') await t.run('view.theme.dark');
   }
   // 6. reduced motion honoured: the setter exists and the app reads the media query
   const rm = await t.ev(() => typeof window.__bsState.setReducedMotion === 'function');

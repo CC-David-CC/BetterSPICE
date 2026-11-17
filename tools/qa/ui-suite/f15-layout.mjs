@@ -17,7 +17,7 @@ export const SCENES = [
   ['palette', 'cmd:palette'], ['examples', 'cmd:examples.open'], ['inspector-res', 'sel:R1'],
   ['dock-bode', 'cmd:view.bode'], ['dock-fft', 'cmd:view.fft'], ['dock-logic', 'cmd:view.logic'], ['dock-console', 'fn:demoConsole'], ['dock-diagnostics', 'fn:demoDiags'],
   ['analysis-tran', 'an:tran'], ['analysis-pred', 'pred:tran'], ['analysis-ac', 'an:ac'], ['setup-tran', 'fn:setup:tran'], ['wizard', 'cmd:tools.wizard'], ['export-image', 'cmd:file.exportPng'],
-  ['shortcuts', 'cmd:help.shortcuts'], ['about', 'cmd:help.about'], ['light', 'cmd:view.theme'],
+  ['shortcuts', 'cmd:help.shortcuts'], ['about', 'cmd:help.about'], ['light', 'cmd:view.theme.light'],
 ];
 
 export async function scene(t, sc) {

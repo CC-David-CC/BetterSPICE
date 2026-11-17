@@ -24,7 +24,7 @@ const THEME = opt('--theme', '');
 const { browser, page, boot, takeErrors } = await launch({ width: SW, height: SH });
 const tag = (THEME ? '-' + THEME : '') + (SW !== 1920 ? '-' + SW : '');
 const shotDir = path.join(OUT, 'examples' + tag);
-const setTheme = async () => { if (!THEME) return; for (let i = 0; i < 3 && (await page.evaluate(() => window.__bs.uiState().theme)) !== THEME; i++) await page.evaluate(() => window.__bs.run('view.theme')); };
+const setTheme = async () => { if (!THEME) return; for (let i = 0; i < 3 && (await page.evaluate(() => window.__bs.uiState().theme)) !== THEME; i++) await page.evaluate(t => window.__bs.run('view.theme.' + t), THEME); };
 fs.mkdirSync(shotDir, { recursive: true });
 const results = [];
 let k = 0;

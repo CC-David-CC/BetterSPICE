@@ -101,7 +101,7 @@
 .dt-x:hover { color: var(--text); }
 .dt-x.dt-confirm { width: auto; padding: 0 8px; color: var(--danger); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .dt-ask { display: flex; align-items: center; }
-.dt-x.dt-save { color: var(--accent); }
+.dt-x.dt-save { color: var(--accent-text); }
 .dt-x.dt-cancel { color: var(--muted); }
 .presence .follow { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); white-space: nowrap; font-weight: 500; }
 .presence .follow input { accent-color: var(--ai); margin: 0; }
@@ -190,7 +190,7 @@
 .code-comp li b { font-weight: 600; color: var(--text); flex: none; }
 .code-comp li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .code-comp li.sel { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-.code-comp li.k-pin b { color: var(--accent); }
+.code-comp li.k-pin b { color: var(--accent-text); }
 .code-tip { position: absolute; z-index: 6; width: 224px; padding: 4px 8px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font: 11px/1.4 var(--font, inherit); color: var(--text); pointer-events: none; white-space: normal; }
 .code-status .code-err { all: unset; cursor: pointer; color: var(--danger); font-size: 11px; display: block; }
 .code-status .code-err:hover { text-decoration: underline; }
@@ -198,7 +198,7 @@
 .code-pins table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-pins th { text-align: left; font-weight: 500; color: var(--faint); padding: 0 6px 2px 0; }
 .code-pins td { padding: 2px 6px 2px 0; vertical-align: middle; font-variant-numeric: tabular-nums; } .code-pins td.acts { white-space: nowrap; text-align: right; }
 .code-pins .st-high { color: #ef4444; } .code-pins .st-low { color: #3b82f6; } .code-pins .st-pwm { color: #ff8800; } .code-pins .st-analog { color: #22c55e; }
-.code-pins .linklike { all: unset; cursor: pointer; font-family: 'JetBrains Mono', monospace; color: var(--accent); } .code-pins .linklike:hover { text-decoration: underline; }
+.code-pins .linklike { all: unset; cursor: pointer; font-family: 'JetBrains Mono', monospace; color: var(--accent-text); } .code-pins .linklike:hover { text-decoration: underline; }
 .code-pins .mini { height: 20px; padding: 0 6px; font-size: 10px; margin-left: 4px; border: 1px solid var(--rule); border-radius: var(--radius-control, 3px); background: transparent; color: var(--text); cursor: pointer; }
 .code-pins .mini:disabled { color: var(--faint); cursor: default; }
 .code-ref .cheat th { text-align: left; font-weight: 500; color: var(--faint); } .code-ref .cheat code { white-space: normal; }
@@ -232,9 +232,9 @@ table.meas tr.sel td { color: var(--accent-text); }
 .diag-more { margin: 8px 14px; }
 .diag-gh .dock-meta { margin-left: 8px; letter-spacing: 0; }
 .dwhy { grid-column: 3; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.dwhy a { color: var(--accent); margin-left: 4px; }
+.dwhy a { color: var(--accent-text); margin-left: 4px; }
 .diag-row.doctor { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.dtag { color: var(--accent); font-weight: 700; margin-right: 4px; }
+.dtag { color: var(--accent-text); font-weight: 700; margin-right: 4px; }
 .diag-row:hover, .diag-row.on { background: var(--raised); }
 div.diag-row { cursor: pointer; }
 .dfix .dqf { height: 22px; margin-left: 8px; padding: 0 8px; font-size: 11px; }
@@ -318,7 +318,7 @@ div.diag-row { cursor: pointer; }
 .chip.an-edited + .an-cap { margin-left: 8px; }
 /* a run made with the Newton predictor (state/predictor.ts): a short chip in the legend strip beside the notes (in the
    toolbar when nothing is plotted), the note and its detail in its title and the notes */
-.chip.an-pred { margin-left: auto; color: var(--accent); border-color: var(--accent); flex: none; }
+.chip.an-pred { margin-left: auto; color: var(--accent-text); border-color: var(--accent); flex: none; }
 .chip.an-edited + .chip.an-pred, .chip.an-pred + .an-cap { margin-left: 8px; }
 .wave-legend .chip.an-pred + .an-notes, .wave-legend .chip.an-pred + .an-missing { margin-left: 0; }
 .chip.an-livenote { color: var(--warn); border-color: var(--warn); flex: none; max-width: 100%; white-space: normal; }
@@ -796,7 +796,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-sec { border-bottom: 1px solid var(--rule); }
 .insp-sec-h, .insp-live-h { width: 100%; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; text-align: left; cursor: pointer; }
 .insp-sec-h:hover, .insp-live-h:hover { color: var(--text); }
-.insp-sec-h:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.insp-sec-h:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .insp-chev { flex: none; transition: transform var(--motion-micro) var(--ease-move); }
 .insp-sec.open > .insp-sec-h .insp-chev { transform: rotate(90deg); }
 .insp-sec-x { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -815,7 +815,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .insp-sl { flex: none; margin-left: auto; width: 22px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-surface); background: none; color: var(--faint); opacity: .7; cursor: pointer; }
 .insp-sl:hover { color: var(--text); opacity: 1; }
 .insp-sl.on { color: var(--accent-text); opacity: 1; }
-.insp-sl:focus-visible { outline: 1px solid var(--accent); }
+.insp-sl:focus-visible { outline: 1px solid var(--focus); }
 .pi { position: relative; min-width: 0; }
 .pi .input { width: 100%; }
 /* a field left unset (∞, auto, from the operating point): the engine's own choice, muted so it never reads as a typed value */
@@ -827,7 +827,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .pi.has-pre .pi-unit { right: 26px; }
 .pi-pre { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 22px; display: grid; place-items: center; padding: 0; border: 0; border-left: 1px solid var(--rule); border-radius: 0 var(--radius-surface) var(--radius-surface) 0; background: none; color: var(--muted); cursor: pointer; }
 .pi-pre:hover, .pi-pre[aria-expanded="true"] { color: var(--text); background: var(--raised); }
-.pi-pre:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pi-pre:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .pi-err { grid-column: 1 / -1; color: var(--danger); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
 .pi-menu { position: fixed; z-index: 1000; max-height: 228px; max-width: calc(100vw - 8px); overflow-y: auto; overflow-x: hidden; display: grid; padding: 3px 0; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); }
 .pi-menu button { height: 24px; padding: 0 12px; border: 0; background: none; color: var(--text); text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
@@ -987,7 +987,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .dsm.edited { border-color: var(--accent); color: var(--accent-text); }
 .md-text { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 4px 2px; }
 .md-text-area { flex: 1; min-height: 260px; width: 100%; resize: none; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--surface); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow: auto; }
-.md-text-area:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.md-text-area:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
 .md-text-bar { display: flex; align-items: center; gap: 8px; }
 .md-text-bar .muted { margin-left: auto; font-size: 11px; }
 
@@ -1171,8 +1171,8 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 /* Inspector: fuse / breaker / PPTC state and Replace fuse / Reset breaker (FuseBox.tsx) */
 .insp-fuse { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 6px 0 8px; }
 .insp-fuse-t { font-size: 12px; color: var(--muted); }
-.insp-fuse.open .insp-fuse-t { color: var(--accent); font-weight: 600; }
-.insp-btn.insp-fuse-go { border-color: var(--accent); color: var(--accent); }
+.insp-fuse.open .insp-fuse-t { color: var(--accent-text); font-weight: 600; }
+.insp-btn.insp-fuse-go { border-color: var(--accent); color: var(--accent-text); }
 
 /* Keyboard shortcuts: the editing controls */
 .dlg.keys { width: 1020px; }
@@ -1181,7 +1181,7 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .keys-l { flex: 1 1 140px; min-width: 0; }
 .keys-k { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
 .keys-none, .keys-fix { color: var(--muted); font-size: 11px; }
-.keys-wait { color: var(--accent); font-size: 11px; }
+.keys-wait { color: var(--accent-text); font-size: 11px; }
 .keys-r.editing { background: var(--accent-soft, transparent); }
 .keys-msg { flex: 1 1 100%; font-size: 11.5px; color: var(--text); padding: 2px 0 4px; }
 .keys-msg.warn { color: var(--warn); } .keys-k kbd.held { border-color: var(--warn); color: var(--warn); }

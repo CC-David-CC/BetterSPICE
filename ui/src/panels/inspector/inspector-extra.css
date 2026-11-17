@@ -6,7 +6,7 @@
 .insp-rs { flex: none; width: 20px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); cursor: pointer; }
 .insp-lab + .insp-rs { margin-left: auto; }
 .insp-rs:hover { color: var(--accent-text); }
-.insp-rs:focus-visible { outline: 1px solid var(--accent); }
+.insp-rs:focus-visible { outline: 1px solid var(--focus); }
 .pi-hint { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: -1px; color: var(--muted); font-size: 11px; line-height: 16px; }
 .pi-hint kbd { min-width: 16px; padding: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--raised); color: var(--text); font: 500 10px/14px var(--font-sans); text-align: center; }
 /* a generic MOSFET's / IGBT's note on its default capacitances (GateCapsHint): quiet, under the model or a group head */

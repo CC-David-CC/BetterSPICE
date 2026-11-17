@@ -212,6 +212,7 @@ export const CMD_EXACT: Record<string, string> = {
   'help.tutorial': 'menus#Help',
 };
 export const CMD_PREFIX: [string, string][] = [
+  ['view.theme.', 'window#Themes and colours'],
   ['sim.speed', 'live#Timebase and speed'], ['sim.threads', 'accurate#Threads'], ['analysis.show', 'analysis-view#The bars'], ['place.tline_diff', 'tline'], ['place.tline', 'tline'], ['place.tax', 'library#Families and subcategories'],
   ['file.', 'files#Saving'], ['edit.', 'drawing#Editing'], ['view.', 'menus#View'], ['tool.', 'drawing#Placing parts'], ['sim.', 'live#Run, pause, step and reset'], ['analysis.', 'analyses#The setup dialog'], ['tools.', 'menus#Tools'], ['scope.', 'scope#The scope'],
   ['help.', 'menus#Help'], ['examples.', 'examples#The example browser'], ['place.', 'drawing#Placing parts'], ['tab.', 'window#Tabs'],

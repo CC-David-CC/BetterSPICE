@@ -39,7 +39,7 @@ import { fusePop } from './fuseState';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
-import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
+import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, zeroFor, setLightCanvas } from './looks';
 import { liveLook } from '../state/ui';
 import { VoltLegend, voltLegend } from './legend';
 import { opOnSchematic, opNow, opLabels, startOpWatch, ARROW, type OpLabel, type OpValues } from './oplabels';
@@ -66,6 +66,7 @@ function rgb(h: string): number[] {
 function readTheme(el: Element): Theme {
   const cs = getComputedStyle(el);
   const g = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+  if (document.documentElement.dataset.ground === 'light') setLightCanvas(rgb(g('--sch-bg', '#FAFAFA')));
   return {
     bg: g('--sch-bg', '#0D0D0D'), grid: g('--sch-grid', '#242424'), dot: g('--dot', '#FFE14D'), sel: g('--sel', '#FF8800'),
     label: g('--label', '#888888'), value: g('--label-value', '#FFFFFF'), body: g('--sch-body', '#D0D0D0'),
@@ -216,7 +217,7 @@ export class Editor {
   glVals = new Float32Array(0);
   /** New look: packed colour per net for this frame */
   glNetVals = new Float32Array(0);
-  glNetKey: { nv: unknown; seq: number; light: boolean } = { nv: null, seq: -1, light: false };
+  glNetKey: { nv: unknown; seq: number; light: boolean; bg: string } = { nv: null, seq: -1, light: false, bg: '' };
   glJVals = new Float32Array(0);
   glNets: { wires: unknown; nop: unknown; a: Int32Array; b: Int32Array } = { wires: null, nop: null, a: new Int32Array(0), b: new Int32Array(0) };
   glJ: { key: unknown; nop: unknown; nets: Int32Array } = { key: null, nop: null, nets: new Int32Array(0) };
@@ -282,7 +283,7 @@ export class Editor {
     ro.observe(host);
     this.disposers.push(() => ro.disconnect());
     const mo = new MutationObserver(() => { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.markDirty(); });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'style', 'class'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-theme', 'data-vcolor', 'style', 'class'] });
     this.disposers.push(() => mo.disconnect());
     this.bind();
     if (!offscreen) this.disposers.push(C.setLabelDirs(() => new Map(this.ensureGeo().netLabels.map(n => [n.id, n.dir]))));
@@ -594,7 +595,7 @@ export class Editor {
   vcol(v: number): string {
     if (!isFinite(v)) return this.theme.vzeroStr;
     if (this.theme.newLook) {
-      const p = voltPacked(v, this.theme.light, this.theme.light ? ZERO_LIGHT : ZERO_DARK);
+      const p = voltPacked(v, this.theme.light, zeroFor(this.theme.light));
       let c = this.newColCache.get(p);
       if (c === undefined) { c = packedCss(p); this.newColCache.set(p, c); }
       return c;
@@ -775,12 +776,12 @@ export class Editor {
     // New look: the value sent is the colour itself (packed 0xRRGGBB), one table look-up per net per frame
     let pv: Float32Array | null = null;
     if (this.theme.newLook && nv) {
-      const light = this.theme.light, zero = light ? ZERO_LIGHT : ZERO_DARK;
+      const light = this.theme.light, zero = zeroFor(light);
       if (this.glNetVals.length < nv.length) this.glNetVals = new Float32Array(nv.length);
       pv = this.glNetVals;
       // the engine's node array can be refilled in place: the frame's seq tells a new frame
-      if (this.glNetKey.nv !== nv || this.glNetKey.seq !== f!.seq || this.glNetKey.light !== light) {
-        this.glNetKey = { nv, seq: f!.seq, light };
+      if (this.glNetKey.nv !== nv || this.glNetKey.seq !== f!.seq || this.glNetKey.light !== light || this.glNetKey.bg !== this.theme.bg) {
+        this.glNetKey = { nv, seq: f!.seq, light, bg: this.theme.bg };
         for (let n = 0; n < nv.length; n++) { const v = nv[n]; pv[n] = isFinite(v) ? voltPacked(v, light, zero) : UNKNOWN; }
       }
     }
@@ -832,10 +833,12 @@ export class Editor {
     if (measureOnly) return { w, h };
     const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy, scale: this.scale, dpr: this.dpr, theme: this.theme, cache: this.colorCache };
     if (opts.theme && opts.theme !== 'current') {
-      const el = document.documentElement, prev = el.getAttribute('data-ground');
-      el.setAttribute('data-ground', opts.theme);
+      // an export in Dark or Light uses that base's own colours, not a Graphite or Gray variant (data-theme off meanwhile)
+      const el = document.documentElement, prev = el.getAttribute('data-ground'), prevTheme = el.getAttribute('data-theme');
+      el.setAttribute('data-ground', opts.theme); el.removeAttribute('data-theme');
       this.theme = readTheme(this.host);
       if (prev === null) el.removeAttribute('data-ground'); else el.setAttribute('data-ground', prev);
+      if (prevTheme !== null) el.setAttribute('data-theme', prevTheme);
       this.applyThemeToPen(); this.colorCache = [];
     }
     this.ctx = target; this.pen.ctx = target;

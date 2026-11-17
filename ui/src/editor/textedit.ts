@@ -24,7 +24,7 @@ const STYLE = `
 .bs-note-clip { position: absolute; z-index: 8; overflow: hidden; pointer-events: none; }
 .bs-note-edit { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: auto; transform-origin: 0 0; margin: 0; padding: 0; border: 0;
   background: transparent; resize: none; overflow: hidden; white-space: pre; outline: none; box-sizing: content-box;
-  caret-color: var(--accent); }
+  caret-color: var(--accent-text); }
 .bs-note-edit::placeholder { color: var(--muted); opacity: .75; }
 .bs-note-frame { position: absolute; left: 0; top: 0; z-index: 1; transform-origin: 0 0; box-sizing: border-box; pointer-events: none; border: 1px dashed var(--accent);
   border-radius: 2px; background: color-mix(in srgb, var(--sch-bg, #0D0D0D) 88%, transparent); }
@@ -34,8 +34,8 @@ const STYLE = `
 .bs-note-bar button { height: 24px; min-width: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 2px;
   background: none; color: var(--text); font: 600 12px var(--font-sans); cursor: pointer; }
 .bs-note-bar button:hover { border-color: var(--rule); background: var(--sch-bg, transparent); }
-.bs-note-bar button.on { border-color: var(--accent); color: var(--accent); }
-.bs-note-bar button.done { color: var(--accent); }
+.bs-note-bar button.on { border-color: var(--accent); color: var(--accent-text); }
+.bs-note-bar button.done { color: var(--accent-text); }
 .bs-note-bar .sz { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
 .bs-note-bar .sep { width: 1px; height: 18px; margin: 0 3px; background: var(--rule); }
 .bs-note-bar .hint { padding: 0 6px 0 4px; font-size: 11px; color: var(--muted); }

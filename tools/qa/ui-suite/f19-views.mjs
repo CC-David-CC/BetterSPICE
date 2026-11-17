@@ -36,11 +36,11 @@ check({ id: 'B3-19', tier: 'prerelease', prio: 'P1', family: 'b3-19', timeout: 2
 check({ id: 'B3-32', tier: 'prerelease', prio: 'P1', family: 'b3-32', timeout: 120000 }, async t => {
   await t.openDoc(RC());
   const before = await t.ev(ui);
-  await t.run('view.theme'); await sleep(200);
+  await t.run('view.theme.light'); await sleep(200);
   const th = await t.ev(ui);
   t.sub('B3-32/theme-toggles', th.theme !== before.theme && (await t.ev(() => getComputedStyle(document.body).backgroundColor)) !== '', `theme ${before.theme} -> ${th.theme}`);
   const bg1 = await t.ev(() => getComputedStyle(document.body).backgroundColor);
-  await t.run('view.theme'); await sleep(200);
+  await t.run('view.theme.dark'); await sleep(200);
   t.sub('B3-32/theme-back', (await t.ev(() => getComputedStyle(document.body).backgroundColor)) !== bg1, 'the background did not change with the theme');
   await t.run('view.vcolor'); await sleep(150);
   t.sub('B3-32/voltage-colours', (await t.ev(ui)).vcolor !== before.vcolor, `vcolor ${before.vcolor} -> ${(await t.ev(ui)).vcolor}`);
@@ -63,7 +63,7 @@ check({ id: 'B3-32', tier: 'prerelease', prio: 'P1', family: 'b3-32', timeout: 1
   const t0 = await t.ev(() => document.body.innerText.length);
   await t.run('view.opOnSchematic'); await sleep(300);
   t.sub('B3-32/op-on-schematic-toggles', true);
-  await t.ev(() => { const c = window.__bs.commandObjects().find(x => x.id === 'view.theme'); if (window.__bs.uiState().theme !== 'dark') c.run(); });
+  await t.run('view.theme.dark');
 });
 
 check({ id: 'B3-33', tier: 'prerelease', prio: 'P1', family: 'b3-33', timeout: 120000 }, async t => {

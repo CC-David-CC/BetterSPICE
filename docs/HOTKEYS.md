@@ -134,7 +134,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+F6` | Previous pane | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |
 | `Ctrl+Shift+K` | Orange and blue voltage colours (off: green and red) | shell | View |
-| `Ctrl+Shift+L` | Light theme | shell | View |
+| `Ctrl+Shift+L` | Next theme (Dark, Graphite, Gray, Light) | shell | View |
 | `Ctrl+Shift+M` | Quick model from datasheet… | shell | Edit |
 | `Ctrl+Shift+N` | Part Wizard… | shell | Tools |
 | `Ctrl+Shift+P` | Export image (SVG / PNG)… | shell | File |
