@@ -37,15 +37,18 @@ export interface PlotOpts {
 }
 
 function ticks(a: number, z: number, log: boolean | undefined, n: number): number[] {
+  if (!isFinite(a) || !isFinite(z)) return [];   // an axis that is NaN or infinite has no ticks (it threw 'Invalid array length')
   if (!(z > a)) return [a];
   if (log) {
     const out: number[] = [], ms = Math.log10(z / a) > 2.5 ? [1] : [1, 2, 5];
+    if (!(a > 0) || Math.log10(z / a) > 60) return [];
     for (let e = Math.floor(Math.log10(a)); e <= Math.ceil(Math.log10(z)); e++) for (const m of ms) { const v = m * 10 ** e; if (v >= a * 0.999 && v <= z * 1.001) out.push(v); }
     return out;
   }
   const st = 10 ** Math.floor(Math.log10((z - a) / n)), m = ([1, 2, 2.5, 5, 10].find(k => (z - a) / (st * k) <= n) ?? 10) * st;
   const out: number[] = [];
-  for (let v = Math.ceil(a / m) * m; v <= z + 1e-12 * Math.abs(z || 1); v += m) out.push(+v.toPrecision(10));
+  if (!(m > 0) || !isFinite(m)) return [a];
+  for (let v = Math.ceil(a / m) * m; v <= z + 1e-12 * Math.abs(z || 1) && out.length < 200; v += m) out.push(+v.toPrecision(10));
   return out;
 }
 
