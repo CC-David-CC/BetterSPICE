@@ -1335,7 +1335,7 @@ first, with their values already filled in. **Tools → Calculator window** open
 list on the left, a search box, and the overview of every calculator. A part's right-click menu has **Calculate…**, and
 Ctrl+K lists each one as "Calculator: name".
 
-There are 17 calculators in four groups.
+There are 17 calculators in four groups, each with a Simple and an Advanced view.
 
 | Group | Calculators |
 |---|---|
@@ -1343,6 +1343,31 @@ There are 17 calculators in four groups.
 | Parts | LED resistor, Op-amp gain, 555 timer, Buck and boost stage, Crystal load capacitors, Heatsink and junction |
 | PCB | Trace current and width, Via current and parasitics, Trace impedance, Wire gauge and fusing |
 | Units | dB and unit converter |
+
+**Simple and Advanced.** Each calculator has two views, switched with the two large buttons beside its title.
+**Simple** is the calculator described below: the main values, one set of results and a plot. **Advanced** is the full
+design view: the operating range with its corners, tolerance and temperature, checks with their margin (a green tick,
+an amber warning or a red cross, and the margin beside it), the parts to order with the ratings they need, warnings that
+give the fact, the number and the fix, and plots over the whole range. In the window the Advanced view is split into
+tabs (for the buck and boost stage: Design, Inductor, Capacitors, Losses and heat, Power stage response, Frequency,
+Verify in simulation), and a dot on each tab shows whether its checks pass. A value typed in one view is the same in
+the other. The window remembers which view each calculator was in.
+
+**Full screen.** **F11**, or the **Full screen** button in the window's top bar, gives the calculator window the whole
+screen: the calculator list folds to a column of icons and the Advanced view shows every section at once, with no
+scrolling of the page (a card with more rows scrolls inside). F11 or **Window** goes back.
+
+**Verify in simulation.** The last tab of every Advanced view places the calculator's circuit and runs it: corners
+side by side, a step, a Monte Carlo or worst-case tolerance run, noise, or an AC sweep, with measurements whose pass
+limits are the calculator's own numbers. A row the simulator cannot check says so and why.
+
+**Parts from the library.** The buck and boost stage picks its inductor and its regulator, and the op-amp gain stage its
+op-amp, from the model library. **Inductor from library**, **Regulator from library** and **Op-amp from library** open a
+picker: filters set from the design, a ranked list in which every row is the whole design worked out with that part
+(ranked by the figure that matters: inductor loss and saturation margin, total loss, worst-case DC error), a sheet of
+the selected part with the source of every figure (*model*: read from the vendor model, *datasheet*, *header*, *est.*),
+and **Use this part**, which fills the calculator's fields and runs every check again. **Place with this model** places
+the vendor part in the circuit. A figure the catalog does not have shows *not in catalog* and is never guessed.
 
 **One calculator.** The left card holds the inputs. A field that can be worked out has a small **SOLVE** label above its
 box (a tooltip says *Work this value out from the others*). Press it on the value you want to find, the label then reads
@@ -1379,13 +1404,16 @@ and R2 from the second.
 **The PCB calculators.**
 
 - *Trace current and width*: IPC-2221 or IPC-2152, outer or inner layer, copper weight, temperature rise. Solves the
-  width or the current, and gives resistance, voltage drop, loss and trace temperature. It can add the trace as a
-  resistor in series with the selected wire.
+  width or the current, and gives resistance, voltage drop, loss and trace temperature. IPC-2152 counts the board
+  thickness and the distance to a copper plane under the trace (a plane 0.2 mm below lets a trace carry about twice the
+  current for the same rise). It can add the trace as a resistor in series with the selected wire.
 - *Via current and parasitics*: resistance, inductance, capacitance, thermal resistance, current and the number of vias
   a current needs. It can add the via's R and L in series.
 - *Trace impedance*: microstrip, buried microstrip, stripline and the differential pairs, with the delay per length and
-  the width for a target impedance. The differential figures are the IPC-2141A estimates, not a field solver, and the
-  window says so. It can place a transmission-line test circuit, or apply Z0 and delay to a selected line part.
-- *Wire gauge and fusing*: AWG or mm², resistance, drop, ampacity tables, and the Onderdonk and Preece fusing limits.
+  the width for a target impedance. The differential figures come from the same coupled-line model the simulator's
+  line parts use, so the calculator and a placed line agree. It can place a transmission-line test circuit, or apply Z0
+  and delay to a selected line part.
+- *Wire gauge and fusing*: AWG or mm², resistance, drop, the current the wire carries in still air from a heat balance
+  of the conductor and its insulation (insulation class and wall thickness), and the Onderdonk and Preece fusing limits.
 
 The methods and sources are named at the bottom of each calculator. The Overview page of the window shows every calculator as a card with a one-line description, the list on the left filters as you type, and a *Related* column on the right links to the calculators that go with the one you are in.
