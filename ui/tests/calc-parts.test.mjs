@@ -345,7 +345,7 @@ test('thermal: the series ladder, Tj = Ta + P (JC + CS + SA), and the heatsink f
   const s = d.solve(state(d, { p: 10, rjc: 1.5, rcs: 0.5 }, {}, 'rsa'));
   near(out(s, 'Heatsink needed').value, 8, 1e-12);
   near(out(s, 'Junction Tj').value, 125, 1e-12);
-  assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5, rsa: 4 })).warnings.some(w => /above the limit/.test(w)));
+  assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5, rsa: 4 })).warnings.some(w => /above the 125 °C limit/.test(w)));
   assert.ok(d.solve(state(d, { p: 100, rjc: 1.5, rcs: 0.5 }, {}, 'rsa')).warnings.some(w => /No heatsink holds/.test(w)));
 });
 test('thermal: the note action writes the result as a text graphic', () => {
