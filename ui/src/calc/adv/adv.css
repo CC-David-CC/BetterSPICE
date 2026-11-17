@@ -46,11 +46,12 @@
 .adv-gh { display: flex; width: 100%; align-items: center; gap: 8px; padding: 9px 12px; font: inherit; font-size: 11px; letter-spacing: .12em; color: var(--muted); font-weight: 600; text-transform: uppercase; cursor: pointer; background: none; border: 0; text-align: left; }
 .adv-gh .badge { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
 .adv-gb { padding: 0 12px 10px; }
-.adv-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
-.adv-f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.adv-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: end; }
+.adv-f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
 .adv-sub { font-size: 10.5px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; margin: 8px 0 4px; }
 .adv-fld { min-width: 0; }
-.adv-fld label { display: block; font-size: 10.5px; letter-spacing: .1em; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-fld label { display: block; font-size: 10.5px; letter-spacing: .1em; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-bottom: 3px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-fld:not(.solved):not(.frompart) label { white-space: normal; }
 .adv-fld .row { display: flex; }
 .adv-fld input { flex: 1; min-width: 0; width: 100%; background: var(--ground); border: 1px solid var(--rule); color: var(--text); padding: 5px 7px; font: inherit; font-size: 14px; border-radius: var(--radius-surface) 0 0 var(--radius-surface); height: 30px; font-variant-numeric: tabular-nums; }
 .adv-fld input:focus { outline: none; border-color: var(--accent); }
