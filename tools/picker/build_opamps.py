@@ -100,6 +100,8 @@ def main():
     via = {}
     af = os.path.join(a.retry, 'alias.json')
     alias = json.load(open(af)) if os.path.exists(af) else {}
+    dp = os.path.join(os.path.dirname(a.retry.rstrip('/')), 'parsed-opamp-ds.json')
+    dsx = json.load(open(dp)) if os.path.exists(dp) else {}
     rows = []
     stat = collections.Counter()
     for e in ents:
@@ -187,6 +189,13 @@ def main():
                     if ds.get('vsmin') is not None:
                         r['rating']['vsmin'] = ds['vsmin']
                     stat['rating'] += 1
+        if r['rating'] is None and e['mpn'] in dsx:
+            # ADI / Linear / Maxim: the archived copy of the official datasheet (parse_opamp_ds.py: the PDF names the part; its document id and revision are kept)
+            x = dsx[e['mpn']]
+            if x.get('vsmax') is not None or x.get('rri') is not None or x.get('rro') is not None:
+                r['rating'] = {'vsmax': x.get('vsmax'), 'rri': x.get('rri'), 'rro': x.get('rro'), 'src': 'd', 'vsKind': x.get('vsKind'),
+                               'doc': x.get('doc'), 'rev': x.get('rev'), 'url': x.get('url'), 'via': 'archive.org copy of the official datasheet'}
+                stat['rating-adi'] += 1
         if e['mpn'] in ('MCP6292', 'TSV912'):
             # TI's pin-compatible replacement files: 26 lines differ from tlv9062.lib, the bench gives the TLV9062's Vos and en to 4 digits
             flags.append('tlv9062-core')
