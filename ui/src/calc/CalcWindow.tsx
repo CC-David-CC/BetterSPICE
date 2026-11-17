@@ -9,8 +9,10 @@ import { hotkeyOf } from '@/shell/commands';
 import * as C from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { CALCS } from './defs/index';
-import type { CalcDef, CalcState, Field, Formula, Output, Solved, Visual } from './types';
-import { calcId, calcVersion, byId, stateOf, setState, resetState, unitOf, setUnit, visible, openPicker, openCalc } from './state';
+import type { AdvView, CalcContext, CalcDef, CalcOpen, CalcState, Field, Formula, Output, Solved, Visual } from './types';
+import type { Op as EditOp } from '../editor/docops';
+import { calcId, calcVersion, byId, stateOf, setState, resetState, unitOf, setUnit, visible, openPicker, openCalc, viewOf, setView, calcFull, setFull, advOf, setAdv, resetAdv } from './state';
+import './adv/adv.css';
 import { currentContext, fromValue, measuredVersion, runAction, watchMeasured } from './run';
 import { labelOf, openOf } from './prep';
 import { fieldValue } from './lib/num';
@@ -145,6 +147,57 @@ function layout(vs: Visual[]): { cell: Visual[]; wide: boolean }[] {
   return out;
 }
 
+/* ---------------------------------------------------------------- title row, Simple | Advanced (0.8.1) */
+/** The Simple | Advanced switch: two big buttons next to the title (owner 2026-11-17: prominent, looks like buttons). */
+function ViewSwitch({ def }: { def: CalcDef }) {
+  if (!def.advanced) return null;
+  const v = viewOf(def);
+  return (
+    <div class="calc-viewsw" role="group" aria-label="View">
+      <button aria-pressed={v === 'simple'} class={v === 'simple' ? 'on' : ''} onClick={() => setView(def, 'simple')} title="Today's calculator: the main values and one result set">Simple</button>
+      <button aria-pressed={v === 'advanced'} class={v === 'advanced' ? 'on' : ''} onClick={() => setView(def, 'advanced')} title="Corners, checks, parts, plots and the library pickers">Advanced</button>
+    </div>
+  );
+}
+function CalcHead({ def, right }: { def: CalcDef; right?: any }) {
+  return (
+    <div class="calc-head">
+      <div class="calc-bigico"><CalcIcon def={def} size={30} /></div>
+      <h2>{def.title}</h2>
+      <ViewSwitch def={def} />
+      {right}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Advanced view */
+const loaded = new Map<string, AdvView>();
+function AdvHost({ def }: { def: CalcDef }) {
+  calcVersion.value;
+  const full = calcFull.value;
+  const [View, setV] = useState<AdvView | null>(() => loaded.get(def.id) ?? null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (View || !def.advanced) return;
+    let live = true;
+    def.advanced.load().then(m => { loaded.set(def.id, m.default); if (live) setV(() => m.default); }, e => live && setErr(e instanceof Error ? e.message : String(e)));
+    return () => { live = false; };
+  }, [def.id]);
+  const ver = measuredVersion.value;
+  const ctx = useMemo(() => currentContext(), [ver, C.selection.value]);
+  const a = advOf(def);
+  const Head = useMemo(() => (p: { right?: any }) => <CalcHead def={def} right={p.right} />, [def]);
+  const place = async (label: string, ops: (c: CalcContext) => EditOp[], open?: CalcOpen) => {
+    await runAction(def, { id: 'adv', label, ops: (_s, _r, c) => ops(c), open }, stateOf(def), { v: {}, outputs: [] });
+  };
+  if (err) return <><Head /><p class="calc-warn">The Advanced view could not load: {err}</p></>;
+  if (!View) return <><Head /><p class="calc-load">Loading the Advanced view…</p></>;
+  let body: any;
+  try { body = <View def={def} a={a} set={p => setAdv(def, p)} reset={() => resetAdv(def)} full={full} ctx={ctx} place={place} Head={Head} />; }
+  catch (e) { body = <><Head /><p class="calc-warn">The Advanced view stopped: {e instanceof Error ? e.message : String(e)}</p></>; }
+  return body;
+}
+
 /* ---------------------------------------------------------------- one calculator */
 function CalcView({ def }: { def: CalcDef }) {
   calcVersion.value;
@@ -166,11 +219,7 @@ function CalcView({ def }: { def: CalcDef }) {
   const cells = layout(visuals);
   return (
     <section class="calc-view" aria-label={def.title}>
-      <div class="calc-head">
-        <div class="calc-bigico"><CalcIcon def={def} size={30} /></div>
-        <h2>{def.title}</h2>
-        {checked && <span class="calc-chip"><i />Results checked by the simulator</span>}
-      </div>
+      <CalcHead def={def} right={checked && <span class="calc-chip"><i />Results checked by the simulator</span>} />
       <p class="calc-sub">{def.blurb}</p>
       {tabs && <div class="calc-tabs" role="tablist">{tabs.options.map(o => <button key={o.value} role="tab" aria-selected={(s.c.tab ?? tabs.value) === o.value} class={(s.c.tab ?? tabs.value) === o.value ? 'on' : ''} onClick={() => { if ((s.c.tab ?? tabs.value) === o.value) return; const c = { ...s.c, tab: o.value }, dv = tabs.defaults?.(c) ?? {}, v = { ...s.v }; for (const [k, x] of Object.entries(dv)) if (typeof x === 'number' && isFinite(x)) { v[k] = x; setUnit(def, k, 0); } setState(def, { ...s, c, v }); }}>{o.label}</button>)}</div>}
       <div class="calc-grid">
@@ -229,14 +278,27 @@ export function CalcWindow() {
   const main = useRef<HTMLDivElement>(null);
   useEffect(() => watchMeasured(), []);
   useEffect(() => { main.current?.scrollTo?.({ top: 0 }); }, [id]);
+  // F11 switches between the window and full screen while the calculators are open
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'F11') { e.preventDefault(); e.stopPropagation(); setFull(!calcFull.peek()); } };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, []);
+  const full = calcFull.value;
+  calcVersion.value;
+  const adv = !!def && viewOf(def) === 'advanced';
   const list = CALCS.filter(d => !q.trim() || matches(d, q));
   const related = def ? (def.related ?? []).map(byId).filter((d): d is CalcDef => !!d) : [];
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
-      <div class="dlg calc-win" role="dialog" aria-label="Calculators">
+      <div class={'dlg calc-win' + (full ? ' full' : '') + (adv ? ' adv-on' : '')} role="dialog" aria-label="Calculators">
         <div class="calc-bar">
           <span class="calc-crumbs">Tools › Calculators › <b>{def?.title ?? 'All'}</b></span>
           <button class="calc-hk" title={`Find a calculator${hotkeyOf('tools.calc') ? ` (${hotkeyOf('tools.calc')})` : ''}`} onClick={() => openPicker('calc')}>Find a calculator{hotkeyOf('tools.calc').split('+').filter(Boolean).map(k => <kbd key={k}>{k}</kbd>)}</button>
+          <button class={'calc-fs' + (full ? ' on' : '')} aria-pressed={full} title={full ? 'Back to the window (F11)' : 'Full screen: every section at once (F11)'} onClick={() => setFull(!full)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">{full ? <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" /> : <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />}</svg>
+            {full ? 'Window' : 'Full screen'}<kbd>F11</kbd>
+          </button>
           <button class="btn2 sm" onClick={closeDialog}>Close</button>
         </div>
         <div class="calc-body">
@@ -252,7 +314,7 @@ export function CalcWindow() {
             {!q.trim() && <button class={'calc-item' + (id === 'all' ? ' on' : '')} onClick={() => openCalc('all')}><CalcIcon calc /><span>All calculators</span></button>}
             {!list.length && <p class="calc-none">No calculator matches. Try filter, LED, via or dB.</p>}
           </nav>
-          <div class="calc-main" ref={main}>{def ? <CalcView key={def.id} def={def} /> : <Overview />}</div>
+          <div class={'calc-main' + (adv ? ' advanced' : '')} ref={main}>{def ? (adv ? <AdvHost key={def.id} def={def} /> : <CalcView key={def.id} def={def} />) : <Overview />}</div>
           <aside class="calc-rail">
             <div class="calc-lbl">Related</div>
             {related.map(d => <button key={d.id} class="calc-rel" onClick={() => openCalc(d.id)}><CalcIcon def={d} size={30} /><span>{d.title}</span></button>)}

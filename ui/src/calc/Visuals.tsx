@@ -16,6 +16,7 @@ const MAP: Record<string, string> = {
   '#d0d0d0': 'var(--sch-body)', '#ccc': 'var(--sch-body)', '#cfcfcf': 'var(--sch-body)', '#ddd': 'var(--text)', '#eee': 'var(--text)', '#fff': 'var(--text)', '#ffffff': 'var(--text)', '#ffe14d': 'var(--tr1)', '#22c55e': 'var(--ok)',
   '#3b82f6': 'var(--info)', '#ef4444': 'var(--danger)', '#f59e0b': 'var(--warn)', '#8b5cf6': 'var(--ai)', '#2a2a2a': 'var(--rule)', '#242424': 'var(--sch-grid)', '#1a1a1a': 'var(--surface)',
   '#222': 'var(--raised)', '#222222': 'var(--raised)', '#0d0d0d': 'var(--ground)', '#7a7a7a': 'var(--v-zero)',
+  '#a783e3': 'var(--ai)', '#555': 'var(--faint)', '#555555': 'var(--faint)', '#444': 'var(--rule)',
 };
 /** one colour as its theme token (unknown ones stay) */
 export const tok = (c: string) => MAP[c.toLowerCase()] ?? c;

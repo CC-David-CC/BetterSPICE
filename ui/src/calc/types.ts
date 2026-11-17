@@ -150,7 +150,46 @@ export interface CalcDef {
    *  the picker fills fields whose `from` is 'part:<key>' from a selected part with that parameter, or offers the
    *  calculator when a selected part's type is one of its keywords. */
   suggest?: (sel: CalcContext['selection']) => CalcSuggestion | null;
+  /** the Advanced view (0.8.1): the deep calculator of the design mockup*.html. Without it the calculator has the
+   *  Simple view only (the CalcDef above, rendered as before). */
+  advanced?: AdvancedDef;
 }
+
+/* ---------------------------------------------------------------- Advanced view (0.8.1) */
+/** The Advanced view's own state: plain JSON (numbers in SI, strings for choices, nested objects allowed). It is kept
+ *  per calculator for the session like the Simple state. */
+export type AdvState = Record<string, any>;
+
+/** One value the Simple and the Advanced view share: typed in one, it is the same in the other. `adv` is a dotted path
+ *  into the Advanced state ('buck.vinNom', 'ind.l'). Choices link a Simple choice key to an Advanced string path; `map`
+ *  translates choice values (Simple value -> Advanced value) where they differ. */
+export interface AdvLink { simple: string; adv: string; toAdv?: (x: number, s: CalcState, a: AdvState) => number; toSimple?: (x: number, a: AdvState, s: CalcState) => number }
+export interface AdvChoiceLink { simple: string; adv: string; map?: Record<string, string> }
+
+export interface AdvancedDef {
+  /** the view, loaded when Advanced is first shown (keeps the window light): import('./adv/<id>/view') */
+  load: () => Promise<{ default: AdvView }>;
+  /** the Advanced state a calculator starts from */
+  defaults: () => AdvState;
+  links?: AdvLink[];
+  choiceLinks?: AdvChoiceLink[];
+}
+
+/** What the window gives an Advanced view. `set` merges a patch (dotted paths allowed: set({ 'ind.l': 4.7e-6 })) and
+ *  re-renders; links to the Simple view follow by themselves. `full` is true in full screen. `place` runs a document
+ *  edit like a Simple action (one undo step, a free spot in view, renaming, then `open`). */
+export interface AdvViewProps {
+  def: CalcDef;
+  a: AdvState;
+  set: (patch: AdvState) => void;
+  reset: () => void;
+  full: boolean;
+  ctx: CalcContext;
+  place: (label: string, ops: (ctx: CalcContext) => EditOp[], open?: CalcOpen) => Promise<void>;
+  /** the title row (icon, title, the Simple | Advanced switch); `right` goes at its end (the view's head pills) */
+  Head: (p: { right?: any }) => any;
+}
+export type AdvView = (p: AdvViewProps) => any;
 
 /** What a calculator makes of the selection: why (shown in the picker) and the values it opens with. */
 export interface CalcSuggestion { why: string; v?: Record<string, number>; c?: Record<string, string>; solve?: string; /** ids shown on the row (default: the selected ids) */ parts?: string[] }
