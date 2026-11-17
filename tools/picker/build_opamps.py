@@ -89,6 +89,7 @@ def main():
     ap.add_argument('--bench', default='D:/BetterSPICE-temp/agents/E/opbench')
     ap.add_argument('--pages', default='D:/BetterSPICE-temp/agents/E/ti-cache-opamp')
     ap.add_argument('--out')
+    ap.add_argument('--retry', default='D:/BetterSPICE-temp/agents/W/cache/ti', help='ti_retry.py cache: pages of the shorter names (alias.json: base part -> [E|W, page name])')
     a = ap.parse_args()
     CAT = a.catalog
     out = a.out or os.path.join(CAT, 'picker', 'opamps.json')
@@ -96,6 +97,9 @@ def main():
     figs = json.load(open(os.path.join(CAT, 'model-figures', 'opamp.json'), encoding='utf-8'))['models']
     S, P = shards('model-status'), shards('model-params')
     pages = {}
+    via = {}
+    af = os.path.join(a.retry, 'alias.json')
+    alias = json.load(open(af)) if os.path.exists(af) else {}
     rows = []
     stat = collections.Counter()
     for e in ents:
@@ -165,12 +169,21 @@ def main():
             if bp2 not in pages:
                 fp = os.path.join(a.pages, bp2 + '.html')
                 pages[bp2] = parse_ti(open(fp, encoding='utf-8', errors='replace').read()) if os.path.exists(fp) else None
+                if pages[bp2] is None and alias.get(bp2):
+                    # agent W: the page of the shorter name (INA241A2 -> INA241A, OPA27MB -> OPA27): the family page, ratings are family facts
+                    who, nm = alias[bp2]
+                    fp = os.path.join(a.pages if who == 'E' else a.retry, nm + '.html')
+                    if os.path.exists(fp):
+                        pages[bp2] = parse_ti(open(fp, encoding='utf-8', errors='replace').read())
+                        via[bp2] = nm
             pg = pages[bp2]
             if pg:
                 ds, rri, rro = pg
-                if ds:
+                if ds and (ds.get('vsmax') is not None or rri is not None):
                     r['ds'] = ds
                     r['rating'] = {'vsmax': ds.get('vsmax'), 'rri': rri, 'rro': rro, 'src': 'd'}
+                    if bp2 in via and via[bp2] != bp2:
+                        r['rating']['via'] = via[bp2]
                     if ds.get('vsmin') is not None:
                         r['rating']['vsmin'] = ds['vsmin']
                     stat['rating'] += 1

@@ -3,8 +3,8 @@
 One row per part, keyed by the catalog id (format in .claude/agent-reports/calc-081-build-brief.md). Sources:
   Vishay (IHLP, IHTH, IHDM, IHSR, IHDC, IHDV, IHXL): from the model, every field: L0 and a of
          `flux=L0*a*2*tanh(x/2/a)` (a = the datasheet Isat; L(i) = L0 sech^2(i/2a)), Rser = DCR typ, Rpar, Cpar, Ipk = heat rating
-  Wuerth (WE-*): from the model (Rp, Cp, Rs, L1: L, DCR, Cp, Rp). Isat and the rated current are null: no scraping of the
-         Wuerth datasheets (owner's decision). The LTspice and PSpice twins are one part, `dupOf` lists the dropped copy
+  Wuerth (WE-*): from the model (Rp, Cp, Rs, L1: L, DCR, Cp, Rp). Isat, IR / IRP, DCR max, tolerance, SRF come from the datasheet
+         (parse_wurth.py, src 'd', after the checks named there) where one was fetched, else null. The LTspice and PSpice twins are one part, `dupOf` lists the dropped copy
   Murata: from the header comment (size, L, Imax, Rdc); the model is Cadence-encrypted (PSpice only)
   TDK EPCOS (Micro-Cap B824xx): from the model parameters (ls11, rs11, cp11, rp11) and the description (size, tolerance, shielding)
 Power inductors only (two terminals, a family of inductors for power conversion). Ratings are never invented: a rating the
@@ -318,11 +318,70 @@ def tdk(e, F, st, eq):
     return r
 
 
+# ---------------------------------------------------------------- scraped datasheet figures (agent W)
+def apply_scraped(rows, scraped):
+    """datasheet figures from parse_wurth.py / parse_tdk.py (checked there against the vendor model, the document's order code and revision).
+    A figure with src 'd' fills a null only: a model-measured figure (dcr typ, Lm, curve ...) is never replaced; the assumed tolerance is."""
+    stat = collections.Counter()
+    for fn, vendor in (('parsed-wurth.json', 'W'), ('parsed-tdk.json', 'TDK')):
+        p = os.path.join(scraped, fn)
+        if not os.path.exists(p):
+            continue
+        data = json.load(open(p, encoding='utf-8'))
+        for r in rows:
+            if not r['vendor'].startswith(vendor):
+                continue
+            d = data.get(r['mpn'])
+            if not d:
+                continue
+            if d['status'] != 'ok':
+                r.setdefault('flags', []).append('ds-' + d['status'].replace('mismatch:', '').replace(':', ' ')[:60])
+                stat[vendor + ' mismatch'] += 1
+                continue
+            stat[vendor + ' ok'] += 1
+            if vendor == 'W':
+                if not r['isat']:
+                    r['isat'] = [{'drop': e['drop'], 'a': e['a'], 'src': 'd'} for e in sorted(d['isat'], key=lambda e: e['drop'])]
+                if d['ir'] and not r['irms']:
+                    r['irms'] = {'a': d['ir']['a'], 'dt': d['ir']['dt'], 'src': 'd', 'kind': 'IR'}
+                if d['irp']:
+                    r['irp'] = {'a': d['irp']['a'], 'dt': d['irp']['dt'], 'src': 'd'}
+                    if not r['irms']:
+                        r['irms'] = {'a': d['irp']['a'], 'dt': d['irp']['dt'], 'src': 'd', 'kind': 'IRP'}
+                if d['rdc_max'] and r['dcr'].get('max') is None:
+                    r['dcr']['max'] = sig(d['rdc_max'])
+                    r['dcr']['maxSrc'] = 'd'
+                if d['tol'] is not None:
+                    r['tol'] = d['tol']
+                    r['tolSrc'] = 'd'
+                if d['srf']:
+                    r['srfDs'] = {'a': d['srf'], 'src': 'd'}
+                if d['doc'].get('sizeCode'):
+                    r['sizeCode'] = d['doc']['sizeCode']
+                r['dsSrc'] = {'rev': d['doc']['rev'], 'date': d['doc']['date'], 'url': d['src']['url'], 'chk': 'order code, L, RDC vs the vendor model Rs'}
+            else:
+                tr, doc = d['row'], d['doc']
+                isat = tr.get('Isat') if tr.get('Isat') is not None else tr.get('Isat,typ')
+                if isat is not None and not r['isat']:
+                    r['isat'] = [{'drop': doc['isat_drop'], 'a': isat, 'src': 'd'}]
+                    if tr.get('Isat,min') is not None:
+                        r['isat'].append({'drop': doc['isat_drop'], 'a': tr['Isat,min'], 'src': 'd', 'kind': 'min'})
+                ir = tr.get('IR') if tr.get('IR') is not None else tr.get('Itemp,typ')
+                if ir is not None and not r['irms']:
+                    r['irms'] = {'a': ir, 'dt': doc['dt'], 'src': 'd'}
+                if tr.get('Rmax') is not None and r['dcr'].get('max') is None:
+                    r['dcr']['max'] = tr['Rmax']
+                    r['dcr']['maxSrc'] = 'd'
+                r['dsSrc'] = {'rev': doc.get('date'), 'date': doc.get('date'), 'url': d['src']['url'], 'chk': 'series, L, Rtyp / Rmax vs the model rs11'}
+    return stat
+
+
 def main():
     global CAT, MODELS
     ap = argparse.ArgumentParser()
     ap.add_argument('--catalog', default=CAT)
     ap.add_argument('--out')
+    ap.add_argument('--scraped', default='D:/BetterSPICE-temp/agents/W/cache', help='parsed-wurth.json / parsed-tdk.json of parse_wurth.py / parse_tdk.py')
     a = ap.parse_args()
     CAT = a.catalog
     out_path = a.out or os.path.join(CAT, 'picker', 'inductors.json')
@@ -369,6 +428,7 @@ def main():
     miss['wurth_rows'] = len(w)
     rows += w
     rows.sort(key=lambda r: (r['vendor'], r['fam'] or '', r['L'] or 0, r['mpn']))
+    print('scraped', dict(apply_scraped(rows, a.scraped)))
     doc = {'generated': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'about': 'Power inductors of the model library for the calculators (tools/picker/build_inductors.py). One row per part by catalog id. '
            'Isat entries: drop in percent (null: the basis is not stated), a in A, src m (model) d (datasheet) h (header). A figure the source does not hold is null.',
            'count': len(rows), 'rows': rows}
