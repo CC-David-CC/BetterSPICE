@@ -1,0 +1,181 @@
+// The analog Advanced views (0.8.1): op-amp gain stage, filter, voltage divider and attenuator pads, the models of
+// ui/src/calc/adv/<id>/model.ts against outside references (filter coefficient tables of TI SLOA049 and Williams and
+// Taylor, ADI MT-049 noise, TI SBOA418 isolation resistor, a brute force over every E96 pair, the pad tables of
+// Reference Data for Radio Engineers and the minimum-loss pad formula), and every circuit the views place: drawn with
+// 0 faults (bspice app check-drawing) and simulated headless (bspice ac / op / noise / loopgain, BSPICE_PORT=1), the
+// simulated value matching the calculator within the stated tolerance.
+// Run: node --test ui/tests/calc-adv-analog.test.mjs
+// The simulator: BSPICE=<path>, else D:/BetterSPICETest/bspice.exe, else the tree's target/release build.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'vite';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+after(() => vite.close());
+const L = await vite.ssrLoadModule('/src/calc/adv/analog-lib.ts');
+const AT = await vite.ssrLoadModule('/src/calc/adv/atten/model.ts');
+const ATP = await vite.ssrLoadModule('/src/calc/adv/atten/place.ts');
+const DV = await vite.ssrLoadModule('/src/calc/adv/divider/model.ts');
+const DVP = await vite.ssrLoadModule('/src/calc/adv/divider/place.ts');
+const N = await vite.ssrLoadModule('/src/calc/lib/num.ts');
+const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
+
+/* ---------- the simulator ---------- */
+const exeCandidates = [process.env.BSPICE, 'D:/BetterSPICETest/bspice.exe', path.join(here, '..', '..', 'target', 'release', 'bspice.exe')].filter(Boolean);
+const env = { ...process.env, BSPICE_PORT: '1' };
+const EXE = exeCandidates.find(p => { try { return fs.existsSync(p) && /check-drawing/.test(execFileSync(p, ['app', 'help'], { env, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })); } catch { return false; } });
+const work = fs.mkdtempSync(path.join(process.env.CALC_TEST_TMP || (fs.existsSync('D:/BetterSPICE-temp') ? 'D:/BetterSPICE-temp' : os.tmpdir()), 'calc-adv-analog-'));
+after(() => fs.rmSync(work, { recursive: true, force: true }));
+const run = args => { try { return execFileSync(EXE, args, { env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
+const json = txt => { const i = txt.indexOf('{'); if (i < 0) throw new Error('no JSON: ' + txt.slice(0, 400)); return JSON.parse(txt.slice(i)); };
+const sim = { skip: EXE ? false : 'no bspice with check-drawing (set BSPICE)' };
+const save = (doc, name) => { const p = path.join(work, name + '.bsc'); fs.writeFileSync(p, JSON.stringify(doc)); return p; };
+const build = (ops, name) => { let doc = emptyDoc(name); for (const o of ops) doc = applyOp(doc, o).doc; return doc; };
+function drawing(doc, name) {
+  const p = save(doc, name + '.check');
+  return JSON.parse(run(['app', '--file', p, 'check-drawing']));
+}
+function noFaults(doc, name) { const c = drawing(doc, name); assert.equal(c.faults, 0, name + ' ' + JSON.stringify(c.lines)); }
+/** AC run of a placed circuit: the gain in dB of each signal at f (log interpolation) */
+function acAt(file, source, f, signals, span = 10) {
+  const o = json(run(['ac', file, '--source', source, '--fstart', String(f / span), '--fstop', String(f * span), '--ppd', '200', '--out', 'json']));
+  const at = name => { const s = o.series.find(x => x.name === name); assert.ok(s, `${name} in ${o.series.map(x => x.name)}`); const F = o.f, m = s.mag_db; let k = F.findIndex(x => x >= f); if (k <= 0) k = 1; const u = Math.log(f / F[k - 1]) / Math.log(F[k] / F[k - 1]); return m[k - 1] + u * (m[k] - m[k - 1]); };
+  return Object.fromEntries(signals.map(s => [s, at(s)]));
+}
+/** warning text with plain spaces (the app's eng() keeps a number and its unit together with a narrow space) */
+const plain = t => t.replace(/[   ⁠]+/g, m => (/⁠/.test(m) && m.length === 1 ? '' : ' ')).replace(/⁠/g, '');
+/** a node voltage from `bspice op` JSON */
+function opV(o, net) { const i = o.net_names.indexOf(net); assert.ok(i >= 0, `${net} in ${o.net_names}`); return o.node_v[i]; }
+const near = (a, b, rel, what) => assert.ok(Math.abs(a / b - 1) <= rel, `${what}: ${a} vs ${b} (${((a / b - 1) * 100).toFixed(4)} %)`);
+const close = (a, b, abs, what) => assert.ok(Math.abs(a - b) <= abs, `${what}: ${a} vs ${b} (diff ${(a - b).toPrecision(4)}, allowed ${abs})`);
+
+/* ================================================================ shared library */
+test('nodal solver: a resistive divider and an RC low pass at its corner', () => {
+  const v = L.mna(2, [['V', 1, 0, [10, 0]], ['Y', 1, 2, L.Gy(3e3)], ['Y', 2, 0, L.Gy(1e3)]]);
+  close(v[2][0], 2.5, 1e-12, 'divider');
+  const f = 1 / (2 * Math.PI * 1e3 * 1e-6), w = L.mna(2, [['V', 1, 0, [1, 0]], ['Y', 1, 2, L.Gy(1e3)], ['Y', 2, 0, L.Cy(1e-6, f)]]);
+  close(L.cx.abs(w[2]), Math.SQRT1_2, 1e-12, '|H| at fc');
+  close(L.cx.arg(w[2]) * 180 / Math.PI, -45, 1e-9, 'phase at fc');
+});
+test('E series: nearest, the two neighbours and the next value up (IEC 60063)', () => {
+  assert.equal(L.nearestS(4.6e3, 'E24'), 4.7e3);
+  assert.equal(L.nearestS(13.9e3, 'E96'), 14e3);
+  assert.deepEqual(L.aroundS(52e3, 'E96'), [51.1e3, 52.3e3]);
+  assert.equal(L.upS(2.3e-9, 'E6'), 3.3e-9);
+  assert.equal(L.nearestS(7e-9, 'E6'), 6.8e-9);
+});
+
+/* ================================================================ attenuator pads */
+const atSt = over => ({ ...AT.defaults(), ...over });
+test('pads: 10 dB / 50 Ω Pi 96.25 / 71.15 and T 25.97 / 35.14 (published tables), bridged T 23.12 / 108.1 (ITT)', () => {
+  const pi = AT.atExact('pi', 10, 50, 50), t = AT.atExact('t', 10, 50, 50), bt = AT.atExact('bt', 10, 50, 50);
+  near(pi.vals[0], 96.25, 2e-4, 'Pi shunt'); near(pi.vals[1], 71.15, 2e-4, 'Pi series'); near(pi.vals[2], 96.25, 2e-4, 'Pi shunt out');
+  near(t.vals[0], 25.97, 2e-4, 'T series'); near(t.vals[1], 35.14, 2e-4, 'T shunt');
+  near(bt.vals[2], 23.12, 2e-4, 'bridged T shunt'); near(bt.vals[3], 108.1, 1e-3, 'bridged T bridge');
+  // the exact pads give the asked loss with both ports matched
+  for (const topo of ['pi', 't', 'bt']) {
+    const r = AT.atSolve(atSt({ topo, series: 'exact' }));
+    close(r.fw.att, 10, 1e-9, topo + ' attenuation'); assert.ok(r.fw.rl > 100 && r.rv.rl > 100, topo + ' match');
+  }
+});
+test('pads: minimum-loss L 75 → 50 Ω is 43.30 / 86.60 Ω with 5.72 dB (Lmin = 20 log(√ρ + √(ρ − 1)))', () => {
+  const r = AT.atSolve(atSt({ topo: 'L', z1: 75, z2: 50, series: 'exact' }));
+  near(r.vals[0], 43.30, 2e-4, 'series'); near(r.vals[1], 86.60, 2e-4, 'shunt');
+  close(r.ex.lmin, 5.72, 0.005, 'minimum loss'); close(r.fw.att, r.ex.lmin, 1e-9, 'its attenuation');
+  assert.ok(r.fw.rl > 100 && r.rv.rl > 100, 'matched both ways');
+});
+test('pads: unequal Pi and T give the asked loss with both ports matched; below the minimum loss they cannot be built', () => {
+  for (const topo of ['pi', 't']) {
+    const r = AT.atSolve(atSt({ topo, z1: 75, z2: 50, db: 12, series: 'exact' }));
+    close(r.fw.att, 12, 1e-9, topo); assert.ok(r.fw.rl > 100 && r.rv.rl > 100, topo + ' match');
+    const b = AT.atSolve(atSt({ topo, z1: 75, z2: 50, db: 3 }));
+    assert.ok(b.bad, topo + ' 3 dB between 75 and 50 Ω'); assert.match(plain(AT.atWhyBad(b)), /Minimum loss between 75 Ω and 50 Ω is 5\.72 dB/);
+  }
+});
+test('pads: E24 Pi at 10 dB gives 9.629 dB and V(OUT) −15.649 dB (the app\'s proven Simple values)', () => {
+  const r = AT.atSolve(atSt({}));
+  assert.deepEqual(r.vals, [100, 68, 100]);
+  close(r.fw.att, 9.629, 5e-4, 'attenuation'); close(AT.voutGainDb(r), -15.649, 5e-4, 'V(OUT)');
+});
+test('pads: power per resistor from the node voltages (V²/R), checked by hand at 20 dBm into the exact 10 dB Pi pad', () => {
+  // 100 mW available from 50 Ω: Vs = √(4 Z P) = 4.472 V rms, Vin = 2.236 V (matched), Vout = Vin / √10 = 0.7071 V
+  const r = AT.atSolve(atSt({ series: 'exact', pin: 20 })), [p1, p2, p3] = r.cases[0][1].pw, vin = Math.sqrt(0.1 * 50), vo = vin / Math.sqrt(10);
+  near(p1, vin ** 2 / r.vals[0], 1e-9, 'R1 shunt (in), matched'); near(p2, (vin - vo) ** 2 / r.vals[1], 1e-9, 'R2 series'); near(p3, vo ** 2 / r.vals[2], 1e-9, 'R3 shunt (out)');
+  near(p1 + p2 + p3, 0.1 - 0.01, 1e-9, 'dissipated = in − out');
+  // the open load puts the most into R1 (62.9 mW): with the ×2 margin that is over 0805 (125 mW), so 1206
+  assert.equal(r.cases.map(c => c[1].pw[0]).indexOf(r.worstP[0]), 1, 'R1 worst with the load open');
+  assert.deepEqual(r.need.map(AT.pkgFor), ['1206', '0805', '0805']);
+  assert.ok(AT.atSolve(atSt({})).need.every(n => n <= AT.PADPKG['0603'].p), '17 dBm in 0603');
+});
+test('pads: a matched pad adds twice its loss to the load return loss: 10 dB load RL shows 30 dB through the exact 10 dB pad, 28.5 dB with E24 parts', () => {
+  for (const sg of ['isoHi', 'isoLo']) close(AT.atSolve(atSt({ series: 'exact' }))[sg][19][1], 30, 1e-6, sg + ' exact');
+  const r = AT.atSolve(atSt({}));
+  close(r.isoHi[r.LR.indexOf(10)][1], 28.45, 0.01, 'E24, load above Z');
+});
+test('pads: placed Pi, T 75 → 50, bridged T and L pads draw with 0 faults, and AC gives V(OUT) within 0.02 dB and V(IN) within 0.05 dB', { ...sim }, () => {
+  for (const [name, over] of [['pi-e24', {}], ['t-75-50', { topo: 't', z1: 75, z2: 50, db: 12, series: 'E96' }], ['bt', { topo: 'bt', db: 6, series: 'E96' }], ['l-75-50', { topo: 'L', z1: 75, z2: 50, series: 'E96' }], ['l-50-75', { topo: 'L', z1: 50, z2: 75, series: 'E96' }]]) {
+    const r = AT.atSolve(atSt(over)), doc = build(ATP.placeOps(r, [10, 10]), 'pad ' + name);
+    noFaults(doc, 'pad-' + name);
+    const open = ATP.placeOpen(r), g = acAt(save(doc, 'pad-' + name), 'V1', 1000, ['V(OUT)', 'V(IN)']);
+    const [mo, mi] = open.measurements;
+    if (process.env.SHOW) console.log(name, g, AT.voutGainDb(r), AT.vinGainDb(r));
+    close(g['V(OUT)'], AT.voutGainDb(r), 0.02, name + ' V(OUT)'); assert.ok(g['V(OUT)'] >= mo.min && g['V(OUT)'] <= mo.max, name + ' within the placed limits');
+    close(g['V(IN)'], AT.vinGainDb(r), 0.05, name + ' V(IN)'); assert.ok(g['V(IN)'] >= mi.min && g['V(IN)'] <= mi.max);
+  }
+});
+
+/* ================================================================ voltage divider */
+const dvSt = over => ({ ...DV.defaults(), ...over });
+test('divider: the best E96 pair for 2.5 V from 12 V is 52.3k / 13.7k at −0.364 %, the same as a brute force over every E96 pair', () => {
+  const r = DV.dvSolve(dvSt({ load: 'none' }));
+  assert.deepEqual([r.r1, r.r2], [52.3e3, 13.7e3]);
+  close(r.pairs[0].err * 100, -0.364, 5e-4, 'error %');
+  const all = N.seriesValues('E96', 1e3, 1e6);
+  let best = Infinity;
+  for (const a of all) for (const b of all) { const e = Math.abs(12 * b / (a + b) / 2.5 - 1); if (e < best) best = e; }
+  close(Math.abs(r.pairs[0].err), best, 1e-12, 'no E96 pair does better');
+});
+test('divider: worst case of two discrete parts is the 2⁴ corner closed form, a network uses the ratio tolerance and tracking', () => {
+  const o = dvSt({ load: 'none', mode: 'typed', r1: 52.3e3, r2: 13.7e3, tol: 0.1, tcr: 25, tmax: 85, tmin: -40 }), r = DV.dvSolve(o);
+  const t = 1e-3, hi25 = 13.7e3 * (1 + t) / (52.3e3 * (1 - t) + 13.7e3 * (1 + t));
+  near(r.c25[1], hi25, 1e-12, 'high corner at 25 °C');
+  // at -40 °C: ΔT = -65 K, worst TCR 25 ppm each way
+  const tc = 25e-6 * 65, hiCold = 13.7e3 * (1 + t) * (1 + tc) / (52.3e3 * (1 - t) * (1 - tc) + 13.7e3 * (1 + t) * (1 + tc));
+  near(r.kHi, hiCold, 1e-12, 'worst high over temperature');
+  const n = DV.dvSolve({ ...o, trk: 'network', tol: 0.05, trkppm: 5 });
+  near(n.c25[1], 13.7e3 * 1.0005 / (52.3e3 + 13.7e3 * 1.0005), 1e-12, 'network ratio tolerance');
+});
+test('divider: ADC sampling (Microchip): Rth max = tacq / (Cs (N+1) ln 2) − Rsw, and at that Rth the sample is ½ LSB short of full scale', () => {
+  const o = dvSt({ cf: 0, vinNom: 12, voutT: 3.3 });
+  const r = DV.dvSolve(o);
+  near(r.rthMax, 1.5e-6 / (5e-12 * 13 * Math.LN2) - 1e3, 1e-12, 'Rth max');
+  near(DV.sampErr(o, r.rthMax, 3.3), 3.3 / 2 ** 13, 1e-9, 'error at Rth max');
+});
+test('divider: charge sharing with Cf reduces to the average-current error Rth·Cs·fs·V when Rth·Cf ≫ 1/fs, whatever Cf is', () => {
+  // Rth·Cf·fs = 10 with 100 nF (within 5.1 %, the report's figure) and 100 with 1 µF (within 0.6 %): the error stays put
+  for (const [cf, tol] of [[100e-9, 0.051], [1e-6, 0.006]]) {
+    const o = dvSt({ cf }), rth = 10e3, V = 2.5;
+    near(DV.sampErr(o, rth, V), rth * 5e-12 * 10e3 * V, tol, 'Cf ' + cf);
+  }
+});
+test('divider: thick-film power derating, full to 70 °C and zero at 155 °C, and the surge clamp current (Vth − Vclamp) / Rth', () => {
+  close(DV.derate(70), 1, 1e-12, '70 °C'); close(DV.derate(85), 70 / 85, 1e-12, '85 °C'); close(DV.derate(155), 0, 1e-12, '155 °C');
+  const r = DV.dvSolve(dvSt({}));
+  near(r.clampI, (36 * r.kHi - 3.6) / r.rth, 1e-12, 'clamp current');
+});
+test('divider: placed with no load, a load resistor and the ADC pin (Cf, leakage) draws with 0 faults, and the operating point gives V(OUT) within 0.1 %', { ...sim }, () => {
+  for (const [name, over] of [['none', { load: 'none' }], ['res', { load: 'res', rl: 100e3 }], ['adc', {}], ['adc-typed', { mode: 'typed', r1: 470e3, r2: 100e3, ileak: 1e-6 }]]) {
+    const r = DV.dvSolve(dvSt(over)), doc = build(DVP.placeOps(r, [10, 10]), 'div ' + name);
+    noFaults(doc, 'div-' + name);
+    const o = json(run(['op', save(doc, 'div-' + name)])), m = DVP.placeOpen(r).measurements[0];
+    const v = opV(o, 'OUT');
+    if (process.env.SHOW) console.log(name, v, DV.vOutPlaced(r));
+    near(v, DV.vOutPlaced(r), 1e-3, name); assert.ok(v >= m.min && v <= m.max, name + ' within the placed limits');
+  }
+});

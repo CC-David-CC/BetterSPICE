@@ -1,0 +1,5 @@
+/* Attenuator pads, Advanced view. Tokens only. */
+.adv-at-hot { color: var(--accent-text); font-weight: 600; }
+.adv-at-mu { color: var(--faint); }
+.adv-at-gap { margin-top: 8px; }
+.adv-warn.adv-at-bad { border-color: var(--danger); color: var(--danger); }

@@ -11,6 +11,7 @@ import { eng } from '../../shell/format';
 import { seriesValues, around, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaults as advDefaults } from '../adv/divider/defaults';
 
 export interface Pair { r1: number; r2: number; vout: number; err: number; i: number; p: number }
 const par = (a: number, b: number) => (isFinite(b) ? a * b / (a + b) : a);
@@ -88,7 +89,7 @@ const hasLoad = (s: CalcState) => s.c.load === 'yes';
 const isPick = (s: CalcState) => s.c.mode === 'pick';
 const isSolve = (s: CalcState) => !isPick(s);
 const LOADNOTE = 'The load is in parallel with R2.';
-const heavy = (rl: number, total: number) => `The load of ${eng(rl, 'Ω')} is not much larger than the divider (${eng(total, 'Ω')}): the output moves with it. A lower total resistance or a buffer keeps it steady.`;
+const heavy = (rl: number, total: number) => `The load of ${eng(rl, 'Ω')} is close to the divider resistance (${eng(total, 'Ω')}), so the output moves with it. A lower total resistance or a buffer keeps it steady.`;
 
 function solvePick(s: CalcState): Solved {
   const rl = hasLoad(s) ? s.v.rl : Infinity;
@@ -140,7 +141,7 @@ function solveFree(s: CalcState): Solved {
   return {
     v: { ...s.v, vs: sol.vs, r1: sol.r1, r2: sol.r2, vo: f.vo },
     outputs, warnings,
-    notes: [...(unknown === 'r1' || unknown === 'r2' ? [`The ${unknown === 'r1' ? 'R1' : 'R2'} worked out is not a standard value. The nearest E24 values are ${around(sol[unknown], 'E24').map(x => eng(x, 'Ω')).join(' and ')}, the nearest E96 ${around(sol[unknown], 'E96').map(x => eng(x, 'Ω')).join(' and ')}. Pick from a series finds the best pair.`] : []), `Press SOLVE on the value you want, fill in the other three. The output resistance is R1 in parallel with R2: what a load on the output sees.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
+    notes: [...(unknown === 'r1' || unknown === 'r2' ? [`The ${unknown === 'r1' ? 'R1' : 'R2'} worked out is not a standard value. The nearest E24 values are ${around(sol[unknown], 'E24').map(x => eng(x, 'Ω')).join(' and ')}, the nearest E96 ${around(sol[unknown], 'E96').map(x => eng(x, 'Ω')).join(' and ')}. Pick from a series finds the best pair.`] : []), `Press SOLVE on the value to work out and fill in the other three. The output resistance is R1 in parallel with R2, the resistance a load on the output sees.${hasLoad(s) ? ' ' + LOADNOTE : ''}`],
     extra: { mode: 'solve', unknown, pairs: [], best, rl, vs: sol.vs },
   };
 }
@@ -193,7 +194,7 @@ const RU: [string, number][] = [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]];
 const def: CalcDef = {
   id: 'divider', title: 'Voltage divider', group: 'Circuit',
   icon: '<path d="M15 2v6M15 22v6"/><rect x="12" y="8" width="6" height="5"/><rect x="12" y="17" width="6" height="5"/><path d="M18 15h9"/>',
-  blurb: 'Fill in any three of the supply, R1, R2 and the output and work out the fourth, with the current, the power in each resistor and the output resistance. Or pick the best standard resistor pair for an output, ranked by the error it really gives. A load on the output can be included.',
+  blurb: 'Fill in any three of the supply, R1, R2 and the output and work out the fourth, with the current, the power in each resistor and the output resistance. Or pick the best standard resistor pair for an output, ranked by the error it gives. A load on the output can be included.',
   keywords: ['divider', 'voltage divider', 'resistor divider', 'ratio', 'feedback', 'e12', 'e24', 'e96', 'potential divider', 'scaling', 'vout', 'output voltage', 'r1', 'r2'],
   choices: [
     { key: 'mode', label: 'Mode', value: 'solve', options: [{ value: 'solve', label: 'Solve for any value' }, { value: 'pick', label: 'Pick from a series' }] },
@@ -207,7 +208,7 @@ const def: CalcDef = {
     { key: 'vo', label: 'Output voltage (Vout)', unit: 'V', value: 3.2971, min: 0, solvable: true, when: isSolve },
     { key: 'vin', label: 'Input voltage', unit: 'V', value: 5, min: 0, when: isPick },
     { key: 'vout', label: 'Output voltage', unit: 'V', value: 3.3, min: 0, when: isPick },
-    { key: 'rtot', label: 'Total resistance, about', unit: 'Ω', units: RU, value: 10e3, min: 0, when: isPick, note: 'Sets the current: pairs within half a decade of it are listed.' },
+    { key: 'rtot', label: 'Total resistance, about', unit: 'Ω', units: RU, value: 10e3, min: 0, when: isPick, note: 'Sets the current. Pairs within half a decade of it are listed.' },
     { key: 'rl', label: 'Load', unit: 'Ω', units: RU, value: 100e3, min: 0, when: hasLoad },
   ],
   solve, visuals, actions,
@@ -223,6 +224,24 @@ const def: CalcDef = {
   },
   related: ['atten', 'filter', 'tau'],
   source: 'Standard values from IEC 60063. Every pair is worked out again with the load, so the error is what the circuit gives.',
+  advanced: {
+    load: () => import('../adv/divider/view'),
+    defaults: () => advDefaults(),
+    // the supply of the Solve mode and the input of the Pick mode are the Advanced nominal input (min and max ±10 % on
+    // the way in); the output, the total, R1, R2 and the load resistor are shared; a solved Simple field is left alone
+    links: [
+      { simple: 'vs', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? NaN : x) },
+      { simple: 'vs', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? NaN : x * 0.9), toSimple: () => NaN },
+      { simple: 'vs', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? NaN : x * 1.1), toSimple: () => NaN },
+      { simple: 'vin', adv: 'vinNom', toAdv: (x, s) => (isPick(s) ? x : NaN) },
+      { simple: 'vin', adv: 'vinMin', toAdv: (x, s) => (isPick(s) ? x * 0.9 : NaN), toSimple: () => NaN },
+      { simple: 'vin', adv: 'vinMax', toAdv: (x, s) => (isPick(s) ? x * 1.1 : NaN), toSimple: () => NaN },
+      { simple: 'vo', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? NaN : x) },
+      { simple: 'vout', adv: 'voutT', toAdv: (x, s) => (isPick(s) ? x : NaN) },
+      { simple: 'rtot', adv: 'rtot' }, { simple: 'r1', adv: 'r1' }, { simple: 'r2', adv: 'r2' }, { simple: 'rl', adv: 'rl' },
+    ],
+    choiceLinks: [{ simple: 'mode', adv: 'mode', map: { solve: 'typed', pick: 'pick' } }, { simple: 'e', adv: 'series', map: { E24: 'E24', E96: 'E96' } }],
+  },
   suggest: (sel): CalcSuggestion | null => {
     const rs = sel.filter(p => p.type === 'res' && +p.p?.r > 0);
     if (rs.length < 2) return null;

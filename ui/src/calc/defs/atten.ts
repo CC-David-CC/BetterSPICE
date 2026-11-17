@@ -8,6 +8,7 @@ import { eng } from '../../shell/format';
 import { ladderH, ladderZin, nearest, cabs, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
+import { defaults as advDefaults } from '../adv/atten/defaults';
 
 const isT = (s: CalcState) => s.c.tab === 'T';
 
@@ -91,7 +92,7 @@ const actions: CalcAction[] = [
 const def: CalcDef = {
   id: 'atten', title: 'Attenuator pads', group: 'Circuit',
   icon: '<rect x="4" y="6" width="22" height="18"/><path d="M8 6v18M22 6v18M8 11h14"/>',
-  blurb: 'Pi and T resistive pads for an attenuation and an impedance, with the nearest standard values and the attenuation and match they really give.',
+  blurb: 'Pi and T resistive pads for an attenuation and an impedance, with the nearest standard values and the attenuation and match they give.',
   keywords: ['attenuator', 'pad', 'pi pad', 't pad', 'db', 'attenuation', 'matched', '50 ohm', 'resistive', 'impedance'],
   choices: [
     { key: 'tab', label: 'Pad', value: 'PI', options: [{ value: 'PI', label: 'Pi pad' }, { value: 'T', label: 'T pad' }] },
@@ -108,6 +109,13 @@ const def: CalcDef = {
   }),
   related: ['divider', 'filter', 'reactance'],
   source: 'Symmetric matched pads (Reference Data for Radio Engineers, ITT). The attenuation is the insertion loss between Z and Z.',
+  advanced: {
+    load: () => import('../adv/atten/view'),
+    defaults: () => advDefaults(),
+    // Simple Z is port 1 and port 2 of the Advanced pad; an Advanced edit of port 2 alone leaves Simple Z alone
+    links: [{ simple: 'db', adv: 'db' }, { simple: 'z', adv: 'z1' }, { simple: 'z', adv: 'z2', toSimple: () => NaN }],
+    choiceLinks: [{ simple: 'tab', adv: 'topo', map: { PI: 'pi', T: 't' } }, { simple: 'e', adv: 'series' }],
+  },
 };
 register(def);
 export default def;

@@ -1,0 +1,10 @@
+/* Shared pieces of the analog Advanced views (op-amp, filter, divider, pads). Tokens only. */
+.adv-an-svg { margin-top: 6px; }
+.adv-an-svg svg { width: 100%; display: block; }
+.adv-an-svg svg text { font-family: inherit; }
+.adv-an-bars { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; gap: 3px 8px; font-size: 12.5px; align-items: center; }
+.adv-an-bars > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-an-bars .bb { height: 10px; background: var(--raised); position: relative; }
+.adv-an-bars .bb > i { position: absolute; left: 0; top: 0; bottom: 0; }
+.adv-an-bars .v { text-align: right; font-variant-numeric: tabular-nums; }
+.adv-an-bars + .adv-an-bars { margin-top: 4px; }
