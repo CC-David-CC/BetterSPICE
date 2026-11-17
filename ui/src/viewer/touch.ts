@@ -1,7 +1,7 @@
 // Touch for the viewer (phones and tablets): the editor canvas reads the mouse only, so touches on the canvas become the
-// mouse events it knows. One finger is the left button (tap to select, drag a part to move it, drag from a pin or tap
-// twice with the Wire tool for a wire, double tap to edit a value); two fingers pan and pinch-zoom (the trackpad and
-// Ctrl+wheel paths of the editor). Only the canvas takes the touches: the page around it still scrolls.
+// mouse events it knows. One finger on a part, a pin or a wire is the left button (tap to select, drag a part to move it,
+// drag from a pin for a wire, double tap to edit a value), and so is any finger while the Wire tool is on; one finger on
+// empty sheet scrolls the page; two fingers pan and pinch-zoom (the trackpad and Ctrl+wheel paths of the editor).
 type P = { x: number; y: number };
 
 export function installTouch(root: HTMLElement) {
@@ -23,8 +23,8 @@ export function installTouch(root: HTMLElement) {
   root.addEventListener('touchstart', e => {
     const c = canvasOf(e);
     if (!c) return;
-    e.preventDefault();
     if (e.touches.length >= 2) {
+      e.preventDefault();
       // a second finger: the one-finger gesture ends where it is, the view gesture starts
       if (one) { mouse('mouseup', window, one.last); one = null; }
       const [a, b] = [e.touches[0], e.touches[1]];
@@ -32,8 +32,13 @@ export function installTouch(root: HTMLElement) {
       return;
     }
     const p = pt(e.touches[0]);
-    one = { target: c, last: p };
+    // over empty sheet with the Select tool (the editor's cursor stays 'default' there) the finger scrolls the page: the
+    // canvas fills most of a phone screen, and taking every touch left no way to scroll past it. A touch on a part, a
+    // pin or a wire, or with the Wire tool on, edits.
     mouse('mousemove', c, p);
+    if ((c as HTMLElement).style.cursor === 'default' || !(c as HTMLElement).style.cursor) return;
+    e.preventDefault();
+    one = { target: c, last: p };
     mouse('mousedown', c, p);
   }, { passive: false });
 

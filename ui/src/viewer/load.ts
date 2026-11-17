@@ -3,7 +3,8 @@
 import { signal } from '@preact/signals';
 import { decodeDoc, checkDoc, parseFragment, ShareError } from '@/share/codec';
 import { openDoc } from '@/shell/adapters';
-import { viewFit } from '@/state/circuit';
+import { viewFit, view, viewport } from '@/state/circuit';
+import { G } from '@/editor/geometry';
 import * as S from '@/state/sim';
 import type { BscDoc } from '@/engine/types';
 import { vendorParts } from '@/share/vendor';
@@ -35,6 +36,21 @@ function open(doc: unknown, via: 'embedded' | 'link' | 'url' | 'file', name?: st
   // larger one: fit again once that layout has settled, so the whole sheet shows on opening
   requestAnimationFrame(() => requestAnimationFrame(() => viewFit()));
   setTimeout(viewFit, 400);
+  setTimeout(() => fitParts(d), 480);
+}
+
+/** A small window (a phone, a frame in a web page): the whole sheet with its text notes leaves the circuit tiny, so the
+ *  view goes to the parts and wires alone. Fit (F) still shows the whole sheet. */
+function fitParts(d: BscDoc) {
+  const vp = viewport.peek();
+  if (!vp.w || !vp.h || (vp.w >= 700 && vp.h >= 420)) return;
+  const xs: number[] = [], ys: number[] = [];
+  for (const p of d.parts) for (const q of p.pins ?? []) { xs.push(q[0]); ys.push(q[1]); }
+  for (const w of d.wires) { xs.push(w[0], w[2]); ys.push(w[1], w[3]); }
+  if (xs.length < 2) return;
+  const x0 = Math.min(...xs) - 2, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  const zoom = Math.min(1.3, (vp.w - 24) / Math.max(4, x1 - x0) / G, (vp.h - 24) / Math.max(4, y1 - y0) / G);
+  view.value = { zoom, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
 }
 
 const BLANK = { bsc: 1, name: '', sim: {}, parts: [], wires: [], labels: [], probes: [] };

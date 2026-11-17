@@ -52,8 +52,9 @@
 .status .hint-keys kbd { font: 600 10px/1 var(--font, inherit); padding: 2px 4px; border: 1px solid var(--rule); border-radius: 2px; color: var(--text); background: var(--surface); }
 .app.viewer .vside-x { display: none; margin-left: auto; }
 .app.viewer .insp-panel > h2 { display: flex; align-items: center; }
-/* the canvas takes the touches (src/viewer/touch.ts): no browser scrolling or zooming on it */
-.app.viewer main.canvas canvas { touch-action: none; }
+/* the canvas takes the touches it edits with (src/viewer/touch.ts); a finger on empty sheet scrolls the page, and the
+   browser's own pinch-zoom stays off so two fingers zoom the circuit */
+.app.viewer main.canvas canvas { touch-action: pan-x pan-y; }
 /* in a page of the website */
 .app.viewer.embed .vbar .vright .vnote { display: none; }
 /* small screens: the Inspector comes up over the scope while a part is selected, with a close button */
