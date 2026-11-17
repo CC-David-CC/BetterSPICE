@@ -195,22 +195,23 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const run = async (label: string, ops: Parameters<AdvViewProps['place']>[1], open: Parameters<AdvViewProps['place']>[2]) => { if (busy) return; setBusy(true); try { await place(label, ops, open); } finally { setBusy(false); } };
   const sel = ctx.selection.find(p => p.type === 'res');
   const mc = useMemo(() => ledMcPlaced(r), [r]);
-  const verify = (
-    <>
-      <div class="adv-parts-corner"><Sub>Corner</Sub><Pills small value={String(ci)} options={r.C.map((c: any, i: number) => [String(i), c.name] as [string, string])} onChange={v => set({ corner: +v })} /></div>
-      <VerifyTable rows={ledVerify(r, ci)} full={full} extra={<Note>Placed circuit: LED part with vf {eng(L.vfTyp, 'V')} at if_test {eng(L.ift, 'A')}, vf_tol {eng((L.vfMax - L.vfMin) / 2, 'V')} for the bin, rth_ja {L.rth} K/W and tamb per corner. The LED model takes its temperature law from EG and XTI. With the silicon default of 1.11 eV its Vf rises with temperature, so the calculator writes eg = {ledEg(r).toFixed(2)} eV for the datasheet {eng(L.tc, 'V')}/°C. Engine 0.8.1 sets this band gap by itself, an older engine needs the written eg. Simulation column: the engine's temperature law solved for the placed circuit.</Note>} />
-      <Acts>
+  const acts = <Acts>
         <Btn pri disabled={busy} onClick={() => run('Place', c => ledOps(r, r.C[ci], c.placeAt), { view: 'split', live: true, note: `Placed the ${driverName(L.driver).toLowerCase()} circuit at the ${r.C[ci].name.toLowerCase()} corner with a probe on the LED current.` })}>Place and run</Btn>
         <Btn disabled={busy} title="Three circuits, one per corner, operating point, each current checked against the calculator" onClick={() => run('Run corners', c => cornerOps(r, c.placeAt), { view: 'split', analysis: { kind: 'op', args: {} }, measurements: ['_MIN', '_TYP', '_MAX'].map((sfx, i) => ({ name: `LED current, ${r.C[i].name.toLowerCase()}`, kind: 'value', signal: `I(D_LED1${sfx})`, min: +(r.C[i].I * 0.97).toPrecision(4), max: +(r.C[i].I * 1.03).toPrecision(4) })) })}>Run corners</Btn>
         <Btn disabled={busy} onClick={() => run('Sweep supply', c => ledOps(r, r.C[1], c.placeAt), { view: 'split', analysis: { kind: 'dc', args: { source: 'V_LED', start: +(L.vsMin * 0.9).toPrecision(4), stop: +(L.vsMax * 1.15).toPrecision(4), step: +((L.vsMax * 1.15 - L.vsMin * 0.9) / 46).toPrecision(3) } } })}>Sweep supply</Btn>
         <Btn disabled={busy} title="Tolerance analysis, 200 runs: tol on the supply, the driver parts and the LED bin, the ambient at its nominal" onClick={() => run('Monte Carlo', c => ledOps(r, r.C[1], c.placeAt, { mc: true }), { view: 'split', analysis: { kind: 'tol', args: { mode: 'mc', runs: 200, seed: 1, base: 'op' } }, measurements: [{ name: 'LED current', kind: 'value', signal: 'I(D_LED1)', min: +mc.lo.toPrecision(4), max: +mc.hi.toPrecision(4) }] })}>Monte Carlo (200 runs)</Btn>
         <Btn disabled={!sel || !res} title={sel ? undefined : 'Select a resistor'} onClick={() => run('Apply to R', c => c.selection.filter(p => p.type === 'res').map(p => ({ op: 'set', id: p.id, key: 'r', value: r.d.R }) as any), undefined)}>Apply to R</Btn>
-      </Acts>
+      </Acts>;
+  const verify = (
+    <>
+      <div class="adv-parts-corner"><Sub>Corner</Sub><Pills small value={String(ci)} options={r.C.map((c: any, i: number) => [String(i), c.name] as [string, string])} onChange={v => set({ corner: +v })} /></div>
+      <VerifyTable rows={ledVerify(r, ci)} full={full} extra={<Note>Placed circuit: LED part with vf {eng(L.vfTyp, 'V')} at if_test {eng(L.ift, 'A')}, vf_tol {eng((L.vfMax - L.vfMin) / 2, 'V')} for the bin, rth_ja {L.rth} K/W and tamb per corner. The LED model takes its temperature law from EG and XTI. With the silicon default of 1.11 eV its Vf rises with temperature, so the calculator writes eg = {ledEg(r).toFixed(2)} eV for the datasheet {eng(L.tc, 'V')}/°C. Engine 0.8.1 sets this band gap by itself, an older engine needs the written eg. Simulation column: the engine's temperature law solved for the placed circuit.</Note>} />
+      {acts}
     </>
   );
   const cResult = <Card title="Result" scroll={full} span={full ? undefined : 2}><Tiles items={tiles(r)} />{full && <CornerTable r={r} />}<Warn items={warns} /></Card>;
   const cIV = <Card title="Operating points" fit>{ivPlot(r, full)}</Card>;
-  const cParts = <Card title="Parts" scroll={full}><Parts r={r} copy={copy} /></Card>;
+  const cParts = <Card title="Parts" scroll={full}><Parts r={r} copy={copy} />{full && acts}</Card>;
   const cChk = <Card title="Checks" scroll={full} span={full ? undefined : 2} right={<StateWord rows={rows} />}><Checks rows={rows} /></Card>;
   const cVs = <Card title="I(LED) vs supply" fit>{vsPlot(r, full)}</Card>;
   const cMc = <Card title="Monte Carlo spread" fit>{mcPlot(r, full)}</Card>;

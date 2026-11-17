@@ -171,15 +171,16 @@ export default function View(p: AdvViewProps) {
     return o;
   };
   const hasSel = ctx.selection.some(x => x.type === 'res' || x.type === 'cap');
+  const acts = <Acts>
+      <Btn pri onClick={() => place('Place circuit and run transient', c => place555(r, c, false), open555(r))}>Place circuit and run transient</Btn>
+      <Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOps555(r, c), tolOpen555(r))}>Run tolerance analysis</Btn>
+      <Btn disabled={!hasSel} onClick={() => place('Apply to selected R and C', () => apply())}>Apply to selected R and C</Btn>
+    </Acts>;
   const Verify = () => dead ? <Note>No timing to check: the circuit does not oscillate with these values.</Note> : <>
     <VerifyTable rows={[...(r.mono
       ? [{ name: 'Output frequency', calc: eng(1 / (N.tw * 5), 'Hz'), range: '±1 %' }, { name: 'Pulse width (duty of the 5 widths period)', calc: `${eng(N.tw, 's')}, duty 20 %`, range: '19.7 to 20.3 %', st: 'info' as const }]
       : [{ name: 'Frequency', calc: eng(N.f, 'Hz'), range: `${eng(N.f * 0.985, 'Hz')} to ${eng(N.f * 1.015, 'Hz')}` }, { name: 'Duty', calc: pct(N.duty), range: `${(N.duty * 100 - 1).toFixed(1)} to ${(N.duty * 100 + 1).toFixed(1)} %` }, { name: 'Capacitor peak (overshoot)', calc: eng(N.vH, 'V'), range: 'not measured' }, { name: 'Capacitor valley', calc: eng(N.vL, 'V'), range: 'not measured' }]), { name: 'Spread, Monte Carlo 99.7 %', calc: `±${(r.mcSig * 300).toFixed(1)} %`, range: `yield within ±${a.t.acc} %` }]} />
-    <Acts>
-      <Btn pri onClick={() => place('Place circuit and run transient', c => place555(r, c, false), open555(r))}>Place circuit and run transient</Btn>
-      <Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOps555(r, c), tolOpen555(r))}>Run tolerance analysis</Btn>
-      <Btn disabled={!hasSel} onClick={() => place('Apply to selected R and C', () => apply())}>Apply to selected R and C</Btn>
-    </Acts>
+    {acts}
     <Note>The placed {r.ch.name} carries ithr {eng(a.chip.ith * r.ch.ithT / r.ch.ith, 'A')}, rdis {eng(a.chip.ron, 'Ω')}, the output level and iq. The tolerance button places it with tol on R and C and runs 100 Monte Carlo boards of the output (the chip's own error is not a part and stays in the budget). The engine key tdelay carries the propagation delay (0.8.1 engine and newer), and the frequency limits are those of the model.</Note>
   </>;
 
@@ -208,7 +209,7 @@ export default function View(p: AdvViewProps) {
   else if (full) panels = <>
     <Card title="Result" scroll><Tiles items={tiles()} /><div class="adv-tm-pad"><Warn items={r.W} /><Corners /></div></Card>
     <Card title={r.mono ? 'Trigger, V(C) and output' : 'V(C) and output, 2 periods'} fit><Waves r={r} full /></Card>
-    <Card title="Parts" scroll><Parts /></Card>
+    <Card title="Parts" scroll><Parts />{acts}</Card>
     {checksCard}
     <Card title={r.mono ? 'Pulse width spread' : 'Frequency spread'} fit><Hist r={r} full /></Card>
     <Card title={`${r.mono ? 'Width' : 'Frequency'} vs supply`} fit><VsSupply r={r} full /></Card>

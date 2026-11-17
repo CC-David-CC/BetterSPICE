@@ -109,9 +109,10 @@ export default function View(p: AdvViewProps) {
   const applyOps = (): Op[] => { const o: Op[] = []; for (const q of ctx.selection) { if (q.type === 'cap') o.push({ op: 'set', id: q.id, key: 'c', value: r.c1 }); else if (q.type === 'xtal') o.push({ op: 'set', id: q.id, key: 'cl', value: a.x.cl }); } return o; };
   const hasSel = ctx.selection.some(x => x.type === 'cap' || x.type === 'xtal');
   const fosc = a.x.f * (1 + r.err0 * 1e-6);
+  const acts = <Acts><Btn pri onClick={() => place('Place load circuit and run AC', c => placeXtal(r, c), openXtal(r))}>Place load circuit and run AC</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to crystal and caps', () => applyOps())}>Apply to crystal and caps</Btn></Acts>;
   const Verify = () => <>
     <VerifyTable rows={[{ name: 'Load error (loop resonance)', calc: `${ppm(r.err0)}, ${eng(fosc, 'Hz', 7)}`, range: 'loop phase within ±6° at the calculated frequency' }, { name: 'Negative resistance at f', calc: eng(-r.rn, 'Ω'), range: 'Vittoz curve, not simulated' }, { name: 'Start-up (noise to full amplitude)', calc: eng(r.tStart, 's'), range: 'estimate, not simulated' }, { name: 'Frequency spread', calc: `${ppm(r.lo, 0)} / ${ppm(r.hi, 0)}`, range: 'calculator only, no frequency-of-zero-phase measurement' }]} />
-    <Acts><Btn pri onClick={() => place('Place load circuit and run AC', c => placeXtal(r, c), openXtal(r))}>Place load circuit and run AC</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to crystal and caps', () => applyOps())}>Apply to crystal and caps</Btn></Acts>
+    {acts}
     <Note>The placed circuit has the xtal (freq, cl, esr, c0, cm), C1 and C2 with each pin stray added (2 Cs), and the AC source in the loop through the ground. At the frequency of the crystal with its load the loop current is in phase with the drive, which is the load error the calculator gives. Equal C1 and C2 match the CL formula exactly. The amplifier, the start-up and the drive level are not simulated here.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
@@ -121,7 +122,7 @@ export default function View(p: AdvViewProps) {
   const budBadge = <span class={r.total <= a.o.req ? 'adv-tm-state ok' : 'adv-tm-state bad'}>±{r.total.toFixed(0)} ppm</span>;
   let panels: any;
   if (full) panels = <>
-    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Frequency error vs load capacitors" fit><LoadPlot r={r} full /></Card><Card title="Parts" scroll><Parts /></Card>
+    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Frequency error vs load capacitors" fit><LoadPlot r={r} full /></Card><Card title="Parts" scroll><Parts />{acts}</Card>
     {chk}<Card title="Negative resistance vs amplifier gm" fit><RnPlot r={r} full /></Card><Card title="Frequency vs temperature" fit><TempPlot r={r} full /></Card>
     <Card title="Frequency budget" right={budBadge} scroll><Bud /></Card><Card title="Pierce oscillator" fit><Pierce r={r} /></Card><Card title="Standard values" scroll><Table2 /></Card>
   </>;

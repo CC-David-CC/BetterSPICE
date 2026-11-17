@@ -101,9 +101,10 @@ export default function View(p: AdvViewProps) {
   const applyOps = (): Op[] => { const q = ctx.selection.find(x => x.type === (isC ? 'cap' : 'ind')); return q ? [{ op: 'set', id: q.id, key: isC ? 'c' : 'l', value: isC ? r.v.c : r.v.l }] : []; };
   const hasSel = ctx.selection.some(x => x.type === (isC ? 'cap' : 'ind'));
   const gdb = 20 * Math.log10(r.mag);
+  const acts = <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeReact(r, c), openReact(r))}>Place circuit and run AC</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected part', () => applyOps())}>Apply to selected part</Btn></Acts>;
   const Verify = () => <>
     <VerifyTable rows={[{ name: '|Z| at f (dB re 1 Ω)', calc: `${eng(r.mag, 'Ω')}, ${gdb.toFixed(2)} dBΩ`, range: `${(20 * Math.log10(cx.abs(r.Zt(r.v.f))) - 0.3).toFixed(2)} to ${(20 * Math.log10(cx.abs(r.Zt(r.v.f))) + 0.3).toFixed(2)} dBΩ` }, { name: 'Phase of Z at f', calc: `${r.ph.toFixed(1)}°`, range: '±3°' }, { name: 'Self-resonance', calc: eng(r.srf, 'Hz'), range: 'read from the AC plot' }, ...(r.two ? [{ name: 'Anti-resonance peak', calc: `${eng(r.ar.z, 'Ω')} at ${eng(r.ar.f, 'Hz')}`, range: 'read from the AC plot' }] : [])]} />
-    <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeReact(r, c), openReact(r))}>Place circuit and run AC</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected part', () => applyOps())}>Apply to selected part</Btn></Acts>
+    {acts}
     <Note>The placed circuit is the part with its parasitics ({isC ? `cap with esr and esl, C_eff after the DC bias, the mounting as a series ind` : 'ind with dcr, srf (the engine sets cp) and rp'}), driven by an isin AC current of 1 A, so V across it is Z. The AC gain in dB is 20 log |Z| and the phase is the phase of Z. The SRF needs a frequency-of-minimum measurement, which the measurement list lacks, so it is read from the plot.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
@@ -112,7 +113,7 @@ export default function View(p: AdvViewProps) {
   const warns = r.W.length ? <Warn items={r.W} /> : full ? <Note>No warnings.</Note> : null;
   let panels: any;
   if (full) panels = <>
-    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Impedance vs frequency" fit><ZPlot r={r} full /></Card><Card title="Part behaviour" scroll><Spec2 /></Card>
+    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Impedance vs frequency" fit><ZPlot r={r} full /></Card><Card title="Part behaviour" scroll><Spec2 />{acts}</Card>
     {chk}<Card title="Apparent value vs frequency" fit><AppPlot r={r} full /></Card>
     {isC ? <Card title="Parallel capacitors and the target" fit><PairPlot r={r} full /></Card> : <Card title="Q vs frequency" fit><QPlot r={r} full /></Card>}
     <Card title="At each decade" scroll><Decades r={r} /></Card>

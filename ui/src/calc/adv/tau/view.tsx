@@ -158,15 +158,16 @@ export default function View(p: AdvViewProps) {
     return o;
   };
   const hasSel = ctx.selection.some(x => x.type === (rc ? 'cap' : 'ind'));
+  const acts = <Acts>
+      <Btn pri onClick={() => place('Place circuit and run transient', c => (rc ? placeRC(r, c) : placeRL(r, c)), rc ? openRC(r) : openRL(r))}>Place circuit and run transient</Btn>
+      {rc && <Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOpsRC(r, c), tolOpenRC(r))}>Run tolerance analysis</Btn>}
+      <Btn disabled={!hasSel} onClick={() => place('Apply to selected parts', () => applyOps())}>Apply to selected R and {rc ? 'C' : 'L'}</Btn>
+    </Acts>;
   const Verify = () => <>
     <VerifyTable rows={rc
       ? [{ name: 'Rise 10 to 90 %', calc: eng(r.tr[1], 's'), range: `${eng(r.tr[1] * 0.97, 's')} to ${eng(r.tr[1] * 1.03, 's')}` }, { name: `Settling to ${d.bits} bits`, calc: eng(r.tN[1], 's'), range: 'not measured' }, { name: 'Threshold crossing', calc: eng(r.th[1], 's'), range: 'calculator only' }, { name: 'Final value (leakage)', calc: eng(r.real.vF, 'V'), range: 'not measured' }, { name: 'Spread over tolerance', calc: `${sp(r.kmin - 1, 0)} / ${sp(r.kmax - 1, 0)}`, range: 'Tolerance analysis of the rise time' }]
       : [{ name: 'Switch peak at turn-off', calc: eng(r.sel.vpk, 'V'), range: `${eng(r.sel.vpk * 0.97, 'V')} to ${eng(r.sel.vpk * 1.03, 'V')}` }, { name: 'Final current', calc: eng(r.I0, 'A'), range: 'not measured' }, { name: 'Release time', calc: eng(r.sel.tRel, 's'), range: 'not measured' }]} />
-    <Acts>
-      <Btn pri onClick={() => place('Place circuit and run transient', c => (rc ? placeRC(r, c) : placeRL(r, c)), rc ? openRC(r) : openRL(r))}>Place circuit and run transient</Btn>
-      {rc && <Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOpsRC(r, c), tolOpenRC(r))}>Run tolerance analysis</Btn>}
-      <Btn disabled={!hasSel} onClick={() => place('Apply to selected parts', () => applyOps())}>Apply to selected R and {rc ? 'C' : 'L'}</Btn>
-    </Acts>
+    {acts}
     <Note>{rc ? `The placed circuit is a step source with ${eng(P.rs, 'Ω')} source resistance, R, and C with rleak ${eng(P.rleak, 'Ω')}${DIEL[P.diel].bias ? ` and a cbias curve for the ${P.pkg} X7R` : ''}, both with tol. The transient measures the 10 to 90 % rise. The tolerance button runs 100 Monte Carlo boards of the rise time. The input threshold spread is a part of the receiving chip, so the delay window stays a calculator figure.` : `The placed circuit is a ${eng(L.vs, 'V')} supply, a pulse-driven switch, the coil (ind with dcr ${eng(L.dcr, 'Ω')} and dcr_tc 0.0039) and the ${L.clamp} clamp across it. The transient measures the maximum of V(SW), the switch voltage at turn-off.`}</Note>
   </>;
 
@@ -179,7 +180,7 @@ export default function View(p: AdvViewProps) {
   const waveT = rc ? (r.up ? 'Charge curve' : 'Discharge curve') : 'Coil current, on and off';
   let panels: any;
   if (full) panels = <>
-    {resultCard}<Card title={waveT} fit><Wave r={r} full /></Card><Card title="Parts" scroll><Parts /></Card>
+    {resultCard}<Card title={waveT} fit><Wave r={r} full /></Card><Card title="Parts" scroll><Parts />{acts}</Card>
     {chk}<Card title={rc ? 'Settling error' : 'Current after switch-off, each clamp'} fit><Settle r={r} full /></Card><Card title={rc ? 'Current and energy in R' : 'Switch voltage at turn-off'} fit><Power r={r} full /></Card>
     <Card title={rc ? 'Times' : 'Clamps compared'} scroll>{rc ? <Times r={r} /> : <Clamps r={r} />}</Card>
     <Card title={rc ? 'Delay to the threshold' : 'Coil current vs temperature'} fit><Thresh r={r} full /></Card>

@@ -91,9 +91,10 @@ export default function View(p: AdvViewProps) {
   const applyOps = (): Op[] => { const l = ctx.selection.find(x => x.type === 'ind'), c = ctx.selection.find(x => x.type === 'cap'), o: Op[] = []; if (l) o.push({ op: 'set', id: l.id, key: 'l', value: r.L }); if (c) o.push({ op: 'set', id: c.id, key: 'c', value: r.C }); return o; };
   const hasSel = ctx.selection.some(x => x.type === 'ind' || x.type === 'cap');
   const g0 = 20 * Math.log10(r.peak);
+  const acts = <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeLC(r, c), openLC(r))}>Place circuit and run AC</Btn><Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOpsLC(r, c), tolOpenLC(r))}>Run tolerance analysis</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected L and C', () => applyOps())}>Apply to selected L and C</Btn></Acts>;
   const Verify = () => <>
     <VerifyTable rows={[{ name: 'Gain at f0', calc: `${g0.toFixed(2)} dB`, range: `${(g0 - 0.3).toFixed(2)} to ${(g0 + 0.3).toFixed(2)} dB` }, { name: 'Resonance (gain peak)', calc: eng(r.f0, 'Hz'), range: 'AC sweep around f0' }, { name: '−3 dB bandwidth', calc: eng(r.bw, 'Hz'), range: 'read from the AC plot' }, { name: 'f0 spread', calc: `±${eng(r.spread, 'Hz')}`, range: 'yield inside the −3 dB band' }]} />
-    <Acts><Btn pri onClick={() => place('Place circuit and run AC', c => placeLC(r, c), openLC(r))}>Place circuit and run AC</Btn><Btn onClick={() => place('Place circuit and run tolerance analysis', c => tolOpsLC(r, c), tolOpenLC(r))}>Run tolerance analysis</Btn><Btn disabled={!hasSel} onClick={() => place('Apply to selected L and C', () => applyOps())}>Apply to selected L and C</Btn></Acts>
+    {acts}
     <Note>The placed circuit has the source with {eng(a.ckt.rs, 'Ω')}, the {r.par ? 'tank' : 'series L C'} and the {eng(a.ckt.rl, 'Ω')} load. The inductor carries dcr set to R_ac at f0 and srf (the engine derives cp). The capacitor carries esr from DF and esl. {r.par ? 'The stray is a separate capacitor.' : 'The stray is added to C.'} The engine inductor has a fixed series R, so the skirts far from f0 differ slightly.</Note></>;
   const checks = rows(r.checks);
   const pickSt = (re: RegExp) => { const c = r.checks.filter((x: any) => re.test(x[0])); return c.some((x: any) => x[3] === 'bad') ? 'bad' : c.some((x: any) => x[3] === 'warn') ? 'warn' : 'ok'; };
@@ -103,7 +104,7 @@ export default function View(p: AdvViewProps) {
   const warns = r.W.length ? <Warn items={r.W} /> : full ? <Note>No warnings.</Note> : null;
   let panels: any;
   if (full) panels = <>
-    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Response, part tolerances" fit><Resp r={r} full /></Card><Card title="Parts" scroll><Parts /></Card>
+    <Card title="Result" scroll><Tiles items={tiles} /><div class="adv-tm-pad">{warns}</div></Card><Card title="Response, part tolerances" fit><Resp r={r} full /></Card><Card title="Parts" scroll><Parts />{acts}</Card>
     {chk}<Card title={zT} fit><Imp r={r} full /></Card><Card title="Q budget" scroll><Q /></Card>
     <Card title="Stress at resonance" scroll><Stress /></Card><Card title="f0 vs temperature" fit><Drift r={r} full /></Card><Card title="Formulas" scroll><Forms /></Card>
   </>;
