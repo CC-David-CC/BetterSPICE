@@ -158,6 +158,15 @@ export function prepare(doc: BscDoc, def: CalcDef, action: CalcAction, s: CalcSt
     raw = action.ops(s, r, { ...ctx, placeAt: at });
   }
   const { ops, ids, nets } = uniqueNames(doc, raw);
+  // an analysis setup the action stores itself (the sweep a tolerance run repeats) follows the renames too
+  for (const o of ops as any[]) {
+    if (o.op === 'set' && o.id === '$doc' && typeof o.key === 'string' && o.key.startsWith('sim.') && o.value && typeof o.value === 'object') {
+      const v = { ...o.value };
+      if (typeof v.source === 'string') v.source = ids.get(v.source) ?? v.source;
+      if (typeof v.out === 'string') v.out = renameSignal(v.out, ids, nets);
+      o.value = v;
+    }
+  }
   const o0 = openOf(action, s, r, { ...ctx, placeAt: at });
   let open: CalcOpen | undefined;
   if (o0) {
