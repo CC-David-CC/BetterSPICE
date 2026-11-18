@@ -4,6 +4,9 @@
 .psg-chips, .psg-acts { display: contents; }
 .psg-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font: 500 12px var(--font-sans); cursor: pointer; white-space: nowrap; }
 .psg-chip:hover, .psg-chip:focus-visible { border-color: var(--accent); outline: none; }
+/* a very long net or part name is cut with an ellipsis (the full name is in the tooltip) */
+.psg-chip { max-width: min(100%, 28ch); }
+.psg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .psg-chip i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .psg-chip b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* with the suggestion in it, a short scope scrolls its empty state instead of cutting off the buttons */

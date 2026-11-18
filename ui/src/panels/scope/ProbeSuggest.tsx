@@ -109,7 +109,7 @@ export function ProbeSuggest({ scope }: { scope: number }) {
             <button key={s.probe.label} type="button" class="psg-chip" title={`Add ${s.label} to the scope (${s.k.why})`}
               onMouseEnter={() => show(s)} onMouseLeave={() => show(null)} onFocus={() => show(s)} onBlur={() => show(null)}
               onClick={() => addProbes([s], scope)}>
-              <i style={{ background: `var(--tr${(k % 6) + 1})` }} />{s.label}{val && <b aria-hidden="true">{val}</b>}
+              <i style={{ background: `var(--tr${(k % 6) + 1})` }} /><span class="psg-name">{s.label}</span>{val && <b aria-hidden="true">{val}</b>}
             </button>
           );
         })}
