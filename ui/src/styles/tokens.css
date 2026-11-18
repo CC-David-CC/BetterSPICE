@@ -29,7 +29,7 @@
   /* status and trace colours readable on white (the dark-theme yellow trace and green / amber text were ~1.3 to 2.3:1) */
   --ok: #15803D; --warn: #B45309; --danger: #D62323; --info: #2563EB; --info-text: #2563EB; --tr1: #B58900; --tr2: #16A34A; --ai: #7C3AED;
 }
-/* Themes between the two (0.8.2, View > Theme): Graphite is the dark base lifted from near-black, Gray the light base
+/* Themes between the two (0.8.2, View > Theme; Slate after 0.8.2): Graphite is the dark base lifted from near-black, Gray the light base
  * with no white. Each sits on its base ground (data-ground) and is picked by data-theme, so an export in plain Dark or
  * Light (which drops data-theme) and every rule written for the base keep working. #FF6B00 stays the fill, outline,
  * selection and logo colour; orange as text is --accent-text (Gray #A04400, 4.8:1 on its ground). Graphite keeps the
@@ -41,6 +41,19 @@
   --sch-bg: #1E1E1E; --sch-grid: #2D2D2D; --sch-body: #D4D4D4;
   --label: #9E9E9E; --label-value: #F0F0F0; --scope-bg: #1E1E1E;
   --tr4: #4D8EF7; --tr5: #9D7BF8; --tr6: #F26464;
+}
+/* Slate (dark base): the neutrals carry a faint tint of the brand's own navy (the info panel #1E3A5F, OKLCH hue 256,
+ * chroma ~0.02, as tinted neutrals in Material 3), one step lighter than Graphite. The hue sits opposite the orange,
+ * and warm, light figures on a cool, darker ground are the pairing people rate most harmonious (Schloss & Palmer 2011,
+ * Ou & Luo 2006). The ground stops at OKLCH L 0.27, the lightest where #FF6B00 as text still reads 4.6:1 on the panels.
+ * Text and status colours are lifted in the same hue until they pass AA on the panels. */
+:root[data-ground="dark"][data-theme="slate"] {
+  --ground: #202730; --surface: #29313C; --raised: #313943; --rule: #3D444F;
+  --text: #EDF0F5; --muted: #A0A8B3; --faint: #8A919B;
+  --danger: #FF6560; --info: #468EFF; --info-text: #59A1FF; --ai: #A77BFF;
+  --sch-bg: #202730; --sch-grid: #2D353E; --sch-body: #D0D5DB; --v-zero: #80878F;
+  --label: #A0A8B3; --label-value: #EDF0F5; --scope-bg: #202730;
+  --tr4: #468EFF; --tr5: #A77BFF; --tr6: #FF6560;
 }
 :root[data-ground="light"][data-theme="gray"] {
   --ground: #E0E0E0; --surface: #EBEBEB; --raised: #F2F2F2; --rule: #C4C4C4;

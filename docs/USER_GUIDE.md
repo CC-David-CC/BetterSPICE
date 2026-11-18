@@ -28,7 +28,7 @@ on the welcome card.
 
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts, and there every key can be changed: **Edit** on a row, then press the new keys (**Esc** cancels, **Backspace** clears). A key another command already has asks before it moves, **Reset** puts one key back and **Reset all to defaults** all of them. Your keys are remembered, and the status bar, menus, tooltips and the tours show them. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
-and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Themes: **View → Theme** has Dark (the default), Graphite (dark gray, softer than Dark), Gray (light gray with no
+and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Themes: **View → Theme** has Dark (the default), Graphite (dark gray, softer than Dark), Slate (a cool blue-gray between Graphite and Gray), Gray (light gray with no
 white, softer than Light) and Light; **Ctrl+Shift+L** moves to the next one. Each changes the window, the canvas, the
 scope and the plots, and every text colour stays at 4.5:1 or more. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
 

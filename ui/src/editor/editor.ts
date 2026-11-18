@@ -833,7 +833,7 @@ export class Editor {
     if (measureOnly) return { w, h };
     const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy, scale: this.scale, dpr: this.dpr, theme: this.theme, cache: this.colorCache };
     if (opts.theme && opts.theme !== 'current') {
-      // an export in Dark or Light uses that base's own colours, not a Graphite or Gray variant (data-theme off meanwhile)
+      // an export in Dark or Light uses that base's own colours, not a Graphite, Slate or Gray variant (data-theme off meanwhile)
       const el = document.documentElement, prev = el.getAttribute('data-ground'), prevTheme = el.getAttribute('data-theme');
       el.setAttribute('data-ground', opts.theme); el.removeAttribute('data-theme');
       this.theme = readTheme(this.host);

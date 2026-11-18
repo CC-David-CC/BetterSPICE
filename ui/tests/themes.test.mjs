@@ -1,4 +1,4 @@
-// View > Theme (0.8.2): the Graphite and Gray themes in styles/tokens.css meet WCAG AA, and the New live look's light
+// View > Theme (0.8.2): the Graphite, Slate and Gray themes in styles/tokens.css meet WCAG AA, and the New live look's light
 // voltage colours follow the canvas of the light theme in use (Gray's #E6E6E6 as well as Light's #FAFAFA).
 // Run: node --test ui/tests/themes.test.mjs
 import { test, after } from 'node:test';
@@ -23,6 +23,7 @@ const base = block(':root {');
 const light = { ...base, ...block(':root[data-ground="light"] {') };
 const themes = {
   graphite: { ...base, ...block(':root[data-ground="dark"][data-theme="graphite"]') },
+  slate: { ...base, ...block(':root[data-ground="dark"][data-theme="slate"]') },
   gray: { ...light, ...block(':root[data-ground="light"][data-theme="gray"]') },
 };
 const hex = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };

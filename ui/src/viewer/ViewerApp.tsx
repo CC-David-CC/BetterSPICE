@@ -70,7 +70,7 @@ function Bar() {
         <div class="tg last vright">
           {ready && <span class="vnote" title="Edits in this window are never saved or sent anywhere. Reload the page or Revert to start again.">Edits are not saved</span>}
           <button class="btn2 sm" title="Open a .bsc circuit file from this computer" onClick={async () => { const f = await pickFile('.bsc,.json,application/json'); if (f) void loadFile(f); }}>Open file</button>
-          {!isEmbed() && <button class="btn2 sm" title="Next theme: Dark, Graphite, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>}
+          {!isEmbed() && <button class="btn2 sm" title="Next theme: Dark, Graphite, Slate, Gray, Light" aria-label="Theme" onClick={nextTheme}>{THEMES.find(t => t.id === themeId.value)?.label ?? 'Dark'}</button>}
         </div>
       </div>
     </div>

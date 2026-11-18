@@ -46,13 +46,15 @@ function savedView(): { theme?: string; themeId?: string; vcolor?: string; look?
 /** no `bs.view` yet: a new install (every earlier version writes it on its first start) */
 export const freshView = !automated && (() => { try { return localStorage.getItem(VIEW_KEY) === null; } catch { return false; } })();
 const view0 = savedView();
-/** View > Theme (0.8.2): Dark (the default), Graphite (dark, lifted), Gray (light, no white) and Light. Each sits on a
+/** View > Theme (0.8.2): Dark (the default), Graphite (dark, lifted), Slate (dark, a cool blue-gray, after 0.8.2), Gray (light,
+ *  no white) and Light. Each sits on a
  *  base ground, dark or light (`theme`), which the canvas, the plots, exports and reports follow; the variant adds its
  *  own colours on top (data-theme, styles/tokens.css). Up to 0.8.1 only `theme` was saved: a saved light stays Light. */
-export type ThemeId = 'dark' | 'graphite' | 'gray' | 'light';
+export type ThemeId = 'dark' | 'graphite' | 'slate' | 'gray' | 'light';
 export const THEMES: { id: ThemeId; label: string; base: 'dark' | 'light'; note: string }[] = [
   { id: 'dark', label: 'Dark', base: 'dark', note: 'near-black, the default' },
   { id: 'graphite', label: 'Graphite', base: 'dark', note: 'dark gray, softer than Dark' },
+  { id: 'slate', label: 'Slate', base: 'dark', note: 'blue-gray, between Graphite and Gray' },
   { id: 'gray', label: 'Gray', base: 'light', note: 'light gray, softer than Light' },
   { id: 'light', label: 'Light', base: 'light', note: 'white panels' },
 ];
@@ -62,7 +64,7 @@ export const themeId = signal<ThemeId>(isThemeId(view0.themeId) ? view0.themeId 
 export const theme = computed<'dark' | 'light'>(() => THEMES.find(x => x.id === themeId.value)?.base ?? 'dark');
 /** pick a theme (View > Theme, the command palette, the browser viewer's button) */
 export function pickTheme(t: ThemeId) { themeId.value = t; }
-/** Ctrl+Shift+L: the next theme in the menu's order, Dark > Graphite > Gray > Light > Dark */
+/** Ctrl+Shift+L: the next theme in the menu's order, Dark > Graphite > Slate > Gray > Light > Dark */
 export function nextTheme() { const i = THEMES.findIndex(x => x.id === themeId.peek()); themeId.value = THEMES[(i + 1) % THEMES.length].id; }
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
 /** View > Live look: Classic (the look up to 0.3.x) or New (one absolute voltage scale, dots sized by current).

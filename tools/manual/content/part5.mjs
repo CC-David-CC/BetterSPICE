@@ -217,7 +217,7 @@ ${tbl(['Button', 'Key', 'What it does'], [
   ['<b>Inspector</b>', '', 'Shows or hides the Inspector column.'],
   ['<b>Revert edits</b>', '', 'Shown after an edit. Opens the circuit again as it arrived.'],
   ['<b>Open file</b>', '', 'Opens a <code>.bsc</code> file from this computer.'],
-  ['Theme', '', 'The next theme: Dark, Graphite, Gray, Light. Not shown when the viewer is part of a web page.'],
+  ['Theme', '', 'The next theme: Dark, Graphite, Slate, Gray, Light. Not shown when the viewer is part of a web page.'],
 ])}
 <p>The Inspector fills its column on a wide screen and scrolls to its last field. On a small screen it opens over the scope while a part is selected, with its title and close button kept at the top. Tap an empty spot of the sheet, or its close button, to close it.</p>
 <h3>Phones and tablets</h3>
