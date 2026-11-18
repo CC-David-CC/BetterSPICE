@@ -39,6 +39,11 @@ export function noSourceHint(d: any) {
 /** Open an importer result in a new tab with its report (File > Import and files dropped on the window alike). */
 export function finishImport(file: string, r: any, how = '') {
   const d = r?.doc ?? r?.bsc ?? r;
+  // a junk or unsupported file converts to an empty circuit: say so instead of opening a blank tab as if it had worked
+  if (d && typeof d === 'object' && !(d.parts?.length || d.wires?.length || d.labels?.length || d.sheets?.length || d.power?.length)) {
+    const why = Array.isArray(r?.report?.warnings) && r.report.warnings.length ? ` ${String(r.report.warnings[0])}` : '';
+    throw new Error(`${file} gave nothing to import: no parts or wires that BetterSPICE could read. Is it a schematic file of that type?${why}`);
+  }
   // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
   if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open. See Diagnostics');
   importReport.value = { file, report: r?.report ?? {} };

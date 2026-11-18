@@ -114,6 +114,10 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   if (!raw || typeof raw !== 'object') throw new Error('The file is not a JSON object.');
   if (raw.bsc !== 1) throw new Error(`Unsupported .bsc version: "bsc" is ${JSON.stringify(raw.bsc)}, expected 1.`);
   const d: BscDoc = { ...raw, name: String(raw.name ?? 'untitled'), sim: { ...(raw.sim || {}) } } as BscDoc;
+  // `parts: "nope"` used to open as an empty circuit, as if nothing were wrong; missing or null still means none
+  for (const k of ['parts', 'wires', 'labels', 'probes'] as const) {
+    if (raw[k] !== undefined && raw[k] !== null && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);
+  }
   d.parts = Array.isArray(raw.parts) ? raw.parts : [];
   d.wires = Array.isArray(raw.wires) ? raw.wires : [];
   d.labels = Array.isArray(raw.labels) ? raw.labels : [];

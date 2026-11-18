@@ -12,7 +12,7 @@ import { companion } from '../engine/probepair';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 import { carryPartsAt, carryViewSettings, VIEW_KEYS } from '../editor/sliderKeep';
 export type { SheetRef } from '../editor/flatten';
-import { defaultVariant } from '../editor/symbols/catalog';
+import { defaultVariant, typeInfo } from '../editor/symbols/catalog';
 
 export type { Op, ChangeKind } from '../editor/docops';
 export { wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, isWireId, isLabelId, isProbeId, parseWireId, describeIds } from '../editor/docops';
@@ -382,12 +382,24 @@ export function redo(author: Author = 'user'): boolean {
 }
 
 /* ------------------------------------------------------------ documents */
-function parse(json: string | object): BscDoc {
-  let raw: any = json;
-  if (typeof json === 'string') {
-    try { raw = JSON.parse(json); } catch (e) { throw new Error(`The file is not valid JSON: ${e instanceof Error ? e.message : e}`); }
+/** JSON.parse for a circuit file with a message a person can use: "not a valid BetterSPICE circuit", the line and column when
+ *  the parser gave a position, a web page and an empty file named as such. The parser's own text (it reads "Unexpected token
+ *  '<', ..." or "Expected ',' or '}' after property value in JSON at position 28") goes to the console for the log. */
+export function parseDocJson(text: string): any {
+  try { return JSON.parse(text); } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e);
+    console.warn(`circuit file is not valid JSON: ${raw}`);
+    const t = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // a byte order mark
+    if (!t.trim()) throw new Error('The file is empty, so it is not a BetterSPICE circuit.');
+    if (/^\s*<(!doctype|html|\?xml|head|body)/i.test(t)) throw new Error('This is a web page, not a BetterSPICE circuit (a saved or downloaded page instead of the .bsc file).');
+    const m = /position (\d+)/.exec(raw);
+    let where = '';
+    if (m) { const head = t.slice(0, +m[1]).split('\n'); where = ` Reading stopped at line ${head.length}, column ${head[head.length - 1].length + 1}.`; }
+    throw new Error(`This is not a valid BetterSPICE circuit: the file is not readable JSON.${where}`);
   }
-  return normalizeDoc(raw);
+}
+function parse(json: string | object): BscDoc {
+  return normalizeDoc(typeof json === 'string' ? parseDocJson(json) : json);
 }
 
 /** Open a document (replaces the current one, clears undo). Returns false and sets an E_FILE Diag on failure. */
@@ -419,7 +431,23 @@ export function openDoc(json: string | object, path: string | null = null, autho
   });
   record(author, `Opened ${path || d.name}`, [], []);
   emit({ ops: [], author, kind: 'load', doc: d, prev, root: d, path: [] });
+  warnUnknownTypes(d);
   return true;
+}
+
+/** A part whose type the app does not know (a typo, or a file from a newer version) used to open silently as a box the
+ *  simulation then refused: one warning naming the first parts. Parts with their own symbol or part definition are meant. */
+function warnUnknownTypes(d: BscDoc) {
+  const bad: BscPart[] = [];
+  const walk = (x: BscDoc, depth: number) => {
+    for (const p of x.parts) if (!typeInfo(p.type) && !(p as any).symbol && !(x as any).partDefs?.[p.type] && !(x as any).symbols?.[p.type]) bad.push(p);
+    if (depth < 8) for (const sh of x.sheets || []) if (sh.doc) walk(sh.doc, depth + 1);
+  };
+  walk(d, 0);
+  if (!bad.length) return;
+  const names = bad.slice(0, 3).map(p => `${p.id} (type "${p.type}")`).join(', ') + (bad.length > 3 ? ` and ${bad.length - 3} more` : '');
+  pushDocDiag({ severity: 'warning', code: 'W_UNKNOWN_TYPE', message: `${bad.length === 1 ? 'A part has' : `${bad.length} parts have`} a type this version does not know: ${names}. ${bad.length === 1 ? 'It' : 'They'} cannot be simulated.`, fix: 'Check the type name, or open the file in the version of BetterSPICE that made it.', parts: bad.slice(0, 20).map(p => p.id), at: [], time: null, source: 'editor' });
+  showToast(`${bad.length === 1 ? 'One part has' : `${bad.length} parts have`} a type this version does not know (${bad[0].id}). See Diagnostics.`, 5000, { kind: 'warn' });
 }
 
 /** New empty document. */
