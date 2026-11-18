@@ -1,0 +1,52 @@
+// File > Quit and Help > Open log folder (UX-8). Both are desktop-window things: in a browser tab they are off with a reason.
+// Quit does what closing the window does: nothing unsaved closes at once; unsaved tabs ask Save / Don't save / Cancel (the same
+// words as the window's own close prompt, src-tauri desktop.rs) before anything closes.
+import * as C from '@/state/circuit';
+import { showToast } from '@/state/ui';
+import { AUTOSAVE_KEY } from '@/state/autosave';
+import { isDesktop } from '@/agent/desktop';
+import { unsavedMessage } from './unsaved';
+
+const core = () => import('@tauri-apps/api/core');
+
+export async function quitApp(): Promise<void> {
+  if (!isDesktop()) { showToast('This is BetterSPICE in a browser tab: close the tab to leave.'); return; }
+  const { invoke } = await core();
+  const dirty = C.docs.peek().filter(t => t.dirty);
+  if (dirty.length) {
+    let r: unknown;
+    try {
+      r = await invoke('plugin:dialog|message', { title: 'Unsaved changes', message: unsavedMessage(dirty.map(t => t.title)), kind: 'warning', buttons: { YesNoCancelCustom: ['Save', "Don't save", 'Cancel'] } });
+    } catch (e) { showToast(`Quit was not done (${e}). Save your work and close the window instead.`, 8000, { kind: 'error' }); return; }
+    const said = typeof r === 'string' ? r : r && typeof r === 'object' ? String(Object.values(r as object)[0]) : '';
+    if (said === 'Save' || said === 'Yes') {
+      const FILE = await import('../editor/file');
+      const start = C.activeDoc.peek();
+      for (const t of C.docs.peek().filter(x => x.dirty)) {
+        C.switchTab(t.id);
+        if (!(await FILE.saveFile())) { showToast(`Quit cancelled: ${t.title} was not saved.`, 6000); return; }
+      }
+      if (C.docs.peek().some(t => t.id === start)) C.switchTab(start);
+    } else if (said === "Don't save" || said === 'No') {
+      // the unsaved copy kept for crash recovery was discarded on purpose
+      try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ }
+    } else return; // Cancel, or the dialog closed
+  }
+  try { (await import('../state/autosave')).autosaveNow(); } catch { /* storage unavailable */ }
+  await invoke('close_now').catch(e => showToast(`BetterSPICE could not close itself (${e}). Close the window.`, 8000, { kind: 'error' }));
+}
+
+/** Where the log is: the desktop app asks its backend to open the folder; without that command (older backend) the path is
+ *  copied and shown instead, so it can be pasted into Explorer. */
+export async function openLogFolder(): Promise<void> {
+  if (!isDesktop()) { showToast('The log is in the desktop app. In a browser tab, errors are in the browser console (F12).'); return; }
+  const { invoke } = await core();
+  try { await invoke('open_log_folder'); return; } catch { /* no such command here: show the path */ }
+  try {
+    const info = await invoke<{ logFile?: string }>('app_info');
+    const f = info.logFile ?? '';
+    if (!f) throw new Error('no path');
+    await navigator.clipboard?.writeText(f).catch(() => { /* not allowed: the toast still shows it */ });
+    showToast(`The log is ${f} (the path is copied: paste it into Explorer or the Run box).`, 12000);
+  } catch (e) { showToast(`Could not find the log (${e}).`, 6000, { kind: 'error' }); }
+}
