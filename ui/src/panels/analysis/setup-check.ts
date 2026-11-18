@@ -9,6 +9,8 @@ import { isAutoText } from './autoStep';
 /** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
 const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
 
+const SOURCE_MISSING = 'Pick the input source in Setup (the circuit has no source to pick: add one first).';
+
 /** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
 /** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. */
 export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?: (text: string) => string | null | undefined): Record<string, string> {
@@ -20,7 +22,9 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 50.';
+    if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
   } else if (kind === 'dc') {
+    if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     const d = v('stop') - v('start');
     if (v('step') === 0) out.step = 'Cannot be zero.';
     else if (d * v('step') < 0) out.step = `Must be ${d < 0 ? 'negative: the sweep runs downwards' : 'positive: the sweep runs upwards'}.`;
@@ -37,6 +41,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
   } else if (kind === 'noise' || kind === 'pz') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
+    if (!(p.source ?? '').trim()) out.source = SOURCE_MISSING;
     if (kind === 'noise') {
       if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
       if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
@@ -44,6 +49,27 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     }
   }
   return out;
+}
+
+/** Source types a kind of analysis takes, best first (the first of the best type is the sensible one). */
+const SOURCE_ORDER: Partial<Record<AnalysisKind, string[]>> = {
+  ac: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  noise: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  pz: ['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery'],
+  dc: ['vdc', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse'],
+};
+
+/** The source an empty (or never-set default) source field should take: the circuit's only suitable source, else the
+ *  first sensible one; null when the field holds a real part (the user's choice stays) or the circuit has no source.
+ *  Circuits drawn after the setup was made (a new sheet) start with an empty field, and the run then said
+ *  "AC source  is not in the circuit." */
+export function sourceToFill(kind: AnalysisKind, p: Record<string, string>, parts: { id: string; type: string }[]): string | null {
+  const order = SOURCE_ORDER[kind];
+  if (!order) return null;
+  const cur = (p.source ?? '').trim();
+  if (cur && (cur !== 'V1' || parts.some(x => x.id === cur))) return null;
+  for (const t of order) { const f = parts.find(x => x.type === t); if (f) return f.id; }
+  return null;
 }
 
 /** Numeric fields whose text is no number (the field keys). */

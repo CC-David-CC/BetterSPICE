@@ -995,6 +995,9 @@ pub fn ac(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32
 
 pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32, o: &SimOptions) -> Result<AcResult, Vec<Diag>> {
     let Some(si) = c.part_index(source) else {
+        if source.trim().is_empty() {
+            return Err(vec![Diag::error(codes::E_PARAM, "No AC source is chosen.", "Pick the input source in Setup (or set sim.ac.source to a source id).")]);
+        }
         return Err(vec![Diag::error(codes::E_PARAM, format!("AC source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
     let kind = c.parts[si].kind.as_str();
@@ -1179,6 +1182,9 @@ pub fn dc_sweep_keep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
 fn dc_sweep_once(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
     let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     let Some(si) = c.part_index(source) else {
+        if source.trim().is_empty() {
+            return Err(vec![Diag::error(codes::E_PARAM, "No sweep source is chosen.", "Pick the sweep source in Setup (or set sim.dc.source to a source id).")]);
+        }
         return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
     // each refusal says its own reason (a tiny step used to read "has no valid points")

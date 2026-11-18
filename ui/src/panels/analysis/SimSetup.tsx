@@ -1,7 +1,8 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
+import { useEffect } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
 import { revealResults } from '@/shell/reveal';
-import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, keepSetup, resetSetup, autoStepNow } from './state';
+import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, fillSources, keepSetup, resetSetup, autoStepNow } from './state';
 import { refusals, unreadable } from './setup-check';
 import { isAutoText } from './autoStep';
 import { stepValues } from './engineRun';
@@ -39,6 +40,8 @@ const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value', measu
 
 export function SimSetup() {
   const kind = analysisKind.value;
+  // an empty source field takes the circuit's only source when the tab shows (not during the render itself)
+  useEffect(() => { fillSources(kind); }, [kind]);
   const p = analysisParams.value[kind];
   // (an empty maximum step is Auto, not a missing number)
   const badKeys = unreadable(kind, p), bad = FIELDS[kind].filter(f => badKeys.includes(f.key));

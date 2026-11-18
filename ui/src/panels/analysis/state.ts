@@ -15,7 +15,7 @@ import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
 import { noiseDefaults } from './noisePz';
 import { loopDefaults, breakFromClick } from './loopGain';
-import { setupProblem } from './setup-check';
+import { setupProblem, sourceToFill } from './setup-check';
 import { referenceOf, addReference, MAX_REFS, type Reference } from './reference';
 import { LONG_RUN_S, estimateRun, projectRest, fasterOffer, fmtDuration, type Offer, type Projection, type ProgressSample } from './estimate';
 import { usPerStep } from '@/shell/adapters';
@@ -341,6 +341,15 @@ export function keepGoingRun() {
 /** Bumped when another circuit is loaded (open, example, tab switch): a run started on the previous one is stale. */
 let runGen = 0;
 
+/** An empty source field takes the circuit's only (or first sensible) source; a source the user chose stays. Called when
+ *  the setup opens and before a run (a circuit drawn after the setup was made starts with it empty). */
+export function fillSources(kind: AnalysisKind) {
+  const p = analysisParams.peek()[kind];
+  if (!p) return;
+  const s = sourceToFill(kind, p, analysisDoc().doc.parts);
+  if (s) setParam(kind, 'source', s);
+}
+
 export async function runCurrentAnalysis() {
   const kind = analysisKind.value;
   const gen = runGen;
@@ -355,6 +364,7 @@ export async function runCurrentAnalysis() {
     if (viewMode.peek() === 'schematic') viewMode.value = 'split';
     return;
   }
+  fillSources(kind);
   // a setup the run would refuse (or quietly replace by the engine's fallbacks) stops here, with the reason
   const problem = setupProblem(kind, analysisParams.peek()[kind], x => stepValues(x).why);
   if (problem) {
