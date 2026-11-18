@@ -17,7 +17,7 @@
 //! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`, `report_progress()`, `report_cancel()`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
-//! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `app_info`,
+//! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `quit_app`, `open_log_folder`, `app_info`,
 //!   `held_hotkeys({ keys })` (the keys another program holds as a global hotkey, hotkeys.rs)
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
@@ -230,6 +230,8 @@ pub fn run() {
             desktop::take_autosave_discarded,
             desktop::set_dirty,
             desktop::close_now,
+            desktop::quit_app,
+            desktop::open_log_folder,
             desktop::app_info,
             desktop::held_hotkeys,
             update::update_status,

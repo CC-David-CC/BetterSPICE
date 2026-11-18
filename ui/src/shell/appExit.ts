@@ -12,6 +12,9 @@ const core = () => import('@tauri-apps/api/core');
 export async function quitApp(): Promise<void> {
   if (!isDesktop()) { showToast('This is BetterSPICE in a browser tab: close the tab to leave.'); return; }
   const { invoke } = await core();
+  // The backend closes the window the normal way, so unsaved tabs get the window's own (tested) Save / Don't save /
+  // Cancel prompt and save path. The prompt below is only for an older backend without quit_app.
+  try { await invoke('quit_app'); return; } catch (e) { if (!/quit_app|not found|unknown/i.test(String(e))) { showToast(`Quit was not done (${e}).`, 8000, { kind: 'error' }); return; } }
   const dirty = C.docs.peek().filter(t => t.dirty);
   if (dirty.length) {
     let r: unknown;

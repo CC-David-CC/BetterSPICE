@@ -364,6 +364,30 @@ pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, D
     }
 }
 
+/// File > Quit (UX-8): close the main window the normal way, so unsaved tabs get the same Save / Don't save / Cancel
+/// prompt as the window's own close button (`close()` raises CloseRequested; `close_now` skips the prompt on purpose).
+#[tauri::command]
+pub fn quit_app<R: Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
+    let w = app.get_webview_window("main").ok_or("The main window is not open.")?;
+    w.close().map_err(|e| format!("Closing the window failed: {e}"))
+}
+
+/// Help > Open log folder (UX-8): opens the folder that holds `betterspice.log` in the system's file manager, so a user
+/// reporting a problem can find the log. Only that folder: the window cannot ask to open anything else through it.
+#[tauri::command]
+pub fn open_log_folder() -> Result<String, String> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make the folder {}: {e}", dir.display()))?;
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&dir).spawn().map_err(|e| format!("Cannot open {}: {e}. The log is {}.", dir.display(), log_path().display()))?;
+    Ok(log_path().display().to_string())
+}
+
 /// What a close request does: go through (`None`), or ask with this message (unsaved tabs, and the user has not
 /// confirmed closing yet).
 pub fn close_prompt(st: &DesktopState) -> Option<String> {

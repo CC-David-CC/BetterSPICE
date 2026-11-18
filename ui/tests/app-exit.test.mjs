@@ -22,3 +22,14 @@ test('the unsaved-work question matches the window close prompt in src-tauri', a
   assert.equal(unsavedMessage(['a.bsc']), 'a.bsc has unsaved changes.\n\nSave before closing BetterSPICE?');
   assert.equal(unsavedMessage(['a', 'b']), '2 circuits have unsaved changes: a, b.\n\nSave before closing BetterSPICE?');
 });
+test('Quit goes through the window close path and the log folder has its own command (src-tauri)', () => {
+  const lib = fs.readFileSync(new URL('../../src-tauri/src/lib.rs', import.meta.url), 'utf8');
+  const desk = fs.readFileSync(new URL('../../src-tauri/src/desktop.rs', import.meta.url), 'utf8');
+  for (const c of ['desktop::quit_app', 'desktop::open_log_folder']) assert.ok(lib.includes(c), `${c} is registered`);
+  // quit_app must raise CloseRequested (w.close()), not skip the unsaved prompt as close_now does
+  const q = desk.slice(desk.indexOf('pub fn quit_app'), desk.indexOf('pub fn open_log_folder'));
+  assert.ok(q.includes('w.close()') && !q.includes('closing'), 'quit_app closes the normal way');
+  const ex = src('shell/appExit.ts');
+  assert.ok(ex.indexOf("invoke('quit_app')") > 0 && ex.indexOf("invoke('quit_app')") < ex.indexOf('plugin:dialog|message'), 'the UI asks the backend first');
+  assert.ok(ex.includes("invoke('open_log_folder')"), 'Open log folder uses the backend command');
+});
