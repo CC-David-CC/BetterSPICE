@@ -40,9 +40,14 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
     lastTick.current = endTick; atEnd.current = true;
     const el = ref.current; if (el) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
   }, [endTick]);
+  // Rows keep their real height once drawn, so moving the window changes the list's end (rows that wrap are taller than the
+  // estimate): following the end after every move never settled for such rows and the page froze in a loop of layout
+  // effects. The list follows the end a few times per change of its items or size, which is enough to settle.
+  const follow = useRef<{ items: unknown; h: number; n: number }>({ items, h, n: 0 });
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (stickToEnd && el && atEnd.current) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
+    const el = ref.current, f = follow.current;
+    if (f.items !== items || f.h !== h) { f.items = items; f.h = h; f.n = 0; }
+    if (stickToEnd && el && atEnd.current && f.n++ < 4) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
   }, [items, h, top]);
 
   const prefix = useMemo(() => {
