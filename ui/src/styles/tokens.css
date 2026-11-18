@@ -29,6 +29,10 @@
   /* status and trace colours readable on white (the dark-theme yellow trace and green / amber text were ~1.3 to 2.3:1) */
   --ok: #15803D; --warn: #B45309; --danger: #D62323; --info: #2563EB; --info-text: #2563EB; --tr1: #B58900; --tr2: #16A34A; --ai: #7C3AED;
 }
+/* Muted text on the raised tiles: plain Dark's #888888 on #222222 is 4.49:1, a hair under AA, and the brand makes #888888 the faintest text, not the
+ * exact one, so text on --raised uses #8B8B8B (4.7:1). Every other theme already clears 4.5:1 and keeps its own --muted. */
+:root { --muted-on-raised: var(--muted); }
+:root[data-theme="dark"], :root:not([data-theme]):not([data-ground="light"]) { --muted-on-raised: #8B8B8B; }
 /* Themes between the two (0.8.2, View > Theme; Slate after 0.8.2): Graphite is the dark base lifted from near-black, Gray the light base
  * with no white. Each sits on its base ground (data-ground) and is picked by data-theme, so an export in plain Dark or
  * Light (which drops data-theme) and every rule written for the base keep working. #FF6B00 stays the fill, outline,

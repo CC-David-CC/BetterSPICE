@@ -167,7 +167,7 @@
 .cq { display: grid; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 500; min-width: 0; }
 .cq .input { width: 100%; height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 .code-ed { display: grid; grid-template-columns: auto minmax(0, 1fr); height: 300px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--ground); font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 18px; }
-.code-gutter { overflow: auto; scrollbar-width: none; padding: 8px 8px 8px 6px; color: var(--faint); text-align: right; user-select: none; border-right: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.code-gutter { overflow: auto; scrollbar-width: none; padding: 8px 8px 8px 6px; color: var(--muted); text-align: right; user-select: none; border-right: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
 .code-gutter .err { color: var(--danger); box-shadow: inset 2px 0 0 var(--danger); }
 .code-area { position: relative; min-width: 0; }
 .code-hl, .code-in { position: absolute; inset: 0; margin: 0; padding: 8px; font: inherit; line-height: inherit; white-space: pre; overflow: auto; tab-size: 4; }
@@ -175,7 +175,7 @@
 .code-hl .err { text-decoration: underline wavy var(--danger); text-underline-offset: 3px; }
 .code-in { background: transparent; color: transparent; caret-color: var(--text); border: 0; outline: none; resize: none; }
 .code-in::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
-.tk-kw { color: var(--accent-text); } .tk-fn { color: var(--tr4); } .tk-num { color: var(--tr1); } .tk-str { color: var(--tr2); } .tk-com { color: var(--faint); font-style: italic; } .tk-op { color: var(--muted); }
+.tk-kw { color: var(--accent-text); } .tk-fn { color: var(--tr4); } .tk-num { color: var(--tr1); } .tk-str { color: var(--tr2); } .tk-com { color: var(--muted); font-style: italic; } .tk-op { color: var(--muted); }
 .code-status { font-size: 11px; display: grid; gap: 3px; }
 .code-status .ok { color: var(--muted); } .code-status .bad { color: var(--danger); }
 .code-status .warn { color: var(--warn); }
@@ -195,13 +195,13 @@
 .code-status .code-err { all: unset; cursor: pointer; color: var(--danger); font-size: 11px; display: block; }
 .code-status .code-err:hover { text-decoration: underline; }
 .code-pins { font-size: 11px; color: var(--muted); } .code-pins summary { cursor: pointer; font-weight: 600; color: var(--text); }
-.code-pins table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-pins th { text-align: left; font-weight: 500; color: var(--faint); padding: 0 6px 2px 0; }
+.code-pins table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-pins th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 6px 2px 0; }
 .code-pins td { padding: 2px 6px 2px 0; vertical-align: middle; font-variant-numeric: tabular-nums; } .code-pins td.acts { white-space: nowrap; text-align: right; }
 .code-pins .st-high { color: #ef4444; } .code-pins .st-low { color: #3b82f6; } .code-pins .st-pwm { color: #ff8800; } .code-pins .st-analog { color: #22c55e; }
 .code-pins .linklike { all: unset; cursor: pointer; font-family: 'JetBrains Mono', monospace; color: var(--accent-text); } .code-pins .linklike:hover { text-decoration: underline; }
 .code-pins .mini { height: 20px; padding: 0 6px; font-size: 10px; margin-left: 4px; border: 1px solid var(--rule); border-radius: var(--radius-control, 3px); background: transparent; color: var(--text); cursor: pointer; }
 .code-pins .mini:disabled { color: var(--faint); cursor: default; }
-.code-ref .cheat th { text-align: left; font-weight: 500; color: var(--faint); } .code-ref .cheat code { white-space: normal; }
+.code-ref .cheat th { text-align: left; font-weight: 500; color: var(--muted); } .code-ref .cheat code { white-space: normal; }
 .code-ref details { margin-top: 6px; } .code-ref p { margin: 6px 0 0; }
 
 /* ---------- measurements ---------- */
@@ -800,7 +800,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-sec-h:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .insp-chev { flex: none; transition: transform var(--motion-micro) var(--ease-move); }
 .insp-sec.open > .insp-sec-h .insp-chev { transform: rotate(90deg); }
-.insp-sec-x { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+/* hint text is --muted at the faintest, never --faint (BRAND C11); inspector-extra.css and mcuDebug.css (not edited here) still say --faint, so :root wins over them */
+:root .insp-sub, :root .dbg-vars .dbg-live, :root .dbg-vars th, :root .dbg-vars .dim, :root .dbg-vars .dbg-empty { color: var(--muted); }
+.insp-sec-x { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .insp-sec .insp-fields { padding: 2px 0 14px; border-bottom: 0; gap: 10px; }
 .insp-sec .insp-model { padding-bottom: 8px; }
 .insp-sec .insp-more { padding-bottom: 12px; }
@@ -854,12 +856,12 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .arow.changed { box-shadow: inset 2px 0 0 var(--accent); }
 .arow .nm { display: grid; gap: 1px; min-width: 0; }
 .arow .nm b, .arow .nm .insp-lab { color: var(--text); font-size: 13px; font-weight: 600; }
-.arow .nm .key { font-size: 11px; color: var(--faint); }
+.arow .nm .key { font-size: 11px; color: var(--muted); }
 .aval { display: grid; gap: 3px; min-width: 0; }
 .aval .input { height: 28px; }
 .ares { text-align: right; }
 .agrp-h { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--rule); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.agrp-h span { color: var(--faint); letter-spacing: 0; font-weight: 500; }
+.agrp-h span { color: var(--muted); letter-spacing: 0; font-weight: 500; }
 .arow.pwl-row .pwl { grid-column: 2 / -1; }
 @media (max-width: 900px) { .arow { grid-template-columns: minmax(0, 1fr) minmax(130px, 45%); } .arow .rng { grid-column: 1; } .arow .ares { grid-column: 2; } .arow.hd span:nth-child(n+3) { display: none; } }
 
@@ -960,7 +962,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .mp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .mp-group h3, .mp-add h3, .mp-card h3 { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .mp-group h3 span { font-weight: 500; }
-.mp-none { margin: 2px 0 6px; color: var(--faint); }
+.mp-none { margin: 2px 0 6px; color: var(--muted); }
 .mp-pin { border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 5px 8px; margin-bottom: 5px; display: flex; flex-direction: column; gap: 4px; background: var(--ground); }
 .mp-pin.rm { border-color: var(--danger); }
 .mp-r1, .mp-r2 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -971,7 +973,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .mp-live { margin-left: auto; display: inline-flex; gap: 8px; font-variant-numeric: tabular-nums; min-width: 150px; justify-content: flex-end; }
 .mp-live b { color: var(--text); min-width: 66px; text-align: right; } .mp-live i { color: var(--muted); font-style: normal; min-width: 66px; text-align: right; }
 .mp-tie { color: var(--ok); font-weight: 500; } .mp-tie.open { color: var(--warn); }
-.mp-out { color: var(--muted); overflow-wrap: anywhere; } .mp-out i { font-style: normal; color: var(--faint); }
+.mp-out { color: var(--muted); overflow-wrap: anywhere; } .mp-out i { font-style: normal; color: var(--muted); }
 .mp-shared { color: var(--muted); }
 .mp-bad { color: var(--danger); font-weight: 500; }
 .mp-rm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--danger); }
@@ -993,7 +995,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .md-text-bar .muted { margin-left: auto; font-size: 11px; }
 
 /* wizard: datasheet curves (CurveEditor.tsx) */
-.docs { font-style: normal; color: var(--faint); font-size: 10.5px; }
+.docs { font-style: normal; color: var(--muted); font-size: 10.5px; }
 .wiz-undo { display: inline-flex; gap: 6px; margin-left: auto; }
 .wiz-undo + .x { margin-left: 12px; }
 .cv h4 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 8px; }

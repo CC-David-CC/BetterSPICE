@@ -32,7 +32,7 @@
 /* title-row pills */
 .adv-headpills { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .adv-hp { display: inline-flex; align-items: center; gap: 6px; }
-.adv-hp .l { font-size: 11px; letter-spacing: .12em; color: var(--faint); font-weight: 600; text-transform: uppercase; margin-right: 2px; }
+.adv-hp .l { font-size: 11px; letter-spacing: .12em; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-right: 2px; }
 
 /* the Simple | Advanced switch (owner 2026-11-17: big, prominent, buttons) */
 .calc-viewsw { display: inline-flex; margin-left: 20px; border: 1px solid color-mix(in srgb, var(--text) 18%, var(--rule)); border-radius: var(--radius-surface); overflow: hidden; flex: none; }
@@ -48,7 +48,7 @@
 .adv-gb { padding: 0 12px 10px; }
 .adv-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: end; }
 .adv-f3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
-.adv-sub { font-size: 10.5px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; margin: 8px 0 4px; }
+.adv-sub { font-size: 10.5px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 8px 0 4px; }
 .adv-fld { min-width: 0; }
 .adv-fld label { display: block; font-size: 10.5px; letter-spacing: .1em; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-bottom: 3px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-fld:not(.solved):not(.frompart) label { white-space: normal; }
@@ -76,7 +76,7 @@
 .adv-tiles .k { font-size: 10.5px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-tiles .v { font-size: 18px; font-weight: 600; margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .adv-tiles .v.a { color: var(--accent-text); }
-.adv-tiles .s { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-tiles .s { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv .ok { color: var(--ok); } .adv .warn { color: var(--warn); } .adv .bad { color: var(--danger); } .adv .info { color: var(--info); }
 .adv .adv-dot.ok, .adv .adv-dot.warn, .adv .adv-dot.bad, .adv .adv-dot.info { color: inherit; }
 .adv-ic { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
@@ -85,7 +85,7 @@
 .adv-chk .m { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .adv-chk .r { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .adv-warn { padding: 6px 10px; border: 1px solid var(--warn); color: var(--warn); border-radius: var(--radius-surface); font-size: 12.5px; line-height: 1.4; margin-top: 8px; }
-.adv-note { color: var(--faint); font-size: 11.5px; line-height: 1.45; margin: 6px 0 0; }
+.adv-note { color: var(--muted); font-size: 11.5px; line-height: 1.45; margin: 6px 0 0; }
 .adv-spec { font-size: 13px; line-height: 1.55; }
 .adv-spec b { color: var(--accent-text); font-weight: 600; }
 .adv-spec .row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding: 3px 0; }
@@ -97,17 +97,17 @@
 .adv-t th:first-child, .adv-t td:first-child, .adv-t .l { text-align: left; }
 .adv-t th { color: var(--muted); font-weight: 600; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
 .adv-t tr.hl td { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
-.adv-t td .sub, .adv .sub { display: block; font-size: 10.5px; color: var(--faint); padding: 0; background: none; border: 0; }
+.adv-t td .sub, .adv .sub { display: block; font-size: 10.5px; color: var(--muted); padding: 0; background: none; border: 0; }
 .adv-t.click tbody tr { cursor: pointer; }
 .adv-t.click tbody tr:hover td { background: var(--raised); }
 .adv-t tr.sel td { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .adv-t tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
-.adv-t tr.fail td { color: var(--faint); }
+.adv-t tr.fail td { color: var(--muted); }
 .adv-leg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; flex: none; }
 .adv-leg i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
 .adv-plot text { font-family: var(--font-sans); }
 .adv-plot .gr { stroke: var(--rule); stroke-width: 1; }
-.adv-plot .ax { fill: var(--faint); font-size: 10.5px; }
+.adv-plot .ax { fill: var(--muted); font-size: 10.5px; }
 .adv-plot .lb { fill: var(--muted); font-size: 10.5px; }
 .adv-plot .mk { font-size: 10.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .adv-stack { display: flex; height: 16px; border: 1px solid var(--rule); margin: 6px 0 4px; flex: none; }
@@ -161,7 +161,7 @@
 .calc-fs:hover { border-color: var(--accent); color: var(--text); }
 .calc-fs.on { color: var(--accent-text); border-color: var(--accent); }
 .calc-fs svg { width: 14px; height: 14px; }
-.calc-load { color: var(--faint); padding: 30px 0; }
+.calc-load { color: var(--muted); padding: 30px 0; }
 /* the Advanced view uses the whole width: no related rail (its calculators are in the list) */
 .calc-win.adv-on:not(.full) .calc-body { grid-template-columns: 220px minmax(0, 1fr); }
 .calc-win.adv-on .calc-rail { display: none; }

@@ -4,7 +4,7 @@
 .adv-tm-bud .b { font-weight: 600; }
 .adv-tm-bud .bar { height: 6px; background: var(--accent); border-radius: 1px; }
 .adv-tm-bud .bar.b { background: var(--text); }
-.adv-tm-mut { color: var(--faint); margin-left: 6px; }
+.adv-tm-mut { color: var(--muted); margin-left: 6px; }
 .adv-tm-star { color: var(--warn); }
 .adv-tm-svg { width: 100%; display: block; }
 .adv-tm-svg text { font-family: var(--font-sans); }

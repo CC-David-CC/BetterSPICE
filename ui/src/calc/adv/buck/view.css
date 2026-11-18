@@ -10,12 +10,12 @@
 .adv-buck-chip .pm { color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 2px; }
 .adv-buck-chip .adv-acts { margin-top: 6px; flex-wrap: nowrap; }
 .adv-buck-pn { white-space: normal; }
-.adv-buck-pn .sub { display: block; color: var(--faint); font-size: 10.5px; }
+.adv-buck-pn .sub { display: block; color: var(--muted); font-size: 10.5px; }
 .adv-buck-ttl { text-transform: none; letter-spacing: .02em; font-size: 12.5px; color: var(--text); }
 .adv-buck-ttl span { color: var(--muted); }
 .adv-buck-stat { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 0; border-bottom: 1px solid var(--rule); }
 .adv-buck-stat span:last-child { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.adv-buck-statn { color: var(--faint); font-size: 11px; margin: 0 0 3px; }
+.adv-buck-statn { color: var(--muted); font-size: 11px; margin: 0 0 3px; }
 .adv-buck-src { font-size: 12px; color: var(--muted); line-height: 1.9; }
 .adv-buck-total { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; font-size: 12.5px; padding: 4px 0 0 18px; border-top: 1px solid var(--rule); margin-top: 4px; }
 .adv-buck-total span:first-child { font-weight: 600; }
