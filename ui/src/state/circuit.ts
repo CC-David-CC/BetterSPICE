@@ -486,6 +486,24 @@ export function fileChangedOnDisk(text: string): boolean {
   const s = serialize(d);
   return s !== serialize() && (!savedRoot || s !== serialize(savedRoot));
 }
+/** The open file's content changed on disk (the watcher saw a write or a touch). What happens:
+ *  - the disk text is what was last saved, or what is open: nothing (a cloud-sync client, an antivirus scan or an
+ *    `attrib` touches files without changing them; BRK-01 reloaded over unsaved edits on every one of those);
+ *  - the disk really differs and the tab has no unsaved edits: reload in place, as before;
+ *  - the disk really differs and the tab has unsaved edits: keep the user's edits, say so, and offer the disk version
+ *    (one undo step, so even that can be taken back). Returns what it did. */
+let conflictShown = '';
+export function diskChanged(text: string, path: string | null = filePath.peek()): 'same' | 'reloaded' | 'conflict' {
+  if (!fileChangedOnDisk(text)) return 'same';
+  if (!dirty.peek()) { conflictShown = ''; reloadDoc(text, 'file'); return 'reloaded'; }
+  // one notice per distinct disk version: a writer that saves twice should not stack the same toast
+  if (conflictShown === text) return 'conflict';
+  conflictShown = text;
+  const name = (path || 'The open file').split(/[\\/]/).pop();
+  showToast(`${name} was changed on disk, but you have unsaved edits here. Your edits are kept; saving will replace the disk version.`, 12000,
+    { kind: 'info', action: { label: 'Load the disk version', run: () => { conflictShown = ''; reloadDoc(text, 'file'); } } });
+  return 'conflict';
+}
 export function markUnsaved() { savedRoot = null; cleanRoot = null; dirty.value = true; }
 /** The document now on disk is `r` (default: the current root) of tab `tab` (default: the active one). A save that
  *  finished after more edits, or after the user switched tabs, marks only what it wrote. */
