@@ -72,7 +72,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and arguments (plus `get_events`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 42 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|
@@ -106,7 +106,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
-| `check_drawing` (MCP and `bspice app` only) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
+| `check_drawing` (MCP and `bspice app` only, no control-API method) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
 | `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` (the repo `parts/` tree) |
 | `create_symbol` | `{symbol, replace?}` | as `apply` (the `create_symbol` op) |
@@ -122,7 +122,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
-| `get_engine_input` | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
+| `get_engine_input` (control API only, not an MCP tool) | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
 | `get_events` (MCP only) | | events received since the last call |
 
 View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error.

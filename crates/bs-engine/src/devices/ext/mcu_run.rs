@@ -7,7 +7,7 @@
 //! pull-ups are `r_pull` resistors, every digital pin without one has a
 //! 1 GOhm keeper to VDD (so with the 1 GOhm leak a floating pin sits at
 //! VDD / 2). The ADC quantizes the pin voltage against the actual VDD, the DAC
-//! drives code / 2^bits of VDD behind `rdac`, PWM edges sit on breakpoints
+//! drives code / (2^bits - 1) of VDD behind `rdac`, PWM edges sit on breakpoints
 //! (a new duty applies at the next period, as with a timer's preload).
 //! UART, I2C, SPI and CAN move their lines bit by bit at the configured rate:
 //! a transfer is a list of timed pin actions; the receivers (UART RX, CAN RX)
