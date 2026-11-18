@@ -5,7 +5,7 @@ import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/typ
 import { buildTopology } from '../engine/topology';
 import { joinedNames } from '../editor/wireJoin';
 import { pasteOffset, insideBox, clipPoints } from '../editor/centring';
-import { applyOp, setDeferNormalize, isPlainAddBatch, normalizeWires, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, setDeferNormalize, isPlainAddBatch, normalizeWires, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, checkBounds, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
 import { companion } from '../engine/probepair';
@@ -196,6 +196,8 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
       kind = mergeKind(kind, r.kind);
     }
     if (deferred) { setDeferNormalize(false); d = { ...d, wires: normalizeWires(d) }; }
+    // an op that moves or draws something out to 1e9 (an agent's bad call) is refused like a file with such a point (BRK-02)
+    if (d !== prev) checkBounds(d);
   } catch (e) {
     if (deferred) setDeferNormalize(false);
     const msg = e instanceof Error ? e.message : String(e);

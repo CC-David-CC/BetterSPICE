@@ -157,10 +157,34 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   d.wires.forEach((w, i) => {
     if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`wires[${i}] must be [x1, y1, x2, y2] integers.`);
   });
+  checkBounds(d);
   // wires join only at their ends: a hand- or AI-written file with a wire ending on another one (T-junction) or a pin
   // on a wire is split here, as every edit does, so it opens with the connectivity it shows
   d.wires = normalizeWires(d);
   return d;
+}
+
+/** Largest grid coordinate a circuit may use. Real boards stay under a few hundred (the biggest example reaches 116); a wire
+ *  or pin at 1e9 or 1e300 made the editor, the netlist and the topology walk every cell of it, which froze the window for
+ *  10 to 60 s and then failed with "Map maximum size exceeded" (BRK-02). */
+export const MAX_COORD = 100000;
+/** Refuse a document with a point outside +/- MAX_COORD, naming the part or wire, before anything walks it. */
+export function checkBounds(d: BscDoc) {
+  const out = (v: unknown) => typeof v === 'number' && !(Math.abs(v) <= MAX_COORD);
+  const pts = (q: unknown): boolean => Array.isArray(q) && q.some(v => (Array.isArray(v) ? pts(v) : out(v)));
+  const fail = (what: string, q: unknown): never => {
+    throw new Error(`${what} is outside the drawing area (${JSON.stringify(q)}): grid coordinates must lie between -${MAX_COORD} and ${MAX_COORD}.`);
+  };
+  d.parts.forEach(p => { if (pts(p.pins)) fail(`Part ${p.id}`, p.pins.find(q => pts(q))); });
+  d.wires.forEach((w, i) => { if (pts(w)) fail(`Wire ${i + 1}`, w); });
+  (d.buses || []).forEach((w, i) => { if (pts(w)) fail(`Bus ${i + 1}`, w); });
+  d.labels.forEach(l => { if (pts(l.at)) fail(`Label ${l.name}`, l.at); });
+  d.probes.forEach(p => { if (pts(p.at) || pts(p.ref)) fail(`Probe ${p.label}`, pts(p.at) ? p.at : p.ref); });
+  (d.power || []).forEach(p => { if (pts(p.at)) fail(`Power flag ${p.net}`, p.at); });
+  for (const k of ['globals', 'ports'] as const) (d[k] || []).forEach(g => { if (pts(g.at)) fail(`${k === 'ports' ? 'Port' : 'Global label'} ${g.name}`, g.at); });
+  (d.graphics || []).forEach((g, i) => { if (pts(g.at) || pts(g.to) || pts(g.pts)) fail(`Graphic ${i + 1}`, g.at); });
+  (d.busEntries || []).forEach((e, i) => { if (pts(e.at) || pts(e.to)) fail(`Bus entry ${i + 1}`, e.at); });
+  (d.sheets || []).forEach(sh => { if (pts(sh.at) || pts(sh.size)) fail(`Sheet ${sh.id}`, pts(sh.at) ? sh.at : sh.size); });
 }
 
 /** normalizeDoc for the circuit embedded in a sheet; the message names the sheet. */
