@@ -46,10 +46,10 @@
  * chroma ~0.02, as tinted neutrals in Material 3), one step lighter than Graphite. The hue sits opposite the orange,
  * and warm, light figures on a cool, darker ground are the pairing people rate most harmonious (Schloss & Palmer 2011,
  * Ou & Luo 2006). The ground stops at OKLCH L 0.27, the lightest where #FF6B00 as text still reads 4.6:1 on the panels.
- * Text and status colours are lifted in the same hue until they pass AA on the panels. */
+ * Text, hint text (--faint, 4.9:1 like Graphite's) and status colours are lifted in the same hue until they pass AA on the panels. */
 :root[data-ground="dark"][data-theme="slate"] {
   --ground: #202730; --surface: #29313C; --raised: #313943; --rule: #3D444F;
-  --text: #EDF0F5; --muted: #A0A8B3; --faint: #8A919B;
+  --text: #EDF0F5; --muted: #A0A8B3; --faint: #989FA9;
   --danger: #FF6560; --info: #468EFF; --info-text: #59A1FF; --ai: #A77BFF;
   --sch-bg: #202730; --sch-grid: #2D353E; --sch-body: #D0D5DB; --v-zero: #80878F;
   --label: #A0A8B3; --label-value: #EDF0F5; --scope-bg: #202730;

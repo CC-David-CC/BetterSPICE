@@ -36,6 +36,7 @@ for (const [name, t] of Object.entries(themes)) {
       assert.ok(ratio(val(t, '--text'), val(t, bg)) >= 4.5, `${name} text on ${bg}`);
       assert.ok(ratio(val(t, '--muted'), val(t, bg)) >= 4.5, `${name} muted on ${bg}: ${ratio(val(t, '--muted'), val(t, bg)).toFixed(2)}`);
       assert.ok(ratio(val(t, '--accent-text'), val(t, bg)) >= 4.5, `${name} accent text on ${bg}`);
+      assert.ok(ratio(val(t, '--faint'), val(t, bg)) >= 4.5, `${name} hint text on ${bg}: ${ratio(val(t, '--faint'), val(t, bg)).toFixed(2)}`);
       for (const k of ['--ok', '--warn', '--danger', '--info-text']) assert.ok(ratio(val(t, k), val(t, '--surface')) >= 4.5, `${name} ${k} on the panels`);
     }
     assert.ok(ratio('#0D0D0D', val(t, '--accent')) >= 4.5, 'the button label on the orange fill');
