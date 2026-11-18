@@ -1,5 +1,6 @@
 // The tour on screen: the dimmed window with the target cut out, the step card, the first-open welcome and the chapter
 // list. Everything reads the step data (steps-*.ts) and the real elements' positions at every frame.
+import { focusBack } from '@/shell/focusBack';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as C from '@/state/circuit';
@@ -332,7 +333,7 @@ function useCard(onEsc: () => void) {
       else if (e.key.length === 1 || /^F\d+/.test(e.key) || e.ctrlKey || e.altKey) e.stopImmediatePropagation();
     };
     window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); for (const k of kids) k.inert = false; if (before?.isConnected) before.focus({ preventScroll: true }); };
+    return () => { window.removeEventListener('keydown', onKey, true); for (const k of kids) k.inert = false; focusBack(before); };
   }, []);
   return ref;
 }

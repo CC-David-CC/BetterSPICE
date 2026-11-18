@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import './guide.css';
 import { Icon } from '@/shell/icons';
 import { getCommand, runCommand } from '@/shell/commands';
+import { focusBack } from '@/shell/focusBack';
 import { loadGuide, guideBase, plain, search, resolveId, type GuideLib, type GuideUnit, type Hit } from './data';
 import { guideNav, guideGo, guideBack, guideForward, canBack, canForward, guideQuery, guidePlace, closeGuide, setGuidePlace, type GuidePlace } from './state';
 
@@ -80,6 +81,15 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
     return () => { clearTimeout(t); clearTimeout(t2); };
   }, [unit, nav.n, rid, showHits, lib]);
   const reader = () => { settling.current = false; };
+
+  // the floating panel takes the keyboard when it opens, so Esc closes it (it stayed on BODY, where nothing heard Esc), and gives
+  // it back to where it came from when it closes
+  useEffect(() => {
+    const before = document.activeElement, r = root.current;
+    if (place !== 'float' || !r || r.ownerDocument !== document) return; // (a pop-out window has its own focus)
+    if (!r.contains(before)) { r.tabIndex = -1; r.focus({ preventScroll: true }); }
+    return () => focusBack(before);
+  }, []);
 
   // find in the section on screen
   const win = () => root.current?.ownerDocument.defaultView as (Window & typeof globalThis) | null;

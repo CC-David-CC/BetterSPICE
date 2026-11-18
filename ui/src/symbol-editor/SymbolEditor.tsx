@@ -13,6 +13,7 @@ import { saveUserFile, pickFile } from '../shell/files';
 import { registeredSymbols } from '../editor/symbols/usersym';
 import { blankSymbol, fitBody, hitSymbol, icBox, kicadSymbols, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
 import { SYMED_STYLE } from './style';
+import { focusBack } from '@/shell/focusBack';
 
 export type SymbolEditorTarget =
   /** standalone symbol: new (no symbol) or edit; default save = the user library (.bssym) */
@@ -546,7 +547,8 @@ export function openSymbolEditor(target: SymbolEditorTarget): () => void {
   host.className = 'bs-symbol-editor-host';
   document.body.appendChild(host);
   let closed = false;
-  const close = () => { if (closed) return; closed = true; render(null, host); host.remove(); };
+  const before = document.activeElement;
+  const close = () => { if (closed) return; closed = true; render(null, host); host.remove(); focusBack(before); };
   render(<SymbolEditor target={target} onClose={close} />, host);
   return close;
 }
