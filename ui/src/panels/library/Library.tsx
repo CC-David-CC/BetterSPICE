@@ -344,8 +344,10 @@ function emptyState(q: string, active: string[]): Row {
   const all = filtered ? filterModels(q, null, ['All']) : [];
   const near = [...new Set((all.length ? all : []).map(m => m.mpn))].slice(0, 5);
   let shorter: string | undefined;
-  if (!all.length) {
-    for (let n = q.length - 1; n >= 3 && !shorter; n--) {
+  // A typo is a few characters at the end of a part number: look back at most 8 characters, and not at all for a long text
+  // (a pasted page tried ~1500 prefixes of 170 k models each and the window stopped answering for 27 s).
+  if (!all.length && q.length <= 64) {
+    for (let n = q.length - 1; n >= Math.max(3, q.length - 8) && !shorter; n--) {
       const t = q.slice(0, n).trim();
       if (t && filterModels(t, null, active).length) shorter = t;
     }
