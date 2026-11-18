@@ -10,3 +10,5 @@
 .whatsnew .wn-list li::before { content: ''; width: 5px; height: 5px; margin-top: 7px; background: var(--accent); border-radius: var(--radius-surface); grid-row: 1 / span 2; }
 .whatsnew .wn-list b { font-weight: 600; color: var(--text); }
 .whatsnew .wn-list span { color: var(--muted); font-size: 13px; }
+/* no ligatures: the UI face drew "--timeout" in the 0.8.0 notes as one long dash */
+.whatsnew .wn-list { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
