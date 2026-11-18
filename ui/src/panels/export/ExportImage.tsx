@@ -4,6 +4,7 @@ import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { exportSvg, exportPng, pngScaleUsed, type ExportOptions } from '@/editor';
 import { downloadText, saveUserFile } from '@/shell/files';
 import { doc } from '@/shell/adapters';
+import * as C from '@/state/circuit';
 import * as D from '@/agent/desktop';
 
 type Fmt = 'svg' | 'png';
@@ -36,7 +37,7 @@ export function ExportImage() {
   useEffect(() => { try { setSvg(exportSvg(opts)); setErr(''); } catch (e) { setErr((e as Error).message); setSvg(''); } }, [theme, live, bg, diag]);
   const previewUrl = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : ''), [svg]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const base = (doc.peek().name || 'schematic').replace(/[^\w.-]+/g, '_').toLowerCase();
+  const base = C.exportBase();
 
   const save = async () => {
     const d0 = doc.peek();

@@ -549,6 +549,13 @@ export function diskChanged(text: string, path: string | null = filePath.peek())
     { kind: 'info', action: { label: 'Load the disk version', run: () => { conflictShown = ''; reloadDoc(text, 'file'); } } });
   return 'conflict';
 }
+/** The name an export (picture, report, interactive page, shared copy) suggests, without its extension: the open file's own
+ *  name when it has one ("save-test" for save-test.bsc), else the circuit's name as before. The dialogs suggested
+ *  "untitled_2.svg" for a circuit saved as save-test.bsc, because the circuit's inner name is not the file's name (UX-11). */
+export function exportBase(r: BscDoc = root.peek()): string {
+  const f = filePath.peek()?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  return f || (r.name || 'circuit').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 60) || 'circuit';
+}
 export function markUnsaved() { savedRoot = null; cleanRoot = null; dirty.value = true; }
 /** The document now on disk is `r` (default: the current root) of tab `tab` (default: the active one). A save that
  *  finished after more edits, or after the user switched tabs, marks only what it wrote. */

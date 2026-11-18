@@ -69,7 +69,7 @@ export const htmlName = (d: BscDoc) => (d.name || 'circuit').replace(/[^\w.-]+/g
 export async function exportInteractiveHtml(): Promise<{ name: string; bytes: number } | null> {
   const doc = openCircuit();
   const html = await buildInteractiveHtml(doc);
-  const name = htmlName(doc) + '.html';
+  const name = C.exportBase(doc) + '.html';
   const blob = new Blob([html], { type: 'text/html' });
   const saved = await saveUserFile(name, blob, { name: 'Interactive HTML page', extensions: ['html'] });
   return saved ? { name: saved, bytes: blob.size } : null;

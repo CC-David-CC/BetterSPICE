@@ -79,7 +79,7 @@ export async function generateReport(choice: ReportChoice = defaultChoice()) {
 async function makeReport(choice: ReportChoice) {
   // the whole circuit, also when a child sheet is open (the report was named after it and listed only its parts)
   const d = C.root.peek();
-  const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
+  const name = C.exportBase(d) + '-report.html';
   try {
     const native = await nativeReport(choice);
     if (native) {

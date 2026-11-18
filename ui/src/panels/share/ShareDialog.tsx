@@ -5,6 +5,7 @@ import { makeShare, exportInteractiveHtml, TemplateMissing, LINK_MAX, LINK_SHORT
 import { viewerBaseUrl, DEFAULT_VIEWER_URL } from '@/share/config';
 import { normalizeViewerUrl } from '@/share/codec';
 import { saveDocJson } from '@/shell/adapters';
+import * as C from '@/state/circuit';
 import { saveUserFile } from '@/shell/files';
 import './share.css';
 
@@ -50,7 +51,7 @@ export function ShareDialog() {
     setBase(t || DEFAULT_VIEWER_URL);
   };
   const saveBsc = async () => {
-    const p = await saveUserFile((info?.doc.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc', saveDocJson(), { name: 'BetterSPICE circuit', extensions: ['bsc'] });
+    const p = await saveUserFile(C.exportBase(info?.doc) + '.bsc', saveDocJson(), { name: 'BetterSPICE circuit', extensions: ['bsc'] });
     if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`);
   };
   const n = (v: number) => v.toLocaleString('en-US');
