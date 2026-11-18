@@ -8,7 +8,8 @@ import { SvgPen, CanvasPen, drawSymbol, userSymDef, auditSymbol, symLayout, grap
 import type { SymState } from '../editor/symbols/types';
 import { hotkeysEnabled } from '../editor/signals';
 import { latinKey } from '../editor/keymap';
-import { saveUserPart, saveUserSymbol } from '../editor/userlib';
+import { saveUserPart, saveUserSymbol, type UserPart } from '../editor/userlib';
+import { showToast } from '@/state/ui';
 import { saveUserFile, pickFile } from '../shell/files';
 import { registeredSymbols } from '../editor/symbols/usersym';
 import { blankSymbol, fitBody, hitSymbol, icBox, kicadSymbols, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
@@ -379,6 +380,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
 
   /* ---------------------------------------------------------- save */
   const canSave = !audit.errors.length;
+  /** the same words as the Part wizard's save: the status line goes with the editor when it closes, so a toast says it was kept (UX-19) */
+  const savedToast = (it: UserPart) => showToast(`Saved ${it.name} to My parts`, 6000, { kind: 'ok', action: { label: 'Place now', run: () => { void import('@/panels/library/MyParts').then(m => m.placeLibraryItem(it)); } } });
   const doSave = async (mode: 'target' | 'library' | 'download') => {
     if (!canSave) { setTried(true); setStatus(`Fix ${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''} first: ${audit.errors[0]}`); return; }
     const out: SymbolDoc = { bssym: 1, ...sym };
@@ -394,14 +397,14 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
         const { bssym: _v, ...section } = out;
         const bs = { ...target.bspart, symbol: section };
         if (target.onSave && mode === 'target') target.onSave(bs);
-        else { const it = await saveUserPart(bs); saved.current = sym; setStatus(`Saved ${it.file} to My parts`); }
+        else { const it = await saveUserPart(bs); saved.current = sym; setStatus(`Saved ${it.file} to My parts`); savedToast(it); }
         if (mode === 'target') onClose();
         return;
       }
       if (target.onSave && mode === 'target') { target.onSave(out); onClose(); return; }
       const it = await saveUserSymbol(out);
       saved.current = sym;
-      setStatus(`Saved ${it.file} to My parts`);
+      setStatus(`Saved ${it.file} to My parts`); savedToast(it);
       if (mode === 'target') onClose();
     } catch (e) { setStatus(`Could not save: ${e instanceof Error ? e.message : String(e)}`); }
   };
