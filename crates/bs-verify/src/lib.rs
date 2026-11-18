@@ -347,9 +347,21 @@ pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
         })
         .filter(|f| *f > 0.0 && f.is_finite())
         .fold(f64::INFINITY, f64::min);
+    // A circuit with nothing in it that drives a time-varying signal (no sine / pulse / PWL source, no clock, no
+    // controller) can only oscillate on its own, and a free-running oscillator starts from an unstable operating point:
+    // the first edge comes when round-off has grown to a signal, so two correct simulators differ by a fixed phase
+    // for ever (a 3-inverter ring oscillator with the same 6.45 ns period failed at 99.7 %). Such a circuit gets the
+    // periodic comparison for a signal that fails point by point, from half the run on. A driven circuit has no
+    // free phase and keeps the strict test.
+    const DRIVERS: [&str; 14] = ["vsin", "isin", "vpulse", "vpwl", "vsquare", "vfunc", "ifunc", "pwmgen", "ctrl", "mcu", "fsm", "vco", "sh", "pwmctl"];
+    let free_running = !c.parts.iter().any(|p| DRIVERS.contains(&p.kind.as_str()));
+    let mut periodic_from = None;
     if let Some(st) = sim.and_then(|s| s.stop) {
         let ms = sim.and_then(|s| s.max_step).unwrap_or(st / 1000.0);
         a.push(AnalysisSpec::Tran { stop: st, max_step: ms, signals: vec![] });
+        if free_running {
+            periodic_from = Some(0.5 * st);
+        }
     } else if fmin.is_finite() {
         a.push(AnalysisSpec::Tran { stop: 3.0 / fmin, max_step: 1.0 / (400.0 * fmin), signals: vec![] });
     }
@@ -383,6 +395,7 @@ pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
         },
         analyses: a,
         reltol: if vendor { Some(1e-3) } else { None },
+        periodic_from,
         ..Default::default()
     })
 }
