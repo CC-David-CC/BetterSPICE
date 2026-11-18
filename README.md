@@ -353,6 +353,8 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 ## Get BetterSPICE
 
+New here? [docs/QUICK_START.md](docs/QUICK_START.md) takes you from the installer to a first circuit and a first simulation in about ten minutes.
+
 The website, [bspicesim.com](https://bspicesim.com), has a simplified live demo to [try in your browser](https://bspicesim.com/try.html), the [online manual](https://bspicesim.com/manual/) and the [calculators](https://bspicesim.com/calculators.html). In the app, **Help > BetterSPICE website** opens it.
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.

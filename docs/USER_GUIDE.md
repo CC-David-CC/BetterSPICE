@@ -52,6 +52,23 @@ back from their kept text, still marked unsaved. When unsaved circuits come back
 circuits from <time>. Save to keep them." With nothing to reopen the app starts with a blank sheet.
 **File → Reopen the last session on start** turns this off for a blank start every time.
 
+### Keyboard only and screen readers
+
+What works today, and what does not (checked in the 0.8.2 app).
+
+- **Works from the keyboard:** every menu item and every dialog. **Ctrl+K** opens the command palette, which runs any command by
+  name. **Ctrl+F6** and **Ctrl+Shift+F6** move between the library, the canvas, the inspector and the dock. Dialogs name
+  themselves, take focus when they open, keep Tab inside, close with **Esc** and give focus back to the canvas. Buttons, fields and
+  menus carry text labels. Values in the Inspector and the calculators are ordinary text fields. Undo, Redo, Save, Open, Run and
+  Simulate have keys, and **?** lists them all.
+- **Needs the mouse:** drawing. Placing a part (a key picks it up, a click drops it), drawing a wire from pin to pin, moving
+  parts and picking a wire for a probe are pointer actions. There is no way yet to build or edit a schematic by keyboard alone.
+- **Not available to a screen reader:** the schematic, the scope and the analysis plots are drawn on canvases without a text
+  alternative, so a screen reader hears nothing for them. The numbers are available as text in the Inspector's measurements
+  table, the Diagnostics list, **File > Export SPICE netlist** (the circuit as text) and the reports.
+- **Contrast and size:** every text colour is at least 4.5:1 (WCAG AA) in all five themes, and **Ctrl+=** and **Ctrl+-** zoom the schematic.
+  The interface text itself keeps a fixed size.
+
 ## 2. Drawing
 
 Every part turns with **Space** (**Edit → Rotate**, **Shift+Space** turns back) and mirrors, grounds, test points, connectors and power and rail flags

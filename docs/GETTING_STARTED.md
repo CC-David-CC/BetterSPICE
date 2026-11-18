@@ -1,4 +1,6 @@
-# Getting started
+# Getting started (developer setup)
+
+This page is for building and testing BetterSPICE from source. To use the app, read [QUICK_START.md](QUICK_START.md).
 
 Everything here was run on the build machine (Windows 11) on 2026-10-18. Commands are PowerShell unless they say
 otherwise.
