@@ -42,6 +42,8 @@ pub mod codes {
     pub const W_OVER_CURRENT: &str = "W_OVER_CURRENT";
     /// A diode or LED sits straight across an ideal voltage source: nothing limits its current.
     pub const W_DIODE_ACROSS_SOURCE: &str = "W_DIODE_ACROSS_SOURCE";
+    /// A node voltage or a part current far outside any physical range (an ill-posed circuit: no resistance in a loop).
+    pub const W_UNPHYSICAL: &str = "W_UNPHYSICAL";
     /// A noise analysis left out a part whose model has no noise generators, or the input has no path to the output.
     pub const W_NOISE_MODEL: &str = "W_NOISE_MODEL";
     /// A pole-zero result that does not reproduce the AC response, or a part the pole-zero analysis cannot handle.

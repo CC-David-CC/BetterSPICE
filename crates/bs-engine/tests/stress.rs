@@ -159,3 +159,32 @@ fn transistor_limits_warn() {
     let ok = load(&json.replace(r#""vmax":6"#, r#""vmax":40"#)).unwrap();
     assert!(!analysis::op(&ok).unwrap().diags.iter().any(|d| d.code == codes::W_OVER_VOLTAGE));
 }
+
+// ENG-08: a loop with no resistance gave 1e27 A and more with no diagnostic at all.
+#[test]
+fn a_source_across_two_diodes_with_no_resistance_says_so() {
+    let json = r#"{"bsc":1,"name":"t","parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[4,0]],"p":{"v":5}},
+        {"id":"D1","type":"diode","pins":[[0,0],[8,0]],"p":{}},
+        {"id":"D2","type":"diode","pins":[[8,0],[4,0]],"p":{"bv":2}},
+        {"id":"GND1","type":"gnd","pins":[[4,0]]}],"wires":[],"labels":[]}"#;
+    let c = load(json).unwrap();
+    let d = warned(&c, codes::W_UNPHYSICAL).unwrap_or_else(|| panic!("no warning: {:?}", codes_op(&c)));
+    assert!(d.message.contains("not physical") && d.message.contains("no resistance"), "{}", d.message);
+}
+
+#[test]
+fn a_nano_ohm_short_across_a_source_says_so_in_the_op_and_the_transient() {
+    let c = circuit(5.0, &[part("R1", "res", 1, r#"{"r":1e-9}"#, "")]);
+    assert!(warned(&c, codes::W_UNPHYSICAL).is_some(), "{:?}", codes_op(&c));
+    let w = analysis::tran(&c, 1e-4, 1e-5).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert!(w.diags.iter().any(|d| d.code == codes::W_UNPHYSICAL), "{:?}", w.diags.iter().map(|d| &d.code).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_normal_circuit_has_no_unphysical_warning() {
+    let c = circuit(5.0, &[part("R1", "res", 1, r#"{"r":1000}"#, "")]);
+    assert!(!codes_op(&c).contains(&"W_UNPHYSICAL".to_string()));
+    let c = circuit(1000.0, &[part("R1", "res", 1, r#"{"r":0.1}"#, "")]); // 10 kA: a big busbar, below the limit
+    assert!(!codes_op(&c).contains(&"W_UNPHYSICAL".to_string()));
+}

@@ -24,6 +24,38 @@ pub const ACROSS_SOURCE_LED_A: f64 = 1.0;
 const REVERSE_MARGIN: f64 = 0.5;
 const EPS: f64 = 1e-9;
 
+/// A node voltage (V) or a part current (A) past these is no circuit anyone builds: it only comes out of a loop with no
+/// resistance in it (a source across two diodes, a 1 nOhm short), where the solver returns whatever its last step gave.
+pub const UNPHYSICAL_V: f64 = 1e6;
+pub const UNPHYSICAL_I: f64 = 1e6;
+
+/// The warning for the largest voltage and current found, or none (`worst_v` / `worst_i`: the size, the net or part, the time).
+fn unphysical(c: &Circuit, worst_v: Option<(f64, usize, Option<f64>)>, worst_i: Option<(f64, usize, Option<f64>)>) -> Option<Diag> {
+    let v = worst_v.filter(|w| w.0 > UNPHYSICAL_V);
+    let i = worst_i.filter(|w| w.0 > UNPHYSICAL_I);
+    if v.is_none() && i.is_none() {
+        return None;
+    }
+    let mut what = vec![];
+    let mut parts = vec![];
+    if let Some((x, net, _)) = v {
+        what.push(format!("the voltage on {} reaches {}", c.nets.get(net).map(|n| n.name.as_str()).unwrap_or("a net"), eng(x, "V")));
+    }
+    if let Some((x, pi, _)) = i {
+        let id = c.parts.get(pi).map(|p| p.id.clone()).unwrap_or_default();
+        what.push(format!("the current in {id} reaches {}", eng(x, "A")));
+        parts.push(id);
+    }
+    let mut d = Diag::warning(
+        codes::W_UNPHYSICAL,
+        format!("The result is not physical: {}. This happens when a loop has no resistance in it (a voltage source across diodes only, or a near-zero ohm short), so nothing limits the current.", what.join(" and ")),
+        "Put the resistance a real source and wire have into the loop (a series resistor), or remove the short, and run again.",
+    )
+    .with_parts(parts);
+    d.time = v.and_then(|w| w.2).or(i.and_then(|w| w.2));
+    Some(d)
+}
+
 pub fn rating(c: &Circuit, i: usize, key: &str) -> Option<f64> {
     let fp = c.file.parts.get(i).filter(|fp| fp.id == c.parts[i].id)?;
     // (never `p`: a level-2 MOSFET has a vmax of its own there, a Darlington array an imax)
@@ -237,7 +269,11 @@ pub fn check_op(c: &Circuit, r: &OpResult) -> Vec<Diag> {
         volt: Box::new(|n, _| if n == 0 { 0.0 } else { r.node_v.get(n).copied().unwrap_or(f64::NAN) }),
         cur: Box::new(|p, k, _| r.pin_i.get(p).and_then(|v| v.get(k)).copied().unwrap_or(f64::NAN)),
     };
-    run(&s)
+    let mut out = run(&s);
+    let wv = r.node_v.iter().enumerate().filter(|(_, v)| v.is_finite()).map(|(n, v)| (v.abs(), n, None)).fold(None, |m: Option<(f64, usize, Option<f64>)>, x| if m.is_none_or(|y| x.0 > y.0) { Some(x) } else { m });
+    let wi = r.pin_i.iter().enumerate().flat_map(|(p, v)| v.iter().filter(|x| x.is_finite()).map(move |x| (x.abs(), p, None))).fold(None, |m: Option<(f64, usize, Option<f64>)>, x| if m.is_none_or(|y| x.0 > y.0) { Some(x) } else { m });
+    out.extend(unphysical(c, wv, wi));
+    out
 }
 
 /// One rated quantity of a part at the operating point (for the report): the figure, the rating, both in `unit`.
@@ -412,5 +448,20 @@ pub fn check_waves(c: &Circuit, w: &Waves) -> Vec<Diag> {
             idx.get(&(p, k)).map(|&i| get(i, j)).unwrap_or(f64::NAN)
         }),
     };
-    run(&s)
+    let mut out = run(&s);
+    // the largest voltage and current of the whole run, with the first time each passes its limit
+    let (mut wv, mut wi): (Option<(f64, usize, Option<f64>)>, Option<(f64, usize, Option<f64>)>) = (None, None);
+    let cur_of: std::collections::HashMap<usize, usize> = current_names(c).iter().enumerate().map(|(k, (pi, _, _))| (nn - 1 + k, *pi)).collect();
+    for (si, ser) in w.series.iter().enumerate() {
+        let (lim, is_v) = if si + 1 < nn { (UNPHYSICAL_V, true) } else { (UNPHYSICAL_I, false) };
+        let Some((j, m)) = ser.values.iter().enumerate().filter(|(_, v)| v.is_finite()).map(|(j, v)| (j, v.abs())).fold(None, |a: Option<(usize, f64)>, x| if a.is_none_or(|b| x.1 > b.1) { Some(x) } else { a }) else { continue };
+        let who = if is_v { si + 1 } else { match cur_of.get(&si) { Some(&p) => p, None => continue } };
+        let slot = if is_v { &mut wv } else { &mut wi };
+        if m > lim && slot.is_none_or(|b| m > b.0) {
+            let first = ser.values.iter().position(|v| v.is_finite() && v.abs() > lim).unwrap_or(j);
+            *slot = Some((m, who, w.t.get(first).copied()));
+        }
+    }
+    out.extend(unphysical(c, wv, wi));
+    out
 }
