@@ -164,7 +164,7 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   checkBounds(d);
   // wires join only at their ends: a hand- or AI-written file with a wire ending on another one (T-junction) or a pin
   // on a wire is split here, as every edit does, so it opens with the connectivity it shows
-  d.wires = normalizeWires(d);
+  d.wires = normalizeWires(d, true);
   return d;
 }
 
@@ -251,7 +251,7 @@ export function isPlainAddBatch(list: readonly any[]): boolean {
 const settle = (nd: BscDoc) => { if (!deferNormalize) nd.wires = normalizeWires(nd); };
 
 /** Split wires at connection points lying strictly inside them (T-junctions), drop zero-length and duplicate wires. */
-export function normalizeWires(doc: BscDoc): BscWire[] {
+export function normalizeWires(doc: BscDoc, asSaved = false): BscWire[] {
   const pts = new Map<string, Pt>();
   const addPt = (p: Pt) => pts.set(pkey(p[0], p[1]), p);
   for (const w of doc.wires) { addPt([w[0], w[1]]); addPt([w[2], w[3]]); }
@@ -267,7 +267,7 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
   const out: BscWire[] = [];
   const seen = new Set<string>();
   const push = (w: BscWire) => {
-    if (w[0] === w[2] && w[1] === w[3]) return;
+    if (w[0] === w[2] && w[1] === w[3] && !asSaved) return;
     const k1 = `${w[0]},${w[1]},${w[2]},${w[3]}`, k2 = `${w[2]},${w[3]},${w[0]},${w[1]}`;
     if (seen.has(k1) || seen.has(k2)) return;
     seen.add(k1); out.push(w);
@@ -284,7 +284,9 @@ export function normalizeWires(doc: BscDoc): BscWire[] {
     for (const p of inner) { push([prev[0], prev[1], p[0], p[1]]); prev = p; }
     push([prev[0], prev[1], x2, y2]);
   }
-  return mergeCollinear(out, doc);
+  // a load (asSaved) keeps the pieces the file has: merging them changed 68 of 715 saved examples on every reopen (BRK-05).
+  // The merge changes no connectivity, so the first edit still tidies the wires as before.
+  return asSaved ? out : mergeCollinear(out, doc);
 }
 
 /** A part dropped onto a wire goes in series with it: after splitting, the wire piece that runs straight from one of
