@@ -379,7 +379,7 @@ function trimHistory(r: BscDoc) {
   if (undoStack.length <= max) return;
   while (undoStack.length > max) undoStack.shift();
   // once per document: the oldest steps are gone, so Undo stops short of the file as it was opened
-  if (!historyNoted) { historyNoted = true; showToast(`The undo history keeps the last ${max} steps; the older ones were dropped.`, 6000, { kind: 'info' }); }
+  if (!historyNoted) { historyNoted = true; showToast(`The undo history keeps the last ${max} steps. The older ones were dropped.`, 6000, { kind: 'info' }); }
 }
 export function undo(author: Author = 'user'): boolean {
   const s = undoStack.pop();
@@ -545,7 +545,7 @@ export function diskChanged(text: string, path: string | null = filePath.peek())
   if (conflictShown === text) return 'conflict';
   conflictShown = text;
   const name = (path || 'The open file').split(/[\\/]/).pop();
-  showToast(`${name} was changed on disk, but you have unsaved edits here. Your edits are kept; saving will replace the disk version.`, 12000,
+  showToast(`${name} was changed on disk, but you have unsaved edits here. Your edits are kept, and saving will replace the disk version.`, 12000,
     { kind: 'info', action: { label: 'Load the disk version', run: () => { conflictShown = ''; reloadDoc(text, 'file'); } } });
   return 'conflict';
 }
