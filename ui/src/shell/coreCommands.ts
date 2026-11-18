@@ -1,5 +1,6 @@
 // Shell commands: every action gets a menu entry, a hotkey and a palette entry.
 import { checkForUpdates, installPatchFile } from './Updates';
+import { openWebsite } from './website';
 import { isDesktop } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
 /** The desktop window itself (not the app in a browser tab, which reaches the same app through browser.rs). */
@@ -366,6 +367,7 @@ export function registerCoreCommands() {
     { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: () => dialog.value === null || dialog.value === 'examples', run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
+    { id: 'help.website', label: 'BetterSPICE website (bspicesim.com)', menuPath: 'Help/BetterSPICE website', group: 2, run: () => { void openWebsite(); } },
     { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => checkForUpdates() },
     { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { void installPatchFile(); } },
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 2, run: () => openDialog('about') },

@@ -22,6 +22,7 @@
 //!   (events `app://recent`, `app://open-files`, `app://save-and-close`); window state and single instance
 //! - `agent_reply`, `agent_emit`, `agent_info`: the in-webview side of the control API (see agent_api.rs)
 //! - `browser_open`: View > Open in browser (browser.rs: `--browser` serves this UI to a browser on 127.0.0.1:47810)
+//! - `open_website() -> url`: Help > BetterSPICE website, https://bspicesim.com in the default browser (browser.rs)
 
 /// `eprintln!` plus a line in `%APPDATA%/BetterSPICE/betterspice.log`: the release app has no console (windows
 /// subsystem), so everything it reported on stderr used to vanish. The log is the place to look (About shows it).
@@ -245,6 +246,7 @@ pub fn run() {
             agent_api::agent_emit,
             agent_api::agent_info,
             browser::browser_open,
+            browser::open_website,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {

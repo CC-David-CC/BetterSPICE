@@ -27,7 +27,7 @@ test('encode then decode is identical for every example (deflate)', async () => 
   }
   lens.sort((a, b) => a - b);
   const q = p => lens[Math.min(lens.length - 1, Math.floor(p * lens.length))];
-  const base = 'https://betterspice.app/view'.length;
+  const base = 'https://bspicesim.com/view/'.length;
   const stats = { count: lens.length, min: lens[0], median: q(0.5), p90: q(0.9), p99: q(0.99), max: lens[lens.length - 1], baseLen: base,
     short: lens.filter(l => linkSize(l + base) === 'short').length, long: lens.filter(l => linkSize(l + base) === 'long').length, toobig: lens.filter(l => linkSize(l + base) === 'toobig').length };
   console.log('LINK LENGTHS (payload + "#c=")', JSON.stringify(stats));

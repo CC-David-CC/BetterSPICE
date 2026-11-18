@@ -7,6 +7,18 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.8.2',
+    items: [
+      { title: "Graphite and Gray themes", text: "View > Theme has two new themes between Dark and Light: Graphite, a softer dark gray, and Gray, a light gray with no white. Ctrl+Shift+L steps through all four." },
+      { title: "BetterSPICE in your web browser", text: "View > Open in browser (or betterspice --browser) opens the installed app in a tab of your web browser, with ngspice, the model library, Open and Save. It stays on this computer (127.0.0.1 only, with a key in the address)." },
+      { title: "Share links that work", text: "File > Share link gives a link that opens on bspicesim.com/view/ and copies it at once. Anyone can open it in a browser, with nothing to install." },
+      { title: "Edit in the viewer", text: "Share links, Interactive HTML and the website demo can draw wires (W), delete (Del), undo and redo (Ctrl+Z, Ctrl+Y), with Select, Wire, Delete, Undo and Redo buttons." },
+      { title: "The viewer on phones and tablets", text: "Two fingers move and zoom the circuit and a tap clicks. In a web page one finger scrolls the page, in its own tab one finger moves parts and draws wires. The Inspector fills its column, and a phone on its side gets a side-by-side layout." },
+      { title: "Calculators in a small window", text: "In a window narrower than 820 px the calculators no longer go full screen, and their sections fit the width." },
+      { title: "The BetterSPICE website", text: "https://bspicesim.com has a simplified live demo to try in the browser, the online manual and the calculators. Help > BetterSPICE website opens it." },
+    ],
+  },
+  {
     version: '0.8.1',
     items: [
       { title: 'Simple and Advanced calculators', text: "Every one of the 17 calculators keeps the view you know as Simple and gains an Advanced view: corners, tolerance and temperature, checks with their margin, the parts to order, warnings that say what to change, and plots over the whole range. Values typed in one view carry to the other." },

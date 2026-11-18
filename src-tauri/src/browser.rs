@@ -129,7 +129,7 @@ pub fn running_url() -> Option<String> {
 pub fn open_url(url: &str) {
     // checks (tools/qa) drive the page themselves and must never open a tab in the user's browser
     if std::env::var_os("BSPICE_BROWSER_NO_OPEN").is_some() {
-        log!("BetterSPICE browser mode: BSPICE_BROWSER_NO_OPEN is set, no browser opened");
+        log!("BetterSPICE: BSPICE_BROWSER_NO_OPEN is set, no browser opened for {}", url.split('?').next().unwrap_or(url));
         return;
     }
     #[cfg(target_os = "windows")]
@@ -158,6 +158,17 @@ pub fn browser_open() -> Result<(), String> {
     let mut c = std::process::Command::new(exe);
     c.arg(FLAG).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     c.spawn().map(|_| ()).map_err(|e| format!("cannot start BetterSPICE in browser mode: {e}"))
+}
+
+/// The BetterSPICE website (Help > BetterSPICE website).
+pub const WEBSITE: &str = "https://bspicesim.com";
+
+/// Help > BetterSPICE website: the website in the default browser. Only that address: the window cannot ask to open
+/// anything else through it. `BSPICE_BROWSER_NO_OPEN` keeps the browser closed for checks, as for browser mode.
+#[tauri::command]
+pub fn open_website() -> Result<String, String> {
+    open_url(WEBSITE);
+    Ok(WEBSITE.to_string())
 }
 
 /* ------------------------------------------------------------------ open tabs (event streams) */
