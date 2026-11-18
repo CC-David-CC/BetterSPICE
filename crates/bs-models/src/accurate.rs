@@ -675,7 +675,9 @@ pub fn accurate_deck(c: &Circuit, base_dir: &Path, analyses: &[&str]) -> Result<
 /// The netlist File > Export SPICE netlist writes for a circuit with vendor models: the deck Simulate runs, without an
 /// analysis card. `None` when the circuit has no such part (the plain export is the same netlist then).
 pub fn export_deck_json(json: &str, base_dir: &Path) -> Result<Option<String>, Vec<Diag>> {
-    let c = bs_engine::load(json)?;
+    // a circuit that does not load (no ground, a bad file) has no deck to splice: the app's plain export reads it
+    // again and says the real cause. Returning the load errors here showed up as "The vendor models could not be read".
+    let Ok(c) = bs_engine::load(json) else { return Ok(None) };
     if !needs_accurate(&c) {
         return Ok(None);
     }
@@ -2114,6 +2116,9 @@ mod tests {
         assert!(!deck.contains("not exported"), "{deck}");
         let plain = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[],"probes":[]}"#;
         assert!(super::export_deck_json(plain, &dir).unwrap().is_none());
+        // UX-5: no ground is not a vendor-model problem; the plain export names it
+        let nognd = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":1000}}],"wires":[],"labels":[],"probes":[]}"#;
+        assert!(super::export_deck_json(nognd, &dir).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
