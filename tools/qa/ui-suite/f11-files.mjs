@@ -259,7 +259,8 @@ check({ id: 'B3-30', tier: 'quick', prio: 'P0', family: 'b3-30', timeout: 240000
   // share link: with a viewer address typed in, the dialog makes a link that starts with it and carries the whole circuit
   { await t.reset(); await t.openDoc(DIVIDER()); await t.run('file.share');
     await t.must(t.waitFor(() => !!document.querySelector('[role="dialog"] input'), [], 6000), 'the Share dialog');
-    await t.ev(() => document.querySelector('[role="dialog"] input').focus());
+    // the viewer address field (#share-base): since 0.8.2 the first input is the read-only link itself
+    await t.ev(() => document.querySelector('#share-base').focus());
     await t.page.keyboard.type('https://viewer.invalid/v/'); await t.press('Enter');
     const link = await t.waitFor(() => { const v = [...document.querySelectorAll('[role="dialog"] input, [role="dialog"] textarea')].map(i => i.value).find(x => /^https:\/\/viewer\.invalid\/v\/.{40,}/.test(x)); return v ?? null; }, [], 8000);
     t.sub('B3-30/share-link', !!link, link ? `${link.length} characters` : 'no link appeared after a viewer address was typed'); }

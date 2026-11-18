@@ -35,7 +35,11 @@ const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 
 /* ---------- the simulator ---------- */
 const exeCandidates = [process.env.BSPICE, 'D:/BetterSPICETest/bspice.exe', path.join(here, '..', '..', 'target', 'release', 'bspice.exe')].filter(Boolean);
-const env = { ...process.env, BSPICE_PORT: '1' };
+// a bspice built into a target folder outside the repo does not find vendor/ngspice by itself: point it at the repo's copy
+const NGS = path.join(here, '..', '..', 'vendor', 'ngspice', 'bin');
+// and at the model library: BSPICE_MODELS, else the bspice_models line of the git-ignored local-tests.txt (as run_tier.py does)
+const LIB = process.env.BSPICE_MODELS || (() => { try { return (/^bspice_models\s*=\s*(.+)$/m.exec(fs.readFileSync(path.join(here, '..', '..', 'local-tests.txt'), 'utf8'))?.[1] ?? '').trim(); } catch { return ''; } })();
+const env = { ...process.env, BSPICE_PORT: '1', ...(!process.env.BSPICE_NGSPICE && fs.existsSync(NGS) ? { BSPICE_NGSPICE: NGS } : {}), ...(LIB && fs.existsSync(LIB) ? { BSPICE_MODELS: LIB } : {}) };
 const EXE = exeCandidates.find(p => { try { return fs.existsSync(p) && /check-drawing/.test(execFileSync(p, ['app', 'help'], { env, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })); } catch { return false; } });
 const work = fs.mkdtempSync(path.join(process.env.CALC_TEST_TMP || (fs.existsSync('D:/BetterSPICE-temp') ? 'D:/BetterSPICE-temp' : os.tmpdir()), 'calc-adv-analog-'));
 after(() => fs.rmSync(work, { recursive: true, force: true }));
@@ -428,9 +432,12 @@ test('picker: a figure the catalog does not carry shows "not in catalog" and nev
 });
 
 /* ---------- the vendor models (the model library installed with the app; ngspice runs from a folder outside the repo) */
-const MODEL_EXE = [process.env.BSPICE_MODELS, 'D:/BetterSPICE-temp/agents/lead/bspice081/bspice.exe', EXE].find(p => p && fs.existsSync(p));
+// BSPICE_MODEL_EXE names a bspice with the library beside it; BSPICE_MODELS is the library FOLDER (the tier runner sets it), never
+// an exe: taken as one, every run here failed and read empty output
+const MODEL_EXE = [process.env.BSPICE_MODEL_EXE, 'D:/BetterSPICE-temp/agents/lead/bspice081/bspice.exe', EXE].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
 const runOut = args => { try { return execFileSync(MODEL_EXE, args, { env, cwd: path.dirname(work), encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
-const modelsReady = (() => { if (!MODEL_EXE) return false; const d = path.dirname(MODEL_EXE); return fs.existsSync(path.join(d, 'vendor')) || fs.existsSync('D:/BetterSPICETest/vendor'); })();
+// ready: an exe, ngspice it can reach, and the library (beside the exe, or BSPICE_MODELS)
+const modelsReady = (() => { if (!MODEL_EXE) return false; const d = path.dirname(MODEL_EXE); return (fs.existsSync(path.join(d, 'vendor')) || !!env.BSPICE_NGSPICE) && (fs.existsSync(path.join(d, 'models')) || !!env.BSPICE_MODELS); })();
 test('op-amp: placed with the vendor model of OPA197, OPA2156 and the bipolar OPAx211 (pins mapped by name), the AC gain matches the calculator within 0.05 dB and the DC output stays inside its offset budget', { skip: EXE && modelsReady ? false : 'no bspice with the model library' }, async () => {
   const PR = await vite.ssrLoadModule('/src/panels/library/pinroles.ts');
   const rows = JSON.parse(fs.readFileSync(path.join(here, '..', 'public', 'catalog', 'picker', 'opamps.json'), 'utf8')).rows, list = JSON.parse(fs.readFileSync(path.join(here, '..', 'public', 'catalog', 'models-opamp.json'), 'utf8'));
