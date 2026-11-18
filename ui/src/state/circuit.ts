@@ -767,10 +767,12 @@ function copyTries(): Pt[] {
 /** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
 export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise<string[]> {
   let text = '';
-  try { text = await navigator.clipboard.readText(); } catch { return []; }
+  // each way of finding nothing to paste says so: Ctrl+V of ordinary text did nothing at all (BRK-12)
+  try { text = await navigator.clipboard.readText(); } catch { showToast('Could not read the clipboard. Allow clipboard access for BetterSPICE, or copy the parts again.', 5000, { kind: 'warn' }); return []; }
+  if (!text.trim()) { showToast('Nothing to paste: the clipboard is empty.', 3500, { kind: 'info' }); return []; }
   let o: any;
-  try { o = JSON.parse(text); } catch { return []; }
-  if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) return [];
+  try { o = JSON.parse(text); } catch { o = null; }
+  if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) { showToast('Nothing to paste: the clipboard text is not a BetterSPICE circuit or parts. Copy parts in BetterSPICE first (Ctrl+C).', 5000, { kind: 'info' }); return []; }
   // checked like a file: a hand-made clipboard text stayed in the clipboard and threw on every Ctrl+V after it
   let d: BscDoc;
   try { d = normalizeDoc({ name: 'clipboard', sim: {}, ...o, bsc: 1 }); } catch (e) {
@@ -779,7 +781,7 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   }
   // every element counts for the position: a copy holding only flags, a sheet or a note did nothing in another window
   const bb = bboxOf(selectionPoints(d, elementIds(d, false)));
-  if (!bb) return [];
+  if (!bb) { showToast('Nothing to paste: the copied circuit has no parts, wires or labels.', 3500, { kind: 'info' }); return []; }
   clip = { parts: d.parts, wires: d.wires, labels: d.labels, power: d.power || [], globals: d.globals || [], graphics: d.graphics || [], ports: d.ports || [], buses: d.buses || [], busEntries: d.busEntries || [], sheets: d.sheets || [], probes: d.probes, origin: Array.isArray(o.origin) ? o.origin : [Math.floor(bb[0]), Math.floor(bb[1])] };
   clipFilled.value = true;
   return paste(at, author);
