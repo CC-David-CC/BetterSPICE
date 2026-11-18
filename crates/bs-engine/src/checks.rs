@@ -197,6 +197,7 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
     }
     for p in &c.parts {
         params::check_part(p, &mut out);
+        params::unknown_key_notes(p, &mut out);
     }
     if !c.has_ground {
         let iso: BTreeSet<String> = c.parts.iter().filter(|p| p.kind == "gnd").filter_map(|p| crate::circuit::gnd_domain(&p.p)).collect();

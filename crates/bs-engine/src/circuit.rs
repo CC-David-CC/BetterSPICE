@@ -257,9 +257,30 @@ pub struct Part {
     pub p: Map<String, Value>,
 }
 
+thread_local! {
+    /// While a device is built only to learn which parameter keys it reads (`track_reads`), the keys it asked for.
+    static READS: std::cell::RefCell<Option<std::collections::HashSet<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Run `f` and return the parameter keys read through `Part::num`, `has` and `str` meanwhile.
+pub fn track_reads(f: impl FnOnce()) -> std::collections::HashSet<String> {
+    READS.with(|r| *r.borrow_mut() = Some(Default::default()));
+    f();
+    READS.with(|r| r.borrow_mut().take()).unwrap_or_default()
+}
+
+fn note_read(key: &str) {
+    READS.with(|r| {
+        if let Some(set) = r.borrow_mut().as_mut() {
+            set.insert(key.to_string());
+        }
+    });
+}
+
 impl Part {
     /// Numeric parameter or default.
     pub fn num(&self, key: &str, default: f64) -> f64 {
+        note_read(key);
         match self.p.get(key) {
             Some(Value::Number(n)) => n.as_f64().unwrap_or(default),
             Some(Value::Bool(b)) => {
@@ -276,9 +297,11 @@ impl Part {
     }
     /// Is the parameter set? An emptied text field ("") is not: the model uses its default, as `num` does.
     pub fn has(&self, key: &str) -> bool {
+        note_read(key);
         matches!(self.p.get(key), Some(v) if !v.is_null() && v.as_str().is_none_or(|s| !s.trim().is_empty()))
     }
     pub fn str(&self, key: &str) -> Option<&str> {
+        note_read(key);
         self.p.get(key).and_then(|v| v.as_str())
     }
     /// Human name of pin `i`: "R1 pin 1", "Q1 pin b".

@@ -467,6 +467,82 @@ pub fn specs_of(part: &Part) -> Vec<Spec> {
     v
 }
 
+/// Keys a part carries that are no model parameter: names, notes, colours, ratings and tolerances the editor and the
+/// reports read, and what the engine reads outside the device (tolerance, stress ratings, the inspector's calculators).
+const NOT_MODEL_KEYS: &[&str] = &[
+    "ref", "value", "color", "colour", "title", "note", "notes", "tol", "tol_dist", "beta_tol", "tc1", "tc2", "model", "modelId", "modelLine", "lib", "libSource", "pinout", "equiv", "code",
+    "prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax", "family", "mate", "mate_map", "r_contact", "wave", "points", "kind", "lib_ref", "symbol",
+];
+
+/// What a mistyped key most likely meant, among the valid keys: a known alias or a key one or two typing slips away.
+fn closest_key<'a>(key: &str, valid: &[&'a str]) -> Option<&'a str> {
+    let k = key.to_ascii_lowercase();
+    let alias: &[(&str, &str)] = &[
+        ("temp", "t_amb"), ("temperature", "t_amb"), ("tamb", "t_amb"), ("ambient", "t_amb"), ("t_ambient", "t_amb"),
+        ("frequency", "freq"), ("amplitude", "amp"), ("resistance", "r"), ("capacitance", "c"), ("inductance", "l"), ("voltage", "v"), ("current", "i"),
+    ];
+    for (a, to) in alias {
+        if k == *a {
+            if let Some(v) = valid.iter().find(|v| *v == to) {
+                return Some(v);
+            }
+        }
+    }
+    let lim = if k.len() <= 3 { 1 } else { 2 };
+    let dist = |a: &str, b: &str| -> usize {
+        let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+        let mut prev: Vec<usize> = (0..=b.len()).collect();
+        for i in 1..=a.len() {
+            let mut cur = vec![i];
+            for j in 1..=b.len() {
+                cur.push((prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + usize::from(a[i - 1] != b[j - 1])));
+            }
+            prev = cur;
+        }
+        prev[b.len()]
+    };
+    valid.iter().map(|v| (dist(&k, &v.to_ascii_lowercase()), *v)).filter(|(d, _)| *d <= lim).min_by_key(|(d, _)| *d).map(|(_, v)| v)
+}
+
+/// A key the part carries that no model of it reads, when it looks like a mistyped key of the part (`temp` on an
+/// `ntc`, whose key is `t_amb`): a warning naming the part, the key and the closest valid key. Keys that match nothing
+/// valid stay silent (the editor and the reports keep their own notes on a part).
+pub fn unknown_key_notes(part: &Part, out: &mut Vec<Diag>) {
+    if part.p.is_empty() {
+        return;
+    }
+    let specs = specs_of(part);
+    let odd = |k: &str| !k.starts_with('_') && !k.starts_with("calc_") && !NOT_MODEL_KEYS.contains(&k) && !specs.iter().any(|s| s.key == k);
+    let cand: Vec<&String> = part.p.keys().filter(|k| odd(k)).collect();
+    if cand.is_empty() {
+        return;
+    }
+    // what the model reads: build it once and note the keys it asks for
+    let part2 = part.clone();
+    let read = crate::circuit::track_reads(move || {
+        let _ = crate::devices::build(&part2);
+    });
+    let mut valid: Vec<&str> = specs.iter().map(|s| s.key).collect();
+    valid.extend(read.iter().map(|s| s.as_str()));
+    valid.sort_unstable();
+    valid.dedup();
+    for k in cand.into_iter().filter(|k| !read.contains(k.as_str())) {
+        let Some(best) = closest_key(k, &valid) else { continue };
+        if part.p.contains_key(best) {
+            continue;
+        }
+        out.push(
+            Diag::warning(
+                "W_PARAM_KEY",
+                format!("{} has a parameter \"{}\" that no model of a {} reads, so it changes nothing. Did you mean \"{}\"?", part.id, k, part.kind, best),
+                format!("Rename {} to {} on {} (or delete it).", k, best, part.id),
+            )
+            .with_parts([part.id.clone()])
+            .with_at(part.pins.first().copied()),
+        );
+    }
+}
+
 /// Check every parameter of a part against its range.
 pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     crate::devices::ext::check_part(part, out);
