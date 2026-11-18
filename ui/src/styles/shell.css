@@ -9,6 +9,11 @@
 .app.m-analysis .scope { display: none; }
 .app.m-split { grid-template-rows: 34px 50px minmax(0, 1fr) var(--split-h, minmax(0, 1fr)) 26px; }
 @media (max-width: 1600px) { .app { grid-template-columns: var(--lib-w, 280px) minmax(0, 1fr) var(--side-w, 320px); } }
+/* the documented minimum window (1024 x 640): narrower library and inspector leave the canvas about 100 px wider each way (UX-9); a width the user dragged to still wins */
+@media (max-width: 1100px) { .app { grid-template-columns: var(--lib-w, 236px) minmax(0, 1fr) var(--side-w, 268px); } }
+/* below 900 px (a browser tab; the window itself stops at 1024) the menu bar gave way sideways: the name, the logo and the padding go first, then the view switch (BRK-11) */
+@media (max-width: 900px) { .app .menu { padding: 0 6px; } .app .menu .mark { display: none; } .app .mbtn { padding: 0 6px; } .app .menu .right { gap: 6px; } .app .menu .right .docname { display: none; } .app .viewsw button { padding: 0 8px; } }
+@media (max-width: 720px) { .app .viewsw { display: none; } } /* the views stay in the View menu and Ctrl+1 to 3 */
 
 /* menu bar */
 .menu { grid-area: menu; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); background: var(--ground); position: relative; z-index: 30; min-width: 0; }
