@@ -4,7 +4,7 @@
 //   node tools/ui-audit/hotkeys.mjs [url]          (default http://localhost:5173/)
 //   --check                                         only check, do not write the file
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -76,6 +76,15 @@ const all = [
 ];
 all.sort((a, b) => a.scope.localeCompare(b.scope) || a.sort.localeCompare(b.sort));
 for (const r of all) { const id = r.key + r.action; if (seen.has(id)) continue; seen.add(id); md += `| \`${esc(r.key)}\` | ${esc(r.action)} | ${r.scope} | ${r.menu} |\n`; }
+// The viewer (share links, Interactive HTML, the website demo) has its own small key table: ui/src/viewer/keys.ts.
+{
+  const src = readFileSync(path.join(root, 'ui/src/viewer/keys.ts'), 'utf8');
+  const vk = [...src.matchAll(/\{ id: '([^']+)', label: '([^']+)', hotkey: '([^']+)'/g)].map(m => ({ id: m[1], label: m[2], key: m[3] }));
+  if (vk.length < 5) { console.log('viewer keys not found in ui/src/viewer/keys.ts'); process.exit(1); }
+  md += `\n## The viewer\n\nThe viewer (share links on bspicesim.com/view/, Interactive HTML files, the website demo) reads these keys from \`ui/src/viewer/keys.ts\`, and \`Ctrl+R\` runs or pauses too (ui/src/viewer/ViewerApp.tsx). The canvas keeps its own keys for moving parts and drawing. Its toolbar has the same commands as buttons (Select, Wire, Delete, Undo, Redo, Fit).\n\n| Key | Action |\n|---|---|\n`;
+  for (const r of vk) md += `| \`${esc(r.key)}\` | ${esc(r.label)} |\n`;
+  md += `\nTouch: two fingers move and zoom the circuit, and a tap is a click. In a web page (\`?embed\`) one finger scrolls the page; in its own tab one finger on a part, pin or wire is the mouse, and with the Wire tool on every finger draws.\n`;
+}
 if (problems.length) md += `\n## Conflicts\n\n${problems.map(p => `- ${p}`).join('\n')}\n`;
 if (!args.includes('--check')) writeFileSync(path.join(root, 'docs/HOTKEYS.md'), md);
 for (const p of problems) console.log('CONFLICT', p);

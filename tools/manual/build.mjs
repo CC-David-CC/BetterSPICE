@@ -309,7 +309,9 @@ for j in json.loads(sys.stdin.read()):
 
 // ------------------------------------------------------------------ crops
 function makeCrops() {
-  const todo = [...CROPS.entries()].filter(([f]) => !existsSync(path.join(imgDir, f)));
+  // a crop is cut again when its picture was retaken after it (0.8.2: the About and Share crops kept the 0.8.0 pictures)
+  const stale = (f, c) => !existsSync(path.join(imgDir, f)) || statSync(path.join(imgDir, c.src)).mtimeMs > statSync(path.join(imgDir, f)).mtimeMs;
+  const todo = [...CROPS.entries()].filter(([f, c]) => stale(f, c));
   if (!todo.length) return;
   mkdirSync(path.join(imgDir, 'crop'), { recursive: true });
   const job = JSON.stringify(todo.map(([f, c]) => ({ out: path.join(imgDir, f), src: path.join(imgDir, c.src), box: c.box, frame: c.frame })));

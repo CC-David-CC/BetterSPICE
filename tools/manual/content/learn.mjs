@@ -6,6 +6,7 @@ import { DIAG_COUNT } from './fix.mjs';
 // ------------------------------------------------------------------ install
 const install = () => `
 <p class="lead">BetterSPICE installs in one step and opens on a circuit that's already running. ngspice comes with the installer, so you need nothing else for the tutorials.</p>
+<p>The BetterSPICE website, <b>https://bspicesim.com</b>, is the place to start: a simplified live demo that runs in your browser (<b>Try it</b>), this manual online (<b>bspicesim.com/manual/</b>) and the design calculators. In the app, ${m('Help', 'BetterSPICE website')} opens it (${ref('menus#The BetterSPICE website')}).</p>
 <h3>Install the desktop app</h3>
 ${steps([
   'Run <code>BetterSPICE_&lt;version&gt;_x64-setup.exe</code>. You don\'t need administrator rights.' + see('The installer finishes without questions. It installs for your user account, adds BetterSPICE to the Start menu, adds the Microsoft WebView2 runtime if Windows lacks it, and registers the file types <code>.bsc</code> (circuit), <code>.bspart</code> (part) and <code>.bssym</code> (symbol).'),
@@ -34,7 +35,7 @@ ${steps([
 <p>You can also install a patch by hand, with no server and no internet. A patch is one file, <code>BetterSPICE-&lt;version&gt;-Windows-Patch.exe</code>. Double-click it: it finds the installed copy, says what will change and asks. ${m('Help', 'Install patch file')} takes the same file from inside the app. On Linux it is <code>sudo ./BetterSPICE-&lt;version&gt;-Linux-deb-Patch</code>, or <code>-Arch-Patch</code> on Arch.</p>
 <p>A patch changes the app's own files only: your circuits, settings and parts, and the model library, stay as they are. Every file is checked against the release's signature before anything changes, and if a file can't be replaced, or the PC stops half way, every file is put back. An AppImage is replaced as a whole. A Nix install can't be changed from inside the app: update it from the new flake (see the NixOS README).</p>
 <h3>The browser version</h3>
-<p>The same app runs in a current Chrome or Edge, without ngspice and PSpice. ${ref('install-details#Desktop or browser')} lists every difference.</p>
+<p>The same app runs in a current Chrome or Edge, without ngspice and PSpice. ${ref('install-details#Desktop or browser')} lists every difference. The installed desktop app can also open itself in a browser tab, with ngspice and everything else it has (${m('View', 'Open in browser')}, ${ref('install-details#The installed app in your browser')}). The <b>Try it</b> page of the website is the ${ref('viewer')}, a smaller build for looking at a circuit and playing with it.</p>
 ${tip('Next.', `Run the ${ref('quick', 'Quick start')}, or build your first circuit in ${ref('t1')}.`)}
 `;
 

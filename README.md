@@ -24,6 +24,13 @@
 </p>
 
 <p align="center">
+  <b>Website: <a href="https://bspicesim.com">bspicesim.com</a></b> ·
+  <a href="https://bspicesim.com/try.html">Try it in your browser</a> (a simplified live demo, nothing to install) ·
+  <a href="https://bspicesim.com/manual/">Online manual</a> ·
+  <a href="https://bspicesim.com/calculators.html">Calculators</a>
+</p>
+
+<p align="center">
   <a href="#live-from-the-first-wire">Live view</a> ·
   <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
   <a href="#169574-vendor-models-ready-to-assign">Vendor models</a> ·
@@ -324,7 +331,7 @@ Most imported boards draw straight away. Fewer solve a DC operating point on the
 </tr>
 </table>
 
-**File > Share link** puts the circuit into a web address. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and nothing is uploaded. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
+**File > Share link** puts the circuit into a web address on [bspicesim.com/view/](https://bspicesim.com/view/) and copies it. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and can draw wires, delete, undo and redo (W, Del, Ctrl+Z, Ctrl+Y), on a phone or tablet too. Nothing is uploaded: the circuit is inside the link. The website's [Try it](https://bspicesim.com/try.html) page runs the same viewer as a simplified live demo. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
 
 ## An AI agent on the same schematic
 
@@ -345,6 +352,8 @@ Scripts and agents without MCP use the same tools from the shell: `bspice app ad
 Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with a description of what it shows. **F1** opens the user guide, and the guided tours walk you through the app.
 
 ## Get BetterSPICE
+
+The website, [bspicesim.com](https://bspicesim.com), has a simplified live demo to [try in your browser](https://bspicesim.com/try.html), the [online manual](https://bspicesim.com/manual/) and the [calculators](https://bspicesim.com/calculators.html). In the app, **Help > BetterSPICE website** opens it.
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 

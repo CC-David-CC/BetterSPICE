@@ -23,7 +23,7 @@
   },
   "menu-view": {
    "w": 920,
-   "h": 542,
+   "h": 547,
    "errors": []
   },
   "menu-place": {
@@ -52,8 +52,8 @@
    "errors": []
   },
   "menu-help": {
-   "w": 280,
-   "h": 322,
+   "w": 306,
+   "h": 352,
    "errors": []
   },
   "palette": {
@@ -773,7 +773,7 @@
   },
   "whatsnew": {
    "w": 560,
-   "h": 812,
+   "h": 717,
    "errors": []
   },
   "live-quality": {
@@ -1604,6 +1604,13 @@
    "menu": "View"
   },
   {
+   "id": "view.openBrowser",
+   "label": "Open in browser (the app in a tab of your web browser)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "view.vcolor",
    "label": "Orange and blue voltage colours (off: green and red)",
    "hotkey": "Ctrl+Shift+K",
@@ -2377,6 +2384,13 @@
    "id": "help.shortcuts",
    "label": "Keyboard shortcuts",
    "hotkey": "?",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.website",
+   "label": "BetterSPICE website (bspicesim.com)",
+   "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },

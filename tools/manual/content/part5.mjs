@@ -95,7 +95,7 @@ bspice report circuit.bsc --sections summary,tol,spectrum --window blackmanharri
 bspice app get-report --sections tol --sections spectrum --out out.html`)}
 <p>On the command line and in the agent tool there is no session, so the report includes the analyses the circuit file has a setup for and runs the others only with <code>--run-missing</code>. <code>--sections</code> takes any of <code>summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix</code>. <code>--theme</code> is <code>auto</code>, <code>dark</code> or <code>light</code>. <code>--fft</code> names the probe for the spectrum and <code>--window</code> is <code>hann</code>, <code>hamming</code>, <code>blackman</code>, <code>blackmanharris</code>, <code>flattop</code> or <code>rect</code>.</p>
 <h3>Share link and interactive HTML</h3>
-<p>${m('File', 'Share link…')} puts the open circuit into a web address and copies it. The circuit travels inside the address, after the <code>#</code>, compressed. Nothing is uploaded and no server is involved. Whoever opens the link in a browser sees the circuit running in the ${ref('viewer')}. The dialog shows the link, its length and the viewer address it starts with. A link over 2000 characters is marked <i>long</i>, because some chat apps and forums cut those. A circuit that needs more than 60000 characters is <i>too big for a link</i>, and the dialog offers the two other ways. While the viewer address is the placeholder, the dialog makes no link and offers Export interactive HTML instead.</p>
+<p>${m('File', 'Share link…')} puts the open circuit into a web address and copies it. The circuit travels inside the address, after the <code>#</code>, compressed. Nothing is uploaded and no server is involved. Whoever opens the link in a browser sees the circuit running in the ${ref('viewer')}. The link opens on the BetterSPICE website, <b>https://bspicesim.com/view/</b>, and the dialog copies it to the clipboard as soon as it opens (<i>Copied to the clipboard</i> under the link, and <b>Copy link</b> copies it again). The dialog shows the link, its length and the viewer address it starts with. A link over 2000 characters is marked <i>long</i>, because some chat apps and forums cut those. A circuit that needs more than 60000 characters is <i>too big for a link</i>, and the dialog offers the two other ways. The <b>Viewer address</b> field is empty for the default, the viewer on bspicesim.com. Type another address to make links to your own copy of the viewer (${ref('viewer#Where the viewer lives')}).</p>
 ${fig('share-dialog', 'The Share link dialog: the link, its length and the viewer address.', '', {})}
 <p>${m('File', 'Export interactive HTML…')} saves one <code>.html</code> file with the viewer, the engine and the circuit inside. It is about 3.7 MB, opens by double-click from disk and needs no network, so it works as an email attachment or on a forum that allows file attachments.</p>
 <h3>Export data</h3>
@@ -196,12 +196,37 @@ ${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it te
 // ------------------------------------------------------------------ verification (the data behind the class labels)
 export const viewerCh = () => `
 <p class="lead">The viewer is a second build of the same interface for people who only need to look at a circuit and play with it. It runs in any current browser as plain static files and installs nothing.</p>
+<p>Share links open it on the BetterSPICE website (<b>bspicesim.com/view/</b>), Export interactive HTML puts it inside one file, and the website's <b>Try it</b> page (<b>bspicesim.com/try.html</b>) and its home page run it as a simplified live demo with example circuits (${ref('menus#The BetterSPICE website')}).</p>
 <h3>What a viewer user can do</h3>
 ${bullets([
   'Open a share link (<code>…#c=&lt;circuit&gt;</code>), or an <code>.bsc</code> file with <b>Open file</b>, or drop a file on the page. A file on another site opens with <code>…#u=&lt;address of the .bsc file&gt;</code> when that site allows it (it must send <code>Access-Control-Allow-Origin</code>, or sit on the same host as the viewer).',
   'See the schematic, the live scope (the Scope, FFT, Logic, Console, Diagnostics and Modules tabs), <b>Run / Pause</b>, step, restart, the <b>Timebase</b> and the inspector.',
-  'Change values with the inspector fields and their sliders, move parts and change the timebase. Draw wires with the Wire button or ' + k('W') + ' (or drag from a pin), delete with the bin button or ' + k('Del') + ', and undo and redo with ' + k('Ctrl+Z') + ' and ' + k('Ctrl+Y') + '. On a phone or tablet, tap a part for its values and use two fingers to pan and zoom. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
-  'Press ' + k('Ctrl+R') + ' to run or pause.',
+  'Change values with the inspector fields and their sliders, move parts and change the timebase. Draw wires with the Wire button or ' + k('W') + ' (or drag from a pin), delete with the bin button or ' + k('Del') + ', and undo and redo with ' + k('Ctrl+Z') + ' and ' + k('Ctrl+Y') + '. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
+  'Press ' + k('Ctrl+R') + ' or ' + k('Space') + ' to run or pause.',
+])}
+<h3>The viewer toolbar</h3>
+${fig('viewer', 'The viewer with a share link open: Run, Step and Restart, then Select, Wire, Delete, Undo and Redo, Fit and Inspector, the Timebase, and the Inspector filling its column for the selected R1.')}
+${tbl(['Button', 'Key', 'What it does'], [
+  ['<b>Run</b> / <b>Pause</b>', k('Space') + ', ' + k('Ctrl+R'), 'Starts or pauses the live simulation. After an engine error it reads <b>Halted</b>. Click it to restart, and the Diagnostics tab says what stopped it.'],
+  ['<b>Step</b>, <b>Restart</b>', '', 'One step of the simulation, and back to time zero.'],
+  ['<b>Select</b>', k('Esc'), 'Select and move parts. Click a part to see its values in the Inspector.'],
+  ['<b>Wire</b>', k('W'), 'Draw a wire: click a pin, click the corners, click the end. ' + k('Esc') + ' stops.'],
+  ['<b>Delete</b>', k('Del'), 'Deletes the selection. Greyed while nothing is selected.'],
+  ['<b>Undo</b>, <b>Redo</b>', k('Ctrl+Z') + ', ' + k('Ctrl+Y'), 'Steps back and forward through your edits. Greyed when there is nothing to undo or redo.'],
+  ['<b>Fit</b>', '', 'Fits the circuit in the window.'],
+  ['<b>Inspector</b>', '', 'Shows or hides the Inspector column.'],
+  ['<b>Revert edits</b>', '', 'Shown after an edit. Opens the circuit again as it arrived.'],
+  ['<b>Open file</b>', '', 'Opens a <code>.bsc</code> file from this computer.'],
+  ['Theme', '', 'The next theme: Dark, Graphite, Gray, Light. Not shown when the viewer is part of a web page.'],
+])}
+<p>The Inspector fills its column on a wide screen and scrolls to its last field. On a small screen it opens over the scope while a part is selected, with its title and close button kept at the top. Tap an empty spot of the sheet, or its close button, to close it.</p>
+<h3>Phones and tablets</h3>
+${fig('viewer-phone', 'The viewer in a web page on a phone held upright: one row of icon buttons (run, select, wire, delete, undo, redo, fit) over the circuit (the scope is below).', 'narrow')}
+${bullets([
+  'In a web page (the website demo, or a page that embeds the viewer with <code>?embed</code>) touch works like a map in a page: one finger scrolls the page, and a swipe over the circuit says <i>Use two fingers to move or zoom the circuit</i>. Two fingers move and zoom the circuit, and a tap is a click: it selects a part, places the points of the Wire tool and presses the buttons.',
+  'In its own tab (a share link, an Interactive HTML file) one finger on a part, a pin or a wire is the mouse: drag a part to move it, drag from a pin for a wire. With the Wire tool on, every finger draws. One finger on empty sheet does nothing, two fingers move and zoom.',
+  'A phone held upright in a web page gets one row of icon buttons (run, select, wire, delete, undo, redo, fit), with no timebase, step, restart or status line. A phone on its side gets a side-by-side layout.',
+  'A small window opens zoomed to the circuit itself, not the whole sheet with its notes.',
 ])}
 <p>The viewer leaves out what needs the desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the AC sweep.</p>
 <h3>Vendor models</h3>

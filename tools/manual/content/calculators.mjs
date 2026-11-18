@@ -52,7 +52,7 @@ ${tbl(['Part of the window', 'What it holds'], [
   ['<b>Related</b> on the right', 'The calculators that go with this one, <b>See all calculators</b>, and the ways to open the window. Hidden in full screen and in a window narrower than 1400 px.'],
   ['<b>All calculators</b>', 'An overview page: each group with a card per calculator (icon, title, what it does). Click a card to open it.'],
 ])}
-<p>The window is 1480 × 920 px when the app window allows it. Narrower than 1100 px the inputs and the results stack, and narrower than 820 px the list is hidden. ${k('Esc')}, <b>Close</b> or a click on the dark background closes it. Opening another calculator scrolls back to the top.</p>
+<p>The window is 1480 × 920 px when the app window allows it. Narrower than 1100 px the inputs and the results stack, and narrower than 820 px (a phone, a small window, the calculators on the website) the list is hidden and the calculator takes the whole width in one column: the Advanced view puts its inputs over its results, and its sections take their own height while the page scrolls. ${k('Esc')}, <b>Close</b> or a click on the dark background closes it. Opening another calculator scrolls back to the top.</p>
 ${fig('calc-overview', 'All calculators: the overview page with a card per calculator in its group.')}
 <h3>Simple and Advanced</h3>
 ${fig('calc-switch', 'The Simple | Advanced switch beside the title, here on the Simple view of the voltage divider.')}
@@ -108,6 +108,7 @@ ${bullets([
   'The Advanced view has no tabs: every input group is in one column on the left, and every card in a grid of three columns that fills the screen with no page scroll. A card with more rows scrolls inside, a plot fills its card, the head choices show their labels, and the Verify table puts its Method column in a note under it.',
   'Buttons that sit on the Verify tab in the window are also on a card in full screen, so every circuit can be placed from there.',
   'The Simple view is the same, wider.',
+  'In a window narrower than 820 px there is no full screen: the <b>Full screen</b> button is not shown and the calculator already fills the window (its sections side by side could not fit there). A full screen chosen in a wider window comes back when the window is wide again.',
 ])}
 <h3>Parts from the library</h3>
 <p>Three Advanced views pick real parts from the model library: the inductor and the regulator of the ${ref('calc-buck', 'buck and boost stage')}, and the op-amp of the ${ref('calc-opamp', 'op-amp gain')} stage. The picker takes the place of the tabs, inputs and cards while it is open, and the title row with the switch stays. It has:</p>

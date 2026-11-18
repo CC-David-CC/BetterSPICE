@@ -1,7 +1,11 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.8.0 (16 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.8.2 (18 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
+
+The BetterSPICE website is **https://bspicesim.com**: a simplified live demo that runs in the browser (**Try it**,
+https://bspicesim.com/try.html), the full manual online (https://bspicesim.com/manual/) and the design calculators.
+**Help → BetterSPICE website** opens it in your web browser, and **Help → About** links to it.
 
 ## 1. The window
 
@@ -1171,8 +1175,10 @@ edits the same document you see, with the same operations as your own clicks.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
-  with the scope, the sliders and the Inspector, and installs nothing. The dialog shows the link, its length and the
-  viewer address it starts with. The examples make links of roughly 1,300 to 9,000 characters before the viewer address. A link
+  with the scope, the sliders and the Inspector, and installs nothing. Links open on the BetterSPICE website
+  (`https://bspicesim.com/view/#c=...`), and the dialog copies the link as soon as it opens ("Copied to the
+  clipboard", and **Copy link** copies it again). The dialog shows the link, its length and the viewer address it starts
+  with; an empty **Viewer address** field means the viewer on bspicesim.com. The examples make links of roughly 1,300 to 9,000 characters before the viewer address. A link
   over 2,000 characters is marked "long": some chat apps and forums cut those. A circuit that needs more than
   60,000 characters is "too big for a link", and the dialog offers the two other ways: Interactive HTML and the
   `.bsc` file.
@@ -1300,7 +1306,9 @@ Formulas, parameters and the model: [DEVICES_EXT.md](DEVICES_EXT.md) section B16
 ## 15. The browser viewer, share links and interactive HTML
 
 The viewer is a second build of the same UI for people who only need to look at a circuit and play with it. It runs in
-any current browser, as plain static files. It has the schematic canvas, the live scope (the Scope, FFT, Logic, Console,
+any current browser, as plain static files. Share links open it on https://bspicesim.com/view/, Interactive HTML
+carries it inside one file, and the website's **Try it** page (https://bspicesim.com/try.html) and home page run it
+as a simplified live demo with example circuits. It has the schematic canvas, the live scope (the Scope, FFT, Logic, Console,
 Diagnostics and Modules tabs), **Run / Pause**, step, restart, the **Timebase**, and the Inspector. It leaves out what needs the
 desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the
 AC sweep. It runs the WASM engine, and where the browser cannot load it, the JavaScript fallback, which runs every part
@@ -1313,10 +1321,18 @@ type (section 3).
   `Access-Control-Allow-Origin`, or sit on the same host as the viewer).
 - Change values with the Inspector fields and their sliders, move parts, change the timebase. Draw wires with the Wire
   button or **W** (or drag from a pin), delete with the bin button or **Del**, undo and redo with **Ctrl+Z** and
-  **Ctrl+Y**. On a phone or tablet, tap a part for its values and use two fingers to pan and zoom. All of it stays in
-  the window. **Revert edits** opens the circuit again as it arrived, and reloading the page does the same. Nothing is
+  **Ctrl+Y**. The toolbar has **Select**, **Wire**, **Delete**, **Undo** and **Redo** buttons beside **Run / Pause**,
+  step and restart, then **Fit** and **Inspector**. All of it stays in the window. **Revert edits** opens the circuit again as it arrived, and reloading the page does the same. Nothing is
   saved or sent anywhere.
 - Press **Space** or **Ctrl+R** to run or pause.
+- On a phone or tablet: in a web page (the website demo, or `?embed`) one finger scrolls the page (a swipe over the
+  circuit says "Use two fingers to move or zoom the circuit"), two fingers move and zoom the circuit, and a tap is a
+  click. In its own tab (a share link, an Interactive HTML file) one finger on a part, pin or wire moves it or draws a
+  wire, and with the Wire tool on every finger draws. Two fingers move and zoom. A phone held upright in a web page
+  gets one row of icon buttons (run, select, wire, delete, undo, redo, fit), and a phone on its side gets a side-by-side
+  layout. A small window opens zoomed to the circuit itself.
+- The Inspector fills its column and scrolls to its last field. On a small screen it opens over the scope while a part
+  is selected, with its title and close button kept at the top.
 
 **Vendor models.** The viewer does not carry the vendor model library (the `catalog` folder is not shipped with it). A
 part with a vendor model runs in the viewer only when its live-view equivalent is stored in the circuit (BetterSPICE
@@ -1367,6 +1383,9 @@ the other. The window remembers which view each calculator was in.
 **Full screen.** **F11**, or the **Full screen** button in the window's top bar, gives the calculator window the whole
 screen: the calculator list folds to a column of icons and the Advanced view shows every section at once, with no
 scrolling of the page (a card with more rows scrolls inside). F11 or **Window** goes back.
+In a window narrower than 820 px (a phone, a small window, the calculators on the website) there is no full screen:
+the button is not shown, the calculator already fills the window in one column, the Advanced view puts its inputs over
+its results, and its sections take their own height while the page scrolls.
 
 **Verify in simulation.** The last tab of every Advanced view places the calculator's circuit and runs it: corners
 side by side, a step, a Monte Carlo or worst-case tolerance run, noise, or an AC sweep, with measurements whose pass

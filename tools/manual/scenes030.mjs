@@ -156,6 +156,6 @@ export function makeScenes(h) {
     { name: 'mcu-code-run', steps: [...ex('digital-control/mcu-pot-pwm-fan.bsc'), warm(0.4), select(['U1']), wait(600), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(1200),
       ev(() => { const c = document.querySelector('.code-tab'); c?.scrollIntoView({ block: 'start' }); }), wait(800)], clip: clipSel('aside.side', 0) },
     { name: 'long-run-notice', steps: [...ex(HP), pause, ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20'); window.__bs.setAnalysisParam('tran', 'maxStep', '100n'); }), run('analysis.view'), wait(500), ev(() => { window.__bs.runAnalysis('tran'); }), wait(7000)], clip: area },
-    { name: 'share-dialog', steps: [...ex(HP), pause, ev(() => { try { localStorage.setItem('bs.viewerUrl', 'https://example.org/view'); } catch { /* */ } }), run('file.share'), wait(900)] },
+    { name: 'share-dialog', steps: [...ex(HP), pause, ev(() => { try { localStorage.removeItem('bs.viewerUrl'); } catch { /* */ } }), run('file.share'), wait(900)] },
   ];
 }

@@ -162,3 +162,20 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Shift+Z` | Magnetic and Hall sensors | shell | Place |
 | `Y` | Crystals | shell | Place |
 | `Z` | Generic analog sensor | shell | Place |
+
+## The viewer
+
+The viewer (share links on bspicesim.com/view/, Interactive HTML files, the website demo) reads these keys from `ui/src/viewer/keys.ts`, and `Ctrl+R` runs or pauses too (ui/src/viewer/ViewerApp.tsx). The canvas keeps its own keys for moving parts and drawing. Its toolbar has the same commands as buttons (Select, Wire, Delete, Undo, Redo, Fit).
+
+| Key | Action |
+|---|---|
+| `Space` | Run or pause |
+| `W` | Wire |
+| `Esc` | Select |
+| `Del / Backspace` | Delete |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y / Ctrl+Shift+Z` | Redo |
+| `F` | Fit |
+| `.` | Step one timestep |
+
+Touch: two fingers move and zoom the circuit, and a tap is a click. In a web page (`?embed`) one finger scrolls the page; in its own tab one finger on a part, pin or wire is the mouse, and with the Wire tool on every finger draws.
