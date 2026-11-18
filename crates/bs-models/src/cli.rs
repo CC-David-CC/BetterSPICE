@@ -776,6 +776,37 @@ fn stats(opts: &[(String, String)]) -> i32 {
             all.insert(k, counts(&s));
         }
     }
+    // an installed copy has the catalog and the model files but not the validation results (`model-status`, kept in the
+    // source repository): say what is there, as the models README promises, instead of printing `{}`
+    if all.is_empty() && !opts.iter().any(|(k, _)| k == "md") && !std::env::args().any(|a| a == "--md") {
+        let mut kinds_out = serde_json::Map::new();
+        let (mut tot, mut present, mut files_seen) = (0usize, 0usize, std::collections::BTreeSet::new());
+        for k in kinds(&cat, opts) {
+            let Ok(entries) = cat.entries(&k) else { continue };
+            let (mut have, mut seen) = (0usize, std::collections::BTreeSet::new());
+            for e in &entries {
+                if let Some(p) = cat.path_of(e) {
+                    if seen.insert(p.clone()) && p.is_file() {
+                        have += 1;
+                    }
+                    files_seen.insert(p);
+                }
+            }
+            tot += entries.len();
+            present += have;
+            kinds_out.insert(k, json!({ "entries": entries.len(), "model_files": seen.len(), "model_files_present": have }));
+        }
+        let out = json!({
+            "catalog": cat.dir.display().to_string(),
+            "entries": tot,
+            "model_files": files_seen.len(),
+            "model_files_present": present,
+            "kinds": kinds_out,
+            "note": "This copy has the catalog and the model files. The validation results (works / converted / broken per model) belong to the BetterSPICE source repository and are not part of the model library."
+        });
+        println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+        return 0;
+    }
     if opts.iter().any(|(k, _)| k == "md") || std::env::args().any(|a| a == "--md") {
         println!("| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |");
         println!("|---|---|---|---|---|---|---|---|---|");
