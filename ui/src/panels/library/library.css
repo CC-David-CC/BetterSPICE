@@ -12,7 +12,7 @@
 .lib .cat.open .car, .lib .cat.open .psym { color: var(--accent-text); }
 
 /* a family's group chips: one group, or all of them */
-.lib .fchips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 12px 10px 14px; background: var(--surface); }
+.lib .fchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px 14px; background: var(--surface); } /* wraps: a chip cut at the edge ("Poten") hid that the row scrolled, with no scrollbar */
 .lib .fchips::-webkit-scrollbar { display: none; }
 .lib .fchip, .lib .pill {
   flex: none; height: 22px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: none;

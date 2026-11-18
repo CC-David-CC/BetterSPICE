@@ -91,6 +91,7 @@
 .adv-spec .row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding: 3px 0; }
 .adv-spec .row > span:first-child { color: var(--muted); }
 .adv-spec .row > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.adv-spec .row.sub { display: flex; } /* (the general .adv .sub below made it a block: key and value ran together) */
 .adv-spec .row.sub > span:first-child { padding-left: 10px; }
 .adv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .adv-t th, .adv-t td { padding: 4px 6px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }

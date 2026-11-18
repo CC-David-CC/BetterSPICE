@@ -133,7 +133,7 @@
 .calc-plist .pr { display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; border-left: 2px solid transparent; color: var(--muted); }
 .calc-plist .pr .tx { min-width: 0; }
 .calc-plist .pr .t { color: var(--text); }
-.calc-plist .pr .d { color: var(--muted); font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calc-plist .pr .d { color: var(--muted); font-size: 12px; margin-top: 1px; line-height: 1.35; } /* wraps: it was cut with an ellipsis at 640 px */
 .calc-plist .pr .k { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .calc-plist .pr.on { background: var(--raised); border-left-color: var(--accent); }
 .calc-plist .pr.on .t, .calc-plist .pr.on .calc-ico { color: var(--accent-text); }
