@@ -605,7 +605,7 @@ pub fn fixtures() -> Vec<Fixture> {
             analysis: ".tran 50n 4m",
             ac_source: "",
             metrics: vec![Mean { sig: "V(VOUT)", t0: 3e-3, t1: 4e-3 }, Pp { sig: "V(VOUT)", t0: 3.5e-3, t1: 4e-3 }, Mean { sig: "I(V1)", t0: 3e-3, t1: 4e-3 }],
-            note: "Averaged block (vset, efficiency, triangle ripple) against a real switching stage with the same L, C and load; the reference duty is set open-loop for 5 V.",
+            note: "Averaged block (vset, efficiency, triangle ripple) against a real switching stage with the same L, C and load; the reference duty is set open-loop for 5 V. The block's ripple is the set value (averaged by design), not one worked out from L, C and the load, so it differs from the real stage's by a wide margin.",
         },
         Fixture {
             name: "buck IC (buckic async, 150 kHz) vs switching buck: 12 V to 5 V, 1 A",

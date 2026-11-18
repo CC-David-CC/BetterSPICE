@@ -178,7 +178,7 @@ const REG: ParamDef[] = [
   P('mult', 'Output / input', '', -1, { when: kindIn('chargepump', 'inverter', 'doubler'), note: '−1: inverter (out = −in), 2: doubler.' }),
   P('vdo', 'Dropout', 'V', 0.3, { when: kindIn('ldo', 'ref'), unset: 'none', note: 'A reference with a dropout set needs this much input above the output. Empty on a reference: none.' }), P('psrr_db', 'PSRR', 'dB', 60, { when: kindIn('ldo') }),
   P('eff', 'Efficiency', '', 0.9, { when: (p: Part) => !kindIn('ldo', 'ref')(p) }), P('fsw', 'Switching frequency', 'Hz', 5e5, { when: kindIn(...SWITCHER) }),
-  P('ripple', 'Output ripple (peak)', 'V', 0.02, { when: kindIn(...SWITCHER) }),
+  P('ripple', 'Output ripple (peak, averaged)', 'V', 0.02, { when: kindIn(...SWITCHER), note: 'This block is averaged: the ripple is this set triangle, whatever the inductor, the output capacitor and the load of the real converter would give (often ten times more). It shows the ripple of the datasheet or your design, not a simulated one.' }),
   P('rout', 'Output resistance', 'Ω', 0.05), P('ilim', 'Current limit', 'A', 1), P('iq', 'Quiescent current', 'A', 1e-3),
   P('tau', 'Response time', 's', 2e-5), P('uvlo', 'Turn-on input voltage', 'V', 1),
   P('lnr', 'Line regulation', 'mV/V', 0, { when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p), group: 'Accuracy', note: 'How much the output moves per volt of input around the input below (a datasheet line regulation of 0.5 mV/V). 0: none.' }),
