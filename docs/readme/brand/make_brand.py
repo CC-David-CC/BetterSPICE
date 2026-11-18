@@ -169,7 +169,7 @@ def button(text):
 BADGES = [
     ('badge-engine.svg', 'ENGINE', 'Rust + WebAssembly'),
     ('badge-systems.svg', 'RUNS ON', 'Windows · macOS · Linux'),
-    ('badge-status.svg', 'STATUS', 'Beta 0.8.1'),
+    ('badge-status.svg', 'STATUS', 'Beta 0.8.2'),
     ('badge-ngspice.svg', 'CHECKED AGAINST NGSPICE', '3,797 of 3,797 signals'),
     ('badge-models.svg', 'VENDOR MODELS', '169,574'),
     ('badge-examples.svg', 'EXAMPLES', '715'),
