@@ -3,7 +3,7 @@
 // (tauri.conf.json dragDropEnabled: false) so library drags onto the canvas keep working; a dropped file therefore
 // arrives without its path and opens as an unsaved copy.
 import { openDoc } from './adapters';
-import { logActivity, showToast } from '@/state/ui';
+import { logActivity, plainFileError, showToast } from '@/state/ui';
 import * as C from '@/state/circuit';
 
 const IMPORTS = /\.(kicad_sch|kicad_pro|zip|epro2?|eprj|asc)$/i;
@@ -37,7 +37,7 @@ export async function openDroppedFiles(files: File[]) {
         showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts and KiCad / EasyEDA Pro / LTspice (.asc) files.`, 5000, { kind: 'warn' });
       }
     } catch (e) {
-      showToast(`Could not open ${f.name}: ${e instanceof Error ? e.message : String(e)}`, 6000, { kind: 'error' });
+      showToast(`Could not open ${f.name}: ${plainFileError(e)}`, 6000, { kind: 'error' });
     }
   }
 }

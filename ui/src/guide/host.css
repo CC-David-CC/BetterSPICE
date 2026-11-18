@@ -11,5 +11,4 @@
 .guide-float > .rsz-left { left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; }
 .popout-root > .guide-root { flex: 1; min-height: 0; }
 
-/* messages (toasts) sit left of the floating guide instead of over its buttons */
-body:has(.guide-float) .toasts { right: calc(min(var(--guide-w, 520px), 94vw) + 16px); }
+/* (messages sit bottom left now, clear of the floating guide) */

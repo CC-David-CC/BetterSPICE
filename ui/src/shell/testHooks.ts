@@ -10,9 +10,10 @@ import * as S from '@/state/sim';
 import { openExample } from '@/panels/examples/data';
 import { openDoc, probedFromSeries, analysisDoc } from './adapters';
 import { loadWasmModule } from '@/engine/wasm';
+import { heldNotice } from './heldKeys';
 import type { BscProbe } from '@/engine/types';
 import { normalizeWires } from '@/editor/docops';
-import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI } from '@/state/ui';
+import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI, showToast } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
@@ -61,6 +62,8 @@ export function installTestHooks() {
       pushConsole('U3', "U3 line 4 col 18: variable 'erro' not found", 'error', 6e-3);
       dockExtra.value = 'console';
     },
+    toast: (text: string, kind?: 'info' | 'ok' | 'warn' | 'error') => showToast(text, 6000, { kind }),
+    demoHeld: () => { heldNotice.value = [{ id: 'file.saveAs', label: 'Save as…', key: 'Ctrl+Shift+S' }]; },
     demoDiags: () => {
       docDiags.value = [
         { severity: 'error', code: 'E_FLOATING_NET', message: 'Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground.', fix: 'Add a resistor to ground or connect C1.', parts: ['C1', 'R3'], at: [[26, 16]] },

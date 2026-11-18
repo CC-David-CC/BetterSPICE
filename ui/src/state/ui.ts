@@ -135,15 +135,36 @@ export function logActivity(author: Author | 'notice', summary: string, partIds:
  *  it (failures are recognised by their wording when not given); `action` adds one button (Undo, Open Diagnostics).
  *  Click dismisses, hovering keeps it, up to 3 stack, and each is logged to Activity as a notice. */
 export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; action?: ToastAction } = {}) {
+  text = plainToastText(text);
   // long messages (failures with their reason) stay long enough to read: about 45 ms per character, up to 10 s
   ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45), opts.action ? 6000 : 0);
   const kind = opts.kind ?? (/\b(failed|cannot|could not|error|refused|not found)\b/i.test(text) ? 'error' : 'info');
+  // the same message again while it is still up (a failing retry, two listeners for one event) is one toast that starts its
+  // time over, not a second and third one stacked on top of the first
+  const same = toasts.peek().find(x => x.text === text && x.kind === kind);
+  if (same) {
+    toastTimers.get(same.id)?.stop();
+    toastTimers.set(same.id, toastTimer(same.id, ms));
+    toasts.value = [...toasts.peek().filter(x => x !== same), { ...same, at: Date.now() }];
+    return;
+  }
   const t: Toast = { id: toastSeq++, text, kind, at: Date.now(), action: opts.action };
   const list = [...toasts.peek(), t];
   for (const old of list.slice(0, -3)) toastTimers.get(old.id)?.stop();
   toasts.value = list.slice(-3);
   toastTimers.set(t.id, toastTimer(t.id, ms));
   logActivity('notice', text);
+}
+/** The words a person reads in a toast: the internal author tag of a refused edit ("Edit rejected (user): label needs a name"
+ *  is the diagnostic's text, written for the AI agent that gets it back) becomes plain words. */
+export function plainToastText(text: string): string {
+  return text.replace(/^Edit rejected \([\w-]+\): ?/, 'That change was not made: ');
+}
+/** What went wrong with a file, in words a person can act on: the engine's raw parser text ("Unexpected token '<', ...") says nothing. */
+export function plainFileError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (e instanceof SyntaxError || /^(Unexpected (token|end of|non-whitespace)|Expected |JSON\.parse|.* is not valid JSON)/i.test(m)) return 'it is not a BetterSPICE file (the text inside is not valid JSON)';
+  return m;
 }
 let toastSeq = 1;
 const toastTimers = new Map<number, { pause(): void; resume(): void; stop(): void }>();
