@@ -217,6 +217,22 @@ class AdvBoundary extends Component<{ ver: number; fallback: (err: string) => an
   render() { return this.state.err ? this.props.fallback(this.state.err) : this.props.children; }
 }
 
+/** Values a drawing cannot be built from: not a number, negative where the field starts at 0 or above, or more than a thousand times
+ *  past its top. They are named in the window instead of drawn (a negative trace width drew a rect of negative height and a
+ *  path of "-Infinity", with console errors; BRK-07). A value merely outside min .. max is still worked out, the field shows it in red. */
+export function inputProblems(def: CalcDef, s: CalcState): string[] {
+  const out: string[] = [];
+  for (const f of def.fields) {
+    if (!visible(f, s)) continue;
+    const v = s.v[f.key];
+    if (typeof v !== 'number') continue;
+    if (!isFinite(v)) out.push(`${f.label} is not a number`);
+    else if (f.min !== undefined && f.min >= 0 && v < 0) out.push(`${f.label} cannot be negative`);
+    else if (f.max !== undefined && f.max > 0 && Math.abs(v) > f.max * 1000) out.push(`${f.label} is far too large`);
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- one calculator */
 function CalcView({ def }: { def: CalcDef }) {
   calcVersion.value;
@@ -224,7 +240,8 @@ function CalcView({ def }: { def: CalcDef }) {
   const s = stateOf(def);
   const solved = useMemo(() => { try { return def.solve(s); } catch (e) { return { v: s.v, outputs: [], warnings: [`Cannot work this out: ${e instanceof Error ? e.message : String(e)}`] } as Solved; } }, [def, JSON.stringify(s)]);
   const ctx = useMemo(() => currentContext(), [ver, C.selection.value]);
-  const visuals = useMemo(() => { try { return def.visuals?.(s, solved) ?? []; } catch (e) { console.error(e); return []; } }, [solved]);
+  const problems = inputProblems(def, s);
+  const visuals = useMemo(() => { if (problems.length) return []; try { return def.visuals?.(s, solved) ?? []; } catch (e) { console.error(e); return []; } }, [solved, problems.length]);
   const formulas = def.formulas?.(s);
   const tabs = def.choices?.find(c => c.key === 'tab' && visible(c, s));
   const [busy, setBusy] = useState(false);
@@ -250,6 +267,7 @@ function CalcView({ def }: { def: CalcDef }) {
         <div class="calc-out">
           {formulas && <FormulaBox f={formulas} />}
           {solved.outputs.length > 0 && <div class="calc-res">{solved.outputs.map((o, i) => <div key={i}><div class="k" title={o.label}><Caps s={o.label} /></div><div class={'v' + (o.accent ? ' a' : '')}>{fmtOut(o)}</div></div>)}{Array.from({ length: (4 - solved.outputs.length % 4) % 4 }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}</div>}
+          {problems.length > 0 && <p class="calc-warn" role="alert">Check the input: {problems.join(', ')}. The drawing and the buttons wait for a usable value.</p>}
           {(solved.warnings ?? []).map((w, i) => <p key={'w' + i} class="calc-warn">{w}</p>)}
           {(solved.notes ?? []).map((w, i) => <p key={'n' + i} class="calc-note">{w}</p>)}
         </div>
@@ -265,7 +283,7 @@ function CalcView({ def }: { def: CalcDef }) {
         </div>
       )}
       <div class="calc-actions">
-        {acts.map(a => <button key={a.id} class={'btn2' + (a.primary ? ' pri' : '')} disabled={busy} onClick={() => run(a)}>{labelOf(a, s, ctx)}</button>)}
+        {acts.map(a => <button key={a.id} class={'btn2' + (a.primary ? ' pri' : '')} disabled={busy || problems.length > 0} onClick={() => run(a)}>{labelOf(a, s, ctx)}</button>)}
         <button class="btn2" onClick={copy}>Copy values</button>
       </div>
       {acts.length > 0 && <p class="calc-note">The buttons place the circuit at a free spot in view, drawn with library symbols and wires, with a source and probes, as one step you can undo. Apply writes the values into the parts you selected.</p>}
@@ -298,10 +316,18 @@ export function CalcWindow() {
   useEffect(() => watchMeasured(), []);
   useEffect(() => { main.current?.scrollTo?.({ top: 0 }); }, [id]);
   // the numbers of a calculator can be NaN or infinite for values that mean nothing (0 Ω, 0 Hz, 4700 dBm): the text never shows the words, a dash stands in
+  // (an Advanced view redraws by itself without this window rendering again, so this also watches the text: the first scan found
+  // "duty range NaN to NaN %" in the advanced Buck stage with a negative value kept from the simple view)
   useLayoutEffect(() => {
     const el = main.current; if (!el) return;
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) if (/NaN|Infinity/.test(n.data)) n.data = n.data.replace(/-?Infinity|NaN/g, '–');
+    const dash = () => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) if (/NaN|Infinity/.test(n.data)) n.data = n.data.replace(/-?Infinity|NaN/g, '–');
+    };
+    dash();
+    const mo = new MutationObserver(dash);
+    mo.observe(el, { subtree: true, childList: true, characterData: true });
+    return () => mo.disconnect();
   });
   // F11 switches between the window and full screen while the calculators are open
   useEffect(() => {

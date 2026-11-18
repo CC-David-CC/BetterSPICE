@@ -3,11 +3,12 @@ import type { ComponentChildren } from 'preact';
 import { Icon, Table, Note, type St, type CheckRow } from './kit';
 import { themed } from '../Visuals';
 import './pcb.css';
+import { tame, noNaN } from '../Visuals';
 import type { ChkRow } from './pcbphys';
 
 /** a drawing from the SVG markup of the mockups (hex colours mapped to the theme) */
 export function Pic({ svg, h }: { svg: string; h?: number }) {
-  return <div class="adv-pcb-pic" style={h ? { height: `${h}px` } : undefined} dangerouslySetInnerHTML={{ __html: themed(svg) }} />;
+  return <div class="adv-pcb-pic" style={h ? { height: `${h}px` } : undefined} dangerouslySetInnerHTML={{ __html: tame(noNaN(themed(svg))) }} />;
 }
 export const toCheck = (c: ChkRow): CheckRow => ({ label: c.label, value: c.value, limit: c.limit, st: c.st as St, margin: c.margin });
 export const sumSt = (rows: { st: string }[]): 'ok' | 'warn' | 'bad' => (rows.some(x => x.st === 'bad') ? 'bad' : rows.some(x => x.st === 'warn') ? 'warn' : 'ok');

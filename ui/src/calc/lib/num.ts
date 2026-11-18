@@ -151,17 +151,21 @@ export function ownPrefix(body: string): boolean {
  *  (Hunt HN2: "470Ω" typed in a field shown in kΩ was 470 kΩ, while "4.7kΩ" was typed the results showed 4.7 MΩ; HN7:
  *  "10mil" in a mil field was 0.01 mil, "1in" was 1 m, "1oz" was 1 mil.)
  *  A unit that is itself a prefix letter (m for metres) does not count as written out: "2m" stays 2 milli. */
+/** A value a calculator can work with: 0, or between 1e-21 and 1e15 in size. Past that the formulas overflow (1e308 squared) and the
+ *  drawings and the text fill with NaN and Infinity, so such text is refused like text that is not a number (the field keeps its value). */
+export const usableValue = (x: number) => Number.isFinite(x) && (x === 0 || (Math.abs(x) <= 1e15 && Math.abs(x) >= 1e-21));
 export function fieldValue(text: string, unit: string, units: [string, number][] | undefined, mult: number, parse: (s: string) => number): { si: number; own: boolean; menu?: number } {
   const b0 = String(text ?? '').trim().replace(/\s+/g, ''), b1 = b0.replace(/ohms?$/i, '');
   const hasMenu = !!units?.length;
   for (const [label, m] of [...(units ?? [])].sort((a, b) => b[0].length - a[0].length)) {
     const l = label.replace(/\s+/g, '');
     const num = l && b0.endsWith(l) ? b0.slice(0, -l.length) : '';
-    if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(num)) return { si: Number(num) * m, own: true, menu: m };
+    if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(num)) { const v = Number(num) * m; return { si: usableValue(v) ? v : NaN, own: true, menu: m }; }
   }
   const body = unit && b1.endsWith(unit) ? b1.slice(0, -unit.length) : b1;
   const named = /[\d.]$/.test(body) && (b1 !== b0 || (body !== b1 && !/^([TGMkKmuUnNpPfµμ]|meg)$/.test(unit)));
   const own = hasMenu && (ownPrefix(body) || named);
   const x = parseFieldText(body, unit, parse);
-  return { si: own ? x : x * mult, own };
+  const si = own ? x : x * mult;
+  return { si: usableValue(si) ? si : NaN, own };
 }

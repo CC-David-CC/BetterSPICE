@@ -143,11 +143,15 @@ export function XY({ v, wide }: { v: V<'xy'>; wide?: boolean }) {
 
 /* ---------------------------------------------------------------- drawings and tables */
 /** a drawing built from NaN or infinite numbers: attribute values get 0 (the browser refuses the whole attribute and logs an error), text gets a dash */
-const noNaN = (svg: string) => svg.replace(/="([^"]*)"/g, (m, v: string) => (/NaN|Infinity/.test(v) ? `="${v.replace(/-?Infinity|NaN/g, '0')}"` : m)).replace(/-?Infinity|NaN/g, '–');
+export const noNaN = (svg: string) => svg.replace(/="([^"]*)"/g, (m, v: string) => (/NaN|Infinity/.test(v) ? `="${v.replace(/-?Infinity|NaN/g, '0')}"` : m)).replace(/-?Infinity|NaN/g, '–');
+/** Numbers in an attribute that no screen can show (1e301 from a huge input) are held at +-1e6, and a negative width, height or
+ *  radius (an error in the browser, the shape is dropped) becomes 0. Runs after noNaN, so a drawing is always valid SVG. */
+const BIG = 1e6;
+export const tame = (svg: string) => svg.replace(/(\s)(width|height|r|rx|ry)="\s*-[^"]*"/g, '$1$2="0"').replace(/="([^"]*)"/g, (m, v: string) => (/\d{8}|\d[eE][+-]?\d{2,}/.test(v) ? `="${v.replace(/-?\d+\.?\d*(?:[eE][+-]?\d+)?/g, n => { const x = Number(n); return Math.abs(x) > BIG ? String(Math.sign(x) * BIG) : n; })}"` : m));
 export function Drawing({ v }: { v: V<'schematic'> | V<'pcb'> | V<'svg'> }) {
   // an <svg> wrapper sent by mistake is taken apart: its inside is drawn in our own viewBox
   const inner = v.svg.trim().startsWith('<svg') ? v.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '') : v.svg;
-  return <svg class={`calc-draw calc-${v.kind}`} viewBox={`0 0 ${v.w} ${v.h}`} width="100%" role="img" aria-label={v.title ?? v.kind} dangerouslySetInnerHTML={{ __html: noNaN(themed(inner)) }} />;
+  return <svg class={`calc-draw calc-${v.kind}`} viewBox={`0 0 ${v.w} ${v.h}`} width="100%" role="img" aria-label={v.title ?? v.kind} dangerouslySetInnerHTML={{ __html: tame(noNaN(themed(inner))) }} />;
 }
 export function Table({ v }: { v: V<'table'> }) {
   const num = (c: string | number) => typeof c === 'number' || /^[-+−]?[\d.]/.test(String(c));

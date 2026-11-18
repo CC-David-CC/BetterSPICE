@@ -6,6 +6,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { parseEng } from '@/shell/format';
+import { usableValue } from '../lib/num';
 import { eng, plotSvg, type PlotOpts } from './plot';
 import './adv.css';
 
@@ -101,7 +102,7 @@ export function Num(p: { label: string; value: number; unit?: string; scale?: nu
     // a plain number is in the field's unit; text with its own SI prefix ("4.7k", "470n", "10uH") is in the base unit
     const plain = Number(s.replace(',', '.'));
     const si = isFinite(plain) ? plain * scale : parseEng(s);
-    if (!isFinite(si)) return;
+    if (!usableValue(si)) return;
     if (si !== p.value) p.onChange!(si);
   };
   return (
