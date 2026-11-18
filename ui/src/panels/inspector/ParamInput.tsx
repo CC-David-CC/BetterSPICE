@@ -9,7 +9,7 @@ import type { Part } from '@/shell/adapters';
 import { EngInput, stepValue } from '@/shell/EngInput';
 import { engNum, parseEng } from '@/shell/format';
 import type { ParamDef } from './params';
-import { limitReason, presetValues, sliderDefaultOn, unsetText } from './paramHints';
+import { limitReason, presetValues, rangeWarning, sliderDefaultOn, unsetText } from './paramHints';
 import { nudge } from './nudge';
 import './inspector-extra.css';
 
@@ -26,10 +26,12 @@ interface InputProps {
   /** the field's default as text ("1 kHz"): while the field is in use a short line under it says what the keys do
    *  and what the default is (the Inspector; All parameters says it once at the top) */
   hint?: string;
+  /** values beyond this range still work, but a warning stands under the field (paramHints softRange) */
+  soft?: [number, number];
 }
 
 /** The field's input and, under the row, why the text typed cannot be used. Renders two grid items. */
-export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset, check, hint }: InputProps) {
+export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset, check, hint, soft }: InputProps) {
   const [why, setWhy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const unit = def.unit ?? '';
@@ -47,6 +49,7 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
         {presets.length > 0 && <PresetMenu label={label} unit={unit} v={v} values={presets} onPick={onChange} />}
       </div>
       {why && <div class="pi-err" role="alert">{why}</div>}
+      {!why && !editing && rangeWarning(soft, v, unit) && <div class="pi-warn" role="status">{rangeWarning(soft, v, unit)}</div>}
       {editing && hint !== undefined && !why && <NudgeHint dflt={hint} />}
     </>
   );

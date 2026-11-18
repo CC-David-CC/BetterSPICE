@@ -117,6 +117,24 @@ export function sourceRange(type: string, key: string, p: Record<string, any> | 
   return undefined;
 }
 
+/** Values far outside anything the part can be (beyond a real component, not just an unusual one), per "type.key".
+ *  Not refused (a model may want an extreme on purpose): the field warns under the value. */
+const SOFT: Record<string, [number, number]> = {
+  'res.r': [1e-6, 1e12], 'pot.r': [1e-3, 1e12],
+  'cap.c': [1e-15, 1e4], 'ind.l': [1e-12, 1e3],
+  'vdc.v': [-1e5, 1e5], 'battery.v': [0, 1e4], 'idc.i': [-1e4, 1e4],
+  'vsin.freq': [0, 1e12], 'isin.freq': [0, 1e12],
+};
+export function softRange(type: string, key: string): [number, number] | undefined {
+  return SOFT[`${type}.${key}`];
+}
+/** The warning for a value outside the soft range of its field, or null (a non-number says nothing here). */
+export function rangeWarning(range: [number, number] | undefined, v: number, unit = ''): string | null {
+  if (!range || !isFinite(v)) return null;
+  if (v > range[1] || v < range[0]) return `${eng(v, unit)} is far outside what a real part can be (${eng(range[0], unit)} to ${eng(range[1], unit)}). The simulation will run, but the result is not a circuit anyone can build.`;
+  return null;
+}
+
 /** The def with its hints filled in (own fields win). */
 export function hinted(type: string, d: ParamDef): ParamDef {
   const h = HINTS[`${type}.${d.key}`] ?? HINTS[`*.${d.key}`];

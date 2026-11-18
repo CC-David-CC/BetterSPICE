@@ -22,7 +22,7 @@ import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
 import { ParamInput, ScrubLabel, SliderToggle, sliderShown, ResetBtn, SubHead } from './ParamInput';
 import { differs, groupFields, groupOfKey } from './groups';
-import { hinted, isUnsetRaw, unsetText, yesNo } from './paramHints';
+import { hinted, isUnsetRaw, softRange, unsetText, yesNo } from './paramHints';
 import { uiRequest } from '@/editor/signals';
 
 import { CodeTab } from './CodeTab';
@@ -167,7 +167,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         {canSlide && !d.main && <SliderToggle part={part} k={d.key} label={d.label} on={slider} />}
         {changed && <ResetBtn label={d.label} dflt={dfltText} onReset={reset} />}
       </div>
-      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} check={check} hint={dfltText} />
+      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} check={check} hint={dfltText} soft={softRange(part.type, d.key)} />
       {slider && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
       {d.note && <span class="insp-note">{d.note}</span>}
     </div>

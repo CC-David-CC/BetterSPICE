@@ -26,3 +26,6 @@
 .curve .pwl-bar .insp-note { flex: 1 1 140px; }
 /* "Edit as text" and "Clear" side by side in the curve editor's heading, apart */
 .curve .pwl-h > span:last-child { display: inline-flex; gap: 12px; flex: none; }
+
+/* a value far outside what a real part can be: runs, but warns under the field */
+.pi-warn { grid-column: 1 / -1; color: var(--warn); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
