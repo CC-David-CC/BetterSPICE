@@ -172,6 +172,8 @@ const WHY: Record<string, string> = {
   W_OVER_CURRENT: 'The current through the part is above the rating typed for it. Real parts overheat or saturate.',
   W_DIODE_ACROSS_SOURCE: 'A diode straight across a source has nothing to limit its current. The simulation shows a number no real part survives.',
   W_RATING: 'A part runs over a rating it carries.',
+  W_UNPHYSICAL: 'A voltage or current came out far beyond anything a real circuit reaches. Something in a loop has no resistance to limit it, for example a source straight across diodes or a near-zero resistor.',
+  W_PARAM_KEY: 'A part carries a setting the part does not know, so it does nothing. It is usually a typing slip, and the note names the setting the part has.',
 };
 const GUIDE_ROW: Record<string, string> = { W_OVER_POWER: 'W_RATING', W_OVER_VOLTAGE: 'W_RATING', W_OVER_CURRENT: 'W_RATING', W_DIODE_ACROSS_SOURCE: 'W_RATING' };
 /** Codes the guide has a row for (the others open the chapter). */
