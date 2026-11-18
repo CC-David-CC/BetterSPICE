@@ -141,6 +141,36 @@ fn is_flag(name: &str) -> bool {
     matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor")
 }
 
+/// The usage lines of one command, cut from `USAGE` (its entry and the lines that continue it), or for `bspice help`
+/// the whole text. None for a name that is no command.
+fn usage_of(cmd: &str) -> Option<String> {
+    if matches!(cmd, "help" | "--help" | "-h") {
+        return Some(USAGE.to_string());
+    }
+    let head = format!("  bspice {cmd}");
+    let mut out: Vec<&str> = vec![];
+    let mut on = false;
+    for l in USAGE.lines() {
+        if l.starts_with("  bspice ") {
+            on = l.starts_with(&head) && l[head.len()..].starts_with([' ', '\t']) || l == head;
+        } else if l.trim().is_empty() || !l.starts_with(' ') {
+            on = false;
+        }
+        if on {
+            out.push(l);
+        }
+    }
+    if out.is_empty() {
+        // a command with no entry of its own (version, tline-calc ...) still exists: the whole text
+        return matches!(cmd, "version" | "--version" | "ngspice-worker").then(|| USAGE.to_string());
+    }
+    Some(format!("USAGE
+{}
+
+Every command takes --threads auto|N. Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error. `bspice help` lists every command.", out.join("
+")))
+}
+
 fn usage_err(msg: &str) -> ExitCode {
     eprintln!("bspice: {msg}\nRun `bspice help` for usage.");
     ExitCode::from(2)
@@ -235,10 +265,16 @@ fn main() -> ExitCode {
             return usage_err(&format!("`{cmd}` takes {} but got: {}", if n == 0 { "no file arguments".to_string() } else { "one file".to_string() }, args.pos.join(" ")));
         }
     }
-    // `bspice tran --help` printed "tran needs a .bsc file" (exit 2); show the usage instead
+    // `bspice tran --help` printed "tran needs a .bsc file" (exit 2); show the usage of that command instead
     if args.flags.iter().any(|f| f == "help" || f == "h") && !matches!(cmd.as_str(), "parts" | "import" | "models") {
-        println!("{USAGE}");
-        return ExitCode::SUCCESS;
+        return match usage_of(&cmd) {
+            Some(u) => {
+                println!("{u}");
+                ExitCode::SUCCESS
+            }
+            // `bspice bogus --help` said ok and printed the global help
+            None => usage_err(&format!("unknown command `{cmd}`")),
+        };
     }
     match cmd.as_str() {
         "help" | "--help" | "-h" => {
@@ -405,8 +441,9 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
     }
     // `--probes V(OUT),I(L1)`: the signals a long vendor-model run keeps (the app sends the probed signals the same way)
     if let Some(v) = a.opt(&["probes"]) {
-        let list: Vec<&str> = v.split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
-        m.insert("probes".into(), json!(list));
+        // kept as one text: the signal names contain commas (V(N@8,0), V(OUT,REF)), so the run splits it against the
+        // circuit's own signal names (sim.rs keep_mask)
+        m.insert("probes".into(), json!(v));
     }
     Value::Object(m)
 }
@@ -1018,6 +1055,18 @@ mod tests {
 
     fn args(v: &[&str]) -> Args {
         Args::parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    /// ENG-04: `bspice <command> --help` shows that command's usage, not the whole text; an unknown name has none.
+    #[test]
+    fn help_is_cut_to_the_command() {
+        let u = usage_of("tran").unwrap();
+        assert!(u.contains("bspice tran <file.bsc>") && u.contains("--predictor") && !u.contains("bspice verify "), "{u}");
+        let v = usage_of("verify").unwrap();
+        assert!(v.contains("bspice verify <dir|file.bsc>") && !v.contains("verify-vendor"), "{v}");
+        assert!(usage_of("op").unwrap().contains("DC operating point"));
+        assert!(usage_of("help").unwrap().contains("bspice tran"));
+        assert!(usage_of("bogus").is_none());
     }
 
     #[test]

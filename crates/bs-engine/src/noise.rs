@@ -169,6 +169,17 @@ pub fn net_index(c: &Circuit, name: &str) -> Option<usize> {
     c.nets.iter().position(|n| n.name == s).or_else(|| c.nets.iter().position(|n| n.name.eq_ignore_ascii_case(s)))
 }
 
+/// `split_output` for a circuit: a name that is itself a net of the circuit is that net, comma and all (the auto-named
+/// nets `N@8,0` hold a comma, which read as "net N@8 against net 0").
+pub fn split_output_in(c: &Circuit, spec: &str) -> (String, Option<String>) {
+    let s = spec.trim();
+    let inner = s.strip_prefix("V(").or_else(|| s.strip_prefix("v(")).and_then(|x| x.strip_suffix(')')).unwrap_or(s).trim();
+    if inner.contains(',') && net_index(c, inner).is_some() {
+        return (inner.to_string(), None);
+    }
+    split_output(spec)
+}
+
 /// "V(OUT)" or "V(OUT, REF)" into (out, ref): a comma inside V( ) names the reference node.
 pub fn split_output(spec: &str) -> (String, Option<String>) {
     let s = spec.trim();
@@ -235,7 +246,7 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
         )
         .with_parts([source.to_string()])]);
     }
-    let (on, oref) = split_output(output);
+    let (on, oref) = split_output_in(c, output);
     if on.is_empty() {
         return Err(bad("The noise analysis needs an output node.".into(), "Name the output net, for example OUT or V(OUT)."));
     }

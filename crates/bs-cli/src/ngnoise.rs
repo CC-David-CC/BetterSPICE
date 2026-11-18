@@ -110,7 +110,7 @@ pub fn accurate_noise(c: &bs_engine::Circuit, base: &std::path::Path, output: &s
     let conv = crate::sim::conv_diags;
     let (deck, warns) = crate::models_cmd::bs_models::accurate::prepare_accurate_ac(c, base, Some(source)).map_err(conv)?;
     let names = bs_engine::export::spice_net_names(c);
-    let (on, oref) = bs_engine::noise::split_output(output);
+    let (on, oref) = bs_engine::noise::split_output_in(c, output);
     let node = |n: &str| -> Result<String, Vec<DiagJson>> {
         bs_engine::noise::net_index(c, n).map(|k| names[k].clone()).ok_or_else(|| vec![DiagJson::error("E_PARAM", format!("There is no net {n} in the circuit for the noise output."), "Label the output net and name it, for example OUT.")])
     };
@@ -161,7 +161,7 @@ pub fn accurate_pz(c: &bs_engine::Circuit, base: &std::path::Path, output: &str,
     let conv = crate::sim::conv_diags;
     let (deck, warns) = crate::models_cmd::bs_models::accurate::prepare_accurate_ac(c, base, Some(source)).map_err(conv)?;
     let names = bs_engine::export::spice_net_names(c);
-    let (on, oref) = bs_engine::noise::split_output(output);
+    let (on, oref) = bs_engine::noise::split_output_in(c, output);
     let idx = |n: &str| bs_engine::noise::net_index(c, n).ok_or_else(|| vec![DiagJson::error("E_PARAM", format!("There is no net {n} in the circuit for the pole-zero output."), "Label the output net and name it, for example OUT.")]);
     let (ko, kr) = (idx(&on)?, match &oref {
         Some(r) => idx(r)?,

@@ -722,6 +722,20 @@ mod beta_f1 {
 
     const RC: &str = include_str!("../tests/fixtures/rc.bsc");
 
+    /// ENG-05: `--probes` could not name an auto-named net (`N@8,0` holds a comma): the list is read against the
+    /// circuit's own signal names.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn probes_with_commas_in_their_names_stay_whole() {
+        let names: Vec<String> = ["V(N@8,0)", "V(OUT)", "I(L1)", "V(A,B)"].iter().map(|s| s.to_string()).collect();
+        let got = super::budget::split_signals("V(N@8,0),V(OUT), I(L1)", &names);
+        assert_eq!(got, vec!["V(N@8,0)", "V(OUT)", "I(L1)"]);
+        assert_eq!(super::budget::split_signals("N@8,0,OUT", &names), vec!["N@8,0", "OUT"]);
+        assert_eq!(super::budget::split_signals("V(A,B)", &names), vec!["V(A,B)"]);
+        // a name the circuit does not have still splits the old way, so the error names the piece
+        assert_eq!(super::budget::split_signals("X1,Y2", &names), vec!["X1", "Y2"]);
+    }
+
     /// D03: over the limit, a transient is refused before it starts with the limit and the ways out; under it, the
     /// run is the plain run; `--probes` keeps only the signals named, at every step.
     #[test]
@@ -1035,11 +1049,41 @@ pub mod budget {
     }
 
     #[cfg(feature = "engine")]
+    /// A `--probes` list as the signals it names. Commas separate signals, but auto-named nets hold one (`N@8,0`) and so
+    /// does a difference `V(OUT,REF)`: at each place the longest run of comma-separated pieces that is a signal of the
+    /// circuit (with or without V( )) is taken as one name, else the piece stands alone.
+    pub fn split_signals(text: &str, names: &[String]) -> Vec<String> {
+        let low: std::collections::HashSet<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+        let known = |s: &str| {
+            let l = s.trim().to_ascii_lowercase();
+            low.contains(&l) || low.contains(&format!("v({l})"))
+        };
+        let pieces: Vec<&str> = text.split(',').collect();
+        let mut out = vec![];
+        let mut i = 0;
+        while i < pieces.len() {
+            let mut take = 1;
+            for n in (2..=(pieces.len() - i).min(4)).rev() {
+                if known(&pieces[i..i + n].join(",")) {
+                    take = n;
+                    break;
+                }
+            }
+            let w = pieces[i..i + take].join(",").trim().to_string();
+            if !w.is_empty() {
+                out.push(w);
+            }
+            i += take;
+        }
+        out
+    }
+
+    #[cfg(feature = "engine")]
     /// `--probes V(OUT),I(L1)` (or `probes` as an array) as a mask over the transient's series; None to keep all.
     pub fn keep_mask(c: &bs_engine::Circuit, params: &Value) -> Result<Option<Vec<bool>>, Vec<DiagJson>> {
         let want: Vec<String> = match params.get("probes") {
             Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
-            Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+            Some(Value::String(s)) => split_signals(s, &bs_engine::analysis::series_names(c)),
             _ => return Ok(None),
         };
         if want.is_empty() {

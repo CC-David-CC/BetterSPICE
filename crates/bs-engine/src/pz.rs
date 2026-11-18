@@ -671,7 +671,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
         )
         .with_parts([source.to_string()])]);
     }
-    let (on, oref) = crate::noise::split_output(output);
+    let (on, oref) = crate::noise::split_output_in(c, output);
     let Some(out_n) = crate::noise::net_index(c, &on) else {
         return Err(bad(format!("There is no net {on} in the circuit for the pole-zero output."), "Label the output net and name it, for example OUT."));
     };
