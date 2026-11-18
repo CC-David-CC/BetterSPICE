@@ -84,7 +84,7 @@ T('howto-draw', 'Select, move, copy and undo', ['duplicate', 'copy paste', 'box 
     'Click a part, or drag a box on empty canvas. Left to right selects what is fully inside, right to left also what it touches.',
     'Drag the selection to move it. Wires stretch to stay connected. The arrow keys nudge by one grid step, with ' + k('Shift') + ' by five.',
     'Press ' + k('Ctrl+D') + ' to duplicate, or ' + k('Ctrl+C') + ' and ' + k('Ctrl+V') + ' to paste at the pointer.' + see('Copies get the next free designators: R1 becomes R4 if R1 to R3 exist.'),
-    'Press ' + k('Ctrl+Z') + ' to undo and ' + k('Ctrl+Y') + ' to redo. Each tab keeps 300 steps.',
+    'Press ' + k('Ctrl+Z') + ' to undo and ' + k('Ctrl+Y') + ' to redo. Each tab keeps up to 2,000 steps (300 for a big board), and says once when old steps drop off.',
   ],
   result: 'Every edit, including a whole slider drag and an AI agent\'s edits, is one undo step.',
   seeAlso: `${ref('drawing#Selecting')}, ${ref('drawing#Editing')}.`,

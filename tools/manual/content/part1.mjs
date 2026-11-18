@@ -188,7 +188,7 @@ const DESC = {
   'file.report': 'Builds one HTML file with the schematic, parts, results and diagnostics (' + ref('export#Generate report') + ').',
   'file.import': 'Reads a schematic from another tool into a new tab (' + ref('import') + ').', 'file.importReport': 'Reopens the Import report of an imported tab. Greyed for other tabs.',
   'file.exportNetlist': 'Writes the circuit as an ngspice netlist (<code>.cir</code>).', 'file.exportPng': 'Saves or copies a picture of the schematic.',
-  'edit.undo': 'Reverses the last edit. 300 steps per tab.', 'edit.redo': 'Repeats an undone edit.', 'edit.cut': 'Copies the selection and deletes it.',
+  'edit.undo': 'Reverses the last edit. Up to 2,000 steps per tab, 300 for a big board.', 'edit.redo': 'Repeats an undone edit.', 'edit.cut': 'Copies the selection and deletes it.',
   'edit.copy': 'Copies the selection, also to the system clipboard as text.', 'edit.paste': 'Pastes at the pointer with new designators.', 'edit.delete': 'Deletes the selection.',
   'edit.duplicate': 'Copies and pastes the selection two grid steps away.', 'edit.selectAll': 'Selects everything on the sheet.', 'edit.rotate': 'Rotates the selection 90° clockwise. With Shift, counter-clockwise. Also rotates the part being placed.',
   'edit.mirror': 'Mirrors the selection left to right. Also mirrors the part being placed.', 'edit.subcircuit': 'Turns the selection into a module, a hierarchical sheet in a box (' + ref('sheets') + ').',
