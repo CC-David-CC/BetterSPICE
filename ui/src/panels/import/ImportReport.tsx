@@ -3,6 +3,11 @@ import { closeDialog } from '@/state/ui';
 import { importReport } from './importer';
 import * as C from '@/state/circuit';
 import { openModelDialog } from '@/editor/menu';
+import { signal } from '@preact/signals';
+import { CATALOG } from '@/editor/symbols/catalog';
+
+/** the technical detail of each row (library symbol names, pin maps, the rule that matched, confidence) is shown only when asked for */
+const showDetails = signal(false);
 
 /** Parts a report row names (its ref, or a warning's parts) that exist in the open sheet. */
 function rowParts(x: unknown): string[] {
@@ -35,15 +40,21 @@ function fmtVal(v: unknown, k = ''): string {
   return String(v);
 }
 
-/** One row of a list: reference first, then the interesting fields in a readable order. */
-function rowText(x: unknown): string {
+/** Fields of a row that only make sense to someone who knows the importer: the plain view leaves them out (UX-20). */
+const TECHNICAL = new Set(['confidence', 'pinmap', 'rule', 'sheet', 'pins', 'reason', 'symbol']);
+/** One row of a list: reference first, then the interesting fields in a readable order. `detail` adds the importer's own words
+ *  (the library symbol it came from, the rule and pin map it matched by, how sure it was). */
+function rowText(x: unknown, detail = true): string {
   if (x == null || typeof x !== 'object') return String(x ?? '');
   const o = x as Record<string, unknown>;
   if (typeof o.message === 'string') return `${o.message}${o.fix ? ` Fix: ${String(o.fix)}` : ''}${o.code ? ` (${String(o.code)})` : ''}`;
   const ref = o.ref ?? o.id ?? o.designator;
+  // plain: "R1: Resistor 10k". detail: "R1 (Device:R) → res value 10k · confidence 0.9 · pinmap a→1 ..."
+  const kind = o.type ? (CATALOG[String(o.type)]?.name ?? String(o.type)) : '';
+  if (!detail && o.type) return `${ref ?? ''}${ref ? ': ' : ''}${[kind, o.variant ? `(${String(o.variant)})` : '', o.value ? String(o.value) : ''].filter(Boolean).join(' ')}`;
   const head = [ref, o.symbol ? `(${String(o.symbol)})` : '', o.type ? `→ ${String(o.type)}${o.variant ? ' · ' + String(o.variant) : ''}` : '', o.value ? `value ${String(o.value)}` : '']
     .filter(Boolean).join(' ');
-  const rest = Object.entries(o).filter(([k, v]) => !['ref', 'id', 'designator', 'symbol', 'type', 'variant', 'value'].includes(k) && v != null && v !== '')
+  const rest = Object.entries(o).filter(([k, v]) => !['ref', 'id', 'designator', 'symbol', 'type', 'variant', 'value'].includes(k) && (detail || !TECHNICAL.has(k)) && v != null && v !== '')
     .map(([k, v]) => `${human(k).toLowerCase()} ${fmtVal(v, k)}`).join(' · ');
   return [head, rest].filter(Boolean).join(' · ');
 }
@@ -65,6 +76,7 @@ export function ImportReport() {
         <div class="dlg-h"><h2>Import report</h2><span class="pill">File <b>{r.file}</b></span><span class="x">Esc to close</span></div>
         <div class="imp-b">
           {summary && <p class="imp-sum">{summary}</p>}
+          <p class="imp-dt"><button class="btn2 sm" aria-pressed={showDetails.value} onClick={() => { showDetails.value = !showDetails.value; }}>{showDetails.value ? 'Hide details' : 'Details'}</button> <span class="muted">{showDetails.value ? 'Showing the words the importer used for each part.' : 'The parts as they were understood. Details shows how each was matched.'}</span></p>
           {scalars.length > 0 && <div class="imp-stats">{scalars.map(([k, v]) => <div key={k} class="stat"><div class="stat-lab">{human(k)}</div><div class="stat-fig">{fmtVal(v, k)}</div></div>)}</div>}
           {sections.length === 0 && !summary && <p class="muted">The importer returned no report details.</p>}
           {sections.map(([k, v]) => {
@@ -77,7 +89,7 @@ export function ImportReport() {
                   return <div key={i} class={'imp-row' + (k === 'errors' ? ' bad' : k === 'unmatched' || k === 'warnings' ? ' warn' : '') + (ids.length ? ' act' : '')} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined}
                     title={ids.length ? `Show ${ids.join(', ')} on the schematic` : undefined}
                     onClick={ids.length ? () => showParts(ids) : undefined} onKeyDown={ids.length ? e => { if (e.key === 'Enter') showParts(ids); } : undefined}>
-                    {rowText(x)}
+                    {rowText(x, showDetails.value)}
                     {k === 'unmatched' && ids.length === 1 && <button class="btn2 sm imp-assign" onClick={e => { e.stopPropagation(); closeDialog(); C.select(ids); openModelDialog(ids[0], 'library'); }}>Assign model…</button>}
                   </div>;
                 })}

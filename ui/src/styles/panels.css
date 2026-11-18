@@ -616,6 +616,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .tpl > .psym, .tpl > svg { grid-row: 1 / span 2; grid-column: 1; }
 .tpl > b, .tpl > span:not(.psym) { grid-column: 2; }
 .imp-sum { margin: 6px 0 12px; line-height: 1.5; }
+.imp-dt { margin: -4px 0 12px; display: flex; align-items: center; gap: 10px; }
 .imp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
 .imp-stats .stat + .stat { padding-left: 0; border-left: 0; }
 .imp-row.warn { color: var(--warn); }
