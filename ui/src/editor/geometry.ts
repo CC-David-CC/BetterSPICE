@@ -251,10 +251,14 @@ let fb: SymDef | null = null;
 function symbolDefFallback(): SymDef { return fb || (fb = symbolDef('__unknown__')); }
 
 /* ------------------------------------------------------------ spatial hash */
+/** Cells a rect may fill before the hash keeps it in its list of big rects. */
+const BIG_CELLS = 64;
 class Hash {
   cell = 40;
   m = new Map<number, number[]>();
   rects: Rect[] = [];
+  /** ids of rects too big to file in cells (a big circle, a long diagonal line): checked one by one on every query */
+  big: number[] = [];
   marks = new Int32Array(1024);
   stamp = 0;
   key(i: number, j: number) { return i * 100003 + j; }
@@ -262,8 +266,12 @@ class Hash {
     const c = this.cell, id = this.rects.length;
     this.rects.push(r);
     if (id >= this.marks.length) { const n = new Int32Array(this.marks.length * 2); n.set(this.marks); this.marks = n; }
-    for (let i = Math.floor(r[0] / c); i <= Math.floor(r[2] / c); i++)
-      for (let j = Math.floor(r[1] / c); j <= Math.floor(r[3] / c); j++) {
+    // a rect that would fill thousands of cells (a circle of 900 grid units took half a million per build, and a bigger
+    // one never finished) is kept in a short list instead; a query tests each of those directly, the answer is the same
+    const i0 = Math.floor(r[0] / c), i1 = Math.floor(r[2] / c), j0 = Math.floor(r[1] / c), j1 = Math.floor(r[3] / c);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > BIG_CELLS) { this.big.push(id); return; }
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++) {
         const k = this.key(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(id);
       }
   }
@@ -284,6 +292,11 @@ class Hash {
           if (w > 0 && h > 0) a += w * h;
         }
       }
+    for (const id of this.big) {
+      const o = rects[id];
+      const w = Math.min(o[2], r[2]) - Math.max(o[0], r[0]), h = Math.min(o[3], r[3]) - Math.max(o[1], r[1]);
+      if (w > 0 && h > 0) a += w * h;
+    }
     return a;
   }
   count(r: Rect, stopAt = Infinity): number {
@@ -301,6 +314,10 @@ class Hash {
           if (o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]) { n++; if (n >= stopAt) return n; }
         }
       }
+    for (const id of this.big) {
+      const o = rects[id];
+      if (o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]) { n++; if (n >= stopAt) return n; }
+    }
     return n;
   }
 }
