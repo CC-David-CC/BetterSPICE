@@ -27,8 +27,15 @@ function carryPart(from: BscPart | undefined, to: BscPart): BscPart {
  * part id, in the circuit and in every sheet held in it. A part only `to` has (one Undo brings back after a delete) keeps
  * its own. Returns `to` itself when nothing differs, so an Undo back to the saved state still reads as saved.
  */
-export function carryViewSettings(from: BscDoc, to: BscDoc): BscDoc {
+export function carryViewSettings(from: BscDoc, to: BscDoc, analysisKind = true): BscDoc {
   if (from === to) return to;
+  // the Simulate analysis kind (doc.sim.analysis) is the same kind of setting: set without a history step, so it holds in
+  // every state Undo and Redo go to (BRK-06). `analysisKind` false is the "is it the saved state" test, which ignores it.
+  if (analysisKind && from.sim?.analysis !== to.sim?.analysis) {
+    const sim = { ...(to.sim ?? {}) } as Record<string, unknown>;
+    if (from.sim?.analysis === undefined) delete sim.analysis; else sim.analysis = from.sim.analysis;
+    return carryViewSettings(from, { ...to, sim } as BscDoc, false);
+  }
   const byId = new Map((from.parts ?? []).map(p => [p.id, p]));
   let changed = false;
   const parts = (to.parts ?? []).map(p => { const q = carryPart(byId.get(p.id), p); if (q !== p) changed = true; return q; });

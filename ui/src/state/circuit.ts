@@ -221,7 +221,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   else {
     const renames = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string').map(o => ({ at: histPathKey(basePath), from: o.id, to: String(o.value) }));
     undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now, ...(renames.length ? { renames } : {}) });
-    if (undoStack.length > 300) undoStack.shift();
+    trimHistory(newRoot);
   }
   if (opts.history !== false && !opts.view) redoStack.length = 0;
   if (opts.view) {
@@ -354,7 +354,7 @@ export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.
 function isClean(r: BscDoc): boolean {
   if (r === savedRoot || r === cleanRoot) return true;
   const o = viewOrigin.get(r);
-  return !!o && (o === savedRoot || o === cleanRoot) && carryViewSettings(o, r) === r;
+  return !!o && (o === savedRoot || o === cleanRoot) && carryViewSettings(o, r, false) === r;
 }
 function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   const prev = doc.peek();
@@ -365,6 +365,21 @@ function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = !isClean(r); pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
+}
+/** How many undo steps are kept: a small circuit keeps up to 2000 (a step costs about 400 bytes per part, wire and label of
+ *  the circuit: 35 KB for an 88-element circuit, measured), a big one 300, so the history stays under about 100 MB (BRK-04).
+ *  It was 300 for everything, and the oldest steps dropped without a word. */
+export function historyLimit(r: BscDoc): number {
+  const n = r.parts.length + r.wires.length + r.labels.length + (r.power?.length ?? 0) + (r.graphics?.length ?? 0) + 1;
+  return Math.min(2000, Math.max(300, Math.floor(250000 / n)));
+}
+let historyNoted = false;
+function trimHistory(r: BscDoc) {
+  const max = historyLimit(r);
+  if (undoStack.length <= max) return;
+  while (undoStack.length > max) undoStack.shift();
+  // once per document: the oldest steps are gone, so Undo stops short of the file as it was opened
+  if (!historyNoted) { historyNoted = true; showToast(`The undo history keeps the last ${max} steps; the older ones were dropped.`, 6000, { kind: 'info' }); }
 }
 export function undo(author: Author = 'user'): boolean {
   const s = undoStack.pop();
@@ -410,7 +425,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     return false;
   }
   const prev = doc.peek();
-  undoStack.length = 0; redoStack.length = 0;
+  undoStack.length = 0; redoStack.length = 0; historyNoted = false;
   loadedSheetFiles.clear(); // sheet files of the document that was open
   batch(() => {
     clearDocDiags(); // the editor's messages belong to the document that was open (E_OP, import hints, ...)
