@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Voltage-controlled low-pass filter with an OTA, a capacitor and a buffer",
+  "category": "Audio",
+  "description": "An OTA (LM13700 class) charges a 1 nF capacitor with a current proportional to the difference between the input and the buffered output, which makes a one-pole low-pass filter. Its transconductance is set by the control current Iabc, 514 µA through a 56 kΩ resistor, so the cutoff is gm / (2π × 101 × C) = 15 kHz. A divider of 101 to 1 keeps the signal within the linear range of the OTA. The AC sweep shows -1.5 dB at 10 kHz and -16 dB at 100 kHz.",
+  "sim": {"dt":0.000001,"speed":0.0002,"vRange":2,"simulate":{"stop":0.002,"maxStep":0.0000024999999999999998},"ac":{"source":"VI","fStart":100,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"VN","type":"vdc","pins":[[4,22],[4,18]],"p":{"v":15}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"VI","type":"vsin","pins":[[10,10],[10,14]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND3","type":"gnd","pins":[[10,14]]},
+    {"id":"R1","type":"res","pins":[[14,10],[20,10]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[20,10],[20,14]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[20,14]]},
+    {"id":"U1","type":"ota","pins":[[25,11],[25,13],[27,17],[31,12],[28,7],[29,17]]},
+    {"id":"R5","type":"res","pins":[[27,19],[27,23]],"p":{"r":56000}},
+    {"id":"R3","type":"res","pins":[[14,16],[20,16]],"p":{"r":100000}},
+    {"id":"R4","type":"res","pins":[[22,16],[22,20]],"p":{"r":1000}},
+    {"id":"GND5","type":"gnd","pins":[[22,20]]},
+    {"id":"C1","type":"cap","pins":[[35,12],[35,16]],"p":{"c":1e-9}},
+    {"id":"GND6","type":"gnd","pins":[[35,16]]},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[37,13],[37,11],[43,12]]}
+  ],
+  "wires": [
+    [10,10,14,10], [20,10,22,10], [22,10,22,11], [22,11,25,11], [27,17,27,19], [20,16,22,16],
+    [22,13,22,16], [22,13,25,13], [31,12,33,12], [33,12,35,12], [35,12,36,12], [36,12,36,13],
+    [36,13,37,13], [43,12,46,12], [46,8,46,10], [46,10,46,12], [34,8,46,8], [34,8,34,11],
+    [34,11,37,11]
+  ],
+  "labels": [
+    {"name":"VP","at":[4,8]},
+    {"name":"VN","at":[4,18]},
+    {"name":"VP","at":[28,7]},
+    {"name":"VN","at":[29,17]},
+    {"name":"VOUT","at":[14,16]},
+    {"name":"VOUT","at":[46,12]},
+    {"name":"VP","at":[27,23]},
+    {"name":"VOUT","at":[46,10]},
+    {"name":"OTO","at":[33,12]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[46,10]},
+    {"label":"OTO","kind":"v","at":[33,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: filters a signal with a low-pass filter whose cutoff frequency is set by a\ncontrol current. It is the basis of voltage-controlled filters in synthesizers.\n\nHOW IT WORKS: U1 is an operational transconductance amplifier (OTA): its output current\nis gm times the voltage between its inputs, and gm is proportional to the control\ncurrent at the iabc pin, 514 uA from VP through R5 (56 kohm). The output current charges\nC1 (1 nF). U2 buffers the voltage on C1 as VOUT and R3 and R4 feed it back to the\ninverting input, so the OTA and C1 make a one-pole filter. R1 and R2 divide the input by\n101 so that the OTA stays linear, and R3 and R4 divide the feedback in the same way. The\ncutoff is gm / (2 pi x 101 x C1) with gm = 514 uA / (2 x 25.85 mV) = 9.9 mS, which is\n15.6 kHz.\n\nWATCH: the AC sweep shows -0.03 dB at 1 kHz, -1.45 dB at 10 kHz and -2.8 dB at 15 kHz.\nThe -3 dB point is at 15.8 kHz. At 100 kHz the output is -16.1 dB, which is 6 dB per\noctave.\n\nTRY: set R5 r to 28000. The control current doubles and the cutoff goes to 31.6 kHz. Set\nC1 c to 1e-8. The cutoff goes to 1.55 kHz.","explain":true},
+    {"kind":"text","at":[12,20],"text":"R3 and R4 feed VOUT back\nto the OTA input.","explain":true},
+    {"kind":"text","at":[36,3],"text":"C1 and the buffer U2 make the\noutput VOUT.","explain":true}
+  ]
+}

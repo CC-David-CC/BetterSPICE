@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "MOSFET gate protection: a series resistor, a zener and a pull-down against a voltage spike",
+  "category": "Protection",
+  "description": "A power MOSFET switches a 12 Ω load from a driver that overshoots: the 10 V gate drive has a 28 V spike on its edge, and a power MOSFET gate is rated for about 20 V. The 22 Ω series resistor limits the current, a 15 V zener from gate to source clamps the spike at 16.2 V with 0.54 A through it, and a 10 kΩ pull-down holds the gate low whenever the driver is off. Without the zener the gate sees the full 27.9 V.",
+  "sim": {"dt":2e-7,"speed":0.0003,"vRange":30,"simulate":{"stop":0.003,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"VG","type":"vpwl","pins":[[4,14],[4,18]],"p":{"points":[[0,0],[0.001,0],[0.001001,28],[0.001005,28],[0.001006,10],[0.002,10],[0.002001,0],[0.003,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[4,18]]},
+    {"id":"RG","type":"res","pins":[[6,14],[12,14]],"p":{"r":22}},
+    {"id":"RGS","type":"res","pins":[[12,14],[12,18]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[12,18]]},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[15,18],[15,14]],"p":{"bv":15,"ibv":0.005,"rs":2}},
+    {"id":"GND4","type":"gnd","pins":[[15,18]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[20,12],[17,14],[20,16]],"p":{"vto":3,"kp":20}},
+    {"id":"RL","type":"res","pins":[[20,6],[20,12]],"p":{"r":12}},
+    {"id":"GND5","type":"gnd","pins":[[20,16]]}
+  ],
+  "wires": [
+    [4,14,6,14], [12,14,14,14], [14,14,15,14], [15,14,17,14]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,4]},
+    {"name":"V12","at":[20,6]},
+    {"name":"DRV","at":[6,14]},
+    {"name":"GATE","at":[14,14]},
+    {"name":"DRAIN","at":[20,12]}
+  ],
+  "probes": [
+    {"label":"DRV","kind":"v","at":[6,14]},
+    {"label":"GATE","kind":"v","at":[14,14]},
+    {"label":"DRAIN","kind":"v","at":[20,12]},
+    {"label":"I zener","kind":"i","part":"DZ"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,22],"text":"WHAT IT DOES: keeps a spike from the gate driver from punching through the thin gate\noxide of a power MOSFET. Ringing from long gate wires and the Miller effect cause such\nspikes.\n\nHOW IT WORKS: RG limits the current into the gate and the zener DZ conducts when the\ngate goes above 15 V. RGS pulls the gate to ground when the driver is off or\ndisconnected, so the load cannot switch on by itself. Q1 turns on the 12 ohm load when\nthe gate reaches 10 V.\n\nWATCH: the driver DRV jumps to 28 V at 1 ms for 4 us. GATE peaks at 16.2 V while the\nzener takes 0.54 A. After the edge GATE settles at 9.98 V and DRAIN falls from 12 V to 7\nmV.\n\nTRY: set DZ bv to 100 so that the zener no longer conducts. The gate now peaks at 27.9\nV, far above its 20 V rating.","explain":true},
+    {"kind":"text","at":[2,1],"text":"V12 is the load\nsupply.","explain":true},
+    {"kind":"text","at":[6,17.5],"text":"RG limits the gate\ncurrent.","explain":true},
+    {"kind":"text","at":[9,20],"text":"RGS keeps the gate\nlow.","explain":true},
+    {"kind":"text","at":[16,17.5],"text":"DZ clamps the gate at 15\nV.","explain":true}
+  ]
+}

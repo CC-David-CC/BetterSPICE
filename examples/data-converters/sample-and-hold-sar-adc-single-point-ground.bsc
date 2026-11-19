@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Sample and hold in front of an 8-bit SAR ADC with a single-point analog ground tie",
+  "category": "Data converters",
+  "description": "A 500 Hz sine (2.5 V offset, 1.5 V peak) is sampled by a sample-and-hold for 40 µs every 200 µs. An 8-bit SAR ADC converts the held value on a convert pulse that rises 60 µs after the hold starts, so the input cannot move during the conversion. The analog ground AGND joins the digital ground at one net tie, the single-point ground a mixed-signal board uses.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.0000049999999999999996}},
+  "parts": [
+    {"id":"VI","type":"vsin","pins":[[4,10],[4,14]],"p":{"amp":1.5,"freq":500,"offset":2.5}},
+    {"id":"VS","type":"vsquare","pins":[[10,24],[6,24]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.2}},
+    {"id":"GND1","type":"gnd","pins":[[6,24]]},
+    {"id":"VC","type":"vsquare","pins":[[10,32],[6,32]],"p":{"vlo":0,"vhi":5,"freq":5000,"duty":0.1,"delay":0.0001}},
+    {"id":"GND2","type":"gnd","pins":[[6,32]]},
+    {"id":"U1","type":"sh","pins":[[23,11],[23,13],[29,12],[26,17]],"p":{"tacq":0.000001,"droop":100}},
+    {"id":"U2","type":"adc","pins":[[43,11],[43,13],[49,5],[49,7],[49,9],[49,11],[49,13],[49,15],[49,17],[49,19],[46,22]],"p":{"bits":8,"fs":0,"vref":5,"vhi":5,"arch":"sar"}},
+    {"id":"U3","type":"dac","pins":[[63,5],[63,7],[63,9],[63,11],[63,13],[63,15],[63,17],[63,19],[69,12],[66,23]],"p":{"bits":8,"vref":5,"vhi":5,"tsettle":1e-7}},
+    {"id":"RO","type":"res","pins":[[72,12],[72,16]],"p":{"r":10000}},
+    {"id":"NT1","type":"net_tie","variant":"2","pins":[[28,36],[30,36]]},
+    {"id":"GND3","type":"gnd","pins":[[30,36]]}
+  ],
+  "wires": [
+    [4,10,12,10], [12,10,12,11], [12,11,23,11], [10,24,12,24], [12,24,14,24], [14,13,14,24],
+    [14,13,23,13], [26,17,26,19], [29,12,34,12], [34,12,36,12], [36,11,36,12], [36,11,43,11],
+    [10,32,20,32], [20,32,40,32], [40,13,40,32], [40,13,43,13], [46,22,46,24], [49,5,55,5],
+    [55,5,63,5], [49,7,63,7], [49,9,63,9], [49,11,63,11], [49,13,63,13], [49,15,63,15],
+    [49,17,63,17], [49,19,55,19], [55,19,63,19], [66,23,66,25], [69,12,72,12], [24,36,28,36]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,10]},
+    {"name":"AGND","at":[4,14]},
+    {"name":"SAMPLE","at":[10,24]},
+    {"name":"CONV","at":[10,32]},
+    {"name":"AGND","at":[26,19]},
+    {"name":"AGND","at":[46,24]},
+    {"name":"AGND","at":[66,25]},
+    {"name":"AGND","at":[72,16]},
+    {"name":"AGND","at":[24,36]},
+    {"name":"HOLD","at":[34,12]},
+    {"name":"RECON","at":[72,12]},
+    {"name":"D7","at":[55,5]},
+    {"name":"D0","at":[55,19]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,10]},
+    {"label":"HOLD","kind":"v","at":[34,12]},
+    {"label":"SAMPLE","kind":"v","at":[12,24]},
+    {"label":"CONV","kind":"v","at":[20,32]},
+    {"label":"RECON","kind":"v","at":[72,12]},
+    {"label":"D7","kind":"v","at":[55,5]},
+    {"label":"D0","kind":"v","at":[55,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-10.5],"text":"WHAT IT DOES: freezes a moving signal for the 8-bit ADC so the converter sees a steady\nvoltage while it works, then rebuilds the staircase with a DAC.\n\nHOW IT WORKS: SAMPLE is high for 40 us of every 200 us. U1 follows VIN while SAMPLE is\nhigh and holds the last value when it falls. CONV rises 60 us after the hold begins, so U2\nconverts a value that does not move. U3 turns the 8 bit code back into the voltage RECON,\n19.5 mV per step. The analog parts return to AGND. NT1 is the only link from AGND to the\ndigital ground, the single point where a mixed signal board joins the two.\n\nWATCH: at 520 us VIN is 3.997 V, HOLD is 3.965 V and RECON is 3.964 V, code 203. At 1120\nus HOLD is 2.305 V and RECON 2.304 V, code 118. D7 stays high from 500 us to 1100 us, the\nconversions where the held value is above 2.5 V (code 128 or more).\n\nTRY: select U1 and set droop to 20000. The hold capacitor now sags 20 V per ms and RECON\nat 520 us falls from 3.964 V to 2.773 V. Or select U2 and set vref to 2.5. RECON then\nreads twice the held voltage and clips at 4.98 V.","explain":true},
+    {"kind":"text","at":[19.4,20],"text":"U1 is a sample and hold. It\nfollows VIN while SAMPLE is high.","explain":true},
+    {"kind":"text","at":[39.8,33],"text":"U2 is a SAR ADC. It converts on\nthe rising edge of CONV.","explain":true},
+    {"kind":"text","at":[23,39],"text":"NT1 ties AGND to ground at one\npoint.","explain":true}
+  ]
+}

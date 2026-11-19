@@ -1246,5 +1246,185 @@
    "wrap": 80,
    "text": "WHAT IT SHOWS: where the noise at the output of an amplifier comes from. The circuit is the common-emitter stage (gain about 130 from V1 at 1 kHz) with RS, the 600 ohm resistance of a microphone or sensor, in front of it. It opens on the Noise analysis: press Run noise.\n\nHOW IT WORKS: every resistor makes thermal noise, 4kTR: RS alone gives 3.15 nV/rtHz. Q1 adds the shot noise of its base and collector currents (2qI), the thermal noise of its base resistance rb, and flicker noise that rises at low frequency (KF and AF on Q1 are typical values for a small transistor). The analysis carries each of them to VOUT, adds them in power, and divides by the gain to refer the total to the input.\n\nWATCH: the density plot is flat at about 0.46 uV/rtHz at the output from 1 kHz to 100 kHz and falls below 100 Hz with the gain (CIN and CE). The share panel shows RS on top everywhere. Set the band to 20 Hz to 20 kHz: 64 uV rms at the output, 0.49 uV rms at the input, RS 83 % of the noise power, Q1 11 %, R2 5 %. At 1 kHz the input noise is 3.5 nV/rtHz, about 1 dB above RS alone.\n\nTRY: set RS to 60 ohm. The input noise at 1 kHz falls to 1.16 nV/rtHz (RS alone: 1.0), and Q1's share of the noise power grows from 11 % to 26 %: the quieter the source, the more the transistor's own noise matters."
   }
+ ],
+ "p-channel-jfet-source-follower-piezo-pickup-buffer": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a weak, high-impedance source drive a normal load. A piezo pickup (the kind glued on an acoustic guitar) can have several hundred kilohm of source resistance, and a 10 kohm amplifier input would swallow nearly all of its signal.\n\nHOW IT WORKS: J1 is a P-channel JFET. In a P-channel JFET the current flows from the source to the drain, and the gate must be more positive than the source, which keeps the gate junction reverse biased and the input current near zero. So the drain is at ground, the source is a resistor RS (3.3 kohm) below the 12 V supply and the gate is tied to 12 V by RG (1 Mohm). The current through RS makes the source sit below the gate by itself. The source follows the gate, minus a fixed amount. RP (470 kohm) and VIN are the pickup, CIN and CO block DC, RL is the load.\n\nWATCH: at DC the gate is at 12.00 V and the source at 10.64 V, so Vgs is 1.36 V, with 0.41 mA in RS. The 1 kHz signal at the gate is 0.068 V (the pickup divided by RP and RG, -3.3 dB) and at OUT 0.052 V amplitude, -5.7 dB from the pickup. Straight to 10 kohm it would be 2 mV, -33.6 dB. The AC sweep has its -3 dB corner at 11 Hz and is flat to 100 kHz.\n\nTRY: set RG to 100000. RG now loads the pickup and the gate signal is -15 dB, OUT 0.013 V. Set RS to 6800: the current halves to 0.22 mA and OUT is 0.054 V amplitude."
+  },
+  {
+   "at": [
+    3,
+    3
+   ],
+   "wrap": 24,
+   "text": "VS is the 12 V supply."
+  },
+  {
+   "at": [
+    5,
+    15
+   ],
+   "wrap": 20,
+   "text": "RP and VIN are the piezo pickup."
+  },
+  {
+   "at": [
+    15,
+    13.5
+   ],
+   "wrap": 20,
+   "text": "CIN blocks DC. RG biases the gate to 12 V."
+  },
+  {
+   "at": [
+    28,
+    7.5
+   ],
+   "wrap": 20,
+   "text": "RS sets the current and the bias."
+  },
+  {
+   "at": [
+    22,
+    22
+   ],
+   "wrap": 22,
+   "text": "J1 is the P-channel JFET, drain at ground."
+  },
+  {
+   "at": [
+    36,
+    12
+   ],
+   "wrap": 14,
+   "text": "CO and RL, the load."
+  }
+ ],
+ "current-mirror-emitter-degeneration-output-resistance": [
+  {
+   "at": [
+    3,
+    18
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: a current mirror copies one current into another branch. It is used for biasing and as the load of amplifiers. This compares a plain mirror with one that has emitter degeneration, which improves how well the copy holds when the output voltage changes.\n\nHOW IT WORKS: RR (8.8 kohm) from 10 V sets the reference current in the diode-connected QR. QO has the same base voltage, so it carries the same current. A ramp VO sweeps the output collector from 0 to 10 V. In A the output resistance is the Early resistance, 74 V / 1 mA = 74 kohm, so the current follows the voltage. In B the 470 ohm emitter resistors drop 0.47 V and give local feedback that multiplies the output resistance by 1 + gm x RE = 19.\n\nWATCH: the reference currents are 1.061 mA in A and 1.007 mA in B. I out A is 1.055 mA at 1 V and 1.181 mA at 10 V, 12 percent more. I out B is 0.997 mA at 1 V and 1.004 mA at 10 V, 0.7 percent more. Below about 0.1 V on the collector the output transistors saturate and the currents fall.\n\nTRY: set REB1 and REB2 to 100. The current of B grows by 2.3 percent between 1 V and 10 V, a smaller improvement, because the feedback is weaker."
+  },
+  {
+   "at": [
+    6,
+    -3
+   ],
+   "wrap": 24,
+   "text": "A: plain mirror."
+  },
+  {
+   "at": [
+    22,
+    -3
+   ],
+   "wrap": 28,
+   "text": "B: emitter resistors 470 ohm."
+  }
+ ],
+ "miller-effect-common-emitter-gain-vs-bandwidth": [
+  {
+   "at": [
+    3,
+    42
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows why a high-gain amplifier stage is slow. The small capacitance between collector and base of the transistor is seen by the source as a much larger capacitor, and the more gain the stage has, the larger it looks.\n\nHOW IT WORKS: both stages are the same: a divider R1 and R2 biases the 2N3904 and an emitter resistor with a bypass capacitor gives a stable bias of 2.2 mA. Only the collector resistor differs: RCA is 1 kohm and RCB is 100 ohm, so the stage gains are about 83 and 8. When the base moves by one volt the collector moves by minus 83 volts, so the 3.6 pF between them carries the current of 84 times its own voltage: the Miller capacitance 3.6 pF x (1 + 83) = 300 pF. The 10 kohm source resistance and that capacitance make a low-pass filter.\n\nWATCH: seen from the source, OUT A has 23.0 dB of gain and OUT B 3.35 dB, because a divider with the 10 kohm source comes first. OUT A is 3 dB down at 0.67 MHz and OUT B at 4.5 MHz. BASE A falls from -15.1 dB at 1 kHz to -20.4 dB at 1 MHz, while BASE B stays at -15.0 dB to -15.3 dB.\n\nTRY: set RCA to 500. The gain halves to 17.2 dB and the -3 dB point moves up to 1.26 MHz."
+  },
+  {
+   "at": [
+    6,
+    0
+   ],
+   "wrap": 28,
+   "text": "A: collector resistor 1 kohm, gain 83."
+  },
+  {
+   "at": [
+    6,
+    22
+   ],
+   "wrap": 28,
+   "text": "B: collector resistor 100 ohm, gain 8."
+  }
+ ],
+ "two-transistor-constant-current-sink-supply-sweep": [
+  {
+   "at": [
+    3,
+    21
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sinks a fixed current through a load whatever the supply voltage, with two transistors and three resistors. It is the simplest constant current circuit and is used for LEDs, bias lines and capacitor charging.\n\nHOW IT WORKS: the load current RL flows through Q1 and the 62 ohm sense resistor RE. Q2 watches the voltage across RE with its base-emitter junction. When that voltage rises to about 0.65 V, Q2 turns on and takes the base current of Q1 through RB (10 kohm), which stops the current from growing. The current is therefore 0.65 V / 62 ohm, about 10 mA. RL (220 ohm) is the load.\n\nWATCH: RAIL sweeps from 0 to 15 V over 15 ms. I load is 2.7 mA at 1 V, 6.6 mA at 2 V and 9.8 mA at 3 V, reaches 10.04 mA at 4 V and then creeps to 10.80 mA at 14.9 V. SENSE stays near 0.66 V. The small rise comes from the Early effect and the bias current through RB.\n\nTRY: set RE to 120. The sense resistor needs the same 0.66 V, so the current falls to 5.5 mA."
+  },
+  {
+   "at": [
+    18,
+    6
+   ],
+   "wrap": 28,
+   "text": "Q2 senses the voltage across RE and steals base current from Q1."
+  }
+ ],
+ "mosfet-totem-pole-gate-driver-npn-pnp-switching-speed": [
+  {
+   "at": [
+    3,
+    38
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: charges and discharges the gate of a power MOSFET quickly. A logic output can only supply a few milliamps, but the gate of a power MOSFET is a capacitor of more than a nanofarad that needs amps for a fast change.\n\nHOW IT WORKS: VA and VB are 10 V pulses of 18 us at 25 kHz with 1 kohm of source resistance, a weak driver. In row A they feed the gate through 10 ohm. In row B the same signal drives the bases of a 2N3904 and a 2N3906. They are emitter followers that share their emitters: one pulls the gate up from the 10 V supply, the other pulls it down to ground. The gate sees a low source impedance and the weak driver only has to supply the small base currents. The IRF540 switches a 12 ohm load from 24 V.\n\nWATCH: GATE A needs 4.2 us to rise from 1 V to 9 V and 4.7 us to fall. GATE B takes 102 ns and 121 ns, but reaches only 9.5 V, one base-emitter drop below the supply. DRAIN A falls below 2 V 1.28 us after the input rises, DRAIN B only 32 ns after it. At turn-off DRAIN A is back at 20 V 2.7 us after the input falls, DRAIN B after 70 ns.\n\nTRY: set RSA to 100. The direct drive needs only a tenth of the time, 0.46 us, but a logic output that strong may not exist, and every driver stage costs more current."
+  },
+  {
+   "at": [
+    6,
+    0
+   ],
+   "wrap": 30,
+   "text": "A: direct drive through 10 ohm."
+  },
+  {
+   "at": [
+    6,
+    19
+   ],
+   "wrap": 30,
+   "text": "B: totem pole of NPN and PNP followers."
+  }
+ ],
+ "common-emitter-emitter-bypass-capacitor-gain-and-low-frequency-corner": [
+  {
+   "at": [
+    3,
+    42
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what the capacitor across the emitter resistor does for the gain of a common-emitter amplifier, and what it costs at low frequency.\n\nHOW IT WORKS: both stages are a 2N3904 biased with R1 and R2 and an emitter resistor of 470 ohm, which holds the emitter current steady at 2.2 mA. For signals, the emitter resistor puts negative feedback on the stage, and the gain is about Rc / (re + RE) = 1000 / (12 + 470) = 2.1. In stage A CEA (100 uF) short-circuits RE for signals, so the gain is Rc / re = 1000 / 12 = 83. Seen from the 1 kohm source and with the input divider, the gains are 55 and 1.9. CEA stops being a short circuit when its reactance is as large as the resistance seen at the emitter, and below that the gain falls back.\n\nWATCH: OUT A has 34.8 dB of gain from 1 kHz to 100 kHz, falls to 31.7 dB at 100 Hz and is 3 dB down at 105 Hz. OUT B is flat at 5.4 dB from 10 Hz. Both collectors sit at 9.84 V.\n\nTRY: set CEA to 1u. The gain at 1 kHz falls to 15.2 dB and the 3 dB corner moves to 10 kHz."
+  },
+  {
+   "at": [
+    6,
+    0
+   ],
+   "wrap": 28,
+   "text": "A: emitter bypassed with 100 uF."
+  },
+  {
+   "at": [
+    6,
+    22
+   ],
+   "wrap": 28,
+   "text": "B: no bypass capacitor."
+  }
  ]
 }

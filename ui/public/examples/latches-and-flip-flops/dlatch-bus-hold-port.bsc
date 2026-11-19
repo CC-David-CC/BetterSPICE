@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "Output port that holds a counting bus: two D latches",
+  "category": "Latches and flip-flops",
+  "description": "A counter changes all the time, but the two D latches behind it only follow it while STROBE is high. When STROBE falls they hold, so the two lamps on the port show the value the bus had at the strobe and stay still while the counter runs on. This is how a computer output port keeps a value on its pins between writes.",
+  "sim": {"dt":0.000002,"speed":0.0003,"vRange":5,"simulate":{"stop":0.0032,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[14,16],[10,16]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[10,16]]},
+    {"id":"VS","type":"vpwl","pins":[[14,28],[10,28]],"p":{"points":[[0,0],[0.00022,0],[0.000221,5],[0.00028,5],[0.000281,0],[0.00112,0],[0.001121,5],[0.00118,5],[0.001181,0],[0.0032,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[10,28]]},
+    {"id":"U0","type":"counter4","pins":[[17,16],[23,13],[23,15],[23,17],[23,19]]},
+    {"id":"U1","type":"dlatch","pins":[[41,15],[41,17],[47,15],[47,17]]},
+    {"id":"U2","type":"dlatch","pins":[[41,23],[41,21],[47,23],[47,21]]},
+    {"id":"RC0","type":"res","pins":[[25,13],[28,13]],"p":{"r":330}},
+    {"id":"C0","type":"led","pins":[[28,13],[32,13]],"p":{"color":"yellow"}},
+    {"id":"GND3","type":"gnd","pins":[[32,13]]},
+    {"id":"RC3","type":"res","pins":[[25,19],[28,19]],"p":{"r":330}},
+    {"id":"C3","type":"led","pins":[[28,19],[32,19]],"p":{"color":"yellow"}},
+    {"id":"GND4","type":"gnd","pins":[[32,19]]},
+    {"id":"RP1","type":"res","pins":[[49,12],[52,12]],"p":{"r":330}},
+    {"id":"P1","type":"led","pins":[[52,12],[56,12]],"p":{"color":"red"}},
+    {"id":"GND5","type":"gnd","pins":[[56,12]]},
+    {"id":"RN1","type":"res","pins":[[49,17],[52,17]],"p":{"r":330}},
+    {"id":"N1","type":"led","pins":[[52,17],[56,17]],"p":{"color":"yellow"}},
+    {"id":"GND6","type":"gnd","pins":[[56,17]]},
+    {"id":"RN2","type":"res","pins":[[49,21],[52,21]],"p":{"r":330}},
+    {"id":"N2","type":"led","pins":[[52,21],[56,21]],"p":{"color":"yellow"}},
+    {"id":"GND7","type":"gnd","pins":[[56,21]]},
+    {"id":"RP2","type":"res","pins":[[49,26],[52,26]],"p":{"r":330}},
+    {"id":"P2","type":"led","pins":[[52,26],[56,26]],"p":{"color":"green"}},
+    {"id":"GND8","type":"gnd","pins":[[56,26]]}
+  ],
+  "wires": [
+    [14,16,17,16], [23,15,41,15], [23,17,37,17], [37,17,37,23], [37,23,41,23], [39,17,41,17],
+    [39,17,39,19], [39,19,39,21], [39,21,41,21], [23,13,25,13], [23,19,25,19], [47,15,49,15],
+    [49,12,49,15], [47,17,49,17], [47,21,49,21], [47,23,49,23], [49,23,49,26]
+  ],
+  "labels": [
+    {"name":"STROBE","at":[14,28]},
+    {"name":"STROBE","at":[39,19]},
+    {"name":"CLK","at":[14,16]},
+    {"name":"Q1","at":[23,15]},
+    {"name":"Q2","at":[23,17]},
+    {"name":"P1","at":[47,15]},
+    {"name":"P2","at":[47,23]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[14,16]},
+    {"label":"STROBE","kind":"v","at":[39,19]},
+    {"label":"Q1","kind":"v","at":[23,15]},
+    {"label":"Q2","kind":"v","at":[23,17]},
+    {"label":"P1","kind":"v","at":[47,15]},
+    {"label":"P2","kind":"v","at":[47,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-4.3],"text":"WHAT IT DOES: an output port. A counter changes all the time, and two lamps show the value\ntwo of its bits had at the last strobe. They stay still between strobes.\n\nHOW IT WORKS: a D latch follows its D input while EN is high and holds the last value when\nEN falls. The two latches share STROBE on their EN inputs. U2 is drawn mirrored so that\nthe two enables meet between the two data inputs. The counter runs at 10 kHz and counts\none up on every clock edge, starting at 1 at 0 ms. Its bits Q1 and Q2 are the data. The\nother two counter bits and the inverted latch outputs go to lamps too.\n\nWATCH: STROBE is high from 0.22 to 0.28 ms. The count is 3 (0011) then, so Q1 = 1 and Q2 =\n0: P1 rises and stays high and P2 stays low. The second strobe, 1.12 to 1.18 ms, catches\nthe count 12 (1100): P1 falls and P2 rises at 1.12 ms. Both then stay put to the end of\nthe run, although Q1 and Q2 keep changing.\n\nTRY: open VS and make the first strobe start at 0.42 ms and end at 0.48 ms. The count is 5\n(0101) then, so Q2 is 1 and Q1 is 0: P2 rises at 0.42 ms and P1 stays low for the whole\nrun.","explain":true},
+    {"kind":"text","at":[37.6,27],"text":"U1 and U2: one latch per bit. EN\nis the shared strobe.","explain":true}
+  ]
+}

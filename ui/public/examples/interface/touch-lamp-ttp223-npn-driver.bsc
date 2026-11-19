@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Touch lamp: a TTP223 drives a 12 V lamp through an NPN transistor",
+  "category": "Interface",
+  "description": "The TTP223 can only drive a few milliamps, so a 12 V, 6 W lamp (0.5 A) needs a transistor. Q drives the base of an NPN through a 220 ohm resistor: with the pad touched Q is high, the transistor saturates and the lamp lights. The sheet is drawn with the pad touched.",
+  "sim": {"dt":0.0002,"speed":0.03,"vRange":12,"simulate":{"stop":0.3,"maxStep":0.0005}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":3.3}},
+    {"id":"V12","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":12}},
+    {"id":"U1","type":"touch","pins":[[30,16],[26,22],[22,14],[22,16],[26,10],[22,18]],"p":{"touch":1}},
+    {"id":"CP","type":"cap","pins":[[14,14],[14,18]],"p":{"c":5e-12}},
+    {"id":"RP","type":"res","pins":[[18,14],[18,18]],"p":{"r":10000000}},
+    {"id":"C1","type":"cap","pins":[[22,6],[22,10]],"p":{"c":1e-7}},
+    {"id":"RB","type":"res","pins":[[36,16],[40,16]],"p":{"r":220}},
+    {"id":"Q1","type":"npn","pins":[[47,16],[44,18],[47,20]]},
+    {"id":"LA","type":"lamp","pins":[[50,6],[50,12]],"p":{"v_rated":12,"p_rated":6}},
+    {"id":"GND1","type":"gnd","pins":[[8,11]]},
+    {"id":"GND2","type":"gnd","pins":[[8,20]]},
+    {"id":"GND3","type":"gnd","pins":[[26,23]]},
+    {"id":"GND4","type":"gnd","pins":[[21,17]]},
+    {"id":"GND5","type":"gnd","pins":[[21,19]]},
+    {"id":"GND6","type":"gnd","pins":[[14,19]]},
+    {"id":"GND7","type":"gnd","pins":[[18,19]]},
+    {"id":"GND8","type":"gnd","pins":[[22,11]]},
+    {"id":"GND9","type":"gnd","pins":[[47,21]]}
+  ],
+  "wires": [
+    [8,10,8,11], [8,19,8,20], [26,22,26,23], [21,16,22,16], [21,16,21,17], [21,18,22,18],
+    [21,18,21,19], [14,18,14,19], [18,18,18,19], [22,10,22,11], [47,20,47,21], [8,4,8,6],
+    [26,8,26,10], [22,4,22,6], [8,13,8,15], [50,4,50,6], [30,16,36,16], [40,16,41,16],
+    [41,16,41,18], [41,18,44,18], [47,15,47,16], [47,15,50,15], [50,12,50,15], [21,14,22,14],
+    [21,13,21,14], [18,13,21,13], [18,13,18,14], [14,13,18,13], [14,13,14,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,4]},
+    {"name":"VCC","at":[26,8]},
+    {"name":"VCC","at":[22,4]},
+    {"name":"V12","at":[8,13]},
+    {"name":"V12","at":[50,4]},
+    {"name":"Q","at":[30,16]},
+    {"name":"C","at":[47,16]}
+  ],
+  "probes": [
+    {"label":"I lamp","kind":"i","part":"LA"},
+    {"label":"Q","kind":"v","at":[30,16]},
+    {"label":"C","kind":"v","at":[47,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,-7.6],"text":"WHAT IT DOES: a touch lamp. A finger on the pad switches a 12 V, 6 W lamp.\n\nHOW IT WORKS: the TTP223 U1 gives a 3.3 V logic output on Q when the pad is touched. RB\nlimits the base current of the NPN Q1 to about 2.3 mA, which is enough to saturate it for\nthe 0.5 A lamp current. The lamp LA sits between 12 V and the collector of Q1.\n\nWATCH: with the pad touched Q is high, the collector C is pulled down to the saturation\nvoltage and the lamp current reads 0.5 A. The sheet is drawn with the pad touched.\n\nTRY: select U1 and set touch to 0. Q is 0 V, the transistor is off, C rises to 12 V and\nthe lamp current is zero.","explain":true},
+    {"kind":"text","at":[18.2,25],"text":"U1 drives the transistor base\nthrough RB.","explain":true},
+    {"kind":"text","at":[43.4,23],"text":"LA is a 12 V, 6 W lamp.","explain":true}
+  ]
+}

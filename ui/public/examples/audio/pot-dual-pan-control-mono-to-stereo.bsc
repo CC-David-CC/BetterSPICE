@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Pan control that places a mono signal between the left and right channels",
+  "category": "Audio",
+  "description": "A pan pot moves a mono source from the left speaker to the right one. The two gangs of a dual potentiometer are wired in opposite directions: the first gang feeds the left channel with the signal from its a end, the second feeds the right channel from its b end. When the wipers move together, one channel rises as the other falls. The 1 V, 1 kHz source is at the middle position: each channel gets half of the signal.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":2,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VM","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[6,16]]},
+    {"id":"P1","type":"pot_dual","variant":"lin","pins":[[26,15],[30,15],[28,13],[26,19],[30,19],[28,17]],"p":{"r":10000,"pos":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[33,15]]},
+    {"id":"GND3","type":"gnd","pins":[[23,19]]},
+    {"id":"RL1","type":"res","pins":[[42,11],[42,15]],"p":{"r":10000}},
+    {"id":"GND4","type":"gnd","pins":[[42,15]]},
+    {"id":"RL2","type":"res","pins":[[42,21],[42,25]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[42,25]]}
+  ],
+  "wires": [
+    [6,10,6,12], [6,10,14,10], [14,10,24,10], [24,10,24,15], [24,15,26,15], [4,10,6,10],
+    [4,10,4,28], [4,28,46,28], [46,19,46,28], [30,19,46,19], [30,15,33,15], [23,19,26,19],
+    [28,11,28,13], [28,11,34,11], [34,11,42,11], [28,17,28,21], [28,21,38,21], [38,21,42,21]
+  ],
+  "labels": [
+    {"name":"LEFT","at":[34,11]},
+    {"name":"RIGHT","at":[38,21]},
+    {"name":"MONO","at":[14,10]}
+  ],
+  "probes": [
+    {"label":"LEFT","kind":"v","at":[34,11]},
+    {"label":"RIGHT","kind":"v","at":[38,21]},
+    {"label":"MONO","kind":"v","at":[14,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: places a mono signal anywhere between the left and the right channel of a\nstereo mix, as the pan control of a mixer does.\n\nHOW IT WORKS: P1 is a dual-gang potentiometer of 10 kohm. The two gangs are connected in\nopposite directions: the first gang has the mono signal VM on its a end and ground on\nits b end, so its wiper gives LEFT, which falls as the control moves toward b. The\nsecond gang has ground on its a end and the signal on its b end, so its wiper gives\nRIGHT, which rises. Both loads are 10 kohm and load the pot, so each channel is lower\nthan the ideal value.\n\nWATCH: at the middle, pos = 0.5, LEFT and RIGHT are both 399 mV for 1 V of input. At pos\n= 0.25 LEFT is 628 mV and RIGHT is 212 mV. At pos = 0.9 LEFT is 95 mV and RIGHT is 819\nmV.\n\nTRY: set P1 pos to 0.75. The two channels swap: LEFT is 212 mV and RIGHT is 628 mV. Set\nRL1 r and RL2 r to 1e6. The loading is smaller, and at the middle each channel is 0.499\nV.","explain":true},
+    {"kind":"text","at":[18,4],"text":"VM is the mono source.\nMONO feeds a1 and b2.","explain":true},
+    {"kind":"text","at":[44,10],"text":"LEFT falls and RIGHT\nrises as the control\nturns.","explain":true}
+  ]
+}

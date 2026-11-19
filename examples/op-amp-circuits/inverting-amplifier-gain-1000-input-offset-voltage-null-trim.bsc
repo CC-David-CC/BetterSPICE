@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Input offset voltage in a gain-1000 amplifier: 2 mV becomes 2 V at the output until it is trimmed",
+  "category": "Op-amp circuits",
+  "description": "An inverting amplifier with 1 kΩ and 1 MΩ amplifies a 1 mV, 100 Hz signal by 1000, but the 2 mV input offset voltage of the op-amp is amplified by 1001 and puts a 2 V DC error on the output. A 10 kΩ trimmer between the supplies injects an opposing voltage of up to 3.2 mV at the non-inverting input and nulls it.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":4,"simulate":{"stop":0.04,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":0.001,"freq":100}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"R1","type":"res","pins":[[8,12],[12,12]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,14],[14,12],[20,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0.002,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"RF","type":"res","pins":[[16,8],[20,8]],"p":{"r":1000000}},
+    {"id":"RB","type":"res","pins":[[14,14],[14,18]],"p":{"r":100}},
+    {"id":"GND2","type":"gnd","pins":[[14,18]]},
+    {"id":"RA","type":"res","pins":[[8,14],[12,14]],"p":{"r":470000}},
+    {"id":"P1","type":"pot","pins":[[6,20],[10,20],[8,18]],"p":{"r":10000,"pos":0.5}},
+    {"id":"VP","type":"vdc","pins":[[20,20],[20,24]],"p":{"v":15}},
+    {"id":"GND3","type":"gnd","pins":[[20,24]]},
+    {"id":"VN","type":"vdc","pins":[[26,20],[26,24]],"p":{"v":-15}},
+    {"id":"GND4","type":"gnd","pins":[[26,24]]}
+  ],
+  "wires": [
+    [4,12,8,12], [12,12,14,12], [14,8,14,12], [14,8,16,8], [20,8,22,8], [22,8,22,13],
+    [20,13,22,13], [12,14,14,14], [8,14,8,18]
+  ],
+  "labels": [
+    {"name":"+15V","at":[6,20]},
+    {"name":"-15V","at":[10,20]},
+    {"name":"+15V","at":[20,20]},
+    {"name":"-15V","at":[26,20]},
+    {"name":"OUT","at":[22,13]},
+    {"name":"IN","at":[4,12]},
+    {"name":"TRIM","at":[8,18]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[22,13]},
+    {"label":"IN","kind":"v","at":[4,12]},
+    {"label":"TRIM","kind":"v","at":[8,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: shows how a few millivolts of input offset voltage ruin the DC accuracy of\na high-gain stage, and how a trimmer removes the error.\n\nHOW IT WORKS: R1 (1 kohm) and RF (1 Mohm) give the signal a gain of -1000. U1 is given\nan input offset voltage of 2 mV, a normal figure for a TL072. The offset acts like a\nsmall battery at the input, but it sees the amplifier as a non-inverting stage with a\ngain of 1 + RF / R1 = 1001, so the output gets 2.00 V of DC. The trimmer P1 (10 kohm)\nsits between +15 V and -15 V. Its wiper goes through RA (470 kohm) to the non-inverting\ninput, which RB (100 ohm) holds near ground, so the wiper voltage is divided by about\n4700 and can add or subtract up to 3.2 mV.\n\nWATCH: OUT is a 1 V peak, 100 Hz sine, the 1 mV input times 1000, sitting on a mean of\n1.99 V. TRIM is 0 V at the middle of the trimmer.\n\nTRY: set P1 pos to 0.818. TRIM is then 9.5 V, which puts about 2.0 mV on the input, and\nthe mean of OUT falls to -2.7 mV while the sine is unchanged.","explain":true},
+    {"kind":"text","at":[4,5],"text":"1 mV signal, gain -1000.","explain":true},
+    {"kind":"text","at":[12,22],"text":"Trim network.","explain":true}
+  ]
+}

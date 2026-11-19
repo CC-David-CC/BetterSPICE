@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "A 3.3 V IR receiver module feeding a 5 V indicator through a level shifter",
+  "category": "Interface",
+  "description": "The receiver module runs from 3.3 V, so its open-collector output only swings to 3.3 V. A one-bit level translator moves the signal to the 5 V rail of the indicator side: its A side is on 3.3 V, its B side on 5 V and DIR is tied high so data flows from A to B. The green lamp on the 5 V side lights through a resistor to 5 V while the remote carrier is received.",
+  "sim": {"dt":0.000005,"speed":0.005,"vRange":5,"simulate":{"stop":0.09,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":3.3}},
+    {"id":"V5","type":"vdc","pins":[[10,17],[10,21]],"p":{"v":5}},
+    {"id":"U1","type":"irrx","pins":[[28,14],[24,18],[24,10]],"p":{"code":16717031}},
+    {"id":"U2","type":"lvlshift","variant":"1t45","pins":[[36,9],[37,19],[34,13],[40,14],[34,15],[38,9]]},
+    {"id":"C1","type":"cap","pins":[[16,8],[16,12]],"p":{"c":1e-7}},
+    {"id":"RL","type":"res","pins":[[46,8],[50,8]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[50,12],[50,16]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[10,22]]},
+    {"id":"GND3","type":"gnd","pins":[[24,19]]},
+    {"id":"GND4","type":"gnd","pins":[[37,20]]},
+    {"id":"GND5","type":"gnd","pins":[[16,13]]}
+  ],
+  "wires": [
+    [10,12,10,13], [10,21,10,22], [24,18,24,19], [37,19,37,20], [16,12,16,13], [10,6,10,8],
+    [24,8,24,10], [36,7,36,9], [32,15,34,15], [16,6,16,8], [10,15,10,17], [38,7,38,9],
+    [44,8,46,8], [50,8,51,8], [51,8,51,9], [50,9,51,9], [50,9,50,12], [28,14,29,14],
+    [29,13,29,14], [29,13,34,13], [40,14,41,14], [41,14,41,17], [41,17,50,17], [50,16,50,17]
+  ],
+  "labels": [
+    {"name":"V33","at":[10,6]},
+    {"name":"V33","at":[24,8]},
+    {"name":"V33","at":[36,7]},
+    {"name":"V33","at":[32,15]},
+    {"name":"V33","at":[16,6]},
+    {"name":"V50","at":[10,15]},
+    {"name":"V50","at":[38,7]},
+    {"name":"V50","at":[44,8]},
+    {"name":"OUT","at":[28,14]},
+    {"name":"OUT5","at":[40,14]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[28,14]},
+    {"label":"OUT5","kind":"v","at":[40,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-6.4],"text":"WHAT IT DOES: carries the output of a 3.3 V IR receiver to a 5 V indicator.\n\nHOW IT WORKS: U1 runs from 3.3 V, so its open-collector output only reaches 3.3 V. U2 is a\none-bit level translator: its A side is supplied by V33, its B side by V50 and DIR is\nhigh, so data goes from A to B. OUT5 then swings between 0 and 5 V. The LED D1 and RL\nconnect the 5 V rail to OUT5, so the lamp lights while OUT5 is low.\n\nWATCH: OUT and OUT5 both fall at 10.26 ms and rise at 19.30 ms, 34 low pulses in all. OUT5\nreaches 5.0 V when high, while OUT only reaches 3.3 V.\n\nTRY: select U1 and set n_min to 30. Only the 9 ms leader burst is long enough for the\nmodule, so OUT5 makes one low pulse, from 10.79 ms to 19.30 ms.","explain":true},
+    {"kind":"text","at":[30.4,22],"text":"U2 moves the logic level from 3.3\nV to 5 V. DIR is tied high for A\nto B.","explain":true}
+  ]
+}

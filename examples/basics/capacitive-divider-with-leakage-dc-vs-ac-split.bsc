@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Capacitive voltage divider with leakage: a fast step divides by the capacitors, then settles to the resistors",
+  "category": "Basics",
+  "description": "A 10 nF capacitor over a 30 nF capacitor divides a fast change by four, so a 5 V step at 20 ms first appears as about 1.3 V at the middle. A 1 MΩ and a 10 MΩ leakage resistor across the capacitors decide the DC level, and the middle point drifts to 4.55 V with a time constant of 36 ms. A 2 V peak 1 kHz sine on top is divided by four the whole time.",
+  "sim": {"dt":0.00002,"speed":0.03,"vRange":8,"simulate":{"stop":0.3,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,12],[4,16]],"p":{"points":[[0,0],[0.02,0],[0.0201,5],[0.3,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"VA","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":2,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[16,6],[16,10]],"p":{"c":1e-8}},
+    {"id":"C2","type":"cap","pins":[[16,14],[16,18]],"p":{"c":3e-8}},
+    {"id":"GND2","type":"gnd","pins":[[16,18]]},
+    {"id":"R1","type":"res","pins":[[22,6],[22,10]],"p":{"r":1000000}},
+    {"id":"R2","type":"res","pins":[[22,14],[22,18]],"p":{"r":10000000}},
+    {"id":"GND3","type":"gnd","pins":[[22,18]]}
+  ],
+  "wires": [
+    [4,6,4,8], [4,6,16,6], [16,10,16,14], [16,6,22,6], [22,10,22,14], [16,14,22,14]
+  ],
+  "labels": [
+    {"name":"TOP","at":[4,6]},
+    {"name":"MID","at":[16,14]}
+  ],
+  "probes": [
+    {"label":"TOP","kind":"v","at":[4,6]},
+    {"label":"MID","kind":"v","at":[16,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: shows that a divider made of two capacitors only splits fast changes by\nthe capacitor ratio. Slow changes and the DC level are decided by the leakage resistance\nacross the capacitors.\n\nHOW IT WORKS: VA (2 V peak, 1 kHz) and VS (a 5 V step at 20 ms) are in series. C1 (10\nnF) and C2 (30 nF) divide fast changes by C1 / (C1 + C2) = 1/4. R1 (1 Mohm) and R2 (10\nMohm) are the leakage and divide a steady voltage by R2 / (R1 + R2) = 10/11. Their time\nconstant is (R1 in parallel with R2) x (C1 + C2) = 0.91 Mohm x 40 nF = 36 ms.\n\nWATCH: the sine on MID is 1.0 V peak to peak, a quarter of the 4 V on TOP, before and\nafter the step. The step appears on MID as about 1.3 V at once, then MID climbs to 3.3 V\nat 56 ms, 4.2 V at 100 ms and 4.54 V at 290 ms, ending at 5 V x 10/11 = 4.55 V.\n\nTRY: set R2 to 3.3 Mohm. The final level falls to 3.84 V at 290 ms and the first jump\nstays near 1.4 V, because only the resistors changed.","explain":true},
+    {"kind":"text","at":[4,17],"text":"Step plus sine in\nseries.","explain":true},
+    {"kind":"text","at":[24,8],"text":"Leakage resistors, they\nset the DC level.","explain":true}
+  ]
+}

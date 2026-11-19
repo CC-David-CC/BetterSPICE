@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Two supplies OR-ed with a BAT54C common-cathode Schottky pair",
+  "category": "Diode circuits",
+  "description": "A BAT54C holds two Schottky diodes with a common cathode. Connected to a 5 V USB rail and a 4.2 V battery, the common cathode takes whichever input is higher, less a diode drop of about 0.44 V at 45 mA, and the weaker source is blocked. Here USB is present until 10 ms and then removed, and the load switches to the battery without a break.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VU","type":"vpwl","pins":[[12,12],[12,16]],"p":{"points":[[0,5],[0.01,5],[0.0101,0],[0.02,0]]}},
+    {"id":"VB","type":"vdc","pins":[[12,21],[12,25]],"p":{"v":4.2}},
+    {"id":"D1","type":"diode2","variant":"cc","pins":[[18,13],[18,15],[22,14]],"p":{"kind":"schottky"}},
+    {"id":"C1","type":"cap","pins":[[28,12],[28,16]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[34,12],[34,16]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[12,17]]},
+    {"id":"GND2","type":"gnd","pins":[[12,26]]},
+    {"id":"GND3","type":"gnd","pins":[[28,17]]},
+    {"id":"GND4","type":"gnd","pins":[[34,17]]}
+  ],
+  "wires": [
+    [12,16,12,17], [12,25,12,26], [28,16,28,17], [34,16,34,17], [12,11,12,12], [12,11,13,11],
+    [13,11,13,13], [13,13,18,13], [12,20,12,21], [12,20,13,20], [13,15,13,20], [13,15,18,15],
+    [22,14,23,14], [23,11,23,14], [23,11,28,11], [28,11,28,12], [28,11,34,11], [34,11,34,12]
+  ],
+  "labels": [
+    {"name":"USB","at":[12,12]},
+    {"name":"BATT","at":[12,21]},
+    {"name":"LOAD","at":[22,14]}
+  ],
+  "probes": [
+    {"label":"USB","kind":"v","at":[12,12]},
+    {"label":"BATT","kind":"v","at":[12,21]},
+    {"label":"LOAD","kind":"v","at":[22,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,30],"text":"WHAT IT DOES: powers a load from the higher of two supplies and switches over without a\nbreak when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD.\nThe diode from the higher supply conducts, the other is reverse biased and blocks. USB\nis 5 V until 10 ms and then drops to 0 V; BATT stays at 4.2 V. C1 (10 uF) holds the load\nwhile the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD =\n3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758\nV.","explain":true},
+    {"kind":"text","at":[12,27.6],"text":"The common-cathode pair D1 is the OR\ngate.","explain":true}
+  ]
+}

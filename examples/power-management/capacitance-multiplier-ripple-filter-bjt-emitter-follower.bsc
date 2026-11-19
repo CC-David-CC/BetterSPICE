@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Capacitance multiplier: a transistor and a 470 µF capacitor that make a ripple filter",
+  "category": "Power management",
+  "description": "The 470 µF capacitor on the base of an emitter follower acts like a capacitor 100 times as large at the output, but the series resistor only has to carry the base current. A 12 V supply with 2 V peak to peak of 100 Hz ripple becomes 10.28 V with only 8 mV peak to peak at the 100 Ω load, 250 times less ripple. With a 4.7 µF capacitor in its place the ripple at the output is 0.63 V peak to peak.",
+  "sim": {"dt":0.0002,"speed":0.04,"vRange":14,"simulate":{"stop":0.4,"maxStep":0.0005}},
+  "parts": [
+    {"id":"VD","type":"vdc","pins":[[4,10],[4,14]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"VR","type":"vsin","pins":[[4,6],[4,10]],"p":{"amp":1,"freq":100}},
+    {"id":"Q1","type":"npn","pins":[[17,10],[14,12],[17,14]],"p":{"is":1e-13,"bf":100,"br":1,"vaf":100,"cje":2e-11,"cjc":1e-11}},
+    {"id":"RB","type":"res","pins":[[10,4],[10,10]],"p":{"r":1000}},
+    {"id":"CB","type":"cap","pins":[[12,12],[12,16]],"p":{"c":0.00047,"ic":11}},
+    {"id":"GND2","type":"gnd","pins":[[12,16]]},
+    {"id":"RL","type":"res","pins":[[24,14],[24,18]],"p":{"r":100}},
+    {"id":"GND3","type":"gnd","pins":[[24,18]]}
+  ],
+  "wires": [
+    [4,4,4,6], [4,4,10,4], [10,4,17,4], [17,4,17,10], [10,10,10,12], [10,12,12,12],
+    [12,12,14,12], [17,14,20,14], [20,14,24,14]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,6]},
+    {"name":"VOUT","at":[20,14]},
+    {"name":"BASE","at":[12,12]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[20,14]},
+    {"label":"VIN","kind":"v","at":[4,6]},
+    {"label":"BASE","kind":"v","at":[12,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,21.5],"text":"WHAT IT DOES: removes the ripple from a rectified supply. It is used where a big\nsmoothing capacitor would be needed, for example in audio preamplifiers, and costs about\none volt.\n\nHOW IT WORKS: RB and CB form a very slow low-pass filter for the base of Q1, with a\ncorner at 1 / (2 pi RB CB) = 0.34 Hz. The emitter follows the base, so the load sees the\nfiltered voltage, but the filter only has to supply the base current. Seen from the\nload, CB is multiplied by the current gain of the transistor. The price is a drop of 1.7\nV, 1 V in RB and 0.7 V in the base-emitter junction.\n\nWATCH: VIN is 12 V with a ripple of 2.0 V peak to peak. BASE has 8.0 mV and VOUT 8.0 mV\nof ripple at a mean of 10.28 V.\n\nTRY: set CB to 4.7 uF. The corner moves to 34 Hz and the ripple at VOUT grows to 0.63 V\npeak to peak.","explain":true},
+    {"kind":"text","at":[6,12],"text":"VD and VR are the\nsupply, 12 V and 1 V\nof 100 Hz ripple.","explain":true},
+    {"kind":"text","at":[7,1],"text":"RB and CB filter the\nbase.","explain":true},
+    {"kind":"text","at":[20,16],"text":"Q1 follows the\nfiltered base.","explain":true},
+    {"kind":"text","at":[26,15.5],"text":"RL is the\nload.","explain":true}
+  ]
+}

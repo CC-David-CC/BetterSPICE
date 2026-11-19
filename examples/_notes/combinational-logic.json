@@ -1385,5 +1385,143 @@
    "wrap": 44,
    "text": "U1 is the decoder. The three select lines go in on the left and the eight active-low outputs come out on the right, one per LED."
   }
+ ],
+ "press-safety-interlock-and": [
+  {
+   "at": [
+    12,
+    -3.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: the enable logic of a stamping press. The press may only cycle while the guard is closed and the operator holds both hand buttons, so neither hand can be in the die. The green lamp is the press enable.\n\nHOW IT WORKS: an AND gate is high only when both of its inputs are high. U1 joins LEFT and RIGHT into BOTH, so one hand alone does nothing. U2 joins BOTH with GUARD. The AND part has two inputs, so three conditions need two gates. The three inputs are square waves at 250, 500 and 1000 Hz, so in 4 ms they visit all eight combinations, 0.5 ms each.\n\nWATCH: GUARD is high for the first 2 ms. BOTH is high from 0 to 0.5 ms and again from 2.0 to 2.5 ms. RUN is high only from 0 to 0.5 ms, the one slot where all three inputs are high. At 2.0 ms both buttons are down again, but the guard is open, so RUN stays low.\n\nTRY: select U2 and change its type to or. RUN then follows GUARD or BOTH and stays high from 0 to 2.5 ms, the unsafe version, where an open guard no longer stops the press."
+  },
+  {
+   "at": [
+    15.6,
+    18
+   ],
+   "wrap": 34,
+   "text": "U1: BOTH is high only while LEFT and RIGHT are both high."
+  },
+  {
+   "at": [
+    27.4,
+    20
+   ],
+   "wrap": 34,
+   "text": "U2: RUN needs BOTH and GUARD. The lamp shows RUN."
+  }
+ ],
+ "nor-zero-detector-counter": [
+  {
+   "at": [
+    8,
+    -2.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: flags the one count in sixteen where a 4-bit binary counter reads zero. A zero or wrap-around flag like this is used as a terminal count in dividers and timers.\n\nHOW IT WORKS: a NOR gate is high only when both of its inputs are low. U1 looks at bits Q0 and Q1 and U2 at Q2 and Q3, so each is high when its pair of bits is 00. The AND gate U3 is high when both pairs are 00, which is the count 0000. The counter counts clock pulses at 10 kHz.\n\nWATCH: the counter takes 1.6 ms to run from 0 to 15. ZERO is high from 1.5 to 1.6 ms and again from 3.1 to 3.2 ms, one clock period each time, when the count wraps round to 0. It also starts high at t = 0 because the count is 0 before the first clock edge.\n\nTRY: set the type of U3 to nand. ZERO is then high all the time and low only from 1.5 to 1.6 ms and from 3.1 to 3.2 ms."
+  },
+  {
+   "at": [
+    23.2,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 is high when Q0 and Q1 are both low."
+  },
+  {
+   "at": [
+    23.2,
+    27
+   ],
+   "wrap": 34,
+   "text": "U2 is high when Q2 and Q3 are both low."
+  },
+  {
+   "at": [
+    35.4,
+    22
+   ],
+   "wrap": 34,
+   "text": "U3 joins the two pairs: high only at count 0000."
+  }
+ ],
+ "majority-voter-2-of-3": [
+  {
+   "at": [
+    14,
+    -4.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: takes the majority of three signals. If one of three redundant sensors fails, the other two outvote it.\n\nHOW IT WORKS: Y = A.B + B.C + A.C. Each of the AND gates U1, U2 and U3 is high when its pair of inputs is high. The OR gate U4 joins the first two and U5 adds the third. A, B and C are square waves at 1000, 500 and 250 Hz, so in 4 ms they visit all eight combinations, 0.5 ms each.\n\nWATCH: Y is high from 0 to 1.5 ms and from 2.0 to 2.5 ms, which is four of the eight 0.5 ms slots, the ones with two or three inputs high. In the slot from 1.5 to 2.0 ms only C is high and Y is low.\n\nTRY: select U5 and change its type to and. Y is then high only from 0 to 0.5 ms, when all three inputs are high, apart from a spike of a few nanoseconds at 1.0 ms."
+  },
+  {
+   "at": [
+    17.8,
+    31
+   ],
+   "wrap": 34,
+   "text": "U1, U2 and U3 look at the three pairs of inputs."
+  },
+  {
+   "at": [
+    29.4,
+    24
+   ],
+   "wrap": 34,
+   "text": "U4 and U5 OR the three pair terms together."
+  }
+ ],
+ "even-parity-generator-xor-tree": [
+  {
+   "at": [
+    18,
+    -5.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes the parity bit of a 4-bit word, which lets a receiver detect one flipped bit.\n\nHOW IT WORKS: an XOR gate adds two bits modulo 2. X1 adds D0 and D1, X2 adds D2 and D3 and X3 adds the two sums. P is high when an odd number of the four bits are high, so the five bits D0 to D3 and P together always contain an even number of ones. The data bits count in binary: D0 toggles every 0.5 ms, D1 every 1 ms, D2 every 2 ms and D3 every 4 ms.\n\nWATCH: all four bits start high, a word with four ones, and P is low. P rises at 0.5 ms when D0 falls and the word becomes 1110 (three ones), and it falls at 1.5 ms when the word is 1100 (two ones). P is high for words with one or three ones and low for 0, 2 and 4. In the 8 ms run P has ten edges.\n\nTRY: select X1 and set tpd to 1e-6. Every change of P arrives 1 us later, for example at 0.501 ms instead of 0.500 ms."
+  },
+  {
+   "at": [
+    22.4,
+    25
+   ],
+   "wrap": 34,
+   "text": "X1 and X2 add pairs of bits."
+  },
+  {
+   "at": [
+    34.0,
+    21
+   ],
+   "wrap": 34,
+   "text": "X3 adds the two sums. P is the parity bit."
+  }
+ ],
+ "xor-true-complement-selector": [
+  {
+   "at": [
+    1,
+    -6.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: passes two bits of a counter unchanged or inverted, as chosen by one control line.\n\nHOW IT WORKS: an XOR gate passes its first input when the second is low and inverts it when the second is high. X1 and X2 have the counter bits Q0 and Q1 on one input and INV on the other. X2 is drawn mirrored so that the INV line can run between the two gates. A counter counts at 10 kHz and INV goes high at 1.6 ms.\n\nWATCH: before 1.6 ms Y0 and Y1 follow Q0 and Q1. At 0.25 ms the bits Q1 Q0 are 11 and so are Y1 Y0. At 0.85 ms they are 01 and 01. After INV rises at 1.6 ms the outputs are the complements: at 1.85 ms Q1 Q0 = 11 gives Y1 Y0 = 00, and at 2.45 ms Q1 Q0 = 01 gives Y1 Y0 = 10.\n\nTRY: select X1 and change its type to and. Y0 stays low until INV rises at 1.6 ms and then follows Q0."
+  },
+  {
+   "at": [
+    33.8,
+    28
+   ],
+   "wrap": 34,
+   "text": "X1 passes Q0 or its complement."
+  },
+  {
+   "at": [
+    34.0,
+    29
+   ],
+   "wrap": 34,
+   "text": "X2 does the same for Q1. It is mirrored."
+  }
  ]
 }

@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Two-bit synchronous counter with an enable, from toggle flip-flops",
+  "category": "Counters and registers",
+  "description": "In a synchronous counter every flip-flop gets the same clock, so all outputs change together. The first toggle flip-flop has T = ENABLE and toggles on each clock while ENABLE is high. The second has T = ENABLE AND Q1 and toggles only when the first is already high. With ENABLE low both T inputs are low and the count holds.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[6,8],[2,8]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[2,8]]},
+    {"id":"VE","type":"vpwl","pins":[[6,14],[2,14]],"p":{"points":[[0,0],[0.00022,0],[0.000221,5],[0.00092,5],[0.000921,0],[0.00142,0],[0.001421,5],[0.002,5]]}},
+    {"id":"GND2","type":"gnd","pins":[[2,14]]},
+    {"id":"U1","type":"tff","pins":[[33,13],[33,15],[36,9],[36,19],[39,13],[39,15]]},
+    {"id":"U2","type":"tff","pins":[[57,13],[57,15],[60,9],[60,19],[63,13],[63,15]]},
+    {"id":"U3","type":"and","pins":[[43,5],[43,7],[49,6]]},
+    {"id":"GND3","type":"gnd","pins":[[36,21]]},
+    {"id":"GND4","type":"gnd","pins":[[60,21]]},
+    {"id":"RD1","type":"res","pins":[[43,10],[46,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[46,10],[50,10]],"p":{"color":"green"}},
+    {"id":"GND5","type":"gnd","pins":[[50,10]]},
+    {"id":"RD2","type":"res","pins":[[65,13],[68,13]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[68,13],[72,13]],"p":{"color":"yellow"}},
+    {"id":"GND6","type":"gnd","pins":[[72,13]]},
+    {"id":"RD3","type":"res","pins":[[41,18],[44,18]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[44,18],[48,18]],"p":{"color":"red"}},
+    {"id":"GND7","type":"gnd","pins":[[48,18]]},
+    {"id":"RD4","type":"res","pins":[[65,18],[68,18]],"p":{"r":330}},
+    {"id":"D4","type":"led","pins":[[68,18],[72,18]],"p":{"color":"red"}},
+    {"id":"GND8","type":"gnd","pins":[[72,18]]}
+  ],
+  "wires": [
+    [31,13,33,13], [41,5,43,5], [31,15,33,15], [55,15,57,15], [39,13,41,13], [41,7,41,10],
+    [41,10,41,13], [41,7,43,7], [49,6,53,6], [53,6,53,13], [53,13,57,13], [36,7,36,9],
+    [60,7,60,9], [36,19,36,21], [60,19,60,21], [41,10,43,10], [63,13,65,13], [39,15,41,15],
+    [41,15,41,18], [63,15,65,15], [65,15,65,18]
+  ],
+  "labels": [
+    {"name":"CLK","at":[6,8]},
+    {"name":"EN","at":[6,14]},
+    {"name":"EN","at":[31,13]},
+    {"name":"EN","at":[41,5]},
+    {"name":"CLK","at":[31,15]},
+    {"name":"CLK","at":[55,15]},
+    {"name":"GND","at":[36,7]},
+    {"name":"GND","at":[60,7]},
+    {"name":"Q1","at":[39,13]},
+    {"name":"Q2","at":[63,13]},
+    {"name":"T2","at":[49,6]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[31,15]},
+    {"label":"EN","kind":"v","at":[31,13]},
+    {"label":"Q1","kind":"v","at":[39,13]},
+    {"label":"Q2","kind":"v","at":[63,13]},
+    {"label":"T2","kind":"v","at":[49,6]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-9.7],"text":"WHAT IT DOES: counts 0 to 3 on the rising clock edges while ENABLE is high and holds its\ncount while ENABLE is low.\n\nHOW IT WORKS: both flip-flops see the same 10 kHz clock, so all outputs change together.\nU1 has T = EN, so it toggles when EN is high. U2 has T = EN AND Q1, so it toggles when EN\nis high and Q1 is already high. With EN low both T inputs are low and a toggle flip-flop\nholds.\n\nWATCH: EN rises at 0.22 ms. Q1 toggles at 0.3, 0.4, 0.5 ms and so on, and Q2 toggles every\nsecond clock, at 0.4 ms, 0.6 ms and 0.8 ms. EN falls at 0.92 ms and the count 11 (Q1 and\nQ2 high) holds until EN returns at 1.42 ms. At the next clock, 1.5 ms, both fall and the\ncount wraps to 00.\n\nTRY: select VC and set freq to 20000. Q1 then toggles every 50 us while EN is high, from\n0.25 ms.","explain":true},
+    {"kind":"text","at":[39.4,21],"text":"U3 forms EN AND Q1 for the second\nflip-flop.","explain":true},
+    {"kind":"text","at":[29.2,23],"text":"U1 toggles on every clock while EN\nis high.","explain":true}
+  ]
+}

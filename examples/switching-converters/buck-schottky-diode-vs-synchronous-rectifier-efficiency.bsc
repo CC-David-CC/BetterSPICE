@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Buck converter with a Schottky diode against a synchronous MOSFET: 2 A at 5 V, 94 percent against 98.5 percent",
+  "category": "Switching converters",
+  "description": "Two 12 V to 5 V buck converters at 100 kHz deliver about 2 A to a 2.5 Ω load. One freewheels through a Schottky diode, the other through a low-side MOSFET driven with 100 ns of dead time. The diode drops 0.44 V while it carries the current, the MOSFET only 0.02 V, so the synchronous version loses 0.16 W against 0.61 W and its efficiency is 98.5 percent against 94.0 percent, not counting the gate drive.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"V1A","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"M1A","type":"nmos","variant":"power","pins":[[11,4],[8,6],[11,8]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1A","type":"vpulse","pins":[[8,6],[8,10]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000043,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1A","type":"diode","variant":"schottky","pins":[[16,12],[16,8]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"GND2","type":"gnd","pins":[[16,12]]},
+    {"id":"L1A","type":"ind","pins":[[18,8],[22,8]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"COA","type":"cap","pins":[[24,8],[24,12]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"GND3","type":"gnd","pins":[[24,12]]},
+    {"id":"RLA","type":"res","pins":[[28,8],[28,12]],"p":{"r":2.5}},
+    {"id":"GND4","type":"gnd","pins":[[28,12]]},
+    {"id":"V1B","type":"vdc","pins":[[4,24],[4,28]],"p":{"v":12}},
+    {"id":"GND5","type":"gnd","pins":[[4,28]]},
+    {"id":"M1B","type":"nmos","variant":"power","pins":[[11,24],[8,26],[11,28]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1B","type":"vpulse","pins":[[8,26],[8,30]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000043,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"M2B","type":"nmos","variant":"power","pins":[[16,32],[13,34],[16,36]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND6","type":"gnd","pins":[[16,36]]},
+    {"id":"VG2B","type":"vpulse","pins":[[13,34],[13,38]],"p":{"v1":0,"v2":10,"delay":0.0000044,"width":0.0000054,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"GND7","type":"gnd","pins":[[13,38]]},
+    {"id":"L1B","type":"ind","pins":[[18,28],[22,28]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"COB","type":"cap","pins":[[24,28],[24,32]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"GND8","type":"gnd","pins":[[24,32]]},
+    {"id":"RLB","type":"res","pins":[[28,28],[28,32]],"p":{"r":2.5}},
+    {"id":"GND9","type":"gnd","pins":[[28,32]]}
+  ],
+  "wires": [
+    [4,4,11,4], [8,10,11,10], [11,8,11,10], [11,8,16,8], [16,8,18,8], [22,8,24,8],
+    [24,8,28,8], [4,24,11,24], [8,30,11,30], [11,28,11,30], [11,28,16,28], [16,28,18,28],
+    [16,28,16,32], [22,28,24,28], [24,28,28,28]
+  ],
+  "labels": [
+    {"name":"SW A","at":[16,8]},
+    {"name":"OUT A","at":[24,8]},
+    {"name":"SW B","at":[16,28]},
+    {"name":"OUT B","at":[24,28]}
+  ],
+  "probes": [
+    {"label":"SW A","kind":"v","at":[16,8]},
+    {"label":"OUT A","kind":"v","at":[24,8]},
+    {"label":"I L A","kind":"i","part":"L1A"},
+    {"label":"SW B","kind":"v","at":[16,28]},
+    {"label":"OUT B","kind":"v","at":[24,28]},
+    {"label":"I L B","kind":"i","part":"L1B"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,42],"text":"WHAT IT DOES: shows why most modern buck converters replace the freewheel diode with a\nsecond MOSFET. Both converters make about 5 V at 2 A from 12 V, so the difference is the\nrectifier.\n\nHOW IT WORKS: M1 is the main switch, an N-channel MOSFET with its gate drive VG1\nfloating on the switch node SW. The 47 uH inductor L1 and the 100 uF capacitor CO filter\nthe pulses. In A the current of L1 flows through the Schottky diode D1 while M1 is off,\nwith a drop of about 0.44 V. In B the low-side MOSFET M2 takes over, switched on by VG2\n100 ns after M1 turns off and off 200 ns before M1 turns on again. That dead time stops\nboth switches from conducting together. M2 drops only the current times its on\nresistance.\n\nWATCH: SW A dips to -0.44 V during freewheeling, SW B to only -0.02 V. A delivers 4.88 V\nat 94.0 percent efficiency and loses 0.61 W. B delivers 5.11 V at 98.5 percent and loses\n0.16 W. The duty cycle is the same, so B gives a higher output voltage. The inductor\ncurrent is 1.95 A on average in A and 2.03 A in B, with 0.7 A of ripple.\n\nTRY: set VG2B delay to 4.8e-6 and width to 4.6e-6. The dead times grow to 500 ns and 600\nns, the body diode of M2 conducts for longer (SW B dips to -0.74 V) and the efficiency\nfalls to 97.2 percent.","explain":true},
+    {"kind":"text","at":[6,0],"text":"A: Schottky diode freewheels.","explain":true},
+    {"kind":"text","at":[6,20],"text":"B: synchronous MOSFET with\ndead time.","explain":true}
+  ]
+}

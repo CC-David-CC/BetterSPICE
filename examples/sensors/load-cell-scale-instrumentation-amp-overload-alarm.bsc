@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Load cell scale: instrumentation amplifier and an overload alarm",
+  "category": "Sensors",
+  "description": "A 350 Ω load cell rated 2 mV/V is excited with 5 V, so its full-scale output is 10 mV. An instrumentation amplifier with a 124 Ω gain resistor (gain 400) turns that into 0 to 4 V. A comparator with a 3.59 V reference lights the overload lamp at just under 90 percent of the rated load. At 75 percent load the bridge gives 7.5 mV, the output is 3.0 V and the lamp is off.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"U1","type":"bridge_sensor","variant":"loadcell","pins":[[10,9],[10,19],[13,13],[13,15]],"p":{"r_bridge":350,"sens":2,"x":0.75,"zero":0}},
+    {"id":"GND2","type":"gnd","pins":[[10,19]]},
+    {"id":"U2","type":"inamp","variant":"rg","pins":[[27,11],[27,13],[27,15],[27,17],[29,21],[33,14],[30,7],[31,21]],"p":{"rf":24700,"rail":0.05}},
+    {"id":"RG","type":"res","pins":[[23,15],[23,19]],"p":{"r":124}},
+    {"id":"GND3","type":"gnd","pins":[[31,23]]},
+    {"id":"R5","type":"res","pins":[[40,0],[40,4]],"p":{"r":10000}},
+    {"id":"R6","type":"res","pins":[[40,4],[40,8]],"p":{"r":25500}},
+    {"id":"GND4","type":"gnd","pins":[[40,8]]},
+    {"id":"U3","type":"comparator","pins":[[43,14],[43,12],[49,13],[46,11],[46,15]]},
+    {"id":"GND5","type":"gnd","pins":[[46,15]]},
+    {"id":"R7","type":"res","pins":[[52,13],[52,17]],"p":{"r":470}},
+    {"id":"D7","type":"led","pins":[[52,17],[52,21]],"p":{"color":"red"}},
+    {"id":"GND6","type":"gnd","pins":[[52,21]]}
+  ],
+  "wires": [
+    [13,13,16,13], [16,11,16,12], [16,12,16,13], [16,11,27,11], [13,15,19,15], [19,13,19,14],
+    [19,14,19,15], [19,13,27,13], [23,15,27,15], [26,17,27,17], [26,17,26,19], [23,19,26,19],
+    [29,21,29,23], [29,23,31,23], [31,21,31,23], [33,14,38,14], [38,14,43,14], [40,4,41,4],
+    [41,4,43,4], [43,4,43,12], [49,13,50,13], [50,13,52,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,6]},
+    {"name":"VCC","at":[10,9]},
+    {"name":"VCC","at":[30,7]},
+    {"name":"VCC","at":[40,0]},
+    {"name":"VCC","at":[46,11]},
+    {"name":"WEIGHT","at":[38,14]},
+    {"name":"LIMIT","at":[41,4]},
+    {"name":"ALARM","at":[50,13]}
+  ],
+  "probes": [
+    {"label":"BRIDGE","kind":"vd","at":[16,12],"ref":[19,14]},
+    {"label":"WEIGHT","kind":"v","at":[38,14]},
+    {"label":"LIMIT","kind":"v","at":[41,4]},
+    {"label":"ALARM","kind":"v","at":[50,13]},
+    {"label":"I lamp","kind":"i","part":"R7"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: turns the tiny signal of a load cell into 0 to 4 V for a scale and lights\na lamp when the load goes above about 90 percent of the rated load.\n\nHOW IT WORKS: the bridge U1 is excited with 5 V and gives 2 mV per volt at the rated\nload, so 10 mV at full scale. The instrumentation amplifier U2 has a gain of 1 plus 49.4\nkohm divided by RG, which is 400 with RG = 124 ohm. The comparator U3 compares the\namplified signal WEIGHT with the 3.59 V of the divider R5 and R6 and lights the lamp D7.\n\nWATCH: at 75 percent load the bridge gives 7.5 mV and WEIGHT is 3.01 V, below LIMIT\n(3.59 V), so ALARM is 0 V. With no load WEIGHT is 0.05 V from the amplifier offset.\n\nTRY: set U1 x to 0.95. WEIGHT becomes 3.81 V and ALARM goes to 4.9 V. Set x to 1 and\nWEIGHT is 4.01 V. The alarm trips at about 89 percent of the rated load.","explain":true},
+    {"kind":"text","at":[8,22],"text":"U1: 350 ohm bridge, 2 mV/V,\n5 V excitation. At 75\npercent it gives 7.5 mV.","explain":true},
+    {"kind":"text","at":[20,22],"text":"RG sets the gain of U2\nto 400.","explain":true},
+    {"kind":"text","at":[30,0],"text":"R5 and R6 set the\nalarm level at 3.59\nV.","explain":true},
+    {"kind":"text","at":[56,18],"text":"Overload lamp.","explain":true}
+  ]
+}

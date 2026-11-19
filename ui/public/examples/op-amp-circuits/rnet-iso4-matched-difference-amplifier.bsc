@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Difference amplifier with four matched resistors from one resistor network",
+  "category": "Op-amp circuits",
+  "description": "The gain of a difference amplifier is exact only if its four resistors are equal, and its rejection of a common-mode voltage is as good as their match. One resistor network with four resistors of the same value, made together on one chip, is the standard choice. Here the four resistors of an isolated network (10 kΩ) set a gain of exactly 1: the output is V2 - V1 = 0.4 V - 0.2 V sin. The 2.5 V common to both inputs does not reach the output.",
+  "sim": {"dt":0.000005,"speed":0.0003,"vRange":5,"simulate":{"stop":0.003,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"V1","type":"vsin","pins":[[4,14],[4,18]],"p":{"amp":0.2,"freq":1000,"offset":2.5}},
+    {"id":"GND2","type":"gnd","pins":[[4,18]]},
+    {"id":"V2","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":2.9}},
+    {"id":"GND3","type":"gnd","pins":[[4,26]]},
+    {"id":"N1","type":"rnet","variant":"iso4","pins":[[12,13],[16,13],[12,15],[16,15],[12,17],[16,17],[12,19],[16,19]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[23,17],[23,15],[29,16],[26,14],[26,18]]},
+    {"id":"GND4","type":"gnd","pins":[[12,19]]},
+    {"id":"GND5","type":"gnd","pins":[[26,18]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[32,16]]}
+  ],
+  "wires": [
+    [4,13,4,14], [4,13,12,13], [4,22,10,22], [10,17,10,22], [10,17,12,17], [16,13,19,13],
+    [19,13,19,15], [19,15,23,15], [16,15,19,15], [16,17,19,17], [19,17,23,17], [16,19,19,19],
+    [19,17,19,19], [29,16,30,16], [30,16,32,16]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,6]},
+    {"name":"OUT","at":[12,15]},
+    {"name":"VCC","at":[26,14]},
+    {"name":"OUT","at":[32,16]},
+    {"name":"OUT","at":[30,16]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[30,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: subtracts two voltages with an operational amplifier and rejects what they\nhave in common, using four resistors that are exactly equal because they come from one\nnetwork.\n\nHOW IT WORKS: N1 is a network of four isolated 10 kohm resistors. The first resistor\nconnects V1 to the inverting input of U1, the second is its feedback from OUT, the third\nconnects V2 to the non-inverting input and the fourth connects that input to ground.\nWith four equal resistors the output is V2 - V1 and the amplifier ignores a voltage that\nis the same on both inputs. V1 is a 1 kHz sine of 0.2 V amplitude on 2.5 V and V2 is 2.9\nV. U1 runs from 5 V.\n\nWATCH: OUT has a mean of 0.400 V (2.9 V - 2.5 V) and a sine of 0.200 V amplitude, from\n0.20 V to 0.60 V. The common voltage of 2.5 V is not in the output. In a real network\nthe resistors are matched, and that match sets how well the common voltage is rejected.\n\nTRY: set V2 v to 3.0. The mean output is 0.500 V. Set N1 r to 100000. The output is\nunchanged: the gain depends only on the ratio of the resistors.","explain":true},
+    {"kind":"text","at":[18,3],"text":"N1 holds four equal resistors.\nU1 subtracts V1 from V2.","explain":true}
+  ]
+}

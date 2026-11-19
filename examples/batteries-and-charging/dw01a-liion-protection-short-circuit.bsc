@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Li-ion cell protection with a DW01A and two MOSFETs, load short-circuit",
+  "category": "Batteries and charging",
+  "description": "A DW01A protection IC watches a single Li-ion cell. Two series N-channel MOSFETs in the negative lead are its switches: Q1 (gate OD) cuts the discharge, Q2 (gate OC) cuts the charge. The IC senses the voltage across the MOSFETs on CS. A 10 Ω load gives only a few tens of millivolts, but a short circuit at 30 ms drives CS above 0.15 V and the IC turns Q1 off 10 ms later, so the cell is isolated from the short.",
+  "sim": {"dt":0.000005,"speed":0.008,"vRange":4.5,"simulate":{"stop":0.08,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"B1","type":"battery","variant":"liion","pins":[[6,10],[6,14]],"p":{"v":3.7,"r":0.05}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"R1","type":"res","pins":[[14,10],[14,14]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"U1","type":"batprot","variant":"dw01a","pins":[[27,22],[27,16],[29,22],[29,16],[23,19],[33,19]]},
+    {"id":"GND3","type":"gnd","pins":[[33,19]]},
+    {"id":"R2","type":"res","pins":[[27,16],[27,12]],"p":{"r":2000}},
+    {"id":"GND4","type":"gnd","pins":[[29,14]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[29,31],[27,28],[25,31]],"p":{"vto":1,"kp":20}},
+    {"id":"Q2","type":"nmos","variant":"power","pins":[[31,31],[33,28],[35,31]],"p":{"vto":1,"kp":20}},
+    {"id":"GND5","type":"gnd","pins":[[25,31]]},
+    {"id":"RL","type":"res","pins":[[44,10],[44,16]],"p":{"r":10}},
+    {"id":"S1","type":"vswitch","pins":[[50,19],[50,23],[52,20],[52,22]],"p":{"von":2.5,"voff":2.5,"ron":0.1,"roff":1000000000}},
+    {"id":"VF","type":"vpwl","pins":[[56,20],[56,24]],"p":{"points":[[0,0],[0.03,0],[0.030001,5],[0.08,5]]}},
+    {"id":"GND6","type":"gnd","pins":[[54,22]]},
+    {"id":"GND7","type":"gnd","pins":[[56,24]]}
+  ],
+  "wires": [
+    [6,10,10,10], [10,10,14,10], [14,10,44,10], [44,10,50,10], [14,14,14,19], [14,19,18,19],
+    [18,19,23,19], [29,14,29,16], [29,31,31,31], [27,22,27,25], [27,25,27,28], [29,22,29,25],
+    [29,25,31,25], [31,25,33,25], [33,25,33,28], [35,31,40,31], [40,31,44,31], [44,31,50,31],
+    [44,16,44,31], [50,10,50,19], [50,23,50,31], [52,20,56,20], [52,22,54,22]
+  ],
+  "labels": [
+    {"name":"PM","at":[27,12]},
+    {"name":"CSN","at":[27,16]},
+    {"name":"PM","at":[40,31]},
+    {"name":"OD","at":[27,25]},
+    {"name":"OC","at":[31,25]},
+    {"name":"BP","at":[10,10]}
+  ],
+  "probes": [
+    {"label":"PM","kind":"v","at":[40,31]},
+    {"label":"CSN","kind":"v","at":[27,16]},
+    {"label":"OD","kind":"v","at":[27,25]},
+    {"label":"OC","kind":"v","at":[31,25]},
+    {"label":"BP","kind":"v","at":[10,10]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,36],"text":"WHAT IT DOES: protects a single Li-ion cell from a short circuit on its load with the\nusual DW01A protection IC and two N-channel switches.\n\nHOW IT WORKS: B1 is the cell (3.7 V, 50 mohm). U1 watches the cell voltage at its VCC\npin (R1 and C1 filter it) and, through R2, the voltage across the two switches at CS. Q1\nis driven by OD and cuts the discharge, Q2 is driven by OC and cuts the charge. PM is\nthe negative terminal of the pack. RL (10 ohm) is the load. S1, closed by VF from 30 ms,\nshorts the pack. When CS stays above 0.15 V for 10 ms the IC takes OD low and Q1 opens.\n\nWATCH: before the short BP is 3.674 V, the load draws 0.366 A and CSN is 14 mV. At 30 ms\nthe short draws up to 19 A (16.5 A once it settles), BP sags to 2.87 V and CSN rises to\n1.24 V. OD falls at 40.0 ms and the current drops to zero. PM then sits at 3.69 V, so\nthe whole cell voltage is across the open Q1.\n\nTRY: set U1 t_ocp to 0.02. The switch opens at 50 ms. Set U1 v_sc to 1.0. CSN at 1.24 V\nnow counts as a hard short and OD falls at once. Set U1 v_sc to 2 and v_ocp to 1.5. The\nIC does not react and the cell keeps delivering 16.5 A.","explain":true},
+    {"kind":"text","at":[31,12],"text":"U1 reads the cell voltage and,\nthrough R2, the voltage across\nQ1 and Q2.","explain":true},
+    {"kind":"text","at":[36,24],"text":"Q1 stops the\ndischarge, Q2 the\ncharge.","explain":true},
+    {"kind":"text","at":[58,14],"text":"VF closes S1 at 30 ms\nand shorts the pack.","explain":true}
+  ]
+}

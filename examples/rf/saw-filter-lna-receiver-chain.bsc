@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "433 MHz receiver front end: SAW filter, low-noise amplifier and attenuator",
+  "category": "RF",
+  "description": "An antenna signal (modelled as a 50 Ω source) passes a 433.92 MHz SAW filter with 2.5 dB insertion loss, an amplifier gain block of 15 dB and a 6 dB pad that sets the level and the output match. The sweep from 428 to 440 MHz shows the narrow pass band and the net gain at the centre.",
+  "sim": {"dt":2e-11,"speed":1e-8,"vRange":1,"simulate":{"stop":0.000002,"maxStep":2e-11},"ac":{"source":"V1","fStart":428000000,"fStop":440000000,"ppd":5000}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":0.1,"freq":433920000}},
+    {"id":"V5","type":"vdc","pins":[[6,19],[6,23]],"p":{"v":3.3}},
+    {"id":"RS","type":"res","pins":[[12,10],[17,10]],"p":{"r":50}},
+    {"id":"F1","type":"saw","pins":[[20,14],[28,14],[24,17]],"p":{"f0":433920000,"bw":1000000,"il_db":2.5}},
+    {"id":"U1","type":"rfamp","pins":[[34,14],[42,14],[38,10],[38,18]],"p":{"gain_db":15,"f3db":2000000000}},
+    {"id":"AT","type":"attenuator","pins":[[48,14],[56,14],[52,17]],"p":{"atten_db":6}},
+    {"id":"RL","type":"res","pins":[[62,14],[62,18]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[6,15]]},
+    {"id":"GND2","type":"gnd","pins":[[6,24]]},
+    {"id":"GND3","type":"gnd","pins":[[24,18]]},
+    {"id":"GND4","type":"gnd","pins":[[38,19]]},
+    {"id":"GND5","type":"gnd","pins":[[52,18]]},
+    {"id":"GND6","type":"gnd","pins":[[62,19]]}
+  ],
+  "wires": [
+    [6,14,6,15], [6,23,6,24], [24,17,24,18], [38,18,38,19], [52,17,52,18], [62,18,62,19],
+    [6,17,6,19], [38,8,38,10], [6,9,6,10], [6,9,7,9], [7,9,7,10], [7,10,12,10],
+    [28,14,34,14], [42,14,48,14], [56,14,57,14], [57,13,57,14], [57,13,62,13], [62,13,62,14],
+    [17,10,18,10], [18,10,18,14], [18,14,20,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[6,17]},
+    {"name":"VCC","at":[38,8]},
+    {"name":"B","at":[28,14]},
+    {"name":"C","at":[42,14]},
+    {"name":"OUT","at":[56,14]},
+    {"name":"A","at":[17,10]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[17,10]},
+    {"label":"B","kind":"v","at":[28,14]},
+    {"label":"C","kind":"v","at":[42,14]},
+    {"label":"OUT","kind":"v","at":[56,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,28],"text":"WHAT IT DOES: shows the signal level through the first stages of a 433.92 MHz receiver:\na SAW filter, a gain block and a pad. The AC sweep covers 428 to 440 MHz.\n\nHOW IT WORKS: V1 with RS (50 ohm) stands for the antenna. The SAW filter F1 passes only\na narrow band around 433.92 MHz and has 2.5 dB insertion loss. The gain block U1 adds 15\ndB and the 6 dB attenuator AT sets the level and gives the output a good 50 ohm match to\nthe load RL.\n\nWATCH: at 433.92 MHz the signal at B is -8.57 dB relative to the source: 6.02 dB from\nthe divider with RS and 2.5 dB of filter loss. The -3 dB band of B is 433.45 to 434.33\nMHz, 0.88 MHz wide. OUT is +0.23 dB relative to the source at the centre. In the time\nrun (V1 = 0.1 V) B settles to 37 mV peak after about 1.5 us, the time a narrow filter\nneeds.\n\nTRY: set F1 bw to 3 MHz: the -3 dB band widens to 432.46 to 435.33 MHz while the level\nat the centre stays at -8.5 dB.","explain":true},
+    {"kind":"text","at":[18,3],"text":"RS and V1 model the antenna as a 50\nohm source.","explain":true},
+    {"kind":"text","at":[24,22],"text":"SAW filter F1: the narrow\nband-pass removes all other\nfrequencies before the\namplifier.","explain":true}
+  ]
+}

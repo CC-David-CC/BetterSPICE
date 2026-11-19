@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Lead-acid float charger for a 12 V battery with a charge controller",
+  "category": "Batteries and charging",
+  "description": "The float variant of the charge controller charges a 12 V lead-acid battery (six cells) from a 15 V supply through an external P-channel switch. It limits the current to 1 A, then holds the battery at 13.0 V. It never terminates: once the battery is full a trickle current of about 0.16 A keeps flowing, set by the float voltage and the internal resistance of the battery.",
+  "sim": {"dt":0.002,"speed":0.8,"vRange":15,"simulate":{"stop":8,"maxStep":0.005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"Q1","type":"pmos","variant":"power","pins":[[21,12],[18,10],[21,8]],"p":{"vto":-1.5,"kp":20,"cgs":1e-9,"cgd":2e-10}},
+    {"id":"U1","type":"chgctl","variant":"float","pins":[[7,16],[13,18],[10,10],[13,16],[13,14]],"p":{"ichg":1,"vfloat":13,"rsense":0.1}},
+    {"id":"GND2","type":"gnd","pins":[[8,10]]},
+    {"id":"RS","type":"res","pins":[[21,14],[26,14]],"p":{"r":0.1}},
+    {"id":"B1","type":"battery","variant":"leadacid","pins":[[32,14],[32,18]],"p":{"capacity_ah":0.0005,"soc":0.3,"r":0.5,"cells":6}},
+    {"id":"GND3","type":"gnd","pins":[[32,18]]}
+  ],
+  "wires": [
+    [21,6,21,8], [8,10,10,10], [13,14,16,14], [16,10,16,12], [16,12,16,14], [16,10,18,10],
+    [21,12,21,14], [13,16,19,16], [19,14,19,16], [19,14,21,14], [13,18,26,18], [26,14,26,18],
+    [26,14,27,14], [27,14,32,14]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,6]},
+    {"name":"VIN","at":[21,6]},
+    {"name":"VIN","at":[7,16]},
+    {"name":"BAT","at":[27,14]},
+    {"name":"CS","at":[21,12]},
+    {"name":"GATE","at":[16,12]}
+  ],
+  "probes": [
+    {"label":"BAT","kind":"v","at":[27,14]},
+    {"label":"CS","kind":"v","at":[21,12]},
+    {"label":"GATE","kind":"v","at":[16,12]},
+    {"label":"I charge","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: keeps a 12 V lead-acid battery charged and ready from a 15 V supply. It\nlimits the current at first and then holds the battery at its float voltage for as long\nas it is connected.\n\nHOW IT WORKS: U1 (the float variant of the charge controller) drives the gate of the\nP-channel switch Q1 so that the voltage across the sense resistor RS (0.1 ohm) does not\npass 0.1 V, which is 1 A, and the battery voltage BAT does not pass 13.0 V. Unlike the\nLi-ion variant it has no termination, so it never switches off. B1 is a battery of six\ncells that is scaled down to 0.5 mAh, so it fills in under a second, and it has 0.5 ohm\nof internal resistance.\n\nWATCH: at the start BAT is 12.4 V and the current is 0.9986 A. BAT reaches 12.99 V at\n0.71 s and the current falls below 0.95 A at 0.76 s. It then settles at 12.999 V with\n0.16 A. That trickle is the float voltage minus the full voltage of the battery model\n(12.92 V) divided by the 0.5 ohm.\n\nTRY: set U1 ichg to 0.5. The constant current phase now lasts until 2.2 s. Set U1 vfloat\nto 12.9. This is below the full voltage of the battery, so the current falls to 0.4 mA\nand BAT is held at 12.899 V.","explain":true},
+    {"kind":"text","at":[22,2.5],"text":"Q1 passes the charge current. U1\npulls its gate down.","explain":true},
+    {"kind":"text","at":[13,21],"text":"U1 limits the current to 1 A\nand BAT to 13.0 V.","explain":true},
+    {"kind":"text","at":[29,20],"text":"B1 is the battery\nmodel.","explain":true}
+  ]
+}

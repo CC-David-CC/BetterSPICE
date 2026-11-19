@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Isolated 5 V supply for an RS-485 port with a B0505S module and a ferrite filter",
+  "category": "Power management",
+  "description": "A B0505S 1 W isolated DC-DC module gives the bus side of an RS-485 interface its own 5 V rail, galvanically separate from the controller. A ferrite bead with a feed-through capacitor filters the module switching noise on its input, and the isolated output has its own ground. With 25 mA drawn by the transceiver the output holds close to 5 V.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":5}},
+    {"id":"FB1","type":"ferrite","pins":[[8,8],[14,8]],"p":{"z100":600,"dcr":0.15,"irated":0.5}},
+    {"id":"C3","type":"cap3","pins":[[18,14],[22,14],[20,16]],"p":{"c":1e-7}},
+    {"id":"U1","type":"psu_module","variant":"dcdc_iso","pins":[[28,13],[28,15],[36,13],[36,15]],"p":{"vout":5,"pout":1}},
+    {"id":"CO","type":"cap","pins":[[42,12],[42,16]],"p":{"c":0.0000047,"esr":0.05}},
+    {"id":"RL","type":"res","pins":[[48,12],[48,16]],"p":{"r":200}},
+    {"id":"GI","type":"gnd","variant":"iso","pins":[[44,24]],"p":{"net":"ISO1"}},
+    {"id":"GND1","type":"gnd","pins":[[2,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,17]]},
+    {"id":"GND3","type":"gnd","pins":[[27,16]]}
+  ],
+  "wires": [
+    [2,12,2,13], [20,16,20,17], [27,15,28,15], [27,15,27,16], [2,7,2,8], [2,7,3,7],
+    [3,7,3,8], [3,8,8,8], [22,14,23,14], [23,13,23,14], [23,13,28,13], [14,8,15,8],
+    [15,8,15,14], [15,14,18,14], [36,13,37,13], [37,11,37,13], [37,11,42,11], [42,11,42,12],
+    [42,11,48,11], [48,11,48,12], [36,15,37,15], [37,15,37,17], [37,17,42,17], [42,16,42,17],
+    [42,17,43,17], [43,17,48,17], [48,16,48,17], [43,17,43,25], [43,25,44,25], [44,24,44,25]
+  ],
+  "labels": [
+    {"name":"VM","at":[22,14]},
+    {"name":"VF","at":[14,8]},
+    {"name":"VO","at":[36,13]}
+  ],
+  "probes": [
+    {"label":"I load","kind":"i","part":"RL"},
+    {"label":"VF","kind":"v","at":[14,8]},
+    {"label":"VM","kind":"v","at":[22,14]},
+    {"label":"VO","kind":"v","at":[36,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,33],"text":"WHAT IT DOES: makes an isolated 5 V rail for the bus side of an RS-485 interface from\nthe 5 V of the controller.\n\nHOW IT WORKS: U1 (B0505S, 1 W) is an isolated DC-DC converter: its output VO has no DC\nconnection to the input. The ground of the output is the separate ISO ground. At the\ninput a ferrite bead FB1 and a feed-through capacitor C3 (100 nF) block the switching\nnoise of the converter from the controller supply. The 200 ohm load stands for the\ntransceiver at 25 mA.\n\nWATCH: with 25 mA, VO = 4.9987 V and the load current is 24.994 mA. VF = 4.995 V and VM\n= 4.9947 V: the ferrite (0.15 ohm) and the feed-through path cost only 5 mV together at\nthe 33 mA input current.\n\nTRY: set RL to 100 ohm (50 mA): VO = 4.9975 V.","explain":true},
+    {"kind":"text","at":[2,27.5],"text":"FB1 and C3 filter the module\ninput.","explain":true},
+    {"kind":"text","at":[30,27.5],"text":"The isolated ground ISO is only\nconnected to the controller ground\nthrough the module.","explain":true}
+  ]
+}

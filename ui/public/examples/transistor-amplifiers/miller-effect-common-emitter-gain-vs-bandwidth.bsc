@@ -1,0 +1,64 @@
+{
+  "bsc": 1,
+  "name": "Miller effect: a common-emitter stage with a gain of 83 has one seventh of the bandwidth of one with a gain of 8",
+  "category": "Transistor amplifiers",
+  "description": "Two common-emitter stages with a 10 kΩ source resistance differ only in their collector resistor, 1 kΩ and 100 Ω. The collector-base capacitance of the 2N3904, 3.6 pF, is multiplied by one plus the gain at the input, so the stage with a gain of 83 looks like 300 pF at its base and the stage with a gain of 8 like 33 pF. The -3 dB point measured from the source is 0.67 MHz for the first and 4.5 MHz for the second.",
+  "sim": {"dt":0.000001,"speed":0.0001,"vRange":1,"simulate":{"stop":0.001,"maxStep":0.0000024999999999999998},"ac":{"source":"VA","fStart":1000,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"VA","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":0.001,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[2,14]]},
+    {"id":"RSA","type":"res","pins":[[4,10],[8,10]],"p":{"r":10000}},
+    {"id":"CIA","type":"cap","pins":[[8,10],[12,10]],"p":{"c":0.00001}},
+    {"id":"R1A","type":"res","pins":[[12,6],[12,10]],"p":{"r":68000}},
+    {"id":"R2A","type":"res","pins":[[12,10],[12,14]],"p":{"r":12000}},
+    {"id":"GND2","type":"gnd","pins":[[12,14]]},
+    {"id":"QA","type":"npn","pins":[[17,8],[14,10],[17,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RCA","type":"res","pins":[[17,4],[17,8]],"p":{"r":1000}},
+    {"id":"REA","type":"res","pins":[[17,12],[17,16]],"p":{"r":470}},
+    {"id":"GND3","type":"gnd","pins":[[17,16]]},
+    {"id":"CEA","type":"cap","pins":[[20,12],[20,16]],"p":{"c":0.0001}},
+    {"id":"GND4","type":"gnd","pins":[[20,16]]},
+    {"id":"RSB","type":"res","pins":[[4,32],[8,32]],"p":{"r":10000}},
+    {"id":"CIB","type":"cap","pins":[[8,32],[12,32]],"p":{"c":0.00001}},
+    {"id":"R1B","type":"res","pins":[[12,28],[12,32]],"p":{"r":68000}},
+    {"id":"R2B","type":"res","pins":[[12,32],[12,36]],"p":{"r":12000}},
+    {"id":"GND5","type":"gnd","pins":[[12,36]]},
+    {"id":"QB","type":"npn","pins":[[17,30],[14,32],[17,34]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RCB","type":"res","pins":[[17,26],[17,30]],"p":{"r":100}},
+    {"id":"REB","type":"res","pins":[[17,34],[17,38]],"p":{"r":470}},
+    {"id":"GND6","type":"gnd","pins":[[17,38]]},
+    {"id":"CEB","type":"cap","pins":[[20,34],[20,38]],"p":{"c":0.0001}},
+    {"id":"GND7","type":"gnd","pins":[[20,38]]},
+    {"id":"VCCS","type":"vdc","pins":[[30,4],[30,8]],"p":{"v":12}},
+    {"id":"GND8","type":"gnd","pins":[[30,8]]}
+  ],
+  "wires": [
+    [2,10,4,10], [12,10,14,10], [17,12,20,12], [17,8,22,8], [12,32,14,32], [17,34,20,34],
+    [17,30,22,30]
+  ],
+  "labels": [
+    {"name":"SIN","at":[2,10]},
+    {"name":"SIN","at":[4,10]},
+    {"name":"VCC","at":[12,6]},
+    {"name":"VCC","at":[17,4]},
+    {"name":"OUT A","at":[22,8]},
+    {"name":"BASE A","at":[12,10]},
+    {"name":"SIN","at":[4,32]},
+    {"name":"VCC","at":[12,28]},
+    {"name":"VCC","at":[17,26]},
+    {"name":"OUT B","at":[22,30]},
+    {"name":"BASE B","at":[12,32]},
+    {"name":"VCC","at":[30,4]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[22,8]},
+    {"label":"BASE A","kind":"v","at":[12,10]},
+    {"label":"OUT B","kind":"v","at":[22,30]},
+    {"label":"BASE B","kind":"v","at":[12,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,42],"text":"WHAT IT DOES: shows why a high-gain amplifier stage is slow. The small capacitance\nbetween collector and base of the transistor is seen by the source as a much larger\ncapacitor, and the more gain the stage has, the larger it looks.\n\nHOW IT WORKS: both stages are the same: a divider R1 and R2 biases the 2N3904 and an\nemitter resistor with a bypass capacitor gives a stable bias of 2.2 mA. Only the\ncollector resistor differs: RCA is 1 kohm and RCB is 100 ohm, so the stage gains are\nabout 83 and 8. When the base moves by one volt the collector moves by minus 83 volts,\nso the 3.6 pF between them carries the current of 84 times its own voltage: the Miller\ncapacitance 3.6 pF x (1 + 83) = 300 pF. The 10 kohm source resistance and that\ncapacitance make a low-pass filter.\n\nWATCH: seen from the source, OUT A has 23.0 dB of gain and OUT B 3.35 dB, because a\ndivider with the 10 kohm source comes first. OUT A is 3 dB down at 0.67 MHz and OUT B at\n4.5 MHz. BASE A falls from -15.1 dB at 1 kHz to -20.4 dB at 1 MHz, while BASE B stays at\n-15.0 dB to -15.3 dB.\n\nTRY: set RCA to 500. The gain halves to 17.2 dB and the -3 dB point moves up to 1.26\nMHz.","explain":true},
+    {"kind":"text","at":[6,0],"text":"A: collector resistor 1\nkohm, gain 83.","explain":true},
+    {"kind":"text","at":[6,22],"text":"B: collector resistor 100\nohm, gain 8.","explain":true}
+  ]
+}

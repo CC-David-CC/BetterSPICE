@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Triac and diac lamp dimmer with an RC phase network",
+  "category": "Power management",
+  "description": "A 100 W, 230 V lamp is dimmed by a triac that fires part-way through every half cycle. The 100 kΩ resistor and 100 nF capacitor delay the voltage that reaches the diac: when it passes about 32 V the diac breaks over, pulses the triac gate and the triac conducts for the rest of the half cycle. A larger resistor fires later and dims the lamp.",
+  "sim": {"dt":0.00002,"speed":0.006,"vRange":340,"simulate":{"stop":0.06,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VM","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":325,"freq":50}},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[10,8],[10,14]],"p":{"v_rated":230,"p_rated":100}},
+    {"id":"R1","type":"res","pins":[[16,8],[16,13]],"p":{"r":100000}},
+    {"id":"C1","type":"cap","pins":[[16,16],[16,20]],"p":{"c":1e-7}},
+    {"id":"D1","type":"diac","variant":"diac","pins":[[22,16],[27,16]],"p":{"vbo":32}},
+    {"id":"Q1","type":"triac","pins":[[36,18],[32,18],[35,20]]},
+    {"id":"GND1","type":"gnd","pins":[[4,13]]},
+    {"id":"GND2","type":"gnd","pins":[[16,21]]},
+    {"id":"GND3","type":"gnd","pins":[[37,19]]}
+  ],
+  "wires": [
+    [4,12,4,13], [16,20,16,21], [36,18,37,18], [37,18,37,19], [4,7,4,8], [4,7,10,7],
+    [10,7,10,8], [27,16,38,16], [38,16,38,20], [35,20,38,20], [16,13,16,15], [16,15,16,16],
+    [16,15,17,15], [17,15,17,16], [17,16,22,16], [10,14,10,15], [10,15,11,15], [11,7,11,15],
+    [11,7,16,7], [16,7,16,8], [11,15,12,15], [12,15,12,22], [12,22,17,22], [17,18,17,22],
+    [17,18,32,18]
+  ],
+  "labels": [
+    {"name":"LIVE","at":[4,8]},
+    {"name":"GATE","at":[27,16]},
+    {"name":"PH","at":[16,13]},
+    {"name":"LA","at":[10,14]}
+  ],
+  "probes": [
+    {"label":"I lamp","kind":"i","part":"LP"},
+    {"label":"LIVE","kind":"v","at":[4,8]},
+    {"label":"LA","kind":"v","at":[10,14]},
+    {"label":"PH","kind":"v","at":[16,13]},
+    {"label":"GATE","kind":"v","at":[27,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,30],"text":"WHAT IT DOES: lets a triac conduct for only part of each half cycle of the 230 V mains,\nwhich reduces the power in a lamp (phase control).\n\nHOW IT WORKS: LP is a 100 W, 230 V lamp in series with the triac Q1. After each zero\ncrossing the triac is off and the lamp node LA follows the mains. R1 (100 kohm) and C1\n(100 nF) form a delay: the voltage PH on C1 lags the mains. When PH reaches the\nbreak-over voltage of the diac D1 (32 V) the diac conducts and pushes a current pulse\ninto the triac gate. The triac then turns on and stays on until the current falls to\nzero at the end of the half cycle.\n\nWATCH: PH never exceeds 32.5 V. The triac fires 3.18 ms after each zero crossing, at 57\ndegrees of the 50 Hz cycle, so the lamp conducts for the rest of the half cycle. LA\nreaches 273 V instead of the full 325 V.\n\nTRY: set R1 to 200000: the triac fires 5.1 ms after the zero crossing (92 degrees). Set\nR1 to 10000: it fires after 0.94 ms (17 degrees).","explain":true},
+    {"kind":"text","at":[4,24.5],"text":"The lamp LP and the triac Q1 are in\nseries across the mains.","explain":true},
+    {"kind":"text","at":[24,24.5],"text":"R1, C1 and the diac D1 set the\nfiring angle.","explain":true}
+  ]
+}

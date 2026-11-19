@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "A voltage-controlled crystal oscillator pulled against a reference and an XOR phase detector",
+  "category": "RF",
+  "description": "A 1 MHz reference oscillator and a 1 MHz voltage-controlled crystal oscillator (VCXO, 400 ppm pull range) go to an XOR gate and an RC filter. With the control voltage at mid-supply the two run at the same frequency and the filter output stays put. At 1 ms the control voltage steps to 5 V, the VCXO runs 400 Hz fast, the phase between the two drifts, and the filter output rises and falls as a triangle at the 400 Hz difference. This is the front end of a crystal phase-locked loop.",
+  "sim": {"dt":5e-8,"speed":0.00035,"vRange":6,"simulate":{"stop":0.0035,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"XR","type":"xo","variant":"xo","pins":[[14,10],[18,14],[22,10],[18,6]],"p":{"freq":1000000,"startup":0.000001,"tr":2e-8,"idd":0.001}},
+    {"id":"GND2","type":"gnd","pins":[[18,14]]},
+    {"id":"XV","type":"xo","variant":"vcxo","pins":[[14,24],[18,28],[22,24],[18,20]],"p":{"freq":1000000,"pull":400,"startup":0.000001,"tr":2e-8,"idd":0.001}},
+    {"id":"GND3","type":"gnd","pins":[[18,28]]},
+    {"id":"VC","type":"vpwl","pins":[[6,22],[6,26]],"p":{"points":[[0,2.5],[0.001,2.5],[0.001001,5],[0.0035,5]]}},
+    {"id":"GND4","type":"gnd","pins":[[6,26]]},
+    {"id":"G1","type":"xor","pins":[[31,16],[31,18],[37,17]]},
+    {"id":"RF","type":"res","pins":[[40,17],[45,17]],"p":{"r":10000}},
+    {"id":"CF","type":"cap","pins":[[45,17],[45,21]],"p":{"c":1e-9}},
+    {"id":"GND5","type":"gnd","pins":[[45,21]]}
+  ],
+  "wires": [
+    [6,22,14,22], [14,22,14,24], [22,10,28,10], [28,10,28,16], [28,16,31,16], [22,24,28,24],
+    [28,18,28,24], [28,18,31,18], [37,17,40,17]
+  ],
+  "labels": [
+    {"name":"V5","at":[4,6]},
+    {"name":"V5","at":[18,6]},
+    {"name":"V5","at":[14,10]},
+    {"name":"V5","at":[18,20]},
+    {"name":"REF","at":[22,10]},
+    {"name":"VCO","at":[22,24]},
+    {"name":"XOR","at":[37,17]},
+    {"name":"PD","at":[45,17]},
+    {"name":"VC","at":[6,22]}
+  ],
+  "probes": [
+    {"label":"REF","kind":"v","at":[22,10]},
+    {"label":"VCO","kind":"v","at":[22,24]},
+    {"label":"XOR","kind":"v","at":[37,17]},
+    {"label":"PD","kind":"v","at":[45,17]},
+    {"label":"VC","kind":"v","at":[6,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,33],"text":"WHAT IT DOES: compares the frequency of a voltage-controlled crystal oscillator with a\nfixed reference by watching how their phase drifts. It is the front end of a crystal\nphase-locked loop, for example one that steers a radio clock to a reference.\n\nHOW IT WORKS: XR is a 1 MHz reference oscillator module. XV is a VCXO: its frequency\nfollows the voltage on its control pin VC by up to 400 ppm either side of 1 MHz, linear\naround 2.5 V, so 2.5 V gives 1.000000 MHz and 5 V gives 1.0004 MHz. G1 is an XOR gate.\nIts output is high while the two clocks differ, so its average is the phase difference\nbetween them: 0 V when they are in step and 5 V when they are opposite. RF and CF (10\nkohm, 1 nF) average it into PD. Both modules start 1 us after power-up and in step.\n\nWATCH: until 1.0 ms VC is 2.5 V and PD stays at 0 V. Then VC steps to 5 V, XV runs 400\nHz faster and PD rises in a triangle, 0 V to 5.0 V in 1.25 ms and back, a period of 2.5\nms, which is the 400 Hz difference. The 1 MHz ripple on PD is 0.26 V peak to peak.\n\nTRY: set XV pull to 200. The difference is 200 Hz, the triangle takes 2.5 ms to rise and\nthe run ends at 5.0 V. Set the last point of VC to 3.75 V: the difference is 200 Hz too.","explain":true},
+    {"kind":"text","at":[14,3.3],"text":"XR is the 1 MHz reference\noscillator.","explain":true},
+    {"kind":"text","at":[2,17.5],"text":"VC steps from 2.5 V to 5\nV at 1 ms.","explain":true},
+    {"kind":"text","at":[14,29.5],"text":"XV is the VCXO, 400 ppm\npull.","explain":true},
+    {"kind":"text","at":[32,20.3],"text":"G1 is the XOR\nphase detector.","explain":true},
+    {"kind":"text","at":[41,13.5],"text":"RF and CF average\nthe XOR output\ninto PD.","explain":true}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Balanced line receiver: a difference amplifier that cancels the hum picked up by the cable",
+  "category": "Audio",
+  "description": "A balanced audio cable carries the signal as two opposite voltages (here +0.5 V and -0.5 V at 1 kHz) while hum from the surroundings, 1 V at 50 Hz, lands on both wires equally. A difference amplifier with four 10 kΩ resistors subtracts the two wires, so the signal appears with a gain of 1 (1 V peak at the output) and the hum cancels. With exact resistors the leftover hum is below 1 µV, and with R2 only 1 % high it is 5 mV.",
+  "sim": {"dt":0.00001,"speed":0.006,"vRange":2,"simulate":{"stop":0.06,"maxStep":0.000025}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[27,11],[27,13],[33,12]]},
+    {"id":"VA","type":"vsin","pins":[[8,6],[8,10]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"VB","type":"vsin","pins":[[12,14],[12,18]],"p":{"amp":0.5,"freq":1000,"phase":180}},
+    {"id":"VCM","type":"vsin","pins":[[10,18],[10,22]],"p":{"amp":1,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,22]]},
+    {"id":"R1","type":"res","pins":[[10,6],[16,6]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[20,6],[20,10]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[20,10]]},
+    {"id":"R3","type":"res","pins":[[14,14],[20,14]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[24,18],[30,18]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [8,10,8,12], [8,12,8,18], [8,18,10,18], [10,18,12,18], [8,6,10,6], [16,6,20,6],
+    [20,6,24,6], [24,6,24,11], [24,11,27,11], [12,14,14,14], [20,14,24,14], [24,13,24,14],
+    [24,13,27,13], [24,14,24,18], [30,18,36,18], [36,12,36,14], [36,14,36,18], [33,12,36,12]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[36,12]},
+    {"name":"COLD","at":[12,14]},
+    {"name":"HOT","at":[8,6]},
+    {"name":"CM","at":[8,12]}
+  ],
+  "probes": [
+    {"label":"COLD","kind":"v","at":[12,14]},
+    {"label":"HOT","kind":"v","at":[8,6]},
+    {"label":"VOUT","kind":"v","at":[36,14]},
+    {"label":"CM","kind":"v","at":[8,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: picks the signal off a balanced cable and throws away the hum that the\ncable picked up.\n\nHOW IT WORKS: VA and VB are the two signal wires, in opposite phase. VCM is the hum that\nappears on both. U1 with R1 to R4 amplifies the difference between HOT and COLD by R4 /\nR3 = 1 and the sum by almost nothing. How well the hum is rejected depends on how well\nR1 / R2 matches R3 / R4.\n\nWATCH: HOT and COLD each swing about 3 V peak to peak, mostly hum. VOUT is a clean 1 kHz\nsine of 2 V peak to peak.\n\nTRY: set the amplitudes of VA and VB to 0 so that only the hum is left, then set R2 to\n10100 ohm. The output now carries a 5 mV peak 50 Hz hum, which is 46 dB below the 1 V at\nthe input. With R2 at 10000 ohm it is below 1 uV.","explain":true},
+    {"kind":"text","at":[2,18.5],"text":"VCM is the hum that\nreaches both wires.","explain":true},
+    {"kind":"text","at":[11,0.8],"text":"R3 and R4 set the gain\nfor COLD.","explain":true},
+    {"kind":"text","at":[11,8],"text":"R1 and R2 divide\nHOT to match.","explain":true},
+    {"kind":"text","at":[25,16],"text":"U1 subtracts COLD from\nHOT.","explain":true}
+  ]
+}

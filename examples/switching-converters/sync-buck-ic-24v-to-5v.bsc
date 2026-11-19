@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Synchronous buck converter IC, 24 V to 5 V at 1 A",
+  "category": "Switching converters",
+  "description": "A TPS5430-class synchronous buck IC with an internal high-side and low-side switch steps 24 V down to 5 V. The feedback divider 52.3 kΩ over 10 kΩ sets 0.8 V × (1 + 52.3 / 10) = 4.98 V, a 27 µH inductor and 47 µF capacitor smooth the 500 kHz switching and a 1 A load takes 5 W. The power-good pin is an open-drain output and is left open here.",
+  "sim": {"dt":5e-8,"speed":0.0003,"vRange":24,"simulate":{"stop":0.003,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"VIN","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":24}},
+    {"id":"CIN","type":"cap","pins":[[8,4],[8,8]],"p":{"c":0.000022,"esr":0.01}},
+    {"id":"U1","type":"buckic","variant":"sync","pins":[[14,12],[22,13],[18,20],[22,15],[14,14],[18,8],[14,16]],"p":{"vref":0.8,"fsw":500000,"ilim":3,"ss_time":0.0005,"ripple":1}},
+    {"id":"CB","type":"cap","pins":[[22,4],[28,4]],"p":{"c":1e-7}},
+    {"id":"L1","type":"ind","pins":[[32,12],[40,12]],"p":{"l":0.000027,"dcr":0.03}},
+    {"id":"CO","type":"cap","pins":[[46,12],[46,16]],"p":{"c":0.000047,"esr":0.01}},
+    {"id":"R1","type":"res","pins":[[52,12],[52,16]],"p":{"r":52300}},
+    {"id":"R2","type":"res","pins":[[52,20],[52,24]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[58,12],[58,17]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[2,9]]},
+    {"id":"GND2","type":"gnd","pins":[[8,9]]},
+    {"id":"GND3","type":"gnd","pins":[[18,21]]},
+    {"id":"GND4","type":"gnd","pins":[[46,17]]},
+    {"id":"GND5","type":"gnd","pins":[[52,25]]},
+    {"id":"GND6","type":"gnd","pins":[[58,18]]}
+  ],
+  "wires": [
+    [2,8,2,9], [8,8,8,9], [18,20,18,21], [46,16,46,17], [52,24,52,25], [58,17,58,18],
+    [2,2,2,4], [8,2,8,4], [12,12,14,12], [12,14,14,14], [22,15,24,15], [52,16,52,18],
+    [52,18,52,20], [12,16,14,16], [18,4,18,8], [18,4,22,4], [22,13,23,13], [23,12,23,13],
+    [23,12,29,12], [29,12,32,12], [29,4,29,12], [28,4,29,4], [40,12,41,12], [41,11,41,12],
+    [41,11,46,11], [46,11,46,12], [46,11,52,11], [52,11,52,12], [52,11,58,11], [58,11,58,12]
+  ],
+  "labels": [
+    {"name":"VIN","at":[2,2]},
+    {"name":"VIN","at":[8,2]},
+    {"name":"VIN","at":[12,12]},
+    {"name":"VIN","at":[12,14]},
+    {"name":"FB","at":[24,15]},
+    {"name":"FB","at":[52,18]},
+    {"name":"FB","at":[52,18]},
+    {"name":"PG","at":[12,16]},
+    {"name":"SW","at":[22,13]},
+    {"name":"OUT","at":[40,12]}
+  ],
+  "probes": [
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"SW","kind":"v","at":[22,13]},
+    {"label":"OUT","kind":"v","at":[40,12]},
+    {"label":"FB","kind":"v","at":[24,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,32],"text":"WHAT IT DOES: steps 24 V down to 5 V for a 1 A load (5 W) with a synchronous buck\nconverter IC.\n\nHOW IT WORKS: the IC U1 has a high-side and a low-side switch. It switches SW between 24\nV and ground at 500 kHz and adjusts the duty cycle until the feedback pin FB is at 0.8\nV. R1 and R2 divide the output, so OUT = 0.8 V x (1 + 52.3k / 10k) = 4.98 V. L1 (27 uH)\nand CO (47 uF) average SW. CB lifts the high-side driver above the input. The power-good\npin is open drain and is left open.\n\nWATCH: OUT = 4.984 V with 3.2 mV of ripple, FB = 0.800 V. SW swings between -0.64 V and\n23.9 V. The inductor current averages 0.997 A and ripples between 0.85 A and 1.15 A (0.3\nA peak to peak, the design value). The output reaches its value after the 0.5 ms soft\nstart.\n\nTRY: set R1 to 31.6k: OUT = 0.8 x (1 + 3.16) = 3.328 V.","explain":true},
+    {"kind":"text","at":[2,27],"text":"Input: V1 and CIN share the VIN\nrail (24 V) that also enables the\nIC.","explain":true},
+    {"kind":"text","at":[40,27],"text":"R1 and R2 set the output\nvoltage through FB.","explain":true}
+  ]
+}

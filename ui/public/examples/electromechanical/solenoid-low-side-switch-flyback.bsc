@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Pull solenoid on a low-side MOSFET with a flyback diode",
+  "category": "Electromechanical",
+  "description": "A 12 V pull solenoid (24 ohm coil) is switched to ground by an N-channel MOSFET driven from 5 V logic. The current rises fast to 0.35 A in the first millisecond, then more slowly while the plunger travels in, because the coil inductance rises as the plunger enters, and settles at its final 0.5 A. When the gate turns off, the flyback diode across the coil carries the current and clamps the drain at about one diode drop above the supply.",
+  "sim": {"dt":0.00005,"speed":0.015,"vRange":12,"simulate":{"stop":0.15,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[20,8],[20,12]],"p":{"v":12}},
+    {"id":"VG","type":"vpulse","pins":[[20,17],[20,21]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.07,"period":0.5,"rise":0.000001,"fall":0.000001}},
+    {"id":"L1","type":"solenoid","variant":"pull","pins":[[26,8],[26,14]],"p":{"v_rated":12,"r":24}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[34,8],[34,14]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[31,20],[28,22],[31,24]],"p":{"vto":2,"kp":5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"GND1","type":"gnd","pins":[[20,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,22]]},
+    {"id":"GND3","type":"gnd","pins":[[31,25]]}
+  ],
+  "wires": [
+    [20,12,20,13], [20,21,20,22], [31,24,31,25], [20,6,20,8], [26,6,26,8], [34,14,34,16],
+    [20,16,20,17], [20,16,21,16], [21,16,21,22], [21,22,28,22], [26,14,26,15], [26,15,31,15],
+    [31,15,31,20], [31,15,32,15], [32,7,32,15], [32,7,34,7], [34,7,34,8]
+  ],
+  "labels": [
+    {"name":"V12","at":[20,6]},
+    {"name":"V12","at":[26,6]},
+    {"name":"V12","at":[34,16]},
+    {"name":"G","at":[20,17]},
+    {"name":"DRAIN","at":[26,14]}
+  ],
+  "probes": [
+    {"label":"I coil","kind":"i","part":"L1"},
+    {"label":"G","kind":"v","at":[20,17]},
+    {"label":"DRAIN","kind":"v","at":[26,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,-8.7],"text":"WHAT IT DOES: switches a 12 V pull solenoid from a 5 V logic signal and shows the current\nof a coil whose plunger moves.\n\nHOW IT WORKS: Q1 connects the coil to ground while G is high. The coil is 24 ohm, so the\nfinal current is 12 V / 24 ohm = 0.5 A. The coil has more inductance with the plunger in\n(60 mH) than out (20 mH), so the current rises quickly at first and then slowly while the\nplunger travels in. When Q1 turns off the coil current cannot stop at once, and the\nflyback diode D1 lets it circulate and holds DRAIN one diode drop above the supply.\n\nWATCH: G goes high at 5 ms. The coil current is 0.35 A at 6 ms, 0.45 A at 12 ms, 0.46 A at\n20 ms and 0.50 A at 40 ms. When G falls at 75 ms the DRAIN voltage jumps to 12.8 V and no\nhigher.\n\nTRY: delete D1. The coil current has nowhere to go at turn-off and the DRAIN voltage rises\nto many kilovolts in the model, which a real MOSFET would not survive.","explain":true},
+    {"kind":"text","at":[19.4,27],"text":"L1 is the solenoid: 24 ohm, 20 mH\nout and 60 mH in.","explain":true},
+    {"kind":"text","at":[29.2,29],"text":"D1 is the flyback diode.","explain":true}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Time-proportional heater control with a DC solid-state relay",
+  "category": "Power and drives",
+  "description": "A 3.3 V microcontroller pin drives the input LED of a DC solid-state relay through 270 Ω, 7.8 mA against the 5 mA the relay needs. The relay output switches a 12 V, 18 W heater. A very slow PWM at 2 Hz with 30 % duty turns the heater on for 0.15 s of every 0.5 s, which gives 30 % of the full power with a relay that never wears out.",
+  "sim": {"dt":0.0001,"speed":0.1,"vRange":13,"simulate":{"stop":1.1,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[4,26],[4,30]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,30]]},
+    {"id":"V12","type":"vdc","pins":[[14,26],[14,30]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[14,30]]},
+    {"id":"U1","type":"mcu","pins":[[16,8],[16,16],[20,12]],"p":{"code":"# time-proportional control: 30 % of every 0.5 s\npin HEAT pwm 2Hz\nHEAT = 0.3\n"}},
+    {"id":"GND3","type":"gnd","pins":[[16,18]]},
+    {"id":"R1","type":"res","pins":[[24,12],[28,12]],"p":{"r":270}},
+    {"id":"K1","type":"ssr","variant":"dc","pins":[[33,11],[33,13],[39,11],[39,13]],"p":{"if_on":0.005,"ron":0.1}},
+    {"id":"GND4","type":"gnd","pins":[[31,13]]},
+    {"id":"RH","type":"res","pins":[[43,13],[43,19]],"p":{"r":8}},
+    {"id":"GND5","type":"gnd","pins":[[43,19]]}
+  ],
+  "wires": [
+    [16,6,16,8], [16,16,16,18], [20,12,22,12], [22,12,24,12], [28,12,29,12], [29,11,29,12],
+    [29,11,33,11], [31,13,33,13], [39,11,41,11], [39,13,41,13], [41,13,43,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,26]},
+    {"name":"V12","at":[14,26]},
+    {"name":"VCC","at":[16,6]},
+    {"name":"V12","at":[41,11]},
+    {"name":"HEAT","at":[22,12]},
+    {"name":"HEATV","at":[41,13]}
+  ],
+  "probes": [
+    {"label":"HEAT","kind":"v","at":[22,12]},
+    {"label":"HEATV","kind":"v","at":[41,13]},
+    {"label":"I heater","kind":"i","part":"RH"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-9.5],"text":"WHAT IT DOES: sets the power of a heater by switching it fully on and off slowly, with a\nsolid-state relay that has no contacts to wear out.\n\nHOW IT WORKS: U1 holds HEAT at a duty of 0.3 with a period of 0.5 s. HEAT drives the input\nLED of the DC relay K1 through R1, about 7 mA against the 5 mA the relay needs to turn on.\nThe relay output is a MOSFET in series with the 8 ohm heater RH from the 12 V rail, so RH\nis either on or off. Over one 0.5 s period the heater is on for 0.15 s, 30 percent of the\ntime.\n\nWATCH: HEAT rises at 500 ms and falls at 650 ms. While it is high the heater sees 11.85 V\nand takes 1.481 A, which is 17.5 W. The relay itself drops 0.15 V. Averaged over a whole\nperiod the heater power is 5.3 W, 30 percent of 17.5 W.\n\nTRY: select U1 and change HEAT = 0.3 to HEAT = 0.6. HEAT now falls at 800 ms and the\naverage power doubles. Or select R1 and set r to 470. The input current falls to 4 mA,\nbelow the 5 mA the relay needs, and the heater never turns on.","explain":true},
+    {"kind":"text","at":[12.6,20],"text":"U1 makes a 2 Hz PWM with 30\npercent duty.","explain":true},
+    {"kind":"text","at":[29.4,21],"text":"K1 is a DC solid-state relay with\na MOSFET output.","explain":true},
+    {"kind":"text","at":[38.6,23],"text":"RH is the 12 V heater.","explain":true}
+  ]
+}

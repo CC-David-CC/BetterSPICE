@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "A 1:2 balun feeds a balanced 100 Ω antenna through 5 m of twisted pair",
+  "category": "RF",
+  "description": "A 50 Ω transmitter feeds a balanced antenna of 100 Ω through 5 m of twisted pair. The 1:2 balun turns the unbalanced 50 Ω into a balanced 100 Ω, which is what the twisted pair carries (its differential impedance is about 100 Ω) and what the antenna presents. With every part at 100 Ω the line is matched and the voltage at the transmitter does not change with frequency. With a 200 Ω antenna the line shows standing waves.",
+  "sim": {"dt":1e-10,"speed":1e-8,"vRange":2,"simulate":{"stop":2e-7,"maxStep":1e-10},"ac":{"source":"V1","fStart":10000000,"fStop":300000000,"ppd":200}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":100000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"RS","type":"res","pins":[[8,12],[13,12]],"p":{"r":50}},
+    {"id":"BL","type":"balun","variant":"1:2","pins":[[18,12],[22,17],[26,11],[26,13]],"p":{"lp":0.000005}},
+    {"id":"GND2","type":"gnd","pins":[[22,17]]},
+    {"id":"RB","type":"res","pins":[[29,13],[29,17]],"p":{"r":1000000}},
+    {"id":"GND3","type":"gnd","pins":[[29,17]]},
+    {"id":"T1","type":"tline_diff","variant":"twisted","pins":[[33,11],[33,13],[39,11],[39,13],[34,14],[38,14]],"p":{"len":5}},
+    {"id":"GND4","type":"gnd","pins":[[34,14]]},
+    {"id":"ANT","type":"antenna","variant":"dipole","pins":[[47,15],[45,15]],"p":{"r_rad":100}}
+  ],
+  "wires": [
+    [4,12,8,12], [13,12,15,12], [15,12,18,12], [26,11,30,11], [30,11,33,11], [26,13,29,13],
+    [29,13,30,13], [30,13,33,13], [34,14,38,14], [39,11,43,11], [43,11,47,11], [47,11,47,15],
+    [39,13,43,13], [43,13,45,13], [45,13,45,15]
+  ],
+  "labels": [
+    {"name":"IN","at":[15,12]},
+    {"name":"SRC","at":[8,12]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[8,12]},
+    {"label":"IN","kind":"v","at":[15,12]},
+    {"label":"LINEIN","kind":"vd","at":[30,11],"ref":[30,13]},
+    {"label":"LOAD","kind":"vd","at":[43,11],"ref":[43,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: sends 100 MHz from a 50 ohm transmitter to a balanced antenna 5 m away\nover a twisted pair, with every impedance matched. It is the plain way to run a balanced\nfeed line from an unbalanced radio.\n\nHOW IT WORKS: a twisted pair is a balanced line with a differential impedance near 100\nohm, and a balanced antenna is a balanced load of its own radiation resistance, here 100\nohm. BL is a 1:2 balun: it raises 50 ohm to 100 ohm and makes the two legs, so the\nunbalanced radio and the balanced line meet at the same impedance. Its magnetizing\ninductance is set to 5 uH so that it does not load the 50 ohm side at 10 MHz. RB (1\nMohm) gives the balanced side a DC reference. T1 is the 5 m twisted pair, ANT the\nantenna.\n\nWATCH: with the 100 ohm antenna, IN (the voltage on the transmitter side) stays between\n-6.04 dB and -5.85 dB from 10 to 290 MHz, the 6 dB of a matched divider. In the\ntransient IN is a 0.50 V sine and the two antenna legs are 0.35 V each in opposite\ndirections, so 0.70 V across the antenna, which is 2.5 mW into 100 ohm, all of the 2.5\nmW that the source can deliver.\n\nTRY: set ANT r_rad to 200. The line is no longer matched. IN now swings between -9.06 dB\nand -3.71 dB over the same sweep, with its first peak at 21 MHz, where the 5 m line is\nhalf a wavelength long.","explain":true},
+    {"kind":"text","at":[12,9],"text":"V1 and RS: the\ntransmitter, 50 ohm.","explain":true},
+    {"kind":"text","at":[18,5.3],"text":"BL turns 50 ohm unbalanced into\n100 ohm balanced.","explain":true},
+    {"kind":"text","at":[30.5,15.5],"text":"RB is the DC\nreference.","explain":true},
+    {"kind":"text","at":[34,18.5],"text":"T1 is 5 m of twisted\npair, 100 ohm.","explain":true},
+    {"kind":"text","at":[43,19.5],"text":"ANT is a balanced\nantenna of 100 ohm.","explain":true}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Bidirectional battery current monitor: a current-sense amplifier around a 1.65 V reference",
+  "category": "Power management",
+  "description": "A 5 mΩ shunt in the battery lead carries current in both directions: discharge to the load and charge from a charger. A bidirectional current-sense amplifier with gain 50 and its REF pin at 1.65 V outputs 1.65 V at zero current and 0.25 V more for every ampere of discharge, or less for every ampere of charge. A triangle of load current from -6 A to +6 A at 10 Hz swings the output from 0.15 V to 3.15 V.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":4,"simulate":{"stop":0.1,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[14,8],[19,8]],"p":{"r":0.005}},
+    {"id":"IL","type":"ifunc","pins":[[32,12],[32,8]],"p":{"wave":"triangle","freq":10,"ipp":12,"levels":"custom","offset":0}},
+    {"id":"GND2","type":"gnd","pins":[[32,12]]},
+    {"id":"U1","type":"csa","variant":"bidir","pins":[[21,13],[23,13],[21,19],[17,16],[27,16],[23,19]],"p":{"gain":50}},
+    {"id":"V33","type":"vdc","pins":[[4,16],[4,20]],"p":{"v":3.3}},
+    {"id":"GND3","type":"gnd","pins":[[4,20]]},
+    {"id":"GND4","type":"gnd","pins":[[27,16]]},
+    {"id":"VR","type":"vdc","pins":[[24,21],[24,25]],"p":{"v":1.65}},
+    {"id":"GND5","type":"gnd","pins":[[24,25]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[18,22]]}
+  ],
+  "wires": [
+    [4,8,8,8], [8,8,11,8], [11,8,14,8], [19,8,26,8], [26,8,32,8], [11,8,11,13],
+    [11,13,21,13], [26,8,26,13], [23,13,26,13], [23,19,24,19], [24,19,24,21], [21,19,21,21],
+    [21,21,21,22], [18,22,21,22]
+  ],
+  "labels": [
+    {"name":"VS","at":[4,16]},
+    {"name":"VS","at":[17,16]},
+    {"name":"OUT","at":[18,22]},
+    {"name":"BAT","at":[8,8]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[21,21]},
+    {"label":"BAT","kind":"v","at":[8,8]},
+    {"label":"I battery","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: measures the current of a battery in both directions, discharge into the\nload and charge from a charger, with one amplifier and a 3.3 V supply.\n\nHOW IT WORKS: RS (5 mohm) is the shunt in the battery lead. The current-sense amplifier\nU1 (bidirectional type, gain 50) reads the voltage across it. Its output is not\nreferenced to ground but to the REF pin: VR gives 1.65 V, half of the 3.3 V supply, so\nOUT = 1.65 V + 50 x 5 mohm x I = 1.65 V + 0.25 V per ampere. IL is the load and charger:\na current between -6 A (charging) and +6 A (discharging), a triangle at 10 Hz. The\nbattery V12 is 12 V.\n\nWATCH: at 0 A OUT is 1.647 V. At +6 A it is 3.145 V and at -6 A it is 0.153 V. Over a\nfull cycle OUT averages 1.645 V and goes from 0.145 V to 3.145 V. The sign of the\ncurrent is the direction: above 1.65 V is discharge.\n\nTRY: set U1 gain to 100. The swing doubles and the output is clipped by the supply at\n0.03 V and 3.27 V at 6 A. Set VR v to 1.2. The zero current level is 1.2 V and the\noutput at +6 A is 2.69 V.","explain":true},
+    {"kind":"text","at":[14,3],"text":"RS carries the battery current\nin both directions.","explain":true},
+    {"kind":"text","at":[28,19],"text":"VR is the zero current\nlevel of OUT.","explain":true}
+  ]
+}

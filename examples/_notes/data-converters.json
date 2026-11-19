@@ -463,5 +463,99 @@
    "wrap": 88,
    "text": "WHAT IT DOES: samples a 9.5 kHz interferer at 10 kHz with and without an anti-alias filter in front of the sample and hold.\n\nHOW IT WORKS: Sampling folds 9.5 kHz down to 500 Hz. The upper path is the unfiltered signal. The lower path has two RC sections of 10 k and 10 nF and a buffer, so the sampling switch does not load them.\n\nWATCH: Without the filter the held signal contains 0.994 V at 500 Hz. With the filter the alias is 0.025 V, 32 dB lower. The filter output itself carries 0.0254 V at 9.5 kHz.\n\nTRY: Add a third RC section and the alias drops further. Make the sample rate 20 kHz and the interferer no longer aliases into the band you care about."
   }
+ ],
+ "sample-and-hold-sar-adc-single-point-ground": [
+  {
+   "at": [
+    3,
+    -10.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: freezes a moving signal for the 8-bit ADC so the converter sees a steady voltage while it works, then rebuilds the staircase with a DAC.\n\nHOW IT WORKS: SAMPLE is high for 40 us of every 200 us. U1 follows VIN while SAMPLE is high and holds the last value when it falls. CONV rises 60 us after the hold begins, so U2 converts a value that does not move. U3 turns the 8 bit code back into the voltage RECON, 19.5 mV per step. The analog parts return to AGND. NT1 is the only link from AGND to the digital ground, the single point where a mixed signal board joins the two.\n\nWATCH: at 520 us VIN is 3.997 V, HOLD is 3.965 V and RECON is 3.964 V, code 203. At 1120 us HOLD is 2.305 V and RECON 2.304 V, code 118. D7 stays high from 500 us to 1100 us, the conversions where the held value is above 2.5 V (code 128 or more).\n\nTRY: select U1 and set droop to 20000. The hold capacitor now sags 20 V per ms and RECON at 520 us falls from 3.964 V to 2.773 V. Or select U2 and set vref to 2.5. RECON then reads twice the held voltage and clips at 4.98 V."
+  },
+  {
+   "at": [
+    19.4,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1 is a sample and hold. It follows VIN while SAMPLE is high."
+  },
+  {
+   "at": [
+    39.8,
+    33
+   ],
+   "wrap": 34,
+   "text": "U2 is a SAR ADC. It converts on the rising edge of CONV."
+  },
+  {
+   "at": [
+    23.0,
+    39
+   ],
+   "wrap": 34,
+   "text": "NT1 ties AGND to ground at one point."
+  }
+ ],
+ "battery-state-of-charge-lut-sample-and-hold": [
+  {
+   "at": [
+    3,
+    -5.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: reads the charge left in a Li-ion cell from its voltage, and ignores the dips the load puts on the voltage.\n\nHOW IT WORKS: the load pulls the cell down by 0.15 V from 15 ms to 20 ms of every 20 ms. That dip would read as a flat battery, so SAMPLE is high only from 10 ms to 14 ms, in the quiet part before the dip. U1 holds the value until the next window. U2 is a lookup table with the typical open circuit curve of a Li-ion cell, from 3.0 V (0 %) to 4.2 V (100 %). Its output is 1 V for 100 %.\n\nWATCH: at 14.5 ms the cell is at 4.005 V, HELD is 4.010 V and SOC is 0.830 V, which is 83 %. At 19.5 ms the cell reads 3.805 V under load, but HELD stays 4.005 V and SOC 0.825 V. At 34.5 ms HELD is 3.810 V and SOC 0.564 V. At 74.5 ms SOC is 0.064 V.\n\nTRY: select VS and set delay to 0.016. The window now falls inside the load dip. At 24.5 ms HELD is 3.796 V and SOC drops from 0.82 V to 0.54 V, a gauge that reads the load and not the cell."
+  },
+  {
+   "at": [
+    19.8,
+    21
+   ],
+   "wrap": 34,
+   "text": "U1 follows VBAT while SAMPLE is high and holds the last value."
+  },
+  {
+   "at": [
+    40.0,
+    19
+   ],
+   "wrap": 34,
+   "text": "U2 maps cell volts to state of charge."
+  }
+ ],
+ "programmable-gain-amplifier-4052-adc-code-bar": [
+  {
+   "at": [
+    3,
+    -13.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: lets two logic lines pick the gain of an amplifier and shows what the ADC reads as an 8 bit code on a row of LEDs. One sensor range is stretched to fill the ADC.\n\nHOW IT WORKS: U1 is a non-inverting amplifier with RG to ground. Its feedback resistor is chosen by the X half of the 4052 multiplexer U2: RF0 to RF3 are 10k, 40k, 90k and 190k, so the gain is 1 plus RF over RG, which is 2, 5, 10 or 20. The feedback node is the high impedance op-amp input, so the 100 ohm on resistance of the switch adds no error. The Y half of U2 is not used and its pins go to ground. U3 reads AMP at 50 kHz. RB0 to RB7 limit the LED current from the ADC outputs to U4.\n\nWATCH: S1 S0 count down, one step every 2 ms. At 1 ms AMP is 4.000 V, at 3 ms 2.002 V, at 5 ms 1.002 V and at 7 ms 0.402 V. The ADC code at 1 ms is 205 (11001101) and at 3 ms 102 (01100110). D7 is on for the first two ms only.\n\nTRY: select RG and set r to 20000. The gains become 1.5, 3, 5.5 and 10.5 and AMP at 1 ms falls to 2.12 V. Or select VI and set v to 0.3. At gain 20 the amplifier output stops at 4.95 V and the code stays at 253."
+  },
+  {
+   "at": [
+    28.0,
+    23
+   ],
+   "wrap": 34,
+   "text": "U1 amplifies VIN. U2 picks the feedback resistor."
+  },
+  {
+   "at": [
+    19.6,
+    30.4
+   ],
+   "wrap": 34,
+   "text": "U3 is an 8 bit SAR ADC. D0 to D7 go to the LED bar."
+  },
+  {
+   "at": [
+    53.6,
+    1.2
+   ],
+   "wrap": 34,
+   "text": "U4 shows the code as eight LEDs."
+  }
  ]
 }

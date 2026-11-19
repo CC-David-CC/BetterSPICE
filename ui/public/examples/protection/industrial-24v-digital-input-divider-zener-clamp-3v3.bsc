@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "24 V digital input for a 3.3 V microcontroller: divider, zener clamp and filter",
+  "category": "Protection",
+  "description": "Industrial sensors and switches work at 24 V and the wiring picks up surges. A 22 kΩ and 2.2 kΩ divider scales 24 V to 2.18 V, a valid logic high for a 3.3 V microcontroller. A 3.6 V zener clamps surges and a 1 nF capacitor filters them. A 60 V surge at 3 ms reaches the pin as only 3.56 V with 0.95 mA in the zener, where the divider alone would give 5.45 V.",
+  "sim": {"dt":0.000001,"speed":0.0005,"vRange":8,"simulate":{"stop":0.005,"maxStep":0.0000024999999999999998}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,0],[0.001,0],[0.0011,24],[0.003,24],[0.0030001,60],[0.0031,60],[0.0031001,24],[0.005,24]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"R1","type":"res","pins":[[6,8],[12,8]],"p":{"r":22000}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[14,12],[14,8]],"p":{"bv":3.6,"ibv":0.005,"rs":2}},
+    {"id":"GND2","type":"gnd","pins":[[14,12]]},
+    {"id":"R2","type":"res","pins":[[18,8],[18,12]],"p":{"r":2200}},
+    {"id":"GND3","type":"gnd","pins":[[18,12]]},
+    {"id":"C1","type":"cap","pins":[[22,8],[22,12]],"p":{"c":1e-9}},
+    {"id":"GND4","type":"gnd","pins":[[22,12]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[26,8]]}
+  ],
+  "wires": [
+    [4,8,6,8], [12,8,14,8], [14,8,18,8], [18,8,22,8], [22,8,24,8], [24,8,26,8]
+  ],
+  "labels": [
+    {"name":"PIN","at":[24,8]},
+    {"name":"FIELD","at":[4,8]}
+  ],
+  "probes": [
+    {"label":"PIN","kind":"v","at":[24,8]},
+    {"label":"FIELD","kind":"v","at":[4,8]},
+    {"label":"I zener","kind":"i","part":"DZ"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,16],"text":"WHAT IT DOES: lets a 3.3 V microcontroller read a 24 V signal from a sensor or a switch\nand survive a surge on the cable.\n\nHOW IT WORKS: R1 and R2 divide the field voltage by 11. At 24 V the pin sees 2.18 V,\nabove the 2 V needed for a logic high and below the 3.3 V supply. The zener DZ only\nconducts above 3.6 V and R1 limits its current. C1 with R1 filters spikes shorter than a\nfew microseconds.\n\nWATCH: FIELD steps to 24 V at 1 ms and the pin PIN goes to 2.18 V. At 3 ms FIELD jumps\nto 60 V for 100 us and PIN reaches 3.56 V, with 0.95 mA in the zener.\n\nTRY: set DZ bv to 100 and the same 60 V surge puts 5.45 V on the pin, above the supply\nof the microcontroller.","explain":true},
+    {"kind":"text","at":[2,5],"text":"V1 is the field\nwire.","explain":true},
+    {"kind":"text","at":[6,5.5],"text":"R1 and R2 divide by\n11.","explain":true},
+    {"kind":"text","at":[12,14],"text":"DZ clamps at 3.6 V.","explain":true},
+    {"kind":"text","at":[20,12.5],"text":"C1 filters spikes.","explain":true}
+  ]
+}

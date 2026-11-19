@@ -288,5 +288,135 @@
    "wrap": 24,
    "text": "D1 catches the buzzer's current when Q1 turns off."
   }
+ ],
+ "beep-on-press-556-one-shot-gates-astable": [
+  {
+   "at": [
+    3,
+    -6.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a doorbell-style beeper. One press of the button gives one beep of fixed length, however long the button is held.\n\nHOW IT WORKS: a 556 is two 555 timers in one package. The first half is a one-shot: the low pulse on TRIG starts its output for 1.1 x 10k x 10 uF = 110 ms. That output, GATE, is wired to RESET of the second half, an astable (1k, 3.3k, 100 nF) that can only run while RESET is high. CO and RS couple the output to the speaker. The two control pins are left open.\n\nWATCH: TRIG goes low at 50.1 ms and GATE rises at once, then falls at 159.8 ms, a 109.8 ms beep. In that time AUD makes 206 pulses, a tone of 1.88 kHz. Before and after the beep AUD stays low.\n\nTRY: select RT and set r to 20000. The one-shot lasts 1.1 x 20k x 10 uF = 220 ms and the beep is twice as long."
+  },
+  {
+   "at": [
+    33.8,
+    45
+   ],
+   "wrap": 34,
+   "text": "U1 is the dual timer. Half 1 is the one-shot, half 2 the tone generator."
+  }
+ ],
+ "sequential-two-stage-timer-556": [
+  {
+   "at": [
+    3,
+    -5.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a two-step sequence from one button. The green lamp is on for the first step and the red lamp for the second, as in a machine that clamps a part and then drills it.\n\nHOW IT WORKS: both halves of the 556 are one-shots. The press on TRIG starts the first for 1.1 x 47k x 1 uF = 52 ms. When OUT1 falls, the 10 nF capacitor CD passes the falling edge to TR2, which RD holds at 9 V, as a short negative pulse. That pulse triggers the second one-shot for 1.1 x 27k x 1 uF = 30 ms. The control pins are left open.\n\nWATCH: TRIG goes low at 10.1 ms. OUT1 is high from 10.1 to 61.7 ms (51.6 ms). TR2 dips to 1.96 V when OUT1 falls, and OUT2 is high from 61.7 to 91.3 ms (29.7 ms). The lamps never overlap.\n\nTRY: select R1 and set r to 94000. The first step lasts 1.1 x 94k x 1 uF = 103 ms and the second one starts 103 ms after the press."
+  },
+  {
+   "at": [
+    33.6,
+    45
+   ],
+   "wrap": 34,
+   "text": "U1: half 1 times the first step, half 2 the second."
+  },
+  {
+   "at": [
+    23.2,
+    47
+   ],
+   "wrap": 34,
+   "text": "CD and RD turn the falling edge of OUT1 into a trigger pulse for half 2."
+  }
+ ],
+ "door-strike-555-one-shot-timer": [
+  {
+   "at": [
+    2,
+    -12.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: releases an electric door strike for 1.1 seconds each time the button is pressed.\n\nHOW IT WORKS: the 555 U1 is a one-shot. A low pulse on TRIG starts it, and its output stays high for 1.1 x 100k x 10 uF = 1.1 s while CT charges to two thirds of the supply. OUT drives the gate of Q1 through RG, and Q1 switches the 24 ohm strike L1 from 12 V. D1 absorbs the turn-off spike.\n\nWATCH: TRIG goes low at 200 ms and OUT rises at once, then falls at 1.299 s, so the pulse lasts 1.099 s. The strike current is 0.50 A while OUT is high and zero after.\n\nTRY: select RT and set r to 50000. The strike is released for 0.55 s."
+  },
+  {
+   "at": [
+    22.4,
+    29
+   ],
+   "wrap": 34,
+   "text": "U1 is the 555 one-shot."
+  },
+  {
+   "at": [
+    40.8,
+    29
+   ],
+   "wrap": 34,
+   "text": "L1 is the lock solenoid, D1 its flyback diode."
+  }
+ ],
+ "intermittent-beeper-556-gated-tone": [
+  {
+   "at": [
+    3,
+    -0.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a beep-beep alarm like a smoke detector or a reversing truck. The tone is not on all the time. It is on for about half a second and off for about half a second.\n\nHOW IT WORKS: a 556 is two 555 timers in one package. The first half is a slow astable with 10k, 68k and 10 uF. Its output GATE is wired to RESET of the second half, a fast astable with 2.2k, 10k and 47 nF, which can only run while RESET is high. CO and RS couple the tone to the speaker LS. The two control pins are left open.\n\nWATCH: GATE is high from 0 to 856 ms, because the capacitor starts empty. After that it is low for 472 ms and high for 541 ms, so it falls at 856 ms and 1869 ms and rises at 1328 ms and 2342 ms. While GATE is high AUD makes a tone with a period of 0.727 ms, 1.38 kHz. While it is low AUD rests at 0.1 V.\n\nTRY: select CB and set c to 94e-9. The tone period doubles to 1.45 ms, 688 Hz, and the gating does not change."
+  },
+  {
+   "at": [
+    33.2,
+    45
+   ],
+   "wrap": 34,
+   "text": "U1 is the dual timer. Half 1 gates half 2 through RESET."
+  },
+  {
+   "at": [
+    51.6,
+    40
+   ],
+   "wrap": 34,
+   "text": "LS is the speaker. CO blocks the DC."
+  }
+ ],
+ "mcu-rgb-led-colour-wheel-common-anode-pwm": [
+  {
+   "at": [
+    3,
+    -13.0
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes an RGB LED glide through all the colours of the rainbow with no more than three pins and three resistors.\n\nHOW IT WORKS: the LED D1 is common anode, so its common pin is on 5 V and each colour lights when its own pin pulls current to ground. Every 10 ms the program takes one step on a wheel of 300 steps, six segments of 50 steps. In each segment one colour ramps and the others hold at full or zero. The PWM duty of a pin is 1 minus the brightness, because a low pin means light. RR is 150 ohm for the red die, RG and RB are 100 ohm for the green and blue dies. The pins hold at 3.3 V when off, and 5 V minus 3.3 V is 1.7 V, which is below the forward voltage of every colour.\n\nWATCH: the average current at 0.26 s is 17.2 mA in red and 7.8 mA in green, an orange. At 0.51 s it is 17.1 mA red and 15.3 mA green, yellow. At 1.0 s only green is on, 15.3 mA. At 1.5 s green and blue are both on, 15.2 mA and 15.3 mA, cyan. At 2.0 s only blue is on and at 2.5 s red and blue, magenta. A full turn takes 3.0 s.\n\nTRY: select RG and set r to 220. A full green current falls from 15.3 mA to 7.9 mA, so the yellow turns more red."
+  },
+  {
+   "at": [
+    9.1,
+    22
+   ],
+   "wrap": 34,
+   "text": "U1 moves a colour wheel one step every 10 ms."
+  },
+  {
+   "at": [
+    31.4,
+    17
+   ],
+   "wrap": 34,
+   "text": "D1 is a common anode RGB LED on 5 V."
+  },
+  {
+   "at": [
+    20.0,
+    15
+   ],
+   "wrap": 34,
+   "text": "RR, RG and RB limit the colour currents."
+  }
  ]
 }

@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Boost converter IC driving a string of three white LEDs at a constant 20 mA",
+  "category": "Switching converters",
+  "description": "An MT3608-class boost IC regulates its FB pin at 0.6 V. Here the FB pin is connected to the top of a 30 Ω sense resistor in series with three white LEDs, so the converter raises the voltage until the LED current is 0.6 V / 30 Ω = 20 mA, whatever the battery voltage is. The output settles at 10.1 V, 9.55 V across the string and 0.6 V across the resistor, and the brightness stays constant while the cell discharges from 4.2 V to 3.0 V.",
+  "sim": {"dt":2e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,12],[4,16]],"p":{"points":[[0,4.2],[0.002,3]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"CIN","type":"cap","pins":[[10,12],[10,16]],"p":{"c":0.00001,"esr":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[10,16]]},
+    {"id":"L1","type":"ind","pins":[[14,8],[22,8]],"p":{"l":0.000022,"dcr":0.05}},
+    {"id":"U1","type":"boostic","variant":"async","pins":[[31,15],[28,20],[31,17],[25,15],[25,17]],"p":{"vref":0.6,"fsw":1200000,"ilim":4,"ss_time":0.0001}},
+    {"id":"GND3","type":"gnd","pins":[[28,20]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[31,8],[35,8]]},
+    {"id":"CO","type":"cap","pins":[[38,8],[38,12]],"p":{"c":0.0000047,"esr":0.02}},
+    {"id":"GND4","type":"gnd","pins":[[38,12]]},
+    {"id":"LD1","type":"led","pins":[[42,8],[42,11]],"p":{"color":"white"}},
+    {"id":"LD2","type":"led","pins":[[42,11],[42,14]],"p":{"color":"white"}},
+    {"id":"LD3","type":"led","pins":[[42,14],[42,17]],"p":{"color":"white"}},
+    {"id":"RS","type":"res","pins":[[42,17],[42,21]],"p":{"r":30}},
+    {"id":"GND5","type":"gnd","pins":[[42,21]]}
+  ],
+  "wires": [
+    [22,8,31,8], [31,8,31,15], [35,8,38,8], [38,8,40,8], [40,8,42,8], [31,17,36,17],
+    [36,17,42,17]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,12]},
+    {"name":"VIN","at":[10,12]},
+    {"name":"VIN","at":[14,8]},
+    {"name":"VIN","at":[25,15]},
+    {"name":"VIN","at":[25,17]},
+    {"name":"OUT","at":[40,8]},
+    {"name":"FB","at":[36,17]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[40,8]},
+    {"label":"FB","kind":"v","at":[36,17]},
+    {"label":"I led","kind":"i","part":"LD1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: drives three white LEDs with a constant current of 20 mA from a Li-ion\ncell that falls from 4.2 V to 3.0 V, with a boost converter IC.\n\nHOW IT WORKS: the IC U1 controls its output so that the voltage on its FB pin is 0.6 V.\nFB is connected to the top of the sense resistor RS (30 ohm), which is in series with\nthe three LEDs. So the converter raises the output voltage until the LEDs carry 0.6 V /\n30 ohm = 20 mA, whatever the supply voltage. The inductor L1 (22 uH) and the Schottky\ndiode D1 are the usual boost power stage and CO (4.7 uF) smooths the output. V1 ramps\nfrom 4.2 V to 3.0 V to stand for the discharge of the cell.\n\nWATCH: the output settles at 10.15 V, which is 9.55 V across the LEDs and 0.6 V across\nRS. The LED current is 19.9 mA at the end, when the cell is at 3.0 V. During the first\n0.3 ms the soft start gives an overshoot to 20.9 mA.\n\nTRY: set RS r to 60. The current is 9.9 mA and OUT is 9.94 V. The LEDs are half as\nbright.","explain":true},
+    {"kind":"text","at":[14,3],"text":"L1 and D1 are the boost power\nstage.","explain":true},
+    {"kind":"text","at":[50,12],"text":"The LEDs and RS carry the\n20 mA. FB reads the\nvoltage on RS.","explain":true}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Two-out-of-three voter from three AND gates and two ORs",
+  "category": "Combinational logic",
+  "description": "Three redundant sensors report the same thing and the voter output follows the majority, so one failed sensor is outvoted. Y = A·B + B·C + A·C: three AND gates look at the pairs of inputs and two OR gates combine them. The inputs step through all eight combinations and Y is high in exactly four of them, the ones with two or three inputs high.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[15,10],[15,14]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[15,19],[15,23]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VC","type":"vsquare","pins":[[15,28],[15,32]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"U1","type":"and","pins":[[21,11],[21,13],[27,12]]},
+    {"id":"U2","type":"and","pins":[[21,19],[21,21],[27,20]]},
+    {"id":"U3","type":"and","pins":[[21,27],[21,29],[27,28]]},
+    {"id":"U4","type":"or","pins":[[33,15],[33,17],[39,16]]},
+    {"id":"U5","type":"or","pins":[[45,21],[45,23],[51,22]]},
+    {"id":"RD1","type":"res","pins":[[54,22],[57,22]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[57,22],[61,22]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[15,15]]},
+    {"id":"GND2","type":"gnd","pins":[[15,24]]},
+    {"id":"GND3","type":"gnd","pins":[[15,33]]},
+    {"id":"GND4","type":"gnd","pins":[[62,23]]}
+  ],
+  "wires": [
+    [15,14,15,15], [15,23,15,24], [15,32,15,33], [61,22,62,22], [62,22,62,23], [51,22,54,22],
+    [27,12,28,12], [28,12,28,15], [28,15,33,15], [27,20,28,20], [28,17,28,20], [28,17,33,17],
+    [39,16,40,16], [40,16,40,21], [40,21,45,21], [27,28,28,28], [28,23,28,28], [28,23,45,23],
+    [15,18,15,19], [15,18,16,18], [16,18,16,19], [16,19,20,19], [20,19,21,19], [20,13,20,19],
+    [20,13,21,13], [15,27,15,28], [15,27,16,27], [16,27,16,29], [16,29,19,29], [19,29,21,29],
+    [19,21,19,29], [19,21,21,21], [15,9,15,10], [15,9,16,9], [16,9,16,11], [16,11,20,11],
+    [20,11,21,11], [20,11,20,12], [20,12,22,12], [22,12,22,22], [20,22,22,22], [20,22,20,27],
+    [20,27,21,27]
+  ],
+  "labels": [
+    {"name":"Y","at":[51,22]},
+    {"name":"B","at":[15,19]},
+    {"name":"C","at":[15,28]},
+    {"name":"A","at":[15,10]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[15,10]},
+    {"label":"B","kind":"v","at":[15,19]},
+    {"label":"C","kind":"v","at":[15,28]},
+    {"label":"Y","kind":"v","at":[51,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,-4.9],"text":"WHAT IT DOES: takes the majority of three signals. If one of three redundant sensors\nfails, the other two outvote it.\n\nHOW IT WORKS: Y = A.B + B.C + A.C. Each of the AND gates U1, U2 and U3 is high when its\npair of inputs is high. The OR gate U4 joins the first two and U5 adds the third. A, B and\nC are square waves at 1000, 500 and 250 Hz, so in 4 ms they visit all eight combinations,\n0.5 ms each.\n\nWATCH: Y is high from 0 to 1.5 ms and from 2.0 to 2.5 ms, which is four of the eight 0.5\nms slots, the ones with two or three inputs high. In the slot from 1.5 to 2.0 ms only C is\nhigh and Y is low.\n\nTRY: select U5 and change its type to and. Y is then high only from 0 to 0.5 ms, when all\nthree inputs are high, apart from a spike of a few nanoseconds at 1.0 ms.","explain":true},
+    {"kind":"text","at":[17.8,31],"text":"U1, U2 and U3 look at the three\npairs of inputs.","explain":true},
+    {"kind":"text","at":[29.4,24],"text":"U4 and U5 OR the three pair terms\ntogether.","explain":true}
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Tachometer from the Hall sensors: two XOR gates make six pulses a turn",
+  "category": "Motors",
+  "description": "The three Hall sensors of a brushless motor are 120 electrical degrees apart. Exclusive ORing all three gives a signal that changes at every Hall edge, which is six times per electrical revolution, so it is three times as fast as one sensor. With the motor locked to the 50 Hz field the Hall signals run at 50 Hz and the XOR output at 150 Hz, a speed signal with three times the resolution that a counter can read.",
+  "sim": {"dt":0.0001,"speed":0.04,"vRange":10,"simulate":{"stop":0.4,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VU","type":"vsin","pins":[[3,4],[3,8]],"p":{"amp":8,"freq":50,"phase":0}},
+    {"id":"VV","type":"vsin","pins":[[9,4],[9,8]],"p":{"amp":8,"freq":50,"phase":-120}},
+    {"id":"VW","type":"vsin","pins":[[15,4],[15,8]],"p":{"amp":8,"freq":50,"phase":-240}},
+    {"id":"V5","type":"vdc","pins":[[21,4],[21,8]],"p":{"v":5}},
+    {"id":"M1","type":"bldc","variant":"hall","pins":[[27,16],[27,18],[27,20],[35,16],[35,18],[35,20],[31,12],[31,24]],"p":{"kv":200,"r_phase":2,"l_phase":0.001,"poles":8,"j":0.000002,"t_load":0}},
+    {"id":"RA","type":"res","pins":[[41,12],[41,16]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[45,12],[45,16]],"p":{"r":10000}},
+    {"id":"RC","type":"res","pins":[[49,12],[49,16]],"p":{"r":10000}},
+    {"id":"X1","type":"xor","pins":[[55,3],[55,5],[61,4]]},
+    {"id":"X2","type":"xor","pins":[[66,11],[66,13],[72,12]]},
+    {"id":"RDT","type":"res","pins":[[74,20],[77,20]],"p":{"r":330}},
+    {"id":"DT","type":"led","pins":[[77,20],[81,20]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[21,9]]},
+    {"id":"GND5","type":"gnd","pins":[[31,25]]},
+    {"id":"GND6","type":"gnd","pins":[[82,21]]}
+  ],
+  "wires": [
+    [3,8,3,9], [9,8,9,9], [15,8,15,9], [21,8,21,9], [31,24,31,25], [81,20,82,20],
+    [82,20,82,21], [21,2,21,4], [31,10,31,12], [41,10,41,12], [45,10,45,12], [49,10,49,12],
+    [72,12,73,12], [73,12,73,20], [73,20,74,20], [61,4,62,4], [62,4,62,11], [62,11,66,11],
+    [15,3,15,4], [15,3,16,3], [16,3,16,20], [16,20,27,20], [9,2,9,4], [9,2,17,2],
+    [17,2,17,18], [17,18,27,18], [3,1,3,4], [3,1,18,1], [18,1,18,16], [18,16,27,16],
+    [35,16,36,16], [36,16,36,17], [36,17,41,17], [41,16,41,17], [41,17,42,17], [42,3,42,17],
+    [42,3,55,3], [35,18,45,18], [45,16,45,17], [45,17,45,18], [45,17,46,17], [46,5,46,17],
+    [46,5,55,5], [35,20,49,20], [49,16,49,17], [49,17,49,20], [49,17,50,17], [50,13,50,17],
+    [50,13,66,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[21,2]},
+    {"name":"VCC","at":[31,10]},
+    {"name":"VCC","at":[41,10]},
+    {"name":"VCC","at":[45,10]},
+    {"name":"VCC","at":[49,10]},
+    {"name":"TACH","at":[72,12]},
+    {"name":"HA","at":[35,16]},
+    {"name":"HB","at":[35,18]},
+    {"name":"HC","at":[35,20]}
+  ],
+  "probes": [
+    {"label":"HA","kind":"v","at":[35,16]},
+    {"label":"HB","kind":"v","at":[35,18]},
+    {"label":"HC","kind":"v","at":[35,20]},
+    {"label":"TACH","kind":"v","at":[72,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-12.1],"text":"WHAT IT DOES: makes a speed signal with three times the resolution of one Hall sensor.\n\nHOW IT WORKS: the three Hall signals of a brushless motor are 120 electrical degrees\napart. X1 adds HA and HB and X2 adds HC, so TACH is the exclusive OR of all three. It\nchanges whenever any Hall signal changes, six times in an electrical revolution, so it\nruns at three times the Hall frequency.\n\nWATCH: with the motor locked to the 50 Hz field each Hall signal toggles every 10.0 ms.\nTACH toggles every 3.33 ms, a 150 Hz square wave, so a counter reading TACH sees 3 pulses\nper electrical turn, 12 per mechanical turn of this 4 pole pair motor.\n\nTRY: select VU, VV and VW and set freq to 25. Every Hall signal slows to a 25 Hz square\nwave and TACH to 75 Hz, with an edge every 6.67 ms.","explain":true},
+    {"kind":"text","at":[52.4,14],"text":"X1 and X2 add the three Hall\nsignals modulo 2.","explain":true}
+  ]
+}

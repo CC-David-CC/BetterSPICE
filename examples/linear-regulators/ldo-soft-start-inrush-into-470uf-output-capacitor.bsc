@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "LDO soft start: a 3.3 V regulator charging 470 µF with and without a 3 ms soft-start ramp",
+  "category": "Linear regulators",
+  "description": "Two identical 3.3 V regulators with a 0.6 A current limit are powered from a 5 V rail that comes up in 0.1 ms and each drive 470 µF and 33 Ω. The first has no soft start: it charges the capacitor at its current limit, 0.6 A, for 2.8 ms and draws a 0.6 A pulse from the rail. The second ramps its target over 20 ms, so the charging current stays between 85 mA and 170 mA and the rail sees no pulse at all.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":6,"simulate":{"stop":0.04,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VA","type":"vpwl","pins":[[4,9],[4,13]],"p":{"points":[[0,0],[0.0001,5],[0.04,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,13]]},
+    {"id":"UA","type":"ldo","variant":"fixed3","pins":[[10,9],[14,12],[18,9]],"p":{"vset":3.3,"vdo":0.3,"ilim":0.6,"iq":0.00005,"tss":0}},
+    {"id":"COA","type":"cap","pins":[[22,9],[22,13]],"p":{"c":0.00047,"esr":0.05}},
+    {"id":"GND2","type":"gnd","pins":[[22,13]]},
+    {"id":"RLA","type":"res","pins":[[26,9],[26,13]],"p":{"r":33}},
+    {"id":"GND3","type":"gnd","pins":[[26,13]]},
+    {"id":"GND4","type":"gnd","pins":[[14,12]]},
+    {"id":"VB","type":"vpwl","pins":[[4,25],[4,29]],"p":{"points":[[0,0],[0.0001,5],[0.04,5]]}},
+    {"id":"GND5","type":"gnd","pins":[[4,29]]},
+    {"id":"UB","type":"ldo","variant":"fixed3","pins":[[10,25],[14,28],[18,25]],"p":{"vset":3.3,"vdo":0.3,"ilim":0.6,"iq":0.00005,"tss":0.02}},
+    {"id":"COB","type":"cap","pins":[[22,25],[22,29]],"p":{"c":0.00047,"esr":0.05}},
+    {"id":"GND6","type":"gnd","pins":[[22,29]]},
+    {"id":"RLB","type":"res","pins":[[26,25],[26,29]],"p":{"r":33}},
+    {"id":"GND7","type":"gnd","pins":[[26,29]]},
+    {"id":"GND8","type":"gnd","pins":[[14,28]]}
+  ],
+  "wires": [
+    [4,9,10,9], [18,9,22,9], [22,9,26,9], [4,25,10,25], [18,25,22,25], [22,25,26,25]
+  ],
+  "labels": [
+    {"name":"OUT A","at":[22,9]},
+    {"name":"OUT B","at":[22,25]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[22,9]},
+    {"label":"I in A","kind":"i","part":"VA"},
+    {"label":"OUT B","kind":"v","at":[22,25]},
+    {"label":"I in B","kind":"i","part":"VB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: shows what an LDO with a soft-start ramp does for the supply it runs from.\nA big output capacitor looks like a short circuit when it is empty, so a regulator\nwithout soft start charges it at its current limit and the input rail sees that pulse.\n\nHOW IT WORKS: VA and VB bring up 5 V in 0.1 ms. UA has no soft start, so it charges CO\n(470 uF) as fast as its 0.6 A current limit allows. UB has tss = 20 ms: its target\nvoltage ramps from 0 to 3.3 V over 20 ms, so the capacitor current is C x dV/dt = 470 uF\nx 3.3 V / 20 ms = 78 mA, plus the current of the 33 ohm load, up to 0.1 A.\n\nWATCH: I in A is 0.6 A in size from 6 us until 2.8 ms and OUT A reaches 3.3 V at 2.81\nms. I in B is 77 mA once the input is up, grows to 172 mA at 19 ms as the load current\ngrows, and OUT B reaches 3.3 V at 20.0 ms. Its peak is 0.177 A, with no pulse like A's,\nbecause the output target starts at zero when the input comes up.\n\nTRY: set UB tss to 5e-3. The charging current is now 0.32 A to 0.41 A and OUT B arrives\nat 3.3 V after 5.0 ms.","explain":true},
+    {"kind":"text","at":[6,5],"text":"A: no soft start, current\nlimited at 0.6 A.","explain":true},
+    {"kind":"text","at":[6,21],"text":"B: soft start over 20 ms.","explain":true}
+  ]
+}

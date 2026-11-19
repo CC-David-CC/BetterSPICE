@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Four-wire Pt100 measurement that ignores the resistance of the leads",
+  "category": "Sensors",
+  "description": "A Pt100 sensor at the end of a long cable is driven by a 1 mA current source through two excitation leads, while two separate sense leads carry the voltage across the sensor itself to an instrumentation amplifier with gain 20. The sense leads carry no current, so the 5 Ω of each lead does not matter. At 100 degrees the sensor is 138.5 Ω, the amplifier reads 2.76 V, and the same reading is obtained with 50 Ω leads.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"I1","type":"idc","pins":[[8,10],[8,14]],"p":{"i":0.001}},
+    {"id":"GND2","type":"gnd","pins":[[8,14]]},
+    {"id":"RL1","type":"res","pins":[[12,10],[16,10]],"p":{"r":5}},
+    {"id":"RT","type":"rtd","variant":"pt100","pins":[[20,12],[20,16]],"p":{"r0":100,"t_amb":100}},
+    {"id":"RL4","type":"res","pins":[[20,16],[20,20]],"p":{"r":5}},
+    {"id":"GND3","type":"gnd","pins":[[20,20]]},
+    {"id":"RL2","type":"res","pins":[[22,12],[26,12]],"p":{"r":5}},
+    {"id":"RL3","type":"res","pins":[[22,16],[26,16]],"p":{"r":5}},
+    {"id":"U1","type":"inamp","variant":"rg","pins":[[33,11],[33,13],[33,15],[33,17],[35,21],[39,14],[36,7],[37,21]],"p":{"rf":24700,"rail":0.05}},
+    {"id":"RG","type":"res","pins":[[29,15],[29,19]],"p":{"r":2610}},
+    {"id":"GND4","type":"gnd","pins":[[37,23]]},
+    {"id":"R9","type":"res","pins":[[40,14],[44,14]],"p":{"r":1000}},
+    {"id":"C9","type":"cap","pins":[[44,14],[44,18]],"p":{"c":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[44,18]]}
+  ],
+  "wires": [
+    [8,10,12,10], [16,10,20,10], [20,10,20,12], [20,12,21,12], [21,12,22,12], [20,16,21,16],
+    [21,16,22,16], [26,12,27,12], [27,12,28,12], [28,11,28,12], [28,11,33,11], [26,16,27,16],
+    [27,13,27,15], [27,15,27,16], [27,13,33,13], [29,15,33,15], [32,17,33,17], [32,17,32,19],
+    [29,19,32,19], [35,21,35,23], [35,23,37,23], [37,21,37,23], [39,14,40,14], [44,14,46,14],
+    [46,14,48,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[36,7]},
+    {"name":"VOUT","at":[48,14]},
+    {"name":"VOUT","at":[46,14]}
+  ],
+  "probes": [
+    {"label":"RTD","kind":"vd","at":[21,12],"ref":[21,16]},
+    {"label":"VOUT","kind":"v","at":[46,14]},
+    {"label":"SENSE","kind":"vd","at":[27,12],"ref":[27,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: measures the temperature of a Pt100 sensor on a long cable without the\nresistance of the cable adding an error.\n\nHOW IT WORKS: the current source I1 sends 1 mA through the excitation leads RL1 and RL4\nand the sensor RT. The sense leads RL2 and RL3 go from the sensor terminals to the\nhigh-impedance inputs of the instrumentation amplifier U1. They carry no current, so\nthey drop no voltage, and U1 sees only the voltage across the sensor. RG sets the gain\nto 20. R9 and C9 filter the output.\n\nWATCH: at 100 degrees RT is 138.5 ohm, RTD is 138.5 mV and VOUT is 2.76 V. At 0 degrees\nit is 1.99 V, at 50 degrees 2.38 V and at 150 degrees 3.14 V.\n\nTRY: set RL1, RL2, RL3 and RL4 to 50 ohm each. VOUT is still 2.76 V, the leads do not\nmatter. With a two-wire connection each lead would add its resistance to the sensor.","explain":true},
+    {"kind":"text","at":[2,18],"text":"I1 sends 1 mA through\nthe excitation leads\nRL1 and RL4.","explain":true},
+    {"kind":"text","at":[21,22],"text":"RL2 and RL3 are sense\nleads. They carry no\ncurrent.","explain":true},
+    {"kind":"text","at":[40,22],"text":"U1 amplifies the sensor\nvoltage by 20.","explain":true}
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Touch on, touch off: a TTP223 in toggle mode switches a 12 V lamp",
+  "category": "Interface",
+  "description": "With TOG high the TTP223 works in toggle mode: each touch flips Q, so the lamp stays on after the finger is lifted and the next touch switches it off. Q drives the base of an NPN transistor through a resistor and the transistor switches a 12 V, 6 W lamp. Here one touch is applied from the start, so Q goes high after the 60 ms response time and the lamp warms up.",
+  "sim": {"dt":0.0002,"speed":0.03,"vRange":12,"simulate":{"stop":0.3,"maxStep":0.0005}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":3.3}},
+    {"id":"V12","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":12}},
+    {"id":"U1","type":"touch","pins":[[28,16],[24,22],[20,14],[20,16],[24,10],[20,18]],"p":{"touch":1}},
+    {"id":"CP","type":"cap","pins":[[14,14],[14,18]],"p":{"c":5e-12}},
+    {"id":"C1","type":"cap","pins":[[20,6],[20,10]],"p":{"c":1e-7}},
+    {"id":"RB","type":"res","pins":[[34,16],[38,16]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[45,16],[42,18],[45,20]]},
+    {"id":"LA","type":"lamp","pins":[[48,6],[48,12]],"p":{"v_rated":12,"p_rated":6}},
+    {"id":"GND1","type":"gnd","pins":[[8,11]]},
+    {"id":"GND2","type":"gnd","pins":[[8,20]]},
+    {"id":"GND3","type":"gnd","pins":[[24,23]]},
+    {"id":"GND4","type":"gnd","pins":[[19,17]]},
+    {"id":"GND5","type":"gnd","pins":[[14,19]]},
+    {"id":"GND6","type":"gnd","pins":[[20,11]]},
+    {"id":"GND7","type":"gnd","pins":[[45,21]]}
+  ],
+  "wires": [
+    [8,10,8,11], [8,19,8,20], [24,22,24,23], [19,16,20,16], [19,16,19,17], [14,18,14,19],
+    [20,10,20,11], [45,20,45,21], [8,4,8,6], [24,8,24,10], [18,18,20,18], [20,4,20,6],
+    [8,13,8,15], [48,4,48,6], [28,16,34,16], [19,14,20,14], [19,13,19,14], [14,13,19,13],
+    [14,13,14,14], [38,16,39,16], [39,16,39,18], [39,18,42,18], [45,15,45,16], [45,15,48,15],
+    [48,12,48,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,4]},
+    {"name":"VCC","at":[24,8]},
+    {"name":"VCC","at":[18,18]},
+    {"name":"VCC","at":[20,4]},
+    {"name":"V12","at":[8,13]},
+    {"name":"V12","at":[48,4]},
+    {"name":"Q","at":[28,16]},
+    {"name":"C","at":[45,16]}
+  ],
+  "probes": [
+    {"label":"I lamp","kind":"i","part":"LA"},
+    {"label":"Q","kind":"v","at":[28,16]},
+    {"label":"C","kind":"v","at":[45,16]}
+  ]
+}

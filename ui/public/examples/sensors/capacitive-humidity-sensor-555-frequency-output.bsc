@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Capacitive humidity sensor that sets the frequency of a 555 oscillator",
+  "category": "Sensors",
+  "description": "A capacitive humidity sensor (180 pF at 55 %RH, rising by about 0.34 pF per %RH) is the timing capacitor of an NE555 astable with 10 kΩ and 330 kΩ. The output frequency is 1.44 / ((R1 + 2 R2) C) = 11.93 kHz at 55 %RH and falls to 11.19 kHz at 90 %RH, where the capacitance is 191.9 pF. A counter or a frequency to voltage converter can read the humidity from it.",
+  "sim": {"dt":4e-7,"speed":0.0002,"vRange":6,"simulate":{"stop":0.002,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"timer555","pins":[[19,20],[16,12],[24,14],[19,8],[21,20],[16,14],[16,16],[21,8]]},
+    {"id":"GND2","type":"gnd","pins":[[19,20]]},
+    {"id":"R1","type":"res","pins":[[10,4],[10,8]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[10,8],[10,12]],"p":{"r":330000}},
+    {"id":"C1","type":"cap","pins":[[10,12],[10,16]],"p":{"c":1.8e-10}},
+    {"id":"GND3","type":"gnd","pins":[[10,16]]},
+    {"id":"CC","type":"cap","pins":[[21,20],[21,24]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[21,24]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[28,14]]}
+  ],
+  "wires": [
+    [19,8,21,8], [10,12,14,12], [14,12,16,12], [14,12,14,14], [14,14,16,14], [8,8,10,8],
+    [8,8,8,19], [8,19,14,19], [14,16,14,19], [14,16,16,16], [24,14,26,14], [26,14,28,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[21,8]},
+    {"name":"VCC","at":[10,4]},
+    {"name":"OUT","at":[28,14]},
+    {"name":"OUT","at":[26,14]},
+    {"name":"TIMING","at":[10,12]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[26,14]},
+    {"label":"TIMING","kind":"v","at":[10,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: turns the humidity of the air into a frequency that a microcontroller can\ncount. Such sensors have a capacitance that grows as their polymer film takes up water.\n\nHOW IT WORKS: C1 is the sensor. The 555 charges it through R1 and R2 up to 2/3 of the\nsupply and discharges it through R2 down to 1/3, so the frequency is 1.44 / ((R1 + 2 R2)\nC1). OUT is the square wave of the timer, 3.3 V high on a 5 V supply for a bipolar\nNE555, with a duty cycle of 50.7 percent.\n\nWATCH: OUT has 18 rising edges between 0.5 and 2 ms, a period of 83.8 us and a frequency\nof 11.93 kHz at 180 pF.\n\nTRY: set C1 to 191.9 pF, 90 %RH, and the frequency falls to 11.19 kHz. Set C1 to 171.5\npF, 30 %RH, and it rises to 12.52 kHz.","explain":true},
+    {"kind":"text","at":[2,14],"text":"C1 is the humidity\nsensor.","explain":true},
+    {"kind":"text","at":[26,10],"text":"U1 is the NE555\nastable.","explain":true},
+    {"kind":"text","at":[22,25],"text":"CC decouples the\ncontrol pin.","explain":true}
+  ]
+}

@@ -520,5 +520,83 @@
    "wrap": 88,
    "text": "WHAT IT DOES: regulates a 10 to 16 V supply to 5.1 V with a zener and two series resistors, for a load that is 20 mA and then none.\n\nHOW IT WORKS: The supply is 10 V for 40 ms, goes to 16 V by 50 ms and stays there. The load is on until 60 ms and then off. The 270 ohm resistor is chosen for a 12 V supply. The 180 ohm resistor is chosen for 10 V and 20 mA plus the zener knee current.\n\nWATCH: At 10 V with the load on, the output is 4.856 V with 270 ohm (out of regulation) and 5.133 V with 180 ohm. At 16 V with no load the zener takes 39.6 mA with 270 ohm and 59.0 mA with 180 ohm. With 180 ohm the zener dissipates 0.317 W.\n\nTRY: Make the resistor 120 ohm. The output holds better at the low line but the zener power at 16 V approaches 0.5 W, the limit of a small part."
   }
+ ],
+ "ldo-soft-start-inrush-into-470uf-output-capacitor": [
+  {
+   "at": [
+    3,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what an LDO with a soft-start ramp does for the supply it runs from. A big output capacitor looks like a short circuit when it is empty, so a regulator without soft start charges it at its current limit and the input rail sees that pulse.\n\nHOW IT WORKS: VA and VB bring up 5 V in 0.1 ms. UA has no soft start, so it charges CO (470 uF) as fast as its 0.6 A current limit allows. UB has tss = 20 ms: its target voltage ramps from 0 to 3.3 V over 20 ms, so the capacitor current is C x dV/dt = 470 uF x 3.3 V / 20 ms = 78 mA, plus the current of the 33 ohm load, up to 0.1 A.\n\nWATCH: I in A is 0.6 A in size from 6 us until 2.8 ms and OUT A reaches 3.3 V at 2.81 ms. I in B is 77 mA once the input is up, grows to 172 mA at 19 ms as the load current grows, and OUT B reaches 3.3 V at 20.0 ms. Its peak is 0.177 A, with no pulse like A's, because the output target starts at zero when the input comes up.\n\nTRY: set UB tss to 5e-3. The charging current is now 0.32 A to 0.41 A and OUT B arrives at 3.3 V after 5.0 ms."
+  },
+  {
+   "at": [
+    6,
+    5
+   ],
+   "wrap": 30,
+   "text": "A: no soft start, current limited at 0.6 A."
+  },
+  {
+   "at": [
+    6,
+    21
+   ],
+   "wrap": 30,
+   "text": "B: soft start over 20 ms."
+  }
+ ],
+ "ldo-foldback-current-limit-short-circuit-dissipation": [
+  {
+   "at": [
+    3,
+    36
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows why many regulators fold their current limit back when the output is shorted. The pass element holds the whole input voltage while it passes the limit current, and that heat can destroy it.\n\nHOW IT WORKS: UA and UB are 12 V to 5 V regulators with a 1 A limit and a 10 ohm load that draws 0.5 A. At 5 ms the switches SA and SB put 0.1 ohm across the output, and take it away again at 15 ms. UA keeps its limit at 1 A. UB has ifold = 0.25 A: its limit falls from 1 A at full output voltage to 0.25 A as the output goes to zero. The control edges take 0.1 ms. Each output has the 1 uF capacitor (COA, COB) that an LDO needs for stability; without any output capacitance the release of the short is an instant jump that the solver cannot follow.\n\nWATCH: before the short both regulators give 4.99 V and 0.5 A. During the short OUT A is 0.099 V at 1.001 A, so the pass element dissipates 11.9 W. OUT B is 0.025 V at 0.255 A, which is 3.05 W. After the short both go back to 4.99 V at once.\n\nTRY: set UB ifold to 0.1. The short circuit current falls to 0.102 A, about 1.2 W, and the output still recovers to 4.99 V at 0.5 A after the short."
+  },
+  {
+   "at": [
+    6,
+    5
+   ],
+   "wrap": 30,
+   "text": "A: plain current limit."
+  },
+  {
+   "at": [
+    6,
+    23
+   ],
+   "wrap": 30,
+   "text": "B: foldback to 0.25 A."
+  }
+ ],
+ "ldo-power-sequencing-power-good-enables-second-rail": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: starts two supply rails in the right order. Many chips need their I/O rail to be up before the core rail, or the other way round, and the power-good signal of the first regulator is a convenient way to do it.\n\nHOW IT WORKS: V1 is a 5 V input that rises over 5 ms. U1 makes 3.3 V and U2 makes 1.8 V, both from the same input. The power-good pin PG of U1 is open drain: RP1 (10 kohm) pulls it up to the input, and U1 pulls it low until the output is above 92 percent of 3.3 V. PG1 is wired to the enable pin of U2, so U2 stays off until U1 is good.\n\nWATCH: OUT 3V3 follows the input and passes 3.04 V at 3.09 ms. PG1 is released and rises through the 1.0 V enable threshold of U2 at 3.13 ms. Until then OUT 1V8 stays at 0 V. It then charges at U2's 0.6 A limit, overshoots to 1.91 V at 3.18 ms and is on 1.80 V at 3.19 ms. Final values are 3.298 V and 1.798 V, each into 0.1 A.\n\nTRY: set U1 vset to 2.5. The first rail is good sooner and OUT 1V8 reaches 1.0 V at 2.41 ms instead of 3.15 ms."
+  },
+  {
+   "at": [
+    12,
+    2
+   ],
+   "wrap": 30,
+   "text": "I/O rail, 3.3 V, with power good."
+  },
+  {
+   "at": [
+    34,
+    2
+   ],
+   "wrap": 30,
+   "text": "Core rail, 1.8 V, enabled by PG1."
+  }
  ]
 }

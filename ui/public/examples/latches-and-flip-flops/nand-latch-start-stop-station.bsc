@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Start / stop station: two NAND gates remember a motor contactor",
+  "category": "Latches and flip-flops",
+  "description": "A motor starter has two push buttons, START and STOP, both active low (they pull their line to ground when pressed). Two cross-coupled NAND gates form a latch: a press on START turns the contactor lamp on and it stays on after the button is released, a press on STOP turns it off. Pressing both at once is the one case the latch cannot hold, left out of the run. A STOP press at the start puts the latch in a known state.",
+  "sim": {"dt":0.00001,"speed":0.0012,"vRange":5,"simulate":{"stop":0.012,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[9,9],[9,13]],"p":{"points":[[0,5],[0.001,5],[0.001001,0],[0.002,0],[0.002001,5],[0.007,5],[0.007001,0],[0.008,0],[0.008001,5],[0.012,5]]}},
+    {"id":"VP","type":"vpwl","pins":[[9,18],[9,22]],"p":{"points":[[0,0],[0.0005,0],[0.000501,5],[0.004,5],[0.004001,0],[0.005,0],[0.005001,5],[0.012,5]]}},
+    {"id":"U1","type":"nand","pins":[[18,11],[18,13],[24,12]]},
+    {"id":"U2","type":"nand","pins":[[15,16],[15,18],[21,17]]},
+    {"id":"RD1","type":"res","pins":[[27,9],[30,9]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[30,9],[34,9]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[26,16],[29,16]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[29,16],[33,16]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[9,14]]},
+    {"id":"GND2","type":"gnd","pins":[[9,23]]},
+    {"id":"GND3","type":"gnd","pins":[[35,10]]},
+    {"id":"GND4","type":"gnd","pins":[[34,17]]}
+  ],
+  "wires": [
+    [9,13,9,14], [9,22,9,23], [34,9,35,9], [35,9,35,10], [33,16,34,16], [34,16,34,17],
+    [9,16,9,18], [9,16,15,16], [9,8,9,9], [9,8,10,8], [10,8,10,11], [10,11,18,11],
+    [17,13,18,13], [17,13,17,14], [17,14,22,14], [22,14,22,16], [22,16,22,17], [21,17,22,17],
+    [22,16,26,16], [24,12,25,12], [25,9,25,10], [25,10,25,12], [25,9,27,9], [19,10,25,10],
+    [19,10,19,12], [16,12,19,12], [16,12,16,17], [14,17,16,17], [14,17,14,18], [14,18,15,18]
+  ],
+  "labels": [
+    {"name":"STOPN","at":[9,18]},
+    {"name":"STARTN","at":[9,9]},
+    {"name":"QN","at":[18,13]},
+    {"name":"Q","at":[24,12]}
+  ],
+  "probes": [
+    {"label":"STARTN","kind":"v","at":[9,9]},
+    {"label":"STOPN","kind":"v","at":[9,18]},
+    {"label":"Q","kind":"v","at":[24,12]},
+    {"label":"QN","kind":"v","at":[18,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,-5.9],"text":"WHAT IT DOES: the control of a motor starter. A press on START keeps the motor contactor\non, and a press on STOP turns it off.\n\nHOW IT WORKS: both buttons are active low: a press pulls STARTN or STOPN to ground. U1 and\nU2 are cross-coupled NAND gates. A low on STARTN forces Q high, and Q keeps U2 and so QN\nlow, which holds Q high after the button is released. A low on STOPN forces QN high and Q\nlow. Q lights the green lamp, QN the red one.\n\nWATCH: a STOP press at the start puts Q low. START is pressed from 1.0 to 2.0 ms: Q rises\nat 1.0 ms and stays high after the release. STOP is pressed from 4.0 to 5.0 ms: Q falls at\n4.0 ms. A second START press at 7.0 ms sets Q high again.\n\nTRY: select U1 and set tpd to 1e-3. Q then follows START 1 ms late, at 2.0 ms, and the\nsecond press at 8.0 ms.","explain":true},
+    {"kind":"text","at":[14.8,20],"text":"U1 sets Q when STARTN goes low.","explain":true},
+    {"kind":"text","at":[11.6,21],"text":"U2 clears Q when STOPN goes low.","explain":true}
+  ]
+}

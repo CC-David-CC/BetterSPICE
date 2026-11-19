@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "USB data lines with an ESD array and a common-mode choke against a discharge and noise",
+  "category": "Protection",
+  "description": "The D+ and D- pair of a USB cable carries a differential signal of 0.6 V (10 Mbit/s) on top of 1 V of common-mode noise at 20 MHz. A USBLC6 ESD array at the connector is followed by a common-mode choke (10 µH per winding) that passes the data but blocks the noise: at the 45 Ω receiver terminations the noise is only 60 mV, while the data keep 0.2 V on each line. At 2 ns an 8 kV discharge through 330 Ω hits D+: the array clamps D+ to 6.0 V and the choke lets 3.3 V reach the receiver for 60 ns.",
+  "sim": {"dt":5e-10,"speed":1.5e-7,"vRange":5,"simulate":{"stop":0.0000015,"maxStep":1.25e-9}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[28,2],[28,6]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[28,6]]},
+    {"id":"VP","type":"vpulse","pins":[[10,8],[6,8]],"p":{"v1":-0.3,"v2":0.3,"width":5e-8,"period":1e-7,"rise":5e-9,"fall":5e-9}},
+    {"id":"VN","type":"vpulse","pins":[[10,16],[6,16]],"p":{"v1":0.3,"v2":-0.3,"width":5e-8,"period":1e-7,"rise":5e-9,"fall":5e-9}},
+    {"id":"VC","type":"vsin","pins":[[4,18],[4,22]],"p":{"amp":1,"freq":20000000}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"RS1","type":"res","pins":[[12,8],[16,8]],"p":{"r":22}},
+    {"id":"RS2","type":"res","pins":[[12,16],[16,16]],"p":{"r":22}},
+    {"id":"VE","type":"vpwl","pins":[[8,0],[8,4]],"p":{"points":[[0,0],[2e-9,0],[2.7e-9,8000],[6e-8,8000],[6.1e-8,0],[0.0000015,0]]}},
+    {"id":"GND3","type":"gnd","pins":[[8,4]]},
+    {"id":"RE","type":"res","pins":[[10,0],[14,0]],"p":{"r":330}},
+    {"id":"U1","type":"esd","variant":"usblc6","pins":[[21,11],[24,17],[21,13],[27,11],[24,7],[27,13]],"p":{"vrwm":5,"ipp":30}},
+    {"id":"GND4","type":"gnd","pins":[[24,17]]},
+    {"id":"L1","type":"cmc","pins":[[34,10],[38,10],[34,14],[38,14]],"p":{"l":0.00001,"k":0.9995,"dcr":0.1,"irated":0.5}},
+    {"id":"RL1","type":"res","pins":[[42,10],[42,14]],"p":{"r":45}},
+    {"id":"GND5","type":"gnd","pins":[[42,14]]},
+    {"id":"RL2","type":"res","pins":[[46,18],[46,22]],"p":{"r":45}},
+    {"id":"GND6","type":"gnd","pins":[[46,22]]}
+  ],
+  "wires": [
+    [4,8,6,8], [4,8,4,16], [4,16,6,16], [4,16,4,18], [10,8,12,8], [10,16,12,16],
+    [8,0,10,0], [14,0,19,0], [19,0,19,8], [16,8,18,8], [18,8,19,8], [19,8,19,11],
+    [19,11,21,11], [16,16,19,16], [19,13,19,16], [19,13,21,13], [24,2,28,2], [24,2,24,7],
+    [27,11,30,11], [30,10,30,11], [30,10,34,10], [27,13,30,13], [30,13,30,14], [30,14,34,14],
+    [38,10,40,10], [40,10,42,10], [38,14,38,18], [38,18,40,18], [40,18,46,18]
+  ],
+  "labels": [
+    {"name":"DP","at":[18,8]},
+    {"name":"RXN","at":[40,10]},
+    {"name":"RXP","at":[40,18]}
+  ],
+  "probes": [
+    {"label":"DP","kind":"v","at":[18,8]},
+    {"label":"RXN","kind":"v","at":[40,10]},
+    {"label":"RXP","kind":"v","at":[40,18]},
+    {"label":"DATA","kind":"vd","at":[40,18],"ref":[40,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: protects the receiver of a USB data pair against a discharge and keeps\ncommon-mode noise from the cable away from it.\n\nHOW IT WORKS: VP and VN make the differential data signal, 0.6 V at 10 Mbit/s, on top of\nthe common-mode noise VC (1 V at 20 MHz). The ESD array U1 clamps D+ and D- to ground\nand to VBUS. The common-mode choke L1 (10 uH per winding) is a large impedance for the\ncommon-mode noise and almost nothing for the differential data. RL1 and RL2 (45 ohm) are\nthe receiver terminations. At 2 ns the source VE with RE (330 ohm) sends an 8 kV\ndischarge into D+.\n\nWATCH: with the discharge off, the noise at RXP and RXN is 60 mV, the data are 0.2 V on\neach line (DATA is 0.4 V). The discharge makes DP jump to 6.0 V, the array clamps it.\nRXP gets 3.3 V and RXN -2.7 V for 60 ns.\n\nTRY: set L1 l to 1u. The noise at the receiver rises to 0.25 V, the choke is smaller.\nSet VC amp to 0 and only the data are left.","explain":true},
+    {"kind":"text","at":[12,20],"text":"VP and VN are the data\nsignal. VC is common-mode\nnoise. VE and RE are the\ndischarge.","explain":true},
+    {"kind":"text","at":[27,17],"text":"U1: ESD array. It\nclamps D+ and D-.","explain":true},
+    {"kind":"text","at":[34,5],"text":"L1: common-mode choke.","explain":true},
+    {"kind":"text","at":[44,12],"text":"RL1 and RL2 are the 45\nohm terminations.","explain":true}
+  ]
+}

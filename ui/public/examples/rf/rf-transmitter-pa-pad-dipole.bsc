@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "RF transmit chain: power gain block, pad, balun and dipole",
+  "category": "RF",
+  "description": "A 433.92 MHz carrier from a 50 Ω source drives a gain block of 20 dB, then a 3 dB pad that isolates it from the antenna, a 1:1 balun and a 73 Ω half-wave dipole (a radiation resistance load). The balun turns the unbalanced cable into the balanced feed the dipole needs, and a 1 MΩ resistor gives the floating feed a DC path to ground to drain static charge.",
+  "sim": {"dt":1e-10,"speed":4e-9,"vRange":2,"simulate":{"stop":2e-8,"maxStep":1e-10},"ac":{"source":"V1","fStart":400000000,"fStop":470000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":0.01,"freq":433920000}},
+    {"id":"V5","type":"vdc","pins":[[6,19],[6,23]],"p":{"v":3.3}},
+    {"id":"RS","type":"res","pins":[[12,10],[17,10]],"p":{"r":50}},
+    {"id":"U1","type":"rfamp","pins":[[20,14],[28,14],[24,10],[24,18]],"p":{"gain_db":20,"f3db":2000000000,"p1db":20}},
+    {"id":"AT","type":"attenuator","pins":[[34,14],[42,14],[38,17]],"p":{"atten_db":3}},
+    {"id":"T1","type":"balun","variant":"1:1","pins":[[48,14],[52,19],[56,13],[56,15]]},
+    {"id":"ANT","type":"antenna","variant":"dipole","pins":[[65,16],[67,16]],"p":{"r_rad":73}},
+    {"id":"RB","type":"res","pins":[[62,22],[62,26]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[6,15]]},
+    {"id":"GND2","type":"gnd","pins":[[6,24]]},
+    {"id":"GND3","type":"gnd","pins":[[24,19]]},
+    {"id":"GND4","type":"gnd","pins":[[38,18]]},
+    {"id":"GND5","type":"gnd","pins":[[52,20]]},
+    {"id":"GND6","type":"gnd","pins":[[62,27]]}
+  ],
+  "wires": [
+    [6,14,6,15], [6,23,6,24], [24,18,24,19], [38,17,38,18], [52,19,52,20], [62,26,62,27],
+    [6,17,6,19], [24,8,24,10], [6,9,6,10], [6,9,7,9], [7,9,7,10], [7,10,12,10],
+    [28,14,34,14], [42,14,48,14], [17,10,18,10], [18,10,18,14], [18,14,20,14], [56,13,58,13],
+    [58,13,58,17], [58,17,65,17], [65,16,65,17], [56,15,57,15], [57,15,57,18], [57,18,62,18],
+    [62,18,67,18], [67,16,67,18], [62,18,62,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[6,17]},
+    {"name":"VCC","at":[24,8]},
+    {"name":"B","at":[28,14]},
+    {"name":"C","at":[42,14]},
+    {"name":"A","at":[17,10]},
+    {"name":"BP","at":[56,13]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[17,10]},
+    {"label":"B","kind":"v","at":[28,14]},
+    {"label":"C","kind":"v","at":[42,14]},
+    {"label":"BP","kind":"v","at":[56,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,31],"text":"WHAT IT DOES: shows how a small 433.92 MHz signal is amplified, padded and fed to a\nbalanced dipole antenna.\n\nHOW IT WORKS: V1 (10 mV) and RS (50 ohm) are the modulator. U1 amplifies by 20 dB and\nthe 3 dB pad AT gives the amplifier a steady load whatever the antenna does. The 1:1\nbalun T1 changes the unbalanced coax feed into the balanced feed of the dipole ANT,\nwhich is modelled by its 73 ohm radiation resistance. RB (1 Mohm) gives the floating\nfeed a DC path to ground.\n\nWATCH: V(A) is 5.0 mV in amplitude (half of 10 mV, the divider with RS). The amplifier\noutput B is 53 mV, a gain of 20.5 dB. After the pad and balun the dipole voltage BP is\n41 mV. In the AC sweep, BP is 12.25 dB above the source level at 433.92 MHz.\n\nTRY: raise the V1 amplitude to 2 V. B reaches only 5.2 V instead of 10.6 V, because the\namplifier compresses at its 20 dBm 1 dB point.","explain":true},
+    {"kind":"text","at":[18,3],"text":"The amplifier U1 and its supply: 3.3\nV.","explain":true},
+    {"kind":"text","at":[36,22],"text":"Pad AT: a 3 dB attenuator\nisolates the amplifier from\nthe antenna.","explain":true}
+  ]
+}

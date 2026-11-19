@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Zener shunt regulator for 5.1 V with a ramping input voltage",
+  "category": "Power management",
+  "description": "A 5.1 V zener in parallel with a 1 kΩ load, fed through 220 Ω, holds the load at 5.13 V when the input is 8 V, 5.19 V at 12 V and 5.24 V at 16 V. The zener current rises from 8.1 mA to 43 mA to take up the difference, so the 8 V change in the input moves the output by only 0.11 V, 1.4 percent of the output.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":18,"simulate":{"stop":0.04,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,8],[0.04,16]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[10,8]],"p":{"r":220}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[12,12],[12,8]],"p":{"bv":5.1,"ibv":0.005,"rs":2}},
+    {"id":"GND2","type":"gnd","pins":[[12,12]]},
+    {"id":"RL","type":"res","pins":[[18,8],[18,12]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[18,12]]}
+  ],
+  "wires": [
+    [10,8,12,8], [12,8,15,8], [15,8,18,8]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,8]},
+    {"name":"VOUT","at":[15,8]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,8]},
+    {"label":"VOUT","kind":"v","at":[15,8]},
+    {"label":"I zener","kind":"i","part":"DZ"},
+    {"label":"I source","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,16],"text":"WHAT IT DOES: makes a steady 5.1 V from a supply that varies, with two parts. It is the\nsimplest regulator and the basis of reference circuits.\n\nHOW IT WORKS: RS drops the difference between the input and the zener voltage. The zener\ntakes whatever current the load does not and holds its voltage nearly constant, with a\nsmall slope set by its own resistance of about 2 ohm. The load takes 5.1 mA. A regulator\nlike this wastes the current it shunts, so it suits small loads.\n\nWATCH: VIN ramps from 8 V to 16 V in 40 ms. VOUT is 5.129 V at the start with 8.1 mA in\nthe zener, 5.194 V at 20 ms and 5.242 V at the end, when the zener carries 43 mA.\n\nTRY: set RS to 1000 ohm. At 8 V there is no current left for the zener, which switches\noff, and VOUT is only 4.0 V, half of the input. At 16 V it is back in regulation at 5.11\nV.","explain":true},
+    {"kind":"text","at":[6,10.5],"text":"V1 ramps from 8 V to\n16 V.","explain":true},
+    {"kind":"text","at":[6,5.5],"text":"RS drops the excess\nvoltage.","explain":true},
+    {"kind":"text","at":[14,13.8],"text":"DZ is a 5.1 V zener.","explain":true},
+    {"kind":"text","at":[19,11],"text":"RL is the load.","explain":true}
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "AM envelope detector with a diode and an RC filter, 455 kHz carrier",
+  "category": "RF",
+  "description": "An AM signal is a carrier with two sidebands. Here a 455 kHz carrier of 1 V and two sidebands of 0.2 V at 454 kHz and 456 kHz, three sources in series, make a carrier that is 40 percent modulated with a 1 kHz tone. A Schottky diode with a 10 kΩ and 2.2 nF filter follows the peaks, so DET moves between 0.31 V and 1.12 V, and a 1 µF capacitor removes the DC and leaves the 1 kHz tone at 0.83 V peak to peak.",
+  "sim": {"dt":2e-7,"speed":0.0003,"vRange":4,"simulate":{"stop":0.003,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":455000}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"V2","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":0.2,"freq":456000}},
+    {"id":"V3","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":0.2,"freq":454000}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[6,4],[10,4]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":1e-12}},
+    {"id":"R1","type":"res","pins":[[14,4],[14,8]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[14,8]]},
+    {"id":"C1","type":"cap","pins":[[18,4],[18,8]],"p":{"c":2.2e-9}},
+    {"id":"GND3","type":"gnd","pins":[[18,8]]},
+    {"id":"CC","type":"cap","pins":[[22,4],[26,4]],"p":{"c":0.000001}},
+    {"id":"RL","type":"res","pins":[[26,4],[26,8]],"p":{"r":100000}},
+    {"id":"GND4","type":"gnd","pins":[[26,8]]}
+  ],
+  "wires": [
+    [4,4,6,4], [10,4,12,4], [12,4,14,4], [14,4,18,4], [18,4,22,4]
+  ],
+  "labels": [
+    {"name":"RF","at":[4,4]},
+    {"name":"DET","at":[12,4]},
+    {"name":"AUDIO","at":[26,4]}
+  ],
+  "probes": [
+    {"label":"RF","kind":"v","at":[4,4]},
+    {"label":"DET","kind":"v","at":[12,4]},
+    {"label":"AUDIO","kind":"v","at":[26,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: recovers the sound from an amplitude modulated radio signal. This is the\ndetector of every simple AM radio.\n\nHOW IT WORKS: V1, V2 and V3 add up to a 455 kHz carrier whose amplitude swings between\n0.6 V and 1.4 V at 1 kHz. D1 charges C1 to the peak of each carrier cycle, and R1\ndischarges it slowly, so DET follows the envelope minus the 0.3 V diode drop. The time\nconstant R1 C1 = 22 us is longer than a carrier cycle (2.2 us) and shorter than a cycle\nof the tone (1 ms). CC removes the DC.\n\nWATCH: RF peaks at 1.4 V. DET swings from 0.31 V to 1.12 V and AUDIO has the 1 kHz tone,\n0.83 V peak to peak, with a 40 percent modulation.\n\nTRY: set C1 to 47 nF. The time constant becomes 470 us and the audio falls to 0.71 V\npeak to peak, because the filter can no longer follow the troughs.","explain":true},
+    {"kind":"text","at":[6.5,15.5],"text":"V1, V2 and V3 are the\ncarrier and its two\nsidebands.","explain":true},
+    {"kind":"text","at":[7,7.5],"text":"D1 is a Schottky\ndetector diode.","explain":true},
+    {"kind":"text","at":[11,10],"text":"R1 and C1 follow the\npeaks.","explain":true},
+    {"kind":"text","at":[21,10.5],"text":"CC blocks the DC.","explain":true}
+  ]
+}

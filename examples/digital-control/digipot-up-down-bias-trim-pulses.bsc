@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Digital potentiometer stepped up by pulses: ten clicks raise the wiper ten steps",
+  "category": "Digital control",
+  "description": "An up/down digital potentiometer of the X9C103 kind has 100 steps of 100 ohm in a 10 kΩ track. Each falling edge on the increment pin moves the wiper one step in the direction set by U/D while chip select is low. The track is tied across the 5 V supply, so the wiper voltage is a staircase of about 49 mV per pulse: ten pulses starting from the middle of the track (2.46 V) raise it to 2.95 V.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":5}},
+    {"id":"VI","type":"vpwl","pins":[[10,17],[10,21]],"p":{"points":[[0,5],[0.002,5],[0.002001,0],[0.0025,0],[0.002501,5],[0.0035,5],[0.003501,0],[0.004,0],[0.004001,5],[0.005,5],[0.005001,0],[0.0055,0],[0.005501,5],[0.006500000000000001,5],[0.006501000000000001,0],[0.007000000000000001,0],[0.007001000000000001,5],[0.008,5],[0.008001,0],[0.0085,0],[0.008501,5],[0.0095,5],[0.009500999999999999,0],[0.01,0],[0.010001,5],[0.011000000000000001,5],[0.011001,0],[0.011500000000000002,0],[0.011501,5],[0.0125,5],[0.012501,0],[0.013000000000000001,0],[0.013001,5],[0.014,5],[0.014001,0],[0.0145,0],[0.014501,5],[0.0155,5],[0.015501,0],[0.016,0],[0.016001,5],[0.02,5]]}},
+    {"id":"U1","type":"digipot","variant":"updown","pins":[[22,14],[22,16],[30,14],[26,22],[30,16],[30,18],[22,18],[26,10]],"p":{"r":10000,"code":50}},
+    {"id":"RL","type":"res","pins":[[36,14],[36,18]],"p":{"r":100000}},
+    {"id":"C1","type":"cap","pins":[[16,8],[16,12]],"p":{"c":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[10,22]]},
+    {"id":"GND3","type":"gnd","pins":[[26,23]]},
+    {"id":"GND4","type":"gnd","pins":[[31,19]]},
+    {"id":"GND5","type":"gnd","pins":[[21,19]]},
+    {"id":"GND6","type":"gnd","pins":[[36,19]]},
+    {"id":"GND7","type":"gnd","pins":[[16,13]]}
+  ],
+  "wires": [
+    [10,12,10,13], [10,21,10,22], [26,22,26,23], [30,18,31,18], [31,18,31,19], [21,18,22,18],
+    [21,18,21,19], [36,18,36,19], [16,12,16,13], [10,6,10,8], [20,16,22,16], [30,14,32,14],
+    [26,8,26,10], [16,6,16,8], [30,16,33,16], [33,13,33,16], [33,13,36,13], [36,13,36,14],
+    [10,14,10,17], [10,14,22,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,6]},
+    {"name":"VCC","at":[20,16]},
+    {"name":"VCC","at":[32,14]},
+    {"name":"VCC","at":[26,8]},
+    {"name":"VCC","at":[16,6]},
+    {"name":"WIPER","at":[30,16]},
+    {"name":"INC","at":[10,17]}
+  ],
+  "probes": [
+    {"label":"INC","kind":"v","at":[10,17]},
+    {"label":"WIPER","kind":"v","at":[30,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-7.9],"text":"WHAT IT DOES: a digital potentiometer replaces a trimmer that a person would turn. A\nmicrocontroller or a push button sends pulses and the voltage on the wiper steps up with\neach one.\n\nHOW IT WORKS: U1 is an up/down digital pot with 100 steps in a 10k track. The track is\nacross the 5 V supply, so the wiper WIPER is a fraction of it. Each falling edge on INC\nmoves the wiper one step while the chip select pin (nCS, tied low) selects the chip. U/D\nis tied high, so the steps go up. RL (100k) is the load.\n\nWATCH: INC has ten pulses, falling at 2.0 ms and then every 1.5 ms up to 15.5 ms. WIPER\nstarts at 2.46 V, rises by about 49 mV at each falling edge and ends at 2.95 V after the\ntenth.\n\nTRY: select U1 and set code to 80. The wiper then starts at 3.95 V and ends at 4.48 V.","explain":true},
+    {"kind":"text","at":[19.6,25],"text":"U1 is the digital pot: INC steps\nit, U/D high means up, nCS low\nselects it.","explain":true}
+  ]
+}

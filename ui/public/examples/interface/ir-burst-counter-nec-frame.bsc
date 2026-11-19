@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Counting the bursts of an NEC remote frame with a 4-bit counter",
+  "category": "Interface",
+  "description": "An NEC frame is one leader burst, 32 data bursts and a final burst: 34 bursts in all. The IR receiver module turns each into a low pulse and an inverter and a 4-bit counter count them, one count per burst. The counter wraps every 16, so after the whole frame it reads 34 mod 16 = 2. A decoder would instead measure the gaps between the bursts, but the count already tells a complete frame from a stray flash.",
+  "sim": {"dt":0.000005,"speed":0.005,"vRange":5,"simulate":{"stop":0.09,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":5}},
+    {"id":"U1","type":"irrx","pins":[[28,14],[24,18],[24,10]],"p":{"code":16717031}},
+    {"id":"C1","type":"cap","pins":[[16,8],[16,12]],"p":{"c":1e-7}},
+    {"id":"U2","type":"not","pins":[[33,14],[39,14]]},
+    {"id":"U3","type":"counter4","pins":[[45,18],[51,15],[51,17],[51,19],[51,21]]},
+    {"id":"RD0","type":"res","pins":[[56,12],[59,12]],"p":{"r":330}},
+    {"id":"D0","type":"led","pins":[[59,12],[63,12]],"p":{"color":"red"}},
+    {"id":"RD1","type":"res","pins":[[56,16],[59,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[59,16],[63,16]],"p":{"color":"yellow"}},
+    {"id":"RD2","type":"res","pins":[[56,20],[59,20]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[59,20],[63,20]],"p":{"color":"green"}},
+    {"id":"RD3","type":"res","pins":[[56,24],[59,24]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[59,24],[63,24]],"p":{"color":"blue"}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[24,19]]},
+    {"id":"GND3","type":"gnd","pins":[[16,13]]},
+    {"id":"GND4","type":"gnd","pins":[[64,13]]},
+    {"id":"GND5","type":"gnd","pins":[[64,17]]},
+    {"id":"GND6","type":"gnd","pins":[[64,21]]},
+    {"id":"GND7","type":"gnd","pins":[[64,25]]}
+  ],
+  "wires": [
+    [10,12,10,13], [24,18,24,19], [16,12,16,13], [63,12,64,12], [64,12,64,13], [63,16,64,16],
+    [64,16,64,17], [63,20,64,20], [64,20,64,21], [63,24,64,24], [64,24,64,25], [10,6,10,8],
+    [24,8,24,10], [16,6,16,8], [28,14,33,14], [51,17,52,17], [52,16,52,17], [52,16,56,16],
+    [51,19,52,19], [52,19,52,20], [52,20,56,20], [51,15,52,15], [52,12,52,15], [52,12,56,12],
+    [51,21,52,21], [52,21,52,24], [52,24,56,24], [39,14,40,14], [40,14,40,18], [40,18,45,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,6]},
+    {"name":"VCC","at":[24,8]},
+    {"name":"VCC","at":[16,6]},
+    {"name":"OUT","at":[28,14]},
+    {"name":"Q1","at":[51,17]},
+    {"name":"Q2","at":[51,19]},
+    {"name":"Q0","at":[51,15]},
+    {"name":"Q3","at":[51,21]},
+    {"name":"BURST","at":[39,14]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[28,14]},
+    {"label":"BURST","kind":"v","at":[39,14]},
+    {"label":"Q0","kind":"v","at":[51,15]},
+    {"label":"Q1","kind":"v","at":[51,17]},
+    {"label":"Q2","kind":"v","at":[51,19]},
+    {"label":"Q3","kind":"v","at":[51,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-7.1],"text":"WHAT IT DOES: counts the bursts of an NEC remote frame.\n\nHOW IT WORKS: the receiver module U1 turns each 38 kHz burst into a low pulse on OUT. The\ninverter U2 makes it a high pulse BURST, and the 4-bit counter U3 counts the rising edges.\nAn NEC frame is a leader burst, 32 data bursts and one closing burst, so 34 counts. The\ncounter holds 4 bits, so it shows 34 mod 16 = 2.\n\nWATCH: OUT starts its first pulse at 10.26 ms. After the frame, which ends at 78.4 ms, the\ncounter outputs read Q3 Q2 Q1 Q0 = 0 0 1 0. Q0 changes 34 times, Q1 17 times, Q2 8 times\nand Q3 4 times.\n\nTRY: select U1 and set its code to 16711935. This is a different frame with the same\nnumber of bursts, so the count is again 2.","explain":true},
+    {"kind":"text","at":[42,25],"text":"U3 counts the bursts. After 34\nbursts it shows 2.","explain":true}
+  ]
+}

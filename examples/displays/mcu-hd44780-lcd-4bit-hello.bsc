@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller shows text on a character LCD over a 4-bit bus",
+  "category": "Displays",
+  "description": "A microcontroller runs the HD44780 start-up sequence (three 0x3 nibbles, then 0x2 to switch to the 4-bit bus, function set, display on, entry mode and clear) and then writes HELLO on the first line. Each byte goes out as two nibbles on D4 to D7, with RS choosing command or character and a pulse on E latching every nibble. RW is grounded because the program never reads, the contrast pin is grounded for full contrast and the backlight has a 150 ohm resistor.",
+  "sim": {"dt":0.000002,"speed":0.003,"vRange":5,"simulate":{"stop":0.014,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,12],[4,16]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"U1","type":"mcu","pins":[[24,13],[24,31],[27,17],[27,19],[27,21],[27,23],[27,25],[27,27]],"p":{"code":"# HD44780 in 4-bit mode: RS = command or character, E latches a nibble on its falling edge\npin RS out\npin E out\npin D4 out\npin D5 out\npin D6 out\npin D7 out\nwait 2ms\nRS off\nD4 on\nD5 on\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 5ms\nRS off\nD4 on\nD5 on\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 200us\nRS off\nD4 on\nD5 on\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 200us\nRS off\nD4 off\nD5 on\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 200us\nRS off\nD4 off\nD5 on\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS off\nD4 off\nD5 off\nD6 off\nD7 on\nE on\nwait 2us\nE off\nwait 50us\nRS off\nD4 off\nD5 off\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS off\nD4 off\nD5 off\nD6 on\nD7 on\nE on\nwait 2us\nE off\nwait 50us\nRS off\nD4 off\nD5 off\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS off\nD4 off\nD5 on\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 50us\nRS off\nD4 off\nD5 off\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS off\nD4 on\nD5 off\nD6 off\nD7 off\nE on\nwait 2us\nE off\nwait 50us\nwait 3ms\nRS on\nD4 off\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS on\nD4 off\nD5 off\nD6 off\nD7 on\nE on\nwait 2us\nE off\nwait 50us\nRS on\nD4 off\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS on\nD4 on\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 50us\nRS on\nD4 off\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS on\nD4 off\nD5 off\nD6 on\nD7 on\nE on\nwait 2us\nE off\nwait 50us\nRS on\nD4 off\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS on\nD4 off\nD5 off\nD6 on\nD7 on\nE on\nwait 2us\nE off\nwait 50us\nRS on\nD4 off\nD5 off\nD6 on\nD7 off\nE on\nwait 2us\nE off\nwait 5us\nRS on\nD4 on\nD5 on\nD6 on\nD7 on\nE on\nwait 2us\nE off\nwait 50us\n"}},
+    {"id":"GND2","type":"gnd","pins":[[24,33]]},
+    {"id":"U2","type":"display","variant":"hd44780","pins":[[58,37],[58,7],[55,11],[55,13],[55,15],[55,17],[55,19],[55,21],[55,23],[55,25],[55,27],[55,29],[55,31],[55,33],[61,21],[61,23]]},
+    {"id":"GND3","type":"gnd","pins":[[58,39]]},
+    {"id":"RB","type":"res","pins":[[64,17],[64,21]],"p":{"r":150}},
+    {"id":"GND4","type":"gnd","pins":[[64,25]]}
+  ],
+  "wires": [
+    [24,11,24,13], [24,31,24,33], [58,5,58,7], [58,37,58,39], [27,17,42,17], [42,13,42,17],
+    [42,13,55,13], [27,19,44,19], [44,17,44,19], [44,17,55,17], [27,21,40,21], [40,21,40,27],
+    [40,27,55,27], [27,23,38,23], [38,23,38,29], [38,29,55,29], [27,25,36,25], [36,25,36,31],
+    [36,31,55,31], [27,27,34,27], [34,27,34,33], [34,33,55,33], [53,11,55,11], [53,15,55,15],
+    [53,19,55,19], [53,21,55,21], [53,23,55,23], [53,25,55,25], [61,21,64,21], [61,23,64,23],
+    [64,23,64,25]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,12]},
+    {"name":"VCC","at":[24,11]},
+    {"name":"VCC","at":[58,5]},
+    {"name":"GND","at":[53,11]},
+    {"name":"GND","at":[53,15]},
+    {"name":"GND","at":[53,19]},
+    {"name":"GND","at":[53,21]},
+    {"name":"GND","at":[53,23]},
+    {"name":"GND","at":[53,25]},
+    {"name":"VCC","at":[64,17]},
+    {"name":"RS","at":[42,17]},
+    {"name":"E","at":[44,19]},
+    {"name":"D4","at":[40,21]},
+    {"name":"D7","at":[34,27]}
+  ],
+  "probes": [
+    {"label":"RS","kind":"v","at":[42,17]},
+    {"label":"E","kind":"v","at":[44,19]},
+    {"label":"D4","kind":"v","at":[40,21]},
+    {"label":"D7","kind":"v","at":[34,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-11.3],"text":"WHAT IT DOES: writes the word HELLO on a 16 by 2 character LCD using only six wires, the\nway most Arduino projects do.\n\nHOW IT WORKS: the HD44780 controller takes 4 bits at a time on D4 to D7. For each nibble\nthe program sets RS (low for a command, high for a character) and the four data lines,\nthen raises E and lowers it. The display latches the nibble on the falling edge of E.\nAfter power up the program sends three 0x3 nibbles and one 0x2 to switch to 4-bit mode,\nthen function set 0x28, display on 0x0C, entry mode 0x06 and clear 0x01. A real part wants\n15 ms after power up. The wait is shortened to 2 ms here to keep the run short. RW and the\nunused D0 to D3 are grounded.\n\nWATCH: E makes 22 pulses, the first at 2.0 ms and the last at 11.09 ms. RS stays low for\nthe 12 command nibbles and goes high at 10.84 ms for the five characters. After the last\npulse the word HELLO shows on the first line of U2. The backlight current through RB is\n12.8 mA.\n\nTRY: select RB and set r to 1000. The backlight current falls from 12.8 mA to 2.0 mA.","explain":true},
+    {"kind":"text","at":[20.3,35],"text":"U1 writes each byte as two\nnibbles. E latches them.","explain":true},
+    {"kind":"text","at":[51.2,41],"text":"U2 is a 16 by 2 HD44780 LCD. V0 is\ngrounded for full contrast.","explain":true}
+  ]
+}

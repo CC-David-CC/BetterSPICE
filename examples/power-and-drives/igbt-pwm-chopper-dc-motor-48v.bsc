@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "IGBT chopper that controls the speed of a 48 V DC motor with a 5 kHz PWM gate drive",
+  "category": "Power and drives",
+  "description": "A low-side IGBT switches a 48 V brushed DC motor at 5 kHz. A freewheel diode across the motor keeps its current flowing while the IGBT is off. The motor sees the average of the switched voltage, so a duty cycle of 50 percent gives about half of the supply voltage and half of the speed. The gate is driven with 15 V through 10 Ω. With a load torque the motor draws 3.3 A on average, 2.7 A to 3.9 A with the ripple, and the IGBT drops only about 1.3 V while it conducts, much less loss than a linear control.",
+  "sim": {"dt":0.000004,"speed":0.02,"vRange":50,"simulate":{"stop":0.2,"maxStep":0.000009999999999999999}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":48}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"M1","type":"dcmotor","variant":"brushed","pins":[[16,8],[16,14]],"p":{"v_rated":48,"rpm_noload":3000,"i_stall":8,"l":0.002,"t_load":0.5}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[24,16],[24,8]]},
+    {"id":"Q1","type":"igbt","pins":[[16,17],[13,19],[16,21]],"p":{"vth":5,"kp":2,"vce_sat":1.8}},
+    {"id":"RG","type":"res","pins":[[9,19],[12,19]],"p":{"r":10}},
+    {"id":"VG","type":"vsquare","pins":[[6,19],[6,23]],"p":{"vlo":0,"vhi":15,"freq":5000,"duty":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[6,23]]},
+    {"id":"GND3","type":"gnd","pins":[[16,21]]}
+  ],
+  "wires": [
+    [16,14,16,16], [16,16,20,16], [20,16,24,16], [16,16,16,17], [6,19,8,19], [8,19,9,19],
+    [12,19,13,19]
+  ],
+  "labels": [
+    {"name":"V48","at":[4,8]},
+    {"name":"V48","at":[16,8]},
+    {"name":"V48","at":[24,8]},
+    {"name":"COLL","at":[20,16]},
+    {"name":"GATE","at":[6,19]}
+  ],
+  "probes": [
+    {"label":"GATE","kind":"v","at":[6,19]},
+    {"label":"COLL","kind":"v","at":[20,16]},
+    {"label":"I motor","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: controls the speed of a 48 V DC motor by switching it on and off 5000\ntimes a second with an IGBT, instead of wasting power in a series resistor or a linear\ntransistor.\n\nHOW IT WORKS: M1 is a brushed motor of 48 V with an inductance of 2 mH and a load\ntorque. The IGBT Q1 connects its lower end to ground when VG is high, 15 V through the\ngate resistor RG (10 ohm). When Q1 turns off, the motor current cannot stop at once, so\nit flows through the freewheel diode D1 back to the 48 V rail. The average voltage on\nthe motor is the duty cycle times 48 V, here 50 percent, so 24 V.\n\nWATCH: COLL, the lower end of the motor, goes between 1.26 V when the IGBT conducts and\n48.9 V when it is off, at 5.000 kHz, and averages 25.1 V. The motor current averages\n3.30 A and goes between 2.71 A and 3.90 A. The IGBT drops 1.26 V at its highest current,\nso it dissipates about 4 W when it conducts and about 2 W on average.\n\nTRY: set VG duty to 0.8. The average of COLL falls to 10.8 V, which means 37.2 V on the\nmotor, and the motor runs faster. Set VG duty to 0.25. COLL averages 36.9 V, 11.1 V on\nthe motor.","explain":true},
+    {"kind":"text","at":[18,4],"text":"M1 is the motor. D1 gives\nits current a path when Q1\nis off.","explain":true},
+    {"kind":"text","at":[10,24],"text":"VG is the 5 kHz gate\ndrive.","explain":true}
+  ]
+}

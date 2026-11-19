@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Delta to wye transformation: a resistor triangle and its star give the same terminal voltages",
+  "category": "Basics",
+  "description": "A 120 Ω, 180 Ω and 300 Ω delta and its wye equivalent of 60 Ω, 36 Ω and 90 Ω are connected to the same source and the same two loads. Every terminal voltage of the delta, 8.09 V, 4.87 V and 4.42 V, appears again on the wye, because the transformation keeps the resistance seen between each pair of terminals.",
+  "sim": {"dt":0.00001,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[8,8],[12,8]],"p":{"r":100}},
+    {"id":"RAB","type":"res","pins":[[16,8],[20,8]],"p":{"r":120}},
+    {"id":"RCA","type":"res","pins":[[16,8],[16,12]],"p":{"r":300}},
+    {"id":"RBC","type":"res","pins":[[28,8],[28,12]],"p":{"r":180}},
+    {"id":"RLB","type":"res","pins":[[32,8],[32,12]],"p":{"r":200}},
+    {"id":"GND2","type":"gnd","pins":[[32,12]]},
+    {"id":"RLC","type":"res","pins":[[22,16],[22,20]],"p":{"r":300}},
+    {"id":"GND3","type":"gnd","pins":[[22,20]]},
+    {"id":"V2","type":"vdc","pins":[[4,30],[4,34]],"p":{"v":12}},
+    {"id":"GND4","type":"gnd","pins":[[4,34]]},
+    {"id":"RS2","type":"res","pins":[[8,30],[12,30]],"p":{"r":100}},
+    {"id":"RA","type":"res","pins":[[16,30],[20,30]],"p":{"r":60}},
+    {"id":"RB","type":"res","pins":[[22,30],[26,30]],"p":{"r":36}},
+    {"id":"RC","type":"res","pins":[[22,30],[22,34]],"p":{"r":90}},
+    {"id":"RLB2","type":"res","pins":[[32,30],[32,34]],"p":{"r":200}},
+    {"id":"GND5","type":"gnd","pins":[[32,34]]},
+    {"id":"RLC2","type":"res","pins":[[22,34],[22,38]],"p":{"r":300}},
+    {"id":"GND6","type":"gnd","pins":[[22,38]]}
+  ],
+  "wires": [
+    [4,8,8,8], [12,8,16,8], [20,8,28,8], [16,12,16,16], [16,16,22,16], [28,12,28,16],
+    [22,16,28,16], [28,8,32,8], [4,30,8,30], [12,30,16,30], [20,30,22,30], [26,30,28,30],
+    [28,30,32,30]
+  ],
+  "labels": [
+    {"name":"A delta","at":[16,8]},
+    {"name":"B delta","at":[28,8]},
+    {"name":"C delta","at":[22,16]},
+    {"name":"A wye","at":[16,30]},
+    {"name":"B wye","at":[28,30]},
+    {"name":"C wye","at":[22,34]}
+  ],
+  "probes": [
+    {"label":"A delta","kind":"v","at":[16,8]},
+    {"label":"B delta","kind":"v","at":[28,8]},
+    {"label":"C delta","kind":"v","at":[22,16]},
+    {"label":"A wye","kind":"v","at":[16,30]},
+    {"label":"B wye","kind":"v","at":[28,30]},
+    {"label":"C wye","kind":"v","at":[22,34]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,40],"text":"WHAT IT DOES: shows that a triangle of resistors (delta) and a star of resistors (wye)\ncan replace each other, which is how a bridge network that has no series or parallel\npart is simplified.\n\nHOW IT WORKS: the delta is RAB 120 ohm, RBC 180 ohm and RCA 300 ohm, with a sum of 600\nohm. Each wye resistor is the product of the two delta resistors that touch its\nterminal, divided by the sum: RA = 120 x 300 / 600 = 60 ohm, RB = 120 x 180 / 600 = 36\nohm and RC = 180 x 300 / 600 = 90 ohm. Both networks get the same 12 V source through\n100 ohm and the same loads of 200 ohm at B and 300 ohm at C.\n\nWATCH: A is 8.09 V, B is 4.87 V and C is 4.42 V on the delta, and the wye gives the same\nthree voltages. The star point inside the wye is a real node that the delta does not\nhave.\n\nTRY: set RLC and RLC2 to 100 ohm. C falls to 2.51 V and B to 4.04 V on both networks, so\nthe equivalence holds for any load.","explain":true},
+    {"kind":"text","at":[4,3],"text":"Delta: three resistors in a\ntriangle.","explain":true},
+    {"kind":"text","at":[4,24],"text":"Wye: three resistors from one\npoint.","explain":true}
+  ]
+}

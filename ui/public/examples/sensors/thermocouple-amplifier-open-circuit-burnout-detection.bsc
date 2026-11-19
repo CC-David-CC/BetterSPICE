@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Type K thermocouple amplifier that flags a broken sensor lead",
+  "category": "Sensors",
+  "description": "A type K thermocouple (about 41 µV/K) feeds a non-inverting amplifier of gain 100 on a single 5 V supply. A 10 MΩ resistor pulls the input towards 5 V, so a broken wire sends the output to the top rail. With the hot junction at 250 °C and the cold end at 25 °C the output is 0.915 V, about 4.1 mV per °C. When the lead opens at 30 ms the output goes to 5.0 V, a level that no real reading can reach.",
+  "sim": {"dt":0.0001,"speed":0.006,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.00025}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[21,13],[21,11],[27,12],[24,10],[24,14]]},
+    {"id":"V5","type":"vdc","pins":[[4,2],[4,6]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,6]]},
+    {"id":"TC","type":"tcouple","variant":"K","pins":[[4,15],[4,19]],"p":{"t_hot":250,"t_cold":25}},
+    {"id":"GND2","type":"gnd","pins":[[4,19]]},
+    {"id":"S1","type":"vswitch","pins":[[8,15],[12,15],[9,17],[11,17]],"p":{"von":2.5,"voff":2.5,"ron":0.1,"roff":1000000000}},
+    {"id":"VF","type":"vpwl","pins":[[9,19],[9,23]],"p":{"points":[[0,5],[0.03,5],[0.0305,0],[0.06,0]]}},
+    {"id":"GND3","type":"gnd","pins":[[9,23]]},
+    {"id":"GND4","type":"gnd","pins":[[11,17]]},
+    {"id":"RU","type":"res","pins":[[13,9],[13,15]],"p":{"r":10000000}},
+    {"id":"RG","type":"res","pins":[[19,11],[15,11]],"p":{"r":1000}},
+    {"id":"GND5","type":"gnd","pins":[[15,11]]},
+    {"id":"RF","type":"res","pins":[[19,6],[25,6]],"p":{"r":99000}},
+    {"id":"GND6","type":"gnd","pins":[[24,14]]}
+  ],
+  "wires": [
+    [4,15,8,15], [9,17,9,19], [12,15,13,15], [13,15,21,15], [21,13,21,15], [19,11,21,11],
+    [19,6,19,11], [25,6,30,6], [30,6,30,12], [27,12,28,12], [28,12,30,12]
+  ],
+  "labels": [
+    {"name":"VP5","at":[4,2]},
+    {"name":"VP5","at":[13,9]},
+    {"name":"VP5","at":[24,10]},
+    {"name":"VOUT","at":[30,12]},
+    {"name":"VOUT","at":[28,12]},
+    {"name":"TCIN","at":[12,15]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[28,12]},
+    {"label":"TCIN","kind":"v","at":[12,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: measures a temperature with a thermocouple and tells you when the\nthermocouple wire has broken. A broken wire would otherwise look like a normal reading\nor like zero.\n\nHOW IT WORKS: U1 amplifies the thermocouple voltage by 1 + RF / RG = 100. RU pushes a\ncurrent of 0.5 uA through the thermocouple, which adds only 5 uV. If the thermocouple is\ndisconnected, as S1 does at 30 ms, nothing holds the input and RU pulls it up to 5 V, so\nthe output saturates. A reading over about 4.5 V therefore means a fault.\n\nWATCH: VOUT is 0.915 V up to 30 ms. TCIN, the input, is 9.16 mV. After 30 ms TCIN is\n4.95 V and VOUT is 5.0 V.\n\nTRY: set TC t_hot to 500 and VOUT reads 1.96 V, which is 19.6 mV from the thermocouple.","explain":true},
+    {"kind":"text","at":[2,12],"text":"TC is a type K\nthermocouple.","explain":true},
+    {"kind":"text","at":[12,19],"text":"S1 opens the lead at\n30 ms.","explain":true},
+    {"kind":"text","at":[9,3],"text":"RU pulls the input up if\nthe lead breaks.","explain":true},
+    {"kind":"text","at":[25,16],"text":"U1 has a gain of 100.","explain":true}
+  ]
+}

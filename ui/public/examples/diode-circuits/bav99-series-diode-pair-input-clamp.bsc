@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "BAV99 diode pair clamping a sensor input to the supply rails",
+  "category": "Diode circuits",
+  "description": "A BAV99 is two diodes in series in one package. The mid point goes to the signal, the top cathode to 5 V and the bottom anode to ground, so the signal cannot go more than one diode drop above 5 V or below ground. A 1 kΩ resistor limits the clamp current: a 12 V amplitude sine at 1 kHz is held between -0.7 V and 5.7 V before it reaches the ADC input.",
+  "sim": {"dt":0.000005,"speed":0.0003,"vRange":12,"simulate":{"stop":0.003,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[8,8],[8,12]],"p":{"v":5}},
+    {"id":"VI","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":12,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[14,8],[20,8]],"p":{"r":1000}},
+    {"id":"D1","type":"diode2","variant":"series","pins":[[24,12],[26,14],[28,12]]},
+    {"id":"C1","type":"cap","pins":[[34,12],[34,16]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[23,13]]},
+    {"id":"GND4","type":"gnd","pins":[[34,17]]}
+  ],
+  "wires": [
+    [8,12,8,13], [8,21,8,22], [23,12,24,12], [23,12,23,13], [34,16,34,17], [8,6,8,8],
+    [28,12,30,12], [8,16,8,17], [8,16,9,16], [9,8,9,16], [9,8,14,8], [20,8,21,8],
+    [21,8,21,10], [21,10,21,15], [21,15,26,15], [26,14,26,15], [21,10,34,10], [34,10,34,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,6]},
+    {"name":"VCC","at":[30,12]},
+    {"name":"SRC","at":[8,17]},
+    {"name":"ADC","at":[20,8]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[8,17]},
+    {"label":"ADC","kind":"v","at":[20,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,26],"text":"WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp\nin one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node.\nThe lower diode goes to ground and the upper one to the 5 V rail, so when the signal\ntries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current\nthrough R1 (1 kohm) into the supply or ground. R1 limits that current. C1 (1 nF) is a\nsmall filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and\n5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is\nclamped, at -0.68 V.","explain":true},
+    {"kind":"text","at":[8,24.2],"text":"Clamp D1: ground, signal, 5 V rail.","explain":true}
+  ]
+}

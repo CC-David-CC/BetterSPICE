@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "NTC thermistor temperature to frequency converter with a 555 timer",
+  "category": "Sensors",
+  "description": "A 10 kΩ NTC thermistor (B = 3950) is the second resistor of an NE555 astable with a 1 kΩ first resistor and a 10 nF capacitor. The output frequency is 6.79 kHz at 25 °C, 17.4 kHz at 50 °C and 2.09 kHz at 0 °C, so a microcontroller can measure temperature by counting pulses, without an analog to digital converter.",
+  "sim": {"dt":4e-7,"speed":0.0002,"vRange":6,"simulate":{"stop":0.002,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"timer555","pins":[[19,20],[16,12],[24,14],[19,8],[21,20],[16,14],[16,16],[21,8]]},
+    {"id":"GND2","type":"gnd","pins":[[19,20]]},
+    {"id":"R1","type":"res","pins":[[10,4],[10,8]],"p":{"r":1000}},
+    {"id":"R2","type":"ntc","pins":[[10,8],[10,12]],"p":{"r25":10000,"beta":3950,"t_amb":25}},
+    {"id":"C1","type":"cap","pins":[[10,12],[10,16]],"p":{"c":1e-8}},
+    {"id":"GND3","type":"gnd","pins":[[10,16]]},
+    {"id":"CC","type":"cap","pins":[[21,20],[21,24]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[21,24]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[28,14]]}
+  ],
+  "wires": [
+    [19,8,21,8], [10,12,14,12], [14,12,16,12], [14,12,14,14], [14,14,16,14], [8,8,10,8],
+    [8,8,8,19], [8,19,14,19], [14,16,14,19], [14,16,16,16], [24,14,26,14], [26,14,28,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[21,8]},
+    {"name":"VCC","at":[10,4]},
+    {"name":"OUT","at":[28,14]},
+    {"name":"OUT","at":[26,14]},
+    {"name":"TIMING","at":[10,12]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[26,14]},
+    {"label":"TIMING","kind":"v","at":[10,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: converts temperature to a frequency. The signal can travel over a long\ncable or through an optocoupler without losing accuracy, which a voltage cannot.\n\nHOW IT WORKS: the NTC resistance falls as it gets warmer, so the capacitor C1 charges\nand discharges faster. The frequency is about 1.44 / ((R1 + 2 NTC) C1). The NTC is not\nlinear, so the frequency is not linear in temperature either, a table or a formula in\nthe microcontroller corrects that.\n\nWATCH: at 25 degrees OUT runs at 6.79 kHz, 10 rising edges between 0.5 and 2 ms.\n\nTRY: set R2 t_amb to 50 and the frequency rises to 17.4 kHz. Set it to 0 and it falls to\n2.09 kHz.","explain":true},
+    {"kind":"text","at":[2,13],"text":"R1 and R2, the NTC,\nset the charging\ntime.","explain":true},
+    {"kind":"text","at":[26,10],"text":"U1 is the NE555\nastable.","explain":true}
+  ]
+}

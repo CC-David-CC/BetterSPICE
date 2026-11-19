@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "NPN and PNP totem-pole gate driver: switching a power MOSFET in 100 ns instead of 4 µs",
+  "category": "Transistor amplifiers",
+  "description": "A logic output with 1 kΩ of source resistance drives the gate of an IRF540 class MOSFET, which has about 1.5 nF of gate capacitance and more while it switches. Directly, the gate takes 4.2 µs to rise and 4.7 µs to fall. A complementary pair of 2N3904 and 2N3906 emitter followers between the logic output and the gate supplies the gate current instead and the transitions take 100 ns and 120 ns, so the transistor spends far less time half on. The gate then reaches only one base-emitter drop below the 10 V rail.",
+  "sim": {"dt":2e-9,"speed":0.000004000000000000001,"vRange":25,"simulate":{"stop":0.00004,"maxStep":5e-9}},
+  "parts": [
+    {"id":"VA","type":"vpulse","pins":[[2,8],[2,12]],"p":{"v1":0,"v2":10,"delay":0.000002,"width":0.000018,"period":0.00004,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[2,12]]},
+    {"id":"RSA","type":"res","pins":[[4,8],[8,8]],"p":{"r":1000}},
+    {"id":"RGA","type":"res","pins":[[17,8],[21,8]],"p":{"r":10}},
+    {"id":"MA","type":"nmos","variant":"power","pins":[[26,6],[23,8],[26,10]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND2","type":"gnd","pins":[[26,10]]},
+    {"id":"RDA","type":"res","pins":[[26,2],[26,6]],"p":{"r":12}},
+    {"id":"VB","type":"vpulse","pins":[[2,28],[2,32]],"p":{"v1":0,"v2":10,"delay":0.000002,"width":0.000018,"period":0.00004,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND3","type":"gnd","pins":[[2,32]]},
+    {"id":"RSB","type":"res","pins":[[4,28],[8,28]],"p":{"r":1000}},
+    {"id":"RGB","type":"res","pins":[[17,28],[21,28]],"p":{"r":10}},
+    {"id":"QNB","type":"npn","pins":[[16,23],[13,25],[16,27]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"QPB","type":"pnp","pins":[[16,33],[13,31],[16,29]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"GND4","type":"gnd","pins":[[16,33]]},
+    {"id":"MB","type":"nmos","variant":"power","pins":[[26,26],[23,28],[26,30]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND5","type":"gnd","pins":[[26,30]]},
+    {"id":"RDB","type":"res","pins":[[26,22],[26,26]],"p":{"r":12}},
+    {"id":"V10S","type":"vdc","pins":[[34,4],[34,8]],"p":{"v":10}},
+    {"id":"GND6","type":"gnd","pins":[[34,8]]},
+    {"id":"V24S","type":"vdc","pins":[[38,4],[38,8]],"p":{"v":24}},
+    {"id":"GND7","type":"gnd","pins":[[38,8]]}
+  ],
+  "wires": [
+    [2,8,4,8], [8,8,17,8], [21,8,23,8], [2,28,4,28], [8,28,13,28], [13,25,13,28],
+    [13,28,13,31], [16,27,16,28], [16,28,16,29], [16,28,17,28], [21,28,23,28]
+  ],
+  "labels": [
+    {"name":"V24","at":[26,2]},
+    {"name":"IN A","at":[8,8]},
+    {"name":"GATE A","at":[21,8]},
+    {"name":"DRAIN A","at":[26,6]},
+    {"name":"V10","at":[16,23]},
+    {"name":"V24","at":[26,22]},
+    {"name":"IN B","at":[8,28]},
+    {"name":"GATE B","at":[21,28]},
+    {"name":"DRAIN B","at":[26,26]},
+    {"name":"V10","at":[34,4]},
+    {"name":"V24","at":[38,4]}
+  ],
+  "probes": [
+    {"label":"IN A","kind":"v","at":[8,8]},
+    {"label":"GATE A","kind":"v","at":[21,8]},
+    {"label":"DRAIN A","kind":"v","at":[26,6]},
+    {"label":"IN B","kind":"v","at":[8,28]},
+    {"label":"GATE B","kind":"v","at":[21,28]},
+    {"label":"DRAIN B","kind":"v","at":[26,26]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,38],"text":"WHAT IT DOES: charges and discharges the gate of a power MOSFET quickly. A logic output\ncan only supply a few milliamps, but the gate of a power MOSFET is a capacitor of more\nthan a nanofarad that needs amps for a fast change.\n\nHOW IT WORKS: VA and VB are 10 V pulses of 18 us at 25 kHz with 1 kohm of source\nresistance, a weak driver. In row A they feed the gate through 10 ohm. In row B the same\nsignal drives the bases of a 2N3904 and a 2N3906. They are emitter followers that share\ntheir emitters: one pulls the gate up from the 10 V supply, the other pulls it down to\nground. The gate sees a low source impedance and the weak driver only has to supply the\nsmall base currents. The IRF540 switches a 12 ohm load from 24 V.\n\nWATCH: GATE A needs 4.2 us to rise from 1 V to 9 V and 4.7 us to fall. GATE B takes 102\nns and 121 ns, but reaches only 9.5 V, one base-emitter drop below the supply. DRAIN A\nfalls below 2 V 1.28 us after the input rises, DRAIN B only 32 ns after it. At turn-off\nDRAIN A is back at 20 V 2.7 us after the input falls, DRAIN B after 70 ns.\n\nTRY: set RSA to 100. The direct drive needs only a tenth of the time, 0.46 us, but a\nlogic output that strong may not exist, and every driver stage costs more current.","explain":true},
+    {"kind":"text","at":[6,0],"text":"A: direct drive through 10\nohm.","explain":true},
+    {"kind":"text","at":[6,19],"text":"B: totem pole of NPN and PNP\nfollowers.","explain":true}
+  ]
+}

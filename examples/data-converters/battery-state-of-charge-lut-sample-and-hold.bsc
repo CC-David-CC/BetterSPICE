@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Battery fuel gauge: a lookup table turns the cell voltage into state of charge",
+  "category": "Data converters",
+  "description": "A Li-ion cell feeds a load that pulls its voltage down by 0.15 V for 5 ms out of every 20 ms. A sample-and-hold takes the cell voltage only in the quiet 5 ms before each load pulse, and a lookup table that holds the cell’s open-circuit curve turns the held voltage into a state of charge on a scale of 1 V for 100 %. The cell runs down from 4.15 V to 3.45 V in 70 ms.",
+  "sim": {"dt":0.000005,"speed":0.008,"vRange":5,"simulate":{"stop":0.08,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,4.15],[0.015,4],[0.015009999999999999,3.85],[0.02,3.8000000000000003],[0.02001,3.95],[0.035,3.8000000000000003],[0.035010000000000006,3.6500000000000004],[0.04,3.6000000000000005],[0.040010000000000004,3.7500000000000004],[0.055,3.6000000000000005],[0.05501,3.4500000000000006],[0.06,3.4000000000000004],[0.06001,3.5500000000000003],[0.075,3.4000000000000004],[0.07501,3.2500000000000004],[0.08,3.2000000000000006],[0.08,3.3500000000000005]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"VS","type":"vsquare","pins":[[10,24],[6,24]],"p":{"vlo":0,"vhi":5,"freq":50,"duty":0.2,"delay":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[6,24]]},
+    {"id":"U1","type":"sh","pins":[[23,11],[23,13],[29,12],[26,17]],"p":{"tacq":0.000001,"droop":1}},
+    {"id":"GND3","type":"gnd","pins":[[26,19]]},
+    {"id":"U2","type":"lut","pins":[[42,12],[50,12],[46,15]],"p":{"table":[[3,0],[3.3,0.02],[3.5,0.1],[3.6,0.2],[3.7,0.4],[3.8,0.55],[3.9,0.7],[4,0.82],[4.1,0.93],[4.2,1]],"interp":"linear"}},
+    {"id":"GND4","type":"gnd","pins":[[46,17]]},
+    {"id":"RL","type":"res","pins":[[56,12],[56,16]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[56,16]]}
+  ],
+  "wires": [
+    [4,10,12,10], [12,10,12,11], [12,11,23,11], [10,24,12,24], [12,24,14,24], [14,13,14,24],
+    [14,13,23,13], [26,17,26,19], [29,12,34,12], [34,12,42,12], [46,15,46,17], [50,12,55,12],
+    [55,12,56,12]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[4,10]},
+    {"name":"SAMPLE","at":[10,24]},
+    {"name":"HELD","at":[34,12]},
+    {"name":"SOC","at":[55,12]}
+  ],
+  "probes": [
+    {"label":"VBAT","kind":"v","at":[4,10]},
+    {"label":"SAMPLE","kind":"v","at":[12,24]},
+    {"label":"HELD","kind":"v","at":[34,12]},
+    {"label":"SOC","kind":"v","at":[55,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-5.5],"text":"WHAT IT DOES: reads the charge left in a Li-ion cell from its voltage, and ignores the\ndips the load puts on the voltage.\n\nHOW IT WORKS: the load pulls the cell down by 0.15 V from 15 ms to 20 ms of every 20 ms.\nThat dip would read as a flat battery, so SAMPLE is high only from 10 ms to 14 ms, in the\nquiet part before the dip. U1 holds the value until the next window. U2 is a lookup table\nwith the typical open circuit curve of a Li-ion cell, from 3.0 V (0 %) to 4.2 V (100 %).\nIts output is 1 V for 100 %.\n\nWATCH: at 14.5 ms the cell is at 4.005 V, HELD is 4.010 V and SOC is 0.830 V, which is 83\n%. At 19.5 ms the cell reads 3.805 V under load, but HELD stays 4.005 V and SOC 0.825 V.\nAt 34.5 ms HELD is 3.810 V and SOC 0.564 V. At 74.5 ms SOC is 0.064 V.\n\nTRY: select VS and set delay to 0.016. The window now falls inside the load dip. At 24.5\nms HELD is 3.796 V and SOC drops from 0.82 V to 0.54 V, a gauge that reads the load and\nnot the cell.","explain":true},
+    {"kind":"text","at":[19.8,21],"text":"U1 follows VBAT while SAMPLE is\nhigh and holds the last value.","explain":true},
+    {"kind":"text","at":[40,19],"text":"U2 maps cell volts to state of\ncharge.","explain":true}
+  ]
+}

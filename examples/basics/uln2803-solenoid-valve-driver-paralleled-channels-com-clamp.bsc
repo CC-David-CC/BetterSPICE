@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "An 8-channel Darlington array driving four 12 V solenoid valves with two channels in parallel each",
+  "category": "Basics",
+  "description": "A ULN2803 sinks the current of four 12 V solenoid valves from 3.3 V logic signals. Each valve coil is 18 Ω and takes 0.67 A, more than one channel can carry (0.5 A), so two inputs and two outputs are joined for each valve and each channel carries 0.33 A. The COM pin is tied to the 12 V rail: it holds the clamp diodes, which catch the voltage spike that a coil makes when its output turns off, so the output never goes more than about a diode drop above 12 V. The valves are switched on one after another, 20 ms apart.",
+  "sim": {"dt":0.00002,"speed":0.014,"vRange":14,"simulate":{"stop":0.14,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[4,14],[4,18]],"p":{"v1":0,"v2":3.3,"delay":0.01,"rise":0.000001,"fall":0.000001,"width":0.06,"period":1}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"V2","type":"vpulse","pins":[[8,18],[8,22]],"p":{"v1":0,"v2":3.3,"delay":0.03,"rise":0.000001,"fall":0.000001,"width":0.06,"period":1}},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"V3","type":"vpulse","pins":[[12,22],[12,26]],"p":{"v1":0,"v2":3.3,"delay":0.05,"rise":0.000001,"fall":0.000001,"width":0.06,"period":1}},
+    {"id":"GND3","type":"gnd","pins":[[12,26]]},
+    {"id":"V4","type":"vpulse","pins":[[16,26],[16,30]],"p":{"v1":0,"v2":3.3,"delay":0.07,"rise":0.000001,"fall":0.000001,"width":0.06,"period":1}},
+    {"id":"GND4","type":"gnd","pins":[[16,30]]},
+    {"id":"U1","type":"darr","variant":"uln2803","pins":[[27,13],[27,15],[27,17],[27,19],[27,21],[27,23],[27,25],[27,27],[30,31],[30,9],[33,13],[33,15],[33,17],[33,19],[33,21],[33,23],[33,25],[33,27]],"p":{"vce_sat":0.9,"imax":0.5}},
+    {"id":"GND5","type":"gnd","pins":[[30,31]]},
+    {"id":"S4","type":"solenoid","variant":"valve","pins":[[38,14],[44,14]],"p":{"v_rated":12,"r":18}},
+    {"id":"S3","type":"solenoid","variant":"valve","pins":[[38,18],[44,18]],"p":{"v_rated":12,"r":18}},
+    {"id":"S2","type":"solenoid","variant":"valve","pins":[[38,22],[44,22]],"p":{"v_rated":12,"r":18}},
+    {"id":"S1","type":"solenoid","variant":"valve","pins":[[38,26],[44,26]],"p":{"v_rated":12,"r":18}},
+    {"id":"VS","type":"vdc","pins":[[50,14],[50,18]],"p":{"v":12}},
+    {"id":"GND6","type":"gnd","pins":[[50,18]]}
+  ],
+  "wires": [
+    [25,13,27,13], [25,13,25,14], [25,14,25,15], [25,15,27,15], [4,14,20,14], [20,14,25,14],
+    [25,17,27,17], [25,17,25,18], [25,18,25,19], [25,19,27,19], [8,18,25,18], [25,21,27,21],
+    [25,21,25,22], [25,22,25,23], [25,23,27,23], [12,22,25,22], [25,25,27,25], [25,25,25,26],
+    [25,26,25,27], [25,27,27,27], [16,26,25,26], [33,13,35,13], [35,13,35,14], [35,14,35,15],
+    [33,15,35,15], [35,14,38,14], [44,14,46,14], [33,17,35,17], [35,17,35,18], [35,18,35,19],
+    [33,19,35,19], [35,18,38,18], [44,18,46,18], [33,21,35,21], [35,21,35,22], [35,22,35,23],
+    [33,23,35,23], [35,22,36,22], [36,22,38,22], [44,22,46,22], [33,25,35,25], [35,25,35,26],
+    [35,26,35,27], [33,27,35,27], [35,26,36,26], [36,26,38,26], [44,26,46,26], [46,14,46,18],
+    [46,18,46,22], [46,22,46,26], [30,7,30,9], [30,7,46,7], [46,7,46,14], [46,14,50,14]
+  ],
+  "labels": [
+    {"name":"IN1","at":[20,14]},
+    {"name":"OUT1","at":[36,26]},
+    {"name":"OUT2","at":[36,22]}
+  ],
+  "probes": [
+    {"label":"IN1","kind":"v","at":[20,14]},
+    {"label":"OUT1","kind":"v","at":[36,26]},
+    {"label":"OUT2","kind":"v","at":[36,22]},
+    {"label":"I valve 1","kind":"i","part":"S1"},
+    {"label":"I valve 2","kind":"i","part":"S2"},
+    {"label":"I valve 3","kind":"i","part":"S3"},
+    {"label":"I valve 4","kind":"i","part":"S4"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: lets 3.3 V logic switch four 12 V solenoid valves, such as the valves of a\npneumatic or water manifold. One ULN2803 does the work of eight transistors, base\nresistors and clamp diodes.\n\nHOW IT WORKS: each ULN2803 channel is a Darlington transistor with a 2.7 kohm input\nresistor and a clamp diode, and it sinks up to 0.5 A. A valve coil (18 ohm, 0.67 A) is\ntoo much for one channel, so two inputs and two outputs are joined for each valve and\neach channel carries half. V1 to V4 are the logic signals, 3.3 V, turned on 20 ms apart\nfrom 10 ms. V1 drives the first pair of inputs, which belong to outputs 1 and 2, so S1\nis at the bottom. The COM pin goes to the 12 V rail so that the clamp diodes can send\nthe coil current back to it when a channel turns off.\n\nWATCH: when V1 goes high at 10 ms, OUT1 falls from 12 V to 1.0 V and the valve current I\nvalve 1 is 0.61 A (11 V across 18 ohm), 0.31 A in each channel. At 70 ms V1 goes low and\nOUT1 jumps to 12.85 V, which is 12 V plus the 0.85 V of the clamp diode, and not to\nhundreds of volts. The coil current then decays slowly, 0.10 A at 75 ms, because only\n0.85 V acts against the 60 mH of the coil.\n\nTRY: set U1 vce_sat to 1.5. OUT1 is 1.83 V while on and the valve current falls to 0.565\nA. Set S1 r to 36: the valve current is 0.31 A.","explain":true},
+    {"kind":"text","at":[3,10],"text":"V1 to V4 are the 3.3\nV logic signals.","explain":true},
+    {"kind":"text","at":[26,32.5],"text":"U1 is the ULN2803, two\nchannels for each valve.","explain":true},
+    {"kind":"text","at":[36,5],"text":"COM holds the clamp\ndiodes. It goes to 12 V.","explain":true},
+    {"kind":"text","at":[40,28],"text":"S1 to S4 are the\nvalves, 18 ohm each.","explain":true},
+    {"kind":"text","at":[52,18],"text":"VS is the 12 V\nsupply.","explain":true}
+  ]
+}

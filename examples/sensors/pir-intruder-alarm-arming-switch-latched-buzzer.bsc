@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "PIR intruder alarm with an arming input, a latch and a buzzer",
+  "category": "Sensors",
+  "description": "A PIR module (3.3 V logic output) is gated by an ARM signal and sets an SR latch, which switches an active buzzer through a transistor. The alarm stays on after the movement has gone until a RESET pulse clears the latch. Armed from the start with movement present, the buzzer sounds at once. ARM is removed at 0.3 s, RESET pulses at 0.35 s and the alarm stops and stays off even though the PIR output is still high.",
+  "sim": {"dt":0.0001,"speed":0.06,"vRange":5,"simulate":{"stop":0.6,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"pir","pins":[[14,8],[17,12],[14,16]],"p":{"motion":1,"t_hold":2}},
+    {"id":"GND2","type":"gnd","pins":[[14,16]]},
+    {"id":"VA","type":"vpwl","pins":[[8,20],[8,24]],"p":{"points":[[0,0],[0.001,3.3],[0.3,3.3],[0.301,0],[0.6,0]]}},
+    {"id":"GND3","type":"gnd","pins":[[8,24]]},
+    {"id":"U2","type":"gate","variant":"and2","pins":[[21,12],[21,14],[27,13]],"p":{"vcc":3.3}},
+    {"id":"U3","type":"srlatch","pins":[[33,12],[33,14],[39,12],[39,14]],"p":{"vdd":3.3}},
+    {"id":"VR","type":"vpwl","pins":[[31,18],[31,22]],"p":{"points":[[0,0],[0.35,0],[0.351,3.3],[0.4,3.3],[0.401,0],[0.6,0]]}},
+    {"id":"GND4","type":"gnd","pins":[[31,22]]},
+    {"id":"RB","type":"res","pins":[[41,13],[45,13]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[48,11],[45,13],[48,15]]},
+    {"id":"GND5","type":"gnd","pins":[[48,15]]},
+    {"id":"BZ","type":"buzzer","variant":"active","pins":[[48,5],[48,9]],"p":{"v_rated":5}},
+    {"id":"R5","type":"res","pins":[[39,18],[39,22]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[39,22],[39,26]],"p":{"color":"green"}},
+    {"id":"GND6","type":"gnd","pins":[[39,26]]}
+  ],
+  "wires": [
+    [8,20,19,20], [19,14,19,17], [19,17,19,20], [19,14,21,14], [17,12,18,12], [18,12,21,12],
+    [27,13,28,13], [28,13,30,13], [30,12,30,13], [30,12,33,12], [31,14,31,16], [31,16,31,18],
+    [31,14,33,14], [39,12,40,12], [40,12,40,13], [40,13,41,13], [48,9,48,10], [48,10,48,11],
+    [39,14,39,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,8]},
+    {"name":"VCC","at":[48,5]},
+    {"name":"PIR","at":[18,12]},
+    {"name":"ARM","at":[19,17]},
+    {"name":"SET","at":[28,13]},
+    {"name":"RESET","at":[31,16]},
+    {"name":"ALARM","at":[40,12]},
+    {"name":"BUZZ","at":[48,10]}
+  ],
+  "probes": [
+    {"label":"PIR","kind":"v","at":[18,12]},
+    {"label":"ARM","kind":"v","at":[19,17]},
+    {"label":"SET","kind":"v","at":[28,13]},
+    {"label":"RESET","kind":"v","at":[31,16]},
+    {"label":"ALARM","kind":"v","at":[40,12]},
+    {"label":"BUZZ","kind":"v","at":[48,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: sounds a buzzer when the PIR module sees movement while the alarm is armed\nand keeps sounding until it is reset.\n\nHOW IT WORKS: the PIR U1 gives a 3.3 V output while it sees movement. The AND gate U2\npasses it only while ARM is high and sets the latch U3. The latch output switches Q1 and\nthe active buzzer BZ. The green lamp D5 shows the inverted output. RESET clears the\nlatch.\n\nWATCH: ARM rises at 1 ms, SET goes high, ALARM goes to 3.2 V and the buzzer takes 29 mA.\nAt 0.3 s ARM falls, SET goes low but ALARM stays high, the buzzer keeps sounding. The\nRESET pulse at 0.35 s clears the latch and the buzzer stops, although the PIR is still\nhigh.\n\nTRY: set U1 motion to 0 and the alarm never starts.","explain":true},
+    {"kind":"text","at":[20,22],"text":"U2 passes the PIR signal\nonly while ARM is high.","explain":true},
+    {"kind":"text","at":[33,6],"text":"U3 holds the alarm\nuntil RESET.","explain":true},
+    {"kind":"text","at":[50,6],"text":"Q1 switches the active\nbuzzer BZ.","explain":true},
+    {"kind":"text","at":[33,22],"text":"RESET pulse at 0.35 s.","explain":true}
+  ]
+}

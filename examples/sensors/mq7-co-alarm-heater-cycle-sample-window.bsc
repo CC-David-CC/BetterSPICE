@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "MQ-7 carbon monoxide alarm that reads the sensor at the end of the low-heat phase",
+  "category": "Sensors",
+  "description": "An MQ-7 sensor measures carbon monoxide at a low heater temperature, so its heater is cycled between 5 V and 1.4 V: 60 s hot to clean the element and 90 s cool to measure. Here the cycle is shortened a thousand times to 60 ms and 90 ms. The sensor voltage SIG is compared with 0.8 V and the alarm LED may light only in a short window at the end of the cool phase, where the reading is valid. At 400 ppm SIG is 1.06 V in the window and the alarm lights, at 100 ppm it is 0.49 V and it does not.",
+  "sim": {"dt":0.0005,"speed":0.045,"vRange":5,"simulate":{"stop":0.45,"maxStep":0.00125}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"VH","type":"vpulse","pins":[[4,18],[4,22]],"p":{"v1":1.4,"v2":5,"delay":0.09,"rise":0.0001,"fall":0.0001,"width":0.06,"period":0.15}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"VR","type":"vdc","pins":[[4,28],[4,32]],"p":{"v":0.8}},
+    {"id":"GND3","type":"gnd","pins":[[4,32]]},
+    {"id":"VW","type":"vpulse","pins":[[4,38],[4,42]],"p":{"v1":0,"v2":5,"delay":0.075,"rise":0.0001,"fall":0.0001,"width":0.012,"period":0.15}},
+    {"id":"GND4","type":"gnd","pins":[[4,42]]},
+    {"id":"S1","type":"gas","variant":"mq7","pins":[[13,11],[13,13],[19,11],[19,13]],"p":{"ppm":400,"tau_heat":0.03}},
+    {"id":"GND5","type":"gnd","pins":[[13,13]]},
+    {"id":"RL","type":"res","pins":[[22,13],[22,17]],"p":{"r":10000}},
+    {"id":"GND6","type":"gnd","pins":[[22,17]]},
+    {"id":"U1","type":"comparator","pins":[[27,14],[27,12],[33,13],[30,11],[30,15]]},
+    {"id":"GND7","type":"gnd","pins":[[30,15]]},
+    {"id":"G1","type":"gate","variant":"and2","pins":[[37,13],[37,15],[43,14]]},
+    {"id":"RD","type":"res","pins":[[46,14],[50,14]],"p":{"r":470}},
+    {"id":"D1","type":"led","pins":[[50,14],[54,14]],"p":{"color":"red"}},
+    {"id":"GND8","type":"gnd","pins":[[54,14]]}
+  ],
+  "wires": [
+    [4,18,8,18], [8,11,8,14], [8,14,8,18], [8,11,13,11], [19,13,20,13], [20,13,22,13],
+    [22,13,25,13], [25,13,25,14], [25,14,27,14], [33,13,35,13], [35,13,37,13], [43,14,44,14],
+    [44,14,46,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"REF","at":[4,28]},
+    {"name":"WIN","at":[4,38]},
+    {"name":"VCC","at":[19,11]},
+    {"name":"REF","at":[27,12]},
+    {"name":"VCC","at":[30,11]},
+    {"name":"WIN","at":[37,15]},
+    {"name":"SIG","at":[20,13]},
+    {"name":"CMP","at":[35,13]},
+    {"name":"ALARM","at":[44,14]},
+    {"name":"VHT","at":[8,14]}
+  ],
+  "probes": [
+    {"label":"VHT","kind":"v","at":[8,14]},
+    {"label":"SIG","kind":"v","at":[20,13]},
+    {"label":"CMP","kind":"v","at":[35,13]},
+    {"label":"ALARM","kind":"v","at":[44,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,46],"text":"WHAT IT DOES: reads the carbon monoxide level of an MQ-7 sensor at the one moment of its\nheating cycle when the reading is valid, and lights an alarm if it is high.\n\nHOW IT WORKS: the MQ-7 S1 senses CO best when its heater is at a low temperature, so the\nheater voltage VH is cycled: 5 V for a hot phase that cleans the element and 1.4 V for a\ncool phase in which it measures. The real cycle is 60 s and 90 s, here it is 60 ms and\n90 ms, and the heating time constant of the model is set to 30 ms. RL (10 kohm) and S1\nmake SIG. The comparator U1 compares SIG with 0.8 V. The AND gate G1 lets the result\nreach the LED D1 only during the window WIN, 12 ms at the end of each cool phase.\n\nWATCH: with 400 ppm of CO, SIG is 1.063 V at the end of the first cool phase, 1.105 V in\nthe later ones, and 2.47 V at the end of the hot phase. The comparator output CMP is\nhigh all the time. The LED, V(ALARM), is 4.69 V only inside the windows, from 75.05 ms\nto 87.15 ms, 225.05 ms to 237.15 ms and so on, every 150 ms.\n\nTRY: set S1 ppm to 100. SIG is 0.49 V in the window and the alarm does not light. Set S1\nppm to 200. SIG is 0.73 V and there is still no alarm. Set VR v to 1.2 with 400 ppm. The\nthreshold is above SIG and there is no alarm.","explain":true},
+    {"kind":"text","at":[14,4],"text":"VH cycles the heater of S1 between\n5 V and 1.4 V.","explain":true},
+    {"kind":"text","at":[32,7],"text":"U1 compares SIG with 0.8 V.","explain":true},
+    {"kind":"text","at":[38,18],"text":"G1 passes the alarm only\ninside the window WIN.","explain":true}
+  ]
+}

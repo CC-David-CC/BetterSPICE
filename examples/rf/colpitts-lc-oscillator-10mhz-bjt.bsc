@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Colpitts LC oscillator at 10 MHz with a bipolar transistor",
+  "category": "RF",
+  "description": "A transistor with a tank of L1 (2.2 µH) and two 220 pF capacitors in series (110 pF) oscillates at 1 / (2 pi sqrt(L C)) = 10.2 MHz. The capacitive divider C1 and C2 feeds part of the emitter signal back to the base. When the 9 V supply is applied at t = 0 the oscillation starts by itself, grows for about 15 µs and settles at 6.4 V peak to peak at the output with a frequency of 10.17 MHz.",
+  "sim": {"dt":2e-9,"speed":0.000002,"vRange":12,"simulate":{"stop":0.00002,"maxStep":5e-9}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,4],[4,8]],"p":{"points":[[0,0],[0.000001,9],[0.00001,9]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"Q1","type":"npn","pins":[[21,12],[18,14],[21,16]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB","type":"res","pins":[[14,6],[14,14]],"p":{"r":15000}},
+    {"id":"R2","type":"res","pins":[[14,14],[14,18]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[14,18]]},
+    {"id":"CC","type":"cap","pins":[[8,14],[12,14]],"p":{"c":1e-9}},
+    {"id":"L1","type":"ind","pins":[[8,14],[8,18]],"p":{"l":0.0000022}},
+    {"id":"GND3","type":"gnd","pins":[[8,18]]},
+    {"id":"C2","type":"cap","pins":[[21,18],[21,22]],"p":{"c":2.2e-10}},
+    {"id":"GND4","type":"gnd","pins":[[21,22]]},
+    {"id":"RE","type":"res","pins":[[25,18],[25,22]],"p":{"r":2200}},
+    {"id":"GND5","type":"gnd","pins":[[25,22]]},
+    {"id":"C1","type":"cap","pins":[[21,18],[17,18]],"p":{"c":2.2e-10}},
+    {"id":"CO","type":"cap","pins":[[25,18],[29,18]],"p":{"c":1e-10}},
+    {"id":"RL","type":"res","pins":[[29,18],[29,22]],"p":{"r":1000}},
+    {"id":"GND6","type":"gnd","pins":[[29,22]]}
+  ],
+  "wires": [
+    [14,14,16,14], [16,14,17,14], [17,14,18,14], [12,14,14,14], [21,6,21,12], [21,16,21,18],
+    [21,18,23,18], [23,18,25,18], [17,14,17,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,6]},
+    {"name":"VCC","at":[21,6]},
+    {"name":"VE","at":[23,18]},
+    {"name":"OUT","at":[29,18]},
+    {"name":"BASE","at":[16,14]}
+  ],
+  "probes": [
+    {"label":"VE","kind":"v","at":[23,18]},
+    {"label":"OUT","kind":"v","at":[29,18]},
+    {"label":"BASE","kind":"v","at":[16,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: makes a sine wave of about 10 MHz from a single transistor and an inductor\nand capacitors. The Colpitts circuit is the standard LC oscillator for receivers and\ntest generators.\n\nHOW IT WORKS: L1 with C1 and C2 in series is the tank, which resonates at 10.2 MHz. Q1\nis an emitter follower and amplifies the signal at the base back to the emitter through\nthe divider C1 and C2, with the right phase, so the tank is excited and the oscillation\ngrows until the transistor limits it. RB and R2 bias the base, CC blocks the DC from L1.\n\nWATCH: the supply ramps from 0 to 9 V in 1 us. OUT grows from millivolts to 2.6 V peak\nto peak at 4 to 6 us and to 6.4 V peak to peak at 18 to 20 us. Between 16 and 20 us it\nhas 40 rising edges, a period of 98.3 ns, or 10.17 MHz.\n\nTRY: set L1 to 1 uH and the frequency rises to 14.9 MHz, since it goes as 1 / sqrt(L).","explain":true},
+    {"kind":"text","at":[6.5,5.5],"text":"V1 ramps the supply to\n9 V, which starts the\noscillation.","explain":true},
+    {"kind":"text","at":[3,20.5],"text":"L1 is the tank inductor.\nCC blocks the DC.","explain":true},
+    {"kind":"text","at":[14,24],"text":"C1 and C2 are the feedback divider, RE the emitter\nresistor.","explain":true},
+    {"kind":"text","at":[31,14.5],"text":"OUT, through CO.","explain":true}
+  ]
+}

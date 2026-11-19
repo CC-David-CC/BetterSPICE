@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "A 1:4 balun matching 50 Ω coax to a 200 Ω folded dipole",
+  "category": "RF",
+  "description": "A folded dipole has about 200 Ω radiation resistance, four times the 50 Ω of the cable, and it is balanced. A 1:4 balun is both: it steps the impedance up by four (turns ratio 2) and converts to the balanced feed. With the match the source delivers its full available power. A 1 MΩ resistor from one feed leg to ground drains static charge.",
+  "sim": {"dt":1e-10,"speed":4e-9,"vRange":2,"simulate":{"stop":2e-8,"maxStep":1e-10},"ac":{"source":"V1","fStart":400000000,"fStop":470000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":1,"freq":433920000}},
+    {"id":"RS","type":"res","pins":[[12,10],[17,10]],"p":{"r":50}},
+    {"id":"T1","type":"balun","variant":"1:4","pins":[[23,14],[27,19],[31,13],[31,15]]},
+    {"id":"ANT","type":"antenna","variant":"dipole","pins":[[40,16],[42,16]],"p":{"r_rad":200}},
+    {"id":"RB","type":"res","pins":[[37,22],[37,26]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[6,15]]},
+    {"id":"GND2","type":"gnd","pins":[[27,20]]},
+    {"id":"GND3","type":"gnd","pins":[[37,27]]}
+  ],
+  "wires": [
+    [6,14,6,15], [27,19,27,20], [37,26,37,27], [6,9,6,10], [6,9,7,9], [7,9,7,10],
+    [7,10,12,10], [17,10,18,10], [18,10,18,14], [18,14,23,14], [31,13,33,13], [33,13,33,17],
+    [33,17,40,17], [40,16,40,17], [31,15,32,15], [32,15,32,18], [32,18,37,18], [37,18,42,18],
+    [42,16,42,18], [37,18,37,22]
+  ],
+  "labels": [
+    {"name":"A","at":[17,10]},
+    {"name":"BP","at":[31,13]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[17,10]},
+    {"label":"BP","kind":"v","at":[31,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,31],"text":"WHAT IT DOES: matches a 50 ohm source to a 200 ohm balanced folded dipole with a 1:4\nbalun.\n\nHOW IT WORKS: the 1:4 balun is a transformer with a turns ratio of 2: it divides the\nload impedance seen by the source by 4 and doubles the voltage. The 200 ohm dipole looks\nlike 50 ohm at the input, which matches the 50 ohm source RS. RB (1 Mohm) gives the\nfloating feed a DC path to ground.\n\nWATCH: V(A) is 6.03 dB below the source, which is exactly half (a matched divider). BP,\nthe dipole voltage, is -0.01 dB, that is the full 1.0 V of source amplitude, twice V(A).\nThe response is flat from 400 to 470 MHz because the model is an ideal transformer.\n\nTRY: set ANT r_rad to 50 ohm (a mismatch): the source now sees 12.5 ohm, V(A) falls to\n14 dB below the source and BP to 8 dB below.","explain":true},
+    {"kind":"text","at":[12,3],"text":"The source V1 and RS (50 ohm) stand\nfor the transmitter and its coax.","explain":true},
+    {"kind":"text","at":[20,22],"text":"Balun T1: 1:4 impedance ratio,\nbalanced output.","explain":true}
+  ]
+}

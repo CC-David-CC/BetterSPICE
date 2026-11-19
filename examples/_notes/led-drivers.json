@@ -220,5 +220,107 @@
    "wrap": 88,
    "text": "WHAT IT DOES: powers three LEDs with a spread of saturation currents from 5 V, once with one shared 100 ohm resistor and once with 300 ohm each.\n\nHOW IT WORKS: The saturation currents are 1e-18, 3e-18 and 1e-17 A, a spread of 54 mV per step in forward voltage. LEDs in parallel have the same voltage and the exponential characteristic makes the currents differ. The series resistance of the LEDs flattens the ratio, so the last LED takes 5.2 times the current of the first against the 10 times of the saturation currents.\n\nWATCH: With the shared resistor the currents are 3.73 mA, 9.02 mA and 19.56 mA. With a resistor per LED they are 10.55 mA, 10.73 mA and 10.92 mA.\n\nTRY: Make the shared resistor 47 ohm and the currents rise to 10.4 mA, 20.6 mA and 36.3 mA. The ratio falls to 3.5 because the series resistance matters more, but the spread and the overload of the last LED remain. Always give each LED in a parallel group its own resistor."
   }
+ ],
+ "selectable-led-current-jumper-board": [
+  {
+   "at": [
+    2,
+    -11.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: an indicator LED with two brightness settings, chosen by a solder jumper. Open, the lamp runs at 6.8 mA. Closed, it runs at 13 mA.\n\nHOW IT WORKS: R1 (470 ohm) feeds the LED from 5 V. R2 (another 470 ohm) is in series with the jumper JP1 and sits in parallel with R1, so closing the jumper halves the series resistance and doubles the current, apart from the small rise of the LED voltage. J1 brings in the 5 V.\n\nWATCH: with the jumper open the LED node A sits at 1.81 V and the LED current is 6.8 mA, so R1 carries (5 - 1.81) / 470 = 6.8 mA. TP1 and TP2 are on the supply and on the LED. The two non-plated holes and two local fiducials are mechanical only.\n\nTRY: select JP1 and set its state to 1. The LED node rises to 1.85 V and the LED current to 13 mA."
+  },
+  {
+   "at": [
+    29.4,
+    19
+   ],
+   "wrap": 34,
+   "text": "JP1 is the solder jumper. Open it carries nothing, closed it joins R2 in parallel with R1."
+  }
+ ],
+ "led-driver-boost-cc-three-white-leds-from-5v": [
+  {
+   "at": [
+    3,
+    -3.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: lights three white LEDs in series, which need more voltage than the 5 V supply gives, with a boost converter that limits its own peak current.\n\nHOW IT WORKS: U1 closes the switch S1 at every 300 kHz clock edge and opens it when the voltage on its CS pin reaches 0.2 V. CS is the voltage across RS, 0.15 ohm, in the switch path, so the peak inductor current is 0.2 V over 0.15 ohm, 1.33 A. When S1 opens the energy of L1 goes through the diode D1 into C1 and the LED string. The controller has no feedback from the LEDs, so the LED current follows the supply and the LED voltage.\n\nWATCH: the peak of CS is 0.200 V and the inductor current peaks at 1.33 A. After 0.3 ms the string voltage settles at 10.8 V and the LED current averages 0.48 A with a ripple from 0.44 A to 0.55 A. The switch node swings between 0.2 V and 11.4 V.\n\nTRY: select V1 and set v to 6. With no feedback the LED current rises from 0.48 A to 0.61 A. Or select RS and set r to 0.1. The peak current becomes 2.0 A and the LED current 0.71 A."
+  },
+  {
+   "at": [
+    7.6,
+    30
+   ],
+   "wrap": 34,
+   "text": "U1 is a current mode controller. It turns S1 off at 0.2 V on CS."
+  },
+  {
+   "at": [
+    15.8,
+    29
+   ],
+   "wrap": 34,
+   "text": "S1 is the low side switch."
+  },
+  {
+   "at": [
+    8.4,
+    32
+   ],
+   "wrap": 34,
+   "text": "L1 and D1 move the energy into C1 and the LEDs."
+  },
+  {
+   "at": [
+    15.6,
+    34
+   ],
+   "wrap": 34,
+   "text": "RS turns the switch current into the voltage on CS."
+  }
+ ],
+ "led-driver-buck-cc-pwm-dimmed-two-white-leds": [
+  {
+   "at": [
+    3,
+    3.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: runs two white LEDs at a fixed current from 12 V and dims them by switching the whole driver on and off 200 times a second.\n\nHOW IT WORKS: U1 closes the switch S1 at every 300 kHz clock edge and opens it when the voltage on CS, across the 0.5 ohm resistor RS in the LED return, reaches 0.2 V. That is a peak of 0.4 A. L1 smooths the current and D1 carries it while S1 is open. DIM is a 200 Hz square wave with 30 percent duty. While DIM is low the converter is off and the LEDs are dark.\n\nWATCH: DIM is high from 5.0 ms to 6.5 ms and the converter runs. In that time the LED current goes between 0.295 A and 0.400 A, averaging 0.363 A, and CS peaks at 0.200 V. When DIM is low the LED current is 0 A. Averaged over the full 5 ms period the current is 0.109 A, 30 percent of 0.363 A.\n\nTRY: select VDIM and set duty to 0.6. The average LED current over a period rises to 0.218 A, twice as bright, and the current during the on time is the same."
+  },
+  {
+   "at": [
+    7.2,
+    29
+   ],
+   "wrap": 34,
+   "text": "U1 ends each cycle when CS reaches 0.2 V. DIM turns it on and off."
+  },
+  {
+   "at": [
+    22.6,
+    36
+   ],
+   "wrap": 34,
+   "text": "S1 is the high side switch."
+  },
+  {
+   "at": [
+    28.4,
+    37
+   ],
+   "wrap": 34,
+   "text": "L1 and D1 smooth the current into the LEDs."
+  },
+  {
+   "at": [
+    33.4,
+    29
+   ],
+   "wrap": 34,
+   "text": "RS turns the LED current into the voltage on CS."
+  }
  ]
 }

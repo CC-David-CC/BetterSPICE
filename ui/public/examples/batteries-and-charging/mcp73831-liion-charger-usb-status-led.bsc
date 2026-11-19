@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "MCP73831 Li-ion charger from USB with a status LED",
+  "category": "Batteries and charging",
+  "description": "An MCP73831 linear charger takes 5 V from a USB port and charges a single Li-ion cell. The programming resistor sets the fast-charge current: 1000 / 2 kΩ = 500 mA. The cell is charged at constant current until it reaches 4.2 V, then at constant voltage while the current tapers. The STAT pin pulls its LED low while the charge is running. A small cell model charges in a couple of seconds.",
+  "sim": {"dt":0.001,"speed":0.3,"vRange":5,"simulate":{"stop":3,"maxStep":0.0025}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"CIN","type":"cap","pins":[[14,9],[14,13]],"p":{"c":0.0000047,"esr":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[14,13]]},
+    {"id":"U1","type":"charger","variant":"mcp73831","pins":[[29,13],[24,19],[29,15],[24,9],[19,14]],"p":{"vfloat":4.2}},
+    {"id":"GND3","type":"gnd","pins":[[24,19]]},
+    {"id":"RP","type":"res","pins":[[19,16],[19,20]],"p":{"r":2000}},
+    {"id":"GND4","type":"gnd","pins":[[19,20]]},
+    {"id":"RD1","type":"res","pins":[[35,9],[35,13]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[35,13],[31,13]],"p":{"color":"red"}},
+    {"id":"B1","type":"battery","variant":"liion","pins":[[38,15],[38,19]],"p":{"capacity_ah":0.0003,"soc":0.2,"r":0.15}},
+    {"id":"GND5","type":"gnd","pins":[[38,19]]},
+    {"id":"CB","type":"cap","pins":[[32,15],[32,19]],"p":{"c":0.0000047,"esr":0.01}},
+    {"id":"GND6","type":"gnd","pins":[[32,19]]}
+  ],
+  "wires": [
+    [19,14,19,16], [29,13,30,13], [30,13,31,13], [29,15,32,15], [32,15,34,15], [34,15,38,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"VCC","at":[14,9]},
+    {"name":"VCC","at":[24,9]},
+    {"name":"VCC","at":[35,9]},
+    {"name":"BAT","at":[34,15]},
+    {"name":"STAT","at":[30,13]}
+  ],
+  "probes": [
+    {"label":"BAT","kind":"v","at":[34,15]},
+    {"label":"STAT","kind":"v","at":[30,13]},
+    {"label":"I battery","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: charges a single Li-ion cell from a 5 V USB port with a small charger IC\nand lights an LED while the charge is running.\n\nHOW IT WORKS: the MCP73831 U1 is a linear charger. RP (2 kohm) on PROG sets the fast\ncharge current to 1000 / 2 kohm = 500 mA. The charge is constant current to 4.2 V and\nthen constant voltage while the current falls. When it is below 10 percent of the set\ncurrent (50 mA) the charge stops. STAT pulls its LED low during the charge. D1 and RD1\nare that LED. CIN and CB are the 4.7 uF capacitors the chip needs. B1 is a small cell\nmodel of 0.3 mAh so the cycle fits in 3 s.\n\nWATCH: the current is not 500 mA at the start. The small package may dissipate only\nabout 0.4 W, so the chip folds the current back to 0.306 A at 3.65 V and the current\nrises to 0.474 A at 4.13 V as the cell voltage rises and the loss falls. BAT reaches\n4.19 V at 2.23 s and the current falls through 50 mA at 2.47 s. STAT is 0.15 V during\nthe charge and then rises to 3.9 V.\n\nTRY: set U1 rth to 100. The package now has less thermal resistance and the current is\n0.4998 A from the start. Set RP to 4000. The current is 0.25 A.","explain":true},
+    {"kind":"text","at":[14,3],"text":"CIN decouples the 5 V input.","explain":true},
+    {"kind":"text","at":[28,21],"text":"RP sets 500 mA. D1 shows the\ncharge.","explain":true}
+  ]
+}

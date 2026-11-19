@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "TP4056 Li-ion charger that pauses outside a temperature window set by an NTC",
+  "category": "Batteries and charging",
+  "description": "A TP4056 class linear charger charges a Li-ion cell at 1 A (1.2 kΩ on PROG). A 10 kΩ NTC thermistor in a divider on the TEMP pin lets the charge run only while the pin is between 45 and 80 percent of the supply, here between about 8 and 46 degrees. At 25 degrees the cell takes 1 A and the CHRG lamp is on. When the NTC reads 50 degrees the charger stops and the current drops to zero.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"charger","variant":"tp4056","pins":[[19,12],[19,14],[24,20],[24,8],[29,12],[29,14],[29,16],[19,16]],"p":{"vfloat":4.2,"k_prog":1200}},
+    {"id":"GND2","type":"gnd","pins":[[24,20]]},
+    {"id":"RP","type":"res","pins":[[14,14],[14,18]],"p":{"r":1200}},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"R1","type":"res","pins":[[10,6],[10,10]],"p":{"r":5100}},
+    {"id":"NT","type":"ntc","pins":[[10,10],[10,14]],"p":{"r25":10000,"beta":3950,"t_amb":25}},
+    {"id":"GND4","type":"gnd","pins":[[10,14]]},
+    {"id":"BT","type":"battery","variant":"liion","pins":[[44,12],[44,16]],"p":{"soc":0.5}},
+    {"id":"GND5","type":"gnd","pins":[[44,16]]},
+    {"id":"R3","type":"res","pins":[[33,26],[33,22]],"p":{"r":470}},
+    {"id":"D3","type":"led","pins":[[33,22],[33,18]],"p":{"color":"red"}},
+    {"id":"R4","type":"res","pins":[[37,26],[37,22]],"p":{"r":470}},
+    {"id":"D4","type":"led","pins":[[37,22],[37,18]],"p":{"color":"green"}}
+  ],
+  "wires": [
+    [14,14,19,14], [10,10,13,10], [13,10,16,10], [16,10,16,12], [16,12,19,12], [29,12,40,12],
+    [40,12,44,12], [33,16,33,18], [29,16,31,16], [31,16,33,16], [37,14,37,18], [29,14,37,14]
+  ],
+  "labels": [
+    {"name":"USB","at":[4,4]},
+    {"name":"USB","at":[24,8]},
+    {"name":"USB","at":[19,16]},
+    {"name":"USB","at":[10,6]},
+    {"name":"USB","at":[33,26]},
+    {"name":"USB","at":[37,26]},
+    {"name":"TEMP","at":[13,10]},
+    {"name":"BAT","at":[40,12]},
+    {"name":"CHRG","at":[31,16]}
+  ],
+  "probes": [
+    {"label":"TEMP","kind":"v","at":[13,10]},
+    {"label":"BAT","kind":"v","at":[40,12]},
+    {"label":"CHRG","kind":"v","at":[31,16]},
+    {"label":"I bat","kind":"i","part":"BT"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: charges a Li-ion cell at 1 A, but only while it is not too cold and not\ntoo hot.\n\nHOW IT WORKS: the charger U1 sets the current from the resistor on PROG, 1200 V divided\nby 1.2 kohm is 1 A. R1 and the NTC thermistor NT (10 kohm at 25 degrees) make a divider\non the TEMP pin. The charger runs only while TEMP is between 45 and 80 percent of the\nsupply, which is between 2.25 V and 4.0 V here. CHRG pulls the red lamp D3 low while\ncharging, STDBY pulls the green lamp D4 low when the charge is done.\n\nWATCH: at 25 degrees TEMP is 3.28 V, BAT is 3.86 V and the cell takes 1.0 A. CHRG is 0.3\nV and the red lamp is on.\n\nTRY: set NT t_amb to 50 and TEMP is 2.04 V, the charge stops and the current is 0. Set\nit to 5 degrees and TEMP is 4.17 V, the charge stops again. Between 10 and 45 degrees it\nruns.","explain":true},
+    {"kind":"text","at":[3,14],"text":"R1 and NT divide\nthe supply. NT is\na 10 kohm NTC.","explain":true},
+    {"kind":"text","at":[10,19],"text":"RP sets 1 A.","explain":true},
+    {"kind":"text","at":[31,29],"text":"D3 shows charging, D4\nshows the end of the\ncharge.","explain":true}
+  ]
+}

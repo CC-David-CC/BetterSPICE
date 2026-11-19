@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "KTY81 silicon temperature sensor with an overtemperature alarm",
+  "category": "Sensors",
+  "description": "A silicon temperature sensor (KTY81 class, 1 kΩ at 25 degrees, +0.79 percent per degree) forms a divider with a 2.7 kΩ resistor from 5 V, 1.35 V at 25 degrees. A comparator with a reference of 1.78 V, which is 80 degrees, and a little positive feedback lights the alarm lamp above about 81 degrees. At 100 degrees the sensor is 1.7 kΩ, the divider gives 1.93 V and the alarm is on.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"R1","type":"res","pins":[[14,6],[14,10]],"p":{"r":2700}},
+    {"id":"K1","type":"ptc","variant":"linear","pins":[[14,10],[14,14]],"p":{"r25":1000,"t_amb":100}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"R2","type":"res","pins":[[16,10],[20,10]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[21,0],[21,4]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[21,4],[21,8]],"p":{"r":5490}},
+    {"id":"GND3","type":"gnd","pins":[[21,8]]},
+    {"id":"U2","type":"comparator","pins":[[23,16],[23,14],[29,15],[26,13],[26,17]]},
+    {"id":"GND4","type":"gnd","pins":[[26,17]]},
+    {"id":"RH","type":"res","pins":[[22,22],[26,22]],"p":{"r":1000000}},
+    {"id":"R5","type":"res","pins":[[36,15],[36,19]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[36,19],[36,23]],"p":{"color":"red"}},
+    {"id":"GND5","type":"gnd","pins":[[36,23]]}
+  ],
+  "wires": [
+    [14,10,15,10], [15,10,16,10], [20,10,20,16], [20,16,23,16], [21,4,22,4], [22,4,23,4],
+    [23,4,23,14], [29,15,32,15], [32,15,32,22], [26,22,32,22], [20,22,22,22], [20,16,20,22],
+    [32,15,34,15], [34,15,36,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,6]},
+    {"name":"VCC","at":[21,0]},
+    {"name":"VCC","at":[26,13]},
+    {"name":"SENSE","at":[15,10]},
+    {"name":"REF","at":[22,4]},
+    {"name":"ALARM","at":[34,15]}
+  ],
+  "probes": [
+    {"label":"SENSE","kind":"v","at":[15,10]},
+    {"label":"REF","kind":"v","at":[22,4]},
+    {"label":"ALARM","kind":"v","at":[34,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: lights an alarm lamp when the sensor gets hotter than about 81 degrees.\n\nHOW IT WORKS: the silicon sensor K1 (KTY81 class) is 1 kohm at 25 degrees and rises by\n0.79 percent per degree. With R1 (2.7 kohm) it forms a divider, SENSE rises with the\ntemperature. R2 feeds SENSE to the positive input of the comparator U2. R3 and R4 make\nthe 1.77 V reference REF for the negative input and RH (1 Mohm) adds some hysteresis.\nWhen SENSE is above REF the output is high and D5 lights.\n\nWATCH: at 25 degrees SENSE is 1.35 V. At 100 degrees K1 is 1.7 kohm, SENSE is 1.94 V,\nabove REF, and ALARM is 4.9 V.\n\nTRY: set K1 t_amb to 70 and SENSE is 1.70 V, the lamp is off. Set it to 82 and SENSE is\n1.80 V, the lamp is on. At 80 degrees it is still off because of the hysteresis.","explain":true},
+    {"kind":"text","at":[4,12],"text":"K1: KTY81 sensor, 1\nkohm at 25 degrees.","explain":true},
+    {"kind":"text","at":[24,1],"text":"R3 and R4 make the 1.77\nV reference.","explain":true},
+    {"kind":"text","at":[22,24],"text":"RH feeds the output back\nfor hysteresis.","explain":true},
+    {"kind":"text","at":[40,12],"text":"Alarm lamp.","explain":true}
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "DC wattmeter: a current-controlled voltage source and an analog multiplier",
+  "category": "Basics",
+  "description": "Power is voltage times current. A current-controlled voltage source of 1 V per ampere turns the load current into a voltage and an AD633-type multiplier multiplies it with the 12 V supply and divides by 10. The output reads 0.1 V for every watt. The load current is a 0 to 4 A triangle at 10 Hz, so the power goes from 0 to 48 W and the output from 0 to 4.8 V.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":6,"simulate":{"stop":0.1,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"X1","type":"ccvs","pins":[[16,12],[16,16],[14,13],[14,15]],"p":{"rt":1}},
+    {"id":"IL","type":"ifunc","pins":[[8,22],[8,18]],"p":{"wave":"triangle","freq":10,"ipp":4,"levels":"from0"}},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"M1","type":"mult","pins":[[27,11],[27,13],[27,15],[27,17],[33,13],[33,15],[30,7],[30,21]],"p":{"scale":10}},
+    {"id":"VP","type":"vdc","pins":[[4,18],[4,22]],"p":{"v":15}},
+    {"id":"GND3","type":"gnd","pins":[[4,22]]},
+    {"id":"VN","type":"vdc","pins":[[4,30],[4,26]],"p":{"v":15}},
+    {"id":"GND4","type":"gnd","pins":[[4,30]]},
+    {"id":"GND5","type":"gnd","pins":[[16,16]]},
+    {"id":"GND6","type":"gnd","pins":[[25,13]]},
+    {"id":"GND7","type":"gnd","pins":[[25,17]]},
+    {"id":"GND8","type":"gnd","pins":[[35,13]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[38,15]]}
+  ],
+  "wires": [
+    [4,8,10,8], [10,8,10,13], [10,13,14,13], [8,15,14,15], [8,15,8,18], [16,11,16,12],
+    [16,11,20,11], [20,11,27,11], [25,13,27,13], [25,15,27,15], [25,17,27,17], [33,13,35,13],
+    [33,15,38,15]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,8]},
+    {"name":"VP15","at":[4,18]},
+    {"name":"VN15","at":[4,26]},
+    {"name":"V12","at":[25,15]},
+    {"name":"VP15","at":[30,7]},
+    {"name":"VN15","at":[30,21]},
+    {"name":"IOUT","at":[20,11]},
+    {"name":"WATT","at":[38,15]}
+  ],
+  "probes": [
+    {"label":"IOUT","kind":"v","at":[20,11]},
+    {"label":"WATT","kind":"v","at":[38,15]},
+    {"label":"I load","kind":"i","part":"IL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: measures the power that a load takes from a 12 V supply, as a voltage of\n0.1 V per watt.\n\nHOW IT WORKS: the load current goes through the sense port of X1, a current-controlled\nvoltage source with 1 V per ampere, so IOUT in volts is the current in amperes. M1 is an\nanalog multiplier (AD633 type). It multiplies the 12 V supply, on one pair of inputs,\nwith IOUT, on the other, and divides by 10. So WATT = 12 V x I / 10 = 0.1 V per watt. VP\nand VN are the supplies of the multiplier, +15 V and -15 V. IL is the load: a current\nthat rises from 0 to 4 A and falls again as a triangle at 10 Hz.\n\nWATCH: at 1.0 A IOUT is 1.004 V and WATT is 1.205 V, which means 12 W. At the peak of 4\nA IOUT is 4.000 V and WATT is 4.800 V: 48 W.\n\nTRY: set V12 v to 24. The power doubles and WATT is 9.6 V at 4 A. Set X1 rt to 2. The\ncurrent to voltage conversion doubles and WATT is 9.6 V too.","explain":true},
+    {"kind":"text","at":[18,6],"text":"X1 gives 1 V for\neach ampere.","explain":true},
+    {"kind":"text","at":[36,18],"text":"M1 multiplies V12 and\nIOUT and divides by 10.","explain":true}
+  ]
+}

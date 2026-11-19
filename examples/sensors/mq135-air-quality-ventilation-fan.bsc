@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "MQ-135 air quality sensor that switches a ventilation fan with hysteresis",
+  "category": "Sensors",
+  "description": "An MQ-135 sensor, which responds to CO2, ammonia and other indoor air pollutants, has a 33 Ω heater on 5 V and a sensing element whose resistance falls as the concentration rises. With a 10 kΩ load resistor the divider output rises with the concentration. A comparator with hysteresis switches a 12 V fan through a transistor when the sensor voltage passes 0.7 V, which is about 225 ppm. At 400 ppm the sensor voltage is 0.88 V and the fan runs.",
+  "sim": {"dt":0.001,"speed":0.05,"vRange":12,"simulate":{"stop":0.5,"maxStep":0.0025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"VR","type":"vdc","pins":[[4,16],[4,20]],"p":{"v":0.7}},
+    {"id":"GND2","type":"gnd","pins":[[4,20]]},
+    {"id":"V12","type":"vdc","pins":[[4,24],[4,28]],"p":{"v":12}},
+    {"id":"GND3","type":"gnd","pins":[[4,28]]},
+    {"id":"S1","type":"gas","variant":"mq135","pins":[[13,11],[13,13],[19,11],[19,13]],"p":{"ppm":400}},
+    {"id":"GND4","type":"gnd","pins":[[13,13]]},
+    {"id":"RL","type":"res","pins":[[22,13],[22,17]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[22,17]]},
+    {"id":"R1","type":"res","pins":[[22,13],[26,13]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[31,14],[31,12],[37,13],[34,11],[34,15]]},
+    {"id":"GND6","type":"gnd","pins":[[34,15]]},
+    {"id":"RH","type":"res","pins":[[29,8],[37,8]],"p":{"r":1000000}},
+    {"id":"RB","type":"res","pins":[[42,13],[46,13]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[50,13],[47,15],[50,17]]},
+    {"id":"GND7","type":"gnd","pins":[[50,17]]},
+    {"id":"M1","type":"dcmotor","variant":"fan","pins":[[50,8],[50,12]],"p":{"v_rated":12,"rpm_noload":2500,"i_stall":0.5}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[54,12],[54,8]]}
+  ],
+  "wires": [
+    [19,13,20,13], [20,13,22,13], [26,13,29,13], [29,13,29,14], [29,14,31,14], [29,8,29,13],
+    [37,8,40,8], [40,8,40,13], [37,13,40,13], [40,13,42,13], [46,13,47,13], [47,13,47,15],
+    [50,12,50,13], [50,12,52,12], [52,12,54,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"REF","at":[4,16]},
+    {"name":"V12","at":[4,24]},
+    {"name":"VCC","at":[13,11]},
+    {"name":"VCC","at":[19,11]},
+    {"name":"REF","at":[31,12]},
+    {"name":"VCC","at":[34,11]},
+    {"name":"V12","at":[50,8]},
+    {"name":"V12","at":[54,8]},
+    {"name":"SIG","at":[20,13]},
+    {"name":"FAN","at":[52,12]}
+  ],
+  "probes": [
+    {"label":"SIG","kind":"v","at":[20,13]},
+    {"label":"FAN","kind":"v","at":[52,12]},
+    {"label":"I fan","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,33],"text":"WHAT IT DOES: switches a ventilation fan on when the air quality sensor reads a high\nconcentration of pollutants, and keeps it from chattering around the threshold.\n\nHOW IT WORKS: the MQ-135 S1 has a 33 ohm heater on 5 V. Its sensing element is in a\ndivider with RL (10 kohm), so SIG rises with the concentration. The comparator U1\ncompares SIG, through R1, with the 0.7 V of VR. RH (1 Mohm) feeds some of the output\nback to the positive input, which gives a little hysteresis. When the output is high, RB\n(1 kohm) drives the NPN transistor Q1, which switches the 12 V fan M1. D1 takes the\ncurrent of the fan when it is switched off.\n\nWATCH: at 400 ppm the sensing element has about 47 kohm and SIG is 0.880 V, above the\nthreshold. The fan current is 87 mA and the collector voltage FAN is 0.09 V. The fan\nstarts above about 225 ppm. At 150 ppm SIG is 0.62 V and the fan is off.\n\nTRY: set S1 ppm to 150. SIG is 0.62 V and the fan current is 0. Set S1 ppm to 250. SIG\nis 0.77 V and the fan runs.","explain":true},
+    {"kind":"text","at":[20,4],"text":"S1 and RL make SIG rise\nwith the concentration.","explain":true},
+    {"kind":"text","at":[34,3],"text":"U1 compares SIG with 0.7\nV. RH gives hysteresis.","explain":true},
+    {"kind":"text","at":[48,1],"text":"Q1 switches the 12 V fan. D1\ntakes its turn-off current.","explain":true}
+  ]
+}

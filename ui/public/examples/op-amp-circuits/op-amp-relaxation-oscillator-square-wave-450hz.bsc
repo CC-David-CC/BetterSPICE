@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Single op-amp relaxation oscillator: a 450 Hz square wave from one resistor, one capacitor and a divider",
+  "category": "Op-amp circuits",
+  "description": "The output of the op-amp charges a 100 nF capacitor through 10 kΩ. When the capacitor voltage passes the threshold set by the two 10 kΩ divider resistors, half of the output voltage, the output flips to the other rail and the capacitor charges the other way. The result is a square wave of 450 Hz, with a triangular wave across the capacitor between plus and minus 6.6 V.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0000125,"uic":true}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,14],[14,12],[20,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"C","type":"cap","pins":[[12,12],[12,16]],"p":{"c":1e-7,"ic":1}},
+    {"id":"GND1","type":"gnd","pins":[[12,16]]},
+    {"id":"RT","type":"res","pins":[[16,8],[20,8]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[14,16],[14,20]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[14,20]]},
+    {"id":"R1","type":"res","pins":[[14,16],[18,16]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [12,12,14,12], [14,8,14,12], [14,8,16,8], [20,8,24,8], [24,8,24,13], [20,13,24,13],
+    [14,14,14,16], [18,16,24,16], [24,13,24,16]
+  ],
+  "labels": [
+    {"name":"OUT","at":[24,13]},
+    {"name":"CAP","at":[14,12]},
+    {"name":"REF","at":[14,16]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[24,13]},
+    {"label":"CAP","kind":"v","at":[14,12]},
+    {"label":"REF","kind":"v","at":[14,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,22],"text":"WHAT IT DOES: makes a square wave with one op-amp, two resistors for the threshold, and\nan RC pair for the timing. It is the simplest op-amp oscillator.\n\nHOW IT WORKS: R1 and R2 (10 kohm each) take half of the output voltage to the\nnon-inverting input, so the threshold is about plus or minus 6.6 V. RT (10 kohm) and C\n(100 nF) charge toward the output. When C passes the threshold the output flips and C\nreverses. With equal divider resistors the frequency is 1 / (2 x RT x C x ln 3) = 455\nHz. C starts with 1 V of charge and the run starts from initial conditions, so the\noscillation begins at once.\n\nWATCH: OUT swings between -13.18 V and +13.18 V with a period of 2.22 ms, 450 Hz. CAP is\na triangle between -6.63 V and +6.63 V. REF follows OUT at half its value.\n\nTRY: set R1 to 30k. The threshold falls to a quarter of the rail, 3.3 V, and the\nfrequency rises to 964 Hz.","explain":true},
+    {"kind":"text","at":[3,5],"text":"RC timing, charged from the\noutput.","explain":true},
+    {"kind":"text","at":[19,18],"text":"Divider sets the\nthresholds.","explain":true}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "R-2R ladder DAC with an op-amp buffer: four bits counting up make a 16-step staircase",
+  "category": "Op-amp circuits",
+  "description": "Four square waves of 5 V, with periods of 2, 4, 8 and 16 ms, drive a 10 kΩ and 20 kΩ R-2R ladder. The ladder gives 5 V times the binary number divided by 16 and a TL072 follower isolates it from the load, so the output climbs from 0 to 4.69 V in 16 steps of 0.3125 V, one every millisecond.",
+  "sim": {"dt":0.00001,"speed":0.0016,"vRange":6,"simulate":{"stop":0.016,"maxStep":0.000025}},
+  "parts": [
+    {"id":"R2R0","type":"res","pins":[[10,12],[10,16]],"p":{"r":20000}},
+    {"id":"B0","type":"vpulse","pins":[[10,16],[10,20]],"p":{"v1":0,"v2":5,"delay":0.001,"width":0.001,"period":0.002,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[10,20]]},
+    {"id":"R2R1","type":"res","pins":[[18,12],[18,16]],"p":{"r":20000}},
+    {"id":"B1","type":"vpulse","pins":[[18,16],[18,20]],"p":{"v1":0,"v2":5,"delay":0.002,"width":0.002,"period":0.004,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[18,20]]},
+    {"id":"R2R2","type":"res","pins":[[26,12],[26,16]],"p":{"r":20000}},
+    {"id":"B2","type":"vpulse","pins":[[26,16],[26,20]],"p":{"v1":0,"v2":5,"delay":0.004,"width":0.004,"period":0.008,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[26,20]]},
+    {"id":"R2R3","type":"res","pins":[[34,12],[34,16]],"p":{"r":20000}},
+    {"id":"B3","type":"vpulse","pins":[[34,16],[34,20]],"p":{"v1":0,"v2":5,"delay":0.008,"width":0.008,"period":0.016,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND4","type":"gnd","pins":[[34,20]]},
+    {"id":"RT","type":"res","pins":[[8,12],[8,16]],"p":{"r":20000}},
+    {"id":"GND5","type":"gnd","pins":[[8,16]]},
+    {"id":"RS0","type":"res","pins":[[10,12],[14,12]],"p":{"r":10000}},
+    {"id":"RS1","type":"res","pins":[[18,12],[22,12]],"p":{"r":10000}},
+    {"id":"RS2","type":"res","pins":[[26,12],[30,12]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[38,12],[38,10],[44,11]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}}
+  ],
+  "wires": [
+    [8,12,10,12], [14,12,18,12], [22,12,26,12], [30,12,34,12], [34,12,38,12], [38,8,38,10],
+    [38,8,47,8], [47,8,47,11], [44,11,47,11]
+  ],
+  "labels": [
+    {"name":"B0","at":[10,16]},
+    {"name":"B3","at":[34,16]},
+    {"name":"DAC","at":[47,11]},
+    {"name":"LADDER","at":[34,12]}
+  ],
+  "probes": [
+    {"label":"B0","kind":"v","at":[10,16]},
+    {"label":"B3","kind":"v","at":[34,16]},
+    {"label":"DAC","kind":"v","at":[47,11]},
+    {"label":"LADDER","kind":"v","at":[34,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: turns a 4 bit binary number into a voltage with only two resistor values,\nthen buffers it so a load cannot disturb it. Here the number counts from 0 to 15 and the\noutput is a staircase.\n\nHOW IT WORKS: B0 to B3 are the bits, 0 V or 5 V, with B0 the least significant. B0 flips\nevery millisecond, B1 every 2 ms, B2 every 4 ms and B3 every 8 ms, so together they\ncount up. Each bit feeds its node through a 20 kohm resistor and the nodes are joined by\n10 kohm resistors, with a 20 kohm resistor from the first node to ground. At every node\nthe ladder looks like 20 kohm to the left, which is what makes each bit count for half\nas much as the next. The unloaded ladder output is 5 V x N / 16. U1 is a TL072 follower.\n\nWATCH: DAC steps by 0.3125 V every millisecond and reaches 4.6875 V at 15 ms. LADDER at\n10.5 ms, number 10, is 3.125 V. B0 toggles most often, B3 only once.\n\nTRY: set B3 v2 to 0. The top bit stays low, so DAC only reaches 2.19 V and the staircase\nrepeats twice.","explain":true},
+    {"kind":"text","at":[8,5],"text":"Ladder: 10 kohm in series,\n20 kohm to each bit.","explain":true},
+    {"kind":"text","at":[38,5],"text":"Follower buffer.","explain":true}
+  ]
+}

@@ -336,5 +336,277 @@
    "wrap": 26,
    "text": "Each WS2812 keeps the first 24 bits and passes the rest on to the next LED with new timing."
   }
+ ],
+ "mcu-hd44780-lcd-4bit-hello": [
+  {
+   "at": [
+    3,
+    -11.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: writes the word HELLO on a 16 by 2 character LCD using only six wires, the way most Arduino projects do.\n\nHOW IT WORKS: the HD44780 controller takes 4 bits at a time on D4 to D7. For each nibble the program sets RS (low for a command, high for a character) and the four data lines, then raises E and lowers it. The display latches the nibble on the falling edge of E. After power up the program sends three 0x3 nibbles and one 0x2 to switch to 4-bit mode, then function set 0x28, display on 0x0C, entry mode 0x06 and clear 0x01. A real part wants 15 ms after power up. The wait is shortened to 2 ms here to keep the run short. RW and the unused D0 to D3 are grounded.\n\nWATCH: E makes 22 pulses, the first at 2.0 ms and the last at 11.09 ms. RS stays low for the 12 command nibbles and goes high at 10.84 ms for the five characters. After the last pulse the word HELLO shows on the first line of U2. The backlight current through RB is 12.8 mA.\n\nTRY: select RB and set r to 1000. The backlight current falls from 12.8 mA to 2.0 mA."
+  },
+  {
+   "at": [
+    20.3,
+    35
+   ],
+   "wrap": 34,
+   "text": "U1 writes each byte as two nibbles. E latches them."
+  },
+  {
+   "at": [
+    51.2,
+    41
+   ],
+   "wrap": 34,
+   "text": "U2 is a 16 by 2 HD44780 LCD. V0 is grounded for full contrast."
+  }
+ ],
+ "mcu-spi-oled-text-with-dc-and-reset-pins": [
+  {
+   "at": [
+    3,
+    -2.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: starts up an SPI OLED and writes the text SPI OK on it. The same two extra lines, RES and DC, are on almost every SPI display module.\n\nHOW IT WORKS: U1 pulls RES low for 100 us and releases it to reset the controller. With DC low it sends five command bytes: charge pump 0x8D 0x14, horizontal addressing 0x20 0x00 and display on 0xAF. Then it raises DC and sends the 5 by 7 font columns of the text as display data. SCK runs at 4 MHz. CS is pulled up by R1 so the display stays deselected while U1 starts. MISO has nothing to read and is grounded.\n\nWATCH: RES is low from 0 to 100 us. The command bytes go out at 200 us and DC rises at 210 us. The 36 data bytes end at 283 us. The supply current of the display rises from 0.40 mA to 0.99 mA when the display turns on and starts drawing the lit pixels.\n\nTRY: select U1, open its code and change 0xAF to 0xAE. That command turns the display off, so its supply current stays at 0.40 mA."
+  },
+  {
+   "at": [
+    17.2,
+    34
+   ],
+   "wrap": 34,
+   "text": "U1 is the SPI master. DC low marks a command and DC high marks data."
+  },
+  {
+   "at": [
+    47.8,
+    34
+   ],
+   "wrap": 34,
+   "text": "U2 is an SSD1306 OLED on 4 wire SPI."
+  }
+ ],
+ "ws2812-three-led-chain-3v3-level-shifter-bulk-capacitor": [
+  {
+   "at": [
+    3,
+    -12.0
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: sets the colour of three addressable LEDs from a controller that only swings 3.3 V, and shows what the strip draws from its 5 V supply.\n\nHOW IT WORKS: DATA carries one frame at 1.25 us per bit, green then red then blue for each LED. A 0 is 0.4 us high and a 1 is 0.8 us high. U1 is a level shifter that powers its input side from 3.3 V and its output side from 5 V, so DIN1 swings 5 V. R1 damps the line. W1 keeps the first 24 bits and passes the rest on to W2, which keeps the next 24 and passes the last 24 on to W3. CB holds the 5 V rail while the LED currents change. RT keeps the last output defined.\n\nWATCH: DATA peaks at 3.3 V and DIN1 at 5.0 V. DIN2 carries 48 edges, 24 bits, after W1 has taken its share, and DIN3 carries the last 24 bits. The supply current of each LED is 1 mA idle and then 16.8 mA for W1, orange, 10.0 mA for W2, white at a quarter brightness, and 13.1 mA for W3, purple. W1 steps at 31.2 us, W2 at 61.2 us and W3 at 91.2 us. The 5 V rail supplies 40 mA in all.\n\nTRY: select W1 and set i_led to 0.02. The LED current at full brightness is 20 mA instead of 12 mA and W1 now draws 27.3 mA with the same colour."
+  },
+  {
+   "at": [
+    17.8,
+    23
+   ],
+   "wrap": 34,
+   "text": "U1 lifts the 3.3 V data to 5 V."
+  },
+  {
+   "at": [
+    38.0,
+    22
+   ],
+   "wrap": 34,
+   "text": "W1 takes the first 24 bits and passes the rest on."
+  },
+  {
+   "at": [
+    65.6,
+    22
+   ],
+   "wrap": 34,
+   "text": "W3 is the last LED of the chain."
+  },
+  {
+   "at": [
+    31.4,
+    24
+   ],
+   "wrap": 34,
+   "text": "CB takes the current steps of the LEDs."
+  }
+ ],
+ "ws2812-status-led-3v3-data-through-a-diode-dropped-supply": [
+  {
+   "at": [
+    3,
+    -11.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives one addressable status LED straight from a 3.3 V controller pin, with no level shifter, by lowering the LED supply a little.\n\nHOW IT WORKS: the WS2812 reads a data high only if it is above 0.7 times its own supply. On 5 V that is 3.5 V, more than the pin gives. D1 drops the supply to about 4.3 V, and 0.7 times 4.3 V is 3.0 V, which 3.3 V clears. The frame is 24 bits, green then red then blue. R1 damps the data line and CB holds the LED supply. The first frame is red, the second frame 90 us later is blue.\n\nWATCH: DATA peaks at 3.3 V. VLED is 4.36 V while the LED is idle at 1 mA and 4.24 V with the LED lit at 13 mA, so D1 drops 0.64 V and then 0.76 V. The LED current steps from 1 mA to 13 mA at 31.2 us. The second frame starts at 92 us and the DIN trace has 96 edges, 48 bits, in all.\n\nTRY: select W1 and set i_led to 0.02. The full brightness current rises to 20 mA, so the lit LED draws 21 mA and VLED falls from 4.24 V to 4.21 V."
+  },
+  {
+   "at": [
+    29.2,
+    22
+   ],
+   "wrap": 34,
+   "text": "W1 is a WS2812. It reads the first 24 bits."
+  },
+  {
+   "at": [
+    29.6,
+    24
+   ],
+   "wrap": 34,
+   "text": "D1 drops the supply to about 4.3 V."
+  },
+  {
+   "at": [
+    19.4,
+    17
+   ],
+   "wrap": 34,
+   "text": "R1 damps the data line."
+  }
+ ],
+ "mcu-four-digit-counter-multiplexed-seven-segment": [
+  {
+   "at": [
+    3,
+    -9.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows a four digit number that counts up on a display that has only 12 connections, by lighting one digit at a time and doing it so fast that all four seem lit.\n\nHOW IT WORKS: the segment pins of all four digits are joined, so U1 puts the pattern of one digit on the eight segment lines and then switches on that digit alone. U2 is a ULN2003 that sinks the cathode current of the digit and RN limits each segment. Every millisecond U1 moves to the next digit, so each digit is lit one quarter of the time, at 250 Hz. The number n starts at 1234 and goes up by 1 every 100 ms. The decimal point is lit with the second digit, so the display reads 12.34.\n\nWATCH: D1 is high from 1 ms to 2 ms and then every 4 ms, D2 from 2 ms to 3 ms. SDP is high only while D2 is on. While the display shows 1234, segment a is needed by the digits 2 and 3 only, so SA is high from 2 ms to 4 ms and low for D1 and D4. A lit segment takes 3.69 mA through its 330 ohm resistor.\n\nTRY: select RN and set r to 100. A lit segment now takes 9.7 mA and the display is brighter, at the price of more current from the pins of U1."
+  },
+  {
+   "at": [
+    9.1,
+    45
+   ],
+   "wrap": 34,
+   "text": "U1 puts one digit pattern on the segment lines and selects the digit."
+  },
+  {
+   "at": [
+    17.8,
+    43
+   ],
+   "wrap": 34,
+   "text": "RN limits the segment currents."
+  },
+  {
+   "at": [
+    29.0,
+    32
+   ],
+   "wrap": 34,
+   "text": "DS is a 4 digit common cathode display."
+  },
+  {
+   "at": [
+    41.4,
+    33
+   ],
+   "wrap": 34,
+   "text": "U2 sinks the digit currents."
+  }
+ ],
+ "mcu-digital-voltmeter-four-digit-seven-segment-readout": [
+  {
+   "at": [
+    3,
+    -7.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures a voltage and shows it in volts with three decimals on a four digit display, the way a panel meter does.\n\nHOW IT WORKS: RA and RB divide 3.3 V down to 1.8 V on the analog input AIN. Every 100 ms the program reads AIN in volts, multiplies by 1000 and rounds, which gives millivolts. It then shows the digits one at a time, one every millisecond, with the decimal point after the first digit. U2 sinks the current of the lit digit and RN limits the segment currents. Until the first reading at 100 ms the number is zero and the display reads 0.000.\n\nWATCH: AIN is 1.800 V. From 1 ms to 101 ms every digit is a zero, so SA stays high. From 101 ms the number is 1800 and SA is low while D1 shows the 1 (101 ms to 102 ms) and high for the digits 8, 0 and 0 (102 ms to 105 ms). SDP is high whenever D1 is on.\n\nTRY: select RB and set r to 22000. AIN becomes 2.269 V and the display reads 2.269 after the next reading."
+  },
+  {
+   "at": [
+    8.2,
+    45
+   ],
+   "wrap": 34,
+   "text": "U1 reads AIN every 100 ms and scans the digits."
+  },
+  {
+   "at": [
+    -0.8,
+    50
+   ],
+   "wrap": 34,
+   "text": "RA and RB divide 3.3 V down to 1.8 V."
+  },
+  {
+   "at": [
+    29.0,
+    32
+   ],
+   "wrap": 34,
+   "text": "DS shows the reading in volts."
+  }
+ ],
+ "mcu-beating-heart-8x8-led-matrix-row-scan": [
+  {
+   "at": [
+    3,
+    -13.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows a picture that alternates between a large and a small heart on an 8 by 8 LED matrix with 16 wires instead of 64.\n\nHOW IT WORKS: the matrix M1 has an LED at each crossing of a row and a column, current flowing from the row into the column. U1 raises one row for 1 ms, R1 to R8 in turn. In that row it pulls the columns low where a pixel is lit. The network RN limits the current of each column. The picture is redrawn every 8 ms, 125 Hz, and the frame changes every 200 ms. The row and column lines are joined by net labels with the same names.\n\nWATCH: R1 is high from 1 ms to 2 ms and then every 8 ms, R2 from 2 ms to 3 ms. In the large heart column C2 has pixels in rows 1 to 5, so C2 is low from 1 ms to 6 ms and high for rows 6 to 8, from 6 ms to 9 ms. A lit pixel takes 3.0 mA through RN. After the frame change at 200 ms C2 is low only from 203 ms to 205 ms, because the small heart has pixels only in rows 3 and 4 of that column.\n\nTRY: select RN and set r to 150. A lit pixel now takes 4.9 mA and the heart is brighter but the row pins carry a larger current."
+  },
+  {
+   "at": [
+    9.5,
+    47
+   ],
+   "wrap": 34,
+   "text": "U1 scans the rows and sets the columns."
+  },
+  {
+   "at": [
+    16.0,
+    45
+   ],
+   "wrap": 34,
+   "text": "RN limits the column currents."
+  },
+  {
+   "at": [
+    52.8,
+    37
+   ],
+   "wrap": 34,
+   "text": "M1 is an 8 by 8 red LED matrix."
+  }
+ ],
+ "mcu-arrow-animation-8x8-matrix-with-uln2803-row-sinks": [
+  {
+   "at": [
+    3,
+    -12.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows an arrow that flips between pointing right and pointing left on an 8 by 8 matrix whose rows are cathodes, using a driver chip to sink the row current.\n\nHOW IT WORKS: in M1 current flows from a column through the LED into a row. U1 sets a column high where the pixel of the active row is lit, through the 330 ohm network RN. The active row is the one whose R line is high, because U2 then pulls that row to ground. One row is active for 1 ms and the picture is redrawn every 8 ms. All eight pixels of a row can be on together, and U2 takes that current instead of the pin of U1. The frame changes every 150 ms. U2 and M1 are wired so that R1 is the bottom row.\n\nWATCH: R1 is high from 1 ms to 2 ms and then every 8 ms, R4 from 4 ms to 5 ms. During R4 the row takes 12.5 mA through U2 and during R5 14.1 mA, which is the sum of the pixels of that row. With no pixel on the row current is only 0.75 mA, the supply current of U2.\n\nTRY: select RN and set r to 1000. The pixels are dimmer and the R4 row current falls from 12.5 mA to 5.3 mA."
+  },
+  {
+   "at": [
+    8.9,
+    47
+   ],
+   "wrap": 34,
+   "text": "U1 sets the columns and turns one row on at a time."
+  },
+  {
+   "at": [
+    47.0,
+    39
+   ],
+   "wrap": 34,
+   "text": "U2 sinks the row current."
+  },
+  {
+   "at": [
+    58.2,
+    37
+   ],
+   "wrap": 34,
+   "text": "M1 is a row cathode 8 by 8 matrix."
+  }
  ]
 }

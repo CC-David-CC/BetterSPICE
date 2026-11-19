@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Why a long scope ground lead rings: the lead is an inductor",
+  "category": "Digital and mixed",
+  "description": "A 5 V edge with a 2 ns rise time from a 50 ohm source is looked at with a probe that has 15 pF at its tip and a 20 cm ground lead of AWG 24 wire. The wire part models the lead as a resistance and an inductance of roughly 0.2 microhenry, which resonates with the probe capacitance near 78 MHz, so the probe reading overshoots by about 0.76 V and rings after each edge. A shorter lead lowers the inductance and the ringing.",
+  "sim": {"dt":1e-10,"speed":5e-9,"vRange":8,"simulate":{"stop":4e-7,"maxStep":2e-10}},
+  "parts": [
+    {"id":"VS","type":"vpulse","pins":[[3,4],[3,8]],"p":{"v1":0,"v2":5,"delay":5e-8,"rise":2e-9,"fall":2e-9,"width":1e-7,"period":2e-7}},
+    {"id":"RS","type":"res","pins":[[9,8],[13,8]],"p":{"r":50}},
+    {"id":"CP","type":"cap","pins":[[19,10],[19,14]],"p":{"c":1.5e-11}},
+    {"id":"W1","type":"wireseg","pins":[[19,18],[19,22]],"p":{"len":0.2,"awg":24}},
+    {"id":"RP","type":"res","pins":[[25,10],[25,14]],"p":{"r":10000000}},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[15,4]]},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[19,23]]},
+    {"id":"GND3","type":"gnd","pins":[[25,15]]}
+  ],
+  "wires": [
+    [3,8,3,9], [19,22,19,23], [25,14,25,15], [19,14,19,18], [3,3,3,4], [3,3,4,3],
+    [4,3,4,8], [4,8,9,8], [13,8,15,8], [15,4,15,8], [15,8,15,9], [15,9,19,9],
+    [19,9,19,10], [19,9,25,9], [25,9,25,10]
+  ],
+  "labels": [
+    {"name":"PG","at":[19,14]},
+    {"name":"TIP","at":[13,8]}
+  ],
+  "probes": [
+    {"label":"TIP","kind":"v","at":[13,8]},
+    {"label":"PG","kind":"v","at":[19,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-10.9],"text":"WHAT IT DOES: shows what a long scope ground lead does to a fast edge. The probe tip\nreading overshoots and rings, although the signal itself is a clean step.\n\nHOW IT WORKS: the source is a 5 V edge with a 2 ns rise through 50 ohm. CP (15 pF) is the\nprobe tip capacitance, RP its 10 megohm input and W1 the 20 cm AWG 24 ground lead. The\nwire part gives the lead its resistance and its inductance, a few tenths of a microhenry,\nwhich resonates with CP.\n\nWATCH: after the edge at 51 ns the tip reading crosses 5 V at 57.4, 70.2 and 82.9 ns, a\nring period of 12.7 ns or 78 MHz. TIP peaks at 5.76 V and dips to -0.76 V when the 5 V\nedge falls.\n\nTRY: select W1 and set len to 0.05 (5 cm). The inductance drops and the overshoot falls to\n0.47 V (TIP peaks at 5.47 V).","explain":true},
+    {"kind":"text","at":[12.2,25],"text":"W1 is the probe ground lead. Its\ninductance rings with the 15 pF of\nthe probe.","explain":true}
+  ]
+}

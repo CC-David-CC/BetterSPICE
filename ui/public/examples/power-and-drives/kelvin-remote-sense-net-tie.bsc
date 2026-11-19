@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Remote sense: the regulator feedback is taken at the load end of the cable",
+  "category": "Power and drives",
+  "description": "An adjustable regulator whose divider is referred to ground sets 4.96 V (1.24 V x (1 + 3k / 1k)), but 5 m of 0.5 mm2 cable each way lies between it and a 10 ohm load. The feedback resistor R1 is connected to the load pad through a net tie, so the regulator raises its output until the load itself sees the set voltage, instead of only its own pin. The sense line carries no current and has no drop. The return lead still drops tens of millivolts, which this sense line cannot remove.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[11,11],[11,15]],"p":{"v":9}},
+    {"id":"U1","type":"ldo","variant":"adj5","pins":[[17,13],[17,15],[20,18],[23,13],[23,15]],"p":{"vset":5,"vdo":1,"ilim":1.5}},
+    {"id":"R1","type":"res","pins":[[27,19],[32,19]],"p":{"r":3000}},
+    {"id":"R2","type":"res","pins":[[27,19],[27,23]],"p":{"r":1000}},
+    {"id":"W1","type":"wireseg","pins":[[32,12],[38,12]],"p":{"len":5,"mm2":0.5}},
+    {"id":"NT1","type":"net_tie","variant":"2","pins":[[32,19],[34,19]]},
+    {"id":"RL","type":"res","pins":[[44,12],[44,16]],"p":{"r":10}},
+    {"id":"W2","type":"wireseg","pins":[[32,22],[38,22]],"p":{"len":5,"mm2":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[11,16]]},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]},
+    {"id":"GND3","type":"gnd","pins":[[27,24]]},
+    {"id":"GND4","type":"gnd","pins":[[39,23]]}
+  ],
+  "wires": [
+    [11,15,11,16], [20,18,20,19], [27,23,27,24], [38,22,39,22], [39,22,39,23], [11,9,11,11],
+    [15,13,17,13], [15,15,17,15], [23,13,24,13], [24,12,24,13], [24,12,32,12], [44,16,44,21],
+    [31,21,44,21], [31,21,31,22], [31,22,32,22], [23,15,24,15], [24,15,24,19], [24,19,27,19],
+    [38,12,39,12], [39,11,39,12], [39,11,44,11], [44,11,44,12], [39,12,39,19], [34,19,39,19]
+  ],
+  "labels": [
+    {"name":"V9","at":[11,9]},
+    {"name":"V9","at":[15,13]},
+    {"name":"V9","at":[15,15]},
+    {"name":"SENSE","at":[32,19]},
+    {"name":"VOUT","at":[23,13]},
+    {"name":"RET","at":[44,16]},
+    {"name":"LOAD","at":[38,12]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[23,13]},
+    {"label":"LOAD","kind":"v","at":[38,12]},
+    {"label":"SENSE","kind":"v","at":[32,19]},
+    {"label":"RET","kind":"v","at":[44,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,-5.7],"text":"WHAT IT DOES: a regulator that corrects for the voltage lost in its own output cable. Its\nfeedback divider is connected at the load end of the cable by a separate sense line, not\nat its own output pin.\n\nHOW IT WORKS: U1 regulates the voltage at ADJ to 1.24 V, so the divider R1 (3k) over R2\n(1k) sets the sensed voltage to 1.24 x (1 + 3) = 4.96 V. The top of R1 is joined to the\nload pad through the net tie NT1, which makes SENSE and LOAD one net. The sense line\ncarries almost no current, so it has no drop of its own.\n\nWATCH: VOUT at the regulator is 5.04 V while LOAD at the far end is 4.96 V, exactly the\nset value. The 0.49 A load current drops 0.08 V in the supply lead. RET, the return lead\nvoltage, is 0.08 V, which the sense line cannot see, so the load itself gets 4.88 V.\n\nTRY: select W1 and set len to 10. The output cable drops twice as much, VOUT rises to 5.13\nV and LOAD still reads 4.96 V.","explain":true},
+    {"kind":"text","at":[26.6,26],"text":"NT1 is a net tie: LOAD and SENSE\nare the same net, joined at the\nload pad.","explain":true},
+    {"kind":"text","at":[28.6,29],"text":"W1 is the 5 m supply lead. W2 is\nthe 5 m return lead.","explain":true}
+  ]
+}

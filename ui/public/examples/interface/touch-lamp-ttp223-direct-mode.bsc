@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Touch switch with a TTP223: the output follows the finger",
+  "category": "Interface",
+  "description": "The TTP223 is a one-key capacitive touch controller: it senses a finger on its pad pin and drives Q. With the TOG pin low it works in direct mode and Q is high only while the pad is touched (the chip takes 60 ms to answer in the live view), and AHLB low makes the output active high. A resistor and an LED on Q show the state. The pad is drawn as a 5 pF capacitor to ground. The sheet is drawn with the pad touched.",
+  "sim": {"dt":0.0001,"speed":0.015,"vRange":3.3,"simulate":{"stop":0.15,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":3.3}},
+    {"id":"U1","type":"touch","pins":[[30,16],[26,22],[22,14],[22,16],[26,10],[22,18]],"p":{"touch":1}},
+    {"id":"CP","type":"cap","pins":[[14,14],[14,18]],"p":{"c":5e-12}},
+    {"id":"RP","type":"res","pins":[[18,14],[18,18]],"p":{"r":10000000}},
+    {"id":"C1","type":"cap","pins":[[22,6],[22,10]],"p":{"c":1e-7}},
+    {"id":"RD1","type":"res","pins":[[36,16],[39,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[39,16],[43,16]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[8,11]]},
+    {"id":"GND2","type":"gnd","pins":[[26,23]]},
+    {"id":"GND3","type":"gnd","pins":[[21,17]]},
+    {"id":"GND4","type":"gnd","pins":[[21,19]]},
+    {"id":"GND5","type":"gnd","pins":[[14,19]]},
+    {"id":"GND6","type":"gnd","pins":[[18,19]]},
+    {"id":"GND7","type":"gnd","pins":[[22,11]]},
+    {"id":"GND8","type":"gnd","pins":[[44,17]]}
+  ],
+  "wires": [
+    [8,10,8,11], [26,22,26,23], [21,16,22,16], [21,16,21,17], [21,18,22,18], [21,18,21,19],
+    [14,18,14,19], [18,18,18,19], [22,10,22,11], [43,16,44,16], [44,16,44,17], [8,4,8,6],
+    [26,8,26,10], [22,4,22,6], [30,16,36,16], [21,14,22,14], [21,13,21,14], [18,13,21,13],
+    [18,13,18,14], [14,13,18,13], [14,13,14,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,4]},
+    {"name":"VCC","at":[26,8]},
+    {"name":"VCC","at":[22,4]},
+    {"name":"Q","at":[30,16]}
+  ],
+  "probes": [
+    {"label":"Q","kind":"v","at":[30,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,-8.4],"text":"WHAT IT DOES: a touch switch with no moving parts. Q is high while a finger is on the pad.\n\nHOW IT WORKS: U1 is a TTP223 capacitive touch controller. Its pad pin PAD senses the small\nextra capacitance of a finger. With TOG tied low it works in direct mode and with AHLB\ntied low its output is active high. The sheet shows the pad touched (the touch value of U1\nis 1). CP stands for the 5 pF of the electrode.\n\nWATCH: with the pad touched Q is 3.14 V, the supply less the drop in the output stage\nunder the 330 ohm and LED load, and the LED is lit.\n\nTRY: select U1 and set touch to 0. Q falls to 0 V and the LED goes out. In the live view\nyou can click the part to touch the pad.","explain":true},
+    {"kind":"text","at":[17.2,25],"text":"U1 is the touch controller: direct\nmode (TOG low), active high (AHLB\nlow).","explain":true}
+  ]
+}

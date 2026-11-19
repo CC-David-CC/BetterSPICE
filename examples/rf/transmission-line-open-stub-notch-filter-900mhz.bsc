@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Open transmission-line stub as a notch filter at 900 MHz",
+  "category": "RF",
+  "description": "A quarter-wave open stub across a 50 Ω line looks like a short circuit at its resonant frequency and so removes that frequency from the signal. Here a 55 mm ideal line (50 Ω, velocity factor 0.66) is a quarter wave at 900 MHz. The AC sweep shows a notch at 900 MHz that is more than 69 dB deep, 9.6 dB of attenuation at 800 MHz and 1.0 GHz, and a second notch at 2.7 GHz, where the stub is three quarters of a wavelength long. Elsewhere the level is the -6.02 dB of the two 50 Ω resistors.",
+  "sim": {"dt":1e-11,"speed":2e-9,"vRange":2,"simulate":{"stop":2e-8,"maxStep":2.4999999999999998e-11},"ac":{"source":"V1","fStart":50000000,"fStop":3000000000,"ppd":100}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":900000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[8,8]],"p":{"r":50}},
+    {"id":"RL","type":"res","pins":[[20,8],[20,12]],"p":{"r":50}},
+    {"id":"GND2","type":"gnd","pins":[[20,12]]},
+    {"id":"T1","type":"tline","variant":"ideal","pins":[[12,10],[14,10],[12,16],[14,16]],"p":{"len":0.055,"z0":50,"vf":0.66}},
+    {"id":"GND3","type":"gnd","pins":[[14,10]]},
+    {"id":"GND4","type":"gnd","pins":[[14,16]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[8,18]]}
+  ],
+  "wires": [
+    [8,8,12,8], [12,8,16,8], [16,8,20,8], [12,8,12,10], [12,16,12,18], [8,18,12,18]
+  ],
+  "labels": [
+    {"name":"LOAD","at":[16,8]},
+    {"name":"SRC","at":[4,8]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[4,8]},
+    {"label":"LOAD","kind":"v","at":[16,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: removes one frequency, for instance an interfering signal or a harmonic,\nfrom a 50 ohm RF line with nothing but a piece of line. On a circuit board it is a\nlength of copper trace.\n\nHOW IT WORKS: an open-ended line of length L has an input impedance of -j Z0 / tan(beta\nL). At a quarter wavelength tan goes to infinity and the input impedance to zero, so the\nstub shorts the line. The wavelength is 0.66 x 300 / 900 MHz = 0.22 m, a quarter of it\nis 55 mm. At a three quarter wavelength it is a short circuit again, at 2.7 GHz.\n\nWATCH: in the AC plot LOAD is -6.05 dB at 100 MHz and -75.6 dB at 900 MHz. It is -15.6\ndB at 800 MHz, -15.5 dB at 1.0 GHz, -6.4 dB at 1.5 GHz and -46.5 dB at 2.7 GHz.\n\nTRY: set T1 len to 0.0275. The stub is a quarter wave at 1.8 GHz and the notch moves up\nto there.","explain":true},
+    {"kind":"text","at":[6,10.5],"text":"V1 and RS are a 50 ohm\nsource.","explain":true},
+    {"kind":"text","at":[15,13.5],"text":"T1 is the open stub, 55\nmm.","explain":true},
+    {"kind":"text","at":[21,11],"text":"RL is the 50 ohm\nload.","explain":true}
+  ]
+}

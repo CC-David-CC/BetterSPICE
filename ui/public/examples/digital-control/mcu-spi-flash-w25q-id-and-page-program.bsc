@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller reads the ID of an SPI flash and programs one page",
+  "category": "Digital control",
+  "description": "A microcontroller reads the JEDEC ID of a W25Q16-class SPI flash (0xEF 0x40 0x15), sets the write enable latch, programs two bytes at address 0x000100, waits for the 0.7 ms page program time and reads them back. The lamp lights only if the ID and the data are right. Chip select has a 10 kΩ pull-up so the flash stays deselected while the microcontroller starts, and write protect and hold are tied high.",
+  "sim": {"dt":2e-7,"speed":0.0003,"vRange":3.3,"simulate":{"stop":0.003,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"U1","type":"mcu","pins":[[24,7],[24,21],[28,11],[28,13],[20,14],[28,15],[28,17]],"p":{"code":"# read the JEDEC ID, then write and read back two bytes at 0x000100\nbus F spi SCK MOSI MISO CS 1MHz\npin OK out\nsend F 0x9F 0 0 0\nif F.byte(1) == 0xEF and F.byte(2) == 0x40 and F.byte(3) == 0x15\n  send F 0x06\n  send F 0x02 0 1 0 0xA5 0x3C\n  wait 1ms\n  send F 0x03 0 1 0 0 0\n  if F.byte(4) == 0xA5 and F.byte(5) == 0x3C\n    OK on\n  end\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[24,23]]},
+    {"id":"U2","type":"chip","variant":"spi_flash","pins":[[52,10],[60,14],[52,12],[56,22],[52,14],[52,16],[52,18],[56,6]],"p":{"idd":0.001}},
+    {"id":"GND3","type":"gnd","pins":[[56,24]]},
+    {"id":"R1","type":"res","pins":[[50,6],[50,10]],"p":{"r":10000}},
+    {"id":"RD1","type":"res","pins":[[30,17],[33,17]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[33,17],[37,17]],"p":{"color":"green"}},
+    {"id":"GND4","type":"gnd","pins":[[37,17]]}
+  ],
+  "wires": [
+    [24,5,24,7], [24,21,24,23], [56,4,56,6], [56,22,56,24], [28,11,30,11], [28,13,30,13],
+    [18,14,20,14], [28,15,30,15], [50,16,52,16], [50,14,52,14], [60,14,62,14], [50,10,52,10],
+    [50,12,52,12], [50,18,52,18], [28,17,30,17]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"VCC","at":[24,5]},
+    {"name":"VCC","at":[56,4]},
+    {"name":"SCK","at":[30,11]},
+    {"name":"MOSI","at":[30,13]},
+    {"name":"MISO","at":[18,14]},
+    {"name":"CS","at":[30,15]},
+    {"name":"SCK","at":[50,16]},
+    {"name":"MOSI","at":[50,14]},
+    {"name":"MISO","at":[62,14]},
+    {"name":"CS","at":[50,10]},
+    {"name":"VCC","at":[50,12]},
+    {"name":"VCC","at":[50,18]},
+    {"name":"VCC","at":[50,6]},
+    {"name":"OK","at":[30,17]}
+  ],
+  "probes": [
+    {"label":"SCK","kind":"v","at":[30,11]},
+    {"label":"MOSI","kind":"v","at":[30,13]},
+    {"label":"MISO","kind":"v","at":[18,14]},
+    {"label":"CS","kind":"v","at":[30,15]},
+    {"label":"OK","kind":"v","at":[30,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-10.7],"text":"WHAT IT DOES: checks that the right flash chip is on the board, then writes two bytes into\nit and reads them back, the way a bootloader or a data logger uses an SPI flash.\n\nHOW IT WORKS: U1 sends the command 0x9F and reads the three ID bytes. A W25Q16 answers\n0xEF 0x40 0x15. If they match, U1 sends write enable (0x06), page program (0x02) with the\naddress 0x000100 and the data 0xA5 0x3C, waits 1 ms for the 0.7 ms program time and reads\nthe address back with command 0x03. Each command is framed by CS going low. R1 keeps CS\nhigh while U1 starts. WP and HOLD are tied high.\n\nWATCH: CS goes low at 0 ms and high at 33 us after the four ID bytes. Then come three more\nframes: write enable, page program (CS low from 43 to 92 us) and, after the wait, the read\nfrom 1.0925 to 1.1415 ms. OK rises at 1.142 ms.\n\nTRY: select U1, open its code and change 0x15 to 0x16 in the ID check. The ID does not\nmatch, nothing else is sent, CS makes only one frame and OK stays low.","explain":true},
+    {"kind":"text","at":[17.4,25],"text":"U1 is the SPI master at 1 MHz. OK\nis its lamp pin.","explain":true},
+    {"kind":"text","at":[49.8,26],"text":"U2 is a W25Q16 style SPI flash.","explain":true}
+  ]
+}

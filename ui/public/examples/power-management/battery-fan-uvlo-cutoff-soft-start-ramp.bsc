@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Battery-powered fan with a soft start and an under-voltage cut-off",
+  "category": "Power management",
+  "description": "A 12 V brushed motor fan runs from a battery through a low-side N-channel MOSFET. A soft-start block ramps the gate voltage from 0 to 10 V in 0.6 s, so the starting current rises smoothly instead of hitting the 3 A stall value. An under-voltage lockout block watches the battery: it enables the soft start above 10.5 V and removes it below 10.0 V. The battery sags from 12.4 V to 9 V between 1.0 s and 1.6 s and the lockout stops the fan at 1.4 s.",
+  "sim": {"dt":0.0008,"speed":0.2,"vRange":13,"simulate":{"stop":2,"maxStep":0.002}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,4],[4,8]],"p":{"points":[[0,12.6],[1,12.4],[1.6,9],[2,9]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"uvlo","pins":[[12,10],[20,10],[16,13]],"p":{"von":10.5,"voff":10,"vhi":5}},
+    {"id":"GND2","type":"gnd","pins":[[16,13]]},
+    {"id":"U2","type":"softstart","pins":[[24,10],[32,10],[28,13]],"p":{"vset":10,"tss":0.6,"vhi":5}},
+    {"id":"GND3","type":"gnd","pins":[[28,13]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[39,10],[36,12],[39,14]],"p":{"vto":2,"kp":0.5}},
+    {"id":"GND4","type":"gnd","pins":[[39,14]]},
+    {"id":"M1","type":"dcmotor","variant":"fan","pins":[[39,2],[39,6]],"p":{"v_rated":12,"i_stall":3}},
+    {"id":"D1","type":"diode","pins":[[42,10],[42,2]]}
+  ],
+  "wires": [
+    [20,10,22,10], [22,10,24,10], [32,10,34,10], [34,10,34,11], [34,11,34,12], [34,12,36,12],
+    [39,6,39,8], [39,8,39,10], [39,10,42,10], [39,2,42,2]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[4,4]},
+    {"name":"VBAT","at":[12,10]},
+    {"name":"VBAT","at":[39,2]},
+    {"name":"EN","at":[22,10]},
+    {"name":"RAMP","at":[34,11]},
+    {"name":"MOTOR","at":[39,8]}
+  ],
+  "probes": [
+    {"label":"EN","kind":"v","at":[22,10]},
+    {"label":"RAMP","kind":"v","at":[34,11]},
+    {"label":"MOTOR","kind":"v","at":[39,8]},
+    {"label":"I fan","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"WHAT IT DOES: starts a fan motor gently and stops it before a battery is damaged by too\ndeep a discharge.\n\nHOW IT WORKS: V1 is the battery. The under-voltage lockout block U1 turns its output on\nabove 10.5 V and off below 10.0 V. That output enables the soft-start block U2, which\nramps its output RAMP from 0 V to 10 V. The MOSFET Q1 turns on slowly with RAMP and the\nmotor M1 gets its current gradually. D1 takes the current of the motor when Q1 switches\noff.\n\nWATCH: the fan starts at 0.18 s, the drain MOTOR falls from 12.6 V to 1 V at 0.3 s and\nthe current peaks at 1.5 A, half of the 3 A stall current. It settles at 0.1 A. The\nbattery crosses 10.0 V at 1.42 s, EN falls and the fan stops.\n\nTRY: set Q1 kp to 20. The MOSFET is much stronger, it turns on abruptly and the starting\ncurrent peaks at 2.6 A. Set U1 voff to 8 and the fan keeps running to the end of the\nrun, at the lower battery voltage and 0.06 A.","explain":true},
+    {"kind":"text","at":[4,12],"text":"V1: battery that\nsags from 12.4 V to\n9 V.","explain":true},
+    {"kind":"text","at":[12,5],"text":"U1: on above 10.5 V, off\nbelow 10.0 V.","explain":true},
+    {"kind":"text","at":[26,5],"text":"U2: ramps the gate of Q1\nin 0.6 s.","explain":true},
+    {"kind":"text","at":[44,4],"text":"M1 is the fan motor. D1\ntakes its turn-off\ncurrent.","explain":true}
+  ]
+}

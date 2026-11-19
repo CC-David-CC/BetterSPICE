@@ -252,5 +252,59 @@
    "wrap": 30,
    "text": "D1 (Schottky), top right, carries the motor current when Q1 opens."
   }
+ ],
+ "bldc-three-phase-sine-drive-hall": [
+  {
+   "at": [
+    25,
+    -3.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: spins a brushless motor from three sine voltages and uses the Hall sensors to show that the rotor follows.\n\nHOW IT WORKS: M1 has three star-connected windings (2 ohm, 1 mH each), 8 poles and 200 rpm per volt. VU, VV and VW are 8 V peak at 50 Hz, 120 degrees apart, so they make a field that turns 50 electrical times a second, 12.5 turns for a 4 pole pair motor. The Hall sensors are open-drain outputs, pulled up to 5 V by RA, RB and RC.\n\nWATCH: after a swing in the first 20 ms the rotor locks to the field. Each Hall signal then toggles every 10.0 ms, a 50 Hz square wave, and the three are one third of a period (6.67 ms) apart. The phase current has a constant amplitude of 2.98 A.\n\nTRY: select VU, VV and VW and set freq to 25. The field now turns at half the speed and the Hall signals toggle every 20 ms once the rotor has locked on."
+  },
+  {
+   "at": [
+    29.2,
+    27
+   ],
+   "wrap": 34,
+   "text": "M1 is the motor with Hall sensors. HA, HB and HC are open-drain outputs."
+  }
+ ],
+ "bldc-hall-xor-tachometer": [
+  {
+   "at": [
+    2,
+    -12.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a speed signal with three times the resolution of one Hall sensor.\n\nHOW IT WORKS: the three Hall signals of a brushless motor are 120 electrical degrees apart. X1 adds HA and HB and X2 adds HC, so TACH is the exclusive OR of all three. It changes whenever any Hall signal changes, six times in an electrical revolution, so it runs at three times the Hall frequency.\n\nWATCH: with the motor locked to the 50 Hz field each Hall signal toggles every 10.0 ms. TACH toggles every 3.33 ms, a 150 Hz square wave, so a counter reading TACH sees 3 pulses per electrical turn, 12 per mechanical turn of this 4 pole pair motor.\n\nTRY: select VU, VV and VW and set freq to 25. Every Hall signal slows to a 25 Hz square wave and TACH to 75 Hz, with an edge every 6.67 ms."
+  },
+  {
+   "at": [
+    52.4,
+    14
+   ],
+   "wrap": 34,
+   "text": "X1 and X2 add the three Hall signals modulo 2."
+  }
+ ],
+ "bldc-sine-drive-with-load-torque": [
+  {
+   "at": [
+    25,
+    -3.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows how a synchronous motor reacts to a load: it does not slow down, the rotor falls back.\n\nHOW IT WORKS: the same drive as the Hall example, three 8 V, 50 Hz sine voltages. The motor M1 now has a load torque of 0.02 N m. The rotor still turns at the speed of the field, but lags behind it by an angle.\n\nWATCH: the Hall signals still toggle every 10.0 ms. Their edges are 0.23 ms later than without the load: HA rises at 17.62 ms instead of 17.39 ms, which is about 4 electrical degrees of lag. The phase current amplitude is 2.76 A against 2.98 A without load.\n\nTRY: select M1 and set t_load to 0. The edges come back to 17.39 ms and the current amplitude to 2.98 A."
+  },
+  {
+   "at": [
+    29.2,
+    27
+   ],
+   "wrap": 34,
+   "text": "M1 turns a 0.02 N m load. The Hall signals lag the field."
+  }
  ]
 }

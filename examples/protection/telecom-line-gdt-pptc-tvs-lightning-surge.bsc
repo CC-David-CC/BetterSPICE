@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Telephone line protected by a gas discharge tube, polyfuses and a TVS array",
+  "category": "Protection",
+  "description": "A 1000 V lightning surge (1.2 µs rise, 50 µs decay) with 40 Ω of source impedance hits the tip wire of a telephone line. The two polymer fuses (8 Ω each) isolate the line card, where a TVS array clamps the first part of the surge at 10 V. After 1.5 µs the tip has reached 208 V, the 3-electrode gas discharge tube (90 V DC spark-over) fires and carries 22 A to earth, and the tip falls to 26 V. The card then sees only 6.8 V.",
+  "sim": {"dt":2e-8,"speed":0.000015,"vRange":100,"simulate":{"stop":0.00015,"maxStep":5e-8}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,0],[1e-7,0],[0.0000013,1000],[0.00005,500],[0.0001,100],[0.00015,0]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"RS","type":"res","pins":[[8,10],[12,10]],"p":{"r":40}},
+    {"id":"G1","type":"gdt","variant":"3pin","pins":[[16,10],[16,14],[14,12]],"p":{"v_spark":90}},
+    {"id":"GND2","type":"gnd","pins":[[10,12]]},
+    {"id":"RR","type":"res","pins":[[12,14],[12,18]],"p":{"r":1}},
+    {"id":"GND3","type":"gnd","pins":[[12,18]]},
+    {"id":"F1","type":"pptc","pins":[[18,10],[22,10]],"p":{"ihold":0.15,"itrip":0.3,"r_min":8,"rmax":12,"r1max":20,"vmax":250}},
+    {"id":"F2","type":"pptc","pins":[[18,14],[22,14]],"p":{"ihold":0.15,"itrip":0.3,"r_min":8,"rmax":12,"r1max":20,"vmax":250}},
+    {"id":"RL","type":"res","pins":[[26,10],[26,14]],"p":{"r":600}},
+    {"id":"T1","type":"esd","variant":"2ch","pins":[[29,11],[29,13],[32,16]],"p":{"vrwm":5,"ipp":30}},
+    {"id":"GND4","type":"gnd","pins":[[32,16]]}
+  ],
+  "wires": [
+    [4,10,8,10], [12,10,14,10], [14,10,16,10], [10,12,14,12], [12,14,16,14], [16,10,18,10],
+    [16,14,18,14], [22,10,24,10], [24,10,26,10], [26,10,28,10], [28,10,28,11], [28,11,29,11],
+    [22,14,26,14], [26,14,28,14], [28,13,28,14], [28,13,29,13]
+  ],
+  "labels": [
+    {"name":"LINE","at":[14,10]},
+    {"name":"CARD","at":[24,10]}
+  ],
+  "probes": [
+    {"label":"LINE","kind":"v","at":[14,10]},
+    {"label":"CARD","kind":"v","at":[24,10]},
+    {"label":"I gdt","kind":"i","part":"G1","pin":2},
+    {"label":"I fuse","kind":"i","part":"F1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,22],"text":"WHAT IT DOES: protects a telephone line card against a lightning surge in three stages.\n\nHOW IT WORKS: the surge source VS (1000 V, 1.2 us rise, 50 us decay) with RS (40 ohm)\nhits the tip wire. The gas discharge tube G1 is the primary protector. It has three\nelectrodes, tip, ring and earth. The polymer fuses F1 and F2 (8 ohm each) decouple the\nline card from the primary stage. The TVS array T1 is the secondary protector at the\ncard. RL (600 ohm) is the line termination and RR is the return to earth.\n\nWATCH: at 1 us LINE is 158 V and the card CARD is held at 9 V by the TVS, the polyfuses\npass 15 A. At 1.5 us LINE reaches 208 V, G1 fires and carries 22 A, LINE falls to 26 V\nand CARD to 6.8 V. The tube conducts until the surge ends at about 150 us.\n\nTRY: set G1 v_spark to 400. The tube no longer fires, the TVS and the polyfuses carry\nthe whole surge and LINE stays at 205 V. Set F1 and F2 r_min to 0.15 and rmax to 0.3.\nLINE stays at 16 V: with such a low resistance the TVS clamps first and the tube never\nfires.","explain":true},
+    {"kind":"text","at":[4,2],"text":"VS: 1000 V surge, 1.2 us\nrise. RS is the source\nimpedance.","explain":true},
+    {"kind":"text","at":[19,17],"text":"G1: gas discharge\ntube, 90 V.","explain":true},
+    {"kind":"text","at":[18,6],"text":"F1 and F2: polymer fuses,\n8 ohm.","explain":true},
+    {"kind":"text","at":[33,18],"text":"T1: TVS array on the\nline card.","explain":true}
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Motion-activated night light with a PIR module and a photoresistor",
+  "category": "Sensors",
+  "description": "A PIR module raises its output to 3.3 V when it sees movement. An AND gate lets the signal through only when a photoresistor divider says it is dark, and a power MOSFET switches a 12 V, 5 W lamp. In the dark with motion the lamp draws 0.42 A; in daylight the gate blocks the PIR and the lamp stays off.",
+  "sim": {"dt":0.0001,"speed":0.03,"vRange":12,"simulate":{"stop":0.3,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[10,6],[10,10]],"p":{"v":5}},
+    {"id":"V12","type":"vdc","pins":[[10,15],[10,19]],"p":{"v":12}},
+    {"id":"S1","type":"pir","pins":[[18,6],[21,10],[18,14]],"p":{"motion":1,"t_hold":2}},
+    {"id":"RA","type":"res","pins":[[16,24],[16,28]],"p":{"r":10000}},
+    {"id":"R1","type":"ldr","pins":[[16,32],[16,36]],"p":{"r10":15000,"gamma":0.7,"lux":2}},
+    {"id":"VR","type":"vdc","pins":[[24,24],[24,28]],"p":{"v":2.5}},
+    {"id":"U1","type":"comparator","pins":[[30,31],[30,29],[36,30],[33,28],[33,32]]},
+    {"id":"U2","type":"gate","variant":"and2","pins":[[42,19],[42,21],[48,20]],"p":{"vcc":5}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[57,20],[54,22],[57,24]],"p":{"vto":2,"kp":10,"lambda":0.01}},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[58,8],[58,16]],"p":{"v_rated":12,"p_rated":5}},
+    {"id":"GND1","type":"gnd","pins":[[10,11]]},
+    {"id":"GND2","type":"gnd","pins":[[10,20]]},
+    {"id":"GND3","type":"gnd","pins":[[18,15]]},
+    {"id":"GND4","type":"gnd","pins":[[16,37]]},
+    {"id":"GND5","type":"gnd","pins":[[24,29]]},
+    {"id":"GND6","type":"gnd","pins":[[34,33]]},
+    {"id":"GND7","type":"gnd","pins":[[57,25]]}
+  ],
+  "wires": [
+    [10,10,10,11], [10,19,10,20], [18,14,18,15], [16,36,16,37], [24,28,24,29], [33,32,34,32],
+    [34,32,34,33], [57,24,57,25], [10,4,10,6], [18,4,18,6], [16,22,16,24], [33,28,35,28],
+    [10,13,10,15], [58,6,58,8], [57,19,57,20], [57,19,58,19], [58,16,58,19], [48,20,49,20],
+    [49,20,49,22], [49,22,54,22], [24,23,24,24], [24,23,25,23], [25,23,25,29], [25,29,30,29],
+    [36,30,37,30], [37,21,37,30], [37,21,42,21], [21,10,22,10], [22,10,22,19], [22,19,42,19],
+    [16,28,16,31], [16,31,16,32], [16,31,30,31]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,4]},
+    {"name":"VCC","at":[18,4]},
+    {"name":"VCC","at":[16,22]},
+    {"name":"VCC","at":[35,28]},
+    {"name":"V12","at":[10,13]},
+    {"name":"V12","at":[58,6]},
+    {"name":"LO","at":[57,20]},
+    {"name":"EN","at":[48,20]},
+    {"name":"DARK","at":[36,30]},
+    {"name":"MOT","at":[21,10]},
+    {"name":"DK","at":[16,28]}
+  ],
+  "probes": [
+    {"label":"I lamp","kind":"i","part":"LP"},
+    {"label":"MOT","kind":"v","at":[21,10]},
+    {"label":"DK","kind":"v","at":[16,28]},
+    {"label":"DARK","kind":"v","at":[36,30]},
+    {"label":"EN","kind":"v","at":[48,20]},
+    {"label":"LO","kind":"v","at":[57,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,42],"text":"WHAT IT DOES: switches a 12 V, 5 W lamp on only when someone moves AND the room is dark.\nIn daylight the lamp stays off however much the PIR sees.\n\nHOW IT WORKS: the PIR module S1 drives MOT to 3.3 V while it sees motion (and for its\nhold time after). The photoresistor R1 forms a divider with RA: in the dark R1 is large\n(46 kohm at 2 lux), so DK sits at 4.11 V, above the 2.5 V reference REF, and comparator\nU1 sets DARK high. The AND gate U2 passes MOT only while DARK is high, and its output EN\nturns on the power MOSFET Q1, which puts the lamp across 12 V.\n\nWATCH: with motion and 2 lux, MOT = 3.3 V, DK = 4.11 V, DARK = 5 V, EN = 5 V and the\nlamp carries 0.416 A (5 W at 12 V), leaving only 14 mV across the MOSFET (LO).\n\nTRY: set R1 lux to 200 (daylight). R1 falls to 1.8 kohm, DK drops to 0.78 V, DARK goes\nlow and the lamp current falls to nothing. Or set S1 motion to 0: MOT is 0 V and the\nlamp is off, even in the dark.","explain":true},
+    {"kind":"text","at":[26,12],"text":"PIR module S1: its output MOT is a\n3.3 V logic signal, high while it\nsenses motion. The module itself\ndraws only 65 uA.","explain":true},
+    {"kind":"text","at":[19,34.5],"text":"Dark detector: RA over the\nphotoresistor R1 gives DK. The\nreference VR (2.5 V) sets the\ndarkness threshold; DK above it\nmeans dark.","explain":true},
+    {"kind":"text","at":[62,10],"text":"Q1 switches the lamp LP on the\nlow side. The 12 V rail needs\nno level shifting because the\ngate only needs 5 V.","explain":true}
+  ]
+}

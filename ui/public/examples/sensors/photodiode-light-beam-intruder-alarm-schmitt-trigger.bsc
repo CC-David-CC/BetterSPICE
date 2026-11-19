@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Light beam intruder alarm with a photodiode, a transimpedance amplifier and a Schmitt trigger",
+  "category": "Sensors",
+  "description": "An infrared beam falls on a photodiode (50 nA per lux, 800 lux of beam light gives 40 µA). A transimpedance amplifier with 22 kΩ turns that into 0.88 V and a comparator that trips below 0.52 V and releases above 0.71 V keeps the alarm lamp off while the beam is present. When someone breaks the beam only room light of 50 lux is left, the amplifier gives 55 mV and the lamp lights.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"D2","type":"photodiode","variant":"ir","pins":[[14,24],[14,20]],"p":{"lux":800}},
+    {"id":"GND2","type":"gnd","pins":[[14,24]]},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[23,20],[23,18],[29,19],[26,17],[26,21]],"p":{"rail":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[26,21]]},
+    {"id":"GND4","type":"gnd","pins":[[23,20]]},
+    {"id":"RF","type":"res","pins":[[18,14],[22,14]],"p":{"r":22000}},
+    {"id":"CF","type":"cap","pins":[[18,11],[22,11]],"p":{"c":1e-11}},
+    {"id":"R1","type":"res","pins":[[34,19],[38,19]],"p":{"r":10000}},
+    {"id":"R5","type":"res","pins":[[38,22],[38,26]],"p":{"r":82000}},
+    {"id":"R6","type":"res","pins":[[38,26],[38,30]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[38,30]]},
+    {"id":"U2","type":"comparator","pins":[[43,20],[43,18],[49,19],[46,17],[46,21]]},
+    {"id":"GND6","type":"gnd","pins":[[46,21]]},
+    {"id":"RH","type":"res","pins":[[41,23],[45,23]],"p":{"r":220000}},
+    {"id":"R7","type":"res","pins":[[52,19],[52,23]],"p":{"r":470}},
+    {"id":"D7","type":"led","pins":[[52,23],[52,27]],"p":{"color":"red"}},
+    {"id":"GND7","type":"gnd","pins":[[52,27]]}
+  ],
+  "wires": [
+    [14,18,14,20], [14,18,18,18], [18,18,23,18], [18,14,18,18], [18,11,18,14], [22,14,32,14],
+    [32,14,32,19], [29,19,32,19], [22,11,22,14], [32,19,33,19], [33,19,34,19], [38,19,40,19],
+    [40,18,40,19], [40,18,43,18], [41,20,43,20], [41,20,41,22], [41,22,41,23], [41,23,41,26],
+    [38,26,41,26], [49,19,50,19], [50,19,51,19], [51,19,52,19], [50,19,50,23], [45,23,50,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[26,17]},
+    {"name":"VCC","at":[38,22]},
+    {"name":"VCC","at":[46,17]},
+    {"name":"TIA","at":[33,19]},
+    {"name":"REF","at":[41,22]},
+    {"name":"ALARM","at":[51,19]}
+  ],
+  "probes": [
+    {"label":"TIA","kind":"v","at":[33,19]},
+    {"label":"REF","kind":"v","at":[41,22]},
+    {"label":"ALARM","kind":"v","at":[51,19]},
+    {"label":"I lamp","kind":"i","part":"R7"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: lights an alarm lamp when someone breaks an infrared light beam.\n\nHOW IT WORKS: the photodiode D2 gives 50 nA per lux. The op-amp U1 with RF (22 kohm)\nturns the photocurrent into a voltage, 1.1 mV per lux. CF keeps the stage stable. The\ncomparator U2 lights the lamp when TIA falls below REF. R5 and R6 make REF 0.52 V and RH\nfeeds the output back, so after the alarm REF rises to 0.71 V. The beam must come back\nstrongly before the alarm stops.\n\nWATCH: with the beam (800 lux) TIA is 0.88 V and ALARM is 0 V. With the beam broken (50\nlux of room light) TIA is 55 mV, REF is 0.71 V and ALARM is 4.9 V.\n\nTRY: set D2 lux to 50 and the lamp lights, REF moves up to 0.71 V. Set lux back to 800\nand the lamp goes off. The hysteresis keeps a flickering beam from chattering the alarm.","explain":true},
+    {"kind":"text","at":[4,28],"text":"D2 sees the infrared beam,\n800 lux. A broken beam\nleaves 50 lux.","explain":true},
+    {"kind":"text","at":[19,6],"text":"U1 and RF turn the\nphotocurrent into a voltage.","explain":true},
+    {"kind":"text","at":[44,28],"text":"RH feeds the output back and\ngives the hysteresis.","explain":true},
+    {"kind":"text","at":[56,22],"text":"Alarm lamp.","explain":true}
+  ]
+}

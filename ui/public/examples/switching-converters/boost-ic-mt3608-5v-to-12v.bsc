@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Boost converter IC (MT3608 class), 5 V to 12 V",
+  "category": "Switching converters",
+  "description": "An MT3608-class boost IC switches the 10 µH inductor to ground at 1.2 MHz. The feedback divider 191 kΩ over 10 kΩ sets 0.6 V × (1 + 191 / 10) = 12.1 V from a 5 V input, a Schottky diode charges the 22 µF output capacitor and a 100 Ω load takes about 120 mA. The converter starts with a soft start.",
+  "sim": {"dt":2e-8,"speed":0.00015,"vRange":12,"simulate":{"stop":0.0015,"maxStep":5e-8}},
+  "parts": [
+    {"id":"VIN","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":5}},
+    {"id":"CIN","type":"cap","pins":[[8,8],[8,12]],"p":{"c":0.00001,"esr":0.01}},
+    {"id":"L1","type":"ind","pins":[[14,8],[22,8]],"p":{"l":0.00001,"dcr":0.05}},
+    {"id":"U1","type":"boostic","variant":"async","pins":[[31,15],[28,20],[31,17],[25,15],[25,17]],"p":{"vref":0.6,"fsw":1200000,"ilim":4,"ss_time":0.0003}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[32,8],[38,8]]},
+    {"id":"CO","type":"cap","pins":[[44,12],[44,16]],"p":{"c":0.000022,"esr":0.01}},
+    {"id":"R1","type":"res","pins":[[50,8],[50,12]],"p":{"r":191000}},
+    {"id":"R2","type":"res","pins":[[50,16],[50,20]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[56,12],[56,17]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[2,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,13]]},
+    {"id":"GND3","type":"gnd","pins":[[28,21]]},
+    {"id":"GND4","type":"gnd","pins":[[44,17]]},
+    {"id":"GND5","type":"gnd","pins":[[50,21]]},
+    {"id":"GND6","type":"gnd","pins":[[56,18]]}
+  ],
+  "wires": [
+    [2,12,2,13], [8,12,8,13], [28,20,28,21], [44,16,44,17], [50,20,50,21], [56,17,56,18],
+    [2,6,2,8], [8,6,8,8], [12,8,14,8], [23,15,25,15], [23,17,25,17], [22,8,31,8],
+    [31,8,32,8], [31,8,31,9], [31,9,32,9], [32,9,32,15], [31,15,32,15], [31,17,32,17],
+    [32,17,32,18], [32,18,45,18], [45,15,45,18], [45,15,50,15], [50,15,50,16], [50,12,50,15],
+    [38,8,44,8], [44,8,44,12], [44,7,44,8], [44,7,50,7], [50,7,50,8], [50,7,56,7],
+    [56,7,56,12]
+  ],
+  "labels": [
+    {"name":"VIN","at":[2,6]},
+    {"name":"VIN","at":[8,6]},
+    {"name":"VIN","at":[12,8]},
+    {"name":"VIN","at":[23,15]},
+    {"name":"VIN","at":[23,17]},
+    {"name":"SW","at":[22,8]},
+    {"name":"FB","at":[31,17]},
+    {"name":"OUT","at":[38,8]}
+  ],
+  "probes": [
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"SW","kind":"v","at":[22,8]},
+    {"label":"OUT","kind":"v","at":[38,8]},
+    {"label":"FB","kind":"v","at":[31,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,29],"text":"WHAT IT DOES: boosts 5 V to 12 V for a 120 mA load with an MT3608-class boost converter\nIC.\n\nHOW IT WORKS: the IC switches the lower end of L1 to ground at 1.2 MHz. While the switch\nis on the inductor current rises; when it turns off the current flows through D1 into\nCO. The controller sets the duty cycle until FB is at 0.6 V, so OUT = 0.6 V x (1 + 191k\n/ 10k) = 12.1 V. The soft start (0.3 ms) avoids an input surge.\n\nWATCH: OUT averages 12.05 V with about 40 mV of ripple and FB = 0.600 V. The inductor\ncurrent averages 0.309 A, between 0.167 A and 0.442 A, which matches 12 V x 0.12 A / 5 V\n/ 0.9.\n\nTRY: set R1 to 100k: OUT = 0.6 x (1 + 10) = 6.60 V.","explain":true},
+    {"kind":"text","at":[2,24],"text":"L1 stores the energy; D1 is a Schottky\nrectifier.","explain":true}
+  ]
+}

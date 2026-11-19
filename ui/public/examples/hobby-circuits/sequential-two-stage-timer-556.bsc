@@ -1,0 +1,63 @@
+{
+  "bsc": 1,
+  "name": "Sequential timer: the end of the first one-shot starts the second",
+  "category": "Hobby circuits",
+  "description": "Both halves of a 556 run as one-shots. A press starts the first for 1.1 R C = 52 ms (47 kΩ, 1 µF) and lights the green lamp. When its output falls, a 10 nF capacitor passes the falling edge to the trigger of the second half as a short negative pulse, which starts the second one-shot for 30 ms (27 kΩ, 1 µF) and lights the red lamp. One press gives the two lamps in sequence, as in a machine that clamps and then drills.",
+  "sim": {"dt":0.00005,"speed":0.015,"vRange":9,"simulate":{"stop":0.15,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":9}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"VB","type":"vpwl","pins":[[12,8],[8,8]],"p":{"points":[[0,9],[0.01,9],[0.0101,0],[0.012,0],[0.0121,9],[0.15,9]]}},
+    {"id":"GND2","type":"gnd","pins":[[8,8]]},
+    {"id":"U1","type":"timer556","pins":[[36,23],[36,25],[36,27],[38,19],[44,29],[36,29],[40,41],[36,31],[44,31],[40,19],[36,33],[36,35],[36,37],[42,19]]},
+    {"id":"R1","type":"res","pins":[[26,18],[26,22]],"p":{"r":47000}},
+    {"id":"C1","type":"cap","pins":[[26,22],[26,26]],"p":{"c":0.000001}},
+    {"id":"GND3","type":"gnd","pins":[[26,26]]},
+    {"id":"CD","type":"cap","pins":[[32,15],[28,15]],"p":{"c":1e-8}},
+    {"id":"RD","type":"res","pins":[[16,27],[12,27]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[26,34],[26,38]],"p":{"r":27000}},
+    {"id":"C2","type":"cap","pins":[[26,38],[26,42]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[26,42]]},
+    {"id":"GND5","type":"gnd","pins":[[40,43]]},
+    {"id":"RD1","type":"res","pins":[[48,24],[51,24]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[51,24],[55,24]],"p":{"color":"green"}},
+    {"id":"GND6","type":"gnd","pins":[[55,24]]},
+    {"id":"RD2","type":"res","pins":[[46,31],[49,31]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[49,31],[53,31]],"p":{"color":"red"}},
+    {"id":"GND7","type":"gnd","pins":[[53,31]]}
+  ],
+  "wires": [
+    [26,22,34,22], [34,22,34,23], [34,23,34,25], [34,23,36,23], [34,25,36,25], [34,29,36,29],
+    [44,29,46,29], [46,15,46,20], [46,20,46,24], [46,24,46,29], [32,15,46,15], [16,15,28,15],
+    [16,15,16,20], [16,20,16,27], [16,27,16,31], [16,31,36,31], [26,38,34,38], [34,35,34,37],
+    [34,37,34,38], [34,35,36,35], [34,37,36,37], [40,41,40,43], [46,24,48,24], [44,31,45,31],
+    [45,31,46,31]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,14]},
+    {"name":"TRIG","at":[12,8]},
+    {"name":"VCC","at":[26,18]},
+    {"name":"TRIG","at":[34,29]},
+    {"name":"VCC","at":[12,27]},
+    {"name":"VCC","at":[26,34]},
+    {"name":"CTRL1","at":[36,27]},
+    {"name":"CTRL2","at":[36,33]},
+    {"name":"VCC","at":[38,19]},
+    {"name":"VCC","at":[42,19]},
+    {"name":"VCC","at":[40,19]},
+    {"name":"OUT1","at":[46,20]},
+    {"name":"TR2","at":[16,20]},
+    {"name":"OUT2","at":[45,31]}
+  ],
+  "probes": [
+    {"label":"TRIG","kind":"v","at":[34,29]},
+    {"label":"OUT1","kind":"v","at":[46,20]},
+    {"label":"TR2","kind":"v","at":[16,20]},
+    {"label":"OUT2","kind":"v","at":[45,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-5.9],"text":"WHAT IT DOES: a two-step sequence from one button. The green lamp is on for the first step\nand the red lamp for the second, as in a machine that clamps a part and then drills it.\n\nHOW IT WORKS: both halves of the 556 are one-shots. The press on TRIG starts the first for\n1.1 x 47k x 1 uF = 52 ms. When OUT1 falls, the 10 nF capacitor CD passes the falling edge\nto TR2, which RD holds at 9 V, as a short negative pulse. That pulse triggers the second\none-shot for 1.1 x 27k x 1 uF = 30 ms. The control pins are left open.\n\nWATCH: TRIG goes low at 10.1 ms. OUT1 is high from 10.1 to 61.7 ms (51.6 ms). TR2 dips to\n1.96 V when OUT1 falls, and OUT2 is high from 61.7 to 91.3 ms (29.7 ms). The lamps never\noverlap.\n\nTRY: select R1 and set r to 94000. The first step lasts 1.1 x 94k x 1 uF = 103 ms and the\nsecond one starts 103 ms after the press.","explain":true},
+    {"kind":"text","at":[33.6,45],"text":"U1: half 1 times the first step,\nhalf 2 the second.","explain":true},
+    {"kind":"text","at":[23.2,47],"text":"CD and RD turn the falling edge of\nOUT1 into a trigger pulse for half\n2.","explain":true}
+  ]
+}

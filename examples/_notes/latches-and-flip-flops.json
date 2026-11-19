@@ -524,5 +524,119 @@
    "wrap": 46,
    "text": "WATCH: CLK is a 4 kHz square wave with rising edges every 0.25 ms from 0. Q0 is a 2 kHz square wave, Q1 1 kHz, Q2 500 Hz and Q3 250 Hz. The count reaches 15 at 3.5 ms and wraps to 0 at 3.75 ms. At 6.03 ms the count is 9 (Q3 and Q0 high) and the CLR pulse drops all four outputs to 0 at once. The count starts again from 1 at the edge at 6.25 ms and reaches 15 at 9.75 ms.\n\nTRY: set VC freq to 2k. Each count lasts 0.5 ms, Q3 first goes high at 3.5 ms and the count is 13 when CLR clears it."
   }
+ ],
+ "sr-latch-switch-debouncer": [
+  {
+   "at": [
+    10,
+    -4.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the bouncing contacts of a changeover switch into one clean edge. Without it a counter or clock input sees several pulses for one press.\n\nHOW IT WORKS: an SR latch sets on S and resets on R and holds its output when both are low. The switch lever touches one contact at a time. The first touch of a contact flips the latch, and the bounces after that only repeat the same command, so Q changes once. When the lever is between contacts both inputs are low and Q holds.\n\nWATCH: at 1.005 ms the lever leaves R and S closes, and Q rises once. S then bounces: it makes contact again at 1.305, 1.605 and 1.905 ms, and Q does not move. The lever leaves S at 4.5 ms and Q holds until R closes at 5.005 ms, when Q falls once, ignoring three more bounces on R.\n\nTRY: set the tpd of U1 to 3e-4. Q is delayed by about 0.3 ms: it rises at 1.31 ms and falls at 5.30 ms, and it still has only one edge each time."
+  },
+  {
+   "at": [
+    13.6,
+    19
+   ],
+   "wrap": 34,
+   "text": "U1 is the SR latch. S and R come from the two contacts of the switch."
+  }
+ ],
+ "alarm-zone-latch-or-srlatch": [
+  {
+   "at": [
+    12,
+    -3.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: an alarm panel for two door sensors. Opening either door, even for a moment, sets the alarm and it stays lit until RESET is pressed.\n\nHOW IT WORKS: the OR gate U1 goes high when either zone is open. That high sets the SR latch U2, whose output ALARM drives the lamp. The latch remembers the trip after the door closes again. RESET is the only way to clear it.\n\nWATCH: ZONE1 opens for 0.4 ms at 1 ms. TRIP follows it and ALARM rises at 1.005 ms. ZONE2 opens at 3 ms and TRIP pulses again, but ALARM is already high and does not change. RESET goes high at 6 ms and ALARM falls at 6.005 ms.\n\nTRY: set the type of U1 to and. The two zones are never open at the same time, so TRIP never rises and ALARM stays low for the whole run."
+  },
+  {
+   "at": [
+    15.8,
+    29
+   ],
+   "wrap": 34,
+   "text": "U1 joins the two zones: TRIP is high while either door is open."
+  },
+  {
+   "at": [
+    28.2,
+    19
+   ],
+   "wrap": 34,
+   "text": "U2 is the latch: set by TRIP, cleared by RESET."
+  }
+ ],
+ "dlatch-bus-hold-port": [
+  {
+   "at": [
+    9,
+    -4.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: an output port. A counter changes all the time, and two lamps show the value two of its bits had at the last strobe. They stay still between strobes.\n\nHOW IT WORKS: a D latch follows its D input while EN is high and holds the last value when EN falls. The two latches share STROBE on their EN inputs. U2 is drawn mirrored so that the two enables meet between the two data inputs. The counter runs at 10 kHz and counts one up on every clock edge, starting at 1 at 0 ms. Its bits Q1 and Q2 are the data. The other two counter bits and the inverted latch outputs go to lamps too.\n\nWATCH: STROBE is high from 0.22 to 0.28 ms. The count is 3 (0011) then, so Q1 = 1 and Q2 = 0: P1 rises and stays high and P2 stays low. The second strobe, 1.12 to 1.18 ms, catches the count 12 (1100): P1 falls and P2 rises at 1.12 ms. Both then stay put to the end of the run, although Q1 and Q2 keep changing.\n\nTRY: open VS and make the first strobe start at 0.42 ms and end at 0.48 ms. The count is 5 (0101) then, so Q2 is 1 and Q1 is 0: P2 rises at 0.42 ms and P1 stays low for the whole run."
+  },
+  {
+   "at": [
+    37.6,
+    27
+   ],
+   "wrap": 34,
+   "text": "U1 and U2: one latch per bit. EN is the shared strobe."
+  }
+ ],
+ "master-slave-flip-flop-two-dlatch": [
+  {
+   "at": [
+    8,
+    0.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: builds an edge-triggered D flip-flop from two D latches. Q takes the value of D at the rising clock edge and ignores everything D does between edges.\n\nHOW IT WORKS: U1, the master, is transparent while CLK is low because its enable is the inverted clock. U2, the slave, is transparent while CLK is high. They are never open together, so a change on D has to wait for the clock edge before it can reach Q.\n\nWATCH: CLK has rising edges at 0, 2 and 4 ms. D is a 1300 Hz square wave. M, the master output, follows D while CLK is low, for example M falls at 1.15 ms and rises at 1.54 ms. Q changes only at the clock edges: it falls at 2.0 ms, because D is low then, and rises at 4.0 ms, because D is high then. The pulses of D between those instants never reach Q.\n\nTRY: set VC to 1000 Hz. Q still changes only at whole milliseconds, now falling at 2 ms and rising at 4 ms."
+  },
+  {
+   "at": [
+    23.2,
+    26
+   ],
+   "wrap": 34,
+   "text": "U1 is the master latch, open while CLK is low."
+  },
+  {
+   "at": [
+    39.4,
+    26
+   ],
+   "wrap": 34,
+   "text": "U2 is the slave latch, open while CLK is high."
+  }
+ ],
+ "nand-latch-start-stop-station": [
+  {
+   "at": [
+    8,
+    -5.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: the control of a motor starter. A press on START keeps the motor contactor on, and a press on STOP turns it off.\n\nHOW IT WORKS: both buttons are active low: a press pulls STARTN or STOPN to ground. U1 and U2 are cross-coupled NAND gates. A low on STARTN forces Q high, and Q keeps U2 and so QN low, which holds Q high after the button is released. A low on STOPN forces QN high and Q low. Q lights the green lamp, QN the red one.\n\nWATCH: a STOP press at the start puts Q low. START is pressed from 1.0 to 2.0 ms: Q rises at 1.0 ms and stays high after the release. STOP is pressed from 4.0 to 5.0 ms: Q falls at 4.0 ms. A second START press at 7.0 ms sets Q high again.\n\nTRY: select U1 and set tpd to 1e-3. Q then follows START 1 ms late, at 2.0 ms, and the second press at 8.0 ms."
+  },
+  {
+   "at": [
+    14.8,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1 sets Q when STARTN goes low."
+  },
+  {
+   "at": [
+    11.6,
+    21
+   ],
+   "wrap": 34,
+   "text": "U2 clears Q when STOPN goes low."
+  }
  ]
 }

@@ -1,0 +1,30 @@
+{
+  "bsc": 1,
+  "name": "Impedance of an 8 MHz ceramic resonator: a series resonance and a parallel resonance",
+  "category": "RF",
+  "description": "A ceramic resonator has two resonances close together: the series resonance, where its impedance is smallest (only the motional resistance of 10 Ω), and a little above it the parallel resonance, where it is largest. A 100 Ω resistor in series with the resonator turns its impedance into a voltage divider that the AC sweep can show: the output dips by 17 dB at the series resonance, 7.72 MHz, and is back to 0 dB at the parallel resonance, 8.16 MHz. An oscillator circuit works at a frequency between the two, which is why the 8 MHz of the part lies between them.",
+  "sim": {"dt":1e-8,"speed":0.000001,"vRange":2,"simulate":{"stop":0.00001,"maxStep":2.5e-8},"ac":{"source":"V1","fStart":7500000,"fStop":8500000,"ppd":400}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":1,"freq":8000000}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"R1","type":"res","pins":[[12,10],[16,10]],"p":{"r":100}},
+    {"id":"X1","type":"resonator","variant":"2pin","pins":[[22,12],[26,12]],"p":{"freq":8000000,"rm":10,"c0":2e-11,"cm":2e-12}},
+    {"id":"GND2","type":"gnd","pins":[[26,12]]}
+  ],
+  "wires": [
+    [6,10,9,10], [9,10,12,10], [16,10,20,10], [20,10,22,10], [22,10,22,12]
+  ],
+  "labels": [
+    {"name":"IN","at":[9,10]},
+    {"name":"A","at":[20,10]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[9,10]},
+    {"label":"A","kind":"v","at":[20,10]},
+    {"label":"I res","kind":"i","part":"R1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: shows the two resonances of a ceramic resonator, the series resonance\nwhere its impedance is lowest and the parallel resonance where it is highest.\n\nHOW IT WORKS: the resonator X1 (8 MHz, 10 ohm motional resistance, 20 pF shunt\ncapacitance, 2 pF motional capacitance) is a series circuit of resistance, inductance\nand capacitance in parallel with its shunt capacitance. R1 (100 ohm) in series makes a\ndivider with it, so the voltage at A, relative to the source, shows the impedance of X1:\nlow where X1 is low, near 0 dB where X1 is high. The AC sweep goes from 7.5 MHz to 8.5\nMHz.\n\nWATCH: the output at A has a deep dip at the series resonance, 7.72 MHz, where it is -17\ndB. It is back to -0.7 dB at 7.8 MHz and has its maximum, -0.008 dB, at the parallel\nresonance near 8.16 MHz. The 8 MHz of the part is between the two.\n\nTRY: set X1 cm to 4e-12. The series resonance moves down to 7.45 MHz and the parallel\nresonance up to 8.28 MHz: the two are further apart. Set X1 rm to 30. The dip becomes\nshallower.","explain":true},
+    {"kind":"text","at":[14,3],"text":"R1 and X1 make a divider. A\nshows the impedance of X1.","explain":true}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "An 868 MHz half-wave dipole fed through a 1:1 balun, a SAW filter and a 3 dB pad",
+  "category": "RF",
+  "description": "The coax from a 868 MHz transmitter is unbalanced, a half-wave dipole is balanced, and a 1:1 balun joins them. The dipole has 73 Ω radiation resistance, so it is a little mismatched to the 50 Ω line. The 3 dB pad ahead of the SAW filter (2 MHz wide, 2.5 dB loss) halves the reflection that the transmitter sees, measured in decibels. The AC sweep shows the pass band and the level of the reflection at the input.",
+  "sim": {"dt":1e-11,"speed":1e-8,"vRange":2,"simulate":{"stop":0.000001,"maxStep":1e-11},"ac":{"source":"V1","fStart":860000000,"fStop":876000000,"ppd":40000}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":868000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"RS","type":"res","pins":[[8,12],[13,12]],"p":{"r":50}},
+    {"id":"AT","type":"attenuator","pins":[[16,12],[24,12],[20,15]],"p":{"atten_db":3}},
+    {"id":"GND2","type":"gnd","pins":[[20,15]]},
+    {"id":"F1","type":"saw","pins":[[28,12],[36,12],[32,15]],"p":{"f0":868000000,"bw":2000000,"il_db":2.5}},
+    {"id":"GND3","type":"gnd","pins":[[32,15]]},
+    {"id":"BL","type":"balun","variant":"1:1","pins":[[40,12],[44,17],[48,11],[48,13]]},
+    {"id":"GND4","type":"gnd","pins":[[44,17]]},
+    {"id":"ANT","type":"antenna","variant":"dipole","pins":[[54,16],[52,16]],"p":{"r_rad":73}},
+    {"id":"RB","type":"res","pins":[[50,13],[50,17]],"p":{"r":1000000}},
+    {"id":"GND5","type":"gnd","pins":[[50,17]]}
+  ],
+  "wires": [
+    [4,12,8,12], [13,12,14,12], [14,12,16,12], [24,12,26,12], [26,12,28,12], [36,12,38,12],
+    [38,12,40,12], [48,11,50,11], [50,11,54,11], [54,11,54,16], [48,13,49,13], [49,13,50,13],
+    [50,13,52,13], [52,13,52,16]
+  ],
+  "labels": [
+    {"name":"IN","at":[14,12]},
+    {"name":"SAWIN","at":[26,12]},
+    {"name":"SAWOUT","at":[38,12]},
+    {"name":"FEEDP","at":[50,11]},
+    {"name":"SRC","at":[8,12]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[8,12]},
+    {"label":"IN","kind":"v","at":[14,12]},
+    {"label":"SAWIN","kind":"v","at":[26,12]},
+    {"label":"SAWOUT","kind":"v","at":[38,12]},
+    {"label":"FEEDP","kind":"v","at":[50,11]},
+    {"label":"FEEDD","kind":"vd","at":[50,11],"ref":[49,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: feeds a balanced half-wave dipole from an unbalanced 50 ohm line at 868\nMHz, through a band-pass filter, and shows how a pad protects the transmitter from the\nmismatch of the antenna.\n\nHOW IT WORKS: V1 and RS are the transmitter and its 50 ohm output. AT is a 3 dB pad, F1\na SAW filter 2 MHz wide with 2.5 dB loss, and BL is a 1:1 balun: it turns the\none-wire-and-ground line into two legs with opposite voltages, which the dipole needs. A\nhalf-wave dipole has about 73 ohm radiation resistance, not 50, so some power is\nreflected back toward the transmitter. The reflection travels through the pad twice, so\nthe pad improves the return loss by twice its loss, 6 dB. RB (1 Mohm) gives the balanced\nside a DC reference.\n\nWATCH: in the AC sweep (860 to 876 MHz) SAWOUT peaks at -9.6 dB at 867.96 MHz and the 3\ndB band is 866.81 to 869.11 MHz. IN is the voltage after RS, Vs/2 x (1 + reflection). At\n868.0 MHz it is -4.58 dB, which is a return loss of 14.9 dB. In the transient FEEDP is a\nsine of 0.32 V amplitude in the second half of the run.\n\nTRY: set AT atten_db to 0.001. IN becomes -3.35 dB, a return loss of only 8.9 dB. Set\nANT r_rad to 50. IN is -5.00 dB, a return loss of 18.0 dB, which is the filter alone.","explain":true},
+    {"kind":"text","at":[13,9],"text":"V1 and RS: the transmitter,\n50 ohm.","explain":true},
+    {"kind":"text","at":[18,16.5],"text":"AT is a 3 dB pad.","explain":true},
+    {"kind":"text","at":[30,16.5],"text":"F1 is the 868 MHz SAW\nfilter.","explain":true},
+    {"kind":"text","at":[37,4.5],"text":"BL is the balun, one wire in\nand two legs out.","explain":true},
+    {"kind":"text","at":[56.5,15],"text":"ANT is the\ndipole, 73\nohm.","explain":true},
+    {"kind":"text","at":[45.5,18.3],"text":"RB is the DC\nreference.","explain":true}
+  ]
+}

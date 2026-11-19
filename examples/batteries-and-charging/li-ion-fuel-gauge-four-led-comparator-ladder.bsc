@@ -1,0 +1,71 @@
+{
+  "bsc": 1,
+  "name": "Li-ion fuel gauge with four LEDs and a comparator ladder",
+  "category": "Batteries and charging",
+  "description": "A resistor ladder across the cell voltage gives four taps, and four comparators compare each tap with a 1.8 V reference. The four LEDs go out one after another as the cell voltage falls: D4 below 3.98 V, D3 below 3.78 V, D2 below 3.58 V and D1 below 3.29 V. The cell voltage here falls from 4.2 V to 3.0 V in 100 ms and the LEDs turn off at 18.5, 35.0, 51.3 and 76.0 ms. Each LED carries 8.4 mA while it is on.",
+  "sim": {"dt":0.0002,"speed":0.012,"vRange":5,"simulate":{"stop":0.12,"maxStep":0.0005}},
+  "parts": [
+    {"id":"RA","type":"res","pins":[[10,4],[10,12]],"p":{"r":45300}},
+    {"id":"RB","type":"res","pins":[[10,12],[10,20]],"p":{"r":4530}},
+    {"id":"RC","type":"res","pins":[[10,20],[10,28]],"p":{"r":2610}},
+    {"id":"RD","type":"res","pins":[[10,28],[10,36]],"p":{"r":2370}},
+    {"id":"RE","type":"res","pins":[[10,36],[10,44]],"p":{"r":45300}},
+    {"id":"GND1","type":"gnd","pins":[[10,44]]},
+    {"id":"U1","type":"comparator","pins":[[21,12],[21,10],[27,11],[24,9],[24,13]]},
+    {"id":"GND2","type":"gnd","pins":[[24,13]]},
+    {"id":"RL1","type":"res","pins":[[27,11],[31,11]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[31,11],[31,15]],"p":{"color":"green"}},
+    {"id":"GND3","type":"gnd","pins":[[31,15]]},
+    {"id":"U2","type":"comparator","pins":[[21,20],[21,18],[27,19],[24,17],[24,21]]},
+    {"id":"GND4","type":"gnd","pins":[[24,21]]},
+    {"id":"RL2","type":"res","pins":[[27,19],[31,19]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[31,19],[31,23]],"p":{"color":"green"}},
+    {"id":"GND5","type":"gnd","pins":[[31,23]]},
+    {"id":"U3","type":"comparator","pins":[[21,28],[21,26],[27,27],[24,25],[24,29]]},
+    {"id":"GND6","type":"gnd","pins":[[24,29]]},
+    {"id":"RL3","type":"res","pins":[[27,27],[31,27]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[31,27],[31,31]],"p":{"color":"green"}},
+    {"id":"GND7","type":"gnd","pins":[[31,31]]},
+    {"id":"U4","type":"comparator","pins":[[21,36],[21,34],[27,35],[24,33],[24,37]]},
+    {"id":"GND8","type":"gnd","pins":[[24,37]]},
+    {"id":"RL4","type":"res","pins":[[27,35],[31,35]],"p":{"r":330}},
+    {"id":"D4","type":"led","pins":[[31,35],[31,39]],"p":{"color":"green"}},
+    {"id":"GND9","type":"gnd","pins":[[31,39]]},
+    {"id":"VB","type":"vpwl","pins":[[44,6],[44,10]],"p":{"points":[[0,4.2],[0.1,3],[0.12,3]]}},
+    {"id":"GND10","type":"gnd","pins":[[44,10]]},
+    {"id":"V5","type":"vdc","pins":[[44,16],[44,20]],"p":{"v":5}},
+    {"id":"GND11","type":"gnd","pins":[[44,20]]},
+    {"id":"VR","type":"vdc","pins":[[44,26],[44,30]],"p":{"v":1.8}},
+    {"id":"GND12","type":"gnd","pins":[[44,30]]}
+  ],
+  "wires": [
+    [10,12,21,12], [10,20,21,20], [10,28,21,28], [10,36,21,36]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[10,4]},
+    {"name":"VREF","at":[21,10]},
+    {"name":"VCC","at":[24,9]},
+    {"name":"VREF","at":[21,18]},
+    {"name":"VCC","at":[24,17]},
+    {"name":"VREF","at":[21,26]},
+    {"name":"VCC","at":[24,25]},
+    {"name":"VREF","at":[21,34]},
+    {"name":"VCC","at":[24,33]},
+    {"name":"VBAT","at":[44,6]},
+    {"name":"VCC","at":[44,16]},
+    {"name":"VREF","at":[44,26]}
+  ],
+  "probes": [
+    {"label":"I led1","kind":"i","part":"D1"},
+    {"label":"I led2","kind":"i","part":"D2"},
+    {"label":"I led3","kind":"i","part":"D3"},
+    {"label":"I led4","kind":"i","part":"D4"},
+    {"label":"VBAT","kind":"v","at":[44,6]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,48],"text":"WHAT IT DOES: shows how much charge is left in a Li-ion cell with four LEDs, like the\ngauge on a power bank. Four lit LEDs mean full and none means empty.\n\nHOW IT WORKS: the ladder RA to RE divides the cell voltage VBAT by a different ratio at\neach tap, from 0.55 at the top tap to 0.45 at the bottom one. A comparator turns its LED\non when its tap is above the 1.8 V reference VREF, which is when the cell is above 3.29\nV, 3.58 V, 3.78 V and 3.98 V. A cell voltage also depends on the load, so this is only a\nrough gauge.\n\nWATCH: VBAT falls from 4.2 V to 3.0 V in 100 ms. D4 goes out at 18.5 ms (3.98 V), D3 at\n35.0 ms (3.78 V), D2 at 51.3 ms (3.58 V) and D1 at 76.0 ms (3.29 V).\n\nTRY: set VR to 2.0 V. The thresholds all rise by 11 percent, so D4 and D3 are never lit,\nD2 goes out at 3.98 V (18 ms) and D1 at 3.65 V (46 ms).","explain":true},
+    {"kind":"text","at":[12,0.5],"text":"RA to RE divide the cell\nvoltage in four steps.","explain":true},
+    {"kind":"text","at":[33,1.5],"text":"VB is the cell,\nfalling from 4.2 V to\n3.0 V.","explain":true},
+    {"kind":"text","at":[22,5.5],"text":"U1 to U4 compare the\ntaps with VREF.","explain":true}
+  ]
+}

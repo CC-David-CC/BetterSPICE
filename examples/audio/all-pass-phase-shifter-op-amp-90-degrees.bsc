@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "All-pass phase shifter with one op-amp that delays a tone by 90 degrees at 1.59 kHz",
+  "category": "Audio",
+  "description": "A first-order all-pass filter built from one op-amp and four parts: two 10 kΩ resistors in the inverting path, and a 10 kΩ resistor with a 10 nF capacitor in the non-inverting path. The gain is exactly 1 at every frequency but the phase falls from 0 degrees at low frequencies through -90 degrees at 1.59 kHz to -180 degrees at high frequencies. Phaser effects and phase-shift networks use several such stages.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":2,"simulate":{"stop":0.004,"maxStep":0.0000125},"ac":{"source":"V1","fStart":20,"fStop":20000,"ppd":40}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[27,13],[27,11],[33,12]]},
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":1590}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"R1","type":"res","pins":[[10,6],[16,6]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[22,3],[28,3]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[10,16],[16,16]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[22,16],[22,20]],"p":{"c":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[22,20]]}
+  ],
+  "wires": [
+    [4,12,8,12], [8,6,8,12], [8,12,8,16], [8,6,10,6], [16,6,22,6], [22,6,22,11],
+    [22,11,27,11], [22,3,22,6], [28,3,36,3], [36,3,36,8], [36,8,36,12], [33,12,36,12],
+    [8,16,10,16], [16,16,22,16], [22,13,22,16], [22,13,27,13]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,12]},
+    {"name":"VOUT","at":[36,12]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[36,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,22],"text":"WHAT IT DOES: changes only the timing of a signal, not its level. A 1.59 kHz tone comes\nout a quarter of a cycle late, and the output is just as large as the input.\n\nHOW IT WORKS: the signal reaches U1 through two paths. Through R1 and R2 it is inverted.\nThrough R3 and C1 it is filtered by a low-pass and then amplified by 2 in the\nnon-inverting path. The sum is (1 - sRC) / (1 + sRC), which always has magnitude 1. The\nphase is -90 degrees where f = 1 / (2 pi R3 C1) = 1.59 kHz.\n\nWATCH: the AC plot of VOUT is a flat 0 dB line, while its phase is -7 degrees at 100 Hz,\n-90 degrees at 1.59 kHz and -163 degrees at 10 kHz.\n\nTRY: set R3 to 20 kohm and the -90 degree point moves down to 795 Hz, with 0 dB at every\nfrequency still. Set V1 freq to 3000 and VOUT lags VIN by 125 degrees.","explain":true},
+    {"kind":"text","at":[11,0.8],"text":"R1 and R2 are equal, so\nthis path has a gain of\n-1.","explain":true},
+    {"kind":"text","at":[11,18.5],"text":"R3 and C1 give the\nnon-inverting path its\nphase lag.","explain":true},
+    {"kind":"text","at":[26,15],"text":"U1 is an ideal-ish\nop-amp, 1 MHz GBW.","explain":true}
+  ]
+}

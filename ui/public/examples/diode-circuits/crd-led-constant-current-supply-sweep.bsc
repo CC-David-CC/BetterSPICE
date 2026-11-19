@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "LED string with a current-regulating diode over a wide supply range",
+  "category": "Diode circuits",
+  "description": "A current-regulating diode (10 mA, the two-terminal equivalent of a current source) in series with three LEDs holds the LED current almost constant while the supply is swept from 8 V to 28 V in 20 ms. A resistor would give a current proportional to the extra voltage, the diode only drifts a little. The LEDs stay equally bright from a bad battery to a full one.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":28,"simulate":{"stop":0.02,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[10,6],[10,10]],"p":{"points":[[0,8],[0.02,28]]}},
+    {"id":"X1","type":"crd","pins":[[16,6],[16,11]],"p":{"ip":0.01,"vk":2.5}},
+    {"id":"D1","type":"led","pins":[[16,13],[16,16]],"p":{"color":"green"}},
+    {"id":"D2","type":"led","pins":[[16,18],[16,21]],"p":{"color":"green"}},
+    {"id":"D3","type":"led","pins":[[16,23],[16,26]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,11]]},
+    {"id":"GND2","type":"gnd","pins":[[16,27]]}
+  ],
+  "wires": [
+    [10,10,10,11], [16,26,16,27], [16,11,16,13], [16,16,16,18], [16,21,16,23], [10,5,10,6],
+    [10,5,16,5], [16,5,16,6]
+  ],
+  "labels": [
+    {"name":"A","at":[16,11]},
+    {"name":"VIN","at":[10,6]}
+  ],
+  "probes": [
+    {"label":"I led","kind":"i","part":"D1"},
+    {"label":"VIN","kind":"v","at":[10,6]},
+    {"label":"A","kind":"v","at":[16,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,10],"text":"WHAT IT DOES: keeps three LEDs at an almost constant 10 mA\nwhile the supply changes from 8 V to 28 V.\n\nHOW IT WORKS: X1 is a current-regulating diode: above a knee\nvoltage of a few volts its current stays near 10 mA, however\nlarge the voltage across it. The three green LEDs drop about\n6.5 V together and X1 takes the rest. A resistor would pass\na current proportional to the extra voltage.\n\nWATCH: the LED current is 8.7 mA at 8 V (X1 has only 1.5 V\nacross it, below its knee), 10.04 mA at 13 V, 10.12 mA at 18\nV and 10.21 mA at 27 V. A(the LED string top) stays at 6.46\nto 6.50 V.\n\nTRY: set X1 ip to 5 mA: the current falls to 5.02 mA at 5 ms\nand 5.10 mA at 19 ms.","explain":true}
+  ]
+}

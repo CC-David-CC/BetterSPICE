@@ -1,0 +1,62 @@
+{
+  "bsc": 1,
+  "name": "Divide-by-8 ripple counter from three toggle flip-flops",
+  "category": "Counters and registers",
+  "description": "Each toggle flip-flop flips on every rising clock edge while its T input is high, so each stage halves the frequency. The output of stage one clocks stage two, and so on: 8 kHz in gives 4 kHz, 2 kHz and 1 kHz, and the three outputs together count in binary from 0 to 7. Because each stage waits for the one before it, the counter ripples.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,20],[4,24]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,24]]},
+    {"id":"VC","type":"vsquare","pins":[[14,15],[10,15]],"p":{"vlo":0,"vhi":5,"freq":8000}},
+    {"id":"GND2","type":"gnd","pins":[[10,15]]},
+    {"id":"U1","type":"tff","pins":[[17,13],[17,15],[20,9],[20,19],[23,13],[23,15]]},
+    {"id":"GND3","type":"gnd","pins":[[20,21]]},
+    {"id":"RD0","type":"res","pins":[[25,10],[28,10]],"p":{"r":330}},
+    {"id":"D0","type":"led","pins":[[28,10],[32,10]],"p":{"color":"red"}},
+    {"id":"GND4","type":"gnd","pins":[[32,10]]},
+    {"id":"U2","type":"tff","pins":[[35,13],[35,15],[38,9],[38,19],[41,13],[41,15]]},
+    {"id":"GND5","type":"gnd","pins":[[38,21]]},
+    {"id":"RD1","type":"res","pins":[[43,10],[46,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[46,10],[50,10]],"p":{"color":"yellow"}},
+    {"id":"GND6","type":"gnd","pins":[[50,10]]},
+    {"id":"U3","type":"tff","pins":[[53,13],[53,15],[56,9],[56,19],[59,13],[59,15]]},
+    {"id":"GND7","type":"gnd","pins":[[56,21]]},
+    {"id":"RD2","type":"res","pins":[[61,10],[64,10]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[64,10],[68,10]],"p":{"color":"green"}},
+    {"id":"GND8","type":"gnd","pins":[[68,10]]},
+    {"id":"RD3","type":"res","pins":[[61,18],[64,18]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[64,18],[68,18]],"p":{"color":"red"}},
+    {"id":"GND9","type":"gnd","pins":[[68,18]]}
+  ],
+  "wires": [
+    [15,13,17,13], [20,19,20,21], [20,7,20,9], [23,13,25,13], [25,10,25,13], [33,13,35,13],
+    [38,19,38,21], [38,7,38,9], [41,13,43,13], [43,10,43,13], [51,13,53,13], [56,19,56,21],
+    [56,7,56,9], [59,13,61,13], [61,10,61,13], [14,15,17,15], [23,15,35,15], [41,15,53,15],
+    [59,15,61,15], [61,15,61,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,20]},
+    {"name":"VCC","at":[15,13]},
+    {"name":"GND","at":[20,7]},
+    {"name":"VCC","at":[33,13]},
+    {"name":"GND","at":[38,7]},
+    {"name":"VCC","at":[51,13]},
+    {"name":"GND","at":[56,7]},
+    {"name":"CLK","at":[14,15]},
+    {"name":"Q0","at":[23,13]},
+    {"name":"Q1","at":[41,13]},
+    {"name":"Q2","at":[59,13]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[14,15]},
+    {"label":"Q0","kind":"v","at":[23,13]},
+    {"label":"Q1","kind":"v","at":[41,13]},
+    {"label":"Q2","kind":"v","at":[59,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-6.1],"text":"WHAT IT DOES: divides an 8 kHz clock by 2, 4 and 8, and counts in binary from 0 to 7 on\nthe three outputs.\n\nHOW IT WORKS: a toggle flip-flop with T held high flips on every rising clock edge, so its\noutput is half the clock frequency. The inverted output of each stage clocks the next one,\nso a stage flips when the one before falls. The change ripples from the first stage to the\nlast, each stage a little later than the one before it.\n\nWATCH: the clock period is 0.125 ms. Q0 rises every 0.25 ms (4 kHz), Q1 every 0.5 ms (2\nkHz) and Q2 every 1 ms (1 kHz). At 0.2 ms the outputs read Q2 Q1 Q0 = 0 1 0, which is 2,\nand the count goes on up to 7 and wraps back to 0 every 1 ms.\n\nTRY: set VC to 16000 Hz. Every output runs twice as fast: Q2 rises every 0.5 ms (2 kHz).","explain":true},
+    {"kind":"text","at":[15,23],"text":"Stage 1 divides CLK by 2.","explain":true},
+    {"kind":"text","at":[31.2,23],"text":"Stage 2 is clocked by the inverted\nQ0.","explain":true},
+    {"kind":"text","at":[49.2,23],"text":"Stage 3 is clocked by the inverted\nQ1.","explain":true}
+  ]
+}

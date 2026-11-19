@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "A 433.92 MHz transmitter: gain block, 3 dB pad, SAW filter and a chip antenna",
+  "category": "RF",
+  "description": "The 433.92 MHz carrier of a key-fob transmitter leaves a gain block (12 dB, 50 Ω) through a 3 dB pad, a SAW band-pass filter (1.5 MHz wide, 2.5 dB loss) and into a chip antenna. The filter passes the carrier and removes the second harmonic at 867.84 MHz. The pad keeps the filter looking at a clean 50 Ω. An AC sweep from 300 MHz to 1.5 GHz shows the pass band and the harmonic rejection.",
+  "sim": {"dt":1e-11,"speed":1e-8,"vRange":2,"simulate":{"stop":0.0000012,"maxStep":1e-11},"ac":{"source":"V1","fStart":428000000,"fStop":440000000,"ppd":40000}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":433920000}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"RS","type":"res","pins":[[8,12],[13,12]],"p":{"r":50}},
+    {"id":"PA","type":"rfamp","pins":[[16,12],[24,12],[20,8],[20,16]],"p":{"gain_db":12,"f3db":3000000000,"p1db":20}},
+    {"id":"VB","type":"vdc","pins":[[14,4],[14,8]],"p":{"v":3.3}},
+    {"id":"GND2","type":"gnd","pins":[[14,8]]},
+    {"id":"GND3","type":"gnd","pins":[[20,16]]},
+    {"id":"AT","type":"attenuator","pins":[[28,12],[36,12],[32,15]],"p":{"atten_db":3}},
+    {"id":"GND4","type":"gnd","pins":[[32,15]]},
+    {"id":"F1","type":"saw","pins":[[40,12],[48,12],[44,15]],"p":{"f0":433920000,"bw":1500000,"il_db":2.5}},
+    {"id":"GND5","type":"gnd","pins":[[44,15]]},
+    {"id":"ANT","type":"antenna","variant":"chip","pins":[[49,12],[51,12]],"p":{"r_rad":50}},
+    {"id":"GND6","type":"gnd","pins":[[51,12]]}
+  ],
+  "wires": [
+    [4,12,8,12], [13,12,16,12], [24,12,28,12], [36,12,40,12], [48,12,49,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[14,4]},
+    {"name":"VCC","at":[20,8]},
+    {"name":"PAIN","at":[16,12]},
+    {"name":"PAOUT","at":[24,12]},
+    {"name":"SAWIN","at":[36,12]},
+    {"name":"FEED","at":[48,12]},
+    {"name":"SRC","at":[8,12]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[8,12]},
+    {"label":"PAIN","kind":"v","at":[16,12]},
+    {"label":"PAOUT","kind":"v","at":[24,12]},
+    {"label":"SAWIN","kind":"v","at":[36,12]},
+    {"label":"FEED","kind":"v","at":[48,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: sends a 433.92 MHz carrier to an antenna and removes the harmonics on the\nway. A key-fob or garage-door transmitter has to do this, because a switching output\nstage makes strong multiples of the carrier that the rules do not allow on the air.\n\nHOW IT WORKS: V1 and RS are the carrier source with its 50 ohm output. PA is a gain\nblock with 12 dB gain. AT is a 3 dB pad. F1 is a SAW band-pass filter, 1.5 MHz wide with\n2.5 dB of loss. The pad hides the filter from the amplifier: out of its pass band a SAW\nfilter is not a 50 ohm load, so without the pad the output voltage of the amplifier\nvaries by 4.1 dB between 420 and 447 MHz, and with it by 2.5 dB. The chip antenna ANT is\na 50 ohm radiation resistance.\n\nWATCH: the AC sweep (428 to 440 MHz) has its peak at 433.94 MHz with FEED 0.39 dB above\nthe source EMF, which is the 12 dB gain less 3 dB for the pad and 2.5 dB for the filter,\nand the 3 dB band is 433.29 to 434.62 MHz, 1.33 MHz wide. At the second harmonic, 867.84\nMHz, FEED is 52.6 dB down. In the transient the narrow filter builds up slowly, and\nafter about 1 microsecond FEED is a sine of 1.0 V amplitude.\n\nTRY: set F1 bw to 6e6. The pass band becomes 431.0 to 436.9 MHz and the second harmonic\nis only 40.6 dB down. Set AT atten_db to 10. FEED falls by 7 dB to -6.6 dB at the peak.","explain":true},
+    {"kind":"text","at":[14,1.5],"text":"PA is a 12 dB gain block. VB (3.3\nV) powers it.","explain":true},
+    {"kind":"text","at":[29,17],"text":"AT is a 3 dB pad.","explain":true},
+    {"kind":"text","at":[40,17],"text":"F1 passes 433.92 MHz and\nrejects the harmonics.","explain":true},
+    {"kind":"text","at":[46,5.5],"text":"ANT, a 50 ohm chip\nantenna.","explain":true}
+  ]
+}

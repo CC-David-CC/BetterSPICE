@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Hall switch as a door sensor with an indicator LED",
+  "category": "Sensors",
+  "description": "A unipolar Hall switch (A3144 style) has an open-drain output that is pulled low when a magnetic field above 10 mT is present. A magnet on the door brings it near the sensor, the output goes low and the LED lights through its resistor. A 10 kΩ pull-up gives a clean logic level for a controller.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[6,8],[6,12]],"p":{"v":5}},
+    {"id":"RP","type":"res","pins":[[12,8],[12,12]],"p":{"r":10000}},
+    {"id":"H1","type":"hall","variant":"switch","pins":[[21,10],[21,18],[25,14]],"p":{"b":20,"bop":10,"brp":7}},
+    {"id":"RD1","type":"res","pins":[[29,8],[32,8]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[32,8],[36,8]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[6,13]]},
+    {"id":"GND2","type":"gnd","pins":[[21,19]]}
+  ],
+  "wires": [
+    [6,12,6,13], [21,18,21,19], [6,6,6,8], [12,6,12,8], [21,8,21,10], [27,8,29,8],
+    [12,12,12,17], [12,17,26,17], [26,14,26,17], [25,14,26,14], [26,13,26,14], [26,13,37,13],
+    [37,8,37,13], [36,8,37,8]
+  ],
+  "labels": [
+    {"name":"VCC","at":[6,6]},
+    {"name":"VCC","at":[12,6]},
+    {"name":"VCC","at":[21,8]},
+    {"name":"VCC","at":[27,8]},
+    {"name":"OUT","at":[12,12]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[12,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,22],"text":"WHAT IT DOES: lights an LED while a magnet is near the sensor, for example a closed\ndoor.\n\nHOW IT WORKS: H1 is a unipolar Hall switch with an open-drain output. When the magnetic\nfield is above its operate point (10 mT) the output pulls low, and it releases again\nbelow 7 mT (the hysteresis stops flutter). The pull-up RP gives a logic high when there\nis no magnet. The LED and its resistor are connected from 5 V to the output, so it\nlights while the output is low.\n\nWATCH: with a 20 mT field OUT = 0.083 V and the LED is lit.\n\nTRY: set H1 b to 0: the output is released and OUT = 5.0 V, the LED is off.","explain":true},
+    {"kind":"text","at":[6,19.6],"text":"Pull-up RP for the open-drain\noutput.","explain":true}
+  ]
+}

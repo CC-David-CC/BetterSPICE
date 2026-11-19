@@ -1,0 +1,69 @@
+{
+  "bsc": 1,
+  "name": "Isolated I2C temperature sensor: the sensor side sits 50 V above the controller ground",
+  "category": "Interface",
+  "description": "A microcontroller reads a TMP102-style temperature sensor through an I2C isolator. The sensor side has its own 3.3 V supply and its own ground, which here sits 50 V above the controller ground, as it could on a floating or high-voltage measurement point. The isolator carries SDA and SCL in both directions without any galvanic path. The microcontroller reads the temperature register, 16 counts per degree, and raises HOT above 30 degrees, while the sensor lights its own alert lamp.",
+  "sim": {"dt":2e-7,"speed":0.001,"vRange":55,"simulate":{"stop":0.004,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,10],[4,14]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"U1","type":"mcu","pins":[[22,12],[22,24],[25,16],[25,18],[25,20]],"p":{"code":"# read the 16 bit temperature register (16 counts per degree) and flag more than 30 degrees\nbus T i2c SDA SCL 400kHz\npin HOT out\nloop\n  send T 0x48 0x00\n  read T 0x48 2 into raw\n  if raw > 480\n    HOT on\n  else\n    HOT off\n  end\n  wait 1ms\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[22,26]]},
+    {"id":"U2","type":"isolator","variant":"i2c","pins":[[43,13],[41,17],[41,19],[43,23],[45,23],[47,17],[47,19],[45,13]]},
+    {"id":"GND3","type":"gnd","pins":[[43,25]]},
+    {"id":"R1","type":"res","pins":[[30,10],[30,14]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[32,18],[32,22]],"p":{"r":4700}},
+    {"id":"RD1","type":"res","pins":[[27,26],[30,26]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[30,26],[34,26]],"p":{"color":"red"}},
+    {"id":"GND4","type":"gnd","pins":[[34,26]]},
+    {"id":"U3","type":"chip","variant":"i2c_dev","pins":[[66,12],[66,24],[62,16],[62,18],[70,18],[62,20]],"p":{"addr":72,"value":25,"scale":16,"value_reg":0,"int_above":30,"idd":0.001}},
+    {"id":"R3","type":"res","pins":[[58,10],[58,14]],"p":{"r":4700}},
+    {"id":"R4","type":"res","pins":[[59,18],[59,22]],"p":{"r":4700}},
+    {"id":"V2","type":"vdc","pins":[[56,24],[56,28]],"p":{"v":3.3}},
+    {"id":"VS","type":"vdc","pins":[[62,28],[62,32]],"p":{"v":50}},
+    {"id":"GND5","type":"gnd","pins":[[62,32]]},
+    {"id":"D2","type":"led","pins":[[76,18],[72,18]],"p":{"color":"red"}},
+    {"id":"R5","type":"res","pins":[[76,18],[79,18]],"p":{"r":330}}
+  ],
+  "wires": [
+    [22,10,22,12], [22,24,22,26], [43,11,43,13], [43,23,43,25], [45,11,45,13], [25,16,30,16],
+    [30,16,31,16], [31,16,34,16], [34,16,34,17], [34,17,41,17], [25,18,32,18], [32,18,33,18],
+    [33,18,36,18], [36,18,36,19], [36,19,41,19], [30,14,30,16], [25,20,27,20], [27,20,27,26],
+    [66,10,66,12], [47,17,54,17], [54,16,54,17], [54,16,58,16], [58,16,62,16], [47,19,56,19],
+    [56,18,56,19], [56,18,57,18], [57,18,59,18], [59,18,62,18], [58,14,58,16], [45,23,45,28],
+    [45,28,50,28], [50,28,56,28], [56,28,60,28], [60,28,62,28], [62,28,66,28], [66,24,66,28],
+    [60,20,62,20], [60,20,60,28], [70,18,71,18], [71,18,72,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,10]},
+    {"name":"VCC","at":[22,10]},
+    {"name":"VCC","at":[43,11]},
+    {"name":"VCC2","at":[45,11]},
+    {"name":"VCC","at":[30,10]},
+    {"name":"VCC","at":[32,22]},
+    {"name":"VCC2","at":[66,10]},
+    {"name":"VCC2","at":[58,10]},
+    {"name":"VCC2","at":[59,22]},
+    {"name":"VCC2","at":[56,24]},
+    {"name":"VCC2","at":[79,18]},
+    {"name":"SDA","at":[31,16]},
+    {"name":"SCL","at":[33,18]},
+    {"name":"SDA2","at":[57,18]},
+    {"name":"GND2","at":[50,28]},
+    {"name":"HOT","at":[27,20]},
+    {"name":"INT","at":[71,18]}
+  ],
+  "probes": [
+    {"label":"SDA","kind":"v","at":[31,16]},
+    {"label":"SCL","kind":"v","at":[33,18]},
+    {"label":"SDA2","kind":"v","at":[57,18]},
+    {"label":"GND2","kind":"v","at":[50,28]},
+    {"label":"HOT","kind":"v","at":[27,20]},
+    {"label":"INT","kind":"v","at":[71,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-5.5],"text":"WHAT IT DOES: reads a temperature sensor whose ground is 50 V away from the controller\nground. The isolator makes that safe because nothing electrical connects the two sides.\n\nHOW IT WORKS: U2 is an I2C isolator. SDA and SCL pass through it in both directions as\nopen drain signals, and each side has its own pull-ups and its own supply. V2 powers the\nsensor side and VS lifts the sensor ground by 50 V. The sensor U3 holds the temperature in\nregister 0 with 16 counts per degree, so 25 degrees reads 0x0190. The controller reads it\nevery millisecond and raises HOT above 30 degrees (480 counts). The sensor pulls INT low\nabove 30 degrees as well and lights D2.\n\nWATCH: the sensor ground stays at 50.0 V. SDA swings between 0 V and 3.3 V on the\ncontroller side while SDA2 swings between 50.0 V and 53.3 V on the sensor side. At 25\ndegrees HOT stays low and INT sits at 52.2 V with D2 dark.\n\nTRY: select U3 and set value to 40. The next reading is 640 counts, HOT rises at 0.12 ms\nand INT is pulled down to 50.2 V, which lights D2.","explain":true},
+    {"kind":"text","at":[37.4,29],"text":"U2 carries SDA and SCL across the\nbarrier. Each side has its own\nsupply.","explain":true},
+    {"kind":"text","at":[55.2,35],"text":"VS lifts the sensor side ground to\n50 V.","explain":true}
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "bsc": 1,
+  "name": "Pressure sensor with a window detector: low-pressure and high-pressure alarm lamps",
+  "category": "Sensors",
+  "description": "An MPX5010 class pressure sensor (0.2 V plus 0.45 V per kilopascal, ratiometric to its 5 V supply) watches a tank. Two comparators compare its output with a low reference of 1.53 V and a high reference of 3.80 V, which are 3 kPa and 8 kPa. Between them both lamps are off, above 8 kPa the red lamp lights and below 3 kPa the yellow lamp lights. At 9 kPa the sensor reads 4.25 V and the red lamp is on.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"U1","type":"asensor","variant":"pressure","pins":[[14,10],[14,18],[18,14]],"p":{"x":9,"sens":0.45,"offset":0.2,"ratiometric":1,"vcc_ref":5}},
+    {"id":"GND2","type":"gnd","pins":[[14,18]]},
+    {"id":"R1","type":"res","pins":[[24,2],[24,6]],"p":{"r":12100}},
+    {"id":"R2","type":"res","pins":[[24,6],[24,10]],"p":{"r":38300}},
+    {"id":"GND3","type":"gnd","pins":[[24,10]]},
+    {"id":"R3","type":"res","pins":[[24,18],[24,22]],"p":{"r":34800}},
+    {"id":"R4","type":"res","pins":[[24,22],[24,26]],"p":{"r":15400}},
+    {"id":"GND4","type":"gnd","pins":[[24,26]]},
+    {"id":"U2","type":"comparator","pins":[[33,11],[33,9],[39,10],[36,8],[36,12]]},
+    {"id":"GND5","type":"gnd","pins":[[36,12]]},
+    {"id":"U3","type":"comparator","pins":[[33,20],[33,18],[39,19],[36,17],[36,21]]},
+    {"id":"GND6","type":"gnd","pins":[[36,21]]},
+    {"id":"R5","type":"res","pins":[[44,10],[44,14]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[44,14],[44,18]],"p":{"color":"red"}},
+    {"id":"GND7","type":"gnd","pins":[[44,18]]},
+    {"id":"R6","type":"res","pins":[[44,22],[44,26]],"p":{"r":470}},
+    {"id":"D6","type":"led","pins":[[44,26],[44,30]],"p":{"color":"yellow"}},
+    {"id":"GND8","type":"gnd","pins":[[44,30]]}
+  ],
+  "wires": [
+    [18,14,20,14], [20,14,30,14], [30,11,30,14], [30,11,33,11], [30,14,30,18], [30,18,33,18],
+    [24,6,27,6], [27,6,33,6], [33,6,33,9], [24,22,27,22], [27,22,28,22], [28,20,28,22],
+    [28,20,33,20], [39,10,41,10], [41,10,44,10], [39,19,41,19], [41,19,42,19], [42,19,42,22],
+    [42,22,44,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,6]},
+    {"name":"VCC","at":[14,10]},
+    {"name":"VCC","at":[24,2]},
+    {"name":"VCC","at":[24,18]},
+    {"name":"VCC","at":[36,8]},
+    {"name":"VCC","at":[36,17]},
+    {"name":"PRESS","at":[20,14]},
+    {"name":"HI","at":[27,6]},
+    {"name":"LO","at":[27,22]},
+    {"name":"HIGH","at":[41,10]},
+    {"name":"LOW","at":[41,19]}
+  ],
+  "probes": [
+    {"label":"PRESS","kind":"v","at":[20,14]},
+    {"label":"HI","kind":"v","at":[27,6]},
+    {"label":"LO","kind":"v","at":[27,22]},
+    {"label":"HIGH","kind":"v","at":[41,10]},
+    {"label":"LOW","kind":"v","at":[41,19]},
+    {"label":"I red","kind":"i","part":"R5"},
+    {"label":"I yellow","kind":"i","part":"R6"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: watches the pressure in a tank and lights a red lamp above 8 kPa and a\nyellow lamp below 3 kPa. Between the two limits both lamps stay off.\n\nHOW IT WORKS: the sensor U1 (MPX5010 class) gives 0.2 V plus 0.45 V per kPa. The\ncomparator U2 compares it with the upper reference from R1 and R2 and the comparator U3\ncompares it with the lower reference from R3 and R4. U2 goes high when the pressure is\nabove the upper limit, U3 goes high when it is below the lower limit. Each output drives\na lamp through 470 ohm.\n\nWATCH: at 9 kPa PRESS is 4.25 V, above HI (3.80 V), so HIGH is 4.9 V and the red lamp\ntakes 6.7 mA. LOW is 0 V. The limits are 8.0 kPa and 3.0 kPa.\n\nTRY: set U1 x to 6 and both lamps are off (PRESS 2.90 V). Set x to 2 and the yellow lamp\nlights (PRESS 1.10 V, LOW 4.9 V, HIGH 0 V).","explain":true},
+    {"kind":"text","at":[10,22],"text":"U1 gives 0.2 V plus 0.45 V\nper kPa. At 9 kPa it reads\n4.25 V.","explain":true},
+    {"kind":"text","at":[28,1],"text":"R1 and R2 make the upper\nreference, 3.80 V or 8\nkPa.","explain":true},
+    {"kind":"text","at":[27,27],"text":"R3 and R4 make the lower\nreference, 1.53 V or 3\nkPa.","explain":true},
+    {"kind":"text","at":[50,14],"text":"Red lamp: above 8 kPa.","explain":true},
+    {"kind":"text","at":[50,26],"text":"Yellow lamp: below 3\nkPa.","explain":true}
+  ]
+}

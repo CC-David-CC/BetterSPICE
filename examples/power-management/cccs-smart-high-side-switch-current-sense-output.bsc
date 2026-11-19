@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Smart high-side switch with a current-sense output that mirrors the load current at 1 to 2000",
+  "category": "Power management",
+  "description": "Smart power switches have a pin that outputs a small current in fixed proportion to the load current, for example 1 / 2000. A current-controlled current source of gain 1 / 2000 models that mirror in the switch. A 1 kΩ resistor and 100 nF on the sense pin turn the mirror current into 0.5 V per ampere of load current. The load is a 0 to 8 A triangle at 10 Hz and the sense voltage follows it from 0 to 4 V.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":6,"simulate":{"stop":0.1,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"X1","type":"cccs","pins":[[16,12],[16,16],[14,13],[14,15]],"p":{"gain":0.0005}},
+    {"id":"IL","type":"ifunc","pins":[[8,22],[8,18]],"p":{"wave":"triangle","freq":10,"ipp":8,"levels":"from0"}},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[19,12]]},
+    {"id":"RIS","type":"res","pins":[[16,18],[16,22]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[16,22]]},
+    {"id":"CIS","type":"cap","pins":[[20,18],[20,22]],"p":{"c":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[20,22]]}
+  ],
+  "wires": [
+    [4,8,10,8], [10,8,10,13], [10,13,14,13], [8,15,14,15], [8,15,8,18], [16,12,19,12],
+    [16,16,16,17], [16,17,16,18], [16,18,20,18]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,8]},
+    {"name":"IS","at":[16,17]}
+  ],
+  "probes": [
+    {"label":"IS","kind":"v","at":[16,17]},
+    {"label":"I load","kind":"i","part":"IL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: reads the load current of a smart high-side power switch from the small\ncurrent that its current-sense pin delivers.\n\nHOW IT WORKS: a smart switch has a sense output that gives a small copy of the load\ncurrent, here 1 / 2000 (a ratio called kILIS in the data sheet). X1, a\ncurrent-controlled current source of gain 1 / 2000, is that mirror. The load current IL\ngoes through its sense port, a triangle between 0 A and 8 A at 10 Hz, and the mirror\ncurrent flows through RIS (1 kohm) with CIS (100 nF) as a filter. So IS = I x 1 kohm /\n2000 = 0.5 V per ampere.\n\nWATCH: at 2.0 A the sense voltage IS is 0.997 V, at 4.0 A it is 1.997 V and at the peak\nof 8 A it is 3.992 V. The filter of 100 us (RIS x CIS) makes it lag the load current a\nlittle.\n\nTRY: set X1 gain to 0.00025. The mirror ratio is 1 / 4000 and IS halves, 1.996 V at 8 A.\nSet RIS r to 500. IS also halves.","explain":true},
+    {"kind":"text","at":[22,16],"text":"RIS and CIS turn the\nmirror current into IS\nand filter it.","explain":true},
+    {"kind":"text","at":[6,5],"text":"The load current goes through\nthe sense port of X1.","explain":true}
+  ]
+}

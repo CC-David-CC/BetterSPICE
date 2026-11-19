@@ -324,5 +324,597 @@
    "wrap": 36,
    "text": "VD (5 V steady) plus VL (4 V peak sine at 8 Hz) in series make LFO, which moves between 1 V and 9 V."
   }
+ ],
+ "ota-voltage-controlled-amplifier": [
+  {
+   "at": [
+    20,
+    44
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: an amplifier whose gain is set by a control voltage, the core of a voltage-controlled amplifier or a compressor.\n\nHOW IT WORKS: the OTA U1 (LM13700 style) outputs a current Iabc x tanh(Vin / 52 mV). Iabc is the current into the IABC pin, set by the control voltage CTL (5 V) through RC (10 kohm): the pin sits about 1.2 V above the negative supply, so Iabc = (5 + 13.8) / 10k = 1.9 mA. The small input of 5 mV at 1 kHz gives a current proportional to it, which flows through the load RL (10 kohm) and becomes the output voltage.\n\nWATCH: the input is 5.0 mV in amplitude and OUT is 1.79 V in amplitude, a gain of 357.\n\nTRY: set VC to 2 V: Iabc falls to about 1.6 mA and OUT to 1.50 V in amplitude."
+  },
+  {
+   "at": [
+    30,
+    40
+   ],
+   "wrap": 40,
+   "text": "Control: VC and RC set the bias current Iabc and so the gain."
+  }
+ ],
+ "ota-voltage-controlled-low-pass-filter": [
+  {
+   "at": [
+    3,
+    27
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: filters a signal with a low-pass filter whose cutoff frequency is set by a control current. It is the basis of voltage-controlled filters in synthesizers.\n\nHOW IT WORKS: U1 is an operational transconductance amplifier (OTA): its output current is gm times the voltage between its inputs, and gm is proportional to the control current at the iabc pin, 514 uA from VP through R5 (56 kohm). The output current charges C1 (1 nF). U2 buffers the voltage on C1 as VOUT and R3 and R4 feed it back to the inverting input, so the OTA and C1 make a one-pole filter. R1 and R2 divide the input by 101 so that the OTA stays linear, and R3 and R4 divide the feedback in the same way. The cutoff is gm / (2 pi x 101 x C1) with gm = 514 uA / (2 x 25.85 mV) = 9.9 mS, which is 15.6 kHz.\n\nWATCH: the AC sweep shows -0.03 dB at 1 kHz, -1.45 dB at 10 kHz and -2.8 dB at 15 kHz. The -3 dB point is at 15.8 kHz. At 100 kHz the output is -16.1 dB, which is 6 dB per octave.\n\nTRY: set R5 r to 28000. The control current doubles and the cutoff goes to 31.6 kHz. Set C1 c to 1e-8. The cutoff goes to 1.55 kHz."
+  },
+  {
+   "at": [
+    12,
+    20
+   ],
+   "wrap": 24,
+   "text": "R3 and R4 feed VOUT back to the OTA input."
+  },
+  {
+   "at": [
+    36,
+    3
+   ],
+   "wrap": 34,
+   "text": "C1 and the buffer U2 make the output VOUT."
+  }
+ ],
+ "ota-tremolo-amplitude-modulation": [
+  {
+   "at": [
+    3,
+    33
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes the level of a tone rise and fall four times a second, the tremolo effect of a guitar amplifier, with an OTA used as a voltage-controlled amplifier.\n\nHOW IT WORKS: the gain of the OTA U1 is its transconductance, which is proportional to the control current at its iabc pin. VC is a 4 Hz sine of 8 V amplitude. It makes the current through R5 (56 kohm) change between 103 uA and 389 uA. The 1 kHz tone of VI goes through the divider R1 and R2 (101 to 1) and the OTA turns it into a current in the load RL (10 kohm). The inverting input is grounded.\n\nWATCH: the output amplitude, measured over each millisecond, is 0.20 V at the weakest point and 0.73 V at the strongest, a depth of 58 percent. The control voltage CTRL moves between -8 V and +8 V.\n\nTRY: set VC amp to 4. The depth falls to 29 percent and the amplitude moves between 0.33 V and 0.60 V. Set VC freq to 8. The effect is twice as fast with the same amplitude. Set VI amp to 2. The output doubles, 0.38 V to 1.42 V."
+  },
+  {
+   "at": [
+    12,
+    17
+   ],
+   "wrap": 24,
+   "text": "The control current of the OTA flows through R5."
+  }
+ ],
+ "pot-dual-log-stereo-volume-control": [
+  {
+   "at": [
+    3,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sets the level of the left and the right channel of a stereo signal with one control.\n\nHOW IT WORKS: P1 is a dual-gang potentiometer of 10 kohm with a logarithmic taper. The two gangs turn on one shaft, so both wipers move together. The left signal VL (1 V, 1 kHz) and the right signal VR (0.5 V, 1.5 kHz) go to the input ends of the gangs, the other ends are grounded and the wipers feed the two loads RL1 and RL2 (10 kohm). The control is at the middle, pos = 0.5. A logarithmic taper gives a level that follows the loudness the ear hears: the first half of the turn changes the level only a little in volts but a lot in decibels.\n\nWATCH: at the middle LOUT has an amplitude of 87 mV and ROUT 44 mV, which is 0.087 of the input in both channels, -21 dB. A linear potentiometer would give 0.5. The two channels keep their ratio of 2 to 1.\n\nTRY: set P1 pos to 0.75. The amplitudes are 256 mV and 128 mV. Set P1 pos to 0.25. They are 26 mV and 13 mV, 12 dB lower than at the middle."
+  },
+  {
+   "at": [
+    18,
+    4
+   ],
+   "wrap": 26,
+   "text": "VL and VR are the left and right signals."
+  },
+  {
+   "at": [
+    44,
+    10
+   ],
+   "wrap": 24,
+   "text": "The wipers feed the loads RL1 and RL2."
+  }
+ ],
+ "pot-dual-pan-control-mono-to-stereo": [
+  {
+   "at": [
+    3,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: places a mono signal anywhere between the left and the right channel of a stereo mix, as the pan control of a mixer does.\n\nHOW IT WORKS: P1 is a dual-gang potentiometer of 10 kohm. The two gangs are connected in opposite directions: the first gang has the mono signal VM on its a end and ground on its b end, so its wiper gives LEFT, which falls as the control moves toward b. The second gang has ground on its a end and the signal on its b end, so its wiper gives RIGHT, which rises. Both loads are 10 kohm and load the pot, so each channel is lower than the ideal value.\n\nWATCH: at the middle, pos = 0.5, LEFT and RIGHT are both 399 mV for 1 V of input. At pos = 0.25 LEFT is 628 mV and RIGHT is 212 mV. At pos = 0.9 LEFT is 95 mV and RIGHT is 819 mV.\n\nTRY: set P1 pos to 0.75. The two channels swap: LEFT is 212 mV and RIGHT is 628 mV. Set RL1 r and RL2 r to 1e6. The loading is smaller, and at the middle each channel is 0.499 V."
+  },
+  {
+   "at": [
+    18,
+    4
+   ],
+   "wrap": 26,
+   "text": "VM is the mono source. MONO feeds a1 and b2."
+  },
+  {
+   "at": [
+    44,
+    10
+   ],
+   "wrap": 24,
+   "text": "LEFT falls and RIGHT rises as the control turns."
+  }
+ ],
+ "class-d-btl-speaker-amplifier-li-ion-powered": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives a small speaker loud enough for a handheld device from a single 3.7 V cell, with a class D amplifier that wastes little power as heat.\n\nHOW IT WORKS: U1 is a class D bridge-tied-load module (the PAM8302 class). Bridge-tied means that the two outputs OUT+ and OUT- move in opposite directions and the speaker SP sits between them, so the voltage across the speaker can be twice what one output can swing, which matters on a 3.7 V supply. Gain is 12 V/V. VIN is a 100 mV, 1 kHz tone. CI1 and CI2 (1 uF) block DC and keep the inputs balanced. CD (10 uF) decouples the cell. SD is tied to the cell, so the amplifier is on. The speaker is 8 ohm nominal with a voice coil of 6.4 ohm and 0.1 mH.\n\nWATCH: the voltage across the speaker is 1.13 V peak, a little under the ideal 12 x 0.1 V = 1.2 V. The peak speaker current is 0.174 A and the power in the speaker is 98 mW. The cell supplies 35 mA on average, which is the 4 mA quiescent current plus the power divided by the efficiency of 85 percent.\n\nTRY: set VIN amp to 0.5. The ideal 6 V peak does not fit on a 3.7 V cell: each output flattens 0.3 V from its rail and the speaker voltage is clipped at 2.95 V peak. The cell now supplies 0.33 A on average."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 24,
+   "text": "VS is the Li-ion cell."
+  },
+  {
+   "at": [
+    23,
+    3.6
+   ],
+   "wrap": 22,
+   "text": "CD decouples the supply."
+  },
+  {
+   "at": [
+    5,
+    17
+   ],
+   "wrap": 20,
+   "text": "VIN, a 100 mV 1 kHz tone."
+  },
+  {
+   "at": [
+    26,
+    22
+   ],
+   "wrap": 26,
+   "text": "U1 is the class D amplifier, gain 12."
+  },
+  {
+   "at": [
+    42,
+    14
+   ],
+   "wrap": 18,
+   "text": "SP is the 8 ohm speaker."
+  }
+ ],
+ "headphone-amplifier-single-ended-output-coupling-capacitor": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives a pair of 32 ohm headphones from a single 5 V supply, and shows why such an amplifier needs a large capacitor at its output.\n\nHOW IT WORKS: U1 is a single-ended audio amplifier module with a gain of 4 (12 dB). On a single supply its output rests at half the supply, 2.5 V, so that the signal has room to swing up and down. Headphones must not have 2.5 V across them, so CO (220 uF) passes the signal and blocks the DC. CO and the 32 ohm load make a high-pass filter with its corner at 1 / (2 pi x 32 x 220 uF) = 22.6 Hz. CIN (1 uF) with the 20 kohm input resistance of the module is a second one, at 8 Hz. SD is tied to the supply, so the amplifier is on.\n\nWATCH: OUT sits at 2.50 V with the 0.2 V, 1 kHz tone amplified to 0.8 V peak on top of it. HEAD is the same signal centered on 0 V, 0.795 V peak, with 25 mA peak in the headphones, which is 10 mW. In the AC sweep (5 Hz to 100 kHz) the gain is 11.98 dB at 1 kHz and falls by 3 dB at 25 Hz, with 8.5 dB at 22.6 Hz and -0.5 dB at 8 Hz.\n\nTRY: set VIN amp to 1. The amplifier would need 4 V peak around 2.5 V, so OUT clips at 0.31 V and 4.69 V, 0.3 V from the rails, and HEAD is flattened at about 2.23 V peak. Set CO c to 22e-6. The 3 dB point moves up to 237 Hz and the bass is lost."
+  },
+  {
+   "at": [
+    3,
+    4
+   ],
+   "wrap": 24,
+   "text": "VS is the 5 V supply."
+  },
+  {
+   "at": [
+    6,
+    12
+   ],
+   "wrap": 24,
+   "text": "VIN, a 200 mV 1 kHz tone."
+  },
+  {
+   "at": [
+    8.5,
+    18
+   ],
+   "wrap": 20,
+   "text": "CIN blocks DC at the input."
+  },
+  {
+   "at": [
+    28,
+    21
+   ],
+   "wrap": 20,
+   "text": "U1 is the amplifier module, gain 4."
+  },
+  {
+   "at": [
+    32,
+    12.2
+   ],
+   "wrap": 22,
+   "text": "CO keeps the 2.5 V DC off the headphones."
+  },
+  {
+   "at": [
+    41,
+    17
+   ],
+   "wrap": 16,
+   "text": "HP is a 32 ohm headphone."
+  }
+ ],
+ "p-channel-jfet-voltage-controlled-attenuator-volume": [
+  {
+   "at": [
+    3,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lowers the level of an audio signal by an amount that a DC voltage sets. This is how a volume control, a compressor or a tremolo is built without a moving potentiometer.\n\nHOW IT WORKS: J1 is a P-channel JFET. For small voltages between its drain and source it behaves like a resistor, and the gate-to-source voltage sets its value: about 250 ohm at Vgs = 0, rising slowly and then steeply to an open circuit near Vgs = 2 V (the vto of this model). R1 (10 kohm) and J1 make a voltage divider, so the signal at X is the input times Rds / (10 kohm + Rds). VC is the control voltage and ramps from 0 V to 3 V in 100 ms. U1 is a unity-gain buffer so that the divider is not loaded.\n\nWATCH: the 1 kHz signal at OUT has an amplitude of 2.5 mV at the start, which is -32 dB from the 100 mV input. It is 3.6 mV at 20 ms (VC 0.63 V), 6.2 mV at 40 ms, 9.9 mV at 50 ms, 25 mV at 60 ms (VC 1.83 V) and the full 100 mV from 70 ms (VC 2.1 V) on. Most of the range is crowded into the last volt of the control voltage.\n\nTRY: set R1 r to 1000. The divider changes: the first value becomes 20 mV, 14 dB down. Set VIN amp to 0.5. The JFET is a resistor only for small signals: at 60 ms the positive peaks are +0.096 V and the negative ones -0.283 V, a badly distorted wave."
+  },
+  {
+   "at": [
+    3,
+    8
+   ],
+   "wrap": 24,
+   "text": "VIN is a 1 kHz tone of 100 mV."
+  },
+  {
+   "at": [
+    14,
+    9
+   ],
+   "wrap": 20,
+   "text": "R1 is the series resistor of the divider."
+  },
+  {
+   "at": [
+    24,
+    17.5
+   ],
+   "wrap": 22,
+   "text": "J1 is the voltage-controlled resistor."
+  },
+  {
+   "at": [
+    13,
+    23.5
+   ],
+   "wrap": 24,
+   "text": "VC ramps the gate from 0 V to 3 V in 100 ms."
+  },
+  {
+   "at": [
+    35,
+    15.5
+   ],
+   "wrap": 20,
+   "text": "U1 buffers the divider."
+  }
+ ],
+ "baxandall-bass-treble-tone-control-op-amp": [
+  {
+   "at": [
+    3,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets you raise or lower the bass and the treble of an audio signal with two knobs. With both pots in the middle the signal passes at unity gain, turned upside down.\n\nHOW IT WORKS: U1 is an inverting amplifier and both pot wipers go to its summing node, so a wiper moved toward the input arm raises the gain and toward the feedback arm lowers it. C1 and C2 short each half of the bass pot P1 above about 150 Hz, so only low frequencies are changed. C3 and C4 let only high frequencies through the treble pot P2.\n\nWATCH: with both pots at 0.5 the AC plot of VOUT is a flat line at 0 dB from 20 Hz to 20 kHz.\n\nTRY: set P1 pos to 0 and the response rises to +20.1 dB at 20 Hz and +15.3 dB at 100 Hz. Set P1 pos to 1 and it falls to -20.1 dB at 20 Hz. Set P2 pos to 0 for +9.5 dB at 10 kHz and P2 pos to 1 for -9.4 dB at 10 kHz."
+  },
+  {
+   "at": [
+    13,
+    2.5
+   ],
+   "wrap": 24,
+   "text": "P1 is the bass pot, 100 kohm, with 22 nF across each half."
+  },
+  {
+   "at": [
+    20,
+    22.5
+   ],
+   "wrap": 26,
+   "text": "P2 is the treble pot, 100 kohm, in series with 4.7 nF and 1.5 kohm on each side."
+  },
+  {
+   "at": [
+    33,
+    22
+   ],
+   "wrap": 22,
+   "text": "U1 inverts, so VOUT is VIN upside down."
+  }
+ ],
+ "twin-t-notch-filter-50-hz-hum-remover": [
+  {
+   "at": [
+    3,
+    25.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: takes the 50 Hz mains hum out of an audio signal while leaving the music almost untouched.\n\nHOW IT WORKS: the twin-T is a high-pass T (C1, C2 and R3) in parallel with a low-pass T (R1, R2 and C3). Their outputs cancel at f = 1 / (2 pi R C) = 50.4 Hz. U1 is a buffer so that a load does not spoil the balance. The notch is wide, about -19 dB at 40 Hz and -21 dB at 60 Hz, and the depth depends on how well the parts match.\n\nWATCH: VIN is a 1 kHz tone with hum on it, 2 V peak to peak. VOUT is the tone alone, 0.99 V peak to peak, and the AC plot shows the notch at 50 Hz.\n\nTRY: change C3 from 200 nF to 150 nF and the notch at 50 Hz is only -25 dB deep. Set V1 freq to 60 and the hum is cut by 21 dB, not removed."
+  },
+  {
+   "at": [
+    9,
+    1.2
+   ],
+   "wrap": 24,
+   "text": "R1 and R2 with C3 to ground make the low-pass T."
+  },
+  {
+   "at": [
+    8,
+    20
+   ],
+   "wrap": 24,
+   "text": "C1 and C2 with R3 to ground make the high-pass T."
+  },
+  {
+   "at": [
+    26,
+    14.5
+   ],
+   "wrap": 22,
+   "text": "U1 is a unity-gain buffer."
+  }
+ ],
+ "class-ab-complementary-emitter-follower-diode-bias": [
+  {
+   "at": [
+    3,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives an 8 ohm load with a 1 kHz signal from +12 V and -12 V supplies. It is the output stage of most audio power amplifiers.\n\nHOW IT WORKS: Q1 (NPN) pushes current into the load on positive half cycles and Q2 (PNP) pulls it on negative ones. R1, D1, D2 and R2 form a bias chain of 11 mA that puts about 1.3 V between the two bases, so each transistor idles at 10 mA. RE1 and RE2 (0.47 ohm) keep that idle current stable. C1 couples the signal in between the diodes.\n\nWATCH: both currents I Q1 and I Q2 never fall to zero. At the zero crossing each is 10.4 mA, at the peak one of them carries 110 mA.\n\nTRY: set R1 and R2 to 10 kohm. The idle current falls to 1.2 mA, the currents now drop to almost zero near the crossing, and the output peak falls from 0.89 V to 0.79 V."
+  },
+  {
+   "at": [
+    5,
+    2.5
+   ],
+   "wrap": 20,
+   "text": "VP and VN are the +12 V and -12 V supplies."
+  },
+  {
+   "at": [
+    11,
+    6
+   ],
+   "wrap": 22,
+   "text": "R1, D1, D2 and R2 bias both bases."
+  },
+  {
+   "at": [
+    34,
+    16
+   ],
+   "wrap": 20,
+   "text": "RL is the 8 ohm load."
+  },
+  {
+   "at": [
+    9,
+    19
+   ],
+   "wrap": 22,
+   "text": "VS is a 1 kHz sine of 1 V peak."
+  }
+ ],
+ "balanced-line-receiver-difference-amplifier-hum-rejection": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: picks the signal off a balanced cable and throws away the hum that the cable picked up.\n\nHOW IT WORKS: VA and VB are the two signal wires, in opposite phase. VCM is the hum that appears on both. U1 with R1 to R4 amplifies the difference between HOT and COLD by R4 / R3 = 1 and the sum by almost nothing. How well the hum is rejected depends on how well R1 / R2 matches R3 / R4.\n\nWATCH: HOT and COLD each swing about 3 V peak to peak, mostly hum. VOUT is a clean 1 kHz sine of 2 V peak to peak.\n\nTRY: set the amplitudes of VA and VB to 0 so that only the hum is left, then set R2 to 10100 ohm. The output now carries a 5 mV peak 50 Hz hum, which is 46 dB below the 1 V at the input. With R2 at 10000 ohm it is below 1 uV."
+  },
+  {
+   "at": [
+    2,
+    18.5
+   ],
+   "wrap": 22,
+   "text": "VCM is the hum that reaches both wires."
+  },
+  {
+   "at": [
+    11,
+    0.8
+   ],
+   "wrap": 24,
+   "text": "R3 and R4 set the gain for COLD."
+  },
+  {
+   "at": [
+    11,
+    8
+   ],
+   "wrap": 18,
+   "text": "R1 and R2 divide HOT to match."
+  },
+  {
+   "at": [
+    25,
+    16
+   ],
+   "wrap": 24,
+   "text": "U1 subtracts COLD from HOT."
+  }
+ ],
+ "zobel-network-flattens-loudspeaker-impedance": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: keeps the impedance that a loudspeaker shows to the amplifier steady above a few hundred hertz, so a crossover or an amplifier with a high output impedance behaves.\n\nHOW IT WORKS: RE and LE are the voice coil. RM, LM and CM are the mechanical resonance of the cone at 50 Hz. The Zobel network RZ and CZ is a resistor of about RE in series with C = LE / RE squared, so it takes the load that LE would otherwise take away. RS is the output impedance of the amplifier, so the voltage at SP follows the load impedance.\n\nWATCH: in the AC plot SP is -4.0 to -4.2 dB from 300 Hz to 20 kHz, and it peaks at -0.7 dB at the 50 Hz resonance, where the speaker impedance is highest.\n\nTRY: set CZ to 1 pF to remove the Zobel network. SP now rises from -3.8 dB at 1 kHz to -0.07 dB at 20 kHz, because the impedance of the voice coil climbs to 63 ohm."
+  },
+  {
+   "at": [
+    6,
+    10.5
+   ],
+   "wrap": 24,
+   "text": "V1 is the amplifier, RS its 4 ohm output impedance."
+  },
+  {
+   "at": [
+    9,
+    17.5
+   ],
+   "wrap": 22,
+   "text": "RZ and CZ are the Zobel network."
+  },
+  {
+   "at": [
+    11,
+    3.5
+   ],
+   "wrap": 24,
+   "text": "RE and LE are the voice coil."
+  },
+  {
+   "at": [
+    19,
+    14.8
+   ],
+   "wrap": 28,
+   "text": "RM, LM and CM are the cone resonance at 50 Hz."
+  }
+ ],
+ "all-pass-phase-shifter-op-amp-90-degrees": [
+  {
+   "at": [
+    3,
+    22
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: changes only the timing of a signal, not its level. A 1.59 kHz tone comes out a quarter of a cycle late, and the output is just as large as the input.\n\nHOW IT WORKS: the signal reaches U1 through two paths. Through R1 and R2 it is inverted. Through R3 and C1 it is filtered by a low-pass and then amplified by 2 in the non-inverting path. The sum is (1 - sRC) / (1 + sRC), which always has magnitude 1. The phase is -90 degrees where f = 1 / (2 pi R3 C1) = 1.59 kHz.\n\nWATCH: the AC plot of VOUT is a flat 0 dB line, while its phase is -7 degrees at 100 Hz, -90 degrees at 1.59 kHz and -163 degrees at 10 kHz.\n\nTRY: set R3 to 20 kohm and the -90 degree point moves down to 795 Hz, with 0 dB at every frequency still. Set V1 freq to 3000 and VOUT lags VIN by 125 degrees."
+  },
+  {
+   "at": [
+    11,
+    0.8
+   ],
+   "wrap": 24,
+   "text": "R1 and R2 are equal, so this path has a gain of -1."
+  },
+  {
+   "at": [
+    11,
+    18.5
+   ],
+   "wrap": 26,
+   "text": "R3 and C1 give the non-inverting path its phase lag."
+  },
+  {
+   "at": [
+    26,
+    15
+   ],
+   "wrap": 22,
+   "text": "U1 is an ideal-ish op-amp, 1 MHz GBW."
+  }
+ ],
+ "guitar-pickup-volume-tone-controls-resonance-sweep": [
+  {
+   "at": [
+    3,
+    22
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows why an electric guitar has its characteristic bright peak, and what the volume and tone knobs do to it. The amplifier input is 1 Mohm.\n\nHOW IT WORKS: V1 is the voltage the strings induce, RP and LP are the winding, CC is the cable. LP and CC resonate at 1 / (2 pi sqrt(LP CC)) = 4.5 kHz. The tone pot RT and CT work as a variable low-pass shunt across the pickup. The volume pot VR is a divider, and as it is turned down it loads the pickup so the peak is damped.\n\nWATCH: with volume pos 0.1 and tone pos 1 the response is -1.3 dB at 1 kHz and peaks at +3.9 dB at 4.2 kHz, so the peak is 5.2 dB above the midrange.\n\nTRY: set RT pos to 0.5 and the peak falls to +0.7 dB at 3.8 kHz. Set RT pos to 0.1 and the output is -9.9 dB at 4 kHz and -19 dB at 10 kHz. Set VR pos to 0.6 and the level drops by 7.6 dB."
+  },
+  {
+   "at": [
+    2,
+    3.5
+   ],
+   "wrap": 24,
+   "text": "V1 is the voltage that the strings induce."
+  },
+  {
+   "at": [
+    6,
+    4.5
+   ],
+   "wrap": 24,
+   "text": "RP and LP are the 6 kohm, 2.5 H pickup winding."
+  },
+  {
+   "at": [
+    9,
+    13.5
+   ],
+   "wrap": 20,
+   "text": "CC is the cable, 500 pF."
+  },
+  {
+   "at": [
+    14,
+    17.5
+   ],
+   "wrap": 26,
+   "text": "RT and CT are the tone control."
+  },
+  {
+   "at": [
+    22,
+    16.5
+   ],
+   "wrap": 22,
+   "text": "VR is the volume control."
+  },
+  {
+   "at": [
+    28,
+    17
+   ],
+   "wrap": 22,
+   "text": "RIN is the amplifier input."
+  }
+ ],
+ "linkwitz-riley-4th-order-active-low-pass-subwoofer-80hz": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sends only the lowest frequencies to a subwoofer. The Linkwitz-Riley form is used for crossovers because a low-pass and a high-pass of this kind add up to a flat response, with no dip or peak at the crossover frequency.\n\nHOW IT WORKS: each stage has two resistors RA and RB, a capacitor C1 that feeds back from the output and a capacitor C2 to ground, with the op-amp as a unity-gain follower. With C1 = 2 C2 the stage has a Q of 0.707 and a corner at 1 / (2 pi R sqrt(C1 C2)) = 80 Hz. Two identical stages in series give the LR4 response, which is 6 dB down at the corner.\n\nWATCH: in the AC plot VMID, after the first stage, is -3.0 dB at 80 Hz. VOUT is -0.5 dB at 40 Hz, -5.9 dB at 80 Hz and -24.5 dB at 160 Hz, with the phase of -179 degrees at 80 Hz.\n\nTRY: set V1 freq to 160. The output VOUT has a peak of 0.058 V, a loss of 24.7 dB, and with 80 Hz it is 0.50 V."
+  },
+  {
+   "at": [
+    6,
+    15.5
+   ],
+   "wrap": 20,
+   "text": "V1 is the signal from the preamplifier."
+  },
+  {
+   "at": [
+    20,
+    4.5
+   ],
+   "wrap": 40,
+   "text": "S1 and S2 are two identical Sallen-Key stages."
+  },
+  {
+   "at": [
+    44,
+    19.8
+   ],
+   "wrap": 28,
+   "text": "S2U drives the subwoofer amplifier."
+  }
  ]
 }

@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Beep-beep alarm: a slow 556 half gates the tone of the other half",
+  "category": "Hobby circuits",
+  "description": "A 556 holds two independent 555 timers in one 14-pin package. The first half is a slow astable (about 1 Hz) and its output is wired to the RESET pin of the second half, a 1.4 kHz astable that only runs while RESET is high. The speaker therefore gets bursts of tone, an intermittent alarm. The control pins of both halves are left open.",
+  "sim": {"dt":0.00002,"speed":0.25,"vRange":9,"simulate":{"stop":2.5,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":9}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"U1","type":"timer556","pins":[[36,23],[36,25],[36,27],[38,19],[44,29],[36,29],[40,41],[36,31],[44,31],[40,19],[36,33],[36,35],[36,37],[42,19]]},
+    {"id":"R1A","type":"res","pins":[[30,14],[30,18]],"p":{"r":10000}},
+    {"id":"R2A","type":"res","pins":[[30,18],[30,22]],"p":{"r":68000}},
+    {"id":"CA","type":"cap","pins":[[30,22],[30,26]],"p":{"c":0.00001}},
+    {"id":"GND2","type":"gnd","pins":[[30,26]]},
+    {"id":"CB","type":"cap","pins":[[26,29],[26,33]],"p":{"c":4.7e-8}},
+    {"id":"GND3","type":"gnd","pins":[[23,29]]},
+    {"id":"R2B","type":"res","pins":[[26,33],[26,37]],"p":{"r":10000}},
+    {"id":"R1B","type":"res","pins":[[26,37],[26,41]],"p":{"r":2200}},
+    {"id":"GND4","type":"gnd","pins":[[40,43]]},
+    {"id":"RD1","type":"res","pins":[[48,24],[51,24]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[51,24],[55,24]],"p":{"color":"green"}},
+    {"id":"GND5","type":"gnd","pins":[[55,24]]},
+    {"id":"CO","type":"cap","pins":[[48,31],[54,31]],"p":{"c":0.00001}},
+    {"id":"RS","type":"res","pins":[[54,31],[58,31]],"p":{"r":47}},
+    {"id":"LS","type":"speaker","pins":[[58,31],[58,37]]},
+    {"id":"GND6","type":"gnd","pins":[[58,37]]}
+  ],
+  "wires": [
+    [30,18,34,18], [34,18,34,23], [34,23,36,23], [30,22,32,22], [32,22,32,25], [32,25,36,25],
+    [32,25,32,29], [32,29,36,29], [26,27,26,29], [23,27,26,27], [23,27,23,29], [26,33,30,33],
+    [30,31,30,33], [30,33,30,35], [30,31,36,31], [30,35,36,35], [26,37,36,37], [40,41,40,43],
+    [44,29,46,29], [46,17,46,20], [46,20,46,24], [46,24,46,29], [40,17,46,17], [40,17,40,19],
+    [46,24,48,24], [44,31,46,31], [46,31,48,31]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,14]},
+    {"name":"VCC","at":[30,14]},
+    {"name":"VCC","at":[26,41]},
+    {"name":"CTRL1","at":[36,27]},
+    {"name":"CTRL2","at":[36,33]},
+    {"name":"VCC","at":[38,19]},
+    {"name":"VCC","at":[42,19]},
+    {"name":"GATE","at":[46,20]},
+    {"name":"AUD","at":[46,31]}
+  ],
+  "probes": [
+    {"label":"GATE","kind":"v","at":[46,20]},
+    {"label":"AUD","kind":"v","at":[46,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-0.7],"text":"WHAT IT DOES: a beep-beep alarm like a smoke detector or a reversing truck. The tone is\nnot on all the time. It is on for about half a second and off for about half a second.\n\nHOW IT WORKS: a 556 is two 555 timers in one package. The first half is a slow astable\nwith 10k, 68k and 10 uF. Its output GATE is wired to RESET of the second half, a fast\nastable with 2.2k, 10k and 47 nF, which can only run while RESET is high. CO and RS couple\nthe tone to the speaker LS. The two control pins are left open.\n\nWATCH: GATE is high from 0 to 856 ms, because the capacitor starts empty. After that it is\nlow for 472 ms and high for 541 ms, so it falls at 856 ms and 1869 ms and rises at 1328 ms\nand 2342 ms. While GATE is high AUD makes a tone with a period of 0.727 ms, 1.38 kHz.\nWhile it is low AUD rests at 0.1 V.\n\nTRY: select CB and set c to 94e-9. The tone period doubles to 1.45 ms, 688 Hz, and the\ngating does not change.","explain":true},
+    {"kind":"text","at":[33.2,45],"text":"U1 is the dual timer. Half 1 gates\nhalf 2 through RESET.","explain":true},
+    {"kind":"text","at":[51.6,40],"text":"LS is the speaker. CO blocks the\nDC.","explain":true}
+  ]
+}

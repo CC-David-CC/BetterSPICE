@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "LED strip that fades in smoothly: a soft-start ramp compared with a triangle wave",
+  "category": "Power management",
+  "description": "When the enable input rises at 50 ms a soft-start block ramps its output from 0 V to 4 V, reaching it at 0.45 s. A comparator compares that ramp with a 500 Hz triangle wave of 0 to 5 V, so the PWM duty of an N-channel MOSFET rises linearly from 0 to 80 percent and a 12 V strip of three white LEDs fades in instead of switching on with a jump. The average LED current rises from 0 to 16 mA.",
+  "sim": {"dt":0.00004,"speed":0.06,"vRange":12,"simulate":{"stop":0.6,"maxStep":0.0001}},
+  "parts": [
+    {"id":"VE","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,0],[0.05,0],[0.0501,5],[0.6,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"U1","type":"softstart","pins":[[10,12],[18,12],[14,15]],"p":{"vset":4,"tss":0.4,"vhi":5}},
+    {"id":"GND2","type":"gnd","pins":[[14,15]]},
+    {"id":"VT","type":"vpulse","pins":[[24,2],[24,6]],"p":{"v1":0,"v2":5,"rise":0.00099,"fall":0.00099,"width":0.00002,"period":0.002}},
+    {"id":"GND3","type":"gnd","pins":[[24,6]]},
+    {"id":"U2","type":"comparator","pins":[[25,14],[25,12],[31,13],[28,11],[28,15]]},
+    {"id":"GND4","type":"gnd","pins":[[28,15]]},
+    {"id":"V1","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":5}},
+    {"id":"GND5","type":"gnd","pins":[[4,26]]},
+    {"id":"V2","type":"vdc","pins":[[10,22],[10,26]],"p":{"v":12}},
+    {"id":"GND6","type":"gnd","pins":[[10,26]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[39,20],[36,22],[39,24]],"p":{"vto":2,"kp":20}},
+    {"id":"GND7","type":"gnd","pins":[[39,24]]},
+    {"id":"R1","type":"res","pins":[[39,2],[39,6]],"p":{"r":120}},
+    {"id":"D1","type":"led","pins":[[39,6],[39,10]],"p":{"color":"white"}},
+    {"id":"D2","type":"led","pins":[[39,10],[39,14]],"p":{"color":"white"}},
+    {"id":"D3","type":"led","pins":[[39,14],[39,18]],"p":{"color":"white"}}
+  ],
+  "wires": [
+    [4,10,7,10], [7,10,10,10], [10,10,10,12], [18,12,19,12], [19,12,20,12], [20,12,20,14],
+    [20,14,25,14], [22,2,24,2], [22,2,22,7], [22,7,22,12], [22,12,25,12], [31,13,34,13],
+    [34,13,34,18], [34,18,34,22], [34,22,36,22], [39,18,39,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[28,11]},
+    {"name":"VCC","at":[4,22]},
+    {"name":"V12","at":[10,22]},
+    {"name":"V12","at":[39,2]},
+    {"name":"EN","at":[7,10]},
+    {"name":"RAMP","at":[19,12]},
+    {"name":"TRI","at":[22,7]},
+    {"name":"GATE","at":[34,18]}
+  ],
+  "probes": [
+    {"label":"EN","kind":"v","at":[7,10]},
+    {"label":"RAMP","kind":"v","at":[19,12]},
+    {"label":"TRI","kind":"v","at":[22,7]},
+    {"label":"GATE","kind":"v","at":[34,18]},
+    {"label":"I led","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: fades a 12 V LED strip in over about 0.4 s instead of switching it on with\na jump.\n\nHOW IT WORKS: when EN rises at 50 ms the soft-start block U1 ramps its output RAMP from\n0 V to 4 V. The comparator U2 compares RAMP with the 500 Hz triangle wave VT (0 to 5 V).\nThe gate of the MOSFET Q1 is high while RAMP is above the triangle, so the duty cycle is\nRAMP divided by 5 V. Q1 switches the three white LEDs D1 to D3 with R1.\n\nWATCH: RAMP averages 0.33 V at 0.12 s, 1.55 V at 0.22 s, 3.0 V at 0.32 s and reaches 4 V\nat 0.45 s. The duty cycle follows from 7 to 80 percent. The average LED current rises\nfrom 1.3 mA to 16 mA, the peak is 20 mA.\n\nTRY: set U1 tss to 0.8 and the fade takes twice as long. Set vset to 5 and the strip\nfades up to full brightness, 100 percent duty.","explain":true},
+    {"kind":"text","at":[10,6],"text":"U1 ramps RAMP from 0\nto 4 V when EN rises.","explain":true},
+    {"kind":"text","at":[26,5],"text":"VT is the 500 Hz\ntriangle wave. U2 makes\nthe PWM.","explain":true},
+    {"kind":"text","at":[42,6],"text":"Three white LEDs in\nseries from 12 V.","explain":true}
+  ]
+}

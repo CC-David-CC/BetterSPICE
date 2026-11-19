@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "MQ-2 smoke and gas alarm with a comparator",
+  "category": "Sensors",
+  "description": "An MQ-2 sensor has a 33 Ω heater that needs 5 V and a sensing element whose resistance falls as gas appears: 10 kΩ at 574 ppm of LPG. With a 10 kΩ load resistor the divider output rises with gas concentration. A comparator against a 2.0 V threshold lights the alarm LED once the concentration passes about 230 ppm.",
+  "sim": {"dt":0.0001,"speed":0.02,"vRange":5,"simulate":{"stop":0.2,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[11,19],[11,23]],"p":{"v":5}},
+    {"id":"VT","type":"vdc","pins":[[11,28],[11,32]],"p":{"v":2}},
+    {"id":"S1","type":"gas","variant":"mq2","pins":[[17,23],[17,25],[23,23],[23,25]],"p":{"ppm":1000}},
+    {"id":"RL","type":"res","pins":[[28,28],[28,32]],"p":{"r":10000}},
+    {"id":"U1","type":"comparator","pins":[[34,23],[34,21],[40,22],[37,20],[37,24]]},
+    {"id":"RD1","type":"res","pins":[[45,22],[48,22]],"p":{"r":470}},
+    {"id":"D1","type":"led","pins":[[48,22],[52,22]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[11,24]]},
+    {"id":"GND2","type":"gnd","pins":[[11,33]]},
+    {"id":"GND3","type":"gnd","pins":[[16,26]]},
+    {"id":"GND4","type":"gnd","pins":[[28,33]]},
+    {"id":"GND5","type":"gnd","pins":[[38,25]]},
+    {"id":"GND6","type":"gnd","pins":[[53,23]]}
+  ],
+  "wires": [
+    [11,23,11,24], [11,32,11,33], [16,25,17,25], [16,25,16,26], [28,32,28,33], [37,24,38,24],
+    [38,24,38,25], [52,22,53,22], [53,22,53,23], [11,17,11,19], [15,23,17,23], [23,23,25,23],
+    [37,20,39,20], [40,22,45,22], [11,27,11,28], [11,27,12,27], [12,21,12,27], [12,21,34,21],
+    [23,25,28,25], [28,25,28,28], [28,23,28,25], [28,23,34,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[11,17]},
+    {"name":"VCC","at":[15,23]},
+    {"name":"VCC","at":[25,23]},
+    {"name":"VCC","at":[39,20]},
+    {"name":"ALARM","at":[40,22]},
+    {"name":"SIG","at":[23,25]}
+  ],
+  "probes": [
+    {"label":"SIG","kind":"v","at":[23,25]},
+    {"label":"ALARM","kind":"v","at":[40,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,36],"text":"WHAT IT DOES: lights an alarm LED when the concentration of combustible gas or smoke\npasses about 230 ppm.\n\nHOW IT WORKS: the MQ-2 has a heater (33 ohm, running from 5 V) and a metal-oxide element\nwhose resistance falls as gas appears: 10 kohm at 574 ppm of LPG and then following Rs =\n10k x (ppm / 574)^-0.45. The element and the 10 kohm load RL form a divider, so SIG = 5\nV x RL / (RL + Rs) rises with the concentration. Comparator U1 compares SIG with the 2.0\nV of VT and drives the LED.\n\nWATCH: at 1000 ppm Rs = 7.8 kohm and SIG = 2.81 V, above the threshold, so ALARM = 4.93\nV and the LED is lit. The threshold of 2.0 V is reached at Rs = 15 kohm, which is 233\nppm.\n\nTRY: set S1 ppm to 100. Rs becomes 19.5 kohm, SIG falls to 1.56 V and ALARM goes to 0 V.\nAt 230 ppm SIG is 1.99 V, still just below the threshold.","explain":true},
+    {"kind":"text","at":[20,13],"text":"Gas sensor S1: the heater pins go to\n5 V and ground, one element pin to 5\nV and the other to the divider.","explain":true},
+    {"kind":"text","at":[34,26.5],"text":"Comparator U1 turns the\nanalogue level SIG into a\nclean alarm signal.","explain":true}
+  ]
+}

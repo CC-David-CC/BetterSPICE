@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "IGBT that discharges a 470 µF capacitor into a coil with a 200 µs pulse",
+  "category": "Power management",
+  "description": "A capacitor bank of 470 µF charged to 100 V stores 2.4 J. An IGBT connects it to a 2 Ω, 20 µH coil for 200 µs, which gives a pulse of 46 A at its peak for flash tubes, solenoid launchers or spot welding. The IGBT is the right switch here: it handles 100 V and tens of amperes with a 15 V gate drive. A freewheel diode across the coil takes the coil current when the IGBT turns off. The capacitor loses 18 V in the pulse.",
+  "sim": {"dt":2e-7,"speed":0.0001,"vRange":110,"simulate":{"stop":0.001,"maxStep":5e-7}},
+  "parts": [
+    {"id":"C1","type":"cap","pins":[[6,10],[6,14]],"p":{"c":0.00047,"ic":100,"esr":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"L1","type":"ind","pins":[[16,10],[16,15]],"p":{"l":0.00002}},
+    {"id":"R1","type":"res","pins":[[16,15],[16,19]],"p":{"r":2}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[24,19],[24,10]]},
+    {"id":"Q1","type":"igbt","pins":[[16,20],[13,22],[16,24]],"p":{"vth":5,"kp":2,"vce_sat":2.5}},
+    {"id":"RG","type":"res","pins":[[9,22],[12,22]],"p":{"r":10}},
+    {"id":"VG","type":"vpulse","pins":[[8,22],[8,26]],"p":{"v1":0,"v2":15,"delay":0.0001,"rise":1e-7,"fall":1e-7,"width":0.0002,"period":1}},
+    {"id":"GND2","type":"gnd","pins":[[8,26]]},
+    {"id":"GND3","type":"gnd","pins":[[16,24]]}
+  ],
+  "wires": [
+    [6,10,10,10], [10,10,16,10], [16,10,24,10], [16,19,20,19], [20,19,24,19], [16,19,16,20],
+    [12,22,13,22], [8,22,9,22]
+  ],
+  "labels": [
+    {"name":"BUS","at":[6,10]},
+    {"name":"COLL","at":[20,19]},
+    {"name":"GATE","at":[8,22]}
+  ],
+  "probes": [
+    {"label":"BUS","kind":"v","at":[10,10]},
+    {"label":"COLL","kind":"v","at":[20,19]},
+    {"label":"GATE","kind":"v","at":[8,22]},
+    {"label":"I coil","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: discharges a capacitor into a coil in a short pulse of 45 A, as in a\nflash, a coil gun or a spot welder.\n\nHOW IT WORKS: C1 (470 uF) starts at 100 V, which is 2.35 J. The IGBT Q1 is the switch\nbetween the coil and ground. VG gives a gate pulse of 15 V, 200 us wide, that starts at\n100 us, through the gate resistor RG (10 ohm). The coil is L1 (20 uH) with R1 (2 ohm),\nwhich makes the current rise with a time constant of 10 us. D1 is the freewheel diode:\nwhen Q1 turns off, the coil current flows through it and decays.\n\nWATCH: the current of L1 is 30.6 A at 110 us, reaches its peak of 45.8 A at about 150 us\nand is 39.4 A at the end of the pulse at 300 us. The bus voltage falls from 100 V to\n82.0 V. While the IGBT conducts, COLL is between 3.4 V and 4.3 V. After the pulse the\ncoil current of 15 A decays through D1.\n\nTRY: set VG width to 0.0004. The pulse is twice as long and the bus is down to 66.9 V at\nits end, with 32 A in the coil. Set R1 r to 1. The peak current is 82.9 A.","explain":true},
+    {"kind":"text","at":[27,12],"text":"The coil L1 and R1 take\nthe current of the\npulse.","explain":true},
+    {"kind":"text","at":[27,20],"text":"D1 gives the coil\ncurrent a path when Q1\nturns off.","explain":true}
+  ]
+}

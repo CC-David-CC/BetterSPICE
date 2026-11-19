@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Half-bridge strain gauge on a bending beam with a discrete difference amplifier",
+  "category": "Sensors",
+  "description": "Two strain gauges are bonded to opposite faces of a bending beam: one is stretched and the other compressed by the same amount, so the half bridge gives twice the signal of one gauge. With gauge factor 2 and 500 microstrain the mid-point moves by 2.5 mV from 2.5 V. An op-amp difference amplifier (10 kΩ and 2 MΩ resistors) amplifies the difference between the mid-point and a fixed 2.5 V reference by about 200 (197 with the source resistance of the bridge), so the output is 0.49 V.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"R1","type":"res","pins":[[14,6],[14,10]],"p":{"r":350}},
+    {"id":"R2","type":"res","pins":[[14,10],[14,14]],"p":{"r":350}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"GT","type":"strain","pins":[[22,6],[22,10]],"p":{"r0":350,"gf":2,"strain":-500}},
+    {"id":"GC","type":"strain","pins":[[22,10],[22,14]],"p":{"r0":350,"gf":2,"strain":500}},
+    {"id":"GND3","type":"gnd","pins":[[22,14]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[37,17],[37,15],[43,16]]},
+    {"id":"RI1","type":"res","pins":[[31,15],[35,15]],"p":{"r":10000}},
+    {"id":"RI2","type":"res","pins":[[31,17],[35,17]],"p":{"r":10000}},
+    {"id":"RF","type":"res","pins":[[36,10],[40,10]],"p":{"r":2000000}},
+    {"id":"RG","type":"res","pins":[[36,17],[36,21]],"p":{"r":2000000}},
+    {"id":"GND4","type":"gnd","pins":[[36,21]]},
+    {"id":"R9","type":"res","pins":[[48,16],[52,16]],"p":{"r":1000}},
+    {"id":"C9","type":"cap","pins":[[52,16],[52,20]],"p":{"c":0.000001}},
+    {"id":"GND5","type":"gnd","pins":[[52,20]]}
+  ],
+  "wires": [
+    [14,10,15,10], [15,10,16,10], [16,2,16,10], [16,2,30,2], [30,2,30,15], [30,15,31,15],
+    [22,10,24,10], [24,10,25,10], [25,10,25,17], [25,17,31,17], [35,15,36,15], [36,15,37,15],
+    [35,17,36,17], [36,17,37,17], [36,10,36,15], [40,10,46,10], [46,10,46,16], [43,16,46,16],
+    [46,16,48,16], [52,16,54,16], [54,16,56,16]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,6]},
+    {"name":"VCC","at":[22,6]},
+    {"name":"VOUT","at":[56,16]},
+    {"name":"BEAM","at":[24,10]},
+    {"name":"REF","at":[15,10]},
+    {"name":"VOUT","at":[54,16]}
+  ],
+  "probes": [
+    {"label":"BEAM","kind":"v","at":[24,10]},
+    {"label":"REF","kind":"v","at":[15,10]},
+    {"label":"VOUT","kind":"v","at":[54,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: measures the bending of a beam with two gauges and amplifies the small\nbridge signal with an op-amp.\n\nHOW IT WORKS: GT is stretched and GC is compressed by the same amount, so BEAM moves\ntwice as much as with one gauge. R1 and R2 make the 2.5 V reference. The op-amp U1 with\nRI1, RI2, RF and RG is a difference amplifier with a gain of 200. Its input resistors\nare large against the 175 ohm of the bridge, so the gain is 197. R9 and C9 filter the\noutput.\n\nWATCH: with 500 microstrain BEAM is 2.5 mV above REF and VOUT is 0.49 V. With no strain\nVOUT is 0 V.\n\nTRY: swap the signs, GT strain +500 and GC strain -500, and VOUT is -0.49 V: the beam\nbends the other way. Set GT to -250 and GC to 250 and VOUT is 0.25 V.","explain":true},
+    {"kind":"text","at":[3,16],"text":"R1 and R2 make the\n2.5 V reference.","explain":true},
+    {"kind":"text","at":[19,17],"text":"GT is stretched and\nGC is compressed.","explain":true},
+    {"kind":"text","at":[38,22],"text":"U1 is a difference\namplifier with a gain of\n200.","explain":true}
+  ]
+}

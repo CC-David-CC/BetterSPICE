@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "USB host port with a resettable polyfuse and a fault lamp on a shorted cable",
+  "category": "Protection",
+  "description": "A 5 V USB host port feeds a device (12 Ω, 0.42 A) and a 100 µF capacitor through a polymer PTC fuse (0.5 A hold, 1 A trip). At 10 ms a short on the cable pulls the output to ground. The fuse carries a peak of 17 A, which falls as it heats up, to 0.4 A after 40 ms, and finally to 55 mA while the short stays. A comparator lights the fault lamp when VBUS falls below 4 V.",
+  "sim": {"dt":0.0002,"speed":0.05,"vRange":6,"simulate":{"stop":0.5,"maxStep":0.0005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"F1","type":"pptc","pins":[[12,6],[16,6]],"p":{"ihold":0.5,"itrip":1}},
+    {"id":"CB","type":"cap","pins":[[20,6],[20,10]],"p":{"c":0.0001,"esr":0.05}},
+    {"id":"GND2","type":"gnd","pins":[[20,10]]},
+    {"id":"RL","type":"res","pins":[[24,6],[24,10]],"p":{"r":12}},
+    {"id":"GND3","type":"gnd","pins":[[24,10]]},
+    {"id":"S1","type":"vswitch","pins":[[32,6],[32,10],[34,7],[34,9]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"VF","type":"vpwl","pins":[[38,8],[38,12]],"p":{"points":[[0,0],[0.01,0],[0.0101,5],[0.5,5]]}},
+    {"id":"GND4","type":"gnd","pins":[[32,12]]},
+    {"id":"GND5","type":"gnd","pins":[[36,10]]},
+    {"id":"GND6","type":"gnd","pins":[[38,12]]},
+    {"id":"R1","type":"res","pins":[[16,14],[16,18]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[16,18],[16,22]],"p":{"r":40200}},
+    {"id":"GND7","type":"gnd","pins":[[16,22]]},
+    {"id":"U1","type":"comparator","pins":[[23,21],[23,19],[29,20],[26,18],[26,22]]},
+    {"id":"GND8","type":"gnd","pins":[[26,22]]},
+    {"id":"R3","type":"res","pins":[[34,20],[34,24]],"p":{"r":470}},
+    {"id":"D3","type":"led","pins":[[34,24],[34,28]],"p":{"color":"red"}},
+    {"id":"GND9","type":"gnd","pins":[[34,28]]}
+  ],
+  "wires": [
+    [16,6,20,6], [20,6,22,6], [22,6,24,6], [24,6,30,6], [30,6,32,6], [32,10,32,12],
+    [34,7,38,7], [38,7,38,8], [34,9,36,9], [36,9,36,10], [16,18,17,18], [17,18,19,18],
+    [19,18,19,21], [19,21,23,21], [22,6,22,19], [22,19,23,19], [29,20,32,20], [32,20,34,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,6]},
+    {"name":"VCC","at":[12,6]},
+    {"name":"VCC","at":[16,14]},
+    {"name":"VCC","at":[26,18]},
+    {"name":"VBUS","at":[30,6]},
+    {"name":"REF","at":[17,18]},
+    {"name":"FAULT","at":[32,20]}
+  ],
+  "probes": [
+    {"label":"VBUS","kind":"v","at":[30,6]},
+    {"label":"REF","kind":"v","at":[17,18]},
+    {"label":"FAULT","kind":"v","at":[32,20]},
+    {"label":"I fuse","kind":"i","part":"F1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,32],"text":"WHAT IT DOES: protects a USB host port and its cable against a short circuit and tells\nthe user about it with a lamp.\n\nHOW IT WORKS: the polymer fuse F1 (0.5 A hold, 1 A trip) is in series with VBUS. CB (100\nuF) and RL (12 ohm, 0.42 A) are the device. At 10 ms the switch S1 shorts VBUS to\nground. The short current heats F1 and its resistance rises by several decades, which\nlimits the current. The comparator U1 compares VBUS with the 4.0 V of R1 and R2 and\nlights the lamp when VBUS falls below it.\n\nWATCH: before the short VBUS is 4.90 V and the current is 0.41 A. At 10 ms the current\npeaks at 17 A and VBUS falls to 0.9 V. The current is 12 A at 20 ms, 0.4 A at 50 ms and\n55 mA at 0.5 s. FAULT is 4.9 V from the short on. F1 resets when the short is removed\nand cools down.\n\nTRY: set S1 ron to 2 ohm, a partial short. The current stays at 2.5 A, VBUS at 4.2 V and\nthe fault lamp stays off during this 0.5 s run.","explain":true},
+    {"kind":"text","at":[10,0],"text":"F1: polymer fuse, 0.5 A\nhold, 1 A trip.","explain":true},
+    {"kind":"text","at":[41,6],"text":"S1 shorts VBUS at 10\nms. This is the cable\nfault.","explain":true},
+    {"kind":"text","at":[19,25],"text":"U1 compares VBUS with 4.0\nV from R1 and R2.","explain":true},
+    {"kind":"text","at":[38,22],"text":"Fault lamp.","explain":true}
+  ]
+}

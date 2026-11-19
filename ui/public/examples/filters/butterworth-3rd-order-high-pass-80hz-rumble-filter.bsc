@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Butterworth 3rd-order high-pass at 80 Hz: a rumble filter for microphones and turntables",
+  "category": "Filters",
+  "description": "A buffered first-order RC high-pass followed by a unity-gain Sallen-Key high-pass with Q of 1 gives a third-order Butterworth response with its corner at 80 Hz. Mains hum at 50 Hz is down 12 dB and 20 Hz rumble 36 dB, while everything above 300 Hz passes untouched.",
+  "sim": {"dt":0.00002,"speed":0.008,"vRange":1.5,"simulate":{"stop":0.08,"maxStep":0.00005},"ac":{"source":"V1","fStart":5,"fStop":2000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":80}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"C0","type":"cap","pins":[[8,12],[12,12]],"p":{"c":1e-7}},
+    {"id":"R0","type":"res","pins":[[12,12],[12,16]],"p":{"r":20000}},
+    {"id":"GND2","type":"gnd","pins":[[12,16]]},
+    {"id":"U0","type":"opamp","variant":"3pin","pins":[[12,12],[12,10],[18,11]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"SC1","type":"cap","pins":[[21,12],[25,12]],"p":{"c":1e-7}},
+    {"id":"SC2","type":"cap","pins":[[25,12],[29,12]],"p":{"c":1e-7}},
+    {"id":"SR2","type":"res","pins":[[29,12],[29,16]],"p":{"r":40200}},
+    {"id":"SR1","type":"res","pins":[[25,12],[25,8]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[29,16]]},
+    {"id":"SU","type":"opamp","variant":"3pin","pins":[[29,12],[29,10],[35,11]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}}
+  ],
+  "wires": [
+    [4,12,8,12], [12,8,12,10], [12,8,21,8], [21,8,21,11], [18,11,21,11], [21,11,21,12],
+    [29,8,29,10], [29,8,38,8], [38,8,38,11], [35,11,38,11], [25,8,29,8], [38,11,38,12]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,12]},
+    {"name":"MID","at":[21,12]},
+    {"name":"OUT","at":[38,12]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[4,12]},
+    {"label":"MID","kind":"v","at":[21,12]},
+    {"label":"OUT","kind":"v","at":[38,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: removes low frequency rumble, wind noise and handling thumps from a\nmicrophone or turntable signal while leaving speech and music alone.\n\nHOW IT WORKS: C0 (100 nF) and R0 (20 kohm) are a first-order high-pass with the corner\nat 80 Hz. U0 is a buffer so the next section does not load it. The second section is a\nunity-gain Sallen-Key high-pass with two 100 nF capacitors, Rf = 10 kohm and Rp = 39.2\nkohm, which gives Q = 1 at 80 Hz. A first-order stage and a Q = 1 pair together are the\nthird-order Butterworth response.\n\nWATCH: the sweep shows the corner at 79.3 Hz, 12.3 dB down at 50 Hz mains hum, 35.9 dB\ndown at 20 Hz and 54.0 dB down at 10 Hz. From 160 Hz up the loss is under 0.1 dB. The 80\nHz sine in the transient run comes out at 0.716 V, 2.9 dB below the 1 V input.\n\nTRY: set V1 freq to 50. The output amplitude falls to 0.242 V, 12.3 dB below the input,\nand the output is also shifted forward in phase.","explain":true},
+    {"kind":"text","at":[8,3],"text":"First order: RC and buffer.","explain":true},
+    {"kind":"text","at":[21,3],"text":"Second order: Sallen-Key, Q =\n1.","explain":true}
+  ]
+}

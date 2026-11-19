@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Burst-fire control of a mains heater with a zero-cross AC solid-state relay",
+  "category": "Power and drives",
+  "description": "A microcontroller switches the input of a zero-cross AC solid-state relay on for 100 ms and off for 100 ms. The relay turns on near a zero crossing of the 230 V, 50 Hz mains and turns off at a current zero, so the 100 Ω heater (530 W) gets whole mains cycles, five of every ten, and its power is half of full power with no radio noise from phase cutting.",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":350,"simulate":{"stop":0.4}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[4,26],[4,30]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,30]]},
+    {"id":"U1","type":"mcu","pins":[[16,8],[16,16],[19,12]],"p":{"code":"# burst fire: 5 whole mains cycles on, 5 off\npin SSR out\nloop\n  SSR on\n  wait 100ms\n  SSR off\n  wait 100ms\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[16,18]]},
+    {"id":"R1","type":"res","pins":[[24,12],[28,12]],"p":{"r":270}},
+    {"id":"K1","type":"ssr","variant":"ac","pins":[[33,11],[33,13],[39,11],[39,13]],"p":{"if_on":0.005,"ron":0.1,"imax":5}},
+    {"id":"GND3","type":"gnd","pins":[[31,13]]},
+    {"id":"VM","type":"vsin","pins":[[46,15],[46,19]],"p":{"amp":325,"freq":50,"offset":0}},
+    {"id":"GND4","type":"gnd","pins":[[46,19]]},
+    {"id":"RH","type":"res","pins":[[41,13],[41,19]],"p":{"r":100}},
+    {"id":"GND5","type":"gnd","pins":[[41,19]]}
+  ],
+  "wires": [
+    [16,6,16,8], [16,16,16,18], [19,12,22,12], [22,12,24,12], [28,12,29,12], [29,11,29,12],
+    [29,11,33,11], [31,13,33,13], [39,11,46,11], [46,11,46,15], [39,13,41,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,26]},
+    {"name":"VCC","at":[16,6]},
+    {"name":"SSR","at":[22,12]},
+    {"name":"MAINS","at":[46,11]},
+    {"name":"HEATV","at":[41,13]}
+  ],
+  "probes": [
+    {"label":"SSR","kind":"v","at":[22,12]},
+    {"label":"MAINS","kind":"v","at":[46,11]},
+    {"label":"HEATV","kind":"v","at":[41,13]},
+    {"label":"I heater","kind":"i","part":"RH"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-9.5],"text":"WHAT IT DOES: controls the power of a 530 W mains heater by passing whole mains cycles,\nwhich keeps switching noise low because the relay switches only at zero crossings.\n\nHOW IT WORKS: U1 raises SSR for 100 ms and drops it for 100 ms. K1 is a zero-cross AC\nrelay. It turns on at the first moment after SSR rises when the mains is within 15 V of\nzero, and it turns off at the first current zero after SSR falls. RH is 100 ohm on 230 V,\n50 Hz, so the full power is 523 W.\n\nWATCH: SSR rises at 0 ms and the heater starts at 0.10 ms. SSR falls at 100 ms and the\ncurrent stops at 109.9 ms, the next zero. The heater then stays off until 200.1 ms. The\npeak voltage is 323.7 V and the peak current 3.24 A. The average power over 0.2 s to 0.4 s\nis 287 W.\n\nTRY: select U1 and change the waits to 40ms on and 160ms off. The burst is 49.8 ms long\nand the average power falls to 131 W. Or select R1 and set r to 1000. The input current is\n2.1 mA, the relay never turns on and the heater carries only 0.65 mA of leakage.","explain":true},
+    {"kind":"text","at":[10.7,20],"text":"U1 switches the relay input on for\n100 ms and off for 100 ms.","explain":true},
+    {"kind":"text","at":[29.8,21],"text":"K1 is a zero-cross AC relay. It\nswitches at current zeros.","explain":true},
+    {"kind":"text","at":[35.8,23],"text":"RH is the heater, 100 ohm.","explain":true},
+    {"kind":"text","at":[40.2,24],"text":"VM is the 230 V, 50 Hz mains.","explain":true}
+  ]
+}

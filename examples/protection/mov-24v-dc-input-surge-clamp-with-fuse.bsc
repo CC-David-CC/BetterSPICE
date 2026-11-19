@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "24 V DC input protected by a fuse and a varistor against a voltage spike",
+  "category": "Protection",
+  "description": "A 24 V industrial input has a 5 A fast fuse and a varistor (47 V at 1 mA, 38 V DC rated) across the line. A switching spike of 150 V and 200 µs arrives through 2 Ω of line impedance. The varistor clamps the rail to 91 V and carries a peak of 25 A, the 10 µF input capacitor and the 24 Ω load see only the clamped spike. Without the varistor the rail would reach 138 V.",
+  "sim": {"dt":0.000001,"speed":0.0003,"vRange":150,"simulate":{"stop":0.003,"maxStep":0.0000024999999999999998}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,6],[4,10]],"p":{"points":[[0,24],[0.001,24],[0.001001,150],[0.0012,150],[0.001201,24],[0.003,24]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"RS","type":"res","pins":[[8,6],[12,6]],"p":{"r":2}},
+    {"id":"F1","type":"fuse","variant":"fast","pins":[[14,6],[18,6]],"p":{"irated":5}},
+    {"id":"MV1","type":"mov","pins":[[24,6],[24,10]],"p":{"v1ma":47,"alpha":30,"e_max":20}},
+    {"id":"GND2","type":"gnd","pins":[[24,10]]},
+    {"id":"CL","type":"cap","pins":[[28,6],[28,10]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[28,10]]},
+    {"id":"RL","type":"res","pins":[[32,6],[32,10]],"p":{"r":24}},
+    {"id":"GND4","type":"gnd","pins":[[32,10]]}
+  ],
+  "wires": [
+    [4,6,6,6], [6,6,8,6], [12,6,14,6], [18,6,24,6], [24,6,26,6], [26,6,28,6],
+    [28,6,32,6]
+  ],
+  "labels": [
+    {"name":"SPIKE","at":[6,6]},
+    {"name":"RAIL","at":[26,6]}
+  ],
+  "probes": [
+    {"label":"SPIKE","kind":"v","at":[6,6]},
+    {"label":"RAIL","kind":"v","at":[26,6]},
+    {"label":"I mov","kind":"i","part":"MV1"},
+    {"label":"I fuse","kind":"i","part":"F1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,14],"text":"WHAT IT DOES: protects a 24 V industrial input and its load against a voltage spike on\nthe supply line.\n\nHOW IT WORKS: the source VS is 24 V with a spike of 150 V and 200 us at 1 ms. RS (2 ohm)\nis the impedance of the line. The fast fuse F1 protects the wiring. The varistor MV1 (47\nV at 1 mA) conducts hard above about 60 V and clamps the rail. CL (10 uF) and RL (24\nohm) are the input capacitor and the load.\n\nWATCH: at 1 ms the rail RAIL jumps to 91 V, not 150 V. The varistor carries 25 A at the\npeak, the fuse sees 60 A for a moment and survives. At rest the rail is 22 V because of\nthe 2 ohm of line.\n\nTRY: set MV1 v1ma to 5000 so that the varistor does nothing. The rail now reaches 138 V\nand a regulator rated 60 V would be destroyed.","explain":true},
+    {"kind":"text","at":[4,1],"text":"VS: 24 V rail with a 150 V\nspike. RS is the line\nimpedance.","explain":true},
+    {"kind":"text","at":[22,1],"text":"MV1 clamps the spike.","explain":true},
+    {"kind":"text","at":[30,1],"text":"CL and RL are the\ninput capacitor and\nthe load.","explain":true}
+  ]
+}

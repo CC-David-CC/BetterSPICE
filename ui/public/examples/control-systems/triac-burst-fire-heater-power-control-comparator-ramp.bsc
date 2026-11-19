@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "A triac burst-fire power controller for a 1 kW heater: a comparator against a 0.2 s ramp",
+  "category": "Control systems",
+  "description": "A 230 V, 50 Hz heater of 1 kW is switched by a triac in bursts of whole mains cycles instead of by phase angle. A comparator compares a setpoint with a ramp that repeats every 0.2 s, which is 10 mains cycles: it is high while the ramp is below the setpoint, so the heater is on for that fraction of every 0.2 s. At a setpoint of 0.3 the triac conducts for about 3 cycles in 10 and the average power is about 300 W. There is no radio interference from phase cutting, which is why ovens and 3D printer beds use it.",
+  "sim": {"dt":0.00001,"speed":0.06,"vRange":330,"simulate":{"stop":0.55,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VAC","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":325,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RH","type":"res","pins":[[8,8],[16,8]],"p":{"r":52.9}},
+    {"id":"T1","type":"triac","pins":[[26,12],[22,12],[25,14]],"p":{"igt":0.01,"ih":0.015,"vtm":1.5,"quadrants":"1234"}},
+    {"id":"GND2","type":"gnd","pins":[[26,12]]},
+    {"id":"RG","type":"res","pins":[[25,14],[25,18]],"p":{"r":1000}},
+    {"id":"U1","type":"comparator","pins":[[17,27],[17,25],[23,26],[20,24],[20,28]]},
+    {"id":"VCC","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":12}},
+    {"id":"GND3","type":"gnd","pins":[[4,26]]},
+    {"id":"GND4","type":"gnd","pins":[[20,28]]},
+    {"id":"VR","type":"vpwl","pins":[[8,25],[8,29]],"p":{"points":[[0,0],[0.2,1]],"r":0}},
+    {"id":"GND5","type":"gnd","pins":[[8,29]]},
+    {"id":"VSP","type":"vdc","pins":[[14,27],[14,31]],"p":{"v":0.3}},
+    {"id":"GND6","type":"gnd","pins":[[14,31]]}
+  ],
+  "wires": [
+    [4,8,6,8], [6,8,8,8], [16,8,22,8], [22,8,22,10], [22,10,22,12], [25,18,25,26],
+    [23,26,24,26], [24,26,25,26], [8,25,12,25], [12,25,17,25], [14,27,16,27], [16,27,17,27]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,22]},
+    {"name":"V12","at":[20,24]},
+    {"name":"LINE","at":[6,8]},
+    {"name":"LOAD","at":[22,10]},
+    {"name":"CTRL","at":[24,26]},
+    {"name":"RAMP","at":[12,25]},
+    {"name":"SET","at":[16,27]}
+  ],
+  "probes": [
+    {"label":"LINE","kind":"v","at":[6,8]},
+    {"label":"LOAD","kind":"v","at":[22,10]},
+    {"label":"CTRL","kind":"v","at":[24,26]},
+    {"label":"RAMP","kind":"v","at":[12,25]},
+    {"label":"SET","kind":"v","at":[16,27]},
+    {"label":"I heater","kind":"i","part":"RH"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,35],"text":"WHAT IT DOES: sets the power of a mains heater from a DC voltage, by switching it on for\nsome whole mains cycles in every ten and off for the others. \n\nHOW IT WORKS: VAC is the 230 V, 50 Hz mains (325 V peak) and RH is the 1 kW heater (52.9\nohm). T1 is a triac in series with it (a type that triggers in all four quadrants, so a\npositive gate current fires it in both half-cycles): once the gate has triggered it, it\nkeeps conducting until the current falls to zero at the end of the half-cycle, so it\nswitches at zero current and makes no radio noise. VR is a ramp from 0 to 1 that repeats\nevery 0.2 s, which is 10 mains cycles. The comparator U1 is high while the ramp is below\nthe setpoint VSP, and its output drives the gate through RG (1 kohm, about 11 mA). Time\nwith the gate high = setpoint x 0.2 s. A real controller isolates the low-voltage side\nfrom the mains with an opto-triac.","explain":true},
+    {"kind":"text","at":[34,35],"text":"WATCH: CTRL is high for the first 60 ms of every 0.2 s. The heater current I heater is\n6.12 A peak for those 3 mains cycles and zero for the other 7, and the average power is\n296.6 W. The ramp and the mains are in step here, so each burst starts at a zero\ncrossing.\n\nTRY: set VSP v to 0.6. The burst is 120 ms and the power 593 W. With 0.1 it is 98.9 W.\nSet VAC freq to 47. The ramp and the mains are no longer in step. A burst starts in the\nmiddle of a cycle and ends at the next zero crossing after the gate falls, so it lasts\n64 to 68 ms instead of 60, and the power per 0.2 s is 316 W, 318 W and 332 W instead of\n297 W.","explain":true},
+    {"kind":"text","at":[2,4],"text":"VAC is the 230 V\nmains.","explain":true},
+    {"kind":"text","at":[9,5],"text":"RH is the 1 kW heater.","explain":true},
+    {"kind":"text","at":[27,10],"text":"T1 is the triac. It\nswitches at zero\ncurrent.","explain":true},
+    {"kind":"text","at":[27,15.5],"text":"RG drives the gate\nfrom the comparator.","explain":true},
+    {"kind":"text","at":[6,20],"text":"VCC, the 12 V\ncomparator supply.","explain":true},
+    {"kind":"text","at":[2,28],"text":"VR, the 0.2 s\nramp.","explain":true},
+    {"kind":"text","at":[16,31],"text":"VSP, the setpoint.","explain":true},
+    {"kind":"text","at":[22,29],"text":"U1 compares the\nsetpoint with the\nramp.","explain":true}
+  ]
+}

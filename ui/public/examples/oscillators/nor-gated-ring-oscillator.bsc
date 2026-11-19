@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Ring oscillator with a NOR gate that starts and stops it",
+  "category": "Oscillators",
+  "description": "A NOR gate and two inverters form a ring of three inversions, so the loop cannot settle and oscillates with a period of six gate delays (here 50 ns each, about 3.3 MHz). The NOR's spare input is the enable: held high it forces the output low and the ring stops, taken low it lets the ring run.",
+  "sim": {"dt":2e-9,"speed":2e-7,"vRange":5,"simulate":{"stop":0.000002,"maxStep":4e-9}},
+  "parts": [
+    {"id":"VE","type":"vpwl","pins":[[7,14],[7,18]],"p":{"points":[[0,5],[4e-7,5],[4.01e-7,0],[0.0000014,0],[0.000001401,5],[0.000002,5]]}},
+    {"id":"U1","type":"nor","pins":[[13,15],[13,17],[19,16]],"p":{"tpd":5e-8}},
+    {"id":"U2","type":"not","pins":[[25,16],[31,16]],"p":{"tpd":5e-8}},
+    {"id":"U3","type":"not","pins":[[35,16],[41,16]],"p":{"tpd":5e-8}},
+    {"id":"GND1","type":"gnd","pins":[[7,19]]}
+  ],
+  "wires": [
+    [7,18,7,19], [31,16,35,16], [19,16,25,16], [7,13,7,14], [7,13,8,13], [8,13,8,15],
+    [8,15,13,15], [12,17,13,17], [12,17,12,18], [12,18,42,18], [42,16,42,18], [41,16,42,16]
+  ],
+  "labels": [
+    {"name":"B","at":[31,16]},
+    {"name":"A","at":[19,16]},
+    {"name":"STOP","at":[7,14]},
+    {"name":"FB","at":[13,17]}
+  ],
+  "probes": [
+    {"label":"STOP","kind":"v","at":[7,14]},
+    {"label":"A","kind":"v","at":[19,16]},
+    {"label":"B","kind":"v","at":[31,16]},
+    {"label":"FB","kind":"v","at":[13,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,-1.7],"text":"WHAT IT DOES: a ring oscillator with a stop input. It makes a 3.3 MHz square wave out of\nnothing but logic gates, and STOP freezes it.\n\nHOW IT WORKS: three inverting stages in a loop can never settle, so the signal chases\nitself round the ring. U1 is a NOR gate, which inverts FB while STOP is low, and U2 and U3\nare inverters. Each gate delays 50 ns and an edge needs two trips round the ring for a\nfull period, so the period is 6 x 50 ns = 300 ns. While STOP is high the NOR output is\nforced low and the ring is stuck.\n\nWATCH: STOP falls at 400 ns and A rises at 450 ns. FB then rises at 550, 850, 1150 and\n1450 ns, a period of 300 ns. STOP rises again at 1400 ns, A falls at 1450 ns and the ring\nstops with A low, B high and FB low.\n\nTRY: set the tpd of U1 to 1e-7 (100 ns). The period becomes 2 x (100 + 50 + 50) ns = 400\nns, and FB rises at 600, 1000 and 1400 ns.","explain":true},
+    {"kind":"text","at":[9.2,20],"text":"U1: NOR, an inverter for FB while\nSTOP is low and a forced low while\nSTOP is high.","explain":true},
+    {"kind":"text","at":[31.2,19],"text":"U2 and U3 are plain inverters. The\nloop closes at FB.","explain":true}
+  ]
+}

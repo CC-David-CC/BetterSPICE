@@ -176,5 +176,49 @@
    "wrap": 14,
    "text": "C3 filters the regulated rail. RL (1 k) is the load."
   }
+ ],
+ "voltage-doubler-charge-pump-clock-frequency-output-resistance": [
+  {
+   "at": [
+    3,
+    40
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how much a charge pump can deliver depends on how often it moves charge. Two identical doublers run at different clock frequencies into the same 1 kohm load.\n\nHOW IT WORKS: when the clock VC is low, D1 charges CP to 5 V less a diode drop. When the clock rises, the other end of CP moves up by 5 V, so the pump node reaches about 10 V and D2 passes charge on to the output capacitor CO and the load. Every cycle moves a limited amount of charge, about C x 5 V, so a load that takes more than that makes the output sag. The sag equals the load current divided by f x C, here 100 ohm at 100 kHz and 400 ohm at 25 kHz, and the two diodes add some more.\n\nWATCH: OUT A settles at 8.77 V with 0.64 V peak to peak ripple, OUT B at 6.86 V with 1.99 V of ripple. Taking them from 10 V, the pumps behave like 140 ohm and 458 ohm resistors in series with the output. PUMP A swings between 4.11 V and 9.69 V.\n\nTRY: set CPB and COB to 400n. B now settles at 8.78 V with 0.64 V of ripple, the same as A, because f x C is the same."
+  },
+  {
+   "at": [
+    28,
+    5
+   ],
+   "wrap": 24,
+   "text": "A: clock 100 kHz."
+  },
+  {
+   "at": [
+    28,
+    25
+   ],
+   "wrap": 24,
+   "text": "B: clock 25 kHz."
+  }
+ ],
+ "dickson-charge-pump-voltage-tripler-antiphase-clocks": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lifts a 5 V supply to nearly three times its value, 13.9 V, with only diodes and capacitors, no inductor. This is how many chips make their own gate drive or bias voltage from a low supply.\n\nHOW IT WORKS: this is a Dickson pump with two stages. The two clocks VC1 and VC2 are 5 V square waves in antiphase. When VC1 is low, D1 charges C1 from the supply. When VC1 rises, node A goes up by 5 V and D2 passes its charge to C2, which VC2 has just brought low. When VC2 rises, node B goes up another 5 V and D3 delivers charge to CO and the load. Each stage adds one clock swing minus one diode drop to the supply.\n\nWATCH: NODE A swings between 4.55 V and 9.82 V, NODE B between 9.11 V and 14.38 V and OUT is 13.90 V with 0.20 V of ripple. An ideal pump would give 5 V + 2 x 5 V = 15 V, and the three Schottky diodes take the remaining 1.1 V.\n\nTRY: set VC1 and VC2 v2 to 3.3. The pump now only adds 2 x 3.3 V, and OUT falls to 10.6 V."
+  },
+  {
+   "at": [
+    21,
+    0
+   ],
+   "wrap": 28,
+   "text": "Two clocks in antiphase."
+  }
  ]
 }

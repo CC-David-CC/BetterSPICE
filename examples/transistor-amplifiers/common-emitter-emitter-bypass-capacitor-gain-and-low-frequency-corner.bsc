@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Emitter bypass capacitor: a common-emitter stage with and without 100 µF across the emitter resistor",
+  "category": "Transistor amplifiers",
+  "description": "Two identical common-emitter stages with a 1 kΩ collector resistor and 470 Ω in the emitter differ only in the bypass capacitor. Without it the emitter resistor feeds back almost all of the signal and the gain from a 1 kΩ source is only 1.9, about the ratio of the two resistors. With 100 µF across it the emitter is grounded for signals and the gain is 55, 35 dB, above a corner of 105 Hz where the capacitor stops being a short circuit.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":1,"simulate":{"stop":0.002,"maxStep":0.0000049999999999999996},"ac":{"source":"VA","fStart":1,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"VA","type":"vsin","pins":[[2,10],[2,14]],"p":{"amp":0.001,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[2,14]]},
+    {"id":"RSA","type":"res","pins":[[4,10],[8,10]],"p":{"r":1000}},
+    {"id":"CIA","type":"cap","pins":[[8,10],[12,10]],"p":{"c":0.00001}},
+    {"id":"R1A","type":"res","pins":[[12,6],[12,10]],"p":{"r":68000}},
+    {"id":"R2A","type":"res","pins":[[12,10],[12,14]],"p":{"r":12000}},
+    {"id":"GND2","type":"gnd","pins":[[12,14]]},
+    {"id":"QA","type":"npn","pins":[[17,8],[14,10],[17,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RCA","type":"res","pins":[[17,4],[17,8]],"p":{"r":1000}},
+    {"id":"REA","type":"res","pins":[[17,12],[17,16]],"p":{"r":470}},
+    {"id":"GND3","type":"gnd","pins":[[17,16]]},
+    {"id":"CEA","type":"cap","pins":[[20,12],[20,16]],"p":{"c":0.0001}},
+    {"id":"GND4","type":"gnd","pins":[[20,16]]},
+    {"id":"RSB","type":"res","pins":[[4,32],[8,32]],"p":{"r":1000}},
+    {"id":"CIB","type":"cap","pins":[[8,32],[12,32]],"p":{"c":0.00001}},
+    {"id":"R1B","type":"res","pins":[[12,28],[12,32]],"p":{"r":68000}},
+    {"id":"R2B","type":"res","pins":[[12,32],[12,36]],"p":{"r":12000}},
+    {"id":"GND5","type":"gnd","pins":[[12,36]]},
+    {"id":"QB","type":"npn","pins":[[17,30],[14,32],[17,34]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RCB","type":"res","pins":[[17,26],[17,30]],"p":{"r":1000}},
+    {"id":"REB","type":"res","pins":[[17,34],[17,38]],"p":{"r":470}},
+    {"id":"GND6","type":"gnd","pins":[[17,38]]},
+    {"id":"VCCS","type":"vdc","pins":[[30,4],[30,8]],"p":{"v":12}},
+    {"id":"GND7","type":"gnd","pins":[[30,8]]}
+  ],
+  "wires": [
+    [2,10,4,10], [12,10,14,10], [17,12,20,12], [17,8,22,8], [12,32,14,32], [17,30,22,30]
+  ],
+  "labels": [
+    {"name":"SIN","at":[2,10]},
+    {"name":"SIN","at":[4,10]},
+    {"name":"VCC","at":[12,6]},
+    {"name":"VCC","at":[17,4]},
+    {"name":"OUT A","at":[22,8]},
+    {"name":"SIN","at":[4,32]},
+    {"name":"VCC","at":[12,28]},
+    {"name":"VCC","at":[17,26]},
+    {"name":"OUT B","at":[22,30]},
+    {"name":"VCC","at":[30,4]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[22,8]},
+    {"label":"OUT B","kind":"v","at":[22,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,42],"text":"WHAT IT DOES: shows what the capacitor across the emitter resistor does for the gain of\na common-emitter amplifier, and what it costs at low frequency.\n\nHOW IT WORKS: both stages are a 2N3904 biased with R1 and R2 and an emitter resistor of\n470 ohm, which holds the emitter current steady at 2.2 mA. For signals, the emitter\nresistor puts negative feedback on the stage, and the gain is about Rc / (re + RE) =\n1000 / (12 + 470) = 2.1. In stage A CEA (100 uF) short-circuits RE for signals, so the\ngain is Rc / re = 1000 / 12 = 83. Seen from the 1 kohm source and with the input\ndivider, the gains are 55 and 1.9. CEA stops being a short circuit when its reactance is\nas large as the resistance seen at the emitter, and below that the gain falls back.\n\nWATCH: OUT A has 34.8 dB of gain from 1 kHz to 100 kHz, falls to 31.7 dB at 100 Hz and\nis 3 dB down at 105 Hz. OUT B is flat at 5.4 dB from 10 Hz. Both collectors sit at 9.84\nV.\n\nTRY: set CEA to 1u. The gain at 1 kHz falls to 15.2 dB and the 3 dB corner moves to 10\nkHz.","explain":true},
+    {"kind":"text","at":[6,0],"text":"A: emitter bypassed with 100\nuF.","explain":true},
+    {"kind":"text","at":[6,22],"text":"B: no bypass capacitor.","explain":true}
+  ]
+}

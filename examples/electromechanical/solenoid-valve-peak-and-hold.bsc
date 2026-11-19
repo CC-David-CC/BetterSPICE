@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Valve solenoid with peak and hold drive from an AND and an OR gate",
+  "category": "Electromechanical",
+  "description": "A valve solenoid needs the full voltage only to pull the plunger in; afterwards a fraction of the current holds it and the rest is heat. The command goes through an AND gate with an OR gate behind it: for the first 30 ms the OR passes a steady high from the peak timer, afterwards it passes a 1 kHz, 40 percent PWM wave. The coil current is 0.5 A for the pull-in and about 0.18 A average during the hold, a little above the 0.15 A drop-out current of the coil.",
+  "sim": {"dt":0.00005,"speed":0.015,"vRange":12,"simulate":{"stop":0.15,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[15,8],[15,12]],"p":{"v":12}},
+    {"id":"VC","type":"vpwl","pins":[[15,17],[15,21]],"p":{"points":[[0,0],[0.005,0],[0.005001,5],[0.12,5],[0.12001,0],[0.15,0]]}},
+    {"id":"VP","type":"vpwl","pins":[[15,26],[15,30]],"p":{"points":[[0,0],[0.005,0],[0.005001,5],[0.035,5],[0.035001,0],[0.15,0]]}},
+    {"id":"VW","type":"vsquare","pins":[[15,35],[15,39]],"p":{"vlo":0,"vhi":5,"freq":1000,"duty":0.4}},
+    {"id":"U1","type":"or","pins":[[21,15],[21,17],[27,16]]},
+    {"id":"U2","type":"and","pins":[[33,17],[33,19],[39,18]]},
+    {"id":"L1","type":"solenoid","variant":"valve","pins":[[45,8],[45,14]],"p":{"v_rated":12,"r":24}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[51,8],[51,14]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[48,22],[45,24],[48,26]],"p":{"vto":2,"kp":5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"GND1","type":"gnd","pins":[[15,13]]},
+    {"id":"GND2","type":"gnd","pins":[[15,22]]},
+    {"id":"GND3","type":"gnd","pins":[[15,31]]},
+    {"id":"GND4","type":"gnd","pins":[[15,40]]},
+    {"id":"GND5","type":"gnd","pins":[[48,27]]}
+  ],
+  "wires": [
+    [15,12,15,13], [15,21,15,22], [15,30,15,31], [15,39,15,40], [48,26,48,27], [15,6,15,8],
+    [45,6,45,8], [51,14,51,16], [27,16,28,16], [28,16,28,19], [28,19,33,19], [39,18,40,18],
+    [40,18,40,24], [40,24,45,24], [15,25,15,26], [15,25,16,25], [16,15,16,25], [16,15,21,15],
+    [15,14,15,17], [15,14,29,14], [29,14,29,17], [29,17,33,17], [15,34,15,35], [15,34,17,34],
+    [17,17,17,34], [17,17,21,17], [45,14,45,15], [45,15,48,15], [48,15,48,22], [48,15,49,15],
+    [49,7,49,15], [49,7,51,7], [51,7,51,8]
+  ],
+  "labels": [
+    {"name":"V12","at":[15,6]},
+    {"name":"V12","at":[45,6]},
+    {"name":"V12","at":[51,16]},
+    {"name":"G","at":[39,18]},
+    {"name":"CMD","at":[15,17]},
+    {"name":"DRAIN","at":[45,14]}
+  ],
+  "probes": [
+    {"label":"I coil","kind":"i","part":"L1"},
+    {"label":"CMD","kind":"v","at":[15,17]},
+    {"label":"G","kind":"v","at":[39,18]},
+    {"label":"DRAIN","kind":"v","at":[45,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,-7.9],"text":"WHAT IT DOES: drives a valve solenoid with full voltage to pull it in and then with a\nreduced average voltage to hold it, which saves two thirds of the heat.\n\nHOW IT WORKS: Q1 switches the coil. The gate signal G is CMD AND (PEAK OR PWM). PEAK is\nhigh for 30 ms after the command, so the OR passes a steady high and the coil sees the\nfull 12 V. After that PEAK is low and the OR passes the 1 kHz PWM wave with a 40 percent\nduty cycle, so the coil sees 12 V for 40 percent of the time. D1 is the flyback diode.\n\nWATCH: CMD rises at 5 ms. The coil current is 0.46 A at 10 ms and 0.50 A at 30 ms. PEAK\nends at 35 ms and the current falls to a hold level that averages 0.18 A, moving between\n0.155 A and 0.21 A with the PWM. CMD falls at 120 ms and the current drops to zero.\n\nTRY: select VW and set duty to 0.2. The hold current falls to 0.08 A on average, well\nbelow the 0.15 A drop-out current, and the valve would release.","explain":true},
+    {"kind":"text","at":[17.2,35],"text":"U1 passes PEAK for the first 30 ms\nand the PWM wave after that.","explain":true},
+    {"kind":"text","at":[30,25],"text":"U2 lets the gate drive through\nonly while CMD is high.","explain":true}
+  ]
+}

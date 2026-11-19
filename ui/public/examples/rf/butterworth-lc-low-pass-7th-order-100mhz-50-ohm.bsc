@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Seventh-order Butterworth LC low-pass filter for 100 MHz in a 50 ohm system",
+  "category": "RF",
+  "description": "A ladder of four capacitors (15, 56, 56, 15 pF) and three inductors (100, 160, 100 nH) between a 50 Ω source and a 50 Ω load forms a seventh-order Butterworth low-pass filter with its -3 dB point at 100 MHz. The passband is flat within 0.2 dB up to 80 MHz, and the response falls by 10.6 dB at 120 MHz, 42 dB at 200 MHz and 67 dB at 300 MHz below the passband. The 6.02 dB level at the load is the divider of the two 50 Ω resistors.",
+  "sim": {"dt":1e-10,"speed":1e-8,"vRange":2,"simulate":{"stop":1e-7,"maxStep":2.5e-10},"ac":{"source":"V1","fStart":1000000,"fStop":1000000000,"ppd":40}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":50000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[8,8]],"p":{"r":50}},
+    {"id":"C1","type":"cap","pins":[[8,8],[8,12]],"p":{"c":1.5e-11}},
+    {"id":"GND2","type":"gnd","pins":[[8,12]]},
+    {"id":"L2","type":"ind","pins":[[8,8],[14,8]],"p":{"l":1e-7}},
+    {"id":"C3","type":"cap","pins":[[14,8],[14,12]],"p":{"c":5.6e-11}},
+    {"id":"GND3","type":"gnd","pins":[[14,12]]},
+    {"id":"L4","type":"ind","pins":[[14,8],[20,8]],"p":{"l":1.6e-7}},
+    {"id":"C5","type":"cap","pins":[[20,8],[20,12]],"p":{"c":5.6e-11}},
+    {"id":"GND4","type":"gnd","pins":[[20,12]]},
+    {"id":"L6","type":"ind","pins":[[20,8],[26,8]],"p":{"l":1e-7}},
+    {"id":"C7","type":"cap","pins":[[26,8],[26,12]],"p":{"c":1.5e-11}},
+    {"id":"GND5","type":"gnd","pins":[[26,12]]},
+    {"id":"RL","type":"res","pins":[[30,8],[30,12]],"p":{"r":50}},
+    {"id":"GND6","type":"gnd","pins":[[30,12]]}
+  ],
+  "wires": [
+    [26,8,28,8], [28,8,30,8]
+  ],
+  "labels": [
+    {"name":"LOAD","at":[28,8]},
+    {"name":"SRC","at":[4,8]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[4,8]},
+    {"label":"LOAD","kind":"v","at":[28,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: lets signals below 100 MHz through and blocks the harmonics above, for\ninstance behind the power amplifier of a transmitter. Each extra order makes the edge\nsteeper.\n\nHOW IT WORKS: the values come from the Butterworth table for seven elements, scaled to\n50 ohm and 100 MHz: C = g / (2 pi f Z) and L = g Z / (2 pi f) with g of 0.445, 1.247,\n1.802 and 2.000. The standard values of 15, 100, 56 and 160 are close enough. A\nButterworth filter has no ripple in the passband.\n\nWATCH: in the AC plot LOAD is -6.02 dB at 1 MHz and 10 MHz, which is half of the source\nvoltage across the 50 ohm load, and -6.2 dB at 80 MHz. It is -8.5 dB at 100 MHz, -16.7\ndB at 120 MHz, -48.2 dB at 200 MHz and -73.3 dB at 300 MHz.\n\nTRY: set C3 and C5 to 47 pF. The -3 dB point rises to 113 MHz and 200 MHz is 38 dB below\nthe passband instead of 42 dB.","explain":true},
+    {"kind":"text","at":[3,14.5],"text":"V1 and RS are a 50 ohm\nsource.","explain":true},
+    {"kind":"text","at":[12,14.5],"text":"C1, C3, C5 and C7 are the shunt\ncapacitors, L2, L4 and L6 the series\ninductors.","explain":true},
+    {"kind":"text","at":[29,13],"text":"RL is the 50 ohm load.","explain":true}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Tunable Sallen-Key low-pass filter with a dual-gang potentiometer as its two resistors",
+  "category": "Filters",
+  "description": "A second-order Sallen-Key low-pass filter needs two equal resistors. Here the two gangs of one dual potentiometer, used as variable resistors of 20 kΩ × position, are those resistors, so one shaft moves the cutoff frequency and keeps the filter shape. With 20 nF and 10 nF the capacitor ratio of 2 gives a Butterworth response (Q = 0.707). At the middle position, 10 kΩ each, the cutoff is 1.1 kHz and at one quarter it is 2.2 kHz.",
+  "sim": {"dt":0.000001,"speed":0.0002,"vRange":2,"simulate":{"stop":0.002,"maxStep":0.0000024999999999999998},"ac":{"source":"V1","fStart":20,"fStop":20000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"P1","type":"pot_dual","variant":"lin","pins":[[26,15],[30,15],[28,13],[26,19],[30,19],[28,17]],"p":{"r":20000,"pos":0.5}},
+    {"id":"C1","type":"cap","pins":[[38,11],[42,11]],"p":{"c":2e-8}},
+    {"id":"C2","type":"cap","pins":[[36,21],[36,25]],"p":{"c":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[36,25]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[41,18],[41,16],[47,17]]}
+  ],
+  "wires": [
+    [6,8,6,10], [6,8,24,8], [24,8,24,15], [24,15,26,15], [30,13,30,15], [28,13,30,13],
+    [28,11,28,13], [28,11,38,11], [28,17,28,21], [28,21,30,21], [30,19,30,21], [30,21,34,21],
+    [34,21,36,21], [36,21,40,21], [40,18,40,21], [40,18,41,18], [47,17,50,17], [50,11,50,13],
+    [50,13,50,15], [50,15,50,17], [42,11,50,11], [39,13,50,13], [39,13,39,16], [39,16,41,16]
+  ],
+  "labels": [
+    {"name":"N1","at":[38,11]},
+    {"name":"N1","at":[26,19]},
+    {"name":"N2","at":[34,21]},
+    {"name":"VOUT","at":[50,15]}
+  ],
+  "probes": [
+    {"label":"N2","kind":"v","at":[34,21]},
+    {"label":"VOUT","kind":"v","at":[50,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: filters a signal with a second-order low-pass filter whose cutoff\nfrequency is tuned with one control, without changing the shape of the response.\n\nHOW IT WORKS: U1 is a unity gain amplifier. C1 (20 nF) goes from the middle node N1 to\nthe output and C2 (10 nF) from the amplifier input N2 to ground. The two equal resistors\nof a Sallen-Key filter are the two gangs of the dual potentiometer P1, each used as a\nvariable resistor of 20 kohm x pos: the wiper and the b end of each gang are joined. A\nsingle turn of the control changes both together. With the capacitor ratio of 2 the\nfilter has Q = 0.707, the Butterworth response. The cutoff is 1 / (2 pi R sqrt(C1 C2)).\n\nWATCH: at pos = 0.5, 10 kohm for each gang, the AC sweep shows -0.17 dB at 500 Hz, -2.2\ndB at 1 kHz and -3 dB at 1.10 kHz. The response is -10.6 dB at 2 kHz and -26 dB at 5\nkHz, which is 12 dB per octave.\n\nTRY: set P1 pos to 0.25. The resistors are 5 kohm and the -3 dB point is at 2.19 kHz.\nSet P1 pos to 1. The resistors are 20 kohm and the -3 dB point is at 0.55 kHz.","explain":true},
+    {"kind":"text","at":[16,4],"text":"V1 is the input of the filter. N1\nand N2 are its two nodes.","explain":true},
+    {"kind":"text","at":[44,22],"text":"U1 is a unity gain buffer. C1\nfeeds back from VOUT.","explain":true}
+  ]
+}

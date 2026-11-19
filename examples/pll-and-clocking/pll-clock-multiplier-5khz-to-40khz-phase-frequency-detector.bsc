@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "Clock multiplier: a phase-frequency detector locks a VCO to 8 times a 5 kHz reference",
+  "category": "PLL and clocking",
+  "description": "The phase-frequency detector compares the 5 kHz reference with the VCO output divided by 8 and pulses UP or DN. An op-amp loop filter with a lead resistor integrates UP minus DN into the control voltage of a VCO that runs at 30 kHz plus 10 kHz per volt. The loop locks with 1.0 V on the control line and the VCO at exactly 40 kHz, eight times the reference, and the detector pulses shrink to nothing.",
+  "sim": {"dt":2.5e-7,"speed":0.002,"vRange":5,"simulate":{"stop":0.06,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,24],[4,28]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,28]]},
+    {"id":"VR","type":"vsquare","pins":[[6,13],[2,13]],"p":{"vlo":0,"vhi":5,"freq":5000}},
+    {"id":"GND2","type":"gnd","pins":[[2,13]]},
+    {"id":"U1","type":"pfd","pins":[[11,11],[11,13],[17,11],[17,13],[14,16]],"p":{"vhi":5}},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"R1B","type":"res","pins":[[22,11],[26,11]],"p":{"r":10000}},
+    {"id":"R1A","type":"res","pins":[[22,13],[26,13]],"p":{"r":10000}},
+    {"id":"U2","type":"opamp","variant":"5pin","pins":[[37,15],[37,13],[43,14],[40,12],[40,16]],"p":{"gain":200000,"gbw":1000000,"slew":1000000,"rail":0,"rout":50}},
+    {"id":"GND4","type":"gnd","pins":[[40,18]]},
+    {"id":"R2B","type":"res","pins":[[28,6],[32,6]],"p":{"r":4700}},
+    {"id":"CB","type":"cap","pins":[[32,6],[36,6]],"p":{"c":2e-7}},
+    {"id":"R2A","type":"res","pins":[[33,15],[33,19]],"p":{"r":4700}},
+    {"id":"CA","type":"cap","pins":[[33,19],[33,23]],"p":{"c":2e-7}},
+    {"id":"GND5","type":"gnd","pins":[[33,23]]},
+    {"id":"U3","type":"vco","pins":[[49,14],[57,14],[53,17]],"p":{"f0":30000,"kvco":10000,"vhi":5}},
+    {"id":"GND6","type":"gnd","pins":[[53,19]]},
+    {"id":"U4","type":"divider","pins":[[63,14],[71,14],[67,17]],"p":{"n":8,"vhi":5}},
+    {"id":"GND7","type":"gnd","pins":[[67,19]]}
+  ],
+  "wires": [
+    [6,13,11,13], [14,16,14,18], [17,11,20,11], [20,11,22,11], [17,13,20,13], [20,13,22,13],
+    [40,10,40,12], [40,16,40,18], [26,11,28,11], [28,11,28,13], [28,13,37,13], [26,13,26,15],
+    [26,15,33,15], [33,15,37,15], [28,6,28,11], [36,6,46,6], [46,6,46,10], [46,10,46,14],
+    [53,17,53,19], [43,14,46,14], [46,14,49,14], [67,17,67,19], [57,14,60,14], [60,14,63,14],
+    [71,14,73,14], [73,2,73,8], [73,8,73,14], [8,2,73,2], [8,2,8,11], [8,11,11,11]
+  ],
+  "labels": [
+    {"name":"V5","at":[4,24]},
+    {"name":"REF","at":[6,13]},
+    {"name":"V5","at":[40,10]},
+    {"name":"CTRL","at":[46,10]},
+    {"name":"FBDIV","at":[73,8]},
+    {"name":"UP","at":[20,11]},
+    {"name":"DN","at":[20,13]},
+    {"name":"VCO","at":[60,14]}
+  ],
+  "probes": [
+    {"label":"REF","kind":"v","at":[6,13]},
+    {"label":"FBDIV","kind":"v","at":[73,8]},
+    {"label":"UP","kind":"v","at":[20,11]},
+    {"label":"DN","kind":"v","at":[20,13]},
+    {"label":"CTRL","kind":"v","at":[46,10]},
+    {"label":"VCO","kind":"v","at":[60,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-13.5],"text":"WHAT IT DOES: makes a 40 kHz clock that is locked to a 5 kHz reference, the way a clock\nsynthesiser makes a fast clock from a slow, accurate one.\n\nHOW IT WORKS: U4 divides the VCO output by 8. The phase-frequency detector U1 compares\nthat with REF and pulses UP when the VCO is behind and DN when it is ahead. U2 is an\nop-amp loop filter. It integrates UP minus DN, and R2B with CB gives the loop a lead so it\nsettles without ringing for long. CTRL steers the VCO U3, which runs at 30 kHz plus 10 kHz\nper volt. At lock the divided VCO matches REF in frequency and phase, and the detector has\nnothing left to correct.\n\nWATCH: CTRL overshoots to 3.45 V at 1.4 ms, rings and settles within 20 mV of 1.000 V\nafter 21.6 ms. At 2 ms to 4 ms UP gives seven pulses up to 11.1 us wide. From 50 ms to 60\nms there are no UP or DN pulses at all, the VCO runs at 40.000 kHz and REF at 5.000 kHz.\n\nTRY: select U4 and set n to 10. The loop now needs 50 kHz, CTRL settles at 2.000 V and the\nVCO runs at 50.00 kHz.","explain":true},
+    {"kind":"text","at":[7.6,20],"text":"U1 compares REF with the divided\nVCO. It pulses UP or DN.","explain":true},
+    {"kind":"text","at":[35,20],"text":"U2 is the loop filter. It\nintegrates UP minus DN.","explain":true},
+    {"kind":"text","at":[46.4,21],"text":"U3 is the VCO, 30 kHz plus 10 kHz\nper volt.","explain":true},
+    {"kind":"text","at":[62.2,21],"text":"U4 divides the VCO by 8.","explain":true}
+  ]
+}

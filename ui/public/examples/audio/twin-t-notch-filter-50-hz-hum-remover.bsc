@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "Twin-T notch filter that removes 50 Hz hum from an audio signal",
+  "category": "Audio",
+  "description": "A twin-T network (two 31.6 kΩ resistors with a 200 nF capacitor to ground, two 100 nF capacitors with a 15.8 kΩ resistor to ground) followed by a unity-gain op-amp removes one narrow band of frequencies. It is tuned to 50.4 Hz and gives -49 dB at 50 Hz while a 1 kHz tone passes with only -0.2 dB. The source is a 0.5 V 1 kHz tone mixed with 0.5 V of 50 Hz mains hum and the output is the clean tone.",
+  "sim": {"dt":0.00001,"speed":0.006,"vRange":1.5,"simulate":{"stop":0.06,"maxStep":0.000025},"ac":{"source":"V2","fStart":10,"fStop":10000,"ppd":40}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[25,11],[25,9],[31,10]]},
+    {"id":"V2","type":"vsin","pins":[[4,10],[4,14]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"V1","type":"vsin","pins":[[4,14],[4,18]],"p":{"amp":0.5,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"R1","type":"res","pins":[[8,6],[14,6]],"p":{"r":31600}},
+    {"id":"R2","type":"res","pins":[[14,6],[20,6]],"p":{"r":31600}},
+    {"id":"C3","type":"cap","pins":[[14,6],[14,10]],"p":{"c":2e-7}},
+    {"id":"GND2","type":"gnd","pins":[[14,10]]},
+    {"id":"C1","type":"cap","pins":[[8,16],[12,16]],"p":{"c":1e-7}},
+    {"id":"C2","type":"cap","pins":[[12,16],[16,16]],"p":{"c":1e-7}},
+    {"id":"R3","type":"res","pins":[[12,16],[12,20]],"p":{"r":15800}},
+    {"id":"GND3","type":"gnd","pins":[[12,20]]}
+  ],
+  "wires": [
+    [4,10,8,10], [8,6,8,10], [8,10,8,16], [20,6,22,6], [22,6,22,11], [22,11,25,11],
+    [16,16,22,16], [22,11,22,16], [31,10,33,10], [33,4,33,8], [33,8,33,10], [24,4,33,4],
+    [24,4,24,9], [24,9,25,9]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,10]},
+    {"name":"VOUT","at":[33,10]},
+    {"name":"VOUT","at":[33,8]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[8,10]},
+    {"label":"VOUT","kind":"v","at":[33,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25.5],"text":"WHAT IT DOES: takes the 50 Hz mains hum out of an audio signal while leaving the music\nalmost untouched.\n\nHOW IT WORKS: the twin-T is a high-pass T (C1, C2 and R3) in parallel with a low-pass T\n(R1, R2 and C3). Their outputs cancel at f = 1 / (2 pi R C) = 50.4 Hz. U1 is a buffer so\nthat a load does not spoil the balance. The notch is wide, about -19 dB at 40 Hz and -21\ndB at 60 Hz, and the depth depends on how well the parts match.\n\nWATCH: VIN is a 1 kHz tone with hum on it, 2 V peak to peak. VOUT is the tone alone,\n0.99 V peak to peak, and the AC plot shows the notch at 50 Hz.\n\nTRY: change C3 from 200 nF to 150 nF and the notch at 50 Hz is only -25 dB deep. Set V1\nfreq to 60 and the hum is cut by 21 dB, not removed.","explain":true},
+    {"kind":"text","at":[9,1.2],"text":"R1 and R2 with C3 to\nground make the low-pass\nT.","explain":true},
+    {"kind":"text","at":[8,20],"text":"C1 and C2 with R3 to\nground make the\nhigh-pass T.","explain":true},
+    {"kind":"text","at":[26,14.5],"text":"U1 is a unity-gain\nbuffer.","explain":true}
+  ]
+}

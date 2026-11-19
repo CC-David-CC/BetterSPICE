@@ -1,0 +1,70 @@
+{
+  "bsc": 1,
+  "name": "Ultrasonic parking assistant: averaged echo width and a window detector",
+  "category": "Sensors",
+  "description": "An HC-SR04 type ranger triggered every 30 ms returns an echo whose width is proportional to the distance. A 330 kΩ and 1 µF filter averages the 5 V echo into a voltage proportional to the distance, 0.29 V per 0.3 m. A window detector lights the red lamp below 0.30 m (too close) and the green lamp above 1.0 m (clear). At 0.2 m the average is 0.19 V and the red lamp is on, at 0.6 m there is no lamp and at 1.5 m the green lamp is on.",
+  "sim": {"dt":0.0001,"speed":0.18,"vRange":5,"simulate":{"stop":1.8,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"V2","type":"vpulse","pins":[[4,18],[4,22]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.00002,"period":0.03,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"U1","type":"ultrasonic","pins":[[14,10],[9,14],[19,14],[14,18]],"p":{"dist":0.2}},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"RA","type":"res","pins":[[22,14],[26,14]],"p":{"r":330000}},
+    {"id":"CA","type":"cap","pins":[[26,14],[26,18]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[26,18]]},
+    {"id":"R1","type":"res","pins":[[36,2],[36,6]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[36,6],[36,10]],"p":{"r":24000}},
+    {"id":"GND5","type":"gnd","pins":[[36,10]]},
+    {"id":"R3","type":"res","pins":[[36,18],[36,22]],"p":{"r":100000}},
+    {"id":"R4","type":"res","pins":[[36,22],[36,26]],"p":{"r":6200}},
+    {"id":"GND6","type":"gnd","pins":[[36,26]]},
+    {"id":"U2","type":"comparator","pins":[[45,11],[45,9],[51,10],[48,8],[48,12]]},
+    {"id":"GND7","type":"gnd","pins":[[48,12]]},
+    {"id":"U3","type":"comparator","pins":[[45,20],[45,18],[51,19],[48,17],[48,21]]},
+    {"id":"GND8","type":"gnd","pins":[[48,21]]},
+    {"id":"R5","type":"res","pins":[[56,10],[56,14]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[56,14],[56,18]],"p":{"color":"green"}},
+    {"id":"GND9","type":"gnd","pins":[[56,18]]},
+    {"id":"R6","type":"res","pins":[[56,22],[56,26]],"p":{"r":470}},
+    {"id":"D6","type":"led","pins":[[56,26],[56,30]],"p":{"color":"red"}},
+    {"id":"GND10","type":"gnd","pins":[[56,30]]}
+  ],
+  "wires": [
+    [4,14,4,18], [4,14,9,14], [19,14,20,14], [20,14,22,14], [26,14,30,14], [30,14,42,14],
+    [42,11,42,14], [42,11,45,11], [42,14,42,18], [42,18,45,18], [36,6,39,6], [39,6,45,6],
+    [45,6,45,9], [36,22,39,22], [39,22,40,22], [40,20,40,22], [40,20,45,20], [51,10,53,10],
+    [53,10,56,10], [51,19,53,19], [53,19,54,19], [54,19,54,22], [54,22,56,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,10]},
+    {"name":"VCC","at":[36,2]},
+    {"name":"VCC","at":[36,18]},
+    {"name":"VCC","at":[48,8]},
+    {"name":"VCC","at":[48,17]},
+    {"name":"ECHO","at":[20,14]},
+    {"name":"AVG","at":[30,14]},
+    {"name":"HI","at":[39,6]},
+    {"name":"LO","at":[39,22]},
+    {"name":"CLEAR","at":[53,10]},
+    {"name":"CLOSE","at":[53,19]}
+  ],
+  "probes": [
+    {"label":"ECHO","kind":"v","at":[20,14]},
+    {"label":"AVG","kind":"v","at":[30,14]},
+    {"label":"HI","kind":"v","at":[39,6]},
+    {"label":"LO","kind":"v","at":[39,22]},
+    {"label":"CLEAR","kind":"v","at":[53,10]},
+    {"label":"CLOSE","kind":"v","at":[53,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: tells a driver how far the car is from an obstacle: a red lamp below 0.30\nm, a green lamp above 1.0 m and no lamp in between.\n\nHOW IT WORKS: V2 triggers the HC-SR04 ranger U1 every 30 ms. The echo is a 5 V pulse\nwhose width is proportional to the distance. RA and CA (330 kohm, 1 uF) average it into\nthe voltage AVG, 0.97 V per metre. The comparator U2 compares AVG with the upper limit\nof 0.97 V (R1 and R2), U3 with the lower limit of 0.29 V (R3 and R4). The averaging\ntakes about 1 s.\n\nWATCH: with the object at 0.2 m AVG is 0.19 V, below LO, CLOSE is 4.9 V and the red lamp\nis on.\n\nTRY: set U1 dist to 0.6 and AVG is 0.57 V, no lamp. Set it to 1.5 and AVG is 1.43 V,\nCLEAR is 4.9 V and the green lamp is on. Wait about 1 s after each change.","explain":true},
+    {"kind":"text","at":[10,21],"text":"RA and CA average the\necho: 0.97 V per metre.","explain":true},
+    {"kind":"text","at":[40,0],"text":"R1 and R2 make the upper\nlimit, 0.97 V or 1.0 m.","explain":true},
+    {"kind":"text","at":[38,27],"text":"R3 and R4 make the lower\nlimit, 0.29 V or 0.30 m.","explain":true},
+    {"kind":"text","at":[60,10],"text":"Green lamp: clear.","explain":true},
+    {"kind":"text","at":[60,24],"text":"Red lamp: too close.","explain":true}
+  ]
+}

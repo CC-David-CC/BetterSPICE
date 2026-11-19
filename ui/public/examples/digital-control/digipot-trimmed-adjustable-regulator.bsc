@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Adjustable regulator whose output is set by a digital potentiometer",
+  "category": "Digital control",
+  "description": "An LM317-style regulator makes 1.25 V between OUT and ADJ, so its output is 1.25 V x (1 + R2 / R1). Here R1 is 2 kΩ and R2 is the lower half of a digital potentiometer from the wiper to ground, so each increment pulse adds 100 ohm to R2 and about 68 mV to the output. Eight pulses from a starting wiper at step 20 take the output from 2.67 V to 3.21 V.",
+  "sim": {"dt":0.00002,"speed":0.003,"vRange":12,"simulate":{"stop":0.03,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":12}},
+    {"id":"V5","type":"vdc","pins":[[9,4],[9,8]],"p":{"v":5}},
+    {"id":"VI","type":"vpwl","pins":[[15,4],[15,8]],"p":{"points":[[0,5],[0.005,5],[0.005001,0],[0.006,0],[0.006001,5],[0.007,5],[0.007001,0],[0.008,0],[0.008001,5],[0.009000000000000001,5],[0.009001,0],[0.010000000000000002,0],[0.010001000000000001,5],[0.011,5],[0.011000999999999999,0],[0.012,0],[0.012001,5],[0.013000000000000001,5],[0.013001,0],[0.014000000000000002,0],[0.014001000000000001,5],[0.015,5],[0.015000999999999999,0],[0.016,0],[0.016001,5],[0.017,5],[0.017001000000000002,0],[0.018000000000000002,0],[0.018001000000000003,5],[0.019,5],[0.019001,0],[0.02,0],[0.020001,5],[0.03,5]]}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[26,9],[31,6],[21,6]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"R1","type":"res","pins":[[34,2],[34,6]],"p":{"r":2000}},
+    {"id":"U2","type":"digipot","variant":"updown","pins":[[22,28],[22,30],[30,28],[26,36],[30,30],[30,32],[22,32],[26,24]],"p":{"r":10000,"code":20}},
+    {"id":"RL","type":"res","pins":[[46,14],[46,18]],"p":{"r":470}},
+    {"id":"C1","type":"cap","pins":[[40,14],[40,18]],"p":{"c":0.00001}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[15,9]]},
+    {"id":"GND4","type":"gnd","pins":[[26,37]]},
+    {"id":"GND5","type":"gnd","pins":[[31,33]]},
+    {"id":"GND6","type":"gnd","pins":[[21,33]]},
+    {"id":"GND7","type":"gnd","pins":[[46,19]]},
+    {"id":"GND8","type":"gnd","pins":[[40,19]]}
+  ],
+  "wires": [
+    [3,8,3,9], [9,8,9,9], [15,8,15,9], [26,36,26,37], [30,32,31,32], [31,32,31,33],
+    [21,32,22,32], [21,32,21,33], [46,18,46,19], [40,18,40,19], [3,2,3,4], [19,6,21,6],
+    [9,2,9,4], [20,30,22,30], [26,22,26,24], [15,3,15,4], [15,3,16,3], [16,3,16,28],
+    [16,28,22,28], [31,6,32,6], [32,1,32,6], [32,1,34,1], [34,1,34,2], [34,1,40,1],
+    [40,1,40,13], [40,13,40,14], [40,13,46,13], [46,13,46,14], [26,9,26,10], [26,10,31,10],
+    [31,10,34,10], [34,6,34,10], [31,10,31,28], [30,28,31,28], [31,28,31,30], [30,30,31,30]
+  ],
+  "labels": [
+    {"name":"V12","at":[3,2]},
+    {"name":"V12","at":[19,6]},
+    {"name":"VCC","at":[9,2]},
+    {"name":"VCC","at":[20,30]},
+    {"name":"VCC","at":[26,22]},
+    {"name":"INC","at":[15,4]},
+    {"name":"VOUT","at":[31,6]},
+    {"name":"ADJ","at":[26,9]}
+  ],
+  "probes": [
+    {"label":"INC","kind":"v","at":[15,4]},
+    {"label":"ADJ","kind":"v","at":[26,9]},
+    {"label":"VOUT","kind":"v","at":[31,6]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-11.4],"text":"WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V x (1 +\nR2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital\npot U2 between its wiper and ground, 100 ohm per step plus the 75 ohm wiper resistance.\nEach falling edge on INC adds a step. The load is 470 ohm.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC\npulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68\nmV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V.","explain":true},
+    {"kind":"text","at":[19.6,39],"text":"U2 is the digital pot: its wiper\nand the lower end of the track\nform R2.","explain":true},
+    {"kind":"text","at":[19.8,42],"text":"U1 is the adjustable regulator.","explain":true}
+  ]
+}

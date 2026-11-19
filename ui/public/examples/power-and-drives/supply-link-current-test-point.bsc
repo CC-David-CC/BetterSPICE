@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Zero-ohm link in the supply: lift it to measure the board current",
+  "category": "Power and drives",
+  "description": "A 12 V board has a zero-ohm link (a jumper pad pair) in series with its supply, with a test point on each side. With the link fitted the supply passes with only a milliohm of resistance; lifting it puts an ammeter in its place, so the board current is read without cutting a track. A 120 ohm load and a 100 uF reservoir capacitor stand for the board, and the sheet carries a mounting hole and two fiducials.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V12S","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":12}},
+    {"id":"J1","type":"conn","variant":"1xN","pins":[[11,13],[11,15]],"p":{"n":2}},
+    {"id":"JP1","type":"jumper","variant":"link0","pins":[[20,8],[24,8]],"p":{"r":0.001}},
+    {"id":"C1","type":"cap","pins":[[34,12],[34,16]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[40,12],[40,16]],"p":{"r":120}},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[18,4]]},
+    {"id":"TP2","type":"tp","variant":"pad","pins":[[30,4]]},
+    {"id":"MH1","type":"mhole","variant":"pad","pins":[[4,25]]},
+    {"id":"FID1","type":"fiducial","variant":"global","pins":[[4,4]]},
+    {"id":"FID2","type":"fiducial","variant":"global","pins":[[46,4]]},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[10,16]]},
+    {"id":"GND3","type":"gnd","pins":[[34,17]]},
+    {"id":"GND4","type":"gnd","pins":[[40,17]]},
+    {"id":"GND5","type":"gnd","pins":[[4,26]]},
+    {"id":"GND6","type":"gnd","pins":[[4,4]]},
+    {"id":"GND7","type":"gnd","pins":[[46,4]]}
+  ],
+  "wires": [
+    [3,8,3,9], [10,15,11,15], [10,15,10,16], [34,16,34,17], [40,16,40,17], [4,25,4,26],
+    [3,2,3,4], [9,13,11,13], [18,8,20,8], [18,4,18,6], [24,8,30,8], [30,4,30,8],
+    [30,8,30,9], [30,9,34,9], [34,9,34,11], [34,11,34,12], [34,11,40,11], [40,11,40,12]
+  ],
+  "labels": [
+    {"name":"V12","at":[3,2]},
+    {"name":"V12","at":[9,13]},
+    {"name":"V12","at":[18,8]},
+    {"name":"V12","at":[18,6]},
+    {"name":"VB","at":[24,8]}
+  ],
+  "probes": [
+    {"label":"I board","kind":"i","part":"JP1"},
+    {"label":"V12","kind":"v","at":[3,2]},
+    {"label":"VB","kind":"v","at":[24,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs\nnormally. Lifted, an ammeter can be put across its two pads, so the board current is read\nwithout cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and\nthe board net VB. TP1 and TP2 mark the two sides. C1 (100 uF) is the board reservoir\ncapacitor and RL (120 ohm) stands for the board. The current through JP1 is the board\ncurrent.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV\nacross the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90\nV, because 0.1 A across 1 ohm drops 0.1 V.","explain":true},
+    {"kind":"text","at":[15.4,11],"text":"JP1 is the zero-ohm link. Lift it\nand measure the current between\nTP1 and TP2.","explain":true}
+  ]
+}

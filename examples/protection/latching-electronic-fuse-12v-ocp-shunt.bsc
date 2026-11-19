@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Latching electronic fuse for a 12 V rail with a shunt and an overcurrent block",
+  "category": "Protection",
+  "description": "A 20 mΩ shunt in the ground return and an N-channel switch protect a 12 V load. The overcurrent block compares the shunt voltage with 0.1 V, which is 5 A, and turns the switch off 50 µs after the limit is crossed, then keeps it off until power is cycled. The load draws 1 A. At 20 ms a fault adds a 2 Ω path across it, the current jumps above 5 A and the fuse opens and stays open.",
+  "sim": {"dt":0.000005,"speed":0.006,"vRange":13,"simulate":{"stop":0.06,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"VF","type":"vpwl","pins":[[44,8],[44,12]],"p":{"points":[[0,0],[0.02,0],[0.0201,5],[0.06,5]]}},
+    {"id":"RL","type":"res","pins":[[24,6],[24,10]],"p":{"r":12}},
+    {"id":"S1","type":"vswitch","pins":[[36,7],[36,11],[38,8],[38,10]],"p":{"von":2.5,"voff":2.5,"ron":2,"roff":1000000000}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[31,14],[28,16],[31,18]],"p":{"vto":2,"kp":20}},
+    {"id":"RS","type":"res","pins":[[31,20],[31,24]],"p":{"r":0.02}},
+    {"id":"U1","type":"ocp","pins":[[24,22],[16,22],[20,25]],"p":{"vth":0.1,"tdelay":0.00005,"latch":1,"invert":1,"vhi":5}},
+    {"id":"GND2","type":"gnd","pins":[[40,10]]},
+    {"id":"GND3","type":"gnd","pins":[[44,12]]},
+    {"id":"GND4","type":"gnd","pins":[[31,24]]},
+    {"id":"GND5","type":"gnd","pins":[[20,25]]}
+  ],
+  "wires": [
+    [36,6,36,7], [38,8,44,8], [38,10,40,10], [24,10,24,12], [24,12,28,12], [28,12,31,12],
+    [31,12,36,12], [36,11,36,12], [31,12,31,14], [31,18,31,19], [31,19,31,20], [27,19,29,19],
+    [29,19,31,19], [27,19,27,22], [24,22,27,22], [16,16,16,22], [16,16,22,16], [22,16,28,16]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,8]},
+    {"name":"V12","at":[24,6]},
+    {"name":"V12","at":[36,6]},
+    {"name":"LOAD","at":[28,12]},
+    {"name":"GATE","at":[22,16]},
+    {"name":"CS","at":[29,19]}
+  ],
+  "probes": [
+    {"label":"LOAD","kind":"v","at":[28,12]},
+    {"label":"GATE","kind":"v","at":[22,16]},
+    {"label":"CS","kind":"v","at":[29,19]},
+    {"label":"I shunt","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: protects a 12 V load. The switch opens by itself when the current passes 5\nA and stays open until power is cycled.\n\nHOW IT WORKS: Q1 is an N-channel switch in the ground return of the load RL (12 ohm, 1\nA) and RS (20 mohm) is the shunt below it. The overcurrent block U1 reads the shunt\nvoltage at CS. When CS stays above 0.1 V, which is 5 A, for 50 us, its output goes low\nand pulls the gate of Q1 low. Latch is set, so the output stays low for the rest of the\nrun. S1 and VF make a fault: from 20 ms S1 connects a 2 ohm path across the load.\n\nWATCH: normally the shunt carries 0.997 A, CS is 20 mV and LOAD sits at 37 mV. At the\nfault the current rises to 6.85 A, CS to 137 mV, and about 50 us later GATE falls to 0\nV. After that the shunt current is zero and LOAD is at 12 V.\n\nTRY: set U1 vth to 0.2. The threshold is now 10 A, the 6.85 A fault never trips and the\ncurrent stays at 6.85 A. Set U1 latch to 0 and tretry to 0.005. The fuse tries to switch\non every 5 ms and trips again each time, because the fault is still there.","explain":true},
+    {"kind":"text","at":[47,9],"text":"VF closes S1 at 20 ms\nand puts 2 ohm across\nthe load.","explain":true},
+    {"kind":"text","at":[34,24],"text":"RS turns the load current into the\nvoltage CS.","explain":true},
+    {"kind":"text","at":[4,22],"text":"U1 opens Q1 when CS\nstays over 0.1 V for 50\nus.","explain":true}
+  ]
+}

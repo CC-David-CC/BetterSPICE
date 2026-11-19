@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "P-channel JFET as a constant-current source for an LED",
+  "category": "Basics",
+  "description": "A P-channel JFET with its gate tied to its source conducts its saturation current, Idss, whatever the voltage across it. With the model values used here, 4 mA, the JFET behaves as a two-terminal current source: the LED current stays at 4 mA while the 12 V supply is swept from 6 V to 12 V, where a plain resistor would change by half.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[8,8],[8,12]],"p":{"points":[[0,6],[0.01,12]]}},
+    {"id":"J1","type":"pjf","pins":[[17,16],[14,14],[17,12]],"p":{"vto":2,"beta":0.001}},
+    {"id":"D1","type":"led","pins":[[24,8],[24,12]],"p":{"color":"red"}},
+    {"id":"R1","type":"res","pins":[[24,14],[24,18]],"p":{"r":470}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[24,19]]}
+  ],
+  "wires": [
+    [8,12,8,13], [24,18,24,19], [24,12,24,14], [17,16,17,17], [17,17,18,17], [18,7,18,17],
+    [18,7,24,7], [24,7,24,8], [8,7,8,8], [8,7,9,7], [9,7,9,11], [9,11,9,14],
+    [9,14,14,14], [9,11,17,11], [17,11,17,12]
+  ],
+  "labels": [
+    {"name":"LK","at":[17,16]},
+    {"name":"VIN","at":[8,8]}
+  ],
+  "probes": [
+    {"label":"I led","kind":"i","part":"D1"},
+    {"label":"VIN","kind":"v","at":[8,8]},
+    {"label":"LK","kind":"v","at":[17,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,24],"text":"WHAT IT DOES: a two-terminal constant-current source built from one P-channel JFET, here\nfeeding a red LED.\n\nHOW IT WORKS: a JFET conducts its saturation current Idss when its gate is tied to its\nsource (zero gate-source voltage), almost independently of the voltage across it. J1 is\na P-channel part, so its source is on the positive side. With the model values vto = 2 V\nand beta = 1 mA/V^2, Idss = beta x vto^2 = 4 mA. R1 and the LED sit in series with the\ndrain.\n\nWATCH: while the supply sweeps from 6 V to 12 V in 10 ms, the LED current is 4.000 mA at\n1 ms, 5 ms and 9 ms. The drain node LK stays at 3.65 V.\n\nTRY: set J1 vto to 3: Idss = 1 mA/V^2 x 9 = 9 mA, and the LED current is 9.0 mA.","explain":true},
+    {"kind":"text","at":[8,20.6],"text":"J1 with gate and source tied: Idss\nflows through the LED.","explain":true}
+  ]
+}

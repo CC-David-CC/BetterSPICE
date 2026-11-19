@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Power sequencing with two LDOs: the power-good output of the 3.3 V rail enables the 1.8 V rail",
+  "category": "Linear regulators",
+  "description": "Two LDOs with enable and power-good pins are powered from the same 5 V input, which rises over 5 ms. The 3.3 V regulator follows the input and its open-drain power-good pin, pulled up to 5 V, is released when the output passes 92 percent, at 3.15 ms. That signal is the enable of the 1.8 V regulator, so the core rail waits for the I/O rail and then comes up within 0.1 ms, instead of starting as soon as its own enable threshold is reached.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,0],[0.005,5],[0.01,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"U1","type":"ldo","variant":"en_pg","pins":[[11,9],[17,9],[11,11],[17,11],[14,14]],"p":{"vset":3.3,"vdo":0.3,"ilim":0.6,"iq":0.00005,"ven_on":1}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"C1","type":"cap","pins":[[21,9],[21,13]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[21,13]]},
+    {"id":"RL1","type":"res","pins":[[24,9],[24,13]],"p":{"r":33}},
+    {"id":"GND4","type":"gnd","pins":[[24,13]]},
+    {"id":"U2","type":"ldo","variant":"en_pg","pins":[[33,9],[39,9],[33,11],[39,11],[36,14]],"p":{"vset":1.8,"vdo":0.3,"ilim":0.6,"iq":0.00005,"ven_on":1}},
+    {"id":"GND5","type":"gnd","pins":[[36,14]]},
+    {"id":"C2","type":"cap","pins":[[43,9],[43,13]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"GND6","type":"gnd","pins":[[43,13]]},
+    {"id":"RL2","type":"res","pins":[[46,9],[46,13]],"p":{"r":18}},
+    {"id":"GND7","type":"gnd","pins":[[46,13]]},
+    {"id":"RP2","type":"res","pins":[[39,11],[39,15]],"p":{"r":10000}},
+    {"id":"RP1","type":"res","pins":[[25,16],[25,20]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [17,9,21,9], [21,9,24,9], [11,6,11,9], [39,9,43,9], [43,9,46,9], [33,6,33,9],
+    [9,11,11,11], [9,6,9,11], [9,6,11,6], [17,11,17,16], [17,16,25,16], [25,16,30,16],
+    [30,16,33,16], [33,11,33,16]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,10]},
+    {"name":"VIN","at":[11,6]},
+    {"name":"VIN","at":[39,15]},
+    {"name":"VIN","at":[33,6]},
+    {"name":"VIN","at":[25,20]},
+    {"name":"VIN","at":[4,10]},
+    {"name":"OUT 3V3","at":[21,9]},
+    {"name":"PG1","at":[30,16]},
+    {"name":"OUT 1V8","at":[43,9]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,10]},
+    {"label":"OUT 3V3","kind":"v","at":[21,9]},
+    {"label":"PG1","kind":"v","at":[30,16]},
+    {"label":"OUT 1V8","kind":"v","at":[43,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: starts two supply rails in the right order. Many chips need their I/O rail\nto be up before the core rail, or the other way round, and the power-good signal of the\nfirst regulator is a convenient way to do it.\n\nHOW IT WORKS: V1 is a 5 V input that rises over 5 ms. U1 makes 3.3 V and U2 makes 1.8 V,\nboth from the same input. The power-good pin PG of U1 is open drain: RP1 (10 kohm) pulls\nit up to the input, and U1 pulls it low until the output is above 92 percent of 3.3 V.\nPG1 is wired to the enable pin of U2, so U2 stays off until U1 is good.\n\nWATCH: OUT 3V3 follows the input and passes 3.04 V at 3.09 ms. PG1 is released and rises\nthrough the 1.0 V enable threshold of U2 at 3.13 ms. Until then OUT 1V8 stays at 0 V. It\nthen charges at U2's 0.6 A limit, overshoots to 1.91 V at 3.18 ms and is on 1.80 V at\n3.19 ms. Final values are 3.298 V and 1.798 V, each into 0.1 A.\n\nTRY: set U1 vset to 2.5. The first rail is good sooner and OUT 1V8 reaches 1.0 V at 2.41\nms instead of 3.15 ms.","explain":true},
+    {"kind":"text","at":[12,2],"text":"I/O rail, 3.3 V, with power\ngood.","explain":true},
+    {"kind":"text","at":[34,2],"text":"Core rail, 1.8 V, enabled by\nPG1.","explain":true}
+  ]
+}

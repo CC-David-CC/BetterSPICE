@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Reverse battery protection with an ideal-diode switch compared with a Schottky diode",
+  "category": "Protection",
+  "description": "A 12 V supply that is later connected the wrong way round (-12 V from 20 ms) feeds two 12 Ω loads, one through an ideal-diode load switch (30 mΩ) and one through a 1 A Schottky diode. Both block the reverse voltage and the outputs fall to zero. In the normal direction the ideal diode drops 0.03 V at 1 A where the Schottky drops 0.36 V, so the outputs are 11.97 V and 11.64 V. With 3 Ω loads (4 A) the drops are 0.12 V and 0.48 V. The ideal diode wastes 0.03 W at 1 A, the Schottky 0.36 W.",
+  "sim": {"dt":0.0001,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,12],[4,16]],"p":{"points":[[0,0],[0.001,12],[0.02,12],[0.0201,-12],[0.04,-12]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"U1","type":"loadsw","variant":"ideal_diode","pins":[[13,8],[19,9],[13,10],[16,14]]},
+    {"id":"GND2","type":"gnd","pins":[[16,14]]},
+    {"id":"CO","type":"cap","pins":[[24,9],[24,13]],"p":{"c":0.000022}},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]},
+    {"id":"RL","type":"res","pins":[[30,9],[30,13]],"p":{"r":12}},
+    {"id":"GND4","type":"gnd","pins":[[30,13]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[12,22],[16,22]],"p":{"is":0.000005,"n":1.05,"rs":0.03,"cj0":1e-10}},
+    {"id":"C2","type":"cap","pins":[[24,22],[24,26]],"p":{"c":0.000022}},
+    {"id":"GND5","type":"gnd","pins":[[24,26]]},
+    {"id":"R2","type":"res","pins":[[30,22],[30,26]],"p":{"r":12}},
+    {"id":"GND6","type":"gnd","pins":[[30,26]]}
+  ],
+  "wires": [
+    [4,12,10,12], [10,9,10,10], [10,10,10,12], [10,9,13,9], [13,8,13,9], [10,10,13,10],
+    [19,9,24,9], [24,9,27,9], [27,9,30,9], [10,12,10,22], [10,22,12,22], [16,22,24,22],
+    [24,22,27,22], [27,22,30,22]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,12]},
+    {"name":"VIDEAL","at":[27,9]},
+    {"name":"VSCH","at":[27,22]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,12]},
+    {"label":"VIDEAL","kind":"v","at":[27,9]},
+    {"label":"VSCH","kind":"v","at":[27,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: protects a circuit from a battery that is connected the wrong way round,\nand loses much less voltage and power than a diode does.\n\nHOW IT WORKS: the ideal-diode switch U1 turns a MOSFET on when the input is higher than\nthe output and off when it is lower, so it behaves as a diode with a resistance of 30\nmilliohm instead of a 0.3 V threshold. D1 is a normal Schottky diode for comparison and\ndrops its threshold plus its resistance times the current. CO and C2 are the output\ncapacitors.\n\nWATCH: VIN is 12 V until 20 ms, then -12 V. VIDEAL is 11.968 V and VSCH 11.640 V before\nthat. After the polarity reverses both outputs are 0 V, within 5 mV.\n\nTRY: set RL and R2 to 3 ohm. The load current is 4 A and the outputs are 11.881 V for\nthe ideal diode and 11.517 V for the Schottky.","explain":true},
+    {"kind":"text","at":[6,15.5],"text":"V1 is the supply,\nconnected the wrong\nway round at 20 ms.","explain":true},
+    {"kind":"text","at":[18,15.5],"text":"U1 is an ideal-diode\nswitch.","explain":true},
+    {"kind":"text","at":[12,24.5],"text":"D1 is a Schottky diode for\ncomparison.","explain":true},
+    {"kind":"text","at":[31,11],"text":"RL is the load.","explain":true}
+  ]
+}

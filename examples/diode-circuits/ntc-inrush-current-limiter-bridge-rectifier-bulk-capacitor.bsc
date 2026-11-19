@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "NTC inrush limiter in front of a bridge rectifier and a 2200 µF bulk capacitor, against a plain jumper",
+  "category": "Diode circuits",
+  "description": "A 17 V RMS transformer feeds a bridge rectifier and a 2200 µF reservoir capacitor. Switched on at the worst moment, a plain jumper lets the empty capacitor draw a charging peak of about 86 A. A 5 Ω inrush-limiting NTC, cold at switch-on, holds the first peak to 4.2 A and then warms up and drops its resistance, which is why it is used in power supplies.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":30,"simulate":{"stop":0.04,"maxStep":0.00005,"uic":true}},
+  "parts": [
+    {"id":"VA","type":"vsin","pins":[[4,10],[4,14]],"p":{"amp":24,"freq":50,"phase":90}},
+    {"id":"RSA","type":"res","pins":[[8,10],[12,10]],"p":{"r":0.2}},
+    {"id":"NT","type":"ntc","variant":"icl","pins":[[14,10],[18,10]],"p":{"r25":5,"beta":2800}},
+    {"id":"BRA","type":"bridge","pins":[[22,10],[26,10],[24,8],[24,12]]},
+    {"id":"GND1","type":"gnd","pins":[[24,12]]},
+    {"id":"CBA","type":"cap","pins":[[32,8],[32,12]],"p":{"c":0.0022,"esr":0.05,"ic":0}},
+    {"id":"GND2","type":"gnd","pins":[[32,12]]},
+    {"id":"RLA","type":"res","pins":[[38,8],[38,12]],"p":{"r":100}},
+    {"id":"GND3","type":"gnd","pins":[[38,12]]},
+    {"id":"VB","type":"vsin","pins":[[4,28],[4,32]],"p":{"amp":24,"freq":50,"phase":90}},
+    {"id":"RSB","type":"res","pins":[[8,28],[12,28]],"p":{"r":0.2}},
+    {"id":"JP","type":"jumper","variant":"link0","pins":[[14,28],[18,28]]},
+    {"id":"BRB","type":"bridge","pins":[[22,28],[26,28],[24,26],[24,30]]},
+    {"id":"GND4","type":"gnd","pins":[[24,30]]},
+    {"id":"CBB","type":"cap","pins":[[32,26],[32,30]],"p":{"c":0.0022,"esr":0.05,"ic":0}},
+    {"id":"GND5","type":"gnd","pins":[[32,30]]},
+    {"id":"RLB","type":"res","pins":[[38,26],[38,30]],"p":{"r":100}},
+    {"id":"GND6","type":"gnd","pins":[[38,30]]}
+  ],
+  "wires": [
+    [4,10,8,10], [12,10,14,10], [18,10,20,10], [20,10,22,10], [4,14,4,16], [4,16,28,16],
+    [28,10,28,16], [26,10,28,10], [24,8,32,8], [32,8,38,8], [4,28,8,28], [12,28,14,28],
+    [18,28,20,28], [20,28,22,28], [4,32,4,34], [4,34,28,34], [28,28,28,34], [26,28,28,28],
+    [24,26,32,26], [32,26,38,26]
+  ],
+  "labels": [
+    {"name":"DC A","at":[32,8]},
+    {"name":"DC B","at":[32,26]}
+  ],
+  "probes": [
+    {"label":"DC A","kind":"v","at":[32,8]},
+    {"label":"DC B","kind":"v","at":[32,26]},
+    {"label":"I ntc","kind":"i","part":"NT"},
+    {"label":"I jumper","kind":"i","part":"JP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,38],"text":"WHAT IT DOES: shows why power supplies with big reservoir capacitors need an inrush\nlimiter. An empty capacitor is a short circuit for the first millisecond.\n\nHOW IT WORKS: VA and VB are a 17 V RMS transformer secondary, 24 V peak at 50 Hz, with\n0.2 ohm of winding resistance, switched on at the voltage peak. The bridge BR charges\nthe 2200 uF capacitor, which starts empty. In the top circuit NT is a 5 ohm NTC\nthermistor in series with the transformer. In the bottom circuit JP is a plain link. A\ncold NTC has 5 ohm and limits the first peak. Its self-heating, with a thermal time\nconstant of 60 s, then lowers its resistance during operation, which is slow and does\nnot show in this 40 ms run.\n\nWATCH: I jumper peaks at 85.9 A, limited only by the 0.2 ohm winding and the diodes. I\nntc peaks at 4.17 A. The price is time: DC B is at 18.3 V after 1 ms, but DC A takes\nabout 40 ms to reach 15 V, because the 5 ohm slows the charging. Once running, the NTC\ncarries pulses of 1.2 A.\n\nTRY: set NT r25 to 10. The first current peak falls to 2.14 A and the capacitor charges\nmore slowly still.","explain":true},
+    {"kind":"text","at":[4,4],"text":"With the NTC limiter.","explain":true},
+    {"kind":"text","at":[4,22],"text":"With a plain link.","explain":true}
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Class AB complementary emitter-follower output stage with diode bias",
+  "category": "Audio",
+  "description": "Two complementary transistors share the load: the NPN follows the positive half of the signal and the PNP the negative half. Two diodes between their bases hold the bias voltage at two junction drops so that both conduct a little at all times, about 10 mA each here, and the dead zone of a plain class B stage disappears. A 1 V 1 kHz signal gives 0.88 V peak across an 8 Ω load. With 10 kΩ bias resistors the idle current falls to 1.2 mA and each transistor switches off near the zero crossing.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":3,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"VN","type":"vdc","pins":[[4,30],[4,26]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[4,30]]},
+    {"id":"R1","type":"res","pins":[[20,6],[20,10]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","variant":"signal","pins":[[20,10],[20,14]]},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[20,18],[20,22]]},
+    {"id":"R2","type":"res","pins":[[20,22],[20,26]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[25,8],[22,10],[25,12]],"p":{"is":1e-14,"bf":100,"br":1,"vaf":100,"cje":2e-11,"cjc":1e-11}},
+    {"id":"Q2","type":"pnp","pins":[[25,24],[22,22],[25,20]],"p":{"is":1e-14,"bf":100,"br":1,"vaf":100,"cje":2e-11,"cjc":1e-11}},
+    {"id":"RE1","type":"res","pins":[[25,12],[25,16]],"p":{"r":0.47}},
+    {"id":"RE2","type":"res","pins":[[25,16],[25,20]],"p":{"r":0.47}},
+    {"id":"RL","type":"res","pins":[[32,16],[32,20]],"p":{"r":8}},
+    {"id":"GND3","type":"gnd","pins":[[32,20]]},
+    {"id":"VS","type":"vsin","pins":[[8,16],[8,20]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND4","type":"gnd","pins":[[8,20]]},
+    {"id":"C1","type":"cap","pins":[[10,16],[14,16]],"p":{"c":0.0001}}
+  ],
+  "wires": [
+    [20,14,20,16], [20,16,20,18], [20,10,22,10], [20,22,22,22], [25,6,25,8], [25,24,25,26],
+    [25,16,29,16], [29,16,32,16], [8,16,10,16], [14,16,16,16], [16,16,20,16]
+  ],
+  "labels": [
+    {"name":"VP","at":[4,4]},
+    {"name":"VN","at":[4,26]},
+    {"name":"VP","at":[20,6]},
+    {"name":"VN","at":[20,26]},
+    {"name":"VP","at":[25,6]},
+    {"name":"VN","at":[25,26]},
+    {"name":"IN","at":[16,16]},
+    {"name":"OUT","at":[29,16]},
+    {"name":"VIN","at":[8,16]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[29,16]},
+    {"label":"VIN","kind":"v","at":[8,16]},
+    {"label":"I Q1","kind":"i","part":"RE1"},
+    {"label":"I Q2","kind":"i","part":"RE2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: drives an 8 ohm load with a 1 kHz signal from +12 V and -12 V supplies. It\nis the output stage of most audio power amplifiers.\n\nHOW IT WORKS: Q1 (NPN) pushes current into the load on positive half cycles and Q2 (PNP)\npulls it on negative ones. R1, D1, D2 and R2 form a bias chain of 11 mA that puts about\n1.3 V between the two bases, so each transistor idles at 10 mA. RE1 and RE2 (0.47 ohm)\nkeep that idle current stable. C1 couples the signal in between the diodes.\n\nWATCH: both currents I Q1 and I Q2 never fall to zero. At the zero crossing each is 10.4\nmA, at the peak one of them carries 110 mA.\n\nTRY: set R1 and R2 to 10 kohm. The idle current falls to 1.2 mA, the currents now drop\nto almost zero near the crossing, and the output peak falls from 0.89 V to 0.79 V.","explain":true},
+    {"kind":"text","at":[5,2.5],"text":"VP and VN are the\n+12 V and -12 V\nsupplies.","explain":true},
+    {"kind":"text","at":[11,6],"text":"R1, D1, D2 and R2 bias\nboth bases.","explain":true},
+    {"kind":"text","at":[34,16],"text":"RL is the 8 ohm\nload.","explain":true},
+    {"kind":"text","at":[9,19],"text":"VS is a 1 kHz sine of\n1 V peak.","explain":true}
+  ]
+}

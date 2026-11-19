@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Li-ion undervoltage lockout with a voltage divider on the LDO enable pin",
+  "category": "Power management",
+  "description": "A resistor divider (100 kΩ and 51 kΩ) on the enable pin of a 3.0 V LDO turns the output off when the cell falls to 3.05 V, where EN crosses the 1.0 V enable threshold. EN is about 0.33 times the cell voltage. The output holds 3.00 V from 4.2 V down to 3.05 V, drops to zero at 72 ms and comes back at 128 ms when the recovering cell passes the same 3.05 V. With R2 of 75 kΩ the output stays on down to 2.6 V.",
+  "sim": {"dt":0.0002,"speed":0.02,"vRange":5,"simulate":{"stop":0.2,"maxStep":0.0005}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,4.2],[0.1,2.6],[0.2,4.2]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"R1","type":"res","pins":[[10,5],[10,11]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[10,11],[10,15]],"p":{"r":51000}},
+    {"id":"GND2","type":"gnd","pins":[[10,15]]},
+    {"id":"U1","type":"ldo","variant":"en5","pins":[[17,9],[19,15],[17,11],[21,15],[23,10]],"p":{"vset":3,"vdo":0.2,"ven_on":1}},
+    {"id":"GND3","type":"gnd","pins":[[19,15]]},
+    {"id":"CO","type":"cap","pins":[[26,10],[26,14]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[26,14]]},
+    {"id":"RL","type":"res","pins":[[30,10],[30,14]],"p":{"r":100}},
+    {"id":"GND5","type":"gnd","pins":[[30,14]]}
+  ],
+  "wires": [
+    [14,9,17,9], [14,6,14,9], [10,11,12,11], [12,11,17,11], [19,15,21,15], [23,10,26,10],
+    [26,10,28,10], [28,10,30,10]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[4,10]},
+    {"name":"VBAT","at":[10,5]},
+    {"name":"VBAT","at":[14,6]},
+    {"name":"EN","at":[12,11]},
+    {"name":"VOUT","at":[28,10]}
+  ],
+  "probes": [
+    {"label":"VBAT","kind":"v","at":[4,10]},
+    {"label":"EN","kind":"v","at":[12,11]},
+    {"label":"VOUT","kind":"v","at":[28,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"WHAT IT DOES: stops a battery from being discharged too far. Below its cut-off voltage a\nLi-ion cell is damaged, and a device that keeps running just drains it more.\n\nHOW IT WORKS: R1 and R2 give EN a fraction of the cell voltage VBAT. EN is about 0.33\ntimes VBAT. The LDO is on while EN is above its 1.0 V enable threshold and off below it,\na sharp edge, so the divider ratio sets the cut-off: 1.0 V / 0.33 is 3.05 V. There is no\nhysteresis, so the output comes back at the same cell voltage.\n\nWATCH: VBAT falls from 4.2 V to 2.6 V and back in 200 ms. VOUT stays at 3.00 V, with EN\nfrom 1.37 V down to 1.0 V, until VBAT reaches 3.05 V at 72 ms. VOUT then drops to 0 V\nand stays there while EN is down to 0.85 V at 2.6 V. On the way back VOUT returns to\n3.00 V at 128 ms, again at VBAT 3.05 V.\n\nTRY: set R2 to 75000 ohm. EN stays at 1.07 V or more and VOUT is still 2.59 V when VBAT\nreaches 2.6 V. Set R2 to 39000 ohm instead and the output cuts off early, at 3.65 V and\n34 ms, and returns at 166 ms.","explain":true},
+    {"kind":"text","at":[2,5],"text":"V1 is the cell, 4.2 V\nto 2.6 V and back.","explain":true},
+    {"kind":"text","at":[11,3],"text":"R1 and R2 divide the\ncell voltage for EN.","explain":true},
+    {"kind":"text","at":[14,15.5],"text":"U1 is the LDO with an\nenable pin.","explain":true},
+    {"kind":"text","at":[31,12],"text":"RL is the\nload.","explain":true}
+  ]
+}

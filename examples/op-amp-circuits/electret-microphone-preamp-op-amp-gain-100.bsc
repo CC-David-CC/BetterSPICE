@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Electret microphone preamp: bias resistor, coupling capacitor and an inverting amplifier of gain 100",
+  "category": "Op-amp circuits",
+  "description": "An electret capsule needs a DC bias current, here 5 V through 2.2 kΩ. The signal across it is only about 9 mV peak at 94 dB SPL, a loud voice at close range, so a 1 µF capacitor blocks the bias and a TL072 inverting stage with 10 kΩ and 1 MΩ amplifies it by 100 to 0.92 V peak. The input capacitor and resistor roll off below 16 Hz.",
+  "sim": {"dt":0.000005,"speed":0.001,"vRange":2,"simulate":{"stop":0.01,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VB","type":"vdc","pins":[[4,5],[4,9]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,9]]},
+    {"id":"RB","type":"res","pins":[[13,5],[13,9]],"p":{"r":2200}},
+    {"id":"MK","type":"mic","pins":[[13,9],[10,12]],"p":{"sens":-42,"spl":94,"tone_f":1000,"i_d":0.0005}},
+    {"id":"GND2","type":"gnd","pins":[[10,12]]},
+    {"id":"C1","type":"cap","pins":[[15,9],[19,9]],"p":{"c":0.000001}},
+    {"id":"RIN","type":"res","pins":[[19,9],[23,9]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[27,14],[27,12],[33,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"GND3","type":"gnd","pins":[[27,16]]},
+    {"id":"RF","type":"res","pins":[[29,5],[33,5]],"p":{"r":1000000}}
+  ],
+  "wires": [
+    [4,5,13,5], [13,9,15,9], [23,9,27,9], [27,9,27,12], [27,14,27,16], [27,5,27,9],
+    [27,5,29,5], [33,5,36,5], [36,5,36,13], [33,13,36,13]
+  ],
+  "labels": [
+    {"name":"MIC","at":[13,9]},
+    {"name":"OUT","at":[36,13]}
+  ],
+  "probes": [
+    {"label":"MIC","kind":"v","at":[13,9]},
+    {"label":"OUT","kind":"v","at":[36,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: amplifies the tiny signal of an electret microphone capsule to a level an\nADC or a power amplifier can use.\n\nHOW IT WORKS: an electret capsule has a built-in transistor that must be fed from a\nsupply through a resistor. VB (5 V) and RB (2.2 kohm) do that, and MIC sits at about 3.9\nV DC with the sound as a small signal on top. C1 (1 uF) passes only the signal, which\nRIN (10 kohm) feeds to the inverting input of U1 (TL072). RF (1 Mohm) sets the gain to\n-RF / RIN = -100. The capsule model produces a 1 kHz tone at 94 dB SPL, 1 pascal, with a\nsensitivity of -42 dBV per pascal. C1 and RIN pass signals above 16 Hz.\n\nWATCH: MIC carries 9.2 mV peak around a mean of 3.90 V, and OUT is 0.92 V peak with no\nDC. The capsule is loaded by RB and RIN together, so its signal is a little lower than\nthe datasheet value of 11.2 mV peak.\n\nTRY: set MK spl to 114. The sound is 20 dB louder and OUT rises to 9.1 V peak, ten times\nmore.","explain":true},
+    {"kind":"text","at":[4,3],"text":"Bias supply and capsule.","explain":true},
+    {"kind":"text","at":[27,2],"text":"Inverting stage, gain -100.","explain":true}
+  ]
+}

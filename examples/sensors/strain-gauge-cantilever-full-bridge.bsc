@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Cantilever load sensor: four strain gauges in a full bridge",
+  "category": "Sensors",
+  "description": "Four 350 Ω strain gauges are bonded to a bending beam: two on top stretch and two underneath compress, so the bridge gives four times the signal of a single gauge. With gauge factor 2 and 500 microstrain the bridge output is 5 V × 2 × 500 µε = 5 mV, which an instrumentation amplifier with Rg = 100 Ω (gain 495) lifts to about 2.5 V.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[10,10],[10,14]],"p":{"v":5}},
+    {"id":"G1","type":"strain","pins":[[22,10],[22,14]],"p":{"r0":350,"gf":2,"strain":-500}},
+    {"id":"G2","type":"strain","pins":[[22,18],[22,22]],"p":{"r0":350,"gf":2,"strain":500}},
+    {"id":"G3","type":"strain","pins":[[16,10],[16,14]],"p":{"r0":350,"gf":2,"strain":500}},
+    {"id":"G4","type":"strain","pins":[[16,18],[16,22]],"p":{"r0":350,"gf":2,"strain":-500}},
+    {"id":"U1","type":"inamp","variant":"rg","pins":[[35,19],[35,21],[35,23],[35,25],[37,29],[41,22],[38,15],[39,29]],"p":{"rf":24700,"rail":0.05}},
+    {"id":"RG","type":"res","pins":[[28,30],[32,30]],"p":{"r":100}},
+    {"id":"RD1","type":"res","pins":[[46,22],[49,22]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[49,22],[53,22]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[10,15]]},
+    {"id":"GND2","type":"gnd","pins":[[22,23]]},
+    {"id":"GND3","type":"gnd","pins":[[16,23]]},
+    {"id":"GND4","type":"gnd","pins":[[37,30]]},
+    {"id":"GND5","type":"gnd","pins":[[39,30]]},
+    {"id":"GND6","type":"gnd","pins":[[54,23]]}
+  ],
+  "wires": [
+    [10,14,10,15], [22,22,22,23], [16,22,16,23], [37,29,37,30], [39,29,39,30], [53,22,54,22],
+    [54,22,54,23], [10,8,10,10], [22,8,22,10], [16,8,16,10], [38,13,38,15], [41,22,46,22],
+    [34,25,35,25], [34,25,34,30], [32,30,34,30], [27,23,35,23], [27,23,27,30], [27,30,28,30],
+    [22,14,22,17], [22,17,22,18], [22,17,23,17], [23,17,23,19], [23,19,35,19], [16,14,16,17],
+    [16,17,16,18], [16,17,17,17], [17,17,17,24], [17,24,23,24], [23,21,23,24], [23,21,35,21]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,8]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"VCC","at":[16,8]},
+    {"name":"VCC","at":[38,13]},
+    {"name":"OUT","at":[41,22]},
+    {"name":"SP","at":[22,14]},
+    {"name":"SN","at":[16,14]}
+  ],
+  "probes": [
+    {"label":"SP","kind":"v","at":[22,14]},
+    {"label":"SN","kind":"v","at":[16,14]},
+    {"label":"OUT","kind":"v","at":[41,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,36],"text":"WHAT IT DOES: reads the bending of a beam (a load cell) from four strain gauges and\ndelivers 2.5 V for 500 microstrain.\n\nHOW IT WORKS: a strain gauge changes its resistance by gauge factor x strain: 350 ohm x\n2 x 0.0005 = 0.35 ohm for 500 microstrain. Gauges G2 and G3 on one face stretch (+500)\nand G1 and G4 on the other face compress (-500), so the two half bridges move in\nopposite directions: SP = 2.5025 V and SN = 2.4975 V, a 5.0 mV difference from 5 V of\nexcitation. The instrumentation amplifier has gain 1 + 2 x 24.7k / 100 = 495 and the 5\nmV becomes 2.475 V.\n\nWATCH: OUT = 2.4991 V, which is the 2.475 V plus the amplifier offset of 50 uV times 495\n(25 mV). The common-mode voltage on SP and SN is 2.5 V and the amplifier rejects it.\n\nTRY: set the four strains to 250 and -250 (half the bend): the bridge gives 2.5 mV and\nOUT falls to 1.262 V.","explain":true},
+    {"kind":"text","at":[14,3],"text":"Four gauges in a full bridge:\nopposite corners see the same\nstrain, adjacent corners the\nopposite one. The signal is four\ntimes that of one gauge.","explain":true},
+    {"kind":"text","at":[27,32.5],"text":"Gain resistor RG: 1 + 2 x\n24.7k / 100 = 495.","explain":true}
+  ]
+}

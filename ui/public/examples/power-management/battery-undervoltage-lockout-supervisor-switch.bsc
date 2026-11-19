@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Battery undervoltage lockout with a supervisor and a low-side switch",
+  "category": "Power management",
+  "description": "A single Li-ion cell runs a 10 Ω load through an N-channel switch. A UVLO supervisor on the cell turns the switch off when the voltage falls below 3.0 V and back on only above 3.2 V, so the cell is not drained into damage and the load does not flicker around the threshold. Here the cell falls from 4.2 V to 2.6 V in 100 ms and is then recharged.",
+  "sim": {"dt":0.0001,"speed":0.022,"vRange":5,"simulate":{"stop":0.22,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,4.2],[0.1,2.6],[0.12,2.6],[0.2,4.2],[0.22,4.2]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"U1","type":"supervisor","variant":"uvlo","pins":[[20,16],[24,19],[28,16]],"p":{"vth":3,"hys":0.2}},
+    {"id":"GND2","type":"gnd","pins":[[24,19]]},
+    {"id":"RL","type":"res","pins":[[45,8],[45,12]],"p":{"r":10}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[45,16],[42,18],[45,20]],"p":{"vto":1,"kp":20}},
+    {"id":"GND3","type":"gnd","pins":[[45,22]]}
+  ],
+  "wires": [
+    [45,12,45,14], [45,14,45,16], [28,16,30,16], [30,16,34,16], [34,16,34,18], [34,18,42,18],
+    [45,20,45,22]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[4,10]},
+    {"name":"VBAT","at":[20,16]},
+    {"name":"VBAT","at":[45,8]},
+    {"name":"EN","at":[30,16]},
+    {"name":"LOADN","at":[45,14]}
+  ],
+  "probes": [
+    {"label":"VBAT","kind":"v","at":[4,10]},
+    {"label":"EN","kind":"v","at":[30,16]},
+    {"label":"LOADN","kind":"v","at":[45,14]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: disconnects a load from a Li-ion cell when the cell is nearly empty, and\nconnects it again only when the cell has recovered to a safe level.\n\nHOW IT WORKS: VB stands for the cell. It falls from 4.2 V to 2.6 V in 100 ms, stays\nthere, and rises back to 4.2 V between 120 ms and 200 ms as if a charger had been\nconnected. The UVLO supervisor U1 reads the cell voltage. Its output EN is high above\nthe threshold and low below it, with 0.2 V of hysteresis. EN drives the gate of the\nN-channel switch Q1, which connects the 10 ohm load RL to ground. Without hysteresis the\nload would switch on and off around the threshold as the cell voltage recovers under a\nlighter load.\n\nWATCH: at the start EN is 4.18 V and the load draws 0.418 A. EN falls to 0 V at 75 ms,\nwhen the cell passes 3.0 V, and the load current is zero until the cell is back at 3.2\nV, at 150 ms. The load is off for 75 ms.\n\nTRY: set U1 hys to 0.6. The load still switches off at 3.0 V at 75 ms, but now switches\non again only when the cell reaches 3.6 V, at 170 ms.","explain":true},
+    {"kind":"text","at":[14,21],"text":"U1 turns the load off below 3.0 V\nand on above 3.2 V.","explain":true},
+    {"kind":"text","at":[48,9],"text":"RL is the load. Q1 switches it\nto ground.","explain":true}
+  ]
+}

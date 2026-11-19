@@ -1385,5 +1385,307 @@
    "wrap": 90,
    "text": "WHAT IT SHOWS: the Sallen-Key low-pass of the Filters examples as its poles and zeros. It opens on the Pole-zero analysis: press Run pole-zero.\n\nHOW IT WORKS: a pole is a frequency where the circuit would ring on its own, a zero one where the input cannot reach the output. R1, R2, C1 and C2 with the follower U1 give one complex pole pair: its distance from the origin is the corner frequency and its angle sets Q. Q = 0.707 is the Butterworth shape, the flattest passband. The op-amp adds a pole of its own near its gain-bandwidth, and its finite gain and output resistance add zeros.\n\nWATCH: the table lists the pole pair at 995 Hz with Q = 0.708, the op-amp's pole at 993 kHz and three zeros near 61 kHz (two in the right half plane). Switch to the AC sweep: the response falls 40 dB per decade, stops at about -69 dB near 63 kHz and climbs back to -47 dB at 10 MHz. Above the zeros C1 carries the input straight to VOUT, which the op-amp can no longer hold.\n\nTRY: set C1 to 40 nF and run it again. The pole pair moves towards the imaginary axis: Q = 1.0 (a 1.2 dB bump in the passband) at 704 Hz."
   }
+ ],
+ "ferrite-feedthrough-supply-filter-sweep": [
+  {
+   "at": [
+    2,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how a ferrite bead and a feed-through capacitor attenuate high-frequency noise on a supply line, from 10 kHz to 1 GHz.\n\nHOW IT WORKS: V1 with RS (50 ohm) is a noisy source and RL (50 ohm) the load. FB1 (600 ohm at 100 MHz) adds a series impedance, and C3 puts 100 nF to ground at the midpoint of its through path. Together they form a low-pass filter.\n\nWATCH: at 10 kHz the output is -6.1 dB (RS and RL divide by two). The corner is at about 60 kHz. At 1 MHz the output is -30.0 dB, at 10 MHz -54.1 dB, at 100 MHz -90.5 dB and at 1 GHz -115.6 dB. Node B (before C3) is -58.8 dB at 100 MHz, so the through path of the feed-through capacitor adds more than 30 dB.\n\nTRY: set C3 c to 10n. The corner moves up by ten times and the 1 MHz attenuation falls to -11.3 dB."
+  },
+  {
+   "at": [
+    8,
+    13
+   ],
+   "wrap": 34,
+   "text": "The ferrite bead FB1 is in series with the supply."
+  }
+ ],
+ "pot-dual-sallen-key-tunable-low-pass": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: filters a signal with a second-order low-pass filter whose cutoff frequency is tuned with one control, without changing the shape of the response.\n\nHOW IT WORKS: U1 is a unity gain amplifier. C1 (20 nF) goes from the middle node N1 to the output and C2 (10 nF) from the amplifier input N2 to ground. The two equal resistors of a Sallen-Key filter are the two gangs of the dual potentiometer P1, each used as a variable resistor of 20 kohm x pos: the wiper and the b end of each gang are joined. A single turn of the control changes both together. With the capacitor ratio of 2 the filter has Q = 0.707, the Butterworth response. The cutoff is 1 / (2 pi R sqrt(C1 C2)).\n\nWATCH: at pos = 0.5, 10 kohm for each gang, the AC sweep shows -0.17 dB at 500 Hz, -2.2 dB at 1 kHz and -3 dB at 1.10 kHz. The response is -10.6 dB at 2 kHz and -26 dB at 5 kHz, which is 12 dB per octave.\n\nTRY: set P1 pos to 0.25. The resistors are 5 kohm and the -3 dB point is at 2.19 kHz. Set P1 pos to 1. The resistors are 20 kohm and the -3 dB point is at 0.55 kHz."
+  },
+  {
+   "at": [
+    16,
+    4
+   ],
+   "wrap": 34,
+   "text": "V1 is the input of the filter. N1 and N2 are its two nodes."
+  },
+  {
+   "at": [
+    44,
+    22
+   ],
+   "wrap": 30,
+   "text": "U1 is a unity gain buffer. C1 feeds back from VOUT."
+  }
+ ],
+ "ceramic-resonator-455khz-if-filter-sweep": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: filters a signal with a ceramic resonator so that only a narrow band around 455 kHz passes, as in the intermediate frequency stage of an AM radio.\n\nHOW IT WORKS: V1 and R1 (1 kohm) drive the resonator X1, which has a motional resistance of 30 ohm and a series resonance at 455 kHz (its freq setting is a little higher, 472 kHz, because that is the frequency with its shunt capacitance). R2 (1 kohm) is the load. At the series resonance the resonator is only 30 ohm, so the signal passes with the loss of the divider. At other frequencies the resonator is much larger and the signal is blocked. The AC sweep goes from 440 kHz to 480 kHz.\n\nWATCH: the peak is -6.2 dB at 455.5 kHz. The -3 dB band is 453.4 kHz to 457.6 kHz, 4.2 kHz wide. At 445 kHz the output is -15.5 dB, and at 475 kHz it is -41.7 dB, 35 dB below the peak.\n\nTRY: set X1 rm to 100. The motional resistance is higher, the peak falls to -6.4 dB and the band widens to 5.3 kHz."
+  },
+  {
+   "at": [
+    14,
+    4
+   ],
+   "wrap": 30,
+   "text": "X1 passes the band around 455 kHz."
+  }
+ ],
+ "gyrator-simulated-10-henry-inductor-hum-band-pass": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a very large inductor, 10 H, out of two transconductance stages and a capacitor, and uses it in a narrow band-pass filter around 159 Hz. A real 10 H coil is heavy, expensive and picks up hum. A gyrator is the standard way to get such an inductance on a chip or a small board.\n\nHOW IT WORKS: a gyrator turns a capacitor into an inductor. G1 and G2 are voltage-controlled current sources of gm = 0.1 mS, crossed: G1 draws from P1 a current gm x V(P2), and G2 puts into P2 a current gm x V(P1), with C2 (100 nF) on P2. Then P2 is the integral of P1, and the current drawn from P1 is the integral of the voltage, which is what an inductor does: L = C2 / gm^2 = 10 H. RO (10 Mohm) is the leakage of the transconductance stages. The inductor and C1 (100 nF) make a parallel resonant circuit at 1 / (2 pi sqrt(10 H x 100 nF)) = 159.2 Hz, fed through RS (100 kohm), so Q = RS x sqrt(C1 / L) = 10.\n\nWATCH: the AC sweep (20 Hz to 2 kHz) peaks at 158.9 Hz with -0.09 dB, and the 3 dB band is 151.7 to 166.4 Hz. An octave away, at 79.6 Hz and 318 Hz, P1 is 23.5 dB down. In the transient, the 159 Hz tone builds up in P1 over a time of 2 x RS x C1 = 20 ms: 0.55 V at 10 ms, 0.89 V at 40 ms, 0.98 V at 90 ms.\n\nTRY: set both gm to 0.0002. L becomes 2.5 H and the peak moves to 317 Hz. Set RS r to 10000. Q falls to 1 and the 3 dB band widens to 99 to 255 Hz."
+  },
+  {
+   "at": [
+    2,
+    8.5
+   ],
+   "wrap": 22,
+   "text": "VIN, a 1 V tone at 159.15 Hz."
+  },
+  {
+   "at": [
+    8.5,
+    9.5
+   ],
+   "wrap": 24,
+   "text": "RS feeds the resonant circuit."
+  },
+  {
+   "at": [
+    8,
+    17.5
+   ],
+   "wrap": 20,
+   "text": "C1 and the gyrator inductance resonate."
+  },
+  {
+   "at": [
+    19,
+    18.5
+   ],
+   "wrap": 16,
+   "text": "C2 on P2 becomes the inductor."
+  },
+  {
+   "at": [
+    30,
+    18
+   ],
+   "wrap": 20,
+   "text": "G1 draws a current from P1."
+  },
+  {
+   "at": [
+    44,
+    18
+   ],
+   "wrap": 20,
+   "text": "G2 puts a current into P2."
+  },
+  {
+   "at": [
+    51.5,
+    11
+   ],
+   "wrap": 14,
+   "text": "RO, the leakage."
+  }
+ ],
+ "bessel-vs-butterworth-4th-order-low-pass-step-overshoot": [
+  {
+   "at": [
+    3,
+    44
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: puts two 4th-order low-pass filters side by side so the price and the benefit of each response type can be seen on the same input.\n\nHOW IT WORKS: each filter is two unity-gain Sallen-Key sections on TL072 op-amps with R1 = R2 = 10 kohm. The capacitors are E24 values, C1 in the feedback path and C2 to ground, and the two resistors of each section are solved to give the wanted corner and Q. Butterworth uses Q = 0.54 and 1.31, both at 1 kHz. Bessel uses Q = 0.52 at 1.43 kHz and Q = 0.81 at 1.60 kHz, which keeps the delay nearly the same at all frequencies so that a pulse keeps its shape.\n\nWATCH: the 100 Hz square wave settles at 1.0 V. BESSEL peaks at 1.009 V, 0.9 percent over. BUTTER peaks at 1.110 V, 11 percent over, and rings. In the sweep both are 3 dB down at 1.00 kHz, but at 2 kHz BUTTER is down 24.1 dB and BESSEL only 13.4 dB.\n\nTRY: set B1C1 to 100n. The first Bessel section gets a high Q and BESSEL overshoots by 34 percent."
+  },
+  {
+   "at": [
+    8,
+    3
+   ],
+   "wrap": 30,
+   "text": "Bessel, two sections, Q 0.52 and 0.81."
+  },
+  {
+   "at": [
+    8,
+    27
+   ],
+   "wrap": 30,
+   "text": "Butterworth, two sections, Q 0.54 and 1.31."
+  }
+ ],
+ "chebyshev-0-5db-4th-order-low-pass-passband-ripple": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: a fourth-order low-pass that trades a small ripple in the passband for a much steeper fall after the corner than a Butterworth of the same order can give.\n\nHOW IT WORKS: two unity-gain Sallen-Key sections on TL072 op-amps. The pole positions come from the Chebyshev formulas for 0.5 dB ripple: section 1 has its pole pair at 0.60 kHz with Q = 0.71 and section 2 at 1.03 kHz with Q = 2.94. The high Q of section 2 makes the peak just below the edge. The capacitors are E24 values, the two resistors of each section are solved to match them and rounded to E96.\n\nWATCH: the gain wobbles between -0.13 dB and +0.47 dB from DC to 1 kHz, with the top at 370 Hz and 0.00 dB again at 1 kHz. It is 3 dB down at 1.11 kHz, 17.7 dB down at 1.5 kHz and 30.0 dB down at 2 kHz. Butterworth of the same order is only 24 dB down at 2 kHz.\n\nTRY: set V1 freq to 1100. The 1.1 kHz tone comes out at 0.742 V peak, 2.6 dB below the input, which is where the sweep says it should be."
+  },
+  {
+   "at": [
+    8,
+    3
+   ],
+   "wrap": 30,
+   "text": "Section 1, low Q, 0.60 kHz."
+  },
+  {
+   "at": [
+    25,
+    3
+   ],
+   "wrap": 30,
+   "text": "Section 2, Q 2.94, 1.03 kHz."
+  }
+ ],
+ "butterworth-3rd-order-high-pass-80hz-rumble-filter": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: removes low frequency rumble, wind noise and handling thumps from a microphone or turntable signal while leaving speech and music alone.\n\nHOW IT WORKS: C0 (100 nF) and R0 (20 kohm) are a first-order high-pass with the corner at 80 Hz. U0 is a buffer so the next section does not load it. The second section is a unity-gain Sallen-Key high-pass with two 100 nF capacitors, Rf = 10 kohm and Rp = 40.2 kohm, which gives Q = 1 at 80 Hz. A first-order stage and a Q = 1 pair together are the third-order Butterworth response.\n\nWATCH: the sweep shows the corner at 79.3 Hz, 12.3 dB down at 50 Hz mains hum, 35.9 dB down at 20 Hz and 54.0 dB down at 10 Hz. From 160 Hz up the loss is under 0.1 dB. The 80 Hz sine in the transient run comes out at 0.716 V, 2.9 dB below the 1 V input.\n\nTRY: set V1 freq to 50. The output amplitude falls to 0.242 V, 12.3 dB below the input, and the output is also shifted forward in phase."
+  },
+  {
+   "at": [
+    8,
+    3
+   ],
+   "wrap": 30,
+   "text": "First order: RC and buffer."
+  },
+  {
+   "at": [
+    21,
+    3
+   ],
+   "wrap": 30,
+   "text": "Second order: Sallen-Key, Q = 1."
+  }
+ ],
+ "voice-band-pass-300hz-3-4khz-telephone-filter": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: keeps the part of the spectrum that carries speech, 300 Hz to 3.4 kHz, and rejects hum below it and hiss above it. This is the band of a telephone call.\n\nHOW IT WORKS: the first section is a unity-gain Sallen-Key high-pass with two 47 nF capacitors and a Butterworth Q of 0.707 at 300 Hz. The second is a Sallen-Key low-pass at 3.4 kHz, also Q = 0.707. Each is a pair of poles, so the skirts fall at 12 dB per octave. The two sections do not load each other because each op-amp output is low impedance.\n\nWATCH: the sweep shows the corners at 303 Hz and 3.40 kHz, each 3 dB down, and a flat middle: 0.08 dB down at 1 kHz and 0.5 dB down at 2 kHz. Below the band the response is 12.3 dB down at 150 Hz and 24.1 dB down at 75 Hz. Above it, 12.8 dB down at 7 kHz.\n\nTRY: set V1 freq to 7000. The 7 kHz tone comes out at 0.226 V peak, 12.8 dB below the input."
+  },
+  {
+   "at": [
+    8,
+    3
+   ],
+   "wrap": 30,
+   "text": "High-pass section, 300 Hz."
+  },
+  {
+   "at": [
+    25,
+    3
+   ],
+   "wrap": 30,
+   "text": "Low-pass section, 3.4 kHz."
+  }
+ ],
+ "butterworth-6th-order-anti-alias-filter-10ksps": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: protects a 10 kS/s converter from signals that would fold back into the band. Anything above half the sampling rate, 5 kHz, shows up as a false low frequency after sampling, so it must be removed before the converter.\n\nHOW IT WORKS: three unity-gain Sallen-Key sections on TL072 op-amps, each with a corner of 2 kHz and its own Q: 0.52, 0.71 and 1.93. Together they are a sixth-order Butterworth low-pass that rolls off at 36 dB per octave. The capacitors are E24 values and the two resistors of each section are solved to match them.\n\nWATCH: the sweep shows 0.02 dB loss at 1 kHz, 3.0 dB down at 2.00 kHz, 11.9 dB down at 2.5 kHz and 47.8 dB down at 5 kHz, then 83.9 dB down at 10 kHz.\n\nTRY: set V1 freq to 5000. The tone that would alias comes out at only 3.8 mV peak, 48 dB below the 1 V input."
+  },
+  {
+   "at": [
+    8,
+    3
+   ],
+   "wrap": 24,
+   "text": "Q 0.52"
+  },
+  {
+   "at": [
+    25,
+    3
+   ],
+   "wrap": 24,
+   "text": "Q 0.71"
+  },
+  {
+   "at": [
+    42,
+    3
+   ],
+   "wrap": 24,
+   "text": "Q 1.93"
+  }
+ ],
+ "lc-butterworth-5th-order-low-pass-50-ohm-10mhz": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: cleans up the output of a 10 MHz transmitter or oscillator. It passes the wanted signal and removes the harmonics, which would otherwise be radiated.\n\nHOW IT WORKS: a ladder of three shunt capacitors and two series inductors between a 50 ohm source and a 50 ohm load. The element values come from the Butterworth table for five elements, 0.618, 1.618, 2.000, 1.618 and 0.618, scaled to 50 ohm and 10 MHz: C = g / (2 pi f R) and L = g x R / (2 pi f). That gives 197 pF, 1.29 uH and 637 pF, rounded here to 200 pF, 1.3 uH and 620 pF.\n\nWATCH: the passband is flat at -6.02 dB, the loss of the two 50 ohm terminations in series. At 10 MHz the response is 2.8 dB lower, the 3 dB point is at 10.09 MHz, and at 20 MHz it is 36.2 dB down, 30.2 dB below the passband level.\n\nTRY: set L2 and L4 to 1.5u. The corner moves down to 9.26 MHz."
+  },
+  {
+   "at": [
+    14,
+    4
+   ],
+   "wrap": 24,
+   "text": "Shunt C, series L, shunt C, series L, shunt C."
+  }
+ ],
+ "rc-phase-shift-network-three-section-180-degrees-at-650hz": [
+  {
+   "at": [
+    3,
+    16
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns the phase of a signal by exactly 180 degrees at one frequency, using only three resistors and three capacitors. It is the feedback network of the classic phase-shift oscillator.\n\nHOW IT WORKS: each section C and R is a high-pass filter that leads in phase, at most by 90 degrees. Three of them in a row lead by up to 270 degrees, so 180 degrees is reached at a certain frequency. For equal sections that is f = 1 / (2 pi x sqrt(6) x R x C) = 650 Hz, where the loaded network divides the signal by 29. An inverting amplifier with a gain above 29 restores the loss and the loop oscillates.\n\nWATCH: the sweep gives a phase of 180.0 degrees at 650 Hz with -29.24 dB of gain. N1 is -10.3 dB and N2 is -20.8 dB at that frequency. In the 650 Hz transient run OUT has a peak of 34.5 mV for the 1 V input, 1 / 29. The phase is 47 degrees at 10 kHz where the loss is only 2.2 dB.\n\nTRY: set R1, R2 and R3 to 20k. The 180 degree point moves to 325 Hz with the same -29.24 dB."
+  },
+  {
+   "at": [
+    8,
+    4
+   ],
+   "wrap": 28,
+   "text": "Three CR sections, each leading in phase."
+  }
  ]
 }

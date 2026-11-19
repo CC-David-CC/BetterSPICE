@@ -1,0 +1,7 @@
+import { hand } from './_ex1.mjs';
+
+// 0.9.0 examples run, agent EX1 round 2, batch A: supervisors and overcurrent protection blocks.
+// supervisor pins: vin gnd out (variants reset, uvlo, window); ocp pins: cs out gnd.
+const sim = (stop, speed, dt = 1e-5, vRange = 5, extra = {}) => ({ dt, speed, vRange, simulate: { stop, maxStep: dt * 2.5 }, ...extra });
+const probes = (L, ...n) => n.flat().forEach(k => L.probe(k, k));
+

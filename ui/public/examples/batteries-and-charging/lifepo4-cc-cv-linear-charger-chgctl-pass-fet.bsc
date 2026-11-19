@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "LiFePO4 cell charger with a charge controller: constant current, then constant voltage",
+  "category": "Batteries and charging",
+  "description": "A LiFePO4 cell (3.2 V nominal, 3.6 V full) is charged from 5 V by a charge controller and an external P-channel pass switch. The controller holds 0.5 A, measured across a 0.1 Ω sense resistor, until the cell reaches 3.60 V, then holds 3.60 V and ends the charge when the current falls below 50 mA. A small 0.6 mAh cell model starts at 5 percent charge: its voltage climbs from 2.81 V to 3.30 V in 1 s, stays on the flat 3.3 to 3.4 V plateau until 3.5 s, reaches 3.59 V at 4.0 s and the charge ends at 4.2 s.",
+  "sim": {"dt":0.001,"speed":0.6,"vRange":5,"simulate":{"stop":6,"maxStep":0.0025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"Q1","type":"pmos","variant":"power","pins":[[21,12],[18,10],[21,8]],"p":{"vto":-1.5,"kp":20}},
+    {"id":"U1","type":"chgctl","variant":"cccv","pins":[[7,16],[13,18],[10,10],[13,16],[13,14]],"p":{"ichg":0.5,"vfloat":3.6,"iterm":0.05,"rsense":0.1,"vpre":2.5,"precharge":0.05}},
+    {"id":"GND2","type":"gnd","pins":[[8,10]]},
+    {"id":"RS","type":"res","pins":[[21,14],[26,14]],"p":{"r":0.1}},
+    {"id":"B1","type":"battery","variant":"lifepo4","pins":[[32,14],[32,18]],"p":{"capacity_ah":0.0006,"soc":0.05,"r":0.1}},
+    {"id":"GND3","type":"gnd","pins":[[32,18]]}
+  ],
+  "wires": [
+    [21,6,21,8], [8,10,10,10], [13,14,16,14], [16,10,16,14], [16,10,18,10], [21,12,21,14],
+    [13,16,19,16], [19,14,19,16], [19,14,21,14], [13,18,26,18], [26,14,26,18], [26,14,32,14]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,6]},
+    {"name":"VIN","at":[21,6]},
+    {"name":"VIN","at":[7,16]},
+    {"name":"BAT","at":[26,14]},
+    {"name":"CS","at":[21,12]}
+  ],
+  "probes": [
+    {"label":"BAT","kind":"v","at":[26,14]},
+    {"label":"CS","kind":"v","at":[21,12]},
+    {"label":"I charge","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,22],"text":"WHAT IT DOES: charges a LiFePO4 cell correctly. It is the safe chemistry for power tools\nand solar lights, but it must not be taken above 3.6 V.\n\nHOW IT WORKS: U1 measures the current in RS and drives the gate of Q1, the pass switch,\nso that the current stays at 0.5 A. When BAT reaches 3.60 V it lowers the current to\nhold that voltage, and when the current is less than 50 mA it stops. The pass switch\ndissipates the difference between 5 V and the cell voltage, about 1 W at the start.\n\nWATCH: I charge is 0.499 A from the start. BAT is 3.30 V at 1 s, 3.40 V at 3.5 s and\n3.59 V at 4.0 s. The charge current is zero by 4.5 s.\n\nTRY: set U1 ichg to 1. The current doubles to 1.0 A and the charge ends at 2.4 s instead\nof 4.2 s.","explain":true},
+    {"kind":"text","at":[6.5,8.2],"text":"V1 is the 5 V\ninput.","explain":true},
+    {"kind":"text","at":[14,20.5],"text":"U1 is the charge\ncontroller.","explain":true},
+    {"kind":"text","at":[19,4],"text":"Q1 is the pass switch.","explain":true},
+    {"kind":"text","at":[22,15.5],"text":"RS is the 0.1 ohm\nsense resistor.","explain":true},
+    {"kind":"text","at":[33.5,17],"text":"B1 is the\nLiFePO4 cell.","explain":true}
+  ]
+}

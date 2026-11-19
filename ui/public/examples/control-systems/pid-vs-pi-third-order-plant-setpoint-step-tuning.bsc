@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "PID against PI on the same sluggish plant: derivative action trades a little overshoot for speed",
+  "category": "Control systems",
+  "description": "Two identical plants, each three RC sections of 10 kΩ and 4.7 µF in a ladder like a heated body with a slow sensor, are controlled by a PI controller and by a PID controller from the PID block. A setpoint step from 0 to 1.5 V at 50 ms is followed in 0.2 s by the PI loop and in 0.1 s by the PID loop, which has a higher proportional gain and uses the derivative term to hold the overshoot to 8.5 percent.",
+  "sim": {"dt":0.0001,"speed":0.1,"vRange":3,"simulate":{"stop":1,"maxStep":0.00025,"uic":true}},
+  "parts": [
+    {"id":"VSP","type":"vpwl","pins":[[4,22],[4,26]],"p":{"points":[[0,0],[0.05,0],[0.0501,1.5],[1,1.5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,26]]},
+    {"id":"UA","type":"pid","pins":[[11,13],[11,15],[17,14],[14,19]],"p":{"kp":2,"ki":10,"kd":0,"fs":2000,"out_min":0,"out_max":10}},
+    {"id":"GND2","type":"gnd","pins":[[14,19]]},
+    {"id":"R1A","type":"res","pins":[[20,14],[24,14]],"p":{"r":10000}},
+    {"id":"R2A","type":"res","pins":[[24,14],[28,14]],"p":{"r":10000}},
+    {"id":"R3A","type":"res","pins":[[28,14],[32,14]],"p":{"r":10000}},
+    {"id":"C1A","type":"cap","pins":[[24,14],[24,18]],"p":{"c":0.0000047}},
+    {"id":"GND3","type":"gnd","pins":[[24,18]]},
+    {"id":"C2A","type":"cap","pins":[[28,14],[28,18]],"p":{"c":0.0000047}},
+    {"id":"GND4","type":"gnd","pins":[[28,18]]},
+    {"id":"C3A","type":"cap","pins":[[32,14],[32,18]],"p":{"c":0.0000047}},
+    {"id":"GND5","type":"gnd","pins":[[32,18]]},
+    {"id":"UB","type":"pid","pins":[[11,35],[11,37],[17,36],[14,41]],"p":{"kp":6,"ki":20,"kd":0.1,"fs":2000,"out_min":0,"out_max":10}},
+    {"id":"GND6","type":"gnd","pins":[[14,41]]},
+    {"id":"R1B","type":"res","pins":[[20,36],[24,36]],"p":{"r":10000}},
+    {"id":"R2B","type":"res","pins":[[24,36],[28,36]],"p":{"r":10000}},
+    {"id":"R3B","type":"res","pins":[[28,36],[32,36]],"p":{"r":10000}},
+    {"id":"C1B","type":"cap","pins":[[24,36],[24,40]],"p":{"c":0.0000047}},
+    {"id":"GND7","type":"gnd","pins":[[24,40]]},
+    {"id":"C2B","type":"cap","pins":[[28,36],[28,40]],"p":{"c":0.0000047}},
+    {"id":"GND8","type":"gnd","pins":[[28,40]]},
+    {"id":"C3B","type":"cap","pins":[[32,36],[32,40]],"p":{"c":0.0000047}},
+    {"id":"GND9","type":"gnd","pins":[[32,40]]}
+  ],
+  "wires": [
+    [17,14,18,14], [18,14,20,14], [32,14,34,14], [34,8,34,14], [8,8,34,8], [8,8,8,13],
+    [8,13,11,13], [17,36,18,36], [18,36,20,36], [32,36,34,36], [34,30,34,36], [8,30,34,30],
+    [8,30,8,35], [8,35,11,35], [4,15,4,22], [4,15,11,15], [2,22,4,22], [2,22,2,37],
+    [2,37,11,37]
+  ],
+  "labels": [
+    {"name":"OUT A","at":[34,14]},
+    {"name":"CMD A","at":[18,14]},
+    {"name":"OUT B","at":[34,36]},
+    {"name":"CMD B","at":[18,36]},
+    {"name":"SP","at":[4,22]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[34,14]},
+    {"label":"CMD A","kind":"v","at":[18,14]},
+    {"label":"OUT B","kind":"v","at":[34,36]},
+    {"label":"CMD B","kind":"v","at":[18,36]},
+    {"label":"SP","kind":"v","at":[4,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,45],"text":"WHAT IT DOES: compares a PI controller and a PID controller on the same slow plant, so\nthe effect of the derivative term can be seen in one picture.\n\nHOW IT WORKS: each plant is three sections of 10 kohm and 4.7 uF in a ladder, a model of\na slow thermal process with a heater, a body and a sensor. UA is a PI controller with kp\n2 and ki 10. UB is a PID controller with kp 6, ki 20 and kd 0.1. Both sample at 2 kHz\nand have an output limit of 10 V. SP steps from 0 to 1.5 V at 50 ms. The run starts from\nzero, so the sampled controllers and the plants begin together. The proportional term\nreacts at once, the integral term removes the final error and the derivative term reacts\nto the rate of change and adds damping.\n\nWATCH: OUT A reaches 90 percent, 1.35 V, 0.195 s after the step, peaks at 1.576 V (5.1\npercent over) and needs 0.54 s to stay within 2 percent. OUT B reaches 90 percent after\n0.099 s, peaks at 1.628 V (8.5 percent over) and is within 2 percent after 0.25 s. CMD B\njumps to its 10 V limit at the step, because the derivative term sees the step as a huge\nslope. CMD A only reaches 3.34 V.\n\nTRY: set UB kd to 0. The same gains then overshoot by 24 percent, peak at 1.859 V, and\nneed 0.42 s to settle.","explain":true},
+    {"kind":"text","at":[14,5],"text":"PI controller, kp 2, ki 10,\nand its plant.","explain":true},
+    {"kind":"text","at":[14,27],"text":"PID controller, kp 6, ki 20,\nkd 0.1, same plant.","explain":true}
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "bsc": 1,
+  "name": "Two photoresistors as a sun tracker that tells which way to turn",
+  "category": "Sensors",
+  "description": "Two photoresistors (CdS cells, 15 kΩ at 10 lux) form a divider between 5 V and ground, one facing left and one facing right. When both see the same light the middle point sits at 2.5 V. A window detector with limits at 2.86 V and 2.14 V lights a green lamp when the left cell is clearly brighter and a yellow lamp when the right one is, so a tracker knows which way to turn. With 200 lux on the left and 100 lux on the right the middle point is 3.1 V and the green lamp is on.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"LA","type":"ldr","pins":[[14,8],[14,12]],"p":{"r10":15000,"gamma":0.7,"lux":200}},
+    {"id":"LB","type":"ldr","pins":[[14,12],[14,16]],"p":{"r10":15000,"gamma":0.7,"lux":100}},
+    {"id":"GND2","type":"gnd","pins":[[14,16]]},
+    {"id":"R1","type":"res","pins":[[24,0],[24,4]],"p":{"r":21500}},
+    {"id":"R2","type":"res","pins":[[24,4],[24,8]],"p":{"r":28700}},
+    {"id":"GND3","type":"gnd","pins":[[24,8]]},
+    {"id":"R3","type":"res","pins":[[24,16],[24,20]],"p":{"r":28700}},
+    {"id":"R4","type":"res","pins":[[24,20],[24,24]],"p":{"r":21500}},
+    {"id":"GND4","type":"gnd","pins":[[24,24]]},
+    {"id":"U2","type":"comparator","pins":[[33,9],[33,7],[39,8],[36,6],[36,10]]},
+    {"id":"GND5","type":"gnd","pins":[[36,10]]},
+    {"id":"U3","type":"comparator","pins":[[33,18],[33,16],[39,17],[36,15],[36,19]]},
+    {"id":"GND6","type":"gnd","pins":[[36,19]]},
+    {"id":"R5","type":"res","pins":[[44,8],[44,12]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[44,12],[44,16]],"p":{"color":"green"}},
+    {"id":"GND7","type":"gnd","pins":[[44,16]]},
+    {"id":"R6","type":"res","pins":[[44,20],[44,24]],"p":{"r":470}},
+    {"id":"D6","type":"led","pins":[[44,24],[44,28]],"p":{"color":"yellow"}},
+    {"id":"GND8","type":"gnd","pins":[[44,28]]}
+  ],
+  "wires": [
+    [14,12,19,12], [19,12,30,12], [30,9,30,12], [30,9,33,9], [30,12,30,16], [30,16,33,16],
+    [24,4,27,4], [27,4,33,4], [33,4,33,7], [24,20,27,20], [27,20,28,20], [28,18,28,20],
+    [28,18,33,18], [39,8,41,8], [41,8,44,8], [39,17,41,17], [41,17,42,17], [42,17,42,20],
+    [42,20,44,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,8]},
+    {"name":"VCC","at":[24,0]},
+    {"name":"VCC","at":[24,16]},
+    {"name":"VCC","at":[36,6]},
+    {"name":"VCC","at":[36,15]},
+    {"name":"POS","at":[19,12]},
+    {"name":"HI","at":[27,4]},
+    {"name":"LO","at":[27,20]},
+    {"name":"LEFT","at":[41,8]},
+    {"name":"RIGHT","at":[41,17]}
+  ],
+  "probes": [
+    {"label":"POS","kind":"v","at":[19,12]},
+    {"label":"HI","kind":"v","at":[27,4]},
+    {"label":"LO","kind":"v","at":[27,20]},
+    {"label":"LEFT","kind":"v","at":[41,8]},
+    {"label":"RIGHT","kind":"v","at":[41,17]},
+    {"label":"I green","kind":"i","part":"R5"},
+    {"label":"I yellow","kind":"i","part":"R6"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,32],"text":"WHAT IT DOES: compares the light on two photoresistors and tells a solar tracker which\nway to turn. The green lamp means the left cell is clearly brighter, the yellow lamp\nmeans the right cell is.\n\nHOW IT WORKS: LA (left) and LB (right) form a divider from 5 V to ground. POS is 2.5 V\nwhen both cells see the same light and rises when the left cell gets brighter, because\nits resistance falls. The comparator U2 lights the green lamp above 2.86 V (R1 and R2)\nand U3 lights the yellow lamp below 2.14 V (R3 and R4). Between the two limits both\nlamps stay off, which is the dead band of the tracker.\n\nWATCH: with 200 lux on LA and 100 lux on LB, LA is 1.8 kohm, LB is 3.0 kohm and POS is\n3.09 V, so LEFT is 4.9 V and the green lamp is on.\n\nTRY: set LA lux to 100 and POS is 2.50 V, both lamps are off. Set LA lux to 60 and POS\nis 2.06 V, the yellow lamp lights. The dead band covers LA between 66 and 151 lux when\nLB is 100 lux.","explain":true},
+    {"kind":"text","at":[4,19],"text":"LA looks left and LB looks\nright. POS is the middle\npoint.","explain":true},
+    {"kind":"text","at":[28,1],"text":"R1 and R2 make the upper\nlimit, 2.86 V.","explain":true},
+    {"kind":"text","at":[27,26],"text":"R3 and R4 make the lower\nlimit, 2.14 V.","explain":true},
+    {"kind":"text","at":[50,10],"text":"Green lamp: turn left.","explain":true},
+    {"kind":"text","at":[50,22],"text":"Yellow lamp: turn\nright.","explain":true}
+  ]
+}

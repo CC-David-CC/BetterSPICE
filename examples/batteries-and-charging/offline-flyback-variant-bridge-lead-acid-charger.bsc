@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Off-line switcher IC with a bridge rectifier as a 125 mA charger for a 12 V lead-acid battery",
+  "category": "Batteries and charging",
+  "description": "A VIPer22A-class off-line switcher IC (its supply pin is VDD, 10 V) runs in current-limit mode from full-wave rectified 230 V mains and gives a constant 125 mA to a 12 V lead-acid battery, a trickle charge that does not need a mains transformer. The feedback pin is tied to the source. The battery voltage rises while the current stays at 125 mA. The model of the IC is averaged: its input current equals its output current.",
+  "sim": {"dt":0.000004,"speed":0.006,"vRange":400,"simulate":{"stop":0.06,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VM","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":325,"freq":50}},
+    {"id":"B1","type":"bridge","pins":[[10,12],[14,12],[12,10],[12,14]],"p":{"irated":1}},
+    {"id":"GND1","type":"gnd","pins":[[12,14]]},
+    {"id":"C1","type":"cap","pins":[[18,8],[18,12]],"p":{"c":0.000047,"esr":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[18,12]]},
+    {"id":"U1","type":"offline","variant":"flyback","pins":[[30,13],[30,23],[27,17],[27,19]],"p":{"ilim":0.25}},
+    {"id":"RFB","type":"res","pins":[[24,17],[24,21]],"p":{"r":1000}},
+    {"id":"CB","type":"cap","pins":[[27,19],[27,23]],"p":{"c":1e-7}},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[31,29],[31,25]]},
+    {"id":"GND3","type":"gnd","pins":[[31,29]]},
+    {"id":"L1","type":"ind","pins":[[33,25],[41,25]],"p":{"l":0.002,"dcr":2}},
+    {"id":"B2","type":"battery","variant":"leadacid","pins":[[41,25],[41,29]],"p":{"capacity_ah":0.0005,"soc":0.5,"r":0.5,"cells":6}},
+    {"id":"GND4","type":"gnd","pins":[[41,29]]}
+  ],
+  "wires": [
+    [4,12,10,12], [4,16,4,18], [4,18,16,18], [16,12,16,18], [14,12,16,12], [12,8,12,10],
+    [12,8,18,8], [18,8,24,8], [24,8,30,8], [30,8,30,13], [24,17,27,17], [24,21,24,25],
+    [27,23,27,25], [30,23,30,25], [24,25,27,25], [27,25,30,25], [30,25,31,25], [31,25,33,25]
+  ],
+  "labels": [
+    {"name":"OUT","at":[41,25]},
+    {"name":"BUS","at":[24,8]},
+    {"name":"SW","at":[31,25]}
+  ],
+  "probes": [
+    {"label":"BUS","kind":"v","at":[24,8]},
+    {"label":"OUT","kind":"v","at":[41,25]},
+    {"label":"SW","kind":"v","at":[31,25]},
+    {"label":"I battery","kind":"i","part":"B2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: charges a 12 V lead-acid battery with a constant current of 125 mA\ndirectly from the mains, without a mains transformer.\n\nHOW IT WORKS: VM is the 230 V mains. The bridge rectifier B1 and C1 (47 uF) make the bus\nvoltage BUS of about 310 V. U1 is an off-line switcher IC of the VIPer22A type (the\nflyback variant of the part: its supply pin VDD is regulated at 10 V). Its feedback pin\nFB is tied to the source pin, so the IC works at its current limit and passes half of\nits 0.25 A limit, 125 mA, from D to S. D2 and L1 smooth it into the battery B2 (six\ncells, scaled down to 0.5 mAh). The model of the IC is averaged: its input current\nequals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the current into the battery is 125 mA all the time. BUS is between 300 V and 323\nV. SW is at 12.50 V and the battery is at 12.24 V to 12.25 V, rising a little as it\ncharges.\n\nTRY: set U1 ilim to 0.5. The charge current doubles to 250 mA and the battery is at\n12.32 V. Set B2 soc to 0.9. The battery starts at 12.78 V and the current is the same.","explain":true},
+    {"kind":"text","at":[20,3],"text":"B1 and C1 rectify the mains\ninto BUS.","explain":true},
+    {"kind":"text","at":[34,13],"text":"U1 passes 125 mA from D to\nS.","explain":true}
+  ]
+}

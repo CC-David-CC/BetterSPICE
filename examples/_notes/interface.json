@@ -662,5 +662,355 @@
    "wrap": 88,
    "text": "WHAT IT DOES: compares an idle RS-485 bus with and without failsafe bias resistors, followed by a data burst.\n\nHOW IT WORKS: The 120 ohm termination makes the differential voltage zero when all drivers are off. In the lower circuit 680 ohm from A to 5 V and from B to ground make a divider with the termination. The interference is 0.16 V at 200 kHz. The receiver has 50 mV of hysteresis. The burst is a 2 V pulse from 100 us to 200 us and the opposite from 200 us to 300 us.\n\nWATCH: During the first 100 us the unbiased bus is at zero average with a 0.161 V swing and the receiver gives 40 edges. The biased bus is at 0.365 V average (0.216 V to 0.514 V) and gives no edge. The biased receiver follows the burst with 2 edges.\n\nTRY: Remove one bias resistor and the idle voltage falls. Use bias values that keep the idle voltage above the receiver threshold with the noise at its worst."
   }
+ ],
+ "rnet-bus8-pull-up-network-dip-switch-port": [
+  {
+   "at": [
+    3,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads eight DIP switches as an 8-bit pattern, with a pull-up resistor on every line.\n\nHOW IT WORKS: S1 holds eight switches. Each one connects its line to ground when it is closed. N1 is a bussed network of eight 10 kohm resistors, one end of each is on its own pin and all other ends are on the common pin, which goes to the 5 V supply. So an open switch leaves its line pulled up to 5 V and a closed switch pulls it to 0 V. The network replaces eight resistors and eight pull-up connections with one part and one. The state of S1 is 165, which is 10100101 in binary: switches 1, 3, 6 and 8 are closed.\n\nWATCH: lines L1, L3, L6 and L8 are at 0 V (10 uV). Lines L2, L4, L5 and L7 are at 5 V. A closed line draws 0.5 mA from the supply through its resistor.\n\nTRY: set S1 state to 255. All the lines are at 0 V. Set S1 state to 0. All the lines are at 5 V."
+  },
+  {
+   "at": [
+    4,
+    16
+   ],
+   "wrap": 24,
+   "text": "S1 is the DIP switch. Closed pulls a line to ground."
+  },
+  {
+   "at": [
+    34,
+    26
+   ],
+   "wrap": 24,
+   "text": "N1 is the pull-up network. Its common pin is on VCC."
+  }
+ ],
+ "ir-remote-nec-receiver-indicator": [
+  {
+   "at": [
+    3,
+    -5.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows what an IR receiver module does with the 38 kHz bursts of a remote control: it turns them into clean logic pulses.\n\nHOW IT WORKS: U1 contains a band-pass filter, a demodulator and an open-collector output with a 30 kohm pull-up. OUT is high while no carrier arrives and low while one does. The module here replays an NEC frame at 10 ms: a 9 ms leader burst, a 4.5 ms gap, then 32 bit slots. The LED D1 from the supply to OUT lights while OUT is low.\n\nWATCH: OUT first falls at 10.26 ms and rises at 19.30 ms, a leader burst 9.04 ms long. In all OUT makes 34 low pulses, and the last one ends at 78.36 ms.\n\nTRY: select U1 and set n_min to 30 (the number of carrier cycles the module needs before it answers). The 9 ms leader burst is long enough but the 0.56 ms data bursts are not, so OUT makes one low pulse, from 10.79 ms to 19.30 ms."
+  },
+  {
+   "at": [
+    26.0,
+    22
+   ],
+   "wrap": 34,
+   "text": "U1 is the receiver module. OUT goes low while the carrier is present."
+  }
+ ],
+ "ir-burst-counter-nec-frame": [
+  {
+   "at": [
+    9,
+    -7.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: counts the bursts of an NEC remote frame.\n\nHOW IT WORKS: the receiver module U1 turns each 38 kHz burst into a low pulse on OUT. The inverter U2 makes it a high pulse BURST, and the 4-bit counter U3 counts the rising edges. An NEC frame is a leader burst, 32 data bursts and one closing burst, so 34 counts. The counter holds 4 bits, so it shows 34 mod 16 = 2.\n\nWATCH: OUT starts its first pulse at 10.26 ms. After the frame, which ends at 78.4 ms, the counter outputs read Q3 Q2 Q1 Q0 = 0 0 1 0. Q0 changes 34 times, Q1 17 times, Q2 8 times and Q3 4 times.\n\nTRY: select U1 and set its code to 16711935. This is a different frame with the same number of bursts, so the count is again 2."
+  },
+  {
+   "at": [
+    42.0,
+    25
+   ],
+   "wrap": 34,
+   "text": "U3 counts the bursts. After 34 bursts it shows 2."
+  }
+ ],
+ "ir-receiver-3v3-level-shifter-5v-lamp": [
+  {
+   "at": [
+    9,
+    -6.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: carries the output of a 3.3 V IR receiver to a 5 V indicator.\n\nHOW IT WORKS: U1 runs from 3.3 V, so its open-collector output only reaches 3.3 V. U2 is a one-bit level translator: its A side is supplied by V33, its B side by V50 and DIR is high, so data goes from A to B. OUT5 then swings between 0 and 5 V. The LED D1 and RL connect the 5 V rail to OUT5, so the lamp lights while OUT5 is low.\n\nWATCH: OUT and OUT5 both fall at 10.26 ms and rise at 19.30 ms, 34 low pulses in all. OUT5 reaches 5.0 V when high, while OUT only reaches 3.3 V.\n\nTRY: select U1 and set n_min to 30. Only the 9 ms leader burst is long enough for the module, so OUT5 makes one low pulse, from 10.79 ms to 19.30 ms."
+  },
+  {
+   "at": [
+    30.4,
+    22
+   ],
+   "wrap": 34,
+   "text": "U2 moves the logic level from 3.3 V to 5 V. DIR is tied high for A to B."
+  }
+ ],
+ "touch-lamp-ttp223-direct-mode": [
+  {
+   "at": [
+    7,
+    -8.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a touch switch with no moving parts. Q is high while a finger is on the pad.\n\nHOW IT WORKS: U1 is a TTP223 capacitive touch controller. Its pad pin PAD senses the small extra capacitance of a finger. With TOG tied low it works in direct mode and with AHLB tied low its output is active high. The sheet shows the pad touched (the touch value of U1 is 1). CP stands for the 5 pF of the electrode.\n\nWATCH: with the pad touched Q is 3.14 V, the supply less the drop in the output stage under the 330 ohm and LED load, and the LED is lit.\n\nTRY: select U1 and set touch to 0. Q falls to 0 V and the LED goes out. In the live view you can click the part to touch the pad."
+  },
+  {
+   "at": [
+    17.2,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 is the touch controller: direct mode (TOG low), active high (AHLB low)."
+  }
+ ],
+ "touch-lamp-ttp223-npn-driver": [
+  {
+   "at": [
+    7,
+    -7.6
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a touch lamp. A finger on the pad switches a 12 V, 6 W lamp.\n\nHOW IT WORKS: the TTP223 U1 gives a 3.3 V logic output on Q when the pad is touched. RB limits the base current of the NPN Q1 to about 2.3 mA, which is enough to saturate it for the 0.5 A lamp current. The lamp LA sits between 12 V and the collector of Q1.\n\nWATCH: with the pad touched Q is high, the collector C is pulled down to the saturation voltage and the lamp current reads 0.5 A. The sheet is drawn with the pad touched.\n\nTRY: select U1 and set touch to 0. Q is 0 V, the transistor is off, C rises to 12 V and the lamp current is zero."
+  },
+  {
+   "at": [
+    18.2,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 drives the transistor base through RB."
+  },
+  {
+   "at": [
+    43.4,
+    23
+   ],
+   "wrap": 34,
+   "text": "LA is a 12 V, 6 W lamp."
+  }
+ ],
+ "touch-high-side-pmos-active-low": [
+  {
+   "at": [
+    7,
+    -2.8
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a touch-controlled load switch in the high side of a 5 V supply.\n\nHOW IT WORKS: AHLB is tied to the supply, so the TTP223 output is active low: Q is high with no touch and low with a touch. The gate of the P-channel MOSFET M1 sits at Q, with its source on the 5 V rail, so a touch turns M1 on and the 100 ohm load RL gets the supply. The sheet shows the pad touched.\n\nWATCH: with the pad touched Q is 0 V and LOAD is 4.997 V. The load current is 50 mA.\n\nTRY: select U1 and set touch to 0. Q goes to 5 V, M1 turns off and LOAD falls to 0 V."
+  },
+  {
+   "at": [
+    29.3,
+    24
+   ],
+   "wrap": 34,
+   "text": "M1 is a P-channel MOSFET in the high side. Q low turns it on."
+  }
+ ],
+ "ir-link-555-38khz-transmitter-receiver": [
+  {
+   "at": [
+    3,
+    -5.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: sends a data signal over infrared light and receives it again, the way a TV remote control and its receiver do.\n\nHOW IT WORKS: U1 is a 555 astable with 10k, 14k and 1 nF, about 38 kHz. Its RESET pin is the DATA input, so the carrier only runs while DATA is high. Q1 drives the IR LED D1 through RL, which limits the peak to 35 mA. The receiver module U2 is linked to D1 and answers with a low pulse on OUT while it sees enough 38 kHz light. D2 lights while OUT is low.\n\nWATCH: DATA is high from 0.40 to 1.00 ms. The carrier runs at 37.7 kHz and the LED current averages 18 mA. OUT falls at 0.70 ms, about 11 carrier cycles after the burst starts, and rises at 1.31 ms, 0.31 ms after the burst ends. The second burst, 1.6 to 2.2 ms, gives the pulse 1.90 to 2.51 ms.\n\nTRY: select R2 and set r to 7000. The carrier rises to about 59 kHz, outside the filter of the module, and OUT stays high at 5 V."
+  },
+  {
+   "at": [
+    23.2,
+    34
+   ],
+   "wrap": 34,
+   "text": "U1 is the 38 kHz carrier, keyed by DATA on RESET."
+  },
+  {
+   "at": [
+    57.4,
+    30
+   ],
+   "wrap": 34,
+   "text": "U2 is the receiver module, linked to the LED D1."
+  }
+ ],
+ "ir-remote-toggle-lamp-tff": [
+  {
+   "at": [
+    3,
+    -3.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: an IR toggle switch. One burst from the remote turns the lamp on and the next burst turns it off.\n\nHOW IT WORKS: the 555 transmitter and the IR LED send one burst of 38 kHz each time DATA goes high. The receiver module U2 answers with a low pulse on OUT. The toggle flip-flop U3 has T tied high and is clocked by the rising edge at the end of that pulse, so its output flips once per burst. D2 is the lamp and D3 lights when it is off.\n\nWATCH: DATA is high from 1.0 to 1.6 ms and again from 3.5 to 4.1 ms. OUT is low from 1.30 to 1.91 ms and from 3.80 to 4.41 ms. LAMP rises at the end of the first pulse, 1.91 ms, and falls at the end of the second, 4.41 ms.\n\nTRY: select R2 and set r to 7000. The carrier leaves the band of the receiver, OUT stays high and the lamp never turns on."
+  },
+  {
+   "at": [
+    75.2,
+    31
+   ],
+   "wrap": 34,
+   "text": "U3 flips on the rising edge at the end of each OUT pulse."
+  },
+  {
+   "at": [
+    57.4,
+    30
+   ],
+   "wrap": 34,
+   "text": "U2 is the receiver module, linked to the IR LED D1."
+  }
+ ],
+ "isolated-i2c-temperature-sensor-ground-shift": [
+  {
+   "at": [
+    3,
+    -5.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: reads a temperature sensor whose ground is 50 V away from the controller ground. The isolator makes that safe because nothing electrical connects the two sides.\n\nHOW IT WORKS: U2 is an I2C isolator. SDA and SCL pass through it in both directions as open drain signals, and each side has its own pull-ups and its own supply. V2 powers the sensor side and VS lifts the sensor ground by 50 V. The sensor U3 holds the temperature in register 0 with 16 counts per degree, so 25 degrees reads 0x0190. The controller reads it every millisecond and raises HOT above 30 degrees (480 counts). The sensor pulls INT low above 30 degrees as well and lights D2.\n\nWATCH: the sensor ground stays at 50.0 V. SDA swings between 0 V and 3.3 V on the controller side while SDA2 swings between 50.0 V and 53.3 V on the sensor side. At 25 degrees HOT stays low and INT sits at 52.2 V with D2 dark.\n\nTRY: select U3 and set value to 40. The next reading is 640 counts, HOT rises at 0.12 ms and INT is pulled down to 50.2 V, which lights D2."
+  },
+  {
+   "at": [
+    37.4,
+    29
+   ],
+   "wrap": 34,
+   "text": "U2 carries SDA and SCL across the barrier. Each side has its own supply."
+  },
+  {
+   "at": [
+    55.2,
+    35
+   ],
+   "wrap": 34,
+   "text": "VS lifts the sensor side ground to 50 V."
+  }
+ ],
+ "rs232-max232-5v-uart-loopback-with-handshake-line": [
+  {
+   "at": [
+    3,
+    -9.0
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows what a MAX232 does between a 5 V microcontroller and an RS-232 cable. The cable is a loopback here, so the microcontroller hears itself.\n\nHOW IT WORKS: RS-232 needs about plus and minus 10 V and a 5 V board has neither. The MAX232 pumps the supply up and inverts it with four 1 uF capacitors C1 to C4 and gives V+ and V-. Driver 1 sends the UART byte 0x55 at 9600 baud and driver 2 sends the handshake line DTR. Each driver output is wired straight back to its receiver, which inverts again. The 100 Mohm resistors only give the pump nodes a DC reference. U1 lights OK if the byte and the handshake level came back right.\n\nWATCH: V+ settles at 8.7 V and V- at minus 8.7 V. The start bit of the byte begins at 1.000 ms. LINE swings between about plus 7.5 V and minus 7.3 V and RX follows TX 0.7 us late. OK rises at 2.04 ms, when the byte has been read. DTR falls at 3.04 ms and LINE2 rises at once, because the line is inverted.\n\nTRY: select U2 and set rout_pump to 2000. The pump is much softer. V+ falls to 6.9 V and V- to minus 6.7 V and LINE sits at minus 5.4 V when low. That is still far outside the receiver threshold, so OK still rises."
+  },
+  {
+   "at": [
+    43.6,
+    37
+   ],
+   "wrap": 34,
+   "text": "U2 is the MAX232. C3 and C4 hold V+ and V-."
+  },
+  {
+   "at": [
+    67.6,
+    14
+   ],
+   "wrap": 34,
+   "text": "C1 and C2 are the flying capacitors. This block is joined by the labels C1P to C2N."
+  }
+ ],
+ "rs232-max3232-pc-link-with-rts-cts-flow-control": [
+  {
+   "at": [
+    3,
+    -7.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: connects a 3.3 V microcontroller to a PC serial port and obeys the PC hardware flow control. It echoes what the PC sends, but only while the PC allows it.\n\nHOW IT WORKS: the MAX3232 works from 3.3 V. The PC is modelled by its levels. VT is the PC TXD line with the bytes 0x41 and 0x42 at 9600 baud, VC is the PC CTS line and the 3 kohm resistors are the PC inputs. Receiver 1 turns TXD into RX for U1 and receiver 2 turns CTS into a pin that is low while CTS is asserted. U1 echoes every received byte through driver 1 when that pin is low. Driver 2 asserts the RTS line of U1 from the start.\n\nWATCH: the first byte, 0x41, starts at 1.00 ms and arrives while CTS is still negative, so U1 ignores it and TX stays high. CTS232 rises to plus 8 V at 3.00 ms. The second byte starts at 5.00 ms and its echo starts at 5.99 ms. RTS232 is already positive after 1 us. The lines swing about plus 3.9 V and minus 4.2 V into the 3 kohm loads.\n\nTRY: select VC and set its points to [[0, 8], [8e-3, 8]]. CTS is asserted from the start, so the first byte is echoed too, starting at 1.99 ms."
+  },
+  {
+   "at": [
+    43.2,
+    37
+   ],
+   "wrap": 34,
+   "text": "U2 is the MAX3232. The pump block sits to the right and is joined by labels."
+  },
+  {
+   "at": [
+    81.4,
+    29
+   ],
+   "wrap": 34,
+   "text": "VT stands for the PC TXD line. VC is its CTS line."
+  }
+ ],
+ "can-bus-silent-mode-switch-listen-only-node": [
+  {
+   "at": [
+    3,
+    -10.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows the silent mode of a CAN transceiver. With the switch open node 1 transmits and with the switch closed it only listens, which is how a bus monitor or a diagnostic tool avoids disturbing the bus.\n\nHOW IT WORKS: node 1 sends a dominant pulse every 5 us on TXD. A dominant bit pushes CANH up and CANL down. Both bus ends have a 120 ohm termination. R1 holds the S pin of node 1 low, which enables the transmitter. Closing SW1 raises S to 5 V, which switches the transmitter off. Node 2 copies the bus to RX2 and its TXD is held high.\n\nWATCH: the first pulse starts at 1.0 us. CANH goes to 3.50 V and CANL to 1.50 V, a differential of 2.0 V, and both rest at 2.5 V between pulses. RX2 falls 0.21 us after TX and rises again at the end of the pulse.\n\nTRY: select SW1 and set closed to 1. S rises to 5 V, the bus stays at 2.5 V on both lines and RX2 never moves."
+  },
+  {
+   "at": [
+    13.4,
+    36
+   ],
+   "wrap": 34,
+   "text": "SW1 raises S to 5 V and puts node 1 in silent mode. R1 holds S low otherwise."
+  },
+  {
+   "at": [
+    45.2,
+    22
+   ],
+   "wrap": 34,
+   "text": "U2 listens. Its S pin is grounded."
+  }
+ ],
+ "rs485-multidrop-three-nodes-termination-and-bias": [
+  {
+   "at": [
+    3,
+    -8.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: three nodes share one RS-485 bus. One drives and two listen, which is the basic multidrop network of building automation and industrial sensors.\n\nHOW IT WORKS: U1 has DE high and DI wired to a 500 kbit/s pattern. U2 and U3 have DE and DI low and only receive. Each node sits between the two bus lines, so its A pin goes up to line A and its B pin goes down to line B without a crossing. RT1 and RT2 terminate the two ends with 120 ohm. RU and RD, 680 ohm to 5 V and to ground, keep A above B when nobody drives.\n\nWATCH: A rests at 3.58 V and B at 1.42 V, so A minus B is plus 2.15 V, a clean logic 1. A DI low bit gives minus 1.95 V. The first low bit starts at 2.0 us and A follows at 2.1 us. RO1, RO2 and RO3 copy DI with the same 0.1 us delay.\n\nTRY: select RT2 and set r to 1e9. With only one terminator the load is lighter and the swing grows. A minus B is plus 2.76 V for a 1 and minus 2.51 V for a 0."
+  },
+  {
+   "at": [
+    17.6,
+    35
+   ],
+   "wrap": 34,
+   "text": "U1 is the only driver. U2 and U3 listen."
+  },
+  {
+   "at": [
+    1.8,
+    40
+   ],
+   "wrap": 34,
+   "text": "RT1 and RT2 are the 120 ohm terminations at the two ends of the bus."
+  }
+ ],
+ "isolated-rs485-transmitter-iso7721-ground-shift": [
+  {
+   "at": [
+    3,
+    -5.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives an RS-485 bus from a controller that must stay isolated from the bus, as in an industrial sensor head or an energy meter.\n\nHOW IT WORKS: the isolator U1 has two channels from the 3.3 V controller side to the isolated side. Channel A carries the data DI and channel B carries driver enable, which is held on. Each side has its own supply. V2 gives 5 V on the isolated side and VS lifts the isolated ground by 40 V. U2 drives the twisted pair and U3 listens at the far end on the same isolated ground. RT1 and RT2 terminate the pair.\n\nWATCH: GND2 sits at 40.0 V and the enable seen by U2 is 45 V, which is 5 V above GND2. A and B sit at 43.55 V and 41.45 V for a 1 and swap for a 0, a differential of 2.1 V around a common mode of 42.5 V. The first low bit of DI is at 2.0 us and A falls 0.1 us later. DI never leaves the range 0 V to 3.3 V.\n\nTRY: select VS and set v to 100. The isolated side rises to 100 V, A and B to about 103.5 V and 101.5 V, and DI on the controller side does not change."
+  },
+  {
+   "at": [
+    21.6,
+    31
+   ],
+   "wrap": 34,
+   "text": "U1 is a two channel isolator. It carries DI and DE across the barrier."
+  },
+  {
+   "at": [
+    39.2,
+    37
+   ],
+   "wrap": 34,
+   "text": "VS lifts the isolated ground by 40 V."
+  }
  ]
 }

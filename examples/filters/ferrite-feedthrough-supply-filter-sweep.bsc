@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Supply filter with a ferrite bead and a feed-through capacitor, 1 MHz to 1 GHz",
+  "category": "Filters",
+  "description": "A ferrite bead (600 Ω at 100 MHz) in series and a three-terminal feed-through capacitor (100 nF) to ground make a low-pass filter for a noisy 50 Ω source and a 50 Ω load. The AC sweep from 10 kHz to 1 GHz shows 6 dB at low frequency (the two 50 Ω resistors divide the source), a corner near 60 kHz where the capacitor takes over, 30 dB at 1 MHz and 90 dB at 100 MHz at the output.",
+  "sim": {"dt":1e-9,"speed":1e-7,"vRange":1,"simulate":{"stop":0.000001,"maxStep":2.5e-9},"ac":{"source":"V1","fStart":10000,"fStop":1000000000,"ppd":40}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,8],[2,12]],"p":{"amp":1,"freq":100000000}},
+    {"id":"RS","type":"res","pins":[[8,8],[13,8]],"p":{"r":50}},
+    {"id":"FB1","type":"ferrite","pins":[[18,8],[24,8]],"p":{"z100":600,"dcr":0.15,"irated":0.5}},
+    {"id":"C3","type":"cap3","pins":[[30,14],[34,14],[32,16]],"p":{"c":1e-7}},
+    {"id":"RL","type":"res","pins":[[40,12],[40,16]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[2,13]]},
+    {"id":"GND2","type":"gnd","pins":[[32,17]]},
+    {"id":"GND3","type":"gnd","pins":[[40,17]]}
+  ],
+  "wires": [
+    [2,12,2,13], [32,16,32,17], [40,16,40,17], [13,8,18,8], [2,7,2,8], [2,7,3,7],
+    [3,7,3,8], [3,8,8,8], [34,14,35,14], [35,11,35,14], [35,11,40,11], [40,11,40,12],
+    [24,8,25,8], [25,8,25,14], [25,14,30,14]
+  ],
+  "labels": [
+    {"name":"A","at":[13,8]},
+    {"name":"OUT","at":[34,14]},
+    {"name":"B","at":[24,8]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[13,8]},
+    {"label":"B","kind":"v","at":[24,8]},
+    {"label":"OUT","kind":"v","at":[34,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,23],"text":"WHAT IT DOES: shows how a ferrite bead and a feed-through capacitor attenuate\nhigh-frequency noise on a supply line, from 10 kHz to 1 GHz.\n\nHOW IT WORKS: V1 with RS (50 ohm) is a noisy source and RL (50 ohm) the load. FB1 (600\nohm at 100 MHz) adds a series impedance, and C3 puts 100 nF to ground at the midpoint of\nits through path. Together they form a low-pass filter.\n\nWATCH: at 10 kHz the output is -6.1 dB (RS and RL divide by two). The corner is at about\n60 kHz. At 1 MHz the output is -30.0 dB, at 10 MHz -54.1 dB, at 100 MHz -90.5 dB and at\n1 GHz -115.6 dB. Node B (before C3) is -58.8 dB at 100 MHz, so the through path of the\nfeed-through capacitor adds more than 30 dB.\n\nTRY: set C3 c to 10n. The corner moves up by ten times and the 1 MHz attenuation falls\nto -11.3 dB.","explain":true},
+    {"kind":"text","at":[8,13],"text":"The ferrite bead FB1 is in series\nwith the supply.","explain":true}
+  ]
+}

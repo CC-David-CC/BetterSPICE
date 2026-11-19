@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Everything from NOR gates: NOT, OR and AND built from NOR only",
+  "category": "Gate-level logic",
+  "description": "NOR is a universal gate: any logic function can be made from it. Tying both inputs together makes an inverter, a NOR followed by an inverter makes an OR, and inverting both inputs of a NOR makes an AND (De Morgan). Five NOR gates give the inverted inputs, OR and AND of A and B, which is why early computers could be built from one kind of gate.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[11,10],[11,14]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[11,19],[11,23]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"N1","type":"nor","pins":[[17,11],[17,13],[23,12]]},
+    {"id":"N2","type":"nor","pins":[[17,19],[17,21],[23,20]]},
+    {"id":"N3","type":"nor","pins":[[29,15],[29,17],[35,16]]},
+    {"id":"N4","type":"nor","pins":[[17,27],[17,29],[23,28]]},
+    {"id":"N5","type":"nor","pins":[[29,27],[29,29],[35,28]]},
+    {"id":"RD1","type":"res","pins":[[38,16],[41,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[41,16],[45,16]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[38,28],[41,28]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[41,28],[45,28]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[11,15]]},
+    {"id":"GND2","type":"gnd","pins":[[11,24]]},
+    {"id":"GND3","type":"gnd","pins":[[46,17]]},
+    {"id":"GND4","type":"gnd","pins":[[46,29]]}
+  ],
+  "wires": [
+    [11,14,11,15], [11,23,11,24], [45,16,46,16], [46,16,46,17], [45,28,46,28], [46,28,46,29],
+    [35,16,38,16], [35,28,38,28], [23,12,24,12], [24,12,24,15], [24,15,29,15], [23,20,24,20],
+    [24,17,24,20], [24,17,29,17], [23,28,24,28], [24,27,24,28], [24,27,29,27], [24,28,24,29],
+    [24,29,29,29], [11,18,11,19], [11,18,12,18], [12,18,12,19], [12,19,16,19], [16,19,17,19],
+    [16,19,16,21], [16,21,17,21], [15,21,16,21], [15,21,15,29], [15,29,17,29], [11,9,11,10],
+    [11,9,12,9], [12,9,12,11], [12,11,16,11], [16,11,17,11], [16,11,16,13], [16,13,17,13],
+    [16,13,16,14], [16,14,18,14], [18,14,18,22], [16,22,18,22], [16,22,16,27], [16,27,17,27]
+  ],
+  "labels": [
+    {"name":"AND","at":[35,16]},
+    {"name":"OR","at":[35,28]},
+    {"name":"NA","at":[23,12]},
+    {"name":"B","at":[11,19]},
+    {"name":"A","at":[11,10]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[11,10]},
+    {"label":"B","kind":"v","at":[11,19]},
+    {"label":"NA","kind":"v","at":[23,12]},
+    {"label":"AND","kind":"v","at":[35,16]},
+    {"label":"OR","kind":"v","at":[35,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,-4.1],"text":"WHAT IT DOES: builds an inverter, an OR gate and an AND gate from NOR gates only, which is\nwhy the NOR is called a universal gate.\n\nHOW IT WORKS: N1 and N2 have both inputs tied together, so they are inverters: NA and NB.\nN3 is NOR(NA, NB) = A AND B, by De Morgan. N4 is NOR(A, B) and N5, again with its inputs\ntied, inverts it, so OR = A OR B. A is a 1 kHz and B a 500 Hz square wave, so in 4 ms they\nvisit every combination.\n\nWATCH: AND is high from 0 to 0.5 ms and from 2.0 to 2.5 ms, when A and B are both high. OR\nis high from 0 to 1.5 ms and from 2.0 to 3.5 ms, whenever either is high.\n\nTRY: select N4 and change its type to or. Its output NORAB becomes A OR B, N5 inverts it,\nand OR now is low from 0 to 1.5 ms and from 2.0 to 3.5 ms.","explain":true},
+    {"kind":"text","at":[25.4,20],"text":"N3 is NOR of the inverted inputs,\nwhich is AND.","explain":true},
+    {"kind":"text","at":[25.4,32],"text":"N4 and N5 give OR: a NOR followed\nby an inverter.","explain":true}
+  ]
+}

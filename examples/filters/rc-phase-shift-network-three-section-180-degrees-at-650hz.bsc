@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Three-section RC phase-shift network: 180 degrees of phase at 650 Hz with 29 dB of loss",
+  "category": "Filters",
+  "description": "Three high-pass RC sections of 10 nF and 10 kΩ in a row each add up to 90 degrees of phase lead. Together they reach exactly 180 degrees at f = 1 / (2π √6 R C) = 650 Hz, where the loaded network attenuates the signal by a factor of 29. An amplifier with a gain above 29 closes the loop to make the classic phase-shift oscillator.",
+  "sim": {"dt":0.000005,"speed":0.001,"vRange":1,"simulate":{"stop":0.01,"maxStep":0.0000125},"ac":{"source":"V1","fStart":10,"fStop":20000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":650}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"C1","type":"cap","pins":[[8,8],[12,8]],"p":{"c":1e-8}},
+    {"id":"R1","type":"res","pins":[[12,8],[12,12]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[12,12]]},
+    {"id":"C2","type":"cap","pins":[[12,8],[16,8]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[16,8],[16,12]],"p":{"r":10000}},
+    {"id":"GND3","type":"gnd","pins":[[16,12]]},
+    {"id":"C3","type":"cap","pins":[[16,8],[20,8]],"p":{"c":1e-8}},
+    {"id":"R3","type":"res","pins":[[20,8],[20,12]],"p":{"r":10000}},
+    {"id":"GND4","type":"gnd","pins":[[20,12]]}
+  ],
+  "wires": [
+    [4,8,8,8]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,8]},
+    {"name":"N1","at":[12,8]},
+    {"name":"N2","at":[16,8]},
+    {"name":"OUT","at":[20,8]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[4,8]},
+    {"label":"N1","kind":"v","at":[12,8]},
+    {"label":"N2","kind":"v","at":[16,8]},
+    {"label":"OUT","kind":"v","at":[20,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,16],"text":"WHAT IT DOES: turns the phase of a signal by exactly 180 degrees at one frequency, using\nonly three resistors and three capacitors. It is the feedback network of the classic\nphase-shift oscillator.\n\nHOW IT WORKS: each section C and R is a high-pass filter that leads in phase, at most by\n90 degrees. Three of them in a row lead by up to 270 degrees, so 180 degrees is reached\nat a certain frequency. For equal sections that is f = 1 / (2 pi x sqrt(6) x R x C) =\n650 Hz, where the loaded network divides the signal by 29. An inverting amplifier with a\ngain above 29 restores the loss and the loop oscillates.\n\nWATCH: the sweep gives a phase of 180.0 degrees at 650 Hz with -29.24 dB of gain. N1 is\n-10.3 dB and N2 is -20.8 dB at that frequency. In the 650 Hz transient run OUT has a\npeak of 34.5 mV for the 1 V input, 1 / 29. The phase is 47 degrees at 10 kHz where the\nloss is only 2.2 dB.\n\nTRY: set R1, R2 and R3 to 20k. The 180 degree point moves to 325 Hz with the same -29.24\ndB.","explain":true},
+    {"kind":"text","at":[8,4],"text":"Three CR sections, each\nleading in phase.","explain":true}
+  ]
+}

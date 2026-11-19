@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Mains EMI filter with X2 capacitor, common-mode choke and a second capacitor against 150 kHz noise",
+  "category": "Protection",
+  "description": "A 230 V, 50 Hz input carries 10 V of 150 kHz noise from other equipment on the line, 20 Ω of line impedance. A 1 A fuse, a 100 nF X2 capacitor across the line, a 10 mH common-mode choke and a 470 nF capacitor form a low-pass filter before an IRM-05-5 style 5 V, 5 W module. The leakage inductance of the choke (100 µH, 1 percent of the winding) is the series inductor of the filter, with a corner at 23 kHz. The noise falls from 10 V to 5 V at the fuse and to 0.06 V across the module input, while the mains and the 4.98 V output are untouched.",
+  "sim": {"dt":2e-7,"speed":0.002,"vRange":400,"simulate":{"stop":0.02,"maxStep":5e-7}},
+  "parts": [
+    {"id":"VM","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":325,"freq":50}},
+    {"id":"VG","type":"vsin","pins":[[12,6],[8,6]],"p":{"amp":10,"freq":150000}},
+    {"id":"RN","type":"res","pins":[[14,6],[18,6]],"p":{"r":20}},
+    {"id":"F1","type":"fuse","variant":"fast","pins":[[20,6],[24,6]],"p":{"irated":1}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"CX","type":"cap","pins":[[32,6],[32,14]],"p":{"c":1e-7}},
+    {"id":"L1","type":"cmc","pins":[[44,8],[48,8],[44,12],[48,12]],"p":{"l":0.01,"k":0.99,"dcr":0.3,"irated":1}},
+    {"id":"U1","type":"psu_module","variant":"acdc","pins":[[55,9],[55,11],[61,9],[61,11]],"p":{"vout":5,"pout":5}},
+    {"id":"CY","type":"cap","pins":[[51,8],[51,12]],"p":{"c":4.7e-7,"esr":0.05}},
+    {"id":"RL","type":"res","pins":[[68,9],[68,13]],"p":{"r":10}},
+    {"id":"GND2","type":"gnd","pins":[[68,13]]},
+    {"id":"GND3","type":"gnd","pins":[[61,13]]}
+  ],
+  "wires": [
+    [4,6,4,8], [4,6,8,6], [12,6,14,6], [18,6,19,6], [19,6,20,6], [4,12,4,14],
+    [24,6,26,6], [26,6,32,6], [32,6,42,6], [42,6,42,8], [42,8,44,8], [4,14,32,14],
+    [32,14,42,14], [42,12,42,14], [42,12,44,12], [48,8,51,8], [51,8,53,8], [53,8,54,8],
+    [54,8,54,9], [54,9,55,9], [48,12,51,12], [51,12,53,12], [53,12,54,12], [54,11,54,12],
+    [54,11,55,11], [61,9,65,9], [65,9,68,9], [61,11,61,13]
+  ],
+  "labels": [
+    {"name":"LINE","at":[19,6]},
+    {"name":"FUSED","at":[26,6]},
+    {"name":"OUT","at":[65,9]}
+  ],
+  "probes": [
+    {"label":"LINE","kind":"v","at":[19,6]},
+    {"label":"FUSED","kind":"v","at":[26,6]},
+    {"label":"OUT","kind":"v","at":[65,9]},
+    {"label":"MODULE","kind":"vd","at":[53,8],"ref":[53,12]},
+    {"label":"I fuse","kind":"i","part":"F1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"WHAT IT DOES: keeps 150 kHz noise on the mains from reaching an AC-DC module, a simple\nEMI filter.\n\nHOW IT WORKS: VM is the 230 V, 50 Hz mains and VG adds 10 V of 150 kHz noise from other\nequipment through RN (20 ohm). F1 is the 1 A fuse. CX (100 nF) shunts the noise across\nthe line. The common-mode choke L1 (10 mH) has 1 percent leakage inductance, 100 uH,\nwhich acts as a series inductor for differential noise. CY (470 nF) shunts the rest. The\nmodule U1 is an IRM-05-5 class 5 V, 5 W supply.\n\nWATCH: the noise is 4.9 V peak at the fuse FUSED and 0.06 V across the module input (the\nprobe MODULE), 38 dB less. The mains is untouched and OUT is 4.98 V.\n\nTRY: set VM amp to 0 to see the noise alone. Set L1 k to 0.999, the leakage falls to 10\nuH and the noise across the module rises to 1.1 V. Set CY to 47 nF and it rises to 0.66\nV.","explain":true},
+    {"kind":"text","at":[4,0],"text":"VM: 230 V mains. VG adds 10 V\nof 150 kHz noise through RN.","explain":true},
+    {"kind":"text","at":[26,0],"text":"CX: 100 nF across the\nline.","explain":true},
+    {"kind":"text","at":[42,0],"text":"L1: 10 mH common-mode\nchoke, 1 percent leakage.","explain":true},
+    {"kind":"text","at":[58,0],"text":"U1: 5 V AC-DC module. CY\nshunts the rest of the\nnoise.","explain":true}
+  ]
+}

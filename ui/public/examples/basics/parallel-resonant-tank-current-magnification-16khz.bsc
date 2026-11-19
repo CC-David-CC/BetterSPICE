@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "Parallel resonant tank at 16 kHz: the circulating current is 10 times the current drawn from the source",
+  "category": "Basics",
+  "description": "A 1 mH coil with 10 Ω of series resistance and a 100 nF capacitor form a parallel resonant circuit at 15.9 kHz, fed from a 1 V source through 10 kΩ. At resonance the tank impedance rises to about 1 kΩ and the source supplies only 91 µA, but 0.91 mA circulates between the coil and the capacitor, a magnification equal to the quality factor Q = 10.",
+  "sim": {"dt":2e-7,"speed":0.0002,"vRange":1.2,"simulate":{"stop":0.002,"maxStep":5e-7},"ac":{"source":"V1","fStart":1000,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":15915}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[8,8],[12,8]],"p":{"r":10000}},
+    {"id":"L1","type":"ind","pins":[[14,8],[14,12]],"p":{"l":0.001,"dcr":10}},
+    {"id":"C1","type":"cap","pins":[[18,8],[18,12]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[14,12]]},
+    {"id":"GND3","type":"gnd","pins":[[18,12]]}
+  ],
+  "wires": [
+    [4,8,8,8], [12,8,14,8], [14,8,18,8]
+  ],
+  "labels": [
+    {"name":"TANK","at":[14,8]}
+  ],
+  "probes": [
+    {"label":"TANK","kind":"v","at":[14,8]},
+    {"label":"I source","kind":"i","part":"RS"},
+    {"label":"I coil","kind":"i","part":"L1"},
+    {"label":"I cap","kind":"i","part":"C1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,16],"text":"WHAT IT DOES: shows that in a parallel resonant circuit the current flowing inside the\nloop of the coil and the capacitor is much larger than the current taken from the\nsource.\n\nHOW IT WORKS: L1 (1 mH, with 10 ohm of winding resistance) and C1 (100 nF) are in\nparallel. They resonate at f = 1 / (2 pi x sqrt(L C)) = 15.9 kHz. There the reactance of\nthe coil, 100 ohm, and of the capacitor are equal and opposite. The coil and the\ncapacitor pass the same current in opposite directions so it circulates between them,\nand the source only has to supply the losses. The impedance of the tank at resonance is\nL / (C x R) = 1 kohm and the quality factor is Q = 100 ohm / 10 ohm = 10. RS (10 kohm)\nfeeds the tank from V1.\n\nWATCH: TANK peaks at 15.93 kHz at -20.78 dB, 0.091 V for the 1 V source, which is a\ndivider of 1 kohm against 10 kohm. In the 15.9 kHz transient run I source peaks at 91 uA\nwhile I coil peaks at 0.909 mA and I cap at 0.914 mA, ten times as much.\n\nTRY: set L1 dcr to 20. Q falls to 5, I coil is 0.476 mA and I source 95 uA, a\nmagnification of 5.","explain":true},
+    {"kind":"text","at":[12,4],"text":"Tank: coil and capacitor in\nparallel.","explain":true}
+  ]
+}

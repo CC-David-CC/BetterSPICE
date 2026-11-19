@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Battery internal resistance: an alkaline AA and a NiMH AA sag very differently under a 0.6 A load pulse",
+  "category": "Basics",
+  "description": "A battery behaves like an ideal source in series with a resistance. An alkaline cell of 1.5 V with 0.25 Ω and a NiMH cell of 1.2 V with 0.03 Ω feed the same 2.2 Ω load for 5 ms. The alkaline terminal voltage falls to 1.35 V, a sag of 0.15 V, and delivers 0.61 A. The NiMH terminal voltage falls to only 1.18 V, a sag of 0.016 V, and delivers 0.54 A. The cell with the lower internal resistance keeps its voltage, which is what matters for motors and flash units.",
+  "sim": {"dt":0.00002,"speed":0.0012000000000000001,"vRange":2,"simulate":{"stop":0.012,"maxStep":0.00005}},
+  "parts": [
+    {"id":"BA","type":"battery","pins":[[4,6],[4,10]],"p":{"v":1.5,"r":0.25,"capacity_ah":2}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"RLA","type":"res","pins":[[6,6],[10,6]],"p":{"r":2.2}},
+    {"id":"SA","type":"vswitch","pins":[[14,6],[14,10],[16,7],[16,9]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000}},
+    {"id":"SAV","type":"vpwl","pins":[[20,7],[20,11]],"p":{"points":[[0,0],[0.002,0],[0.002001,5],[0.007,5],[0.007001,0],[0.012,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[18,9]]},
+    {"id":"GND3","type":"gnd","pins":[[20,11]]},
+    {"id":"GND4","type":"gnd","pins":[[14,10]]},
+    {"id":"BB","type":"battery","pins":[[4,22],[4,26]],"p":{"v":1.2,"r":0.03,"capacity_ah":2}},
+    {"id":"GND5","type":"gnd","pins":[[4,26]]},
+    {"id":"RLB","type":"res","pins":[[6,22],[10,22]],"p":{"r":2.2}},
+    {"id":"SB","type":"vswitch","pins":[[14,22],[14,26],[16,23],[16,25]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000}},
+    {"id":"SBV","type":"vpwl","pins":[[20,23],[20,27]],"p":{"points":[[0,0],[0.002,0],[0.002001,5],[0.007,5],[0.007001,0],[0.012,0]]}},
+    {"id":"GND6","type":"gnd","pins":[[18,25]]},
+    {"id":"GND7","type":"gnd","pins":[[20,27]]},
+    {"id":"GND8","type":"gnd","pins":[[14,26]]}
+  ],
+  "wires": [
+    [4,6,6,6], [16,7,20,7], [16,9,18,9], [10,6,14,6], [4,22,6,22], [16,23,20,23],
+    [16,25,18,25], [10,22,14,22]
+  ],
+  "labels": [
+    {"name":"CELL A","at":[4,6]},
+    {"name":"CELL B","at":[4,22]}
+  ],
+  "probes": [
+    {"label":"CELL A","kind":"v","at":[4,6]},
+    {"label":"I load A","kind":"i","part":"RLA"},
+    {"label":"CELL B","kind":"v","at":[4,22]},
+    {"label":"I load B","kind":"i","part":"RLB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: shows why two batteries with the same size, and nearly the same voltage,\nbehave so differently when the load draws a high current. A real battery is an ideal\nsource in series with an internal resistance, and the resistance makes the terminal\nvoltage sag.\n\nHOW IT WORKS: BA is an alkaline cell of 1.5 V with 0.25 ohm of internal resistance. BB\nis a NiMH cell of 1.2 V with 0.03 ohm. The load resistor RL (2.2 ohm) is connected to\nground by a switch for 5 ms, from 2 ms to 7 ms. The current is the open-circuit voltage\ndivided by the load plus the internal resistance, and the terminal voltage is the\nopen-circuit voltage minus the current times the internal resistance.\n\nWATCH: CELL A is 1.500 V before the pulse and 1.348 V during it, a sag of 0.152 V at\n0.610 A, which is 0.25 ohm x 0.61 A. CELL B is 1.200 V before and 1.184 V during, a sag\nof only 0.016 V at 0.536 A. Both go back to their starting voltages after the pulse.\n\nTRY: set BA r to 0.5, an alkaline cell that is partly discharged. The terminal voltage\nduring the pulse falls to 1.223 V, below the NiMH cell, and the current to 0.55 A.","explain":true},
+    {"kind":"text","at":[4,3],"text":"A: alkaline, 1.5 V, 0.25\nohm.","explain":true},
+    {"kind":"text","at":[4,19],"text":"B: NiMH, 1.2 V, 0.03 ohm.","explain":true}
+  ]
+}

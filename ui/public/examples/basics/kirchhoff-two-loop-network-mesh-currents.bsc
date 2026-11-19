@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Kirchhoff laws: two batteries and three resistors, branch currents and node voltage",
+  "category": "Basics",
+  "description": "A 10 V and a 4 V battery share a 200 Ω resistor between two meshes. Kirchhoff current law at the middle node and voltage law around each loop give 5.14 V at the node and branch currents of 48.6 mA, 25.7 mA and 22.9 mA. Change any resistor and the three currents still add up at the node.",
+  "sim": {"dt":0.00001,"speed":0.0002,"vRange":12,"simulate":{"stop":0.002,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":10}},
+    {"id":"R1","type":"res","pins":[[8,8],[12,8]],"p":{"r":100}},
+    {"id":"R3","type":"res","pins":[[16,8],[16,12]],"p":{"r":200}},
+    {"id":"R2","type":"res","pins":[[20,8],[24,8]],"p":{"r":50}},
+    {"id":"V2","type":"vdc","pins":[[28,8],[28,12]],"p":{"v":4}},
+    {"id":"GND1","type":"gnd","pins":[[16,16]]}
+  ],
+  "wires": [
+    [4,8,8,8], [12,8,16,8], [16,8,20,8], [24,8,28,8], [4,12,4,16], [4,16,16,16],
+    [16,16,28,16], [28,12,28,16], [16,12,16,16]
+  ],
+  "labels": [
+    {"name":"NODE A","at":[16,8]}
+  ],
+  "probes": [
+    {"label":"NODE A","kind":"v","at":[16,8]},
+    {"label":"I1","kind":"i","part":"R1"},
+    {"label":"I3","kind":"i","part":"R3"},
+    {"label":"I2","kind":"i","part":"R2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: applies the two laws that solve any resistor network, Kirchhoff current\nlaw at a node and voltage law around a loop, to a circuit with two batteries and three\nresistors.\n\nHOW IT WORKS: V1 (10 V) pushes current I1 through R1 (100 ohm) into the middle node.\nFrom there I3 goes down through R3 (200 ohm) and I2 goes right through R2 (50 ohm) into\nV2 (4 V). Current law at the node: I1 = I2 + I3. Voltage law, left loop: 10 V = 100 ohm\nx I1 + 200 ohm x I3. Voltage law, right loop: 200 ohm x I3 = 50 ohm x I2 + 4 V. Solving\ngives NODE A = 36/7 = 5.143 V.\n\nWATCH: I1 is 48.57 mA, I3 is 25.71 mA and I2 is 22.86 mA, so 25.71 + 22.86 = 48.57. V2\ntakes current in, so the 10 V battery is charging the 4 V battery.\n\nTRY: set R3 to 100. NODE A falls to 4.50 V, I1 rises to 55.0 mA, I3 to 45.0 mA and I2\ndrops to 10.0 mA. The currents still add up at the node.","explain":true},
+    {"kind":"text","at":[4,3],"text":"Left mesh: V1, R1 and R3.","explain":true},
+    {"kind":"text","at":[18,3],"text":"Right mesh: R3, R2 and V2.","explain":true}
+  ]
+}

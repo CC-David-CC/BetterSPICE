@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "XOR from four NAND gates, checked against an XOR gate",
+  "category": "Gate-level logic",
+  "description": "The classic four-NAND exclusive OR: the first NAND combines A and B, the next two each combine one input with that result, and the last joins them. A second XOR gate with the same inputs acts as a reference and a third XOR compares the two outputs, so the DIFF line stays low whenever the NAND version agrees. The only exceptions are 7 to 19 ns spikes after each input change, because the NAND version needs three gate delays and the XOR gate only one.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[11,6],[11,10]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[11,15],[11,19]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"N1","type":"nand","pins":[[17,13],[17,15],[23,14]]},
+    {"id":"N2","type":"nand","pins":[[29,7],[29,9],[35,8]]},
+    {"id":"N3","type":"nand","pins":[[29,19],[29,21],[35,20]]},
+    {"id":"N4","type":"nand","pins":[[41,13],[41,15],[47,14]]},
+    {"id":"X1","type":"xor","pins":[[41,27],[41,29],[47,28]]},
+    {"id":"X2","type":"xor","pins":[[55,21],[55,23],[61,22]]},
+    {"id":"RD1","type":"res","pins":[[50,14],[53,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[53,14],[57,14]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[64,22],[67,22]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[67,22],[71,22]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[11,11]]},
+    {"id":"GND2","type":"gnd","pins":[[11,20]]},
+    {"id":"GND3","type":"gnd","pins":[[58,15]]},
+    {"id":"GND4","type":"gnd","pins":[[72,23]]}
+  ],
+  "wires": [
+    [11,10,11,11], [11,19,11,20], [57,14,58,14], [58,14,58,15], [71,22,72,22], [72,22,72,23],
+    [61,22,64,22], [35,8,36,8], [36,8,36,13], [36,13,41,13], [35,20,36,20], [36,15,36,20],
+    [36,15,41,15], [47,28,48,28], [48,23,48,28], [48,23,55,23], [47,14,49,14], [49,14,50,14],
+    [49,14,49,21], [49,21,55,21], [23,14,24,14], [24,9,24,14], [24,9,29,9], [24,14,24,19],
+    [24,19,29,19], [11,14,11,15], [11,14,12,14], [12,14,12,15], [12,15,16,15], [16,15,17,15],
+    [16,15,16,21], [16,21,28,21], [28,21,29,21], [28,21,28,29], [28,29,41,29], [11,5,11,6],
+    [11,5,12,5], [12,5,12,7], [12,7,12,13], [12,13,17,13], [12,7,28,7], [28,7,29,7],
+    [28,7,28,8], [28,8,30,8], [30,8,30,27], [30,27,41,27]
+  ],
+  "labels": [
+    {"name":"DIFF","at":[61,22]},
+    {"name":"XR","at":[47,28]},
+    {"name":"XN","at":[47,14]},
+    {"name":"B","at":[11,15]},
+    {"name":"A","at":[11,6]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[11,6]},
+    {"label":"B","kind":"v","at":[11,15]},
+    {"label":"XN","kind":"v","at":[47,14]},
+    {"label":"XR","kind":"v","at":[47,28]},
+    {"label":"DIFF","kind":"v","at":[61,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,-7.4],"text":"WHAT IT DOES: makes an exclusive OR from four NAND gates and checks it against a real XOR\ngate.\n\nHOW IT WORKS: N1 = NAND(A, B). N2 = NAND(A, N1) and N3 = NAND(N1, B). N4 = NAND(N2, N3) is\nA xor B. X1 is an XOR gate with the same inputs, and X2 compares the two outputs: DIFF is\nhigh only while they differ. A is a 1 kHz and B a 500 Hz square wave.\n\nWATCH: XN is high from 0.5 to 1.5 ms and from 2.5 to 3.5 ms, when A and B differ, exactly\nthe pattern of XR. DIFF stays low except for spikes 7 to 19 ns wide just after each input\nchange, because the NAND version needs three gate delays and the XOR gate one.\n\nTRY: select N4 and set tpd to 1e-7. The spikes on DIFF grow to about 100 ns.","explain":true},
+    {"kind":"text","at":[37.6,31],"text":"N1 to N4 are the four NAND gates\nof the XOR.","explain":true},
+    {"kind":"text","at":[51.8,26],"text":"X2 compares the NAND version XN\nwith the XOR gate X1.","explain":true}
+  ]
+}

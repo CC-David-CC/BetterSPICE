@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "A class D bridge-tied amplifier driving an 8 Ω speaker from a Li-ion cell",
+  "category": "Audio",
+  "description": "A class D bridge-tied-load (BTL) amplifier module powers an 8 Ω speaker from a 3.7 V Li-ion cell. The module has a gain of 12 V/V (21.6 dB), so a 1 kHz tone of 100 mV peak gives a 1.2 V peak across the speaker. Bridge drive swings both ends of the speaker in opposite directions, so the voltage across it can reach nearly twice that of a single-ended amplifier on the same cell. At 500 mV input the amplifier clips at the supply.",
+  "sim": {"dt":0.00001,"speed":0.006,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":3.7}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"CD","type":"cap","pins":[[22,5],[22,9]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"GND2","type":"gnd","pins":[[22,9]]},
+    {"id":"VIN","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":0.1,"freq":1000}},
+    {"id":"GND3","type":"gnd","pins":[[4,16]]},
+    {"id":"CI1","type":"cap","pins":[[8,12],[12,12]],"p":{"c":0.000001}},
+    {"id":"CI2","type":"cap","pins":[[21,14],[25,14]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[21,14]]},
+    {"id":"U1","type":"audioamp","variant":"btl","pins":[[27,12],[27,14],[33,13],[33,15],[30,8],[30,20],[27,16]],"p":{"gain":12,"rail":0.3,"iq":0.004}},
+    {"id":"GND5","type":"gnd","pins":[[30,20]]},
+    {"id":"SP","type":"speaker","pins":[[40,13],[40,17]],"p":{"z":8}}
+  ],
+  "wires": [
+    [4,12,8,12], [12,12,14,12], [14,12,27,12], [25,14,27,14], [33,13,37,13], [37,13,40,13],
+    [33,15,36,15], [36,15,36,16], [36,16,36,17], [36,17,40,17]
+  ],
+  "labels": [
+    {"name":"VBAT","at":[4,6]},
+    {"name":"VBAT","at":[22,5]},
+    {"name":"VBAT","at":[30,8]},
+    {"name":"VBAT","at":[27,16]},
+    {"name":"IN","at":[14,12]},
+    {"name":"OUTP","at":[37,13]},
+    {"name":"OUTN","at":[36,16]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[14,12]},
+    {"label":"OUTP","kind":"v","at":[37,13]},
+    {"label":"OUTN","kind":"v","at":[36,16]},
+    {"label":"I speaker","kind":"i","part":"SP"},
+    {"label":"I cell","kind":"i","part":"VS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: drives a small speaker loud enough for a handheld device from a single 3.7\nV cell, with a class D amplifier that wastes little power as heat.\n\nHOW IT WORKS: U1 is a class D bridge-tied-load module (the PAM8302 class). Bridge-tied\nmeans that the two outputs OUT+ and OUT- move in opposite directions and the speaker SP\nsits between them, so the voltage across the speaker can be twice what one output can\nswing, which matters on a 3.7 V supply. Gain is 12 V/V. VIN is a 100 mV, 1 kHz tone. CI1\nand CI2 (1 uF) block DC and keep the inputs balanced. CD (10 uF) decouples the cell. SD\nis tied to the cell, so the amplifier is on. The speaker is 8 ohm nominal with a voice\ncoil of 6.4 ohm and 0.1 mH.\n\nWATCH: the voltage across the speaker is 1.13 V peak, a little under the ideal 12 x 0.1\nV = 1.2 V. The peak speaker current is 0.174 A and the power in the speaker is 98 mW.\nThe cell supplies 35 mA on average, which is the 4 mA quiescent current plus the power\ndivided by the efficiency of 85 percent.\n\nTRY: set VIN amp to 0.5. The ideal 6 V peak does not fit on a 3.7 V cell: each output\nflattens 0.3 V from its rail and the speaker voltage is clipped at 2.95 V peak. The cell\nnow supplies 0.33 A on average.","explain":true},
+    {"kind":"text","at":[4,3],"text":"VS is the Li-ion cell.","explain":true},
+    {"kind":"text","at":[23,3.6],"text":"CD decouples the\nsupply.","explain":true},
+    {"kind":"text","at":[5,17],"text":"VIN, a 100 mV 1 kHz\ntone.","explain":true},
+    {"kind":"text","at":[26,22],"text":"U1 is the class D\namplifier, gain 12.","explain":true},
+    {"kind":"text","at":[42,14],"text":"SP is the 8 ohm\nspeaker.","explain":true}
+  ]
+}

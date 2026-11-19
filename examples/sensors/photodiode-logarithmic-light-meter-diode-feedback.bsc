@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Photodiode light meter with a logarithmic response over four decades",
+  "category": "Sensors",
+  "description": "A silicon photodiode (50 nA per lux) feeds an op-amp whose feedback element is a diode, so the output voltage follows the logarithm of the light: about 60 mV per decade of illuminance from 1 lux to 10 000 lux, with a 1 nF capacitor keeping the stage stable. The same output covers dim rooms and full sunlight, which suits an MCU ADC with a 1.1 V reference. At 100 lux the output is 0.52 V.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":1,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"D1","type":"photodiode","variant":"pin","pins":[[14,20],[14,16]],"p":{"lux":100}},
+    {"id":"GND2","type":"gnd","pins":[[14,20]]},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[25,16],[25,14],[31,15],[28,13],[28,17]],"p":{"rail":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[28,17]]},
+    {"id":"GND4","type":"gnd","pins":[[25,16]]},
+    {"id":"DF","type":"diode","variant":"signal","pins":[[34,9],[30,9]]},
+    {"id":"CF","type":"cap","pins":[[24,6],[28,6]],"p":{"c":1e-9}},
+    {"id":"RO","type":"res","pins":[[38,15],[42,15]],"p":{"r":1000}},
+    {"id":"CO","type":"cap","pins":[[42,15],[42,19]],"p":{"c":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[42,19]]}
+  ],
+  "wires": [
+    [14,14,14,16], [14,14,20,14], [20,14,25,14], [20,9,20,14], [20,9,30,9], [34,9,36,9],
+    [36,9,36,12], [36,12,36,15], [31,15,36,15], [20,6,20,9], [20,6,24,6], [28,6,36,6],
+    [36,6,36,9], [36,15,38,15], [42,15,44,15], [44,15,46,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[28,13]},
+    {"name":"ADC","at":[46,15]},
+    {"name":"LOG","at":[36,12]},
+    {"name":"ADC","at":[44,15]}
+  ],
+  "probes": [
+    {"label":"LOG","kind":"v","at":[36,12]},
+    {"label":"ADC","kind":"v","at":[44,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: measures light over four decades, from 1 lux to 10 000 lux, with one\noutput that suits an MCU ADC.\n\nHOW IT WORKS: the photodiode D1 gives 50 nA per lux. The op-amp U1 keeps its inverting\ninput at ground and the whole photocurrent flows through the feedback diode DF. A diode\nvoltage changes by about 60 mV for every ten times more current, so the output LOG\nfollows the logarithm of the light. CF keeps the stage stable. RO and CO filter the\noutput.\n\nWATCH: ADC at 1, 10, 100, 1000 and 10000 lux is 0.40, 0.46, 0.52, 0.58 and 0.64 V, about\n60 mV per decade.\n\nTRY: set D1 lux to each of these values and read ADC. A reading of 0.52 V means 100 lux\nand 0.58 V means 1000 lux.","explain":true},
+    {"kind":"text","at":[8,24],"text":"D1: silicon photodiode,\n50 nA per lux.","explain":true},
+    {"kind":"text","at":[22,2],"text":"DF in the feedback makes the\noutput follow the logarithm.","explain":true},
+    {"kind":"text","at":[38,19],"text":"RO and CO filter the\noutput.","explain":true}
+  ]
+}

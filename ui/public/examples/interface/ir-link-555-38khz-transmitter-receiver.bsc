@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "IR link: a 555 keys an IR LED at 38 kHz and the receiver module answers",
+  "category": "Interface",
+  "description": "The transmitter is a 555 astable at 38 kHz (10 kΩ, 14 kΩ and 1 nF) whose RESET pin is the data input: the carrier only runs while DATA is high. An NPN transistor drives the IR LED with a 100 ohm resistor. The receiver module is linked to that LED, so its output goes low whenever enough 38 kHz light arrives, and the short bursts of the data line come out inverted.",
+  "sim": {"dt":2e-7,"speed":0.0003,"vRange":5,"simulate":{"stop":0.003,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"VD","type":"vpwl","pins":[[20,10],[16,10]],"p":{"points":[[0,0],[0.0004,0],[0.0004001,5],[0.001,5],[0.001001,0],[0.0016,0],[0.0016001,5],[0.0022,5],[0.0022001,0],[0.003,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[16,10]]},
+    {"id":"C1","type":"cap","pins":[[18,14],[18,18]],"p":{"c":1e-9}},
+    {"id":"GND3","type":"gnd","pins":[[15,14]]},
+    {"id":"R2","type":"res","pins":[[18,18],[18,22]],"p":{"r":14000}},
+    {"id":"R1","type":"res","pins":[[18,22],[18,26]],"p":{"r":10000}},
+    {"id":"U1","type":"timer555","pins":[[29,28],[26,20],[34,22],[29,16],[31,28],[26,22],[26,24],[31,16]]},
+    {"id":"CC","type":"cap","pins":[[31,28],[31,32]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[31,32]]},
+    {"id":"RB","type":"res","pins":[[36,22],[40,22]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[43,20],[40,22],[43,24]]},
+    {"id":"RL","type":"res","pins":[[43,10],[43,14]],"p":{"r":100}},
+    {"id":"D1","type":"led","pins":[[43,14],[43,18]],"p":{"color":"ir"}},
+    {"id":"GND5","type":"gnd","pins":[[43,26]]},
+    {"id":"U2","type":"irrx","pins":[[66,22],[62,26],[62,18]],"p":{"link":"D1"}},
+    {"id":"GND6","type":"gnd","pins":[[62,28]]},
+    {"id":"D2","type":"led","pins":[[76,22],[72,22]],"p":{"color":"green"}},
+    {"id":"R3","type":"res","pins":[[76,22],[79,22]],"p":{"r":330}}
+  ],
+  "wires": [
+    [18,12,18,14], [15,12,18,12], [15,12,15,14], [18,18,24,18], [24,18,24,20], [24,20,24,22],
+    [24,20,26,20], [24,22,26,22], [18,22,20,22], [20,22,20,24], [20,24,26,24], [20,10,24,10],
+    [24,10,29,10], [29,10,29,16], [34,22,36,22], [43,18,43,20], [43,24,43,26], [62,16,62,18],
+    [62,26,62,28], [66,22,69,22], [69,22,72,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,14]},
+    {"name":"DATA","at":[20,10]},
+    {"name":"VCC","at":[18,26]},
+    {"name":"VCC","at":[31,16]},
+    {"name":"GND","at":[29,28]},
+    {"name":"VCC","at":[43,10]},
+    {"name":"VCC","at":[62,16]},
+    {"name":"VCC","at":[79,22]},
+    {"name":"CLK","at":[36,22]},
+    {"name":"OUT","at":[69,22]}
+  ],
+  "probes": [
+    {"label":"DATA","kind":"v","at":[24,10]},
+    {"label":"CLK","kind":"v","at":[36,22]},
+    {"label":"OUT","kind":"v","at":[69,22]},
+    {"label":"I led","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-5.5],"text":"WHAT IT DOES: sends a data signal over infrared light and receives it again, the way a TV\nremote control and its receiver do.\n\nHOW IT WORKS: U1 is a 555 astable with 10k, 14k and 1 nF, about 38 kHz. Its RESET pin is\nthe DATA input, so the carrier only runs while DATA is high. Q1 drives the IR LED D1\nthrough RL, which limits the peak to 35 mA. The receiver module U2 is linked to D1 and\nanswers with a low pulse on OUT while it sees enough 38 kHz light. D2 lights while OUT is\nlow.\n\nWATCH: DATA is high from 0.40 to 1.00 ms. The carrier runs at 37.7 kHz and the LED current\naverages 18 mA. OUT falls at 0.70 ms, about 11 carrier cycles after the burst starts, and\nrises at 1.31 ms, 0.31 ms after the burst ends. The second burst, 1.6 to 2.2 ms, gives the\npulse 1.90 to 2.51 ms.\n\nTRY: select R2 and set r to 7000. The carrier rises to about 59 kHz, outside the filter of\nthe module, and OUT stays high at 5 V.","explain":true},
+    {"kind":"text","at":[23.2,34],"text":"U1 is the 38 kHz carrier, keyed by\nDATA on RESET.","explain":true},
+    {"kind":"text","at":[57.4,30],"text":"U2 is the receiver module, linked\nto the LED D1.","explain":true}
+  ]
+}

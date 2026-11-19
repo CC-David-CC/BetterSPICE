@@ -1048,5 +1048,91 @@
    "wrap": 40,
    "text": "F0 to F2 share one CLK, so all bits change together."
   }
+ ],
+ "ripple-divide-by-8-tff": [
+  {
+   "at": [
+    3,
+    -6.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: divides an 8 kHz clock by 2, 4 and 8, and counts in binary from 0 to 7 on the three outputs.\n\nHOW IT WORKS: a toggle flip-flop with T held high flips on every rising clock edge, so its output is half the clock frequency. The inverted output of each stage clocks the next one, so a stage flips when the one before falls. The change ripples from the first stage to the last, each stage a little later than the one before it.\n\nWATCH: the clock period is 0.125 ms. Q0 rises every 0.25 ms (4 kHz), Q1 every 0.5 ms (2 kHz) and Q2 every 1 ms (1 kHz). At 0.2 ms the outputs read Q2 Q1 Q0 = 0 1 0, which is 2, and the count goes on up to 7 and wraps back to 0 every 1 ms.\n\nTRY: set VC to 16000 Hz. Every output runs twice as fast: Q2 rises every 0.5 ms (2 kHz)."
+  },
+  {
+   "at": [
+    15.0,
+    23
+   ],
+   "wrap": 34,
+   "text": "Stage 1 divides CLK by 2."
+  },
+  {
+   "at": [
+    31.2,
+    23
+   ],
+   "wrap": 34,
+   "text": "Stage 2 is clocked by the inverted Q0."
+  },
+  {
+   "at": [
+    49.2,
+    23
+   ],
+   "wrap": 34,
+   "text": "Stage 3 is clocked by the inverted Q1."
+  }
+ ],
+ "jk-divide-by-3-counter": [
+  {
+   "at": [
+    3,
+    -6.6
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: divides a clock by 3, something a plain binary counter cannot do.\n\nHOW IT WORKS: both JK flip-flops have K tied high, so with J low they reset and with J high they toggle. U1 has J = NOT Q2, U2 has J = Q1. The state Q2 Q1 goes 00, 01, 10 and back to 00, and the fourth state 11 never appears. The clock is 6 kHz.\n\nWATCH: Q1 is high for one clock period of every three: it rises at 0, 0.5 ms and 1.0 ms and is high for 0.167 ms each time, a 2 kHz signal. Q2 follows Q1 one clock later, rising at 0.167 ms, 0.667 ms and 1.167 ms.\n\nTRY: select VC and set freq to 12000. Q1 then repeats every 0.25 ms, 4 kHz."
+  },
+  {
+   "at": [
+    13.6,
+    24
+   ],
+   "wrap": 34,
+   "text": "IN inverts Q2 for the J input of the first flip-flop."
+  },
+  {
+   "at": [
+    44.2,
+    26
+   ],
+   "wrap": 34,
+   "text": "U2 copies Q1 one clock later."
+  }
+ ],
+ "tff-synchronous-counter-enable": [
+  {
+   "at": [
+    1,
+    -9.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: counts 0 to 3 on the rising clock edges while ENABLE is high and holds its count while ENABLE is low.\n\nHOW IT WORKS: both flip-flops see the same 10 kHz clock, so all outputs change together. U1 has T = EN, so it toggles when EN is high. U2 has T = EN AND Q1, so it toggles when EN is high and Q1 is already high. With EN low both T inputs are low and a toggle flip-flop holds.\n\nWATCH: EN rises at 0.22 ms. Q1 toggles at 0.3, 0.4, 0.5 ms and so on, and Q2 toggles every second clock, at 0.4 ms, 0.6 ms and 0.8 ms. EN falls at 0.92 ms and the count 11 (Q1 and Q2 high) holds until EN returns at 1.42 ms. At the next clock, 1.5 ms, both fall and the count wraps to 00.\n\nTRY: select VC and set freq to 20000. Q1 then toggles every 50 us while EN is high, from 0.25 ms."
+  },
+  {
+   "at": [
+    39.4,
+    21
+   ],
+   "wrap": 34,
+   "text": "U3 forms EN AND Q1 for the second flip-flop."
+  },
+  {
+   "at": [
+    29.2,
+    23
+   ],
+   "wrap": 34,
+   "text": "U1 toggles on every clock while EN is high."
+  }
  ]
 }

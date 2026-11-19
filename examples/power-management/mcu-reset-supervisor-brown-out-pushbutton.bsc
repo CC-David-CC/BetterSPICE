@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller reset supervisor with a brown-out dip and a pushbutton",
+  "category": "Power management",
+  "description": "A reset supervisor (MAX809R class, 2.93 V threshold) holds the RESET line of a 3.3 V microcontroller low until the supply has been good for 100 ms. The open-drain output has a 10 kΩ pull-up so a pushbutton can also pull it low. A 10 ms dip of the supply to 2.2 V at 250 ms asserts reset at once and the line is released again 100 ms after the supply recovers.",
+  "sim": {"dt":0.0002,"speed":0.06,"vRange":4,"simulate":{"stop":0.6,"maxStep":0.0005}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,0],[0.02,3.3],[0.25,3.3],[0.2502,2.2],[0.26,2.2],[0.2602,3.3],[0.6,3.3]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"C1","type":"cap","pins":[[12,8],[12,12]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[12,12]]},
+    {"id":"U1","type":"supervisor","variant":"reset","pins":[[20,12],[24,15],[28,12]],"p":{"vth":2.93,"hys":0.03,"delay":0.1,"open_drain":1}},
+    {"id":"GND3","type":"gnd","pins":[[24,15]]},
+    {"id":"RP","type":"res","pins":[[32,6],[32,10]],"p":{"r":10000}},
+    {"id":"SB","type":"vswitch","pins":[[38,16],[42,16],[39,18],[41,18]],"p":{"von":2.5,"voff":2.5,"ron":0.1,"roff":1000000000}},
+    {"id":"GND4","type":"gnd","pins":[[44,16]]},
+    {"id":"VB","type":"vpwl","pins":[[39,22],[39,26]],"p":{"points":[[0,0],[0.45,0],[0.4502,5],[0.5,5],[0.5002,0],[0.6,0]]}},
+    {"id":"GND5","type":"gnd","pins":[[41,28]]},
+    {"id":"RD1","type":"res","pins":[[14,20],[18,20]],"p":{"r":1000}},
+    {"id":"D1","type":"led","pins":[[18,20],[22,20]],"p":{"color":"red"}}
+  ],
+  "wires": [
+    [28,12,30,12], [30,12,32,12], [32,12,34,12], [34,12,38,12], [38,12,38,16], [32,10,32,12],
+    [42,16,44,16], [39,18,39,22], [41,18,41,28], [39,28,41,28], [39,26,39,28], [22,20,34,20],
+    [34,12,34,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[20,12]},
+    {"name":"VCC","at":[32,6]},
+    {"name":"VCC","at":[14,20]},
+    {"name":"RST","at":[30,12]}
+  ],
+  "probes": [
+    {"label":"VCC","kind":"v","at":[4,8]},
+    {"label":"RST","kind":"v","at":[30,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,32],"text":"WHAT IT DOES: holds the reset line of a 3.3 V microcontroller low while the supply is\ntoo low or has only just come up, and lets a pushbutton reset it by hand.\n\nHOW IT WORKS: U1 is a reset supervisor with a 2.93 V threshold. When VCC is above the\nthreshold it keeps RST low for another 100 ms, so the supply and the clock have time to\nsettle before the processor starts. RST is open drain: RP (10 kohm) pulls it up to VCC\nand the pushbutton SB can pull it to ground. VB closes SB from 450 ms to 500 ms. D1 and\nRD1 light a red LED while RST is low. C1 decouples the supply.\n\nWATCH: VCC passes 2.93 V at 17.8 ms and RST is released at 117.9 ms. The 10 ms dip to\n2.2 V starts at 250 ms and RST falls at once, then rises again 100 ms after the supply\nrecovers, at 360.1 ms. The button holds RST near 0 V from 450.1 ms to 500.1 ms. The low\nlevel is 0.17 V while the LED is lit, because its current flows through the 100 ohm\noutput of the supervisor.\n\nTRY: set U1 delay to 0.05. RST is released at 68 ms instead of 118 ms. Set U1 vth to\n2.0. The dip to 2.2 V is no longer a reset and RST just follows the supply down.","explain":true},
+    {"kind":"text","at":[14,1.5],"text":"U1 releases RST 100 ms after VCC has\npassed 2.93 V. RP pulls the open drain\noutput up.","explain":true},
+    {"kind":"text","at":[47,17],"text":"SB pulls RST to ground while\nVB is high, from 450 ms to 500\nms.","explain":true},
+    {"kind":"text","at":[14,23.5],"text":"D1 is lit while RST is low.","explain":true}
+  ]
+}

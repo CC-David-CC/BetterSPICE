@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Schottky diode RF limiter that protects a receiver input from a strong signal",
+  "category": "RF",
+  "description": "Two Schottky diodes in anti-parallel across a 50 Ω line limit the voltage at the input of a receiver to about 0.45 V peak, which is 3 dBm, however strong the signal is. A 10 MHz signal of 5 V peak behind 50 Ω, a very strong 24 dBm, is clipped to 0.45 V at the LNA. A weak signal of 0.2 V passes unchanged at 0.1 V and a signal of 1 V is already limited to 0.35 V.",
+  "sim": {"dt":5e-9,"speed":4e-7,"vRange":8,"simulate":{"stop":0.000004,"maxStep":1.25e-8}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":5,"freq":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[8,8]],"p":{"r":50}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[12,8],[12,12]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":1e-12}},
+    {"id":"GND2","type":"gnd","pins":[[12,12]]},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[16,12],[16,8]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":1e-12}},
+    {"id":"GND3","type":"gnd","pins":[[16,12]]},
+    {"id":"RL","type":"res","pins":[[20,8],[20,12]],"p":{"r":50}},
+    {"id":"GND4","type":"gnd","pins":[[20,12]]}
+  ],
+  "wires": [
+    [8,8,12,8], [12,8,16,8], [16,8,18,8], [18,8,20,8]
+  ],
+  "labels": [
+    {"name":"LNA","at":[18,8]},
+    {"name":"SRC","at":[4,8]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[4,8]},
+    {"label":"LNA","kind":"v","at":[18,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: protects a sensitive receiver from a nearby transmitter or static, with\ntwo diodes. The receiver sees at most a few hundred millivolts.\n\nHOW IT WORKS: each Schottky diode starts to conduct at 0.3 to 0.4 V and shorts the peaks\nof its half cycle, D1 the positive ones and D2 the negative ones. RS is the 50 ohm\nsource and RL the 50 ohm input of the receiver. A small signal does not reach the\ndiodes, so it passes unchanged. A strong signal is clipped, with some harmonics.\n\nWATCH: SRC is the open source voltage, 5 V peak. LNA is clipped at +0.45 V and -0.45 V,\n0.90 V peak to peak.\n\nTRY: set V1 amp to 0.2 and LNA is a clean 0.1 V peak. Set it to 1 and LNA is 0.35 V\npeak, so the limiting has already started.","explain":true},
+    {"kind":"text","at":[3,14.5],"text":"V1 and RS are a strong\n50 ohm source.","explain":true},
+    {"kind":"text","at":[9,16],"text":"D1 and D2 clip both\nhalf cycles.","explain":true},
+    {"kind":"text","at":[21,9.5],"text":"RL is the receiver\ninput.","explain":true}
+  ]
+}

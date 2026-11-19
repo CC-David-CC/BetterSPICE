@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Glitch-free clock gate: a latch holds ENABLE while the clock is high",
+  "category": "Digital and mixed",
+  "description": "ENABLE comes from slower logic and can change at any moment, even while the clock is high. A plain AND gate then cuts a clock pulse short and makes a runt pulse. The standard clock gate puts a D latch in front of it, transparent only while the clock is low, so ENABLE can only take effect at the start of a clock pulse. Both gates are drawn side by side on the same 10 kHz clock.",
+  "sim": {"dt":0.000002,"speed":0.0001,"vRange":5,"simulate":{"stop":0.001,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[6,6],[2,6]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[2,6]]},
+    {"id":"VE","type":"vpwl","pins":[[6,12],[2,12]],"p":{"points":[[0,0],[0.00012,0],[0.000121,5],[0.00062,5],[0.000621,0],[0.001,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[2,12]]},
+    {"id":"U1","type":"and","pins":[[27,9],[27,11],[33,10]]},
+    {"id":"RD1","type":"res","pins":[[35,10],[38,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[38,10],[42,10]],"p":{"color":"red"}},
+    {"id":"GND3","type":"gnd","pins":[[42,10]]},
+    {"id":"IC","type":"not","pins":[[21,20],[27,20]]},
+    {"id":"U2","type":"dlatch","pins":[[35,21],[35,23],[41,21],[41,23]]},
+    {"id":"U3","type":"and","pins":[[51,21],[51,23],[57,22]]},
+    {"id":"RD2","type":"res","pins":[[59,22],[62,22]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[62,22],[66,22]],"p":{"color":"green"}},
+    {"id":"GND4","type":"gnd","pins":[[66,22]]},
+    {"id":"RD3","type":"res","pins":[[43,26],[46,26]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[46,26],[50,26]],"p":{"color":"yellow"}},
+    {"id":"GND5","type":"gnd","pins":[[50,26]]}
+  ],
+  "wires": [
+    [25,9,27,9], [25,11,27,11], [33,10,35,10], [19,20,21,20], [33,21,35,21], [27,20,31,20],
+    [31,20,31,23], [31,23,35,23], [49,21,51,21], [41,21,45,21], [45,21,45,22], [45,22,45,23],
+    [45,23,51,23], [57,22,59,22], [41,23,43,23], [43,23,43,26]
+  ],
+  "labels": [
+    {"name":"CLK","at":[6,6]},
+    {"name":"EN","at":[6,12]},
+    {"name":"CLK","at":[25,9]},
+    {"name":"EN","at":[25,11]},
+    {"name":"CLK","at":[19,20]},
+    {"name":"EN","at":[33,21]},
+    {"name":"CLK","at":[49,21]},
+    {"name":"RAW","at":[33,10]},
+    {"name":"ENL","at":[45,22]},
+    {"name":"GCLK","at":[57,22]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[25,9]},
+    {"label":"EN","kind":"v","at":[25,11]},
+    {"label":"RAW","kind":"v","at":[33,10]},
+    {"label":"ENL","kind":"v","at":[45,22]},
+    {"label":"GCLK","kind":"v","at":[57,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-8.7],"text":"WHAT IT DOES: shows why a clock gate needs a latch. Two gates are fed by the same 10 kHz\nclock and the same ENABLE, and only one of them stays clean.\n\nHOW IT WORKS: U1 is a plain AND of CLK and EN. EN is allowed to change at any time, here\nat 0.12 ms and 0.62 ms, both while CLK is high. U2 is a D latch that is open only while\nCLK is low, because its enable is the inverted clock NCLK. It holds EN while CLK is high,\nso ENL can only change while CLK is low. U3 ANDs CLK with ENL.\n\nWATCH: with the plain AND, RAW rises at 0.121 ms when EN rises in the middle of a clock\npulse, and gives a 29 us runt pulse instead of waiting. At 0.62 ms it cuts the last pulse\nshort to 21 us. GCLK has five full 50 us pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and\nnothing else.\n\nTRY: select VE and change its points so that EN rises at 0.17 ms and falls at 0.67 ms,\nwhile CLK is low. RAW is then clean as well and equal to GCLK.","explain":true},
+    {"kind":"text","at":[24,14],"text":"U1 is the plain gate. It makes\nrunt pulses.","explain":true},
+    {"kind":"text","at":[31.2,27],"text":"U2 holds ENABLE while CLK is high.","explain":true},
+    {"kind":"text","at":[48,28],"text":"U3 gives GCLK with full pulses\nonly.","explain":true}
+  ]
+}

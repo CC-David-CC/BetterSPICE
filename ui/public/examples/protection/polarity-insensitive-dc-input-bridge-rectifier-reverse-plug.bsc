@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Polarity-insensitive DC input: a bridge rectifier that accepts the plug either way round",
+  "category": "Protection",
+  "description": "A bridge rectifier after the DC jack makes the board work whichever way round the power plug is connected. A 12 V source is connected normally for the first 20 ms and reversed after that. The output is 10.23 V in both cases: 12 V less two diode drops of 0.89 V at 85 mA. With the 100 µF capacitor the output dips only to 10.18 V while the plug turns over, and with 1 µF it falls to 6.4 V.",
+  "sim": {"dt":0.00005,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,12],[0.02,12],[0.0201,-12],[0.04,-12]]}},
+    {"id":"BR","type":"bridge","pins":[[10,10],[14,10],[12,8],[12,12]]},
+    {"id":"GND1","type":"gnd","pins":[[12,12]]},
+    {"id":"C1","type":"cap","pins":[[18,6],[18,10]],"p":{"c":0.0001}},
+    {"id":"GND2","type":"gnd","pins":[[18,10]]},
+    {"id":"RL","type":"res","pins":[[24,6],[24,10]],"p":{"r":120}},
+    {"id":"GND3","type":"gnd","pins":[[24,10]]}
+  ],
+  "wires": [
+    [4,8,10,8], [10,8,10,10], [4,12,4,16], [4,16,16,16], [16,10,16,16], [14,10,16,10],
+    [12,6,12,8], [12,6,14,6], [14,6,18,6], [18,6,24,6]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[12,6]},
+    {"name":"JP","at":[4,8]},
+    {"name":"JM","at":[4,12]},
+    {"name":"VOUT","at":[14,6]}
+  ],
+  "probes": [
+    {"label":"JP","kind":"v","at":[4,8]},
+    {"label":"JM","kind":"v","at":[4,12]},
+    {"label":"VOUT","kind":"v","at":[14,6]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: takes any DC supply, with the plus on either terminal, and always delivers\nthe right polarity to the circuit. This avoids damage when someone uses the wrong power\nadapter.\n\nHOW IT WORKS: whichever terminal of the jack is positive, two of the four diodes of the\nbridge BR conduct and the other two block. The price is two diode drops, here 1.77 V,\nwhich a single series diode would halve. C1 keeps the output up between the two states.\n\nWATCH: JP is +11.1 V and JM is -0.9 V up to 20 ms, then they swap. VOUT is 10.23 V\nbefore and after. The supply current reverses from 85 mA one way to 85 mA the other way.\n\nTRY: set C1 to 1 uF. VOUT now falls to 6.4 V while the polarity changes, because nothing\nholds it up for those microseconds.","explain":true},
+    {"kind":"text","at":[2,5],"text":"V1 is the plug, +12 V\nand then -12 V.","explain":true},
+    {"kind":"text","at":[11,13],"text":"BR passes either\npolarity.","explain":true},
+    {"kind":"text","at":[15,7.5],"text":"C1 holds up VOUT.","explain":true},
+    {"kind":"text","at":[26,7],"text":"RL is the load, 85\nmA.","explain":true}
+  ]
+}

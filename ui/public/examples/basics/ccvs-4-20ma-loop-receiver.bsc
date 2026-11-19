@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Receiver for a 4 to 20 mA current loop: the loop current becomes 1 to 5 V",
+  "category": "Basics",
+  "description": "An industrial 2-wire transmitter varies a loop current between 4 mA and 20 mA with the measured quantity. The receiver converts the current to a voltage with a current-controlled voltage source of 250 Ω, the transresistance of the usual 250 Ω receiver resistor, so 4 mA gives 1 V and 20 mA gives 5 V. A 1 kΩ and 1 µF filter and a 5.1 V zener protect the input of the converter.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":6,"simulate":{"stop":0.04,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V24","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":24}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"TX","type":"ifunc","pins":[[10,12],[10,8]],"p":{"wave":"triangle","freq":50,"ipp":0.016,"levels":"custom","offset":0.012}},
+    {"id":"X1","type":"ccvs","pins":[[20,12],[20,16],[18,13],[18,15]],"p":{"rt":250}},
+    {"id":"GND2","type":"gnd","pins":[[20,18]]},
+    {"id":"R1","type":"res","pins":[[24,10],[28,10]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[32,10],[32,14]],"p":{"c":0.000001}},
+    {"id":"GND3","type":"gnd","pins":[[32,14]]},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[36,14],[36,10]],"p":{"is":1e-14,"n":1.5,"rs":8,"bv":5.1,"ibv":0.005}},
+    {"id":"GND4","type":"gnd","pins":[[36,14]]}
+  ],
+  "wires": [
+    [4,8,10,8], [10,12,10,13], [10,13,18,13], [18,15,18,18], [18,18,20,18], [20,16,20,18],
+    [20,10,20,12], [20,10,22,10], [22,10,24,10], [28,10,32,10], [32,10,34,10], [34,10,36,10]
+  ],
+  "labels": [
+    {"name":"V24","at":[4,8]},
+    {"name":"OUT","at":[22,10]},
+    {"name":"ADC","at":[34,10]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[22,10]},
+    {"label":"ADC","kind":"v","at":[34,10]},
+    {"label":"I loop","kind":"i","part":"TX"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: reads an industrial 4 to 20 mA current loop and gives a voltage of 1 V to\n5 V that a converter input can measure.\n\nHOW IT WORKS: V24 (24 V) powers the loop. TX is the transmitter: it passes a current\nthat rises and falls between 4 mA and 20 mA, here as a triangle at 50 Hz. The loop goes\nthrough the sense port of X1, a current-controlled voltage source. It measures the\ncurrent like an ideal ammeter and gives an output voltage of 250 ohm times that current,\nwhich is what a 250 ohm receiver resistor does. R1 (1 kohm) and C1 (1 uF) filter it and\nthe zener DZ (5.1 V) protects the input of the converter.\n\nWATCH: OUT goes from 1.000 V at 4 mA to 5.000 V at 20 mA, and is 3.0 V on average. ADC,\nafter the filter, moves between 1.28 V and 4.72 V and has the same average, 3.0 V, with\na delay of 1 ms.\n\nTRY: set X1 rt to 300. OUT now reaches 6 V and the zener holds ADC at 5.04 V, so the\nconverter input is protected.","explain":true},
+    {"kind":"text","at":[24,17],"text":"X1 turns the loop\ncurrent into 250 ohm\ntimes I.","explain":true},
+    {"kind":"text","at":[26,5],"text":"R1 and C1 filter, DZ\nlimits ADC to 5.1 V.","explain":true}
+  ]
+}

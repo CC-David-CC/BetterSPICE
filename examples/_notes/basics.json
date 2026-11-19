@@ -420,5 +420,445 @@
    "wrap": 88,
    "text": "WHAT IT DOES: compares a resistor divider and a buffered divider as a 5 V supply for a 1 k load that is switched on at 5 ms.\n\nHOW IT WORKS: The divider is 7 k and 5 k from 12 V, so its Thevenin voltage is 5 V and its source resistance is 2.92 k. The second divider has an op-amp follower that drives the load.\n\nWATCH: Unloaded both are 5.000 V. With the load the plain divider falls to 1.277 V and the buffered one holds 5.000 V.\n\nTRY: Reduce the divider resistors to a tenth and the divider holds better, at ten times the current. A regulator or a buffer is the right way to supply current."
   }
+ ],
+ "ccvs-current-to-voltage-converter": [
+  {
+   "at": [
+    4,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: converts a current into a voltage with a current-controlled voltage source (CCVS), without a shunt that disturbs the circuit.\n\nHOW IT WORKS: X1 has two ports. The sense port (IN to SN) is an ideal ammeter: it measures the current of I1 and drops no voltage. The output port gives a voltage equal to the transresistance (100 ohm) times that current. I1 is a 10 mA, 50 Hz sine and RS (47 ohm) is just the path the current takes back to ground.\n\nWATCH: at the 5 ms peak IN = SN = 0.470 V (10 mA through 47 ohm, set by RS alone) while OUT = 1.000 V (100 ohm x 10 mA). The output does not depend on RS.\n\nTRY: set X1 rt to 200: OUT rises to 2.000 V at the peak."
+  },
+  {
+   "at": [
+    4,
+    28
+   ],
+   "wrap": 40,
+   "text": "Sense port: carries the 10 mA, no voltage drop."
+  }
+ ],
+ "cccs-current-mirror-gain-10-led": [
+  {
+   "at": [
+    4,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: a current amplifier: a 1 mA control current makes the source pull 10 mA through an LED.\n\nHOW IT WORKS: R1 (5 kohm from 5 V) sets 1 mA through the sense port of X1 (IN to ground), an ideal ammeter. The output of X1 forces 10 times that current through its + and - terminals, which is in series with R2 (220 ohm) and the LED D1. The LED current does not depend on the LED voltage, as long as 5 V leaves room for it.\n\nWATCH: I(D1) = 10.00 mA. The node K sits at 0.636 V (5 V minus 2.2 V in R2 minus about 2.16 V in the LED).\n\nTRY: set X1 gain to 5: the LED current falls to 5.00 mA."
+  },
+  {
+   "at": [
+    22,
+    16
+   ],
+   "wrap": 34,
+   "text": "Sense port and output port of the CCCS X1."
+  }
+ ],
+ "vccs-gm-c-integrator-triangle": [
+  {
+   "at": [
+    8,
+    22
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a square wave into a triangle wave with a voltage-controlled current source (VCCS) and a capacitor, a gm-C integrator.\n\nHOW IT WORKS: G1 pushes a current of gm x Vin = 1 mS x 0.1 V = 100 uA into C1 (1 uF). A constant current into a capacitor gives a constant ramp: dV/dt = 100 uA / 1 uF = 0.1 V per ms. V1 is +0.1 V for 5 ms, then -0.1 V for 5 ms and so on, and it starts at 0 V so the output starts at 0 V. RB (10 Mohm) only gives the node a DC path.\n\nWATCH: OUT rises to 0.487 V at 4.9 ms, falls to 0.002 V at 9.9 ms and repeats, a triangle of about 0.5 V peak to peak (the 10 Mohm bleeder takes a little).\n\nTRY: set G1 gm to 2e-3: the ramps are twice as steep and the peaks reach about 0.97 V."
+  },
+  {
+   "at": [
+    14,
+    18
+   ],
+   "wrap": 36,
+   "text": "G1: output current = gm x input voltage."
+  }
+ ],
+ "pjf-idss-current-source-led": [
+  {
+   "at": [
+    8,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: a two-terminal constant-current source built from one P-channel JFET, here feeding a red LED.\n\nHOW IT WORKS: a JFET conducts its saturation current Idss when its gate is tied to its source (zero gate-source voltage), almost independently of the voltage across it. J1 is a P-channel part, so its source is on the positive side. With the model values vto = 2 V and beta = 1 mA/V^2, Idss = beta x vto^2 = 4 mA. R1 and the LED sit in series with the drain.\n\nWATCH: while the supply sweeps from 6 V to 12 V in 10 ms, the LED current is 4.000 mA at 1 ms, 5 ms and 9 ms. The drain node LK stays at 3.65 V.\n\nTRY: set J1 vto to 3: Idss = 1 mA/V^2 x 9 = 9 mA, and the LED current is 9.0 mA."
+  },
+  {
+   "at": [
+    8,
+    20.6
+   ],
+   "wrap": 36,
+   "text": "J1 with gate and source tied: Idss flows through the LED."
+  }
+ ],
+ "ccvs-4-20ma-loop-receiver": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads an industrial 4 to 20 mA current loop and gives a voltage of 1 V to 5 V that a converter input can measure.\n\nHOW IT WORKS: V24 (24 V) powers the loop. TX is the transmitter: it passes a current that rises and falls between 4 mA and 20 mA, here as a triangle at 50 Hz. The loop goes through the sense port of X1, a current-controlled voltage source. It measures the current like an ideal ammeter and gives an output voltage of 250 ohm times that current, which is what a 250 ohm receiver resistor does. R1 (1 kohm) and C1 (1 uF) filter it and the zener DZ (5.1 V) protects the input of the converter.\n\nWATCH: OUT goes from 1.000 V at 4 mA to 5.000 V at 20 mA, and is 3.0 V on average. ADC, after the filter, moves between 1.28 V and 4.72 V and has the same average, 3.0 V, with a delay of 1 ms.\n\nTRY: set X1 rt to 300. OUT now reaches 6 V and the zener holds ADC at 5.04 V, so the converter input is protected."
+  },
+  {
+   "at": [
+    24,
+    17
+   ],
+   "wrap": 24,
+   "text": "X1 turns the loop current into 250 ohm times I."
+  },
+  {
+   "at": [
+    26,
+    5
+   ],
+   "wrap": 24,
+   "text": "R1 and C1 filter, DZ limits ADC to 5.1 V."
+  }
+ ],
+ "ccvs-dc-wattmeter-with-multiplier": [
+  {
+   "at": [
+    3,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: measures the power that a load takes from a 12 V supply, as a voltage of 0.1 V per watt.\n\nHOW IT WORKS: the load current goes through the sense port of X1, a current-controlled voltage source with 1 V per ampere, so IOUT in volts is the current in amperes. M1 is an analog multiplier (AD633 type). It multiplies the 12 V supply, on one pair of inputs, with IOUT, on the other, and divides by 10. So WATT = 12 V x I / 10 = 0.1 V per watt. VP and VN are the supplies of the multiplier, +15 V and -15 V. IL is the load: a current that rises from 0 to 4 A and falls again as a triangle at 10 Hz.\n\nWATCH: at 1.0 A IOUT is 1.004 V and WATT is 1.205 V, which means 12 W. At the peak of 4 A IOUT is 4.000 V and WATT is 4.800 V: 48 W.\n\nTRY: set V12 v to 24. The power doubles and WATT is 9.6 V at 4 A. Set X1 rt to 2. The current to voltage conversion doubles and WATT is 9.6 V too."
+  },
+  {
+   "at": [
+    18,
+    6
+   ],
+   "wrap": 18,
+   "text": "X1 gives 1 V for each ampere."
+  },
+  {
+   "at": [
+    36,
+    18
+   ],
+   "wrap": 24,
+   "text": "M1 multiplies V12 and IOUT and divides by 10."
+  }
+ ],
+ "rnet-bus4-led-array-counter-pattern": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows a binary count on four LEDs and uses one resistor network instead of four separate resistors.\n\nHOW IT WORKS: VC is a clock of 10 Hz and U1 is a 4-bit counter. Its outputs Q0 to Q3 carry the count and go to the LEDs D0 to D3 (red, yellow, green and blue). The cathode of each LED goes to a separate pin of N1, a bussed network of four 330 ohm resistors, and the common pin of N1 is grounded. So each LED has its own current-limiting resistor and the board has one part and one ground connection. The LEDs show the count in binary, with D0 as the lowest bit.\n\nWATCH: the count goes up by one every 0.1 s and starts again after 1.6 s. At 0.05 s only Q0 is high, at 0.25 s Q0 and Q1, and at 0.85 s Q0 and Q3, which is 9. A lit red LED carries 8.4 mA with its output at 4.58 V and a blue one 5.1 mA, because its forward voltage is higher.\n\nTRY: set N1 r to 1000. The red LED carries 3.1 mA and the blue one 1.9 mA: the LEDs are much dimmer."
+  },
+  {
+   "at": [
+    16,
+    22
+   ],
+   "wrap": 30,
+   "text": "D0 to D3 show the bits of the count."
+  },
+  {
+   "at": [
+    28,
+    11
+   ],
+   "wrap": 24,
+   "text": "N1 limits the current of each LED."
+  }
+ ],
+ "mems-32-khz-oscillator-watch-alarm-beeper": [
+  {
+   "at": [
+    3,
+    29
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes the beeping alarm sound of a digital watch from the one clock that every watch has, a 32.768 kHz oscillator. 32768 is 2 to the power 15, so a chain of divide-by-two stages brings it to round numbers.\n\nHOW IT WORKS: X1 is a MEMS oscillator module. It starts 2 ms after power-up and then gives a 32.768 kHz square wave. U1 divides it by 8, which gives 4096 Hz, the pitch of watch beepers because piezo buzzers are loudest near it. U2 divides that tone by 512 and gives an 8 Hz gate. G1 is an AND gate: it passes the tone to the buzzer BZ, through the 100 ohm resistor RB, only while the gate is high.\n\nWATCH: CLK is 32768 Hz, TONE is 4096 Hz and GATE is 8 Hz, high for 62.5 ms and low for 62.5 ms. BEEP is a burst of 256 cycles of the tone while GATE is high and 0 V while it is low. The buzzer is mostly capacitive and swings BEEP from -1.5 V to 5.0 V, with a peak current of 30 mA. Simulating the 0.26 s takes about 15 seconds because the clock has 17000 edges.\n\nTRY: set U1 n to 16. The tone drops to 2048 Hz and, because U2 divides the tone, the gate to 4 Hz: GATE is high for the first 125 ms and low for the next 125 ms."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 26,
+   "text": "VS is the 5 V supply."
+  },
+  {
+   "at": [
+    14,
+    8.5
+   ],
+   "wrap": 28,
+   "text": "X1 is the 32.768 kHz MEMS oscillator module."
+  },
+  {
+   "at": [
+    29,
+    10.5
+   ],
+   "wrap": 20,
+   "text": "U1 divides by 8 to the 4096 Hz tone."
+  },
+  {
+   "at": [
+    43,
+    26.5
+   ],
+   "wrap": 26,
+   "text": "U2 divides the tone by 512 to the 8 Hz gate."
+  },
+  {
+   "at": [
+    55,
+    10.5
+   ],
+   "wrap": 18,
+   "text": "G1 lets the tone through while the gate is high."
+  },
+  {
+   "at": [
+    62,
+    18.5
+   ],
+   "wrap": 20,
+   "text": "BZ is the piezo buzzer."
+  }
+ ],
+ "uln2803-solenoid-valve-driver-paralleled-channels-com-clamp": [
+  {
+   "at": [
+    3,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets 3.3 V logic switch four 12 V solenoid valves, such as the valves of a pneumatic or water manifold. One ULN2803 does the work of eight transistors, base resistors and clamp diodes.\n\nHOW IT WORKS: each ULN2803 channel is a Darlington transistor with a 2.7 kohm input resistor and a clamp diode, and it sinks up to 0.5 A. A valve coil (18 ohm, 0.67 A) is too much for one channel, so two inputs and two outputs are joined for each valve and each channel carries half. V1 to V4 are the logic signals, 3.3 V, turned on 20 ms apart from 10 ms. V1 drives the first pair of inputs, which belong to outputs 1 and 2, so S1 is at the bottom. The COM pin goes to the 12 V rail so that the clamp diodes can send the coil current back to it when a channel turns off.\n\nWATCH: when V1 goes high at 10 ms, OUT1 falls from 12 V to 1.0 V and the valve current I valve 1 is 0.61 A (11 V across 18 ohm), 0.31 A in each channel. At 70 ms V1 goes low and OUT1 jumps to 12.85 V, which is 12 V plus the 0.85 V of the clamp diode, and not to hundreds of volts. The coil current then decays slowly, 0.10 A at 75 ms, because only 0.85 V acts against the 60 mH of the coil.\n\nTRY: set U1 vce_sat to 1.5. OUT1 is 1.83 V while on and the valve current falls to 0.565 A. Set S1 r to 36: the valve current is 0.31 A."
+  },
+  {
+   "at": [
+    3,
+    10
+   ],
+   "wrap": 20,
+   "text": "V1 to V4 are the 3.3 V logic signals."
+  },
+  {
+   "at": [
+    26,
+    32.5
+   ],
+   "wrap": 24,
+   "text": "U1 is the ULN2803, two channels for each valve."
+  },
+  {
+   "at": [
+    36,
+    5
+   ],
+   "wrap": 26,
+   "text": "COM holds the clamp diodes. It goes to 12 V."
+  },
+  {
+   "at": [
+    40,
+    28
+   ],
+   "wrap": 22,
+   "text": "S1 to S4 are the valves, 18 ohm each."
+  },
+  {
+   "at": [
+    52,
+    18
+   ],
+   "wrap": 14,
+   "text": "VS is the 12 V supply."
+  }
+ ],
+ "thevenin-equivalent-network-vs-original-load-step": [
+  {
+   "at": [
+    3,
+    42
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that any linear resistor network, seen from its output, acts like one voltage source in series with one resistor. Both versions run side by side and the loads cannot tell them apart.\n\nHOW IT WORKS: Top: V1 (12 V) feeds R1 (1 kohm), R2 (2 kohm) and R3 (1 kohm), which end in the load RLA (1 kohm). With the load removed R2 divides 12 V down to 8 V, the Thevenin voltage. With the source shorted R3 plus R1 in parallel with R2 gives 1 kohm + 667 ohm = 1.667 kohm, the Thevenin resistance. Bottom: VT (8 V) and RT (1.667 kohm) feed RLB, an identical load. At 5 ms the switches SA and SB add a second 1 kohm load, RXA and RXB, in parallel.\n\nWATCH: LOAD A and LOAD B are both 3.000 V at 4 ms and 1.846 V at 11 ms, equal to a few microvolts. The load current I load A and I load B is 3.00 mA, then 1.85 mA, because RXA and RXB take as much as the first load.\n\nTRY: set R3 to 2000 and RT to 2666.67. The new equivalent is still the same, both loads show 2.18 V and then 1.26 V."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 30,
+   "text": "Original network, three resistors."
+  },
+  {
+   "at": [
+    4,
+    21
+   ],
+   "wrap": 30,
+   "text": "Thevenin equivalent, one source and one resistor."
+  },
+  {
+   "at": [
+    28,
+    3
+   ],
+   "wrap": 24,
+   "text": "SA adds a second load at 5 ms."
+  }
+ ],
+ "kirchhoff-two-loop-network-mesh-currents": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: applies the two laws that solve any resistor network, Kirchhoff current law at a node and voltage law around a loop, to a circuit with two batteries and three resistors.\n\nHOW IT WORKS: V1 (10 V) pushes current I1 through R1 (100 ohm) into the middle node. From there I3 goes down through R3 (200 ohm) and I2 goes right through R2 (50 ohm) into V2 (4 V). Current law at the node: I1 = I2 + I3. Voltage law, left loop: 10 V = 100 ohm x I1 + 200 ohm x I3. Voltage law, right loop: 200 ohm x I3 = 50 ohm x I2 + 4 V. Solving gives NODE A = 36/7 = 5.143 V.\n\nWATCH: I1 is 48.57 mA, I3 is 25.71 mA and I2 is 22.86 mA, so 25.71 + 22.86 = 48.57. V2 takes current in, so the 10 V battery is charging the 4 V battery.\n\nTRY: set R3 to 100. NODE A falls to 4.50 V, I1 rises to 55.0 mA, I3 to 45.0 mA and I2 drops to 10.0 mA. The currents still add up at the node."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 28,
+   "text": "Left mesh: V1, R1 and R3."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 28,
+   "text": "Right mesh: R3, R2 and V2."
+  }
+ ],
+ "t-pad-attenuator-two-10db-pads-50-ohm": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: attenuates a signal by an exact amount without changing the impedance the source and load see. This is how test gear steps a level down by 10 dB or 20 dB.\n\nHOW IT WORKS: V1 drives a 50 ohm system through RS. Each T-pad has two series arms of 26.1 ohm and a shunt arm of 34.8 ohm, the standard values for 10 dB in 50 ohm: series = Z x (K-1)/(K+1) and shunt = 2 x Z x K/(K x K-1) with K = 3.162. Looking into a pad terminated by 50 ohm gives 49.98 ohm, so the second pad sees a proper 50 ohm source.\n\nWATCH: relative to V1, IN is -6.02 dB (RS and the 50 ohm input halve it), MID is -16.09 dB and OUT is -26.15 dB. Each pad takes off 10.06 dB. The AC sweep from 1 kHz to 100 MHz is flat because nothing here depends on frequency.\n\nTRY: set the load RL to 100 ohm. OUT rises by 2.5 dB to -23.65 dB and MID moves to -15.81 dB, so the match is lost, which shows why the pad is only exact between 50 ohm ends."
+  },
+  {
+   "at": [
+    16,
+    3
+   ],
+   "wrap": 24,
+   "text": "Pad 1: 26.1, 34.8, 26.1 ohm."
+  },
+  {
+   "at": [
+    34,
+    3
+   ],
+   "wrap": 24,
+   "text": "Pad 2: the same again."
+  }
+ ],
+ "capacitive-divider-with-leakage-dc-vs-ac-split": [
+  {
+   "at": [
+    3,
+    21
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that a divider made of two capacitors only splits fast changes by the capacitor ratio. Slow changes and the DC level are decided by the leakage resistance across the capacitors.\n\nHOW IT WORKS: VA (2 V peak, 1 kHz) and VS (a 5 V step at 20 ms) are in series. C1 (10 nF) and C2 (30 nF) divide fast changes by C1 / (C1 + C2) = 1/4. R1 (1 Mohm) and R2 (10 Mohm) are the leakage and divide a steady voltage by R2 / (R1 + R2) = 10/11. Their time constant is (R1 in parallel with R2) x (C1 + C2) = 0.91 Mohm x 40 nF = 36 ms.\n\nWATCH: the sine on MID is 1.0 V peak to peak, a quarter of the 4 V on TOP, before and after the step. The step appears on MID as about 1.3 V at once, then MID climbs to 3.3 V at 56 ms, 4.2 V at 100 ms and 4.54 V at 290 ms, ending at 5 V x 10/11 = 4.55 V.\n\nTRY: set R2 to 3.3 Mohm. The final level falls to 3.84 V at 290 ms and the first jump stays near 1.4 V, because only the resistors changed."
+  },
+  {
+   "at": [
+    4,
+    17
+   ],
+   "wrap": 18,
+   "text": "Step plus sine in series."
+  },
+  {
+   "at": [
+    24,
+    8
+   ],
+   "wrap": 24,
+   "text": "Leakage resistors, they set the DC level."
+  }
+ ],
+ "delta-wye-transformation-equivalent-networks": [
+  {
+   "at": [
+    3,
+    40
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that a triangle of resistors (delta) and a star of resistors (wye) can replace each other, which is how a bridge network that has no series or parallel part is simplified.\n\nHOW IT WORKS: the delta is RAB 120 ohm, RBC 180 ohm and RCA 300 ohm, with a sum of 600 ohm. Each wye resistor is the product of the two delta resistors that touch its terminal, divided by the sum: RA = 120 x 300 / 600 = 60 ohm, RB = 120 x 180 / 600 = 36 ohm and RC = 180 x 300 / 600 = 90 ohm. Both networks get the same 12 V source through 100 ohm and the same loads of 200 ohm at B and 300 ohm at C.\n\nWATCH: A is 8.09 V, B is 4.87 V and C is 4.42 V on the delta, and the wye gives the same three voltages. The star point inside the wye is a real node that the delta does not have.\n\nTRY: set RLC and RLC2 to 100 ohm. C falls to 2.51 V and B to 4.04 V on both networks, so the equivalence holds for any load."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 30,
+   "text": "Delta: three resistors in a triangle."
+  },
+  {
+   "at": [
+    4,
+    24
+   ],
+   "wrap": 30,
+   "text": "Wye: three resistors from one point."
+  }
+ ],
+ "parallel-resonant-tank-current-magnification-16khz": [
+  {
+   "at": [
+    3,
+    16
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that in a parallel resonant circuit the current flowing inside the loop of the coil and the capacitor is much larger than the current taken from the source.\n\nHOW IT WORKS: L1 (1 mH, with 10 ohm of winding resistance) and C1 (100 nF) are in parallel. They resonate at f = 1 / (2 pi x sqrt(L C)) = 15.9 kHz. There the reactance of the coil, 100 ohm, and of the capacitor are equal and opposite. The coil and the capacitor pass the same current in opposite directions so it circulates between them, and the source only has to supply the losses. The impedance of the tank at resonance is L / (C x R) = 1 kohm and the quality factor is Q = 100 ohm / 10 ohm = 10. RS (10 kohm) feeds the tank from V1.\n\nWATCH: TANK peaks at 15.93 kHz at -20.78 dB, 0.091 V for the 1 V source, which is a divider of 1 kohm against 10 kohm. In the 15.9 kHz transient run I source peaks at 91 uA while I coil peaks at 0.909 mA and I cap at 0.914 mA, ten times as much.\n\nTRY: set L1 dcr to 20. Q falls to 5, I coil is 0.476 mA and I source 95 uA, a magnification of 5."
+  },
+  {
+   "at": [
+    12,
+    4
+   ],
+   "wrap": 28,
+   "text": "Tank: coil and capacitor in parallel."
+  }
+ ],
+ "battery-internal-resistance-voltage-sag-alkaline-vs-nimh": [
+  {
+   "at": [
+    3,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows why two batteries with the same size, and nearly the same voltage, behave so differently when the load draws a high current. A real battery is an ideal source in series with an internal resistance, and the resistance makes the terminal voltage sag.\n\nHOW IT WORKS: BA is an alkaline cell of 1.5 V with 0.25 ohm of internal resistance. BB is a NiMH cell of 1.2 V with 0.03 ohm. The load resistor RL (2.2 ohm) is connected to ground by a switch for 5 ms, from 2 ms to 7 ms. The current is the open-circuit voltage divided by the load plus the internal resistance, and the terminal voltage is the open-circuit voltage minus the current times the internal resistance.\n\nWATCH: CELL A is 1.500 V before the pulse and 1.348 V during it, a sag of 0.152 V at 0.610 A, which is 0.25 ohm x 0.61 A. CELL B is 1.200 V before and 1.184 V during, a sag of only 0.016 V at 0.536 A. Both go back to their starting voltages after the pulse.\n\nTRY: set BA r to 0.5, an alkaline cell that is partly discharged. The terminal voltage during the pulse falls to 1.223 V, below the NiMH cell, and the current to 0.55 A."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 28,
+   "text": "A: alkaline, 1.5 V, 0.25 ohm."
+  },
+  {
+   "at": [
+    4,
+    19
+   ],
+   "wrap": 28,
+   "text": "B: NiMH, 1.2 V, 0.03 ohm."
+  }
  ]
 }

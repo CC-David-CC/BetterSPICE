@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Full-wave rectifier for a 6-0-6 V transformer with one dual Schottky diode (BAT54C class)",
+  "category": "Diode circuits",
+  "description": "The two halves of a 6-0-6 V transformer secondary (6 V RMS each, 180 degrees apart, 5 Ω of winding resistance each) feed the two anodes of one common-cathode dual Schottky diode in a SOT-23 package. Whichever half is positive conducts, so both half-cycles charge the 1000 µF capacitor and the ripple is at 100 Hz, twice the mains frequency. Into 100 Ω the output is 6.6 V with 0.45 V of ripple, and each diode carries only the current of its own half-cycle, 33 mA on average and 0.27 A at the peak.",
+  "sim": {"dt":0.00005,"speed":0.01,"vRange":10,"simulate":{"stop":0.1,"maxStep":0.000125}},
+  "parts": [
+    {"id":"VA","type":"vsin","pins":[[6,8],[6,12]],"p":{"amp":8.485,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]},
+    {"id":"VB","type":"vsin","pins":[[6,18],[6,22]],"p":{"amp":8.485,"freq":50,"phase":180}},
+    {"id":"GND2","type":"gnd","pins":[[6,22]]},
+    {"id":"D1","type":"diode2","variant":"cc","pins":[[18,12],[18,14],[22,13]],"p":{"kind":"schottky"}},
+    {"id":"RWA","type":"res","pins":[[8,8],[12,8]],"p":{"r":5}},
+    {"id":"RWB","type":"res","pins":[[8,18],[12,18]],"p":{"r":5}},
+    {"id":"C1","type":"cap","pins":[[30,13],[30,17]],"p":{"c":0.001,"esr":0.1}},
+    {"id":"GND3","type":"gnd","pins":[[30,17]]},
+    {"id":"RL","type":"res","pins":[[36,13],[36,17]],"p":{"r":100}},
+    {"id":"GND4","type":"gnd","pins":[[36,17]]}
+  ],
+  "wires": [
+    [6,8,7,8], [7,8,8,8], [12,8,12,12], [12,12,16,12], [16,12,18,12], [6,18,7,18],
+    [7,18,8,18], [12,18,14,18], [14,14,14,18], [14,14,16,14], [16,14,18,14], [22,13,26,13],
+    [26,13,30,13], [30,13,36,13]
+  ],
+  "labels": [
+    {"name":"A","at":[7,8]},
+    {"name":"B","at":[7,18]},
+    {"name":"OUT","at":[26,13]},
+    {"name":"AK","at":[16,12]},
+    {"name":"BK","at":[16,14]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[7,8]},
+    {"label":"B","kind":"v","at":[7,18]},
+    {"label":"OUT","kind":"v","at":[26,13]},
+    {"label":"AK","kind":"v","at":[16,12]},
+    {"label":"BK","kind":"v","at":[16,14]},
+    {"label":"I diode","kind":"i","part":"D1","pin":2}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: turns the AC of a center-tapped transformer into DC, using both\nhalf-cycles, with one three-pin diode package instead of two separate diodes.\n\nHOW IT WORKS: a 6-0-6 V transformer has a secondary with a tap in the middle (ground\nhere). VA and VB are its two halves, each 6 V RMS (8.485 V peak) and opposite in phase,\nwith 5 ohm of winding resistance each (RWA, RWB). D1 is a dual Schottky diode with a\ncommon cathode, like the BAT54C: its two anodes go to the two outer ends and the cathode\nis the output. At any moment one end is positive and its diode conducts into C1 and the\nload RL, while the other diode is reversed. A Schottky diode drops only 0.3 to 0.5 V,\nwhich matters at these low voltages.\n\nWATCH: OUT is 6.61 V on average between 6.38 V and 6.84 V, so 0.45 V of ripple, at 100\nHz. The load takes 66 mA. Each diode carries 33 mA on average, in peaks of 0.27 A. The\npeaks are short, because the diode conducts only while the end is above C1.\n\nTRY: set C1 c to 100e-6. The ripple grows to 3.3 V, OUT between 4.20 V and 7.55 V. Set\nD1 kind to signal, a silicon diode such as the BAV70: the output falls to 6.26 V, 0.35 V\nlower.","explain":true},
+    {"kind":"text","at":[4,4.5],"text":"VA and VB are the two\nhalves of the secondary,\nwith the tap at ground.","explain":true},
+    {"kind":"text","at":[20,16.5],"text":"D1 is the dual\nSchottky diode, common\ncathode.","explain":true},
+    {"kind":"text","at":[29,10],"text":"C1 smooths the\noutput.","explain":true},
+    {"kind":"text","at":[37,14],"text":"RL is the\nload, 100 ohm.","explain":true}
+  ]
+}

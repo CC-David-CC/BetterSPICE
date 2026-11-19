@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Diode voltage doubler at 100 kHz and 25 kHz: the output resistance of a charge pump falls with clock frequency",
+  "category": "Charge pumps",
+  "description": "A 5 V supply, two 1N5819 Schottky diodes and two 100 nF capacitors make a voltage doubler driven by a 5 V clock. With a 1 kΩ load the output settles at 8.8 V when the clock runs at 100 kHz and at 6.9 V at 25 kHz, because the pump moves less charge per second. The voltage lost from the ideal 10 V corresponds to an output resistance of 140 Ω against 460 Ω, which is about 1 / (f × C) plus the diodes.",
+  "sim": {"dt":2e-8,"speed":0.00011999999999999999,"vRange":10,"simulate":{"stop":0.0012,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V5A","type":"vdc","pins":[[4,12],[4,16]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"D1A","type":"diode","variant":"schottky","pins":[[8,12],[12,12]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"CPA","type":"cap","pins":[[14,12],[14,8]],"p":{"c":1e-7}},
+    {"id":"VCA","type":"vpulse","pins":[[18,4],[18,8]],"p":{"v1":0,"v2":5,"delay":1e-8,"width":0.000004980000000000001,"period":0.00001,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND2","type":"gnd","pins":[[18,8]]},
+    {"id":"D2A","type":"diode","variant":"schottky","pins":[[14,12],[18,12]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"COA","type":"cap","pins":[[18,12],[18,16]],"p":{"c":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[18,16]]},
+    {"id":"RLA","type":"res","pins":[[22,12],[22,16]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[22,16]]},
+    {"id":"V5B","type":"vdc","pins":[[4,32],[4,36]],"p":{"v":5}},
+    {"id":"GND5","type":"gnd","pins":[[4,36]]},
+    {"id":"D1B","type":"diode","variant":"schottky","pins":[[8,32],[12,32]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"CPB","type":"cap","pins":[[14,32],[14,28]],"p":{"c":1e-7}},
+    {"id":"VCB","type":"vpulse","pins":[[18,24],[18,28]],"p":{"v1":0,"v2":5,"delay":1e-8,"width":0.000019980000000000002,"period":0.00004,"rise":1e-8,"fall":1e-8}},
+    {"id":"GND6","type":"gnd","pins":[[18,28]]},
+    {"id":"D2B","type":"diode","variant":"schottky","pins":[[14,32],[18,32]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"COB","type":"cap","pins":[[18,32],[18,36]],"p":{"c":1e-7}},
+    {"id":"GND7","type":"gnd","pins":[[18,36]]},
+    {"id":"RLB","type":"res","pins":[[22,32],[22,36]],"p":{"r":1000}},
+    {"id":"GND8","type":"gnd","pins":[[22,36]]}
+  ],
+  "wires": [
+    [4,12,8,12], [12,12,14,12], [14,4,14,8], [14,4,18,4], [18,12,22,12], [4,32,8,32],
+    [12,32,14,32], [14,24,14,28], [14,24,18,24], [18,32,22,32]
+  ],
+  "labels": [
+    {"name":"OUT A","at":[18,12]},
+    {"name":"PUMP A","at":[14,12]},
+    {"name":"OUT B","at":[18,32]},
+    {"name":"PUMP B","at":[14,32]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[18,12]},
+    {"label":"PUMP A","kind":"v","at":[14,12]},
+    {"label":"OUT B","kind":"v","at":[18,32]},
+    {"label":"PUMP B","kind":"v","at":[14,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,40],"text":"WHAT IT DOES: shows how much a charge pump can deliver depends on how often it moves\ncharge. Two identical doublers run at different clock frequencies into the same 1 kohm\nload.\n\nHOW IT WORKS: when the clock VC is low, D1 charges CP to 5 V less a diode drop. When the\nclock rises, the other end of CP moves up by 5 V, so the pump node reaches about 10 V\nand D2 passes charge on to the output capacitor CO and the load. Every cycle moves a\nlimited amount of charge, about C x 5 V, so a load that takes more than that makes the\noutput sag. The sag equals the load current divided by f x C, here 100 ohm at 100 kHz\nand 400 ohm at 25 kHz, and the two diodes add some more.\n\nWATCH: OUT A settles at 8.77 V with 0.64 V peak to peak ripple, OUT B at 6.86 V with\n1.99 V of ripple. Taking them from 10 V, the pumps behave like 140 ohm and 458 ohm\nresistors in series with the output. PUMP A swings between 4.11 V and 9.69 V.\n\nTRY: set CPB and COB to 400n. B now settles at 8.78 V with 0.64 V of ripple, the same as\nA, because f x C is the same.","explain":true},
+    {"kind":"text","at":[28,5],"text":"A: clock 100 kHz.","explain":true},
+    {"kind":"text","at":[28,25],"text":"B: clock 25 kHz.","explain":true}
+  ]
+}

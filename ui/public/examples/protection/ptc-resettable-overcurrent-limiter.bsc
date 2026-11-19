@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "PTC thermistor as a self-resetting overcurrent limiter",
+  "category": "Protection",
+  "description": "A ceramic PTC thermistor of 2 Ω in series with a 10 Ω load passes the normal 1 A without heating much. When the load is shorted at 5 s the current jumps, the PTC heats within a second past its switching temperature and its resistance climbs by orders of magnitude, so the fault current falls from a 5.9 A peak to 0.31 A within a second or two and stays there until the short is removed and the part cools.",
+  "sim": {"dt":0.01,"speed":2,"vRange":12,"simulate":{"stop":20,"maxStep":0.025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":12}},
+    {"id":"VF","type":"vpwl","pins":[[10,17],[10,21]],"p":{"points":[[0,0],[5,0],[5.001,5],[20,5]]}},
+    {"id":"PT","type":"ptc","variant":"switching","pins":[[16,8],[22,8]],"p":{"r25":2,"t_c":80,"slope":0.15,"dissipation":0.05,"tau":5}},
+    {"id":"RL","type":"res","pins":[[28,12],[28,17]],"p":{"r":10}},
+    {"id":"S1","type":"vswitch","pins":[[34,12],[38,12],[35,14],[37,14]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"GND1","type":"gnd","pins":[[10,13]]},
+    {"id":"GND2","type":"gnd","pins":[[10,22]]},
+    {"id":"GND3","type":"gnd","pins":[[28,18]]},
+    {"id":"GND4","type":"gnd","pins":[[39,13]]},
+    {"id":"GND5","type":"gnd","pins":[[37,15]]}
+  ],
+  "wires": [
+    [10,12,10,13], [10,21,10,22], [28,17,28,18], [38,12,39,12], [39,12,39,13], [37,14,37,15],
+    [10,6,10,8], [14,8,16,8], [10,16,10,17], [10,16,11,16], [11,16,11,19], [11,19,35,19],
+    [35,14,35,19], [22,8,28,8], [28,8,28,11], [28,11,28,12], [28,11,29,11], [29,11,29,12],
+    [29,12,34,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,6]},
+    {"name":"VCC","at":[14,8]},
+    {"name":"FAULT","at":[10,17]},
+    {"name":"LOAD","at":[22,8]}
+  ],
+  "probes": [
+    {"label":"I load","kind":"i","part":"PT"},
+    {"label":"LOAD","kind":"v","at":[22,8]},
+    {"label":"FAULT","kind":"v","at":[10,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,26],"text":"WHAT IT DOES: a self-resetting overcurrent limit: a PTC thermistor in series with the\nload limits the current to a safe value when the load is shorted.\n\nHOW IT WORKS: a ceramic PTC has low resistance when cold and a resistance that rises\nsteeply above its switching temperature (80 degrees). In normal use it carries 1.05 A\nand dissipates little. When S1 shorts the load at 5 s the current jumps to 5.9 A, the\nPTC heats up and within a second its resistance has risen so far that the current falls.\n\nWATCH: before the short I(PT) = 1.048 A and LOAD = 10.48 V. At 5.05 s I = 5.85 A, at 5.5\ns 0.46 A, and from 8 s it holds at 0.308 A with the short still applied.\n\nTRY: let the short end at 10 s (set VF points to\n[[0,0],[5,0],[5.001,5],[10,5],[10.001,0],[20,0]]): at 12 s the current is 0.41 A and at\n19 s 0.46 A, the part cools slowly.","explain":true},
+    {"kind":"text","at":[16,12],"text":"The PTC PT in series with the\nload.","explain":true}
+  ]
+}

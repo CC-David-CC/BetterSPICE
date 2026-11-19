@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "LED current select: a solder jumper adds a second resistor",
+  "category": "LED drivers",
+  "description": "A red LED is fed from 5 V through a 470 ohm resistor, which gives about 6 mA. A second 470 ohm resistor sits in series with a solder jumper in parallel with it: closing the jumper doubles the current to about 12 mA for a brighter lamp, with no change to the parts list. Test points on the supply and on the LED node, two non-plated mounting holes and two local fiducials make it a complete small board.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V5S","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":5}},
+    {"id":"J1","type":"conn","variant":"1xN","pins":[[11,13],[11,15]],"p":{"n":2}},
+    {"id":"R1","type":"res","pins":[[26,8],[30,8]],"p":{"r":470}},
+    {"id":"R2","type":"res","pins":[[26,16],[30,16]],"p":{"r":470}},
+    {"id":"JP1","type":"jumper","variant":"open","pins":[[34,16],[38,16]],"p":{"state":0}},
+    {"id":"D1","type":"led","pins":[[44,10],[44,14]],"p":{"color":"red"}},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[20,4]]},
+    {"id":"TP2","type":"tp","variant":"pad","pins":[[40,4]]},
+    {"id":"MH1","type":"mhole","variant":"np","pins":[[4,24]]},
+    {"id":"MH2","type":"mhole","variant":"np","pins":[[50,24]]},
+    {"id":"FID1","type":"fiducial","variant":"local","pins":[[4,4]]},
+    {"id":"FID2","type":"fiducial","variant":"local","pins":[[50,4]]},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[10,16]]},
+    {"id":"GND3","type":"gnd","pins":[[44,15]]},
+    {"id":"GND4","type":"gnd","pins":[[4,24]]},
+    {"id":"GND5","type":"gnd","pins":[[50,24]]},
+    {"id":"GND6","type":"gnd","pins":[[4,4]]},
+    {"id":"GND7","type":"gnd","pins":[[50,4]]}
+  ],
+  "wires": [
+    [3,8,3,9], [10,15,11,15], [10,15,10,16], [44,14,44,15], [3,2,3,4], [9,13,11,13],
+    [24,8,26,8], [24,16,26,16], [20,4,20,6], [30,16,34,16], [30,8,40,8], [40,4,40,8],
+    [40,8,40,9], [40,9,44,9], [44,9,44,10], [40,9,40,16], [38,16,40,16]
+  ],
+  "labels": [
+    {"name":"V5","at":[3,2]},
+    {"name":"V5","at":[9,13]},
+    {"name":"V5","at":[24,8]},
+    {"name":"V5","at":[24,16]},
+    {"name":"V5","at":[20,6]},
+    {"name":"A","at":[30,8]}
+  ],
+  "probes": [
+    {"label":"I led","kind":"i","part":"D1"},
+    {"label":"V5","kind":"v","at":[3,2]},
+    {"label":"A","kind":"v","at":[30,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: an indicator LED with two brightness settings, chosen by a solder jumper.\nOpen, the lamp runs at 6.8 mA. Closed, it runs at 13 mA.\n\nHOW IT WORKS: R1 (470 ohm) feeds the LED from 5 V. R2 (another 470 ohm) is in series with\nthe jumper JP1 and sits in parallel with R1, so closing the jumper halves the series\nresistance and doubles the current, apart from the small rise of the LED voltage. J1\nbrings in the 5 V.\n\nWATCH: with the jumper open the LED node A sits at 1.81 V and the LED current is 6.8 mA,\nso R1 carries (5 - 1.81) / 470 = 6.8 mA. TP1 and TP2 are on the supply and on the LED. The\ntwo non-plated holes and two local fiducials are mechanical only.\n\nTRY: select JP1 and set its state to 1. The LED node rises to 1.85 V and the LED current\nto 13 mA.","explain":true},
+    {"kind":"text","at":[29.4,19],"text":"JP1 is the solder jumper. Open it\ncarries nothing, closed it joins\nR2 in parallel with R1.","explain":true}
+  ]
+}

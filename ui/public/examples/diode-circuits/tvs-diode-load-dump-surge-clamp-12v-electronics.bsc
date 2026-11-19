@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "TVS diode against a 60 V load-dump surge on a 12 V vehicle rail, with the unprotected load for comparison",
+  "category": "Diode circuits",
+  "description": "A vehicle battery rail of 13.8 V jumps to 60 V for 10 ms through 2 Ω, a load-dump surge. A 24 V TVS diode (breakdown 26.7 V) across the 100 Ω electronics clamps it at 36 V and carries about 12 A for the duration, while the unprotected copy below sees 58.8 V. It is a one-part way to keep 40 V rated converters and regulators alive.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":70,"simulate":{"stop":0.02,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VA","type":"vpwl","pins":[[4,6],[4,10]],"p":{"points":[[0,13.8],[0.005,13.8],[0.00501,60],[0.015,60],[0.01501,13.8],[0.02,13.8]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"RSA","type":"res","pins":[[8,6],[12,6]],"p":{"r":2}},
+    {"id":"RLA","type":"res","pins":[[18,6],[18,10]],"p":{"r":100}},
+    {"id":"GND2","type":"gnd","pins":[[18,10]]},
+    {"id":"TV","type":"diode","variant":"tvs","pins":[[14,10],[14,6]],"p":{"is":1e-14,"n":1.5,"rs":0.8,"bv":26.7,"ibv":0.005}},
+    {"id":"GND3","type":"gnd","pins":[[14,10]]},
+    {"id":"VB","type":"vpwl","pins":[[4,24],[4,28]],"p":{"points":[[0,13.8],[0.005,13.8],[0.00501,60],[0.015,60],[0.01501,13.8],[0.02,13.8]]}},
+    {"id":"GND4","type":"gnd","pins":[[4,28]]},
+    {"id":"RSB","type":"res","pins":[[8,24],[12,24]],"p":{"r":2}},
+    {"id":"RLB","type":"res","pins":[[18,24],[18,28]],"p":{"r":100}},
+    {"id":"GND5","type":"gnd","pins":[[18,28]]}
+  ],
+  "wires": [
+    [4,6,8,6], [12,6,14,6], [14,6,18,6], [4,24,8,24], [12,24,18,24]
+  ],
+  "labels": [
+    {"name":"LOAD A","at":[18,6]},
+    {"name":"LOAD B","at":[18,24]}
+  ],
+  "probes": [
+    {"label":"LOAD A","kind":"v","at":[18,6]},
+    {"label":"LOAD B","kind":"v","at":[18,24]},
+    {"label":"I tvs","kind":"i","part":"TV"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: protects 12 V vehicle electronics from load dump, the surge that appears\nwhen a charged battery is disconnected while the alternator is delivering current. The\nunprotected copy shows what the electronics would see.\n\nHOW IT WORKS: VA and VB are the battery rail, 13.8 V, with a surge to 60 V from 5 ms to\n15 ms. RSA and RSB (2 ohm) stand for the source resistance of the alternator and wiring.\nRL (100 ohm) is the electronics. TV is a TVS diode with a standoff of 24 V and a\nbreakdown of 26.7 V. It does nothing below that, but above it conducts hard and holds\nthe rail, with a dynamic resistance of about 0.8 ohm.\n\nWATCH: before the surge LOAD A is 13.53 V, the 13.8 V divided with the load, and the TVS\nleaks nothing. During the surge LOAD B rises to 58.8 V while LOAD A is held to 36.2 V\nand I tvs carries 11.5 A. The part dissipates about 420 W, which a 600 W TVS can take\nfor 10 ms.\n\nTRY: set RSA and RSB to 1. The source can deliver more, so the TVS carries 18.1 A and\nthe clamp voltage rises to 41.5 V.","explain":true},
+    {"kind":"text","at":[4,2],"text":"Protected: TV across the\nload.","explain":true},
+    {"kind":"text","at":[4,20],"text":"Unprotected.","explain":true}
+  ]
+}

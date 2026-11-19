@@ -1649,5 +1649,147 @@
    "wrap": 60,
    "text": "UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP: the on-time is COMP/5 V of each period."
   }
+ ],
+ "offline-flyback-mcu-12v-24v": [
+  {
+   "at": [
+    2,
+    37
+   ],
+   "wrap": 68,
+   "text": "WHAT IT DOES: turns 230 V AC into two isolated outputs, +12 V at 1 A and +24 V at 0.5 A (24 W), with no controller chip. The power stage is discrete and a small microcontroller, U1, on the output side of the isolation barrier closes the voltage loop in software. Only T1, the optocoupler U2 and the 2.2 nF Y capacitor CY cross the barrier.\n\nHOW IT WORKS: D1 to D4 rectify the line into the bulk capacitor CB (about 313 V). While M1 is on, the 88 turn primary of T1 stores energy. When M1 turns off, the energy comes out of the secondary through D12 into the 12 V rail and through D24 into the 24 V rail (a tapped 11 + 11 turn winding, so 24 V sits on twice the turns). DCL, CCL and RCL catch the leakage energy. At power up QST, a high voltage transistor with a 15 V zener on its base, charges the bias rail VCC_BIAS from the bulk. Once switching runs, the 15 turn bias winding and DA hold VCC_BIAS at 17 V and QST turns off. U1 samples both rails and the shunt RSH 20,000 times a second and sets the duty of its PWM pin. The PWM lights the LED of U2, its transistor pulls node A low, Q1 turns off and RPU lifts the bases of QH and QL, a totem pole that drives the gate through RG. With the LED dark (U1 in reset, unpowered or in a fault) Q1 holds the gate off."
+  },
+  {
+   "at": [
+    2,
+    55
+   ],
+   "wrap": 68,
+   "text": "DESIGN (hand calculation): the turns ratio 88 : 11 = 8 reflects 8 x (12 V + 0.45 V) = 100 V onto the drain, on top of the bulk. The stage runs in discontinuous mode, Pin = (Vin x D)^2 / (2 Lp f). With Lp = 1 mH, f = 65 kHz, Vin = 313 V and 30 W in, D = 0.20 and the peak current is Vin x D / (Lp f) = 0.96 A (0.93 A in the run), which puts the core at B = Lp Ipk / (N Ae) = 0.21 T. The clamp settles where Vc (Vc - 100 V) = 1/2 Llk Ipk^2 f RCL, near 160 V above the bulk, so the drain peaks near 313 + 160 = 470 V on a 650 V MOSFET. The 24 V rail is 2 x (12 V + 0.45 V) - 0.8 V = 24.1 V. The bias winding gives 12.45 V x 15 / 11 - 0.8 V = 16.2 V."
+  },
+  {
+   "at": [
+    2,
+    65
+   ],
+   "wrap": 68,
+   "text": "PART MODELS: the diodes and transistors carry the fitted values of real parts: 1N4007 (D1 to D4), 1N4744 (ZST), MJE13003 (QST), UF4007 (DCL), SPP04N60C3 (M1), 2N2222A (Q1, QH), 2N2907A (QL), ES1D (DA, D24) and MBR3100 (D12). They carry no model id on purpose: with one, Simulate hands the circuit to ngspice, which has no MCU, optocoupler or NTC, and those three would be lost. U1, U2 and NTC1 are generic parts, T1 a custom winding set. ngspice cannot run this circuit, so there is no cross check against it. Simulate with the trapezoidal rule and with Gear agree within 0.02 V, and the hand calculation above agrees with the run."
+  },
+  {
+   "at": [
+    124,
+    14
+   ],
+   "wrap": 62,
+   "text": "WATCH: the circuit opens settled. The capacitors start at their steady values, the sine at 72 degrees and U1 in its run state, so V 12 and V 24 read 11.8 V and 24.2 V from the first frame instead of after 14 ms of circuit time. Live runs this at about 60 microseconds of circuit time per real second, so one 10 ms ripple period takes a few minutes. Simulate (20 ms) gives V 12 = 11.86 V (0.14 V peak to peak) and V 24 = 24.27 V (0.34 V). U1 regulates half of V 12 plus a quarter of V 24 = 12.0 V, so both rails sit within 1.5 % of target. V bulk ripples 309 V to 318 V at 100 Hz. I primary peaks at 0.93 A and V drain at 476 V. The PWM pin is high 23 % of each cycle and the gate 20 % (3.1 us): the optocoupler delays the edge. VCC_BIAS sits at 17.2 V. The line gives 29.9 W for 24.0 W out (80 %): RCL takes 0.76 W, RST 0.6 W and the cold NTC1 0.66 W. The line current is a 0.93 A pulse at each crest, 0.26 A rms, power factor 0.51 (no PFC). W_TRAP_GEAR in Diagnostics is the solver damping a numerical ripple on the switching nodes, not the circuit."
+  },
+  {
+   "at": [
+    124,
+    33.6
+   ],
+   "wrap": 62,
+   "text": "TRY: set R12 from 12 ohm to 4 ohm (3 A). The shunt current is over 2.2 A for 1 ms, so U1 stops switching (at 1.2 ms) and both rails fall. After 30 ms it tries again with a soft start (30.9 ms) and stops again at 37.5 ms: hiccup. Open the Console to see U1 print V12, V24, I and the duty every millisecond.\n\nTRY: set R24 from 48 ohm to 24 ohm (1 A on the 24 V rail). The shunt current goes from 1.49 A to 1.98 A, V 12 stays at 11.8 V and V 24 settles near 24.1 V: the loop holds both rails at 36 W.\n\nTRY: set DMAX in the code of U1 from 0.30 to 0.20. At full load the outputs cannot reach their targets and fall to about 10.5 V and 21.6 V within 20 ms.\n\nTRY: to watch a real power up, set SETTLED to 0 in the code of U1 and the initial voltage of C12, C24, CVB, CF12 and CF24 to 0, and run Simulate for 30 ms. U1 waits 5 ms, then V 12 is within 2 % of 12 V at 13.7 ms and V 24 reaches 24.3 V."
+  },
+  {
+   "at": [
+    2,
+    4
+   ],
+   "wrap": 44,
+   "text": "Input: F1 (1.6 A slow) and NTC1, an inrush limiter of 10 ohm cold, in series with the line. CX is the X capacitor and RN gives the floating line a DC reference. NTC1 takes 0.66 W while cold."
+  },
+  {
+   "at": [
+    38,
+    4
+   ],
+   "wrap": 46,
+   "text": "Start-up: RST (150 k) and ZST (15 V) hold the base of QST at 15 V, so QST charges CVB from the bulk during the first 5 ms. Then the bias winding takes over (VCC_BIAS 17.2 V) and QST stops conducting."
+  },
+  {
+   "at": [
+    56,
+    4
+   ],
+   "wrap": 40,
+   "text": "RCD clamp: DCL (UF4007), CCL 4.7 nF and RCL 27 k hold the leakage spike at about 160 V above the bulk. RCL takes 0.76 W."
+  },
+  {
+   "at": [
+    80,
+    4
+   ],
+   "wrap": 46,
+   "text": "T1: Lp 1 mH, primary 88 turns (10 uH leakage), bias winding 15 turns, secondary 11 + 11 turns. Dots mark the ends that are positive while M1 is on."
+  },
+  {
+   "at": [
+    104,
+    30
+   ],
+   "wrap": 36,
+   "text": "U1 reads V12_FB (12 V / 5.55), I_FB (RSH: 50 mV per A) and V24_FB (24 V / 11). Over-voltage (13.8 V or 27.6 V) latches it off. U1 runs from an ideal 3.3 V source V3: a real board needs a small standby supply for it."
+  },
+  {
+   "at": [
+    58,
+    50
+   ],
+   "wrap": 46,
+   "text": "Gate drive: U2 (an optocoupler standing in for a high speed transistor output type such as a 6N136), RA, RB1 and Q1 invert once, the totem pole QH / QL (2N2222A / 2N2907A) gives 0.3 to 0.5 A into the gate of M1 (SPP04N60C3)."
+  }
+ ],
+ "buck-voltage-mode-regulator-soft-start-reference-ramp": [
+  {
+   "at": [
+    7,
+    3
+   ],
+   "wrap": 62,
+   "text": "WHAT IT DOES: starts the 12 V to 5 V voltage-mode buck regulator gently. A switching supply that starts at full speed charges its output capacitor with a large pulse of current, and the output overshoots.\n\nHOW IT WORKS: this is the P-channel buck of the earlier examples. The error amplifier UEA compares half of OUT with the reference VREF, CC makes it an integrator, and the comparator UPWM compares its output with a 100 kHz ramp to set the duty cycle. Here VREF rises from 0 to 2.5 V in 8 ms, so the target for OUT rises from 0 to 5 V in the same time and the duty cycle follows it. The input is a constant 12 V and the load is 5 ohm."
+  },
+  {
+   "at": [
+    40,
+    3
+   ],
+   "wrap": 62,
+   "text": "WATCH: OUT is 0.63 V at 1 ms, 2.57 V at 4 ms and 5.08 V at 8 ms, and then settles at 4.99 V. The inductor current I L1 peaks at 1.40 A and ends near 1.00 A. OUT overshoots to 5.13 V.\n\nTRY: set the points of VREF to 0 V at 0, 2.5 V at 3 ms and 2.5 V at 1 s. The same circuit then peaks at 1.55 A and overshoots to 5.33 V, and OUT reaches 4.95 V at 2.8 ms instead of 7.8 ms."
+  },
+  {
+   "at": [
+    44,
+    38
+   ],
+   "wrap": 26,
+   "text": "VREF is the soft-start ramp."
+  }
+ ],
+ "flyback-peak-current-mode-line-step-rejection": [
+  {
+   "at": [
+    7,
+    2
+   ],
+   "wrap": 62,
+   "text": "WHAT IT DOES: shows how a peak-current-mode flyback regulator reacts to a sudden rise of its input voltage. This kind of control corrects the input at once, cycle by cycle, before the voltage loop notices.\n\nHOW IT WORKS: each 100 kHz clock pulse sets the NOR latch and M1 turns on. The primary current ramps up through the 0.2 ohm sense resistor RS until its voltage reaches the level CP set by the error amplifier, and the comparator U1 resets the latch. The current ramps faster at a higher input voltage, so the same peak is reached sooner and the duty cycle falls by itself. Here V1 is 24 V until 8 ms and 36 V after."
+  },
+  {
+   "at": [
+    36,
+    2
+   ],
+   "wrap": 62,
+   "text": "WATCH: V gate shows the duty cycle falling from 21.7 percent to 13.7 percent after the step. The peak of I M1 is 1.06 A both before and after. OUT is 4.98 V before the step, rises to 5.18 V at 8.8 ms while the integrator CC catches up, and is back at 4.99 V after 3 ms. V cp moves from 0.194 V to 0.184 V.\n\nTRY: set the second point of V1 to 48 V. The duty cycle falls further, OUT only rises to 5.28 V and the peak current is still 1.06 A."
+  },
+  {
+   "at": [
+    7,
+    17
+   ],
+   "wrap": 40,
+   "text": "V1 steps from 24 V to 36 V at 8 ms."
+  }
  ]
 }

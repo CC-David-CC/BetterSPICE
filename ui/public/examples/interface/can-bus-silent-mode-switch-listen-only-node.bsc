@@ -1,0 +1,64 @@
+{
+  "bsc": 1,
+  "name": "CAN node with a silent-mode switch: transmitter on or off at the S pin",
+  "category": "Interface",
+  "description": "Two CAN transceivers share a bus with a 120 Ω termination at each end. Node 1 sends a dominant pulse every 5 µs on TXD. Its S pin is held low by a 10 kΩ resistor, so the transmitter is enabled, and a switch to 5 V puts the node into silent mode, where the transmitter is off and the node only listens. With the switch open the bus carries about 1 V of differential signal and node 2 copies the pulses on RXD, with the switch closed the bus stays recessive at 2.5 V.",
+  "sim": {"dt":1e-9,"speed":0.000005,"vRange":5,"simulate":{"stop":0.00002,"maxStep":5e-9}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,26]]},
+    {"id":"U1","type":"can","variant":"5v","pins":[[22,10],[26,18],[26,6],[22,12],[30,10],[30,12],[30,14],[22,14]],"p":{"v_dom":2,"tpd":1e-7}},
+    {"id":"U2","type":"can","variant":"5v","pins":[[56,10],[52,18],[52,6],[56,12],[48,10],[48,12],[48,14],[56,14]],"p":{"v_dom":2,"tpd":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[26,20]]},
+    {"id":"GND3","type":"gnd","pins":[[52,20]]},
+    {"id":"RT1","type":"res","pins":[[32,12],[32,14]],"p":{"r":120}},
+    {"id":"RT2","type":"res","pins":[[46,12],[46,14]],"p":{"r":120}},
+    {"id":"VTX","type":"vpulse","pins":[[4,10],[4,14]],"p":{"v1":5,"v2":0,"delay":0.000001,"rise":1e-8,"fall":1e-8,"width":0.000002,"period":0.000005}},
+    {"id":"GND4","type":"gnd","pins":[[4,14]]},
+    {"id":"RD1","type":"res","pins":[[20,12],[17,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[17,12],[13,12]],"p":{"color":"yellow"}},
+    {"id":"GND5","type":"gnd","pins":[[13,12]]},
+    {"id":"RD2","type":"res","pins":[[58,12],[61,12]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[61,12],[65,12]],"p":{"color":"green"}},
+    {"id":"GND6","type":"gnd","pins":[[65,12]]},
+    {"id":"GND7","type":"gnd","pins":[[58,16]]},
+    {"id":"SW1","type":"switch","pins":[[20,26],[20,30]],"p":{"closed":0}},
+    {"id":"R1","type":"res","pins":[[20,30],[20,34]],"p":{"r":10000}},
+    {"id":"GND8","type":"gnd","pins":[[20,34]]}
+  ],
+  "wires": [
+    [26,4,26,6], [26,18,26,20], [52,4,52,6], [52,18,52,20], [30,12,32,12], [32,12,40,12],
+    [40,12,46,12], [46,12,48,12], [30,14,32,14], [32,14,40,14], [40,14,46,14], [46,14,48,14],
+    [4,10,12,10], [12,10,22,10], [20,12,21,12], [21,12,22,12], [20,14,22,14], [56,10,58,10],
+    [56,12,57,12], [57,12,58,12], [56,14,58,14], [58,14,58,16], [20,30,22,30]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,22]},
+    {"name":"VCC","at":[26,4]},
+    {"name":"VCC","at":[52,4]},
+    {"name":"VREF1","at":[30,10]},
+    {"name":"VREF2","at":[48,10]},
+    {"name":"SIL","at":[20,14]},
+    {"name":"VCC","at":[58,10]},
+    {"name":"VCC","at":[20,26]},
+    {"name":"SIL","at":[22,30]},
+    {"name":"TX","at":[12,10]},
+    {"name":"RX1","at":[21,12]},
+    {"name":"CANH","at":[40,14]},
+    {"name":"CANL","at":[40,12]},
+    {"name":"RX2","at":[57,12]}
+  ],
+  "probes": [
+    {"label":"TX","kind":"v","at":[12,10]},
+    {"label":"RX1","kind":"v","at":[21,12]},
+    {"label":"CANH","kind":"v","at":[40,14]},
+    {"label":"CANL","kind":"v","at":[40,12]},
+    {"label":"RX2","kind":"v","at":[57,12]},
+    {"label":"SIL","kind":"v","at":[22,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-10.7],"text":"WHAT IT DOES: shows the silent mode of a CAN transceiver. With the switch open node 1\ntransmits and with the switch closed it only listens, which is how a bus monitor or a\ndiagnostic tool avoids disturbing the bus.\n\nHOW IT WORKS: node 1 sends a dominant pulse every 5 us on TXD. A dominant bit pushes CANH\nup and CANL down. Both bus ends have a 120 ohm termination. R1 holds the S pin of node 1\nlow, which enables the transmitter. Closing SW1 raises S to 5 V, which switches the\ntransmitter off. Node 2 copies the bus to RX2 and its TXD is held high.\n\nWATCH: the first pulse starts at 1.0 us. CANH goes to 3.50 V and CANL to 1.50 V, a\ndifferential of 2.0 V, and both rest at 2.5 V between pulses. RX2 falls 0.21 us after TX\nand rises again at the end of the pulse.\n\nTRY: select SW1 and set closed to 1. S rises to 5 V, the bus stays at 2.5 V on both lines\nand RX2 never moves.","explain":true},
+    {"kind":"text","at":[13.4,36],"text":"SW1 raises S to 5 V and puts node\n1 in silent mode. R1 holds S low\notherwise.","explain":true},
+    {"kind":"text","at":[45.2,22],"text":"U2 listens. Its S pin is grounded.","explain":true}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "USB port short-circuit protection that retries every 5 ms (hiccup mode)",
+  "category": "Protection",
+  "description": "A 5 V port with a 50 mΩ shunt and an N-channel switch feeds a 10 Ω device that draws 0.5 A. The overcurrent block trips at 2 A (0.1 V across the shunt) after 20 µs and tries to switch on again every 5 ms. A short from 15 ms to 42 ms then costs only current pulses of about 20 µs every 5 ms, and the port restores itself on the first retry after the short is removed.",
+  "sim": {"dt":0.000005,"speed":0.006,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"VF","type":"vpwl","pins":[[44,8],[44,12]],"p":{"points":[[0,0],[0.015,0],[0.0151,5],[0.042,5],[0.0421,0],[0.06,0]]}},
+    {"id":"RL","type":"res","pins":[[24,6],[24,10]],"p":{"r":10}},
+    {"id":"S1","type":"vswitch","pins":[[36,7],[36,11],[38,8],[38,10]],"p":{"von":2.5,"voff":2.5,"ron":0.2,"roff":1000000000}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[31,14],[28,16],[31,18]],"p":{"vto":2,"kp":20}},
+    {"id":"RS","type":"res","pins":[[31,20],[31,24]],"p":{"r":0.05}},
+    {"id":"U1","type":"ocp","pins":[[24,22],[16,22],[20,25]],"p":{"vth":0.1,"tdelay":0.00002,"latch":0,"tretry":0.005,"invert":1,"vhi":5}},
+    {"id":"GND2","type":"gnd","pins":[[40,10]]},
+    {"id":"GND3","type":"gnd","pins":[[44,12]]},
+    {"id":"GND4","type":"gnd","pins":[[31,24]]},
+    {"id":"GND5","type":"gnd","pins":[[20,25]]},
+    {"id":"CL","type":"cap","pins":[[20,6],[20,10]],"p":{"c":0.00001,"esr":0.02}}
+  ],
+  "wires": [
+    [36,6,36,7], [38,8,44,8], [38,10,40,10], [24,10,24,12], [24,12,28,12], [28,12,31,12],
+    [31,12,36,12], [36,11,36,12], [31,12,31,14], [31,18,31,19], [31,19,31,20], [27,19,29,19],
+    [29,19,31,19], [27,19,27,22], [24,22,27,22], [16,16,16,22], [16,16,22,16], [22,16,28,16],
+    [20,10,20,12], [20,12,24,12]
+  ],
+  "labels": [
+    {"name":"VBUS","at":[4,8]},
+    {"name":"VBUS","at":[24,6]},
+    {"name":"VBUS","at":[36,6]},
+    {"name":"LOAD","at":[28,12]},
+    {"name":"GATE","at":[22,16]},
+    {"name":"CS","at":[29,19]},
+    {"name":"VBUS","at":[20,6]}
+  ],
+  "probes": [
+    {"label":"LOAD","kind":"v","at":[28,12]},
+    {"label":"GATE","kind":"v","at":[22,16]},
+    {"label":"CS","kind":"v","at":[29,19]},
+    {"label":"I shunt","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: protects a 5 V USB port against a short circuit and restores it by itself\nwhen the short is gone.\n\nHOW IT WORKS: the 10 ohm device draws 0.5 A through the N-channel switch Q1 and the 50\nmohm shunt RS. The overcurrent block U1 trips when CS is above 0.1 V, which is 2 A, for\n20 us. It is not latched: 5 ms after a trip it switches Q1 on again and checks. S1\nshorts the device from 15 ms to 42 ms. CL (10 uF) stands for the capacitor of the\ndevice.\n\nWATCH: before the short the shunt carries 0.497 A. The short starts at 15 ms. The first\ntrip is at 15.07 ms and then a retry every 5 ms (20.07, 25.09, 30.11 ms and so on), each\na pulse of about 20 us that peaks at 27 A. The mean current between 20 ms and 40 ms is\nonly 77 mA. The short ends at 42 ms and the retry at 45.2 ms finds a normal load, so the\nport stays on.\n\nTRY: set U1 tretry to 0.01. The pulses come every 10 ms and the mean current falls to 38\nmA. Set U1 latch to 1. After the short the port stays off, as a latching fuse does.","explain":true},
+    {"kind":"text","at":[47,9],"text":"VF closes S1 from 15 ms\nto 42 ms.","explain":true},
+    {"kind":"text","at":[34,24],"text":"RS is 50 mohm, so 2 A makes the\n0.1 V trip level.","explain":true}
+  ]
+}

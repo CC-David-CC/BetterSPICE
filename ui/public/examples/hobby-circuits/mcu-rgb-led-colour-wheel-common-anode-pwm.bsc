@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "RGB LED colour wheel from three PWM pins, common-anode LED on 5 V",
+  "category": "Hobby circuits",
+  "description": "A common-anode RGB LED sits on 5 V and the three PWM pins of a 3.3 V microcontroller sink the colour currents through 150 Ω for red and 100 Ω for green and blue, so a low pin lights a colour. Every 10 ms the program moves a colour wheel one step through red, yellow, green, cyan, blue and magenta, a full turn in 3 s. A pin at 3.3 V keeps the LED off because 1.7 V is below the forward voltage of every colour.",
+  "sim": {"dt":0.00005,"speed":0.31,"vRange":5.5,"simulate":{"stop":3.1,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[4,30],[4,34]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,34]]},
+    {"id":"V5","type":"vdc","pins":[[14,30],[14,34]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[14,34]]},
+    {"id":"U1","type":"mcu","pins":[[14,6],[14,18],[17,10],[17,12],[17,14]],"p":{"code":"# colour wheel on a common anode RGB LED, the pins sink the current, duty 1 is off\npin R pwm 1kHz\npin G pwm 1kHz\npin B pwm 1kHz\nh = 0\nevery 10ms\n  h = (h + 1) % 300\n  s = floor(h / 50)\n  f = (h % 50) / 50\n  if s == 0\n    r = 1\n    g = f\n    b = 0\n  else if s == 1\n    r = 1 - f\n    g = 1\n    b = 0\n  else if s == 2\n    r = 0\n    g = 1\n    b = f\n  else if s == 3\n    r = 0\n    g = 1 - f\n    b = 1\n  else if s == 4\n    r = f\n    g = 0\n    b = 1\n  else\n    r = 1\n    g = 0\n    b = 1 - f\n  end\n  R = 1 - r\n  G = 1 - g\n  B = 1 - b\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[14,20]]},
+    {"id":"D1","type":"led_rgb","variant":"ca","pins":[[36,10],[36,12],[36,14],[40,12]]},
+    {"id":"RR","type":"res","pins":[[24,10],[28,10]],"p":{"r":150}},
+    {"id":"RG","type":"res","pins":[[24,12],[28,12]],"p":{"r":100}},
+    {"id":"RB","type":"res","pins":[[24,14],[28,14]],"p":{"r":100}}
+  ],
+  "wires": [
+    [14,4,14,6], [14,18,14,20], [17,10,24,10], [28,10,36,10], [17,12,24,12], [28,12,36,12],
+    [17,14,24,14], [28,14,36,14], [40,10,40,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,30]},
+    {"name":"V5","at":[14,30]},
+    {"name":"VCC","at":[14,4]},
+    {"name":"V5","at":[40,10]},
+    {"name":"PR","at":[17,10]},
+    {"name":"PG","at":[17,12]},
+    {"name":"PB","at":[17,14]}
+  ],
+  "probes": [
+    {"label":"PR","kind":"v","at":[17,10]},
+    {"label":"PG","kind":"v","at":[17,12]},
+    {"label":"PB","kind":"v","at":[17,14]},
+    {"label":"I red","kind":"i","part":"RR"},
+    {"label":"I green","kind":"i","part":"RG"},
+    {"label":"I blue","kind":"i","part":"RB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-13],"text":"WHAT IT DOES: makes an RGB LED glide through all the colours of the rainbow with no more\nthan three pins and three resistors.\n\nHOW IT WORKS: the LED D1 is common anode, so its common pin is on 5 V and each colour\nlights when its own pin pulls current to ground. Every 10 ms the program takes one step on\na wheel of 300 steps, six segments of 50 steps. In each segment one colour ramps and the\nothers hold at full or zero. The PWM duty of a pin is 1 minus the brightness, because a\nlow pin means light. RR is 150 ohm for the red die, RG and RB are 100 ohm for the green\nand blue dies. The pins hold at 3.3 V when off, and 5 V minus 3.3 V is 1.7 V, which is\nbelow the forward voltage of every colour.\n\nWATCH: the average current at 0.26 s is 17.2 mA in red and 7.8 mA in green, an orange. At\n0.51 s it is 17.1 mA red and 15.3 mA green, yellow. At 1.0 s only green is on, 15.3 mA. At\n1.5 s green and blue are both on, 15.2 mA and 15.3 mA, cyan. At 2.0 s only blue is on and\nat 2.5 s red and blue, magenta. A full turn takes 3.0 s.\n\nTRY: select RG and set r to 220. A full green current falls from 15.3 mA to 7.9 mA, so the\nyellow turns more red.","explain":true},
+    {"kind":"text","at":[9.1,22],"text":"U1 moves a colour wheel one step\nevery 10 ms.","explain":true},
+    {"kind":"text","at":[31.4,17],"text":"D1 is a common anode RGB LED on 5\nV.","explain":true},
+    {"kind":"text","at":[20,15],"text":"RR, RG and RB limit the colour\ncurrents.","explain":true}
+  ]
+}

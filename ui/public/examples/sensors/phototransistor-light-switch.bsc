@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Phototransistor dark switch for a lamp",
+  "category": "Sensors",
+  "description": "A phototransistor feeds a 22 kΩ resistor to ground: light drives current through it and lifts the node, darkness lets the node fall to zero. A Schmitt-trigger inverter cleans the slow edge and an NPN transistor lights a 5 V lamp when the surroundings get dark. At 20 lux the sensor node sits near 0.4 V and the lamp is on.",
+  "sim": {"dt":0.0001,"speed":0.01,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[7,4],[7,8]],"p":{"v":5}},
+    {"id":"Q1","type":"phototr","variant":"2pin","pins":[[16,6],[16,10]],"p":{"lux":20}},
+    {"id":"RL","type":"res","pins":[[16,14],[16,19]],"p":{"r":22000}},
+    {"id":"U1","type":"gate","variant":"inv_st","pins":[[23,12],[29,12]],"p":{"vcc":5}},
+    {"id":"RB","type":"res","pins":[[34,12],[38,12]],"p":{"r":1000}},
+    {"id":"Q2","type":"npn","pins":[[45,14],[42,16],[45,18]]},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[46,4],[46,12]],"p":{"v_rated":5,"p_rated":1}},
+    {"id":"GND1","type":"gnd","pins":[[7,9]]},
+    {"id":"GND2","type":"gnd","pins":[[16,20]]},
+    {"id":"GND3","type":"gnd","pins":[[45,19]]}
+  ],
+  "wires": [
+    [7,8,7,9], [16,19,16,20], [45,18,45,19], [7,2,7,4], [16,4,16,6], [46,2,46,4],
+    [45,13,45,14], [45,13,46,13], [46,12,46,13], [29,12,34,12], [38,12,39,12], [39,12,39,16],
+    [39,16,42,16], [16,10,16,12], [16,12,16,14], [16,12,23,12]
+  ],
+  "labels": [
+    {"name":"VCC","at":[7,2]},
+    {"name":"VCC","at":[16,4]},
+    {"name":"VCC","at":[46,2]},
+    {"name":"LC","at":[45,14]},
+    {"name":"DARK","at":[29,12]},
+    {"name":"SENS","at":[16,10]}
+  ],
+  "probes": [
+    {"label":"I lamp","kind":"i","part":"LP"},
+    {"label":"SENS","kind":"v","at":[16,10]},
+    {"label":"DARK","kind":"v","at":[29,12]},
+    {"label":"LC","kind":"v","at":[45,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,22],"text":"WHAT IT DOES: switches on a 5 V lamp when the light falls, for a night light or a dusk\nsensor.\n\nHOW IT WORKS: the phototransistor Q1 conducts a current of about 1 uA per lux, which\nflows through RL (22 kohm) to ground. In bright light the voltage across RL is high and\nin the dark it is nearly zero. The Schmitt-trigger inverter U1 turns this slow signal\ninto a clean DARK level with a switching threshold that stops flicker at dusk. DARK\ndrives the base of Q2 through RB and Q2 lights the lamp LP.\n\nWATCH: at 20 lux, 20 uA flows and SENS = 0.44 V, which is below the threshold, so DARK =\n4.80 V, the lamp current is 0.197 A and LC sits at 0.12 V.\n\nTRY: set Q1 lux to 1000. SENS rises to 4.87 V, DARK falls to 0 V and the lamp current to\n0 A: it is bright, so the lamp is off.","explain":true},
+    {"kind":"text","at":[19.5,5],"text":"Phototransistor Q1 and its\nload resistor RL make a\nlight-to-voltage\nconverter.","explain":true},
+    {"kind":"text","at":[24,15.5],"text":"Schmitt inverter U1: it\ngives DARK a sharp edge\nand some hysteresis.","explain":true}
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "bsc": 1,
+  "name": "Bridge rectifier with a smoothing capacitor from a 12 V transformer",
+  "category": "Power management",
+  "description": "A 12 V RMS transformer secondary (17 V peak, 50 Hz), floating across the two AC pins, feeds a bridge rectifier module and a 2200 µF capacitor. Two diodes conduct at a time, so the output peaks about 2 V below the 17 V peak, at 15.0 V, and the capacitor supplies the 100 Ω load between the charging pulses: the output averages 14.7 V with a 100 Hz ripple of 0.56 V peak to peak.",
+  "sim": {"dt":0.0001,"speed":0.008,"vRange":18,"simulate":{"stop":0.08,"maxStep":0.00025}},
+  "parts": [
+    {"id":"VT","type":"vsin","pins":[[10,10],[10,14]],"p":{"amp":17,"freq":50}},
+    {"id":"B1","type":"bridge","pins":[[16,12],[20,12],[18,10],[18,14]],"p":{"irated":10}},
+    {"id":"C1","type":"cap","pins":[[26,10],[26,15]],"p":{"c":0.0022,"esr":0.05}},
+    {"id":"RL","type":"res","pins":[[32,10],[32,15]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[18,15]]},
+    {"id":"GND2","type":"gnd","pins":[[26,16]]},
+    {"id":"GND3","type":"gnd","pins":[[32,16]]}
+  ],
+  "wires": [
+    [18,14,18,15], [26,15,26,16], [32,15,32,16], [10,9,10,10], [10,9,11,9], [11,9,11,12],
+    [11,12,16,12], [10,14,10,16], [10,16,21,16], [21,12,21,16], [20,12,21,12], [18,9,18,10],
+    [18,9,26,9], [26,9,26,10], [26,9,32,9], [32,9,32,10]
+  ],
+  "labels": [
+    {"name":"AC1","at":[10,10]},
+    {"name":"VP","at":[18,10]}
+  ],
+  "probes": [
+    {"label":"I load","kind":"i","part":"RL"},
+    {"label":"AC1","kind":"v","at":[10,10]},
+    {"label":"VP","kind":"v","at":[18,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,20],"text":"WHAT IT DOES: converts the 12 V AC of a transformer into a smooth DC supply with a\nbridge rectifier and a reservoir capacitor.\n\nHOW IT WORKS: VT is a 17 V peak (12 V RMS), 50 Hz transformer secondary. The secondary\nfloats: it is connected only to the two AC pins of the bridge B1, not to ground. In the\nbridge two of four diodes conduct at a time, so both halves of the wave charge C1 (2200\nuF), at 100 Hz. Between the peaks C1 supplies the 100 ohm load alone, so the voltage\nfalls a little and the ripple is 100 Hz.\n\nWATCH: over the last 20 ms VP averages 14.75 V, between 14.47 V and 15.03 V (0.56 V peak\nto peak), and the load current averages 0.1475 A. The peak is about 2 V below the 17 V\nof the source, one diode drop in each of the two diodes that conduct, in pulses of up to\n11 A.\n\nTRY: set C1 c to 0.00047 (470 uF): the ripple grows to 2.3 V peak to peak, VP between\n12.85 V and 15.14 V, average 14.0 V.","explain":true}
+  ]
+}

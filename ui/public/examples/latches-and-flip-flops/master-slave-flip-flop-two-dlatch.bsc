@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Edge-triggered flip-flop built from two D latches",
+  "category": "Latches and flip-flops",
+  "description": "Two D latches on opposite clock phases form an edge-triggered flip-flop. The first one is transparent while CLK is low and the second while it is high, so Q only changes at the rising edge and takes the value D had just before it. The data input changes at unrelated times and Q never shows the glitches between clock edges.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.006,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VD","type":"vsquare","pins":[[9,15],[9,19]],"p":{"vlo":0,"vhi":5,"freq":1300}},
+    {"id":"VC","type":"vsquare","pins":[[9,24],[9,28]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"IC","type":"not","pins":[[15,19],[21,19]]},
+    {"id":"U1","type":"dlatch","pins":[[27,17],[27,19],[33,17],[33,19]]},
+    {"id":"U2","type":"dlatch","pins":[[43,17],[43,19],[49,17],[49,19]]},
+    {"id":"RD1","type":"res","pins":[[50,17],[53,17]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[53,17],[57,17]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[50,22],[53,22]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[53,22],[57,22]],"p":{"color":"red"}},
+    {"id":"RD3","type":"res","pins":[[33,23],[36,23]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[36,23],[40,23]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[9,20]]},
+    {"id":"GND2","type":"gnd","pins":[[9,29]]},
+    {"id":"GND3","type":"gnd","pins":[[58,18]]},
+    {"id":"GND4","type":"gnd","pins":[[58,23]]},
+    {"id":"GND5","type":"gnd","pins":[[41,24]]}
+  ],
+  "wires": [
+    [9,19,9,20], [9,28,9,29], [57,17,58,17], [58,17,58,18], [57,22,58,22], [58,22,58,23],
+    [40,23,41,23], [41,23,41,24], [49,17,50,17], [33,19,34,19], [34,19,34,21], [32,21,34,21],
+    [32,21,32,23], [32,23,33,23], [49,19,50,19], [50,19,50,20], [49,20,50,20], [49,20,49,22],
+    [49,22,50,22], [21,19,27,19], [33,17,43,17], [9,14,9,15], [9,14,10,14], [10,14,10,17],
+    [10,17,27,17], [9,23,9,24], [9,23,10,23], [10,19,10,23], [10,19,15,19], [10,23,11,23],
+    [11,23,11,25], [11,25,42,25], [42,19,42,25], [42,19,43,19]
+  ],
+  "labels": [
+    {"name":"Q","at":[49,17]},
+    {"name":"M","at":[33,17]},
+    {"name":"D","at":[9,15]},
+    {"name":"CLK","at":[9,24]}
+  ],
+  "probes": [
+    {"label":"D","kind":"v","at":[9,15]},
+    {"label":"CLK","kind":"v","at":[9,24]},
+    {"label":"M","kind":"v","at":[33,17]},
+    {"label":"Q","kind":"v","at":[49,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,0.1],"text":"WHAT IT DOES: builds an edge-triggered D flip-flop from two D latches. Q takes the value\nof D at the rising clock edge and ignores everything D does between edges.\n\nHOW IT WORKS: U1, the master, is transparent while CLK is low because its enable is the\ninverted clock. U2, the slave, is transparent while CLK is high. They are never open\ntogether, so a change on D has to wait for the clock edge before it can reach Q.\n\nWATCH: CLK has rising edges at 0, 2 and 4 ms. D is a 1300 Hz square wave. M, the master\noutput, follows D while CLK is low, for example M falls at 1.15 ms and rises at 1.54 ms. Q\nchanges only at the clock edges: it falls at 2.0 ms, because D is low then, and rises at\n4.0 ms, because D is high then. The pulses of D between those instants never reach Q.\n\nTRY: set VC to 1000 Hz. Q still changes only at whole milliseconds, now falling at 2 ms\nand rising at 4 ms.","explain":true},
+    {"kind":"text","at":[23.2,26],"text":"U1 is the master latch, open while\nCLK is low.","explain":true},
+    {"kind":"text","at":[39.4,26],"text":"U2 is the slave latch, open while\nCLK is high.","explain":true}
+  ]
+}

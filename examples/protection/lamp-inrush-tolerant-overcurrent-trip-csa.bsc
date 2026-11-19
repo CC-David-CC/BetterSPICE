@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Lamp circuit protection that ignores the cold-filament inrush but trips on a short",
+  "category": "Protection",
+  "description": "A 21 W, 12 V lamp has a cold filament that draws up to ten times its running current for the first milliseconds. A current-sense amplifier (gain 50) on a 10 mΩ high-side shunt gives 0.5 V per ampere and an overcurrent block trips at 2.0 V, which is 4 A, but only after the current has stayed above it for 25 ms. The inrush is shorter than that and passes, a short at 200 ms is cut at 225 ms.",
+  "sim": {"dt":0.00002,"speed":0.03,"vRange":13,"simulate":{"stop":0.3,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V12","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,0],[0.001,12],[0.3,12]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"V5","type":"vdc","pins":[[4,20],[4,24]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[4,24]]},
+    {"id":"RS","type":"res","pins":[[13,8],[18,8]],"p":{"r":0.01}},
+    {"id":"Q1","type":"pmos","variant":"power","pins":[[31,12],[28,10],[31,8]],"p":{"vto":-2,"kp":20}},
+    {"id":"U1","type":"csa","variant":"uni","pins":[[15,12],[17,12],[16,18],[11,15],[21,15]],"p":{"gain":50}},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[36,14],[36,20]],"p":{"v_rated":12,"p_rated":21}},
+    {"id":"GND3","type":"gnd","pins":[[36,20]]},
+    {"id":"S1","type":"vswitch","pins":[[44,15],[44,19],[46,16],[46,18]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"VF","type":"vpwl","pins":[[50,16],[50,20]],"p":{"points":[[0,0],[0.2,0],[0.2001,5],[0.3,5]]}},
+    {"id":"U2","type":"ocp","pins":[[20,22],[28,22],[24,25]],"p":{"vth":2,"tdelay":0.025,"latch":1,"vhi":12}},
+    {"id":"GND4","type":"gnd","pins":[[21,15]]},
+    {"id":"GND5","type":"gnd","pins":[[44,20]]},
+    {"id":"GND6","type":"gnd","pins":[[48,18]]},
+    {"id":"GND7","type":"gnd","pins":[[50,20]]},
+    {"id":"GND8","type":"gnd","pins":[[24,25]]}
+  ],
+  "wires": [
+    [4,8,9,8], [9,8,13,8], [18,8,21,8], [21,8,31,8], [9,8,9,12], [9,12,15,12],
+    [21,8,21,12], [17,12,21,12], [31,12,31,14], [31,14,33,14], [33,14,36,14], [36,14,44,14],
+    [44,14,44,15], [44,19,44,20], [46,16,50,16], [46,18,48,18], [16,18,16,22], [16,22,18,22],
+    [18,22,20,22], [28,10,28,16], [28,16,28,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,20]},
+    {"name":"VCC","at":[11,15]},
+    {"name":"IOUT","at":[18,22]},
+    {"name":"GATE","at":[28,16]},
+    {"name":"LAMP","at":[33,14]}
+  ],
+  "probes": [
+    {"label":"IOUT","kind":"v","at":[18,22]},
+    {"label":"GATE","kind":"v","at":[28,16]},
+    {"label":"LAMP","kind":"v","at":[33,14]},
+    {"label":"I lamp","kind":"i","part":"LP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: protects a 12 V lamp circuit against a short circuit without tripping on\nthe large current that a cold filament draws when it is switched on.\n\nHOW IT WORKS: V12 comes up at 1 ms. The cold filament of LP has a low resistance, so the\nlamp current starts at 20 A and falls to 1.75 A as it heats. RS (10 mohm) in the high\nside lead is the shunt. U1 is a current-sense amplifier with a gain of 50, so IOUT is\n0.5 V for each ampere (it clips at 4.97 V from its 5 V supply). The overcurrent block U2\ntrips at 2.0 V, which is 4 A, but only after the current has stayed above it for 25 ms.\nIts output then goes to 12 V and turns the P-channel switch Q1 off for good. S1 and VF\nshort the lamp from 200 ms.\n\nWATCH: IOUT is above 2.0 V from 0.2 ms to 20.2 ms. That is 20 ms, shorter than 25 ms, so\nthe lamp starts and settles at 1.75 A (IOUT 0.87 V). At 200 ms the short drives IOUT to\n4.97 V and GATE rises to 12 V at 225.05 ms. The lamp current is zero after that.\n\nTRY: set U2 tdelay to 0.01. The inrush is now too long and the circuit opens at 10 ms,\nso the lamp never lights. Set U2 vth to 1.5, which is 3 A. The inrush stays above 3 A\nfor more than 25 ms and the circuit opens at 25 ms.","explain":true},
+    {"kind":"text","at":[13,2.5],"text":"RS and U1 measure the lamp current\non the high side.","explain":true},
+    {"kind":"text","at":[30,21],"text":"U2 waits 25 ms before it\ntrips, so the inrush passes.","explain":true},
+    {"kind":"text","at":[52,22],"text":"VF closes S1 at 200 ms to\nshort the lamp.","explain":true}
+  ]
+}

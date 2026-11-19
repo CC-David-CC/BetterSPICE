@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Photodiode light meter with a transimpedance amplifier",
+  "category": "Sensors",
+  "description": "A BPW34-style photodiode at zero bias delivers 50 nA per lux. A transimpedance amplifier with a 100 kΩ feedback resistor turns that into 5 mV per lux, so 400 lux reads 2.0 V. A 10 pF capacitor across the resistor keeps the stage stable against the diode capacitance.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[12,8],[12,12]],"p":{"v":5}},
+    {"id":"D1","type":"photodiode","variant":"pin","pins":[[18,22],[18,18]],"p":{"lux":400}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[35,19],[35,17],[41,18],[38,16],[38,20]],"p":{"rail":0}},
+    {"id":"RF","type":"res","pins":[[24,8],[36,8]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[24,12],[36,12]],"p":{"c":1e-11}},
+    {"id":"RD2","type":"res","pins":[[46,18],[49,18]],"p":{"r":4700}},
+    {"id":"D2","type":"led","pins":[[49,18],[53,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[12,13]]},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"GND3","type":"gnd","pins":[[34,20]]},
+    {"id":"GND4","type":"gnd","pins":[[39,21]]},
+    {"id":"GND5","type":"gnd","pins":[[54,19]]}
+  ],
+  "wires": [
+    [12,12,12,13], [18,22,18,23], [34,19,35,19], [34,19,34,20], [38,20,39,20], [39,20,39,21],
+    [53,18,54,18], [54,18,54,19], [12,6,12,8], [38,16,40,16], [41,18,42,18], [42,18,46,18],
+    [42,12,42,18], [36,12,37,12], [37,12,42,12], [37,8,37,12], [36,8,37,8], [18,12,18,17],
+    [18,17,18,18], [18,12,23,12], [23,12,24,12], [23,8,23,12], [23,8,24,8], [18,17,35,17]
+  ],
+  "labels": [
+    {"name":"VCC","at":[12,6]},
+    {"name":"VCC","at":[40,16]},
+    {"name":"OUT","at":[41,18]},
+    {"name":"INM","at":[18,18]}
+  ],
+  "probes": [
+    {"label":"INM","kind":"v","at":[18,18]},
+    {"label":"OUT","kind":"v","at":[41,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,27],"text":"WHAT IT DOES: measures light level with a photodiode and gives 5 mV per lux, so 400 lux\nreads 2.0 V.\n\nHOW IT WORKS: a photodiode produces a small current proportional to the light, here 50\nnA per lux. With no voltage across the photodiode it is quiet and accurate. A\ntransimpedance amplifier holds the photodiode cathode at 0 V (a virtual ground at INM)\nand passes the photocurrent through RF, so OUT = I x RF = 50 nA x 400 x 100 kohm = 2.0\nV. CF (10 pF) across RF keeps the loop stable against the diode capacitance.\n\nWATCH: with 400 lux the photocurrent is 20 uA, INM stays at -20 uV (the loop holds it at\nground) and OUT = 2.000 V.\n\nTRY: set D1 lux to 100: OUT = 0.50 V. Set it to 3000 lux: the photocurrent is 150 uA, 15\nV would be needed, so OUT stops at 4.97 V, just below the 5 V supply.","explain":true},
+    {"kind":"text","at":[22,3],"text":"Photodiode D1 at zero bias: its\ncathode is held at 0 V by the\namplifier, so there is no dark\ncurrent error.","explain":true},
+    {"kind":"text","at":[44,10],"text":"Feedback RF sets the gain\n(V per A); CF limits the\nbandwidth and prevents\npeaking.","explain":true}
+  ]
+}

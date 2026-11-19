@@ -350,5 +350,689 @@
    "wrap": 34,
    "text": "CO couples the output to RL (10 kohm), which also loads the tank."
   }
+ ],
+ "saw-filter-lna-receiver-chain": [
+  {
+   "at": [
+    6,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows the signal level through the first stages of a 433.92 MHz receiver: a SAW filter, a gain block and a pad. The AC sweep covers 428 to 440 MHz.\n\nHOW IT WORKS: V1 with RS (50 ohm) stands for the antenna. The SAW filter F1 passes only a narrow band around 433.92 MHz and has 2.5 dB insertion loss. The gain block U1 adds 15 dB and the 6 dB attenuator AT sets the level and gives the output a good 50 ohm match to the load RL.\n\nWATCH: at 433.92 MHz the signal at B is -8.57 dB relative to the source: 6.02 dB from the divider with RS and 2.5 dB of filter loss. The -3 dB band of B is 433.45 to 434.33 MHz, 0.88 MHz wide. OUT is +0.23 dB relative to the source at the centre. In the time run (V1 = 0.1 V) B settles to 37 mV peak after about 1.5 us, the time a narrow filter needs.\n\nTRY: set F1 bw to 3 MHz: the -3 dB band widens to 432.46 to 435.33 MHz while the level at the centre stays at -8.5 dB."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 36,
+   "text": "RS and V1 model the antenna as a 50 ohm source."
+  },
+  {
+   "at": [
+    24,
+    22
+   ],
+   "wrap": 30,
+   "text": "SAW filter F1: the narrow band-pass removes all other frequencies before the amplifier."
+  }
+ ],
+ "rf-transmitter-pa-pad-dipole": [
+  {
+   "at": [
+    6,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how a small 433.92 MHz signal is amplified, padded and fed to a balanced dipole antenna.\n\nHOW IT WORKS: V1 (10 mV) and RS (50 ohm) are the modulator. U1 amplifies by 20 dB and the 3 dB pad AT gives the amplifier a steady load whatever the antenna does. The 1:1 balun T1 changes the unbalanced coax feed into the balanced feed of the dipole ANT, which is modelled by its 73 ohm radiation resistance. RB (1 Mohm) gives the floating feed a DC path to ground.\n\nWATCH: V(A) is 5.0 mV in amplitude (half of 10 mV, the divider with RS). The amplifier output B is 53 mV, a gain of 20.5 dB. After the pad and balun the dipole voltage BP is 41 mV. In the AC sweep, BP is 12.25 dB above the source level at 433.92 MHz.\n\nTRY: raise the V1 amplitude to 2 V. B reaches only 5.2 V instead of 10.6 V, because the amplifier compresses at its 20 dBm 1 dB point."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 36,
+   "text": "The amplifier U1 and its supply: 3.3 V."
+  },
+  {
+   "at": [
+    36,
+    22
+   ],
+   "wrap": 30,
+   "text": "Pad AT: a 3 dB attenuator isolates the amplifier from the antenna."
+  }
+ ],
+ "balun-1-4-folded-dipole-match": [
+  {
+   "at": [
+    6,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: matches a 50 ohm source to a 200 ohm balanced folded dipole with a 1:4 balun.\n\nHOW IT WORKS: the 1:4 balun is a transformer with a turns ratio of 2: it divides the load impedance seen by the source by 4 and doubles the voltage. The 200 ohm dipole looks like 50 ohm at the input, which matches the 50 ohm source RS. RB (1 Mohm) gives the floating feed a DC path to ground.\n\nWATCH: V(A) is 6.03 dB below the source, which is exactly half (a matched divider). BP, the dipole voltage, is -0.01 dB, that is the full 1.0 V of source amplitude, twice V(A). The response is flat from 400 to 470 MHz because the model is an ideal transformer.\n\nTRY: set ANT r_rad to 50 ohm (a mismatch): the source now sees 12.5 ohm, V(A) falls to 14 dB below the source and BP to 8 dB below."
+  },
+  {
+   "at": [
+    12,
+    3
+   ],
+   "wrap": 36,
+   "text": "The source V1 and RS (50 ohm) stand for the transmitter and its coax."
+  },
+  {
+   "at": [
+    20,
+    22
+   ],
+   "wrap": 30,
+   "text": "Balun T1: 1:4 impedance ratio, balanced output."
+  }
+ ],
+ "ceramic-resonator-8mhz-impedance-sweep-series-parallel": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows the two resonances of a ceramic resonator, the series resonance where its impedance is lowest and the parallel resonance where it is highest.\n\nHOW IT WORKS: the resonator X1 (8 MHz, 10 ohm motional resistance, 20 pF shunt capacitance, 2 pF motional capacitance) is a series circuit of resistance, inductance and capacitance in parallel with its shunt capacitance. R1 (100 ohm) in series makes a divider with it, so the voltage at A, relative to the source, shows the impedance of X1: low where X1 is low, near 0 dB where X1 is high. The AC sweep goes from 7.5 MHz to 8.5 MHz.\n\nWATCH: the output at A has a deep dip at the series resonance, 7.72 MHz, where it is -17 dB. It is back to -0.7 dB at 7.8 MHz and has its maximum, -0.008 dB, at the parallel resonance near 8.16 MHz. The 8 MHz of the part is between the two.\n\nTRY: set X1 cm to 4e-12. The series resonance moves down to 7.45 MHz and the parallel resonance up to 8.28 MHz: the two are further apart. Set X1 rm to 30. The dip becomes shallower."
+  },
+  {
+   "at": [
+    14,
+    3
+   ],
+   "wrap": 30,
+   "text": "R1 and X1 make a divider. A shows the impedance of X1."
+  }
+ ],
+ "ceramic-resonator-3-pin-8mhz-band-pass-sweep": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how a three-pin ceramic resonator filters a signal at 8 MHz by itself.\n\nHOW IT WORKS: X1 has an input pin, an output pin and a ground pin between them. Inside, the resonance of the part sits between input and output and a 15 pF capacitor goes from each of them to the ground pin. R1 and R2 (1 kohm) are the source and load. The network passes the signals near the resonance and blocks the others. The AC sweep goes from 7.5 MHz to 8.5 MHz.\n\nWATCH: the output has a peak of -6.3 dB at 7.91 MHz. Above the peak the response falls to a notch of -41 dB at 8.09 MHz, where the parallel resonance of the part is. At 7.7 MHz it is -8.1 dB. The loss of 6 dB at the peak is the divider R1, R2 and the motional resistance.\n\nTRY: set X1 cl_int to 3e-11. With larger built-in capacitors the peak moves up to 7.96 MHz. Set X1 rm to 40. The peak falls to -6.9 dB and the notch becomes shallower."
+  },
+  {
+   "at": [
+    14,
+    4
+   ],
+   "wrap": 30,
+   "text": "R1 drives the input pin. R2 loads the output pin."
+  }
+ ],
+ "saw-433-mhz-transmitter-harmonic-filter-chip-antenna": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sends a 433.92 MHz carrier to an antenna and removes the harmonics on the way. A key-fob or garage-door transmitter has to do this, because a switching output stage makes strong multiples of the carrier that the rules do not allow on the air.\n\nHOW IT WORKS: V1 and RS are the carrier source with its 50 ohm output. PA is a gain block with 12 dB gain. AT is a 3 dB pad. F1 is a SAW band-pass filter, 1.5 MHz wide with 2.5 dB of loss. The pad hides the filter from the amplifier: out of its pass band a SAW filter is not a 50 ohm load, so without the pad the output voltage of the amplifier varies by 4.1 dB between 420 and 447 MHz, and with it by 2.5 dB. The chip antenna ANT is a 50 ohm radiation resistance.\n\nWATCH: the AC sweep (428 to 440 MHz) has its peak at 433.94 MHz with FEED 0.39 dB above the source EMF, which is the 12 dB gain less 3 dB for the pad and 2.5 dB for the filter, and the 3 dB band is 433.29 to 434.62 MHz, 1.33 MHz wide. At the second harmonic, 867.84 MHz, FEED is 52.6 dB down. In the transient the narrow filter builds up slowly, and after about 1 microsecond FEED is a sine of 1.0 V amplitude.\n\nTRY: set F1 bw to 6e6. The pass band becomes 431.0 to 436.9 MHz and the second harmonic is only 40.6 dB down. Set AT atten_db to 10. FEED falls by 7 dB to -6.6 dB at the peak."
+  },
+  {
+   "at": [
+    14,
+    1.5
+   ],
+   "wrap": 34,
+   "text": "PA is a 12 dB gain block. VB (3.3 V) powers it."
+  },
+  {
+   "at": [
+    29,
+    17
+   ],
+   "wrap": 24,
+   "text": "AT is a 3 dB pad."
+  },
+  {
+   "at": [
+    40,
+    17
+   ],
+   "wrap": 26,
+   "text": "F1 passes 433.92 MHz and rejects the harmonics."
+  },
+  {
+   "at": [
+    46,
+    5.5
+   ],
+   "wrap": 24,
+   "text": "ANT, a 50 ohm chip antenna."
+  }
+ ],
+ "ferrite-feedthrough-clean-supply-for-433-mhz-receiver-lna": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: keeps the noise of a switching converter out of the supply pin of a sensitive radio amplifier. The converter rail RAW carries 200 mV peak to peak of 2 MHz ripple, and the amplifier gets a supply with 17 mV of it.\n\nHOW IT WORKS: FB1 is a ferrite bead, 600 ohm at 100 MHz, which is an inductor of about 1 microhenry with some loss. C3 is a feed-through capacitor of 100 nF, a capacitor with almost no lead inductance. Bead and capacitor make a low-pass filter. A bead and a ceramic capacitor alone ring at the filter frequency, so CB (10 uF with 3 ohm of series resistance, like an electrolytic) damps it. PA is a low-noise amplifier of 18 dB, ANT is the 50 ohm antenna at its input and RL the 50 ohm load.\n\nWATCH: the AC sweep from VN to VCC has its corner at 0.6 MHz with only +0.55 dB of peaking. At 2 MHz it is 23.3 dB down, at 10 MHz 51.5 dB and at 433.92 MHz the model gives 110 dB (a real board is limited by layout, which the model does not have). In the transient RAW is a 200 mV square wave and VCC settles at 3.295 V with 17 mV of ripple after 3 microseconds. The 5 mV below 3.3 V is the drop in the bead.\n\nTRY: set FB1 z100 to 120. The corner moves to 1.1 MHz with 4.9 dB of peaking and the 2 MHz noise is only 7 dB down."
+  },
+  {
+   "at": [
+    6,
+    3.5
+   ],
+   "wrap": 24,
+   "text": "VN is the converter noise on a 3.3 V rail."
+  },
+  {
+   "at": [
+    8,
+    10
+   ],
+   "wrap": 26,
+   "text": "FB1 is the ferrite bead."
+  },
+  {
+   "at": [
+    17,
+    11.5
+   ],
+   "wrap": 22,
+   "text": "C3 is the feed-through capacitor."
+  },
+  {
+   "at": [
+    29.5,
+    9.8
+   ],
+   "wrap": 14,
+   "text": "CB damps the filter."
+  },
+  {
+   "at": [
+    34.5,
+    19.5
+   ],
+   "wrap": 22,
+   "text": "PA is the 18 dB LNA."
+  },
+  {
+   "at": [
+    22.5,
+    16.5
+   ],
+   "wrap": 18,
+   "text": "ANT is the 50 ohm antenna input."
+  }
+ ],
+ "balun-1-1-half-wave-dipole-868-mhz-saw-pad-return-loss": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: feeds a balanced half-wave dipole from an unbalanced 50 ohm line at 868 MHz, through a band-pass filter, and shows how a pad protects the transmitter from the mismatch of the antenna.\n\nHOW IT WORKS: V1 and RS are the transmitter and its 50 ohm output. AT is a 3 dB pad, F1 a SAW filter 2 MHz wide with 2.5 dB loss, and BL is a 1:1 balun: it turns the one-wire-and-ground line into two legs with opposite voltages, which the dipole needs. A half-wave dipole has about 73 ohm radiation resistance, not 50, so some power is reflected back toward the transmitter. The reflection travels through the pad twice, so the pad improves the return loss by twice its loss, 6 dB. RB (1 Mohm) gives the balanced side a DC reference.\n\nWATCH: in the AC sweep (860 to 876 MHz) SAWOUT peaks at -9.6 dB at 867.96 MHz and the 3 dB band is 866.81 to 869.11 MHz. IN is the voltage after RS, Vs/2 x (1 + reflection). At 868.0 MHz it is -4.58 dB, which is a return loss of 14.9 dB. In the transient FEEDP is a sine of 0.32 V amplitude in the second half of the run.\n\nTRY: set AT atten_db to 0.001. IN becomes -3.35 dB, a return loss of only 8.9 dB. Set ANT r_rad to 50. IN is -5.00 dB, a return loss of 18.0 dB, which is the filter alone."
+  },
+  {
+   "at": [
+    13,
+    9
+   ],
+   "wrap": 28,
+   "text": "V1 and RS: the transmitter, 50 ohm."
+  },
+  {
+   "at": [
+    18,
+    16.5
+   ],
+   "wrap": 20,
+   "text": "AT is a 3 dB pad."
+  },
+  {
+   "at": [
+    30,
+    16.5
+   ],
+   "wrap": 24,
+   "text": "F1 is the 868 MHz SAW filter."
+  },
+  {
+   "at": [
+    37,
+    4.5
+   ],
+   "wrap": 28,
+   "text": "BL is the balun, one wire in and two legs out."
+  },
+  {
+   "at": [
+    56.5,
+    15
+   ],
+   "wrap": 14,
+   "text": "ANT is the dipole, 73 ohm."
+  },
+  {
+   "at": [
+    45.5,
+    18.3
+   ],
+   "wrap": 14,
+   "text": "RB is the DC reference."
+  }
+ ],
+ "balun-1-2-twisted-pair-100-ohm-balanced-antenna-feed": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sends 100 MHz from a 50 ohm transmitter to a balanced antenna 5 m away over a twisted pair, with every impedance matched. It is the plain way to run a balanced feed line from an unbalanced radio.\n\nHOW IT WORKS: a twisted pair is a balanced line with a differential impedance near 100 ohm, and a balanced antenna is a balanced load of its own radiation resistance, here 100 ohm. BL is a 1:2 balun: it raises 50 ohm to 100 ohm and makes the two legs, so the unbalanced radio and the balanced line meet at the same impedance. Its magnetizing inductance is set to 5 uH so that it does not load the 50 ohm side at 10 MHz. RB (1 Mohm) gives the balanced side a DC reference. T1 is the 5 m twisted pair, ANT the antenna.\n\nWATCH: with the 100 ohm antenna, IN (the voltage on the transmitter side) stays between -6.04 dB and -5.85 dB from 10 to 290 MHz, the 6 dB of a matched divider. In the transient IN is a 0.50 V sine and the two antenna legs are 0.35 V each in opposite directions, so 0.70 V across the antenna, which is 2.5 mW into 100 ohm, all of the 2.5 mW that the source can deliver.\n\nTRY: set ANT r_rad to 200. The line is no longer matched. IN now swings between -9.06 dB and -3.71 dB over the same sweep, with its first peak at 21 MHz, where the 5 m line is half a wavelength long."
+  },
+  {
+   "at": [
+    12,
+    9
+   ],
+   "wrap": 26,
+   "text": "V1 and RS: the transmitter, 50 ohm."
+  },
+  {
+   "at": [
+    18,
+    5.3
+   ],
+   "wrap": 34,
+   "text": "BL turns 50 ohm unbalanced into 100 ohm balanced."
+  },
+  {
+   "at": [
+    30.5,
+    15.5
+   ],
+   "wrap": 12,
+   "text": "RB is the DC reference."
+  },
+  {
+   "at": [
+    34,
+    18.5
+   ],
+   "wrap": 24,
+   "text": "T1 is 5 m of twisted pair, 100 ohm."
+  },
+  {
+   "at": [
+    43,
+    19.5
+   ],
+   "wrap": 22,
+   "text": "ANT is a balanced antenna of 100 ohm."
+  }
+ ],
+ "differential-microstrip-pair-100-ohm-termination-reflections": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sends a fast differential edge down a printed circuit board pair and ends the pair in its own impedance, so the edge arrives once and does not come back. This is how every differential clock and data pair on a board is laid out.\n\nHOW IT WORKS: VP and VN are two complementary drivers, each with 10 ohm of output resistance (RP, RN), switching between 0 V and 0.5 V in 0.2 ns at 2 ns. T1 is an edge-coupled microstrip pair 20 cm long, 0.15 mm wide, 0.2 mm apart and 0.1 mm above the ground plane of FR-4. The even and odd modes of the pair set its differential impedance, which is about 100 ohm. RT is the termination, 100 ohm across the pair, so the wave that arrives is absorbed in RT and no reflection is sent back.\n\nWATCH: the edge crosses the middle level at the line input A1 at 2.10 ns and at the far end B1 at 3.25 ns, a delay of 1.15 ns. A1 stays at 0.458 V from 2.5 ns on, with no step from a reflection. At the far end the differential voltage B1 minus B2 goes from -0.41 V to +0.41 V.\n\nTRY: set RT r to 1000000 (no termination). B1 jumps to 0.83 V and B2 down to -0.33 V, a differential +1.16 V for a final 0.5 V, then the pair rings. A1 sees the reflection as a second step at about 4.4 ns. Now also set RP and RN to 50. A driver that matches the line absorbs the reflection, and B1 gives one clean step to 0.50 V."
+  },
+  {
+   "at": [
+    6,
+    3
+   ],
+   "wrap": 22,
+   "text": "VP and VN drive the two legs, 10 ohm each."
+  },
+  {
+   "at": [
+    14,
+    8.3
+   ],
+   "wrap": 20,
+   "text": "RP and RN are the driver output resistances."
+  },
+  {
+   "at": [
+    22,
+    16
+   ],
+   "wrap": 22,
+   "text": "T1 is the 20 cm pair, 100 ohm differential."
+  },
+  {
+   "at": [
+    37,
+    12
+   ],
+   "wrap": 14,
+   "text": "RT ends the pair in 100 ohm."
+  }
+ ],
+ "vcxo-pull-against-reference-xor-phase-detector": [
+  {
+   "at": [
+    3,
+    33
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: compares the frequency of a voltage-controlled crystal oscillator with a fixed reference by watching how their phase drifts. It is the front end of a crystal phase-locked loop, for example one that steers a radio clock to a reference.\n\nHOW IT WORKS: XR is a 1 MHz reference oscillator module. XV is a VCXO: its frequency follows the voltage on its control pin VC by up to 400 ppm either side of 1 MHz, linear around 2.5 V, so 2.5 V gives 1.000000 MHz and 5 V gives 1.0004 MHz. G1 is an XOR gate. Its output is high while the two clocks differ, so its average is the phase difference between them: 0 V when they are in step and 5 V when they are opposite. RF and CF (10 kohm, 1 nF) average it into PD. Both modules start 1 us after power-up and in step.\n\nWATCH: until 1.0 ms VC is 2.5 V and PD stays at 0 V. Then VC steps to 5 V, XV runs 400 Hz faster and PD rises in a triangle, 0 V to 5.0 V in 1.25 ms and back, a period of 2.5 ms, which is the 400 Hz difference. The 1 MHz ripple on PD is 0.26 V peak to peak.\n\nTRY: set XV pull to 200. The difference is 200 Hz, the triangle takes 2.5 ms to rise and the run ends at 5.0 V. Set the last point of VC to 3.75 V: the difference is 200 Hz too."
+  },
+  {
+   "at": [
+    14,
+    3.3
+   ],
+   "wrap": 28,
+   "text": "XR is the 1 MHz reference oscillator."
+  },
+  {
+   "at": [
+    2,
+    17.5
+   ],
+   "wrap": 24,
+   "text": "VC steps from 2.5 V to 5 V at 1 ms."
+  },
+  {
+   "at": [
+    14,
+    29.5
+   ],
+   "wrap": 28,
+   "text": "XV is the VCXO, 400 ppm pull."
+  },
+  {
+   "at": [
+    32,
+    20.3
+   ],
+   "wrap": 18,
+   "text": "G1 is the XOR phase detector."
+  },
+  {
+   "at": [
+    41,
+    13.5
+   ],
+   "wrap": 18,
+   "text": "RF and CF average the XOR output into PD."
+  }
+ ],
+ "colpitts-lc-oscillator-10mhz-bjt": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a sine wave of about 10 MHz from a single transistor and an inductor and capacitors. The Colpitts circuit is the standard LC oscillator for receivers and test generators.\n\nHOW IT WORKS: L1 with C1 and C2 in series is the tank, which resonates at 10.2 MHz. Q1 is an emitter follower and amplifies the signal at the base back to the emitter through the divider C1 and C2, with the right phase, so the tank is excited and the oscillation grows until the transistor limits it. RB and R2 bias the base, CC blocks the DC from L1.\n\nWATCH: the supply ramps from 0 to 9 V in 1 us. OUT grows from millivolts to 2.6 V peak to peak at 4 to 6 us and to 6.4 V peak to peak at 18 to 20 us. Between 16 and 20 us it has 40 rising edges, a period of 98.3 ns, or 10.17 MHz.\n\nTRY: set L1 to 1 uH and the frequency rises to 14.9 MHz, since it goes as 1 / sqrt(L)."
+  },
+  {
+   "at": [
+    6.5,
+    5.5
+   ],
+   "wrap": 22,
+   "text": "V1 ramps the supply to 9 V, which starts the oscillation."
+  },
+  {
+   "at": [
+    3,
+    20.5
+   ],
+   "wrap": 24,
+   "text": "L1 is the tank inductor. CC blocks the DC."
+  },
+  {
+   "at": [
+    14,
+    24
+   ],
+   "wrap": 50,
+   "text": "C1 and C2 are the feedback divider, RE the emitter resistor."
+  },
+  {
+   "at": [
+    31,
+    14.5
+   ],
+   "wrap": 16,
+   "text": "OUT, through CO."
+  }
+ ],
+ "am-envelope-detector-diode-rc-455khz": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: recovers the sound from an amplitude modulated radio signal. This is the detector of every simple AM radio.\n\nHOW IT WORKS: V1, V2 and V3 add up to a 455 kHz carrier whose amplitude swings between 0.6 V and 1.4 V at 1 kHz. D1 charges C1 to the peak of each carrier cycle, and R1 discharges it slowly, so DET follows the envelope minus the 0.3 V diode drop. The time constant R1 C1 = 22 us is longer than a carrier cycle (2.2 us) and shorter than a cycle of the tone (1 ms). CC removes the DC.\n\nWATCH: RF peaks at 1.4 V. DET swings from 0.31 V to 1.12 V and AUDIO has the 1 kHz tone, 0.83 V peak to peak, with a 40 percent modulation.\n\nTRY: set C1 to 47 nF. The time constant becomes 470 us and the audio falls to 0.71 V peak to peak, because the filter can no longer follow the troughs."
+  },
+  {
+   "at": [
+    6.5,
+    15.5
+   ],
+   "wrap": 22,
+   "text": "V1, V2 and V3 are the carrier and its two sidebands."
+  },
+  {
+   "at": [
+    7,
+    7.5
+   ],
+   "wrap": 22,
+   "text": "D1 is a Schottky detector diode."
+  },
+  {
+   "at": [
+    11,
+    10
+   ],
+   "wrap": 26,
+   "text": "R1 and C1 follow the peaks."
+  },
+  {
+   "at": [
+    21,
+    10.5
+   ],
+   "wrap": 20,
+   "text": "CC blocks the DC."
+  }
+ ],
+ "butterworth-lc-low-pass-7th-order-100mhz-50-ohm": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets signals below 100 MHz through and blocks the harmonics above, for instance behind the power amplifier of a transmitter. Each extra order makes the edge steeper.\n\nHOW IT WORKS: the values come from the Butterworth table for seven elements, scaled to 50 ohm and 100 MHz: C = g / (2 pi f Z) and L = g Z / (2 pi f) with g of 0.445, 1.247, 1.802 and 2.000. The standard values of 15, 100, 56 and 160 are close enough. A Butterworth filter has no ripple in the passband.\n\nWATCH: in the AC plot LOAD is -6.02 dB at 1 MHz and 10 MHz, which is half of the source voltage across the 50 ohm load, and -6.2 dB at 80 MHz. It is -8.5 dB at 100 MHz, -16.7 dB at 120 MHz, -48.2 dB at 200 MHz and -73.3 dB at 300 MHz.\n\nTRY: set C3 and C5 to 47 pF. The -3 dB point rises to 113 MHz and 200 MHz is 38 dB below the passband instead of 42 dB."
+  },
+  {
+   "at": [
+    3,
+    14.5
+   ],
+   "wrap": 22,
+   "text": "V1 and RS are a 50 ohm source."
+  },
+  {
+   "at": [
+    12,
+    14.5
+   ],
+   "wrap": 40,
+   "text": "C1, C3, C5 and C7 are the shunt capacitors, L2, L4 and L6 the series inductors."
+  },
+  {
+   "at": [
+    29,
+    13
+   ],
+   "wrap": 22,
+   "text": "RL is the 50 ohm load."
+  }
+ ],
+ "pi-matching-network-10-to-50-ohm-13-56-mhz": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes the amplifier see the load it wants and the antenna the 50 ohm it wants. It is the output network of many RF power amplifiers and of 13.56 MHz RFID readers.\n\nHOW IT WORKS: C1, L1 and C2 transform 50 ohm down to 10 ohm at 13.56 MHz by way of a virtual resistance of 1.9 ohm. When the load is matched the source delivers its maximum power, Vs squared over 4 Rs, which puts V across the load at 1.118 times Vs, +0.97 dB. Away from the match less power gets through. The low-pass shape suppresses the harmonics.\n\nWATCH: in the AC plot LOAD peaks at +0.97 dB at 13.57 MHz. PA, the voltage at the amplifier, is -6.1 dB, half of the source, as it should be across 10 ohm behind 10 ohm. LOAD is 25 dB lower at 27.12 MHz.\n\nTRY: set C2 to 1.5 nF. The peak moves to 12.4 MHz and 13.56 MHz is at -0.72 dB. Set RS to 50 ohm and 13.56 MHz is at -8.6 dB, because the network no longer matches."
+  },
+  {
+   "at": [
+    3,
+    14.5
+   ],
+   "wrap": 18,
+   "text": "RS is the 10 ohm output of the amplifier."
+  },
+  {
+   "at": [
+    9,
+    15.5
+   ],
+   "wrap": 24,
+   "text": "C1, L1 and C2 form the pi network."
+  },
+  {
+   "at": [
+    20,
+    9.5
+   ],
+   "wrap": 20,
+   "text": "RL is the 50 ohm antenna."
+  }
+ ],
+ "schottky-diode-rf-limiter-protects-receiver-input": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: protects a sensitive receiver from a nearby transmitter or static, with two diodes. The receiver sees at most a few hundred millivolts.\n\nHOW IT WORKS: each Schottky diode starts to conduct at 0.3 to 0.4 V and shorts the peaks of its half cycle, D1 the positive ones and D2 the negative ones. RS is the 50 ohm source and RL the 50 ohm input of the receiver. A small signal does not reach the diodes, so it passes unchanged. A strong signal is clipped, with some harmonics.\n\nWATCH: SRC is the open source voltage, 5 V peak. LNA is clipped at +0.45 V and -0.45 V, 0.90 V peak to peak.\n\nTRY: set V1 amp to 0.2 and LNA is a clean 0.1 V peak. Set it to 1 and LNA is 0.35 V peak, so the limiting has already started."
+  },
+  {
+   "at": [
+    3,
+    14.5
+   ],
+   "wrap": 22,
+   "text": "V1 and RS are a strong 50 ohm source."
+  },
+  {
+   "at": [
+    9,
+    16
+   ],
+   "wrap": 22,
+   "text": "D1 and D2 clip both half cycles."
+  },
+  {
+   "at": [
+    21,
+    9.5
+   ],
+   "wrap": 24,
+   "text": "RL is the receiver input."
+  }
+ ],
+ "varactor-tuned-lc-tank-voltage-controlled-resonance": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: tunes a circuit with a voltage instead of a knob. Radios and VCOs use varactors to tune their tanks, in the oscillator of an FM receiver or in a PLL.\n\nHOW IT WORKS: the capacitance of a reverse-biased diode junction falls as the voltage across it rises. CB lets the RF through and blocks the DC. RT feeds the tuning voltage VT to the diode without loading the RF. L1 and the diode form a parallel tank, which gives a peak in the voltage at TANK, since RS is a high impedance source.\n\nWATCH: in the AC plot TANK peaks at 33.5 MHz with the 2 V tuning voltage. The peak is 0.3 MHz wide at -3 dB.\n\nTRY: set VT to 0 and the peak moves to 25.7 MHz. Set it to 5 V for 39.8 MHz and to 10 V for 46.0 MHz."
+  },
+  {
+   "at": [
+    6,
+    11
+   ],
+   "wrap": 24,
+   "text": "V1 and RS drive the tank from a high impedance."
+  },
+  {
+   "at": [
+    19.5,
+    9
+   ],
+   "wrap": 24,
+   "text": "CB blocks the tuning voltage from the tank."
+  },
+  {
+   "at": [
+    20,
+    14
+   ],
+   "wrap": 22,
+   "text": "DV is the varactor, tuned by VT."
+  },
+  {
+   "at": [
+    15,
+    12.5
+   ],
+   "wrap": 20,
+   "text": "L1 is the tank inductor."
+  },
+  {
+   "at": [
+    30,
+    10.5
+   ],
+   "wrap": 14,
+   "text": "VT is the tuning voltage."
+  }
+ ],
+ "transmission-line-open-stub-notch-filter-900mhz": [
+  {
+   "at": [
+    3,
+    21
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: removes one frequency, for instance an interfering signal or a harmonic, from a 50 ohm RF line with nothing but a piece of line. On a circuit board it is a length of copper trace.\n\nHOW IT WORKS: an open-ended line of length L has an input impedance of -j Z0 / tan(beta L). At a quarter wavelength tan goes to infinity and the input impedance to zero, so the stub shorts the line. The wavelength is 0.66 x 300 / 900 MHz = 0.22 m, a quarter of it is 55 mm. At a three quarter wavelength it is a short circuit again, at 2.7 GHz.\n\nWATCH: in the AC plot LOAD is -6.05 dB at 100 MHz and -75.6 dB at 900 MHz. It is -15.6 dB at 800 MHz, -15.5 dB at 1.0 GHz, -6.4 dB at 1.5 GHz and -46.5 dB at 2.7 GHz.\n\nTRY: set T1 len to 0.0275. The stub is a quarter wave at 1.8 GHz and the notch moves up to there."
+  },
+  {
+   "at": [
+    6,
+    10.5
+   ],
+   "wrap": 22,
+   "text": "V1 and RS are a 50 ohm source."
+  },
+  {
+   "at": [
+    15,
+    13.5
+   ],
+   "wrap": 24,
+   "text": "T1 is the open stub, 55 mm."
+  },
+  {
+   "at": [
+    21,
+    11
+   ],
+   "wrap": 20,
+   "text": "RL is the 50 ohm load."
+  }
  ]
 }

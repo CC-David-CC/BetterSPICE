@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Current transformer on a mains lead: a 1000 to 1 current source, burden and rectifier",
+  "category": "Sensors",
+  "description": "A split-core current transformer clipped on a mains lead gives a secondary current of one thousandth of the primary current. A current-controlled current source of gain 0.001 models it. A 330 Ω burden resistor turns the secondary current into a voltage, a bridge rectifier and a 10 µF capacitor turn it into a DC level that a controller can read. A 10 A rms load current at 50 Hz gives 14.1 mA peak in the secondary, 4.3 V peak across the burden and about 2.8 V of DC.",
+  "sim": {"dt":0.0001,"speed":0.012,"vRange":6,"simulate":{"stop":0.12,"maxStep":0.00025}},
+  "parts": [
+    {"id":"IP","type":"isin","pins":[[6,11],[6,15]],"p":{"amp":14.14,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[6,15]]},
+    {"id":"X1","type":"cccs","pins":[[16,12],[16,16],[14,13],[14,15]],"p":{"gain":0.001}},
+    {"id":"RB","type":"res","pins":[[24,12],[24,16]],"p":{"r":330}},
+    {"id":"B1","type":"bridge","pins":[[32,12],[32,16],[34,14],[30,14]],"p":{"irated":1}},
+    {"id":"GND2","type":"gnd","pins":[[28,14]]},
+    {"id":"C1","type":"cap","pins":[[40,14],[40,18]],"p":{"c":0.00001}},
+    {"id":"GND3","type":"gnd","pins":[[40,18]]},
+    {"id":"RL","type":"res","pins":[[46,14],[46,18]],"p":{"r":10000}},
+    {"id":"GND4","type":"gnd","pins":[[46,18]]}
+  ],
+  "wires": [
+    [6,11,10,11], [10,11,10,13], [10,13,14,13], [6,15,14,15], [16,12,24,12], [16,16,24,16],
+    [24,12,28,12], [28,12,32,12], [24,16,28,16], [28,16,32,16], [28,14,30,14], [34,14,37,14],
+    [37,14,40,14], [40,14,46,14]
+  ],
+  "labels": [
+    {"name":"DC","at":[37,14]}
+  ],
+  "probes": [
+    {"label":"V burden","kind":"vd","at":[28,12],"ref":[28,16]},
+    {"label":"DC","kind":"v","at":[37,14]},
+    {"label":"I primary","kind":"i","part":"IP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: measures the current of a mains lead with a clip-on current transformer\nand turns it into a DC voltage that a controller can read.\n\nHOW IT WORKS: IP is the load current of the lead, 14.14 A peak (10 A rms) at 50 Hz. X1,\na current-controlled current source of gain 0.001, is the current transformer: its\nsecondary current is one thousandth of the primary current and it is isolated from the\nprimary. RB (330 ohm) is the burden resistor that turns the secondary current into a\nvoltage. The bridge rectifier B1 and C1 (10 uF) with RL (10 kohm) change it into a DC\nvoltage.\n\nWATCH: the secondary current is 14.1 mA peak. The burden voltage reaches 4.27 V peak, a\nlittle less than 14.14 mA x 330 ohm = 4.67 V, because the rectifier starts to take\ncurrent. The DC voltage is 2.84 V on average with 0.19 V of ripple. The bridge costs two\ndiode drops.\n\nTRY: set IP amp to 28.28 (20 A rms). The DC voltage is 6.81 V. Set RB r to 220. The DC\nvoltage falls to 1.60 V. Set X1 gain to 0.0005. It falls to 0.92 V.","explain":true},
+    {"kind":"text","at":[20,8],"text":"X1 is the current\ntransformer with a ratio\nof 1000 to 1.","explain":true},
+    {"kind":"text","at":[40,21],"text":"B1 and C1 change the AC\ninto a DC level.","explain":true}
+  ]
+}

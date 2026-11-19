@@ -952,5 +952,223 @@
    "wrap": 88,
    "text": "WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 uF capacitor and a 15 ohm load with two different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies the load in between. The RMS current is much larger than the average. The power in the ESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple rating limits.\n\nWATCH: The RMS capacitor current is 2.19 A with 0.1 ohm of ESR and 2.28 A with 0.03 ohm, for a mean output of about 0.87 A. The ESR dissipates 0.48 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 uF and the pulses get narrower and the RMS current higher. A capacitor must be chosen for ripple current, not only for capacitance."
   }
+ ],
+ "crd-led-constant-current-supply-sweep": [
+  {
+   "at": [
+    20,
+    10
+   ],
+   "wrap": 60,
+   "text": "WHAT IT DOES: keeps three LEDs at an almost constant 10 mA while the supply changes from 8 V to 28 V.\n\nHOW IT WORKS: X1 is a current-regulating diode: above a knee voltage of a few volts its current stays near 10 mA, however large the voltage across it. The three green LEDs drop about 6.5 V together and X1 takes the rest. A resistor would pass a current proportional to the extra voltage.\n\nWATCH: the LED current is 8.7 mA at 8 V (X1 has only 1.5 V across it, below its knee), 10.04 mA at 13 V, 10.12 mA at 18 V and 10.21 mA at 27 V. A(the LED string top) stays at 6.46 to 6.50 V.\n\nTRY: set X1 ip to 5 mA: the current falls to 5.02 mA at 5 ms and 5.10 mA at 19 ms."
+  }
+ ],
+ "bav99-series-diode-pair-input-clamp": [
+  {
+   "at": [
+    8,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp in one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node. The lower diode goes to ground and the upper one to the 5 V rail, so when the signal tries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current through R1 (1 kohm) into the supply or ground. R1 limits that current. C1 (1 nF) is a small filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and 5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is clamped, at -0.68 V."
+  },
+  {
+   "at": [
+    8,
+    24.2
+   ],
+   "wrap": 40,
+   "text": "Clamp D1: ground, signal, 5 V rail."
+  }
+ ],
+ "bat54c-schottky-or-ing-two-supplies": [
+  {
+   "at": [
+    12,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: powers a load from the higher of two supplies and switches over without a break when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD. The diode from the higher supply conducts, the other is reverse biased and blocks. USB is 5 V until 10 ms and then drops to 0 V; BATT stays at 4.2 V. C1 (10 uF) holds the load while the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD = 3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758 V."
+  },
+  {
+   "at": [
+    12,
+    27.6
+   ],
+   "wrap": 40,
+   "text": "The common-cathode pair D1 is the OR gate."
+  }
+ ],
+ "crd-555-linear-sawtooth-generator": [
+  {
+   "at": [
+    3,
+    33
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a sawtooth wave with straight ramps from a 555 timer and a current-regulating diode, instead of the curved ramps of the usual resistor.\n\nHOW IT WORKS: X1 is a current-regulating diode (a two-terminal current source of 1 mA). It charges C1 (100 nF) with a constant current, so the voltage on C1 rises at I / C = 10 V per millisecond. The 555 U1 watches that voltage on TRIG and THR: when it reaches two thirds of the supply (10 V) its output goes low and DIS discharges C1, until the voltage is down to one third (5 V), then the cycle starts again. C2 decouples the control pin. OUT is the square wave of the timer.\n\nWATCH: SAW swings between 4.75 V and 10.0 V. The discharge overshoots the 5 V level a little. The period is 0.523 ms, a frequency of 1.91 kHz. The current of X1 is 1.006 mA, a little above 1 mA because the regulation is not perfect.\n\nTRY: set X1 ip to 0.002. The ramp is twice as steep and the frequency doubles to 3.82 kHz. Set C1 c to 2e-7. The frequency halves to 0.98 kHz."
+  },
+  {
+   "at": [
+    28,
+    5
+   ],
+   "wrap": 24,
+   "text": "X1 charges C1 with 1 mA, so the ramp is a straight line."
+  },
+  {
+   "at": [
+    40,
+    20
+   ],
+   "wrap": 24,
+   "text": "U1 discharges C1 at 10 V and restarts the ramp at 5 V."
+  }
+ ],
+ "crd-zener-reference-wide-input-range": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a 5.1 V reference that hardly moves when the input voltage changes from 8 V to 30 V, by feeding the zener with a constant current.\n\nHOW IT WORKS: V1 rises from 8 V to 30 V in 20 ms. X1 is a current-regulating diode (5 mA). It passes about 5 mA whatever the voltage across it is, once that voltage is above its knee of a few volts. The zener DZ takes what the load RL (2 kohm, 2.5 mA at 5.1 V) does not. With a plain resistor the current would change by a factor of 5 over this range and so would the zener voltage.\n\nWATCH: at 8.1 V the reference REF is 5.082 V, and at 29.9 V it is 5.095 V: only 13 mV more over a 22 V change in the input. The current of X1 changes from 4.6 mA to 5.12 mA and the zener current from 2.06 mA to 2.58 mA.\n\nTRY: set RL r to 1000. The load now takes almost all of the 5 mA, the zener current falls to 0.1 mA and REF is 4.97 V and drifts with the input. Set X1 ip to 0.01. The zener current is larger and REF rises to 5.16 V."
+  },
+  {
+   "at": [
+    20,
+    8
+   ],
+   "wrap": 24,
+   "text": "X1 gives the zener the same current at 8 V and at 30 V."
+  }
+ ],
+ "center-tapped-full-wave-rectifier-dual-schottky-bat54c": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns the AC of a center-tapped transformer into DC, using both half-cycles, with one three-pin diode package instead of two separate diodes.\n\nHOW IT WORKS: a 6-0-6 V transformer has a secondary with a tap in the middle (ground here). VA and VB are its two halves, each 6 V RMS (8.485 V peak) and opposite in phase, with 5 ohm of winding resistance each (RWA, RWB). D1 is a dual Schottky diode with a common cathode, like the BAT54C: its two anodes go to the two outer ends and the cathode is the output. At any moment one end is positive and its diode conducts into C1 and the load RL, while the other diode is reversed. A Schottky diode drops only 0.3 to 0.5 V, which matters at these low voltages.\n\nWATCH: OUT is 6.61 V on average between 6.38 V and 6.84 V, so 0.45 V of ripple, at 100 Hz. The load takes 66 mA. Each diode carries 33 mA on average, in peaks of 0.27 A. The peaks are short, because the diode conducts only while the end is above C1.\n\nTRY: set C1 c to 100e-6. The ripple grows to 3.3 V, OUT between 4.20 V and 7.55 V. Set D1 kind to signal, a silicon diode such as the BAV70: the output falls to 6.26 V, 0.35 V lower."
+  },
+  {
+   "at": [
+    4,
+    4.5
+   ],
+   "wrap": 26,
+   "text": "VA and VB are the two halves of the secondary, with the tap at ground."
+  },
+  {
+   "at": [
+    20,
+    16.5
+   ],
+   "wrap": 22,
+   "text": "D1 is the dual Schottky diode, common cathode."
+  },
+  {
+   "at": [
+    29,
+    10
+   ],
+   "wrap": 18,
+   "text": "C1 smooths the output."
+  },
+  {
+   "at": [
+    37,
+    14
+   ],
+   "wrap": 14,
+   "text": "RL is the load, 100 ohm."
+  }
+ ],
+ "relay-coil-flyback-diode-vs-resistor-vs-zener-release-time": [
+  {
+   "at": [
+    3,
+    27
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what a relay coil does when the transistor switches it off, and compares three ways of protecting the transistor, with the price each one has in release time.\n\nHOW IT WORKS: a coil keeps its current, so when the MOSFET opens the voltage at SW rises until something carries the current. In column A a 1N4007 carries it back to the supply at once, so SW only reaches 12.8 V, but the coil current then decays slowly through the diode drop and the coil's own 100 ohm. In column B a 220 ohm resistor in series with the diode adds a voltage drop that speeds the decay. In column C a 27 V zener in series with the diode makes the coil current fall linearly, faster still. VG switches on at 0.1 ms and off at 6 ms.\n\nWATCH: the coil current is 119.6 mA before the turn-off. SW A peaks at 12.86 V and I coil A takes 1.87 ms to fall to 10 percent. SW B peaks at 39.0 V with a release time of 0.68 ms. SW C peaks at 40.6 V with 0.32 ms. The IRLZ44N is rated for 55 V, so both stay inside it.\n\nTRY: set RB to 100. The spike in column B drops to 24.8 V and the release time grows to 1.04 ms."
+  },
+  {
+   "at": [
+    6,
+    18
+   ],
+   "wrap": 20,
+   "text": "A: diode alone, slow release."
+  },
+  {
+   "at": [
+    18,
+    18
+   ],
+   "wrap": 20,
+   "text": "B: diode and 220 ohm."
+  },
+  {
+   "at": [
+    30,
+    18
+   ],
+   "wrap": 20,
+   "text": "C: diode and 27 V zener."
+  }
+ ],
+ "tvs-diode-load-dump-surge-clamp-12v-electronics": [
+  {
+   "at": [
+    3,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: protects 12 V vehicle electronics from load dump, the surge that appears when a charged battery is disconnected while the alternator is delivering current. The unprotected copy shows what the electronics would see.\n\nHOW IT WORKS: VA and VB are the battery rail, 13.8 V, with a surge to 60 V from 5 ms to 15 ms. RSA and RSB (2 ohm) stand for the source resistance of the alternator and wiring. RL (100 ohm) is the electronics. TV is a TVS diode with a standoff of 24 V and a breakdown of 26.7 V. It does nothing below that, but above it conducts hard and holds the rail, with a dynamic resistance of about 0.8 ohm.\n\nWATCH: before the surge LOAD A is 13.53 V, the 13.8 V divided with the load, and the TVS leaks nothing. During the surge LOAD B rises to 58.8 V while LOAD A is held to 36.2 V and I tvs carries 11.5 A. The part dissipates about 420 W, which a 600 W TVS can take for 10 ms.\n\nTRY: set RSA and RSB to 1. The source can deliver more, so the TVS carries 18.1 A and the clamp voltage rises to 41.5 V."
+  },
+  {
+   "at": [
+    4,
+    2
+   ],
+   "wrap": 28,
+   "text": "Protected: TV across the load."
+  },
+  {
+   "at": [
+    4,
+    20
+   ],
+   "wrap": 28,
+   "text": "Unprotected."
+  }
+ ],
+ "ntc-inrush-current-limiter-bridge-rectifier-bulk-capacitor": [
+  {
+   "at": [
+    3,
+    38
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows why power supplies with big reservoir capacitors need an inrush limiter. An empty capacitor is a short circuit for the first millisecond.\n\nHOW IT WORKS: VA and VB are a 17 V RMS transformer secondary, 24 V peak at 50 Hz, with 0.2 ohm of winding resistance, switched on at the voltage peak. The bridge BR charges the 2200 uF capacitor, which starts empty. In the top circuit NT is a 5 ohm NTC thermistor in series with the transformer. In the bottom circuit JP is a plain link. A cold NTC has 5 ohm and limits the first peak. Its self-heating, with a thermal time constant of 60 s, then lowers its resistance during operation, which is slow and does not show in this 40 ms run.\n\nWATCH: I jumper peaks at 85.9 A, limited only by the 0.2 ohm winding and the diodes. I ntc peaks at 4.17 A. The price is time: DC B is at 18.3 V after 1 ms, but DC A takes about 40 ms to reach 15 V, because the 5 ohm slows the charging. Once running, the NTC carries pulses of 1.2 A.\n\nTRY: set NT r25 to 10. The first current peak falls to 2.14 A and the capacitor charges more slowly still."
+  },
+  {
+   "at": [
+    4,
+    4
+   ],
+   "wrap": 28,
+   "text": "With the NTC limiter."
+  },
+  {
+   "at": [
+    4,
+    22
+   ],
+   "wrap": 28,
+   "text": "With a plain link."
+  }
  ]
 }

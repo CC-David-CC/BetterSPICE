@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Voltage-controlled current source and a capacitor make an integrator",
+  "category": "Basics",
+  "description": "A voltage-controlled current source with a transconductance of 1 mS charges a 1 µF capacitor. A ±0.1 V square wave at 100 Hz drives ±100 µA into it, so the capacitor voltage ramps up and down: a triangle wave of 0.5 V peak to peak, 0.1 V per millisecond, starting from zero. A 10 MΩ resistor gives the node a DC path.",
+  "sim": {"dt":0.00002,"speed":0.003,"vRange":1,"simulate":{"stop":0.03,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[8,12],[8,16]],"p":{"points":[[0,0],[0.0001,0.1],[0.005,0.1],[0.005,-0.1],[0.01,-0.1],[0.0101,0.1],[0.015,0.1],[0.015,-0.1],[0.02,-0.1],[0.0201,0.1],[0.025,0.1],[0.025,-0.1],[0.03,-0.1]]}},
+    {"id":"G1","type":"vccs","pins":[[16,12],[16,16],[14,13],[14,15]],"p":{"gm":0.001}},
+    {"id":"C1","type":"cap","pins":[[23,12],[23,16]],"p":{"c":0.000001}},
+    {"id":"RB","type":"res","pins":[[29,12],[29,16]],"p":{"r":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[8,17]]},
+    {"id":"GND2","type":"gnd","pins":[[16,11]]},
+    {"id":"GND3","type":"gnd","pins":[[13,16]]},
+    {"id":"GND4","type":"gnd","pins":[[23,17]]},
+    {"id":"GND5","type":"gnd","pins":[[29,17]]}
+  ],
+  "wires": [
+    [8,16,8,17], [16,11,16,12], [13,15,14,15], [13,15,13,16], [23,16,23,17], [29,16,29,17],
+    [8,11,8,12], [8,11,9,11], [9,11,9,13], [9,13,14,13], [16,16,16,17], [16,17,18,17],
+    [18,11,18,17], [18,11,23,11], [23,11,23,12], [23,11,29,11], [29,11,29,12]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,12]},
+    {"name":"OUT","at":[16,16]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[8,12]},
+    {"label":"OUT","kind":"v","at":[16,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,22],"text":"WHAT IT DOES: turns a square wave into a triangle wave with a voltage-controlled current\nsource (VCCS) and a capacitor, a gm-C integrator.\n\nHOW IT WORKS: G1 pushes a current of gm x Vin = 1 mS x 0.1 V = 100 uA into C1 (1 uF). A\nconstant current into a capacitor gives a constant ramp: dV/dt = 100 uA / 1 uF = 0.1 V\nper ms. V1 is +0.1 V for 5 ms, then -0.1 V for 5 ms and so on, and it starts at 0 V so\nthe output starts at 0 V. RB (10 Mohm) only gives the node a DC path.\n\nWATCH: OUT rises to 0.487 V at 4.9 ms, falls to 0.002 V at 9.9 ms and repeats, a\ntriangle of about 0.5 V peak to peak (the 10 Mohm bleeder takes a little).\n\nTRY: set G1 gm to 2e-3: the ramps are twice as steep and the peaks reach about 0.97 V.","explain":true},
+    {"kind":"text","at":[14,18],"text":"G1: output current = gm x input\nvoltage.","explain":true}
+  ]
+}

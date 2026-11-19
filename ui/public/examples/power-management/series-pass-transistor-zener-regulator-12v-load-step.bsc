@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Series-pass transistor and zener regulator that holds 11.3 V through a load step",
+  "category": "Power management",
+  "description": "A 12 V zener on the base of an emitter follower makes a stable 11.29 V, the zener voltage less a base-emitter drop of 0.71 V, from a 15 V supply. The zener only carries the small base current of the transistor, so the output can supply a hundred times more current than the zener could. When a second load is added at 20 ms the current rises from 113 mA to 300 mA and the output falls by only 43 mV, 0.4 percent.",
+  "sim": {"dt":0.00001,"speed":0.004,"vRange":16,"simulate":{"stop":0.04,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"Q1","type":"npn","pins":[[17,10],[14,12],[17,14]],"p":{"is":1e-13,"bf":100,"br":1,"vaf":100,"cje":2e-11,"cjc":1e-11}},
+    {"id":"RZ","type":"res","pins":[[10,6],[10,12]],"p":{"r":560}},
+    {"id":"DZ","type":"diode","variant":"zener","pins":[[10,16],[10,12]],"p":{"bv":12,"ibv":0.005,"rs":2}},
+    {"id":"GND2","type":"gnd","pins":[[10,16]]},
+    {"id":"RL","type":"res","pins":[[22,14],[22,18]],"p":{"r":100}},
+    {"id":"GND3","type":"gnd","pins":[[22,18]]},
+    {"id":"S1","type":"vswitch","pins":[[28,14],[28,18],[30,15],[30,17]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"RX","type":"res","pins":[[28,18],[28,22]],"p":{"r":60}},
+    {"id":"GND4","type":"gnd","pins":[[28,22]]},
+    {"id":"VC","type":"vpwl","pins":[[34,15],[34,19]],"p":{"points":[[0,0],[0.02,0],[0.0201,5],[0.04,5]]}},
+    {"id":"GND5","type":"gnd","pins":[[34,19]]},
+    {"id":"GND6","type":"gnd","pins":[[30,17]]}
+  ],
+  "wires": [
+    [4,6,10,6], [10,6,17,6], [17,6,17,10], [10,12,12,12], [12,12,14,12], [17,14,20,14],
+    [20,14,22,14], [22,14,28,14], [30,15,34,15]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,6]},
+    {"name":"VOUT","at":[20,14]},
+    {"name":"VZ","at":[12,12]}
+  ],
+  "probes": [
+    {"label":"VOUT","kind":"v","at":[20,14]},
+    {"label":"VZ","kind":"v","at":[12,12]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: gives a steady voltage from an unregulated supply for loads of a few\nhundred milliamps, with two parts and a power transistor.\n\nHOW IT WORKS: RZ feeds a current of about 5 mA into the zener DZ, which holds its base\nat 12.0 V. Q1 is an emitter follower, so VOUT is 0.7 V lower. The transistor delivers\nthe load current while the zener only sees the base current, 1 to 3 mA. Q1 dissipates\n(15 - 11.3) x 0.3 A = 1.1 W at the higher load.\n\nWATCH: VZ is 12.00 V. VOUT is 11.288 V with 113 mA. After 20 ms S1 adds RX and the\ncurrent is 300 mA, VZ falls to 11.99 V and VOUT to 11.245 V.\n\nTRY: set RX to 30 ohm. The load current rises to 485 mA and VOUT is 11.20 V.","explain":true},
+    {"kind":"text","at":[6,8.3],"text":"V1 is the 15 V\ninput.","explain":true},
+    {"kind":"text","at":[11,8],"text":"RZ and DZ make the 12\nV reference.","explain":true},
+    {"kind":"text","at":[18,16],"text":"Q1 is the pass\ntransistor.","explain":true},
+    {"kind":"text","at":[31,20.5],"text":"S1 and RX add a load\nat 20 ms.","explain":true}
+  ]
+}

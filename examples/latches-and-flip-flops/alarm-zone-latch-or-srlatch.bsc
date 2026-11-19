@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Alarm panel: OR of two sensor zones sets a latch until RESET",
+  "category": "Latches and flip-flops",
+  "description": "Two door sensors are combined by an OR gate and set an SR latch, so a brief opening still leaves the alarm lit after the door is shut again. A RESET button clears it. Zone 1 trips for 0.4 ms at 1 ms, zone 2 for 0.4 ms at 3 ms and the reset is pressed at 6 ms.",
+  "sim": {"dt":0.00001,"speed":0.0008,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[13,11],[13,15]],"p":{"points":[[0,0],[0.001,0],[0.00101,5],[0.0014,5],[0.00141,0],[0.008,0]]}},
+    {"id":"V2","type":"vpwl","pins":[[13,20],[13,24]],"p":{"points":[[0,0],[0.003,0],[0.00301,5],[0.0034,5],[0.00341,0],[0.008,0]]}},
+    {"id":"VR","type":"vpwl","pins":[[13,29],[13,33]],"p":{"points":[[0,0],[0.006,0],[0.00601,5],[0.0065,5],[0.00651,0],[0.008,0]]}},
+    {"id":"U1","type":"or","pins":[[19,13],[19,15],[25,14]]},
+    {"id":"U2","type":"srlatch","pins":[[31,13],[31,15],[37,13],[37,15]]},
+    {"id":"RD1","type":"res","pins":[[40,13],[43,13]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,13],[47,13]],"p":{"color":"red"}},
+    {"id":"RD2","type":"res","pins":[[40,18],[43,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[43,18],[47,18]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[13,16]]},
+    {"id":"GND2","type":"gnd","pins":[[13,25]]},
+    {"id":"GND3","type":"gnd","pins":[[13,34]]},
+    {"id":"GND4","type":"gnd","pins":[[48,14]]},
+    {"id":"GND5","type":"gnd","pins":[[48,19]]}
+  ],
+  "wires": [
+    [13,15,13,16], [13,24,13,25], [13,33,13,34], [47,13,48,13], [48,13,48,14], [47,18,48,18],
+    [48,18,48,19], [37,13,40,13], [37,15,38,15], [38,15,38,18], [38,18,40,18], [25,14,26,14],
+    [26,13,26,14], [26,13,31,13], [13,10,13,11], [13,10,14,10], [14,10,14,13], [14,13,19,13],
+    [13,19,13,20], [13,19,14,19], [14,15,14,19], [14,15,19,15], [13,28,13,29], [13,28,24,28],
+    [24,15,24,28], [24,15,31,15]
+  ],
+  "labels": [
+    {"name":"ALARM","at":[37,13]},
+    {"name":"TRIP","at":[25,14]},
+    {"name":"ZONE1","at":[13,11]},
+    {"name":"ZONE2","at":[13,20]},
+    {"name":"RESET","at":[13,29]}
+  ],
+  "probes": [
+    {"label":"ZONE1","kind":"v","at":[13,11]},
+    {"label":"ZONE2","kind":"v","at":[13,20]},
+    {"label":"TRIP","kind":"v","at":[25,14]},
+    {"label":"RESET","kind":"v","at":[13,29]},
+    {"label":"ALARM","kind":"v","at":[37,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,-3.1],"text":"WHAT IT DOES: an alarm panel for two door sensors. Opening either door, even for a moment,\nsets the alarm and it stays lit until RESET is pressed.\n\nHOW IT WORKS: the OR gate U1 goes high when either zone is open. That high sets the SR\nlatch U2, whose output ALARM drives the lamp. The latch remembers the trip after the door\ncloses again. RESET is the only way to clear it.\n\nWATCH: ZONE1 opens for 0.4 ms at 1 ms. TRIP follows it and ALARM rises at 1.005 ms. ZONE2\nopens at 3 ms and TRIP pulses again, but ALARM is already high and does not change. RESET\ngoes high at 6 ms and ALARM falls at 6.005 ms.\n\nTRY: set the type of U1 to and. The two zones are never open at the same time, so TRIP\nnever rises and ALARM stays low for the whole run.","explain":true},
+    {"kind":"text","at":[15.8,29],"text":"U1 joins the two zones: TRIP is\nhigh while either door is open.","explain":true},
+    {"kind":"text","at":[28.2,19],"text":"U2 is the latch: set by TRIP,\ncleared by RESET.","explain":true}
+  ]
+}

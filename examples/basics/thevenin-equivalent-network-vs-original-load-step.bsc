@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "Thevenin equivalent: a three-resistor network and its 8 V and 1.67 kΩ stand-in",
+  "category": "Basics",
+  "description": "A 12 V source feeds a network of 1 kΩ, 2 kΩ and 1 kΩ that ends in a 1 kΩ load. Below it the Thevenin equivalent, 8 V behind 1.667 kΩ, feeds an identical load. At 5 ms a second 1 kΩ load is switched in parallel on both sides and the two load voltages stay equal, 3.00 V before and 1.85 V after.",
+  "sim": {"dt":0.00002,"speed":0.0012000000000000001,"vRange":10,"simulate":{"stop":0.012,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"R1","type":"res","pins":[[8,8],[12,8]],"p":{"r":1000}},
+    {"id":"R2","type":"res","pins":[[14,8],[14,12]],"p":{"r":2000}},
+    {"id":"GND2","type":"gnd","pins":[[14,12]]},
+    {"id":"R3","type":"res","pins":[[14,8],[18,8]],"p":{"r":1000}},
+    {"id":"RLA","type":"res","pins":[[22,8],[22,12]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[22,12]]},
+    {"id":"RXA","type":"res","pins":[[26,8],[26,12]],"p":{"r":1000}},
+    {"id":"SA","type":"vswitch","pins":[[26,12],[26,16],[28,13],[28,15]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"SAV","type":"vpwl","pins":[[32,13],[32,17]],"p":{"points":[[0,0],[0.005,0],[0.0050001,5],[0.012,5]]}},
+    {"id":"GND4","type":"gnd","pins":[[30,15]]},
+    {"id":"GND5","type":"gnd","pins":[[32,17]]},
+    {"id":"GND6","type":"gnd","pins":[[26,16]]},
+    {"id":"VT","type":"vdc","pins":[[4,26],[4,30]],"p":{"v":8}},
+    {"id":"GND7","type":"gnd","pins":[[4,30]]},
+    {"id":"RT","type":"res","pins":[[8,26],[12,26]],"p":{"r":1666.67}},
+    {"id":"RLB","type":"res","pins":[[22,26],[22,30]],"p":{"r":1000}},
+    {"id":"GND8","type":"gnd","pins":[[22,30]]},
+    {"id":"RXB","type":"res","pins":[[26,26],[26,30]],"p":{"r":1000}},
+    {"id":"SB","type":"vswitch","pins":[[26,30],[26,34],[28,31],[28,33]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"SBV","type":"vpwl","pins":[[32,31],[32,35]],"p":{"points":[[0,0],[0.005,0],[0.0050001,5],[0.012,5]]}},
+    {"id":"GND9","type":"gnd","pins":[[30,33]]},
+    {"id":"GND10","type":"gnd","pins":[[32,35]]},
+    {"id":"GND11","type":"gnd","pins":[[26,34]]}
+  ],
+  "wires": [
+    [4,8,8,8], [12,8,14,8], [18,8,22,8], [28,13,32,13], [28,15,30,15], [22,8,26,8],
+    [4,26,8,26], [12,26,22,26], [28,31,32,31], [28,33,30,33], [22,26,26,26]
+  ],
+  "labels": [
+    {"name":"LOAD A","at":[22,8]},
+    {"name":"LOAD B","at":[22,26]}
+  ],
+  "probes": [
+    {"label":"LOAD A","kind":"v","at":[22,8]},
+    {"label":"LOAD B","kind":"v","at":[22,26]},
+    {"label":"I load A","kind":"i","part":"RLA"},
+    {"label":"I load B","kind":"i","part":"RLB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,42],"text":"WHAT IT DOES: shows that any linear resistor network, seen from its output, acts like\none voltage source in series with one resistor. Both versions run side by side and the\nloads cannot tell them apart.\n\nHOW IT WORKS: Top: V1 (12 V) feeds R1 (1 kohm), R2 (2 kohm) and R3 (1 kohm), which end\nin the load RLA (1 kohm). With the load removed R2 divides 12 V down to 8 V, the\nThevenin voltage. With the source shorted R3 plus R1 in parallel with R2 gives 1 kohm +\n667 ohm = 1.667 kohm, the Thevenin resistance. Bottom: VT (8 V) and RT (1.667 kohm) feed\nRLB, an identical load. At 5 ms the switches SA and SB add a second 1 kohm load, RXA and\nRXB, in parallel.\n\nWATCH: LOAD A and LOAD B are both 3.000 V at 4 ms and 1.846 V at 11 ms, equal to a few\nmicrovolts. The load current I load A and I load B is 3.00 mA, then 1.85 mA, because RXA\nand RXB take as much as the first load.\n\nTRY: set R3 to 2000 and RT to 2666.67. The new equivalent is still the same, both loads\nshow 2.18 V and then 1.26 V.","explain":true},
+    {"kind":"text","at":[4,3],"text":"Original network, three\nresistors.","explain":true},
+    {"kind":"text","at":[4,21],"text":"Thevenin equivalent, one\nsource and one resistor.","explain":true},
+    {"kind":"text","at":[28,3],"text":"SA adds a second load at\n5 ms.","explain":true}
+  ]
+}

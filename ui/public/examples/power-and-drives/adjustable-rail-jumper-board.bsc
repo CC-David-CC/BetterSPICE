@@ -1,0 +1,67 @@
+{
+  "bsc": 1,
+  "name": "Adjustable rail board: a solder jumper picks 3.3 V or 5 V",
+  "category": "Power and drives",
+  "description": "An LM317-style adjustable regulator makes its output from the resistor divider on its ADJ pin. A three-way solder jumper puts either 330 ohm (3.3 V) or 604 ohm (5.0 V) in the lower leg, so the board is set at assembly by one solder blob. The input comes in on a 2-pin header, three test points sit on the input, the ADJ node and the output, and two mounting holes and three fiducials complete the board.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V9S","type":"vdc","pins":[[-7,3],[-7,7]],"p":{"v":9}},
+    {"id":"J1","type":"conn","variant":"1xN","pins":[[7,13],[7,15]],"p":{"n":2}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[26,17],[31,14],[21,14]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"R1","type":"res","pins":[[34,6],[34,10]],"p":{"r":200}},
+    {"id":"JP1","type":"jumper","variant":"3way","pins":[[36,22],[32,22],[34,20]],"p":{"state":0}},
+    {"id":"R2A","type":"res","pins":[[36,26],[36,30]],"p":{"r":330}},
+    {"id":"R2B","type":"res","pins":[[30,26],[30,30]],"p":{"r":604}},
+    {"id":"C1","type":"cap","pins":[[18,18],[18,22]],"p":{"c":0.00001}},
+    {"id":"C2","type":"cap","pins":[[44,18],[44,22]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[50,18],[50,22]],"p":{"r":100}},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[18,8]]},
+    {"id":"TP2","type":"tp","variant":"pad","pins":[[40,8]]},
+    {"id":"TP3","type":"tp","variant":"pad","pins":[[54,12]]},
+    {"id":"MH1","type":"mhole","variant":"pad","pins":[[0,30]]},
+    {"id":"MH2","type":"mhole","variant":"pad","pins":[[56,30]]},
+    {"id":"FID1","type":"fiducial","variant":"global","pins":[[0,4]]},
+    {"id":"FID2","type":"fiducial","variant":"global","pins":[[56,4]]},
+    {"id":"FID3","type":"fiducial","variant":"local","pins":[[28,34]]},
+    {"id":"GND1","type":"gnd","pins":[[-7,8]]},
+    {"id":"GND2","type":"gnd","pins":[[6,16]]},
+    {"id":"GND3","type":"gnd","pins":[[36,31]]},
+    {"id":"GND4","type":"gnd","pins":[[30,31]]},
+    {"id":"GND5","type":"gnd","pins":[[18,23]]},
+    {"id":"GND6","type":"gnd","pins":[[44,23]]},
+    {"id":"GND7","type":"gnd","pins":[[50,23]]},
+    {"id":"GND8","type":"gnd","pins":[[0,31]]},
+    {"id":"GND9","type":"gnd","pins":[[56,31]]},
+    {"id":"GND10","type":"gnd","pins":[[0,4]]},
+    {"id":"GND11","type":"gnd","pins":[[56,4]]},
+    {"id":"GND12","type":"gnd","pins":[[28,34]]}
+  ],
+  "wires": [
+    [-7,7,-7,8], [6,15,7,15], [6,15,6,16], [36,30,36,31], [30,30,30,31], [18,22,18,23],
+    [44,22,44,23], [50,22,50,23], [0,30,0,31], [56,30,56,31], [-7,1,-7,3], [5,13,7,13],
+    [19,14,21,14], [18,16,18,18], [18,8,18,10], [36,22,37,22], [37,22,37,23], [36,23,37,23],
+    [36,23,36,26], [30,22,32,22], [30,22,30,26], [26,17,26,18], [26,18,34,18], [34,18,34,20],
+    [34,10,34,11], [34,11,34,18], [34,11,40,11], [40,8,40,11], [31,14,32,14], [32,5,32,14],
+    [32,5,34,5], [34,5,34,6], [34,5,44,5], [44,5,44,17], [44,17,44,18], [44,17,50,17],
+    [50,17,50,18], [50,17,54,17], [54,12,54,17]
+  ],
+  "labels": [
+    {"name":"V9","at":[-7,1]},
+    {"name":"V9","at":[5,13]},
+    {"name":"V9","at":[19,14]},
+    {"name":"V9","at":[18,16]},
+    {"name":"V9","at":[18,10]},
+    {"name":"ADJ","at":[26,17]},
+    {"name":"VOUT","at":[31,14]}
+  ],
+  "probes": [
+    {"label":"V9","kind":"v","at":[-7,1]},
+    {"label":"ADJ","kind":"v","at":[26,17]},
+    {"label":"VOUT","kind":"v","at":[31,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-8,-13.7],"text":"WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by\none three-way solder jumper. It carries the usual board furniture: an input header, three\ntest points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 ohm) over the\nlower leg sets the output: Vout = 1.25 x (1 + R2 / R1) plus a few millivolts of ADJ pin\ncurrent. JP1 puts R2A (330 ohm) or R2B (604 ohm) in the lower leg. C1 and C2 are 10 uF\ncapacitors and RL is a 100 ohm load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus\n1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output.\nThe mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads\n5.05 V and ADJ 3.80 V.","explain":true},
+    {"kind":"text","at":[19.2,36],"text":"U1 is the adjustable regulator. R1\nand the jumper-selected R2 set its\noutput.","explain":true},
+    {"kind":"text","at":[27.8,39],"text":"JP1 joins the ADJ pad either to\nR2A (3.3 V) or to R2B (5 V).","explain":true}
+  ]
+}

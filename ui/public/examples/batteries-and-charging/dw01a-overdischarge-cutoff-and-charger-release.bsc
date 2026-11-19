@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Li-ion over-discharge cut-off by a DW01A and release when a charger is connected",
+  "category": "Batteries and charging",
+  "description": "A Li-ion cell runs a 10 Ω load through the DW01A protection switches. When the cell voltage falls below the over-discharge threshold (set to 3.0 V here) the IC turns the discharge switch Q1 off after 40 ms and the load is disconnected. The cell then rests at its own voltage until a charger is connected at 1 s. Its current flows through the body diode of Q1, the cell voltage passes 3.1 V and the IC turns Q1 on again.",
+  "sim": {"dt":0.001,"speed":0.25,"vRange":5,"simulate":{"stop":2.5,"maxStep":0.0025}},
+  "parts": [
+    {"id":"B1","type":"battery","variant":"liion","pins":[[6,10],[6,14]],"p":{"capacity_ah":0.0003,"soc":0.15,"r":0.15}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"R1","type":"res","pins":[[14,10],[14,14]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"U1","type":"batprot","variant":"dw01a","pins":[[27,22],[27,16],[29,22],[29,16],[23,19],[33,19]],"p":{"v_od":3}},
+    {"id":"GND3","type":"gnd","pins":[[33,19]]},
+    {"id":"R2","type":"res","pins":[[27,16],[27,12]],"p":{"r":2000}},
+    {"id":"GND4","type":"gnd","pins":[[29,14]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[29,31],[27,28],[25,31]],"p":{"vto":1,"kp":20}},
+    {"id":"Q2","type":"nmos","variant":"power","pins":[[31,31],[33,28],[35,31]],"p":{"vto":1,"kp":20}},
+    {"id":"GND5","type":"gnd","pins":[[25,31]]},
+    {"id":"RL","type":"res","pins":[[44,10],[44,16]],"p":{"r":10}},
+    {"id":"S1","type":"vswitch","pins":[[52,14],[52,18],[54,15],[54,17]],"p":{"von":2.5,"voff":2.5,"ron":0.05,"roff":1000000000}},
+    {"id":"RC","type":"res","pins":[[52,20],[52,24]],"p":{"r":1}},
+    {"id":"VC","type":"vdc","pins":[[52,24],[52,28]],"p":{"v":5}},
+    {"id":"VS","type":"vpwl","pins":[[58,15],[58,19]],"p":{"points":[[0,0],[1,0],[1.001,5],[2.5,5]]}},
+    {"id":"GND6","type":"gnd","pins":[[56,17]]},
+    {"id":"GND7","type":"gnd","pins":[[58,19]]}
+  ],
+  "wires": [
+    [6,10,10,10], [10,10,14,10], [14,10,44,10], [44,10,52,10], [14,14,14,19], [14,19,18,19],
+    [18,19,23,19], [29,14,29,16], [29,31,31,31], [27,22,27,25], [27,25,27,28], [29,22,29,25],
+    [29,25,31,25], [31,25,33,25], [33,25,33,28], [35,31,40,31], [40,31,44,31], [44,31,52,31],
+    [44,16,44,31], [52,10,52,14], [52,18,52,20], [52,28,52,31], [54,15,58,15], [54,17,56,17]
+  ],
+  "labels": [
+    {"name":"PM","at":[27,12]},
+    {"name":"CSN","at":[27,16]},
+    {"name":"PM","at":[40,31]},
+    {"name":"OD","at":[27,25]},
+    {"name":"OC","at":[31,25]},
+    {"name":"BP","at":[10,10]}
+  ],
+  "probes": [
+    {"label":"PM","kind":"v","at":[40,31]},
+    {"label":"CSN","kind":"v","at":[27,16]},
+    {"label":"OD","kind":"v","at":[27,25]},
+    {"label":"OC","kind":"v","at":[31,25]},
+    {"label":"BP","kind":"v","at":[10,10]},
+    {"label":"I load","kind":"i","part":"RL"},
+    {"label":"I cell","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,36],"text":"WHAT IT DOES: shows the over-discharge protection of a DW01A. The load is disconnected\nwhen the cell is nearly empty and reconnected when a charger revives the cell.\n\nHOW IT WORKS: B1 is a small Li-ion cell model (0.3 mAh, 15 percent full) that runs the\n10 ohm load RL through the DW01A switches Q1 and Q2. The over-discharge threshold v_od\nof U1 is set to 3.0 V because the cell model is empty at 3.0 V. After 40 ms below it OD\ngoes low and Q1 opens. With the load disconnected the cell rests at 2.995 V. At 1 s VS\ncloses S1 and connects a 5 V charger with 1 ohm (RC). Its current can flow through the\nbody diode of Q1, the cell voltage rises past 3.1 V, the release level, and OD goes high\nagain.\n\nWATCH: the load current falls from 0.345 A as the cell empties. BP passes 3.0 V at 459.1\nms and OD falls at 499.1 ms. The load current is then zero and PM is at 2.995 V, the\ncell voltage across the open Q1. When the charger is connected at 1.0 s the cell takes\nup to 1.33 A and OD is high again at 1.0005 s. The load is back, with 0.326 A at first.\nB1 shows a rating warning while it rests under 3.0 V, which is what the cut-off is for.\n\nTRY: set U1 t_od to 0.2. The cut-off comes at 659 ms instead of 499 ms. Set U1 v_od to\n3.2. The cut-off comes sooner, at 341 ms, and the release needs 3.3 V, so it comes at\n1.011 s.","explain":true},
+    {"kind":"text","at":[31,12],"text":"U1 reads the cell voltage. It\nopens Q1 below 3.0 V.","explain":true},
+    {"kind":"text","at":[36,24],"text":"Q1 cuts the\ndischarge, Q2 the\ncharge.","explain":true},
+    {"kind":"text","at":[60,14],"text":"VS closes S1 at 1 s and\nconnects the charger.","explain":true}
+  ]
+}

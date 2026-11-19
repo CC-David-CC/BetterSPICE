@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "True or complement: XOR gates invert two counter bits on command",
+  "category": "Combinational logic",
+  "description": "An XOR gate passes its input unchanged when the other input is low and inverts it when the other input is high, so one INVERT line turns a whole bus into its complement (two bits are drawn here). This is the first step of an adder-subtractor and of programmable-polarity outputs. A counter counts at 10 kHz and INVERT goes high halfway through the run.",
+  "sim": {"dt":0.000002,"speed":0.0003,"vRange":5,"simulate":{"stop":0.0032,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[14,18],[10,18]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]},
+    {"id":"VI","type":"vpwl","pins":[[6,8],[2,8]],"p":{"points":[[0,0],[0.0016,0],[0.001601,5],[0.0032,5]]}},
+    {"id":"GND2","type":"gnd","pins":[[2,8]]},
+    {"id":"U0","type":"counter4","pins":[[19,18],[25,15],[25,17],[25,19],[25,21]]},
+    {"id":"X1","type":"xor","pins":[[37,13],[37,15],[43,14]]},
+    {"id":"X2","type":"xor","pins":[[37,19],[37,17],[43,18]]},
+    {"id":"RDY0","type":"res","pins":[[45,14],[48,14]],"p":{"r":330}},
+    {"id":"DY0","type":"led","pins":[[48,14],[52,14]],"p":{"color":"red"}},
+    {"id":"GND3","type":"gnd","pins":[[52,14]]},
+    {"id":"RDY1","type":"res","pins":[[45,18],[48,18]],"p":{"r":330}},
+    {"id":"DY1","type":"led","pins":[[48,18],[52,18]],"p":{"color":"yellow"}},
+    {"id":"GND4","type":"gnd","pins":[[52,18]]},
+    {"id":"RDC3","type":"res","pins":[[27,26],[30,26]],"p":{"r":330}},
+    {"id":"DC3","type":"led","pins":[[30,26],[34,26]],"p":{"color":"blue"}},
+    {"id":"GND5","type":"gnd","pins":[[34,26]]},
+    {"id":"RDC2","type":"res","pins":[[29,22],[32,22]],"p":{"r":330}},
+    {"id":"DC2","type":"led","pins":[[32,22],[36,22]],"p":{"color":"blue"}},
+    {"id":"GND6","type":"gnd","pins":[[36,22]]}
+  ],
+  "wires": [
+    [14,18,19,18], [25,15,31,15], [31,13,31,15], [31,13,37,13], [25,17,31,17], [31,17,31,19],
+    [31,19,37,19], [34,15,37,15], [34,15,34,16], [34,16,34,17], [34,17,37,17], [43,14,45,14],
+    [43,18,45,18], [25,21,27,21], [27,21,27,26], [25,19,29,19], [29,19,29,22]
+  ],
+  "labels": [
+    {"name":"INV","at":[6,8]},
+    {"name":"INV","at":[34,16]},
+    {"name":"CLK","at":[14,18]},
+    {"name":"Q0","at":[25,15]},
+    {"name":"Q1","at":[25,17]},
+    {"name":"Y0","at":[43,14]},
+    {"name":"Y1","at":[43,18]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[14,18]},
+    {"label":"INV","kind":"v","at":[34,16]},
+    {"label":"Q0","kind":"v","at":[25,15]},
+    {"label":"Q1","kind":"v","at":[25,17]},
+    {"label":"Y0","kind":"v","at":[43,14]},
+    {"label":"Y1","kind":"v","at":[43,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-6.7],"text":"WHAT IT DOES: passes two bits of a counter unchanged or inverted, as chosen by one control\nline.\n\nHOW IT WORKS: an XOR gate passes its first input when the second is low and inverts it\nwhen the second is high. X1 and X2 have the counter bits Q0 and Q1 on one input and INV on\nthe other. X2 is drawn mirrored so that the INV line can run between the two gates. A\ncounter counts at 10 kHz and INV goes high at 1.6 ms.\n\nWATCH: before 1.6 ms Y0 and Y1 follow Q0 and Q1. At 0.25 ms the bits Q1 Q0 are 11 and so\nare Y1 Y0. At 0.85 ms they are 01 and 01. After INV rises at 1.6 ms the outputs are the\ncomplements: at 1.85 ms Q1 Q0 = 11 gives Y1 Y0 = 00, and at 2.45 ms Q1 Q0 = 01 gives Y1 Y0\n= 10.\n\nTRY: select X1 and change its type to and. Y0 stays low until INV rises at 1.6 ms and then\nfollows Q0.","explain":true},
+    {"kind":"text","at":[33.8,28],"text":"X1 passes Q0 or its complement.","explain":true},
+    {"kind":"text","at":[34,29],"text":"X2 does the same for Q1. It is\nmirrored.","explain":true}
+  ]
+}

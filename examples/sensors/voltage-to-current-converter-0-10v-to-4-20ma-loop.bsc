@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "0 to 10 V to 4 to 20 mA converter with an op-amp and a MOSFET",
+  "category": "Sensors",
+  "description": "An op-amp forces the voltage across a 250 Ω sense resistor to follow 1 V + 0.4 x VIN. Resistors of 10 kΩ, 20 kΩ and 10 kΩ scale the input and mix in a 5 V reference for the 1 V offset. The MOSFET passes whatever current that needs, so the loop carries 4.00 mA at 0 V in and 20.00 mA at 10 V in, whatever the load, until the 24 V supply runs out. The current stays at 20.00 mA up to a 900 Ω load and drops to 19.2 mA with 1 kΩ.",
+  "sim": {"dt":0.0001,"speed":0.006,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.00025}},
+  "parts": [
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[21,13],[21,15],[27,14]]},
+    {"id":"V1","type":"vpwl","pins":[[4,13],[4,17]],"p":{"points":[[0,0],[0.005,0],[0.05,10],[0.06,10]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,17]]},
+    {"id":"RA","type":"res","pins":[[10,13],[16,13]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[16,7],[16,13]],"p":{"r":20000}},
+    {"id":"RC","type":"res","pins":[[16,13],[16,17]],"p":{"r":10000}},
+    {"id":"GND2","type":"gnd","pins":[[16,17]]},
+    {"id":"VR","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":5}},
+    {"id":"GND3","type":"gnd","pins":[[4,26]]},
+    {"id":"Q1","type":"nmos","pins":[[33,13],[30,15],[33,17]],"p":{"vto":2,"kp":0.5}},
+    {"id":"RS","type":"res","pins":[[33,18],[33,22]],"p":{"r":250}},
+    {"id":"GND4","type":"gnd","pins":[[33,22]]},
+    {"id":"RL","type":"res","pins":[[33,6],[33,10]],"p":{"r":500}},
+    {"id":"VL","type":"vdc","pins":[[40,6],[40,10]],"p":{"v":24}},
+    {"id":"GND5","type":"gnd","pins":[[40,10]]}
+  ],
+  "wires": [
+    [4,13,10,13], [16,13,21,13], [27,14,30,14], [30,14,30,15], [33,17,33,18], [19,18,28,18],
+    [28,18,33,18], [19,15,19,18], [19,15,21,15], [33,10,33,13]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,13]},
+    {"name":"VREF","at":[16,7]},
+    {"name":"VREF","at":[4,22]},
+    {"name":"V24","at":[33,6]},
+    {"name":"V24","at":[40,6]},
+    {"name":"VS","at":[28,18]}
+  ],
+  "probes": [
+    {"label":"VS","kind":"v","at":[28,18]},
+    {"label":"VIN","kind":"v","at":[4,13]},
+    {"label":"I loop","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: turns a 0 to 10 V control voltage into a 4 to 20 mA current loop signal,\nthe standard way to send an analog value over a long cable to a PLC.\n\nHOW IT WORKS: RA, RB and RC make the voltage at the op-amp input 0.4 x VIN + 0.2 x 5 V.\nU1 drives the gate of Q1 until the voltage at RS equals that, so the loop current is\nthat voltage divided by 250 ohm. The gate takes no current, so there is no error from\nthe transistor. RL is the receiver and the cable.\n\nWATCH: VS is 1.00 V at 0 V in (4.00 mA), 3.04 V at 5.1 V in (12.18 mA) and 5.00 V at 10\nV in (20.00 mA). VIN ramps from 0 to 10 V between 5 and 50 ms.\n\nTRY: set RL to 1000 ohm. The 24 V supply can no longer drive 20 mA through the loop and\nQ1, and the current ends at 19.2 mA.","explain":true},
+    {"kind":"text","at":[2,9],"text":"V1 is the control\nvoltage.","explain":true},
+    {"kind":"text","at":[9,20],"text":"RA, RB and RC scale VIN\nand add 1 V of offset.","explain":true},
+    {"kind":"text","at":[17,21],"text":"RS senses the loop\ncurrent.","explain":true},
+    {"kind":"text","at":[34.5,11],"text":"RL is the\nreceiver.","explain":true}
+  ]
+}

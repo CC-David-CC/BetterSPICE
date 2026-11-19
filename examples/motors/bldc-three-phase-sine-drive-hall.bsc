@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Brushless motor on a three-phase sine drive, with its Hall sensors",
+  "category": "Motors",
+  "description": "A brushless DC motor has three star-connected windings. Three sine voltages 120 degrees apart make a rotating field that the rotor follows. Here the sources are 8 V peak at 50 Hz and the motor has 8 poles (4 pole pairs), so the rotor should turn 12.5 times a second, 750 rpm. The three Hall sensors, open-drain outputs with 10 kΩ pull-ups, show whether it does: once the rotor has locked on, each one toggles every 10 ms.",
+  "sim": {"dt":0.0001,"speed":0.04,"vRange":10,"simulate":{"stop":0.4,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VU","type":"vsin","pins":[[26,12],[26,16]],"p":{"amp":8,"freq":50,"phase":0}},
+    {"id":"VV","type":"vsin","pins":[[26,21],[26,25]],"p":{"amp":8,"freq":50,"phase":-120}},
+    {"id":"VW","type":"vsin","pins":[[26,30],[26,34]],"p":{"amp":8,"freq":50,"phase":-240}},
+    {"id":"V5","type":"vdc","pins":[[26,39],[26,43]],"p":{"v":5}},
+    {"id":"M1","type":"bldc","variant":"hall","pins":[[32,16],[32,18],[32,20],[40,16],[40,18],[40,20],[36,12],[36,24]],"p":{"kv":200,"r_phase":2,"l_phase":0.001,"poles":8,"j":0.000002,"t_load":0}},
+    {"id":"RA","type":"res","pins":[[46,12],[46,16]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[50,12],[50,16]],"p":{"r":10000}},
+    {"id":"RC","type":"res","pins":[[54,12],[54,16]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[26,17]]},
+    {"id":"GND2","type":"gnd","pins":[[26,26]]},
+    {"id":"GND3","type":"gnd","pins":[[26,35]]},
+    {"id":"GND4","type":"gnd","pins":[[26,44]]},
+    {"id":"GND5","type":"gnd","pins":[[36,25]]}
+  ],
+  "wires": [
+    [26,16,26,17], [26,25,26,26], [26,34,26,35], [26,43,26,44], [36,24,36,25], [26,37,26,39],
+    [36,10,36,12], [46,10,46,12], [50,10,50,12], [54,10,54,12], [40,16,41,16], [41,16,41,17],
+    [41,17,46,17], [46,16,46,17], [26,18,26,21], [26,18,32,18], [26,11,26,12], [26,11,27,11],
+    [27,11,27,16], [27,16,32,16], [40,18,50,18], [50,16,50,18], [26,29,26,30], [26,29,27,29],
+    [27,20,27,29], [27,20,32,20], [40,20,54,20], [54,16,54,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[26,37]},
+    {"name":"VCC","at":[36,10]},
+    {"name":"VCC","at":[46,10]},
+    {"name":"VCC","at":[50,10]},
+    {"name":"VCC","at":[54,10]},
+    {"name":"HA","at":[40,16]},
+    {"name":"PU","at":[26,12]},
+    {"name":"HB","at":[40,18]},
+    {"name":"HC","at":[40,20]}
+  ],
+  "probes": [
+    {"label":"I phase U","kind":"i","part":"M1","pin":0},
+    {"label":"PU","kind":"v","at":[26,12]},
+    {"label":"HA","kind":"v","at":[40,16]},
+    {"label":"HB","kind":"v","at":[40,18]},
+    {"label":"HC","kind":"v","at":[40,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25,-3.9],"text":"WHAT IT DOES: spins a brushless motor from three sine voltages and uses the Hall sensors\nto show that the rotor follows.\n\nHOW IT WORKS: M1 has three star-connected windings (2 ohm, 1 mH each), 8 poles and 200 rpm\nper volt. VU, VV and VW are 8 V peak at 50 Hz, 120 degrees apart, so they make a field\nthat turns 50 electrical times a second, 12.5 turns for a 4 pole pair motor. The Hall\nsensors are open-drain outputs, pulled up to 5 V by RA, RB and RC.\n\nWATCH: after a swing in the first 20 ms the rotor locks to the field. Each Hall signal\nthen toggles every 10.0 ms, a 50 Hz square wave, and the three are one third of a period\n(6.67 ms) apart. The phase current has a constant amplitude of 2.98 A.\n\nTRY: select VU, VV and VW and set freq to 25. The field now turns at half the speed and\nthe Hall signals toggle every 20 ms once the rotor has locked on.","explain":true},
+    {"kind":"text","at":[29.2,27],"text":"M1 is the motor with Hall sensors.\nHA, HB and HC are open-drain\noutputs.","explain":true}
+  ]
+}

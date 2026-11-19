@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "IR receiver module turns the 38 kHz carrier of an NEC remote into pulses",
+  "category": "Interface",
+  "description": "A TSOP-type IR receiver module has a band-pass filter, a demodulator and an open-collector output. Its output is high while no 38 kHz carrier is present and low while one is, so the bursts of a remote control come out as clean pulses. Here the module replays an NEC frame (a 9 ms burst, a 4.5 ms gap and 32 bit slots, starting at 10 ms) and a LED from the supply to the output flickers with it.",
+  "sim": {"dt":0.000005,"speed":0.005,"vRange":5,"simulate":{"stop":0.09,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"U1","type":"irrx","pins":[[34,14],[30,18],[30,10]],"p":{"code":16717031}},
+    {"id":"GND2","type":"gnd","pins":[[30,20]]},
+    {"id":"C1","type":"cap","pins":[[24,10],[24,14]],"p":{"c":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[24,14]]},
+    {"id":"D1","type":"led","pins":[[44,14],[40,14]],"p":{"color":"green"}},
+    {"id":"R1","type":"res","pins":[[44,14],[47,14]],"p":{"r":330}}
+  ],
+  "wires": [
+    [30,8,30,10], [30,18,30,20], [34,14,37,14], [37,14,40,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,14]},
+    {"name":"VCC","at":[30,8]},
+    {"name":"VCC","at":[24,10]},
+    {"name":"VCC","at":[47,14]},
+    {"name":"OUT","at":[37,14]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[37,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-5.9],"text":"WHAT IT DOES: shows what an IR receiver module does with the 38 kHz bursts of a remote\ncontrol: it turns them into clean logic pulses.\n\nHOW IT WORKS: U1 contains a band-pass filter, a demodulator and an open-collector output\nwith a 30 kohm pull-up. OUT is high while no carrier arrives and low while one does. The\nmodule here replays an NEC frame at 10 ms: a 9 ms leader burst, a 4.5 ms gap, then 32 bit\nslots. The LED D1 from the supply to OUT lights while OUT is low.\n\nWATCH: OUT first falls at 10.26 ms and rises at 19.30 ms, a leader burst 9.04 ms long. In\nall OUT makes 34 low pulses, and the last one ends at 78.36 ms.\n\nTRY: select U1 and set n_min to 30 (the number of carrier cycles the module needs before\nit answers). The 9 ms leader burst is long enough but the 0.56 ms data bursts are not, so\nOUT makes one low pulse, from 10.79 ms to 19.30 ms.","explain":true},
+    {"kind":"text","at":[26,22],"text":"U1 is the receiver module. OUT\ngoes low while the carrier is\npresent.","explain":true}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Four LEDs on a 4-bit counter with one bussed resistor package for their current limits",
+  "category": "Basics",
+  "description": "A binary counter shows its four bits on four LEDs. Each LED needs its own current-limiting resistor, and a bussed network of four 330 Ω resistors with a common pin does it in one package: the LEDs go from the counter outputs to the four resistor pins and the common pin goes to ground. The counter runs from a 10 Hz clock, so the LEDs count in binary from 0 to 15 every 1.6 s. Each lit LED carries 9 mA.",
+  "sim": {"dt":0.001,"speed":0.17,"vRange":5,"simulate":{"stop":1.7,"maxStep":0.0025}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[4,12],[4,16]],"p":{"vlo":0,"vhi":5,"freq":10}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"U1","type":"counter4","pins":[[7,16],[13,13],[13,15],[13,17],[13,19]]},
+    {"id":"D0","type":"led","pins":[[16,13],[20,13]],"p":{"color":"red"}},
+    {"id":"D1","type":"led","pins":[[16,15],[20,15]],"p":{"color":"yellow"}},
+    {"id":"D2","type":"led","pins":[[16,17],[20,17]],"p":{"color":"green"}},
+    {"id":"D3","type":"led","pins":[[16,19],[20,19]],"p":{"color":"blue"}},
+    {"id":"N1","type":"rnet","variant":"bus4","pins":[[26,16],[22,13],[22,15],[22,17],[22,19]],"p":{"r":330}},
+    {"id":"GND2","type":"gnd","pins":[[26,16]]}
+  ],
+  "wires": [
+    [2,12,4,12], [2,12,2,15], [2,15,2,18], [2,18,7,18], [7,16,7,18], [13,13,14,13],
+    [14,13,16,13], [20,13,22,13], [13,15,14,15], [14,15,16,15], [20,15,22,15], [13,17,14,17],
+    [14,17,16,17], [20,17,22,17], [13,19,14,19], [14,19,16,19], [20,19,22,19]
+  ],
+  "labels": [
+    {"name":"CLK","at":[2,15]},
+    {"name":"Q0","at":[14,13]},
+    {"name":"Q1","at":[14,15]},
+    {"name":"Q2","at":[14,17]},
+    {"name":"Q3","at":[14,19]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[2,15]},
+    {"label":"Q0","kind":"v","at":[14,13]},
+    {"label":"Q1","kind":"v","at":[14,15]},
+    {"label":"Q2","kind":"v","at":[14,17]},
+    {"label":"Q3","kind":"v","at":[14,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: shows a binary count on four LEDs and uses one resistor network instead of\nfour separate resistors.\n\nHOW IT WORKS: VC is a clock of 10 Hz and U1 is a 4-bit counter. Its outputs Q0 to Q3\ncarry the count and go to the LEDs D0 to D3 (red, yellow, green and blue). The cathode\nof each LED goes to a separate pin of N1, a bussed network of four 330 ohm resistors,\nand the common pin of N1 is grounded. So each LED has its own current-limiting resistor\nand the board has one part and one ground connection. The LEDs show the count in binary,\nwith D0 as the lowest bit.\n\nWATCH: the count goes up by one every 0.1 s and starts again after 1.6 s. At 0.05 s only\nQ0 is high, at 0.25 s Q0 and Q1, and at 0.85 s Q0 and Q3, which is 9. A lit red LED\ncarries 8.4 mA with its output at 4.58 V and a blue one 5.1 mA, because its forward\nvoltage is higher.\n\nTRY: set N1 r to 1000. The red LED carries 3.1 mA and the blue one 1.9 mA: the LEDs are\nmuch dimmer.","explain":true},
+    {"kind":"text","at":[16,22],"text":"D0 to D3 show the bits of the\ncount.","explain":true},
+    {"kind":"text","at":[28,11],"text":"N1 limits the current of\neach LED.","explain":true}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Energy harvester that charges a capacitor and runs a load in bursts with an UVLO",
+  "category": "Power management",
+  "description": "A weak source (5 V through 100 Ω) charges a 4.7 mF storage capacitor. An under-voltage lockout block turns an N-channel MOSFET on when the capacitor reaches 4.2 V and off again below 3.0 V, so a 10 Ω load (a radio transmitter, 0.4 A) gets short bursts of 16 ms every 0.44 s instead of starving the source. The block gives the hysteresis that a single threshold would not.",
+  "sim": {"dt":0.0005,"speed":0.4,"vRange":5,"simulate":{"stop":4,"maxStep":0.00125}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"R1","type":"res","pins":[[8,6],[12,6]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[12,6],[12,10]],"p":{"c":0.0047,"esr":0.05}},
+    {"id":"GND2","type":"gnd","pins":[[12,10]]},
+    {"id":"U1","type":"uvlo","pins":[[20,10],[28,10],[24,13]],"p":{"von":4.2,"voff":3,"vhi":5}},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[35,10],[32,12],[35,14]],"p":{"vto":2,"kp":20}},
+    {"id":"GND4","type":"gnd","pins":[[35,14]]},
+    {"id":"RL","type":"res","pins":[[35,6],[35,10]],"p":{"r":10}}
+  ],
+  "wires": [
+    [4,6,8,6], [12,6,14,6], [14,6,18,6], [18,6,18,10], [18,10,20,10], [28,10,29,10],
+    [29,10,30,10], [30,10,30,12], [30,12,32,12], [18,6,35,6]
+  ],
+  "labels": [
+    {"name":"CAP","at":[14,6]},
+    {"name":"ON","at":[29,10]}
+  ],
+  "probes": [
+    {"label":"CAP","kind":"v","at":[14,6]},
+    {"label":"ON","kind":"v","at":[29,10]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"WHAT IT DOES: lets a weak source run a load in short bursts: it stores energy in a\ncapacitor and releases it when enough has been collected.\n\nHOW IT WORKS: V1 charges C1 (4.7 mF) through R1 (100 ohm), at most 50 mA. The\nunder-voltage lockout block U1 turns the MOSFET Q1 on when the capacitor reaches 4.2 V\nand off again below 3.0 V. While Q1 is on the load RL (10 ohm), for example a radio\ntransmitter, takes 0.4 A and discharges C1. The two thresholds give the hysteresis.\n\nWATCH: the first burst starts at 0.82 s. Then CAP charges from 3.0 V to 4.2 V in 0.43 s,\nand each burst lasts 16 ms and takes up to 0.42 A. The burst repeats every 0.44 s. The\naverage load current is 12 mA.\n\nTRY: set C1 to 2.35 mF, half the size. The charge time and the burst length are both\nhalved, 8 ms every 0.22 s. Set U1 voff to 2 V and the bursts get longer, 38 ms every\n0.66 s, because the hysteresis is bigger.","explain":true},
+    {"kind":"text","at":[3,12],"text":"V1 and R1 are the weak\nsource: 50 mA at most.","explain":true},
+    {"kind":"text","at":[13,12],"text":"C1 stores the energy.","explain":true},
+    {"kind":"text","at":[14,14],"text":"U1: on at 4.2 V,\noff at 3.0 V.","explain":true},
+    {"kind":"text","at":[40,6],"text":"RL is the burst load,\n0.4 A.","explain":true}
+  ]
+}

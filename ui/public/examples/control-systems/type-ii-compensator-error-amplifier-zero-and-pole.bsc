@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Type II compensator: an integrator with one zero and one pole, the error amplifier of a current-mode converter",
+  "category": "Control systems",
+  "description": "An op-amp with a 10 kΩ input resistor and a feedback network of 47 kΩ in series with 3.3 nF, in parallel with 220 pF. It integrates at low frequency, flattens to a gain of 4.7 between the zero at 1.0 kHz and the pole at 16 kHz, and then rolls off. The phase boost between the two corners is what keeps a converter loop stable.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.0000049999999999999996},"ac":{"source":"V1","fStart":10,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":0.05,"freq":5000,"offset":2.5}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"RI","type":"res","pins":[[8,12],[12,12]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,14],[14,12],[20,13]],"p":{"gain":100000,"gbw":10000000,"slew":10000000,"rail":0.5,"iq":0.001,"rout":50}},
+    {"id":"VR","type":"vdc","pins":[[14,16],[14,20]],"p":{"v":2.5}},
+    {"id":"GND2","type":"gnd","pins":[[14,20]]},
+    {"id":"RF","type":"res","pins":[[16,8],[20,8]],"p":{"r":47000}},
+    {"id":"CZ","type":"cap","pins":[[20,8],[24,8]],"p":{"c":3.3e-9}},
+    {"id":"CP","type":"cap","pins":[[18,5],[22,5]],"p":{"c":2.2e-10}}
+  ],
+  "wires": [
+    [4,12,8,12], [12,12,14,12], [14,14,14,16], [14,8,14,12], [14,8,16,8], [16,5,16,8],
+    [16,5,18,5], [24,8,26,8], [22,5,26,5], [26,5,26,8], [26,8,26,13], [20,13,26,13]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,12]},
+    {"name":"OUT","at":[26,13]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[4,12]},
+    {"label":"OUT","kind":"v","at":[26,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: this is the error amplifier of most current-mode switching converters. It\ncompares the output with a reference, integrates the difference so that the final error\nis zero, and shapes the gain and phase of the whole control loop.\n\nHOW IT WORKS: RI (10 kohm) feeds the inverting input and VR (2.5 V) is the reference. In\nthe feedback, RF (47 kohm) and CZ (3.3 nF) are in series with CP (220 pF) across the\npair. At low frequency only the capacitors count and the stage integrates. Above the\nzero at 1 / (2 pi x RF x CZ) = 1.03 kHz the resistor RF takes over and the gain flattens\nat RF / RI = 4.7. Above the pole at 16.4 kHz, which comes from RF with CZ and CP in\nseries, CP takes over and the gain falls again.\n\nWATCH: in the sweep the gain is 53.1 dB at 10 Hz, 16.0 dB at 1 kHz, a flat top of 13.2\ndB at 3 kHz and 10.0 dB at 16 kHz, and it crosses 0 dB at 70.8 kHz. The phase of OUT\nagainst IN is 91 degrees at 10 Hz and 151 degrees at 3 kHz. Take out the 180 degrees of\nthe inversion and that is -89 degrees rising to -29 degrees, a boost of 60 degrees where\nthe zero and the pole sit.\n\nTRY: set CP to 1n. The pole moves down to 4.4 kHz and the gain at 10 kHz falls from 11.5\ndB to 3.3 dB.","explain":true},
+    {"kind":"text","at":[14,2],"text":"Feedback: integrator, zero\nfrom RF and CZ, pole from CP.","explain":true}
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Peltier cooler driven by a buck stage from 12 V",
+  "category": "Sensors",
+  "description": "A thermoelectric (Peltier) module of 2 Ω is powered by a small buck converter: a high-side P-channel MOSFET switches 12 V at 20 kHz and 50 percent duty, a Schottky diode freewheels, and a 100 µH inductor with 47 µF smooths the result to about 6 V. The module then carries a steady 3 A, which is gentler on the junctions than a raw PWM current.",
+  "sim": {"dt":5e-8,"speed":0.0003,"vRange":12,"simulate":{"stop":0.003,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[12,12],[12,16]],"p":{"v":12}},
+    {"id":"VG","type":"vsquare","pins":[[12,21],[12,25]],"p":{"vlo":0,"vhi":12,"freq":20000,"duty":0.5}},
+    {"id":"P1","type":"pmos","variant":"power","pins":[[21,16],[18,14],[21,12]],"p":{"vto":-2,"kp":10,"lambda":0.01}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[28,20],[28,14]]},
+    {"id":"L1","type":"ind","pins":[[30,14],[38,14]],"p":{"l":0.0001}},
+    {"id":"C1","type":"cap","pins":[[42,14],[42,20]],"p":{"c":0.000047}},
+    {"id":"TE","type":"peltier","pins":[[48,14],[48,22]],"p":{"r":2}},
+    {"id":"GND1","type":"gnd","pins":[[12,17]]},
+    {"id":"GND2","type":"gnd","pins":[[12,26]]},
+    {"id":"GND3","type":"gnd","pins":[[28,21]]},
+    {"id":"GND4","type":"gnd","pins":[[42,21]]},
+    {"id":"GND5","type":"gnd","pins":[[48,23]]}
+  ],
+  "wires": [
+    [12,16,12,17], [12,25,12,26], [28,20,28,21], [42,20,42,21], [48,22,48,23], [12,10,12,12],
+    [21,10,21,12], [12,20,12,21], [12,20,13,20], [13,14,13,20], [13,14,18,14], [38,14,39,14],
+    [39,13,39,14], [39,13,42,13], [42,13,42,14], [42,13,48,13], [48,13,48,14], [21,16,21,17],
+    [21,17,23,17], [23,13,23,17], [23,13,28,13], [28,13,28,14], [28,13,29,13], [29,13,29,14],
+    [29,14,30,14]
+  ],
+  "labels": [
+    {"name":"V12","at":[12,10]},
+    {"name":"V12","at":[21,10]},
+    {"name":"GATE","at":[12,21]},
+    {"name":"OUT","at":[38,14]},
+    {"name":"SW","at":[21,16]}
+  ],
+  "probes": [
+    {"label":"I module","kind":"i","part":"TE"},
+    {"label":"GATE","kind":"v","at":[12,21]},
+    {"label":"SW","kind":"v","at":[21,16]},
+    {"label":"OUT","kind":"v","at":[38,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,30],"text":"WHAT IT DOES: powers a thermoelectric (Peltier) cooler with a smooth DC current from a\n12 V supply instead of a raw PWM current.\n\nHOW IT WORKS: P1 is a high-side P-channel switch. The gate signal alternates between 12\nV (off) and 0 V (on) at 20 kHz with 50 percent duty, so SW switches between 12 V and\njust below ground. D1 freewheels while P1 is off. L1 (100 uH) and C1 (47 uF) average SW\ninto OUT. The ideal average is 6 V; the diode and the MOSFET take a little, and OUT\nsettles near 5.6 V.\n\nWATCH: OUT = 5.57 V with only 0.1 V of ripple. The module current is 1.57 A, not 5.57 V\n/ 2 ohm = 2.8 A: the module builds a temperature difference and its Seebeck voltage\n(0.05 V per kelvin) opposes the drive. The inductor current ripples between 0.76 A and\n2.38 A.\n\nTRY: set TE seebeck to 0. The back-voltage disappears and the current rises to 2.78 A,\nwhich is OUT / 2 ohm. Set TE r to 4 ohm and the current falls to 1.07 A.","explain":true},
+    {"kind":"text","at":[20,3],"text":"P1 switches 12 V at 20 kHz. The\nsource V12 and the gate source VG\nshare the ground.","explain":true},
+    {"kind":"text","at":[29,8.5],"text":"L1 and C1 average the switched\nvoltage SW into a smooth OUT for the\nPeltier module TE.","explain":true}
+  ]
+}

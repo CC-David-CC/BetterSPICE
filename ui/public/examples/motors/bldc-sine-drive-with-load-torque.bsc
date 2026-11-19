@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Brushless motor under load: the phase current rises, the speed stays locked",
+  "category": "Motors",
+  "description": "The same three-phase sine drive as the Hall example, now with a 0.02 N m load torque on the shaft. A synchronous motor does not slow down under load: the rotor falls back behind the rotating field by a load angle and keeps the same speed. The Hall sensors show both: they still toggle every 10 ms, but every edge arrives 0.23 ms later than without the load, about 4 electrical degrees at 50 Hz, and the phase current amplitude changes from 2.98 A to 2.76 A.",
+  "sim": {"dt":0.0001,"speed":0.04,"vRange":10,"simulate":{"stop":0.4,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VU","type":"vsin","pins":[[26,12],[26,16]],"p":{"amp":8,"freq":50,"phase":0}},
+    {"id":"VV","type":"vsin","pins":[[26,21],[26,25]],"p":{"amp":8,"freq":50,"phase":-120}},
+    {"id":"VW","type":"vsin","pins":[[26,30],[26,34]],"p":{"amp":8,"freq":50,"phase":-240}},
+    {"id":"V5","type":"vdc","pins":[[26,39],[26,43]],"p":{"v":5}},
+    {"id":"M1","type":"bldc","variant":"hall","pins":[[32,16],[32,18],[32,20],[40,16],[40,18],[40,20],[36,12],[36,24]],"p":{"kv":200,"r_phase":2,"l_phase":0.001,"poles":8,"j":0.000002,"t_load":0.02}},
+    {"id":"RA","type":"res","pins":[[46,12],[46,16]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[50,12],[50,16]],"p":{"r":10000}},
+    {"id":"RC","type":"res","pins":[[54,12],[54,16]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[26,17]]},
+    {"id":"GND2","type":"gnd","pins":[[26,26]]},
+    {"id":"GND3","type":"gnd","pins":[[26,35]]},
+    {"id":"GND4","type":"gnd","pins":[[26,44]]},
+    {"id":"GND5","type":"gnd","pins":[[36,25]]}
+  ],
+  "wires": [
+    [26,16,26,17], [26,25,26,26], [26,34,26,35], [26,43,26,44], [36,24,36,25], [26,37,26,39],
+    [36,10,36,12], [46,10,46,12], [50,10,50,12], [54,10,54,12], [40,16,41,16], [41,16,41,17],
+    [41,17,46,17], [46,16,46,17], [26,18,26,21], [26,18,32,18], [26,11,26,12], [26,11,27,11],
+    [27,11,27,16], [27,16,32,16], [40,18,50,18], [50,16,50,18], [26,29,26,30], [26,29,27,29],
+    [27,20,27,29], [27,20,32,20], [40,20,54,20], [54,16,54,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[26,37]},
+    {"name":"VCC","at":[36,10]},
+    {"name":"VCC","at":[46,10]},
+    {"name":"VCC","at":[50,10]},
+    {"name":"VCC","at":[54,10]},
+    {"name":"HA","at":[40,16]},
+    {"name":"PU","at":[26,12]},
+    {"name":"HB","at":[40,18]},
+    {"name":"HC","at":[40,20]}
+  ],
+  "probes": [
+    {"label":"I phase U","kind":"i","part":"M1","pin":0},
+    {"label":"PU","kind":"v","at":[26,12]},
+    {"label":"HA","kind":"v","at":[40,16]},
+    {"label":"HB","kind":"v","at":[40,18]},
+    {"label":"HC","kind":"v","at":[40,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25,-3.1],"text":"WHAT IT DOES: shows how a synchronous motor reacts to a load: it does not slow down, the\nrotor falls back.\n\nHOW IT WORKS: the same drive as the Hall example, three 8 V, 50 Hz sine voltages. The\nmotor M1 now has a load torque of 0.02 N m. The rotor still turns at the speed of the\nfield, but lags behind it by an angle.\n\nWATCH: the Hall signals still toggle every 10.0 ms. Their edges are 0.23 ms later than\nwithout the load: HA rises at 17.62 ms instead of 17.39 ms, which is about 4 electrical\ndegrees of lag. The phase current amplitude is 2.76 A against 2.98 A without load.\n\nTRY: select M1 and set t_load to 0. The edges come back to 17.39 ms and the current\namplitude to 2.98 A.","explain":true},
+    {"kind":"text","at":[29.2,27],"text":"M1 turns a 0.02 N m load. The Hall\nsignals lag the field.","explain":true}
+  ]
+}

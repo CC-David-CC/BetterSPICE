@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Clock gate: an AND passes 10 kHz pulses only while ENABLE is high",
+  "category": "Digital and mixed",
+  "description": "A 10 kHz clock and an ENABLE signal go into an AND gate, so the output is the clock in bursts and stays low in between. A toggle flip-flop on the gated clock halves the burst rate, which is how a power-saving design stops a clock to idle logic and still counts the pulses it lets through.",
+  "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[13,9],[13,13]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"VE","type":"vpwl","pins":[[13,18],[13,22]],"p":{"points":[[0,0],[0.00017,0],[0.000171,5],[0.00067,5],[0.000671,0],[0.00117,0],[0.001171,5],[0.00147,5],[0.001471,0],[0.002,0]]}},
+    {"id":"V5","type":"vdc","pins":[[13,27],[13,31]],"p":{"v":5}},
+    {"id":"U1","type":"and","pins":[[19,13],[19,15],[25,14]]},
+    {"id":"U2","type":"tff","pins":[[31,13],[31,15],[34,9],[34,19],[37,13],[37,15]]},
+    {"id":"RD1","type":"res","pins":[[40,13],[43,13]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,13],[47,13]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[40,18],[43,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[43,18],[47,18]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[13,14]]},
+    {"id":"GND2","type":"gnd","pins":[[13,23]]},
+    {"id":"GND3","type":"gnd","pins":[[13,32]]},
+    {"id":"GND4","type":"gnd","pins":[[34,8]]},
+    {"id":"GND5","type":"gnd","pins":[[34,20]]},
+    {"id":"GND6","type":"gnd","pins":[[48,14]]},
+    {"id":"GND7","type":"gnd","pins":[[48,19]]}
+  ],
+  "wires": [
+    [13,13,13,14], [13,22,13,23], [13,31,13,32], [34,8,34,9], [34,19,34,20], [47,13,48,13],
+    [48,13,48,14], [47,18,48,18], [48,18,48,19], [13,25,13,27], [29,13,31,13], [37,13,40,13],
+    [37,15,38,15], [38,15,38,18], [38,18,40,18], [25,14,26,14], [26,14,26,15], [26,15,31,15],
+    [13,15,13,18], [13,15,19,15], [13,8,13,9], [13,8,14,8], [14,8,14,13], [14,13,19,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[13,25]},
+    {"name":"VCC","at":[29,13]},
+    {"name":"Q","at":[37,13]},
+    {"name":"GCLK","at":[25,14]},
+    {"name":"EN","at":[13,18]},
+    {"name":"CLK","at":[13,9]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[13,9]},
+    {"label":"EN","kind":"v","at":[13,18]},
+    {"label":"GCLK","kind":"v","at":[25,14]},
+    {"label":"Q","kind":"v","at":[37,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,-7.5],"text":"WHAT IT DOES: lets a 10 kHz clock through only while ENABLE is high and counts the pulses\nthat get through. Stopping a clock to idle logic is the simplest way to save power in a\ndigital design.\n\nHOW IT WORKS: the AND gate U1 copies CLK to GCLK while EN is high and holds GCLK low\notherwise. The toggle flip-flop U2 has T tied high, so it flips on every rising edge of\nGCLK and Q runs at half the rate of the pulses that passed. EN changes only while CLK is\nlow, so no pulse is cut short.\n\nWATCH: EN is high from 0.17 to 0.67 ms. GCLK has five pulses, at 0.2, 0.3, 0.4, 0.5 and\n0.6 ms, and Q toggles on each, so it ends the burst high. The second burst (EN from 1.17\nto 1.47 ms) lets three pulses through, at 1.2, 1.3 and 1.4 ms, and Q ends low.\n\nTRY: set VC to 20000 Hz. EN now rises while the clock is high, and GCLK starts with a runt\npulse only 4.5 us wide at 0.17 ms. This is why a real design changes the enable only while\nthe clock is low.","explain":true},
+    {"kind":"text","at":[15.4,18],"text":"U1 is the clock gate: GCLK equals\nCLK while EN is high.","explain":true},
+    {"kind":"text","at":[27.2,22],"text":"U2 toggles on each gated pulse, so\nQ has half the pulse rate.","explain":true}
+  ]
+}

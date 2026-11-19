@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Real-time clock backup: two Schottky diodes OR the main supply and a coin cell",
+  "category": "Power management",
+  "description": "A coin cell keeps a real-time clock running when the main 3.3 V disappears. Two Schottky diodes OR the main supply and the cell onto the clock rail. While the main supply is present the rail is 3.00 V and the cell delivers only 1.5 nA of leakage. When the main supply fails at 50 ms the rail falls to 2.69 V and the cell supplies the load, 0.82 mA here. The main supply comes back at 101 ms. A 3.3 kΩ load is used so that the current is visible, a real clock draws about 1 µA.",
+  "sim": {"dt":0.0001,"speed":0.015,"vRange":4,"simulate":{"stop":0.15,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[4,8],[4,12]],"p":{"points":[[0,3.3],[0.05,3.3],[0.051,0],[0.1,0],[0.101,3.3],[0.15,3.3]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[6,8],[10,8]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":7e-12}},
+    {"id":"B1","type":"battery","variant":"coin","pins":[[4,16],[4,20]],"p":{"r":15}},
+    {"id":"GND2","type":"gnd","pins":[[4,20]]},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[6,16],[10,16]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":7e-12}},
+    {"id":"C1","type":"cap","pins":[[14,12],[14,16]],"p":{"c":0.00001}},
+    {"id":"GND3","type":"gnd","pins":[[14,16]]},
+    {"id":"RL","type":"res","pins":[[18,12],[18,16]],"p":{"r":3300}},
+    {"id":"GND4","type":"gnd","pins":[[18,16]]}
+  ],
+  "wires": [
+    [4,8,6,8], [4,16,6,16], [10,8,12,8], [12,8,12,12], [10,16,12,16], [12,12,12,16],
+    [12,12,14,12], [14,12,16,12], [16,12,18,12]
+  ],
+  "labels": [
+    {"name":"VMAIN","at":[4,8]},
+    {"name":"VRTC","at":[12,12]}
+  ],
+  "probes": [
+    {"label":"VMAIN","kind":"v","at":[4,8]},
+    {"label":"VRTC","kind":"v","at":[16,12]},
+    {"label":"I cell","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: powers a clock chip from the main supply when it is there and from a coin\ncell when it is not, without any switch or control.\n\nHOW IT WORKS: whichever of VMAIN and the cell is higher, minus the diode drop of about\n0.3 V, sets the rail VRTC. With the main supply at 3.3 V the rail is 3.004 V, 4 mV above\nthe cell, so D2 is reverse biased and does not conduct. When the main supply goes away,\nD1 blocks and the cell takes over through D2. C1 keeps the rail up during the change.\n\nWATCH: VMAIN is 3.3 V and VRTC 3.004 V up to 50 ms. Then VMAIN is 0 V, VRTC is 2.69 V\nand the cell supplies 0.82 mA. After 101 ms VRTC returns to 3.004 V and the cell current\nto 1.5 nA.\n\nTRY: set RL to 33000 ohm. The cell now supplies 83 uA and the rail falls only to 2.77 V\nat the end of the power failure.","explain":true},
+    {"kind":"text","at":[2,5],"text":"V1 is the main\nsupply, 3.3 V.","explain":true},
+    {"kind":"text","at":[8,5.5],"text":"D1 and D2 are Schottky\ndiodes.","explain":true},
+    {"kind":"text","at":[6,19],"text":"B1 is a CR2032 coin\ncell.","explain":true},
+    {"kind":"text","at":[19,14.5],"text":"RL is the clock chip.","explain":true}
+  ]
+}

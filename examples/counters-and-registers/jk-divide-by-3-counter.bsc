@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Divide-by-3 counter from two JK flip-flops and an inverter",
+  "category": "Counters and registers",
+  "description": "Two JK flip-flops with K tied high count 0, 1, 2 and start over, so a 6 kHz clock gives 2 kHz at the outputs. The first flip-flop has J = NOT Q2 and the second has J = Q1, which skips the fourth state of a normal 2-bit counter. A non power of two divider like this is how a design gets a rate that is not a power of two.",
+  "sim": {"dt":0.000002,"speed":0.00015,"vRange":5,"simulate":{"stop":0.0015,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VC","type":"vsquare","pins":[[10,24],[6,24]],"p":{"vlo":0,"vhi":5,"freq":6000}},
+    {"id":"GND1","type":"gnd","pins":[[6,24]]},
+    {"id":"V5","type":"vdc","pins":[[4,28],[4,32]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[4,32]]},
+    {"id":"IN","type":"not","pins":[[17,14],[23,14]]},
+    {"id":"U1","type":"jkff","pins":[[26,14],[26,16],[26,18],[30,10],[30,22],[34,15],[34,17]]},
+    {"id":"U2","type":"jkff","pins":[[46,14],[46,16],[46,18],[50,10],[50,22],[54,15],[54,17]]},
+    {"id":"GND3","type":"gnd","pins":[[30,24]]},
+    {"id":"GND4","type":"gnd","pins":[[50,24]]},
+    {"id":"RD1","type":"res","pins":[[36,12],[39,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[39,12],[43,12]],"p":{"color":"green"}},
+    {"id":"GND5","type":"gnd","pins":[[43,12]]},
+    {"id":"RD2","type":"res","pins":[[58,10],[61,10]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[61,10],[65,10]],"p":{"color":"yellow"}},
+    {"id":"GND6","type":"gnd","pins":[[65,10]]},
+    {"id":"RD3","type":"res","pins":[[36,20],[39,20]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[39,20],[43,20]],"p":{"color":"red"}},
+    {"id":"GND7","type":"gnd","pins":[[43,20]]},
+    {"id":"RD4","type":"res","pins":[[56,20],[59,20]],"p":{"r":330}},
+    {"id":"D4","type":"led","pins":[[59,20],[63,20]],"p":{"color":"red"}},
+    {"id":"GND8","type":"gnd","pins":[[63,20]]}
+  ],
+  "wires": [
+    [23,14,26,14], [24,16,26,16], [44,16,46,16], [24,18,26,18], [44,18,46,18], [30,8,30,10],
+    [50,8,50,10], [30,22,30,24], [50,22,50,24], [34,15,36,15], [36,15,40,15], [40,14,40,15],
+    [40,14,46,14], [54,15,56,15], [56,5,56,10], [56,10,56,15], [14,5,56,5], [14,5,14,14],
+    [14,14,17,14], [36,12,36,15], [56,10,58,10], [34,17,36,17], [36,17,36,20], [54,17,56,17],
+    [56,17,56,20]
+  ],
+  "labels": [
+    {"name":"CLK","at":[10,24]},
+    {"name":"VCC","at":[4,28]},
+    {"name":"CLK","at":[24,16]},
+    {"name":"CLK","at":[44,16]},
+    {"name":"VCC","at":[24,18]},
+    {"name":"VCC","at":[44,18]},
+    {"name":"GND","at":[30,8]},
+    {"name":"GND","at":[50,8]},
+    {"name":"Q1","at":[34,15]},
+    {"name":"Q2","at":[54,15]}
+  ],
+  "probes": [
+    {"label":"CLK","kind":"v","at":[24,16]},
+    {"label":"Q1","kind":"v","at":[34,15]},
+    {"label":"Q2","kind":"v","at":[54,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-6.6],"text":"WHAT IT DOES: divides a clock by 3, something a plain binary counter cannot do.\n\nHOW IT WORKS: both JK flip-flops have K tied high, so with J low they reset and with J\nhigh they toggle. U1 has J = NOT Q2, U2 has J = Q1. The state Q2 Q1 goes 00, 01, 10 and\nback to 00, and the fourth state 11 never appears. The clock is 6 kHz.\n\nWATCH: Q1 is high for one clock period of every three: it rises at 0, 0.5 ms and 1.0 ms\nand is high for 0.167 ms each time, a 2 kHz signal. Q2 follows Q1 one clock later, rising\nat 0.167 ms, 0.667 ms and 1.167 ms.\n\nTRY: select VC and set freq to 12000. Q1 then repeats every 0.25 ms, 4 kHz.","explain":true},
+    {"kind":"text","at":[13.6,24],"text":"IN inverts Q2 for the J input of\nthe first flip-flop.","explain":true},
+    {"kind":"text","at":[44.2,26],"text":"U2 copies Q1 one clock later.","explain":true}
+  ]
+}

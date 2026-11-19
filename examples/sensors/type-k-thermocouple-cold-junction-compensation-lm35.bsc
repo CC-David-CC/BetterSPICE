@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Type K thermocouple amplifier with cold-junction compensation from a temperature sensor",
+  "category": "Sensors",
+  "description": "A type K thermocouple makes 41 µV per degree of difference between its hot end and the terminals on the board. An LM35 class sensor on the board (10 mV per degree) feeds a 410 Ω and 100 kΩ divider that adds 40.8 µV per degree of board temperature in series with the thermocouple, so the sum follows the hot-end temperature alone. An amplifier with gain 244 gives about 10 mV per degree: 300 degrees reads 2.98 V, with the board at 25 degrees and also with the board at 40.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":12,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"asensor","variant":"temp","pins":[[14,8],[14,16],[18,12]],"p":{"x":25,"sens":0.01,"offset":0}},
+    {"id":"GND2","type":"gnd","pins":[[14,16]]},
+    {"id":"R1","type":"res","pins":[[20,12],[24,12]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[24,12],[24,16]],"p":{"r":410}},
+    {"id":"GND3","type":"gnd","pins":[[24,16]]},
+    {"id":"T1","type":"tcouple","variant":"K","pins":[[28,12],[28,16]],"p":{"t_hot":300,"t_cold":25,"r":10}},
+    {"id":"U2","type":"opamp","variant":"5pin","pins":[[35,13],[35,11],[41,12],[38,10],[38,14]],"p":{"rail":0.05}},
+    {"id":"GND4","type":"gnd","pins":[[38,14]]},
+    {"id":"RG","type":"res","pins":[[29,9],[33,9]],"p":{"r":100}},
+    {"id":"GND5","type":"gnd","pins":[[29,9]]},
+    {"id":"RF","type":"res","pins":[[33,5],[37,5]],"p":{"r":24300}}
+  ],
+  "wires": [
+    [18,12,19,12], [19,12,20,12], [26,16,28,16], [26,12,26,16], [24,12,25,12], [25,12,26,12],
+    [28,12,30,12], [30,12,30,13], [30,13,35,13], [33,11,35,11], [33,5,33,9], [33,9,33,11],
+    [37,5,44,5], [44,5,44,12], [41,12,44,12], [44,12,45,12], [45,12,47,12]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,4]},
+    {"name":"V12","at":[14,8]},
+    {"name":"V12","at":[38,10]},
+    {"name":"VOUT","at":[47,12]},
+    {"name":"BOARD","at":[19,12]},
+    {"name":"COMP","at":[25,12]},
+    {"name":"VIN","at":[30,12]},
+    {"name":"VOUT","at":[45,12]}
+  ],
+  "probes": [
+    {"label":"BOARD","kind":"v","at":[19,12]},
+    {"label":"COMP","kind":"v","at":[25,12]},
+    {"label":"VIN","kind":"v","at":[30,12]},
+    {"label":"VOUT","kind":"v","at":[45,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: measures the temperature at the hot end of a type K thermocouple, 10 mV\nper degree, whatever the temperature of the board where the thermocouple is connected.\n\nHOW IT WORKS: a thermocouple only measures the difference between its hot end and its\nterminals, the cold junction. U1 measures the board temperature, 10 mV per degree. R1\nand R2 divide that to 40.8 uV per degree, the sensitivity of type K, and the result COMP\nis added in series with T1. VIN then follows the hot end alone. U2 amplifies it by 1\nplus RF over RG, which is 244.\n\nWATCH: at 300 degrees VIN is 12.23 mV and VOUT is 2.98 V, with the board at 25 degrees\nand also with the board at 40 degrees.\n\nTRY: set T1 t_hot to 100 and VOUT is 1.00 V, to 500 and it is 5.03 V. Set only U1 x to\n40 and VOUT rises to 3.13 V, because the compensation no longer matches the cold\njunction temperature.","explain":true},
+    {"kind":"text","at":[3,12],"text":"U1 reads the board\ntemperature, 10 mV\nper degree.","explain":true},
+    {"kind":"text","at":[20,1],"text":"R1 and R2 add 40.8 uV\nper degree in series\nwith T1.","explain":true},
+    {"kind":"text","at":[48,14],"text":"U2 has a gain of 244.","explain":true}
+  ]
+}

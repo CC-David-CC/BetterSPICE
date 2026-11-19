@@ -1086,5 +1086,57 @@
    "wrap": 30,
    "text": "MA, MB and MC are in parallel. Any one of them at 1 pulls NOR3 down."
   }
+ ],
+ "nor-only-logic-not-or-and": [
+  {
+   "at": [
+    10,
+    -4.1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: builds an inverter, an OR gate and an AND gate from NOR gates only, which is why the NOR is called a universal gate.\n\nHOW IT WORKS: N1 and N2 have both inputs tied together, so they are inverters: NA and NB. N3 is NOR(NA, NB) = A AND B, by De Morgan. N4 is NOR(A, B) and N5, again with its inputs tied, inverts it, so OR = A OR B. A is a 1 kHz and B a 500 Hz square wave, so in 4 ms they visit every combination.\n\nWATCH: AND is high from 0 to 0.5 ms and from 2.0 to 2.5 ms, when A and B are both high. OR is high from 0 to 1.5 ms and from 2.0 to 3.5 ms, whenever either is high.\n\nTRY: select N4 and change its type to or. Its output NORAB becomes A OR B, N5 inverts it, and OR now is low from 0 to 1.5 ms and from 2.0 to 3.5 ms."
+  },
+  {
+   "at": [
+    25.4,
+    20
+   ],
+   "wrap": 34,
+   "text": "N3 is NOR of the inverted inputs, which is AND."
+  },
+  {
+   "at": [
+    25.4,
+    32
+   ],
+   "wrap": 34,
+   "text": "N4 and N5 give OR: a NOR followed by an inverter."
+  }
+ ],
+ "xor-from-four-nand-gates": [
+  {
+   "at": [
+    10,
+    -7.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes an exclusive OR from four NAND gates and checks it against a real XOR gate.\n\nHOW IT WORKS: N1 = NAND(A, B). N2 = NAND(A, N1) and N3 = NAND(N1, B). N4 = NAND(N2, N3) is A xor B. X1 is an XOR gate with the same inputs, and X2 compares the two outputs: DIFF is high only while they differ. A is a 1 kHz and B a 500 Hz square wave.\n\nWATCH: XN is high from 0.5 to 1.5 ms and from 2.5 to 3.5 ms, when A and B differ, exactly the pattern of XR. DIFF stays low except for spikes 7 to 19 ns wide just after each input change, because the NAND version needs three gate delays and the XOR gate one.\n\nTRY: select N4 and set tpd to 1e-7. The spikes on DIFF grow to about 100 ns."
+  },
+  {
+   "at": [
+    37.6,
+    31
+   ],
+   "wrap": 34,
+   "text": "N1 to N4 are the four NAND gates of the XOR."
+  },
+  {
+   "at": [
+    51.8,
+    26
+   ],
+   "wrap": 34,
+   "text": "X2 compares the NAND version XN with the XOR gate X1."
+  }
  ]
 }

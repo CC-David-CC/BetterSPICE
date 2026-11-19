@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Boost converter output ripple: a 100 µF electrolytic with 0.3 Ω ESR against a 22 µF ceramic",
+  "category": "Switching converters",
+  "description": "Two 5 V to 12 V boost converters at 100 kHz are identical except for their output capacitor. The electrolytic is five times larger but the pulses of diode current, 2.4 A at their peak, flow through its 0.3 Ω ESR, so the output carries 0.84 V of ripple. The 22 µF ceramic with 5 mΩ ESR holds it to 0.29 V, mostly the charge removed from it while the switch is on.",
+  "sim": {"dt":5e-8,"speed":0.00015000000000000001,"vRange":16,"simulate":{"stop":0.0015,"maxStep":1.25e-7}},
+  "parts": [
+    {"id":"V1A","type":"vdc","pins":[[4,5],[4,9]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,9]]},
+    {"id":"L1A","type":"ind","pins":[[8,5],[12,5]],"p":{"l":0.000022,"dcr":0.03}},
+    {"id":"M1A","type":"nmos","variant":"power","pins":[[16,5],[13,7],[16,9]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND2","type":"gnd","pins":[[16,9]]},
+    {"id":"VGA","type":"vpulse","pins":[[13,7],[13,11]],"p":{"v1":0,"v2":5,"delay":0,"width":0.0000058,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"GND3","type":"gnd","pins":[[13,11]]},
+    {"id":"D1A","type":"diode","variant":"schottky","pins":[[16,5],[20,5]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"COA","type":"cap","pins":[[22,5],[22,9]],"p":{"c":0.0001,"esr":0.3}},
+    {"id":"GND4","type":"gnd","pins":[[22,9]]},
+    {"id":"RLA","type":"res","pins":[[26,5],[26,9]],"p":{"r":24}},
+    {"id":"GND5","type":"gnd","pins":[[26,9]]},
+    {"id":"V1B","type":"vdc","pins":[[4,20],[4,24]],"p":{"v":5}},
+    {"id":"GND6","type":"gnd","pins":[[4,24]]},
+    {"id":"L1B","type":"ind","pins":[[8,20],[12,20]],"p":{"l":0.000022,"dcr":0.03}},
+    {"id":"M1B","type":"nmos","variant":"power","pins":[[16,20],[13,22],[16,24]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND7","type":"gnd","pins":[[16,24]]},
+    {"id":"VGB","type":"vpulse","pins":[[13,22],[13,26]],"p":{"v1":0,"v2":5,"delay":0,"width":0.0000058,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"GND8","type":"gnd","pins":[[13,26]]},
+    {"id":"D1B","type":"diode","variant":"schottky","pins":[[16,20],[20,20]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}},
+    {"id":"COB","type":"cap","pins":[[22,20],[22,24]],"p":{"c":0.000022,"esr":0.005}},
+    {"id":"GND9","type":"gnd","pins":[[22,24]]},
+    {"id":"RLB","type":"res","pins":[[26,20],[26,24]],"p":{"r":24}},
+    {"id":"GND10","type":"gnd","pins":[[26,24]]}
+  ],
+  "wires": [
+    [4,5,8,5], [12,5,16,5], [20,5,22,5], [22,5,26,5], [4,20,8,20], [12,20,16,20],
+    [20,20,22,20], [22,20,26,20]
+  ],
+  "labels": [
+    {"name":"SW A","at":[16,5]},
+    {"name":"OUT A","at":[22,5]},
+    {"name":"SW B","at":[16,20]},
+    {"name":"OUT B","at":[22,20]}
+  ],
+  "probes": [
+    {"label":"SW A","kind":"v","at":[16,5]},
+    {"label":"OUT A","kind":"v","at":[22,5]},
+    {"label":"I L A","kind":"i","part":"L1A"},
+    {"label":"SW B","kind":"v","at":[16,20]},
+    {"label":"OUT B","kind":"v","at":[22,20]},
+    {"label":"I L B","kind":"i","part":"L1B"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: shows where the output ripple of a boost converter comes from and why the\ncapacitor type matters as much as its size.\n\nHOW IT WORKS: both converters have a 22 uH inductor, a Schottky diode, a low-side MOSFET\nand a 24 ohm load, switched at 100 kHz with a duty cycle of 58 percent. A boost\nconverter feeds its output in pulses: the diode only carries current while the switch is\noff and the pulses peak at 2.4 A. These pulses flow through the capacitor. In A, CO is\n100 uF with 0.3 ohm ESR, a typical electrolytic. In B it is 22 uF with 5 mohm, a\nceramic. The ripple is the sum of the charge ripple, the load current drawn while the\nswitch is on divided by f x C, and the voltage of the pulses on the ESR.\n\nWATCH: OUT A averages 11.26 V with 0.84 V peak to peak of ripple, most of it ESR. OUT B\naverages 11.47 V with 0.29 V of ripple, mostly charge. The inductor current in both is\nbetween 0.4 A and 1.85 A.\n\nTRY: set COB esr to 0.3. The ceramic gets the same ESR as the electrolytic and its\nripple rises from 0.29 V to 0.71 V, so size alone did not help.","explain":true},
+    {"kind":"text","at":[6,1],"text":"A: 100 uF electrolytic, 0.3\nohm ESR.","explain":true},
+    {"kind":"text","at":[6,16],"text":"B: 22 uF ceramic, 5 mohm ESR.","explain":true}
+  ]
+}

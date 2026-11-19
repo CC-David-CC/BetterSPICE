@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Phototransistor light-to-frequency converter with a Schmitt trigger",
+  "category": "Sensors",
+  "description": "The photocurrent of a phototransistor (1 µA per lux) charges a 10 nF capacitor linearly. A Schmitt-trigger buffer turns on a MOSFET that discharges the capacitor each time its voltage reaches the upper threshold, so the output frequency is proportional to the light: about 3.5 kHz at 100 lux, 7 kHz at 200 lux. The pulse output can be counted by a microcontroller.",
+  "sim": {"dt":1e-7,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":2.5e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"phototr","variant":"2pin","pins":[[15,10],[15,14]],"p":{"lux":100,"s_lux":0.000001}},
+    {"id":"Q1","type":"nmos","pins":[[15,16],[12,18],[15,20]],"p":{"vto":2,"kp":20}},
+    {"id":"GND2","type":"gnd","pins":[[15,20]]},
+    {"id":"C1","type":"cap","pins":[[18,15],[18,19]],"p":{"c":1e-8}},
+    {"id":"GND3","type":"gnd","pins":[[18,19]]},
+    {"id":"U2","type":"gate","variant":"buf_st","pins":[[21,15],[27,15]],"p":{"vcc":5}},
+    {"id":"R5","type":"res","pins":[[31,15],[31,19]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[31,19],[31,23]],"p":{"color":"green"}},
+    {"id":"GND4","type":"gnd","pins":[[31,23]]}
+  ],
+  "wires": [
+    [15,14,15,15], [15,15,15,16], [15,15,16,15], [16,15,18,15], [18,15,21,15], [27,15,27,24],
+    [10,24,27,24], [10,18,10,24], [10,18,12,18], [27,15,28,15], [28,15,31,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[15,10]},
+    {"name":"CAP","at":[16,15]},
+    {"name":"OUT","at":[28,15]}
+  ],
+  "probes": [
+    {"label":"CAP","kind":"v","at":[16,15]},
+    {"label":"OUT","kind":"v","at":[28,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: turns the illuminance into a frequency that a microcontroller can count,\n35 Hz for every lux.\n\nHOW IT WORKS: the phototransistor U1 gives 1 uA per lux and charges the capacitor C1 (10\nnF) with that current, so CAP rises linearly. The Schmitt-trigger buffer U2 switches\nwhen CAP reaches its upper threshold. Its output turns on Q1, which discharges C1, and\nthen the cycle starts again. A higher light level charges C1 faster, so the frequency is\nproportional to the light.\n\nWATCH: at 100 lux OUT has a frequency of 3.5 kHz. CAP rises between 0 and 2.9 V.\n\nTRY: set U1 lux to 200 and the frequency doubles to 7.0 kHz. Set lux to 50 and it falls\nto 1.7 kHz. Set C1 to 20 nF and the frequency halves.","explain":true},
+    {"kind":"text","at":[20,5],"text":"U1 charges C1 with 1 uA per\nlux. Q1 discharges it when\nU2 switches.","explain":true},
+    {"kind":"text","at":[34,17],"text":"Output pulses.","explain":true}
+  ]
+}

@@ -1937,5 +1937,171 @@
    "wrap": 90,
    "text": "WHAT IT SHOWS: why an op-amp rings when it drives a capacitor, measured as the loop gain and its phase margin. It opens on the Loop gain analysis: press Run loop gain.\n\nHOW IT WORKS: the loop gain T is how much a signal grows on one trip around the loop: through U1, its 50 ohm output resistance, CL and back through RF and RG. Where |T| falls to 1 (the crossover) its phase must stay well away from -180 degrees, or the loop rings. That distance is the phase margin. The analysis opens the loop at U1's inverting input without changing the circuit and injects a voltage and a current there (double injection), exact even where parts load each other.\n\nDESIGN: alone, U1's 1 MHz gain-bandwidth and the divider's 1/2 would cross over near 500 kHz with 90 degrees of margin. The 50 ohm and CL = 47 nF add a pole at 68 kHz, which takes away up to 90 more.\n\nWATCH: crossover 178 kHz, phase margin 20.9 degrees. Switch to Transient: the 0.1 V step at 10 us overshoots by 50 % (0.30 V against 0.20 V) and rings at 178 kHz, the crossover, for four cycles.\n\nTRY: set CL to 4.7 nF: the crossover moves to 423 kHz and the margin rises to 58 degrees. Or set RF to 90k for a gain of 10: 70 kHz and 44 degrees. At CL = 100 nF the margin falls to 14 degrees."
   }
+ ],
+ "rnet-iso4-matched-difference-amplifier": [
+  {
+   "at": [
+    3,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: subtracts two voltages with an operational amplifier and rejects what they have in common, using four resistors that are exactly equal because they come from one network.\n\nHOW IT WORKS: N1 is a network of four isolated 10 kohm resistors. The first resistor connects V1 to the inverting input of U1, the second is its feedback from OUT, the third connects V2 to the non-inverting input and the fourth connects that input to ground. With four equal resistors the output is V2 - V1 and the amplifier ignores a voltage that is the same on both inputs. V1 is a 1 kHz sine of 0.2 V amplitude on 2.5 V and V2 is 2.9 V. U1 runs from 5 V.\n\nWATCH: OUT has a mean of 0.400 V (2.9 V - 2.5 V) and a sine of 0.200 V amplitude, from 0.20 V to 0.60 V. The common voltage of 2.5 V is not in the output. In a real network the resistors are matched, and that match sets how well the common voltage is rejected.\n\nTRY: set V2 v to 3.0. The mean output is 0.500 V. Set N1 r to 100000. The output is unchanged: the gain depends only on the ratio of the resistors."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 30,
+   "text": "N1 holds four equal resistors. U1 subtracts V1 from V2."
+  }
+ ],
+ "r-2r-ladder-4-bit-dac-op-amp-buffer-counting-ramp": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a 4 bit binary number into a voltage with only two resistor values, then buffers it so a load cannot disturb it. Here the number counts from 0 to 15 and the output is a staircase.\n\nHOW IT WORKS: B0 to B3 are the bits, 0 V or 5 V, with B0 the least significant. B0 flips every millisecond, B1 every 2 ms, B2 every 4 ms and B3 every 8 ms, so together they count up. Each bit feeds its node through a 20 kohm resistor and the nodes are joined by 10 kohm resistors, with a 20 kohm resistor from the first node to ground. At every node the ladder looks like 20 kohm to the left, which is what makes each bit count for half as much as the next. The unloaded ladder output is 5 V x N / 16. U1 is a TL072 follower.\n\nWATCH: DAC steps by 0.3125 V every millisecond and reaches 4.6875 V at 15 ms. LADDER at 10.5 ms, number 10, is 3.125 V. B0 toggles most often, B3 only once.\n\nTRY: set B3 v2 to 0. The top bit stays low, so DAC only reaches 2.19 V and the staircase repeats twice."
+  },
+  {
+   "at": [
+    8,
+    5
+   ],
+   "wrap": 28,
+   "text": "Ladder: 10 kohm in series, 20 kohm to each bit."
+  },
+  {
+   "at": [
+    38,
+    5
+   ],
+   "wrap": 24,
+   "text": "Follower buffer."
+  }
+ ],
+ "triangle-square-function-generator-integrator-schmitt-trigger": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a triangle wave and a square wave at the same time with two op-amps and no timer chip. It is the classic bench function generator core.\n\nHOW IT WORKS: U2 is a Schmitt trigger. Its output SQUARE sits at one rail and flips to the other when its input, a mix of SQUARE and TRIANGLE set by R1 (10 kohm) and R2 (27 kohm), crosses zero. That happens when TRIANGLE reaches plus or minus the rail times R1 / R2, about 5 V. U1 is an inverting integrator with R (10 kohm) and CI (47 nF): a constant SQUARE level makes TRIANGLE ramp at a constant rate. The frequency is R2 / (4 x R1 x R x CI) = 1.44 kHz. CI starts with an initial charge of -1 V, and the run uses start from initial conditions, because a perfectly balanced loop would otherwise rest at zero for a long time.\n\nWATCH: SQUARE swings between -13.17 V and +13.16 V, TRIANGLE between -4.91 V and +4.90 V, and the period is 0.703 ms, 1.42 kHz, a little low because the op-amp output does not reach the supply rail.\n\nTRY: set R2 to 47k. The triangle amplitude falls to 2.86 V and the frequency rises to 2.45 kHz."
+  },
+  {
+   "at": [
+    3,
+    5
+   ],
+   "wrap": 24,
+   "text": "Schmitt trigger, square wave."
+  },
+  {
+   "at": [
+    14,
+    5
+   ],
+   "wrap": 28,
+   "text": "Integrator, triangle wave."
+  }
+ ],
+ "inverting-amplifier-gain-1000-input-offset-voltage-null-trim": [
+  {
+   "at": [
+    3,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how a few millivolts of input offset voltage ruin the DC accuracy of a high-gain stage, and how a trimmer removes the error.\n\nHOW IT WORKS: R1 (1 kohm) and RF (1 Mohm) give the signal a gain of -1000. U1 is given an input offset voltage of 2 mV, a normal figure for a TL072. The offset acts like a small battery at the input, but it sees the amplifier as a non-inverting stage with a gain of 1 + RF / R1 = 1001, so the output gets 2.00 V of DC. The trimmer P1 (10 kohm) sits between +15 V and -15 V. Its wiper goes through RA (470 kohm) to the non-inverting input, which RB (100 ohm) holds near ground, so the wiper voltage is divided by about 4700 and can add or subtract up to 3.2 mV.\n\nWATCH: OUT is a 1 V peak, 100 Hz sine, the 1 mV input times 1000, sitting on a mean of 1.99 V. TRIM is 0 V at the middle of the trimmer.\n\nTRY: set P1 pos to 0.818. TRIM is then 9.5 V, which puts about 2.0 mV on the input, and the mean of OUT falls to -2.7 mV while the sine is unchanged."
+  },
+  {
+   "at": [
+    4,
+    5
+   ],
+   "wrap": 24,
+   "text": "1 mV signal, gain -1000."
+  },
+  {
+   "at": [
+    12,
+    22
+   ],
+   "wrap": 22,
+   "text": "Trim network."
+  }
+ ],
+ "guitar-overdrive-diode-clipper-in-feedback-loop": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: distorts a guitar or synthesizer signal on purpose. A clean sine goes in and a nearly square, harmonically rich wave comes out, the basis of many overdrive pedals.\n\nHOW IT WORKS: U1 is a non-inverting amplifier. RG (2.2 kohm) to ground and RF (100 kohm) in the feedback give a gain of 1 + 100 / 2.2 = 46.5. D1 and D2, two 1N4148 diodes in anti-parallel, are across RF. While the voltage across RF stays below about 0.5 V they carry almost no current and the gain is high. Once the output tries to go further, the diodes conduct and divert the feedback current, the gain collapses towards 1, and the output flattens. CF (100 pF) removes the sharpest edges. C1 (100 nF) with RI (1 Mohm) is the input coupling.\n\nWATCH: IN is 0.1 V peak and OUT is flattened at +0.54 V and -0.54 V, where an unclipped output would reach 4.6 V.\n\nTRY: set V1 amp to 0.01. The output is only 0.30 V peak, a gain of about 30, because the diodes are just starting to conduct. With a quieter guitar the same circuit sounds cleaner."
+  },
+  {
+   "at": [
+    14,
+    5
+   ],
+   "wrap": 30,
+   "text": "Gain 46.5, diodes limit the feedback."
+  }
+ ],
+ "electret-microphone-preamp-op-amp-gain-100": [
+  {
+   "at": [
+    3,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: amplifies the tiny signal of an electret microphone capsule to a level an ADC or a power amplifier can use.\n\nHOW IT WORKS: an electret capsule has a built-in transistor that must be fed from a supply through a resistor. VB (5 V) and RB (2.2 kohm) do that, and MIC sits at about 3.9 V DC with the sound as a small signal on top. C1 (1 uF) passes only the signal, which RIN (10 kohm) feeds to the inverting input of U1 (TL072). RF (1 Mohm) sets the gain to -RF / RIN = -100. The capsule model produces a 1 kHz tone at 94 dB SPL, 1 pascal, with a sensitivity of -42 dBV per pascal. C1 and RIN pass signals above 16 Hz.\n\nWATCH: MIC carries 9.2 mV peak around a mean of 3.90 V, and OUT is 0.92 V peak with no DC. The capsule is loaded by RB and RIN together, so its signal is a little lower than the datasheet value of 11.2 mV peak.\n\nTRY: set MK spl to 114. The sound is 20 dB louder and OUT rises to 9.1 V peak, ten times more."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 28,
+   "text": "Bias supply and capsule."
+  },
+  {
+   "at": [
+    27,
+    2
+   ],
+   "wrap": 28,
+   "text": "Inverting stage, gain -100."
+  }
+ ],
+ "op-amp-relaxation-oscillator-square-wave-450hz": [
+  {
+   "at": [
+    3,
+    22
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a square wave with one op-amp, two resistors for the threshold, and an RC pair for the timing. It is the simplest op-amp oscillator.\n\nHOW IT WORKS: R1 and R2 (10 kohm each) take half of the output voltage to the non-inverting input, so the threshold is about plus or minus 6.6 V. RT (10 kohm) and C (100 nF) charge toward the output. When C passes the threshold the output flips and C reverses. With equal divider resistors the frequency is 1 / (2 x RT x C x ln 3) = 455 Hz. C starts with 1 V of charge and the run starts from initial conditions, so the oscillation begins at once.\n\nWATCH: OUT swings between -13.18 V and +13.18 V with a period of 2.22 ms, 450 Hz. CAP is a triangle between -6.63 V and +6.63 V. REF follows OUT at half its value.\n\nTRY: set R1 to 30k. The threshold falls to a quarter of the rail, 3.3 V, and the frequency rises to 964 Hz."
+  },
+  {
+   "at": [
+    3,
+    5
+   ],
+   "wrap": 28,
+   "text": "RC timing, charged from the output."
+  },
+  {
+   "at": [
+    19,
+    18
+   ],
+   "wrap": 24,
+   "text": "Divider sets the thresholds."
+  }
  ]
 }

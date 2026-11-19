@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Zobel network that flattens the impedance a loudspeaker voice coil presents to the amplifier",
+  "category": "Audio",
+  "description": "A loudspeaker is not a resistor: its voice coil inductance makes the impedance climb at high frequencies and the cone resonance makes a peak at 50 Hz. Here the voice coil is 6.5 Ω in series with 0.5 mH and the resonance is a parallel RLC, driven from an amplifier with 4 Ω output impedance. A Zobel network of 6.8 Ω and 10 µF across the terminals holds the load near 7 Ω above 300 Hz, so the level at the speaker stays within 0.25 dB from 300 Hz to 20 kHz instead of rising by 3.7 dB.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":2,"simulate":{"stop":0.005,"maxStep":0.0000125},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":40}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[6,8],[10,8]],"p":{"r":4}},
+    {"id":"RE","type":"res","pins":[[10,8],[14,8]],"p":{"r":6.5}},
+    {"id":"LE","type":"ind","pins":[[14,8],[18,8]],"p":{"l":0.0005}},
+    {"id":"RM","type":"res","pins":[[18,8],[18,12]],"p":{"r":40}},
+    {"id":"GND2","type":"gnd","pins":[[18,12]]},
+    {"id":"LM","type":"ind","pins":[[22,8],[22,12]],"p":{"l":0.04}},
+    {"id":"GND3","type":"gnd","pins":[[22,12]]},
+    {"id":"CM","type":"cap","pins":[[26,8],[26,12]],"p":{"c":0.000253}},
+    {"id":"GND4","type":"gnd","pins":[[26,12]]},
+    {"id":"RZ","type":"res","pins":[[10,8],[10,12]],"p":{"r":6.8}},
+    {"id":"CZ","type":"cap","pins":[[10,12],[10,16]],"p":{"c":0.00001}},
+    {"id":"GND5","type":"gnd","pins":[[10,16]]}
+  ],
+  "wires": [
+    [4,8,6,8], [18,8,22,8], [22,8,26,8]
+  ],
+  "labels": [
+    {"name":"AMP","at":[4,8]},
+    {"name":"SP","at":[10,8]}
+  ],
+  "probes": [
+    {"label":"AMP","kind":"v","at":[4,8]},
+    {"label":"SP","kind":"v","at":[10,8]},
+    {"label":"ISENSE","kind":"vd","at":[6,8],"ref":[10,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: keeps the impedance that a loudspeaker shows to the amplifier steady above\na few hundred hertz, so a crossover or an amplifier with a high output impedance\nbehaves.\n\nHOW IT WORKS: RE and LE are the voice coil. RM, LM and CM are the mechanical resonance\nof the cone at 50 Hz. The Zobel network RZ and CZ is a resistor of about RE in series\nwith C = LE / RE squared, so it takes the load that LE would otherwise take away. RS is\nthe output impedance of the amplifier, so the voltage at SP follows the load impedance.\n\nWATCH: in the AC plot SP is -4.0 to -4.2 dB from 300 Hz to 20 kHz, and it peaks at -0.7\ndB at the 50 Hz resonance, where the speaker impedance is highest.\n\nTRY: set CZ to 1 pF to remove the Zobel network. SP now rises from -3.8 dB at 1 kHz to\n-0.07 dB at 20 kHz, because the impedance of the voice coil climbs to 63 ohm.","explain":true},
+    {"kind":"text","at":[6,10.5],"text":"V1 is the amplifier, RS\nits 4 ohm output\nimpedance.","explain":true},
+    {"kind":"text","at":[9,17.5],"text":"RZ and CZ are the\nZobel network.","explain":true},
+    {"kind":"text","at":[11,3.5],"text":"RE and LE are the voice\ncoil.","explain":true},
+    {"kind":"text","at":[19,14.8],"text":"RM, LM and CM are the cone\nresonance at 50 Hz.","explain":true}
+  ]
+}

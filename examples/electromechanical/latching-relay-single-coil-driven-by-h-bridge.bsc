@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Single-coil latching relay set and reset by an H-bridge driver",
+  "category": "Electromechanical",
+  "description": "A single-coil latching relay needs a pulse of one polarity to set it and a pulse of the opposite polarity to reset it, and no current at all to stay in place. An H-bridge driver on 5 V gives both: IN2 high for 20 ms drives the coil one way and the 12 V lamp on the normally open contact lights, IN1 high for 20 ms drives it the other way and the lamp on the normally closed contact takes over. The coil is unpowered between the pulses.",
+  "sim": {"dt":0.00005,"speed":0.01,"vRange":13,"simulate":{"stop":0.1,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"V12","type":"vdc","pins":[[4,18],[4,22]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"S1","type":"vpwl","pins":[[14,15],[10,15]],"p":{"points":[[0,0],[0.06,0],[0.0601,5],[0.08,5],[0.0801,0],[0.1,0]]}},
+    {"id":"GND3","type":"gnd","pins":[[10,15]]},
+    {"id":"S2","type":"vpwl","pins":[[14,24],[10,24]],"p":{"points":[[0,0],[0.01,0],[0.0101,5],[0.03,5],[0.0301,0],[0.1,0]]}},
+    {"id":"GND4","type":"gnd","pins":[[10,24]]},
+    {"id":"U1","type":"hbridge","variant":"in1_in2","pins":[[26,11],[26,21],[23,15],[23,17],[29,15],[29,17]]},
+    {"id":"GND5","type":"gnd","pins":[[26,23]]},
+    {"id":"K1","type":"relay_latch","variant":"single_coil","pins":[[42,19],[42,13],[46,13],[47,19],[45,19]],"p":{"vcoil":5,"rcoil":125,"t_op":0.003,"pulse_min":0.01,"state":0,"imax":10}},
+    {"id":"LNO","type":"lamp","pins":[[47,19],[47,25]],"p":{"v_rated":12,"p_rated":5}},
+    {"id":"GND6","type":"gnd","pins":[[47,25]]},
+    {"id":"LNC","type":"lamp","pins":[[41,22],[41,28]],"p":{"v_rated":12,"p_rated":5}},
+    {"id":"GND7","type":"gnd","pins":[[41,28]]}
+  ],
+  "wires": [
+    [26,9,26,11], [26,21,26,23], [14,15,23,15], [14,24,20,24], [20,17,20,24], [20,17,23,17],
+    [29,15,32,15], [32,15,36,15], [36,13,36,15], [36,13,42,13], [29,17,32,17], [32,17,38,17],
+    [38,17,38,19], [38,19,42,19], [46,9,46,13], [45,19,45,22], [41,22,45,22]
+  ],
+  "labels": [
+    {"name":"VM","at":[4,4]},
+    {"name":"V12","at":[4,18]},
+    {"name":"IN1","at":[14,15]},
+    {"name":"IN2","at":[14,24]},
+    {"name":"VM","at":[26,9]},
+    {"name":"V12","at":[46,9]},
+    {"name":"OUT1","at":[32,15]},
+    {"name":"OUT2","at":[32,17]},
+    {"name":"LNO","at":[47,19]},
+    {"name":"LNC","at":[41,22]}
+  ],
+  "probes": [
+    {"label":"IN1","kind":"v","at":[14,15]},
+    {"label":"IN2","kind":"v","at":[14,24]},
+    {"label":"OUT1","kind":"v","at":[32,15]},
+    {"label":"OUT2","kind":"v","at":[32,17]},
+    {"label":"LNO","kind":"v","at":[47,19]},
+    {"label":"LNC","kind":"v","at":[41,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-12.3],"text":"WHAT IT DOES: switches a lamp circuit with a latching relay that uses no coil power while\nit holds, and changes it with short pulses of either polarity from a logic level driver.\n\nHOW IT WORKS: K1 is a bistable relay with one coil. Current in one direction sets it and\nthe opposite direction resets it, and the magnet holds the contacts with no current. U1 is\nan H-bridge. With IN1 and IN2 both low its outputs rest at half supply, so the coil sees 0\nV. IN2 high puts OUT2 at 5 V and OUT1 at 0 V, which sets the relay and moves the supply\nfrom the lamp on NC to the lamp on NO. IN1 high does the reverse.\n\nWATCH: the set pulse starts at 10.1 ms. LNC falls at 11.4 ms and LNO rises at 13.0 ms, a 3\nms operate time with the contact opening first. Between the pulses OUT1 and OUT2 both sit\nat 2.5 V. During a pulse the coil gets 4.96 V, 40 mA. The reset pulse starts at 60.1 ms.\nLNO falls at 60.5 ms and LNC rises at 63.0 ms. LNO and LNC are the 12 V rail across each\nlamp, 11.97 V when lit.\n\nTRY: select K1 and set vcoil to 12. This is now a 12 V relay with a pick-up voltage of 9\nV. The 5 V pulse is not enough and LNO stays at 0 V for the whole run.","explain":true},
+    {"kind":"text","at":[19.6,25],"text":"U1 swaps the coil polarity. Both\ninputs low leave the coil\nunpowered.","explain":true},
+    {"kind":"text","at":[37.9,30],"text":"K1 is a single coil latching\nrelay. It keeps its state with no\ncurrent.","explain":true},
+    {"kind":"text","at":[41.8,33],"text":"LNO lights when K1 is set.","explain":true},
+    {"kind":"text","at":[35.4,34],"text":"LNC lights when K1 is reset.","explain":true}
+  ]
+}

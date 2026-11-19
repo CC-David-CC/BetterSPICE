@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Varactor-tuned LC tank: a DC voltage moves the resonance from 26 to 46 MHz",
+  "category": "RF",
+  "description": "A 1 µH inductor in parallel with a varactor diode (40 pF at 0 V) resonates where 1 / (2 pi sqrt(L C)) says. The varactor is reverse biased through a 100 kΩ resistor from the tuning voltage and coupled to the tank by a 1 nF capacitor, so the tuning voltage changes its capacitance and with it the resonant frequency. The AC sweep shows a peak at 25.7 MHz at 0 V, 33.5 MHz at 2 V, 39.8 MHz at 5 V and 46.0 MHz at 10 V.",
+  "sim": {"dt":2e-10,"speed":1e-7,"vRange":2,"simulate":{"stop":0.000001,"maxStep":5e-10},"ac":{"source":"V1","fStart":10000000,"fStop":100000000,"ppd":100}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":40000000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[10,8]],"p":{"r":10000}},
+    {"id":"L1","type":"ind","pins":[[14,8],[14,12]],"p":{"l":0.000001}},
+    {"id":"GND2","type":"gnd","pins":[[14,12]]},
+    {"id":"CB","type":"cap","pins":[[18,8],[18,12]],"p":{"c":1e-9}},
+    {"id":"DV","type":"diode","variant":"varactor","pins":[[18,16],[18,12]],"p":{"cj0":4e-11,"bv":30}},
+    {"id":"GND3","type":"gnd","pins":[[18,16]]},
+    {"id":"RT","type":"res","pins":[[18,12],[24,12]],"p":{"r":100000}},
+    {"id":"VT","type":"vdc","pins":[[28,10],[28,14]],"p":{"v":2}},
+    {"id":"GND4","type":"gnd","pins":[[28,14]]}
+  ],
+  "wires": [
+    [10,8,14,8], [14,8,18,8], [24,12,26,12], [26,10,26,12]
+  ],
+  "labels": [
+    {"name":"VTUNE","at":[28,10]},
+    {"name":"VTUNE","at":[26,10]},
+    {"name":"TANK","at":[14,8]}
+  ],
+  "probes": [
+    {"label":"TANK","kind":"v","at":[14,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: tunes a circuit with a voltage instead of a knob. Radios and VCOs use\nvaractors to tune their tanks, in the oscillator of an FM receiver or in a PLL.\n\nHOW IT WORKS: the capacitance of a reverse-biased diode junction falls as the voltage\nacross it rises. CB lets the RF through and blocks the DC. RT feeds the tuning voltage\nVT to the diode without loading the RF. L1 and the diode form a parallel tank, which\ngives a peak in the voltage at TANK, since RS is a high impedance source.\n\nWATCH: in the AC plot TANK peaks at 33.5 MHz with the 2 V tuning voltage. The peak is\n0.3 MHz wide at -3 dB.\n\nTRY: set VT to 0 and the peak moves to 25.7 MHz. Set it to 5 V for 39.8 MHz and to 10 V\nfor 46.0 MHz.","explain":true},
+    {"kind":"text","at":[6,11],"text":"V1 and RS drive the tank\nfrom a high impedance.","explain":true},
+    {"kind":"text","at":[19.5,9],"text":"CB blocks the tuning\nvoltage from the tank.","explain":true},
+    {"kind":"text","at":[20,14],"text":"DV is the varactor,\ntuned by VT.","explain":true},
+    {"kind":"text","at":[15,12.5],"text":"L1 is the tank\ninductor.","explain":true},
+    {"kind":"text","at":[30,10.5],"text":"VT is the\ntuning\nvoltage.","explain":true}
+  ]
+}

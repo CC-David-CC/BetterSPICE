@@ -920,5 +920,271 @@
    "wrap": 20,
    "text": "S1 and C2 are the finger."
   }
+ ],
+ "digipot-up-down-bias-trim-pulses": [
+  {
+   "at": [
+    9,
+    -7.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a digital potentiometer replaces a trimmer that a person would turn. A microcontroller or a push button sends pulses and the voltage on the wiper steps up with each one.\n\nHOW IT WORKS: U1 is an up/down digital pot with 100 steps in a 10k track. The track is across the 5 V supply, so the wiper WIPER is a fraction of it. Each falling edge on INC moves the wiper one step while the chip select pin (nCS, tied low) selects the chip. U/D is tied high, so the steps go up. RL (100k) is the load.\n\nWATCH: INC has ten pulses, falling at 2.0 ms and then every 1.5 ms up to 15.5 ms. WIPER starts at 2.46 V, rises by about 49 mV at each falling edge and ends at 2.95 V after the tenth.\n\nTRY: select U1 and set code to 80. The wiper then starts at 3.95 V and ends at 4.48 V."
+  },
+  {
+   "at": [
+    19.6,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 is the digital pot: INC steps it, U/D high means up, nCS low selects it."
+  }
+ ],
+ "digipot-trimmed-adjustable-regulator": [
+  {
+   "at": [
+    2,
+    -11.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V x (1 + R2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital pot U2 between its wiper and ground, 100 ohm per step plus the 75 ohm wiper resistance. Each falling edge on INC adds a step. The load is 470 ohm.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC pulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68 mV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V."
+  },
+  {
+   "at": [
+    19.6,
+    39
+   ],
+   "wrap": 34,
+   "text": "U2 is the digital pot: its wiper and the lower end of the track form R2."
+  },
+  {
+   "at": [
+    19.8,
+    42
+   ],
+   "wrap": 34,
+   "text": "U1 is the adjustable regulator."
+  }
+ ],
+ "digipot-spi-write-wiper-half-scale": [
+  {
+   "at": [
+    17,
+    -7.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: sets a digital potentiometer over SPI. One 16 bit command moves the wiper to half scale.\n\nHOW IT WORKS: U1 is an SPI pot of the MCP4131 kind with 129 positions in a 10k track tied across 5 V. The command is clocked in with nCS low: four address bits (0000), two command bits (00, write) and ten data bits, most significant bit first, one bit on each rising edge of SCK. The data value here is 64, half of 128. RL (100k) loads the wiper.\n\nWATCH: CSN falls at 18 us. SCK has 16 rising edges from 21.2 us to 81.2 us. At the sixteenth the wiper moves from 1.91 V (step 50) to 2.44 V: 2.5 V unloaded, less the effect of the 75 ohm wiper resistance and the 100k load. CSN rises at 85 us.\n\nTRY: select U1 and set code to 100. The wiper starts at 3.82 V and the same command still brings it to 2.44 V."
+  },
+  {
+   "at": [
+    28.4,
+    27
+   ],
+   "wrap": 34,
+   "text": "U1 is the SPI digital pot. The 16 bit write sets the wiper."
+  }
+ ],
+ "mcu-i2c-eeprom-24c02-write-and-verify": [
+  {
+   "at": [
+    3,
+    -9.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: stores two bytes in an I2C EEPROM and proves that they are really there. This is how a device keeps its settings while the power is off.\n\nHOW IT WORKS: the microcontroller U1 sends the EEPROM address 0x50, the word address 0x10 and the two data bytes 0xA5 and 0x5A. The EEPROM U2 then runs a 5 ms write cycle in which it does not answer. After 6 ms U1 sets the address pointer again and reads two bytes back. If they are 0xA55A the pin OK goes high and the lamp lights. R1 and R2 pull SDA and SCL up to 3.3 V. The three address pins and write protect are grounded.\n\nWATCH: the write is over after 93 us, 37 clock pulses on SCL, and then both lines rest high during the wait. The read starts at 6.10 ms and ends at 6.21 ms, 47 clock pulses. OK rises at 6.22 ms and stays high.\n\nTRY: select U1, open its code and change wait 6ms to wait 2ms. The EEPROM is still busy, does not answer, and OK stays low."
+  },
+  {
+   "at": [
+    19.5,
+    24
+   ],
+   "wrap": 34,
+   "text": "U1 writes, waits for the write cycle and reads back."
+  },
+  {
+   "at": [
+    45.4,
+    25
+   ],
+   "wrap": 34,
+   "text": "U2 is a 24C02 at address 0x50. WP is low, so writes are allowed."
+  }
+ ],
+ "mcu-spi-flash-w25q-id-and-page-program": [
+  {
+   "at": [
+    3,
+    -10.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: checks that the right flash chip is on the board, then writes two bytes into it and reads them back, the way a bootloader or a data logger uses an SPI flash.\n\nHOW IT WORKS: U1 sends the command 0x9F and reads the three ID bytes. A W25Q16 answers 0xEF 0x40 0x15. If they match, U1 sends write enable (0x06), page program (0x02) with the address 0x000100 and the data 0xA5 0x3C, waits 1 ms for the 0.7 ms program time and reads the address back with command 0x03. Each command is framed by CS going low. R1 keeps CS high while U1 starts. WP and HOLD are tied high.\n\nWATCH: CS goes low at 0 ms and high at 33 us after the four ID bytes. Then come three more frames: write enable, page program (CS low from 43 to 92 us) and, after the wait, the read from 1.0925 to 1.1415 ms. OK rises at 1.142 ms.\n\nTRY: select U1, open its code and change 0x15 to 0x16 in the ID check. The ID does not match, nothing else is sent, CS makes only one frame and OK stays low."
+  },
+  {
+   "at": [
+    17.4,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 is the SPI master at 1 MHz. OK is its lamp pin."
+  },
+  {
+   "at": [
+    49.8,
+    26
+   ],
+   "wrap": 34,
+   "text": "U2 is a W25Q16 style SPI flash."
+  }
+ ],
+ "mcu-rotary-encoder-tachometer-with-meter-output": [
+  {
+   "at": [
+    3,
+    -10.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures how fast and in which direction a shaft turns, using the two channels of a quadrature encoder, and shows the speed as a voltage.\n\nHOW IT WORKS: E1 turns at 120 rpm and its contacts pull A and B to ground, 90 degrees apart, against the 10k pull-ups RA and RB. On each rising edge of A the program takes the time since the last one. With 20 pulses per revolution rpm is 60 over period times 20. If B is low at that moment A leads B and the shaft turns forward, otherwise it turns backward. The rpm sets the duty of METER, full scale 200 rpm, and RM and CM average it into a voltage.\n\nWATCH: A rises every 25.0 ms, first at 18.75 ms, and B lags A by 6.25 ms. LEDF goes high at 18.75 ms and LEDR stays low. METER averages 1.98 V, which is 120 over 200 of 3.3 V, with a ripple of 0.08 V.\n\nTRY: select E1 and set rpm to -60. B now leads A, LEDR lights at 37.5 ms and LEDF stays off. METER falls to 0.99 V, the 60 rpm reading."
+  },
+  {
+   "at": [
+    27.2,
+    24
+   ],
+   "wrap": 34,
+   "text": "U1 times each pulse of A and reads B for the direction."
+  },
+  {
+   "at": [
+    3.0,
+    19
+   ],
+   "wrap": 34,
+   "text": "E1 is a quadrature encoder, 20 pulses per revolution."
+  },
+  {
+   "at": [
+    35.6,
+    22
+   ],
+   "wrap": 34,
+   "text": "RM and CM average the PWM output into the meter voltage."
+  }
+ ],
+ "mcu-encoder-knob-positions-servo-with-end-stop-lamp": [
+  {
+   "at": [
+    1,
+    -10.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a knob with 20 detents moves a servo across its whole travel, 9 degrees per detent, and a lamp warns when the knob has reached an end.\n\nHOW IT WORKS: on each rising edge of A the program looks at B. If B is low the knob turned forward and the position goes up by one, otherwise it goes down. The position is limited to 0 to 20. The servo wants a pulse of 1.0 ms at 0 degrees and 2.0 ms at 180 degrees every 20 ms, so the PWM duty is 0.05 plus 0.0025 per detent. M1 runs from its own 5 V supply with CS across it. The push switch of the knob is wired to CTR. A press sets the position to 10, the middle of the travel.\n\nWATCH: the knob turns at 90 rpm, 30 detents a second, and the first A edge comes at 25.0 ms. The pulse on SERVO is 1.00 ms at 20 ms, 1.25 ms at 180 ms, 1.50 ms at 340 ms and 1.75 ms at 500 ms. At 658.3 ms the position reaches 20, the pulse is 2.00 ms and LIM goes high.\n\nTRY: select E1 and set rpm to -90. The knob now turns the other way, the position stays at 0, the pulse stays at 1.00 ms and LIM goes high at the first edge, 25.0 ms."
+  },
+  {
+   "at": [
+    27.2,
+    26
+   ],
+   "wrap": 34,
+   "text": "U1 counts detents from A and B and sets the servo pulse."
+  },
+  {
+   "at": [
+    1.8,
+    23
+   ],
+   "wrap": 34,
+   "text": "E1 is the encoder with its push switch on S1 and S2."
+  },
+  {
+   "at": [
+    41.2,
+    23
+   ],
+   "wrap": 34,
+   "text": "M1 is a hobby servo on its own 5 V supply."
+  }
+ ],
+ "mcu-stepper-drv8825-eighth-step-forward-and-back": [
+  {
+   "at": [
+    3,
+    -11.0
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a stepper motor 8 full steps one way and 8 back with three logic pins, and sets the winding current with two resistors.\n\nHOW IT WORKS: U1 sends 64 pulses of 50 us at 1 kHz on STEP with DIR high, waits 10 ms, flips DIR and sends 64 more. MS1 and MS2 are high and MS3 is low, so U2 takes eight microsteps per full step. EN is low, which enables the outputs. R1 and R2 set VREF to 0.50 V, and the DRV8825 limit is VREF over 5 times the 0.1 ohm sense resistor, 1.0 A. U2 chops the winding currents of M1 to follow that limit.\n\nWATCH: the first pulse is at 5.00 ms and the last of the first train at 68.0 ms. The winding currents peak at 1.007 A. At rest both windings hold 0.71 A, 70.7 percent of the limit. One full step later, at 12.5 ms, coil A is -0.71 A and coil B +0.71 A, and after four full steps they are back at +0.71 A. When coil A rises through zero at 25.0 ms coil B is at -1.01 A. In the second train the order is reversed and at 108.0 ms coil B is at +1.01 A.\n\nTRY: select R2 and set r to 3600. VREF becomes 0.87 V, the limit 1.75 A and the winding currents peak at 1.75 A."
+  },
+  {
+   "at": [
+    10.4,
+    32
+   ],
+   "wrap": 34,
+   "text": "U1 sends STEP pulses and the direction."
+  },
+  {
+   "at": [
+    39.0,
+    37
+   ],
+   "wrap": 34,
+   "text": "U2 is a DRV8825 driver, 8 microsteps, 1 A limit."
+  },
+  {
+   "at": [
+    50.4,
+    34
+   ],
+   "wrap": 34,
+   "text": "M1 is a 200 step bipolar stepper."
+  },
+  {
+   "at": [
+    46.2,
+    35
+   ],
+   "wrap": 34,
+   "text": "R1 and R2 set VREF to 0.50 V."
+  }
+ ],
+ "mcu-stepper-a4988-acceleration-ramp-and-sleep": [
+  {
+   "at": [
+    3,
+    -9.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: moves a stepper 160 quarter steps, 40 full steps, with a ramp up and down so the rotor never has to jump to full speed, and then switches the motor off to save power.\n\nHOW IT WORKS: U1 sends STEP pulses with a gap that goes 3.0 ms, 2.0 ms, 1.2 ms and 0.7 ms and then back, 20 pulses per stage and 40 at the cruise. MS2 is high, so U2 takes quarter steps. R1 and R2 give VREF of 0.82 V and the A4988 limit is VREF over 8 times the 0.1 ohm sense resistor, 1.0 A. When the move is done U1 pulls SLP low and the driver switches its outputs off.\n\nWATCH: the first pulse is at 5.0 ms and the 160th at 278.0 ms. The pulse period is 3.0 ms at the start, 0.7 ms in the cruise and 3.0 ms at the end. The winding current peaks at 1.02 A in every stage, and at rest before the first pulse each winding holds 0.72 A. SLP falls at 301 ms and the winding current drops to 0 A.\n\nTRY: select U2 and set rsense to 0.2. The limit halves and the winding current peaks at 0.51 A."
+  },
+  {
+   "at": [
+    9.1,
+    33
+   ],
+   "wrap": 34,
+   "text": "U1 sends the ramp of STEP pulses and then pulls SLP low."
+  },
+  {
+   "at": [
+    38.4,
+    37
+   ],
+   "wrap": 34,
+   "text": "U2 is an A4988 driver set to quarter steps."
+  },
+  {
+   "at": [
+    50.4,
+    34
+   ],
+   "wrap": 34,
+   "text": "M1 is a 200 step bipolar stepper."
+  },
+  {
+   "at": [
+    46.2,
+    35
+   ],
+   "wrap": 34,
+   "text": "R1 and R2 set VREF to 0.82 V."
+  }
  ]
 }

@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "A gyrator made of two transconductance sources simulates a 10 H inductor in a 159 Hz band-pass",
+  "category": "Filters",
+  "description": "Two voltage-controlled current sources of 0.1 mS connected back to back with a 100 nF capacitor behave as a 10 H inductor (L = C / gm squared), which no real coil of a few cubic centimetres could be. That inductor in parallel with a 100 nF capacitor and a 100 kΩ feed resistor makes a parallel resonant band-pass filter at 159.2 Hz with a Q of 10, a 16 Hz wide pass band. A 1 V tone at the resonance goes through, tones one octave away are down by 23.5 dB.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":2,"simulate":{"stop":0.1,"maxStep":0.00005},"ac":{"source":"VIN","fStart":20,"fStop":2000,"ppd":100}},
+  "parts": [
+    {"id":"VIN","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":159.15}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"RS","type":"res","pins":[[8,12],[14,12]],"p":{"r":100000}},
+    {"id":"C1","type":"cap","pins":[[14,12],[14,16]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[14,16]]},
+    {"id":"G1","type":"vccs","pins":[[30,12],[30,16],[28,13],[28,15]],"p":{"gm":0.0001}},
+    {"id":"GND3","type":"gnd","pins":[[30,16]]},
+    {"id":"GND4","type":"gnd","pins":[[28,15]]},
+    {"id":"C2","type":"cap","pins":[[24,13],[24,17]],"p":{"c":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[24,17]]},
+    {"id":"G2","type":"vccs","pins":[[46,12],[46,16],[44,13],[44,15]],"p":{"gm":0.0001}},
+    {"id":"RO","type":"res","pins":[[50,10],[50,14]],"p":{"r":10000000}},
+    {"id":"GND6","type":"gnd","pins":[[50,14]]},
+    {"id":"GND7","type":"gnd","pins":[[46,16]]},
+    {"id":"GND8","type":"gnd","pins":[[40,13]]}
+  ],
+  "wires": [
+    [4,12,6,12], [6,12,8,12], [14,12,20,12], [20,12,30,12], [24,13,26,13], [26,13,28,13],
+    [46,10,46,12], [46,10,50,10], [40,13,44,13], [42,15,44,15]
+  ],
+  "labels": [
+    {"name":"P2","at":[46,10]},
+    {"name":"P2","at":[26,13]},
+    {"name":"P1","at":[42,15]},
+    {"name":"P1","at":[14,12]},
+    {"name":"SRC","at":[6,12]},
+    {"name":"P1","at":[20,12]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[6,12]},
+    {"label":"P1","kind":"v","at":[20,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: makes a very large inductor, 10 H, out of two transconductance stages and\na capacitor, and uses it in a narrow band-pass filter around 159 Hz. A real 10 H coil is\nheavy, expensive and picks up hum. A gyrator is the standard way to get such an\ninductance on a chip or a small board.\n\nHOW IT WORKS: a gyrator turns a capacitor into an inductor. G1 and G2 are\nvoltage-controlled current sources of gm = 0.1 mS, crossed: G1 draws from P1 a current\ngm x V(P2), and G2 puts into P2 a current gm x V(P1), with C2 (100 nF) on P2. Then P2 is\nthe integral of P1, and the current drawn from P1 is the integral of the voltage, which\nis what an inductor does: L = C2 / gm^2 = 10 H. RO (10 Mohm) is the leakage of the\ntransconductance stages. The inductor and C1 (100 nF) make a parallel resonant circuit\nat 1 / (2 pi sqrt(10 H x 100 nF)) = 159.2 Hz, fed through RS (100 kohm), so Q = RS x\nsqrt(C1 / L) = 10.\n\nWATCH: the AC sweep (20 Hz to 2 kHz) peaks at 158.9 Hz with -0.09 dB, and the 3 dB band\nis 151.7 to 166.4 Hz. An octave away, at 79.6 Hz and 318 Hz, P1 is 23.5 dB down. In the\ntransient, the 159 Hz tone builds up in P1 over a time of 2 x RS x C1 = 20 ms: 0.55 V at\n10 ms, 0.89 V at 40 ms, 0.98 V at 90 ms.\n\nTRY: set both gm to 0.0002. L becomes 2.5 H and the peak moves to 317 Hz. Set RS r to\n10000. Q falls to 1 and the 3 dB band widens to 99 to 255 Hz.","explain":true},
+    {"kind":"text","at":[2,8.5],"text":"VIN, a 1 V tone at\n159.15 Hz.","explain":true},
+    {"kind":"text","at":[8.5,9.5],"text":"RS feeds the resonant\ncircuit.","explain":true},
+    {"kind":"text","at":[8,17.5],"text":"C1 and the gyrator\ninductance resonate.","explain":true},
+    {"kind":"text","at":[19,18.5],"text":"C2 on P2 becomes\nthe inductor.","explain":true},
+    {"kind":"text","at":[30,18],"text":"G1 draws a current\nfrom P1.","explain":true},
+    {"kind":"text","at":[44,18],"text":"G2 puts a current\ninto P2.","explain":true},
+    {"kind":"text","at":[51.5,11],"text":"RO, the\nleakage.","explain":true}
+  ]
+}

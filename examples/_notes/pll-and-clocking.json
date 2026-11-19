@@ -318,5 +318,47 @@
    "wrap": 34,
    "text": "F1 makes Q. It copies I on each clock edge, so Q follows I by one clock period."
   }
+ ],
+ "pll-clock-multiplier-5khz-to-40khz-phase-frequency-detector": [
+  {
+   "at": [
+    1,
+    -13.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a 40 kHz clock that is locked to a 5 kHz reference, the way a clock synthesiser makes a fast clock from a slow, accurate one.\n\nHOW IT WORKS: U4 divides the VCO output by 8. The phase-frequency detector U1 compares that with REF and pulses UP when the VCO is behind and DN when it is ahead. U2 is an op-amp loop filter. It integrates UP minus DN, and R2B with CB gives the loop a lead so it settles without ringing for long. CTRL steers the VCO U3, which runs at 30 kHz plus 10 kHz per volt. At lock the divided VCO matches REF in frequency and phase, and the detector has nothing left to correct.\n\nWATCH: CTRL overshoots to 3.45 V at 1.4 ms, rings and settles within 20 mV of 1.000 V after 21.6 ms. At 2 ms to 4 ms UP gives seven pulses up to 11.1 us wide. From 50 ms to 60 ms there are no UP or DN pulses at all, the VCO runs at 40.000 kHz and REF at 5.000 kHz.\n\nTRY: select U4 and set n to 10. The loop now needs 50 kHz, CTRL settles at 2.000 V and the VCO runs at 50.00 kHz."
+  },
+  {
+   "at": [
+    7.6,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1 compares REF with the divided VCO. It pulses UP or DN."
+  },
+  {
+   "at": [
+    35.0,
+    20
+   ],
+   "wrap": 34,
+   "text": "U2 is the loop filter. It integrates UP minus DN."
+  },
+  {
+   "at": [
+    46.4,
+    21
+   ],
+   "wrap": 34,
+   "text": "U3 is the VCO, 30 kHz plus 10 kHz per volt."
+  },
+  {
+   "at": [
+    62.2,
+    21
+   ],
+   "wrap": 34,
+   "text": "U4 divides the VCO by 8."
+  }
  ]
 }

@@ -778,5 +778,31 @@
    "wrap": 19,
    "text": "U1 amplifies. It runs from +/-12 V supplies."
   }
+ ],
+ "nor-gated-ring-oscillator": [
+  {
+   "at": [
+    6,
+    -1.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a ring oscillator with a stop input. It makes a 3.3 MHz square wave out of nothing but logic gates, and STOP freezes it.\n\nHOW IT WORKS: three inverting stages in a loop can never settle, so the signal chases itself round the ring. U1 is a NOR gate, which inverts FB while STOP is low, and U2 and U3 are inverters. Each gate delays 50 ns and an edge needs two trips round the ring for a full period, so the period is 6 x 50 ns = 300 ns. While STOP is high the NOR output is forced low and the ring is stuck.\n\nWATCH: STOP falls at 400 ns and A rises at 450 ns. FB then rises at 550, 850, 1150 and 1450 ns, a period of 300 ns. STOP rises again at 1400 ns, A falls at 1450 ns and the ring stops with A low, B high and FB low.\n\nTRY: set the tpd of U1 to 1e-7 (100 ns). The period becomes 2 x (100 + 50 + 50) ns = 400 ns, and FB rises at 600, 1000 and 1400 ns."
+  },
+  {
+   "at": [
+    9.2,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1: NOR, an inverter for FB while STOP is low and a forced low while STOP is high."
+  },
+  {
+   "at": [
+    31.2,
+    19
+   ],
+   "wrap": 34,
+   "text": "U2 and U3 are plain inverters. The loop closes at FB."
+  }
  ]
 }

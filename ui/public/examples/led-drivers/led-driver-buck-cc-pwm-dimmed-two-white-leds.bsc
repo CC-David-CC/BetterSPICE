@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Peak-current buck LED driver with PWM dimming on the DIM pin",
+  "category": "LED drivers",
+  "description": "A current-mode LED controller drives a high-side switch from 12 V into a 220 µH inductor and two white LEDs in series, 7.2 V. A 0.5 Ω resistor in the LED return gives the controller its current sense and it ends each cycle at 0.2 V, so the current peaks at 0.4 A. A 200 Hz square wave on the DIM pin switches the converter on for 30 % of every 5 ms, so the LEDs run at about 30 % of the brightness.",
+  "sim": {"dt":1e-7,"speed":0.0005,"vRange":14,"simulate":{"stop":0.012,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,28],[4,32]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,32]]},
+    {"id":"VDIM","type":"vsquare","pins":[[10,38],[6,38]],"p":{"vlo":0,"vhi":5,"freq":200,"duty":0.3}},
+    {"id":"GND2","type":"gnd","pins":[[6,38]]},
+    {"id":"U1","type":"ledctl","variant":"buck_cc","pins":[[11,19],[14,24],[17,19],[17,21],[11,21]],"p":{"vcs":0.2,"fsw":300000}},
+    {"id":"GND3","type":"gnd","pins":[[14,26]]},
+    {"id":"S1","type":"vswitch","pins":[[26,28],[30,28],[27,26],[29,26]],"p":{"ron":0.1,"roff":100000000,"von":4,"voff":3}},
+    {"id":"GND4","type":"gnd","pins":[[29,24]]},
+    {"id":"L1","type":"ind","pins":[[32,28],[38,28]],"p":{"l":0.00022,"dcr":0.05}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[32,34],[32,30]],"p":{"is":0.000001,"n":1.1,"rs":0.1}},
+    {"id":"GND5","type":"gnd","pins":[[32,34]]},
+    {"id":"LD1","type":"led","pins":[[38,28],[38,24]],"p":{"color":"white","rs":0.5}},
+    {"id":"LD2","type":"led","pins":[[38,24],[38,20]],"p":{"color":"white","rs":0.5}},
+    {"id":"RS","type":"res","pins":[[38,20],[42,20]],"p":{"r":0.5}},
+    {"id":"GND6","type":"gnd","pins":[[42,20]]}
+  ],
+  "wires": [
+    [9,19,11,19], [9,21,11,21], [14,24,14,26], [4,28,26,28], [29,24,29,26], [17,21,27,21],
+    [27,21,27,26], [30,28,32,28], [32,28,32,30], [17,19,34,19], [34,19,34,20], [34,20,36,20],
+    [36,20,38,20]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,28]},
+    {"name":"DIM","at":[10,38]},
+    {"name":"VIN","at":[9,19]},
+    {"name":"DIM","at":[9,21]},
+    {"name":"SW","at":[30,28]},
+    {"name":"CS","at":[36,20]},
+    {"name":"GATE","at":[27,21]}
+  ],
+  "probes": [
+    {"label":"SW","kind":"v","at":[30,28]},
+    {"label":"CS","kind":"v","at":[36,20]},
+    {"label":"DIM","kind":"v","at":[9,21]},
+    {"label":"GATE","kind":"v","at":[27,21]},
+    {"label":"I LED","kind":"i","part":"LD1"},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3.5],"text":"WHAT IT DOES: runs two white LEDs at a fixed current from 12 V and dims them by switching\nthe whole driver on and off 200 times a second.\n\nHOW IT WORKS: U1 closes the switch S1 at every 300 kHz clock edge and opens it when the\nvoltage on CS, across the 0.5 ohm resistor RS in the LED return, reaches 0.2 V. That is a\npeak of 0.4 A. L1 smooths the current and D1 carries it while S1 is open. DIM is a 200 Hz\nsquare wave with 30 percent duty. While DIM is low the converter is off and the LEDs are\ndark.\n\nWATCH: DIM is high from 5.0 ms to 6.5 ms and the converter runs. In that time the LED\ncurrent goes between 0.295 A and 0.400 A, averaging 0.363 A, and CS peaks at 0.200 V. When\nDIM is low the LED current is 0 A. Averaged over the full 5 ms period the current is 0.109\nA, 30 percent of 0.363 A.\n\nTRY: select VDIM and set duty to 0.6. The average LED current over a period rises to 0.218\nA, twice as bright, and the current during the on time is the same.","explain":true},
+    {"kind":"text","at":[7.2,29],"text":"U1 ends each cycle when CS reaches\n0.2 V. DIM turns it on and off.","explain":true},
+    {"kind":"text","at":[22.6,36],"text":"S1 is the high side switch.","explain":true},
+    {"kind":"text","at":[28.4,37],"text":"L1 and D1 smooth the current into\nthe LEDs.","explain":true},
+    {"kind":"text","at":[33.4,29],"text":"RS turns the LED current into the\nvoltage on CS.","explain":true}
+  ]
+}

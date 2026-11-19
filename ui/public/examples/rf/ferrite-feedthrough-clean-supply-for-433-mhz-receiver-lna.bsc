@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "A ferrite bead and a feed-through capacitor keep switching noise off the supply of a 433 MHz LNA",
+  "category": "RF",
+  "description": "The 3.3 V rail of a small radio board carries 200 mV peak to peak of 2 MHz noise from a switching converter. A 600 Ω ferrite bead and a 100 nF feed-through capacitor between the rail and the supply pin of the low-noise amplifier make a second-order low-pass filter with its corner at 0.5 MHz. The amplifier input is a 50 Ω antenna and its output is a 50 Ω load. The AC sweep shows the filter and the transient shows the noise at the supply pin.",
+  "sim": {"dt":5e-9,"speed":6e-7,"vRange":4,"simulate":{"stop":0.000006,"maxStep":1.25e-8},"ac":{"source":"VN","fStart":100000,"fStop":1000000000,"ppd":40}},
+  "parts": [
+    {"id":"VN","type":"vpulse","pins":[[4,8],[4,12]],"p":{"v1":3.2,"v2":3.4,"rise":2e-8,"fall":2e-8,"width":2.3e-7,"period":5e-7}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"FB1","type":"ferrite","pins":[[8,8],[13,8]],"p":{"z100":600,"dcr":0.15,"irated":0.5}},
+    {"id":"C3","type":"cap3","pins":[[18,8],[22,8],[20,10]],"p":{"c":1e-7,"l_thru":2e-9,"rdc":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[20,10]]},
+    {"id":"CB","type":"cap","pins":[[28,8],[28,12]],"p":{"c":0.00001,"esr":3}},
+    {"id":"GND3","type":"gnd","pins":[[28,12]]},
+    {"id":"PA","type":"rfamp","pins":[[30,14],[38,14],[34,10],[34,18]],"p":{"gain_db":18,"f3db":3000000000,"p1db":10,"nf_db":1.2,"icc":0.008}},
+    {"id":"GND4","type":"gnd","pins":[[34,18]]},
+    {"id":"ANT","type":"antenna","variant":"mono","pins":[[26,14]],"p":{"r_rad":50}},
+    {"id":"RL","type":"res","pins":[[42,14],[42,18]],"p":{"r":50}},
+    {"id":"GND5","type":"gnd","pins":[[42,18]]}
+  ],
+  "wires": [
+    [4,8,8,8], [13,8,15,8], [15,8,18,8], [22,8,28,8], [28,8,31,8], [31,8,34,8],
+    [34,8,34,10], [26,14,30,14], [38,14,42,14]
+  ],
+  "labels": [
+    {"name":"RAW","at":[4,8]},
+    {"name":"NOISE","at":[15,8]},
+    {"name":"VCC","at":[31,8]}
+  ],
+  "probes": [
+    {"label":"RAW","kind":"v","at":[4,8]},
+    {"label":"NOISE","kind":"v","at":[15,8]},
+    {"label":"VCC","kind":"v","at":[31,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: keeps the noise of a switching converter out of the supply pin of a\nsensitive radio amplifier. The converter rail RAW carries 200 mV peak to peak of 2 MHz\nripple, and the amplifier gets a supply with 17 mV of it.\n\nHOW IT WORKS: FB1 is a ferrite bead, 600 ohm at 100 MHz, which is an inductor of about 1\nmicrohenry with some loss. C3 is a feed-through capacitor of 100 nF, a capacitor with\nalmost no lead inductance. Bead and capacitor make a low-pass filter. A bead and a\nceramic capacitor alone ring at the filter frequency, so CB (10 uF with 3 ohm of series\nresistance, like an electrolytic) damps it. PA is a low-noise amplifier of 18 dB, ANT is\nthe 50 ohm antenna at its input and RL the 50 ohm load.\n\nWATCH: the AC sweep from VN to VCC has its corner at 0.6 MHz with only +0.55 dB of\npeaking. At 2 MHz it is 23.3 dB down, at 10 MHz 51.5 dB and at 433.92 MHz the model\ngives 110 dB (a real board is limited by layout, which the model does not have). In the\ntransient RAW is a 200 mV square wave and VCC settles at 3.295 V with 17 mV of ripple\nafter 3 microseconds. The 5 mV below 3.3 V is the drop in the bead.\n\nTRY: set FB1 z100 to 120. The corner moves to 1.1 MHz with 4.9 dB of peaking and the 2\nMHz noise is only 7 dB down.","explain":true},
+    {"kind":"text","at":[6,3.5],"text":"VN is the converter\nnoise on a 3.3 V rail.","explain":true},
+    {"kind":"text","at":[8,10],"text":"FB1 is the ferrite bead.","explain":true},
+    {"kind":"text","at":[17,11.5],"text":"C3 is the feed-through\ncapacitor.","explain":true},
+    {"kind":"text","at":[29.5,9.8],"text":"CB damps the\nfilter.","explain":true},
+    {"kind":"text","at":[34.5,19.5],"text":"PA is the 18 dB LNA.","explain":true},
+    {"kind":"text","at":[22.5,16.5],"text":"ANT is the 50 ohm\nantenna input.","explain":true}
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller tachometer: speed and direction from a quadrature encoder",
+  "category": "Digital control",
+  "description": "A 20 pulse per revolution quadrature encoder turns at 120 rpm. The microcontroller times each rising edge of channel A, turns the period into rpm, reads channel B at that moment to tell the direction and drives a PWM output that an RC filter turns into a meter voltage, 3.3 V at 200 rpm. Two lamps show forward and reverse.",
+  "sim": {"dt":0.00005,"speed":0.05,"vRange":3.3,"simulate":{"stop":0.5,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[4,30],[4,34]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,34]]},
+    {"id":"E1","type":"encoder","variant":"3pin","pins":[[9,14],[9,12],[9,10]],"p":{"ppr":20,"rpm":120}},
+    {"id":"GND2","type":"gnd","pins":[[11,12]]},
+    {"id":"RB","type":"res","pins":[[14,5],[14,9]],"p":{"r":10000}},
+    {"id":"RA","type":"res","pins":[[14,14],[14,18]],"p":{"r":10000}},
+    {"id":"U1","type":"mcu","pins":[[34,8],[34,20],[30,13],[30,15],[38,12],[38,14],[38,16]],"p":{"code":"# rpm = 60 / (period * 20 pulses): time between rising edges of A, B tells the direction\npin B in\npin A in\npin LEDF out\npin METER pwm 1kHz\npin LEDR out\nlast = 0\nwhen A rises\n  period = time - last\n  last = time\n  if period > 0.002\n    rpm = 60 / (period * 20)\n    METER = clamp(rpm / 200, 0, 1)\n    if B is low\n      LEDF on\n      LEDR off\n    else\n      LEDR on\n      LEDF off\n    end\n    print \"rpm\" round(rpm)\n  end\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[34,22]]},
+    {"id":"RM","type":"res","pins":[[40,14],[44,14]],"p":{"r":10000}},
+    {"id":"CM","type":"cap","pins":[[46,14],[46,18]],"p":{"c":0.000001}},
+    {"id":"GND4","type":"gnd","pins":[[46,18]]},
+    {"id":"RD1","type":"res","pins":[[40,8],[43,8]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,8],[47,8]],"p":{"color":"green"}},
+    {"id":"GND5","type":"gnd","pins":[[47,8]]},
+    {"id":"RD2","type":"res","pins":[[40,20],[43,20]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[43,20],[47,20]],"p":{"color":"red"}},
+    {"id":"GND6","type":"gnd","pins":[[47,20]]}
+  ],
+  "wires": [
+    [9,12,11,12], [14,9,14,10], [9,10,14,10], [9,14,14,14], [34,6,34,8], [34,20,34,22],
+    [14,10,16,10], [16,10,22,10], [22,10,22,13], [22,13,30,13], [14,14,16,14], [16,14,18,14],
+    [18,14,18,15], [18,15,30,15], [38,14,40,14], [44,14,46,14], [38,12,40,12], [40,8,40,12],
+    [38,16,40,16], [40,16,40,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,30]},
+    {"name":"VCC","at":[14,5]},
+    {"name":"VCC","at":[14,18]},
+    {"name":"VCC","at":[34,6]},
+    {"name":"A","at":[16,14]},
+    {"name":"B","at":[16,10]},
+    {"name":"METER","at":[46,14]},
+    {"name":"LEDF","at":[38,12]},
+    {"name":"LEDR","at":[38,16]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[16,14]},
+    {"label":"B","kind":"v","at":[16,10]},
+    {"label":"METER","kind":"v","at":[46,14]},
+    {"label":"LEDF","kind":"v","at":[38,12]},
+    {"label":"LEDR","kind":"v","at":[38,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-10.5],"text":"WHAT IT DOES: measures how fast and in which direction a shaft turns, using the two\nchannels of a quadrature encoder, and shows the speed as a voltage.\n\nHOW IT WORKS: E1 turns at 120 rpm and its contacts pull A and B to ground, 90 degrees\napart, against the 10k pull-ups RA and RB. On each rising edge of A the program takes the\ntime since the last one. With 20 pulses per revolution rpm is 60 over period times 20. If\nB is low at that moment A leads B and the shaft turns forward, otherwise it turns\nbackward. The rpm sets the duty of METER, full scale 200 rpm, and RM and CM average it\ninto a voltage.\n\nWATCH: A rises every 25.0 ms, first at 18.75 ms, and B lags A by 6.25 ms. LEDF goes high\nat 18.75 ms and LEDR stays low. METER averages 1.98 V, which is 120 over 200 of 3.3 V,\nwith a ripple of 0.08 V.\n\nTRY: select E1 and set rpm to -60. B now leads A, LEDR lights at 37.5 ms and LEDF stays\noff. METER falls to 0.99 V, the 60 rpm reading.","explain":true},
+    {"kind":"text","at":[27.2,24],"text":"U1 times each pulse of A and reads\nB for the direction.","explain":true},
+    {"kind":"text","at":[3,19],"text":"E1 is a quadrature encoder, 20\npulses per revolution.","explain":true},
+    {"kind":"text","at":[35.6,22],"text":"RM and CM average the PWM output\ninto the meter voltage.","explain":true}
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "bsc": 1,
+  "name": "Three-pin ceramic resonator as a narrow band-pass filter at 8 MHz",
+  "category": "RF",
+  "description": "A three-pin ceramic resonator has its two load capacitors of 15 pF built in, from its input and output pins to the centre ground pin. Between two 1 kΩ resistors it makes a band-pass filter with the shape of a resonance: the AC sweep shows a peak of -6.3 dB at 7.90 MHz and a rejection of -35 dB at 8.1 MHz, just above it. This is how a resonator is used as a narrow IF or reference filter without any extra component.",
+  "sim": {"dt":1e-8,"speed":0.000001,"vRange":2,"simulate":{"stop":0.00001,"maxStep":2.5e-8},"ac":{"source":"V1","fStart":7500000,"fStop":8500000,"ppd":400}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":1,"freq":8000000}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"R1","type":"res","pins":[[12,10],[16,10]],"p":{"r":1000}},
+    {"id":"X1","type":"resonator","variant":"3pin","pins":[[22,10],[24,12],[26,10]],"p":{"freq":8000000,"rm":10,"cl_int":1.5e-11}},
+    {"id":"GND2","type":"gnd","pins":[[24,12]]},
+    {"id":"R2","type":"res","pins":[[30,10],[30,14]],"p":{"r":1000}},
+    {"id":"GND3","type":"gnd","pins":[[30,14]]}
+  ],
+  "wires": [
+    [6,10,9,10], [9,10,12,10], [16,10,22,10], [26,10,28,10], [28,10,30,10]
+  ],
+  "labels": [
+    {"name":"IN","at":[9,10]},
+    {"name":"OUT","at":[28,10]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[9,10]},
+    {"label":"OUT","kind":"v","at":[28,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: shows how a three-pin ceramic resonator filters a signal at 8 MHz by\nitself.\n\nHOW IT WORKS: X1 has an input pin, an output pin and a ground pin between them. Inside,\nthe resonance of the part sits between input and output and a 15 pF capacitor goes from\neach of them to the ground pin. R1 and R2 (1 kohm) are the source and load. The network\npasses the signals near the resonance and blocks the others. The AC sweep goes from 7.5\nMHz to 8.5 MHz.\n\nWATCH: the output has a peak of -6.3 dB at 7.91 MHz. Above the peak the response falls\nto a notch of -41 dB at 8.09 MHz, where the parallel resonance of the part is. At 7.7\nMHz it is -8.1 dB. The loss of 6 dB at the peak is the divider R1, R2 and the motional\nresistance.\n\nTRY: set X1 cl_int to 3e-11. With larger built-in capacitors the peak moves up to 7.96\nMHz. Set X1 rm to 40. The peak falls to -6.9 dB and the notch becomes shallower.","explain":true},
+    {"kind":"text","at":[14,4],"text":"R1 drives the input pin. R2\nloads the output pin.","explain":true}
+  ]
+}

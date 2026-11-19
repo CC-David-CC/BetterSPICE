@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "A 100 Ω differential microstrip pair on FR-4: matched, then with the termination removed",
+  "category": "RF",
+  "description": "Two 10 Ω CMOS drivers send a 1 V differential edge down a 20 cm edge-coupled microstrip pair on FR-4 (0.15 mm traces, 0.2 mm gap, 0.1 mm above the plane). The pair is about 100 Ω differential, and a 100 Ω resistor across the two traces ends it, so the edge arrives after 1.15 ns and nothing bounces. Take the resistor away and the far end overshoots to more than twice the final level and the pair rings.",
+  "sim": {"dt":2e-11,"speed":3e-9,"vRange":2,"simulate":{"stop":3e-8,"maxStep":4.9999999999999995e-11}},
+  "parts": [
+    {"id":"VP","type":"vpulse","pins":[[4,6],[4,10]],"p":{"v1":0,"v2":0.5,"delay":2e-9,"rise":2e-10,"fall":2e-10,"width":1e-8,"period":2e-8}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"VN","type":"vpulse","pins":[[4,16],[4,20]],"p":{"v1":0.5,"v2":0,"delay":2e-9,"rise":2e-10,"fall":2e-10,"width":1e-8,"period":2e-8}},
+    {"id":"GND2","type":"gnd","pins":[[4,20]]},
+    {"id":"RP","type":"res","pins":[[8,6],[13,6]],"p":{"r":10}},
+    {"id":"RN","type":"res","pins":[[8,16],[13,16]],"p":{"r":10}},
+    {"id":"T1","type":"tline_diff","variant":"microstrip","pins":[[23,11],[23,13],[29,11],[29,13],[24,14],[28,14]],"p":{"len":0.2,"w":0.00015,"s":0.0002,"h":0.0001,"er":4.2}},
+    {"id":"GND3","type":"gnd","pins":[[24,14]]},
+    {"id":"RT","type":"res","pins":[[36,11],[36,15]],"p":{"r":100}}
+  ],
+  "wires": [
+    [4,6,8,6], [4,16,8,16], [13,6,23,6], [23,6,23,9], [23,9,23,11], [13,16,21,16],
+    [21,13,21,14], [21,14,21,16], [21,13,23,13], [24,14,28,14], [29,11,34,11], [34,11,36,11],
+    [29,13,32,13], [32,13,32,14], [32,14,32,15], [32,15,36,15]
+  ],
+  "labels": [
+    {"name":"A1","at":[23,9]},
+    {"name":"B1","at":[34,11]},
+    {"name":"B2","at":[32,14]}
+  ],
+  "probes": [
+    {"label":"A1","kind":"v","at":[23,9]},
+    {"label":"B1","kind":"v","at":[34,11]},
+    {"label":"B2","kind":"v","at":[32,14]},
+    {"label":"LINEIN","kind":"vd","at":[23,9],"ref":[21,14]},
+    {"label":"LOAD","kind":"vd","at":[34,11],"ref":[32,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"WHAT IT DOES: sends a fast differential edge down a printed circuit board pair and ends\nthe pair in its own impedance, so the edge arrives once and does not come back. This is\nhow every differential clock and data pair on a board is laid out.\n\nHOW IT WORKS: VP and VN are two complementary drivers, each with 10 ohm of output\nresistance (RP, RN), switching between 0 V and 0.5 V in 0.2 ns at 2 ns. T1 is an\nedge-coupled microstrip pair 20 cm long, 0.15 mm wide, 0.2 mm apart and 0.1 mm above the\nground plane of FR-4. The even and odd modes of the pair set its differential impedance,\nwhich is about 100 ohm. RT is the termination, 100 ohm across the pair, so the wave that\narrives is absorbed in RT and no reflection is sent back.\n\nWATCH: the edge crosses the middle level at the line input A1 at 2.10 ns and at the far\nend B1 at 3.25 ns, a delay of 1.15 ns. A1 stays at 0.458 V from 2.5 ns on, with no step\nfrom a reflection. At the far end the differential voltage B1 minus B2 goes from -0.41 V\nto +0.41 V.\n\nTRY: set RT r to 1000000 (no termination). B1 jumps to 0.83 V and B2 down to -0.33 V, a\ndifferential +1.16 V for a final 0.5 V, then the pair rings. A1 sees the reflection as a\nsecond step at about 4.4 ns. Now also set RP and RN to 50. A driver that matches the\nline absorbs the reflection, and B1 gives one clean step to 0.50 V.","explain":true},
+    {"kind":"text","at":[6,3],"text":"VP and VN drive the\ntwo legs, 10 ohm each.","explain":true},
+    {"kind":"text","at":[14,8.3],"text":"RP and RN are the\ndriver output\nresistances.","explain":true},
+    {"kind":"text","at":[22,16],"text":"T1 is the 20 cm pair,\n100 ohm differential.","explain":true},
+    {"kind":"text","at":[37,12],"text":"RT ends the\npair in 100\nohm.","explain":true}
+  ]
+}

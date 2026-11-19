@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Stereo volume control with a dual-gang logarithmic potentiometer",
+  "category": "Audio",
+  "description": "A stereo volume control must change the left and the right channel by the same amount. A dual-gang potentiometer does that with one shaft: both wipers move together. The logarithmic (audio) taper makes the level follow the way the ear hears loudness, so the middle of the control gives about one sixth of the level, not one half. The left channel is a 1 kHz tone of 1 V amplitude, the right channel a 1.5 kHz tone of 0.5 V, each into 10 kΩ, and the control is at the middle.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":2,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VL","type":"vsin","pins":[[6,10],[6,14]],"p":{"amp":1,"freq":1000}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"VR","type":"vsin","pins":[[6,22],[6,26]],"p":{"amp":0.5,"freq":1500}},
+    {"id":"GND2","type":"gnd","pins":[[6,26]]},
+    {"id":"P1","type":"pot_dual","variant":"log","pins":[[30,15],[26,15],[28,13],[30,19],[26,19],[28,17]],"p":{"r":10000,"pos":0.5}},
+    {"id":"GND3","type":"gnd","pins":[[33,15]]},
+    {"id":"GND4","type":"gnd","pins":[[33,19]]},
+    {"id":"RL1","type":"res","pins":[[42,11],[42,15]],"p":{"r":10000}},
+    {"id":"GND5","type":"gnd","pins":[[42,15]]},
+    {"id":"RL2","type":"res","pins":[[42,21],[42,25]],"p":{"r":10000}},
+    {"id":"GND6","type":"gnd","pins":[[42,25]]}
+  ],
+  "wires": [
+    [6,8,6,10], [6,8,20,8], [20,8,24,8], [24,8,24,15], [24,15,26,15], [6,20,6,22],
+    [6,20,20,20], [20,20,24,20], [24,19,24,20], [24,19,26,19], [30,15,33,15], [30,19,33,19],
+    [28,11,28,13], [28,11,34,11], [34,11,42,11], [28,17,28,21], [28,21,38,21], [38,21,42,21]
+  ],
+  "labels": [
+    {"name":"LOUT","at":[34,11]},
+    {"name":"ROUT","at":[38,21]},
+    {"name":"LIN","at":[20,8]},
+    {"name":"RIN","at":[20,20]}
+  ],
+  "probes": [
+    {"label":"LIN","kind":"v","at":[20,8]},
+    {"label":"RIN","kind":"v","at":[20,20]},
+    {"label":"LOUT","kind":"v","at":[34,11]},
+    {"label":"ROUT","kind":"v","at":[38,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: sets the level of the left and the right channel of a stereo signal with\none control.\n\nHOW IT WORKS: P1 is a dual-gang potentiometer of 10 kohm with a logarithmic taper. The\ntwo gangs turn on one shaft, so both wipers move together. The left signal VL (1 V, 1\nkHz) and the right signal VR (0.5 V, 1.5 kHz) go to the input ends of the gangs, the\nother ends are grounded and the wipers feed the two loads RL1 and RL2 (10 kohm). The\ncontrol is at the middle, pos = 0.5. A logarithmic taper gives a level that follows the\nloudness the ear hears: the first half of the turn changes the level only a little in\nvolts but a lot in decibels.\n\nWATCH: at the middle LOUT has an amplitude of 87 mV and ROUT 44 mV, which is 0.087 of\nthe input in both channels, -21 dB. A linear potentiometer would give 0.5. The two\nchannels keep their ratio of 2 to 1.\n\nTRY: set P1 pos to 0.75. The amplitudes are 256 mV and 128 mV. Set P1 pos to 0.25. They\nare 26 mV and 13 mV, 12 dB lower than at the middle.","explain":true},
+    {"kind":"text","at":[18,4],"text":"VL and VR are the left and\nright signals.","explain":true},
+    {"kind":"text","at":[44,10],"text":"The wipers feed the\nloads RL1 and RL2.","explain":true}
+  ]
+}

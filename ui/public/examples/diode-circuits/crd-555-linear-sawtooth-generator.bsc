@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Linear sawtooth from a 555 timer charged by a current-regulating diode",
+  "category": "Diode circuits",
+  "description": "A 555 timer normally charges its timing capacitor through a resistor, which gives a curved exponential ramp. A 1 mA current-regulating diode charges the 100 nF capacitor with a constant current instead, so the voltage rises in a straight line from one third to two thirds of the 15 V supply, 5 V to 10 V. The timer discharges the capacitor when it reaches the upper level. The result is a sawtooth of 5 V peak to peak at about 1.8 kHz.",
+  "sim": {"dt":0.000001,"speed":0.0005,"vRange":15,"simulate":{"stop":0.005,"maxStep":0.0000024999999999999998}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":15}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"X1","type":"crd","pins":[[18,10],[18,14]],"p":{"ip":0.001,"vk":2.5}},
+    {"id":"U1","type":"timer555","pins":[[23,24],[20,16],[28,18],[23,12],[25,24],[20,18],[20,20],[25,12]]},
+    {"id":"C1","type":"cap","pins":[[18,23],[18,27]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[18,27]]},
+    {"id":"GND3","type":"gnd","pins":[[23,24]]},
+    {"id":"C2","type":"cap","pins":[[25,24],[25,28]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[25,28]]},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[36,18]]}
+  ],
+  "wires": [
+    [18,14,18,16], [18,16,18,18], [18,18,18,20], [18,20,18,21], [18,21,18,23], [18,16,20,16],
+    [18,18,20,18], [18,20,20,20], [23,10,23,12], [23,10,25,10], [25,10,25,12], [28,18,36,18]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"VCC","at":[18,10]},
+    {"name":"VCC","at":[25,10]},
+    {"name":"SAW","at":[18,21]},
+    {"name":"OUT","at":[36,18]}
+  ],
+  "probes": [
+    {"label":"SAW","kind":"v","at":[18,21]},
+    {"label":"OUT","kind":"v","at":[36,18]},
+    {"label":"I crd","kind":"i","part":"X1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,33],"text":"WHAT IT DOES: makes a sawtooth wave with straight ramps from a 555 timer and a\ncurrent-regulating diode, instead of the curved ramps of the usual resistor.\n\nHOW IT WORKS: X1 is a current-regulating diode (a two-terminal current source of 1 mA).\nIt charges C1 (100 nF) with a constant current, so the voltage on C1 rises at I / C = 10\nV per millisecond. The 555 U1 watches that voltage on TRIG and THR: when it reaches two\nthirds of the supply (10 V) its output goes low and DIS discharges C1, until the voltage\nis down to one third (5 V), then the cycle starts again. C2 decouples the control pin.\nOUT is the square wave of the timer.\n\nWATCH: SAW swings between 4.75 V and 10.0 V. The discharge overshoots the 5 V level a\nlittle. The period is 0.523 ms, a frequency of 1.91 kHz. The current of X1 is 1.006 mA,\na little above 1 mA because the regulation is not perfect.\n\nTRY: set X1 ip to 0.002. The ramp is twice as steep and the frequency doubles to 3.82\nkHz. Set C1 c to 2e-7. The frequency halves to 0.98 kHz.","explain":true},
+    {"kind":"text","at":[28,5],"text":"X1 charges C1 with 1 mA,\nso the ramp is a\nstraight line.","explain":true},
+    {"kind":"text","at":[40,20],"text":"U1 discharges C1 at 10 V\nand restarts the ramp at\n5 V.","explain":true}
+  ]
+}

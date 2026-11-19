@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "LDO foldback current limit: a short circuit dissipates 3 W instead of 12 W in the pass element",
+  "category": "Linear regulators",
+  "description": "Two 12 V to 5 V regulators with a 1 A limit feed a 10 Ω load that draws 0.5 A. At 5 ms the output is shorted with 0.1 Ω. The first regulator keeps its 1 A limit and holds 12 V across the pass element, 12 W. The second folds its limit back to 0.25 A as the output collapses, so the pass element dissipates only 3 W, and it recovers by itself when the short is removed at 15 ms.",
+  "sim": {"dt":0.00001,"speed":0.0025,"vRange":13,"simulate":{"stop":0.025,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VA","type":"vdc","pins":[[4,9],[4,13]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,13]]},
+    {"id":"UA","type":"ldo","variant":"fixed3","pins":[[10,9],[14,12],[18,9]],"p":{"vset":5,"vdo":0.4,"ilim":1,"iq":0.001}},
+    {"id":"GND2","type":"gnd","pins":[[14,12]]},
+    {"id":"RLA","type":"res","pins":[[22,9],[22,13]],"p":{"r":10}},
+    {"id":"GND3","type":"gnd","pins":[[22,13]]},
+    {"id":"SA","type":"vswitch","pins":[[28,9],[28,13],[30,10],[30,12]],"p":{"von":2.5,"voff":2.5,"ron":0.1,"roff":1000000000}},
+    {"id":"SAV","type":"vpwl","pins":[[34,10],[34,14]],"p":{"points":[[0,0],[0.005,0],[0.0051,5],[0.015,5],[0.0151,0],[0.025,0]]}},
+    {"id":"GND4","type":"gnd","pins":[[32,12]]},
+    {"id":"GND5","type":"gnd","pins":[[34,14]]},
+    {"id":"COA","type":"cap","pins":[[25,9],[25,13]],"p":{"c":0.000001,"esr":0.05}},
+    {"id":"GND6","type":"gnd","pins":[[25,13]]},
+    {"id":"GND7","type":"gnd","pins":[[28,13]]},
+    {"id":"VB","type":"vdc","pins":[[4,27],[4,31]],"p":{"v":12}},
+    {"id":"GND8","type":"gnd","pins":[[4,31]]},
+    {"id":"UB","type":"ldo","variant":"fixed3","pins":[[10,27],[14,30],[18,27]],"p":{"vset":5,"vdo":0.4,"ilim":1,"iq":0.001,"ifold":0.25}},
+    {"id":"GND9","type":"gnd","pins":[[14,30]]},
+    {"id":"RLB","type":"res","pins":[[22,27],[22,31]],"p":{"r":10}},
+    {"id":"GND10","type":"gnd","pins":[[22,31]]},
+    {"id":"SB","type":"vswitch","pins":[[28,27],[28,31],[30,28],[30,30]],"p":{"von":2.5,"voff":2.5,"ron":0.1,"roff":1000000000}},
+    {"id":"SBV","type":"vpwl","pins":[[34,28],[34,32]],"p":{"points":[[0,0],[0.005,0],[0.0051,5],[0.015,5],[0.0151,0],[0.025,0]]}},
+    {"id":"GND11","type":"gnd","pins":[[32,30]]},
+    {"id":"GND12","type":"gnd","pins":[[34,32]]},
+    {"id":"COB","type":"cap","pins":[[25,27],[25,31]],"p":{"c":0.000001,"esr":0.05}},
+    {"id":"GND13","type":"gnd","pins":[[25,31]]},
+    {"id":"GND14","type":"gnd","pins":[[28,31]]}
+  ],
+  "wires": [
+    [4,9,10,9], [18,9,22,9], [30,10,34,10], [30,12,32,12], [22,9,25,9], [25,9,28,9],
+    [4,27,10,27], [18,27,22,27], [30,28,34,28], [30,30,32,30], [22,27,25,27], [25,27,28,27]
+  ],
+  "labels": [
+    {"name":"OUT A","at":[22,9]},
+    {"name":"OUT B","at":[22,27]}
+  ],
+  "probes": [
+    {"label":"OUT A","kind":"v","at":[22,9]},
+    {"label":"I out A","kind":"i","part":"UA","pin":2},
+    {"label":"OUT B","kind":"v","at":[22,27]},
+    {"label":"I out B","kind":"i","part":"UB","pin":2}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,36],"text":"WHAT IT DOES: shows why many regulators fold their current limit back when the output is\nshorted. The pass element holds the whole input voltage while it passes the limit\ncurrent, and that heat can destroy it.\n\nHOW IT WORKS: UA and UB are 12 V to 5 V regulators with a 1 A limit and a 10 ohm load\nthat draws 0.5 A. At 5 ms the switches SA and SB put 0.1 ohm across the output, and take\nit away again at 15 ms. UA keeps its limit at 1 A. UB has ifold = 0.25 A: its limit\nfalls from 1 A at full output voltage to 0.25 A as the output goes to zero. The control\nedges take 0.1 ms. Each output has the 1 uF capacitor (COA, COB) that an LDO needs for\nstability; without any output capacitance the release of the short is an instant jump\nthat the solver cannot follow.\n\nWATCH: before the short both regulators give 4.99 V and 0.5 A. During the short OUT A is\n0.099 V at 1.001 A, so the pass element dissipates 11.9 W. OUT B is 0.025 V at 0.255 A,\nwhich is 3.05 W. After the short both go back to 4.99 V at once.\n\nTRY: set UB ifold to 0.1. The short circuit current falls to 0.102 A, about 1.2 W, and\nthe output still recovers to 4.99 V at 0.5 A after the short.","explain":true},
+    {"kind":"text","at":[6,5],"text":"A: plain current limit.","explain":true},
+    {"kind":"text","at":[6,23],"text":"B: foldback to 0.25 A.","explain":true}
+  ]
+}

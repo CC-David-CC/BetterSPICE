@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Op-amp input protection with a series resistor and two Schottky clamp diodes",
+  "category": "Protection",
+  "description": "A 5 V op-amp buffer sees an input signal that swings from -20 V to +20 V. A 10 kΩ series resistor and two Schottky diodes (BAT54 class) to the supply rails hold the op-amp pin between -0.32 V and 5.31 V, and the diode current is at most 1.5 mA. The output follows the signal inside 0 to 5 V and stays at 0 V or 5 V outside it, so the op-amp input is never taken beyond its absolute maximum ratings.",
+  "sim": {"dt":0.00002,"speed":0.002,"vRange":25,"simulate":{"stop":0.02,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,22],[4,26]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,26]]},
+    {"id":"VS","type":"vpwl","pins":[[4,12],[4,16]],"p":{"points":[[0,-20],[0.01,20],[0.02,-20]]}},
+    {"id":"GND2","type":"gnd","pins":[[4,16]]},
+    {"id":"RS","type":"res","pins":[[6,12],[12,12]],"p":{"r":10000}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[16,12],[16,8]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":7e-12}},
+    {"id":"D2","type":"diode","variant":"schottky","pins":[[16,20],[16,16]],"p":{"is":1e-8,"n":1,"rs":0.5,"cj0":7e-12}},
+    {"id":"GND3","type":"gnd","pins":[[16,20]]},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[23,13],[23,11],[29,12],[26,10],[26,14]]},
+    {"id":"GND4","type":"gnd","pins":[[26,14]]}
+  ],
+  "wires": [
+    [4,12,6,12], [12,12,16,12], [16,12,16,16], [16,12,20,12], [20,12,20,13], [20,13,23,13],
+    [29,12,32,12], [32,8,32,10], [32,10,32,12], [21,8,32,8], [21,8,21,11], [21,11,23,11]
+  ],
+  "labels": [
+    {"name":"VP5","at":[4,22]},
+    {"name":"VP5","at":[16,8]},
+    {"name":"VP5","at":[26,10]},
+    {"name":"OUT","at":[32,12]},
+    {"name":"IN","at":[16,12]},
+    {"name":"VIN","at":[4,12]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[16,12]},
+    {"label":"VIN","kind":"v","at":[4,12]},
+    {"label":"OUT","kind":"v","at":[32,10]},
+    {"label":"I d1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,29],"text":"WHAT IT DOES: protects the input of an op-amp against signals far larger than its\nsupply, such as cable pickup, a wrong connection or a sensor fault.\n\nHOW IT WORKS: when the input goes above the supply D1 conducts to VP5, and below ground\nD2 conducts to ground. A Schottky diode starts to conduct at about 0.3 V, before the\nop-amp's own protection diodes, so they carry the current. RS limits the diode current\nto (20 V - 5 V) / 10 kohm = 1.5 mA.\n\nWATCH: VIN ramps from -20 V to +20 V and back in 20 ms. IN stays between -0.32 V and\n5.31 V, with D1 carrying 1.1 to 1.5 mA at the positive peak. OUT stays between 0 and 5\nV.\n\nTRY: set RS to 1000 ohm. The clamp current rises to 10.7 to 14.6 mA and IN reaches 5.37\nV.","explain":true},
+    {"kind":"text","at":[6,17.5],"text":"VS swings from -20 V\nto +20 V.","explain":true},
+    {"kind":"text","at":[7,9],"text":"RS limits the clamp\ncurrent.","explain":true},
+    {"kind":"text","at":[17,4],"text":"D1 clamps at the 5 V\nsupply.","explain":true},
+    {"kind":"text","at":[19.5,18.5],"text":"D2 clamps at ground.","explain":true},
+    {"kind":"text","at":[27,17],"text":"U1 is a unity-gain\nbuffer on 5 V.","explain":true}
+  ]
+}

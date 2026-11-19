@@ -584,5 +584,253 @@
    "wrap": 88,
    "text": "WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop inductance, with 0.5 ohm and 10 ohm in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz. The critical damping resistance is 2 sqrt(L / C) = 7.3 ohm. The driver steps from 0 to 12 V in 3 ns.\n\nWATCH: With 0.5 ohm the gate overshoots to 22.5 V and rings, above the 20 V rating. With 10 ohm it rises to 11.98 V without overshoot.\n\nTRY: Use 5 ohm and the gate overshoot is reduced but not removed. A larger gate resistor slows the edge and raises the switching loss."
   }
+ ],
+ "adjustable-rail-jumper-board": [
+  {
+   "at": [
+    -8,
+    -13.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by one three-way solder jumper. It carries the usual board furniture: an input header, three test points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 ohm) over the lower leg sets the output: Vout = 1.25 x (1 + R2 / R1) plus a few millivolts of ADJ pin current. JP1 puts R2A (330 ohm) or R2B (604 ohm) in the lower leg. C1 and C2 are 10 uF capacitors and RL is a 100 ohm load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus 1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output. The mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads 5.05 V and ADJ 3.80 V."
+  },
+  {
+   "at": [
+    19.2,
+    36
+   ],
+   "wrap": 34,
+   "text": "U1 is the adjustable regulator. R1 and the jumper-selected R2 set its output."
+  },
+  {
+   "at": [
+    27.8,
+    39
+   ],
+   "wrap": 34,
+   "text": "JP1 joins the ADJ pad either to R2A (3.3 V) or to R2B (5 V)."
+  }
+ ],
+ "supply-link-current-test-point": [
+  {
+   "at": [
+    2,
+    -11.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs normally. Lifted, an ammeter can be put across its two pads, so the board current is read without cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and the board net VB. TP1 and TP2 mark the two sides. C1 (100 uF) is the board reservoir capacitor and RL (120 ohm) stands for the board. The current through JP1 is the board current.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV across the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90 V, because 0.1 A across 1 ohm drops 0.1 V."
+  },
+  {
+   "at": [
+    15.4,
+    11
+   ],
+   "wrap": 34,
+   "text": "JP1 is the zero-ohm link. Lift it and measure the current between TP1 and TP2."
+  }
+ ],
+ "kelvin-remote-sense-net-tie": [
+  {
+   "at": [
+    10,
+    -5.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a regulator that corrects for the voltage lost in its own output cable. Its feedback divider is connected at the load end of the cable by a separate sense line, not at its own output pin.\n\nHOW IT WORKS: U1 regulates the voltage at ADJ to 1.24 V, so the divider R1 (3k) over R2 (1k) sets the sensed voltage to 1.24 x (1 + 3) = 4.96 V. The top of R1 is joined to the load pad through the net tie NT1, which makes SENSE and LOAD one net. The sense line carries almost no current, so it has no drop of its own.\n\nWATCH: VOUT at the regulator is 5.04 V while LOAD at the far end is 4.96 V, exactly the set value. The 0.49 A load current drops 0.08 V in the supply lead. RET, the return lead voltage, is 0.08 V, which the sense line cannot see, so the load itself gets 4.88 V.\n\nTRY: select W1 and set len to 10. The output cable drops twice as much, VOUT rises to 5.13 V and LOAD still reads 4.96 V."
+  },
+  {
+   "at": [
+    26.6,
+    26
+   ],
+   "wrap": 34,
+   "text": "NT1 is a net tie: LOAD and SENSE are the same net, joined at the load pad."
+  },
+  {
+   "at": [
+    28.6,
+    29
+   ],
+   "wrap": 34,
+   "text": "W1 is the 5 m supply lead. W2 is the 5 m return lead."
+  }
+ ],
+ "igbt-pwm-chopper-dc-motor-48v": [
+  {
+   "at": [
+    3,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: controls the speed of a 48 V DC motor by switching it on and off 5000 times a second with an IGBT, instead of wasting power in a series resistor or a linear transistor.\n\nHOW IT WORKS: M1 is a brushed motor of 48 V with an inductance of 2 mH and a load torque. The IGBT Q1 connects its lower end to ground when VG is high, 15 V through the gate resistor RG (10 ohm). When Q1 turns off, the motor current cannot stop at once, so it flows through the freewheel diode D1 back to the 48 V rail. The average voltage on the motor is the duty cycle times 48 V, here 50 percent, so 24 V.\n\nWATCH: COLL, the lower end of the motor, goes between 1.26 V when the IGBT conducts and 48.9 V when it is off, at 5.000 kHz, and averages 25.1 V. The motor current averages 3.30 A and goes between 2.71 A and 3.90 A. The IGBT drops 1.26 V at its highest current, so it dissipates about 4 W when it conducts and about 2 W on average.\n\nTRY: set VG duty to 0.8. The average of COLL falls to 10.8 V, which means 37.2 V on the motor, and the motor runs faster. Set VG duty to 0.25. COLL averages 36.9 V, 11.1 V on the motor."
+  },
+  {
+   "at": [
+    18,
+    4
+   ],
+   "wrap": 26,
+   "text": "M1 is the motor. D1 gives its current a path when Q1 is off."
+  },
+  {
+   "at": [
+    10,
+    24
+   ],
+   "wrap": 26,
+   "text": "VG is the 5 kHz gate drive."
+  }
+ ],
+ "isolated-gate-drivers-half-bridge-deadtime-buck": [
+  {
+   "at": [
+    3,
+    -12.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives a synchronous half bridge from one logic PWM signal, with each switch controlled through its own isolated gate driver, and turns 24 V into about 11.5 V.\n\nHOW IT WORKS: U1 splits PWM into HIN and LIN and keeps both low for 300 ns at every change, so the two switches are never on together. U2 and U3 are isolated drivers: the logic side is on 5 V and the gate side has its own 12 V supply. For the high side switch M1 the gate supply VH rides on the switch node, so the driver output swings between SW and SW plus 12 V. RG1 and RG2 slow the gate edges a little. L1 and C1 average SW into VOUT.\n\nWATCH: HIN falls at 1.2100 ms and LIN rises at 1.2103 ms, the 300 ns gap. During the gap the inductor current flows through the body diode of M2 and SW dips to -0.74 V. HG peaks at 36.0 V, which is 24 V plus the 12 V gate supply. In the last 0.2 ms VOUT averages 11.46 V and the inductor current runs from 1.24 A to 2.91 A.\n\nTRY: select U1 and set td to 1e-6. The body diode conducts longer and VOUT falls to 10.6 V. Or select U2 and set vb_uvlo to 14. The gate supply of 12 V is now too low, the high side never turns on and VOUT stays at 0 V."
+  },
+  {
+   "at": [
+    13.2,
+    33
+   ],
+   "wrap": 34,
+   "text": "U1 makes HIN and LIN with a 300 ns gap."
+  },
+  {
+   "at": [
+    31.6,
+    20
+   ],
+   "wrap": 34,
+   "text": "U2 drives M1. Its gate supply VH floats on SW."
+  },
+  {
+   "at": [
+    31.4,
+    44
+   ],
+   "wrap": 34,
+   "text": "U3 drives M2 from the 12 V supply VL."
+  },
+  {
+   "at": [
+    56.8,
+    42
+   ],
+   "wrap": 34,
+   "text": "L1 and C1 average SW into VOUT."
+  }
+ ],
+ "phase-shift-full-bridge-two-deadtime-blocks": [
+  {
+   "at": [
+    1,
+    -14.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives a full bridge so that the delay between two square waves sets how much power the load gets, with no change to the 24 V bus.\n\nHOW IT WORKS: leg A follows PWMA and leg B follows PWMB, which is the same wave delayed by 7.5 us. Each leg has its own dead-time block, U1 and U2, so its two switches are never on together. The floating sources E1 and E2 stand in for the gate drivers. Both switch nodes are at 24 V together or at 0 V together for most of the cycle, so the load sees 0 V. For 7.5 us in each half cycle they disagree and the load sees the full 24 V.\n\nWATCH: HA falls at 225.0 us and LA rises 200 ns later. SWB follows SWA 7.5 us late, its edges at 207.5 us and 232.5 us against 200.0 us and 225.0 us for SWA. The load voltage is +24 V or -24 V for 30 percent of the time, which is 13.1 V RMS. The inductor current peaks at 1.14 A.\n\nTRY: select VB and set delay to 2.5e-5. The legs are now in antiphase and the load sees 24.0 V RMS with a current peak of 2.77 A. Set delay to 0 and both legs agree, the load sees no voltage and the current is 0 A."
+  },
+  {
+   "at": [
+    3.4,
+    33
+   ],
+   "wrap": 34,
+   "text": "U1 and U2 each keep the two switches of a leg from conducting together."
+  },
+  {
+   "at": [
+    28.2,
+    30
+   ],
+   "wrap": 34,
+   "text": "L1 and RL are the load between the two switch nodes."
+  },
+  {
+   "at": [
+    20.1,
+    32
+   ],
+   "wrap": 34,
+   "text": "M1A to M2B are the four switches of the bridge."
+  }
+ ],
+ "mcu-time-proportional-heater-control-dc-ssr": [
+  {
+   "at": [
+    3,
+    -9.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: sets the power of a heater by switching it fully on and off slowly, with a solid-state relay that has no contacts to wear out.\n\nHOW IT WORKS: U1 holds HEAT at a duty of 0.3 with a period of 0.5 s. HEAT drives the input LED of the DC relay K1 through R1, about 7 mA against the 5 mA the relay needs to turn on. The relay output is a MOSFET in series with the 8 ohm heater RH from the 12 V rail, so RH is either on or off. Over one 0.5 s period the heater is on for 0.15 s, 30 percent of the time.\n\nWATCH: HEAT rises at 500 ms and falls at 650 ms. While it is high the heater sees 11.85 V and takes 1.481 A, which is 17.5 W. The relay itself drops 0.15 V. Averaged over a whole period the heater power is 5.3 W, 30 percent of 17.5 W.\n\nTRY: select U1 and change HEAT = 0.3 to HEAT = 0.6. HEAT now falls at 800 ms and the average power doubles. Or select R1 and set r to 470. The input current falls to 4 mA, below the 5 mA the relay needs, and the heater never turns on."
+  },
+  {
+   "at": [
+    12.6,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1 makes a 2 Hz PWM with 30 percent duty."
+  },
+  {
+   "at": [
+    29.4,
+    21
+   ],
+   "wrap": 34,
+   "text": "K1 is a DC solid-state relay with a MOSFET output."
+  },
+  {
+   "at": [
+    38.6,
+    23
+   ],
+   "wrap": 34,
+   "text": "RH is the 12 V heater."
+  }
+ ],
+ "mcu-burst-fire-heater-control-zero-cross-ssr": [
+  {
+   "at": [
+    3,
+    -9.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: controls the power of a 530 W mains heater by passing whole mains cycles, which keeps switching noise low because the relay switches only at zero crossings.\n\nHOW IT WORKS: U1 raises SSR for 100 ms and drops it for 100 ms. K1 is a zero-cross AC relay. It turns on at the first moment after SSR rises when the mains is within 15 V of zero, and it turns off at the first current zero after SSR falls. RH is 100 ohm on 230 V, 50 Hz, so the full power is 523 W.\n\nWATCH: SSR rises at 0 ms and the heater starts at 0.10 ms. SSR falls at 100 ms and the current stops at 109.9 ms, the next zero. The heater then stays off until 200.1 ms. The peak voltage is 323.7 V and the peak current 3.24 A. The average power over 0.2 s to 0.4 s is 287 W.\n\nTRY: select U1 and change the waits to 40ms on and 160ms off. The burst is 49.8 ms long and the average power falls to 131 W. Or select R1 and set r to 1000. The input current is 2.1 mA, the relay never turns on and the heater carries only 0.65 mA of leakage."
+  },
+  {
+   "at": [
+    10.7,
+    20
+   ],
+   "wrap": 34,
+   "text": "U1 switches the relay input on for 100 ms and off for 100 ms."
+  },
+  {
+   "at": [
+    29.8,
+    21
+   ],
+   "wrap": 34,
+   "text": "K1 is a zero-cross AC relay. It switches at current zeros."
+  },
+  {
+   "at": [
+    35.8,
+    23
+   ],
+   "wrap": 34,
+   "text": "RH is the heater, 100 ohm."
+  },
+  {
+   "at": [
+    40.2,
+    24
+   ],
+   "wrap": 34,
+   "text": "VM is the 230 V, 50 Hz mains."
+  }
  ]
 }

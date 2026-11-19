@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller writes a 24C02 EEPROM and reads the bytes back",
+  "category": "Digital control",
+  "description": "A microcontroller writes two bytes to address 0x10 of a 24C02 I2C EEPROM, waits out the 5 ms internal write cycle, sets the address pointer again, reads the two bytes back and lights a lamp only if they match. The EEPROM answers at address 0x50 because its three address pins are grounded, and write protect is tied low so the write is accepted. SDA and SCL are open drain lines with 4.7 kΩ pull-ups.",
+  "sim": {"dt":2e-7,"speed":0.0009,"vRange":3.3,"simulate":{"stop":0.009,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"U1","type":"mcu","pins":[[24,8],[24,20],[27,12],[27,14],[27,16]],"p":{"code":"# write 0xA5 0x5A at address 0x10 of the 24C02 (I2C address 0x50), then read it back\nbus EE i2c SDA SCL 400kHz\npin OK out\nsend EE 0x50 0x10 0xA5 0x5A\nwait 6ms\nsend EE 0x50 0x10\nread EE 0x50 2 into v\nif v == 0xA55A\n  OK on\n  print \"verify ok\" v\nelse\n  print \"verify failed\" v\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[24,22]]},
+    {"id":"U2","type":"chip","variant":"eeprom","pins":[[55,11],[55,13],[55,15],[52,21],[49,13],[49,15],[55,17],[52,7]],"p":{"idd":0.001}},
+    {"id":"GND3","type":"gnd","pins":[[52,23]]},
+    {"id":"R1","type":"res","pins":[[34,6],[34,10]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[42,14],[42,18]],"p":{"r":4700}},
+    {"id":"RD1","type":"res","pins":[[29,16],[32,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[32,16],[36,16]],"p":{"color":"green"}},
+    {"id":"GND4","type":"gnd","pins":[[36,16]]},
+    {"id":"GND5","type":"gnd","pins":[[57,19]]}
+  ],
+  "wires": [
+    [24,6,24,8], [24,20,24,22], [52,5,52,7], [52,21,52,23], [27,12,34,12], [34,12,36,12],
+    [36,12,40,12], [40,12,40,13], [40,13,49,13], [27,14,40,14], [40,14,42,14], [42,14,44,14],
+    [44,14,44,15], [44,15,49,15], [34,10,34,12], [27,16,29,16], [55,11,57,11], [55,13,57,13],
+    [55,15,57,15], [55,17,57,17], [57,11,57,13], [57,13,57,15], [57,15,57,17], [57,17,57,19]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,8]},
+    {"name":"VCC","at":[24,6]},
+    {"name":"VCC","at":[52,5]},
+    {"name":"VCC","at":[34,6]},
+    {"name":"VCC","at":[42,18]},
+    {"name":"SDA","at":[36,12]},
+    {"name":"SCL","at":[40,14]},
+    {"name":"OK","at":[29,16]}
+  ],
+  "probes": [
+    {"label":"SDA","kind":"v","at":[36,12]},
+    {"label":"SCL","kind":"v","at":[40,14]},
+    {"label":"OK","kind":"v","at":[29,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-9.7],"text":"WHAT IT DOES: stores two bytes in an I2C EEPROM and proves that they are really there.\nThis is how a device keeps its settings while the power is off.\n\nHOW IT WORKS: the microcontroller U1 sends the EEPROM address 0x50, the word address 0x10\nand the two data bytes 0xA5 and 0x5A. The EEPROM U2 then runs a 5 ms write cycle in which\nit does not answer. After 6 ms U1 sets the address pointer again and reads two bytes back.\nIf they are 0xA55A the pin OK goes high and the lamp lights. R1 and R2 pull SDA and SCL up\nto 3.3 V. The three address pins and write protect are grounded.\n\nWATCH: the write is over after 93 us, 37 clock pulses on SCL, and then both lines rest\nhigh during the wait. The read starts at 6.10 ms and ends at 6.21 ms, 47 clock pulses. OK\nrises at 6.22 ms and stays high.\n\nTRY: select U1, open its code and change wait 6ms to wait 2ms. The EEPROM is still busy,\ndoes not answer, and OK stays low.","explain":true},
+    {"kind":"text","at":[19.5,24],"text":"U1 writes, waits for the write\ncycle and reads back.","explain":true},
+    {"kind":"text","at":[45.4,25],"text":"U2 is a 24C02 at address 0x50. WP\nis low, so writes are allowed.","explain":true}
+  ]
+}

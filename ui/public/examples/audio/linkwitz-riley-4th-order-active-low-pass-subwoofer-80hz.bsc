@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Linkwitz-Riley fourth-order active low-pass filter for a subwoofer at 80 Hz",
+  "category": "Audio",
+  "description": "Two unity-gain Sallen-Key stages in series, each a Butterworth second-order low-pass with 14 kΩ resistors and 100 nF and 200 nF capacitors, make a Linkwitz-Riley fourth-order filter at 80 Hz. Each stage alone is 3.0 dB down at 80 Hz, the two together 5.9 dB (the LR4 value of 6 dB). The response is flat within 0.5 dB up to 40 Hz and falls by 24 dB per octave: -24.5 dB at 160 Hz, -48 dB at 320 Hz and -72 dB at 640 Hz.",
+  "sim": {"dt":0.0002,"speed":0.015,"vRange":2,"simulate":{"stop":0.15,"maxStep":0.0005},"ac":{"source":"V1","fStart":10,"fStop":1000,"ppd":40}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":1,"freq":40}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"S1U","type":"opamp","variant":"3pin","pins":[[22,11],[22,13],[28,12]]},
+    {"id":"S1RA","type":"res","pins":[[8,12],[14,12]],"p":{"r":14000}},
+    {"id":"S1RB","type":"res","pins":[[14,12],[20,12]],"p":{"r":14000}},
+    {"id":"S1C2","type":"cap","pins":[[20,12],[20,16]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[20,16]]},
+    {"id":"S1C1","type":"cap","pins":[[14,8],[18,8]],"p":{"c":2e-7}},
+    {"id":"S2U","type":"opamp","variant":"3pin","pins":[[46,11],[46,13],[52,12]]},
+    {"id":"S2RA","type":"res","pins":[[32,12],[38,12]],"p":{"r":14000}},
+    {"id":"S2RB","type":"res","pins":[[38,12],[44,12]],"p":{"r":14000}},
+    {"id":"S2C2","type":"cap","pins":[[44,12],[44,16]],"p":{"c":1e-7}},
+    {"id":"GND3","type":"gnd","pins":[[44,16]]},
+    {"id":"S2C1","type":"cap","pins":[[38,8],[42,8]],"p":{"c":2e-7}}
+  ],
+  "wires": [
+    [4,12,8,12], [20,11,20,12], [20,11,22,11], [14,8,14,12], [18,8,32,8], [32,8,32,12],
+    [22,13,22,18], [22,18,32,18], [32,12,32,18], [44,11,44,12], [44,11,46,11], [38,8,38,12],
+    [42,8,56,8], [56,8,56,12], [46,13,46,18], [46,18,56,18], [56,12,56,18], [28,12,32,12],
+    [52,12,54,12], [54,12,56,12]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,12]},
+    {"name":"VOUT","at":[56,12]},
+    {"name":"VMID","at":[32,12]},
+    {"name":"VOUT","at":[54,12]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,12]},
+    {"label":"VMID","kind":"v","at":[32,12]},
+    {"label":"VOUT","kind":"v","at":[54,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: sends only the lowest frequencies to a subwoofer. The Linkwitz-Riley form\nis used for crossovers because a low-pass and a high-pass of this kind add up to a flat\nresponse, with no dip or peak at the crossover frequency.\n\nHOW IT WORKS: each stage has two resistors RA and RB, a capacitor C1 that feeds back\nfrom the output and a capacitor C2 to ground, with the op-amp as a unity-gain follower.\nWith C1 = 2 C2 the stage has a Q of 0.707 and a corner at 1 / (2 pi R sqrt(C1 C2)) = 80\nHz. Two identical stages in series give the LR4 response, which is 6 dB down at the\ncorner.\n\nWATCH: in the AC plot VMID, after the first stage, is -3.0 dB at 80 Hz. VOUT is -0.5 dB\nat 40 Hz, -5.9 dB at 80 Hz and -24.5 dB at 160 Hz, with the phase of -179 degrees at 80\nHz.\n\nTRY: set V1 freq to 160. The output VOUT has a peak of 0.058 V, a loss of 24.7 dB, and\nwith 80 Hz it is 0.50 V.","explain":true},
+    {"kind":"text","at":[6,15.5],"text":"V1 is the signal\nfrom the\npreamplifier.","explain":true},
+    {"kind":"text","at":[20,4.5],"text":"S1 and S2 are two identical Sallen-Key\nstages.","explain":true},
+    {"kind":"text","at":[44,19.8],"text":"S2U drives the subwoofer\namplifier.","explain":true}
+  ]
+}

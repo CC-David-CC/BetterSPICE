@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Push-on push-off switch: debounced button toggles a lamp",
+  "category": "Digital and mixed",
+  "description": "A push button that closes against a bouncing contact would toggle the lamp several times per press. Here a changeover contact feeds an SR latch that removes the bounce, and its clean rising edge clocks a toggle flip-flop: one press switches the lamp on, the next switches it off. The lamp state is kept by the flip-flop, with no mechanical latch.",
+  "sim": {"dt":0.00001,"speed":0.0024,"vRange":5,"simulate":{"stop":0.024,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[13,9],[13,13]],"p":{"points":[[0,0],[0.002,0],[0.00201,5],[0.00215,5],[0.00216,0],[0.0023,0],[0.00231,5],[0.00245,5],[0.00246,0],[0.0026,0],[0.00261,5],[0.0085,5],[0.00851,0],[0.012,0],[0.01201,5],[0.012150000000000001,5],[0.01216,0],[0.0123,0],[0.01231,5],[0.012450000000000001,5],[0.01246,0],[0.0126,0],[0.01261,5],[0.0185,5],[0.01851,0],[0.024,0]]}},
+    {"id":"VR","type":"vpwl","pins":[[13,18],[13,22]],"p":{"points":[[0,5],[0.002,5],[0.00201,0],[0.0085,0],[0.00851,5],[0.012,5],[0.01201,0],[0.0185,0],[0.01851,5],[0.024,5]]}},
+    {"id":"V5","type":"vdc","pins":[[13,27],[13,31]],"p":{"v":5}},
+    {"id":"U1","type":"srlatch","pins":[[19,13],[19,15],[25,13],[25,15]]},
+    {"id":"U2","type":"tff","pins":[[35,13],[35,15],[38,9],[38,19],[41,13],[41,15]]},
+    {"id":"RD1","type":"res","pins":[[44,13],[47,13]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[47,13],[51,13]],"p":{"color":"yellow"}},
+    {"id":"RD2","type":"res","pins":[[26,18],[29,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[29,18],[33,18]],"p":{"color":"blue"}},
+    {"id":"RD3","type":"res","pins":[[44,18],[47,18]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[47,18],[51,18]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[13,14]]},
+    {"id":"GND2","type":"gnd","pins":[[13,23]]},
+    {"id":"GND3","type":"gnd","pins":[[13,32]]},
+    {"id":"GND4","type":"gnd","pins":[[38,8]]},
+    {"id":"GND5","type":"gnd","pins":[[38,20]]},
+    {"id":"GND6","type":"gnd","pins":[[52,14]]},
+    {"id":"GND7","type":"gnd","pins":[[34,19]]},
+    {"id":"GND8","type":"gnd","pins":[[52,19]]}
+  ],
+  "wires": [
+    [13,13,13,14], [13,22,13,23], [13,31,13,32], [38,8,38,9], [38,19,38,20], [51,13,52,13],
+    [52,13,52,14], [33,18,34,18], [34,18,34,19], [51,18,52,18], [52,18,52,19], [13,25,13,27],
+    [33,13,35,13], [41,13,44,13], [25,15,26,15], [26,15,26,16], [25,16,26,16], [25,16,25,18],
+    [25,18,26,18], [41,15,42,15], [42,15,42,18], [42,18,44,18], [13,15,13,18], [13,15,19,15],
+    [13,8,13,9], [13,8,14,8], [14,8,14,13], [14,13,19,13], [25,13,27,13], [27,13,27,15],
+    [27,15,35,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[13,25]},
+    {"name":"VCC","at":[33,13]},
+    {"name":"LAMP","at":[41,13]},
+    {"name":"S","at":[13,9]},
+    {"name":"CLEAN","at":[25,13]}
+  ],
+  "probes": [
+    {"label":"S","kind":"v","at":[13,9]},
+    {"label":"CLEAN","kind":"v","at":[25,13]},
+    {"label":"LAMP","kind":"v","at":[41,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,-5.9],"text":"WHAT IT DOES: a push-on push-off switch. One press of the button turns the lamp on and the\nnext press turns it off, and the bounce of the contacts does not matter.\n\nHOW IT WORKS: the changeover contact drives the set and reset inputs of the SR latch U1,\nwhich turns the bouncing into one clean rising edge on CLEAN. That edge clocks the toggle\nflip-flop U2, whose T input is high, so the lamp state flips once for each press. The\nflip-flop keeps the state, so there is no mechanical latch.\n\nWATCH: the first press closes S at 2.005 ms and S bounces three more times by 2.6 ms.\nCLEAN rises once at 2.005 ms and LAMP goes high. When the button is released, CLEAN falls\nat 8.5 ms and LAMP does not change. The second press, at 12.005 ms, makes LAMP fall.\n\nTRY: set the tpd of U1 to 2e-4. The lamp then switches 0.2 ms later, at 2.2 ms and at 12.2\nms.","explain":true},
+    {"kind":"text","at":[16,19],"text":"U1 removes the contact bounce.","explain":true},
+    {"kind":"text","at":[31.8,22],"text":"U2 flips on each clean edge and\ndrives the lamp.","explain":true}
+  ]
+}

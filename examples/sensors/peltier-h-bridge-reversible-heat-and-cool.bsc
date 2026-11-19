@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Peltier module in an H-bridge that heats, coasts and cools by reversing the current",
+  "category": "Sensors",
+  "description": "A 2 Ω Peltier module sits between the two outputs of an H-bridge driver on 12 V. IN1 high drives current one way and the cold face cools, IN2 high drives it the other way and the same face heats. The program runs 0.45 s one way, a 0.2 s pause and 0.5 s the other way. The current is 5.45 A at first and falls to 5.36 A as the temperature difference builds up a Seebeck voltage against the supply.",
+  "sim": {"dt":0.001,"speed":0.15,"vRange":12,"simulate":{"stop":1.5,"maxStep":0.0025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"U1","type":"hbridge","variant":"in1_in2","pins":[[20,9],[20,19],[17,13],[17,15],[23,13],[23,15]],"p":{"rds_on":0.1,"ilim":8}},
+    {"id":"GND2","type":"gnd","pins":[[20,19]]},
+    {"id":"V2","type":"vpwl","pins":[[6,10],[6,14]],"p":{"points":[[0,0],[0.05,0],[0.0501,5],[0.5,5],[0.5001,0],[1.5,0]]}},
+    {"id":"GND3","type":"gnd","pins":[[6,14]]},
+    {"id":"V3","type":"vpwl","pins":[[6,20],[6,24]],"p":{"points":[[0,0],[0.7,0],[0.7001,5],[1.2,5],[1.2001,0],[1.5,0]]}},
+    {"id":"GND4","type":"gnd","pins":[[6,24]]},
+    {"id":"P1","type":"peltier","pins":[[30,13],[30,17]],"p":{"r":2,"seebeck":0.05,"rth":1}}
+  ],
+  "wires": [
+    [6,10,14,10], [14,10,14,13], [14,13,17,13], [6,20,14,20], [14,15,14,20], [14,15,17,15],
+    [23,13,26,13], [26,13,30,13], [23,15,26,15], [26,15,26,16], [26,16,26,17], [26,17,30,17]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,4]},
+    {"name":"V12","at":[20,9]},
+    {"name":"OUT1","at":[26,13]},
+    {"name":"OUT2","at":[26,16]}
+  ],
+  "probes": [
+    {"label":"OUT1","kind":"v","at":[26,13]},
+    {"label":"OUT2","kind":"v","at":[26,16]},
+    {"label":"I module","kind":"i","part":"P1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: drives a Peltier module in both directions, so one face of it can be\ncooled or heated.\n\nHOW IT WORKS: the H-bridge driver U1 connects the module P1 to the 12 V supply. When IN1\nis high OUT1 is at the supply and OUT2 at ground. When IN2 is high it is the other way\nround. V2 and V3 are the two control signals. The module has a resistance of 2 ohm and a\nSeebeck coefficient of 0.05 V per kelvin.\n\nWATCH: from 0.05 s to 0.5 s IN1 is high, OUT1 is 11.5 V and the module current is 5.45\nA. It falls to 5.36 A as the temperature difference builds up a Seebeck voltage. From\n0.5 s to 0.7 s both inputs are low and the current is 0. From 0.7 s to 1.2 s IN2 is high\nand the current is -5.5 A, falling to -5.3 A.\n\nTRY: set P1 seebeck to 0.1 and the current falls faster, from 5.44 A to 4.96 A. Set\nseebeck to 0 and it stays at 5.45 A.","explain":true},
+    {"kind":"text","at":[18,23],"text":"U1 is an H-bridge driver.\nIN1 high drives the current\none way, IN2 high the other\nway.","explain":true},
+    {"kind":"text","at":[32,12],"text":"P1 is a 2 ohm Peltier\nmodule.","explain":true}
+  ]
+}

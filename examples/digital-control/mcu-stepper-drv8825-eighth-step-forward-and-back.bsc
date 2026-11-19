@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Microcontroller moves a stepper through a DRV8825 in eighth steps, forward and back",
+  "category": "Digital control",
+  "description": "A microcontroller needs three pins for a stepper: STEP, DIR and EN. The driver board sets the winding currents itself. With MS1 and MS2 high and MS3 low the DRV8825 takes eight microsteps per full step. VREF from a 10 kΩ and 1.8 kΩ divider on 3.3 V is 0.50 V, which sets the current limit to 1 A. The program sends 64 pulses at 1 kHz with DIR high, waits 10 ms and sends 64 more with DIR low.",
+  "sim": {"dt":0.00001,"speed":0.016,"vRange":12,"simulate":{"stop":0.16,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,36],[4,40]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,40]]},
+    {"id":"V3","type":"vdc","pins":[[14,36],[14,40]],"p":{"v":3.3}},
+    {"id":"GND2","type":"gnd","pins":[[14,40]]},
+    {"id":"U1","type":"mcu","pins":[[14,16],[14,28],[18,20],[18,22],[18,24]],"p":{"code":"# 64 microsteps (8 full steps) forward, a pause, 64 back\npin EN out\npin STEP out\npin DIR out\nDIR on\nwait 5ms\nrepeat 64\n  STEP on\n  wait 50us\n  STEP off\n  wait 950us\nend\nwait 10ms\nDIR off\nwait 1ms\nrepeat 64\n  STEP on\n  wait 50us\n  STEP off\n  wait 950us\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[14,30]]},
+    {"id":"U2","type":"stepdrv","variant":"drv8825","pins":[[40,15],[40,17],[40,19],[40,21],[40,23],[40,25],[40,27],[40,29],[43,11],[44,33],[48,18],[48,20],[48,22],[48,24],[45,11],[48,26]],"p":{"rsense":0.1}},
+    {"id":"GND4","type":"gnd","pins":[[38,21]]},
+    {"id":"GND5","type":"gnd","pins":[[44,35]]},
+    {"id":"CV","type":"cap","pins":[[38,6],[38,10]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"GND6","type":"gnd","pins":[[38,10]]},
+    {"id":"M1","type":"stepper","variant":"bipolar","pins":[[57,18],[57,20],[57,22],[57,24]],"p":{"i_rated":1,"r_phase":2.8,"l_phase":0.003}},
+    {"id":"R2","type":"res","pins":[[50,28],[50,32]],"p":{"r":1800}},
+    {"id":"GND7","type":"gnd","pins":[[50,32]]},
+    {"id":"R1","type":"res","pins":[[50,28],[54,28]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [14,14,14,16], [14,28,14,30], [18,20,20,20], [18,22,20,22], [18,24,20,24], [38,15,40,15],
+    [38,27,40,27], [38,29,40,29], [38,23,40,23], [38,25,40,25], [38,17,40,17], [38,19,40,19],
+    [38,21,40,21], [43,9,43,11], [45,7,45,11], [44,33,44,35], [48,18,57,18], [48,20,57,20],
+    [48,22,57,22], [48,24,57,24], [48,26,50,26], [50,26,50,28]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,36]},
+    {"name":"VCC","at":[14,36]},
+    {"name":"VCC","at":[14,14]},
+    {"name":"EN","at":[20,20]},
+    {"name":"STEP","at":[20,22]},
+    {"name":"DIR","at":[20,24]},
+    {"name":"EN","at":[38,15]},
+    {"name":"STEP","at":[38,27]},
+    {"name":"DIR","at":[38,29]},
+    {"name":"VCC","at":[38,23]},
+    {"name":"VCC","at":[38,25]},
+    {"name":"VCC","at":[38,17]},
+    {"name":"VCC","at":[38,19]},
+    {"name":"V12","at":[43,9]},
+    {"name":"VCC","at":[45,7]},
+    {"name":"V12","at":[38,6]},
+    {"name":"VCC","at":[54,28]}
+  ],
+  "probes": [
+    {"label":"STEP","kind":"v","at":[38,27]},
+    {"label":"I coil A","kind":"i","part":"M1","pin":0},
+    {"label":"I coil B","kind":"i","part":"M1","pin":2}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-11],"text":"WHAT IT DOES: turns a stepper motor 8 full steps one way and 8 back with three logic pins,\nand sets the winding current with two resistors.\n\nHOW IT WORKS: U1 sends 64 pulses of 50 us at 1 kHz on STEP with DIR high, waits 10 ms,\nflips DIR and sends 64 more. MS1 and MS2 are high and MS3 is low, so U2 takes eight\nmicrosteps per full step. EN is low, which enables the outputs. R1 and R2 set VREF to 0.50\nV, and the DRV8825 limit is VREF over 5 times the 0.1 ohm sense resistor, 1.0 A. U2 chops\nthe winding currents of M1 to follow that limit.\n\nWATCH: the first pulse is at 5.00 ms and the last of the first train at 68.0 ms. The\nwinding currents peak at 1.007 A. At rest both windings hold 0.71 A, 70.7 percent of the\nlimit. One full step later, at 12.5 ms, coil A is -0.71 A and coil B +0.71 A, and after\nfour full steps they are back at +0.71 A. When coil A rises through zero at 25.0 ms coil B\nis at -1.01 A. In the second train the order is reversed and at 108.0 ms coil B is at\n+1.01 A.\n\nTRY: select R2 and set r to 3600. VREF becomes 0.87 V, the limit 1.75 A and the winding\ncurrents peak at 1.75 A.","explain":true},
+    {"kind":"text","at":[10.4,32],"text":"U1 sends STEP pulses and the\ndirection.","explain":true},
+    {"kind":"text","at":[39,37],"text":"U2 is a DRV8825 driver, 8\nmicrosteps, 1 A limit.","explain":true},
+    {"kind":"text","at":[50.4,34],"text":"M1 is a 200 step bipolar stepper.","explain":true},
+    {"kind":"text","at":[46.2,35],"text":"R1 and R2 set VREF to 0.50 V.","explain":true}
+  ]
+}

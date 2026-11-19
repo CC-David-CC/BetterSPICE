@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Off-line switcher IC as a mains LED lamp driver that holds 125 mA in current-limit mode",
+  "category": "Power management",
+  "description": "An off-line switcher IC (LNK304 class) is used as a constant-current driver for four white LEDs from half-wave rectified 230 V mains. With the feedback pin tied to the source pin the IC always works at its current limit, so the average current is half of the 0.25 A limit, 125 mA, whatever the line voltage and its ripple are. L1 and the freewheel diode D2 smooth it. The model of the IC is averaged: its input current equals its output current, so it does not show the efficiency of a real switcher.",
+  "sim": {"dt":0.000004,"speed":0.006,"vRange":400,"simulate":{"stop":0.06,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VM","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":325,"freq":50}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[8,8],[12,8]]},
+    {"id":"RF","type":"res","pins":[[14,8],[18,8]],"p":{"r":10}},
+    {"id":"C1","type":"cap","pins":[[18,8],[18,12]],"p":{"c":0.000047,"esr":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[18,12]]},
+    {"id":"U1","type":"offline","variant":"buck","pins":[[30,13],[30,23],[27,17],[27,19]],"p":{"ilim":0.25}},
+    {"id":"RFB","type":"res","pins":[[24,17],[24,21]],"p":{"r":1000}},
+    {"id":"CB","type":"cap","pins":[[27,19],[27,23]],"p":{"c":1e-7}},
+    {"id":"D2","type":"diode","variant":"rectifier","pins":[[31,29],[31,25]]},
+    {"id":"GND3","type":"gnd","pins":[[31,29]]},
+    {"id":"L1","type":"ind","pins":[[33,25],[41,25]],"p":{"l":0.002,"dcr":2}},
+    {"id":"LD1","type":"led","pins":[[41,25],[41,28]],"p":{"color":"white"}},
+    {"id":"LD2","type":"led","pins":[[41,28],[41,31]],"p":{"color":"white"}},
+    {"id":"LD3","type":"led","pins":[[41,31],[41,34]],"p":{"color":"white"}},
+    {"id":"LD4","type":"led","pins":[[41,34],[41,37]],"p":{"color":"white"}},
+    {"id":"GND4","type":"gnd","pins":[[41,37]]},
+    {"id":"CO","type":"cap","pins":[[46,25],[46,29]],"p":{"c":0.00001,"esr":0.2}},
+    {"id":"GND5","type":"gnd","pins":[[46,29]]}
+  ],
+  "wires": [
+    [4,8,8,8], [12,8,14,8], [18,8,24,8], [24,8,30,8], [30,8,30,13], [24,17,27,17],
+    [24,21,24,25], [27,23,27,25], [30,23,30,25], [24,25,27,25], [27,25,30,25], [30,25,31,25],
+    [31,25,33,25], [41,25,43,25], [43,25,46,25]
+  ],
+  "labels": [
+    {"name":"OUT","at":[43,25]},
+    {"name":"BUS","at":[24,8]},
+    {"name":"SW","at":[31,25]}
+  ],
+  "probes": [
+    {"label":"BUS","kind":"v","at":[24,8]},
+    {"label":"OUT","kind":"v","at":[43,25]},
+    {"label":"SW","kind":"v","at":[31,25]},
+    {"label":"I led","kind":"i","part":"LD1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,41],"text":"WHAT IT DOES: drives four white LEDs from the mains with a current that stays at 125 mA\nwhen the line voltage or its ripple changes.\n\nHOW IT WORKS: VM is the 230 V mains, 325 V peak, and D1 rectifies it on one half cycle.\nRF (10 ohm) limits the surge and C1 (47 uF) holds the bus voltage BUS. U1 is an off-line\nswitcher IC of the LNK304 type. Its feedback pin FB is tied to the source pin S through\nRFB, so the IC never sees a reason to reduce its current and works at its current limit:\nthe average current from D to S is half of the 0.25 A limit. D2 is the freewheel diode,\nL1 the inductor and CO smooths the output. The model of the IC is averaged: its input\ncurrent equals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the LED current is 125 mA at all times after the start. BUS goes between 272 V\nand 319 V and does not change the current. SW is at 14.32 V and OUT, the string of four\nLEDs, is at 14.07 V.\n\nTRY: set VM amp to 155, a 110 V mains. BUS is only 106 V to 151 V and the current is\nstill 125 mA. Set U1 ilim to 0.5. The current is 250 mA and the string is at 15.3 V.","explain":true},
+    {"kind":"text","at":[20,2],"text":"VM, D1, RF and C1 make the\nDC bus.","explain":true},
+    {"kind":"text","at":[34,13],"text":"U1 passes 125 mA from D to\nS. FB is tied to S.","explain":true},
+    {"kind":"text","at":[48,28],"text":"Four white LEDs are the\nload.","explain":true}
+  ]
+}

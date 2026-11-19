@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Synchronous boost converter IC from one Li-ion cell: 3.3 V to 5 V at 0.5 A",
+  "category": "Switching converters",
+  "description": "A TPS61023-class synchronous boost converter raises 3.3 V from a cell to 5 V. Its low-side switch charges the 10 µH inductor and an internal synchronous switch passes the energy to the 22 µF output capacitor at 1.2 MHz, so no external diode is needed. The feedback divider 732 kΩ over 100 kΩ sets 0.6 V × (1 + 7.32) = 5.0 V. A 10 Ω load takes 0.5 A. The converter starts with a soft start.",
+  "sim": {"dt":2e-8,"speed":0.00015,"vRange":6,"simulate":{"stop":0.0015,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"CIN","type":"cap","pins":[[10,12],[10,16]],"p":{"c":0.00001,"esr":0.01}},
+    {"id":"GND2","type":"gnd","pins":[[10,16]]},
+    {"id":"L1","type":"ind","pins":[[14,8],[22,8]],"p":{"l":0.00001,"dcr":0.05}},
+    {"id":"U1","type":"boostic","variant":"sync","pins":[[28,11],[28,21],[31,15],[25,15],[25,17],[31,17]],"p":{"vref":0.6,"fsw":1200000,"ilim":4,"ss_time":0.0003}},
+    {"id":"GND3","type":"gnd","pins":[[28,21]]},
+    {"id":"CO","type":"cap","pins":[[36,17],[36,21]],"p":{"c":0.000022,"esr":0.01}},
+    {"id":"GND4","type":"gnd","pins":[[36,21]]},
+    {"id":"R1","type":"res","pins":[[42,17],[42,21]],"p":{"r":732000}},
+    {"id":"R2","type":"res","pins":[[42,21],[42,25]],"p":{"r":100000}},
+    {"id":"GND5","type":"gnd","pins":[[42,25]]},
+    {"id":"RL","type":"res","pins":[[46,17],[46,21]],"p":{"r":10}},
+    {"id":"GND6","type":"gnd","pins":[[46,21]]}
+  ],
+  "wires": [
+    [22,8,28,8], [28,8,28,9], [28,9,28,11], [31,17,34,17], [34,17,36,17], [36,17,38,17],
+    [38,17,42,17], [42,17,46,17]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,14]},
+    {"name":"VIN","at":[10,12]},
+    {"name":"VIN","at":[14,8]},
+    {"name":"VIN","at":[25,15]},
+    {"name":"VIN","at":[25,17]},
+    {"name":"FB","at":[31,15]},
+    {"name":"FB","at":[42,21]},
+    {"name":"OUT","at":[38,17]},
+    {"name":"SW","at":[28,9]}
+  ],
+  "probes": [
+    {"label":"OUT","kind":"v","at":[38,17]},
+    {"label":"SW","kind":"v","at":[28,9]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,30],"text":"WHAT IT DOES: raises the 3.3 V of a Li-ion cell to 5 V for a load of 0.5 A with a\nsynchronous boost converter IC.\n\nHOW IT WORKS: U1 switches the lower end of L1 (10 uH) to ground at 1.2 MHz to build up\nthe inductor current, then connects it to the output VOUT through an internal switch.\nThat replaces the diode of the usual boost converter. R1 (732 kohm) and R2 (100 kohm)\ndivide the output to the feedback pin, and the IC regulates FB to 0.6 V, so OUT = 0.6 V\nx (1 + 732 / 100) = 4.99 V. EN and VIN are connected to the cell. CIN and CO are the\ninput and output capacitors. The load RL is 10 ohm.\n\nWATCH: OUT starts up with the soft start and reaches 4.96 V at 0.9 ms. Then it averages\n4.980 V with 22 mV of ripple and FB is 0.598 V. The inductor current averages 0.783 A,\nwhich is 5 V x 0.5 A / 3.3 V / 0.97.\n\nTRY: set RL r to 5. The load is 1 A, OUT is 4.968 V and the input current is 1.56 A. Set\nR1 r to 619000. OUT falls to 4.31 V.","explain":true},
+    {"kind":"text","at":[30,2.5],"text":"U1 switches L1 and passes\nthe energy to VOUT.","explain":true},
+    {"kind":"text","at":[40,12],"text":"R1 and R2 set the output\nvoltage through FB.","explain":true}
+  ]
+}

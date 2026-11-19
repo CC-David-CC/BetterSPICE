@@ -644,5 +644,159 @@
    "wrap": 88,
    "text": "WHAT IT DOES: drops out three identical 12 V relays (400 ohm, 0.5 H) with different coil clamps and measures how long each contact takes to open.\n\nHOW IT WORKS: A MOSFET switches each coil. The flyback diode keeps the coil current flowing as it decays through the coil resistance, so the field and the contact hold on. A 1 k resistor in series with the diode, or a 24 V zener in series with it, lets the drain voltage rise and the current fall faster. The release time is counted from the gate edge at 17.0 ms.\n\nWATCH: The contact opens after 4.05 ms with the plain diode, 1.66 ms with the 1 k resistor and 1.15 ms with the zener. The drain peaks at 12.8 V, 42.6 V and 36.9 V. All three contacts close at 7.0 ms.\n\nTRY: Replace the zener by 47 V. The release gets faster again and the drain goes higher, so the transistor voltage rating limits the choice. The relay contacts and the load decide how fast is needed."
   }
+ ],
+ "cable-voltage-drop-wireseg": [
+  {
+   "at": [
+    2,
+    -11.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows how much voltage a long cable loses. A 12 V supply drives a 24 ohm load through 10 m of 0.5 mm2 copper wire on each of the two leads.\n\nHOW IT WORKS: the wire part is a resistor from the law R = rho x length / area, with the resistivity of copper (about 1.7e-8 ohm m). Each 10 m lead is 0.34 ohm, so the loop is 0.69 ohm in series with the 24 ohm load. The current is 12 V / 24.69 ohm = 0.49 A. J1 and J2 are the screw terminals at the two ends and TP1 to TP3 are the test points.\n\nWATCH: V12 is 12.00 V and the load current is 0.486 A. The supply lead drops 0.17 V, so LOAD reads 11.83 V, and the return lead drops another 0.17 V, so RET reads 0.17 V above ground. The load itself sees 11.66 V.\n\nTRY: select W1 and W2 and set temp to 60. Copper resistance rises about 0.4 percent per degree, so the leads drop more and LOAD falls from 11.83 V to 11.81 V."
+  },
+  {
+   "at": [
+    12.4,
+    23
+   ],
+   "wrap": 34,
+   "text": "W1 is the supply lead and W2 the return lead, each 10 m of 0.5 mm2 copper."
+  }
+ ],
+ "solenoid-low-side-switch-flyback": [
+  {
+   "at": [
+    19,
+    -8.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: switches a 12 V pull solenoid from a 5 V logic signal and shows the current of a coil whose plunger moves.\n\nHOW IT WORKS: Q1 connects the coil to ground while G is high. The coil is 24 ohm, so the final current is 12 V / 24 ohm = 0.5 A. The coil has more inductance with the plunger in (60 mH) than out (20 mH), so the current rises quickly at first and then slowly while the plunger travels in. When Q1 turns off the coil current cannot stop at once, and the flyback diode D1 lets it circulate and holds DRAIN one diode drop above the supply.\n\nWATCH: G goes high at 5 ms. The coil current is 0.35 A at 6 ms, 0.45 A at 12 ms, 0.46 A at 20 ms and 0.50 A at 40 ms. When G falls at 75 ms the DRAIN voltage jumps to 12.8 V and no higher.\n\nTRY: delete D1. The coil current has nowhere to go at turn-off and the DRAIN voltage rises to many kilovolts in the model, which a real MOSFET would not survive."
+  },
+  {
+   "at": [
+    19.4,
+    27
+   ],
+   "wrap": 34,
+   "text": "L1 is the solenoid: 24 ohm, 20 mH out and 60 mH in."
+  },
+  {
+   "at": [
+    29.2,
+    29
+   ],
+   "wrap": 34,
+   "text": "D1 is the flyback diode."
+  }
+ ],
+ "solenoid-valve-peak-and-hold": [
+  {
+   "at": [
+    14,
+    -7.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives a valve solenoid with full voltage to pull it in and then with a reduced average voltage to hold it, which saves two thirds of the heat.\n\nHOW IT WORKS: Q1 switches the coil. The gate signal G is CMD AND (PEAK OR PWM). PEAK is high for 30 ms after the command, so the OR passes a steady high and the coil sees the full 12 V. After that PEAK is low and the OR passes the 1 kHz PWM wave with a 40 percent duty cycle, so the coil sees 12 V for 40 percent of the time. D1 is the flyback diode.\n\nWATCH: CMD rises at 5 ms. The coil current is 0.46 A at 10 ms and 0.50 A at 30 ms. PEAK ends at 35 ms and the current falls to a hold level that averages 0.18 A, moving between 0.155 A and 0.21 A with the PWM. CMD falls at 120 ms and the current drops to zero.\n\nTRY: select VW and set duty to 0.2. The hold current falls to 0.08 A on average, well below the 0.15 A drop-out current, and the valve would release."
+  },
+  {
+   "at": [
+    17.2,
+    35
+   ],
+   "wrap": 34,
+   "text": "U1 passes PEAK for the first 30 ms and the PWM wave after that."
+  },
+  {
+   "at": [
+    30.0,
+    25
+   ],
+   "wrap": 34,
+   "text": "U2 lets the gate drive through only while CMD is high."
+  }
+ ],
+ "latching-relay-single-coil-driven-by-h-bridge": [
+  {
+   "at": [
+    3,
+    -12.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: switches a lamp circuit with a latching relay that uses no coil power while it holds, and changes it with short pulses of either polarity from a logic level driver.\n\nHOW IT WORKS: K1 is a bistable relay with one coil. Current in one direction sets it and the opposite direction resets it, and the magnet holds the contacts with no current. U1 is an H-bridge. With IN1 and IN2 both low its outputs rest at half supply, so the coil sees 0 V. IN2 high puts OUT2 at 5 V and OUT1 at 0 V, which sets the relay and moves the supply from the lamp on NC to the lamp on NO. IN1 high does the reverse.\n\nWATCH: the set pulse starts at 10.1 ms. LNC falls at 11.4 ms and LNO rises at 13.0 ms, a 3 ms operate time with the contact opening first. Between the pulses OUT1 and OUT2 both sit at 2.5 V. During a pulse the coil gets 4.96 V, 40 mA. The reset pulse starts at 60.1 ms. LNO falls at 60.5 ms and LNC rises at 63.0 ms. LNO and LNC are the 12 V rail across each lamp, 11.97 V when lit.\n\nTRY: select K1 and set vcoil to 12. This is now a 12 V relay with a pick-up voltage of 9 V. The 5 V pulse is not enough and LNO stays at 0 V for the whole run."
+  },
+  {
+   "at": [
+    19.6,
+    25
+   ],
+   "wrap": 34,
+   "text": "U1 swaps the coil polarity. Both inputs low leave the coil unpowered."
+  },
+  {
+   "at": [
+    37.9,
+    30
+   ],
+   "wrap": 34,
+   "text": "K1 is a single coil latching relay. It keeps its state with no current."
+  },
+  {
+   "at": [
+    41.8,
+    33
+   ],
+   "wrap": 34,
+   "text": "LNO lights when K1 is set."
+  },
+  {
+   "at": [
+    35.4,
+    34
+   ],
+   "wrap": 34,
+   "text": "LNC lights when K1 is reset."
+  }
+ ],
+ "mcu-toggle-latching-relay-with-contact-feedback": [
+  {
+   "at": [
+    3,
+    -10.3
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: one pushbutton toggles a lamp through a latching relay. The program asks the relay where it is, so it still works after a reset or a power cut.\n\nHOW IT WORKS: K1 has two poles. Pole 1 switches the lamps. Pole 2 reports the position, FB is low when the relay is set and FBN is low when it is reset. U1 waits 20 ms after the press to debounce, reads FB and pulses RST if the relay is set or SET if it is reset, for 25 ms. U2 is a ULN2003 that sinks the coil current and clamps the spikes. Unused channels are tied to ground. No coil current flows between pulses.\n\nWATCH: the button is pressed at 20, 150 and 270 ms. SET goes high at 40.05 ms. LNC opens at 41.6 ms and LNO closes at 43.2 ms. RST pulses at 170.05 ms and the lamps swap back at 173.2 ms. The third press sets the relay again at 290 ms. LNO and LNC read the voltage at each contact, so about 0.02 V means that lamp is lit and 12 V means it is off.\n\nTRY: select K1 and set state to 1. The first press now finds FB low and pulses RST, so the relay resets at 40 ms and the lamps swap. Or set vcoil to 12. A 5 V pulse is below the 9 V pick-up, the program keeps pulsing SET and FB stays high."
+  },
+  {
+   "at": [
+    9.6,
+    24
+   ],
+   "wrap": 34,
+   "text": "U1 reads FB on each press and pulses the coil that changes the state."
+  },
+  {
+   "at": [
+    32.8,
+    33
+   ],
+   "wrap": 34,
+   "text": "U2 sinks the coil current."
+  },
+  {
+   "at": [
+    49.1,
+    26
+   ],
+   "wrap": 34,
+   "text": "K1 is a dual coil latching relay with two poles."
+  },
+  {
+   "at": [
+    1.8,
+    27
+   ],
+   "wrap": 34,
+   "text": "SB and VB play the button. They press it three times."
+  }
  ]
 }

@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "PIR motion toggle light: each new detection switches the lamp on or off",
+  "category": "Sensors",
+  "description": "A PIR module (3.3 V output) is enabled by an AND gate and clocks a toggle flip-flop, so every new detection flips the state of a 12 V lamp driven through a transistor. The enable input (for example a darkness signal) rises at 10 ms with movement present, the flip-flop toggles once and the lamp turns on. The hold time of the module is set to 10 ms here (a real module keeps its output high for seconds). Removing the movement and then moving again toggles the lamp off.",
+  "sim": {"dt":0.00005,"speed":0.004,"vRange":12,"simulate":{"stop":0.04,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[6,8],[6,12]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]},
+    {"id":"V2","type":"vdc","pins":[[26,5],[26,9]],"p":{"v":3.3}},
+    {"id":"GND2","type":"gnd","pins":[[26,9]]},
+    {"id":"V3","type":"vdc","pins":[[50,6],[50,10]],"p":{"v":12}},
+    {"id":"GND3","type":"gnd","pins":[[50,10]]},
+    {"id":"VE","type":"vpwl","pins":[[8,20],[8,24]],"p":{"points":[[0,0],[0.01,0],[0.0101,3.3],[0.04,3.3]]}},
+    {"id":"GND4","type":"gnd","pins":[[8,24]]},
+    {"id":"U1","type":"pir","pins":[[14,8],[17,12],[14,16]],"p":{"motion":1,"t_hold":0.01}},
+    {"id":"GND5","type":"gnd","pins":[[14,16]]},
+    {"id":"U4","type":"gate","variant":"and2","pins":[[21,12],[21,14],[27,13]],"p":{"vcc":3.3}},
+    {"id":"U2","type":"tff","pins":[[31,12],[31,14],[34,8],[34,18],[37,12],[37,14]],"p":{"vdd":3.3}},
+    {"id":"GND6","type":"gnd","pins":[[36,5]]},
+    {"id":"GND7","type":"gnd","pins":[[34,18]]},
+    {"id":"RB","type":"res","pins":[[37,12],[41,12]],"p":{"r":100}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[45,10],[42,12],[45,14]],"p":{"vto":1.5,"kp":20}},
+    {"id":"GND8","type":"gnd","pins":[[45,14]]},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[45,6],[45,10]],"p":{"v_rated":12,"p_rated":5}},
+    {"id":"R5","type":"res","pins":[[37,18],[37,22]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[37,22],[37,26]],"p":{"color":"green"}},
+    {"id":"GND9","type":"gnd","pins":[[37,26]]}
+  ],
+  "wires": [
+    [6,8,14,8], [17,12,18,12], [18,12,21,12], [8,20,19,20], [19,14,19,17], [19,17,19,20],
+    [19,14,21,14], [27,13,29,13], [29,13,29,14], [29,14,31,14], [24,5,26,5], [24,5,24,10],
+    [24,10,31,10], [31,10,31,12], [34,5,34,8], [34,5,36,5], [41,12,42,12], [45,6,50,6],
+    [37,14,37,18]
+  ],
+  "labels": [
+    {"name":"PIR","at":[18,12]},
+    {"name":"EN","at":[19,17]},
+    {"name":"CLK","at":[29,13]},
+    {"name":"LAMP","at":[45,10]}
+  ],
+  "probes": [
+    {"label":"PIR","kind":"v","at":[18,12]},
+    {"label":"EN","kind":"v","at":[19,17]},
+    {"label":"CLK","kind":"v","at":[29,13]},
+    {"label":"LAMP","kind":"v","at":[45,10]},
+    {"label":"I lamp","kind":"i","part":"LP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,30],"text":"WHAT IT DOES: switches a lamp on with the first detection of movement and off with the\nnext one, so no second switch is needed.\n\nHOW IT WORKS: the PIR U1 gives a 3.3 V pulse while it sees movement. The AND gate U4\nlets it through only while EN is high, for example a darkness signal. The toggle\nflip-flop U2 changes its state on every rising edge of CLK. Its output Q drives the\nMOSFET Q1 and the 12 V lamp LP, the green lamp D5 shows the other output.\n\nWATCH: EN rises at 10 ms with movement present, CLK rises, U2 toggles once and LP turns\non. The cold filament takes a current peak of several amperes at first.\n\nTRY: set U1 motion to 0 and the lamp stays on, the PIR output falls after its hold time\nof 10 ms. Set motion back to 1. This is a new rising edge, the flip-flop toggles and the\nlamp goes off. Each new detection flips the lamp again.","explain":true},
+    {"kind":"text","at":[20,16],"text":"U4 passes the PIR signal\nonly while EN is high.","explain":true},
+    {"kind":"text","at":[40,20],"text":"U2 toggles on every\nrising edge of CLK.","explain":true},
+    {"kind":"text","at":[47,14],"text":"Q1 switches the 12 V\nlamp.","explain":true}
+  ]
+}

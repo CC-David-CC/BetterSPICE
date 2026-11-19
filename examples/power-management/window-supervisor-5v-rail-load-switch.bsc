@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Window supervisor that connects a load only while the 5 V rail is inside 4.5 to 5.5 V",
+  "category": "Power management",
+  "description": "A window supervisor watches a 5 V rail and its output goes high when the rail is outside 4.5 V to 5.5 V. That output drives the gate of a P-channel load switch whose source is on the rail, so the load is connected only while the rail is healthy. The rail steps to 6.2 V and then to 4.0 V: both times the switch opens and the 50 Ω load loses its supply.",
+  "sim": {"dt":0.00005,"speed":0.016,"vRange":7,"simulate":{"stop":0.16,"maxStep":0.000125}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,10],[4,14]],"p":{"points":[[0,0],[0.01,5],[0.04,5],[0.0402,6.2],[0.06,6.2],[0.0602,5],[0.09,5],[0.0902,4],[0.11,4],[0.1102,5],[0.16,5]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"U1","type":"supervisor","variant":"window","pins":[[20,16],[24,19],[28,16]],"p":{"vth":4.5,"vth_hi":5.5,"hys":0.1,"active_high":1}},
+    {"id":"GND2","type":"gnd","pins":[[24,19]]},
+    {"id":"Q1","type":"pmos","variant":"power","pins":[[39,16],[36,14],[39,12]],"p":{"vto":-2,"kp":20}},
+    {"id":"RL","type":"res","pins":[[48,18],[48,22]],"p":{"r":50}},
+    {"id":"GND3","type":"gnd","pins":[[48,22]]},
+    {"id":"CL","type":"cap","pins":[[58,18],[58,22]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"GND4","type":"gnd","pins":[[58,22]]}
+  ],
+  "wires": [
+    [39,10,39,12], [28,16,30,16], [30,16,36,16], [36,14,36,16], [39,16,39,18], [39,18,44,18],
+    [44,18,48,18], [48,18,58,18]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,10]},
+    {"name":"VIN","at":[20,16]},
+    {"name":"VIN","at":[39,10]},
+    {"name":"FLT","at":[30,16]},
+    {"name":"LOAD","at":[44,18]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[4,10]},
+    {"label":"FLT","kind":"v","at":[30,16]},
+    {"label":"LOAD","kind":"v","at":[44,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,27],"text":"WHAT IT DOES: connects a load to a 5 V rail only while the rail voltage is inside the\nwindow 4.5 V to 5.5 V. Outside it the load is disconnected, so an over-voltage or a\nbrown-out cannot reach it.\n\nHOW IT WORKS: the window supervisor U1 has its output low while VIN is between 4.5 V and\n5.5 V and high otherwise (active_high is set). The output drives the gate of the\nP-channel switch Q1 whose source is on VIN. Gate low means 5 V below the source, so Q1\nis on and LOAD follows VIN. Gate high means the gate is at the same voltage as the\nsource, so Q1 is off. VS makes the rail test: it rises to 5 V, steps up to 6.2 V at 40\nms, back to 5 V at 60 ms, down to 4.0 V at 90 ms and back at 110 ms.\n\nWATCH: at 5 V FLT is 0 V and LOAD is 4.998 V at 0.1 A. FLT rises with VIN at 40.1 ms\n(VIN at 5.5 V) and falls again at 60.1 ms. LOAD drops to nearly 0 V in between. The low\nstep starts at 90.1 ms when VIN crosses 4.5 V and ends at 110.1 ms.\n\nTRY: set U1 vth_hi to 7. The 6.2 V step is now inside the window and LOAD stays\nconnected at 6.2 V. Set U1 vth to 3.5. The 4.0 V step stays inside the window and LOAD\nfollows it down to 4.0 V.","explain":true},
+    {"kind":"text","at":[18,21],"text":"U1 watches VIN and raises FLT when\nVIN leaves 4.5 V to 5.5 V.","explain":true},
+    {"kind":"text","at":[42,8],"text":"Q1 passes VIN to the load only\nwhile FLT is low.","explain":true}
+  ]
+}

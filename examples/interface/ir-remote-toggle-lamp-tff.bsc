@@ -1,0 +1,65 @@
+{
+  "bsc": 1,
+  "name": "IR toggle switch: each remote burst flips a lamp through a T flip-flop",
+  "category": "Interface",
+  "description": "One press of a remote key sends one burst of the 38 kHz carrier. The receiver module turns it into a low pulse on OUT, and a toggle flip-flop clocked by the rising edge at the end of the pulse flips its output, so the first press lights the lamp and the second switches it off. The 555 transmitter and IR LED are drawn on the same sheet and the module is linked to the LED.",
+  "sim": {"dt":2e-7,"speed":0.001,"vRange":5,"simulate":{"stop":0.006,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,18]]},
+    {"id":"VD","type":"vpwl","pins":[[20,10],[16,10]],"p":{"points":[[0,0],[0.001,0],[0.001001,5],[0.0016,5],[0.001601,0],[0.0035,0],[0.003501,5],[0.0041,5],[0.004101,0],[0.006,0]]}},
+    {"id":"GND2","type":"gnd","pins":[[16,10]]},
+    {"id":"C1","type":"cap","pins":[[18,14],[18,18]],"p":{"c":1e-9}},
+    {"id":"GND3","type":"gnd","pins":[[15,14]]},
+    {"id":"R2","type":"res","pins":[[18,18],[18,22]],"p":{"r":14000}},
+    {"id":"R1","type":"res","pins":[[18,22],[18,26]],"p":{"r":10000}},
+    {"id":"U1","type":"timer555","pins":[[29,28],[26,20],[34,22],[29,16],[31,28],[26,22],[26,24],[31,16]]},
+    {"id":"CC","type":"cap","pins":[[31,28],[31,32]],"p":{"c":1e-8}},
+    {"id":"GND4","type":"gnd","pins":[[31,32]]},
+    {"id":"RB","type":"res","pins":[[36,22],[40,22]],"p":{"r":1000}},
+    {"id":"Q1","type":"npn","pins":[[43,20],[40,22],[43,24]]},
+    {"id":"RL","type":"res","pins":[[43,10],[43,14]],"p":{"r":100}},
+    {"id":"D1","type":"led","pins":[[43,14],[43,18]],"p":{"color":"ir"}},
+    {"id":"GND5","type":"gnd","pins":[[43,26]]},
+    {"id":"U2","type":"irrx","pins":[[66,22],[62,26],[62,18]],"p":{"link":"D1"}},
+    {"id":"GND6","type":"gnd","pins":[[62,28]]},
+    {"id":"U3","type":"tff","pins":[[79,21],[79,23],[82,17],[82,27],[85,21],[85,23]]},
+    {"id":"GND7","type":"gnd","pins":[[82,29]]},
+    {"id":"RD2","type":"res","pins":[[87,18],[90,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[90,18],[94,18]],"p":{"color":"yellow"}},
+    {"id":"GND8","type":"gnd","pins":[[94,18]]},
+    {"id":"RD3","type":"res","pins":[[87,26],[90,26]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[90,26],[94,26]],"p":{"color":"red"}},
+    {"id":"GND9","type":"gnd","pins":[[94,26]]}
+  ],
+  "wires": [
+    [18,12,18,14], [15,12,18,12], [15,12,15,14], [18,18,24,18], [24,18,24,20], [24,20,24,22],
+    [24,20,26,20], [24,22,26,22], [18,22,20,22], [20,22,20,24], [20,24,26,24], [20,10,24,10],
+    [24,10,29,10], [29,10,29,16], [34,22,36,22], [43,18,43,20], [43,24,43,26], [62,16,62,18],
+    [62,26,62,28], [66,22,70,22], [70,22,70,23], [70,23,79,23], [77,21,79,21], [82,15,82,17],
+    [82,27,82,29], [85,21,87,21], [87,18,87,21], [85,23,87,23], [87,23,87,26]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,14]},
+    {"name":"DATA","at":[20,10]},
+    {"name":"VCC","at":[18,26]},
+    {"name":"VCC","at":[31,16]},
+    {"name":"GND","at":[29,28]},
+    {"name":"VCC","at":[43,10]},
+    {"name":"VCC","at":[62,16]},
+    {"name":"VCC","at":[77,21]},
+    {"name":"GND","at":[82,15]},
+    {"name":"OUT","at":[70,22]},
+    {"name":"LAMP","at":[85,21]}
+  ],
+  "probes": [
+    {"label":"DATA","kind":"v","at":[24,10]},
+    {"label":"OUT","kind":"v","at":[70,22]},
+    {"label":"LAMP","kind":"v","at":[85,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-3.9],"text":"WHAT IT DOES: an IR toggle switch. One burst from the remote turns the lamp on and the\nnext burst turns it off.\n\nHOW IT WORKS: the 555 transmitter and the IR LED send one burst of 38 kHz each time DATA\ngoes high. The receiver module U2 answers with a low pulse on OUT. The toggle flip-flop U3\nhas T tied high and is clocked by the rising edge at the end of that pulse, so its output\nflips once per burst. D2 is the lamp and D3 lights when it is off.\n\nWATCH: DATA is high from 1.0 to 1.6 ms and again from 3.5 to 4.1 ms. OUT is low from 1.30\nto 1.91 ms and from 3.80 to 4.41 ms. LAMP rises at the end of the first pulse, 1.91 ms,\nand falls at the end of the second, 4.41 ms.\n\nTRY: select R2 and set r to 7000. The carrier leaves the band of the receiver, OUT stays\nhigh and the lamp never turns on.","explain":true},
+    {"kind":"text","at":[75.2,31],"text":"U3 flips on the rising edge at the\nend of each OUT pulse.","explain":true},
+    {"kind":"text","at":[57.4,30],"text":"U2 is the receiver module, linked\nto the IR LED D1.","explain":true}
+  ]
+}

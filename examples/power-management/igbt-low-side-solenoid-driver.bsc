@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "IGBT low-side switch for a 24 V solenoid",
+  "category": "Power management",
+  "description": "An IGBT switches a 24 V solenoid (48 Ω, 0.5 A) from a 15 V gate drive. A freewheel diode across the solenoid carries the current when the IGBT turns off. With the gate high the IGBT saturates at 0.92 V across it and the solenoid receives 23.1 V and 0.48 A; a 100 Hz, 50 percent duty drive repeats the pulse.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":24,"simulate":{"stop":0.02,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V24","type":"vdc","pins":[[6,6],[6,10]],"p":{"v":24}},
+    {"id":"VG","type":"vsquare","pins":[[6,15],[6,19]],"p":{"vlo":0,"vhi":15,"freq":100}},
+    {"id":"RG","type":"res","pins":[[12,16],[17,16]],"p":{"r":100}},
+    {"id":"SO","type":"ind","pins":[[23,6],[23,12]],"p":{"l":0.02,"dcr":48}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[29,6],[29,12]]},
+    {"id":"Q1","type":"igbt","pins":[[26,16],[23,18],[26,20]],"p":{"vth":5,"kp":1,"vce_sat":1.5}},
+    {"id":"GND1","type":"gnd","pins":[[6,11]]},
+    {"id":"GND2","type":"gnd","pins":[[6,20]]},
+    {"id":"GND3","type":"gnd","pins":[[26,21]]}
+  ],
+  "wires": [
+    [6,10,6,11], [6,19,6,20], [26,20,26,21], [6,4,6,6], [23,4,23,6], [29,12,29,14],
+    [6,14,6,15], [6,14,7,14], [7,14,7,16], [7,16,12,16], [17,16,18,16], [18,16,18,18],
+    [18,18,23,18], [23,12,23,13], [23,13,26,13], [26,13,26,16], [26,13,27,13], [27,5,27,13],
+    [27,5,29,5], [29,5,29,6]
+  ],
+  "labels": [
+    {"name":"V24","at":[6,4]},
+    {"name":"V24","at":[23,4]},
+    {"name":"V24","at":[29,14]},
+    {"name":"GATE","at":[6,15]},
+    {"name":"C","at":[23,12]}
+  ],
+  "probes": [
+    {"label":"I solenoid","kind":"i","part":"SO"},
+    {"label":"GATE","kind":"v","at":[6,15]},
+    {"label":"C","kind":"v","at":[23,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,26],"text":"WHAT IT DOES: switches a 24 V solenoid on and off with an IGBT from a 15 V logic signal.\n\nHOW IT WORKS: the gate drive VG (0 or 15 V, 100 Hz) reaches the gate of Q1 through RG.\nThe IGBT is on when the gate is above its threshold of 5 V and pulls the lower end of\nthe solenoid to ground. SO is a 48 ohm, 20 mH solenoid. When Q1 turns off the solenoid\ncurrent continues through the freewheel diode D1 so the collector does not spike.\n\nWATCH: with the gate high the collector C sits at 0.924 V, the solenoid gets 23.1 V and\n0.481 A. With the gate low C = 24 V and the current is zero.\n\nTRY: set VG vhi to 4: it is below the 5 V threshold, the IGBT stays off and the solenoid\ncurrent is 0.","explain":true}
+  ]
+}

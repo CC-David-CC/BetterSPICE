@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Rotary encoder knob that positions a hobby servo, with an end-stop lamp",
+  "category": "Digital control",
+  "description": "Every detent of an encoder moves a servo by 9 degrees, 20 detents covering the 180 degree travel. The microcontroller counts the detents from the two quadrature channels, limits the count to 0 to 20 and sets the PWM duty so the pulse is 1.0 ms at 0 degrees and 2.0 ms at 180 degrees. The push switch of the knob centres the servo. A lamp lights at either end stop. The encoder is turned continuously at 90 rpm.",
+  "sim": {"dt":0.00002,"speed":0.1,"vRange":5,"simulate":{"stop":1,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V3","type":"vdc","pins":[[4,30],[4,34]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[4,34]]},
+    {"id":"V5","type":"vdc","pins":[[14,30],[14,34]],"p":{"v":5}},
+    {"id":"GND2","type":"gnd","pins":[[14,34]]},
+    {"id":"E1","type":"encoder","variant":"5pin","pins":[[11,14],[11,12],[11,10],[5,13],[5,11]],"p":{"ppr":20,"detents":20,"rpm":90}},
+    {"id":"GND3","type":"gnd","pins":[[13,12]]},
+    {"id":"GND4","type":"gnd","pins":[[3,11]]},
+    {"id":"RB","type":"res","pins":[[14,5],[14,9]],"p":{"r":10000}},
+    {"id":"RA","type":"res","pins":[[14,14],[14,18]],"p":{"r":10000}},
+    {"id":"U1","type":"mcu","pins":[[34,10],[34,22],[31,14],[31,16],[31,18],[37,15],[37,17]],"p":{"code":"# the knob positions the servo: 20 detents of 9 degrees, 1.0 ms to 2.0 ms pulses, push centres it\npin B in\npin A in\npin CTR in pullup\npin SERVO pwm 50Hz\npin LIM out\npos = 0\nSERVO = 0.05\nwhen A rises\n  if B is low\n    pos = pos + 1\n  else\n    pos = pos - 1\n  end\n  pos = clamp(pos, 0, 20)\n  SERVO = 0.05 + pos * 0.0025\n  if pos == 20 or pos == 0\n    LIM on\n  else\n    LIM off\n  end\nend\nwhen CTR falls\n  pos = 10\n  SERVO = 0.0625\nend\n"}},
+    {"id":"GND5","type":"gnd","pins":[[34,24]]},
+    {"id":"M1","type":"servo","variant":"analog","pins":[[46,12],[50,8],[50,16]],"p":{"angle":0}},
+    {"id":"GND6","type":"gnd","pins":[[50,18]]},
+    {"id":"CS","type":"cap","pins":[[56,8],[56,12]],"p":{"c":0.00047}},
+    {"id":"GND7","type":"gnd","pins":[[56,12]]},
+    {"id":"RD1","type":"res","pins":[[39,21],[42,21]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[42,21],[46,21]],"p":{"color":"red"}},
+    {"id":"GND8","type":"gnd","pins":[[46,21]]}
+  ],
+  "wires": [
+    [11,12,13,12], [3,11,5,11], [14,9,14,10], [11,10,14,10], [11,14,14,14], [34,8,34,10],
+    [34,22,34,24], [14,10,16,10], [16,10,22,10], [22,10,22,14], [22,14,31,14], [14,14,16,14],
+    [16,14,18,14], [18,14,18,16], [18,16,31,16], [2,13,5,13], [2,13,2,22], [2,22,29,22],
+    [29,18,29,22], [29,18,31,18], [37,15,40,15], [40,12,40,15], [40,12,46,12], [50,6,50,8],
+    [50,16,50,18], [37,17,39,17], [39,17,39,21]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,30]},
+    {"name":"V5","at":[14,30]},
+    {"name":"VCC","at":[14,5]},
+    {"name":"VCC","at":[14,18]},
+    {"name":"VCC","at":[34,8]},
+    {"name":"V5","at":[50,6]},
+    {"name":"V5","at":[56,8]},
+    {"name":"A","at":[16,14]},
+    {"name":"B","at":[16,10]},
+    {"name":"SERVO","at":[40,15]},
+    {"name":"LIM","at":[37,17]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[16,14]},
+    {"label":"B","kind":"v","at":[16,10]},
+    {"label":"SERVO","kind":"v","at":[40,15]},
+    {"label":"LIM","kind":"v","at":[37,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-10.5],"text":"WHAT IT DOES: a knob with 20 detents moves a servo across its whole travel, 9 degrees per\ndetent, and a lamp warns when the knob has reached an end.\n\nHOW IT WORKS: on each rising edge of A the program looks at B. If B is low the knob turned\nforward and the position goes up by one, otherwise it goes down. The position is limited\nto 0 to 20. The servo wants a pulse of 1.0 ms at 0 degrees and 2.0 ms at 180 degrees every\n20 ms, so the PWM duty is 0.05 plus 0.0025 per detent. M1 runs from its own 5 V supply\nwith CS across it. The push switch of the knob is wired to CTR. A press sets the position\nto 10, the middle of the travel.\n\nWATCH: the knob turns at 90 rpm, 30 detents a second, and the first A edge comes at 25.0\nms. The pulse on SERVO is 1.00 ms at 20 ms, 1.25 ms at 180 ms, 1.50 ms at 340 ms and 1.75\nms at 500 ms. At 658.3 ms the position reaches 20, the pulse is 2.00 ms and LIM goes high.\n\nTRY: select E1 and set rpm to -90. The knob now turns the other way, the position stays at\n0, the pulse stays at 1.00 ms and LIM goes high at the first edge, 25.0 ms.","explain":true},
+    {"kind":"text","at":[27.2,26],"text":"U1 counts detents from A and B and\nsets the servo pulse.","explain":true},
+    {"kind":"text","at":[1.8,23],"text":"E1 is the encoder with its push\nswitch on S1 and S2.","explain":true},
+    {"kind":"text","at":[41.2,23],"text":"M1 is a hobby servo on its own 5 V\nsupply.","explain":true}
+  ]
+}

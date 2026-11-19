@@ -1,0 +1,62 @@
+{
+  "bsc": 1,
+  "name": "Stepper move with an acceleration ramp on an A4988 driver that goes to sleep afterwards",
+  "category": "Digital control",
+  "description": "A stepper cannot start at full speed, so the microcontroller shortens the time between STEP pulses in stages: 3 ms, 2 ms, 1.2 ms, then 0.7 ms for the cruise, and lengthens it again to stop. The A4988 is set to quarter steps (MS2 high) and VREF of 0.82 V from a 10 kΩ and 3.3 kΩ divider gives a limit of 1 A. After the move the program pulls SLP low, the outputs switch off and the motor takes no current.",
+  "sim": {"dt":0.00001,"speed":0.031,"vRange":12,"simulate":{"stop":0.31,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[4,36],[4,40]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,40]]},
+    {"id":"V3","type":"vdc","pins":[[14,36],[14,40]],"p":{"v":3.3}},
+    {"id":"GND2","type":"gnd","pins":[[14,40]]},
+    {"id":"U1","type":"mcu","pins":[[14,15],[14,29],[17,19],[17,21],[17,23],[17,25]],"p":{"code":"# accelerate, cruise, brake, then sleep to cut the holding current\npin EN out\npin STEP out\npin DIR out\npin SLP out high\nDIR on\nwait 5ms\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 2950us\nend\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 1950us\nend\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 1150us\nend\nrepeat 40\n  STEP on\n  wait 50us\n  STEP off\n  wait 650us\nend\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 1150us\nend\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 1950us\nend\nrepeat 20\n  STEP on\n  wait 50us\n  STEP off\n  wait 2950us\nend\nwait 20ms\nSLP off\n"}},
+    {"id":"GND3","type":"gnd","pins":[[14,31]]},
+    {"id":"U2","type":"stepdrv","variant":"a4988","pins":[[40,15],[40,17],[40,19],[40,21],[40,23],[40,25],[40,27],[40,29],[43,11],[44,33],[48,18],[48,20],[48,22],[48,24],[45,11],[48,26]],"p":{"rsense":0.1}},
+    {"id":"GND4","type":"gnd","pins":[[38,17]]},
+    {"id":"GND5","type":"gnd","pins":[[38,21]]},
+    {"id":"GND6","type":"gnd","pins":[[44,35]]},
+    {"id":"CV","type":"cap","pins":[[38,6],[38,10]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"GND7","type":"gnd","pins":[[38,10]]},
+    {"id":"M1","type":"stepper","variant":"bipolar","pins":[[57,18],[57,20],[57,22],[57,24]],"p":{"i_rated":1,"r_phase":2.8,"l_phase":0.003}},
+    {"id":"R2","type":"res","pins":[[50,28],[50,32]],"p":{"r":3300}},
+    {"id":"GND8","type":"gnd","pins":[[50,32]]},
+    {"id":"R1","type":"res","pins":[[50,28],[54,28]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [14,13,14,15], [14,29,14,31], [17,19,19,19], [17,21,19,21], [17,23,19,23], [17,25,19,25],
+    [38,15,40,15], [38,27,40,27], [38,29,40,29], [38,23,40,23], [38,25,40,25], [38,17,40,17],
+    [38,19,40,19], [38,21,40,21], [43,9,43,11], [45,7,45,11], [44,33,44,35], [48,18,57,18],
+    [48,20,57,20], [48,22,57,22], [48,24,57,24], [48,26,50,26], [50,26,50,28]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,36]},
+    {"name":"VCC","at":[14,36]},
+    {"name":"VCC","at":[14,13]},
+    {"name":"EN","at":[19,19]},
+    {"name":"STEP","at":[19,21]},
+    {"name":"DIR","at":[19,23]},
+    {"name":"SLP","at":[19,25]},
+    {"name":"EN","at":[38,15]},
+    {"name":"STEP","at":[38,27]},
+    {"name":"DIR","at":[38,29]},
+    {"name":"VCC","at":[38,23]},
+    {"name":"SLP","at":[38,25]},
+    {"name":"VCC","at":[38,19]},
+    {"name":"V12","at":[43,9]},
+    {"name":"VCC","at":[45,7]},
+    {"name":"V12","at":[38,6]},
+    {"name":"VCC","at":[54,28]}
+  ],
+  "probes": [
+    {"label":"STEP","kind":"v","at":[38,27]},
+    {"label":"I coil A","kind":"i","part":"M1","pin":0},
+    {"label":"I coil B","kind":"i","part":"M1","pin":2}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-9.5],"text":"WHAT IT DOES: moves a stepper 160 quarter steps, 40 full steps, with a ramp up and down so\nthe rotor never has to jump to full speed, and then switches the motor off to save power.\n\nHOW IT WORKS: U1 sends STEP pulses with a gap that goes 3.0 ms, 2.0 ms, 1.2 ms and 0.7 ms\nand then back, 20 pulses per stage and 40 at the cruise. MS2 is high, so U2 takes quarter\nsteps. R1 and R2 give VREF of 0.82 V and the A4988 limit is VREF over 8 times the 0.1 ohm\nsense resistor, 1.0 A. When the move is done U1 pulls SLP low and the driver switches its\noutputs off.\n\nWATCH: the first pulse is at 5.0 ms and the 160th at 278.0 ms. The pulse period is 3.0 ms\nat the start, 0.7 ms in the cruise and 3.0 ms at the end. The winding current peaks at\n1.02 A in every stage, and at rest before the first pulse each winding holds 0.72 A. SLP\nfalls at 301 ms and the winding current drops to 0 A.\n\nTRY: select U2 and set rsense to 0.2. The limit halves and the winding current peaks at\n0.51 A.","explain":true},
+    {"kind":"text","at":[9.1,33],"text":"U1 sends the ramp of STEP pulses\nand then pulls SLP low.","explain":true},
+    {"kind":"text","at":[38.4,37],"text":"U2 is an A4988 driver set to\nquarter steps.","explain":true},
+    {"kind":"text","at":[50.4,34],"text":"M1 is a 200 step bipolar stepper.","explain":true},
+    {"kind":"text","at":[46.2,35],"text":"R1 and R2 set VREF to 0.82 V.","explain":true}
+  ]
+}

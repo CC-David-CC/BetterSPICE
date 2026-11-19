@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Touch-controlled load switch: active-low TTP223 output turns on a PMOS",
+  "category": "Interface",
+  "description": "With AHLB tied to the supply the TTP223 output is active low: Q is high while nobody touches the pad and falls when it is touched. That is exactly what a P-channel MOSFET in the high side of the supply wants, so Q drives its gate directly from the same 5 V rail. With the pad touched the PMOS is on and a 100 ohm load gets the full 5 V (4.997 V); without a touch the gate sits at 5 V and the load sees nothing.",
+  "sim": {"dt":0.0001,"speed":0.015,"vRange":5,"simulate":{"stop":0.15,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":5}},
+    {"id":"U1","type":"touch","pins":[[30,16],[26,22],[22,14],[22,16],[26,10],[22,18]],"p":{"touch":1}},
+    {"id":"CP","type":"cap","pins":[[14,14],[14,18]],"p":{"c":5e-12}},
+    {"id":"RP","type":"res","pins":[[18,14],[18,18]],"p":{"r":10000000}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[39,18],[36,16],[39,14]],"p":{"vto":-2,"kp":5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"RL","type":"res","pins":[[46,20],[46,24]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,15]]},
+    {"id":"GND2","type":"gnd","pins":[[26,23]]},
+    {"id":"GND3","type":"gnd","pins":[[21,19]]},
+    {"id":"GND4","type":"gnd","pins":[[14,19]]},
+    {"id":"GND5","type":"gnd","pins":[[18,19]]},
+    {"id":"GND6","type":"gnd","pins":[[46,25]]}
+  ],
+  "wires": [
+    [8,14,8,15], [26,22,26,23], [21,18,22,18], [21,18,21,19], [14,18,14,19], [18,18,18,19],
+    [46,24,46,25], [8,8,8,10], [20,16,22,16], [26,8,26,10], [39,12,39,14], [30,16,36,16],
+    [39,18,39,19], [39,19,46,19], [46,19,46,20], [21,14,22,14], [21,13,21,14], [18,13,21,13],
+    [18,13,18,14], [14,13,18,13], [14,13,14,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[20,16]},
+    {"name":"VCC","at":[26,8]},
+    {"name":"VCC","at":[39,12]},
+    {"name":"Q","at":[30,16]},
+    {"name":"LOAD","at":[39,18]}
+  ],
+  "probes": [
+    {"label":"Q","kind":"v","at":[30,16]},
+    {"label":"LOAD","kind":"v","at":[39,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,-2.8],"text":"WHAT IT DOES: a touch-controlled load switch in the high side of a 5 V supply.\n\nHOW IT WORKS: AHLB is tied to the supply, so the TTP223 output is active low: Q is high\nwith no touch and low with a touch. The gate of the P-channel MOSFET M1 sits at Q, with\nits source on the 5 V rail, so a touch turns M1 on and the 100 ohm load RL gets the\nsupply. The sheet shows the pad touched.\n\nWATCH: with the pad touched Q is 0 V and LOAD is 4.997 V. The load current is 50 mA.\n\nTRY: select U1 and set touch to 0. Q goes to 5 V, M1 turns off and LOAD falls to 0 V.","explain":true},
+    {"kind":"text","at":[29.3,24],"text":"M1 is a P-channel MOSFET in the\nhigh side. Q low turns it on.","explain":true}
+  ]
+}

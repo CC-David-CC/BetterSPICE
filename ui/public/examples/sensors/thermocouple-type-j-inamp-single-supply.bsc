@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Type J thermocouple read by an instrumentation amplifier from 5 V",
+  "category": "Sensors",
+  "description": "A type J thermocouple makes about 51 µV per degree between the hot junction and the cold junction on the board. At 200 degrees with the board at 25 degrees the difference is 9.5 mV, and an instrumentation amplifier with a gain of 100 turns it into 0.95 V. The cold-junction temperature is a separate error that a real design must measure and add.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vdc","pins":[[8,8],[8,12]],"p":{"v":5}},
+    {"id":"T1","type":"tcouple","variant":"J","pins":[[14,8],[14,12]],"p":{"t_hot":200,"t_cold":25}},
+    {"id":"U1","type":"inamp","variant":"fixed","pins":[[20,13],[20,15],[22,19],[26,14],[23,9],[24,19]],"p":{"gain":100,"rail":0.05}},
+    {"id":"RD1","type":"res","pins":[[31,14],[34,14]],"p":{"r":4700}},
+    {"id":"D1","type":"led","pins":[[34,14],[38,14]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,13]]},
+    {"id":"GND3","type":"gnd","pins":[[19,16]]},
+    {"id":"GND4","type":"gnd","pins":[[22,20]]},
+    {"id":"GND5","type":"gnd","pins":[[24,20]]},
+    {"id":"GND6","type":"gnd","pins":[[39,15]]}
+  ],
+  "wires": [
+    [8,12,8,13], [14,12,14,13], [19,15,20,15], [19,15,19,16], [22,19,22,20], [24,19,24,20],
+    [38,14,39,14], [39,14,39,15], [8,6,8,8], [23,7,23,9], [26,14,31,14], [14,7,14,8],
+    [14,7,15,7], [15,7,15,13], [15,13,20,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,6]},
+    {"name":"VCC","at":[23,7]},
+    {"name":"OUT","at":[26,14]},
+    {"name":"TP","at":[14,8]}
+  ],
+  "probes": [
+    {"label":"TP","kind":"v","at":[14,8]},
+    {"label":"OUT","kind":"v","at":[26,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,24],"text":"WHAT IT DOES: reads the temperature of a hot junction with a type J thermocouple and an\ninstrumentation amplifier on a single 5 V supply.\n\nHOW IT WORKS: a thermocouple makes a voltage that depends on the difference between the\nhot junction and the cold junction (where the wires meet the board), type J about 50 uV\nper degree. At 200 degrees and a 25 degree board: 10.777 mV - 1.277 mV = 9.50 mV (from\nthe standard tables). The amplifier U1, gain 100, multiplies it. One thermocouple wire\nis tied to ground to give the input a DC reference.\n\nWATCH: TP = 9.50 mV and OUT = 0.953 V (95.3 mV per 10 degrees of difference). The cold\njunction error is not compensated here: a board 10 degrees warmer would read about 0.5\nmV lower.\n\nTRY: set T1 t_hot to 100: TP = 3.99 mV and OUT = 0.402 V.","explain":true},
+    {"kind":"text","at":[14,21],"text":"The thermocouple T1: hot junction at\n200 degrees.","explain":true}
+  ]
+}

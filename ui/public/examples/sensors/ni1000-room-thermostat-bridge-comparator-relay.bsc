@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "Room thermostat with a Ni1000 sensor, a bridge, a comparator and a relay",
+  "category": "Sensors",
+  "description": "A Ni1000 nickel sensor (1000 Ω at 0 degrees, +0.55 percent per degree) forms a divider with 10 kΩ, and a fixed 1.12 kΩ resistor with another 10 kΩ sets the target at about 20.4 degrees. A comparator with 2 MΩ of positive feedback closes a relay for a 12 V heater lamp when the room is colder than the target and opens it about 1 degree above. At 18 degrees the sensor is 1.10 kΩ and the heater is on, at 23 degrees it is off.",
+  "sim": {"dt":0.00005,"speed":0.003,"vRange":12,"simulate":{"stop":0.03,"maxStep":0.000125}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"R2","type":"res","pins":[[14,6],[14,10]],"p":{"r":10000}},
+    {"id":"RS","type":"res","pins":[[14,10],[14,14]],"p":{"r":1120}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"R1","type":"res","pins":[[22,6],[22,10]],"p":{"r":10000}},
+    {"id":"RT","type":"rtd","variant":"ni1000","pins":[[22,10],[22,14]],"p":{"r0":1000,"t_amb":18}},
+    {"id":"GND3","type":"gnd","pins":[[22,14]]},
+    {"id":"U1","type":"comparator","pins":[[29,16],[29,14],[35,15],[32,13],[32,17]]},
+    {"id":"GND4","type":"gnd","pins":[[32,17]]},
+    {"id":"RH","type":"res","pins":[[24,20],[28,20]],"p":{"r":2000000}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[45,14],[42,16],[45,18]],"p":{"vto":2,"kp":20}},
+    {"id":"GND5","type":"gnd","pins":[[45,18]]},
+    {"id":"K1","type":"relay","variant":"spst_no","pins":[[50,5],[50,11],[54,11],[54,5]],"p":{"vcoil":5,"rcoil":70,"t_op":0.005,"t_rel":0.003}},
+    {"id":"D1","type":"diode","pins":[[46,11],[46,5]]},
+    {"id":"V2","type":"vdc","pins":[[60,13],[60,17]],"p":{"v":12}},
+    {"id":"GND6","type":"gnd","pins":[[60,17]]},
+    {"id":"LP","type":"lamp","variant":"lamp","pins":[[58,5],[58,9]],"p":{"v_rated":12,"p_rated":5}},
+    {"id":"GND7","type":"gnd","pins":[[58,9]]}
+  ],
+  "wires": [
+    [22,10,24,10], [24,10,25,10], [25,10,25,14], [25,14,29,14], [14,10,15,10], [15,10,16,10],
+    [16,10,16,18], [16,18,27,18], [27,16,27,18], [27,16,29,16], [16,20,24,20], [16,18,16,20],
+    [35,15,38,15], [38,15,38,17], [38,17,38,20], [28,20,38,20], [38,15,40,15], [40,15,40,16],
+    [40,16,42,16], [45,11,45,14], [45,11,46,11], [46,11,50,11], [46,5,50,5], [54,11,54,13],
+    [54,13,60,13], [54,5,56,5], [56,5,58,5]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,6]},
+    {"name":"VCC","at":[22,6]},
+    {"name":"VCC","at":[32,13]},
+    {"name":"VCC","at":[50,5]},
+    {"name":"SET","at":[15,10]},
+    {"name":"TEMP","at":[24,10]},
+    {"name":"OUT","at":[38,17]},
+    {"name":"HEAT","at":[56,5]}
+  ],
+  "probes": [
+    {"label":"SET","kind":"v","at":[15,10]},
+    {"label":"TEMP","kind":"v","at":[24,10]},
+    {"label":"OUT","kind":"v","at":[38,17]},
+    {"label":"HEAT","kind":"v","at":[56,5]},
+    {"label":"I coil","kind":"i","part":"K1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: keeps a room near 21 degrees by switching a 12 V heater lamp through a\nrelay. The heater is on below 20.4 degrees and off above 21.4 degrees.\n\nHOW IT WORKS: the Ni1000 sensor RT (1.10 kohm at 18 degrees) and R1 make the voltage\nTEMP, RS (1.12 kohm) and R2 make the target SET. The comparator U1 goes high when SET is\nabove TEMP, which means the room is colder than the target. RH (2 Mohm) feeds the output\nback and gives about 1 degree of hysteresis. The high output turns on Q1, which closes\nthe relay K1 for the heater. D1 takes the coil turn-off current.\n\nWATCH: at 18 degrees TEMP is 0.496 V, below SET, OUT is 5 V, the coil takes 71 mA and\nHEAT is 12 V.\n\nTRY: set RT t_amb to 23 and TEMP is 0.508 V, OUT is 0 V, the relay opens and HEAT is 0\nV. Set it to 18 again and the heater is on.","explain":true},
+    {"kind":"text","at":[2,18],"text":"R2 and RS make the\ntarget, about 20.4\ndegrees.","explain":true},
+    {"kind":"text","at":[24,2],"text":"RT is the Ni1000 sensor.\nR1 is its divider\nresistor.","explain":true},
+    {"kind":"text","at":[30,17],"text":"RH feeds the output back\nfor about 1 degree of\nhysteresis.","explain":true},
+    {"kind":"text","at":[44,20],"text":"Q1 and K1 switch the 12\nV heater lamp.","explain":true}
+  ]
+}

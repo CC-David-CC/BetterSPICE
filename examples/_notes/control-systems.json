@@ -74,7 +74,7 @@
     -3.0
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: holds a car at a set speed. VS is the speed you asked for (1.2 V) and U is the throttle. A hill starts at 100 ms and tries to slow the car; the controller opens the throttle until the speed is back on target.\n\nHOW IT WORKS: the car is a capacitor: throttle U pushes current through RUP into CP (the car's momentum) and drag leaks it away through RLP, so V rises while the throttle is above the drag. U1 is a PI controller (proportional plus integral). 1000 times a second it measures the error, setpoint minus V, and sets the throttle to 3 times the error plus a running total of all past errors (the integral). The first part reacts at once. The second keeps growing while any error is left, so U can only stop changing when V is exactly on target. At 100 ms VH drops to -1 V and pulls current out of the speed node through RH, like extra drag. V dips, the integral builds, and U climbs from 3.0 V to 4.0 V to cancel the hill.\n\nWATCH: V climbs from standstill, overshoots to 1.58 V, and is back on 1.2 V by 100 ms. The hill then pulls it down to 1.04 V. It is back within 2 % of 1.2 V by 137 ms and U is up at 4.0 V.\n\nTRY: set U1's ki to 0 so only the proportional part is left. V now sits at 0.65 V before the hill and 0.47 V after it, and nothing brings it back to 1.2 V."
+   "text": "WHAT IT DOES: holds a car at a set speed. VS is the speed you asked for (1.2 V) and U is the throttle. A hill starts at 100 ms and tries to slow the car; the controller opens the throttle until the speed is back on target.\n\nHOW IT WORKS: the car is a capacitor: throttle U pushes current through RUP into CP (the car's momentum) and drag leaks it away through RLP, so V rises while the throttle is above the drag. U1 is a PI controller (proportional plus integral). 1000 times a second it measures the error, setpoint minus V, and sets the throttle to 3 times the error plus a running total of all past errors (the integral). The first part reacts at once. The second keeps growing while any error is left, so U can only stop changing when V is exactly on target. At 100 ms VH drops to -1 V and pulls current out of the speed node through RH, like extra drag. V dips, the integral builds, and U climbs from 3.0 V to 4.0 V to cancel the hill.\n\nWATCH: V starts at 0.65 V, where the proportional part alone balances the drag, and climbs with no overshoot to 1.198 V at 100 ms. The hill then pulls it down to 1.04 V. It is back within 2 % of 1.2 V by 137 ms and U is up at 4.0 V.\n\nTRY: set U1's ki to 0 so only the proportional part is left. V now sits at 0.65 V before the hill and 0.47 V after it, and nothing brings it back to 1.2 V."
   },
   {
    "at": [
@@ -236,7 +236,7 @@
     10
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows why a proportional controller alone can never quite reach its setpoint, and how adding an integral term fixes that. Both loops try to bring an identical heated body to 1.5 V. The top one (TP) has a P-only controller, the bottom one (TI) has PI.\n\nHOW IT WORKS: in each loop the controller output drives a heater through RU into the body CA, which leaks heat away through RL, so T is always half the drive voltage U. To hold 1.5 V, U must be 3.0 V. A P-only controller makes U = 4 x error, and it can only produce an output while there is an error. The loop settles where the two meet: U = 2T and U = 4(1.5-T), so T = 1.0 V and the 0.5 V of error is permanent. The PI controller adds the integral: a running total of the error that keeps growing while any error is left. U keeps rising until the error is exactly zero, which is when T = 1.5 V and U = 3.0 V.\n\nWATCH: ignore the first 5 ms, where both lines start at 2.5 V left over from the start-up state. TP then sits flat at 1.00 V, 0.5 V short of SP. TI climbs: 1.15 V at 5 ms, 1.46 V at 40 ms and 1.50 V at 100 ms, and its heater drive ends at 3.0 V against 2.0 V for the P-only loop.\n\nTRY: raise U1's kp from 4 to 20. TP now settles at 1.36 V: more gain shrinks the error to 0.14 V but cannot remove it."
+   "text": "WHAT IT DOES: shows why a proportional controller alone can never quite reach its setpoint, and how adding an integral term fixes that. Both loops try to bring an identical heated body to 1.5 V. The top one (TP) has a P-only controller, the bottom one (TI) has PI.\n\nHOW IT WORKS: in each loop the controller output drives a heater through RU into the body CA, which leaks heat away through RL, so T is always half the drive voltage U. To hold 1.5 V, U must be 3.0 V. A P-only controller makes U = 4 x error, and it can only produce an output while there is an error. The loop settles where the two meet: U = 2T and U = 4(1.5-T), so T = 1.0 V and the 0.5 V of error is permanent. The PI controller adds the integral: a running total of the error that keeps growing while any error is left. U keeps rising until the error is exactly zero, which is when T = 1.5 V and U = 3.0 V.\n\nWATCH: both lines start at 1.00 V, where the proportional part alone balances the drag and the integral is zero. TP stays flat at 1.00 V, 0.5 V short of SP. TI climbs: 1.10 V at 5 ms, 1.47 V at 40 ms and 1.50 V at 100 ms, and its heater drive ends at 3.0 V against 2.0 V for the P-only loop.\n\nTRY: raise U1's kp from 4 to 20. TP now settles at 1.36 V: more gain shrinks the error to 0.14 V but cannot remove it."
   },
   {
    "at": [
@@ -278,7 +278,7 @@
     -3.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: holds a heated body at the setpoint SP. The setpoint steps from 1 V to 2 V at 40 ms, so the controller has to heat the body up quickly and then hold it there.\n\nHOW IT WORKS: T is the voltage on CP, the heat stored in the body. The heater drive U pushes heat in through RUP and RLP leaks it away (5 ms time constant), so half of U is lost: holding T at 2 V needs U = 4 V. PID block U1 works out U 2000 times a second from the error, setpoint minus T. The proportional part gives 4 times the error, an immediate push in proportion to how far off T is. The integral part adds up the error over time (400 per second), removing the small error the proportional part leaves behind. The derivative part (kd = 0) is switched off. When the setpoint steps, the error jumps to 1 V, so U saturates at its 5 V limit and T climbs fast. As T nears 2 V the error shrinks and the integral, which kept building, settles U at the 4 V that holds T there.\n\nWATCH: before the step T is about 1 V with U at 2 V. At 40 ms U jumps to its 5 V limit, T crosses 1.9 V at 59 ms and reaches 1.995 V by 100 ms while U settles to 4.0 V.\n\nTRY: set ki to 0. T settles at only 0.67 V for the 1 V setpoint and 1.33 V for the 2 V one. The integral term is what closes the last gap."
+   "text": "WHAT IT DOES: holds a heated body at the setpoint SP. The setpoint steps from 1 V to 2 V at 40 ms, so the controller has to heat the body up quickly and then hold it there.\n\nHOW IT WORKS: T is the voltage on CP, the heat stored in the body. The heater drive U pushes heat in through RUP and RLP leaks it away (5 ms time constant), so half of U is lost: holding T at 2 V needs U = 4 V. PID block U1 works out U 2000 times a second from the error, setpoint minus T. The proportional part gives 4 times the error, an immediate push in proportion to how far off T is. The integral part adds up the error over time (400 per second), removing the small error the proportional part leaves behind. The derivative part (kd = 0) is switched off. When the setpoint steps, the error jumps to 1 V, so U saturates at its 5 V limit and T climbs fast. As T nears 2 V the error shrinks and the integral, which kept building, settles U at the 4 V that holds T there.\n\nWATCH: T starts at 0.67 V, the balance of the proportional part alone, and the integral lifts it to 0.98 V with U at 1.98 V by 40 ms. At 40 ms U jumps to its 5 V limit, T crosses 1.9 V at 59 ms and reaches 1.995 V by 100 ms while U settles to 4.0 V.\n\nTRY: set ki to 0. T settles at only 0.67 V for the 1 V setpoint and 1.33 V for the 2 V one. The integral term is what closes the last gap."
   },
   {
    "at": [
@@ -421,6 +421,166 @@
    ],
    "wrap": 26,
    "text": "D1 lights while the pump is on."
+  }
+ ],
+ "triac-burst-fire-heater-power-control-comparator-ramp": [
+  {
+   "at": [
+    3,
+    35
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sets the power of a mains heater from a DC voltage, by switching it on for some whole mains cycles in every ten and off for the others. \n\nHOW IT WORKS: VAC is the 230 V, 50 Hz mains (325 V peak) and RH is the 1 kW heater (52.9 ohm). T1 is a triac in series with it (a type that triggers in all four quadrants, so a positive gate current fires it in both half-cycles): once the gate has triggered it, it keeps conducting until the current falls to zero at the end of the half-cycle, so it switches at zero current and makes no radio noise. VR is a ramp from 0 to 1 that repeats every 0.2 s, which is 10 mains cycles. The comparator U1 is high while the ramp is below the setpoint VSP, and its output drives the gate through RG (1 kohm, about 11 mA). Time with the gate high = setpoint x 0.2 s. A real controller isolates the low-voltage side from the mains with an opto-triac."
+  },
+  {
+   "at": [
+    34,
+    35
+   ],
+   "wrap": 88,
+   "text": "WATCH: CTRL is high for the first 60 ms of every 0.2 s. The heater current I heater is 6.12 A peak for those 3 mains cycles and zero for the other 7, and the average power is 296.6 W. The ramp and the mains are in step here, so each burst starts at a zero crossing.\n\nTRY: set VSP v to 0.6. The burst is 120 ms and the power 593 W. With 0.1 it is 98.9 W. Set VAC freq to 47. The ramp and the mains are no longer in step. A burst starts in the middle of a cycle and ends at the next zero crossing after the gate falls, so it lasts 64 to 68 ms instead of 60, and the power per 0.2 s is 316 W, 318 W and 332 W instead of 297 W."
+  },
+  {
+   "at": [
+    2,
+    4
+   ],
+   "wrap": 22,
+   "text": "VAC is the 230 V mains."
+  },
+  {
+   "at": [
+    9,
+    5
+   ],
+   "wrap": 26,
+   "text": "RH is the 1 kW heater."
+  },
+  {
+   "at": [
+    27,
+    10
+   ],
+   "wrap": 22,
+   "text": "T1 is the triac. It switches at zero current."
+  },
+  {
+   "at": [
+    27,
+    15.5
+   ],
+   "wrap": 20,
+   "text": "RG drives the gate from the comparator."
+  },
+  {
+   "at": [
+    6,
+    20
+   ],
+   "wrap": 22,
+   "text": "VCC, the 12 V comparator supply."
+  },
+  {
+   "at": [
+    2,
+    28
+   ],
+   "wrap": 14,
+   "text": "VR, the 0.2 s ramp."
+  },
+  {
+   "at": [
+    16,
+    31
+   ],
+   "wrap": 18,
+   "text": "VSP, the setpoint."
+  },
+  {
+   "at": [
+    22,
+    29
+   ],
+   "wrap": 20,
+   "text": "U1 compares the setpoint with the ramp."
+  }
+ ],
+ "pid-vs-pi-third-order-plant-setpoint-step-tuning": [
+  {
+   "at": [
+    3,
+    45
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: compares a PI controller and a PID controller on the same slow plant, so the effect of the derivative term can be seen in one picture.\n\nHOW IT WORKS: each plant is three sections of 10 kohm and 4.7 uF in a ladder, a model of a slow thermal process with a heater, a body and a sensor. UA is a PI controller with kp 2 and ki 10. UB is a PID controller with kp 6, ki 20 and kd 0.1. Both sample at 2 kHz and have an output limit of 10 V. SP steps from 0 to 1.5 V at 50 ms. The run starts from zero, so the sampled controllers and the plants begin together. The proportional term reacts at once, the integral term removes the final error and the derivative term reacts to the rate of change and adds damping.\n\nWATCH: OUT A reaches 90 percent, 1.35 V, 0.195 s after the step, peaks at 1.576 V (5.1 percent over) and needs 0.54 s to stay within 2 percent. OUT B reaches 90 percent after 0.099 s, peaks at 1.628 V (8.5 percent over) and is within 2 percent after 0.25 s. CMD B jumps to its 10 V limit at the step, because the derivative term sees the step as a huge slope. CMD A only reaches 3.34 V.\n\nTRY: set UB kd to 0. The same gains then overshoot by 24 percent, peak at 1.859 V, and need 0.42 s to settle."
+  },
+  {
+   "at": [
+    14,
+    5
+   ],
+   "wrap": 30,
+   "text": "PI controller, kp 2, ki 10, and its plant."
+  },
+  {
+   "at": [
+    14,
+    27
+   ],
+   "wrap": 30,
+   "text": "PID controller, kp 6, ki 20, kd 0.1, same plant."
+  }
+ ],
+ "type-ii-compensator-error-amplifier-zero-and-pole": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: this is the error amplifier of most current-mode switching converters. It compares the output with a reference, integrates the difference so that the final error is zero, and shapes the gain and phase of the whole control loop.\n\nHOW IT WORKS: RI (10 kohm) feeds the inverting input and VR (2.5 V) is the reference. In the feedback, RF (47 kohm) and CZ (3.3 nF) are in series with CP (220 pF) across the pair. At low frequency only the capacitors count and the stage integrates. Above the zero at 1 / (2 pi x RF x CZ) = 1.03 kHz the resistor RF takes over and the gain flattens at RF / RI = 4.7. Above the pole at 16.4 kHz, which comes from RF with CZ and CP in series, CP takes over and the gain falls again.\n\nWATCH: in the sweep the gain is 53.1 dB at 10 Hz, 16.0 dB at 1 kHz, a flat top of 13.2 dB at 3 kHz and 10.0 dB at 16 kHz, and it crosses 0 dB at 70.8 kHz. The phase of OUT against IN is 91 degrees at 10 Hz and 151 degrees at 3 kHz. Take out the 180 degrees of the inversion and that is -89 degrees rising to -29 degrees, a boost of 60 degrees where the zero and the pole sit.\n\nTRY: set CP to 1n. The pole moves down to 4.4 kHz and the gain at 10 kHz falls from 11.5 dB to 3.3 dB."
+  },
+  {
+   "at": [
+    14,
+    2
+   ],
+   "wrap": 30,
+   "text": "Feedback: integrator, zero from RF and CZ, pole from CP."
+  }
+ ],
+ "type-iii-compensator-voltage-mode-buck-loop-gain-phase-margin": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: closes the control loop of a voltage-mode buck converter with a type III compensator and measures how stable the loop is. The power stage is an averaged model, so a few milliseconds of simulation are enough.\n\nHOW IT WORKS: E1 stands for the modulator and switch, a gain of 6, which is 12 V of input over a 2 V ramp. L1 (22 uH) and CO (100 uF, 20 mohm) resonate at 3.4 kHz and RL (3.3 ohm) loads them with 1 A. R1 (10 kohm) and RB (4.32 kohm) divide the 3.3 V output down to the 1.0 V reference VR. The LC resonance turns the phase by 180 degrees, so the compensator has two zeros near it: R2 and C1 at 3.4 kHz and R1 with R3 and C3 at 3.2 kHz. Two poles follow, R3 with C3 at 77 kHz and R2 with C2 near 100 kHz, which tame the ESR zero and the switching ripple.\n\nWATCH: the loop gain analysis, with the loop broken in the wire right of the power stage, finds a 0 dB crossover at 21.3 kHz with 61.7 degrees of phase margin and 52 dB of gain margin. OUT is 3.315 V. At 1 ms the load doubles from 1 A to 2 A, OUT dips to 3.257 V and is back within 10 mV after 0.10 ms.\n\nTRY: set C3 to 1p. Without the second zero the phase margin is -14 degrees and OUT runs away after the load step."
+  },
+  {
+   "at": [
+    4,
+    3
+   ],
+   "wrap": 24,
+   "text": "Averaged power stage and load step."
+  },
+  {
+   "at": [
+    24,
+    3
+   ],
+   "wrap": 24,
+   "text": "Input network: R1, and R3 with C3."
+  },
+  {
+   "at": [
+    41,
+    18
+   ],
+   "wrap": 24,
+   "text": "Error amplifier."
   }
  ]
 }

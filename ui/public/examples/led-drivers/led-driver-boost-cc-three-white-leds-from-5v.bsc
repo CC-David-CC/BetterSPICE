@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Peak-current boost LED driver: three white LEDs from 5 V at about 0.5 A",
+  "category": "LED drivers",
+  "description": "A current-mode LED controller turns the switch on at every 300 kHz clock edge and off when the voltage across a 0.15 Ω resistor in the switch path reaches 0.2 V, a 1.33 A peak in the 47 µH inductor. The inductor, a Schottky diode and a 10 µF capacitor lift the 5 V supply to the 10.8 V that three white LEDs need, and the string carries 0.48 A. Because the controller limits the peak current and does not measure the LEDs, the LED current moves with the supply.",
+  "sim": {"dt":1e-7,"speed":0.0002,"vRange":14,"simulate":{"stop":0.0015,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,12],[4,16]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,16]]},
+    {"id":"L1","type":"ind","pins":[[12,12],[18,12]],"p":{"l":0.000047,"dcr":0.05}},
+    {"id":"S1","type":"vswitch","pins":[[22,14],[22,18],[20,15],[20,17]],"p":{"ron":0.1,"roff":100000000,"von":4,"voff":3}},
+    {"id":"GND2","type":"gnd","pins":[[20,17]]},
+    {"id":"RS","type":"res","pins":[[22,18],[22,22]],"p":{"r":0.15}},
+    {"id":"GND3","type":"gnd","pins":[[22,22]]},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[24,12],[28,12]],"p":{"is":0.000001,"n":1.1,"rs":0.1}},
+    {"id":"C1","type":"cap","pins":[[30,12],[30,16]],"p":{"c":0.00001,"esr":0.02}},
+    {"id":"GND4","type":"gnd","pins":[[30,16]]},
+    {"id":"LD1","type":"led","pins":[[36,12],[36,16]],"p":{"color":"white","rs":0.5}},
+    {"id":"LD2","type":"led","pins":[[36,16],[36,20]],"p":{"color":"white","rs":0.5}},
+    {"id":"LD3","type":"led","pins":[[36,20],[36,24]],"p":{"color":"white","rs":0.5}},
+    {"id":"GND5","type":"gnd","pins":[[36,24]]},
+    {"id":"U1","type":"ledctl","variant":"boost_cc","pins":[[11,27],[14,22],[17,27],[17,25],[11,25]],"p":{"vcs":0.2,"fsw":300000}},
+    {"id":"GND6","type":"gnd","pins":[[14,20]]}
+  ],
+  "wires": [
+    [4,12,12,12], [18,12,22,12], [22,12,22,14], [22,12,24,12], [28,12,30,12], [30,12,32,12],
+    [32,12,36,12], [9,27,11,27], [9,25,11,25], [14,20,14,22], [17,27,24,27], [24,18,24,20],
+    [24,20,24,27], [22,18,24,18], [17,25,19,25], [19,15,19,25], [19,15,20,15]
+  ],
+  "labels": [
+    {"name":"VIN","at":[4,12]},
+    {"name":"VIN","at":[9,27]},
+    {"name":"VIN","at":[9,25]},
+    {"name":"SW","at":[22,12]},
+    {"name":"LEDP","at":[32,12]},
+    {"name":"CS","at":[24,20]},
+    {"name":"GATE","at":[19,25]}
+  ],
+  "probes": [
+    {"label":"SW","kind":"v","at":[22,12]},
+    {"label":"LEDP","kind":"v","at":[32,12]},
+    {"label":"CS","kind":"v","at":[24,20]},
+    {"label":"GATE","kind":"v","at":[19,25]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I RS","kind":"i","part":"RS"},
+    {"label":"I LED","kind":"i","part":"LD2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-3.5],"text":"WHAT IT DOES: lights three white LEDs in series, which need more voltage than the 5 V\nsupply gives, with a boost converter that limits its own peak current.\n\nHOW IT WORKS: U1 closes the switch S1 at every 300 kHz clock edge and opens it when the\nvoltage on its CS pin reaches 0.2 V. CS is the voltage across RS, 0.15 ohm, in the switch\npath, so the peak inductor current is 0.2 V over 0.15 ohm, 1.33 A. When S1 opens the\nenergy of L1 goes through the diode D1 into C1 and the LED string. The controller has no\nfeedback from the LEDs, so the LED current follows the supply and the LED voltage.\n\nWATCH: the peak of CS is 0.200 V and the inductor current peaks at 1.33 A. After 0.3 ms\nthe string voltage settles at 10.8 V and the LED current averages 0.48 A with a ripple\nfrom 0.44 A to 0.55 A. The switch node swings between 0.2 V and 11.4 V.\n\nTRY: select V1 and set v to 6. With no feedback the LED current rises from 0.48 A to 0.61\nA. Or select RS and set r to 0.1. The peak current becomes 2.0 A and the LED current 0.71\nA.","explain":true},
+    {"kind":"text","at":[7.6,30],"text":"U1 is a current mode controller.\nIt turns S1 off at 0.2 V on CS.","explain":true},
+    {"kind":"text","at":[15.8,29],"text":"S1 is the low side switch.","explain":true},
+    {"kind":"text","at":[8.4,32],"text":"L1 and D1 move the energy into C1\nand the LEDs.","explain":true},
+    {"kind":"text","at":[15.6,34],"text":"RS turns the switch current into\nthe voltage on CS.","explain":true}
+  ]
+}

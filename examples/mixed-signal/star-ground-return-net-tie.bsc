@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Star ground: analog and digital returns meet at one 3-pin net tie",
+  "category": "Mixed-signal",
+  "description": "A sensor circuit (1 mA) and a digital load (200 mA) share one 9 V supply. Each has its own 1 m return lead of 0.14 mm2 wire, and the two leads and the supply return meet at a single 3-pin net tie, the star point. The digital current drops about 25 mV along its own lead and none of it flows in the analog lead, so the analog ground stays within about 0.1 mV of the star point.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":9,"simulate":{"stop":0.01,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[5,8],[5,12]],"p":{"v":9}},
+    {"id":"RA","type":"res","pins":[[16,8],[16,12]],"p":{"r":9000}},
+    {"id":"RB","type":"res","pins":[[26,8],[26,12]],"p":{"r":45}},
+    {"id":"WA","type":"wireseg","pins":[[16,16],[16,22]],"p":{"len":1,"mm2":0.14}},
+    {"id":"WB","type":"wireseg","pins":[[26,16],[26,22]],"p":{"len":1,"mm2":0.14}},
+    {"id":"NT1","type":"net_tie","variant":"3","pins":[[21,28],[23,28],[22,29]]},
+    {"id":"WS","type":"wireseg","pins":[[22,32],[22,36]],"p":{"len":0.1,"mm2":1.5}},
+    {"id":"TP1","type":"tp","variant":"pad","pins":[[12,12]]},
+    {"id":"TP2","type":"tp","variant":"pad","pins":[[30,12]]},
+    {"id":"GND1","type":"gnd","pins":[[5,13]]},
+    {"id":"GND2","type":"gnd","pins":[[22,37]]}
+  ],
+  "wires": [
+    [5,12,5,13], [22,36,22,37], [5,6,5,8], [16,6,16,8], [26,6,26,8], [22,29,22,32],
+    [26,22,26,28], [23,28,26,28], [16,22,16,28], [16,28,21,28], [16,12,16,13], [16,13,16,16],
+    [12,13,16,13], [12,12,12,13], [26,12,26,13], [26,13,26,16], [26,13,30,13], [30,12,30,13]
+  ],
+  "labels": [
+    {"name":"V9","at":[5,6]},
+    {"name":"V9","at":[16,6]},
+    {"name":"V9","at":[26,6]},
+    {"name":"STAR","at":[22,29]},
+    {"name":"GA","at":[16,12]},
+    {"name":"GB","at":[26,12]}
+  ],
+  "probes": [
+    {"label":"GA","kind":"v","at":[16,12]},
+    {"label":"GB","kind":"v","at":[26,12]},
+    {"label":"STAR","kind":"v","at":[22,29]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,-7.9],"text":"WHAT IT DOES: shows why a quiet analog circuit and a noisy digital load get separate\nground leads that only meet at one point, the star point.\n\nHOW IT WORKS: RA (9k) draws 1 mA and RB (45 ohm) draws 200 mA from the same 9 V. Each\nreturns through its own 1 m lead of 0.14 mm2 wire, WA and WB. The 3-pin net tie NT1 joins\nthe two leads and the supply return WS at the star point, so each load current flows only\nin its own lead.\n\nWATCH: GB, the digital ground at the load, is 24.8 mV above ground, mostly the 0.2 A\nthrough WB. STAR is only 0.23 mV and GA, the analog ground, is 0.35 mV: it sits 0.12 mV\nabove the star point, the drop of the 1 mA in WA.\n\nTRY: select WA and set len to 10. The analog lead now drops 1.2 mV for its 1 mA and GA\nrises to about 1.4 mV, while GB does not change much.","explain":true},
+    {"kind":"text","at":[15.2,39],"text":"NT1 is a 3-pin net tie: the analog\nlead, the digital lead and the\nsupply return meet here.","explain":true}
+  ]
+}

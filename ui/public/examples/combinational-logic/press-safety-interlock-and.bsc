@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Press safety interlock: guard closed AND both hand buttons",
+  "category": "Combinational logic",
+  "description": "A stamping press may only cycle while the guard is closed and both hand buttons are held, so the operator's hands are out of the die. Two AND gates combine the three conditions and one LED shows the press enable. The inputs step through all eight combinations and exactly one of them enables the press.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VG","type":"vsquare","pins":[[13,12],[13,16]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"VL","type":"vsquare","pins":[[13,21],[13,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VR","type":"vsquare","pins":[[13,30],[13,34]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"U1","type":"and","pins":[[19,13],[19,15],[25,14]]},
+    {"id":"U2","type":"and","pins":[[31,15],[31,17],[37,16]]},
+    {"id":"RD1","type":"res","pins":[[40,16],[43,16]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[43,16],[47,16]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[13,17]]},
+    {"id":"GND2","type":"gnd","pins":[[13,26]]},
+    {"id":"GND3","type":"gnd","pins":[[13,35]]},
+    {"id":"GND4","type":"gnd","pins":[[48,17]]}
+  ],
+  "wires": [
+    [13,16,13,17], [13,25,13,26], [13,34,13,35], [47,16,48,16], [48,16,48,17], [37,16,40,16],
+    [25,14,26,14], [26,14,26,17], [26,17,31,17], [13,20,13,21], [13,20,14,20], [14,13,14,20],
+    [14,13,19,13], [13,11,13,12], [13,11,27,11], [27,11,27,15], [27,15,31,15], [13,29,13,30],
+    [13,29,15,29], [15,15,15,29], [15,15,19,15]
+  ],
+  "labels": [
+    {"name":"RUN","at":[37,16]},
+    {"name":"BOTH","at":[25,14]},
+    {"name":"LEFT","at":[13,21]},
+    {"name":"GUARD","at":[13,12]},
+    {"name":"RIGHT","at":[13,30]}
+  ],
+  "probes": [
+    {"label":"GUARD","kind":"v","at":[13,12]},
+    {"label":"LEFT","kind":"v","at":[13,21]},
+    {"label":"RIGHT","kind":"v","at":[13,30]},
+    {"label":"BOTH","kind":"v","at":[25,14]},
+    {"label":"RUN","kind":"v","at":[37,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,-3.7],"text":"WHAT IT DOES: the enable logic of a stamping press. The press may only cycle while the\nguard is closed and the operator holds both hand buttons, so neither hand can be in the\ndie. The green lamp is the press enable.\n\nHOW IT WORKS: an AND gate is high only when both of its inputs are high. U1 joins LEFT and\nRIGHT into BOTH, so one hand alone does nothing. U2 joins BOTH with GUARD. The AND part\nhas two inputs, so three conditions need two gates. The three inputs are square waves at\n250, 500 and 1000 Hz, so in 4 ms they visit all eight combinations, 0.5 ms each.\n\nWATCH: GUARD is high for the first 2 ms. BOTH is high from 0 to 0.5 ms and again from 2.0\nto 2.5 ms. RUN is high only from 0 to 0.5 ms, the one slot where all three inputs are\nhigh. At 2.0 ms both buttons are down again, but the guard is open, so RUN stays low.\n\nTRY: select U2 and change its type to or. RUN then follows GUARD or BOTH and stays high\nfrom 0 to 2.5 ms, the unsafe version, where an open guard no longer stops the press.","explain":true},
+    {"kind":"text","at":[15.6,18],"text":"U1: BOTH is high only while LEFT\nand RIGHT are both high.","explain":true},
+    {"kind":"text","at":[27.4,20],"text":"U2: RUN needs BOTH and GUARD. The\nlamp shows RUN.","explain":true}
+  ]
+}

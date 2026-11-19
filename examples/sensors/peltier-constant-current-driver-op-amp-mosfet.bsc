@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Peltier module driven by a constant-current regulator with an op-amp and a MOSFET",
+  "category": "Sensors",
+  "description": "An op-amp compares the voltage across a 0.1 Ω sense resistor with a 0.25 V set point and drives an N-channel MOSFET in series with the Peltier module, so the module carries 2.5 A whatever its voltage does. The current stays the same as the module warms up and its resistance and Seebeck voltage change. The MOSFET takes the rest of the 12 V, about 6.7 V at 2.5 A, so it needs a heat sink. At 0.1 V set point the current is 1.0 A.",
+  "sim": {"dt":0.0001,"speed":0.05,"vRange":12,"simulate":{"stop":0.5,"maxStep":0.00025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"VS","type":"vdc","pins":[[10,16],[10,20]],"p":{"v":0.25}},
+    {"id":"GND2","type":"gnd","pins":[[10,20]]},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[21,16],[21,14],[27,15],[24,13],[24,17]],"p":{"rail":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[24,17]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[35,14],[32,16],[35,18]],"p":{"vto":2,"kp":20}},
+    {"id":"RT","type":"res","pins":[[28,15],[32,15]],"p":{"r":100}},
+    {"id":"P1","type":"peltier","pins":[[35,8],[35,12]],"p":{"r":2,"seebeck":0.05,"rth":1}},
+    {"id":"RS","type":"res","pins":[[35,18],[35,22]],"p":{"r":0.1}},
+    {"id":"GND4","type":"gnd","pins":[[35,22]]},
+    {"id":"CF","type":"cap","pins":[[28,8],[24,8]],"p":{"c":1e-8}}
+  ],
+  "wires": [
+    [10,16,15,16], [15,16,21,16], [27,15,28,15], [32,15,32,16], [35,12,35,14], [35,18,36,18],
+    [36,18,38,18], [38,5,38,18], [18,5,38,5], [18,5,18,8], [18,8,18,14], [18,14,21,14],
+    [28,8,28,15], [18,8,24,8]
+  ],
+  "labels": [
+    {"name":"V12","at":[4,4]},
+    {"name":"V12","at":[24,13]},
+    {"name":"V12","at":[35,8]},
+    {"name":"SET","at":[15,16]},
+    {"name":"SENSE","at":[36,18]},
+    {"name":"GATE","at":[32,16]}
+  ],
+  "probes": [
+    {"label":"SET","kind":"v","at":[15,16]},
+    {"label":"SENSE","kind":"v","at":[36,18]},
+    {"label":"GATE","kind":"v","at":[32,16]},
+    {"label":"I module","kind":"i","part":"P1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: drives a Peltier module with a constant current that does not depend on\nthe module voltage.\n\nHOW IT WORKS: the current of P1 flows through the MOSFET Q1 and the sense resistor RS\n(0.1 ohm). The op-amp U1 compares the voltage across RS (SENSE) with the set point SET\nfrom VS and drives the gate of Q1 until the two are equal. The current is then SET\ndivided by RS, whatever the module resistance and its Seebeck voltage do.\n\nWATCH: SET is 0.25 V and SENSE is 0.25 V, so the module current is 2.5 A. GATE is 2.7 V.\nThe module takes about 5 V, RS takes 0.25 V and Q1 takes the rest of the 12 V, 6.7 V at\n2.5 A or 17 W, so it needs a heat sink.\n\nTRY: set VS to 0.1 V and the current is 1.0 A. The current follows the set point\nlinearly, a DAC or a potentiometer can replace VS.","explain":true},
+    {"kind":"text","at":[3,20],"text":"VS sets the current:\n0.25 V over 0.1 ohm is\n2.5 A.","explain":true},
+    {"kind":"text","at":[14,19],"text":"U1 drives Q1 until SENSE\nequals SET.","explain":true},
+    {"kind":"text","at":[40,10],"text":"P1 carries the set\ncurrent.","explain":true}
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "bsc": 1,
+  "name": "Ultrasonic proximity switch that compares the echo pulse width with an RC delay",
+  "category": "Sensors",
+  "description": "An HC-SR04 type ranger gets a 10 µs trigger every 30 ms and returns an echo pulse whose width is 2 times the distance divided by the speed of sound (5.8 ms per metre). The echo charges 25 kΩ and 100 nF, a comparator watches that RC voltage and a D flip-flop samples the result at the end of the echo. If the echo lasted longer than the 1.7 ms delay, the object is farther than 0.30 m, otherwise the red lamp lights. At 0.2 m the lamp is on, at 0.5 m it is off.",
+  "sim": {"dt":0.000002,"speed":0.007,"vRange":5,"simulate":{"stop":0.07,"maxStep":0.0000049999999999999996}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"V2","type":"vpulse","pins":[[4,18],[4,22]],"p":{"v1":0,"v2":5,"delay":0.01,"width":0.00002,"period":0.03,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[4,22]]},
+    {"id":"U1","type":"ultrasonic","pins":[[14,10],[9,14],[19,14],[14,18]],"p":{"dist":0.2}},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"RD","type":"res","pins":[[28,14],[32,14]],"p":{"r":24900}},
+    {"id":"CD","type":"cap","pins":[[32,14],[32,18]],"p":{"c":1e-7}},
+    {"id":"GND4","type":"gnd","pins":[[32,18]]},
+    {"id":"U2","type":"comparator","pins":[[37,15],[37,13],[43,14],[40,12],[40,16]]},
+    {"id":"GND5","type":"gnd","pins":[[40,16]]},
+    {"id":"R3","type":"res","pins":[[37,0],[37,4]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[37,4],[37,8]],"p":{"r":10000}},
+    {"id":"GND6","type":"gnd","pins":[[37,8]]},
+    {"id":"U4","type":"gate","variant":"inv","pins":[[28,23],[34,23]],"p":{"vcc":5}},
+    {"id":"U3","type":"dff","pins":[[49,21],[49,23],[55,21],[55,23]],"p":{"vdd":5}},
+    {"id":"R6","type":"res","pins":[[62,21],[62,25]],"p":{"r":470}},
+    {"id":"D6","type":"led","pins":[[62,25],[62,29]],"p":{"color":"green"}},
+    {"id":"GND7","type":"gnd","pins":[[62,29]]},
+    {"id":"R5","type":"res","pins":[[58,23],[58,27]],"p":{"r":470}},
+    {"id":"D5","type":"led","pins":[[58,27],[58,31]],"p":{"color":"red"}},
+    {"id":"GND8","type":"gnd","pins":[[58,31]]}
+  ],
+  "wires": [
+    [4,14,4,18], [4,14,8,14], [8,14,9,14], [19,14,22,14], [22,14,24,14], [24,14,28,14],
+    [32,14,34,14], [34,14,36,14], [36,14,36,15], [36,15,37,15], [35,4,37,4], [35,4,35,13],
+    [35,13,37,13], [24,14,24,23], [24,23,28,23], [43,14,45,14], [45,14,47,14], [47,14,47,21],
+    [47,21,49,21], [34,23,49,23], [55,21,60,21], [60,21,62,21], [55,23,56,23], [56,23,58,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"VCC","at":[14,10]},
+    {"name":"VCC","at":[40,12]},
+    {"name":"VCC","at":[37,0]},
+    {"name":"ECHO","at":[22,14]},
+    {"name":"RC","at":[34,14]},
+    {"name":"DONE","at":[45,14]},
+    {"name":"NEAR","at":[56,23]},
+    {"name":"FAR","at":[60,21]},
+    {"name":"TRIG","at":[8,14]}
+  ],
+  "probes": [
+    {"label":"ECHO","kind":"v","at":[22,14]},
+    {"label":"RC","kind":"v","at":[34,14]},
+    {"label":"DONE","kind":"v","at":[45,14]},
+    {"label":"NEAR","kind":"v","at":[56,23]},
+    {"label":"FAR","kind":"v","at":[60,21]},
+    {"label":"TRIG","kind":"v","at":[8,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,35],"text":"WHAT IT DOES: lights a red lamp when an object is closer than about 0.30 m and a green\nlamp when it is farther, using the width of the echo pulse of an HC-SR04 ranger.\n\nHOW IT WORKS: V2 triggers U1 every 30 ms. The echo pulse is 5.8 ms wide per metre. RD\nand CD delay it: the comparator U2 sees RC rise above 2.5 V after 1.7 ms, which is the\necho of an object at 0.30 m. The inverter U4 turns the end of the echo into a rising\nclock edge for the flip-flop U3, which samples DONE. If the echo lasted longer than the\ndelay, Q is high (far), otherwise QN is high (near).\n\nWATCH: with the object at 0.2 m the echo lasts 1.17 ms, RC peaks at 1.87 V, DONE stays 0\nV and the red lamp is on. At 0.5 m RC reaches 3.4 V, DONE goes high and the green lamp\nis on.\n\nTRY: set U1 dist to 0.5 and the green lamp lights. Set it to 0.28 and the red lamp is\non, to 0.35 and the green lamp is on.","explain":true},
+    {"kind":"text","at":[26,18],"text":"RD and CD delay the\necho by 1.7 ms.","explain":true},
+    {"kind":"text","at":[40,0],"text":"R3 and R4 make the 2.5\nV threshold.","explain":true},
+    {"kind":"text","at":[29,26],"text":"U4 turns the end of the\necho into a clock edge.","explain":true},
+    {"kind":"text","at":[49,27],"text":"U3 samples DONE when\nthe echo ends.","explain":true}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Pressure bridge sensor with an offset trim that gives a 0.5 to 4.5 V output",
+  "category": "Sensors",
+  "description": "A 3.5 kΩ pressure bridge (4 mV/V full scale, 0.4 mV/V offset at zero pressure) is amplified by an instrumentation amplifier with gain 200. A 98 mV reference, buffered by an op-amp and applied to the REF pin, cancels the sensor offset so that the output sits at 0.50 V at zero pressure and 4.49 V at full scale. A 1 kΩ and 100 nF filter at the output suits an ADC input. At 60 percent of full scale the output is 2.90 V.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,10]]},
+    {"id":"U1","type":"bridge_sensor","variant":"pressure","pins":[[10,9],[10,19],[13,13],[13,15]],"p":{"r_bridge":3500,"sens":4,"x":0.6,"zero":0.4}},
+    {"id":"GND2","type":"gnd","pins":[[10,19]]},
+    {"id":"U2","type":"inamp","variant":"rg","pins":[[27,11],[27,13],[27,15],[27,17],[29,21],[33,14],[30,7],[31,21]],"p":{"rf":24700,"rail":0.05}},
+    {"id":"RG","type":"res","pins":[[23,15],[23,19]],"p":{"r":249}},
+    {"id":"GND3","type":"gnd","pins":[[31,21]]},
+    {"id":"U4","type":"opamp","variant":"3pin","pins":[[38,28],[38,26],[32,27]]},
+    {"id":"R7","type":"res","pins":[[44,22],[44,26]],"p":{"r":49900}},
+    {"id":"R8","type":"res","pins":[[44,26],[44,30]],"p":{"r":1000}},
+    {"id":"GND4","type":"gnd","pins":[[44,30]]},
+    {"id":"R9","type":"res","pins":[[36,14],[40,14]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[40,14],[40,18]],"p":{"c":1e-7}},
+    {"id":"GND5","type":"gnd","pins":[[40,18]]}
+  ],
+  "wires": [
+    [13,13,16,13], [16,11,16,12], [16,12,16,13], [16,11,27,11], [13,15,19,15], [19,13,19,14],
+    [19,14,19,15], [19,13,27,13], [23,15,27,15], [26,17,27,17], [26,17,26,19], [23,19,26,19],
+    [29,27,31,27], [31,27,32,27], [29,21,29,27], [32,24,32,27], [32,24,38,24], [38,24,38,26],
+    [41,26,44,26], [41,26,41,28], [38,28,41,28], [33,14,36,14], [40,14,42,14], [42,14,44,14]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,6]},
+    {"name":"VCC","at":[10,9]},
+    {"name":"VCC","at":[30,7]},
+    {"name":"VCC","at":[44,22]},
+    {"name":"VOUT","at":[44,14]},
+    {"name":"REF","at":[31,27]},
+    {"name":"VOUT","at":[42,14]}
+  ],
+  "probes": [
+    {"label":"BRIDGE","kind":"vd","at":[16,12],"ref":[19,14]},
+    {"label":"REF","kind":"v","at":[31,27]},
+    {"label":"VOUT","kind":"v","at":[42,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: converts a pressure bridge into a 0.5 to 4.5 V signal for a 5 V ADC, with\nthe sensor offset removed.\n\nHOW IT WORKS: the bridge U1 gives 4 mV per volt at full scale, 20 mV with 5 V\nexcitation, plus an offset of 0.4 mV per volt (2 mV). The instrumentation amplifier U2\nhas a gain of 1 plus 49.4 kohm divided by RG, 200 with RG = 249 ohm. R7 and R8 make 98\nmV, the op-amp U4 buffers it and applies it to the REF pin of U2, so the output at zero\npressure is the 98 mV plus 0.40 V of offset, close to 0.5 V. R9 and C1 filter the\noutput.\n\nWATCH: at 60 percent of full scale VOUT is 2.90 V. At zero pressure it is 0.51 V and at\nfull scale 4.49 V. REF is 98 mV.\n\nTRY: set U1 x to 0 and VOUT is 0.51 V. Set x to 1 and VOUT is 4.49 V. Set U1 zero to 0\nand the zero pressure output falls to 0.11 V, the reference plus a little amplifier\noffset.","explain":true},
+    {"kind":"text","at":[8,22],"text":"U1: 3.5 kohm pressure\nbridge, 4 mV/V and 0.4 mV/V\noffset.","explain":true},
+    {"kind":"text","at":[20,22],"text":"RG sets the gain of U2\nto 200.","explain":true},
+    {"kind":"text","at":[46,22],"text":"R7 and R8 make 98 mV.\nU4 buffers it for the\nREF pin.","explain":true},
+    {"kind":"text","at":[36,8],"text":"R9 and C1 filter the\noutput for an ADC.","explain":true}
+  ]
+}

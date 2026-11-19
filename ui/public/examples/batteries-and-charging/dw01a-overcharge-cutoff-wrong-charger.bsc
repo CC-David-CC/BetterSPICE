@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Li-ion overcharge cut-off by a DW01A when a charger puts out too much",
+  "category": "Batteries and charging",
+  "description": "A nearly full Li-ion cell is connected to a wrong charger: a 5.6 V source with 1 Ω of series resistance and no current limit. The charge current climbs above 1 A and the cell terminal passes 4.25 V. The DW01A waits its 80 ms overcharge delay and then turns the charge MOSFET Q2 off through OC, so the cell stops receiving current and sits at its own open-circuit voltage.",
+  "sim": {"dt":0.001,"speed":0.15,"vRange":6,"simulate":{"stop":1.5,"maxStep":0.0025}},
+  "parts": [
+    {"id":"B1","type":"battery","variant":"liion","pins":[[6,10],[6,14]],"p":{"capacity_ah":0.0003,"soc":0.9,"r":0.2}},
+    {"id":"GND1","type":"gnd","pins":[[6,14]]},
+    {"id":"R1","type":"res","pins":[[14,10],[14,14]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-7}},
+    {"id":"GND2","type":"gnd","pins":[[18,23]]},
+    {"id":"U1","type":"batprot","variant":"dw01a","pins":[[27,22],[27,16],[29,22],[29,16],[23,19],[33,19]]},
+    {"id":"GND3","type":"gnd","pins":[[33,19]]},
+    {"id":"R2","type":"res","pins":[[27,16],[27,12]],"p":{"r":2000}},
+    {"id":"GND4","type":"gnd","pins":[[29,14]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[29,31],[27,28],[25,31]],"p":{"vto":1,"kp":20}},
+    {"id":"Q2","type":"nmos","variant":"power","pins":[[31,31],[33,28],[35,31]],"p":{"vto":1,"kp":20}},
+    {"id":"GND5","type":"gnd","pins":[[25,31]]},
+    {"id":"RS","type":"res","pins":[[44,10],[44,14]],"p":{"r":0.5}},
+    {"id":"VC","type":"vpwl","pins":[[44,14],[44,18]],"p":{"points":[[0,4],[0.4,4.7],[1.5,4.7]]}}
+  ],
+  "wires": [
+    [6,10,10,10], [10,10,14,10], [14,10,44,10], [14,14,14,19], [14,19,18,19], [18,19,23,19],
+    [29,14,29,16], [29,31,31,31], [27,22,27,25], [27,25,27,28], [29,22,29,25], [29,25,31,25],
+    [31,25,33,25], [33,25,33,28], [35,31,40,31], [40,31,44,31], [44,18,44,31]
+  ],
+  "labels": [
+    {"name":"PM","at":[27,12]},
+    {"name":"CSN","at":[27,16]},
+    {"name":"PM","at":[40,31]},
+    {"name":"OD","at":[27,25]},
+    {"name":"OC","at":[31,25]},
+    {"name":"BP","at":[10,10]}
+  ],
+  "probes": [
+    {"label":"PM","kind":"v","at":[40,31]},
+    {"label":"CSN","kind":"v","at":[27,16]},
+    {"label":"OD","kind":"v","at":[27,25]},
+    {"label":"OC","kind":"v","at":[31,25]},
+    {"label":"BP","kind":"v","at":[10,10]},
+    {"label":"I charge","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,36],"text":"WHAT IT DOES: shows the overcharge protection of a DW01A. A charger that puts out too\nmuch voltage is cut off by the charge switch before the cell is damaged.\n\nHOW IT WORKS: B1 is a Li-ion cell that is already 90 percent full. It is a small model\nof 0.3 mAh so that its voltage moves within the run. The wrong charger is VC, which\nrises from 4.0 V to 4.7 V in 0.4 s, in series with RS (0.5 ohm) and with no current\nlimit or voltage stop. As the charge current rises the cell terminal BP passes the 4.25\nV overcharge level of U1. After the 80 ms delay of the IC, OC goes low and the charge\nswitch Q2 opens. Q1 stays on. PM is the negative terminal of the pack.\n\nWATCH: the charge current reaches 0.51 A at 0.3 s. BP crosses 4.25 V at 295.5 ms and OC\nfalls at 375.6 ms. After that the current is 0.5 nA, BP is back at 4.198 V, which is the\ncell itself, and PM is at -0.50 V: the charger voltage now falls across the open Q2.\n\nTRY: set U1 t_oc to 0.02. The cut-off comes at 315.5 ms. Set U1 v_oc to 4.4. The cell is\nno longer protected: BP rises to 4.34 V and the charge current stays at 0.69 A.","explain":true},
+    {"kind":"text","at":[31,12],"text":"U1 reads the cell voltage and\nthe voltage across Q1 and Q2.","explain":true},
+    {"kind":"text","at":[36,24],"text":"Q2 opens when OC\ngoes low.","explain":true},
+    {"kind":"text","at":[50,12],"text":"RS and VC are a charger\nwithout a voltage limit.","explain":true}
+  ]
+}

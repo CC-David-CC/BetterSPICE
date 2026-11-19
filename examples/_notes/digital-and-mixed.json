@@ -348,5 +348,135 @@
    "wrap": 88,
    "text": "WHAT IT DOES: shows an open-drain comparator with and without a pull-up resistor, with a 500 Hz sine at its input.\n\nHOW IT WORKS: An open-drain output can pull down and has no way to pull up. The input swings 0.5 V to 2.5 V around a threshold of 1.5 V. The first output has 10 k to 3.3 V and 100 pF. The second has the capacitor only.\n\nWATCH: With the pull-up the output swings between 0.003 V and 3.300 V. Without it the output stays at 0.000 V and never goes high.\n\nTRY: Make the pull-up 100 k and the rising edge slows by ten times. Choose the pull-up for the speed and the current sink you need."
   }
+ ],
+ "clock-gate-burst-and-toggle": [
+  {
+   "at": [
+    12,
+    -7.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: lets a 10 kHz clock through only while ENABLE is high and counts the pulses that get through. Stopping a clock to idle logic is the simplest way to save power in a digital design.\n\nHOW IT WORKS: the AND gate U1 copies CLK to GCLK while EN is high and holds GCLK low otherwise. The toggle flip-flop U2 has T tied high, so it flips on every rising edge of GCLK and Q runs at half the rate of the pulses that passed. EN changes only while CLK is low, so no pulse is cut short.\n\nWATCH: EN is high from 0.17 to 0.67 ms. GCLK has five pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and Q toggles on each, so it ends the burst high. The second burst (EN from 1.17 to 1.47 ms) lets three pulses through, at 1.2, 1.3 and 1.4 ms, and Q ends low.\n\nTRY: set VC to 20000 Hz. EN now rises while the clock is high, and GCLK starts with a runt pulse only 4.5 us wide at 0.17 ms. This is why a real design changes the enable only while the clock is low."
+  },
+  {
+   "at": [
+    15.4,
+    18
+   ],
+   "wrap": 34,
+   "text": "U1 is the clock gate: GCLK equals CLK while EN is high."
+  },
+  {
+   "at": [
+    27.2,
+    22
+   ],
+   "wrap": 34,
+   "text": "U2 toggles on each gated pulse, so Q has half the pulse rate."
+  }
+ ],
+ "push-on-push-off-tff-debounced": [
+  {
+   "at": [
+    12,
+    -5.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: a push-on push-off switch. One press of the button turns the lamp on and the next press turns it off, and the bounce of the contacts does not matter.\n\nHOW IT WORKS: the changeover contact drives the set and reset inputs of the SR latch U1, which turns the bouncing into one clean rising edge on CLEAN. That edge clocks the toggle flip-flop U2, whose T input is high, so the lamp state flips once for each press. The flip-flop keeps the state, so there is no mechanical latch.\n\nWATCH: the first press closes S at 2.005 ms and S bounces three more times by 2.6 ms. CLEAN rises once at 2.005 ms and LAMP goes high. When the button is released, CLEAN falls at 8.5 ms and LAMP does not change. The second press, at 12.005 ms, makes LAMP fall.\n\nTRY: set the tpd of U1 to 2e-4. The lamp then switches 0.2 ms later, at 2.2 ms and at 12.2 ms."
+  },
+  {
+   "at": [
+    16.0,
+    19
+   ],
+   "wrap": 34,
+   "text": "U1 removes the contact bounce."
+  },
+  {
+   "at": [
+    31.8,
+    22
+   ],
+   "wrap": 34,
+   "text": "U2 flips on each clean edge and drives the lamp."
+  }
+ ],
+ "scope-probe-ground-lead-ringing": [
+  {
+   "at": [
+    2,
+    -10.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows what a long scope ground lead does to a fast edge. The probe tip reading overshoots and rings, although the signal itself is a clean step.\n\nHOW IT WORKS: the source is a 5 V edge with a 2 ns rise through 50 ohm. CP (15 pF) is the probe tip capacitance, RP its 10 megohm input and W1 the 20 cm AWG 24 ground lead. The wire part gives the lead its resistance and its inductance, a few tenths of a microhenry, which resonates with CP.\n\nWATCH: after the edge at 51 ns the tip reading crosses 5 V at 57.4, 70.2 and 82.9 ns, a ring period of 12.7 ns or 78 MHz. TIP peaks at 5.76 V and dips to -0.76 V when the 5 V edge falls.\n\nTRY: select W1 and set len to 0.05 (5 cm). The inductance drops and the overshoot falls to 0.47 V (TIP peaks at 5.47 V)."
+  },
+  {
+   "at": [
+    12.2,
+    25
+   ],
+   "wrap": 34,
+   "text": "W1 is the probe ground lead. Its inductance rings with the 15 pF of the probe."
+  }
+ ],
+ "rising-edge-pulse-and-not": [
+  {
+   "at": [
+    9,
+    -2.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a short pulse each time the input A goes high. A circuit like this turns a level into an event, for example to clock a counter once per press.\n\nHOW IT WORKS: A goes straight to the AND gate U2 and also through R1 and C1, a delay with a time constant of 22 us, and through the inverter U1. When A rises, the delayed copy AD has not caught up, so ND is still high and both AND inputs are high. Once AD passes half the supply, ND falls and the pulse ends. At the falling edge A drops first, so there is no pulse. The pulse width is R1 x C1 x ln 2.\n\nWATCH: A is a 2 kHz square wave. PULSE rises at each rising edge of A, at 0, 500 us, 1000 us, and ends 15.3 us later, which is 22 us x 0.69. There is no pulse at the falling edges of A.\n\nTRY: select C1 and set c to 4.4e-9. The pulses become 30.5 us wide."
+  },
+  {
+   "at": [
+    11.4,
+    21
+   ],
+   "wrap": 34,
+   "text": "R1 and C1 delay A by about 15 us."
+  },
+  {
+   "at": [
+    36.6,
+    18
+   ],
+   "wrap": 34,
+   "text": "U2: A AND NOT(delayed A) is high only just after a rising edge."
+  }
+ ],
+ "glitch-free-clock-gate-latch": [
+  {
+   "at": [
+    1,
+    -8.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows why a clock gate needs a latch. Two gates are fed by the same 10 kHz clock and the same ENABLE, and only one of them stays clean.\n\nHOW IT WORKS: U1 is a plain AND of CLK and EN. EN is allowed to change at any time, here at 0.12 ms and 0.62 ms, both while CLK is high. U2 is a D latch that is open only while CLK is low, because its enable is the inverted clock NCLK. It holds EN while CLK is high, so ENL can only change while CLK is low. U3 ANDs CLK with ENL.\n\nWATCH: with the plain AND, RAW rises at 0.121 ms when EN rises in the middle of a clock pulse, and gives a 29 us runt pulse instead of waiting. At 0.62 ms it cuts the last pulse short to 21 us. GCLK has five full 50 us pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and nothing else.\n\nTRY: select VE and change its points so that EN rises at 0.17 ms and falls at 0.67 ms, while CLK is low. RAW is then clean as well and equal to GCLK."
+  },
+  {
+   "at": [
+    24.0,
+    14
+   ],
+   "wrap": 34,
+   "text": "U1 is the plain gate. It makes runt pulses."
+  },
+  {
+   "at": [
+    31.2,
+    27
+   ],
+   "wrap": 34,
+   "text": "U2 holds ENABLE while CLK is high."
+  },
+  {
+   "at": [
+    48.0,
+    28
+   ],
+   "wrap": 34,
+   "text": "U3 gives GCLK with full pulses only."
+  }
  ]
 }

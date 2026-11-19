@@ -408,5 +408,757 @@
    "wrap": 88,
    "text": "WHAT IT DOES: draws 100 mA pulses with 2 ns edges from a 5 V supply through 10 nH of trace and looks at the voltage at the IC pin.\n\nHOW IT WORKS: The trace inductance times the current slope, 10 nH times 0.1 A in 2 ns, is 0.5 V per edge. The first circuit has no capacitor. The second has 100 nF (20 milliohm, 1 nH) at the pin. The third has it before 15 nH of extra trace to the pin.\n\nWATCH: The pin voltage moves by 1.10 V peak to peak without a capacitor, 0.20 V with the capacitor at the pin and 1.60 V with the capacitor 15 nH away.\n\nTRY: Move the capacitor even closer, with 0.5 nH, and the bounce falls further. Place decoupling capacitors at the pins they serve, with the shortest loop."
   }
+ ],
+ "hlk-pm01-mains-supply-fuse-mov": [
+  {
+   "at": [
+    7,
+    32
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: powers a 5 V circuit from 230 V mains with a sealed AC-DC module, and shows how a fuse and a varistor protect the input against a surge.\n\nHOW IT WORKS: VM is the 325 V peak, 50 Hz mains. VSG adds a 1.5 kV, 50 us spike at 60 ms and RLN (20 ohm) is the impedance of the supply line. F1 is a 1 A fast fuse. Z1 is a varistor (430 V at 1 mA): it conducts hard above about 450 V and clamps the spike. U1 is the HLK-PM01 module, which rectifies and regulates to 5 V.\n\nWATCH: in normal operation the output VO is 4.975 V and the line current is 12 mA rms. During the spike the line rises to 661 V and LF to 655 V, the varistor carries a peak of 42 A and absorbs 1.4 J, well under its 20 J rating, and the fuse survives.\n\nTRY: set RLN to 5 ohm. The spike now drives a much larger current, the fuse opens and LF stays at about 0 V after the spike."
+  },
+  {
+   "at": [
+    7,
+    26.5
+   ],
+   "wrap": 40,
+   "text": "RLN is the line impedance; F1 is the fast input fuse."
+  },
+  {
+   "at": [
+    40,
+    26.5
+   ],
+   "wrap": 34,
+   "text": "Z1 across the line clamps the surge."
+  }
+ ],
+ "b0505s-isolated-rs485-supply-ferrite": [
+  {
+   "at": [
+    2,
+    33
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes an isolated 5 V rail for the bus side of an RS-485 interface from the 5 V of the controller.\n\nHOW IT WORKS: U1 (B0505S, 1 W) is an isolated DC-DC converter: its output VO has no DC connection to the input. The ground of the output is the separate ISO ground. At the input a ferrite bead FB1 and a feed-through capacitor C3 (100 nF) block the switching noise of the converter from the controller supply. The 200 ohm load stands for the transceiver at 25 mA.\n\nWATCH: with 25 mA, VO = 4.9987 V and the load current is 24.994 mA. VF = 4.995 V and VM = 4.9947 V: the ferrite (0.15 ohm) and the feed-through path cost only 5 mV together at the 33 mA input current.\n\nTRY: set RL to 100 ohm (50 mA): VO = 4.9975 V."
+  },
+  {
+   "at": [
+    2,
+    27.5
+   ],
+   "wrap": 34,
+   "text": "FB1 and C3 filter the module input."
+  },
+  {
+   "at": [
+    30,
+    27.5
+   ],
+   "wrap": 34,
+   "text": "The isolated ground ISO is only connected to the controller ground through the module."
+  }
+ ],
+ "csa-low-side-shunt-monitor-gain-50": [
+  {
+   "at": [
+    8,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: measures the current of a 12 V load with a 10 milliohm shunt and a current-sense amplifier, and outputs 0.5 V per ampere.\n\nHOW IT WORKS: the shunt RS drops 10 mV per ampere. U1 (INA180 style, gain 50) amplifies the voltage between its IN+ and IN- inputs to OUT, referenced to ground, and runs from its own 5 V supply. The inputs can sit at the 12 V of the supply line, above the part's own supply. CO (10 nF) filters the output.\n\nWATCH: the load current is 1.997 A, the shunt drops 19.97 mV, LOAD = 11.98 V and OUT = 0.993 V.\n\nTRY: set U1 gain to 100: OUT = 1.987 V."
+  },
+  {
+   "at": [
+    16,
+    31
+   ],
+   "wrap": 40,
+   "text": "Shunt RS in the supply line; U1 reads across it."
+  }
+ ],
+ "bridge-rectifier-smoothing-capacitor": [
+  {
+   "at": [
+    10,
+    20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: converts the 12 V AC of a transformer into a smooth DC supply with a bridge rectifier and a reservoir capacitor.\n\nHOW IT WORKS: VT is a 17 V peak (12 V RMS), 50 Hz transformer secondary. The secondary floats: it is connected only to the two AC pins of the bridge B1, not to ground. In the bridge two of four diodes conduct at a time, so both halves of the wave charge C1 (2200 uF), at 100 Hz. Between the peaks C1 supplies the 100 ohm load alone, so the voltage falls a little and the ripple is 100 Hz.\n\nWATCH: over the last 20 ms VP averages 14.75 V, between 14.47 V and 15.03 V (0.56 V peak to peak), and the load current averages 0.1475 A. The peak is about 2 V below the 17 V of the source, one diode drop in each of the two diodes that conduct, in pulses of up to 11 A.\n\nTRY: set C1 c to 0.00047 (470 uF): the ripple grows to 2.3 V peak to peak, VP between 12.85 V and 15.14 V, average 14.0 V."
+  }
+ ],
+ "igbt-low-side-solenoid-driver": [
+  {
+   "at": [
+    6,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 24 V solenoid on and off with an IGBT from a 15 V logic signal.\n\nHOW IT WORKS: the gate drive VG (0 or 15 V, 100 Hz) reaches the gate of Q1 through RG. The IGBT is on when the gate is above its threshold of 5 V and pulls the lower end of the solenoid to ground. SO is a 48 ohm, 20 mH solenoid. When Q1 turns off the solenoid current continues through the freewheel diode D1 so the collector does not spike.\n\nWATCH: with the gate high the collector C sits at 0.924 V, the solenoid gets 23.1 V and 0.481 A. With the gate low C = 24 V and the current is zero.\n\nTRY: set VG vhi to 4: it is below the 5 V threshold, the IGBT stays off and the solenoid current is 0."
+  }
+ ],
+ "triac-diac-lamp-dimmer": [
+  {
+   "at": [
+    4,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a triac conduct for only part of each half cycle of the 230 V mains, which reduces the power in a lamp (phase control).\n\nHOW IT WORKS: LP is a 100 W, 230 V lamp in series with the triac Q1. After each zero crossing the triac is off and the lamp node LA follows the mains. R1 (100 kohm) and C1 (100 nF) form a delay: the voltage PH on C1 lags the mains. When PH reaches the break-over voltage of the diac D1 (32 V) the diac conducts and pushes a current pulse into the triac gate. The triac then turns on and stays on until the current falls to zero at the end of the half cycle.\n\nWATCH: PH never exceeds 32.5 V. The triac fires 3.18 ms after each zero crossing, at 57 degrees of the 50 Hz cycle, so the lamp conducts for the rest of the half cycle. LA reaches 273 V instead of the full 325 V.\n\nTRY: set R1 to 200000: the triac fires 5.1 ms after the zero crossing (92 degrees). Set R1 to 10000: it fires after 0.94 ms (17 degrees)."
+  },
+  {
+   "at": [
+    4,
+    24.5
+   ],
+   "wrap": 40,
+   "text": "The lamp LP and the triac Q1 are in series across the mains."
+  },
+  {
+   "at": [
+    24,
+    24.5
+   ],
+   "wrap": 36,
+   "text": "R1, C1 and the diac D1 set the firing angle."
+  }
+ ],
+ "mcu-reset-supervisor-brown-out-pushbutton": [
+  {
+   "at": [
+    3,
+    32
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: holds the reset line of a 3.3 V microcontroller low while the supply is too low or has only just come up, and lets a pushbutton reset it by hand.\n\nHOW IT WORKS: U1 is a reset supervisor with a 2.93 V threshold. When VCC is above the threshold it keeps RST low for another 100 ms, so the supply and the clock have time to settle before the processor starts. RST is open drain: RP (10 kohm) pulls it up to VCC and the pushbutton SB can pull it to ground. VB closes SB from 450 ms to 500 ms. D1 and RD1 light a red LED while RST is low. C1 decouples the supply.\n\nWATCH: VCC passes 2.93 V at 17.8 ms and RST is released at 117.9 ms. The 10 ms dip to 2.2 V starts at 250 ms and RST falls at once, then rises again 100 ms after the supply recovers, at 360.1 ms. The button holds RST near 0 V from 450.1 ms to 500.1 ms. The low level is 0.17 V while the LED is lit, because its current flows through the 100 ohm output of the supervisor.\n\nTRY: set U1 delay to 0.05. RST is released at 68 ms instead of 118 ms. Set U1 vth to 2.0. The dip to 2.2 V is no longer a reset and RST just follows the supply down."
+  },
+  {
+   "at": [
+    14,
+    1.5
+   ],
+   "wrap": 40,
+   "text": "U1 releases RST 100 ms after VCC has passed 2.93 V. RP pulls the open drain output up."
+  },
+  {
+   "at": [
+    47,
+    17
+   ],
+   "wrap": 30,
+   "text": "SB pulls RST to ground while VB is high, from 450 ms to 500 ms."
+  },
+  {
+   "at": [
+    14,
+    23.5
+   ],
+   "wrap": 30,
+   "text": "D1 is lit while RST is low."
+  }
+ ],
+ "window-supervisor-5v-rail-load-switch": [
+  {
+   "at": [
+    3,
+    27
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: connects a load to a 5 V rail only while the rail voltage is inside the window 4.5 V to 5.5 V. Outside it the load is disconnected, so an over-voltage or a brown-out cannot reach it.\n\nHOW IT WORKS: the window supervisor U1 has its output low while VIN is between 4.5 V and 5.5 V and high otherwise (active_high is set). The output drives the gate of the P-channel switch Q1 whose source is on VIN. Gate low means 5 V below the source, so Q1 is on and LOAD follows VIN. Gate high means the gate is at the same voltage as the source, so Q1 is off. VS makes the rail test: it rises to 5 V, steps up to 6.2 V at 40 ms, back to 5 V at 60 ms, down to 4.0 V at 90 ms and back at 110 ms.\n\nWATCH: at 5 V FLT is 0 V and LOAD is 4.998 V at 0.1 A. FLT rises with VIN at 40.1 ms (VIN at 5.5 V) and falls again at 60.1 ms. LOAD drops to nearly 0 V in between. The low step starts at 90.1 ms when VIN crosses 4.5 V and ends at 110.1 ms.\n\nTRY: set U1 vth_hi to 7. The 6.2 V step is now inside the window and LOAD stays connected at 6.2 V. Set U1 vth to 3.5. The 4.0 V step stays inside the window and LOAD follows it down to 4.0 V."
+  },
+  {
+   "at": [
+    18,
+    21
+   ],
+   "wrap": 34,
+   "text": "U1 watches VIN and raises FLT when VIN leaves 4.5 V to 5.5 V."
+  },
+  {
+   "at": [
+    42,
+    8
+   ],
+   "wrap": 34,
+   "text": "Q1 passes VIN to the load only while FLT is low."
+  }
+ ],
+ "battery-undervoltage-lockout-supervisor-switch": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: disconnects a load from a Li-ion cell when the cell is nearly empty, and connects it again only when the cell has recovered to a safe level.\n\nHOW IT WORKS: VB stands for the cell. It falls from 4.2 V to 2.6 V in 100 ms, stays there, and rises back to 4.2 V between 120 ms and 200 ms as if a charger had been connected. The UVLO supervisor U1 reads the cell voltage. Its output EN is high above the threshold and low below it, with 0.2 V of hysteresis. EN drives the gate of the N-channel switch Q1, which connects the 10 ohm load RL to ground. Without hysteresis the load would switch on and off around the threshold as the cell voltage recovers under a lighter load.\n\nWATCH: at the start EN is 4.18 V and the load draws 0.418 A. EN falls to 0 V at 75 ms, when the cell passes 3.0 V, and the load current is zero until the cell is back at 3.2 V, at 150 ms. The load is off for 75 ms.\n\nTRY: set U1 hys to 0.6. The load still switches off at 3.0 V at 75 ms, but now switches on again only when the cell reaches 3.6 V, at 170 ms."
+  },
+  {
+   "at": [
+    14,
+    21
+   ],
+   "wrap": 34,
+   "text": "U1 turns the load off below 3.0 V and on above 3.2 V."
+  },
+  {
+   "at": [
+    48,
+    9
+   ],
+   "wrap": 30,
+   "text": "RL is the load. Q1 switches it to ground."
+  }
+ ],
+ "cccs-smart-high-side-switch-current-sense-output": [
+  {
+   "at": [
+    3,
+    27
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads the load current of a smart high-side power switch from the small current that its current-sense pin delivers.\n\nHOW IT WORKS: a smart switch has a sense output that gives a small copy of the load current, here 1 / 2000 (a ratio called kILIS in the data sheet). X1, a current-controlled current source of gain 1 / 2000, is that mirror. The load current IL goes through its sense port, a triangle between 0 A and 8 A at 10 Hz, and the mirror current flows through RIS (1 kohm) with CIS (100 nF) as a filter. So IS = I x 1 kohm / 2000 = 0.5 V per ampere.\n\nWATCH: at 2.0 A the sense voltage IS is 0.997 V, at 4.0 A it is 1.997 V and at the peak of 8 A it is 3.992 V. The filter of 100 us (RIS x CIS) makes it lag the load current a little.\n\nTRY: set X1 gain to 0.00025. The mirror ratio is 1 / 4000 and IS halves, 1.996 V at 8 A. Set RIS r to 500. IS also halves."
+  },
+  {
+   "at": [
+    22,
+    16
+   ],
+   "wrap": 24,
+   "text": "RIS and CIS turn the mirror current into IS and filter it."
+  },
+  {
+   "at": [
+    6,
+    5
+   ],
+   "wrap": 30,
+   "text": "The load current goes through the sense port of X1."
+  }
+ ],
+ "csa-bidirectional-battery-current-monitor": [
+  {
+   "at": [
+    3,
+    28
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: measures the current of a battery in both directions, discharge into the load and charge from a charger, with one amplifier and a 3.3 V supply.\n\nHOW IT WORKS: RS (5 mohm) is the shunt in the battery lead. The current-sense amplifier U1 (bidirectional type, gain 50) reads the voltage across it. Its output is not referenced to ground but to the REF pin: VR gives 1.65 V, half of the 3.3 V supply, so OUT = 1.65 V + 50 x 5 mohm x I = 1.65 V + 0.25 V per ampere. IL is the load and charger: a current between -6 A (charging) and +6 A (discharging), a triangle at 10 Hz. The battery V12 is 12 V.\n\nWATCH: at 0 A OUT is 1.647 V. At +6 A it is 3.145 V and at -6 A it is 0.153 V. Over a full cycle OUT averages 1.645 V and goes from 0.145 V to 3.145 V. The sign of the current is the direction: above 1.65 V is discharge.\n\nTRY: set U1 gain to 100. The swing doubles and the output is clipped by the supply at 0.03 V and 3.27 V at 6 A. Set VR v to 1.2. The zero current level is 1.2 V and the output at +6 A is 2.69 V."
+  },
+  {
+   "at": [
+    14,
+    3
+   ],
+   "wrap": 30,
+   "text": "RS carries the battery current in both directions."
+  },
+  {
+   "at": [
+    28,
+    19
+   ],
+   "wrap": 24,
+   "text": "VR is the zero current level of OUT."
+  }
+ ],
+ "igbt-capacitor-discharge-pulse-switch": [
+  {
+   "at": [
+    3,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: discharges a capacitor into a coil in a short pulse of 45 A, as in a flash, a coil gun or a spot welder.\n\nHOW IT WORKS: C1 (470 uF) starts at 100 V, which is 2.35 J. The IGBT Q1 is the switch between the coil and ground. VG gives a gate pulse of 15 V, 200 us wide, that starts at 100 us, through the gate resistor RG (10 ohm). The coil is L1 (20 uH) with R1 (2 ohm), which makes the current rise with a time constant of 10 us. D1 is the freewheel diode: when Q1 turns off, the coil current flows through it and decays.\n\nWATCH: the current of L1 is 30.6 A at 110 us, reaches its peak of 45.8 A at about 150 us and is 39.4 A at the end of the pulse at 300 us. The bus voltage falls from 100 V to 82.0 V. While the IGBT conducts, COLL is between 3.4 V and 4.3 V. After the pulse the coil current of 15 A decays through D1.\n\nTRY: set VG width to 0.0004. The pulse is twice as long and the bus is down to 66.9 V at its end, with 32 A in the coil. Set R1 r to 1. The peak current is 82.9 A."
+  },
+  {
+   "at": [
+    27,
+    12
+   ],
+   "wrap": 24,
+   "text": "The coil L1 and R1 take the current of the pulse."
+  },
+  {
+   "at": [
+    27,
+    20
+   ],
+   "wrap": 24,
+   "text": "D1 gives the coil current a path when Q1 turns off."
+  }
+ ],
+ "offline-buck-mains-led-lamp-driver-constant-current": [
+  {
+   "at": [
+    3,
+    41
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives four white LEDs from the mains with a current that stays at 125 mA when the line voltage or its ripple changes.\n\nHOW IT WORKS: VM is the 230 V mains, 325 V peak, and D1 rectifies it on one half cycle. RF (10 ohm) limits the surge and C1 (47 uF) holds the bus voltage BUS. U1 is an off-line switcher IC of the LNK304 type. Its feedback pin FB is tied to the source pin S through RFB, so the IC never sees a reason to reduce its current and works at its current limit: the average current from D to S is half of the 0.25 A limit. D2 is the freewheel diode, L1 the inductor and CO smooths the output. The model of the IC is averaged: its input current equals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the LED current is 125 mA at all times after the start. BUS goes between 272 V and 319 V and does not change the current. SW is at 14.32 V and OUT, the string of four LEDs, is at 14.07 V.\n\nTRY: set VM amp to 155, a 110 V mains. BUS is only 106 V to 151 V and the current is still 125 mA. Set U1 ilim to 0.5. The current is 250 mA and the string is at 15.3 V."
+  },
+  {
+   "at": [
+    20,
+    2
+   ],
+   "wrap": 28,
+   "text": "VM, D1, RF and C1 make the DC bus."
+  },
+  {
+   "at": [
+    34,
+    13
+   ],
+   "wrap": 28,
+   "text": "U1 passes 125 mA from D to S. FB is tied to S."
+  },
+  {
+   "at": [
+    48,
+    28
+   ],
+   "wrap": 24,
+   "text": "Four white LEDs are the load."
+  }
+ ],
+ "offline-buck-constant-current-over-line-voltage-sweep": [
+  {
+   "at": [
+    3,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that an off-line switcher IC in its current-limit mode gives the same output current at every line voltage.\n\nHOW IT WORKS: VB is the bus voltage of a rectified mains supply. It rises from 100 V, a low line, to 375 V, a high line with ripple, in 50 ms. U1 (the buck variant of the off-line switcher IC) has its feedback pin tied to its source pin through RFB, so it works at its current limit and passes half of the 0.25 A limit, 125 mA, from D to S. L1 and the freewheel diode D2 deliver it to the load RL (160 ohm). The model of the IC is averaged: its input current equals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the load current is 125 mA at 105 V, at 210 V and at 374 V. The load voltage OUT is 20.00 V all the time, and SW stays at 20.25 V. The bus voltage has no effect while it is above the voltage that the IC needs.\n\nTRY: set RL r to 100. The current is still 125 mA and the load voltage is 12.5 V. Set U1 ilim to 0.5. The current is 250 mA."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 28,
+   "text": "VB sweeps the bus from 100 V to 375 V."
+  },
+  {
+   "at": [
+    34,
+    13
+   ],
+   "wrap": 28,
+   "text": "U1 holds its current limit: 125 mA from D to S."
+  }
+ ],
+ "softstart-led-strip-fade-in-pwm": [
+  {
+   "at": [
+    3,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: fades a 12 V LED strip in over about 0.4 s instead of switching it on with a jump.\n\nHOW IT WORKS: when EN rises at 50 ms the soft-start block U1 ramps its output RAMP from 0 V to 4 V. The comparator U2 compares RAMP with the 500 Hz triangle wave VT (0 to 5 V). The gate of the MOSFET Q1 is high while RAMP is above the triangle, so the duty cycle is RAMP divided by 5 V. Q1 switches the three white LEDs D1 to D3 with R1.\n\nWATCH: RAMP averages 0.33 V at 0.12 s, 1.55 V at 0.22 s, 3.0 V at 0.32 s and reaches 4 V at 0.45 s. The duty cycle follows from 7 to 80 percent. The average LED current rises from 1.3 mA to 16 mA, the peak is 20 mA.\n\nTRY: set U1 tss to 0.8 and the fade takes twice as long. Set vset to 5 and the strip fades up to full brightness, 100 percent duty."
+  },
+  {
+   "at": [
+    10,
+    6
+   ],
+   "wrap": 22,
+   "text": "U1 ramps RAMP from 0 to 4 V when EN rises."
+  },
+  {
+   "at": [
+    26,
+    5
+   ],
+   "wrap": 24,
+   "text": "VT is the 500 Hz triangle wave. U2 makes the PWM."
+  },
+  {
+   "at": [
+    42,
+    6
+   ],
+   "wrap": 24,
+   "text": "Three white LEDs in series from 12 V."
+  }
+ ],
+ "battery-fan-uvlo-cutoff-soft-start-ramp": [
+  {
+   "at": [
+    3,
+    18
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: starts a fan motor gently and stops it before a battery is damaged by too deep a discharge.\n\nHOW IT WORKS: V1 is the battery. The under-voltage lockout block U1 turns its output on above 10.5 V and off below 10.0 V. That output enables the soft-start block U2, which ramps its output RAMP from 0 V to 10 V. The MOSFET Q1 turns on slowly with RAMP and the motor M1 gets its current gradually. D1 takes the current of the motor when Q1 switches off.\n\nWATCH: the fan starts at 0.18 s, the drain MOTOR falls from 12.6 V to 1 V at 0.3 s and the current peaks at 1.5 A, half of the 3 A stall current. It settles at 0.1 A. The battery crosses 10.0 V at 1.42 s, EN falls and the fan stops.\n\nTRY: set Q1 kp to 20. The MOSFET is much stronger, it turns on abruptly and the starting current peaks at 2.6 A. Set U1 voff to 8 and the fan keeps running to the end of the run, at the lower battery voltage and 0.06 A."
+  },
+  {
+   "at": [
+    4,
+    12
+   ],
+   "wrap": 20,
+   "text": "V1: battery that sags from 12.4 V to 9 V."
+  },
+  {
+   "at": [
+    12,
+    5
+   ],
+   "wrap": 26,
+   "text": "U1: on above 10.5 V, off below 10.0 V."
+  },
+  {
+   "at": [
+    26,
+    5
+   ],
+   "wrap": 24,
+   "text": "U2: ramps the gate of Q1 in 0.6 s."
+  },
+  {
+   "at": [
+    44,
+    4
+   ],
+   "wrap": 24,
+   "text": "M1 is the fan motor. D1 takes its turn-off current."
+  }
+ ],
+ "supercapacitor-energy-harvester-uvlo-burst-load": [
+  {
+   "at": [
+    3,
+    18
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a weak source run a load in short bursts: it stores energy in a capacitor and releases it when enough has been collected.\n\nHOW IT WORKS: V1 charges C1 (4.7 mF) through R1 (100 ohm), at most 50 mA. The under-voltage lockout block U1 turns the MOSFET Q1 on when the capacitor reaches 4.2 V and off again below 3.0 V. While Q1 is on the load RL (10 ohm), for example a radio transmitter, takes 0.4 A and discharges C1. The two thresholds give the hysteresis.\n\nWATCH: the first burst starts at 0.82 s. Then CAP charges from 3.0 V to 4.2 V in 0.43 s, and each burst lasts 16 ms and takes up to 0.42 A. The burst repeats every 0.44 s. The average load current is 12 mA.\n\nTRY: set C1 to 2.35 mF, half the size. The charge time and the burst length are both halved, 8 ms every 0.22 s. Set U1 voff to 2 V and the bursts get longer, 38 ms every 0.66 s, because the hysteresis is bigger."
+  },
+  {
+   "at": [
+    3,
+    12
+   ],
+   "wrap": 22,
+   "text": "V1 and R1 are the weak source: 50 mA at most."
+  },
+  {
+   "at": [
+    13,
+    12
+   ],
+   "wrap": 22,
+   "text": "C1 stores the energy."
+  },
+  {
+   "at": [
+    14,
+    14
+   ],
+   "wrap": 18,
+   "text": "U1: on at 4.2 V, off at 3.0 V."
+  },
+  {
+   "at": [
+    40,
+    6
+   ],
+   "wrap": 22,
+   "text": "RL is the burst load, 0.4 A."
+  }
+ ],
+ "lm317-adjustable-regulator-protection-diodes-load-step": [
+  {
+   "at": [
+    3,
+    22
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes any voltage from 1.25 V up to just below the input by choosing two resistors. It is the classic bench-supply regulator.\n\nHOW IT WORKS: the regulator keeps 1.25 V between OUT and ADJ, so a current of 1.25 V / R1 = 5.2 mA flows in R1 and R2. That current in R2 adds to the 1.25 V, so VOUT = 1.25 x (1 + 1200 / 240) = 7.5 V plus 0.06 V from the 50 uA that leaves the ADJ pin. D1 gives the output capacitor CO a path to the input if the input is shorted, and D2 does the same for the adjust pin.\n\nWATCH: VOUT is 7.546 V with the load at 126 mA, and ADJ is 1.25 V below it, 6.298 V. At 20 ms S1 adds a 30 ohm load. VOUT falls to 7.516 V.\n\nTRY: set R2 to 2000 ohm and VOUT is 11.73 V. Set R2 to 330 ohm and it is 2.98 V."
+  },
+  {
+   "at": [
+    6,
+    12.8
+   ],
+   "wrap": 16,
+   "text": "V1 is the 15 V input."
+  },
+  {
+   "at": [
+    17,
+    1.5
+   ],
+   "wrap": 28,
+   "text": "D1 protects the regulator if the input is shorted."
+  },
+  {
+   "at": [
+    23,
+    19.5
+   ],
+   "wrap": 24,
+   "text": "R1 and R2 set the output voltage."
+  },
+  {
+   "at": [
+    26,
+    17.5
+   ],
+   "wrap": 20,
+   "text": "D2 protects the ADJ pin."
+  },
+  {
+   "at": [
+    40,
+    18.5
+   ],
+   "wrap": 22,
+   "text": "S1 and RX add a load at 20 ms."
+  }
+ ],
+ "ldo-3v3-dropout-li-ion-discharge-sweep": [
+  {
+   "at": [
+    3,
+    17
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what a linear regulator does when its input falls too close to its output, as a battery runs down. This sets how much of the battery charge you can use.\n\nHOW IT WORKS: the pass element of U1 needs a voltage across it to keep regulating. This dropout voltage grows with the load current, 0.3 V at 0.6 A in this model. When VBAT minus VOUT falls to about 0.13 V the element is fully on and VOUT simply follows VBAT. CI and CO are the input and output capacitors.\n\nWATCH: VBAT falls from 4.2 V to 3.0 V in 1 s. VOUT stays at 3.294 V until 0.64 s, where VBAT is 3.44 V, and then follows it: 3.21 V at 0.7 s, 3.09 V at 0.8 s, 2.98 V at 0.9 s and 2.87 V at the end.\n\nTRY: set RL to 33 ohm. The load is 0.1 A and the dropout only 0.05 V, so VOUT still holds 3.29 V at a cell voltage of 3.35 V."
+  },
+  {
+   "at": [
+    2,
+    6
+   ],
+   "wrap": 22,
+   "text": "V1 is the cell, falling from 4.2 V to 3.0 V."
+  },
+  {
+   "at": [
+    14,
+    4
+   ],
+   "wrap": 24,
+   "text": "U1 is the 3.3 V LDO."
+  },
+  {
+   "at": [
+    29,
+    12
+   ],
+   "wrap": 20,
+   "text": "RL draws 0.3 A."
+  }
+ ],
+ "capacitance-multiplier-ripple-filter-bjt-emitter-follower": [
+  {
+   "at": [
+    3,
+    21.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: removes the ripple from a rectified supply. It is used where a big smoothing capacitor would be needed, for example in audio preamplifiers, and costs about one volt.\n\nHOW IT WORKS: RB and CB form a very slow low-pass filter for the base of Q1, with a corner at 1 / (2 pi RB CB) = 0.34 Hz. The emitter follows the base, so the load sees the filtered voltage, but the filter only has to supply the base current. Seen from the load, CB is multiplied by the current gain of the transistor. The price is a drop of 1.7 V, 1 V in RB and 0.7 V in the base-emitter junction.\n\nWATCH: VIN is 12 V with a ripple of 2.0 V peak to peak. BASE has 8.0 mV and VOUT 8.0 mV of ripple at a mean of 10.28 V.\n\nTRY: set CB to 4.7 uF. The corner moves to 34 Hz and the ripple at VOUT grows to 0.63 V peak to peak."
+  },
+  {
+   "at": [
+    6,
+    12
+   ],
+   "wrap": 22,
+   "text": "VD and VR are the supply, 12 V and 1 V of 100 Hz ripple."
+  },
+  {
+   "at": [
+    7,
+    1
+   ],
+   "wrap": 22,
+   "text": "RB and CB filter the base."
+  },
+  {
+   "at": [
+    20,
+    16
+   ],
+   "wrap": 22,
+   "text": "Q1 follows the filtered base."
+  },
+  {
+   "at": [
+    26,
+    15.5
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
+  }
+ ],
+ "series-pass-transistor-zener-regulator-12v-load-step": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: gives a steady voltage from an unregulated supply for loads of a few hundred milliamps, with two parts and a power transistor.\n\nHOW IT WORKS: RZ feeds a current of about 5 mA into the zener DZ, which holds its base at 12.0 V. Q1 is an emitter follower, so VOUT is 0.7 V lower. The transistor delivers the load current while the zener only sees the base current, 1 to 3 mA. Q1 dissipates (15 - 11.3) x 0.3 A = 1.1 W at the higher load.\n\nWATCH: VZ is 12.00 V. VOUT is 11.288 V with 113 mA. After 20 ms S1 adds RX and the current is 300 mA, VZ falls to 11.99 V and VOUT to 11.245 V.\n\nTRY: set RX to 30 ohm. The load current rises to 485 mA and VOUT is 11.20 V."
+  },
+  {
+   "at": [
+    6,
+    8.3
+   ],
+   "wrap": 16,
+   "text": "V1 is the 15 V input."
+  },
+  {
+   "at": [
+    11,
+    8
+   ],
+   "wrap": 22,
+   "text": "RZ and DZ make the 12 V reference."
+  },
+  {
+   "at": [
+    18,
+    16
+   ],
+   "wrap": 22,
+   "text": "Q1 is the pass transistor."
+  },
+  {
+   "at": [
+    31,
+    20.5
+   ],
+   "wrap": 22,
+   "text": "S1 and RX add a load at 20 ms."
+  }
+ ],
+ "rtc-battery-backup-schottky-or-coin-cell-power-failure": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: powers a clock chip from the main supply when it is there and from a coin cell when it is not, without any switch or control.\n\nHOW IT WORKS: whichever of VMAIN and the cell is higher, minus the diode drop of about 0.3 V, sets the rail VRTC. With the main supply at 3.3 V the rail is 3.004 V, 4 mV above the cell, so D2 is reverse biased and does not conduct. When the main supply goes away, D1 blocks and the cell takes over through D2. C1 keeps the rail up during the change.\n\nWATCH: VMAIN is 3.3 V and VRTC 3.004 V up to 50 ms. Then VMAIN is 0 V, VRTC is 2.69 V and the cell supplies 0.82 mA. After 101 ms VRTC returns to 3.004 V and the cell current to 1.5 nA.\n\nTRY: set RL to 33000 ohm. The cell now supplies 83 uA and the rail falls only to 2.77 V at the end of the power failure."
+  },
+  {
+   "at": [
+    2,
+    5
+   ],
+   "wrap": 20,
+   "text": "V1 is the main supply, 3.3 V."
+  },
+  {
+   "at": [
+    8,
+    5.5
+   ],
+   "wrap": 22,
+   "text": "D1 and D2 are Schottky diodes."
+  },
+  {
+   "at": [
+    6,
+    19
+   ],
+   "wrap": 20,
+   "text": "B1 is a CR2032 coin cell."
+  },
+  {
+   "at": [
+    19,
+    14.5
+   ],
+   "wrap": 22,
+   "text": "RL is the clock chip."
+  }
+ ],
+ "ldo-enable-pin-undervoltage-lockout-divider-li-ion": [
+  {
+   "at": [
+    3,
+    18
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: stops a battery from being discharged too far. Below its cut-off voltage a Li-ion cell is damaged, and a device that keeps running just drains it more.\n\nHOW IT WORKS: R1 and R2 give EN a fraction of the cell voltage VBAT. EN is about 0.33 times VBAT. The LDO is on while EN is above its 1.0 V enable threshold and off below it, a sharp edge, so the divider ratio sets the cut-off: 1.0 V / 0.33 is 3.05 V. There is no hysteresis, so the output comes back at the same cell voltage.\n\nWATCH: VBAT falls from 4.2 V to 2.6 V and back in 200 ms. VOUT stays at 3.00 V, with EN from 1.37 V down to 1.0 V, until VBAT reaches 3.05 V at 72 ms. VOUT then drops to 0 V and stays there while EN is down to 0.85 V at 2.6 V. On the way back VOUT returns to 3.00 V at 128 ms, again at VBAT 3.05 V.\n\nTRY: set R2 to 75000 ohm. EN stays at 1.07 V or more and VOUT is still 2.59 V when VBAT reaches 2.6 V. Set R2 to 39000 ohm instead and the output cuts off early, at 3.65 V and 34 ms, and returns at 166 ms."
+  },
+  {
+   "at": [
+    2,
+    5
+   ],
+   "wrap": 22,
+   "text": "V1 is the cell, 4.2 V to 2.6 V and back."
+  },
+  {
+   "at": [
+    11,
+    3
+   ],
+   "wrap": 22,
+   "text": "R1 and R2 divide the cell voltage for EN."
+  },
+  {
+   "at": [
+    14,
+    15.5
+   ],
+   "wrap": 24,
+   "text": "U1 is the LDO with an enable pin."
+  },
+  {
+   "at": [
+    31,
+    12
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
+  }
+ ],
+ "zener-shunt-regulator-line-regulation-ramp-5v1": [
+  {
+   "at": [
+    3,
+    16
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a steady 5.1 V from a supply that varies, with two parts. It is the simplest regulator and the basis of reference circuits.\n\nHOW IT WORKS: RS drops the difference between the input and the zener voltage. The zener takes whatever current the load does not and holds its voltage nearly constant, with a small slope set by its own resistance of about 2 ohm. The load takes 5.1 mA. A regulator like this wastes the current it shunts, so it suits small loads.\n\nWATCH: VIN ramps from 8 V to 16 V in 40 ms. VOUT is 5.129 V at the start with 8.1 mA in the zener, 5.194 V at 20 ms and 5.242 V at the end, when the zener carries 43 mA.\n\nTRY: set RS to 1000 ohm. At 8 V there is no current left for the zener, which switches off, and VOUT is only 4.0 V, half of the input. At 16 V it is back in regulation at 5.11 V."
+  },
+  {
+   "at": [
+    6,
+    10.5
+   ],
+   "wrap": 22,
+   "text": "V1 ramps from 8 V to 16 V."
+  },
+  {
+   "at": [
+    6,
+    5.5
+   ],
+   "wrap": 22,
+   "text": "RS drops the excess voltage."
+  },
+  {
+   "at": [
+    14,
+    13.8
+   ],
+   "wrap": 22,
+   "text": "DZ is a 5.1 V zener."
+  },
+  {
+   "at": [
+    19,
+    11
+   ],
+   "wrap": 16,
+   "text": "RL is the load."
+  }
  ]
 }

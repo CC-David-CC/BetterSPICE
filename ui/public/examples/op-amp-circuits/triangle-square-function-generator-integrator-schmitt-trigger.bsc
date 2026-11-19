@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Triangle and square wave generator: an integrator and a Schmitt trigger in one loop",
+  "category": "Op-amp circuits",
+  "description": "A Schmitt trigger flips the square wave whenever the integrator output reaches about plus or minus 5 V, and the integrator turns the square wave into a linear ramp. The pair oscillates at 1.42 kHz with a 9.8 V peak-to-peak triangle and a 26 V peak-to-peak square wave, and the frequency follows R2 over R1 and the integrator time constant.",
+  "sim": {"dt":0.000005,"speed":0.0008,"vRange":15,"simulate":{"stop":0.008,"maxStep":0.0000125,"uic":true}},
+  "parts": [
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[4,14],[4,12],[10,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"GND1","type":"gnd","pins":[[2,12]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,14],[14,12],[20,13]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"R","type":"res","pins":[[10,12],[14,12]],"p":{"r":10000}},
+    {"id":"CI","type":"cap","pins":[[16,8],[20,8]],"p":{"c":4.7e-8,"ic":-1}},
+    {"id":"GND2","type":"gnd","pins":[[14,16]]},
+    {"id":"R2","type":"res","pins":[[4,18],[8,18]],"p":{"r":27000}},
+    {"id":"R1","type":"res","pins":[[4,22],[8,22]],"p":{"r":10000}}
+  ],
+  "wires": [
+    [2,12,4,12], [10,12,10,13], [14,8,14,12], [14,8,16,8], [20,8,24,8], [24,8,24,13],
+    [20,13,24,13], [14,14,14,16], [4,14,4,18], [8,18,10,18], [10,13,10,18], [4,18,4,22],
+    [8,22,24,22], [24,13,24,22]
+  ],
+  "labels": [
+    {"name":"SQUARE","at":[10,13]},
+    {"name":"TRIANGLE","at":[24,13]}
+  ],
+  "probes": [
+    {"label":"SQUARE","kind":"v","at":[10,13]},
+    {"label":"TRIANGLE","kind":"v","at":[24,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: makes a triangle wave and a square wave at the same time with two op-amps\nand no timer chip. It is the classic bench function generator core.\n\nHOW IT WORKS: U2 is a Schmitt trigger. Its output SQUARE sits at one rail and flips to\nthe other when its input, a mix of SQUARE and TRIANGLE set by R1 (10 kohm) and R2 (27\nkohm), crosses zero. That happens when TRIANGLE reaches plus or minus the rail times R1\n/ R2, about 5 V. U1 is an inverting integrator with R (10 kohm) and CI (47 nF): a\nconstant SQUARE level makes TRIANGLE ramp at a constant rate. The frequency is R2 / (4 x\nR1 x R x CI) = 1.44 kHz. CI starts with an initial charge of -1 V, and the run uses\nstart from initial conditions, because a perfectly balanced loop would otherwise rest at\nzero for a long time.\n\nWATCH: SQUARE swings between -13.17 V and +13.16 V, TRIANGLE between -4.91 V and +4.90\nV, and the period is 0.703 ms, 1.42 kHz, a little low because the op-amp output does not\nreach the supply rail.\n\nTRY: set R2 to 47k. The triangle amplitude falls to 2.86 V and the frequency rises to\n2.45 kHz.","explain":true},
+    {"kind":"text","at":[3,5],"text":"Schmitt trigger, square\nwave.","explain":true},
+    {"kind":"text","at":[14,5],"text":"Integrator, triangle wave.","explain":true}
+  ]
+}

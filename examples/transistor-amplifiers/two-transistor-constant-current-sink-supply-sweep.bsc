@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Two-transistor current sink: a 62 Ω sense resistor sets 10 mA from 4 V of supply upwards",
+  "category": "Transistor amplifiers",
+  "description": "The 62 Ω resistor in the emitter of the output transistor carries the load current. When its voltage reaches one base-emitter drop, about 0.62 V, the second transistor starts to steal base current from the first and holds the current at 10 mA. A supply sweep from 0 to 15 V shows the current reaching 10.0 mA at 4 V and then creeping up only to 10.8 mA at 15 V.",
+  "sim": {"dt":0.00001,"speed":0.0015,"vRange":16,"simulate":{"stop":0.015,"maxStep":0.000025}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[4,4],[4,8]],"p":{"points":[[0,0],[0.015,15]]}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"RB","type":"res","pins":[[10,4],[10,8]],"p":{"r":10000}},
+    {"id":"RL","type":"res","pins":[[15,4],[15,8]],"p":{"r":220}},
+    {"id":"Q1","type":"npn","pins":[[15,8],[12,10],[15,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"npn","pins":[[10,12],[13,14],[10,16]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RE","type":"res","pins":[[15,12],[15,16]],"p":{"r":62}},
+    {"id":"GND2","type":"gnd","pins":[[15,16]]},
+    {"id":"GND3","type":"gnd","pins":[[10,16]]}
+  ],
+  "wires": [
+    [4,4,10,4], [10,4,15,4], [10,8,10,10], [10,10,10,12], [10,10,12,10], [13,12,13,14],
+    [13,12,15,12]
+  ],
+  "labels": [
+    {"name":"RAIL","at":[4,4]},
+    {"name":"SENSE","at":[15,12]}
+  ],
+  "probes": [
+    {"label":"RAIL","kind":"v","at":[4,4]},
+    {"label":"SENSE","kind":"v","at":[15,12]},
+    {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: sinks a fixed current through a load whatever the supply voltage, with two\ntransistors and three resistors. It is the simplest constant current circuit and is used\nfor LEDs, bias lines and capacitor charging.\n\nHOW IT WORKS: the load current RL flows through Q1 and the 62 ohm sense resistor RE. Q2\nwatches the voltage across RE with its base-emitter junction. When that voltage rises to\nabout 0.65 V, Q2 turns on and takes the base current of Q1 through RB (10 kohm), which\nstops the current from growing. The current is therefore 0.65 V / 62 ohm, about 10 mA.\nRL (220 ohm) is the load.\n\nWATCH: RAIL sweeps from 0 to 15 V over 15 ms. I load is 2.7 mA at 1 V, 6.6 mA at 2 V and\n9.8 mA at 3 V, reaches 10.04 mA at 4 V and then creeps to 10.80 mA at 14.9 V. SENSE\nstays near 0.66 V. The small rise comes from the Early effect and the bias current\nthrough RB.\n\nTRY: set RE to 120. The sense resistor needs the same 0.66 V, so the current falls to\n5.5 mA.","explain":true},
+    {"kind":"text","at":[18,6],"text":"Q2 senses the voltage across\nRE and steals base current\nfrom Q1.","explain":true}
+  ]
+}

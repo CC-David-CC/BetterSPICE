@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Guitar overdrive: an op-amp with two diodes in the feedback loop clips a 100 mV signal to 0.54 V",
+  "category": "Op-amp circuits",
+  "description": "A non-inverting TL072 stage has a gain of 1 + 100 kΩ / 2.2 kΩ = 46.5 for small signals. Two 1N4148 diodes in anti-parallel across the 100 kΩ feedback resistor take over once the feedback voltage reaches about 0.6 V, so the gain collapses and a 100 mV, 400 Hz input comes out clipped at 0.54 V instead of 4.6 V. A 100 pF capacitor rounds off the highest harmonics.",
+  "sim": {"dt":0.000005,"speed":0.001,"vRange":2,"simulate":{"stop":0.01,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,11],[4,15]],"p":{"amp":0.1,"freq":400}},
+    {"id":"GND1","type":"gnd","pins":[[4,15]]},
+    {"id":"C1","type":"cap","pins":[[8,11],[12,11]],"p":{"c":1e-7}},
+    {"id":"RI","type":"res","pins":[[12,11],[12,15]],"p":{"r":1000000}},
+    {"id":"GND2","type":"gnd","pins":[[12,15]]},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,11],[14,13],[20,12]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"vos":0,"rail":1.5,"iq":0.0014,"rout":100}},
+    {"id":"RG","type":"res","pins":[[14,17],[14,21]],"p":{"r":2200}},
+    {"id":"GND3","type":"gnd","pins":[[14,21]]},
+    {"id":"RF","type":"res","pins":[[16,17],[20,17]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[16,19],[20,19]],"p":{"c":1e-10}},
+    {"id":"D1","type":"diode","pins":[[16,21],[20,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[20,23],[16,23]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}}
+  ],
+  "wires": [
+    [4,11,8,11], [12,11,14,11], [14,13,14,17], [14,17,16,17], [20,12,20,17], [20,12,24,12],
+    [16,17,16,19], [20,17,20,19], [16,19,16,21], [20,19,20,21], [16,21,16,23], [20,21,20,23]
+  ],
+  "labels": [
+    {"name":"IN","at":[4,11]},
+    {"name":"OUT","at":[24,12]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[4,11]},
+    {"label":"OUT","kind":"v","at":[24,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"WHAT IT DOES: distorts a guitar or synthesizer signal on purpose. A clean sine goes in\nand a nearly square, harmonically rich wave comes out, the basis of many overdrive\npedals.\n\nHOW IT WORKS: U1 is a non-inverting amplifier. RG (2.2 kohm) to ground and RF (100 kohm)\nin the feedback give a gain of 1 + 100 / 2.2 = 46.5. D1 and D2, two 1N4148 diodes in\nanti-parallel, are across RF. While the voltage across RF stays below about 0.5 V they\ncarry almost no current and the gain is high. Once the output tries to go further, the\ndiodes conduct and divert the feedback current, the gain collapses towards 1, and the\noutput flattens. CF (100 pF) removes the sharpest edges. C1 (100 nF) with RI (1 Mohm) is\nthe input coupling.\n\nWATCH: IN is 0.1 V peak and OUT is flattened at +0.54 V and -0.54 V, where an unclipped\noutput would reach 4.6 V.\n\nTRY: set V1 amp to 0.01. The output is only 0.30 V peak, a gain of about 30, because the\ndiodes are just starting to conduct. With a quieter guitar the same circuit sounds\ncleaner.","explain":true},
+    {"kind":"text","at":[14,5],"text":"Gain 46.5, diodes limit the\nfeedback.","explain":true}
+  ]
+}

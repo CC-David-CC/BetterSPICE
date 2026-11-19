@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Voltage-controlled amplifier with an LM13700-style OTA",
+  "category": "Audio",
+  "description": "An operational transconductance amplifier turns its input voltage into a current Iabc × tanh(Vin / 52 mV), so its gain is set by the bias current at the Iabc pin. A 5 V control voltage through 10 kΩ gives about 1.9 mA, and a 5 mV, 1 kHz input produces a current across the 10 kΩ load of about 1.8 V peak. Change the control voltage and the gain follows.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"VP","type":"vdc","pins":[[20,8],[20,12]],"p":{"v":15}},
+    {"id":"VN","type":"vdc","pins":[[20,17],[20,21]],"p":{"v":-15}},
+    {"id":"VC","type":"vdc","pins":[[20,26],[20,30]],"p":{"v":5}},
+    {"id":"VI","type":"vsin","pins":[[20,35],[20,39]],"p":{"amp":0.005,"freq":1000}},
+    {"id":"RC","type":"res","pins":[[26,8],[26,13]],"p":{"r":10000}},
+    {"id":"U1","type":"ota","pins":[[32,15],[32,17],[34,21],[38,16],[35,11],[36,21]]},
+    {"id":"RL","type":"res","pins":[[44,14],[44,19]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[20,13]]},
+    {"id":"GND2","type":"gnd","pins":[[20,22]]},
+    {"id":"GND3","type":"gnd","pins":[[20,31]]},
+    {"id":"GND4","type":"gnd","pins":[[20,40]]},
+    {"id":"GND5","type":"gnd","pins":[[31,18]]},
+    {"id":"GND6","type":"gnd","pins":[[44,20]]}
+  ],
+  "wires": [
+    [20,12,20,13], [20,21,20,22], [20,30,20,31], [20,39,20,40], [31,17,32,17], [31,17,31,18],
+    [44,19,44,20], [20,6,20,8], [35,9,35,11], [20,15,20,17], [36,21,36,23], [20,24,20,26],
+    [26,6,26,8], [20,33,20,35], [30,15,32,15], [26,13,26,15], [34,21,34,23], [38,16,39,16],
+    [39,13,39,16], [39,13,44,13], [44,13,44,14]
+  ],
+  "labels": [
+    {"name":"VP","at":[20,6]},
+    {"name":"VP","at":[35,9]},
+    {"name":"VN","at":[20,15]},
+    {"name":"VN","at":[36,23]},
+    {"name":"CTL","at":[20,24]},
+    {"name":"CTL","at":[26,6]},
+    {"name":"SIG","at":[20,33]},
+    {"name":"SIG","at":[30,15]},
+    {"name":"IABC","at":[26,15]},
+    {"name":"IABC","at":[34,23]},
+    {"name":"OUT","at":[38,16]}
+  ],
+  "probes": [
+    {"label":"SIG","kind":"v","at":[20,33]},
+    {"label":"OUT","kind":"v","at":[38,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,44],"text":"WHAT IT DOES: an amplifier whose gain is set by a control voltage, the core of a\nvoltage-controlled amplifier or a compressor.\n\nHOW IT WORKS: the OTA U1 (LM13700 style) outputs a current Iabc x tanh(Vin / 52 mV).\nIabc is the current into the IABC pin, set by the control voltage CTL (5 V) through RC\n(10 kohm): the pin sits about 1.2 V above the negative supply, so Iabc = (5 + 13.8) /\n10k = 1.9 mA. The small input of 5 mV at 1 kHz gives a current proportional to it, which\nflows through the load RL (10 kohm) and becomes the output voltage.\n\nWATCH: the input is 5.0 mV in amplitude and OUT is 1.79 V in amplitude, a gain of 357.\n\nTRY: set VC to 2 V: Iabc falls to about 1.6 mA and OUT to 1.50 V in amplitude.","explain":true},
+    {"kind":"text","at":[30,40],"text":"Control: VC and RC set the bias current\nIabc and so the gain.","explain":true}
+  ]
+}

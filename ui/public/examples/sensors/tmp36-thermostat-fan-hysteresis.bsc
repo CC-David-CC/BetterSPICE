@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "TMP36 temperature sensor thermostat that switches a 12 V fan with hysteresis",
+  "category": "Sensors",
+  "description": "A TMP36 class analog temperature sensor (0.5 V plus 10 mV per degree) feeds a comparator through 10 kΩ. A divider sets the reference at 0.80 V and 1 MΩ of positive feedback gives about 5 degrees of hysteresis. The comparator drives an N-channel MOSFET: the 12 V fan switches on when the sensor reads above 31 degrees and off again below 26 degrees. At 35 degrees the fan draws about 93 mA.",
+  "sim": {"dt":0.00001,"speed":0.0005,"vRange":12,"simulate":{"stop":0.005,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[4,4],[4,8]],"p":{"v":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,8]]},
+    {"id":"V2","type":"vdc","pins":[[4,16],[4,20]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[4,20]]},
+    {"id":"U1","type":"asensor","variant":"temp","pins":[[14,8],[14,16],[18,12]],"p":{"x":35,"sens":0.01,"offset":0.5}},
+    {"id":"GND3","type":"gnd","pins":[[14,16]]},
+    {"id":"R1","type":"res","pins":[[20,12],[24,12]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[21,0],[21,4]],"p":{"r":42200}},
+    {"id":"R3","type":"res","pins":[[21,4],[21,8]],"p":{"r":8060}},
+    {"id":"GND4","type":"gnd","pins":[[21,8]]},
+    {"id":"U2","type":"comparator","pins":[[27,12],[27,10],[33,11],[30,9],[30,13]],"p":{"hyst":0}},
+    {"id":"GND5","type":"gnd","pins":[[30,13]]},
+    {"id":"RH","type":"res","pins":[[28,18],[32,18]],"p":{"r":1000000}},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[41,10],[38,12],[41,14]],"p":{"vto":2,"kp":20}},
+    {"id":"GND6","type":"gnd","pins":[[41,14]]},
+    {"id":"M1","type":"dcmotor","variant":"fan","pins":[[41,6],[41,10]],"p":{"v_rated":12}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[44,10],[44,6]]}
+  ],
+  "wires": [
+    [18,12,20,12], [24,12,25,12], [25,12,27,12], [21,4,24,4], [24,4,27,4], [27,4,27,10],
+    [33,11,36,11], [36,11,36,12], [36,12,36,18], [32,18,36,18], [25,18,28,18], [25,12,25,18],
+    [36,12,37,12], [37,12,38,12], [41,10,44,10], [41,6,44,6]
+  ],
+  "labels": [
+    {"name":"VCC","at":[4,4]},
+    {"name":"V12","at":[4,16]},
+    {"name":"VCC","at":[14,8]},
+    {"name":"VCC","at":[21,0]},
+    {"name":"VCC","at":[30,9]},
+    {"name":"V12","at":[41,6]},
+    {"name":"TEMP","at":[18,12]},
+    {"name":"REF","at":[24,4]},
+    {"name":"GATE","at":[37,12]},
+    {"name":"FAN","at":[41,10]}
+  ],
+  "probes": [
+    {"label":"TEMP","kind":"v","at":[18,12]},
+    {"label":"REF","kind":"v","at":[24,4]},
+    {"label":"GATE","kind":"v","at":[37,12]},
+    {"label":"FAN","kind":"v","at":[41,10]},
+    {"label":"I fan","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"WHAT IT DOES: switches a 12 V fan on when the temperature rises above about 31 degrees\nand off again below about 26 degrees, so the fan does not chatter around one value.\n\nHOW IT WORKS: the sensor U1 (TMP36 class) gives 0.5 V plus 10 mV per degree. R1 feeds it\nto the positive input of the comparator U2. R2 and R3 make the 0.80 V reference for the\nnegative input. RH (1 Mohm) feeds the output back to the positive input, so the\nswitching point depends on the state of the output. When the output is high, Q1 turns on\nand the fan M1 runs. D1 takes the current of the fan when it is switched off.\n\nWATCH: at 35 degrees TEMP is 0.85 V, GATE is 5 V and the fan draws about 93 mA. At 20\ndegrees TEMP is 0.70 V, GATE is 0 V and the fan is off.\n\nTRY: set U1 x to 20 and the fan is off. Raise x to 28 and it stays off until x passes\n31. Set x to 35, then lower it to 28: the fan keeps running until x goes below 26.","explain":true},
+    {"kind":"text","at":[12,19],"text":"U1 gives 0.5 V plus 10 mV\nper degree. Here it reads 35\ndegrees.","explain":true},
+    {"kind":"text","at":[12,1],"text":"R2 and R3 make the\n0.80 V reference.","explain":true},
+    {"kind":"text","at":[26,20],"text":"RH feeds the output back and\ngives the hysteresis.","explain":true},
+    {"kind":"text","at":[46,1],"text":"Q1 switches the 12 V fan M1.\nD1 takes its turn-off\ncurrent.","explain":true}
+  ]
+}

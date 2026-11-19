@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Pi matching network that matches a 10 ohm amplifier output to a 50 ohm load at 13.56 MHz",
+  "category": "RF",
+  "description": "A power amplifier stage with an optimum load of 10 Ω must drive a 50 Ω antenna at 13.56 MHz. A pi network of 2.4 nF, 159 nH and 1.17 nF, designed for a loaded Q of 5, transforms the 50 Ω down to 10 Ω. At 13.56 MHz the source delivers all of its available power, which shows as +0.97 dB at the load above the divider level. The network is a low-pass filter too: the second harmonic at 27.12 MHz is 25 dB down and the third at 40.68 MHz 37 dB.",
+  "sim": {"dt":2e-10,"speed":1e-7,"vRange":2,"simulate":{"stop":0.000001,"maxStep":5e-10},"ac":{"source":"V1","fStart":1000000,"fStop":100000000,"ppd":60}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[4,8],[4,12]],"p":{"amp":1,"freq":13560000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"RS","type":"res","pins":[[4,8],[8,8]],"p":{"r":10}},
+    {"id":"C1","type":"cap","pins":[[8,8],[8,12]],"p":{"c":2.4e-9}},
+    {"id":"GND2","type":"gnd","pins":[[8,12]]},
+    {"id":"L1","type":"ind","pins":[[8,8],[14,8]],"p":{"l":1.59e-7}},
+    {"id":"C2","type":"cap","pins":[[14,8],[14,12]],"p":{"c":1.17e-9}},
+    {"id":"GND3","type":"gnd","pins":[[14,12]]},
+    {"id":"RL","type":"res","pins":[[18,8],[18,12]],"p":{"r":50}},
+    {"id":"GND4","type":"gnd","pins":[[18,12]]}
+  ],
+  "wires": [
+    [14,8,16,8], [16,8,18,8]
+  ],
+  "labels": [
+    {"name":"LOAD","at":[16,8]},
+    {"name":"PA","at":[8,8]},
+    {"name":"SRC","at":[4,8]}
+  ],
+  "probes": [
+    {"label":"SRC","kind":"v","at":[4,8]},
+    {"label":"LOAD","kind":"v","at":[16,8]},
+    {"label":"PA","kind":"v","at":[8,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: makes the amplifier see the load it wants and the antenna the 50 ohm it\nwants. It is the output network of many RF power amplifiers and of 13.56 MHz RFID\nreaders.\n\nHOW IT WORKS: C1, L1 and C2 transform 50 ohm down to 10 ohm at 13.56 MHz by way of a\nvirtual resistance of 1.9 ohm. When the load is matched the source delivers its maximum\npower, Vs squared over 4 Rs, which puts V across the load at 1.118 times Vs, +0.97 dB.\nAway from the match less power gets through. The low-pass shape suppresses the\nharmonics.\n\nWATCH: in the AC plot LOAD peaks at +0.97 dB at 13.57 MHz. PA, the voltage at the\namplifier, is -6.1 dB, half of the source, as it should be across 10 ohm behind 10 ohm.\nLOAD is 25 dB lower at 27.12 MHz.\n\nTRY: set C2 to 1.5 nF. The peak moves to 12.4 MHz and 13.56 MHz is at -0.72 dB. Set RS\nto 50 ohm and 13.56 MHz is at -8.6 dB, because the network no longer matches.","explain":true},
+    {"kind":"text","at":[3,14.5],"text":"RS is the 10 ohm\noutput of the\namplifier.","explain":true},
+    {"kind":"text","at":[9,15.5],"text":"C1, L1 and C2 form the\npi network.","explain":true},
+    {"kind":"text","at":[20,9.5],"text":"RL is the 50 ohm\nantenna.","explain":true}
+  ]
+}
