@@ -748,7 +748,9 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let md = crate::devices::semi::MosModel::from_part(&q);
             let dm = crate::devices::semi::igbt_diode(p);
             let (m, mid) = (elem(id, 'M'), format!("{}_ci", elem(id, 'Q')));
-            out.push_str(&format!("{}_C {} {} DC_{}\n", elem(id, 'D'), n(0), mid, m));
+            // a part with its own `temp` (or the circuit temperature the engine gave it) runs its diodes at it too, as the engine does
+            let itemp = if p.has("temp") { format!(" TEMP={}", num(p.num("temp", 27.0))) } else { String::new() };
+            out.push_str(&format!("{}_C {} {} DC_{}{}\n", elem(id, 'D'), n(0), mid, m, itemp));
             models.push_str(&format!(".model DC_{} D({})\n", m, dm.spice_params()));
             // the tail needs the channel current: a 0 V sense source in the drain lead
             let tf = p.num("tf", 0.0);
@@ -772,7 +774,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             }
             // co-packed freewheel diode, emitter to collector
             if let Some(df) = crate::devices::semi::igbt_fwd_diode(p) {
-                out.push_str(&format!("{}_FWD {} {} DF_{}\n", elem(id, 'D'), n(2), n(0), m));
+                out.push_str(&format!("{}_FWD {} {} DF_{}{}\n", elem(id, 'D'), n(2), n(0), m, itemp));
                 models.push_str(&format!(".model DF_{} D({})\n", m, df.spice_params()));
             }
             // tail: s' = (i - s) / tf (a 1 ohm and tf farad node), tail current frac max(s - i, 0) collector to emitter

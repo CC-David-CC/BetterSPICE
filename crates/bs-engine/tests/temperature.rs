@@ -158,3 +158,29 @@ fn resistor_thermal_noise_is_taken_at_the_circuit_temperature() {
         assert!((r.onoise[0] / want - 1.0).abs() < 1e-9, "{t:?}: {} V/rtHz, hand {want}", r.onoise[0]);
     }
 }
+
+/// HU2: an IGBT (collector diode plus level-1 channel, the same deck the ngspice export writes) follows `sim.temp`. It
+/// ignored it unless it self-heated: Vce(sat) at 10 A stayed 2.0296 V at -40, 27 and 125 degC where ngspice (`.temp`) gives
+/// 1.7347, 2.0296 and 2.5461 V.
+#[test]
+fn igbt_vce_follows_the_circuit_temperature_like_ngspice() {
+    let at = |t: f64| {
+        let j = doc(
+            Some(t),
+            json!([
+                {"id": "I1", "type": "idc", "pins": [[0, 0], [0, 4]], "p": {"i": 10.0}},
+                {"id": "Q1", "type": "igbt", "pins": [[4, 0], [6, 2], [4, 4]]},
+                {"id": "V1", "type": "vdc", "pins": [[8, 0], [8, 4]], "p": {"v": 15.0}},
+                {"id": "G1", "type": "gnd", "pins": [[0, 4]]},
+                {"id": "G2", "type": "gnd", "pins": [[8, 4]]}
+            ]),
+            json!([[0, 0, 4, 0], [0, 4, 4, 4], [8, 4, 4, 4]]),
+            json!([{"name": "A", "at": [4, 0]}, {"name": "G", "at": [6, 2]}, {"name": "G", "at": [8, 0]}]),
+        );
+        node(&j, "A")
+    };
+    for (t, ngspice) in [(-40.0, 1.734742649601709), (27.0, 2.029550622361497), (125.0, 2.54607671437613)] {
+        let got = at(t);
+        assert!((got - ngspice).abs() < 2e-3, "{t} degC: engine {got} V, ngspice {ngspice} V");
+    }
+}

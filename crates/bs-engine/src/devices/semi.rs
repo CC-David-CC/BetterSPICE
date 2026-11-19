@@ -184,8 +184,9 @@ pub fn igbt_mos_part(p: &Part) -> Part {
     // (the datasheet figures replace cgs / cgd: a placed IGBT carries preset cgs / cgd, which made Cies and Cres do nothing)
     let (cgs, cgd, _) = igbt_caps(p);
     let ds = p.num("cies", 0.0) > 0.0 || p.num("cres", 0.0) > 0.0;
-    // a self-heating IGBT: the channel follows the junction temperature (other IGBTs ignore `temp`, as before)
-    if super::selfheat::wants(p) && p.has("temp") {
+    // the channel follows the part's temperature: the junction temperature of a self-heating IGBT, else its own `temp` or
+    // the circuit temperature (`sim.temp`, temperature.rs); the ngspice export carries `.temp` for the same deck
+    if p.has("temp") {
         q.p.insert("temp".into(), p.p["temp"].clone());
     }
     for (k, v) in [("cgs", cgs), ("cgd", cgd)] {
@@ -263,7 +264,7 @@ impl Igbt {
         let mos = Mos::new(&q);
         let mut dio = Diode::with_model(p.nets[0], p.nets[0], igbt_diode(p), false);
         let mut dfwd = igbt_fwd_diode(p).map(|m| Diode::with_model(p.nets[2], p.nets[0], m, false));
-        if super::selfheat::wants(p) && p.has("temp") {
+        if p.has("temp") {
             let t = p.num("temp", 27.0);
             dio.set_temp_c(t);
             if let Some(d) = dfwd.as_mut() {

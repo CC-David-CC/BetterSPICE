@@ -117,3 +117,20 @@ fn ssr_diags() {
     };
     assert!(d.iter().any(|d| d.message == "K1 (ssr) parameter if_off = 0.002 must be below if_on = 0.001."), "{d:#?}");
 }
+
+/// HU2 / the examples agent: a zero-cross ac ssr turns off at the current zero at any max step. With a 26 ohm heater on
+/// 325 V and a step of 100 us the current went from +0.2 A to -0.2 A without a point below ih (50 mA), so the relay stayed
+/// on after its input fell (rms 8.77 A against 6.50 A at 20 us). Same cure as the triac's (769558e81): a sign change
+/// between two accepted points counts as passing zero.
+#[test]
+fn ac_ssr_turns_off_at_the_current_zero_at_any_step() {
+    // input on from 0 to 40 ms (two mains cycles), then off to 0.4 s
+    let c = ssr("ac", r#"{"points":[[0,5],[0.0399,5],[0.04,0],[0.1,0]]}"#, r#"{"amp":325,"freq":50}"#, 26.0);
+    for ms in [2e-5, 1e-4, 3e-4] {
+        let w = analysis::tran(&c, 0.1, ms).unwrap_or_else(|d| panic!("{d:#?}"));
+        let i = wave(&w, "I(RL)");
+        let t = &w.t;
+        let late = t.iter().zip(i.iter()).filter(|(t, _)| **t > 0.065).map(|(_, i)| i.abs()).fold(0.0, f64::max);
+        assert!(late < 0.05, "max step {ms}: the ssr is still on after its input fell ({late} A)");
+    }
+}
