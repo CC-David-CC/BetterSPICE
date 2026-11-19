@@ -48,7 +48,7 @@ test('0.9.0 is listed first, in plain words, with its features', () => {
   const n = notesFor('0.9.0');
   assert.ok(n && n === WHATS_NEW[0], 'newest first');
   const all = n.items.map(i => `${i.title} ${i.text}`).join(' | ').toLowerCase();
-  for (const w of ['bypass', 'ctrl+shift+x', 'temperature', 'corners', 'import', 'multisim', 'altium', '1n5819', 'live view']) assert.ok(all.includes(w), w);
+  for (const w of ['bypass', 'ctrl+shift+d', 'temperature', 'corners', 'import', 'multisim', 'altium', '1n5819', 'live view']) assert.ok(all.includes(w), w);
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]|NaN|undefined/, text); assert.ok(it.text.length < 400, `short: ${it.title}`); }
 });
 
