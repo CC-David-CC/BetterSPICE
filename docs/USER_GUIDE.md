@@ -988,7 +988,7 @@ library tree. From there you place a part, edit its symbol, remove it (two steps
 Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent can do the same with `create_symbol`,
 `create_part` and `place_part`. The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
 
-## 8. Import KiCad, EasyEDA Pro and LTspice
+## 8. Import KiCad, EasyEDA Pro, LTspice, Multisim and SPICE netlists
 
 **File → Import… (Ctrl+I)** reads:
 
@@ -997,9 +997,19 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
 - LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
   LTspice.
+- Multisim 11 to 14: `.ms11`, `.ms12`, `.ms13`, `.ms14` (a Multisim Live design exported as NI Multisim 14 too). The
+  parts keep Multisim's values and SPICE models and sit where they were on the Multisim sheet. Potentiometers,
+  variable parts and interactive sources come in at the setting saved in the file, switches in their default position.
+  The function generator becomes a source, the oscilloscope's inputs and Multisim's probes become probes, and the
+  readings Multisim saved with the probes are listed in the Import report. Multisim 10 and older and Multisim Live
+  `.msjs` files are not read: open the design in Multisim 11 or newer and save it, or export a SPICE netlist.
+- SPICE netlists: `.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`. Every element becomes a part on a drawn schematic,
+  wired part to part, with `.model`, `.subckt`, `.param` and `.include` files read and `.tran`, `.ac`, `.dc` and `.op`
+  set up in the Analysis panel. Elements without a BetterSPICE part of their own (B sources, XSPICE devices) are
+  drawn as a block that Simulate runs as written.
 
-The circuit opens in a new tab. The **Import report** lists matched parts (with the rule and pin map), parts
-kept as boxes, and warnings. CLI: `bspice import <file> --out x.bsc --report r.json`.
+The circuit opens in a new tab. The **Import report** lists matched parts (with the rule and pin map), approximated parts
+(with what was approximated), parts kept as boxes, parts not imported (with the reason), and warnings. CLI: `bspice import <file> --out x.bsc --report r.json`.
 
 A bare resistor value from KiCad or EasyEDA, such as `500`, is 500 Ω. The three-digit marking code (`104` = 100 nF)
 is read on capacitors only. An `.epro` that holds an entry over 256 MB is refused at once with a short message, before

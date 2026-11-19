@@ -11,8 +11,12 @@ ${tbl(['Tool', 'Files'], [
   ['KiCad 6 to 10', '<code>.kicad_sch</code>, <code>.kicad_pro</code>, or a <code>.zip</code> of the project'],
   ['EasyEDA Pro', '<code>.epro</code>, <code>.epro2</code>, or a local <code>.eprj</code>'],
   ['LTspice', '<code>.asc</code>'],
+  ['Multisim 11 to 14', '<code>.ms11</code>, <code>.ms12</code>, <code>.ms13</code>, <code>.ms14</code>'],
+  ['SPICE netlist', '<code>.cir</code>, <code>.net</code>, <code>.sp</code>, <code>.spi</code>, <code>.spice</code>, <code>.ckt</code>'],
 ])}
 <p>An LTspice schematic comes in with its parts, wiring, symbols and SPICE models. Each part gets the model LTspice itself would use: the <code>.model</code> lines on the schematic, the files it includes and LTspice\'s standard libraries. Symbols come from the <code>.asy</code> files next to the schematic, or from an installed LTspice. A value such as <code>200</code> is 200 ohm, as in LTspice. LTspice hierarchical blocks and digital gates come in as boxes.</p>
+<p>A Multisim design keeps Multisim's values, SPICE models and sheet positions; BetterSPICE draws its own symbols there and wires them. Potentiometers, variable parts and interactive sources come in at the setting saved in the file, switches in their default position. The function generator becomes a source, the oscilloscope's inputs and Multisim's probes become probes, and the Import report lists the readings Multisim saved with its probes, so the two can be compared. Multisim 10 and older and Multisim Live <code>.msjs</code> files are not read: save the design again in Multisim 11 or newer, or export a SPICE netlist.</p>
+<p>A SPICE netlist has no drawing: every element becomes a part, placed with the sources on the left and wired part to part. <code>.model</code>, <code>.subckt</code>, <code>.param</code> and <code>.include</code> are read, and <code>.tran</code>, <code>.ac</code>, <code>.dc</code> and <code>.op</code> fill the Analysis setup. B sources and other elements without a part of their own come in as a block that Simulate runs as written.</p>
 ${fig('ltspice-import', 'LTspice\'s astable multivibrator example after the import, with probes on the two collectors, in Split view after a Simulate run.', '', { crop: [280, 84, 1000, 890] })}
 ${caution('Hierarchical KiCad designs.', 'Choose the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> chosen on its own cannot bring its sub-sheet files with it. LTspice models are also in the library.')}
 <h3>What the importer does</h3>
