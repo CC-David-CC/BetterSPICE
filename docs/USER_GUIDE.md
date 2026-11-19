@@ -1339,7 +1339,7 @@ Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, 
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
 runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
-parallel Rp and Cp included. The current result (0.8.0) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
+parallel Rp and Cp included. The current result (0.9.0, 20 November 2026) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
 signals within tolerance (3,797 against ngspice, 1,095 against a closed form or a datasheet window), and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
 `bspice verify examples --all` compares the examples whose parts are exact-class point by point: 193 of the 715 examples of the 0.8.0 run (3,415 signals), not yet run again on the 1,000 of 0.9.0. Approximate-class blocks
 (power blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports.

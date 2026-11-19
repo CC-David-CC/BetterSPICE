@@ -53,10 +53,10 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
+| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.9.0 beta**, for Windows and macOS (Apple Silicon), with Ubuntu, Arch, NixOS and the AppImage following shortly (they stay on 0.8.3 until then). 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.8.3 on 19 November 2026 and match the 0.8.0 run exactly: every one of the 438 test circuits passes.
+**Version 0.9.0 beta**, for Windows and macOS (Apple Silicon), with Ubuntu, Arch, NixOS and the AppImage following shortly (they stay on 0.8.3 until then). 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
 
 ## Live, from the first wire
 
@@ -161,6 +161,10 @@ A run of vendor models in ngspice gets the same care. From a few percent into th
 
 **Tolerance analysis** (Shift+F9) repeats a transient, AC sweep, DC sweep or operating point with the part values drawn inside their tolerances. Above, 200 Monte Carlo runs of an RC low-pass: the cloud of curves behind the nominal one, the spread of the -3 dB frequency as a histogram, the share of builds inside the limits you type, and a bar for each part's share of the spread. Worst case sets every part to an end of its range instead. Besides resistors, capacitors and inductors, about 20 more kinds of parts take a tolerance on the numbers a datasheet gives with one: regulator and reference voltages, op-amp and comparator offsets, LED and diode forward voltage, crystal and oscillator ppm, transformer ratios, 555 thresholds, thermistors, sensors, solar cells and converters. A part is varied only when it sets the value. The same seed gives the same runs in the app and in `bspice`.
 
+**Temperature and corners**: Parameter step (**Shift+F7**) steps the circuit temperature (for example -40, 25 and 85 C) or runs the supply low, nominal and high at each temperature, overlaid and labelled, with the measurements of each run. The circuit temperature reaches every part whose model depends on it, and matches ngspice.
+
+**Bypass a part** (**Ctrl+Shift+D**, the right-click menu or the Inspector) leaves it out of the simulation without deleting it: open is the part not fitted, short is a wire across a two-pin part, and the result is exactly that of the circuit edited that way.
+
 Named measurements (rise time, overshoot, settling, ripple, -3 dB frequency, phase margin, efficiency and more) take limits and say PASS or FAIL after every run. **Keep as reference** draws an earlier run dashed behind the next one.
 
 <table>
@@ -180,14 +184,14 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result on 19 November 2026, 0.8.3 | |
+| Result on 20 November 2026, 0.9.0 | |
 |---|---|
 | Circuits (`verification/circuits`) | **438 of 438** pass |
 | Analyses | **791 of 791** pass |
 | Signals | **4,892 of 4,892** pass: 3,797 against ngspice, 1,095 against a closed form or a datasheet window |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
 | Examples (`bspice verify examples --all`) | **193 of 193** examples compared point by point, **3,415 of 3,415** signals pass (the 0.8.0 run, on the 715 examples shipped then, not yet run again on the 1,000 of 0.9.0). The other 522 held approximate-class parts |
-| Live view (`tools/qa/live`) | about **6,350** checks of the live view against Simulate and of the native engine against WebAssembly |
+| Live view (`tools/qa/live`) | **1,000 of 1,000** examples: the live view equals Simulate at every step, to the last digit. About **6,350** further checks of the live view against Simulate and of the native engine against WebAssembly |
 
 | Analysis | Tolerance |
 |---|---|
@@ -307,7 +311,7 @@ Click a line number in the Code tab to set a breakpoint: the whole circuit stops
 <td width="50%"><img src="docs/manual/img/hierarchy.jpg" alt="Inside a hierarchical sheet"><br><sub>Hierarchical sheets, with a breadcrumb back to the parent.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/manual/img/import-report.jpg" alt="The import report after a KiCad import"><br><sub>Import KiCad 6 to 10, EasyEDA Pro and LTspice projects. A report lists what matched and what needs you.</sub></td>
+<td width="50%"><img src="docs/manual/img/import-report.jpg" alt="The import report after a KiCad import"><br><sub>Import KiCad 6 to 10, EasyEDA Pro, LTspice, Altium and Multisim designs and SPICE netlists. A report lists what matched and what needs you.</sub></td>
 <td width="50%"><img src="docs/manual/img/window-light.jpg" alt="The app in its light theme"><br><sub>The light theme.</sub></td>
 </tr>
 </table>
@@ -324,6 +328,8 @@ Every part turns with **Space** and mirrors with **Ctrl+E**, and keeps its turn 
 <img src="docs/readme/ltspice-import.jpg" width="100%" alt="LTspice's astable multivibrator imported: its symbols and wiring on the schematic, two 2N3904 transistors, and a transient where the oscillation starts and settles">
 
 **LTspice schematics** (`.asc`) come in through **File > Import** or by dropping the file on the window: parts, wiring, LTspice's own symbols and the SPICE models the schematic names, from its `.model` lines, the files it includes and LTspice's standard libraries. On LTspice's 61 example schematics the imported connections match LTspice's own netlists, and every part has the model LTspice uses for it. Above, its astable multivibrator with two 2N3904s, simulated. Any part's pins can also be moved like in a symbol editor (**Inspector > Symbol > Move pins**), and text notes are typed in place on the schematic.
+
+**Altium, Multisim and SPICE netlists** come in the same way. An Altium schematic (`.SchDoc`, a `.PrjPcb` project or a `.zip` of its folder), a Multisim design (`.ms11` to `.ms14`, Multisim Live exports too) or a SPICE netlist (`.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`) arrives as a drawn schematic with wires, and its Import report lists every part as matched, approximated or not imported. Netlist values such as 4k7, 10UF and 1MEG read as SPICE reads them.
 
 Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. A bare resistor value in a KiCad or EasyEDA schematic is read as ohms (500 is 500 ohm, not a marking code), and a damaged or oversized EasyEDA archive gives a short message. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics. While it runs, a panel shows which step it is on, a bar, the time so far and **Cancel**, and when it is done it asks where to save the page.
 
@@ -352,7 +358,7 @@ Scripts and agents without MCP use the same tools from the shell: `bspice app ad
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
-Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with a description of what it shows. **F1** opens the user guide, and the guided tours walk you through the app.
+Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with notes on what it does, how it works, what to watch and what to try, and every part type is in at least three of them. **F1** opens the user guide, and the guided tours walk you through the app.
 
 ## Get BetterSPICE
 
@@ -371,7 +377,7 @@ The website, [bspicesim.com](https://bspicesim.com), has the [online manual](htt
 | Tolerance and Monte Carlo | The full HTML report |
 | Microcontrollers and the MCU debugger | AI agents and the MCP server |
 | All but 8 of the examples, the 17 calculators and the Part Wizard | Full speed on large boards: up to about 1.4x faster than the browser |
-| Import KiCad, EasyEDA Pro and LTspice schematics | |
+| Import KiCad, EasyEDA Pro, LTspice, Altium and Multisim schematics and SPICE netlists | |
 | Autosave, open a file, save as a download, share a circuit as a link | |
 
 ### Install
@@ -523,7 +529,7 @@ Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STA
 | `crates/bs-cli` | `bspice` command line, MCP server, browser relay |
 | `crates/bs-ngspice` | ngspice shared library loader |
 | `crates/bs-verify` | Engine against ngspice comparison and reports |
-| `crates/bs-import` | KiCad, EasyEDA Pro and LTspice importers |
+| `crates/bs-import` | KiCad, EasyEDA Pro, LTspice, Altium, Multisim and SPICE netlist importers |
 | `crates/bs-models` | Vendor SPICE model parser and converter |
 | `crates/bs-parts` | `.bspart` standard and quick-model fitting |
 | `crates/bs-update` | Signed patches, the update check, `bs-patch` |
