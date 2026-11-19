@@ -88,13 +88,16 @@ export const Sub = ({ children }: { children?: ComponentChildren }) => <div clas
 /** A number field. The value is SI; `scale` is the unit's multiplier (1e-6 for µH) and `unit` its label. Text like
  *  "4.7k" or "470n" is read with its own prefix (in the base unit), a plain number in the field's unit. `solved` and
  *  `part` (a value from a library part) make it read-only with a chip. */
-export function Num(p: { label: string; value: number; unit?: string; scale?: number; onChange?: (si: number) => void; solved?: boolean; part?: boolean; min?: number; max?: number; title?: string; digits?: number }) {
+export function Num(p: { label: string; value: number; unit?: string; scale?: number; onChange?: (si: number) => void; solved?: boolean; part?: boolean; min?: number; max?: number; title?: string; digits?: number; signed?: boolean }) {
   const scale = p.scale ?? 1;
   const [draft, setDraft] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
   const start = useRef('');
   const ro = p.solved || p.part || !p.onChange;
   const shown = isFinite(p.value) ? String(+(p.value / scale).toPrecision(p.digits ?? 4)) : '';
-  const bad = isFinite(p.value) && ((p.min !== undefined && p.value < p.min) || (p.max !== undefined && p.value > p.max));
+  const signed = mayBeNegative(p);
+  const bad = isFinite(p.value) && ((p.min !== undefined && p.value < p.min) || (p.max !== undefined && p.value > p.max) || (!signed && p.value < 0));
+  const kept = () => (shown ? `Kept ${shown}${p.unit ? ' ' + p.unit : ''}.` : 'Kept the field empty.');
   const commit = (t: string) => {
     setDraft(null);
     const s = t.trim();
@@ -102,22 +105,36 @@ export function Num(p: { label: string; value: number; unit?: string; scale?: nu
     // a plain number is in the field's unit; text with its own SI prefix ("4.7k", "470n", "10uH") is in the base unit
     const plain = Number(s.replace(',', '.'));
     const si = isFinite(plain) ? plain * scale : parseEng(s);
-    if (!usableValue(si)) return;
+    if (!usableValue(si)) { setMsg(`"${s.length > 24 ? s.slice(0, 24) + '…' : s}" is not a value: try 4k7, 10u, 1meg. ${kept()}`); return; }
+    if (si < 0 && !signed) { setMsg(`${p.label} cannot be negative. ${kept()}`); return; }
+    setMsg('');
     if (si !== p.value) p.onChange!(si);
   };
   return (
-    <div class={cx('adv-fld', p.solved && 'solved', p.part && 'frompart', bad && 'bad')} title={p.title}>
+    <div class={cx('adv-fld', p.solved && 'solved', p.part && 'frompart', (bad || msg) && 'bad')} title={p.title}>
       <label>{p.solved && <span class="chip">SOLVED</span>}{p.part && <span class="chip">PART</span>}<Caps s={p.label} /></label>
       <div class="row">
-        <input inputMode="decimal" spellcheck={false} readOnly={ro} aria-label={p.label} aria-invalid={bad || undefined} value={draft ?? shown}
+        <input inputMode="decimal" spellcheck={false} readOnly={ro} aria-label={p.label} aria-invalid={bad || !!msg || undefined} value={draft ?? shown}
           onFocus={e => { if (!ro) { start.current = shown; setDraft(shown); (e.currentTarget as HTMLInputElement).select(); } }}
-          onInput={e => setDraft((e.currentTarget as HTMLInputElement).value)}
+          onInput={e => { setDraft((e.currentTarget as HTMLInputElement).value); if (msg) setMsg(''); }}
           onBlur={e => commit((e.currentTarget as HTMLInputElement).value)}
-          onKeyDown={e => { if (e.key === 'Enter') { commit((e.currentTarget as HTMLInputElement).value); (e.currentTarget as HTMLInputElement).blur(); } if (e.key === 'Escape') { setDraft(null); (e.currentTarget as HTMLInputElement).blur(); } }} />
+          onKeyDown={e => { if (e.key === 'Enter') { commit((e.currentTarget as HTMLInputElement).value); (e.currentTarget as HTMLInputElement).blur(); } if (e.key === 'Escape') { setDraft(null); setMsg(''); (e.currentTarget as HTMLInputElement).blur(); } }} />
         <span class="u">{p.unit ?? ''}</span>
       </div>
+      {msg ? <div class="msg" role="alert">{msg}</div> : !ro && bad && !signed && p.value < 0 && <div class="msg" role="alert">{p.label} cannot be negative.</div>}
     </div>
   );
+}
+/** Whether a field may hold a negative number: temperatures (°C), levels and gains in dB (dB, dBm, dBi, dBFS), tempcos
+ *  (ppm, per °C), a reactance, the negative rail and a reference, or a field whose own min is below 0. Everything else
+ *  (resistances, lengths, currents, times, tolerances) refuses a negative with a message on the field. */
+export function mayBeNegative(p: { label: string; unit?: string; min?: number; signed?: boolean }): boolean {
+  if (p.signed !== undefined) return p.signed;
+  if (p.min !== undefined && p.min < 0) return true;
+  const u = (p.unit ?? '').trim(), l = p.label;
+  // a rise, an attenuation, a loss, a ripple, a rejection or a noise figure is a size, never below 0
+  if (/rise|attenuation|\baol\b|loss|ripple|cmrr|psrr|^nf\b|snr|margin|budget/i.test(l)) return false;
+  return u === '°C' || /^dB/.test(u) || /\/°C$/.test(u) || /^ppm/.test(u) || /\bdBm?\b|\bdB\b/.test(l) || /^V[−-]$|\bX\b|^Reference$|^Value$/.test(l);
 }
 /** A text field (part numbers, names). */
 export function Text(p: { label: string; value: string; onChange: (s: string) => void; placeholder?: string }) {
