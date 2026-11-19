@@ -45,7 +45,7 @@ USAGE
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--window hann|blackman|rect|...] [--svg schematic.svg]
                                              [--sections summary,parts,tran,ac,dc,step,tol,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
                                              circuit report (self-contained HTML, prints to PDF)
-  bspice import <file.kicad_sch|.kicad_pro|.zip|.epro|.epro2|.eprj|.asc> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
+  bspice import <file.kicad_sch|.kicad_pro|.zip|.epro|.epro2|.eprj|.asc|.ms11-.ms14|.cir|.net|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice app <command> [options]             drive the running BetterSPICE window from the shell, one command per

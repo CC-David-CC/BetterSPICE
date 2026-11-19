@@ -9,7 +9,10 @@ fn collect(p: &Path, out: &mut Vec<PathBuf>) {
         if q.is_dir() { collect(&q, out); continue; }
         let n = q.to_string_lossy().to_ascii_lowercase();
         if n.ends_with(".kicad_pro") { let s = q.with_extension("kicad_sch"); if s.exists() { out.push(s); } }
-        if n.ends_with(".epro") || n.ends_with(".epro2") || n.ends_with(".eprj") { out.push(q); }
+        if n.ends_with(".epro") || n.ends_with(".epro2") || n.ends_with(".eprj") { out.push(q.clone()); }
+        // Multisim designs and SPICE netlists
+        let ext = n.rsplit('.').next().unwrap_or("");
+        if (ext.starts_with("ms") && ext.len() > 2 && ext[2..].chars().all(|c| c.is_ascii_digit())) || bs_import::NETLIST_EXTS.contains(&ext) { out.push(q); }
     }
 }
 fn main() {

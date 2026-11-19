@@ -122,7 +122,7 @@ pub fn tools() -> Vec<Value> {
         tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}, "newTab": {"type": "boolean"}}), &[]),
         tool(
             "import_file",
-            "Import a KiCad (.kicad_sch / .kicad_pro / .zip), EasyEDA Pro (.epro / .epro2 / .eprj) or LTspice (.asc) schematic and open it. `path` on disk (or `name` + `base64`). Returns the import report (matched / unmatched parts, warnings) and diags.",
+            "Import a KiCad (.kicad_sch / .kicad_pro / .zip), EasyEDA Pro (.epro / .epro2 / .eprj), LTspice (.asc) or Multisim (.ms11 to .ms14) schematic, or a SPICE netlist (.cir / .net / .sp), and open it. `path` on disk (or `name` + `base64`). Returns the import report (matched / unmatched parts, warnings) and diags.",
             json!({"path": {"type": "string"}, "name": {"type": "string"}, "base64": {"type": "string"}, "flat": {"type": "boolean"}, "addSupplies": {"type": "boolean"}, "open": {"type": "boolean"}, "newTab": {"type": "boolean"}}),
             &[],
         ),

@@ -5,6 +5,8 @@
 //! and an import report ([`emit`]). See docs/IMPORT.md.
 
 pub mod check;
+pub mod dcl;
+pub mod multisim;
 pub mod diag;
 pub mod easyeda;
 pub mod easyeda_v3;
@@ -13,12 +15,14 @@ pub mod report;
 pub mod zip;
 pub mod ir;
 pub mod kicad;
+pub mod layout;
 pub mod ltspice;
 pub mod matcher;
 pub mod netlist;
 pub mod pinouts;
 pub mod oracle;
 pub mod sexpr;
+pub mod spice;
 pub mod sqlite;
 pub mod symbols;
 pub mod values;
@@ -139,6 +143,13 @@ pub fn read_ir(name: &str, bytes: &[u8], files: &dyn Files) -> Result<ir::Ir, Ve
 
 /// [`read_ir`] with a schematic choice for EasyEDA projects that hold several (name or uuid).
 pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Option<&str>) -> Result<ir::Ir, Vec<Diag>> {
+    if let Some(c) = read_circuit(name, bytes, files) {
+        let c = c?;
+        let (d, mut notes) = layout::draw(&c);
+        let mut ir = d.ir;
+        ir.notes.append(&mut notes);
+        return Ok(ir);
+    }
     let pick = |p: &easyeda::Project| -> Result<Option<usize>, Vec<Diag>> {
         let Some(want) = schematic else { return Ok(None) };
         p.schematics.iter().position(|(u, n, _)| u == want || n.eq_ignore_ascii_case(want)).map(Some).ok_or_else(|| {
@@ -205,13 +216,74 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,
-        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2 or .eprj)."),
-        "Export the schematic from KiCad 6+, EasyEDA Pro or LTspice and import that file.",
+        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2, .eprj, a Multisim .ms10 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
+        "Export the schematic from KiCad 6+, EasyEDA Pro, LTspice or Multisim and import that file.",
     )])
+}
+
+/// Every file extension the importer reads (file dialogs, drop targets, path checks).
+pub const IMPORT_EXTS: [&str; 20] = ["kicad_sch", "kicad_pro", "asc", "zip", "epro", "epro2", "eprj", "epru", "ms10", "ms11", "ms12", "ms13", "ms14", "cir", "net", "sp", "spi", "spice", "ckt", "cki"];
+
+/// File extensions read as SPICE netlists.
+pub const NETLIST_EXTS: [&str; 7] = ["cir", "net", "sp", "spi", "spice", "ckt", "cki"];
+
+/// SPICE netlists and Multisim designs: no drawing to keep (a netlist) or a drawing our symbols cannot sit on
+/// (Multisim), so they are read into a [`layout::Circuit`] and drawn by [`layout`]. `None` for the other formats.
+pub fn read_circuit(name: &str, bytes: &[u8], files: &dyn Files) -> Option<Result<layout::Circuit, Vec<Diag>>> {
+    let ext = ext_of(name);
+    if multisim::is_container(bytes) || ext.starts_with("ms") && ext[2..].chars().all(|c| c.is_ascii_digit()) && ext.len() > 2 || bytes.starts_with(b"<?xml") && bytes.windows(23).take(4000).any(|w| w == b"<MSMElectronicsWorkbench") {
+        return Some(multisim::read(name, bytes, files));
+    }
+    if ext == "msjs" {
+        return Some(Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name} is a Multisim Live design (.msjs). This version reads Multisim's desktop files (.ms10 to .ms14) and SPICE netlists, not .msjs yet."), "If the design was also exported as 'NI Multisim 14' (.ms14) or as a SPICE netlist, import that file.")]));
+    }
+    if NETLIST_EXTS.contains(&ext.as_str()) {
+        return Some(spice::read(name, bytes, files));
+    }
+    None
+}
+
+/// Draw a netlist circuit and run the shared pipeline: matching, emission, the import check and the report.
+pub fn import_circuit(c: &layout::Circuit, opts: &Options) -> ImportResult {
+    let (drawn, ldiags) = layout::draw(c);
+    let mut ir = drawn.ir;
+    ir.notes.extend(c.notes.iter().cloned());
+    ir.notes.extend(ldiags);
+    for s in &c.skipped {
+        ir.notes.push(Diag::warning(diag::codes::W_UNMATCHED, format!("{} ({}) is not imported: {}", s.id, s.symbol, s.reason.trim_end_matches('.').to_string() + "."), "Add the part by hand if the circuit needs it.").part(&s.id));
+    }
+    // a netlist names what drives every node: no supplies are added for rails named like a voltage
+    let o = Options { add_supplies: false, flat: opts.flat, schematic: None };
+    let mut r = import_ir(&ir, &o);
+    if let Some(sim) = &c.sim {
+        r.doc["sim"] = sim.clone();
+    }
+    if !c.readings.is_empty() {
+        let names = |k: &str| c.net_names.get(k).cloned().unwrap_or_else(|| k.to_string());
+        r.report["sourceReadings"] = serde_json::Value::Array(c.readings.iter().map(|(l, n, t)| serde_json::json!({ "probe": l, "net": names(n), "reading": t })).collect());
+    }
+    if !c.probes.is_empty() {
+        let mut probes: Vec<serde_json::Value> = Vec::new();
+        let mut seen = HashSet::new();
+        for p in &c.probes {
+            if let Some(&(x, y)) = drawn.net_point.get(&p.net) {
+                if seen.insert(p.label.clone()) {
+                    probes.push(serde_json::json!({ "label": p.label, "kind": "v", "at": [x, y] }));
+                }
+            }
+        }
+        if !probes.is_empty() {
+            r.doc["probes"] = serde_json::Value::Array(probes);
+        }
+    }
+    r
 }
 
 /// Import a schematic: returns the `.bsc` document, the report and diagnostics.
 pub fn import(name: &str, bytes: &[u8], files: &dyn Files, opts: &Options) -> Result<ImportResult, Vec<Diag>> {
+    if let Some(c) = read_circuit(name, bytes, files) {
+        return Ok(import_circuit(&c?, opts));
+    }
     let ir = read_ir_with(name, bytes, files, opts.schematic.as_deref())?;
     let mut r = import_ir(&ir, opts);
     // project model files referenced by Sim.Library / Spice_Lib_File: say when one is not there
@@ -274,7 +346,9 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
         }
         if let matcher::Outcome::Devices(ds) = &m.outcome {
             for d in ds {
-                if d.confidence < 0.75 {
+                if d.confidence < 0.75 && ir.syms[d.anchor].fields.contains_key("BS.Device") {
+                    diags.push(Diag::warning(diag::codes::W_APPROX, format!("{} ({}): {}.", d.id, ir.syms[d.anchor].lib_id, d.rule.trim_end_matches('.')), "Check the part against the source design; the import report says what was approximated.").part(&d.id));
+                } else if d.confidence < 0.75 {
                     diags.push(Diag::warning(diag::codes::W_APPROX, format!("{} ({}): matched as {} with low confidence ({:.0} %): {}.", d.id, ir.syms[d.anchor].lib_id, d.ty, d.confidence * 100.0, d.rule), "Check its pins against the datasheet.").part(&d.id));
                 }
                 for w in &d.warnings {

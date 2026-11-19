@@ -1003,6 +1003,14 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
     let f = feat(ir, c);
     let mut notes = Vec::new();
     let skip = |why: &str| Matched { comp: c.clone(), outcome: Outcome::Skip(why.into()), unused: vec![], notes: vec![] };
+    // netlist importers (SPICE, Multisim) decide the part themselves: not imported, with the reason
+    if let Some(why) = f.s.fields.get("BS.Skip") {
+        return skip(why);
+    }
+    if let Some(o) = netlist_part(ir, c, f.s) {
+        let notes = f.s.fields.get("BS.Warnings").map(|w| w.split('\u{1f}').map(|x| x.to_string()).collect()).unwrap_or_default();
+        return Matched { comp: c.clone(), outcome: o, unused: vec![], notes };
+    }
     if c.pins.is_empty() {
         // logos, mounting holes without pins, fiducials, graphics-only symbols
         return skip("no pins (mechanical or graphic symbol)");
@@ -1068,6 +1076,25 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
         unused.push(label);
     }
     Matched { comp: c.clone(), outcome, unused, notes }
+}
+
+/// A part a netlist importer (SPICE, Multisim) has already decided (`BS.Device`, `BS.Pins`, `BS.Params`): its pins are
+/// numbered 1..n in our pin order, so the map is the identity.
+fn netlist_part(ir: &Ir, c: &Comp, s: &Sym) -> Option<Outcome> {
+    let ty = s.fields.get("BS.Device")?;
+    let names: Vec<String> = s.fields.get("BS.Pins").map(|p| p.split('\u{1f}').map(|x| x.to_string()).collect()).unwrap_or_default();
+    let map: Vec<Vec<usize>> = (0..names.len()).map(|k| c.pins.iter().position(|p| p.number == (k + 1).to_string()).into_iter().collect()).collect();
+    let p: Map<String, Value> = s.fields.get("BS.Params").and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    let conf = s.fields.get("BS.Confidence").and_then(|x| x.parse::<f32>().ok()).unwrap_or(1.0);
+    let rule = s.fields.get("BS.Rule").cloned().unwrap_or_default();
+    let refs: Vec<&str> = names.iter().map(|x| x.as_str()).collect();
+    let mut d = dev(&c.reference, ty, s.fields.get("BS.Variant").map(|x| x.as_str()), &refs, map, c.syms[0], conf, rule);
+    d.p = p;
+    let _ = ir;
+    if let Some(why) = s.fields.get("BS.Unmatched") {
+        return Some(Outcome::Unmatched(d, why.clone()));
+    }
+    Some(Outcome::Devices(vec![d]))
 }
 
 /// A part that names a library subcircuit (`Sim.Name`, `Sim.Library`, `Sim.Pins`): a `subckt` part with the model.
