@@ -4,6 +4,7 @@ import { openWebsite } from './website';
 import { isDesktop } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
 import { IS_WEB_APP } from '@/web/mode';
+import { lastSave } from '@/web/support';
 /** The desktop window itself (not the app in a browser tab, which reaches the same app through browser.rs). */
 const inWindow = () => isDesktop() && !isBrowserMode();
 const UPDATE_HINT = 'Updates install from the BetterSPICE window (in a browser tab the app keeps running underneath).';
@@ -161,8 +162,8 @@ export function registerCoreCommands() {
     // File
     { id: 'file.new', label: 'New circuit', hotkey: 'Ctrl+N', menuPath: 'File/New', group: 0, run: newDoc },
     { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', scope: 'editor', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
-    { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
-    { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
+    { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p && IS_WEB_APP && lastSave() === 'download') showToast(`Downloaded a copy of ${p}. This browser cannot save in place.`, 4000, { kind: 'info' }); else if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
+    { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p && IS_WEB_APP && lastSave() === 'download') showToast(`Downloaded a copy of ${p}. This browser cannot save in place.`, 4000, { kind: 'info' }); else if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.restoreSession', label: 'Reopen the last session on start', menuPath: 'File/Reopen last session on start', group: 7, run: () => { restoreOnStart.value = !restoreOnStart.peek(); showToast(restoreOnStart.peek() ? 'The next start reopens the tabs you have open now.' : 'The next start opens a blank sheet.'); }, checked: () => restoreOnStart.value },
     { id: 'file.quit', label: 'Quit BetterSPICE', menuPath: 'File/Quit', group: 9, enabled: inWindow, disabledHint: 'Close the browser tab to leave BetterSPICE.', run: () => { void import('./appExit').then(m => m.quitApp()); } },
     { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => closeActiveTab() },

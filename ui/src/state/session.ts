@@ -9,6 +9,7 @@ import * as C from './circuit';
 import * as D from '../agent/desktop';
 import { showToast, rememberPref } from './ui';
 import { AUTOSAVE_FAILED_KEY } from './autosave';
+import { handleIdOfTab } from '../web/tabHandles';
 import { buildSession, parseSession, planRestore, reopenedNote, skippedNote, type SessionTab } from './sessionCore';
 
 export const SESSION_KEY = 'bspice.session.v1';
@@ -24,7 +25,7 @@ export function saveSession() {
   if (restoring) return; // a half-restored list must not replace the whole one
   try {
     if (!restoreOnStart.peek()) { localStorage.removeItem(SESSION_KEY); return; }
-    const list = C.sessionDocs();
+    const list = C.sessionDocs().map(t => { const handle = handleIdOfTab(t.id); return handle ? { ...t, handle } : t; });
     if (!list.length) return;
     const s = buildSession(list, Math.max(0, list.findIndex(t => t.id === C.activeDoc.peek())));
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
@@ -56,6 +57,8 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
     }
     const id = C.openTab(text, t.path, 'file');
     if (id === null) { skipped.push({ title: t.title, why: 'the circuit could not be opened' }); if (t.text) failed.push({ title: t.title, path: t.path, text: t.text }); ids.push(null); continue; }
+    // the hosted web app: the tab is bound to its file again, so Save writes back to it (web/files.ts)
+    if (t.handle) await (await import('../web/files')).restoreHandle(id, t.handle);
     if (t.example) C.markExample();
     if (t.dirty) { if (Array.isArray(t.sheetFiles)) C.adoptSheetFiles(t.sheetFiles.filter(f => typeof f === 'string')); C.markUnsaved(); }
     ids.push(id);
