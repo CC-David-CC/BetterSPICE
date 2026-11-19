@@ -28,6 +28,22 @@ fn main() {
         }
     };
     let nl = bs_import::netlist::build(&ir);
+    // --net NAME: every pin and label of the nets whose name contains NAME
+    if let Some(i) = args.iter().position(|a| a == "--net") {
+        let want = &args[i + 1];
+        for (ni, n) in nl.nets.iter().enumerate() {
+            if !n.name.contains(want.as_str()) {
+                continue;
+            }
+            let pins: Vec<String> = n.pins.iter().map(|&(s, p)| format!("{}:{}.{}", ir.sheets[ir.syms[s].sheet].name, ir.syms[s].reference, ir.syms[s].pins[p].number)).collect();
+            println!("NET {} aliases {:?}: {}", n.name, n.aliases, pins.join(" "));
+            for l in &ir.labels {
+                if nl.point_net.get(&(l.sheet, l.at)) == Some(&ni) {
+                    println!("   label {:?} '{}' on {} at {:?}", l.kind, l.name, ir.sheets[l.sheet].name, l.at);
+                }
+            }
+        }
+    }
     let pcb = bs_import::altium::pcbdoc_pad_nets(&std::fs::read(&args[1]).expect("read board")).expect("board");
     let mut board: BTreeMap<(String, String), String> = BTreeMap::new();
     for (d, p, n) in pcb {

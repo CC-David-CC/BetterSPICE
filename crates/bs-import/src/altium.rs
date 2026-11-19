@@ -569,13 +569,24 @@ impl<'a> Reader<'a> {
         // ports: the label goes on each end that touches the circuit (Altium connects either end)
         self.place_ports(si, ports);
         // sheet symbols: hierarchy
+        let mut used_names: HashSet<String> = HashSet::new();
         for (bi, nm, file) in boxes {
             let r = self.docs[d].recs[bi].clone();
             let (x, y) = (r.c("LOCATION.X"), r.c("LOCATION.Y"));
             let (xs, ys) = (r.c("XSIZE"), r.c("YSIZE"));
             let at = self.pt(d, x, y);
             let size = ((xs * SCALE).round() as i64, (ys * SCALE).round() as i64);
-            let shown = if nm.is_empty() { file.clone() } else { nm.clone() };
+            // the sheet symbol's name; Altium's placeholder "Designator" (never filled in) names nothing: the file does.
+            // Names are unique among the sheets of one parent, so every sheet instance has its own path
+            let stem = file.rsplit(['/', '\\']).next().unwrap_or(&file).rsplit_once('.').map(|x| x.0.to_string()).unwrap_or_else(|| file.clone());
+            let base = if nm.trim().is_empty() || nm.trim().eq_ignore_ascii_case("designator") { stem } else { nm.trim().to_string() };
+            let base = if base.is_empty() { "sheet".to_string() } else { base };
+            let mut shown = base.clone();
+            let mut k = 2;
+            while !used_names.insert(shown.to_ascii_lowercase()) {
+                shown = format!("{base}_{k}");
+                k += 1;
+            }
             if nm.to_ascii_lowercase().starts_with("repeat(") {
                 self.ir.notes.push(Diag::warning(codes::W_NET, format!("{doc_file}: sheet symbol '{nm}' repeats its sheet (multi-channel). It is imported once."), "Import a design without repeated channels, or flatten them in Altium."));
             }
