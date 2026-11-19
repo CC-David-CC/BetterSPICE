@@ -194,6 +194,14 @@ if (DEVICES.xfmr_multi) for (const k of ['ratio_aux', 'rp', 'rs', 'n']) DEVICES.
 // listens to (a part id, as the engine reads it), not a number.
 if (DEVICES.wireseg) for (const [k, ty] of Object.entries({ len: N, mm2: N, awg: N, d: N, material: S, temp: N })) DEVICES.wireseg.p[k] ??= [ty, null];
 for (const t of ['irrx', 'photodiode', 'phototr']) if (DEVICES[t]) DEVICES[t].p.link = [S, null]; // sensors::with_link (ldr has no link)
+// Keys the engine reads that the DEVICES.md table rows do not list: vsin's waveform and modulation (sources.rs), the
+// diode junction grading and capacitance, the BJT transit time, the LDO's soft start, foldback, enable and loop keys (ics.rs Reg).
+{
+  const more = { vsin: { wave: S, oc: N, fm: N, mdi: N, fs: N, delay: N, theta: N }, diode: { vj: N, m: N, cjo: N, tt: N },
+    npn: { tf: N, tr: N }, pnp: { tf: N, tr: N },
+    ldo: { tss: N, ifold: N, en: N, en_fc: N, fp2: N, fu: N, lnr: N, mult: N, rol: N, uvlo: N, vin_nom: N } };
+  for (const [t, ks] of Object.entries(more)) if (DEVICES[t]) for (const [k, ty] of Object.entries(ks)) DEVICES[t].p[k] ??= [ty, null];
+}
 // Controllers and drivers: every key devices/ext/ctrl.rs and ctrl_pwm.rs read (DEVICES_EXT.md "Controllers and drivers").
 {
   const CTRL = {
