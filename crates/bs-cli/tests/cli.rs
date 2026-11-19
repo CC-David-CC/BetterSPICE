@@ -988,3 +988,46 @@ fn verify_refuses_a_circuit_over_the_text_limit_as_every_command_does() {
     assert!(out.contains(msg) || err.contains(msg), "verify: {out} {err}");
     assert!(t0.elapsed() < Duration::from_secs(20), "took {:?}", t0.elapsed());
 }
+
+/// A plain part number finds the vendor models (crates/bs-models/src/partname.rs): `models smoke --only 1N5819` ran
+/// nothing because the catalog lists M_1N5819 / DI_1N5819HW; `models show|info LM1117` found nothing. Now the smoke
+/// bench runs on the best match, and a part with one model per output voltage answers with the list to pick from.
+#[test]
+fn a_plain_part_number_finds_its_vendor_models() {
+    let d = scratch("partname");
+    let cat = d.join("catalog");
+    std::fs::create_dir_all(&cat).unwrap();
+    let root = d.join("raw");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("d.lib"), ".model M_1N5819 D(IS=1e-8 N=1.05 RS=0.1 BV=40 CJO=100p)\n.model DI_1N5819HW D(IS=2e-8 N=1.05 RS=0.12 BV=40)\n.model Q2N3904X NPN(IS=1e-14 BF=200 VAF=100)\n").unwrap();
+    std::fs::write(
+        cat.join("categories.json"),
+        json!({"total": 6, "kinds": {"schottky": 2, "npn": 1, "regulator": 3}, "files": {"schottky": ["models-schottky.json"], "npn": ["models-npn.json"], "regulator": ["models-regulator.json"]}, "sources": {"raw": {"count": 6, "root": root}}}).to_string(),
+    )
+    .unwrap();
+    let e = |id: &str, mpn: &str, kind: &str, ty: &str, line: usize, mfr: Option<&str>| json!({"id": id, "mpn": mpn, "kind": kind, "manufacturer": mfr, "file": "d.lib", "line": line, "source": "raw", "type": ty, "pins": []});
+    std::fs::write(cat.join("models-schottky.json"), json!([e("s1", "DI_1N5819HW", "schottky", "model:D", 2, Some("Diodes Incorporated")), e("s2", "M_1N5819", "schottky", "model:D", 1, Some("ON Semiconductor"))]).to_string()).unwrap();
+    std::fs::write(cat.join("models-npn.json"), json!([e("n1", "Q2N3904X", "npn", "model:NPN", 3, None)]).to_string()).unwrap();
+    let r = |id: &str, mpn: &str| e(id, mpn, "regulator", "subckt", 1, Some("Texas Instruments"));
+    std::fs::write(cat.join("models-regulator.json"), json!([r("r1", "LM1117_N_3P3_TRANS"), r("r2", "LM1117_N_5P0_TRANS"), r("r3", "AMS1117-ADJ")]).to_string()).unwrap();
+    let c = cat.to_string_lossy().to_string();
+
+    // smoke: the plain name runs the bench of the best vendor-named model and says which one and why
+    let (code, out, err) = run(&["models", "smoke", "--only", "1N5819", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);
+    assert!(err.contains("using M_1N5819") && err.contains("DI_1N5819HW"), "{out}{err}");
+    assert!(out.contains("models smoke: 1 models") && code == Some(0), "{code:?} {out}{err}");
+    let (_, out, err) = run(&["models", "smoke", "--only", "2N3904", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);
+    assert!(out.contains("models smoke: 1 models"), "{out}{err}");
+
+    // show: one match is shown with the reason, voltages come back as a list to pick from
+    let (code, out, err) = run(&["models", "show", "1N5819", "--catalog", &c]);
+    assert!(code == Some(0) && out.contains("\"M_1N5819\"") && out.contains("matchedBy"), "{code:?} {out}{err}");
+    let (code, out, err) = run(&["models", "show", "LM1117", "--catalog", &c]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("one model per output voltage") && out.contains("LM1117_N_3P3_TRANS") && out.contains("LM1117_N_5P0_TRANS") && out.contains("needsChoice"), "{out}{err}");
+    // another part number stays unknown
+    let (code, _out, err) = run(&["models", "show", "LM11", "--catalog", &c]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("no model"), "{err}");
+    let _ = std::fs::remove_dir_all(&d);
+}

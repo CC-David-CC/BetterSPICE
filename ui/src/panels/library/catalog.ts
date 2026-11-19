@@ -435,6 +435,7 @@ export function passesChips(m: Model, active: string[]): boolean {
 }
 
 /** Part number without spaces, dashes, underscores and dots: "IRF 540", "irf-540" and "IRF540" are the same part. */
+import { partLevel } from './partname';
 export const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, '');
 const nmOf = (m: Model) => (m.nm ??= squash(m.mpn));
 
@@ -474,7 +475,9 @@ export function editWithin(a: string, b: string, k: number): number {
  *  a rank, models that run come before encrypted or broken ones, and BetterSPICE parts first. */
 function rank(m: Model, q: string, cq: string): number {
   const nm = nmOf(m), ml = m.mpn.toLowerCase();
-  const r = ml === q || nm === cq ? 0 : nm.startsWith(cq) ? 1 : nm.includes(cq) ? 2 : 3;
+  let r = ml === q || nm === cq ? 0 : nm.startsWith(cq) ? 1 : nm.includes(cq) ? 2 : 3;
+  // a plain part number ranks its vendor-named models (M_1N5819, TPS54331_TRANS, 2N3904_C) with the exact ones, its variants as a prefix match
+  if (r > 0 && cq.length >= 4) { const l = partLevel(q, m.mpn); if (l) r = Math.min(r, l.level === 1 ? 0 : 1); }
   const quality = m.dialect === 'BSPART' ? 0 : m.issue ? 3 : m.status === 'ok' || m.status === 'cv' ? 1 : 2;
   return r * 4 + quality;
 }
