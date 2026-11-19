@@ -473,7 +473,7 @@ fn with_catalog_defaults(ty: &str, variant: Option<&str>, given: Value) -> Value
 
 /// Apply one op in place. Errors are full sentences naming the element.
 pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
-    let kind = op.get("op").and_then(|v| v.as_str()).ok_or_else(|| e("Op has no \"op\" field (add, wire, move, rotate, mirror, set, del, label, probe, doc)."))?;
+    let kind = op.get("op").and_then(|v| v.as_str()).ok_or_else(|| e("Op has no \"op\" field (add, wire, move, rotate, mirror, set, del, bypass, label, probe, doc)."))?;
     let out = |summary: String, ids: Vec<String>| OpOutcome { summary, part_ids: ids, added: vec![] };
     match kind {
         "add" => {
@@ -629,6 +629,8 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                     return Ok(out(format!("Changed {id} from {from} to {to}"), vec![id]));
                 }
                 "variant" => parts[idx]["variant"] = value.clone(),
+                // the part's bypass is not a parameter: the bypass op checks it (open, short on two pins, null)
+                "bypass" => return apply_op(doc, &json!({"op": "bypass", "ids": [id], "mode": value})),
                 "pins" => {
                     let ok = value.as_array().map(|a| a.iter().all(|q| pt(q).is_some())).unwrap_or(false);
                     if !ok {
@@ -652,6 +654,49 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 }
             }
             Ok(out(format!("Set {id}.{key} = {value}"), vec![id]))
+        }
+        "bypass" => {
+            // leave parts out of the simulation without deleting them (ui/src/editor/docops.ts bypassOp, the same rules)
+            let mut ids: Vec<String> = match op.get("id").and_then(|v| v.as_str()) {
+                Some(id) => vec![id.to_string()],
+                None => ids_of(op).map_err(|_| e("Op bypass needs \"ids\": the part ids, and \"mode\": \"open\", \"short\" or null (back in the circuit)."))?.into_iter().collect(),
+            };
+            ids.sort();
+            let mode = match op.get("mode") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(m)) if m == "open" || m == "short" => Some(m.clone()),
+                Some(other) => return Err(format!("Op bypass \"mode\" is \"open\", \"short\" or null (back in the circuit), not {other}.")),
+            };
+            let parts = doc["parts"].as_array_mut().unwrap();
+            let mut idx = Vec::new();
+            for id in &ids {
+                let k = parts.iter().position(|p| p["id"].as_str() == Some(id)).ok_or_else(|| format!("No part named {id}. Existing parts: {}.", parts.iter().filter_map(|p| p["id"].as_str()).collect::<Vec<_>>().join(", ")))?;
+                let n = parts[k]["pins"].as_array().map(|a| a.len()).unwrap_or(0);
+                if mode.is_some() && parts[k]["type"] == "gnd" {
+                    return Err(format!("{id} is a ground symbol, which cannot be bypassed."));
+                }
+                if mode.as_deref() == Some("short") && n != 2 {
+                    return Err(format!("{id} has {n} pins, so it cannot be bypassed as a short: only a two-pin part can be. Bypass it as open."));
+                }
+                idx.push(k);
+            }
+            for &k in &idx {
+                let o = parts[k].as_object_mut().unwrap();
+                match &mode {
+                    Some(m) => {
+                        o.insert("bypass".into(), json!(m));
+                    }
+                    None => {
+                        o.remove("bypass");
+                    }
+                }
+            }
+            let list = ids.join(", ");
+            let summary = match &mode {
+                Some(m) => format!("Bypassed {list} ({m})"),
+                None => format!("Put {list} back in the circuit"),
+            };
+            Ok(out(summary, ids))
         }
         "del" => {
             let ids = ids_of(op)?;
@@ -843,7 +888,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             Ok(out(format!("Pin {pin} of {path}: {}", dir.as_deref().unwrap_or("no direction")), vec![]))
         }
         "modpins" | "subcircuit" => Err(format!("Op {kind} needs the BetterSPICE app open: it edits the box, its wiring and the circuit inside together. Headless mode can set a pin's direction ({{op:'pindir', sheet:'S1', pin:'IN1', dir:'in'|'out'|'io'|null}}) and edit the parts of the circuit.")),
-        other => Err(format!("Unknown op \"{other}\". Use add, wire, move, rotate, mirror, set, del, label, probe, doc or pindir.")),
+        other => Err(format!("Unknown op \"{other}\". Use add, wire, move, rotate, mirror, set, del, bypass, label, probe, doc or pindir.")),
     }
 }
 
@@ -1068,7 +1113,9 @@ pub fn summary(doc: &Value) -> Value {
         *by_type.entry(p["type"].as_str().unwrap_or("?").to_string()).or_default() += 1;
     }
     let sheets = sheets_summary(doc, "");
-    let mut v = json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "sheets": sheets.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": probes_with_quantity(doc), "sim": doc["sim"] });
+    // parts left out of the simulation ("bypass": "open" / "short"); each part's own entry carries its "bypass"
+    let bypassed = parts.iter().filter(|p| p.get("bypass").is_some_and(|b| !b.is_null())).count();
+    let mut v = json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "sheets": sheets.len(), "bypassed": bypassed, "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": probes_with_quantity(doc), "sim": doc["sim"] });
     if !sheets.is_empty() {
         v["sheets"] = Value::Array(sheets);
     }
@@ -1321,6 +1368,38 @@ mod tests {
         }
         // a circuit without modules lists none
         assert!(summary(&empty_doc("t")).get("sheets").is_none());
+    }
+
+    #[test]
+    fn bypass_op_sets_checks_and_clears() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[
+            json!({"op": "add", "part": {"type": "res", "id": "R1", "pins": [[0, 0], [0, 4]]}}),
+            json!({"op": "add", "part": {"type": "npn", "id": "Q1", "pins": [[10, 0], [8, 2], [10, 4]]}}),
+            json!({"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 8]]}}),
+        ]).unwrap();
+        let r = apply_ops(&mut d, &[json!({"op": "bypass", "ids": ["R1", "Q1"], "mode": "open"})]).unwrap();
+        assert_eq!(r[0].summary, "Bypassed Q1, R1 (open)");
+        assert_eq!(d["parts"][0]["bypass"], "open");
+        assert_eq!(d["parts"][1]["bypass"], "open");
+        apply_ops(&mut d, &[json!({"op": "set", "id": "R1", "key": "bypass", "value": "short"})]).unwrap();
+        assert_eq!(d["parts"][0]["bypass"], "short");
+        assert!(d["parts"][0]["p"].get("bypass").is_none(), "not a parameter");
+        for (op, want) in [
+            (json!({"op": "bypass", "ids": ["Q1"], "mode": "short"}), "3 pins"),
+            (json!({"op": "bypass", "ids": ["G1"], "mode": "open"}), "ground"),
+            (json!({"op": "bypass", "ids": ["R9"], "mode": "open"}), "No part named R9"),
+            (json!({"op": "bypass", "ids": ["R1"], "mode": "half"}), "\"mode\""),
+        ] {
+            let e = apply_ops(&mut d, &[op.clone()]).unwrap_err();
+            assert!(e.contains(want), "{op}: {e}");
+        }
+        // a refused op changes nothing: R1 is still short
+        assert_eq!(d["parts"][0]["bypass"], "short");
+        let r = apply_ops(&mut d, &[json!({"op": "bypass", "id": "R1", "mode": null}), json!({"op": "bypass", "ids": ["Q1"]})]).unwrap();
+        assert_eq!(r[0].summary, "Put R1 back in the circuit");
+        assert!(d["parts"][0].get("bypass").is_none() && d["parts"][1].get("bypass").is_none());
+        assert_eq!(summary(&d)["counts"]["bypassed"], 0);
     }
 
     #[test]
