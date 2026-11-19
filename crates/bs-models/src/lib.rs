@@ -28,6 +28,7 @@ pub mod text;
 pub use parse::{Diag, Library, Severity};
 pub mod validate;
 pub mod cli;
+pub mod partname;
 pub mod pool;
 pub mod accurate;
 pub mod smoke;

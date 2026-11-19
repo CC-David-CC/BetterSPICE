@@ -1,7 +1,9 @@
 // app.bspicesim.com Worker. Static files never reach it (wrangler.jsonc: assets.run_worker_first is only /api/* and /s/*).
 //   POST /api/s        store a circuit (the text after "#c=" of a share link) and answer {"id":"abcd1234"}
 //   GET  /api/s/<id>   the stored text (what the app fetches to open a short link), cached at the edge
-//   GET  /s/<id>       the short link people share: a 302 to /#s=<id>, which the app opens in the full editor
+//   GET  /s/<id>       the short link people share: a 302 to /#s=<id>, which the app opens in the full editor.
+//                      A link-preview bot (Slackbot, Twitterbot, ... share-tags.js) gets a small HTML page with the share-card
+//                      tags instead, because bots follow no fragment and run no script; it never reads the stored circuit.
 //   anything else that is not a file is a JSON 404
 //   clean-up           expire old links, drop old counters, recount the stored bytes: run by the daily cron when the
 //                      account has one, and otherwise by about one in 50 new links (at most once a day, see cleanUp)
@@ -18,6 +20,7 @@
 // the address itself is never stored, and counters of earlier days are deleted. No cookies, no user ids.
 
 import { looksLikeCircuit } from './validate.js';
+import { isPreviewBot, sharePage } from './share-tags.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const ID_RE = /^[A-Za-z0-9]{8}$/;
@@ -228,6 +231,9 @@ export default {
       if (r) {
         if (m !== 'GET' && m !== 'HEAD') return fail(405, 'method', 'Use GET.', { allow: 'GET, HEAD' });
         if (!ID_RE.test(r[1])) return fail(404, 'not_found', NOT_FOUND);
+        if (isPreviewBot(request.headers.get('user-agent'))) {
+          return new Response(m === 'HEAD' ? null : sharePage(r[1]), { headers: { ...BASE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+        }
         return new Response(null, { status: 302, headers: { ...BASE_HEADERS, location: `/#s=${r[1]}`, 'cache-control': 'no-store' } });
       }
       if (p.startsWith('/api/')) return fail(404, 'not_found', 'No such address.');

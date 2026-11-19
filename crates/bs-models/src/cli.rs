@@ -24,7 +24,7 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
   bspice models check [--kind K|all] [--jobs N] [--out report.json] [--show 5]
         every catalog entry resolves: file, definition at its line, type, include closure,
         pins, encrypted flag. Counts per class, source folder and vendor/dialect bucket
-  bspice models smoke [--kind K|all] [--n 20] [--jobs 8] [--mpn X] [--out smoke.json] [--timeout 60]
+  bspice models smoke [--kind K|all] [--n 20] [--jobs 8] [--mpn X|--only X] [--out smoke.json] [--timeout 60]
         place sampled validated models like the library does and run each in a small working circuit
         through the accurate path (vendor model in ngspice, .op), checking the operating point
   bspice models reshard                   file model-status / model-params records under the catalog's
@@ -631,7 +631,7 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
     };
     let ks = kinds(&cat, opts);
     let t0 = Instant::now();
-    let rs = crate::smoke::smoke(&cat, &ks, per, jobs, timeout, &exe, opt(opts, &["mpn"]));
+    let rs = crate::smoke::smoke(&cat, &ks, per, jobs, timeout, &exe, opt(opts, &["mpn", "only"]));
     if rs.is_empty() {
         // D21: nothing sampled is not a pass. The installed Model library's catalog has no model-status (the bench
         // results that say which models validated), so there is nothing to pick from it
@@ -1013,6 +1013,12 @@ fn info_cmd(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 
     match crate::info::model_info(&cat, q, opt(opts, &["kind", "k"])) {
         Ok(v) => {
             if flags.iter().any(|f| f == "lines") {
+                if let Some(m) = v["message"].as_str() {
+                    println!("{m}");
+                    for c in v["candidates"].as_array().into_iter().flatten() {
+                        println!("  {} ({}, {})", c["mpn"].as_str().unwrap_or(""), c["kind"].as_str().unwrap_or(""), c["id"].as_str().unwrap_or(""));
+                    }
+                }
                 for m in v["models"].as_array().into_iter().flatten() {
                     println!("{} ({}, {})", m["mpn"].as_str().unwrap_or(""), m["kind"].as_str().unwrap_or(""), m["id"].as_str().unwrap_or(""));
                     for l in m["lines"].as_array().into_iter().flatten() {
@@ -1096,6 +1102,22 @@ fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
                 continue;
             }
             found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id) }));
+        }
+    }
+    if found.is_empty() {
+        // no exact name: a plain part number finds the vendor models (partname.rs)
+        let want = |k: &str| kinds(&cat, opts).iter().any(|x| x == k);
+        if let Some(ph) = crate::partname::find_part(&cat, &q, &want) {
+            eprintln!("bspice models show: {}", ph.note);
+            if ph.choose {
+                println!("{}", serde_json::to_string_pretty(&ph.json()).unwrap_or_default());
+                return 1;
+            }
+            for e in &ph.hits {
+                let st = pool::load_status(&cat.dir.join("model-status"), &e.kind);
+                let pa = load_params(&cat.dir.join("model-params"), &e.kind);
+                found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id), "matchedBy": ph.note }));
+            }
         }
     }
     if found.is_empty() {

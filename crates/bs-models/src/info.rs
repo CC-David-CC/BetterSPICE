@@ -398,13 +398,32 @@ pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, S
     let ql = q.to_ascii_lowercase();
     let keeper = cat.resolve_id(&ql);
     let figure_kinds = figure_kinds();
+    let out = info_rows(cat, q, kind, &figure_kinds, &|e| e.id == ql || e.id == keeper || e.named(q))?;
+    if !out.is_empty() {
+        return Ok(json!({ "query": q, "matches": out.len(), "models": out }));
+    }
+    // no exact name: a plain part number finds the vendor models (`1N5819` -> M_1N5819, `LM1117` -> a list per voltage)
+    if let Some(ph) = crate::partname::find_part(cat, q, &|k| kind.is_none_or(|x| x == k) && figure_kinds.iter().any(|f| f == k)) {
+        if ph.choose {
+            return Ok(json!({ "query": q, "matches": 0, "models": [], "needsChoice": true, "message": ph.note, "candidates": ph.json()["candidates"] }));
+        }
+        let ids: Vec<&str> = ph.hits.iter().map(|e| e.id.as_str()).collect();
+        let out = info_rows(cat, q, kind, &figure_kinds, &|e| ids.contains(&e.id.as_str()))?;
+        if !out.is_empty() {
+            return Ok(json!({ "query": q, "matches": out.len(), "models": out, "matchedBy": ph.note, "alsoMatched": ph.json()["alsoMatched"] }));
+        }
+    }
+    Err(format!("No model `{q}` of a kind with key figures ({}) in the catalog at {}. The match is on the catalog id or the part number, any case; a plain part number also finds its vendor-named models.", figure_kinds.join(", "), cat.dir.display()))
+}
+
+fn info_rows(cat: &Catalog, _q: &str, kind: Option<&str>, figure_kinds: &[String], pred: &dyn Fn(&crate::catalog::Entry) -> bool) -> Result<Vec<Value>, String> {
     let mut out: Vec<Value> = vec![];
     for k in cat.kinds() {
         if kind.is_some_and(|x| x != k) || !figure_kinds.contains(&k) {
             continue;
         }
         let es = cat.entries(&k)?;
-        let hits: Vec<_> = es.iter().filter(|e| e.id == ql || e.id == keeper || e.named(q)).collect();
+        let hits: Vec<_> = es.iter().filter(|e| pred(e)).collect();
         if hits.is_empty() {
             continue;
         }
@@ -433,10 +452,7 @@ pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, S
             }));
         }
     }
-    if out.is_empty() {
-        return Err(format!("No model `{q}` of a kind with key figures ({}) in the catalog at {}. The match is on the catalog id or the part number, any case.", figure_kinds.join(", "), cat.dir.display()));
-    }
-    Ok(json!({ "query": q, "matches": out.len(), "models": out }))
+    Ok(out)
 }
 
 /// Run the bench on one catalog model now and return its results as `{id, mpn, kind, status, m, ms, cached}`.
