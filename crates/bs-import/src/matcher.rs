@@ -222,7 +222,19 @@ fn map_roles(pins: &[CPin], idx: &[usize], roles: &[Role]) -> Option<(Vec<Vec<us
             return Some((m, 0.8, "pin numbers (package convention)"));
         }
     }
-    try_map(true, true).map(|m| (m, 0.7, "pin names + numbers"))
+    if let Some(m) = try_map(true, true) {
+        return Some((m, 0.7, "pin names + numbers"));
+    }
+    // a two-pin part of a library that numbers its pins from 0 (Altium symbols drawn that way): 0 is a, 1 is b. Only
+    // for the plain two-terminal roles, where the direction carries no meaning
+    if roles.len() == 2 && roles[0].nums == ["1"] && roles[1].nums == ["2"] && idx.len() == 2 {
+        let p0 = idx.iter().copied().find(|&i| pins[i].number == "0");
+        let p1 = idx.iter().copied().find(|&i| pins[i].number == "1");
+        if let (Some(a), Some(b)) = (p0, p1) {
+            return Some((vec![vec![a], vec![b]], 0.75, "pin numbers 0 and 1"));
+        }
+    }
+    None
 }
 
 const P_A: &[&str] = &["A", "ANODE", "+", "AN", "A1"];

@@ -4,6 +4,8 @@
 //! -> geometric netlist ([`netlist`]) -> device matching ([`matcher`]) -> `.bsc` with the source geometry
 //! and an import report ([`emit`]). See docs/IMPORT.md.
 
+pub mod altium;
+pub mod cfb;
 pub mod check;
 pub mod dcl;
 pub mod multisim;
@@ -165,6 +167,9 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     if ext == "asc" || head.starts_with(b"Version 4") || bytes.starts_with(&[0xFF, 0xFE, b'V', 0]) {
         return ltspice::read(name, bytes, files);
     }
+    if ext == "schdoc" || ext == "prjpcb" || altium::is_schdoc(bytes) || (ext != "kicad_pro" && altium::is_prjpcb(bytes)) {
+        return altium::read(name, bytes, files);
+    }
     if ext == "kicad_pro" {
         let sch = name[..name.len() - "kicad_pro".len()].to_string() + "kicad_sch";
         let b = files.read(&sch).ok_or_else(|| vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: the schematic {sch} next to the project file was not found."), "Import the .kicad_sch file, or the project folder as a .zip.")])?;
@@ -185,6 +190,17 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
             let entries: Vec<(String, Vec<u8>)> = mem.files.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
             let p = easyeda::project_from_zip(&entries).map_err(|e| vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: {e}"), "Export the project again from EasyEDA Pro (File > Export > Project .epro).")])?;
             return easyeda::to_ir(&p, name, "easyeda-v2", pick(&p)?);
+        }
+        // Altium: the project file, else every schematic sheet in the archive
+        let mut prj: Vec<&String> = mem.files.keys().filter(|k| k.to_ascii_lowercase().ends_with(".prjpcb")).collect();
+        prj.sort();
+        if let Some(p) = prj.first() {
+            return altium::read(p, &mem.files[*p], &mem);
+        }
+        let mut sch: Vec<(String, Vec<u8>)> = mem.files.iter().filter(|(k, _)| k.to_ascii_lowercase().ends_with(".schdoc")).map(|(k, v)| (k.clone(), v.clone())).collect();
+        if !sch.is_empty() && !mem.files.keys().any(|k| k.to_ascii_lowercase().ends_with(".kicad_sch")) {
+            sch.sort_by(|a, b| a.0.cmp(&b.0));
+            return altium::read_sheets(name, &sch, &mem);
         }
         let roots = kicad_roots(&mem);
         if !roots.is_empty() {
@@ -216,13 +232,13 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,
-        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2, .eprj, a Multisim .ms10 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
+        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .SchDoc, .PrjPcb, .zip, .epro, .epro2, .eprj, a Multisim .ms10 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
         "Export the schematic from KiCad 6+, EasyEDA Pro, LTspice or Multisim and import that file.",
     )])
 }
 
 /// Every file extension the importer reads (file dialogs, drop targets, path checks).
-pub const IMPORT_EXTS: [&str; 20] = ["kicad_sch", "kicad_pro", "asc", "zip", "epro", "epro2", "eprj", "epru", "ms10", "ms11", "ms12", "ms13", "ms14", "cir", "net", "sp", "spi", "spice", "ckt", "cki"];
+pub const IMPORT_EXTS: [&str; 22] = ["kicad_sch", "kicad_pro", "asc", "schdoc", "prjpcb", "zip", "epro", "epro2", "eprj", "epru", "ms10", "ms11", "ms12", "ms13", "ms14", "cir", "net", "sp", "spi", "spice", "ckt", "cki"];
 
 /// File extensions read as SPICE netlists.
 pub const NETLIST_EXTS: [&str; 7] = ["cir", "net", "sp", "spi", "spice", "ckt", "cki"];
