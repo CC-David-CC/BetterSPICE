@@ -5,8 +5,11 @@ import { parseVersionInfo, isOutdated } from '../src/web/versionCheck.ts';
 import { createShortLink, fetchShortLink, shortLinkUrl, parseWebHash, ShortLinkError } from '../src/web/shortLink.ts';
 
 test('version.json is read, anything else is not a version', () => {
-  const v = parseVersionInfo('{"version":"0.8.4","commit":"abc","date":"2026-11-20T00:00:00Z","notes":"https://example.org/n"}');
-  assert.deepEqual(v, { version: '0.8.4', commit: 'abc', date: '2026-11-20T00:00:00Z', notes: 'https://example.org/n' });
+  const v = parseVersionInfo('{"version":"0.8.4","commit":"abc","date":"2026-11-20T00:00:00Z","notes":"https://bspicesim.com/whats-new"}');
+  assert.deepEqual(v, { version: '0.8.4', commit: 'abc', date: '2026-11-20T00:00:00Z', notes: 'https://bspicesim.com/whats-new' });
+  // the What's new link may only go to the BetterSPICE website (a tampered version.json cannot send people elsewhere)
+  assert.equal(parseVersionInfo('{"version":"1.0.0","notes":"https://example.org/n"}').notes, '');
+  assert.equal(parseVersionInfo('{"version":"1.0.0","notes":"https://bspicesim.com.evil.example/n"}').notes, '');
   assert.equal(parseVersionInfo('<!doctype html>'), null);
   assert.equal(parseVersionInfo('{"version":"x"}'), null);
   assert.equal(parseVersionInfo('{"version":"1.0.0","notes":"javascript:alert(1)"}').notes, '');

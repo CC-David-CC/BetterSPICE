@@ -22,8 +22,9 @@ export function pspiceSteps(): string {
 
 /** Most recently opened / saved circuits (desktop), newest first. */
 export const recentFiles = signal<RecentFile[]>([]);
-/** Versions for the About dialog. */
-export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: '0.2.1', engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
+/** Versions for the About dialog. The browser build has no app_info command: the hosted web app's build is told its
+ *  version (VITE_BS_VERSION, set by scripts/web/deploy-app.sh); the desktop app replaces this from app_info at start. */
+export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: String(import.meta.env?.VITE_BS_VERSION || '0.2.1'), engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');

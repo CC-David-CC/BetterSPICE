@@ -90,7 +90,7 @@ export function ShareDialog() {
         <div class="dlg-h"><h2>Share link</h2><span class="x">Esc to close</span></div>
         <div class="share-b">
           {IS_WEB_APP
-            ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link keeps a copy of the circuit on the BetterSPICE server so the link stays short; anyone who has the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
+            ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link keeps a copy of the circuit on the BetterSPICE server so the link stays short. Anyone who has the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
             : <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>}
           {waiting && <p class="muted">Making the short link…</p>}
           {IS_WEB_APP && short === '' && <p class="share-note">The short link could not be made: {shortErr} This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
