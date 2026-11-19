@@ -368,7 +368,7 @@ One engine model per control architecture; real parts are `.bspart` presets that
 | `vco` | ctrl, out, gnd | `f0` (1e3), `kvco` (1e3 Hz/V), `fmin` (1e-3·f0), `fmax` (inf), `duty` (0.5), `vhi`, `rout`, `tr` | |
 | `pfd` | ref, fb, up, dn, gnd | | phase-frequency detector for PLLs |
 | `divider` | in, out, gnd | `n` | frequency divider |
-| `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID |
+| `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID; the operating point is the loop's steady state, out = clamp(kp (V(sp) − V(in)) + integ) solved with the circuit, with the integrator holding its state (0 at the start) and no derivative, and the samples go on from there (0.9.0: the DC solve held one sample of its first guess, so a closed loop's operating point was out = kp·sp and the first transient sample moved it) |
 | `filter` | in, out, gnd | `kind` (fir / iir / biquad), `coeffs`, `fs` | digital filter block; the inspector edits `coeffs` as tables: FIR taps, IIR b and a, biquad sections b0 b1 b2 a1 a2 |
 | `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine (no states given: one idle state `s0` with every output low, as placed from the library); the inspector edits states (name, output bits), the initial state and transitions (from, to, after, when) as tables, renaming a state renames it in the transitions |
 | `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map; the inspector edits `table` as an In / Out table (inputs sort themselves) |

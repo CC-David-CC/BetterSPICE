@@ -1008,6 +1008,8 @@ pub struct Pid {
     clk: SampleClock,
     out: LvlOut,
     lk: Vec<Leak>,
+    /// the DC solve's proportional path: out - gnd driven by kp (V(sp) - V(in)) through rout
+    dc_kp: Vccs,
     integ: f64,
     e_prev: f64,
     u: f64,
@@ -1028,6 +1030,7 @@ impl Pid {
             clk: SampleClock::new(fs),
             out: LvlOut::new(p.nets[2], p.nets[3], p.num("rout", 1.0), p.num("tr", (0.01 / fs.max(1e-9)).min(1e-7))),
             lk: Vec::new(),
+            dc_kp: Vccs::default(),
             integ: 0.0,
             e_prev: 0.0,
             u: 0.0,
@@ -1037,23 +1040,61 @@ impl Pid {
     }
 }
 
+impl Pid {
+    /// e = V(sp) - V(in)
+    fn err(&self, x: &[f64]) -> f64 {
+        let g = self.n[3];
+        vrel(x, self.n[1], g) - vrel(x, self.n[0], g)
+    }
+    /// The DC output and its slope in kp e: clamp(kp e + integ) (no derivative at DC).
+    fn dc_u(&self, x: &[f64]) -> (f64, f64) {
+        let raw = self.kp * self.err(x) + self.integ;
+        if raw > self.hi {
+            (self.hi, 0.0)
+        } else if raw < self.lo {
+            (self.lo, 0.0)
+        } else {
+            (raw, 1.0)
+        }
+    }
+}
+
 impl Device for Pid {
     fn setup(&mut self, s: &mut Setup) {
         self.lk = leaks(s, &[self.n[0], self.n[1]], self.n[3]);
         self.out.setup(s);
+        self.dc_kp = Vccs::new(s, self.n[2], self.n[3], self.n[1], self.n[0]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         for l in &self.lk {
             l.load(cx);
         }
-        self.out.load(cx);
+        if cx.mode == crate::engine::Mode::Dc {
+            // the operating point is the steady state of the loop: the output is u = clamp(kp e + integ) of the solution
+            // itself (the integrator holds its state, no derivative), solved by Newton with the circuit. It was the sample
+            // of the first guess, held: a closed loop's operating point gave out = kp sp with the plant charged to it, and
+            // the first transient sample moved it at once (kp 2, sp 1 V, unity plant: 2 V, then 0, settling at 0.667 V).
+            let (u, du) = self.dc_u(cx.x);
+            let e = self.err(cx.x);
+            let g = 1.0 / self.out.rout;
+            self.out.load_level(cx, u - du * self.kp * e);
+            self.dc_kp.stamp(cx, -g * du * self.kp);
+        } else {
+            self.out.load(cx);
+        }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t = a.t;
         if a.dc {
-            if !self.clk.due(a.t) {
-                return false;
-            }
+            // the operating point: the output Newton solved (see `load`); the sample grid starts here as before
+            let _ = self.clk.due(a.t);
+            let e = self.err(a.x);
+            let (u, _) = self.dc_u(a.x);
+            self.e_prev = e;
+            self.e = e;
+            self.u = u;
+            self.out.set(a.t, u, true);
+            return false;
         } else if !self.clk.due(a.t) {
             return false;
         }

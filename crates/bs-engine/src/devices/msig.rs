@@ -165,6 +165,13 @@ impl LvlOut {
         self.g.conductance(cx, g);
         self.g.current(cx, -g * self.edge.value(cx.t));
     }
+    /// The output at a given level instead of the edge's (a block whose DC output is solved with the circuit).
+    #[inline]
+    pub fn load_level(&self, cx: &mut LoadCtx, level: f64) {
+        let g = 1.0 / self.rout;
+        self.g.conductance(cx, g);
+        self.g.current(cx, -g * level);
+    }
     /// Current into the out pin (the gnd pin carries the negative).
     #[inline]
     pub fn current(&self, x: &[f64], t: f64) -> f64 {
