@@ -1029,5 +1029,11 @@ fn a_plain_part_number_finds_its_vendor_models() {
     let (code, _out, err) = run(&["models", "show", "LM11", "--catalog", &c]);
     assert_eq!(code, Some(1));
     assert!(err.contains("no model"), "{err}");
+    // HU2: a name pasted with spaces around it is the same name (it went to the vendor-name fallback and was reported
+    // as "under its vendor name ... best of N matches" although it was exact)
+    let (code, out, err) = run(&["models", "show", " M_1N5819 ", "--catalog", &c]);
+    assert!(code == Some(0) && out.contains("\"M_1N5819\"") && !out.contains("matchedBy") && !err.contains("vendor name"), "{code:?} {out}{err}");
+    let (_, out, err) = run(&["models", "smoke", "--only", " M_1N5819 ", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);
+    assert!(out.contains("models smoke: 1 models") && !err.contains("vendor name"), "{out}{err}");
     let _ = std::fs::remove_dir_all(&d);
 }

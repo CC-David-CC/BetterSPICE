@@ -273,6 +273,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
     let _ = std::fs::create_dir_all(&tmp);
     let mut work: Vec<(Entry, String, String, PathBuf)> = vec![];
     // `only` is an id or a part number; with no exact name a plain part number finds the vendor models (partname.rs)
+    let only = only.map(str::trim);
     let mut only_ids: Option<Vec<String>> = None;
     if let Some(o) = only {
         let exact = kinds.iter().any(|k| cat.entries(k).is_ok_and(|es| es.iter().any(|e| e.id == o || e.named(o))));

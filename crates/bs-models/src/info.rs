@@ -395,6 +395,7 @@ pub fn figure_line(f: &Value) -> String {
 /// Key figures for the catalog entries named `q` (an id or a part number, any case; `kind` narrows it).
 /// Reads the stored bench results (`model-status`) and the fits (`model-params`) of the catalog.
 pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, String> {
+    let q = q.trim();
     let ql = q.to_ascii_lowercase();
     let keeper = cat.resolve_id(&ql);
     let figure_kinds = figure_kinds();

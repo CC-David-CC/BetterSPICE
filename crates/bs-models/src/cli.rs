@@ -1078,7 +1078,7 @@ fn measure_cmd(pos: &[String], opts: &[(String, String)]) -> i32 {
 }
 
 fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
-    let Some(q) = pos.get(1).map(|s| s.to_ascii_lowercase()) else {
+    let Some(q) = pos.get(1).map(|s| s.trim().to_ascii_lowercase()) else {
         eprintln!("bspice models show <mpn|id>");
         return 2;
     };

@@ -117,6 +117,7 @@ impl PartHits {
 /// Entries named like `q`, searched in the kinds `want` accepts. An exact name (level 0) wins over a vendor-wrapped
 /// one, that over a variant; see the module doc for the picking rules. `None` when nothing matches.
 pub fn find_part(cat: &Catalog, q: &str, want: &dyn Fn(&str) -> bool) -> Option<PartHits> {
+    let q = q.trim();
     let qc = part_core(q);
     if qc.len() < 4 {
         return None;
