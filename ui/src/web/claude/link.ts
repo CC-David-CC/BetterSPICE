@@ -19,7 +19,7 @@ let chain: Promise<unknown> = Promise.resolve();
 const set = (p: Partial<LinkState>) => { link.value = { ...link.peek(), ...p }; };
 
 export const connectorUrl = () => `${location.origin}/mcp`;
-export const claudeCodeCommand = () => `claude mcp add --transport http bspice ${connectorUrl()}`;
+export const claudeCodeCommand = () => `claude mcp add --transport http betterspice ${connectorUrl()}`;
 
 async function runTool(tool: string, rawArgs: unknown): Promise<McpResult> {
   let args;
