@@ -9,6 +9,8 @@ use crate::params;
 
 /// Warning: a floating island that is normal on real boards (isolated ground, open connector).
 pub const W_FLOATING_NET: &str = "W_FLOATING_NET";
+/// Note: a part is bypassed (`"bypass": "open"` or `"short"`), so the simulation leaves it out.
+pub const W_BYPASSED: &str = "W_BYPASSED";
 
 /// Warning: after the operating point, a node whose total small-signal conductance to everything else is below
 /// [`LEAKAGE_G`]: only leakage (or the gmin shunts) sets its voltage, so the value is not reliable.
@@ -190,6 +192,73 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
 
 /// Every check. Errors and warnings, ordered by severity of cause.
 pub fn check(c: &Circuit) -> Vec<Diag> {
+    let mut out = check_all(c);
+    note_bypassed(c, &mut out);
+    out
+}
+
+/// A bypassed part (`"bypass"`, circuit.rs `take_bypassed`) gets one note (W_BYPASSED), and a floating net, an open
+/// pin or a short it causes says so: "R5 is bypassed (open), so net N@4,0 floats".
+fn note_bypassed(c: &Circuit, out: &mut Vec<Diag>) {
+    if c.bypassed.is_empty() {
+        return;
+    }
+    for d in out.iter_mut() {
+        let floats = matches!(d.code.as_str(), codes::E_FLOATING_NET | W_FLOATING_NET | codes::E_UNCONNECTED_PIN | codes::E_ISRC_OPEN);
+        let shorts = matches!(d.code.as_str(), codes::W_PART_SHORTED | codes::E_VSRC_SHORT | codes::E_VSRC_LOOP);
+        if !floats && !shorts {
+            continue;
+        }
+        let nets: BTreeSet<usize> = d.at.iter().filter_map(|&q| c.net_at(q)).collect();
+        let mut causes: Vec<(String, String)> = Vec::new();
+        for b in &c.bypassed {
+            let Some(n) = b.pins.iter().filter_map(|&q| c.net_at(q)).find(|n| nets.contains(n)) else { continue };
+            let why = if b.mode == crate::circuit::BYPASS_SHORT {
+                if !shorts {
+                    continue;
+                }
+                format!("{} is bypassed (short), so its two pins are one net, {}.", b.id, c.net_name(n))
+            } else {
+                if !floats {
+                    continue;
+                }
+                if d.code == codes::E_UNCONNECTED_PIN {
+                    format!("{} is bypassed (open), so nothing else reaches net {}.", b.id, c.net_name(n))
+                } else {
+                    format!("{} is bypassed (open), so net {} floats.", b.id, c.net_name(n))
+                }
+            };
+            causes.push((b.id.clone(), why));
+        }
+        if causes.is_empty() {
+            continue;
+        }
+        let ids: Vec<String> = causes.iter().map(|(id, _)| id.clone()).collect();
+        for (_, why) in &causes {
+            d.message = format!("{} {why}", d.message.trim_end());
+        }
+        let mut fix = d.fix.clone();
+        if let Some(f) = fix.get_mut(0..1) {
+            f.make_ascii_lowercase();
+        }
+        d.fix = format!("Put {} back in the circuit (Inspector, Simulation: In circuit), or {fix}", join_and(&ids));
+        for id in ids {
+            if !d.parts.contains(&id) {
+                d.parts.push(id);
+            }
+        }
+    }
+    for b in &c.bypassed {
+        let msg = if b.mode == crate::circuit::BYPASS_SHORT {
+            format!("{} is bypassed (short): the simulation joins its two pins with a wire and leaves the part out.", b.id)
+        } else {
+            format!("{} is bypassed (open): the simulation leaves it out, as if it were not fitted.", b.id)
+        };
+        out.push(Diag::warning(W_BYPASSED, msg, format!("Put {} back in the circuit to simulate it (Inspector, Simulation: In circuit).", b.id)).with_parts([b.id.clone()]).with_at(b.pins.clone()));
+    }
+}
+
+fn check_all(c: &Circuit) -> Vec<Diag> {
     let mut out = c.load_diags.clone();
     check_structure(c, &mut out);
     if out.iter().any(|d| d.code == codes::E_MODEL) {
