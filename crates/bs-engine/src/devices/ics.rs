@@ -810,6 +810,10 @@ pub struct Reg {
     tss: f64,
     t_on: f64,
     was_on: bool,
+    /// the last accepted point was a DC solve (its soft-start factor is 1)
+    acc_dc: bool,
+    /// the PSRR's input average in the AC analysis (kind ldo)
+    lag: crate::devices::ext::common::PsrrLag,
     ifold: Option<f64>,
     /// Input voltage above which the block is fully on (below uvlo - 0.5 V: off, no current).
     uvlo: f64,
@@ -889,6 +893,8 @@ impl Reg {
             tss: if p.has("tss") { p.num("tss", 0.0).max(0.0) } else { 0.0 },
             t_on: f64::NEG_INFINITY,
             was_on: false,
+            acc_dc: false,
+            lag: Default::default(),
             ifold: if p.has("ifold") { Some(p.num("ifold", 0.0).max(0.0)) } else { None },
             uvlo: p.num("uvlo", 1.0).max(0.5),
             vin_lp: f64::NAN,
@@ -939,7 +945,7 @@ impl Reg {
 
     /// Currents into [in, out, gnd, nt (, p1, p2) (, gnd2)]. The lag node current returns
     /// through the output return (KCL holds at the part's own pins).
-    fn currents(&self, t: f64, max_step: f64, lp: f64, v: &[f64], i: &mut [f64]) {
+    fn currents(&self, t: f64, dc: bool, max_step: f64, lp: f64, v: &[f64], i: &mut [f64]) {
         let og = self.og();
         let (vi, vo, vg, vt) = (v[0], v[1], v[2], v[3]);
         // the output side's reference: gnd, or gnd2 on the isolated form
@@ -947,8 +953,9 @@ impl Reg {
         let vin = vi - vg;
         let vout = vo - vr;
         let on = self.pw(vin);
-        // lag node (referenced to the output return); a soft start ramps the target up after the input came up
-        i[3] = if self.tss > 0.0 { (vt - vr) - self.target(vin) * ((t - self.t_on) / self.tss).clamp(0.0, 1.0) } else { (vt - vr) - self.target(vin) };
+        // lag node (referenced to the output return); a soft start ramps the target up after the input came up (a DC solve
+        // is the steady state: fully up)
+        i[3] = if self.tss > 0.0 && !dc { (vt - vr) - self.target(vin) * ((t - self.t_on) / self.tss).clamp(0.0, 1.0) } else { (vt - vr) - self.target(vin) };
         let mut tgt = vt - vr;
         if self.switcher() && self.ripple > 0.0 && max_step <= 0.1 / self.fsw {
             let ph = (t * self.fsw).fract();
@@ -1029,6 +1036,9 @@ impl Device for Reg {
         }
         let nodes = self.fd_nodes();
         self.fd = crate::devices::ext::common::FdLim::new(s, &nodes, &[(1, self.og())], 1.0);
+        if self.kind == RegKind::Ldo {
+            self.lag = crate::devices::ext::common::PsrrLag::new(s, &nodes, self.n[0], self.n[2]);
+        }
         self.cap = Cap2::new(s, self.nt, r);
         if let Some(g2) = self.g2 {
             // the isolation barrier between the two grounds
@@ -1043,10 +1053,11 @@ impl Device for Reg {
         // to see the previous point's input there, psrr x the sweep step off the operating point)
         let lp = if cx.mode == crate::engine::Mode::Dc { f64::NAN } else { self.vin_lp };
         let (t, ms) = (cx.t, cx.max_step);
+        let dc = cx.mode == crate::engine::Mode::Dc;
         self.ms_last = ms;
         let mut fd = std::mem::take(&mut self.fd);
         let me = &*self;
-        fd.load(cx, |v, i| me.currents(t, ms, lp, v, i));
+        fd.load(cx, |v, i| me.currents(t, dc, ms, lp, v, i));
         self.fd = fd;
         self.cap.load(cx, self.tau);
         if let Some(l) = self.lp {
@@ -1077,13 +1088,18 @@ impl Device for Reg {
         let vin = a.x[self.n[0]] - a.x[self.n[2]];
         self.lp_solve = if a.dc { f64::NAN } else { self.vin_lp };
         self.t_acc = a.t;
+        self.acc_dc = a.dc;
         if self.tss > 0.0 {
-            // a soft start counts from the moment the input first brings the block on
+            // a soft start counts from the moment the input brings the block on and starts again at every power-up, as the
+            // export's timer; while the input is down the target is 0 (it was the full target until the input first came
+            // up, so a transient from a dead input had the output follow the input before the ramp)
             let up = self.pw(vin) >= 0.5;
             if a.dc {
-                self.t_on = f64::NEG_INFINITY;
+                self.t_on = if up { f64::NEG_INFINITY } else { f64::INFINITY };
             } else if up && !self.was_on {
                 self.t_on = a.t;
+            } else if !up {
+                self.t_on = f64::INFINITY;
             }
             self.was_on = up;
         }
@@ -1093,7 +1109,25 @@ impl Device for Reg {
             let k = ((a.t - a.t_prev) / 1e-3).min(1.0);
             self.vin_lp += (vin - self.vin_lp) * k;
         }
+        if a.dc && self.kind == RegKind::Ldo {
+            // the AC analysis's share of the PSRR's input average: d(currents)/d(average) at this operating point
+            let nodes = self.fd_nodes();
+            let v: Vec<f64> = nodes.iter().map(|&n| a.x[n]).collect();
+            let (mut i0, mut i1) = (vec![0.0; nodes.len()], vec![0.0; nodes.len()]);
+            let d = 1e-6 * self.vin_lp.abs().max(1.0);
+            self.currents(a.t, false, self.ms_last, self.vin_lp, &v, &mut i0);
+            self.currents(a.t, false, self.ms_last, self.vin_lp + d, &v, &mut i1);
+            self.lag.set(Some(i0.iter().zip(&i1).map(|(a, b)| (b - a) / d).collect()));
+        } else if a.dc {
+            self.lag.set(None);
+        }
         false
+    }
+    fn ac_load(&self, w: f64, m: &mut [crate::num::C64]) {
+        self.lag.stamp(w, m);
+    }
+    fn ac_load_lag(&self) -> bool {
+        true
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         let mut v = [0.0; 7];
@@ -1102,7 +1136,7 @@ impl Device for Reg {
             v[k] = x[n];
         }
         let mut i = [0.0; 7];
-        self.currents(self.t_acc, self.ms_last, self.lp_solve, &v[..nodes.len()], &mut i[..nodes.len()]);
+        self.currents(self.t_acc, self.acc_dc, self.ms_last, self.lp_solve, &v[..nodes.len()], &mut i[..nodes.len()]);
         // the lag node (fd current + cap) nets to zero inside the part
         out[0] = i[0];
         out[1] = i[1];
@@ -1125,7 +1159,7 @@ impl Device for Reg {
         if n.lp.is_some() != self.lp.is_some() || n.g2 != self.g2 || (n.g2.is_some() && (n.c_iso > 0.0) != (self.c_iso > 0.0)) {
             return Ok(false);
         }
-        *self = Reg { nt: self.nt, p1: self.p1, p2: self.p2, cap1: self.cap1, cap2: self.cap2, bar_g: self.bar_g, bar_c: self.bar_c, t_on: self.t_on, was_on: self.was_on, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
+        *self = Reg { nt: self.nt, p1: self.p1, p2: self.p2, cap1: self.cap1, cap2: self.cap2, bar_g: self.bar_g, bar_c: self.bar_c, t_on: self.t_on, was_on: self.was_on, acc_dc: self.acc_dc, lag: std::mem::take(&mut self.lag), fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
         Ok(true)
     }
 }

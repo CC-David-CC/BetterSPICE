@@ -41,8 +41,15 @@ fn the_doctor_rescues_the_regulator_crawl() {
     let c = load(&f.to_string()).unwrap_or_else(|d| panic!("{d:#?}"));
     let o = SimOptions { reltol: 1e-6, ..SimOptions::for_circuit(&c) };
     let w = tran_with(&c, 4e-4, 2e-7, &o).unwrap_or_else(|d| panic!("{d:#?}"));
-    assert!(w.diags.iter().any(|d| d.code == codes::W_CONVERGENCE_AIDS), "{:?}", w.diags);
+    // LD1 (0.9.0): the soft start's target is 0 while the input is down (it was the full target until the input came up,
+    // and the output's jump back to the ramp is where Newton crawled), so the run now converges without the doctor and this
+    // circuit no longer exercises the rescue (nor the first test's naming, which returns early when the run converges)
     let out = w.series.iter().find(|s| s.name == "V(OUT)").expect("V(OUT)");
     let last = *out.values.last().unwrap();
     assert!((last - 3.29850).abs() < 1e-4, "V(OUT) at 400 us {last}");
+    // the soft-start ramp follows ngspice on the export (reltol 1e-6): 1.5402 V at 100.1 us, 3.1875 V at 150.1 us
+    for (t, want) in [(1.001e-4, 1.5402), (1.501e-4, 3.1875)] {
+        let k = w.t.partition_point(|&x| x < t);
+        assert!((out.values[k] - want).abs() < 0.01, "V(OUT) at {t} s {} want {want}", out.values[k]);
+    }
 }

@@ -1009,6 +1009,55 @@ impl FdLim {
     }
 }
 
+/// The small-signal form of a regulator's PSRR (`reg` kind ldo, `ldo` with `psrr_db`): the output follows the input's
+/// difference from its 1 ms average, a state the device moves in `accept`, so the linearization (G + sC at the operating
+/// point) holds the average fixed and the AC gain from the input was psrr at every frequency (HH6) where the transient,
+/// the DC operating point and the ngspice export (an RC) give psrr x j w tau / (1 + j w tau). `ac_load` adds the average's
+/// share: d(currents)/d(average) x 1 / (1 + j w tau) on the input's columns. The derivative is taken at the DC operating
+/// point (`set`, from `accept`).
+#[derive(Clone, Debug, Default)]
+pub struct PsrrLag {
+    /// per block row: the handles of (row, input +) and (row, input -)
+    h: Vec<(usize, usize)>,
+    /// d(current into the block at the row)/d(average), sign of the input included
+    d: Vec<f64>,
+}
+
+/// The time constant of the PSRR's input average (s).
+pub const PSRR_TAU: f64 = 1e-3;
+
+impl PsrrLag {
+    /// `rows`: the block's nodes (the rows its currents go to); `a`, `b`: the input's + and - nodes (themselves among
+    /// the rows, so no new matrix entries).
+    pub fn new(s: &mut Setup, rows: &[usize], a: usize, b: usize) -> PsrrLag {
+        PsrrLag { h: rows.iter().map(|&r| (s.entry(r, a), s.entry(r, b))).collect(), d: Vec::new() }
+    }
+    /// The derivative of the block's currents with respect to the average (`d[k]` per row, times the sign that turns the
+    /// node voltages into the average's input), or none (the term is off).
+    pub fn set(&mut self, d: Option<Vec<f64>>) {
+        self.d = d.unwrap_or_default();
+    }
+    pub fn active(&self) -> bool {
+        self.d.iter().any(|&x| x != 0.0)
+    }
+    pub fn stamp(&self, w: f64, m: &mut [crate::num::C64]) {
+        if self.d.len() != self.h.len() {
+            return;
+        }
+        let one = crate::num::C64::new(1.0, 0.0);
+        let hl = one / crate::num::C64::new(1.0, w * PSRR_TAU);
+        for (k, &(ha, hb)) in self.h.iter().enumerate() {
+            let y = hl * crate::num::C64::new(self.d[k], 0.0);
+            if ha != 0 {
+                m[ha] += y;
+            }
+            if hb != 0 {
+                m[hb] -= y;
+            }
+        }
+    }
+}
+
 /// C1 soft ramp: 0 below 0, x^2 / (2 w) on 0 .. w, x - w / 2 above (no tail
 /// below the knee, unlike the hyperbola). Returns (value, slope).
 #[inline]

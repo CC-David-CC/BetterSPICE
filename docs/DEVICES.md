@@ -245,12 +245,13 @@ delay up at the overdrive of the accepted step, which a netlist has no equivalen
 **Power block (`reg`, kinds ldo, buck, boost, buckboost, iso, ref)**: `lnr` (mV/V, 0) with `vin_nom` (V, vset + vdo + 1): line
 regulation, the set voltage moves by lnr × (V_in − vin_nom); `tc`, `tc2`, `temp`, `tnom` as for the reference; `en`, `en_fc` output
 noise; `vdo` on kind `ref` (unset: none) gives a reference a dropout; `tss` (s, 0: none) is a soft start (the target ramps up
-over that time after the input comes up); `ifold` (A, none) is a foldback current (the limit falls from `ilim` to it as the
+over that time after the input comes up, starting again at every power-up, and is 0 while the input is down, 0.9.0); `ifold` (A, none) is a foldback current (the limit falls from `ilim` to it as the
 output falls to 0 V); `fu`, `rol`, `fp2` on kinds `ldo` and `ref` turn on the same output-capacitor loop as the reference
 (the stable ESR window then follows from the output capacitor and its ESR). `noise_vrms` (set by a .bspart import) is accepted
 and unused by the engine. The isolated kind (`iso`, 4 pins) exports its barrier as a resistor and a capacitor between gnd and gnd2, with
 the output side's B sources referenced to gnd2. The power block is exported to ngspice (0.7.0) as the same expressions as `Reg::currents` in B sources: the lag node
-(`tau`) and the 1 ms input low-pass of the PSRR are RCs, the soft start is a timer node, the loop poles are RCs. Not exported: the ripple of the
+(`tau`) and the 1 ms input low-pass of the PSRR are RCs (the AC, noise and loop gain analyses of the engine take the
+low-pass too since 0.9.0, psrr × jωτ / (1 + jωτ): they were flat at psrr; the pole-zero analysis still holds it fixed), the soft start is a timer node, the loop poles are RCs. Not exported: the ripple of the
 switching kinds (the engine adds it only when the run's maximum step is below a tenth of the switching period, so it is not a property of
 the circuit) and the 1/f part of the noise. The extension type `ldo` is exported the same way for its fixed variants (fixed3, en5, en_pg,
 neg3, ams1117), not for adj3 and adj5.

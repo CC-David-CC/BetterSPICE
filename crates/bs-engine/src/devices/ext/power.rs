@@ -167,6 +167,11 @@ struct LdoLoop {
 /// adj3: the overvoltage (V) at which the error amplifier sinks its full `isink` into ADJ.
 const ADJ_SINK_V: f64 = 0.02;
 
+/// The width (V) of the EN threshold: the enable is a comparator, the output on from `ven_on` + 5 mV (99 %) and off below
+/// `ven_on` - 5 mV. It was 50 mV, and since the enable scales the pass current, a light load stayed in regulation with EN
+/// 0.4 V below the threshold (at 0.6 V with 33 uA, PG high: a datasheet's LDO is shut down there). The export uses the same.
+pub(crate) const LDO_EN_W: f64 = 1e-3;
+
 /// Node order: IN, OUT, REF (GND or ADJ), EN, PG (missing ones are 0), then the two loop pole nodes when there is a loop.
 /// `lp_in` is the low-passed input (NaN: none yet), `ss` the soft-start factor 0..1.
 fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
@@ -186,6 +191,9 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
             target += ps * ((vin - vr) - lp_in);
         }
     }
+    // power good compares OUT with the final regulated value, not the soft-start ramp (a datasheet's PG stays low until
+    // the output is within its window of the set voltage: following 0.92 x the ramp it went high at the start of the ramp)
+    let pg_target = target;
     if ss != 1.0 {
         target *= ss;
     }
@@ -195,7 +203,7 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
         _ => p.ilim,
     };
     let lpl = if v.len() > 5 { p.lp } else { None };
-    let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / 0.05) } else { 1.0 };
+    let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / LDO_EN_W) } else { 1.0 };
     let w = 1e-4 * ilim;
     // adj5: the pass current follows the ADJ error (the external divider closes the loop, as in the datasheet)
     let ireg = if p.gadj {
@@ -262,7 +270,7 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
         i[4] = 1e-9 * (vpg - vref_n);
         i[2] -= i[4];
     } else if p.has_pg {
-        let good = sigmoid(((vout - vr) - 0.92 * target) / 0.01);
+        let good = sigmoid(((vout - vr) - 0.92 * pg_target) / 0.01);
         let g = (1.0 - good) / 50.0 + 1e-9;
         i[4] = g * (vpg - vref_n);
         i[2] -= i[4];
@@ -297,6 +305,13 @@ pub struct Ldo {
     tss: f64,
     t_on: f64,
     was_on: bool,
+    /// the last accepted point was a DC solve (its soft-start factor is 1)
+    acc_dc: bool,
+    /// EN above `ven_on` at the last accepted point: a crossing is an event (the step lands on it and the integration
+    /// starts again there), since the output switches within a few mV of EN and a step across it rang (trapezoid)
+    en_hi: bool,
+    /// the PSRR's input average in the AC analysis
+    lag: PsrrLag,
     lp_in: f64,
     lp_solve: f64,
     t_acc: f64,
@@ -330,9 +345,12 @@ impl Ldo {
         }
         n
     }
-    /// the soft-start factor at time t
-    fn ss(&self, t: f64) -> f64 {
-        if self.tss > 0.0 {
+    fn en_side(&self, x: &[f64]) -> bool {
+        x[self.nets[3]] - x[self.nets[2]] > self.p.ven_on
+    }
+    /// the soft-start factor at time t (a DC solve is the steady state: 1)
+    fn ss(&self, t: f64, dc: bool) -> f64 {
+        if self.tss > 0.0 && !dc {
             ((t - self.t_on) / self.tss).clamp(0.0, 1.0)
         } else {
             1.0
@@ -399,6 +417,9 @@ impl Ldo {
             tss,
             t_on: f64::NEG_INFINITY,
             was_on: false,
+            acc_dc: false,
+            en_hi: false,
+            lag: PsrrLag::default(),
             lp_in: f64::NAN,
             lp_solve: f64::NAN,
             t_acc: 0.0,
@@ -431,6 +452,9 @@ impl Device for Ldo {
         }
         let nodes = self.fd_nodes();
         self.fd = FdLim::new(s, &nodes, &[(1, 2), (0, 2)], 1.0);
+        if self.p.psrr.is_some() {
+            self.lag = PsrrLag::new(s, &nodes, self.nets[0], self.nets[2]);
+        }
         // EN input: 1 Mohm to the reference so an open EN is defined (low)
         self.en_g = G2::new(s, self.nets[3], self.nets[2]);
         if let Some((_, n, g)) = self.nc.as_mut() {
@@ -441,7 +465,7 @@ impl Device for Ldo {
         let p = self.p;
         // a DC solve is the steady state (input low-pass = input): no ripple term, as for `reg`
         let lp = if cx.mode == crate::engine::Mode::Dc { f64::NAN } else { self.lp_in };
-        let ss = self.ss(cx.t);
+        let ss = self.ss(cx.t, cx.mode == crate::engine::Mode::Dc);
         self.fd.load(cx, |v, i| ldo_i(&p, v, i, lp, ss));
         if let Some(l) = p.lp {
             let tp = 2.0 * std::f64::consts::PI;
@@ -471,13 +495,24 @@ impl Device for Ldo {
         let vin = s * (a.x[self.nets[0]] - a.x[self.nets[2]]);
         self.lp_solve = if a.dc { f64::NAN } else { self.lp_in };
         self.t_acc = a.t;
+        self.acc_dc = a.dc;
+        let mut changed = false;
+        if self.p.has_en {
+            let hi = self.en_side(a.x);
+            changed = !a.dc && hi != self.en_hi;
+            self.en_hi = hi;
+        }
         if self.tss > 0.0 {
-            // a soft start counts from the moment the input first comes up
+            // a soft start counts from the moment the input comes up and starts again at every power-up, as the export's
+            // timer. While the input is down the target is 0: the factor was 1 until the input first came up, so a
+            // transient starting from a dead input had the output follow the input up to 1 V and fall back before the ramp.
             let up = vin >= 1.0;
             if a.dc {
-                self.t_on = f64::NEG_INFINITY;
+                self.t_on = if up { f64::NEG_INFINITY } else { f64::INFINITY };
             } else if up && !self.was_on {
                 self.t_on = a.t;
+            } else if !up {
+                self.t_on = f64::INFINITY;
             }
             self.was_on = up;
         }
@@ -488,8 +523,27 @@ impl Device for Ldo {
                 let k = ((a.t - a.t_prev) / 1e-3).min(1.0);
                 self.lp_in += (vin - self.lp_in) * k;
             }
+            if a.dc {
+                // the AC analysis's share of the average: d(currents)/d(average) at this operating point
+                let nodes = self.fd_nodes();
+                let v: Vec<f64> = nodes.iter().map(|&n| a.x[n]).collect();
+                let (mut i0, mut i1) = (vec![0.0; nodes.len()], vec![0.0; nodes.len()]);
+                let d = 1e-6 * self.lp_in.abs().max(1.0);
+                ldo_i(&self.p, &v, &mut i0, self.lp_in, 1.0);
+                ldo_i(&self.p, &v, &mut i1, self.lp_in + d, 1.0);
+                self.lag.set(Some(i0.iter().zip(&i1).map(|(a, b)| s * (b - a) / d).collect()));
+            }
         }
-        false
+        changed
+    }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        self.p.has_en && self.en_side(a.x) != self.en_hi
+    }
+    fn ac_load(&self, w: f64, m: &mut [crate::num::C64]) {
+        self.lag.stamp(w, m);
+    }
+    fn ac_load_lag(&self) -> bool {
+        true
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let nodes = self.fd_nodes();
@@ -498,7 +552,7 @@ impl Device for Ldo {
         for (k, &n) in nodes.iter().enumerate() {
             v[k] = x[n];
         }
-        ldo_i(&self.p, &v[..nodes.len()], &mut i[..nodes.len()], self.lp_solve, self.ss(self.t_acc));
+        ldo_i(&self.p, &v[..nodes.len()], &mut i[..nodes.len()], self.lp_solve, self.ss(self.t_acc, self.acc_dc));
         if nodes.len() > 5 {
             // the pole nodes' current returns through REF inside the part
             let s = if self.p.neg { -1.0 } else { 1.0 };

@@ -554,7 +554,7 @@ pub(crate) fn export_ldo(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
     let isink = (1e-3f64).min(0.05 * ilim);
     let ovp = format!("1e-2*{}", ramp2(&format!("V({vo}) - {target} - 0.05"), 0.01));
     let enf = match &pen {
-        Some(e) => sigmoid(&format!("({} - {vr} - {})/0.05", sp_v(e), q(ven_on))),
+        Some(e) => sigmoid(&format!("({} - {vr} - {})/{}", sp_v(e), q(ven_on), num(crate::devices::ext::power::LDO_EN_W))),
         None => "1".to_string(),
     };
     let ip2 = nd("ip");
@@ -566,7 +566,8 @@ pub(crate) fn export_ldo(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
     out.push_str(&format!("{} {pin} {pref} I = {}*({isrc} + {iqe})\n", bx("in"), q(s)));
     out.push_str(&format!("{} {pout} {pref} I = {}*(-V({ip2}) + {ipd})\n", bx("out"), q(s)));
     if let Some(g) = &ppg {
-        let good = sigmoid(&format!("(V({vo}) - 0.92*{target})/0.01"));
+        // power good against the final regulated value (the target before the soft start), as the engine
+        let good = sigmoid(&format!("(V({vo}) - 0.92*({tg}))/0.01"));
         out.push_str(&format!("{} {g} {pref} I = ((1 - {good})/50 + 1e-9)*({} - {vr})\n", bx("pg"), sp_v(g)));
     }
     if let Some(e) = &pen {

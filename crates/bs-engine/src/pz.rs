@@ -699,6 +699,9 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     let mut probe = vec![C64::default(); g.len()];
     let mut irrational = Vec::new();
     for (k, d) in e.devs.iter().enumerate() {
+        if d.ac_load_lag() {
+            continue;
+        }
         probe.iter_mut().for_each(|v| *v = C64::default());
         d.ac_load(1e3, &mut probe);
         if probe.iter().any(|v| v.re != 0.0 || v.im != 0.0) {

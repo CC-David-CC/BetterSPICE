@@ -219,6 +219,9 @@ impl Device for SelfHeat {
     fn ac_load(&self, w: f64, m: &mut [crate::num::C64]) {
         self.inner.ac_load(w, m)
     }
+    fn ac_load_lag(&self) -> bool {
+        self.inner.ac_load_lag()
+    }
     fn set_dc(&mut self, v: f64) -> bool {
         self.inner.set_dc(v)
     }

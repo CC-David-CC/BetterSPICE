@@ -2741,7 +2741,8 @@ class Reg extends Dev {
     const p = this.p, iso = v.length > 4, og = iso ? 4 : 2;
     const vin = v[0] - v[2], vr = v[og], vout = v[1] - vr, on = this.pw(vin);
     const T = this.target(vin);
-    out[3] = p.tss > 0 ? (v[3] - vr) - T * Math.max(0, Math.min(1, (c.t - this.tOn) / p.tss)) : (v[3] - vr) - T;
+    // a DC solve is the steady state: the soft start fully up (ics.rs Reg::currents)
+    out[3] = p.tss > 0 && !c.dc ? (v[3] - vr) - T * Math.max(0, Math.min(1, (c.t - this.tOn) / p.tss)) : (v[3] - vr) - T;
     let tgt = v[3] - vr;
     if (this.switcher() && p.ripple > 0 && (c.ms ?? c.dt) <= 0.1 / p.fsw) {
       const q = c.t * p.fsw, ph = q - Math.floor(q);
@@ -2836,9 +2837,10 @@ class Reg extends Dev {
     this.iin = f[0]; this.iinN = f[0]; this.iout = -f[1];
     this.lag.accept(c, this.p.tau * vt, this.p.tau * this.lag.v, vt);
     if (this.p.tss > 0) {
-      // a soft start counts from the moment the input first brings the block on
+      // a soft start counts from the moment the input brings the block on and starts again at every power-up; while the
+      // input is down the target is 0 (ics.rs Reg::accept)
       const up = this.pw(vin) >= 0.5;
-      if (c.dc) this.tOn = -Infinity; else if (up && !this.wasOn) this.tOn = c.t;
+      if (c.dc) this.tOn = up ? -Infinity : Infinity; else if (up && !this.wasOn) this.tOn = c.t; else if (!up) this.tOn = Infinity;
       this.wasOn = up;
     }
     if (c.dc || !Number.isFinite(this.vinLp)) this.vinLp = vin;
@@ -4082,7 +4084,8 @@ class Ldo extends Dev {
     if (this.P.lp) nd.push(this.internal[0], this.internal[1]);
     return nd;
   }
-  ss(t: number) { return this.tss > 0 ? Math.min(1, Math.max(0, (t - this.tOn) / this.tss)) : 1; }
+  /** the soft-start factor at time t (a DC solve is the steady state: 1) */
+  ss(t: number, dc = false) { return this.tss > 0 && !dc ? Math.min(1, Math.max(0, (t - this.tOn) / this.tss)) : 1; }
   /** power.rs ldo_i: currents into [IN, OUT, REF, EN, PG (, pole1, pole2)] at v */
   cur(v: number[], i: FdOut, lpIn: number, ss: number) {
     const p = this.P, [vin0, vout0, vrefN, ven, vpg] = v, s = p.neg ? -1 : 1;
@@ -4091,10 +4094,13 @@ class Ldo extends Dev {
     if (p.tf !== 1) target *= p.tf;
     if (p.lnr !== 0) target += p.lnr * (vin - vr - p.vinNom);
     if (p.psrr !== null && Number.isFinite(lpIn)) target += p.psrr * ((vin - vr) - lpIn);
+    // power good against the final regulated value, not the soft-start ramp (power.rs ldo_i)
+    const pgTarget = target;
     if (ss !== 1) target *= ss;
     const ilim = p.ifold !== null && target > 0 ? p.ifold + (p.ilim - p.ifold) * Math.min(1, Math.max(0, (vout - vr) / target)) : p.ilim;
     const lpl = v.length > 5 ? p.lp : null;
-    const en = p.hasEn ? sigmoid((ven - vrefN - p.venOn) / 0.05) : 1;
+    // the enable is a comparator: 1 mV wide (power.rs LDO_EN_W)
+    const en = p.hasEn ? sigmoid((ven - vrefN - p.venOn) / 1e-3) : 1;
     const w = 1e-4 * ilim;
     const ireg = p.gadj ? p.gm * (p.vref - (vpg - vrefN)) : lpl ? (s * (v[6] - vrefN) - (vout - vr)) / lpl.rol : (target - (vout - vr)) / p.rout;
     const ido = (vin - vout) / p.rdo;
@@ -4124,7 +4130,7 @@ class Ldo extends Dev {
     }
     i[3] = 0;
     if (p.gadj) { i[4] = 1e-9 * (vpg - vrefN); i[2] -= i[4]; }
-    else if (p.hasPg) { const good = sigmoid(((vout - vr) - 0.92 * target) / 0.01), g = (1 - good) / 50 + 1e-9; i[4] = g * (vpg - vrefN); i[2] -= i[4]; }
+    else if (p.hasPg) { const good = sigmoid(((vout - vr) - 0.92 * pgTarget) / 0.01), g = (1 - good) / 50 + 1e-9; i[4] = g * (vpg - vrefN); i[2] -= i[4]; }
     else i[4] = 0;
     if (lpl) {
       const u1 = s * (v[5] - vrefN), u2 = s * (v[6] - vrefN);
@@ -4150,7 +4156,7 @@ class Ldo extends Dev {
     this.fd.apply(v);
     this.lv = v.slice();
     // a DC solve is the steady state (input low-pass = input): no ripple term
-    const lp = c.dc ? NaN : this.lpIn, ss = this.ss(c.t);
+    const lp = c.dc ? NaN : this.lpIn, ss = this.ss(c.t, !!c.dc);
     fdStamp(c, nd, v, (vv, o) => this.cur(vv, o, lp, ss));
   }
   update(c: Ctx) {
@@ -4162,8 +4168,9 @@ class Ldo extends Dev {
     if (!this.ok) { this.pinI = this.n.map(() => 0); return; }
     const nd = this.nodes(), v = nd.map(k => nv(c, k)), i = new Array(nd.length).fill(0), s = this.P.neg ? -1 : 1;
     const vin = s * (v[0] - v[2]);
-    this.cur(v, i, c.dc ? NaN : this.lpIn, this.ss(c.t));
-    if (this.tss > 0) { const up = vin >= 1; if (c.dc) this.tOn = -Infinity; else if (up && !this.wasOn) this.tOn = c.t; this.wasOn = up; }
+    this.cur(v, i, c.dc ? NaN : this.lpIn, this.ss(c.t, !!c.dc));
+    // the soft start starts again at every power-up; while the input is down the target is 0 (power.rs Ldo::accept)
+    if (this.tss > 0) { const up = vin >= 1; if (c.dc) this.tOn = up ? -Infinity : Infinity; else if (up && !this.wasOn) this.tOn = c.t; else if (!up) this.tOn = Infinity; this.wasOn = up; }
     if (this.P.psrr !== null) { if (c.dc || !Number.isFinite(this.lpIn)) this.lpIn = vin; else this.lpIn += (vin - this.lpIn) * Math.min(1, (c.t - (c.tp ?? c.t)) / 1e-3); }
     if (this.P.lp) {
       const tp = 2 * Math.PI, c1 = 1 / (tp * this.P.lp.fp1), c2 = 1 / (tp * this.P.lp.fp2), u1 = v[5] - v[2], u2 = v[6] - v[2];

@@ -242,6 +242,12 @@ pub trait Device: Send {
     /// transient contribution and adds its exact complex one. Default: nothing.
     fn ac_load(&self, _w: f64, _m: &mut [crate::num::C64]) {}
 
+    /// The `ac_load` stamp is a first-order lag (a regulator's PSRR input average), not a delay: the pole-zero analysis
+    /// takes the device's G + sC (the response with the lag held) instead of refusing it as a transmission line.
+    fn ac_load_lag(&self) -> bool {
+        false
+    }
+
     /// Noise generators at the operating point `x` (noise analysis, `crate::noise`): thermal, shot and flicker sources
     /// as ngspice's `*noi.c` of the same model lists them. Default: noiseless (ideal sources, capacitors, blocks).
     fn noise(&self, _x: &[f64], _out: &mut Vec<crate::noise::NoiseSrc>) {}
