@@ -13,8 +13,9 @@ export const WHATS_NEW: Release[] = [
       { title: "Temperature sweep and corners", text: "Parameter step (Shift+F7) can step the circuit temperature, for example -40, 25 and 85 °C, or run the worst-case corners of supply low, nominal and high at each temperature. The runs are overlaid one shade per run, labelled like VIN 10.8 V, -40 °C, with the measurements in one column per run. Simulation setup (F6) sets the circuit temperature for every analysis and the live view." },
       { title: "Import SPICE, Multisim and Altium", text: "File > Import and drag and drop take SPICE netlists (.cir .net .sp), Multisim (.ms11 to .ms14) and Altium (.SchDoc, .PrjPcb or a .zip). The circuit is drawn with wires, and the Import report lists what matched, what was approximated and what was left out." },
       { title: "Find a part by its plain number", text: "Type 1N5819, AMS1117 or TPS54331 in the library search and the vendor model is found, with the voltage versions listed when there are several." },
+      { title: "1,000 examples", text: "Every part type now has at least three working examples, 1,000 in all, each with notes on what it does, how it works, what to watch and what to try." },
       { title: "Live view equals Simulate", text: "At Simulate's step the live view gives the same numbers as Simulate, to the last digit." },
-      { title: "Steadier models", text: "Convergence retries stop instead of running on, and the triac, audio amplifier, PIR sensor, power supply module and NTC models behave correctly at their limits." },
+      { title: "Steadier models", text: "Convergence retries stop instead of running on. The triac, LDO, PID, IGBT, audio amplifier, PIR, power supply module and NTC models are corrected, checked against ngspice and datasheets." },
     ],
   },
   {
