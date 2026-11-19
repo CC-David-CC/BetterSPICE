@@ -166,6 +166,10 @@ function id2(m, f) {
  *  step where the times or the bits of up to 6 node voltages and 2 part currents differ, every step up to and including the
  *  stop (Simulate lands on its stop breakpoint; the live run lands on its Setup's stop the same way, then runs on). */
 export function liveEqualsSimulate(m, liveJson, simJson, maxStep, stop) {
+  // the stop as a Setup holds it, a short decimal: a capped stop like 5000 x 9.999999999999999e-6 = 0.049999999999999996
+  // came to the live engine through serde_json, whose float parser is not correctly rounded (0.05), while Simulate got the
+  // number itself, so the live run landed one unit in the last place off (LV3: 7 examples, the last 1 or 2 steps)
+  stop = Number(stop.toPrecision(15));
   let w;
   try { w = m.tran(simJson, stop, maxStep); } catch (e) { return { skip: `Simulate refuses it (${e.diags?.[0]?.code ?? 'error'}): nothing to compare` }; }
   if (!w || !w.series) return { skip: "Simulate's full tran result is too big for wasm's JSON.parse (null): nothing to compare" };
