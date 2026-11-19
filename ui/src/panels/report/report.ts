@@ -19,6 +19,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 
 export { waveStats, type WaveStats } from './wave-stats';
 import { waveStats } from './wave-stats';
+import { bypassOf } from '@/editor/bypass';
+/** The circuit temperature (sim.temp, °C) when the circuit sets one. */
+const circuitTemp = (): number | null => { const t = (C.root.peek().sim as { temp?: unknown } | undefined)?.temp; const n = typeof t === 'number' ? t : typeof t === 'string' ? parseFloat(t) : NaN; return isFinite(n) ? n : null; };
 
 function plotSvg(t: ArrayLike<number>, s: Series, colour: string): string {
   const W = 760, H = 180, n = t.length;
@@ -110,7 +113,9 @@ async function makeReport(choice: ReportChoice) {
   const partRows = engineDoc().parts.filter(p => p.type !== 'gnd').map(p => {
     const params = Object.entries(p.p ?? {}).filter(([k, v]) => k !== 'code' && typeof v !== 'object').map(([k, v]) => `${k} = ${typeof v === 'number' ? eng(v, '') : String(v)}`).join(', ');
     const model = typeof p.p?.model === 'string' ? `${p.p.model}${typeof p.p?.lib === 'string' ? ` (${p.p.lib})` : ''}` : 'Generic (no vendor model)';
-    return `<tr><td>${esc(p.id)}</td><td>${esc(p.type)}${p.variant ? ' · ' + esc(p.variant) : ''}</td><td>${esc(model)}</td><td>${esc(params)}</td></tr>`;
+    // a bypassed part is drawn in the schematic but left out of every result: say so where the parts are listed
+    const by = bypassOf(p);
+    return `<tr><td>${esc(p.id)}</td><td>${esc(p.type)}${p.variant ? ' · ' + esc(p.variant) : ''}</td><td>${esc(model)}</td><td>${by ? `<b>Bypassed (${by}): left out of the simulation.</b> ` : ''}${esc(params)}</td></tr>`;
   }).join('');
   const waveHtml = wave ? wave.series.map((s, i) => {
     const st = waveStats(wave!.t, s.values);
@@ -127,7 +132,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
 table.m td{font-size:12px;color:#555}table.m b{color:#111;font-variant-numeric:tabular-nums}svg text{font:10px Barlow,Arial,sans-serif;fill:#666}
 .muted{color:#666}.err{color:#B91C1C}img{max-width:100%;border:1px solid #ddd}.sch svg{max-width:100%;height:auto;border:1px solid #ddd}</style></head><body>
 <h1>${esc(d.name)}</h1><p class="muted">${esc(d.description ?? '')}</p>
-<p class="muted">File ${esc(docTitle.peek())} · generated ${new Date().toLocaleString('en-GB')} · live engine ${engineName.peek().toUpperCase()} · transient ${esc(eng(parseEng(tran.stop), 's'))}, max step ${esc(eng(parseEng(tran.maxStep), 's'))}</p>
+<p class="muted">File ${esc(docTitle.peek())} · generated ${new Date().toLocaleString('en-GB')} · live engine ${engineName.peek().toUpperCase()}${circuitTemp() === null ? '' : ` · circuit temperature ${esc(String(circuitTemp()))} °C`} · transient ${esc(eng(parseEng(tran.stop), 's'))}, max step ${esc(eng(parseEng(tran.maxStep), 's'))}</p>
 ${errors.map(e => `<p class="err">${esc(e)}</p>`).join('')}
 ${want('parts') ? `<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the top sheet in the schematic view to include the picture.</p>'}
 <h2>Parts</h2><table><tr><th>Part</th><th>Type</th><th>Model and source</th><th>Parameters</th></tr>${partRows}</table>
