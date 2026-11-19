@@ -9,7 +9,7 @@ fn main() {
     match bs_import::read_circuit(&name, &bytes, &files) {
         Some(Ok(c)) => {
             for x in &c.parts {
-                println!("{} {} {:?} pins {:?} nets {:?} conf {} | {}", x.id, x.ty, x.variant, x.pins, x.nets, x.confidence, x.rule);
+                println!("{} {} {:?} pins {:?} nets {:?} conf {} | {} | hint {:?}", x.id, x.ty, x.variant, x.pins, x.nets, x.confidence, x.rule, x.hint);
             }
             for s in &c.skipped {
                 println!("SKIP {} {}: {}", s.id, s.symbol, s.reason);

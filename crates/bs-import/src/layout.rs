@@ -298,15 +298,17 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
     let use_hints = hinted * 2 >= parts.len().max(1) && hinted > 0;
     let mut spread = 1.0f64;
     let mut best: Option<(usize, Routed, Vec<(usize, Pl)>)> = None;
-    for attempt in 0..4 {
+    for attempt in 0..6 {
         let mut placed = parts.clone();
+        // parts still overlapping after the pull-apart count as a failure: the sheet spreads out
+        let mut overlap = false;
         if use_hints {
-            place_hinted(c, &mut placed, &keys, spread);
+            overlap = !place_hinted(c, &mut placed, &keys, spread);
         } else {
             place_flow(c, &mut placed, &keys, &nets, spread);
         }
         let r = route_all(&placed, &keys, &nets);
-        let fails = r.failed.len();
+        let fails = r.failed.len() + if overlap { 1000 } else { 0 };
         let better = best.as_ref().is_none_or(|b| fails < b.0);
         if better {
             best = Some((fails, r, placed));
@@ -777,7 +779,8 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
 }
 
 /// Source placement (Multisim): centres scaled to our grid, each part turned to match its source pins.
-fn place_hinted(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], spread: f64) {
+/// Returns false when bodies still overlap after the pull-apart.
+fn place_hinted(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], spread: f64) -> bool {
     let rails = BTreeSet::new();
     // scale: the median source distance between the two pins of two-pin parts maps to 4 grid units, plus room
     let mut d2: Vec<f64> = Vec::new();
@@ -844,7 +847,7 @@ fn place_hinted(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], sp
         }
     }
     // pull apart bodies that overlap after scaling (our symbols differ in size from the source's)
-    for _ in 0..200 {
+    for _ in 0..2000 {
         let mut moved = false;
         for a in 0..parts.len() {
             for b in a + 1..parts.len() {
@@ -864,10 +867,11 @@ fn place_hinted(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], sp
             }
         }
         if !moved {
-            break;
+            let _ = keys;
+            return true;
         }
     }
-    let _ = keys;
+    false
 }
 
 /// Do two segments cross (properly, not at a shared end)?
@@ -1021,12 +1025,16 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
             match route_to(&g, q, d, gid, Goal::Ground, &none) {
                 Some(path) => {
                     let end = *path.last().unwrap();
+                    // the wire may end on a ground wire already drawn: that ground symbol serves this pin too
+                    let joined = g.get(end).is_some_and(|c| c.wires.iter().any(|w| w.0 == gid) || c.node == Some(gid));
                     commit(&mut g, &path, gid, &mut out.wires);
-                    // the symbol's own room
-                    for (dx, dy) in [(0, 1), (-1, 1), (1, 1), (0, 2), (-1, 2), (1, 2)] {
-                        g.at((end.0 + dx, end.1 + dy)).keep = true;
+                    if !joined {
+                        // the symbol's own room
+                        for (dx, dy) in [(0, 1), (-1, 1), (1, 1), (0, 2), (-1, 2), (1, 2)] {
+                            g.at((end.0 + dx, end.1 + dy)).keep = true;
+                        }
+                        out.grounds.push(end);
                     }
-                    out.grounds.push(end);
                 }
                 None => {
                     // no room below: the pin gets the ground symbol on itself
