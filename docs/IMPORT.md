@@ -1,6 +1,6 @@
-# Importing KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists
+# Importing KiCad, EasyEDA Pro, LTspice, Altium and Multisim schematics and SPICE netlists
 
-`crates/bs-import` turns a KiCad, EasyEDA Pro, LTspice or Multisim schematic, or a SPICE netlist, into a BetterSPICE
+`crates/bs-import` turns a KiCad, EasyEDA Pro, LTspice, Altium Designer or Multisim schematic, or a SPICE netlist, into a BetterSPICE
 `.bsc` circuit plus an import report. The drawing is kept, so the circuit renders on our canvas with live voltage and current overlays.
 Every symbol is matched to a BetterSPICE device type with an explicit pin map, and the SPICE models the
 project references are carried over.
@@ -12,6 +12,7 @@ project references are carried over.
 | EasyEDA Pro local project | `.eprj` (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
 | EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
 | LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16) | `ltspice.rs` |
+| Altium Designer | `.SchDoc` (binary or ASCII), `.PrjPcb` with its sheets next to it, or a `.zip` of the project folder | `altium.rs` + `cfb.rs` (compound-document reader, pure Rust) |
 | Multisim 11, 12, 13, 14 (NI Circuit Design Suite) | `.ms11` .. `.ms14` (compressed Electronics Workbench XML), or the same XML uncompressed | `multisim.rs` + `dcl.rs`, drawn by `layout.rs` |
 | SPICE netlist (ngspice, Multisim's exported netlist, LTspice `.net`, PSpice-style decks) | `.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`, `.cki` | `spice.rs`, drawn by `layout.rs` |
 
@@ -111,6 +112,68 @@ with no import-check error. The operating point of the imported circuits matches
 in the files (see the agent report for the table); two of them are in `tests/fixtures/multisim` (MIT, NOTICE there) and
 `cargo test -p bs-import --test netlist_multisim` compares them on every run.
 
+## Altium Designer
+
+- **Files.** A `.SchDoc` on its own (sheets that its sheet symbols open are read from the same folder), a `.PrjPcb`
+  (every `.SchDoc` the project lists, from the folder of the project file or its sub-folders), or a `.zip` of the
+  project folder (the `.PrjPcb` in it, else every `.SchDoc`). Binary `.SchDoc` files are OLE compound documents; their
+  `FileHeader` stream holds the records. The ASCII form (`|RECORD=...` lines) is read too.
+- **Records read.** Components (1) with their pins (2), designator (34), parameters (41) and models (44 / 45 / 46 /
+  47 / 48); power ports (17), ports (18), net labels (25), wires (27), buses (26) and bus entries (37), junctions (29),
+  no-ERC marks (22), sheet symbols (15) with their entries (16), name (32) and file (33). Page drawing: lines, polylines,
+  polygons, rectangles, arcs, ellipses, text and text frames (4, 6, 7, 8, 10 to 14, 28, 209), and the page frame from the
+  sheet size (31). Parts' own drawings are not copied: our symbols are placed on the source pins.
+- **Geometry.** One Altium unit is 10 mil; 5 units make one grid unit (50 mil). Coordinates are y-up and are flipped
+  against the page height. The `_FRAC` parts (1/100000 unit) are kept, so off-grid points pick a finer grid as KiCad's
+  do. A pin's connection point is its free end: `LOCATION` (where it meets the body) plus `PINLENGTH` in the direction of
+  the pin's orientation (`PINCONGLOMERATE` bits 0-1: right, up, left, down). The `.SchDoc` stores pins already rotated
+  and mirrored, so the part's own orientation only picks the side of the body.
+- **Parts with several parts (units).** Each placed part is its own record with `CURRENTPARTID`; only its pins are
+  placed (and pins of part 0, shared by all). Pins of another display mode (`OWNERPARTDISPLAYMODE`) are skipped.
+- **Nets.**
+  - Wire ends, pins, junctions, net labels, power ports and port ends on the same point connect, and so does any of
+    them on the inside of a wire (Altium adds the junction). Wires that only cross do not.
+  - Power ports join by name everywhere (strict hierarchical: per sheet). Hidden pins with a hidden net name join that
+    net, as Altium's hidden pins are global. Hidden pins without one are left out.
+  - The project's net identifier scope (`HierarchyMode` in the `.PrjPcb`: 0 automatic, 1 flat, 2 hierarchical,
+    3 global, 4 strict hierarchical) decides the rest. Automatic picks hierarchical when a top sheet has sheet
+    entries, else flat when there are ports, else global, as Altium does. Hierarchical: ports join the sheet entry of
+    the same name on the parent sheet and the net labels of their own sheet; net labels stay on their sheet. Flat:
+    ports join everywhere, net labels stay on their sheet. Global: both join everywhere. Codes 0 and 2 were seen in
+    real projects; 1, 3 and 4 follow the order of Altium's options dialog and were not seen in a sample.
+  - A port connects at whichever end touches the circuit; the label is placed there.
+  - A project with several top sheets (a flat project) gets an overview page with one box per sheet; each sheet keeps
+    its own nets.
+  - A sheet used by more than one sheet symbol is imported once per use, and its parts take the sheet symbol's name
+    (`R1_BB1`), like Altium's default channel designators.
+- **Values and part data.** The value is the `Value` parameter, else `Comment`, with `=Name` references resolved. A
+  parameter whose text is its own name (`Value` = "Value") is an empty placeholder and is dropped. Every parameter is
+  kept in `src` (manufacturer, part numbers, supplier fields). The footprint is the current PCB model. A vault part,
+  whose library reference is a hash, is named by its manufacturer part number.
+- **Simulation models.** A part's current `SIM` model becomes the fields the matcher reads: the SPICE prefix, the model
+  name (not for Altium's generic `RESISTOR`, `CAP`, `NMOS`...), and the pin map: schematic pin (record 47 `DESINTF`) to
+  model pin (`DESIMP0`), put in SPICE node order by the model's netlist template (`@DESIGNATOR %1 %2 %3 %3 @MODEL`).
+  A model made of several elements (the potentiometer's two resistors) is left to the part rules.
+- **Matching.** Altium parts go through the same matcher as KiCad and EasyEDA parts (rules by library name, value,
+  part number, reference prefix and pin names, and the package tables). Resistors, capacitors, inductors, diodes, LEDs,
+  transistors, MOSFETs, op-amps, comparators, regulators, logic gates, connectors and switches are recognised. Two-pin
+  parts numbered 0 and 1 (some Altium libraries) are read as pins 1 and 2. ICs without a model (MCUs, PHYs, hubs)
+  are boxes with every pin kept, as on the KiCad path. Net ties (`COMPONENTKIND` 3 / 4) become net ties; mechanical and
+  graphical parts without pins are skipped.
+- **Not imported yet:**
+  - Signal harnesses (Altium 14+ `Additional` stream records 215-218) are drawn as lines; the nets they carry between
+    sheets are not joined (a warning says so).
+  - Repeated sheet symbols (`Repeat(...)`, multi-channel) are imported once, with a warning.
+  - `.SchLib` / `.IntLib` libraries and the project's annotation file (physical designators) are not read.
+- **Checked against the boards.** `altium_oracle` and `cargo test -p bs-import --test altium` compare every pin's net
+  with the pad nets of the `.PcbDoc` the schematic was laid out on (read with `altium::pcbdoc_pad_nets`, an independent
+  reference). 13 open-hardware projects (MIT and Apache licensed, 1 to 13 sheets, up to 215 parts) agree on all
+  2,528 pins they share with their boards, with no import-check error. Three more projects differ for reasons outside
+  the importer: one board is out of step with its schematic (the schematic ties a regulator's enable to its input, the
+  board does not), one project holds two boards with the same designators, and one uses repeated channels and
+  harnesses. The two committed fixtures (`tests/fixtures/altium`, a buck converter and a four-sheet debugger, MIT) run
+  in every test pass. The biggest sample (a USB 3.2 hub, 7 sheets, 182 parts) imports in about 1 s in a debug build.
+
 ## LTspice
 
 - **Symbols:** pin positions come from the `.asy` files next to the schematic first, then the installed LTspice
@@ -165,7 +228,7 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 
 | Where | Call |
 |---|---|
-| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.zip\|.epro\|.epro2\|.eprj\|.ms11 to .ms14\|.cir\|.net\|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
+| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.SchDoc\|.PrjPcb\|.zip\|.epro\|.epro2\|.eprj\|.ms11 to .ms14\|.cir\|.net\|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
 | Desktop app | Tauri command `import_file({ path })` or `import_file({ name, bytes })`, with optional `options: { flat, addSupplies }`. It resolves to `{ doc, report, diags }` (`src-tauri/src/import.rs`). |
 | Browser / WASM | `importFile(bytes, name, optionsJson?)` from `crates/bs-wasm`. It returns `{ doc, report, diags }` and throws `ImportError` with `.diags`. For multi-sheet KiCad projects, pass a `.zip` of the folder. |
 | UI | `ui/src/import/index.ts`: `importFile(file \| {name, bytes, path?}, options?)` returns `{ doc, name, report, diags }`. It calls the Tauri command in the desktop app and WASM in a plain browser. File → Import (AG3) calls it. |
@@ -363,6 +426,7 @@ Diag codes:
 |---|---|
 | 33 KiCad projects (Hpmicro boards, HSLink, ch32x035, the ngspice ECL-OR example), plus the committed fixture | Netlists **identical to `kicad-cli sch export netlist`** on every pin of every project. 96.6 % of components matched; the rest are MCUs, PHYs, memories and other ICs, imported as boxes. No unmatched passives. 0 import-check errors. |
 | 53 EasyEDA Pro projects (newest recovery copy of each) + 8 local `.eprj` | 52 of 53 schematic netlists **equal the PCB pad nets**; the remaining one has a PCB out of sync with its schematic. 93.4 % of 6077 components matched; 0 import-check errors. |
+| 16 Altium projects from public open-hardware repositories (MIT, Apache 2.0), November 2026 | 13 projects: every pin shared with the board (2,528 pins) on the same net as the `.PcbDoc` pad nets; 0 import-check errors. The other 3 differ where the board itself differs from the schematic, or through repeated channels and harnesses (see Altium above). |
 | Simulation | The ECL-OR example imports and solves its operating point directly (VEE −5.2 V, outputs at ECL levels). Real boards load in the engine; types the engine does not model yet are listed in the AG8 report. |
 
 Tests:
@@ -370,13 +434,14 @@ Tests:
 - `crates/bs-import/tests/real_projects.rs` runs on the user's folders and is skipped when they are absent.
   Set `BS_IMPORT_FULL=1` for the full sweep.
 - Developer tools in `crates/bs-import/examples/`: `kicad_oracle`, `easyeda_oracle`, `import_all`,
-  `match_stats`, `geo_stats`, `net_of`, `kicad_dump`.
+  `match_stats`, `geo_stats`, `net_of`, `kicad_dump`, `altium_dump` (streams and records of a `.SchDoc` or
+  `.PcbDoc`) and `altium_oracle` (an Altium import against the pad nets of its `.PcbDoc`).
 - `crates/bs-import/data/symbols.json` holds our symbol pin tables. Regenerate it with
   `node crates/bs-import/tools/gen-symbols.mjs` after the editor's pin tables change.
 
 ## Limitations
 
-- KiCad 5 `.sch`, EasyEDA Standard (`.json`), Altium, OrCAD, Multisim 10 and older and Multisim Live `.msjs` are not read yet.
+- KiCad 5 `.sch`, EasyEDA Standard (`.json`), Altium libraries on their own (`.SchLib`, `.IntLib`), OrCAD, Multisim 10 and older and Multisim Live `.msjs` are not read yet.
 - EasyEDA Pro hierarchy (sheet symbols, type 20) is not imported; nets through it rely on matching names.
   When a project has several schematics, the one with the most components is imported, with a warning that
   lists the others.

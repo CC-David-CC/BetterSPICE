@@ -988,7 +988,7 @@ library tree. From there you place a part, edit its symbol, remove it (two steps
 Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent can do the same with `create_symbol`,
 `create_part` and `place_part`. The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
 
-## 8. Import KiCad, EasyEDA Pro, LTspice, Multisim and SPICE netlists
+## 8. Import KiCad, EasyEDA Pro, LTspice, Altium, Multisim and SPICE netlists
 
 **File → Import… (Ctrl+I)** reads:
 
@@ -997,6 +997,11 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
 - LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
   LTspice.
+- Altium Designer: a `.SchDoc`, the project's `.PrjPcb` (with its sheets next to it) or a `.zip` of the project folder.
+  Sheet symbols open their sheets, and nets join across sheets the way the project's net identifier scope says
+  (hierarchical, flat or global). Parts keep their parameters (value, manufacturer and part numbers, footprint) and
+  the simulation model the part names, with its pin map. Signal harnesses and repeated (multi-channel) sheets are not
+  followed yet: the report says so.
 - Multisim 11 to 14: `.ms11`, `.ms12`, `.ms13`, `.ms14` (a Multisim Live design exported as NI Multisim 14 too). The
   parts keep Multisim's values and SPICE models and sit where they were on the Multisim sheet. Potentiometers,
   variable parts and interactive sources come in at the setting saved in the file, switches in their default position.
@@ -1017,7 +1022,8 @@ anything is unpacked.
 
 Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
 nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
-source. LTspice hierarchical blocks and digital gates come in as boxes.
+source. LTspice hierarchical blocks and digital gates come in as boxes. Altium boards come in with every sheet; ICs without a
+model (MCUs, PHYs, USB hubs) are boxes with all their pins.
 Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
