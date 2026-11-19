@@ -154,7 +154,7 @@ function onePerNote(list: Diag[]): Diag[] {
 }
 /** Web app: a part whose vendor model is not in the web app has its own notice (web/vendorModels.ts); the engine's
  *  "accurate-only ... Simulate runs it in ngspice" for the same part would say something the web app cannot do. */
-const webModelParts = (): Set<string> => IS_WEB_APP ? new Set(modelDiags.value.filter(d => d.code === 'W_WEB_MODEL' || d.code === 'W_WEB_ENCRYPTED').flatMap(d => d.parts)) : new Set();
+const webModelParts = (): Set<string> => IS_WEB_APP ? new Set(modelDiags.value.filter(d => d.code === 'W_WEB_MODEL' || d.code === 'W_WEB_ENCRYPTED' || d.code === 'W_WEB_USERSUB').flatMap(d => d.parts)) : new Set();
 export const diags = computed<Diag[]>(() => {
   const skip = webModelParts();
   return onePerNote([...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value]
