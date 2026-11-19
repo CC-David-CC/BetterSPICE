@@ -795,8 +795,9 @@ pub struct PsuModule {
     t_acc: f64,
     peak: f64,
     p_out: f64,
-    /// output power averaged over PSU_P_TAU (the rating check)
+    /// output power and sourced current averaged over PSU_P_TAU (the rating check)
     p_avg: f64,
+    i_avg: f64,
     warned: bool,
     diags: Vec<Diag>,
 }
@@ -835,6 +836,7 @@ impl PsuModule {
             peak: 0.0,
             p_out: 0.0,
             p_avg: 0.0,
+            i_avg: 0.0,
             warned: false,
             diags: Vec::new(),
         }))
@@ -899,7 +901,17 @@ impl Device for PsuModule {
         // was judged with its new state against the old solution, 3.4 W from a 2.5 W load at the first step)
         let io = psu_ocp((vo - ok_old * self.pv.vout) / self.pv.rout, self.pv.ilim);
         let p_new = (-io * vo).max(0.0);
-        self.p_avg = if a.dc { p_new } else { self.p_avg + (1.0 - (-(h.max(0.0)) / PSU_P_TAU).cr_exp()) * (p_new - self.p_avg) };
+        let i_new = (-io).max(0.0);
+        if a.dc {
+            (self.p_avg, self.i_avg) = (p_new, i_new);
+        } else {
+            let k = 1.0 - (-(h.max(0.0)) / PSU_P_TAU).cr_exp();
+            self.p_avg += k * (p_new - self.p_avg);
+            self.i_avg += k * (i_new - self.i_avg);
+        }
+        // the rated output current: a load that asks for more than the module gives is held at the OCP, where the power can
+        // stay below pout (the voltage sags), so the current is judged too
+        let i_rated = if self.pv.vout != 0.0 { self.pout / self.pv.vout.abs() } else { f64::INFINITY };
         let ch = (self.pv.ok - ok_old).abs() > 0.5 || (self.acdc && (p_new - self.p_out).abs() > 0.02 * self.p_out.max(0.01));
         self.p_out = p_new;
         if !self.warned && !a.dc {
@@ -912,6 +924,9 @@ impl Device for PsuModule {
                 // capacitor at start-up warned of 111 W where the module's slow start and OCP carry it
                 self.warned = true;
                 self.diags.push(rating(&self.id, "output power", self.p_avg, "W", "pout", self.pout, a.t));
+            } else if self.i_avg > 1.1 * i_rated {
+                self.warned = true;
+                self.diags.push(rating(&self.id, "output current", self.i_avg, "A", "pout / vout", i_rated, a.t));
             }
         }
         ch

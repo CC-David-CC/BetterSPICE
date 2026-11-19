@@ -80,7 +80,9 @@ fn psu_module_ripple_and_fsw() {
 #[test]
 fn psu_module_pout_and_vin_max_warn() {
     let w = psu(1e-6, r#"{"vout":5,"pout":1}"#);
-    assert!(w.diags.iter().any(|d| d.code == "W_RATING" && d.message.contains("output power")), "{:#?}", w.diags);
+    // 2.5 W asked of a 1 W module: held at its over-current limit (1.5 x 0.2 A, 0.9 W), so the rating is exceeded in
+    // current
+    assert!(w.diags.iter().any(|d| d.code == "W_RATING" && (d.message.contains("output power") || d.message.contains("output current"))), "{:#?}", w.diags);
     let w = psu(1e-6, r#"{"vout":5,"pout":5}"#);
     assert!(w.diags.is_empty(), "{:#?}", w.diags);
     let c = net_var(
