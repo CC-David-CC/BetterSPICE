@@ -6,8 +6,9 @@
 // model-params, model-equiv, model-figures, picker rows, fragments, aliases and duplicates. File formats stay as they
 // are, so the UI reads them unchanged. Source files in public/catalog are never touched; the output is filtered.
 import type { Plugin } from 'vite';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { shareTags } from '../web/share-tags.js';
 
 interface Source {
   source: string; origin: string; models: number; status: 'allowed' | 'not-allowed' | 'unknown';
@@ -286,6 +287,9 @@ export function webBuild(version: string): Plugin {
     apply: 'build',
     enforce: 'pre',
     configResolved(c) { outDir = resolve(c.root, c.build.outDir); root = c.root; },
+    // the share-preview tags (description, canonical, og:*, twitter) go into the web build's index.html only
+    transformIndexHtml: { order: 'pre', handler: (html: string) => html.replace('</head>', `  ${shareTags()}
+</head>`) },
     // the examples are bundled into the page (import.meta.glob in panels/examples/data.ts): the .bsc text and the index
     load(id) {
       const f = id.split('?')[0].split(sep).join('/');
@@ -309,6 +313,7 @@ export function webBuild(version: string): Plugin {
       // the PDF manual goes to R2: never in the static assets
       rmSync(join(outDir, 'manual'), { recursive: true, force: true });
       rmSync(join(outDir, 'browser-host.html'), { force: true }); // the desktop app's browser-mode host page
+      copyFileSync(join(root, '..', 'web', 'og-app.png'), join(outDir, 'og-app.png')); // the share card, /og-app.png (web build only)
       // the served copy of the examples gets the same treatment as the bundled one
       let needs = 0;
       const walkEx = (d: string): void => {
