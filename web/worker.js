@@ -1,4 +1,4 @@
-// app.bspicesim.com Worker. Static files never reach it (wrangler.jsonc: assets.run_worker_first is only /api/* and /s/*).
+// app.bspicesim.com Worker. Static files never reach it (wrangler.jsonc: assets.run_worker_first is /api/*, /s/*, /mcp, /oauth/* and /.well-known/*).
 //   POST /api/s        store a circuit (the text after "#c=" of a share link) and answer {"id":"abcd1234"}
 //   GET  /api/s/<id>   the stored text (what the app fetches to open a short link), cached at the edge
 //   GET  /s/<id>       the short link people share: a 302 to /#s=<id>, which the app opens in the full editor
@@ -18,6 +18,10 @@
 // the address itself is never stored, and counters of earlier days are deleted. No cookies, no user ids.
 
 import { looksLikeCircuit } from './validate.js';
+import { handleClaude } from './claude.js';
+
+// Connect Claude (claude.js): the MCP server at /mcp, its OAuth endpoints and the tab's WebSocket. The Durable Object class must be exported from here.
+export { Pairing } from './claude.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const ID_RE = /^[A-Za-z0-9]{8}$/;
@@ -214,6 +218,8 @@ export default {
     const p = url.pathname;
     const m = request.method;
     try {
+      const claude = await handleClaude(request, env, url);
+      if (claude) return claude;
       if (p === '/api/s') {
         if (m === 'POST') return await createLink(request, env, url, ctx);
         return fail(405, 'method', 'Use POST to make a link.', { allow: 'POST' });
