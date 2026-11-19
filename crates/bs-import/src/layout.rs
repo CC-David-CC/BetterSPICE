@@ -893,6 +893,8 @@ struct Cell {
     node: Option<usize>,
     /// keep-out for ground symbols and similar
     keep: bool,
+    /// the first step out of a pin of this net: kept free for that pin
+    exit: Option<usize>,
 }
 
 struct Grid {
@@ -918,7 +920,7 @@ impl Grid {
         match self.get(p) {
             None => true,
             Some(c) => {
-                !c.body && !c.keep && c.pin.is_none() && c.node.is_none_or(|n| n == net) && c.wires.iter().all(|&(n, h)| n == net || h != horiz) && c.wires.iter().filter(|w| w.0 != net).count() <= 1
+                !c.body && !c.keep && c.pin.is_none() && c.exit.is_none_or(|n| n == net) && c.node.is_none_or(|n| n == net) && c.wires.iter().all(|&(n, h)| n == net || h != horiz) && c.wires.iter().filter(|w| w.0 != net).count() <= 1
             }
         }
     }
@@ -926,7 +928,7 @@ impl Grid {
     fn stop(&self, p: Gp, net: usize) -> bool {
         match self.get(p) {
             None => true,
-            Some(c) => !c.body && !c.keep && c.pin.is_none_or(|n| n == net) && c.node.is_none_or(|n| n == net) && c.wires.iter().all(|&(n, _)| n == net),
+            Some(c) => !c.body && !c.keep && c.pin.is_none_or(|n| n == net) && c.exit.is_none_or(|n| n == net) && c.node.is_none_or(|n| n == net) && c.wires.iter().all(|&(n, _)| n == net),
         }
     }
     /// A point of the drawn tree of `net` that a new wire may end on: a pin already in the tree, or a wire / node of
@@ -981,9 +983,12 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
     // a pin's exit point stays clear of other bodies' clearance (a pin may sit next to another part)
     for (&q, &d) in &pin_exit {
         let e = (q.0 + d.0, q.1 + d.1);
-        if let Some(c) = g.cells.get_mut(&e) {
-            if c.pin.is_none() {
-                c.body = false;
+        let net = g.get(q).and_then(|c| c.pin);
+        let c = g.at(e);
+        if c.pin.is_none() {
+            c.body = false;
+            if c.exit.is_none() {
+                c.exit = net;
             }
         }
     }
@@ -1134,7 +1139,7 @@ fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) 
                 }
             }
             Goal::Ground => {
-                if p != s && (DIRS[k] == (0, 1) && ground_fits(g, p) || g.is_target(p, net, tree)) {
+                if p != s && (DIRS[k] == (0, 1) && ground_fits(g, p, net) || g.is_target(p, net, tree)) {
                     found = Some((p, k));
                     break;
                 }
@@ -1185,9 +1190,9 @@ fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) 
 }
 
 /// Room for a ground symbol with its pin at `p`: the point is free and nothing sits in the symbol's box below it.
-fn ground_fits(g: &Grid, p: Gp) -> bool {
-    let free = |q: Gp| g.get(q).is_none_or(|c| !c.body && !c.keep && c.pin.is_none() && c.wires.is_empty() && c.node.is_none());
-    if !g.stop(p, usize::MAX) || g.get(p).is_some_and(|c| c.pin.is_some() || !c.wires.is_empty()) {
+fn ground_fits(g: &Grid, p: Gp, net: usize) -> bool {
+    let free = |q: Gp| g.get(q).is_none_or(|c| !c.body && !c.keep && c.pin.is_none() && c.exit.is_none() && c.wires.is_empty() && c.node.is_none());
+    if !g.stop(p, net) || g.get(p).is_some_and(|c| c.pin.is_some() || !c.wires.is_empty()) {
         return false;
     }
     [(0, 1), (-1, 1), (1, 1), (0, 2), (-1, 2), (1, 2)].iter().all(|&(dx, dy)| free((p.0 + dx, p.1 + dy)))

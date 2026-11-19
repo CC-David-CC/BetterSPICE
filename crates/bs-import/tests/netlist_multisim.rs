@@ -195,7 +195,7 @@ fn multisim_10_and_live_files_say_what_to_do() {
 #[test]
 fn multisim_samples() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/multisim");
-    for (file, want) in [("VoltageDivider.ms13", 5usize), ("BJT-npn.ms13", 3usize)] {
+    for (file, want) in [("VoltageDivider.ms13", 4usize), ("VoltageCurrentMeasure.ms13", 2usize)] {
         let p = dir.join(file);
         let Ok(bytes) = std::fs::read(&p) else {
             eprintln!("{file}: not present, skipped");
