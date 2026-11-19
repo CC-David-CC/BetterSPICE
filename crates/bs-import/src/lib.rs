@@ -274,6 +274,17 @@ pub fn import_circuit(c: &layout::Circuit, opts: &Options) -> ImportResult {
     if let Some(sim) = &c.sim {
         r.doc["sim"] = sim.clone();
     }
+    // power flags that hang below their pin are drawn upside down
+    if !drawn.flags_down.is_empty() {
+        if let Some(pw) = r.doc.get_mut("power").and_then(|v| v.as_array_mut()) {
+            for f in pw.iter_mut() {
+                let at = (f["at"][0].as_i64().unwrap_or(i64::MIN) as i32, f["at"][1].as_i64().unwrap_or(i64::MIN) as i32);
+                if drawn.flags_down.contains(&at) {
+                    f["rot"] = serde_json::json!(2);
+                }
+            }
+        }
+    }
     if !c.readings.is_empty() {
         let names = |k: &str| c.net_names.get(k).cloned().unwrap_or_else(|| k.to_string());
         r.report["sourceReadings"] = serde_json::Value::Array(c.readings.iter().map(|(l, n, t)| serde_json::json!({ "probe": l, "net": names(n), "reading": t })).collect());

@@ -744,6 +744,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
         let t0 = k.template.trim_start().to_ascii_uppercase();
         if group == "POWER_SOURCES" && k.ports.len() == 1 && t0.contains(" 0 DC ") {
             let net = key(&k.ports[0].1);
+            c.flag_nets.insert(net.clone());
             if !supplies.insert(net.clone()) {
                 c.skipped.push(Skipped { id: k.refdes.clone(), symbol: format!("Multisim {}", k.family()), reason: format!("another symbol of the supply on net {}: one source drives it", spice_node(&k.ports[0].1)) });
                 continue;

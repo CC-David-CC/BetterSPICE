@@ -83,6 +83,8 @@ pub struct Circuit {
     pub probes: Vec<Probe>,
     /// Net key -> display name (Multisim net names keep their case); default: the key.
     pub net_names: BTreeMap<String, String>,
+    /// Nets the source draws with supply symbols (Multisim VCC / VDD ...): drawn with power flags.
+    pub flag_nets: BTreeSet<String>,
     /// Readings the source saved with the file (Multisim probes): (probe label, net key, text as shown).
     pub readings: Vec<(String, String, String)>,
 }
@@ -91,6 +93,8 @@ pub struct Circuit {
 pub struct Drawn {
     pub ir: Ir,
     pub net_point: HashMap<String, (i32, i32)>,
+    /// Power flags drawn below their pin (turned upside down: `rot` 2 in the document).
+    pub flags_down: Vec<(i32, i32)>,
 }
 
 /// IR units per grid unit (a multiple of 10 keeps emit's grid choice exact).
@@ -294,6 +298,9 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
         }
         keys.push(ks);
     }
+    // supply rails with a name (VCC, vdd, vee ...) and three or more pins: a power flag at each pin instead of long wires
+    let mut flag_nets: BTreeSet<String> = rail_nets(c, &parts).into_iter().filter(|k| nets.get(k).is_some_and(|m| m.len() >= 3) && !display(c, k).chars().all(|ch| ch.is_ascii_digit())).collect();
+    flag_nets.extend(c.flag_nets.iter().filter(|k| nets.get(*k).is_some_and(|m| m.len() >= 2) && k.as_str() != "0").cloned());
     let hinted = parts.iter().filter(|(i, _)| c.parts[*i].hint.is_some()).count();
     let use_hints = hinted * 2 >= parts.len().max(1) && hinted > 0;
     let mut spread = 1.0f64;
@@ -307,7 +314,7 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
         } else {
             place_flow(c, &mut placed, &keys, &nets, spread);
         }
-        let r = route_all(&placed, &keys, &nets);
+        let r = route_all(&placed, &keys, &nets, &flag_nets);
         let fails = r.failed.len() + if overlap { 1000 } else { 0 };
         let better = best.as_ref().is_none_or(|b| fails < b.0);
         if better {
@@ -415,6 +422,26 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
             ..Default::default()
         });
     }
+    for (k, (q, key, _)) in routed.flags.iter().enumerate() {
+        let at = up(*q);
+        let name = display(c, key);
+        let pin = SymPin { number: "1".into(), name: name.clone(), etype: "power_in".into(), at, hidden: false, side: 'b' };
+        ir.syms.push(Sym {
+            sheet: 0,
+            reference: format!("#PWR{}", k + 1),
+            unit: 1,
+            unit_count: 1,
+            lib_id: "power".into(),
+            value: name.clone(),
+            at,
+            pins: vec![pin],
+            lib_pins: vec![LibPin { number: "1".into(), name, unit: 1, etype: "power_in".into() }],
+            power: Some(PowerKind::Global),
+            in_sim: true,
+            src_id: "power".into(),
+            ..Default::default()
+        });
+    }
     for (a, b, _) in &routed.wires {
         ir.wires.push(Wire { sheet: 0, a: up(*a), b: up(*b), net: None });
     }
@@ -431,7 +458,7 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
         }
     }
     for (key, members) in &nets {
-        if key == "0" || key.starts_with("~open") || routed.label_pairs.contains_key(key) {
+        if key == "0" || key.starts_with("~open") || routed.label_pairs.contains_key(key) || routed.flags.iter().any(|f| &f.1 == key) {
             continue;
         }
         let name = display(c, key);
@@ -454,7 +481,8 @@ pub fn draw(c: &Circuit) -> (Drawn, Vec<Diag>) {
             "Drag the parts apart and draw the wire, then delete the labels.",
         ));
     }
-    (Drawn { ir, net_point }, diags)
+    let flags_down = routed.flags.iter().filter(|f| f.2).map(|f| f.0).collect();
+    (Drawn { ir, net_point, flags_down }, diags)
 }
 
 fn display(c: &Circuit, key: &str) -> String {
@@ -646,7 +674,7 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
         for (key, m) in nets {
             if key == "0" {
                 for &(pi, k) in m {
-                    total -= 0.15 * pos(pi, k).1;
+                    total -= 0.4 * pos(pi, k).1;
                 }
                 continue;
             }
@@ -657,10 +685,10 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
             let (x0, x1) = (pts.iter().map(|p| p.0).fold(f64::MAX, f64::min), pts.iter().map(|p| p.0).fold(f64::MIN, f64::max));
             let (y0, y1) = (pts.iter().map(|p| p.1).fold(f64::MAX, f64::min), pts.iter().map(|p| p.1).fold(f64::MIN, f64::max));
             let rail = rails.contains(key);
-            total += if rail { 0.6 } else { 1.0 } * ((x1 - x0) + (y1 - y0));
+            total += if rail { 0.3 } else { 1.0 } * ((x1 - x0) + (y1 - y0));
             if rail {
                 for p in &pts {
-                    total += 0.15 * p.1;
+                    total += 0.4 * p.1;
                 }
             } else if pts.len() == 2 {
                 segs.push((pts[0], pts[1]));
@@ -948,6 +976,8 @@ impl Grid {
 struct Routed {
     wires: Vec<(Gp, Gp, usize)>,
     grounds: Vec<Gp>,
+    /// power flags: point, net key, drawn below the pin
+    flags: Vec<(Gp, String, bool)>,
     failed: Vec<String>,
     label_pairs: BTreeMap<String, Vec<Gp>>,
     label_spot: HashMap<String, Gp>,
@@ -955,7 +985,7 @@ struct Routed {
 
 const DIRS: [Gp; 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String, Vec<(usize, usize)>>) -> Routed {
+fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String, Vec<(usize, usize)>>, flag_nets: &BTreeSet<String>) -> Routed {
     let net_ids: BTreeMap<&String, usize> = nets.keys().enumerate().map(|(i, k)| (k, i)).collect();
     let gnd = net_ids.get(&"0".to_string()).copied();
     let mut g = Grid { cells: HashMap::new(), x0: i32::MAX, y0: i32::MAX, x1: i32::MIN, y1: i32::MIN };
@@ -1006,7 +1036,7 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
     g.y0 -= 12;
     g.x1 += 12;
     g.y1 += 12;
-    let mut out = Routed { wires: vec![], grounds: vec![], failed: vec![], label_pairs: BTreeMap::new(), label_spot: HashMap::new() };
+    let mut out = Routed { wires: vec![], grounds: vec![], flags: vec![], failed: vec![], label_pairs: BTreeMap::new(), label_spot: HashMap::new() };
     // pins per net
     let mut net_pins: BTreeMap<usize, Vec<(Gp, Gp)>> = BTreeMap::new();
     for (key, m) in nets {
@@ -1039,6 +1069,29 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
                 None => {
                     // no room below: the pin gets the ground symbol on itself
                     out.grounds.push(q);
+                }
+            }
+        }
+    }
+    // supply rails: a power flag at each pin, above it (below for a pin that points down); a pin with no room is wired
+    // to the rail's other flags with the nets below
+    for key in flag_nets {
+        let Some(&id) = net_ids.get(key) else { continue };
+        let mut pins = net_pins.get(&id).cloned().unwrap_or_default();
+        pins.sort_by_key(|(q, _)| (q.1, q.0));
+        for (q, d) in pins {
+            let down = d == (0, 1);
+            let none = HashSet::new();
+            if let Some(path) = route_to(&g, q, d, id, Goal::Flag(down), &none) {
+                let end = *path.last().unwrap();
+                let joined = g.get(end).is_some_and(|c| c.wires.iter().any(|w| w.0 == id) || c.node == Some(id));
+                commit(&mut g, &path, id, &mut out.wires);
+                if !joined {
+                    let s = if down { 1 } else { -1 };
+                    for (dx, dy) in [(0, 1), (-1, 1), (1, 1), (0, 2), (-1, 2), (1, 2)] {
+                        g.at((end.0 + dx, end.1 + s * dy)).keep = true;
+                    }
+                    out.flags.push((end, key.clone(), down));
                 }
             }
         }
@@ -1109,6 +1162,8 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
 enum Goal {
     Net,
     Ground,
+    /// a power flag: true when it hangs below the pin
+    Flag(bool),
 }
 
 /// Dijkstra from pin `s` leaving along `d` to the net (or to a free spot for a ground symbol, entered from above).
@@ -1146,6 +1201,13 @@ fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) 
                     break;
                 }
             }
+            Goal::Flag(down) => {
+                let dir = if down { (0, 1) } else { (0, -1) };
+                if p != s && (DIRS[k] == dir && flag_fits(g, p, net, down) || g.get(p).is_some_and(|c| c.wires.iter().any(|w| w.0 == net) && c.wires.iter().all(|w| w.0 == net))) {
+                    found = Some((p, k));
+                    break;
+                }
+            }
             Goal::Ground => {
                 if p != s && (DIRS[k] == (0, 1) && ground_fits(g, p, net) || g.is_target(p, net, tree)) {
                     found = Some((p, k));
@@ -1171,7 +1233,7 @@ fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) 
             let tgt = g.is_target(q, net, tree);
             if tgt {
                 // arriving: allowed (the target test above ends the search there)
-            } else if !g.pass(q, net, h) && !(goal == Goal::Ground && g.stop(q, net)) {
+            } else if !g.pass(q, net, h) && !(matches!(goal, Goal::Ground | Goal::Flag(_)) && g.stop(q, net)) {
                 continue;
             }
             let mut nc = c + 1 + if bend { 3 } else { 0 };
@@ -1195,6 +1257,16 @@ fn route_to(g: &Grid, s: Gp, d: Gp, net: usize, goal: Goal, tree: &HashSet<Gp>) 
     path.push(s);
     path.reverse();
     Some(path)
+}
+
+/// Room for a power flag with its pin at `p`, drawn above it (below when `down`).
+fn flag_fits(g: &Grid, p: Gp, net: usize, down: bool) -> bool {
+    let free = |q: Gp| g.get(q).is_none_or(|c| !c.body && !c.keep && c.pin.is_none() && c.exit.is_none() && c.wires.is_empty() && c.node.is_none());
+    if !g.stop(p, net) || g.get(p).is_some_and(|c| c.pin.is_some() || !c.wires.is_empty()) {
+        return false;
+    }
+    let s = if down { 1 } else { -1 };
+    [(0, 1), (-1, 1), (1, 1), (0, 2), (-1, 2), (1, 2)].iter().all(|&(dx, dy)| free((p.0 + dx, p.1 + s * dy)))
 }
 
 /// Room for a ground symbol with its pin at `p`: the point is free and nothing sits in the symbol's box below it.
