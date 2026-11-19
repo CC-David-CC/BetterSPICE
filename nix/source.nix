@@ -56,6 +56,7 @@ in
       ])
       ../parts
       ../web/mcp-tools.json # imported by ui/src/web/claude/link.ts
+      ../web/share-tags.js # imported by ui/vite-web.ts, which vite.config.ts loads
     ];
   };
 }
