@@ -22,6 +22,8 @@
 import { looksLikeCircuit } from './validate.js';
 import { isPreviewBot, sharePage } from './share-tags.js';
 import { handleClaude } from './claude.js';
+import { ipKeyOf } from './ip.js';
+export { ipKeyOf };
 
 // Connect Claude (claude.js): the MCP server at /mcp, its OAuth endpoints and the tab's WebSocket. The Durable Object class must be exported from here.
 export { Pairing } from './claude.js';
@@ -54,15 +56,6 @@ function newId() {
     for (const x of b) if (x < 248 && s.length < 8) s += ALPHABET[x % 62];
   }
   return s;
-}
-
-/** The unit a cap counts: an IPv4 address as it is, an IPv6 address by its /64 (one home or one server gets a whole /64). */
-export function ipKeyOf(ip) {
-  if (!ip.includes(':')) return ip;
-  const [h, t = ''] = ip.split('::');
-  let a = h.split(':').filter(Boolean);
-  if (ip.includes('::')) { const b = t.split(':').filter(Boolean); a = [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b]; }
-  return a.slice(0, 4).map(x => x.toLowerCase().padStart(4, '0')).join(':') + '/64';
 }
 
 async function sha256Hex(text) {

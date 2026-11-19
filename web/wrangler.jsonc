@@ -28,7 +28,10 @@
     "MAX_TOTAL_BYTES": "300000000",
     "PER_IP_DAILY": "20",
     "GLOBAL_DAILY": "1000",
-    "EXPIRE_DAYS": "365"
+    "EXPIRE_DAYS": "365",
+    // Connect Claude pairings: a day's cap per address (/64) and for all (counted in the same D1 table, web/claude.js)
+    "PAIR_PER_IP_DAILY": "10",
+    "PAIR_GLOBAL_DAILY": "300"
   },
   // Burst limits per address (per Cloudflare location, approximate; period 10 or 60 s only). The Worker works without them.
   "ratelimits": [
@@ -37,7 +40,9 @@
     // Connect Claude: OAuth endpoints and unauthenticated /mcp requests (RL_AUTH), new pairings (RL_PAIR), pairing code guesses (RL_GUESS)
     { "name": "RL_AUTH", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
     { "name": "RL_PAIR", "namespace_id": "1004", "simple": { "limit": 6, "period": 60 } },
-    { "name": "RL_GUESS", "namespace_id": "1005", "simple": { "limit": 10, "period": 60 } }
+    { "name": "RL_GUESS", "namespace_id": "1005", "simple": { "limit": 10, "period": 60 } },
+    // every /mcp request, whatever its token (a forged token wakes a Durable Object)
+    { "name": "RL_MCP", "namespace_id": "1006", "simple": { "limit": 120, "period": 60 } }
   ],
   // The daily clean-up (worker.js cleanUp) runs from new links for now. A cron needs a workers.dev subdomain on the
   // account (Workers dashboard, opened once); then add:  "triggers": { "crons": ["17 3 * * *"] },
