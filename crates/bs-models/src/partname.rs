@@ -169,7 +169,7 @@ pub fn find_part(cat: &Catalog, q: &str, want: &dyn Fn(&str) -> bool) -> Option<
     }
     let picked = all.remove(0);
     all.append(&mut lower);
-    let why = if all.is_empty() { String::new() } else { format!(" It is the best of {} matches (validated, maker known, shortest name); also matched: {}.", all.len() + 1, names(&all)) };
+    let why = if all.is_empty() { String::new() } else { format!(" It is the best of {} matches (validated first, then maker known, then shortest name). Also matched: {}.", all.len() + 1, names(&all)) };
     let note = format!("`{q}` is in the catalog {how}: using {} ({}, {}).{why}", picked.3.mpn, picked.3.kind, picked.3.id);
     Some(PartHits { level, hits: vec![picked.3], choose: false, others: all.into_iter().map(|a| a.3).collect(), note })
 }
