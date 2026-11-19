@@ -169,6 +169,11 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     let mut out = String::new();
     let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { comment_text(&c.file.name) };
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
+    // bypassed parts are not in the netlist: an open one is left out, a shorted one is a wire (its two nets are one)
+    for b in &c.bypassed {
+        let how = if b.mode == crate::circuit::BYPASS_SHORT { "short: its pins are joined, no element" } else { "open: left out" };
+        out.push_str(&format!("* {} bypassed ({how})\n", comment_text(&b.id)));
+    }
     // the circuit temperature (sim.temp): the parts that depend on it carry it as their own `temp` (temperature.rs);
     // `.temp` sets it for everything else, vendor models included
     let ctemp = crate::temperature::circuit_temp(&c.file);

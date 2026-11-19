@@ -257,6 +257,9 @@ pub fn integrate(f: &[f64], d: &[f64]) -> f64 {
 pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64, ppd: u32, o: &SimOptions) -> Result<NoiseResult, Vec<Diag>> {
     let bad = |m: String, fix: &str| vec![Diag::error(codes::E_PARAM, m, fix.to_string())];
     let Some(si) = c.part_index(source) else {
+        if let Some(why) = crate::circuit::bypass_reason(c, source) {
+            return Err(bad(format!("Noise input source {why}, so it is not in the simulated circuit."), "Put the source back in the circuit, or name another one."));
+        }
         return Err(bad(format!("Noise input source {source} is not in the circuit."), "Name the input source by its id, for example V1."));
     };
     let kind = c.parts[si].kind.as_str();
