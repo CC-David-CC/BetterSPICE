@@ -266,3 +266,118 @@ fn reading(text: &str, key: &str) -> Option<f64> {
     }
     None
 }
+
+// ---- HU1 (0.9.0 hunt): found by running the same netlist in ngspice and in the engine ----
+
+/// A stored (uncompressed) zip of the given files.
+fn stored_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::new();
+    let mut cd: Vec<u8> = Vec::new();
+    for (name, data) in files {
+        let off = out.len() as u32;
+        let crc = 0u32; // the reader does not check it
+        out.extend([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        out.extend(crc.to_le_bytes());
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(*data);
+        cd.extend([0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        cd.extend(crc.to_le_bytes());
+        cd.extend((data.len() as u32).to_le_bytes());
+        cd.extend((data.len() as u32).to_le_bytes());
+        cd.extend((name.len() as u16).to_le_bytes());
+        cd.extend([0u8; 12]);
+        cd.extend(off.to_le_bytes());
+        cd.extend(name.as_bytes());
+    }
+    let cd_off = out.len() as u32;
+    let n = files.len() as u16;
+    out.extend(&cd);
+    out.extend([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0]);
+    out.extend(n.to_le_bytes());
+    out.extend(n.to_le_bytes());
+    out.extend((cd.len() as u32).to_le_bytes());
+    out.extend(cd_off.to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out
+}
+
+/// ngspice: I1 0 f DC 1m into 1 k is +1 V (the current leaves n-, into f). The import gave -1 V.
+#[test]
+fn a_spice_current_source_drives_the_same_way_as_in_ngspice() {
+    let (doc, _, _) = imp("i.cir", "i
+I1 0 f DC 1m
+RL f 0 1k
+.op
+.end
+");
+    let v = op(&doc);
+    let f = v.iter().find(|(k, _)| k.as_str() == "f").map(|(_, v)| *v).unwrap_or(f64::NAN);
+    assert!((f - 1.0).abs() < 1e-6, "V(f) = {f}, ngspice gives +1");
+}
+
+/// 4k7 is 4.7 k in ngspice. Divider 10 V over 4k7 and 4k7: 5 V.
+#[test]
+fn rkm_values_and_the_end_card_follow_ngspice() {
+    let (doc, _, _) = imp("d.cir", "d
+V1 in 0 10
+R1 in out 4k7
+R2 out 0 4.7k
+R9 out 0 1
+.end
+R8 out 0 1
+");
+    let v = op(&doc);
+    // R9 is before .end (1 ohm to ground), R8 after it is not read
+    let out = v.iter().find(|(k, _)| k.as_str() == "out").map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let r_par = 1.0 / (1.0 / 4700.0 + 1.0);
+    let want = 10.0 * r_par / (4700.0 + r_par);
+    assert!((out - want).abs() < 1e-6, "{out} vs {want}");
+    assert_eq!(doc["parts"].as_array().unwrap().iter().filter(|p| p["id"].as_str().is_some_and(|i| i.starts_with('R'))).count(), 3);
+}
+
+/// Two controlled sources that read one source: the engine ran this as a loop of voltage sources and refused it.
+#[test]
+fn two_f_and_h_sources_on_one_source_solve() {
+    let (doc, _, _) = imp("fh.cir", "fh
+V1 in 0 2
+R1 in 0 1k
+F1 0 f V1 2
+RF f 0 1k
+H1 h 0 V1 100
+RH h 0 1k
+.op
+.end
+");
+    let v = op(&doc);
+    // I(V1) = -2 mA: F1 pushes 2 x -2 mA = -4 mA into f (-4 V); H1 = 100 x -2 mA = -0.2 V, as in ngspice
+    let get = |n: &str| v.iter().find(|(k, _)| k.as_str() == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    assert!((get("f") + 4.0).abs() < 1e-6, "{}", get("f"));
+    assert!((get("h") + 0.2).abs() < 1e-6, "{}", get("h"));
+}
+
+/// A netlist zipped with the models it includes (the browser has no folder to read them from) imports.
+#[test]
+fn a_zip_of_a_netlist_and_its_library_imports() {
+    let net = "zipped
+.include sub/m.lib
+V1 a 0 5
+D1 a b DX
+R1 b 0 1k
+.end
+";
+    let lib = ".model DX D(IS=1e-14)
+";
+    let z = stored_zip(&[("proj/c.cir", net.as_bytes()), ("proj/sub/m.lib", lib.as_bytes())]);
+    let r = import("proj.zip", &z, &MemFiles::default(), &Options::default()).unwrap_or_else(|d| panic!("{d:?}"));
+    let parts: Vec<&str> = r.doc["parts"].as_array().unwrap().iter().filter_map(|p| p["id"].as_str()).collect();
+    assert!(parts.contains(&"D1") && parts.contains(&"R1"), "{parts:?}");
+    let d1 = r.doc["parts"].as_array().unwrap().iter().find(|p| p["id"] == "D1").unwrap();
+    assert!(d1["p"]["modelText"].as_str().is_some_and(|t| t.contains("IS=1e-14")), "the model came from the archive: {d1}");
+    // a KiCad archive is still a KiCad archive
+    let k = stored_zip(&[("a.kicad_sch", b"(kicad_sch (version 20230121))"), ("m.cir", net.as_bytes())]);
+    assert!(bs_import::read_circuit("k.zip", &k, &MemFiles::default()).is_none());
+}

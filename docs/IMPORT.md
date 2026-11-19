@@ -23,11 +23,15 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 A netlist has no drawing, so `spice.rs` maps every element to a part and `layout.rs` draws the schematic.
 
 - **Reading**, as ngspice reads a deck: the first line is the title; `+` continues a line; `*` starts a comment line,
-  `;` and ` $` an inline comment; names are case-insensitive; `0` and `gnd` are ground. Numbers take the SPICE scale
-  letters (`1k`, `4.7u`, `1meg`, `10mil`; `M` is milli) and any unit after them (`5V`, `10kohm`).
+  `;`, ` $` and `//` an inline comment; names are case-insensitive; `0` and `gnd` are ground; nothing after the deck's
+  own `.end` is read. Numbers take the SPICE scale letters (`1k`, `4.7u`, `1meg`, `10mil`; `M` is milli) and any unit
+  after them (`5V`, `10kohm`). Digits right after a scale letter are decimals, as in ngspice: `4k7` is 4.7 k, `3m3` is
+  3.3 m, `2R2` is 2.2 (checked against ngspice).
 - `.param` values and `{expressions}` / `'expressions'` are evaluated (+ - * / ^ **, sqrt, exp, log, ln, log10, abs,
   sin, cos, tan, atan, sinh, cosh, tanh, floor, ceil, int, round, sgn, pow, min, max, pi).
-- `.include`, `.inc` and `.lib file [section]` read files next to the netlist (or in the imported `.zip`).
+- `.include`, `.inc` and `.lib file [section]` read files next to the netlist (or in the imported `.zip`: a `.zip` that holds a
+  netlist, or a Multisim design, and its model files imports the netlist). A path that leaves the netlist's folder
+  (absolute, a drive, `..`) is never read: only its file name is looked up next to the netlist, and the report says so.
 - `.model` cards and `.subckt` definitions travel with the parts that use them (`p.modelText`).
 - `.tran`, `.ac` (dec / oct / lin), `.dc` (the first source) and `.op` fill the circuit's analysis setup (`sim.simulate`;
   `sim.ac` with the source that has an `ac` value; `sim.dc`; `sim.op`; `sim.analysis` is the first one). `.control`
@@ -38,7 +42,7 @@ A netlist has no drawing, so `spice.rs` maps every element to a part and `layout
 |---|---|
 | `R`, `C`, `L` (value, `{expr}`, `m=`, `tc1` / `tc2` / `tc=`, `ic=`) | `res`, `cap`, `ind` |
 | `K` coupling exactly two inductors | `xfmr` (`lp` = L1, `ratio` = sqrt(L2 / L1), `k`) |
-| `V`, `I`: `dc`, `ac mag phase`, `sin`, `pulse`, `pwl` (`r=`, `td=`), `exp`, `sffm`, `am` | `vdc` / `idc`, `vsin` / `isin` (`wave` exp / sffm / am), `vpulse`, `vpwl`, with `ac_mag` / `ac_phase`. A pulse current source becomes a square-wave current generator (approximated) |
+| `V`, `I` (a current source drives from n+ to n-, so the current leaves n-: the pins are swapped to ours): `dc`, `ac mag phase`, `sin`, `pulse`, `pwl` (`r=`, `td=`, inside the parentheses or after), `exp`, `sffm`, `am` | `vdc` / `idc`, `vsin` / `isin` (`wave` exp / sffm / am), `vpulse`, `vpwl`, with `ac_mag` / `ac_phase`. A pulse current source becomes a square-wave current generator (approximated) |
 | `D`, `Q`, `M`, `J` with a `.model` | `diode` (`led` for an LED model, the `zener` variant when BV < 100 V), `npn` / `pnp`, `nmos` / `pmos` (`4pin` when the bulk is not the source, `power` for VDMOS), `njf` / `pjf`, with `p.model`, `p.modelText` and the card's numbers for the live view; `area`, MOS `l` / `w`. A BSIM-level MOSFET is approximated (the live view runs level 1) |
 | `E`, `G` (a gain or POLY(1..4)) | `vcvs`, `vccs` (`poly`, variants `poly2` .. `poly4`) |
 | `F`, `H` | `cccs`, `ccvs`. A 0 V source used only as their ammeter becomes the sense port; any other source keeps its place and gets the sense port in series with it |

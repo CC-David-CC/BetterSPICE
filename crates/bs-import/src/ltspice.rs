@@ -20,6 +20,13 @@ use std::path::PathBuf;
 
 /// Decode an LTspice text file: UTF-16LE (LTspice 17+ may write it, with or without a BOM), UTF-8, else Latin-1 (µ as 0xB5).
 pub fn decode(bytes: &[u8]) -> String {
+    // UTF-16 big endian (a BOM FE FF, or text whose high bytes come first): some editors and tools write it
+    let be = bytes.starts_with(&[0xFE, 0xFF]) || (bytes.len() >= 4 && bytes[0] == 0 && bytes[2] == 0 && bytes[1] != 0 && bytes[3] != 0);
+    if be {
+        let b = if bytes.starts_with(&[0xFE, 0xFF]) { &bytes[2..] } else { bytes };
+        let u: Vec<u16> = b.chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        return String::from_utf16_lossy(&u);
+    }
     let utf16 = bytes.starts_with(&[0xFF, 0xFE]) || (bytes.len() >= 4 && bytes[1] == 0 && bytes[3] == 0 && bytes[0] != 0);
     if utf16 {
         let b = if bytes.starts_with(&[0xFF, 0xFE]) { &bytes[2..] } else { bytes };

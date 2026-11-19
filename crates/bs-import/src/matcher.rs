@@ -1233,6 +1233,10 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     ((if current { "idc" } else { "vdc" }).to_string(), p)
                 });
                 let mut d = mk(&ty, None, &["+", "−"], by_model_pins(&["+", "−"], &["+", "-"], &["1", "2"]), "source");
+                // SPICE's current source drives from n+ through itself to n-, so the current leaves n-; ours leaves its + pin
+                if current {
+                    d.map.reverse();
+                }
                 d.p.extend(p);
                 Some(d)
             }

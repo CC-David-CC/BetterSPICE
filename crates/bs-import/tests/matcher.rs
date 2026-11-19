@@ -404,3 +404,15 @@ fn part_number_in_value_field_keeps_the_default_and_warns() {
     let (_, d2) = one(&b2);
     assert!(d2.warnings.is_empty());
 }
+
+/// HU1: SPICE's current source drives from n+ through itself to n-, so the current leaves n-. Ours leaves its + pin, so
+/// symbol pin 1 (+, SPICE n+) lands on our - pin. Before, every imported current source ran backwards (ngspice: +1 V
+/// across a 1 k load, the import: -1 V).
+#[test]
+fn a_current_source_leaves_its_spice_n_minus() {
+    let mut b = B::new();
+    b.sym("I1", "Simulation_SPICE:ISOURCE", "1m", 1, &[("1", "~", "passive"), ("2", "~", "passive")], &[("Sim.Device", "I"), ("Sim.Type", "DC"), ("Sim.Params", "dc=1m"), ("Sim.Pins", "1=+ 2=-")]);
+    let (m, d) = one(&b);
+    assert_eq!(d.ty, "idc");
+    assert_eq!(pins(&m, &d), pm(&[("+", "2"), ("−", "1")]));
+}
