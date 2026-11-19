@@ -29,7 +29,7 @@ pub const UI_TIMEOUT_LONG: Duration = Duration::from_secs(600);
 /// How long the hub waits for the window's answer to `method`.
 pub fn ui_timeout(method: &str) -> Duration {
     match method {
-        "simulate" | "run_analysis" | "tolerance" => UI_TIMEOUT_LONG,
+        "simulate" | "run_analysis" | "tolerance" | "temp_sweep" => UI_TIMEOUT_LONG,
         _ => UI_TIMEOUT,
     }
 }
@@ -42,7 +42,7 @@ pub const EVENTS: &[&str] = &["circuit.changed", "selection.changed", "view.chan
 /// Methods forwarded to the UI (and mirrored as MCP tools).
 pub const METHODS: &[&str] = &[
     "open_circuit", "get_circuit", "save_circuit", "apply", "add_part", "add_wire", "set_param", "delete", "move", "select", "view_focus", "view_set",
-    "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "simulate", "tolerance", "measure", "get_measurements", "get_energy", "get_waveform", "get_diags",
+    "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "simulate", "tolerance", "temp_sweep", "measure", "get_measurements", "get_energy", "get_waveform", "get_diags",
     "screenshot", "list_parts", "create_part", "list_examples",
 ];
 

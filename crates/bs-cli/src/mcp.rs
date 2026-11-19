@@ -75,6 +75,12 @@ pub fn tools() -> Vec<Value> {
             &[],
         ),
         tool(
+            "temp_sweep",
+            "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85; at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side; supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors); vendor models run in ngspice at .temp. The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise"], "description": "default tran"}, "temps": {"description": "list of degC or text: '-40, 25, 85' or '-40 to 125 step 25'"}, "corners": {"type": "object", "properties": {"supply": {"type": "string"}, "values": {}}, "description": "supply id and its min, nominal, max"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string"}, "output": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            &[],
+        ),
+        tool(
             "measure",
             "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and for an AC result gain, phase, bw3db, ugf, phase_margin, gain_margin. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}] and allPass.",
             json!({"measurements": measurements_schema(), "save": {"type": "boolean"}}),
@@ -655,6 +661,47 @@ impl Headless {
                 let summary = sim_summary(&last);
                 self.last = Some(last);
                 Ok(summary)
+            }
+            "temp_sweep" => {
+                let analysis = s("analysis").unwrap_or_else(|| "tran".into()).to_ascii_lowercase();
+                if !matches!(analysis.as_str(), "op" | "tran" | "ac" | "dc" | "noise") {
+                    return Err(tool_err(format!("temp_sweep runs op, tran, ac, dc or noise, not \"{analysis}\".")));
+                }
+                let doc = self.doc_mut()?.clone();
+                let temps = crate::tempsweep::spec_text(a.get("temps")).unwrap_or_else(|| crate::tempsweep::DEFAULT_TEMPS.to_string());
+                let corners = crate::tempsweep::corners_spec(a.get("corners"));
+                let runs = crate::tempsweep::plan(&doc, &temps, corners.as_deref()).map_err(tool_err)?;
+                let lanes = bs_engine::threads::for_jobs(runs.len()).max(1) as f64;
+                let text = doc.to_string();
+                let r = crate::sim::budget::budgeted(crate::sim::budget::MCP_FACTOR * lanes, || crate::tempsweep::run_all(&text, self.path.as_deref(), &analysis, a, &runs, corners.is_some()));
+                let r = r.map_err(|e| {
+                    let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "A run of the sweep failed.".into());
+                    hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) }
+                })?;
+                // each run: its summary and the named measurements (the call's, or the circuit's saved ones)
+                let defs = crate::tol_cmd::defs_of(a, &doc)?;
+                let mut out_runs = vec![];
+                for run in r["runs"].as_array().into_iter().flatten() {
+                    let mut last = Last::from(run["result"].clone());
+                    let mut summary = sim_summary(&last);
+                    if !defs.is_empty() && analysis != "op" && analysis != "noise" {
+                        match crate::tol_cmd::evaluate(&defs, &last.v.clone(), &mut last.cols) {
+                            Ok(m) => summary["named"] = m["results"].clone(),
+                            Err(e) => summary["named"] = json!({"error": e.message}),
+                        }
+                    }
+                    let mut o = json!({"label": run["label"], "temp": run["temp"], "summary": summary});
+                    if let Some(sp) = run.get("supply") {
+                        o["supply"] = sp.clone();
+                    }
+                    out_runs.push(o);
+                }
+                // get_waveform and measure read the runs as one result, every signal once per run ("V(OUT) · 85 °C")
+                if let Some(mut m) = crate::tempsweep::merged(&r).filter(|m| m.get("op_table").is_none()) {
+                    m["analysis"] = json!(analysis);
+                    self.last = Some(Last::from(m));
+                }
+                Ok(json!({"analysis": analysis, "sweep": r["sweep"], "threads": r["threads"], "runs": out_runs, "mode": "headless"}))
             }
             "tolerance" => {
                 let d = self.doc_mut()?.clone();
@@ -1698,7 +1745,7 @@ impl Session {
         let forward = !matches!(name, "get_events");
         if forward {
             if let Some(app) = self.app() {
-                let timeout = if matches!(name, "simulate" | "tolerance") { Duration::from_secs(600) } else { Duration::from_secs(60) };
+                let timeout = if matches!(name, "simulate" | "tolerance" | "temp_sweep") { Duration::from_secs(600) } else { Duration::from_secs(60) };
                 match app.call(name, args.clone(), timeout) {
                     Ok(v) => return Ok((v, "app")),
                     Err(e) if e.code == hub::E_NO_UI => {

@@ -22,6 +22,7 @@ pub mod render;
 pub mod report;
 pub mod sim;
 pub mod symbols;
+pub mod tempsweep;
 pub mod textout;
 pub mod threads;
 pub mod tol_cmd;
