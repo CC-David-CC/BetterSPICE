@@ -732,14 +732,40 @@ struct PsuP {
     rout: f64,
     eff: f64,
     ok: f64,
+    /// output over-current protection: the most current the output sources (A)
+    ilim: f64,
 }
 
-/// Nodes: OUT+, OUT-, IN+, IN-. Output source vout behind rout; the input
+/// The module's over-current protection as a share of its rated output current pout / vout: the HLK-PM01 datasheet
+/// gives 150 to 200 % (and a short-term maximum of 1 A against 0.6 A continuous); the low end is taken.
+const PSU_OCP: f64 = 1.5;
+/// Averaging time of the output power the rating is judged on (W_RATING): the rating is a continuous one, and the
+/// module carries the short charge of its output capacitors at start-up (slow start, OCP) without harm.
+const PSU_P_TAU: f64 = 20e-3;
+
+/// Sourced output current `io` (negative: out of OUT+) held at -ilim by the over-current protection: the same value
+/// where it is more than 5 % of ilim inside the limit, a C1 quadratic blend over +-5 % of ilim around it.
+fn psu_ocp(io: f64, ilim: f64) -> f64 {
+    if !ilim.is_finite() {
+        return io;
+    }
+    let k = 0.05 * ilim;
+    let x = io + ilim;
+    if x >= k {
+        io
+    } else if x <= -k {
+        -ilim
+    } else {
+        -ilim + (x + k) * (x + k) / (4.0 * k)
+    }
+}
+
+/// Nodes: OUT+, OUT-, IN+, IN-. Output source vout behind rout, sourcing at most ilim; the input
 /// draws the output power / eff (dc: from IN+ to IN-).
 fn psu_i(p: &PsuP, v: &[f64], i: &mut [f64]) {
     let vo = v[0] - v[1];
     let vi = (v[2] - v[3]).max(0.5);
-    let io = (vo - p.ok * p.vout) / p.rout + 1e-9 * vo;
+    let io = psu_ocp((vo - p.ok * p.vout) / p.rout, p.ilim) + 1e-9 * vo;
     i[0] = io;
     i[1] = -io;
     let pout = smax(-io * vo, 0.0, 1e-6);
@@ -769,6 +795,8 @@ pub struct PsuModule {
     t_acc: f64,
     peak: f64,
     p_out: f64,
+    /// output power averaged over PSU_P_TAU (the rating check)
+    p_avg: f64,
     warned: bool,
     diags: Vec<Diag>,
 }
@@ -792,7 +820,11 @@ impl PsuModule {
             fd: FdBlock::default(),
             gac: G2::default(),
             en_g: G2::default(),
-            pv: PsuP { vout: p.num("vout", 5.0), rout: p.num("rout", 0.05), eff: p.num("eff", 0.75), ok: 0.0 },
+            pv: {
+                let (vout, pout) = (p.num("vout", 5.0), p.num("pout", 3.0));
+                let ilim = if vout != 0.0 { PSU_OCP * pout / vout.abs() } else { f64::INFINITY };
+                PsuP { vout, rout: p.num("rout", 0.05), eff: p.num("eff", 0.75), ok: 0.0, ilim }
+            },
             vin_min: p.num("vin_min", if acdc { 85.0 } else { 4.5 }),
             vin_max: p.num("vin_max", if acdc { 265.0 } else { 5.5 }),
             pout: p.num("pout", 3.0),
@@ -802,6 +834,7 @@ impl PsuModule {
             t_acc: 0.0,
             peak: 0.0,
             p_out: 0.0,
+            p_avg: 0.0,
             warned: false,
             diags: Vec::new(),
         }))
@@ -862,8 +895,11 @@ impl Device for PsuModule {
         };
         self.pv.ok = if ok && en { 1.0 } else { 0.0 };
         let vo = x[self.n(0)] - x[self.n(1)];
-        let io = (vo - self.pv.ok * self.pv.vout) / self.pv.rout;
+        // the power of the point just solved: with the output state it was solved with (a module that just switched on
+        // was judged with its new state against the old solution, 3.4 W from a 2.5 W load at the first step)
+        let io = psu_ocp((vo - ok_old * self.pv.vout) / self.pv.rout, self.pv.ilim);
         let p_new = (-io * vo).max(0.0);
+        self.p_avg = if a.dc { p_new } else { self.p_avg + (1.0 - (-(h.max(0.0)) / PSU_P_TAU).cr_exp()) * (p_new - self.p_avg) };
         let ch = (self.pv.ok - ok_old).abs() > 0.5 || (self.acdc && (p_new - self.p_out).abs() > 0.02 * self.p_out.max(0.01));
         self.p_out = p_new;
         if !self.warned && !a.dc {
@@ -871,9 +907,11 @@ impl Device for PsuModule {
             if vin_in > self.vin_max {
                 self.warned = true;
                 self.diags.push(supply_warn(&self.id, vin_in, self.vin_min, self.vin_max, a.t));
-            } else if p_new > 1.1 * self.pout {
+            } else if self.p_avg > 1.1 * self.pout {
+                // the power averaged over 20 ms: the module's rating is continuous; the inrush of a 100 uF output
+                // capacitor at start-up warned of 111 W where the module's slow start and OCP carry it
                 self.warned = true;
-                self.diags.push(rating(&self.id, "output power", p_new, "W", "pout", self.pout, a.t));
+                self.diags.push(rating(&self.id, "output power", self.p_avg, "W", "pout", self.pout, a.t));
             }
         }
         ch

@@ -95,6 +95,50 @@ fn psu_module_dcdc_power_balance() {
     assert!(close(iin, vo * vo / 10.0 / (0.75 * 12.0), 2e-2), "{iin}");
 }
 
+/// A module starting into a 100 uF output capacitor (HLK-PM01 3 W, 5 V, 10 ohm load: 2.5 W) is within its rating: the
+/// datasheet's slow start and over-current protection (150 to 200 % of the rated current) carry the charge. The model had
+/// neither, charged the capacitor at 33 A through rout and warned of 111 W (W_RATING) in Simulate and live; it also judged
+/// a module that just switched on with its new state against the old solution (3.4 W from a 2.5 W resistive load). Now the
+/// output sources at most 1.5 times its rated current and the rating is judged on the output power averaged over 20 ms:
+/// a sustained overload (5 ohm, 5 W asked) still warns.
+#[test]
+fn psu_module_start_up_is_within_its_rating() {
+    let run = |c_out: Option<f64>, r: f64| {
+        let rs = format!(r#"{{"r":{r}}}"#);
+        let cs = c_out.map(|c| format!(r#"{{"c":{c}}}"#)).unwrap_or_default();
+        let mut parts: Vec<P> = vec![
+            ("V1", "vdc", &["vin", "0"], r#"{"v":5}"#),
+            ("U1", "psu_module", &["vin", "0", "vout", ""], r#"{"vout":5,"pout":3}"#),
+            ("RL", "res", &["vout", "0"], &rs),
+        ];
+        if c_out.is_some() {
+            parts.push(("CO", "cap", &["vout", "0"], &cs));
+        }
+        let mut c = net_var(&parts, &[("U1", "dcdc")]);
+        c.file.sim.extra.insert("start".into(), "rest".into());
+        let w = analysis::tran(&c, 0.1, 1e-5).unwrap_or_else(|d| panic!("{d:#?}"));
+        let rated = w.diags.iter().any(|d| d.code == "W_RATING");
+        let mut l = Live::new(&c).unwrap();
+        let mut live_rated = false;
+        let mut t = 0.0;
+        while t < 0.1 {
+            let r = l.advance(1e-3, 1e9);
+            t = r.t;
+            live_rated |= r.diags.iter().any(|d| d.code == "W_RATING");
+        }
+        let io = wave_at(&w, "I(RL)", 0.1);
+        (rated, live_rated, io, wave(&w, "I(U1.VOUT)").iter().cloned().fold(0.0, |m: f64, x| m.max(x.abs())))
+    };
+    for (c, r) in [(Some(100e-6), 10.0), (None, 10.0), (None, 8.33)] {
+        let (sim, live, _, ipk) = run(c, r);
+        assert!(!sim && !live, "C {c:?}, R {r}: W_RATING (Simulate {sim}, live {live})");
+        assert!(ipk <= 1.5 * 3.0 / 5.0 + 1e-6, "C {c:?}, R {r}: output current {ipk} A above the OCP");
+    }
+    let (sim, live, io, _) = run(None, 5.0);
+    assert!(sim && live, "a 5 W load on a 3 W module warns (Simulate {sim}, live {live})");
+    assert!(close(io, 0.9, 1e-3), "held at the OCP: {io} A");
+}
+
 #[test]
 fn hbridge_truth_table() {
     for (a1, a2, want) in [(3.3, 0.0, 1.0), (0.0, 3.3, -1.0), (3.3, 3.3, 0.0), (0.0, 0.0, 0.0)] {
