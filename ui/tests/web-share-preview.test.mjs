@@ -50,7 +50,7 @@ test('/s/<id> from a browser keeps the redirect; bad ids and methods unchanged; 
 });
 
 test('the description says generic models here and the desktop app for vendor models', () => {
-  assert.match(DESCRIPTION, /generic model/); assert.match(DESCRIPTION, /vendor SPICE models need the desktop app/); assert.match(DESCRIPTION, /full experience/);
+  assert.match(DESCRIPTION, /generic model/); assert.match(DESCRIPTION, /vendor SPICE models need the desktop app/i); assert.match(DESCRIPTION, /full experience/);
   assert.ok(shareTags().includes('rel="canonical" href="https://app.bspicesim.com/"'));
 });
 

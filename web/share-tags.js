@@ -7,7 +7,7 @@
 export const ORIGIN = 'https://app.bspicesim.com';
 export const SITE_TITLE = 'BetterSPICE: the full circuit simulator in your browser';
 export const SHARE_TITLE = 'A circuit shared in BetterSPICE';
-export const DESCRIPTION = 'BetterSPICE in your browser: a free circuit simulator that runs while you draw. Nothing to install. Here every part runs on its generic model; vendor SPICE models need the desktop app, the full experience.';
+export const DESCRIPTION = 'BetterSPICE in your browser: a free circuit simulator that runs while you draw. Nothing to install. Here every part runs on its generic model. Vendor SPICE models need the desktop app, the full experience.';
 export const CARD_DESCRIPTION = 'Free. Runs while you draw. Nothing to install.';
 export const IMAGE = ORIGIN + '/og-app.png';
 export const IMAGE_ALT = 'BetterSPICE running in a browser: the schematic, scope and measurements';
