@@ -25,8 +25,15 @@ function save(list: MeasureDef[], summary: string) {
 
 /** The data each measurement reads in a shown result: one entry normally, one per value of a parameter step. */
 export function dataOf(r: AnalysisResult): { label: string; data: MData }[] {
-  if (r.kind === 'ac') return [{ label: '', data: { kind: 'ac', f: r.bode.f, series: r.bode.series } }];
-  if (r.kind === 'op') return [{ label: '', data: { kind: 'op', rows: r.op.rows } }];
+  // a stepped AC sweep or operating point (parameter, temperature, corners): one column per run, by the run's label
+  if (r.kind === 'ac') {
+    const g = byRun(r.bode.series);
+    return g ? g.map(([label, series]) => ({ label, data: { kind: 'ac', f: r.bode.f, series } as MData })) : [{ label: '', data: { kind: 'ac', f: r.bode.f, series: r.bode.series } }];
+  }
+  if (r.kind === 'op') {
+    const g = byRun(r.op.rows);
+    return g ? g.map(([label, rows]) => ({ label, data: { kind: 'op', rows } as MData })) : [{ label: '', data: { kind: 'op', rows: r.op.rows } }];
+  }
   if (r.kind === 'tran' || r.kind === 'dc') return [{ label: '', data: { kind: 'time', x: r.waves.t, series: r.waves.series } }];
   if (r.kind === 'step') {
     const groups = new Map<string, { name: string; unit: string; values: ArrayLike<number> }[]>();
@@ -42,7 +49,24 @@ export function dataOf(r: AnalysisResult): { label: string; data: MData }[] {
   return [];
 }
 
-const names = (r: AnalysisResult): string[] => r.kind === 'ac' ? r.bode.series.map(s => s.name) : r.kind === 'op' ? r.op.rows.map(x => x.name) : r.kind === 'step' ? [...new Set(r.waves.series.map(s => s.name.replace(/ · .*$/, '')))] : r.kind === 'tol' ? [] : r.waves.series.map(s => s.name);
+/** Items named "V OUT · 85 °C" grouped by their run ("85 °C"), each under its own name ("V OUT"), in run order; null when
+ *  none is a run's (a plain sweep or operating point). */
+function byRun<T extends { name: string; ref?: boolean }>(all: T[]): [string, T[]][] | null {
+  // (a kept reference's traces are named "ref · V OUT": not a run)
+  const items = all.filter(x => !x.ref);
+  if (!items.some(x => / · .+$/.test(x.name))) return null;
+  const groups = new Map<string, T[]>();
+  for (const x of items) {
+    const m = / · (.+)$/.exec(x.name);
+    if (!m) continue;
+    const g = groups.get(m[1]) ?? [];
+    g.push({ ...x, name: x.name.slice(0, m.index) });
+    groups.set(m[1], g);
+  }
+  return [...groups];
+}
+
+const names = (r: AnalysisResult): string[] => r.kind === 'ac' ? [...new Set(r.bode.series.map(s => s.name.replace(/ · .*$/, '')))] : r.kind === 'op' ? [...new Set(r.op.rows.map(x => x.name.replace(/ · .*$/, '')))] : r.kind === 'step' ? [...new Set(r.waves.series.map(s => s.name.replace(/ · .*$/, '')))] : r.kind === 'tol' ? [] : r.waves.series.map(s => s.name);
 
 const val = (m: MeasureResult) => m.value === null ? '–' : readVal(m.value, m.unit === 'deg' ? '°' : m.unit, 3);
 const limits = (m: MeasureDef, unit: string) => {

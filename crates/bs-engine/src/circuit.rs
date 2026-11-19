@@ -220,6 +220,83 @@ pub struct PartDef {
     pub extra: Map<String, Value>,
 }
 
+impl PartDef {
+    /// The part's `"bypass"` setting as written: `None` when the key is absent or null (the part is in the circuit).
+    pub fn bypass_raw(&self) -> Option<&Value> {
+        self.extra.get("bypass").filter(|v| !v.is_null())
+    }
+}
+
+/// How a bypassed part is left out of the simulation (`"bypass"` on a part, docs/ARCHITECTURE.md).
+pub const BYPASS_OPEN: &str = "open";
+pub const BYPASS_SHORT: &str = "short";
+
+/// A part the file keeps but the simulation leaves out (`"bypass": "open"` or `"short"`). An open part is not in the
+/// netlist at all (the nets only it held float, as if it were deleted); a shorted two-pin part is replaced by a wire
+/// from its first pin to its second, so the circuit is exactly the one with that wire drawn instead of the part.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bypassed {
+    pub id: String,
+    pub kind: String,
+    /// `open` or `short`.
+    pub mode: String,
+    pub pins: Vec<[i32; 2]>,
+}
+
+/// Why a part id names no part of the netlisted circuit, when the cause is a bypass: "R5 is bypassed (open)".
+pub fn bypass_reason(c: &Circuit, id: &str) -> Option<String> {
+    c.bypassed(id).map(|b| format!("{} is bypassed ({})", b.id, b.mode))
+}
+
+/// Take the bypassed parts out of `file`: open ones are removed, shorted ones are removed and a wire joins their two
+/// pins. A value other than "open" or "short", a short on a part without exactly two pins, and a bypassed ground are
+/// errors (E_PARAM) and leave the part in the circuit.
+fn take_bypassed(file: &mut BscFile) -> (Vec<Bypassed>, Vec<Diag>) {
+    if !file.parts.iter().any(|p| p.bypass_raw().is_some()) {
+        return (Vec::new(), Vec::new());
+    }
+    let mut out = Vec::new();
+    let mut diags = Vec::new();
+    let mut keep = Vec::with_capacity(file.parts.len());
+    for p in std::mem::take(&mut file.parts) {
+        let Some(v) = p.bypass_raw() else {
+            keep.push(p);
+            continue;
+        };
+        let (shown, mode) = (v.to_string(), v.as_str().unwrap_or("").to_string());
+        let mode = mode.as_str();
+        let bad = |msg: String, fix: String| Diag::error(codes::E_PARAM, msg, fix).with_parts([p.id.clone()]).with_at(p.pins.clone());
+        if mode != BYPASS_OPEN && mode != BYPASS_SHORT {
+            diags.push(bad(
+                format!("{} has \"bypass\": {shown}, which is not a bypass setting.", p.id),
+                format!("Set \"bypass\" on {} to \"open\" or \"short\", or remove it to keep the part in the circuit.", p.id),
+            ));
+            keep.push(p);
+            continue;
+        }
+        if p.kind == "gnd" {
+            diags.push(bad(format!("{} is a ground symbol, which cannot be bypassed.", p.id), format!("Remove \"bypass\" from {}, or delete the ground symbol.", p.id)));
+            keep.push(p);
+            continue;
+        }
+        if mode == BYPASS_SHORT && p.pins.len() != 2 {
+            diags.push(bad(
+                format!("{} has {} pins, so it cannot be bypassed as a short: only a two-pin part can be.", p.id, p.pins.len()),
+                format!("Bypass {} as open, or remove \"bypass\" from it.", p.id),
+            ));
+            keep.push(p);
+            continue;
+        }
+        if mode == BYPASS_SHORT {
+            let (a, b) = (p.pins[0], p.pins[1]);
+            file.wires.push([a[0], a[1], b[0], b[1]]);
+        }
+        out.push(Bypassed { id: p.id, kind: p.kind, mode: mode.to_string(), pins: p.pins });
+    }
+    file.parts = keep;
+    (out, diags)
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LabelDef {
     pub name: String,
@@ -343,6 +420,9 @@ pub struct Circuit {
     /// Problems found while flattening sheets (missing child documents).
     #[serde(default)]
     pub load_diags: Vec<Diag>,
+    /// Parts the file keeps but the simulation leaves out (`"bypass"`): not in `parts` nor in `file.parts`.
+    #[serde(default)]
+    pub bypassed: Vec<Bypassed>,
 }
 
 pub fn point_key(p: [i32; 2]) -> String {
@@ -355,6 +435,10 @@ impl Circuit {
     }
     pub fn part_index(&self, id: &str) -> Option<usize> {
         self.parts.iter().position(|p| p.id == id)
+    }
+    /// The bypassed part of this id (left out of the simulation), if it is one.
+    pub fn bypassed(&self, id: &str) -> Option<&Bypassed> {
+        self.bypassed.iter().find(|b| b.id == id)
     }
     pub fn net_at(&self, p: [i32; 2]) -> Option<usize> {
         self.net_of_point.get(&point_key(p)).copied()
@@ -640,6 +724,9 @@ fn power_sources(file: &BscFile) -> (Vec<(String, [i32; 2], f64)>, Vec<Diag>) {
 pub fn netlist(file: BscFile) -> Circuit {
     let hier = crate::hier::is_hier(&file);
     let (mut file, mut flat_diags, blocks) = if hier { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
+    // bypassed parts leave the netlist here (a shorted one leaves a wire across its pins), before anything reads parts
+    let (bypassed, by_diags) = take_bypassed(&mut file);
+    flat_diags.extend(by_diags);
     // flags with voltages of every sheet (the flattened file carries them in `power`; their names are labels by now)
     let (pw_src, pw_diags) = power_sources(&file);
     if hier {
@@ -833,5 +920,5 @@ pub fn netlist(file: BscFile) -> Circuit {
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);
     }
-    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags }
+    Circuit { file, parts, nets, net_of_point, diags: Vec::new(), has_ground, load_diags: flat_diags, bypassed }
 }

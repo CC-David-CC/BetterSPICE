@@ -39,7 +39,7 @@ pub fn tools() -> Vec<Value> {
         tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
         tool(
             "apply",
-            "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'label',name,at}, {op:'probe',probe:{label,kind:'v'|'i'|'vd',at?,part?,pin?,quantity?:'v'|'i'|'vi'}} (quantity 'vi' shows the voltage at `at` and the current of two-pin `part` as one probe; get_circuit lists each probe's quantity; `pin` is the index, in docs/DEVICES.md order, of the pin of a multi-pin part whose current an 'i' probe reads, 0 when left out); {op:'doc',key,value} sets name, description, category, sim.<key> or logic (the Logic tab's saved decoders: {decoders:[...]}, docs/ARCHITECTURE.md); {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one); modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order.",
+            "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'bypass',ids,mode:'open'|'short'|null} (leaves parts out of the simulation without deleting them: open as if not fitted, short as a wire between the two pins of a two-pin part, null puts them back; get_circuit shows each part's bypass), {op:'label',name,at}, {op:'probe',probe:{label,kind:'v'|'i'|'vd',at?,part?,pin?,quantity?:'v'|'i'|'vi'}} (quantity 'vi' shows the voltage at `at` and the current of two-pin `part` as one probe; get_circuit lists each probe's quantity; `pin` is the index, in docs/DEVICES.md order, of the pin of a multi-pin part whose current an 'i' probe reads, 0 when left out); {op:'doc',key,value} sets name, description, category, sim.<key> or logic (the Logic tab's saved decoders: {decoders:[...]}, docs/ARCHITECTURE.md); {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one); modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order.",
             json!({"ops": {"type": "array", "items": {"type": "object"}}}),
             &["ops"],
         ),
@@ -72,6 +72,12 @@ pub fn tools() -> Vec<Value> {
             "tolerance",
             "Tolerance analysis of the open circuit: repeat an analysis with the part values varied inside their tolerances. mode mc (Monte Carlo, `runs` runs, reproducible `seed`) or worst (every part at its extremes: all corners up to 8 parts, else sensitivity-ordered corners). Parts: p.tol in percent and p.tolDist gauss (3-sigma, default) or uniform. Resistors default to 1 %, capacitors 10 %, inductors 20 %, other parts are exact unless they set tol. Returns per measurement the nominal value, mean, sigma, min, max, yield against its min/max limits, the overall yield and a sensitivity share per part. Measurements come from `measurements` or the circuit's saved ones.",
             json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "mode": {"type": "string", "enum": ["mc", "worst"]}, "runs": {"type": "integer", "description": "Monte Carlo runs, 1 to 20000, default 200"}, "seed": {"type": "integer", "description": "default 1"}, "measurements": measurements_schema(), "metric": {"type": "string", "description": "name of the measurement that orders the worst-case corners, default the first"}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            &[],
+        ),
+        tool(
+            "temp_sweep",
+            "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85; at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side; supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors); vendor models run in ngspice at .temp. The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise"], "description": "default tran"}, "temps": {"description": "list of degC or text: '-40, 25, 85' or '-40 to 125 step 25'"}, "corners": {"type": "object", "properties": {"supply": {"type": "string"}, "values": {}}, "description": "supply id and its min, nominal, max"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string"}, "output": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
             &[],
         ),
         tool(
@@ -655,6 +661,47 @@ impl Headless {
                 let summary = sim_summary(&last);
                 self.last = Some(last);
                 Ok(summary)
+            }
+            "temp_sweep" => {
+                let analysis = s("analysis").unwrap_or_else(|| "tran".into()).to_ascii_lowercase();
+                if !matches!(analysis.as_str(), "op" | "tran" | "ac" | "dc" | "noise") {
+                    return Err(tool_err(format!("temp_sweep runs op, tran, ac, dc or noise, not \"{analysis}\".")));
+                }
+                let doc = self.doc_mut()?.clone();
+                let temps = crate::tempsweep::spec_text(a.get("temps")).unwrap_or_else(|| crate::tempsweep::DEFAULT_TEMPS.to_string());
+                let corners = crate::tempsweep::corners_spec(a.get("corners"));
+                let runs = crate::tempsweep::plan(&doc, &temps, corners.as_deref()).map_err(tool_err)?;
+                let lanes = bs_engine::threads::for_jobs(runs.len()).max(1) as f64;
+                let text = doc.to_string();
+                let r = crate::sim::budget::budgeted(crate::sim::budget::MCP_FACTOR * lanes, || crate::tempsweep::run_all(&text, self.path.as_deref(), &analysis, a, &runs, corners.is_some()));
+                let r = r.map_err(|e| {
+                    let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "A run of the sweep failed.".into());
+                    hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) }
+                })?;
+                // each run: its summary and the named measurements (the call's, or the circuit's saved ones)
+                let defs = crate::tol_cmd::defs_of(a, &doc)?;
+                let mut out_runs = vec![];
+                for run in r["runs"].as_array().into_iter().flatten() {
+                    let mut last = Last::from(run["result"].clone());
+                    let mut summary = sim_summary(&last);
+                    if !defs.is_empty() && analysis != "op" && analysis != "noise" {
+                        match crate::tol_cmd::evaluate(&defs, &last.v.clone(), &mut last.cols) {
+                            Ok(m) => summary["named"] = m["results"].clone(),
+                            Err(e) => summary["named"] = json!({"error": e.message}),
+                        }
+                    }
+                    let mut o = json!({"label": run["label"], "temp": run["temp"], "summary": summary});
+                    if let Some(sp) = run.get("supply") {
+                        o["supply"] = sp.clone();
+                    }
+                    out_runs.push(o);
+                }
+                // get_waveform and measure read the runs as one result, every signal once per run ("V(OUT) · 85 °C")
+                if let Some(mut m) = crate::tempsweep::merged(&r).filter(|m| m.get("op_table").is_none()) {
+                    m["analysis"] = json!(analysis);
+                    self.last = Some(Last::from(m));
+                }
+                Ok(json!({"analysis": analysis, "sweep": r["sweep"], "threads": r["threads"], "runs": out_runs, "mode": "headless"}))
             }
             "tolerance" => {
                 let d = self.doc_mut()?.clone();
@@ -1698,7 +1745,7 @@ impl Session {
         let forward = !matches!(name, "get_events");
         if forward {
             if let Some(app) = self.app() {
-                let timeout = if matches!(name, "simulate" | "tolerance") { Duration::from_secs(600) } else { Duration::from_secs(60) };
+                let timeout = if matches!(name, "simulate" | "tolerance" | "temp_sweep") { Duration::from_secs(600) } else { Duration::from_secs(60) };
                 match app.call(name, args.clone(), timeout) {
                     Ok(v) => return Ok((v, "app")),
                     Err(e) if e.code == hub::E_NO_UI => {

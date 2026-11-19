@@ -20,6 +20,8 @@ import { renameProbe } from '../state/probeNames';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
 import { clickFuse, replaceFuse, resetAction, isOpenLive } from './fuseState';
+import { bypassOf, canBypass, canShort } from './bypass';
+import { bypassTargets, setBypass } from './bypassCmd';
 import { fuseValueKey } from './geometry';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
@@ -233,6 +235,18 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Rotate', keyHint('edit.rotate'), () => C.rotateSelection()],
     ['Mirror', keyHint('edit.mirror'), () => C.mirrorSelection()],
     ['Delete', keyHint('edit.delete'), () => C.deleteSelection()],
+    // leave the part out of the simulation without deleting it (editor/bypass.ts); the whole selection, one undo step
+    ...((): Item[] => {
+      if (!part || !canBypass(part)) return [];
+      const ids = bypassTargets().map(p => p.id);
+      const all = ids.length ? ids : [partId];
+      const by = bypassOf(part);
+      const out: Item[] = [];
+      if (by) out.push(['Put back in the circuit', keyHint('part.bypass'), () => { setBypass(all, null); }]);
+      if (by !== 'open') out.push(['Bypass (open)', by ? '' : keyHint('part.bypass'), () => { setBypass(all, 'open'); }]);
+      if (by !== 'short' && canShort(part)) out.push(['Bypass (short)', '', () => { setBypass(all, 'short'); }]);
+      return out;
+    })(),
     ...((): Item[] => {
       // a part already probed offers to remove that probe instead of adding a second one
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;

@@ -1,7 +1,7 @@
 // Editor: Canvas2D schematic renderer + interaction. Every edit goes through circuit.applyOps (same path as AI edits).
 // Redraws only when something changed; while simulating it animates at display rate.
 import { isPrimary, tagMembers } from '../engine/probepair';
-import { probePin } from '../engine/probe';
+import { probePin, probeBypass } from '../engine/probe';
 import { probeName } from '../engine/probeName';
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
@@ -21,6 +21,7 @@ import { defaultVariant } from './symbols/catalog';
 import { partAnchor } from './centring';
 import { drawnWireOp } from './wireJoin';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
+import { bypassOf, type BypassMode } from './bypass';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage, energyPanel } from './signals';
@@ -61,6 +62,40 @@ function rgb(h: string): number[] {
   if (h.length === 3) h = h.split('').map(c => c + c).join('');
   const n = parseInt(h || '888888', 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Opacity of a bypassed part's symbol: the hatching and the mark on top of it say why it is faint. */
+const BYPASS_DIM = 0.45;
+/** A bypassed part's look (editor/bypass.ts): its body box hatched and outlined dashed, a wire across a shorted two-pin
+ *  part in the colour of its net, and a small OPEN / SHORT tag with white text on the note-tag fill (4.5:1 or more in
+ *  every theme, diagtag.ts noteTagFill). Drawn with the part, so exported images show it too. */
+function drawBypassMark(ctx: CanvasRenderingContext2D, box: Rect, by: BypassMode, pins: Pt[], wireCol: string, T: Theme) {
+  const x0 = box[0] - 3, y0 = box[1] - 3, x1 = box[2] + 3, y1 = box[3] + 3, h = y1 - y0;
+  ctx.save();
+  ctx.lineWidth = 1; ctx.strokeStyle = T.muted; ctx.globalAlpha = 0.6;
+  // 45-degree hatch inside the box (cut to the box by hand: the SVG export has no clip)
+  ctx.beginPath();
+  for (let c = x0 - h; c < x1; c += 6) {
+    const ya = Math.max(y0, c + y1 - x1), yb = Math.min(y1, c + y1 - x0);
+    if (ya < yb) { ctx.moveTo(c + y1 - ya, ya); ctx.lineTo(c + y1 - yb, yb); }
+  }
+  ctx.stroke();
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  if (by === 'short' && pins.length === 2) {
+    ctx.strokeStyle = wireCol; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pins[0][0] * G, pins[0][1] * G); ctx.lineTo(pins[1][0] * G, pins[1][1] * G); ctx.stroke();
+  }
+  const word = by === 'short' ? 'SHORT' : 'OPEN';
+  ctx.font = `700 9px ${T.font}`;
+  const tw = Math.ceil(ctx.measureText(word).width) + 8, th = 13;
+  const tx = x1 - tw, ty = y0 - th - 2;
+  ctx.fillStyle = noteTagFill(T.muted); ctx.fillRect(tx, ty, tw, th);
+  ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(word, tx + 4, ty + 7);
+  ctx.restore();
 }
 
 function readTheme(el: Element): Theme {
@@ -1083,10 +1118,14 @@ export class Editor {
       if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], pinV: g.s.type === 'mcu' ? pins.map((q: [number, number]) => vXY(q[0], q[1])) : undefined, extra: f.extra?.[g.part.id], t: f.t };
       // a blown fuse / tripped breaker or PPTC draws open (editor/fuseState.ts)
       if (g.part.type === 'fuse' || g.part.type === 'pptc') g.s.pop = fusePop(g.part, f && g.idx < f.pinI.length ? f.extra?.[g.part.id] as Record<string, number> | undefined : undefined);
+      // a bypassed part is drawn dimmed, hatched and marked (editor/bypass.ts): it stays in the drawing, not in the simulation
+      const by = bypassOf(g.part);
+      if (by) ctx.globalAlpha = BYPASS_DIM;
       ctx.save();
       ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
       drawSymbol(this.pen, g.def, g.s);
       ctx.restore();
+      if (by) { ctx.globalAlpha = 1; drawBypassMark(ctx, g.box, by, pins, pinCols[0] || T.vzeroStr, T); }
     }
 
     // power flags, global labels, ports, sheets
@@ -1125,6 +1164,8 @@ export class Editor {
           // an open fuse / breaker / PPTC says so under its value, in the accent colour (editor/fuseState.ts)
           const pop = g?.s.pop;
           if (pop) text += ' · ' + (pop.open ? pop.word : `blew at ${eng(pop.runAt ?? NaN, 's')}`);
+          // a bypassed part says so under its name, in the plain value colour (its symbol is faint)
+          if (g && bypassOf(g.part)) text += ' · bypassed';
           ctx.font = `600 11px ${T.font}`; ctx.fillStyle = pop ? T.accent : T.value; ctx.fillText(text, tx, y + LABEL_LINE * 1.5);
         } else {
           // a part without a value line (a PPTC) says it under its name
@@ -1219,7 +1260,8 @@ export class Editor {
       // a voltage and current pair reads as one probe: its tag shows the shared name ("R1"), not the first member's "I R1"
       // (the probe's own name when it has one: engine/probeName.ts)
       const tagName = reads.length > 1 ? probeName(p).replace(/^[VI] (?=\S)/, '') : probeName(p);
-      const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
+      // the current of a bypassed part reads "bypassed", not a number (engine/probe.ts probeBypass)
+      const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return probeBypass(m, doc) ? 'bypassed' : isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
       const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
       const selected = sel.has(id);
@@ -1355,6 +1397,8 @@ export class Editor {
     // a pin left open while drawing is normal: shown only once the edits pause, as a small open dot, not a red ring
     const settled = performance.now() - this.lastEdit > 1500;
     for (const dg of diags) {
+      // a bypassed part carries its own mark, drawn with the part (drawBypassMark), also in exported images
+      if (dg.code === 'W_BYPASSED') continue;
       // notes about how a part runs (converted vendor card, generic stand-in in the live view, a Gear re-run): a small
       // muted tag, not the dashed warning box that says something is wrong
       if (isNoteCode(dg.code)) {
@@ -1856,18 +1900,23 @@ export class Editor {
       const g = geo.byId.get(h);
       if (!g) { tip.classList.remove('on'); return null; }
       const r = S.partReading(h, f);
-      if (!r) { tip.classList.remove('on'); return null; }
-      // a ground says which one it is: the main ground, or the isolated domain (its V is the float across the barrier)
-      const dom = g.part.type === 'gnd' ? gndDomain(g.part.p) : '';
-      const name = g.part.type === 'gnd' ? (dom ? `Isolated ground · ${dom}` : 'Main ground') : CATALOG[g.part.type]?.name || g.part.type;
-      html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
-      if (g.part.type === 'gnd') html += dom ? `<i>V vs GND</i><em>${ev(r.pinV[0], 'V')}</em><i>I barrier</i><em>${ev(-r.pinI[0], 'A')}</em>` : `<i>I</i><em>${ev(-r.pinI[0], 'A')}</em>`;
-      else html += `<i>V</i><em>${ev(r.v, 'V')}</em><i>I</i><em>${ev(r.i, 'A')}</em><i>P</i><em>${ev(r.p, 'W')}</em>`;
-      const ex = f.extra?.[h];
-      if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
-      if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
-        const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
-        g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${ev(r.pinV[k], 'V')} · ${ev(r.pinI[k] ?? NaN, 'A')}</em>`; });
+      // a bypassed part has no numbers: the card says why
+      const by = bypassOf(g.part);
+      if (!r && by) html = `<b>${esc(h)}</b><span>${esc(CATALOG[g.part.type]?.name || g.part.type)}${g.value ? ' · ' + esc(g.value) : ''}</span><i>SIM</i><em>${by === 'short' ? 'Bypassed: short, a wire in the simulation' : 'Bypassed: open, left out of the simulation'}</em>`;
+      else if (!r) { tip.classList.remove('on'); return null; }
+      else {
+        // a ground says which one it is: the main ground, or the isolated domain (its V is the float across the barrier)
+        const dom = g.part.type === 'gnd' ? gndDomain(g.part.p) : '';
+        const name = g.part.type === 'gnd' ? (dom ? `Isolated ground · ${dom}` : 'Main ground') : CATALOG[g.part.type]?.name || g.part.type;
+        html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
+        if (g.part.type === 'gnd') html += dom ? `<i>V vs GND</i><em>${ev(r.pinV[0], 'V')}</em><i>I barrier</i><em>${ev(-r.pinI[0], 'A')}</em>` : `<i>I</i><em>${ev(-r.pinI[0], 'A')}</em>`;
+        else html += `<i>V</i><em>${ev(r.v, 'V')}</em><i>I</i><em>${ev(r.i, 'A')}</em><i>P</i><em>${ev(r.p, 'W')}</em>`;
+        const ex = f.extra?.[h];
+        if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
+        if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
+          const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
+          g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${ev(r.pinV[k], 'V')} · ${ev(r.pinI[k] ?? NaN, 'A')}</em>`; });
+        }
       }
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }

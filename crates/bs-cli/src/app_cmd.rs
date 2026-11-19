@@ -114,7 +114,7 @@ pub fn positionals(tool: &str) -> &'static [&'static str] {
         "set_mode" => &["mode"],
         "show_trace" => &["probe"],
         "annotate" => &["text"],
-        "simulate" | "run_analysis" | "tolerance" => &["analysis"],
+        "simulate" | "run_analysis" | "tolerance" | "temp_sweep" => &["analysis"],
         "get_waveform" => &["name"],
         "get_measurements" => &["names"],
         "parts_get" | "model_info" => &["id"],
@@ -812,7 +812,7 @@ fn run_tool(s: &mut Session, tool: &str, args: &Value, output: Option<&str>) -> 
 pub struct FileLock(#[allow(dead_code)] std::fs::File);
 
 /// Tools that only read the circuit and may run long: they do not wait for an edit of the same file to finish.
-const NO_LOCK: &[&str] = &["simulate", "run_analysis", "tolerance", "get_report", "verify_circuit"];
+const NO_LOCK: &[&str] = &["simulate", "run_analysis", "tolerance", "temp_sweep", "get_report", "verify_circuit"];
 
 /// The lock file of a circuit path (one per file, whatever way the path is written).
 fn lock_path(file: &str) -> Option<std::path::PathBuf> {

@@ -10,6 +10,7 @@
 //  - browser (dev):   WebSocket to ws://127.0.0.1:47800/ui served by `bspice serve`.
 // Importing this module starts the bridge once (main.tsx: `import './agent/bridge';`).
 import { quantityOf } from '@/engine/probepair';
+import { bypassOf } from '@/editor/bypass';
 import { effect, signal } from '@preact/signals';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -586,6 +587,49 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (!r || r.kind !== 'tol') throw new RpcError(E_TOOL, 'The tolerance analysis did not finish.');
     return { ...TOL.reportJson(r.tol), analysis: base };
   },
+  /** The analysis once per circuit temperature, or per corner of supply and temperature: run in the window as a
+   *  parameter step (the Analysis view overlays the runs), each run's signals and named measurements returned. */
+  async temp_sweep(p, author) {
+    const A = await import('../panels/analysis/state');
+    const MP = await import('../panels/measure/MeasurePanel');
+    const base = String(p.analysis ?? 'tran').toLowerCase();
+    if (base === 'noise') throw new RpcError(E_PARAMS, 'A noise analysis over temperature runs headless for now: bspice noise x.bsc --output OUT --temp -40,25,85, or temp_sweep with the app closed (BSPICE_PORT=1).');
+    if (!['tran', 'ac', 'dc', 'op'].includes(base)) throw new RpcError(E_PARAMS, `Unknown analysis "${base}". Use op, tran, ac, dc or noise.`);
+    if (A.analysisBusy.peek()) throw new RpcError(E_TOOL, 'A simulation is already running in the window. Wait for it to finish or cancel it.');
+    const list = (v: Json): string | undefined => (Array.isArray(v) ? v.join(', ') : v === undefined || v === null ? undefined : String(v));
+    const c = p.corners, corners = c === true || typeof c === 'string' || (!!c && typeof c === 'object');
+    const supply = c && typeof c === 'object' ? String(c.supply ?? '') : typeof c === 'string' ? c.split('=')[0].trim() : '';
+    const supplyValues = c && typeof c === 'object' ? list(c.values) ?? '' : typeof c === 'string' && c.includes('=') ? c.split('=')[1].trim() : '';
+    const before = A.analysisParams.peek(), s = (k: string) => (p[k] === undefined || p[k] === null ? undefined : String(p[k]));
+    const pick = (obj: Record<string, string | undefined>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Record<string, string>;
+    // the call's settings replace the setup tabs for this run only (the circuit's saved setup is not touched)
+    A.analysisParams.value = {
+      ...before,
+      tran: { ...before.tran, ...pick({ stop: s('stop'), maxStep: s('maxStep'), start: base === 'tran' ? s('start') : undefined }) },
+      ac: { ...before.ac, ...pick({ source: s('source'), fStart: s('fStart'), fStop: s('fStop'), ppd: s('ptsPerDec'), out: s('out') }) },
+      dc: { ...before.dc, ...pick({ source: s('source'), start: base === 'dc' ? s('start') : undefined, stop: base === 'dc' ? s('stop') : undefined, step: s('step') }) },
+      step: { ...before.step, mode: corners ? 'corners' : 'temp', temps: list(p.temps) ?? '-40, 25, 85', supply, supplyValues, base, signal: '' },
+    };
+    A.analysisKind.value = 'step';
+    presence(author, corners ? 'Running the corners of supply and temperature' : 'Running a temperature sweep');
+    try {
+      (await import('../shell/reveal')).revealResults();
+      await A.runCurrentAnalysis();
+    } finally { A.analysisParams.value = before; }
+    if (A.analysisError.peek()) throw new RpcError(E_TOOL, A.analysisError.peek()!);
+    const r = A.analysisResult.peek();
+    if (!r) throw new RpcError(E_TOOL, 'The sweep did not finish.');
+    const defs: MeasureDef[] = Array.isArray(p.measurements) ? p.measurements.map((m: Json) => ({ ...m, name: m.name || `${m.kind}${m.signal ? ` of ${m.signal}` : ''}` })) : savedDefs();
+    const stat = (v: ArrayLike<number>) => { let lo = Infinity, hi = -Infinity, sum = 0, n = 0; for (let i = 0; i < v.length; i++) { const x = v[i]; if (!isFinite(x)) continue; lo = Math.min(lo, x); hi = Math.max(hi, x); sum += x; n++; } return n ? { final: v[v.length - 1], min: lo, max: hi, mean: sum / n } : null; };
+    const runs = MP.dataOf(r).map(({ label, data }) => {
+      const signals: Json = {};
+      if (data.kind === 'time') for (const x of data.series) signals[x.name] = stat(x.values);
+      else if (data.kind === 'ac') for (const x of data.series) signals[x.name] = { gainDbFirst: x.magDb[0], gainDbLast: x.magDb[x.magDb.length - 1], maxDb: stat(x.magDb)?.max };
+      else for (const x of data.rows) signals[x.name] = x.value;
+      return { label, signals, ...(defs.length && data.kind !== 'op' ? { named: evalAll(defs, data) } : {}) };
+    });
+    return { analysis: base, sweep: corners ? 'corners' : 'temperature', runs, mode: 'app' };
+  },
   async get_waveform(p) {
     const last = lastSimulation.peek();
     if (!last) throw new RpcError(E_TOOL, 'No simulation results yet: call simulate first.');
@@ -779,9 +823,13 @@ async function modelInfoTool(p: Json) {
   const store = await import('../panels/library/figureStore');
   const kf = await import('../panels/library/keyfigures');
   let d: Awaited<ReturnType<typeof store.descOfPart>> = null;
+  // a bypassed part keeps its model, but the simulation leaves it out: the answer says so (editor/bypass.ts)
+  let bypass: Json = {};
   if (p.part !== undefined) {
     const part = C.doc.peek().parts.find(x => x.id === String(p.part));
     if (!part) throw new RpcError(E_TOOL, `No part "${String(p.part)}" in the open circuit. Call get_circuit for the ids.`);
+    const by = bypassOf(part);
+    if (by) bypass = { bypass: by, bypassNote: `${part.id} is bypassed (${by}): the simulation ${by === 'short' ? 'joins its two pins with a wire and leaves the part out' : 'leaves it out'}. Its figures below are the model's, not the circuit's.` };
     d = await store.descOfPart(part);
     if (!d) throw new RpcError(E_TOOL, `${part.id} has no vendor model, so it has no key figures. Assign one from the library first.`);
   } else {
@@ -806,6 +854,7 @@ async function modelInfoTool(p: Json) {
     id: d.id, mpn: d.mpn, kind: d.kind, storedBenchResults: st.stored, encrypted: st.encrypted, canMeasure: st.canMeasure,
     ...(st.failure ? { failure: st.failure } : {}),
     keyFigures: st.set ?? null, lines: st.set ? st.set.figures.map(f => kf.figureLine(f)) : [],
+    ...bypass,
   };
 }
 async function symbolsList(p: Json) {

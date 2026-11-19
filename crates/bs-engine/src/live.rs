@@ -747,6 +747,10 @@ impl Live {
 
     /// Change one parameter while running.
     pub fn set_param(&mut self, part: &str, key: &str, value: f64) -> Result<(), Diag> {
+        // a bypassed part is not in the netlist: its value is kept in the file and counts once it is back in the circuit
+        if self.circuit.bypassed(part).is_some() {
+            return Ok(());
+        }
         let Some(pi) = self.circuit.part_index(part) else {
             return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
         };
@@ -773,6 +777,10 @@ impl Live {
     /// starts a new ramp from where the parameter is. A parameter with no number to start from, a stopped engine or a
     /// span of 0 is set directly (`set_param`); a part that cannot change in place (it rebuilds) ends on the value at once.
     pub fn ramp_param(&mut self, part: &str, key: &str, value: f64, first_span: f64, max_span: f64) -> Result<(), Diag> {
+        // a bypassed part is not in the netlist: its value is kept in the file and counts once it is back in the circuit
+        if self.circuit.bypassed(part).is_some() {
+            return Ok(());
+        }
         let Some(pi) = self.circuit.part_index(part) else {
             return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
         };

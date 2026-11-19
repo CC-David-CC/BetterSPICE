@@ -11,7 +11,19 @@ export function probeColoured(r: AnalysisResult, probes: readonly BscProbe[], fo
   const colourOf = (name: string) => { const p = probeOfTrace(name, probes); return p ? probeColour(p, probes.indexOf(p)) : undefined; };
   if (r.kind === 'ac') {
     let changed = false;
-    const series = r.bode.series.map(s => { const c = s.color && !force ? undefined : colourOf(s.name); if (!c) return s; changed = true; return { ...s, color: c }; });
+    // a stepped AC sweep (parameter, temperature, corners): the k-th trace of a probe is its k-th run, a shade lighter
+    const stepped = r.bode.series.some(s => s.name.includes(' · '));
+    const count = new Map<string, number>(), seen = new Map<string, number>();
+    if (stepped) for (const s of r.bode.series) { const p = probeOfTrace(s.name, probes); if (p) count.set(p.label, (count.get(p.label) ?? 0) + 1); }
+    const series = r.bode.series.map(s => {
+      const c = s.color && !force ? undefined : colourOf(s.name);
+      if (!c) return s;
+      changed = true;
+      const p = probeOfTrace(s.name, probes), n = p ? count.get(p.label) ?? 1 : 1;
+      if (!p || n < 2) return { ...s, color: c };
+      const k = seen.get(p.label) ?? 0; seen.set(p.label, k + 1);
+      return k ? { ...s, color: c, shade: Math.round((0.6 * k / (n - 1)) * 100) / 100 } : { ...s, color: c };
+    });
     return changed ? { ...r, bode: { ...r.bode, series } } : r;
   }
   if (!('waves' in r)) return r;

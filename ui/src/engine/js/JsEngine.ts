@@ -4,6 +4,7 @@ import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSou
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
+import { bypassOf } from '../../editor/bypass';
 import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, guardOn, guardOff, Dev, type Ctx, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
 /** whether a part has its own method `m` (not Dev's, which does nothing: stamps nothing, records nothing, no event, no
  *  limit, no breakpoint): the engine's loops of one kind visit only those parts, in the same order */
@@ -569,6 +570,9 @@ export class JsEngine implements LiveEngine {
     // r_iso / c_iso of a domain: from the first of its symbols that sets each, as bs-engine (circuit.rs mark_iso_barriers)
     const isoVal = (dom: string, k: string) => parts.find(q => q.type === 'gnd' && gndDomain(q.p) === dom && q.p?.[k] != null)?.p?.[k];
     parts.forEach((p, i) => {
+      // a bypassed part is not simulated (editor/bypass.ts): open leaves it out, a short is a wire in the topology already
+      const by = bypassOf(p);
+      if (by && p.type !== 'gnd' && (by === 'open' || p.pins.length === 2)) { this.devOfPart.push(null); return; }
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
       const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : J2_OVERRIDE[p.type] ?? J6_OVERRIDE[p.type] ?? DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type] ?? J6_DEVICES[p.type];

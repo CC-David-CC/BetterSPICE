@@ -10,6 +10,12 @@ const USAGE: &str = "bspice: BetterSPICE command line
 USAGE
   bspice validate <file.bsc|dir>            Diags as JSON lines (exit 1 if any error)
   bspice op <file.bsc>                      DC operating point (JSON)
+                                             op, tran, ac, dc and noise take [--temp -40,25,85] (or '-40 to 125 step 25'):
+                                             the analysis once per circuit temperature in degC, side by side, each run
+                                             labelled ('85 °C'); [--corners VIN=10.8,12,13.2] crosses the supply values
+                                             with the temperatures ('VIN 10.8 V, -40 °C'; default -40,25,85; VIN alone
+                                             takes its value and 10 % either side). JSON: {runs: [{label, temp, result}]},
+                                             CSV: every signal once per run
   bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--predictor] [--out csv|json|<path.csv|.json>]
                                              --predictor: Newton predictor, faster, results differ slightly from the exact run
                                              [--probes V(OUT),I(L1)] keep only these signals (every step of them)
@@ -17,11 +23,15 @@ USAGE
                                              default 80 % of the free memory: a run
                                              estimated over it is refused, one that grows past it is stopped
                                              [--timeout 600] stop the run after this many seconds (or 10min, 2h)
+                                             [--temp -40,25,85] [--corners VIN=10.8,12,13.2]: once per temperature or corner (see bspice op --help)
   bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
+                                             [--temp -40,25,85] [--corners VIN=10.8,12,13.2]: once per temperature or corner (see bspice op --help)
   bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
+                                             [--temp -40,25,85] [--corners VIN=10.8,12,13.2]: once per temperature or corner (see bspice op --help)
   bspice noise <file.bsc> --output OUT [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
                                              output and input-referred noise density, each part's share,
                                              integrated rms (V(OUT,REF) for a difference output)
+                                             [--temp -40,25,85] [--corners VIN=10.8,12,13.2]: once per temperature or corner (see bspice op --help)
   bspice pz <file.bsc> --output OUT [--source V1]
                                              poles and zeros of V(OUT) / source (rad/s, Hz, Q), gain, self check
   bspice loopgain <file.bsc> --at VINJ|U1.in-|NET|wire:x,y [--fstart 10] [--fstop 10meg] [--ppd 20] [--out ...]
@@ -105,11 +115,11 @@ impl Args {
 fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
-        "op" => &["reltol", "rescue", "out", "o"],
-        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "max-memory", "timeout", "out", "o"],
-        "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
-        "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o"],
-        "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
+        "op" => &["reltol", "rescue", "out", "o", "temp", "corners"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "max-memory", "timeout", "out", "o", "temp", "corners"],
+        "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o", "temp", "corners"],
+        "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o", "temp", "corners"],
+        "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o", "temp", "corners"],
         "pz" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
         "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
@@ -454,6 +464,10 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
+    // --temp / --corners: the analysis once per circuit temperature (or corner of supply and temperature)
+    if args.opt(&["temp"]).is_some() || args.opt(&["corners"]).is_some() {
+        return cmd_sweep(cmd, args, file, &text);
+    }
     // a circuit with vendor models runs the way the app's Simulate does: the vendor files in ngspice (accurate mode)
     if bs_cli::mcp::accurate_needed(&text) {
         let base = Path::new(file).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
@@ -523,6 +537,74 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
             } else {
                 ExitCode::SUCCESS
             }
+        }
+    }
+}
+
+/// `--temp` / `--corners` on op, tran, ac, dc and noise (bs_cli::tempsweep): every run side by side, JSON with one entry
+/// per run, or CSV with every signal once per run.
+fn cmd_sweep(cmd: &str, args: &Args, file: &str, text: &str) -> ExitCode {
+    let doc: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(e) => {
+            print_diags(Some(file), &[DiagJson::error("E_PARSE", format!("{file} is not valid JSON: {e}."), "Check the file.")]);
+            return ExitCode::from(1);
+        }
+    };
+    let temps = args.opt(&["temp"]).unwrap_or(bs_cli::tempsweep::DEFAULT_TEMPS);
+    let corners = args.opt(&["corners"]);
+    let runs = match bs_cli::tempsweep::plan(&doc, temps, corners) {
+        Ok(r) => r,
+        Err(m) => return usage_err(&m),
+    };
+    let params = sim_params(cmd, args);
+    let csv = args.opt(&["out", "o"]).is_some_and(|o| o == "csv" || o.to_ascii_lowercase().ends_with(".csv"));
+    // the runs go side by side: each gets its share of the memory budget
+    let lanes = bs_engine::threads::for_jobs(runs.len()).max(1) as f64;
+    let factor = if csv { bs_cli::sim::budget::CLI_CSV_FACTOR } else { bs_cli::sim::budget::CLI_FACTOR } * lanes;
+    let r = bs_cli::sim::budget::budgeted(factor, || bs_cli::tempsweep::run_all(text, Some(Path::new(file)), cmd, &params, &runs, corners.is_some()));
+    match r {
+        Ok(v) => {
+            for run in v["runs"].as_array().into_iter().flatten() {
+                for d in run["result"].get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
+                    eprintln!("{} {d}", run["label"].as_str().unwrap_or(""));
+                }
+            }
+            if csv {
+                let Some(text) = bs_cli::tempsweep::csv(&v) else {
+                    print_diags(Some(file), &[DiagJson::error("E_FORMAT", "This sweep has no table to write as CSV.", "Use --out json.")]);
+                    return ExitCode::from(1);
+                };
+                return match args.opt(&["out", "o"]) {
+                    Some("csv") => {
+                        print!("{text}");
+                        ExitCode::SUCCESS
+                    }
+                    Some(p) => {
+                        if let Some(e) = refuse_overwrite(file, p) {
+                            return e;
+                        }
+                        match std::fs::write(p, text) {
+                            Ok(()) => {
+                                eprintln!("wrote {p}");
+                                ExitCode::SUCCESS
+                            }
+                            Err(e) => {
+                                print_diags(Some(file), &[DiagJson::error("E_FILE", format!("Cannot write {p}: {e}."), "Check the folder exists and is writable.")]);
+                                ExitCode::from(1)
+                            }
+                        }
+                    }
+                    None => ExitCode::SUCCESS,
+                };
+            }
+            write_result(&v, args.opt(&["out", "o"]), file)
+        }
+        Err(e) => {
+            for d in e.as_array().into_iter().flatten() {
+                println!("{d}");
+            }
+            ExitCode::from(1)
         }
     }
 }

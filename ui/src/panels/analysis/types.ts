@@ -15,7 +15,7 @@ export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: stri
    *  the lowest and highest value in it) on its own coarser axis, the probes at every step on `t` */
   allT?: Float32Array | Float64Array | number[] }
 
-export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean; refOf?: string; color?: string }
+export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean; refOf?: string; color?: string; /** a stepped sweep's later runs: as Series.shade */ shade?: number }
 export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 

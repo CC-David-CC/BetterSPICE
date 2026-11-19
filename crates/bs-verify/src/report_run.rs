@@ -44,11 +44,15 @@ pub struct Curve {
 }
 pub struct StepOne {
     pub value: f64,
+    /// how the run is named: "R1.r = 1k", "85 °C", "VIN 10.8 V, -40 °C" (the app's labels)
+    pub label: String,
     pub curves: Vec<Curve>,
     pub measures: Vec<MeasureResult>,
     pub error: Option<String>,
 }
 pub struct StepRun {
+    /// "param", "temp" (circuit temperature) or "corners" (supply value and temperature)
+    pub mode: String,
     pub part: String,
     pub key: String,
     pub base: String,
@@ -612,9 +616,77 @@ pub fn parse_values(text: &str) -> Vec<f64> {
     text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).filter(|s| !s.is_empty()).filter_map(bs_engine::params::parse_value).filter(|v| v.is_finite()).take(12).collect()
 }
 
+/// A number as the app's step labels show it (up to 4 significant digits).
+fn num_label(v: f64) -> String {
+    let x: f64 = format!("{v:.3e}").parse().unwrap_or(v);
+    format!("{x}")
+}
+
+/// The circuits of a temperature step or the corners (the step setup's `mode`), each labelled as the app labels it.
+/// Err: why the setup cannot run.
+fn temp_runs(cx: &Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bool) -> Result<(Vec<(String, f64, Circuit)>, String, String), String> {
+    let temps = parse_values(&get("temps").unwrap_or_else(|| "-40, 25, 85".into()));
+    let temps: Vec<f64> = match get("temps") {
+        Some(t) if t.to_ascii_lowercase().contains(" to ") => {
+            let w: Vec<&str> = t.split_whitespace().collect();
+            let n = |s: &str| bs_engine::params::parse_value(s.trim_end_matches("°C"));
+            match (w.len(), w.first().and_then(|s| n(s)), w.get(2).and_then(|s| n(s)), w.get(4).and_then(|s| n(s))) {
+                (5, Some(a), Some(b), Some(s)) if s > 0.0 => {
+                    let k = ((b - a).abs() / s + 1e-9).floor() as usize + 1;
+                    (0..k.min(12)).map(|i| a + (if b >= a { 1.0 } else { -1.0 }) * i as f64 * s).collect()
+                }
+                _ => return Err(format!("The temperatures \"{t}\" are not a list or a range such as -40 to 125 step 25.")),
+            }
+        }
+        _ => temps,
+    };
+    if temps.is_empty() || temps.iter().any(|t| !(-273.0..=1000.0).contains(t)) {
+        return Err("The step setup has no usable temperatures. Write them as -40, 25, 85 (degrees C).".into());
+    }
+    if !corners {
+        return Ok((temps.iter().map(|&t| (format!("{} °C", num_label(t)), t, bs_engine::temperature::at(cx.c, t))).collect(), String::new(), String::new()));
+    }
+    let sup = get("supply").filter(|s| !s.trim().is_empty());
+    let src = match &sup {
+        Some(s) => s.split('.').next().unwrap_or(s).trim().to_string(),
+        None => cx.c.parts.iter().find(|p| matches!(p.kind.as_str(), "vdc" | "battery")).map(|p| p.id.clone()).ok_or("Corners vary a supply, and the circuit has no DC source.")?,
+    };
+    let part = cx.c.parts.iter().find(|p| p.id == src).ok_or_else(|| format!("The supply {src} is not a part of the circuit."))?;
+    let key = sup.as_deref().and_then(|s| s.split_once('.')).map(|(_, k)| k.to_string()).unwrap_or_else(|| match part.kind.as_str() {
+        "idc" => "i".into(),
+        "vsin" | "isin" => "dc".into(),
+        _ => "v".into(),
+    });
+    let nominal = part.num(&key, if key == "v" { 5.0 } else { f64::NAN });
+    let mut values = parse_values(&get("supplyValues").unwrap_or_default());
+    if values.is_empty() && nominal.is_finite() && nominal != 0.0 {
+        values = vec![0.9 * nominal, nominal, 1.1 * nominal];
+    }
+    if values.is_empty() {
+        return Err(format!("Give the supply values of the corners (min, nominal, max of {src})."));
+    }
+    let unit = if key == "i" { "A" } else { "V" };
+    let mut out = vec![];
+    for &v in &values {
+        for &t in &temps {
+            let mut c = bs_engine::temperature::at(cx.c, t);
+            if let Some(p) = c.parts.iter_mut().find(|p| p.id == src) {
+                p.p.insert(key.clone(), serde_json::json!(v));
+            }
+            out.push((format!("{src} {} {unit}, {} °C", num_label(v), num_label(t)), v, c));
+        }
+    }
+    out.truncate(12);
+    Ok((out, src, key))
+}
+
 fn run_step(cx: &mut Ctx) {
     let cfg = block(cx.c, "step");
     let get = |k: &str| cfg.as_ref().and_then(|v| jstr(v, k));
+    let mode = get("mode").filter(|m| m == "temp" || m == "corners").unwrap_or_else(|| "param".into());
+    if mode != "param" {
+        return run_temp_step(cx, &get, mode == "corners");
+    }
     let param = get("param").or_else(|| cx.c.parts.iter().find(|p| p.kind == "res").map(|p| format!("{}.r", p.id)));
     let Some(param) = param else {
         cx.note("step", false, "The parameter step", "The circuit has no resistor to vary and the step setup names no parameter.");
@@ -662,9 +734,9 @@ fn run_step(cx: &mut Ctx) {
                         Curve { label, unit, x: dx, y: dy.into_iter().next().unwrap_or_default() }
                     })
                     .collect();
-                runs.push(StepOne { value: *v, curves, measures, error: None });
+                runs.push(StepOne { value: *v, label: format!("{part}.{key} = {}", num_label(*v)), curves, measures, error: None });
             }
-            Err(e) => runs.push(StepOne { value: *v, curves: vec![], measures: vec![], error: Some(e) }),
+            Err(e) => runs.push(StepOne { value: *v, label: format!("{part}.{key} = {}", num_label(*v)), curves: vec![], measures: vec![], error: Some(e) }),
         }
         if crate::report_progress::active() {
             crate::report_progress::run_done();
@@ -675,7 +747,58 @@ fn run_step(cx: &mut Ctx) {
         "dc" => ("V", false, "V"),
         _ => ("s", false, "V"),
     };
-    cx.step = Some(StepRun { part: part.to_string(), key: key.to_string(), base, runs, defs, auto_defs: auto, x_unit, x_log, y_unit });
+    cx.step = Some(StepRun { mode: "param".into(), part: part.to_string(), key: key.to_string(), base, runs, defs, auto_defs: auto, x_unit, x_log, y_unit });
+}
+
+/// A temperature step or the corners of supply and temperature (the step setup's `mode`): one run per circuit, each
+/// labelled ("85 °C", "VIN 10.8 V, -40 °C"), drawn and measured as a parameter step's values are.
+fn run_temp_step(cx: &mut Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bool) {
+    let (plan, part, key) = match temp_runs(cx, get, corners) {
+        Ok(p) => p,
+        Err(e) => {
+            cx.note("step", true, "The temperature step", e);
+            return;
+        }
+    };
+    let base = base_name(get("base"));
+    let only = get("signal");
+    let mut defs = applicable(&cx.defs, &base);
+    let mut auto = false;
+    if defs.is_empty() {
+        defs = auto_defs(&base, &signal_names(cx, &base), None);
+        auto = true;
+    }
+    let mut runs = vec![];
+    crate::report_progress::runs(plan.len());
+    for (label, v, c) in &plan {
+        if crate::report_progress::stop_now() {
+            return;
+        }
+        match base_out(cx, c, &base) {
+            Ok((out, _)) => {
+                let measures = eval_out(&defs, &out, &cx.probes);
+                let (x, cs) = out_curves(cx, &out, only.as_deref());
+                let curves = cs
+                    .into_iter()
+                    .map(|(label, unit, y)| {
+                        let (dx, dy) = crate::compare::decimate(&x, &[&y], 500);
+                        Curve { label, unit, x: dx, y: dy.into_iter().next().unwrap_or_default() }
+                    })
+                    .collect();
+                runs.push(StepOne { value: *v, label: label.clone(), curves, measures, error: None });
+            }
+            Err(e) => runs.push(StepOne { value: *v, label: label.clone(), curves: vec![], measures: vec![], error: Some(e) }),
+        }
+        if crate::report_progress::active() {
+            crate::report_progress::run_done();
+        }
+    }
+    let (x_unit, x_log, y_unit) = match base.as_str() {
+        "ac" => ("Hz", true, "dB"),
+        "dc" => ("V", false, "V"),
+        _ => ("s", false, "V"),
+    };
+    cx.step = Some(StepRun { mode: if corners { "corners" } else { "temp" }.into(), part, key, base, runs, defs, auto_defs: auto, x_unit, x_log, y_unit });
 }
 
 // ------------------------------------------------------------------------------------------------ tolerance

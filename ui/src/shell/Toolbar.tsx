@@ -6,6 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, hotkeyParen, hotkeyOf, type Command } from './commands';
 import { stepValues } from '@/panels/analysis/engineRun';
+import { stepMode, stepCount } from '@/panels/analysis/stepRuns';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
 import { currentSpeed, setCurrentSpeed, energyView } from '@/editor/signals';
@@ -65,8 +66,8 @@ function CompactTimebase() {
 
 function stepLabel(): string {
   const p = analysisParams.value.step;
-  const n = stepValues(p.values || '').values.length;
-  return `${(p.param || '').split('.')[0]} ×${n}`;
+  const n = stepCount(p, x => stepValues(x).values.length), m = stepMode(p);
+  return `${m === 'temp' ? 'Temp' : m === 'corners' ? 'Corners' : (p.param || '').split('.')[0]} ×${n}`;
 }
 function acLabel(): string {
   const p = analysisParams.value.ac;

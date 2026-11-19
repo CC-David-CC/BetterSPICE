@@ -169,6 +169,17 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     let mut out = String::new();
     let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { comment_text(&c.file.name) };
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
+    // bypassed parts are not in the netlist: an open one is left out, a shorted one is a wire (its two nets are one)
+    for b in &c.bypassed {
+        let how = if b.mode == crate::circuit::BYPASS_SHORT { "short: its pins are joined, no element" } else { "open: left out" };
+        out.push_str(&format!("* {} bypassed ({how})\n", comment_text(&b.id)));
+    }
+    // the circuit temperature (sim.temp): the parts that depend on it carry it as their own `temp` (temperature.rs);
+    // `.temp` sets it for everything else, vendor models included
+    let ctemp = crate::temperature::circuit_temp(&c.file);
+    if let Some(t) = ctemp {
+        out.push_str(&format!(".temp {}\n", num(t)));
+    }
     let mut models = String::new();
     let names = spice_net_names(c);
     for (p, id) in c.parts.iter().zip(spice_ids(c)) {
@@ -181,7 +192,27 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     }
     logic::open_input_ties(c, &names, &mut out);
     out.push_str(&models);
+    if ctemp.is_some() {
+        out = noise_gens_at_27(&out);
+    }
     out
+}
+
+/// The 1 kohm resistors of [`sp_noise_gen`] stand for a datasheet noise density, which does not follow the circuit
+/// temperature: at a `.temp` other than 27 degC they keep 27 degC as their own `temp` (ngspice scales a resistor's
+/// thermal noise with its temperature).
+fn noise_gens_at_27(deck: &str) -> String {
+    deck.lines()
+        .map(|l| {
+            let mut w = l.split_whitespace();
+            let gen = matches!((w.next(), w.next(), w.next(), w.next(), w.next()), (Some(e), Some(n), Some("0"), Some("1000"), None) if e.starts_with('R') && e.contains("_nz") && n.contains("_nz"));
+            if gen {
+                format!("{l} temp=27\n")
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect()
 }
 
 /// Netlist with analysis lines and `.end`, e.g. `to_spice_deck(c, &[".op"])`.

@@ -403,6 +403,10 @@
         },
         "p": {
           "type": "object"
+        },
+        "bypass": {
+          "enum": ["open", "short", null],
+          "description": "left out of the simulation, kept in the drawing (docs/ARCHITECTURE.md): open = not fitted, short = a wire between the two pins of a two-pin part; absent or null = in the circuit"
         }
       },
       "allOf": [
@@ -3468,7 +3472,32 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "len": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "mm2": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "awg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "material": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "temp": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -3748,7 +3777,35 @@
                     "type": "number",
                     "description": "default none"
                   },
-                  "ton": {
+                  "dmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ea_gm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ea_gain": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cs_gain": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cs_limit": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "slope": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "blanking": {
                     "type": "number",
                     "description": "default none"
                   },
@@ -3764,11 +3821,31 @@
                     "type": "number",
                     "description": "default none"
                   },
-                  "sync": {
+                  "deadtime": {
                     "type": "number",
                     "description": "default none"
                   },
-                  "slope": {
+                  "gate_drive": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vclamp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vramp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ton": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "toff_min": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhys": {
                     "type": "number",
                     "description": "default none"
                   },
@@ -3780,15 +3857,19 @@
                     "type": "number",
                     "description": "default none"
                   },
-                  "dmax": {
+                  "zcd_th": {
                     "type": "number",
                     "description": "default none"
                   },
-                  "deadtime": {
+                  "t_restart": {
                     "type": "number",
                     "description": "default none"
                   },
-                  "blanking": {
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sync": {
                     "type": "number",
                     "description": "default none"
                   }
@@ -3821,11 +3902,51 @@
               "p": {
                 "type": "object",
                 "properties": {
+                  "src_a": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "snk_a": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vhys": {
+                    "type": "number",
+                    "description": "default none"
+                  },
                   "vdd_uvlo": {
                     "type": "number",
                     "description": "default none"
                   },
+                  "vdd_hys": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vb_uvlo": {
+                    "type": "number",
+                    "description": "default none"
+                  },
                   "deadtime": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "interlock": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "boot_diode": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
                     "type": "number",
                     "description": "default none"
                   }
@@ -3865,6 +3986,46 @@
                   "fsw": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "dmax": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "dmin": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "blanking": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ss_time": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "uvlo_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "uvlo_off": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "deadtime": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "gate_drive": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vclamp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iq": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -3894,7 +4055,32 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "ichg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vfloat": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "iterm": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "precharge": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vpre": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rsense": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -3922,7 +4108,28 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "rds_on": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ilim": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "deadtime": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vm_uvlo": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -3950,7 +4157,36 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "vth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "hys": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vth_hi": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "delay": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "open_drain": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "active_high": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -8097,7 +8333,7 @@
                     "description": "default none"
                   },
                   "link": {
-                    "type": "number",
+                    "type": "string",
                     "description": "default none"
                   }
                 },
@@ -10840,7 +11076,7 @@
                     "description": "default none"
                   },
                   "link": {
-                    "type": "number",
+                    "type": "string",
                     "description": "default none"
                   }
                 },
@@ -10884,7 +11120,7 @@
                     "description": "default 0"
                   },
                   "link": {
-                    "type": "number",
+                    "type": "string",
                     "description": "default none"
                   },
                   "i_th": {
@@ -11213,6 +11449,10 @@
                     "description": "default 1000"
                   },
                   "i_d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sens_dbfs": {
                     "type": "number",
                     "description": "default none"
                   },

@@ -494,7 +494,7 @@ ${tbl(['Analysis', 'Key', 'Result'], [
   ['AC sweep', k('F7'), 'Gain and phase against frequency, with -3 dB points and margins'],
   ['DC sweep', k('F8'), 'Signals against a swept source value'],
   ['Operating point', k('F9') + ' runs it at once', 'A table of node voltages and branch currents'],
-  ['Parameter step', k('Shift+F7'), 'One curve per parameter value, overlaid'],
+  ['Parameter step', k('Shift+F7'), 'One curve per parameter value, circuit temperature or corner of supply and temperature, overlaid'],
   ['FFT', k('Shift+F8'), 'A spectrum in dB against frequency'],
   ['Tolerance', k('Shift+F9'), 'Monte Carlo or worst case on the part tolerances'],
   ['Noise', 'Analysis menu', 'Noise density at an output, each part’s share, and the totals'],
@@ -548,14 +548,20 @@ ${fig('analysis-op', 'Operating point table.')}
 ${fig('op-on-schematic', 'An operating point shown on the schematic: the DC voltage of every net and the current of every two-pin part, with an arrow for its direction.', '', { crop: false })}
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
-<p><i>Repeats the chosen analysis once per parameter value and overlays the results.</i></p>
+<p><i>Repeats the chosen analysis once per parameter value, circuit temperature or corner, and overlays the results.</i></p>
 ${fields([
-  ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'The value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of the device chapters, from ' + ref('dev-passive') + ' on.'],
-  ['Values', 'a comma list, at most 12', '100, 220, 470, 1k, 2.2k', 'The values to run. For parameters other than resistance the default is half, the same and double the present value.'],
-  ['Analysis to repeat', 'Transient, AC sweep, DC sweep', 'Transient', 'Which analysis, with the setup of its own tab.'],
+  ['Step', 'A part value, Temperature, Corners: supply and temperature', 'A part value', 'What changes from run to run. The fields below change with it.'],
+  ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'A part value: the value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of the device chapters, from ' + ref('dev-passive') + ' on.'],
+  ['Values', 'a comma list, at most 12', '100, 220, 470, 1k, 2.2k', 'A part value: the values to run. For parameters other than resistance the default is half, the same and double the present value.'],
+  ['Supply source', 'a source of the circuit', 'the first DC source', 'Corners: the source whose voltage (or current) is the supply.'],
+  ['Supply values', 'min, nominal, max', 'the source\'s value and 10 % either side', 'Corners: the supply values, for example <code>10.8, 12, 13.2</code>.'],
+  ['Temperatures (°C)', 'a list, or a range <code>-40 to 125 step 25</code>', '-40, 25, 85', 'Temperature and Corners: the circuit temperatures. At most 12 runs, corners included (3 supply values times 4 temperatures).'],
+  ['Analysis to repeat', 'Transient, AC sweep, DC sweep, Operating point', 'Transient', 'Which analysis, with the setup of its own tab.'],
   ['Probe to plot', 'a probe label, optional', 'every probe', 'Only this probe, for example <code>V out</code>.'],
 ])}
-<p>Each curve is named like <code>V out · R1.r = 470</code>. The Analysis bar shows the progress as a percentage. In the browser the values run in parallel, one per processor core. Errors name the problem, for example <i>"X has no value "key", its values: …"</i>.</p>
+<p>Each curve is named like <code>V out · R1.r = 470</code>, <code>V out · 85 °C</code> or <code>V out · VIN 10.8 V, -40 °C</code>, drawn in the probe's colour with each later run a shade lighter. The Measurements panel shows one column per run, also for an AC sweep or an operating point. The Analysis bar shows the progress as a percentage. The runs go in parallel, one per processor core up to the Threads setting. Errors name the problem, for example <i>"X has no value "key", its values: …"</i>.</p>
+<p><b>Circuit temperature.</b> The last row of every setup tab is <b>Circuit temperature</b> in °C: every analysis and the live view run at it, and the live view follows a change at once. Empty means each part's own default: 27 °C for diodes and transistors, as in ngspice, and 25 °C for references, regulators and op-amp drift, as in their datasheets. At it run the full SPICE temperature equations of diodes, BJTs, MOSFETs, JFETs and IGBTs (a silicon junction at a fixed current falls about 2 mV per °C), resistors, capacitors and inductors that have <code>tc1</code> / <code>tc2</code>, op-amp offset drift <code>vos_tc</code>, reference and regulator <code>tc</code>, the ambient of thermistors and polyfuses, and the thermal noise of resistors. Vendor models in ngspice get <code>.temp</code>. A part with its own <b>Device temperature</b> keeps it. Plain R, C and L, sources and behavioural blocks do not depend on temperature. A temperature step or the corners set the circuit temperature of each run.</p>
+<p>The command line does the same with <code>--temp -40,25,85</code> (or <code>"-40 to 125 step 25"</code>) and <code>--corners VIN=10.8,12,13.2</code> on <code>bspice op</code>, <code>tran</code>, <code>ac</code>, <code>dc</code> and <code>noise</code>. Agents use the <code>temp_sweep</code> tool.</p>
 ${pair('analysis-step', 'Parameter step over a transient: an RC charge for four resistor values.', 'analysis-step-ac', 'Parameter step over an AC sweep: a high-pass filter for four capacitor values.')}
 <h3>Tolerance</h3>
 ${fig('setup-tol', 'Setup, Tolerance tab.')}

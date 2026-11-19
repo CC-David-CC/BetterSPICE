@@ -54,6 +54,12 @@ import { prettyNetText } from '@/editor/netname';
 import { root, doc, applyOps, probeId, setTool, onChange } from '@/state/circuit';
 import { clearViews } from './viewMemory';
 import { traceProbes, probeColoured } from '@/shell/adapters';
+import { probeBypass } from '@/engine/probe';
+/** A probe label the run has no signal for, with the reason when its part is bypassed: "I load (RL is bypassed, open)". */
+function missingText(label: string): string {
+  const p = doc.peek().probes.find(q => q.label === label), by = p ? probeBypass(p, doc.peek()) : null;
+  return by && p ? `${label} (${p.part} is bypassed, ${by})` : label;
+}
 import { shownName, probeOfTrace, customName, probeByName, wordName } from '@/engine/probeName';
 import { setSignalAlias } from '@/panels/measure/measure';
 import { renameProbe } from '@/state/probeNames';
@@ -132,8 +138,8 @@ const autoHint = (name: string) => { const p = probeOfTrace(name, traceProbes.pe
 /** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
 export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
   return [
-    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `|${s.refOf}|` } : {}) } : {}) })), yLabel: 'dB' },
-    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `∠${s.refOf}` } : {}) } : {}) })), yLabel: '°' },
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.shade && !colours?.[s.name] ? { shade: s.shade } : {}), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `|${s.refOf}|` } : {}) } : {}) })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.shade && !colours?.[s.name] ? { shade: s.shade } : {}), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `∠${s.refOf}` } : {}) } : {}) })), yLabel: '°' },
   ];
 }
 
@@ -836,7 +842,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
         {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && r.kind !== 'loop' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
-            <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
+            <span>{r.missing?.length ? `The run has no signal for ${r.missing.map(missingText).join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
           paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}

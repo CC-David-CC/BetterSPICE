@@ -660,6 +660,9 @@ fn round_off_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize, pea
 pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzResult, Vec<Diag>> {
     let bad = |m: String, fix: &str| vec![Diag::error(codes::E_PARAM, m, fix.to_string())];
     let Some(si) = c.part_index(source) else {
+        if let Some(why) = crate::circuit::bypass_reason(c, source) {
+            return Err(bad(format!("Pole-zero input source {why}, so it is not in the simulated circuit."), "Put the source back in the circuit, or name another one."));
+        }
         return Err(bad(format!("Pole-zero input source {source} is not in the circuit."), "Name the input source by its id, for example V1."));
     };
     let kind = c.parts[si].kind.as_str();

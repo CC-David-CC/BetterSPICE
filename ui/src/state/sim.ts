@@ -4,6 +4,7 @@
 // cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
+import { bypassOf } from '../editor/bypass';
 import { dragRampSpans } from './dragRamp';
 import { isNoteCode } from '../editor/diagtag';
 import { TraceRecord } from './trace-record';
@@ -1034,6 +1035,8 @@ onChange(e => {
     return;
   }
   if (e.kind === 'topology') { editEngine(d); return; }
+  // the circuit temperature (sim.temp): every part that depends on it changes, so the engine takes the whole circuit again
+  if (prevRoot && prevRoot.sim?.temp !== d.sim?.temp) { editEngine(d); return; }
   if (e.kind === 'params') {
     const prefix = flat ? pathPrefix(e.path) : '';
     if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root
@@ -1115,6 +1118,8 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   const k = d.parts.findIndex(p => p.id === id);
   if (k < 0) return null;
   const part = d.parts[k];
+  // a bypassed part is not simulated: no reading at all, never the voltage across its pins with 0 A (editor/bypass.ts)
+  if (bypassOf(part)) return null;
   const pinV = part.pins.map(q => pointV(q, f));
   const pinI = Array.from(f.pinI[k] || part.pins.map(() => 0));
   let v: number, i: number, p: number;

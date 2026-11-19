@@ -13,6 +13,7 @@
 //   cap / ind absorbed power splits into the series loss (ESR, DCR, parallel loss) and the rate the stored energy changes.
 //   magnetic  transformers and chokes: whatever they absorb is counted as stored change (their energy is not modelled).
 //   module    a sheet box: its pins' net power.
+import { bypassOf } from './bypass';
 import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { parseEng } from '../engine/format';
@@ -52,7 +53,8 @@ export interface PartInfo {
 export function classify(part: Pick<BscPart, 'id' | 'type' | 'p'> & { [k: string]: unknown }, over?: LoadOverride): PartInfo {
   const t = part.type, p = part.p as Record<string, unknown> | undefined;
   const base: PartInfo = { role: 'loss', val: 0, series: 0, rp: Infinity, hasEnergy: false };
-  if (t === 'gnd') return { ...base, role: 'skip' };
+  // a bypassed part is not simulated: it draws no power and holds no energy (editor/bypass.ts)
+  if (t === 'gnd' || bypassOf(part)) return { ...base, role: 'skip' };
   if (SOURCES.has(t)) return { ...base, role: 'source' };
   if (t === 'cap') return { ...base, role: 'cap', val: Math.max(0, num(p, 'c', 1e-6)), series: Math.max(0, num(p, 'esr', 0)), hasEnergy: true };
   if (t === 'ind') {

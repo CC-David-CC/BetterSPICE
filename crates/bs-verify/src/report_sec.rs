@@ -274,6 +274,11 @@ fn parts(cx: &Ctx) -> String {
             if other.is_empty() { "\u{2013}".into() } else { esc(&other.join(", ")) }
         ));
     }
+    // bypassed parts stay on the list, marked: the simulation leaves them out (circuit.rs take_bypassed)
+    for by in &cx.c.bypassed {
+        let how = if by.mode == bs_engine::circuit::BYPASS_SHORT { "Bypassed (short): a wire between its two pins in the simulation" } else { "Bypassed (open): left out of the simulation" };
+        b.push_str(&format!("<tr><td>{}</td><td>{}</td><td colspan=\"6\">{how}</td></tr>", esc(&by.id), esc(&by.kind)));
+    }
     b.push_str("</table>");
     b.push_str(&format!("<p class=\"sub\">{}</p>", esc(&device_note())));
     // operating point against ratings
@@ -680,7 +685,14 @@ fn step(cx: &Ctx) -> String {
         "dc" => "DC sweep",
         _ => "transient",
     };
-    b.push_str(&format!("<p class=\"sub\">{}.{} stepped over {} values: {}. Each value repeats the {} with its own settings.</p>", esc(&s.part), esc(&s.key), s.runs.len(), esc(&s.runs.iter().map(|r| q(r.value, unit)).collect::<Vec<_>>().join(", ")), base_word));
+    let named = s.mode != "param";
+    if s.mode == "temp" {
+        b.push_str(&format!("<p class=\"sub\">The circuit temperature stepped over {} values: {}. Each run repeats the {} with its own settings, every part whose model depends on temperature at that temperature.</p>", s.runs.len(), esc(&s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join(", ")), base_word));
+    } else if s.mode == "corners" {
+        b.push_str(&format!("<p class=\"sub\">The corners of supply and temperature, {} runs: {}. Each run repeats the {} with its own settings.</p>", s.runs.len(), esc(&s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join("; ")), base_word));
+    } else {
+        b.push_str(&format!("<p class=\"sub\">{}.{} stepped over {} values: {}. Each value repeats the {} with its own settings.</p>", esc(&s.part), esc(&s.key), s.runs.len(), esc(&s.runs.iter().map(|r| q(r.value, unit)).collect::<Vec<_>>().join(", ")), base_word));
+    }
     // one overlay per signal
     let mut labels: Vec<String> = vec![];
     for r in &s.runs {
@@ -692,7 +704,7 @@ fn step(cx: &Ctx) -> String {
     }
     for l in &labels {
         let curves: Vec<(usize, &Curve, f64)> = s.runs.iter().enumerate().filter_map(|(i, r)| r.curves.iter().find(|c| &c.label == l).map(|c| (i, c, r.value))).collect();
-        let names: Vec<String> = curves.iter().map(|(_, _, v)| format!("{} = {}", s.part, q(*v, unit))).collect();
+        let names: Vec<String> = curves.iter().map(|(i, _, v)| if named { s.runs[*i].label.clone() } else { format!("{} = {}", s.part, q(*v, unit)) }).collect();
         let traces: Vec<Trace> = curves.iter().enumerate().map(|(k, (_, c, _))| Trace { x: &c.x, y: &c.y, color: col(k), dashed: k >= 6, width: 1.7, label: "" }).collect();
         let yu = curves.first().map(|c| c.1.unit.clone()).unwrap_or_default();
         b.push_str(&plot(chart(&traces, &Axes { log_x: s.x_log, x_unit: s.x_unit, y_unit: &yu, title: l, width: W, height: 250.0, ..Axes::default() }), ""));
@@ -700,7 +712,8 @@ fn step(cx: &Ctx) -> String {
     }
     if s.runs.iter().any(|r| r.error.is_some()) {
         for r in s.runs.iter().filter(|r| r.error.is_some()) {
-            b.push_str(&failed(&format!("The run with {} = {}", s.part, q(r.value, unit)), r.error.as_deref().unwrap_or("")));
+            let which = if named { format!("The run at {}", r.label) } else { format!("The run with {} = {}", s.part, q(r.value, unit)) };
+            b.push_str(&failed(&which, r.error.as_deref().unwrap_or("")));
         }
     }
     // per-step measurements
@@ -710,11 +723,11 @@ fn step(cx: &Ctx) -> String {
             b.push_str("<p class=\"sub\">The circuit has no saved measurements for this analysis, so the final value of the first signals is shown.</p>");
         }
         b.push_str("<table class=\"tight\">");
-        let mut head = vec![format!("{}.{}", s.part, s.key)];
+        let mut head = vec![if named { "Run".to_string() } else { format!("{}.{}", s.part, s.key) }];
         head.extend(s.defs.iter().map(|d| format!(">{}", d.name)));
         b.push_str(&th(&head.iter().map(|s| s.as_str()).collect::<Vec<_>>()));
         for r in &s.runs {
-            b.push_str(&format!("<tr><td>{}</td>", q(r.value, unit)));
+            b.push_str(&format!("<tr><td>{}</td>", if named { esc(&r.label) } else { q(r.value, unit) }));
             for (i, _) in s.defs.iter().enumerate() {
                 match r.measures.get(i) {
                     Some(m) => {
@@ -1017,7 +1030,11 @@ fn diagnostics(cx: &Ctx) -> String {
         row("DC sweep", format!("{} from {} to {} step {}", d.source, sig4(d.start), sig4(d.stop), sig4(d.step)));
     }
     if let Some(s) = &cx.step {
-        row("Parameter step", format!("{}.{} over {}, repeating the {}", s.part, s.key, s.runs.iter().map(|r| sig4(r.value)).collect::<Vec<_>>().join(", "), base_word(&s.base)));
+        if s.mode == "param" {
+            row("Parameter step", format!("{}.{} over {}, repeating the {}", s.part, s.key, s.runs.iter().map(|r| sig4(r.value)).collect::<Vec<_>>().join(", "), base_word(&s.base)));
+        } else {
+            row(if s.mode == "temp" { "Temperature step" } else { "Corners" }, format!("{}, repeating the {}", s.runs.iter().map(|r| r.label.as_str()).collect::<Vec<_>>().join("; "), base_word(&s.base)));
+        }
     }
     if let Some(t) = &cx.tol {
         row("Tolerance", format!("{} of the {}, {} runs, seed {}, up to {} runs at once", if t.rep.mode == Mode::Mc { "Monte Carlo" } else { "worst case" }, base_word(&t.base), t.rep.runs.len(), t.seed, bs_engine::tolerance::MAX_JOBS));
