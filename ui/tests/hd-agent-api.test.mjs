@@ -31,6 +31,6 @@ test('the window names every analysis when run_analysis gets a wrong parameter',
 });
 
 test('the usage and the import tool name the LTspice schematic', () => {
-  assert.match(read('crates/bs-cli/src/main.rs'), /bspice import <file\.kicad_sch\|\.kicad_pro\|\.zip\|\.epro\|\.epro2\|\.eprj\|\.asc>/);
+  assert.match(read('crates/bs-cli/src/main.rs'), /bspice import <file\.kicad_sch\|\.kicad_pro\|\.SchDoc\|\.PrjPcb\|\.zip\|\.epro\|\.epro2\|\.eprj\|\.asc\|\.ms11-\.ms14\|\.cir\|\.net\|\.sp>/);
   assert.match(tool('import_file'), /LTspice \(\.asc\)/);
 });
