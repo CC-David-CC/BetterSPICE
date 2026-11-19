@@ -501,7 +501,7 @@ A transient starts exactly at the operating point, including circuits with JFETs
 | AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
 | DC sweep | F8 | source, start, stop, step |
 | Operating point | F9 | table of node voltages and currents; **Show on schematic** writes them on the circuit |
-| Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part |
+| Parameter step | Shift+F7 | repeats another analysis (transient, AC sweep, DC sweep or operating point) for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part. **Step: Temperature** repeats it at each circuit temperature, **Corners** at each supply value and temperature, see [Temperature sweep and corners](#temperature-sweep-and-corners) |
 | FFT | Shift+F8 | spectrum of a probe |
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
 | Noise | | output node, input source, start / stop frequency, points per decade. Noise density, each part's share, totals, see [Noise analysis](#noise-analysis) |
@@ -787,6 +787,42 @@ minimum and maximum.
 
 What is judged is the circuit's **measurements** that fit the analysis. A circuit with none uses the final value of its
 first probes (the -3 dB frequency for an AC sweep). Signals are the circuit's probes.
+
+### Temperature sweep and corners
+
+Analog and power circuits are checked over temperature: offset, gain, dropout and bandwidth at cold, room and hot. The
+circuit has one temperature, **Circuit temperature** at the bottom of every tab of Simulation setup (**F6**), in °C. Every
+analysis and the live view run at it. Left empty, each part keeps its own default: 27 °C for diodes and transistors (as
+ngspice), 25 °C for references, regulators and op-amp drift (as their datasheets). Changing it changes the live view at once.
+
+What follows the circuit temperature:
+
+| Part | What changes |
+|---|---|
+| Diode, LED, zener, BJT, MOSFET, JFET, IGBT | the full SPICE temperature equations: saturation current with `xti` and `eg`, the thermal voltage, junction potentials, `tcv` of a zener, mobility, threshold. A silicon junction at a fixed current falls about 1.8 to 2 mV per °C. A part's own **Device temperature** stays, and its **Temperature offset** (`dtemp`) is added to the circuit temperature |
+| Resistor, capacitor, inductor | only with a temperature coefficient: value × (1 + `tc1` ΔT + `tc2` ΔT²) from `tnom` (27 °C); the winding resistance with `dcr_tc` |
+| Resistor noise | the thermal noise of every resistor, 4kTR, at the circuit temperature |
+| Op-amp, comparator | the offset drift `vos_tc` (µV/°C) from 25 °C |
+| Voltage reference, regulator | `tc` and `tc2` (ppm/°C) or the `vt_curve` from 25 °C |
+| Thermistor (NTC, PTC, RTD), polyfuse, thermal fuse | the ambient `t_amb` when the part does not set its own |
+| Solar cell, relay coil, wire, transformer winding | their temperature coefficients |
+| Vendor models (Simulate in ngspice) | ngspice's `.temp`: whatever temperature behaviour the vendor wrote into the model |
+
+Plain resistors, capacitors and inductors (no coefficient), sources and the behavioural blocks do not depend on temperature.
+
+**Temperature sweep.** Parameter step (**Shift+F7**), **Step: Temperature**, **Temperatures** `-40, 25, 85` or a range
+`-40 to 125 step 25` (up to 12 runs). The chosen analysis runs once per temperature, side by side on the cores the status
+bar names. The curves are overlaid in the probe's colour, each later temperature a shade lighter, named `V OUT · 85 °C`. The
+Measurements panel shows one column per temperature, and its CSV export, the Analysis view's CSV export and the circuit
+report name every run by its temperature.
+
+**Corners.** **Step: Corners: supply and temperature** runs the usual worst-case set: the supply low, nominal and high
+crossed with the temperatures. Pick the **Supply source** (empty: the first DC source) and type the **Supply values**
+(empty: the source's own value and 10 % either side). Three values and three temperatures make 9 runs, each labelled
+`VIN 10.8 V, -40 °C`.
+
+The command line does the same with `--temp -40,25,85` and `--corners VIN=10.8,12,13.2` on `bspice op`, `tran`, `ac`, `dc`
+and `noise`, and agents with the `temp_sweep` tool (docs/AGENT_API.md).
 
 ### Measurements
 
@@ -1261,7 +1297,7 @@ The report covers every analysis that has been run for the circuit in this sessi
    unity-gain measurement, or when the AC setup has `"loop": true`.
 5. **DC sweep and operating point.** The operating point tables, and the DC sweep as a plot and a table.
 6. **Parameter step.** The curves of every step overlaid on one plot per signal, and the measurements of each step in a
-   table.
+   table. A temperature step or the corners name each run by its temperature and supply value.
 7. **Tolerance.** The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield,
    the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives
    the same runs as in the app and in the command line.
