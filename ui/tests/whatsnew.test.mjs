@@ -30,6 +30,7 @@ test('shown on the first start after the version changed, once', () => {
   assert.equal(toShowAtStart('0.8.0', '0.8.1')?.version, '0.8.1');   // 0.8.1 has notes of its own
   assert.equal(toShowAtStart('0.8.1', '0.8.2')?.version, '0.8.2');   // 0.8.2 has notes of its own
   assert.equal(toShowAtStart('0.8.2', '0.8.3')?.version, '0.8.3');   // 0.8.3 has notes of its own
+  assert.equal(toShowAtStart('0.8.3', '0.9.0')?.version, '0.9.0');   // 0.9.0 has notes of its own
   assert.equal(toShowAtStart('0.3.8', ''), null);                     // no version known yet
 });
 
@@ -43,9 +44,17 @@ test('an update that skips a version with notes shows those notes (0.4.1 hunt: 0
   assert.equal(toShowAtStart('0.4.10', '0.4.9'), null);
 });
 
-test('0.8.3 is listed first, in plain words, with its fixes', () => {
-  const n = notesFor('0.8.3');
+test('0.9.0 is listed first, in plain words, with its features', () => {
+  const n = notesFor('0.9.0');
   assert.ok(n && n === WHATS_NEW[0], 'newest first');
+  const all = n.items.map(i => `${i.title} ${i.text}`).join(' | ').toLowerCase();
+  for (const w of ['bypass', 'ctrl+shift+x', 'temperature', 'corners', 'import', 'multisim', 'altium', '1n5819', 'live view']) assert.ok(all.includes(w), w);
+  for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]|NaN|undefined/, text); assert.ok(it.text.length < 400, `short: ${it.title}`); }
+});
+
+test('0.8.3 is listed second, in plain words, with its fixes', () => {
+  const n = notesFor('0.8.3');
+  assert.ok(n && n === WHATS_NEW[1], 'newest first');
   const all = n.items.map(i => `${i.title} ${i.text}`).join(' | ').toLowerCase();
   for (const w of ['slate', 'unsaved', 'freeze', 'file > quit', 'open log folder', 'undo']) assert.ok(all.includes(w), w);
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
@@ -53,7 +62,7 @@ test('0.8.3 is listed first, in plain words, with its fixes', () => {
 
 test('0.8.2 is listed second, in plain words, with its features', () => {
   const n = notesFor('0.8.2');
-  assert.ok(n && n === WHATS_NEW[1], 'second, after 0.8.3');
+  assert.ok(n && n === WHATS_NEW[2], 'second, after 0.8.3');
   const all = n.items.map(i => `${i.title} ${i.text}`).join(' | ').toLowerCase();
   for (const w of ['graphite', 'open in browser', 'share link', 'bspicesim.com/view/', 'undo', 'phones', '820 px', 'help > betterspice website']) assert.ok(all.includes(w), w);
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
@@ -61,14 +70,14 @@ test('0.8.2 is listed second, in plain words, with its features', () => {
 
 test('0.8.1 lists its features in plain words', () => {
   const n = notesFor('0.8.1');
-  assert.ok(n && n === WHATS_NEW[2], 'second, after 0.8.2');
+  assert.ok(n && n === WHATS_NEW[3], 'second, after 0.8.2');
   // 0.8.1 shipped with two items a little over 240 characters; they stay as released
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 300, `short: ${it.title}`); }
 });
 
 test('0.8.0 lists its features in plain words', () => {
   const n = notesFor('0.8.0');
-  assert.ok(n && n === WHATS_NEW[3], 'third, after 0.8.2 and 0.8.1');
+  assert.ok(n && n === WHATS_NEW[4], 'third, after 0.8.2 and 0.8.1');
   const all = n.items.map(i => `${i.title} ${i.text}`).join(' | ').toLowerCase();
   for (const w of ['digits', 'divider', 'slider', 'memory', 'vendor', 'relay', 'live view', 'fallback', '--timeout', 'test suite']) assert.ok(all.includes(w), w);
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
@@ -76,43 +85,43 @@ test('0.8.0 lists its features in plain words', () => {
 
 test('0.7.1 lists its features in plain words', () => {
   const n = notesFor('0.7.1');
-  assert.ok(n && n === WHATS_NEW[4], 'fourth, after 0.8.2, 0.8.1 and 0.8.0');
+  assert.ok(n && n === WHATS_NEW[5], 'fourth, after 0.8.2, 0.8.1 and 0.8.0');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.7.0 lists its features in plain words', () => {
   const n = notesFor('0.7.0');
-  assert.ok(n && n === WHATS_NEW[5], 'fifth');
+  assert.ok(n && n === WHATS_NEW[6], 'fifth');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.6.0 lists its features in plain words', () => {
   const n = notesFor('0.6.0');
-  assert.ok(n && n === WHATS_NEW[6], 'sixth');
+  assert.ok(n && n === WHATS_NEW[7], 'sixth');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.5.0 lists its features in plain words', () => {
   const n = notesFor('0.5.0');
-  assert.ok(n && n === WHATS_NEW[7], 'seventh');
+  assert.ok(n && n === WHATS_NEW[8], 'seventh');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.4.2 lists its features in plain words', () => {
   const n = notesFor('0.4.2');
-  assert.ok(n && n === WHATS_NEW[8], 'eighth');
+  assert.ok(n && n === WHATS_NEW[9], 'eighth');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.4.1 lists its features in plain words', () => {
   const n = notesFor('0.4.1');
-  assert.ok(n && n === WHATS_NEW[9], 'ninth');
+  assert.ok(n && n === WHATS_NEW[10], 'ninth');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.4.0 lists the new features in plain words', () => {
   const r = notesFor('0.4.0');
-  assert.ok(r && r === WHATS_NEW[10], 'tenth, after 0.8.2, 0.8.1, 0.8.0, 0.7.1, 0.7.0, 0.6.0, 0.5.0, 0.4.2 and 0.4.1');
+  assert.ok(r && r === WHATS_NEW[11], 'tenth, after 0.8.2, 0.8.1, 0.8.0, 0.7.1, 0.7.0, 0.6.0, 0.5.0, 0.4.2 and 0.4.1');
   const titles = r.items.map(i => i.title.toLowerCase()).join(' | ');
   for (const w of ['live look', 'library', 'inspector', 'probe', 'maximum step', 'oscillator', 'threads']) assert.match(titles, new RegExp(w), w);
   for (const it of r.items) {
