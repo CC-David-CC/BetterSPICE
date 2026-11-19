@@ -1,0 +1,4 @@
+.claude-dlg { width: min(560px, 94vw); }
+.claude-code { font: 600 30px/1.2 ui-monospace, 'JetBrains Mono', monospace; letter-spacing: .14em; text-align: center; padding: 14px 10px; background: var(--ground); border: 1px solid var(--accent); border-radius: var(--radius-surface); user-select: all; }
+.claude-ask { font-size: 16px; }
+.claude-step { margin-top: 4px; }

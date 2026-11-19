@@ -1,0 +1,1029 @@
+[
+ {
+  "name": "open_circuit",
+  "description": "Open a circuit from `json` (a document {bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). It opens in a new tab and never replaces the user's work.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "json": {
+     "type": [
+      "object",
+      "string"
+     ]
+    },
+    "newTab": {
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_circuit",
+  "description": "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings, and the modules (sheet boxes: id, place, size, every pin with its side, point and direction in/out/io, what is inside).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "apply",
+  "description": "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'bypass',ids,mode:'open'|'short'|null} (leaves parts out of the simulation without deleting them: open as if not fitted, short as a wire between the two pins of a two-pin part, null puts them back; get_circuit shows each part's bypass), {op:'label',name,at}, {op:'probe',probe:{label,kind:'v'|'i'|'vd',at?,part?,pin?,quantity?:'v'|'i'|'vi'}} (quantity 'vi' shows the voltage at `at` and the current of two-pin `part` as one probe; get_circuit lists each probe's quantity; `pin` is the index, in docs/DEVICES.md order, of the pin of a multi-pin part whose current an 'i' probe reads, 0 when left out); {op:'doc',key,value} sets name, description, category, sim.<key> or logic (the Logic tab's saved decoders: {decoders:[...]}, docs/ARCHITECTURE.md); {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one); modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ops": {
+     "items": {
+      "type": "object"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "ops"
+   ]
+  }
+ },
+ {
+  "name": "add_part",
+  "description": "Add a part. `type` from docs/DEVICES.md (res, cap, vdc, npn, opamp, ...). Give `at` (+ `rot` quarter turns) to let the editor place the symbol, or explicit `pins`. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "at": {
+     "description": "grid point",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "p": {
+     "description": "parameters in SI units",
+     "type": "object"
+    },
+    "pins": {
+     "items": {
+      "description": "pin",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    },
+    "rot": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string"
+    },
+    "variant": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ },
+ {
+  "name": "add_wire",
+  "description": "Add a wire from a to b (grid points). In the app it joins only its two ends: a bent wire is routed around other nets' pins, never through them (`avoid: false` for the plain one-bend L, `via` 'hv' or 'vh'). Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "description": "start",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "avoid": {
+     "type": "boolean"
+    },
+    "b": {
+     "description": "end",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "via": {
+     "enum": [
+      "hv",
+      "vh"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ]
+  }
+ },
+ {
+  "name": "set_param",
+  "description": "Set a part parameter (SI units), or `variant`, `id` (rename), `pins`. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "key": {
+     "type": "string"
+    },
+    "value": {}
+   },
+   "required": [
+    "id",
+    "key",
+    "value"
+   ]
+  }
+ },
+ {
+  "name": "delete",
+  "description": "Delete elements by id. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ids": {
+     "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "ids"
+   ]
+  }
+ },
+ {
+  "name": "move",
+  "description": "Move elements by (dx, dy) grid units; attached wires follow. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "dx": {
+     "type": "integer"
+    },
+    "dy": {
+     "type": "integer"
+    },
+    "ids": {
+     "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "ids"
+   ]
+  }
+ },
+ {
+  "name": "select",
+  "description": "Select elements in the user's view.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ids": {
+     "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "ids"
+   ]
+  }
+ },
+ {
+  "name": "view_focus",
+  "description": "Pan/zoom the user's view to parts (`ids`) or grid `points`.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ids": {
+     "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "points": {
+     "items": {
+      "description": "point",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "view_set",
+  "description": "Set zoom (1 = 20 px per grid unit) and center (grid) of the user's view.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "center": {
+     "description": "center",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "zoom": {
+     "type": "number"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "open_panel",
+  "description": "Open a panel: inspector, diagnostics, activity, library, scope, bode, fft.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "set_mode",
+  "description": "View mode: schematic, analysis or split.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "enum": [
+      "schematic",
+      "analysis",
+      "split"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "mode"
+   ]
+  }
+ },
+ {
+  "name": "show_trace",
+  "description": "Show a probe's trace in the scope.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "probe": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "probe"
+   ]
+  }
+ },
+ {
+  "name": "annotate",
+  "description": "Pin a note on the canvas at a grid point.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "at": {
+     "description": "grid point",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "at",
+    "text"
+   ]
+  }
+ },
+ {
+  "name": "run_live",
+  "description": "Start (resume) the live simulation.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "speed": {
+     "description": "simulated seconds per wall second",
+     "type": "number"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "pause",
+  "description": "Pause the live simulation.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "simulate",
+  "description": "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "analysis": {
+     "enum": [
+      "op",
+      "tran",
+      "ac",
+      "dc",
+      "noise",
+      "pz",
+      "loopgain"
+     ],
+     "type": "string"
+    },
+    "at": {
+     "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y",
+     "type": "string"
+    },
+    "fStart": {},
+    "fStop": {},
+    "maxMemory": {
+     "description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused); default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"
+    },
+    "maxStep": {},
+    "out": {
+     "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)",
+     "type": "string"
+    },
+    "predictor": {
+     "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)",
+     "type": "boolean"
+    },
+    "probes": {
+     "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "ptsPerDec": {},
+    "source": {
+     "type": "string"
+    },
+    "start": {},
+    "step": {},
+    "stop": {},
+    "timeout": {
+     "description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"
+    }
+   },
+   "required": [
+    "analysis"
+   ]
+  }
+ },
+ {
+  "name": "tolerance",
+  "description": "Tolerance analysis of the open circuit: repeat an analysis with the part values varied inside their tolerances. mode mc (Monte Carlo, `runs` runs, reproducible `seed`) or worst (every part at its extremes: all corners up to 8 parts, else sensitivity-ordered corners). Parts: p.tol in percent and p.tolDist gauss (3-sigma, default) or uniform. Resistors default to 1 %, capacitors 10 %, inductors 20 %, other parts are exact unless they set tol. Returns per measurement the nominal value, mean, sigma, min, max, yield against its min/max limits, the overall yield and a sensitivity share per part. Measurements come from `measurements` or the circuit's saved ones.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "analysis": {
+     "description": "the analysis to repeat, default tran",
+     "enum": [
+      "op",
+      "tran",
+      "ac",
+      "dc"
+     ],
+     "type": "string"
+    },
+    "fStart": {},
+    "fStop": {},
+    "maxStep": {},
+    "measurements": {
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "items": {
+      "properties": {
+       "at": {
+        "type": "number"
+       },
+       "band": {
+        "type": "number"
+       },
+       "edge": {
+        "type": "string"
+       },
+       "from": {
+        "type": "number"
+       },
+       "high": {
+        "type": "number"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "level": {
+        "type": "number"
+       },
+       "low": {
+        "type": "number"
+       },
+       "max": {
+        "type": "number"
+       },
+       "min": {
+        "type": "number"
+       },
+       "name": {
+        "type": "string"
+       },
+       "signal": {
+        "type": "string"
+       },
+       "signal2": {
+        "type": "string"
+       },
+       "to": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "metric": {
+     "description": "name of the measurement that orders the worst-case corners, default the first",
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "mc",
+      "worst"
+     ],
+     "type": "string"
+    },
+    "ptsPerDec": {},
+    "runs": {
+     "description": "Monte Carlo runs, 1 to 20000, default 200",
+     "type": "integer"
+    },
+    "seed": {
+     "description": "default 1",
+     "type": "integer"
+    },
+    "source": {
+     "type": "string"
+    },
+    "start": {},
+    "step": {},
+    "stop": {}
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "temp_sweep",
+  "description": "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85; at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side; supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors); The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "analysis": {
+     "description": "default tran",
+     "enum": [
+      "op",
+      "tran",
+      "ac",
+      "dc",
+      "noise"
+     ],
+     "type": "string"
+    },
+    "corners": {
+     "description": "supply id and its min, nominal, max",
+     "properties": {
+      "supply": {
+       "type": "string"
+      },
+      "values": {}
+     },
+     "type": "object"
+    },
+    "fStart": {},
+    "fStop": {},
+    "maxStep": {},
+    "measurements": {
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "items": {
+      "properties": {
+       "at": {
+        "type": "number"
+       },
+       "band": {
+        "type": "number"
+       },
+       "edge": {
+        "type": "string"
+       },
+       "from": {
+        "type": "number"
+       },
+       "high": {
+        "type": "number"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "level": {
+        "type": "number"
+       },
+       "low": {
+        "type": "number"
+       },
+       "max": {
+        "type": "number"
+       },
+       "min": {
+        "type": "number"
+       },
+       "name": {
+        "type": "string"
+       },
+       "signal": {
+        "type": "string"
+       },
+       "signal2": {
+        "type": "string"
+       },
+       "to": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "out": {
+     "type": "string"
+    },
+    "output": {
+     "type": "string"
+    },
+    "ptsPerDec": {},
+    "source": {
+     "type": "string"
+    },
+    "start": {},
+    "step": {},
+    "stop": {},
+    "temps": {
+     "description": "list of degC or text: '-40, 25, 85' or '-40 to 125 step 25'"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "measure",
+  "description": "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and for an AC result gain, phase, bw3db, ugf, phase_margin, gain_margin. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}] and allPass.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "measurements": {
+     "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.",
+     "items": {
+      "properties": {
+       "at": {
+        "type": "number"
+       },
+       "band": {
+        "type": "number"
+       },
+       "edge": {
+        "type": "string"
+       },
+       "from": {
+        "type": "number"
+       },
+       "high": {
+        "type": "number"
+       },
+       "kind": {
+        "type": "string"
+       },
+       "level": {
+        "type": "number"
+       },
+       "low": {
+        "type": "number"
+       },
+       "max": {
+        "type": "number"
+       },
+       "min": {
+        "type": "number"
+       },
+       "name": {
+        "type": "string"
+       },
+       "signal": {
+        "type": "string"
+       },
+       "signal2": {
+        "type": "string"
+       },
+       "to": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "save": {
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_measurements",
+  "description": "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "names": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_energy",
+  "description": "Where the power of the live simulation goes (the app's Energy view): input from the sources, output in the loads, losses, rate of change of stored energy, the residual (zero when every pin current is accounted for), efficiency, and per part the power it takes (negative: it gives), its loss and its stored energy. `mode` average (default, over `windowMs`, 800 ms) or instant. Name the load resistor RL or set its parameter `load` to true to get an efficiency. `measurable` false (with `reason`, no figures) means the average cannot be trusted at this timebase: slow it or use `mode` instant. App only.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "limit": {
+     "maximum": 500,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "mode": {
+     "enum": [
+      "average",
+      "instant"
+     ],
+     "type": "string"
+    },
+    "windowMs": {
+     "maximum": 5000,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_waveform",
+  "description": "Samples of one signal of the last run, e.g. V(OUT) or I(R1), or a probe by its own name or its automatic one (\"Output ripple\", \"V OUT\"), decimated to maxPoints.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "number"
+    },
+    "maxPoints": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "to": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "get_diags",
+  "description": "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved. Includes the rating and stress warnings (W_OVER_POWER, W_OVER_VOLTAGE, W_OVER_CURRENT, W_DIODE_ACROSS_SOURCE) and the convergence doctor's note (W_CONVERGENCE_AIDS, with `apply`, the setup change that fixes it).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "screenshot",
+  "description": "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "place_part",
+  "description": "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`; `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor). Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part. In the browser app every part runs on its generic model; vendor SPICE models need the desktop app.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "at": {
+     "description": "grid point",
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "p": {
+     "type": "object"
+    },
+    "partRef": {
+     "type": "string"
+    },
+    "rot": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "partRef"
+   ]
+  }
+ },
+ {
+  "name": "parts_list",
+  "description": "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "part",
+      "symbol",
+      "all"
+     ],
+     "type": "string"
+    },
+    "query": {
+     "type": "string"
+    },
+    "source": {
+     "enum": [
+      "user",
+      "library"
+     ],
+     "type": "string"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "parts_get",
+  "description": "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "model_info",
+  "description": "Key figures of the model a part or part number runs on, each marked with where the number comes from. In the browser app every part runs on its generic model; vendor SPICE models need the desktop app. `id` is a part number or a part's model id from get_circuit.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "description": "catalog model id or part number",
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "measure": {
+     "description": "app only: run the bench now when the catalog stores no result (can take a minute)",
+     "type": "boolean"
+    },
+    "part": {
+     "description": "app only: id of a part in the open circuit instead of `id`",
+     "type": "string"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "symbols_list",
+  "description": "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "builtin": {
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "list_examples",
+  "description": "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`; page with `offset` / `limit`.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "category": {
+     "type": "string"
+    },
+    "limit": {
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "query": {
+     "type": "string"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "open_example",
+  "description": "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "newTab": {
+     "type": "boolean"
+    },
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "import_file",
+  "description": "Import a KiCad, EasyEDA Pro, LTspice or Multisim schematic or a SPICE netlist given as `name` (with its extension) + `base64` (the file bytes) or `text`, and open it. Returns the import report.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "addSupplies": {
+     "type": "boolean"
+    },
+    "base64": {
+     "type": "string"
+    },
+    "flat": {
+     "type": "boolean"
+    },
+    "name": {
+     "type": "string"
+    },
+    "newTab": {
+     "type": "boolean"
+    },
+    "open": {
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "run_analysis",
+  "description": "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins); returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "all": {
+     "description": "true: return every signal of the run, not only the probed ones",
+     "type": "boolean"
+    },
+    "analysis": {
+     "enum": [
+      "op",
+      "tran",
+      "ac",
+      "dc",
+      "noise",
+      "pz",
+      "loopgain"
+     ],
+     "type": "string"
+    },
+    "at": {
+     "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)",
+     "type": "string"
+    },
+    "fStart": {},
+    "fStop": {},
+    "maxStep": {},
+    "out": {
+     "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)",
+     "type": "string"
+    },
+    "ptsPerDec": {},
+    "source": {
+     "type": "string"
+    },
+    "start": {},
+    "step": {},
+    "stop": {}
+   },
+   "required": [
+    "analysis"
+   ]
+  }
+ }
+]

@@ -46,6 +46,8 @@ const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').
 const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
 const ReportDialog = lazyComponent(() => import('@/panels/report/ReportDialog').then(m => m.ReportDialog));
 const CalcWindow = lazyComponent(() => import('@/calc/CalcWindow').then(m => m.CalcWindow));
+// Help > Connect Claude: the hosted web app only (ui/src/web/claude)
+const ClaudeConnect = lazyComponent(() => import('@/web/claude/ClaudeConnect').then(m => m.ClaudeConnect));
 const CalcPicker = lazyComponent(() => import('@/calc/Picker').then(m => m.Picker));
 const ShareDialog = lazyComponent(() => import('@/panels/share/ShareDialog').then(m => m.ShareDialog));
 import { loadExamples } from '@/panels/examples/data';
@@ -170,6 +172,7 @@ export function App() {
       {dialog.value === 'whatsnew' && <Modal key="whatsnew"><WhatsNew /></Modal>}
       {dialog.value === 'calc' && <Modal key="calc"><CalcWindow /></Modal>}
       {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
+      {dialog.value === 'claude' && <Modal key="claude"><ClaudeConnect /></Modal>}
       <ReportProgress />
       <HeldKeysNotice />
       {toasts.value.length > 0 && (

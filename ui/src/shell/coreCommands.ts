@@ -379,6 +379,8 @@ export function registerCoreCommands() {
     { id: 'help.website', label: 'BetterSPICE website (bspicesim.com)', menuPath: 'Help/BetterSPICE website', group: 2, run: () => { void openWebsite(); } },
     // the hosted web app lists what it ships from others (fonts, ngspice-derived code, the open model sources): /notices.html
     ...(IS_WEB_APP ? [{ id: 'help.notices', label: 'Licences and notices', menuPath: 'Help/Licences and notices', group: 2, run: () => { window.open('/notices.html', '_blank', 'noopener'); } }] : []),
+    // the hosted web app: let Claude (the apps or Claude Code) work in this tab (ui/src/web/claude, web/claude.js)
+    ...(IS_WEB_APP ? [{ id: 'help.claude', label: 'Connect Claude…', menuPath: 'Help/Connect Claude', group: 1, run: () => openDialog('claude') }] : []),
     { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => checkForUpdates() },
     { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { void installPatchFile(); } },
     { id: 'help.logFolder', label: 'Open log folder', menuPath: 'Help/Open log folder', group: 2, enabled: inWindow, disabledHint: 'The log belongs to the BetterSPICE window. In a browser tab the errors are in the browser console (F12).', run: () => { void import('./appExit').then(m => m.openLogFolder()); } },
