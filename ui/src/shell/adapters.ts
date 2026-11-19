@@ -8,7 +8,8 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf, fftUnit } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
+import { stepRuns, type StepRun } from '@/panels/analysis/stepRuns';
 import { plotted, requestNames, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
@@ -413,6 +414,7 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
     }
     case 'step':
       if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
+      if (params.base === 'op') return stepOp(d, params, probes);
       return accurateDesktop(d) ? orFitted(() => stepNative(d, params, tran, probes), () => poolStep(d, params, tran, extra)) : poolStep(d, params, tran, extra);
     case 'fft': return accurateDesktop(d) ? orFitted(() => fftNative(d, params, tran, probes), () => engineFft(d, params, tran, extra)) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
@@ -423,10 +425,12 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
   }
 }
 
-/** Parameter step of a transient in the analysis worker pool (WASM, one worker per value up to the Threads setting). */
-function poolStep(d: Doc, params: Params, tran: Params, extra: BscProbe[]): Promise<AnalysisResult> {
-  try { runThreads = Math.max(1, Math.min(stepPlan(d, params).values.length, poolThreads())); } catch { /* engineStep reports the setup error */ }
-  return engineStep(d, params, tran, extra);
+/** Parameter step (or temperature step, corners) of a transient in the analysis worker pool (WASM, one worker per run
+ *  up to the Threads setting). */
+async function poolStep(d: Doc, params: Params, tran: Params, extra: BscProbe[]): Promise<AnalysisResult> {
+  const runs = stepRuns(d, params, stepPlan);
+  runThreads = Math.max(1, Math.min(runs.length, poolThreads()));
+  return engineStep(runs, params, tran, extra);
 }
 
 /** Simulate needed PSpice (Cadence-encrypted vendor models) and it is not installed: the message says which parts, why,
@@ -483,19 +487,18 @@ let nextRunGroup = 0;
  *  PSpice runs take turns); every probe (or the chosen one) once per value, in value order. */
 async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const { id, key, values } = stepPlan(d, p);
+  const plan = stepRuns(d, p, stepPlan);
   let tRef: Waves['t'] | null = null;
   const series: Series[] = [];
-  const lanes = Math.min(values.length, nativeThreads());
+  const lanes = Math.min(plan.length, nativeThreads());
   // the values stand or fall together: the first failure stops the ones still running or waiting (their processes
   // too), and what they report afterwards must not replace its error in Diagnostics
   const run: NativeRun = { group: Date.now() * 1024 + (nextRunGroup++ % 1024), over: false };
   try {
     analysisProgress.value = 0;
-    const runs = await inParallel(values, lanes, async v => {
-      const dv = withParam(d, id, key, v);
-      return withProbes(await nativeAnalysis('tran', tran, dv, probes, run, false), dv, probes, {});
-    }, n => { analysisProgress.value = n / values.length; }).catch(e => {
+    const runs = await inParallel(plan, lanes, async (sr: StepRun) => {
+      return withProbes(await nativeAnalysis('tran', tran, sr.doc, probes, run, false), sr.doc, probes, {});
+    }, n => { analysisProgress.value = n / plan.length; }).catch(e => {
       run.over = true;
       D.simulateCancelGroup(run.group).catch(() => { /* an older desktop build: they run to their end */ });
       throw e;
@@ -505,7 +508,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
       if (r.kind !== 'tran') return;
       const w = r.waves;
       if (!tRef) tRef = w.t;
-      for (const s of chosen(w.series, p.signal)) series.push({ ...s, name: `${s.name} · ${id}.${key} = ${values[k]}`, values: w.t.length === tRef.length ? s.values : resampleTo(w.t, s.values, tRef) });
+      for (const s of chosen(w.series, p.signal)) series.push({ ...s, name: `${s.name} · ${plan[k].label}`, values: w.t.length === tRef.length ? s.values : resampleTo(w.t, s.values, tRef) });
     });
   } finally { analysisProgress.value = null; }
   return { kind: 'step', ngspice: true, waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
@@ -552,21 +555,23 @@ function withSetupNote(r: AnalysisResult, kind: AnalysisKind, p: Params): Analys
   return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} ${m !== 'trap' && uic ? 'apply' : 'applies'} to accurate-mode (ngspice) runs only. The built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
 }
 
-/** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
+/** Parameter step (or temperature step, corners) over an AC or DC sweep (the sweep's own setup): every probe once per
+ *  run. The runs go side by side, up to the Threads setting (the WASM pool, or the desktop app's native engine). */
 async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[], sweep: Params): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const { id, key, values } = stepPlan(d, p);
-  const runs: AnalysisResult[] = [];
+  const plan = stepRuns(d, p, stepPlan);
+  const lanes = Math.max(1, Math.min(plan.length, accurateDesktop(d) ? nativeThreads() : poolThreads()));
+  let runs: AnalysisResult[];
   try {
-    for (let k = 0; k < values.length; k++) {
-      analysisProgress.value = k / values.length;
-      const dv = withParam(d, id, key, values[k]);
-      const r = await sweepOnce(base, sweep, dv, probes);
+    analysisProgress.value = 0;
+    runs = await inParallel(plan, lanes, async (sr: StepRun) => {
+      const r = await sweepOnce(base, sweep, sr.doc, probes);
       if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
-      runs.push(await withProbes(r, dv, probes, sweep));
-    }
+      return withProbes(r, sr.doc, probes, sweep);
+    }, n => { analysisProgress.value = n / plan.length; });
+    runThreads = lanes;
   } finally { analysisProgress.value = null; }
-  const tag = (name: string, k: number) => `${name} · ${id}.${key} = ${values[k]}`;
+  const tag = (name: string, k: number) => `${name} · ${plan[k].label}`;
   if (base === 'ac') {
     const bodes = runs.map(r => (r as Extract<AnalysisResult, { kind: 'ac' }>).bode);
     const series = bodes.flatMap((b, k) => chosen(b.series, p.signal).map(s => ({ ...s, name: tag(s.name, k) })));
@@ -576,6 +581,36 @@ async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[
   const ws = runs.map(r => (r as Extract<AnalysisResult, { waves: unknown }>).waves);
   const series = ws.flatMap((w, k) => chosen(w.series, p.signal).map(s => ({ ...s, name: tag(s.name, k), values: w.t.length === ws[0].t.length ? s.values : resampleTo(w.t, s.values, ws[0].t) })));
   return { kind: 'step', waves: { t: ws[0].t, xUnit: ws[0].xUnit, series }, elapsedMs: performance.now() - t0 };
+}
+
+/** Parameter step (or temperature step, corners) of the operating point: one table, each row once per run ("V(OUT) ·
+ *  85 °C"), the probes first. The runs go side by side like the other steps. */
+async function stepOp(d: Doc, p: Params, probes: BscProbe[]): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const plan = stepRuns(d, p, stepPlan);
+  const desk = D.isDesktop();
+  const lanes = Math.max(1, Math.min(plan.length, desk ? nativeThreads() : poolThreads()));
+  let runs: AnalysisResult[];
+  try {
+    analysisProgress.value = 0;
+    runs = await inParallel(plan, lanes, async (sr: StepRun) => {
+      const r = desk ? await orFitted(() => nativeAnalysis('op', {}, sr.doc, probes, undefined, false), () => engineOp(sr.doc)) : await engineOp(sr.doc);
+      return withProbes(r, sr.doc, probes, {});
+    }, n => { analysisProgress.value = n / plan.length; });
+    runThreads = lanes;
+  } finally { analysisProgress.value = null; }
+  const want = (p.signal || '').trim().toLowerCase();
+  const rows: { name: string; value: number; unit: string }[] = [];
+  // each signal's runs one under the other: every name in the order of the first run, then each run's value of it
+  const names: string[] = [];
+  for (const r of runs) if (r.kind === 'op') for (const x of r.op.rows) if (!names.includes(x.name)) names.push(x.name);
+  for (const nm of names) {
+    if (want && nm.toLowerCase() !== want) continue;
+    runs.forEach((r, k) => { const x = r.kind === 'op' ? r.op.rows.find(y => y.name === nm) : undefined; if (x) rows.push({ name: `${nm} · ${plan[k].label}`, value: x.value, unit: x.unit }); });
+  }
+  if (want && !rows.length) throw new Error(`There is no probe or signal "${p.signal}" in the operating point. Leave Probe to plot empty to list every signal.`);
+  const note = joinNotes(...runs.map(r => r.note));
+  return { kind: 'op', op: { rows }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }
 
 /** Narrow a full engine result to the probes (plus the setup's AC / DC "Output node"); the full set stays in `all`. */

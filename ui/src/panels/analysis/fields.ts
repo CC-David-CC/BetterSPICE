@@ -6,6 +6,8 @@ export interface Field {
   key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
   /** words shown for the option codes (the codes stay the saved values) */ labels?: Record<string, string>;
   /** suggestions from the circuit: its sources, named nets, probes, or part.key values; 'break': a loop break point */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure' | 'break';
+  /** shown only when this holds for the setup (the parameter step's fields for a part value, a temperature step or corners) */
+  when?: (p: Params) => boolean;
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
@@ -22,7 +24,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   ac: 'Finds the small-signal frequency response (gain and phase) around the operating point. Use it for filters and loop stability.',
   dc: 'Slowly sweeps one source and records the steady-state result at each value. Use it for transfer curves and I-V curves.',
   op: 'Solves the DC steady state once: every node voltage and branch current with capacitors open and inductors shorted.',
-  step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot.',
+  step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot. It can also step the circuit temperature, or run the worst-case corners of supply and temperature, each run labelled.',
   fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
   tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
   noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
@@ -56,9 +58,13 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'srcStep', label: 'Source stepping', def: 'auto', options: ['auto', 'off'], labels: { auto: 'Automatic', off: 'Off' }, help: 'Ramps all sources up from zero if gmin stepping alone does not converge.' },
   ],
   step: [
-    { key: 'param', label: 'Parameter', def: '', pick: 'param', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
-    { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Up to 12 values, separated by commas, one run each.' },
-    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep' }, help: 'The analysis that runs once per value with its own settings from its tab.' },
+    { key: 'mode', label: 'Step', def: 'param', options: ['param', 'temp', 'corners'], labels: { param: 'A part value', temp: 'Temperature', corners: 'Corners: supply and temperature' }, help: 'What changes from run to run: one part value, the circuit temperature, or the worst-case corners (supply low, nominal and high at each temperature).' },
+    { key: 'param', label: 'Parameter', def: '', pick: 'param', ph: 'part.key, for example R1.r', when: p => !p.mode || p.mode === 'param', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
+    { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', when: p => !p.mode || p.mode === 'param', help: 'Up to 12 values, separated by commas, one run each.' },
+    { key: 'supply', label: 'Supply source', def: '', pick: 'source', ph: 'empty: the first DC source', when: p => p.mode === 'corners', help: 'The source whose value is the supply, for example VIN. Its voltage (or current) takes each supply value below.' },
+    { key: 'supplyValues', label: 'Supply values', def: '', ph: 'min, nominal, max', when: p => p.mode === 'corners', help: 'The supply low, nominal and high, for example 10.8, 12, 13.2. Empty: the source\'s own value and 10 % either side.' },
+    { key: 'temps', label: 'Temperatures (°C)', def: '-40, 25, 85', when: p => p.mode === 'temp' || p.mode === 'corners', help: 'A list such as -40, 25, 85 or a range such as -40 to 125 step 25, up to 12 runs. Every part whose model depends on temperature runs at it.' },
+    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc', 'op'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point' }, help: 'The analysis that runs once per value with its own settings from its tab.' },
     { key: 'signal', label: 'Probe to plot', def: '', pick: 'probe', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
   ],
   tol: [

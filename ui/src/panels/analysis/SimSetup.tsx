@@ -1,11 +1,13 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { root, applyOps } from '@/state/circuit';
 import { closeDialog } from '@/state/ui';
 import { revealResults } from '@/shell/reveal';
 import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, fillSources, keepSetup, resetSetup, autoStepNow } from './state';
 import { refusals, unreadable } from './setup-check';
 import { isAutoText } from './autoStep';
 import { stepValues } from './engineRun';
+import { stepRefusals, defaultSupplyValues } from './stepRuns';
 import { getCommand, hotkeyOf } from '@/shell/commands';
 import { Icon } from '@/shell/icons';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText } from './fields';
@@ -49,7 +51,7 @@ export function SimSetup() {
   // "Start saving at" at or past the stop time would keep nothing
   const late = kind === 'tran' && parseEng(p.stop ?? '') > 0 && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   // values the run would refuse, said at the field before it starts
-  const refused = refusals(kind, p, x => stepValues(x).why);
+  const refused = refusals(kind, p, x => stepValues(x).why, q => stepRefusals(q, x => stepValues(x).why));
   const blocked = bad.length > 0 || late || Object.keys(refused).length > 0;
   const run = () => { keepSetup(kind); closeDialog(); runCurrentAnalysis(); revealResults(); };
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
@@ -71,10 +73,10 @@ export function SimSetup() {
         </div>
         <div class="setup-b">
           <p class="setup-help">{KIND_HELP[kind]}</p>
-          {FIELDS[kind].map(f => {
+          {FIELDS[kind].filter(f => !f.when || f.when(p)).map(f => {
             const v = p[f.key] ?? f.def;
             const isStep = f.key === 'maxStep' && kind === 'tran';
-            const ph = isStep && auto ? `Auto: ${eng(auto.value, 's').replace(/⁠/g, '')}` : f.ph;
+            const ph = isStep && auto ? `Auto: ${eng(auto.value, 's').replace(/⁠/g, '')}` : f.key === 'supplyValues' ? (defaultSupplyValues(d, p.supply) || f.ph) : f.ph;
             const tooLate = late && f.key === 'start';
             const invalid = bad.includes(f) || tooLate || !!refused[f.key];
             return (
@@ -100,6 +102,7 @@ export function SimSetup() {
             );
           })}
           {kind === 'tran' && <PredictorRow />}
+          <TempRow stepped={kind === 'step' && (p.mode === 'temp' || p.mode === 'corners')} />
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>
@@ -108,6 +111,37 @@ export function SimSetup() {
           <button class="btn2 pri" disabled={blocked} onClick={run}>Run {kindInText(kind)}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The circuit temperature (sim.temp, °C): every analysis and the live view run at it. Empty: each part's default
+ *  (27 °C for diodes and transistors, 25 °C for references, regulators and op-amp drift). A temperature step or corners
+ *  set their own temperature per run. */
+function TempRow({ stepped }: { stepped: boolean }) {
+  const cur = (root.value.sim as { temp?: unknown } | undefined)?.temp;
+  const shown = cur === undefined || cur === null ? '' : String(cur);
+  const [text, setText] = useState(shown);
+  useEffect(() => { setText(shown); }, [shown]);
+  const t = text.trim(), v = t ? parseEng(t.replace(/\s*°?C$/i, '')) : NaN;
+  const bad = !!t && !(isFinite(v) && v >= -273 && v <= 1000);
+  const put = (x: string) => {
+    setText(x);
+    const s = x.trim(), n = s ? parseEng(s.replace(/\s*°?C$/i, '')) : NaN;
+    if (s && !(isFinite(n) && n >= -273 && n <= 1000)) return;
+    const value = s ? n : undefined;
+    if (value === cur || (value === undefined && (cur === undefined || cur === null))) return;
+    applyOps({ op: 'set', id: '$doc', key: 'sim.temp', value } as never, 'user', { merge: 'sim.temp', summary: s ? `Circuit temperature ${n} °C` : 'Circuit temperature: part defaults' } as never);
+  };
+  return (
+    <div class="setup-row" data-testid="temp-row">
+      <label for="s-ctemp" class="setup-lab">Circuit temperature</label>
+      <div class="setup-in">
+        <input id="s-ctemp" class={'input' + (bad ? ' bad' : '')} value={text} placeholder="part defaults" spellcheck={false} onInput={e => put((e.currentTarget as HTMLInputElement).value)} />
+        <span class="unit">°C</span>
+      </div>
+      <span class="setup-exp">{bad ? <b class="badtxt">A temperature from -273 to 1000 °C, or empty for the part defaults.</b>
+        : `Every analysis and the live view run at it: diodes, transistors, resistors with a tempco, references and thermistors follow it. Empty: each part's own default, 27 °C for diodes and transistors, 25 °C for references and regulators.${stepped ? ' The runs of this step set their own temperatures.' : ''}`}</span>
     </div>
   );
 }

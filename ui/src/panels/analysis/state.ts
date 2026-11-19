@@ -13,6 +13,7 @@ import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
+import { stepRefusals, stepWords } from './stepRuns';
 import { noiseDefaults } from './noisePz';
 import { loopDefaults, breakFromClick } from './loopGain';
 import { setupProblem, sourceToFill } from './setup-check';
@@ -66,7 +67,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'tran') return e(p.stop, 's');
   if (kind === 'ac') return `${p.source?.trim() ? `${p.source} · ` : ''}${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'dc') { const u = root.peek().parts.find(x => x.id === (p.source ?? '').trim())?.type.startsWith('i') ? 'A' : 'V'; return `${p.source} ${e(p.start, u)} to ${e(p.stop, u)}`; }
-  if (kind === 'step') return `${p.param} = ${p.values}`;
+  if (kind === 'step') return stepWords(p);
   if (kind === 'tol') return `${p.mode === 'worst' ? 'worst case' : `${p.runs} runs, seed ${p.seed}`} of ${KIND_LABEL[(p.base as AnalysisKind) in KIND_LABEL ? (p.base as AnalysisKind) : 'tran'].toLowerCase()}`;
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
@@ -366,7 +367,7 @@ export async function runCurrentAnalysis() {
   }
   fillSources(kind);
   // a setup the run would refuse (or quietly replace by the engine's fallbacks) stops here, with the reason
-  const problem = setupProblem(kind, analysisParams.peek()[kind], x => stepValues(x).why);
+  const problem = setupProblem(kind, analysisParams.peek()[kind], x => stepValues(x).why, q => stepRefusals(q, x => stepValues(x).why));
   if (problem) {
     batch(() => { analysisError.value = problem; analysisErrorDiags.value = []; });
     showToast(`${KIND_LABEL[kind]} not started: ${problem}`, 7000);

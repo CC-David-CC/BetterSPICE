@@ -1027,6 +1027,8 @@ onChange(e => {
     return;
   }
   if (e.kind === 'topology') { editEngine(d); return; }
+  // the circuit temperature (sim.temp): every part that depends on it changes, so the engine takes the whole circuit again
+  if (prevRoot && prevRoot.sim?.temp !== d.sim?.temp) { editEngine(d); return; }
   if (e.kind === 'params') {
     const prefix = flat ? pathPrefix(e.path) : '';
     if (flat) engineInput(d); // keep the flat copy (ids, probes) in step with the root

@@ -10,6 +10,7 @@ export const WHATS_NEW: Release[] = [
     version: '0.9.0',
     items: [
       { title: "Bypass a part", text: "Leave a part out of the simulation without deleting it: Ctrl+Shift+X, the right-click menu or the Inspector's Simulation row. Open is the part not fitted, short is a wire between its two pins. It stays in the drawing, faint and hatched, and every analysis leaves it out." },
+      { title: "Temperature sweep and corners", text: "Parameter step (Shift+F7) can step the circuit temperature, for example -40, 25 and 85 °C, or run the worst-case corners of supply low, nominal and high at each temperature. The runs are overlaid one shade per run, labelled like VIN 10.8 V, -40 °C, with the measurements in one column per run. Simulation setup (F6) sets the circuit temperature for every analysis and the live view." },
     ],
   },
   {

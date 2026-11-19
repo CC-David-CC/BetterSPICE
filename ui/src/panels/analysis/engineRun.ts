@@ -163,11 +163,12 @@ export function chosen<T extends { name: string }>(series: T[], signal: string |
   return hit;
 }
 
-export async function engineStep(src: BscDoc, p: Params, tran: Params, extra: BscProbe[] = []): Promise<AnalysisResult> {
+/** A parameter step, temperature step or corners of a transient in the analysis worker pool: `runs` (stepRuns.ts) are
+ *  the circuits to run, each with its label. */
+export async function engineStep(runs0: { label: string; doc: BscDoc }[], p: Params, tran: Params, extra: BscProbe[] = []): Promise<AnalysisResult> {
   const t0 = performance.now();
-  const { id, key, values } = stepPlan(src, p);
   const stop = num(tran.stop, 0.2), maxStep = num(tran.maxStep, 1e-6);
-  const jobs = values.map(v => ({ doc: withParam(src, id, key, v), stop, maxStep, start: 0, extra, only: false }));
+  const jobs = runs0.map(r => ({ doc: r.doc, stop, maxStep, start: 0, extra, only: false }));
   let runs: Awaited<ReturnType<typeof runTrans>>;
   try { runs = await runTrans(jobs, p => { analysisProgress.value = p; }); }
   catch (e) { throw e instanceof TranError ? new AnalysisError(e.message) : e; }
@@ -178,7 +179,7 @@ export async function engineStep(src: BscDoc, p: Params, tran: Params, extra: Bs
   runs.forEach((r, k) => {
     if (!tRef) tRef = r.t;
     for (const s0 of chosen(r.series, p.signal))
-      series.push({ name: `${s0.name} · ${id}.${key} = ${values[k]}`, unit: s0.unit, values: s0.values.length === tRef.length ? s0.values : resample(r.t, s0.values, tRef) });
+      series.push({ name: `${s0.name} · ${runs0[k].label}`, unit: s0.unit, values: s0.values.length === tRef.length ? s0.values : resample(r.t, s0.values, tRef) });
   });
   const note = warningNote(runs.flatMap(r => r.diags ?? []));
   return { kind: 'step', waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };

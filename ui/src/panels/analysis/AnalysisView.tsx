@@ -138,8 +138,8 @@ const autoHint = (name: string) => { const p = probeOfTrace(name, traceProbes.pe
 /** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
 export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
   return [
-    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `|${s.refOf}|` } : {}) } : {}) })), yLabel: 'dB' },
-    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `∠${s.refOf}` } : {}) } : {}) })), yLabel: '°' },
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.shade && !colours?.[s.name] ? { shade: s.shade } : {}), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `|${s.refOf}|` } : {}) } : {}) })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.shade && !colours?.[s.name] ? { shade: s.shade } : {}), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `∠${s.refOf}` } : {}) } : {}) })), yLabel: '°' },
   ];
 }
 

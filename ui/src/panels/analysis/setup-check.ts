@@ -12,8 +12,9 @@ const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => ki
 const SOURCE_MISSING = 'Pick the input source in Setup (the circuit has no source to pick: add one first).';
 
 /** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
-/** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. */
-export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?: (text: string) => string | null | undefined): Record<string, string> {
+/** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. `stepAll`:
+ *  every refusal of a step setup by field (stepRuns.ts stepRefusals: the values, temperatures and supply values). */
+export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?: (text: string) => string | null | undefined, stepAll?: (p: Record<string, string>) => Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}, v = (k: string) => parseEng(p[k] ?? '');
   if (kind === 'tran') {
     if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
@@ -32,8 +33,11 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     if (p.mode !== 'worst' && !(v('runs') >= 1 && v('runs') <= 20000)) out.runs = 'A whole number from 1 to 20000.';
     if (!(v('seed') >= 0)) out.seed = 'A whole number of 0 or more.';
   } else if (kind === 'step') {
-    const why = stepWhy?.(p.values ?? '');
-    if (why) out.values = why;
+    if (stepAll) Object.assign(out, stepAll(p));
+    else {
+      const why = stepWhy?.(p.values ?? '');
+      if (why) out.values = why;
+    }
   } else if (kind === 'loop') {
     if (!(p.at ?? '').trim()) out.at = 'Mark where the loop is opened: pick a wire, or name a pin (U1.in-) or a 0 V source.';
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
@@ -78,11 +82,11 @@ export function unreadable(kind: AnalysisKind, p: Record<string, string>): strin
 }
 
 /** The first thing wrong with a setup, as a sentence, or null. */
-export function setupProblem(kind: AnalysisKind, p: Record<string, string>, stepWhy?: (text: string) => string | null | undefined): string | null {
+export function setupProblem(kind: AnalysisKind, p: Record<string, string>, stepWhy?: (text: string) => string | null | undefined, stepAll?: (p: Record<string, string>) => Record<string, string>): string | null {
   const label = (k: string) => FIELDS[kind].find(f => f.key === k)?.label ?? k;
   const bad = unreadable(kind, p);
   if (bad.length) return `${label(bad[0])} is not a number${p[bad[0]] ? ` ("${p[bad[0]]}")` : ' (it is empty)'}. Open Simulate > Setup and correct it.`;
-  const r = refusals(kind, p, stepWhy);
+  const r = refusals(kind, p, stepWhy, stepAll);
   const k = Object.keys(r)[0];
   if (k) return `${label(k)}: ${r[k]}`;
   if (kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '')) return 'Start saving at: must be earlier than the stop time.';
