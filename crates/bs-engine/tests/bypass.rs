@@ -124,6 +124,9 @@ fn short_is_a_wire_across_the_part() {
     let net = to_spice(&by);
     assert!(net.contains("* R2 bypassed (short: its pins are joined, no element)"), "{net}");
     assert!(!net.lines().any(|l| l.starts_with("R2 ")), "{net}");
+    // the ngspice deck is the wire circuit's, card for card
+    let cards = |s: String| s.lines().filter(|l| !l.starts_with('*')).map(str::to_string).collect::<Vec<_>>();
+    assert_eq!(cards(net), cards(to_spice(&wire)));
 }
 
 #[test]

@@ -329,8 +329,8 @@ fn resolve_probes(c: &Circuit) -> (Vec<Probe>, Vec<String>) {
                 };
                 let Some(part) = c.part(id) else {
                     // a bypassed part is left out of the simulation (circuit.rs take_bypassed): no current to show
-                    match bs_engine::circuit::bypass_reason(c, id) {
-                        Some(why) => problems.push(format!("Probe \"{label}\" measures {why}: the simulation leaves it out, so it has no current.")),
+                    match c.bypassed(id) {
+                        Some(b) => problems.push(format!("Probe \"{label}\" measures {id}, which is bypassed ({}): the simulation leaves it out, so it has no current.", b.mode)),
                         None => problems.push(format!("Probe \"{label}\" measures part {id}, which is not in the circuit.")),
                     }
                     continue;
