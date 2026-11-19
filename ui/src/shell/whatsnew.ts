@@ -7,9 +7,21 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.8.3',
+    items: [
+      { title: "Slate theme", text: "View > Theme has a fifth theme between Graphite and Gray: Slate, a cool blue-gray. Ctrl+Shift+L steps through all five: Dark, Graphite, Slate, Gray, Light." },
+      { title: "Your unsaved edits stay", text: "When another program touches the open file, BetterSPICE no longer reloads it over edits you have not saved." },
+      { title: "No more freezes", text: "A very big drawn circle or diagonal wire, long wrapped lines in the Console, a huge pasted search text and circuits with huge coordinates no longer freeze the window." },
+      { title: "Quit and the log folder", text: "File > Quit closes the app (unsaved tabs still ask first), and Help > Open log folder shows where the log is kept." },
+      { title: "Clearer messages", text: "A loop with no resistance, a mistyped part setting, a bad circuit file, a paste that is not a circuit, an export with no ground and a negative value in a calculator field are now named in plain words, with what to do." },
+      { title: "Undo goes further", text: "The undo history holds up to 2,000 steps (300 on big boards), keeps the Simulate analysis, and says when it has to drop old steps." },
+      { title: "Fits smaller windows", text: "The library and Inspector get narrower at 1100 px and below, and the menu bar fits down to 600 px. Every text colour in Dark reads at 4.5:1 or better." },
+    ],
+  },
+  {
     version: '0.8.2',
     items: [
-      { title: "Graphite, Slate and Gray themes", text: "View > Theme has three new themes between Dark and Light: Graphite, a softer dark gray, Slate, a cool blue-gray, and Gray, a light gray with no white. Ctrl+Shift+L steps through all five: Dark, Graphite, Slate, Gray, Light." },
+      { title: "Graphite and Gray themes", text: "View > Theme has two new themes between Dark and Light: Graphite, a softer dark gray, and Gray, a light gray with no white. Ctrl+Shift+L steps through all four." },
       { title: "BetterSPICE in your web browser", text: "View > Open in browser opens the installed app in a tab of your web browser, with ngspice, the model library, Open and Save. It stays on this computer (127.0.0.1 only, with a key in the address)." },
       { title: "Share links that work", text: "File > Share link gives a link that opens on bspicesim.com/view/ and copies it at once. Anyone can open it in a browser, with nothing to install." },
       { title: "Edit in the viewer", text: "Share links, Interactive HTML and the website demo can draw wires (W), delete (Del), undo and redo (Ctrl+Z, Ctrl+Y), with Select, Wire, Delete, Undo and Redo buttons." },
