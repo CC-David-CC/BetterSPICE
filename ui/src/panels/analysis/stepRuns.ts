@@ -89,19 +89,31 @@ function supplyKey(type: string): string {
   return 'v';
 }
 
+/** A supply key the part does not have would run the same circuit every time (the part-value step refuses it the same way):
+ *  say so. The main value of a source may be left out of the file because it has a default. */
+function checkSupplyKey(part: { id: string; type: string; p?: Record<string, unknown> }, key: string): void {
+  if (key in (part.p ?? {})) return;
+  if (key === supplyKey(part.type) && /^(vdc|battery|idc|vsin|isin)$/.test(part.type)) return;
+  const numeric = Object.entries(part.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => k);
+  throw new AnalysisError(`${part.id} has no value "${key}" to use as the supply${numeric.length ? `; its values: ${numeric.join(', ')}` : ''}. Name a DC source such as the first one, or write part.key.`);
+}
+
 /** A corner run's supply: the part and the value key ("V1" or "V1.v"); the circuit's first DC supply when empty. */
 export function cornerSupply(src: BscDoc, text: string | undefined): { id: string; key: string; type: string } {
   const t = (text ?? '').trim();
   if (!t) {
     const q = src.parts.find(x => x.type === 'vdc' || x.type === 'battery') ?? src.parts.find(x => SUPPLY_TYPES.test(x.type));
     if (!q) throw new AnalysisError('Corners vary a supply, and this circuit has no source to vary. Add a DC source first.');
+    checkSupplyKey(q, supplyKey(q.type));
     return { id: q.id, key: supplyKey(q.type), type: q.type };
   }
   const dot = t.indexOf('.');
   const id = dot > 0 ? t.slice(0, dot) : t;
   const part = src.parts.find(x => x.id === id) ?? src.parts.find(x => x.id.toLowerCase() === id.toLowerCase());
   if (!part) throw new AnalysisError(`There is no part ${id} in this circuit to use as the supply.`);
-  return { id: part.id, key: dot > 0 ? t.slice(dot + 1) : supplyKey(part.type), type: part.type };
+  const key = dot > 0 ? t.slice(dot + 1) : supplyKey(part.type);
+  checkSupplyKey(part, key);
+  return { id: part.id, key, type: part.type };
 }
 
 /** The supply's own value (the nominal of the corners), NaN when it has none. */
