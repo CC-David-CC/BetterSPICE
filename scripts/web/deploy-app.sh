@@ -36,11 +36,17 @@ if [ "${SKIP_BUILD:-0}" != 1 ]; then
     VITE_BS_VERSION="$version" VITE_BS_COMMIT="$commit" bash -c "${BUILD_CMD:-npm run build:web}" ) || exit 1
 fi
 [ -f "$repo/ui/dist-web/index.html" ] || { echo "ui/dist-web/index.html is missing: the web build did not run"; exit 1; }
+# version.json must name the commit the page was BUILT from (the page compares the two: a mismatch shows every visitor
+# a "new version" notice). A fresh build records it; SKIP_BUILD=1 takes the recorded one.
+stamp="$repo/ui/dist-web/.build-commit"
+if [ "${SKIP_BUILD:-0}" != 1 ]; then printf '%s' "$commit" > "$stamp" || exit 1
+elif [ -f "$stamp" ]; then commit="$(cat "$stamp")"; echo "reusing the build of $commit"
+else echo "SKIP_BUILD=1 but ui/dist-web/.build-commit is missing: build again (no SKIP_BUILD)"; exit 1; fi
 
 # 2. assemble the upload folder (the only folder this script ever deletes)
 case "$out" in D:/BetterSPICE-temp/web-deploy/*) ;; *) echo "refusing to clear $out"; exit 1 ;; esac
 rm -rf "$out" && mkdir -p "$out" || exit 1
-( cd "$repo/ui/dist-web" || exit 1; tar -cf - . ) | ( cd "$out" || exit 1; tar -xf - )
+( cd "$repo/ui/dist-web" || exit 1; tar --exclude=./.build-commit -cf - . ) | ( cd "$out" || exit 1; tar -xf - )
 for p in prev-2 prev-1; do
   if [ -d "$root/$p" ]; then mkdir -p "$out/assets"; ( cd "$root/$p" || exit 1; tar -cf - . ) | ( cd "$out/assets" || exit 1; tar -xkf - 2>/dev/null || true ); fi
 done
