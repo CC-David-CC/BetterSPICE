@@ -89,6 +89,8 @@ ${fig('tol-band-scope', 'The tolerance band on an RC charge and discharge: each 
 <h3>Heavy circuits</h3>
 <p>In the desktop app a circuit with 100 parts or more runs the live view on the native engine, about 1.4x as fast as WebAssembly on a 578-part board, with the same frames bit for bit. The status bar then reads <b>Live MNA · native</b>. Smaller circuits, the browser viewer and a board with the tolerance band on stay on WebAssembly.</p>
 ${fig('statusbar-native', 'The status bar of an RC ladder of 151 parts: the live view runs on the native engine.')}
+<h3>Live equals Simulate</h3>
+<p>Set the live timebase to Simulate's step and the live view gives the same numbers as Simulate, to the last digit, on every step up to and including the stop time (the stop time is the live run's last breakpoint, as in Simulate). This was checked on all 1,000 examples.</p>
 <h3>Energy view and the scope history</h3>
 <p>With the run paused, move the scope's playhead back through the history and Energy view shows that moment: its figures and colours follow the playhead, like the wires. Clear the playhead to go back to live.</p>
 <h3>Drawing</h3>

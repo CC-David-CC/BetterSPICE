@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.8.2 (18 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.9.0 (19 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 The BetterSPICE website is **https://bspicesim.com**: a simplified live demo that runs in the browser (**Try it**,
@@ -57,7 +57,7 @@ circuits from <time>. Save to keep them." With nothing to reopen the app starts 
 
 ### Keyboard only and screen readers
 
-What works today, and what does not (checked in the 0.8.2 app).
+What works today, and what does not (checked in the 0.9.0 app).
 
 - **Works from the keyboard:** every menu item and every dialog. **Ctrl+K** opens the command palette, which runs any command by
   name. **Ctrl+F6** and **Ctrl+Shift+F6** move between the library, the canvas, the inspector and the dock. Dialogs name
@@ -296,6 +296,9 @@ stopped.
   previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Live equals Simulate** (from 0.9.0): set the live timebase to Simulate's step and the live view gives the same
+  numbers, to the last digit, on every step up to and including the stop time (the stop is the live run's last
+  breakpoint, as in Simulate). Checked on all 1,000 examples.
 - **Heavy circuits** (100 parts or more) run the live view on the native engine in the desktop app, about 1.4x as
   fast as WebAssembly on a 578-part board, with the same frames bit for bit; the status bar then says
   `Live MNA · native`. Smaller circuits, the browser viewer and a board with the tolerance band on stay on
@@ -1079,7 +1082,7 @@ Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
 
-Press **E** (or use the Examples menu) to browse 715 circuits in 40 categories: basics, filters, op-amp circuits,
+Press **E** (or use the Examples menu) to browse 1,000 circuits in 40 categories: basics, filters, op-amp circuits,
 switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines,
 logic families, data converters, PLLs, motors and more. Among them are 8 regulators built on vendor chips and 50 commonly
 botched circuits, each with a note on the usual mistake. Each opens running, with probes on the signals worth watching.
@@ -1338,7 +1341,7 @@ verification/report.html`. The report has overlay plots (ours solid, ngspice das
 runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
 parallel Rp and Cp included. The current result (0.8.0) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
 signals within tolerance (3,797 against ngspice, 1,095 against a closed form or a datasheet window), and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
-`bspice verify examples --all` compares 193 of the 715 examples point by point (3,415 signals). Approximate-class blocks
+`bspice verify examples --all` compares the examples whose parts are exact-class point by point: 193 of the 715 examples of the 0.8.0 run (3,415 signals), not yet run again on the 1,000 of 0.9.0. Approximate-class blocks
 (power blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports.
 
 A comparison fails only when ngspice can simulate the part and the results disagree. Parts ngspice cannot simulate (the

@@ -165,7 +165,7 @@ Pins (all variants): in+, in−, out1, out2.
 | variant | output | physics |
 |---|---|---|
 | `dc` (default) | MOSFET, out1 = drain (+), out2 = source (−) | on: `ron`; off: `roff`; reverse: body diode (is 1e-12, n 1.3) out2 → out1 |
-| `ac` | triac (out1 = MT2, out2 = MT1), zero-cross | turns on only when the input is on **and** \|v_out\| < `vzc`; once on, conducts (on-state drop `vtm` + `ron`, both polarities) until \|i\| < `ih` **and** the input is off |
+| `ac` | triac (out1 = MT2, out2 = MT1), zero-cross | turns on only when the input is on **and** \|v_out\| < `vzc`; once on, conducts (on-state drop `vtm` + `ron`, both polarities) until \|i\| < `ih` **and** the input is off; from 0.9.0 it turns off at the current zero whatever the step (checked at 20 µs, 100 µs and 300 µs on a 26 Ω load) |
 | `photomos` | two series MOSFETs (AC/DC, AQY21x-class) | on: `ron` both polarities; off: `roff` |
 
 | param | default | unit | tier | meaning |

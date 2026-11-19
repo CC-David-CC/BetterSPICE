@@ -186,7 +186,7 @@ When a run does not converge, the engine retries with other settings (a patient 
 | Analyses | **791 of 791** pass |
 | Signals | **4,892 of 4,892** pass: 3,797 against ngspice, 1,095 against a closed form or a datasheet window |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
-| Examples (`bspice verify examples --all`) | **193 of 193** examples compared point by point, **3,415 of 3,415** signals pass. The other 522 hold approximate-class parts |
+| Examples (`bspice verify examples --all`) | **193 of 193** examples compared point by point, **3,415 of 3,415** signals pass (the 0.8.0 run, on the 715 examples shipped then, not yet run again on the 1,000 of 0.9.0). The other 522 held approximate-class parts |
 | Live view (`tools/qa/live`) | about **6,350** checks of the live view against Simulate and of the native engine against WebAssembly |
 
 | Analysis | Tolerance |

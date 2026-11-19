@@ -40,6 +40,13 @@ DC sweep, operating point, FFT, noise) are in the **Analysis** menu.
 
 Select a part and press **Ctrl+M** (Edit > Assign model) to pick a vendor model, or search the library on the left.
 
+## 6. Bring in a circuit, leave a part out, sweep temperature
+
+- **File > Import** (**Ctrl+I**) or drag a file onto the window: SPICE netlists (`.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`), Multisim designs (`.ms11` to `.ms14`), Altium schematics (`.SchDoc`, `.PrjPcb` or a `.zip` of the folder), and KiCad, EasyEDA Pro and LTspice files. The Import report lists every part as matched, approximated or not imported.
+- Select a part and press **Ctrl+Shift+D** to bypass it: it is left out of the simulation without being deleted (open, as if not fitted, or short, as a wire across a two-pin part). Press it again to put the part back.
+- **Shift+F7** (Parameter step) can step the circuit temperature (-40, 25, 85 C) or run the supply low, nominal and high at each temperature, overlaid and labelled.
+- The search box (**/**) finds vendor models by their plain part number, for example `1N5819` or `TPS54331`.
+
 ## Where to get help
 
 - **F1** opens the user guide in a panel, with search. **Help > User manual (PDF)** opens the full manual when the PDF is installed.

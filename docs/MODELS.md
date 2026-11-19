@@ -8,6 +8,14 @@ BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, deduplica
 2. **Live view, behavioural.** Subcircuits (op-amps, comparators, regulators, references, and discretes modelled as subcircuits) get our macromodel parameters fitted from ngspice benches, with the fit error recorded.
 3. **Simulate (accurate).** The real vendor model runs in ngspice (`prepare_accurate`, below).
 
+## Finding a model by its plain part number (0.9.0)
+
+`bspice models info`, `models show`, `models smoke` (flag `--mpn`, `--only` is accepted too) and the MCP `model_info` tool take a plain number such as `1N5819`, `AMS1117` or `TPS54331`, not only the catalog id or the exact `mpn`. One shared function does it (`bs_models::partname::find_part`, the same rules in `ui/src/panels/library/partname.ts` for the library search and the agent's `model_info`):
+
+1. The name is reduced to a core: lower case, the prefixes `di_ d_ m_ x_ u_` (or `q` before a digit) and the suffixes `_trans -trans _ca _c _cordell -springer _npn _pnp _model _spice` removed.
+2. Match levels: exact (id, `mpn` or the audited `part`), equal cores, then the query plus a short tail of known words or voltages (`3.3`, `5v`, `adj`). A glued digit or a long word means another part, and a query under 4 characters gets no fallback.
+3. A validated model (works or converted) beats the rest, then the lowest level. When what is left differs only by voltage the answer is the list (`needsChoice`), otherwise the best pick with `alsoMatched` and a note saying which and why.
+
 ## Pipeline
 
 ```
