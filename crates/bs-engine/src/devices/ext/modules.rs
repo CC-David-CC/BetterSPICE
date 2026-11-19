@@ -76,6 +76,10 @@ enum ModKind {
     Touch,
 }
 
+/// The PIR module's regulated output high level and its regulator's dropout (V).
+const PIR_VREG: f64 = 3.3;
+const PIR_DROPOUT: f64 = 0.2;
+
 /// A module with one push-pull (or open collector) output and timed behaviour.
 pub struct Module {
     kind: ModKind,
@@ -147,12 +151,23 @@ impl Module {
     fn v(&self, x: &[f64], pin: usize) -> f64 {
         x[self.nets[pin]] - x[self.nets[self.gnd]]
     }
-    /// (g, w, c) of the output drive at time t.
-    fn drive(&self, t: f64) -> (f64, f64, f64) {
+    /// (g, w, c) of the output drive at time t and solution x.
+    fn drive(&self, t: f64, x: &[f64]) -> (f64, f64, f64) {
         let s = self.lvl.value(t);
         match self.kind {
-            // PIR modules have a 3.3 V regulator: output high = 3.3 V
-            ModKind::Pir => (1.0 / 100.0, 0.0, 3.3 * s),
+            // PIR modules have a 3.3 V regulator (HC-SR501: an HT7133 from VCC 4.5 to 20 V): output high = 3.3 V. The
+            // regulator's output follows VCC less its dropout below that and is 0 with no supply: the output was 3.3 V
+            // with VCC unconnected or at 0 V. Piecewise linear in VCC, the same arithmetic as before at VCC >= 3.5 V.
+            ModKind::Pir => {
+                let vs = self.v(x, self.vcc);
+                if vs >= PIR_VREG + PIR_DROPOUT {
+                    (1.0 / 100.0, 0.0, PIR_VREG * s)
+                } else if vs > PIR_DROPOUT {
+                    (1.0 / 100.0, s, -PIR_DROPOUT * s)
+                } else {
+                    (1.0 / 100.0, 0.0, 0.0)
+                }
+            }
             _ => (1.0 / 50.0, s, 0.0),
         }
     }
@@ -181,7 +196,7 @@ impl Device for Module {
         };
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let (g, w, c) = self.drive(cx.t);
+        let (g, w, c) = self.drive(cx.t, cx.x);
         self.out.load(cx, g, w, c);
         supply(&self.sup, cx, self.icc);
         self.pull.conductance(cx, 1e-6);
@@ -247,7 +262,7 @@ impl Device for Module {
         for v in out.iter_mut() {
             *v = 0.0;
         }
-        let (g, w, c) = self.drive(self.t_acc);
+        let (g, w, c) = self.drive(self.t_acc, x);
         let (i, ih, il) = self.out.currents(x, g, w, c);
         out[self.out_pin] += i;
         out[self.vcc] += ih;

@@ -25,6 +25,25 @@ fn pir_holds_after_motion() {
     assert!(node(&l, "o") < 0.01);
 }
 
+/// The PIR output comes from the module's 3.3 V regulator: 0 V with no supply (it was 3.3 V with VCC open or at 0 V),
+/// VCC less the dropout below 3.5 V, 3.3 V above.
+#[test]
+fn pir_output_follows_its_supply() {
+    for (vcc, want) in [(None, 0.0), (Some(0.0), 0.0), (Some(2.0), 1.8), (Some(5.0), 3.3), (Some(12.0), 3.3)] {
+        let mut parts: Vec<(&str, &str, &[&str], &str)> = vec![("U1", "pir", &["v", "o", "0"], r#"{"motion":1}"#), ("R1", "res", &["o", "0"], r#"{"r":1e5}"#)];
+        let s = vcc.map(|v: f64| format!(r#"{{"v":{v}}}"#)).unwrap_or_default();
+        if vcc.is_some() {
+            parts.push(("V1", "vdc", &["v", "0"], &s));
+        }
+        let c = net(&parts);
+        let r = analysis::tran(&c, 1e-3, 1e-5).unwrap_or_else(|d| panic!("{d:#?}"));
+        let o = wave_at(&r, "V(o)", 1e-3);
+        assert!((o - want * 1e5 / (1e5 + 100.0)).abs() < 1e-3, "VCC {vcc:?}: OUT {o} V, want {want} V");
+        let l = Live::new(&c).unwrap();
+        assert!((node(&l, "o") - want * 1e5 / (1e5 + 100.0)).abs() < 1e-3, "live, VCC {vcc:?}: OUT {} V", node(&l, "o"));
+    }
+}
+
 #[test]
 fn ultrasonic_echo_width() {
     let c = net(&[
