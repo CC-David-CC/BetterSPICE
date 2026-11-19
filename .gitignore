@@ -59,3 +59,4 @@ __pycache__/
 /ext-draw.ts
 /plot_data_*.txt
 /scratch_cnt.js
+dist-web/

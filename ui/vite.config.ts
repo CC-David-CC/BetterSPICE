@@ -4,6 +4,7 @@ import { rmSync, readFileSync, existsSync, mkdirSync, copyFileSync } from 'node:
 import { join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
+import { webBuild } from './vite-web.ts';
 
 // public/catalog/model-status (139 MB) is the `bspice models validate` cache: the pipeline reads it from
 // ui/public/catalog on disk and the page never fetches it. Copied into dist it doubled the bundle and was embedded
@@ -153,6 +154,17 @@ function viewerConfig(single: boolean): UserConfig {
 export default defineConfig(({ mode }) => {
   if (mode === 'viewer') return viewerConfig(false);
   if (mode === 'single') return viewerConfig(true);
+  // the hosted web app (`npm run build:web`, ui/.env.web sets VITE_BS_WEB=1): the main build with a licence-filtered
+  // catalog (vite-web.ts) and the notices page, written to dist-web
+  if (mode === 'web') {
+    return {
+      plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
+      resolve: { alias },
+      clearScreen: false,
+      build: { target: 'es2022', outDir: 'dist-web', chunkSizeWarningLimit: 1000 },
+      worker: { format: 'es' },
+    };
+  }
   return {
     plugins: [preact(), dropPipelineData(), carryViewerTemplate()],
     resolve: { alias },

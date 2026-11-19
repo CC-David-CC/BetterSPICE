@@ -8,13 +8,15 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "tsc --noEmit && vite build --mode viewer && vite build --mode single && vite build",
     "preview": "vite preview --port 4173",
+    "build:web": "tsc --noEmit && vite build --mode viewer && vite build --mode single && vite build --mode web",
     "build:viewer": "tsc --noEmit && vite build --mode viewer && vite build --mode single",
     "dev:viewer": "vite --port 5174 --strictPort",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "predev": "node ../scripts/ensure-wasm.mjs",
     "prebuild": "node ../scripts/ensure-wasm.mjs",
-    "prebuild:viewer": "node ../scripts/ensure-wasm.mjs"
+    "prebuild:viewer": "node ../scripts/ensure-wasm.mjs",
+    "prebuild:web": "node ../scripts/ensure-wasm.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.11.3",
