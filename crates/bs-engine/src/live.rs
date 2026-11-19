@@ -252,6 +252,23 @@ fn setup_note_of(c: &Circuit) -> Option<Diag> {
     ))
 }
 
+/// Simulate's stop time as the document's Setup names it (`sim.simulate.stop`), for the live view's first step (see
+/// `first_step`); None when the document names none.
+fn sim_stop(c: &Circuit) -> Option<f64> {
+    c.file.sim.simulate.as_ref().and_then(|s| s.stop).filter(|s| s.is_finite() && *s > 0.0)
+}
+
+/// Prepare the live run's first step from its max step `dt` as Simulate prepares its own (`analysis::tran`:
+/// `start_tran_until(max step, stop)`), with the stop time of the document's Setup when it names one. Simulate's first
+/// step is min(stop / 100, max step) / 100; the live view, which has no stop, took max step / 100, so a circuit whose
+/// max step is above a hundredth of its stop time (the diode examples: 0.2 ms of 5 ms) started with a step 4 times
+/// Simulate's and every later point differed in the last digits (live accuracy figure, 3.1). Only the first step comes
+/// from the stop time: the live run still has no stop breakpoint (`stop_bp` stays infinite) and runs on past it. The
+/// first step is never larger than before (min(stop / 100, dt) <= dt).
+fn first_step(eng: &mut Engine, c: &Circuit, dt: f64) {
+    eng.start_tran_until(dt, sim_stop(c).unwrap_or(f64::INFINITY));
+}
+
 fn live_dt(c: &Circuit) -> f64 {
     match (c.file.sim.dt, c.file.sim.speed) {
         (Some(dt), _) if dt > 0.0 => dt.max(MIN_DT),
@@ -307,7 +324,7 @@ impl Live {
                 None => return Err(errs),
             }
         }
-        eng.start_tran(live_dt(c));
+        first_step(&mut eng, c, live_dt(c));
         eng.ring_note_once = true;
         let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes, dbg: Vec::new(), ramps: Vec::new(), ramp_seen: Vec::new() };
         l.init_readouts();
@@ -345,7 +362,7 @@ impl Live {
         // came in as 1e-5 and the first step was 1.0000000000000002e-7 where Simulate's was 1e-7; every later step then
         // differed). After that only the limit changes.
         if self.eng.steps == 0 {
-            self.eng.start_tran(dt.max(MIN_DT));
+            first_step(&mut self.eng, &self.circuit, dt.max(MIN_DT));
         } else {
             self.eng.set_max_step(dt.max(MIN_DT));
         }

@@ -150,9 +150,9 @@ function id2(m, f) {
   const kd = knownDifference(doc);
   if (kd) return check(id, true, `known difference: ${kd}`, 0, true);
   const stop = Math.min(t.stop, CAP * t.maxStep);
-  // Simulate's first step comes from min(stop / 100, max step) (engine.rs start_tran_until); the live view has no stop
-  // time and takes the max step: a run shorter than 100 max steps starts differently by design
-  if (stop / 100 < t.maxStep) return check(id, true, `known difference: stop ${stop} is under 100 max steps (${t.maxStep}), Simulate's first step uses it`, 0, true);
+  // Simulate's first step comes from min(stop / 100, max step) (engine.rs start_tran_until); the live view takes it from
+  // the stop time of the document's Setup (live.rs first_step), so only a run to another stop starts differently
+  if (stop / 100 < t.maxStep && stop !== doc.sim?.simulate?.stop) return check(id, true, `known difference: stop ${stop} is under 100 max steps (${t.maxStep}) and not the Setup's stop, Simulate's first step uses it`, 0, true);
   const r = liveEqualsSimulate(m, json, json, t.maxStep, stop);
   if (r.skip) return check(id, true, r.skip, 0, true);
   const { bad, k, n, off, nets, parts, need } = r;
