@@ -13,6 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://localhost:8796');
 const SHOTS = arg('--shots', 'D:/BetterSPICE-temp/agents/c1/shots');
+const PROFILE = arg('--profile', 'D:/BetterSPICE-temp/agents/c1/tmp/chrome-profile');
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const puppeteer = (await import(pathToFileURL(path.join(here, '..', '..', 'ui', 'node_modules', 'puppeteer-core', 'lib', 'puppeteer', 'puppeteer-core.js')).href)).default;
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -46,6 +47,11 @@ async function rpc(token, method, params, extra = {}) {
   return { status: r.status, body, headers: r.headers, text };
 }
 const call = (token, name, args = {}) => rpc(token, 'tools/call', { name, arguments: args });
+/** A call that waits and tries again when the per-minute limit (40 calls) answers: the e2e makes calls faster than Claude does. */
+async function callR(token, name, args = {}) {
+  for (let i = 0; i < 15; i++) { const r = await call(token, name, args); if (!/Too many calls/.test(r.body?.result?.content?.[0]?.text ?? '')) return r; await sleep(4000); }
+  return call(token, name, args);
+}
 const textOf = r => r.body?.result?.content?.find(c => c.type === 'text')?.text ?? '';
 
 /** Raw WebSocket upgrade with a chosen Origin: node's WebSocket cannot set it. */
@@ -61,7 +67,7 @@ function upgrade(origin) {
 }
 
 /* ------------------------------------------------------------ the tab */
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: 'D:/BetterSPICE-temp/agents/c1/tmp/chrome-profile', args: ['--window-size=1500,950', '--no-first-run'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: PROFILE, args: ['--window-size=1500,950', '--no-first-run'] });
 const consoleErrors = [];
 async function newTab() {
   const page = await browser.newPage();
@@ -142,6 +148,8 @@ try {
   await page.screenshot({ path: path.join(SHOTS, 'approval-prompt.png') });
   const askText = await page.$eval('[aria-label="Connect Claude"]', e => e.textContent);
   check('the prompt says Claude wants to control this circuit and where from', /Claude wants to control this circuit/.test(askText) && /Claude Code, or another program/.test(askText));
+  check('the prompt names the saved parts and symbols Claude can read and change', /your saved parts and symbols/.test(askText), askText.slice(0, 300));
+  check('no network warning when the tab and the request come from the same place', (await page.$('[data-claude-mismatch]')) === null);
   const tokenBeforeAllow = await exchange('a_' + '0'.repeat(32) + '.' + 'x'.repeat(43), A.verifier, regA.body.client_id);
   check('no token exists before Allow', tokenBeforeAllow.status === 400);
   await page.click('[data-claude-allow]');
@@ -149,6 +157,7 @@ try {
   const loc = new URL(res.headers.get('location'));
   check('after Allow the browser is redirected to the callback with code and state', res.status === 302 && loc.origin === 'http://127.0.0.1:53999' && loc.searchParams.get('state') === 'state-1' && !!loc.searchParams.get('code'), res.headers.get('location'));
   const badVerifier = await exchange(loc.searchParams.get('code'), 'x'.repeat(50), regA.body.client_id);
+  check('the redirect carries iss, this server (RFC 9207)', loc.searchParams.get('iss') === BASE, loc.search);
   check('the code with the wrong PKCE verifier gives no token (and burns the code)', badVerifier.status === 400);
   const burnt = await exchange(loc.searchParams.get('code'), A.verifier, regA.body.client_id);
   check('and the right verifier no longer works after that', burnt.status === 400);
@@ -157,7 +166,7 @@ try {
   console.log('Pairing again and using it');
   const P = await pairWith(page, 'two');
   const tok = await exchange(P.loc.searchParams.get('code'), P.verifier, P.client_id);
-  check('the right verifier gives a bearer token', tok.status === 200 && tok.body.token_type === 'Bearer' && /^p_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/.test(tok.body.access_token), JSON.stringify(tok.body));
+  check('the right verifier gives a bearer token with expires_in', tok.status === 200 && tok.body.token_type === 'Bearer' && tok.body.expires_in === 43200 && /^p_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/.test(tok.body.access_token), JSON.stringify(tok.body));
   const T = tok.body.access_token;
   const replay = await exchange(P.loc.searchParams.get('code'), P.verifier, P.client_id);
   check('the same code cannot be exchanged twice', replay.status === 400);
@@ -196,6 +205,56 @@ try {
   console.log('     simulate:', textOf(sim).slice(0, 160).replace(/\s+/g, ' '));
   const tran = await call(T, 'run_analysis', { analysis: 'tran', stop: 0.005 });
   check('run_analysis tran runs in the Analysis view', !tran.body.result.isError, textOf(tran).slice(0, 300));
+
+  console.log('A circuit built from nothing and simulated, then the work caps');
+  const rcDoc = { bsc: 1, name: 'FX1 RC', parts: [], wires: [], labels: [], probes: [] };
+  const opened = await callR(T, 'open_circuit', { json: rcDoc, newTab: true });
+  check('open_circuit opens a new circuit in a new tab', !opened.body.result.isError, textOf(opened).slice(0, 200));
+  const built = await callR(T, 'apply', { ops: [
+    { op: 'add', part: { type: 'vdc', id: 'V1', at: [0, 0], p: { v: 5 } } },
+    { op: 'add', part: { type: 'res', id: 'R1', at: [10, 0], p: { r: 1000 } } },
+    { op: 'add', part: { type: 'cap', id: 'C1', at: [20, 0], p: { c: 1e-6 } } },
+    { op: 'add', part: { type: 'gnd', id: 'G1', at: [20, 12] } },
+  ] });
+  check('apply adds the four parts', !built.body.result.isError, textOf(built).slice(0, 300));
+  const bc = JSON.parse(textOf(await callR(T, 'get_circuit'))).doc;
+  check('the new tab holds the RC circuit', bc.name === 'FX1 RC' && bc.parts.length === 4, JSON.stringify(bc.parts?.map(p => p.id)));
+  // wire it up from the pin positions the tab reports
+  const pin = (id, k) => bc.parts.find(p => p.id === id).pins?.[k];
+  const wires = [['V1', 0, 'R1', 0], ['R1', 1, 'C1', 0], ['C1', 1, 'G1', 0], ['V1', 1, 'G1', 0]].map(([a, i, b, j]) => ({ op: 'wire', a: pin(a, i), b: pin(b, j) }));
+  const wired = await callR(T, 'apply', { ops: [...wires, { op: 'probe', probe: { label: 'V OUT', kind: 'v', at: pin('C1', 0) } }] });
+  check('apply draws the wires and a probe', !wired.body.result.isError, textOf(wired).slice(0, 300));
+  const t0 = Date.now();
+  const rcOp = await callR(T, 'simulate', { analysis: 'op' });
+  const opJson = JSON.parse(textOf(rcOp));
+  check('simulate op on the circuit it built: the capacitor node is at 5 V', !rcOp.body.result.isError && Object.values(opJson.measurements || {}).some(v => Math.abs(v - 5) < 0.01), textOf(rcOp).slice(0, 300));
+  const rcTran = await callR(T, 'simulate', { analysis: 'tran', stop: '5m', maxStep: '10u' });
+  const tranJson = JSON.parse(textOf(rcTran));
+  const vout = tranJson.measurements?.['V OUT'] || Object.values(tranJson.measurements || {})[0];
+  check('simulate tran (off the page thread) charges the capacitor towards 5 V', !rcTran.body.result.isError && vout && vout.final > 4.9 && vout.points > 100, textOf(rcTran).slice(0, 300));
+  console.log('     rc tran:', JSON.stringify(vout), `${Date.now() - t0} ms`);
+  const big = await callR(T, 'simulate', { analysis: 'tran', stop: 1, maxStep: 1e-6 });
+  check('a transient of 1,000,000 steps is refused before it starts', big.body.result.isError === true && /400000/.test(textOf(big)), textOf(big).slice(0, 200));
+  const bigApply = await callR(T, 'apply', { ops: Array(401).fill({ op: 'del', ids: ['nothing'] }) });
+  check('apply with 401 ops is refused', bigApply.body.result.isError === true && /at most 400 ops/.test(textOf(bigApply)), textOf(bigApply).slice(0, 200));
+  const manyRuns = await callR(T, 'tolerance', { runs: 5000 });
+  check('a tolerance run of 5000 is refused', manyRuns.body.result.isError === true && /limited to 300/.test(textOf(manyRuns)), textOf(manyRuns).slice(0, 200));
+  // a long allowed run: the page stays alive while it runs (the engine is in a worker)
+  const longRun = callR(T, 'simulate', { analysis: 'tran', stop: 0.4, maxStep: 1e-6 });
+  await sleep(250);
+  const tp = Date.now();
+  const alive = await Promise.race([page.evaluate(() => 1), sleep(3000).then(() => 'frozen')]);
+  check('the page answers while a 400,000 step transient runs', alive === 1, `${alive} after ${Date.now() - tp} ms`);
+  const lr = await longRun;
+  check('and that run finishes', !lr.body.result.isError, textOf(lr).slice(0, 200));
+  const tabsBefore = (await browser.pages()).length;
+  let tabLimit = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = await callR(T, 'open_circuit', { newTab: true, json: { bsc: 1, name: 'tab' + i, parts: [], wires: [], labels: [], probes: [] } });
+    if (/at most 8 new tabs/.test(textOf(r))) tabLimit++;
+    if (/Too many calls/.test(textOf(r))) await sleep(2000);
+  }
+  check('Claude may open 8 new tabs in a session, then is refused', tabLimit >= 3, `refused ${tabLimit} of 12`);
   const shot = await call(T, 'screenshot');
   const img = shot.body.result.content?.find(c => c.type === 'image');
   check('screenshot comes back as a PNG image', !!img && img.mimeType === 'image/png' && Buffer.from(img.data, 'base64').subarray(1, 4).toString() === 'PNG', textOf(shot).slice(0, 200));
