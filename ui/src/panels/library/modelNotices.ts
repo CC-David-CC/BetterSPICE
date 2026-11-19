@@ -17,6 +17,8 @@ import { genericNotice, nounOf, retiredNotice } from './noticeText';
 import type { BscPart as Part, Diag } from '@/engine/types';
 import { IS_WEB_APP } from '@/web/mode';
 import { webModelNotices } from '@/web/vendorModels';
+import { userModelNotices } from '@/web/userModelCards';
+import { userEntries } from '@/web/userModels';
 
 
 /** True: the catalog has a live-view fit of `id` for device type `type`. False: it has fits for the type's kinds but
@@ -36,7 +38,7 @@ async function hasFit(type: string, id: string, aliases: Record<string, string>)
 /** The notices of `parts` (pure of the document: fits and retired.json come from the catalog). */
 export async function noticesFor(parts: Part[]): Promise<Diag[]> {
   // the web app holds only open-licensed models: a part whose vendor model is not there says so (web/vendorModels.ts)
-  const web = IS_WEB_APP ? await webModelNotices(parts, loadAliases, resolveAlias) : [];
+  const web = IS_WEB_APP ? [...await webModelNotices(parts, loadAliases, resolveAlias), ...userModelNotices(parts)] : [];
   const skip = new Set(web.flatMap(d => d.parts));
   const cand = parts.filter(p => typeof p.p?.modelId === 'string' && p.p.modelId && !skip.has(p.id));
   if (!cand.length) return web;
@@ -61,9 +63,10 @@ const same = (a: Diag[], b: Diag[]) => a.length === b.length && a.every((d, i) =
 export function watchModelNotices(): () => void {
   return effect(() => {
     const parts = doc.value.parts;
+    if (IS_WEB_APP) userEntries.value; // the notices of a part from the user's own file follow the store (web/userModelCards.ts)
     const mine = ++seq;
     clearTimeout(timer);
-    if (!parts.some(p => (typeof p.p?.modelId === 'string' && p.p.modelId) || (IS_WEB_APP && typeof p.p?.lib === 'string' && p.p.lib))) {
+    if (!parts.some(p => (typeof p.p?.modelId === 'string' && p.p.modelId) || (IS_WEB_APP && ((typeof p.p?.lib === 'string' && p.p.lib) || typeof p.p?.userModel === 'string')))) {
       if (modelDiags.peek().length) modelDiags.value = [];
       return;
     }

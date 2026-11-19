@@ -27,6 +27,9 @@ import { tool, startPower } from '@/state/circuit';
 import { IS_WEB_APP } from '@/web/mode';
 import { newPartInWizard } from '@/panels/wizard/open';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
+import { MyModelsBody, UserModelRow } from '@/web/UserModelsUi';
+import { userEntries, searchEntries, userFiles, type ModelEntry } from '@/web/userModels';
+import { placeEntry } from '@/web/userModelCards';
 
 const query = signal('');
 /** Show the library with this search typed in (the calculators' "Find …" buttons: "op-amp 10 MHz", "100 Ω 0603"). */
@@ -289,6 +292,20 @@ function Tree() {
         </button>
         {mineOpen && <MyPartsBody />}
       </div>
+      {IS_WEB_APP && (() => {
+        const open = openCats.value.has('mymodels');
+        const n = userEntries.value.length;
+        return (
+          <div class={'fam' + (open ? ' open' : '')} data-my-models-family>
+            <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} title="SPICE model files you brought. They stay in this browser." onClick={() => {
+              const s = new Set(openCats.value); open ? s.delete('mymodels') : s.add('mymodels'); openCats.value = s;
+            }}>
+              <span class="car">{open ? '▾' : '▸'}</span><PartSym type="subckt" fallback="ic" w={22} h={16} /><span class="cl">My models</span><em>{n ? fmtCount(n) : userFiles.value.length ? '0 listed' : 'empty'}</em>
+            </button>
+            {open && <MyModelsBody />}
+          </div>
+        );
+      })()}
       {families.value.map(f => {
         const open = openCats.value.has(f.id);
         const n = familyCount(f);
@@ -338,6 +355,7 @@ type Row =
   | { k: 'm'; m: Model; more?: number }
   | { k: 'e'; e: ExampleEntry }
   | { k: 'u'; u: UserPart }
+  | { k: 'um'; e: ModelEntry }
   | { k: 'z'; q: string; filtered: boolean; withoutFilters: number; near: string[]; shorter?: string };
 
 /** What to offer when a search finds no model: how many match without the filters, part numbers one or two edits
@@ -405,6 +423,9 @@ const results = computed<Row[]>(() => {
       const g = us.filter(u => u.source === src);
       if (g.length) rows.push({ k: 'h', text: `${title} · ${g.length}` }, ...g.slice(0, 12).map(u => ({ k: 'u' as const, u })));
     }
+    // web app: the user's own model files (web/userModels.ts)
+    const um = IS_WEB_APP ? searchEntries(q, userEntries.value) : [];
+    if (um.length) rows.push({ k: 'h', text: `My models · ${um.length}` }, ...um.slice(0, 12).map(e => ({ k: 'um' as const, e })));
     if (vs.length) rows.push({ k: 'h', text: `Symbols · ${vs.length}` }, ...vs.slice(0, 12));
     const ex = examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(ql));
     // a part number search ("lm317") is mostly after the model: two examples then, not six that pushed every model row
@@ -482,13 +503,14 @@ const pickable = (r: Row) => r.k !== 'h' && r.k !== 'z';
 /** Keyboard selection in the search results (↑ / ↓ from the search box, Enter places), held by the row it is on: an
  *  index went to whatever row moved there when a chip, a "+N other models" or a loading catalog shard changed the list. */
 const rowKey = (r: Row): string => r.k === 'm' ? `m:${r.m.id ?? r.m.mpn + '|' + r.m.dialect + '|' + (r.m.file ?? '')}` : r.k === 'q' ? `q:${itemLabel(r.it)}`
-  : r.k === 'u' ? `u:${r.u.id}` : r.k === 'v' ? `v:${r.p.type}|${r.p.variant ?? ''}` : r.k === 'e' ? `e:${r.e.path}` : '';
+  : r.k === 'u' ? `u:${r.u.id}` : r.k === 'um' ? `um:${r.e.key}` : r.k === 'v' ? `v:${r.p.type}|${r.p.variant ?? ''}` : r.k === 'e' ? `e:${r.e.path}` : '';
 const hlKey = signal<string | null>(null);
 const hl = computed(() => { const k = hlKey.value; return k ? shownRows.value.findIndex(r => rowKey(r) === k) : -1; });
 function activate(r: Row) {
   if (r.k === 'q') void placeItem(r.it);
   else if (r.k === 'm') placeModelRow(r.m);
   else if (r.k === 'u') placeLibraryItem(r.u);
+  else if (r.k === 'um') placeEntry(r.e);
   else if (r.k === 'v') placePart(r.p);
   else if (r.k === 'e') void openExample(r.e, false);
 }
@@ -564,6 +586,7 @@ function Results() {
         if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} more={r.more} />;
         if (r.k === 'z') return <EmptyModels r={r} />;
         if (r.k === 'q') return <button class={'mrow vres' + on} title={`Place ${itemLabel(r.it)}`} onClick={() => activate(r)} {...dragFrom(r.it)}>{r.it.k === 'part' && <PartSym type={r.it.type} fallback="res" w={40} h={28} />}<b>{itemLabel(r.it)}</b><span class="d">Enter or click to place</span></button>;
+        if (r.k === 'um') return <UserModelRow e={r.e} hl={!!on} />;
         if (r.k === 'u') return <button class={'mrow vres' + on} title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 40, height: 28 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
         if (r.k === 'v') return <button class={'mrow vres' + on} onClick={() => placePart(r.p)} {...(TOOL_ITEMS[r.p.type] ? {} : dragFrom(partItem(r.p)))}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={40} h={28} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
         return <button class={'mrow vres' + on} onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;

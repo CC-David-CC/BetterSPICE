@@ -143,13 +143,9 @@ test('a 20 MB normal file is read inside the deadline', () => {
 });
 
 test('a 20 MB file of mostly comments with a few cards is read whole', () => {
-  const pad = '* padding padding padding padding padding padding padding padding padding
-';
-  const t = pad.repeat(Math.floor(10 * 1024 * 1024 / pad.length)) + '.model a d(is=1f)
-.subckt s 1 2
-.ends
-' + pad.repeat(Math.floor(10 * 1024 * 1024 / pad.length)) + '.model b npn(bf=100)
-';
+  const pad = '* padding padding padding padding padding padding padding padding padding\n';
+  const half = pad.repeat(Math.floor(10 * 1024 * 1024 / pad.length));
+  const t = half + '.model a d(is=1f)\n.subckt s 1 2\n.ends\n' + half + '.model b npn(bf=100)\n';
   const t0 = performance.now();
   const r = P.parseModelFile(t);
   const ms = performance.now() - t0;

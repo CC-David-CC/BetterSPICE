@@ -1,0 +1,14 @@
+/* My models (web app) */
+.lib .mymodels.drop { outline: 2px dashed var(--accent, #e87722); outline-offset: -4px; }
+.lib .mymodels .um-meter { margin: 0 10px 6px; height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.lib .mymodels .um-meter i { display: block; height: 100%; background: var(--accent, #e87722); }
+.lib .mymodels .um-filter { padding: 4px 10px; }
+.lib .mymodels .um-filter .input { width: 100%; }
+.lib .mymodels .um-files { margin-top: 6px; }
+.lib .mymodels .umfolder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lib .mymodels .umfolder .uact { margin-left: auto; display: inline-flex; gap: 4px; }
+.lib .mymodels .umfolder .d { flex-basis: 100%; }
+.lib .mymodels .umrow .exi { font-size: 10px; min-width: 30px; text-align: center; }
+.lib .mymodels .umrow.no .d, .lib .mymodels .umrow.enc .d { color: var(--muted); }
+.lib .mymodels .umrow.no .mrow { opacity: .8; }
+.lib .mymodels .um-file { cursor: default; }

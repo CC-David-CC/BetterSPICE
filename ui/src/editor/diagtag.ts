@@ -7,7 +7,7 @@ const TITLE: Record<string, string> = {
   E_VSRC_SHORT: 'Shorted source', E_ISRC_OPEN: 'Current source open', E_PARAM: 'Bad value', E_SINGULAR: 'No solution',
   E_NEWTON: 'Did not converge', E_TIMESTEP: 'Step too small', E_MODEL: 'Model problem', E_SCRIPT: 'Script error',
   E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
-  W_MODEL_RETIRED: 'Retired model', W_WEB_MODEL: 'Vendor model not in web app', W_WEB_ENCRYPTED: 'Encrypted: desktop only', W_LIVE_GENERIC: 'Generic in live view', W_LIVE_FAST: 'Averaged in live view', W_LIVE_SETUP: 'Setup not in live view',
+  W_MODEL_RETIRED: 'Retired model', W_WEB_MODEL: 'Vendor model not in web app', W_WEB_ENCRYPTED: 'Encrypted: desktop only', W_WEB_USERSUB: 'Subcircuit: not run in web app', W_LIVE_GENERIC: 'Generic in live view', W_LIVE_FAST: 'Averaged in live view', W_LIVE_SETUP: 'Setup not in live view',
   W_OVER_POWER: 'Over power rating', W_OVER_VOLTAGE: 'Over voltage rating', W_OVER_CURRENT: 'Over current rating', W_DIODE_ACROSS_SOURCE: 'Diode across source',
   W_CONVERT: 'Converted model', W_TRAP_RINGING: 'Re-run with Gear', W_TRAP_GEAR: 'Gear where it rang', W_CONVERGENCE_AIDS: 'Convergence aids', W_SAVE_PROBES: 'Probes only',
 };

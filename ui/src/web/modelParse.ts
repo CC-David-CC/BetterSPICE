@@ -224,7 +224,7 @@ export function spiceNumber(s: string): number | null {
   if (rest.startsWith('meg')) scale = 1e6;
   else if (rest.startsWith('mil')) scale = 25.4e-6;
   else if (rest) { const f = rest[0]; scale = f === 't' ? 1e12 : f === 'g' ? 1e9 : f === 'k' ? 1e3 : f === 'm' ? 1e-3 : f === 'u' || f === 'µ' ? 1e-6 : f === 'n' ? 1e-9 : f === 'p' ? 1e-12 : f === 'f' ? 1e-15 : 1; }
-  return num * scale;
+  return Number((num * scale).toPrecision(15));
 }
 
 const FUNCS: Record<string, (...a: number[]) => number> = {

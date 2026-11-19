@@ -9,6 +9,7 @@ import * as C from '@/state/circuit';
 import { saveUserFile } from '@/shell/files';
 import { IS_WEB_APP } from '@/web/mode';
 import { createShortLink, shortLinkUrl } from '@/web/shortLink';
+import { userModelParts } from '@/web/userModelCards';
 import './share.css';
 
 async function copyText(text: string, field: HTMLInputElement | null): Promise<boolean> {
@@ -110,6 +111,7 @@ export function ShareDialog() {
             <p><b>The .bsc file</b>: the viewer opens it with Open file, and the full app opens it too. Put it on any web host and a link of the form viewer-address#u=file-address opens it in the viewer.</p>
           </>}
           {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). In the viewer they run as generic devices, or not at all, so results near them are approximate.</p>}
+          {IS_WEB_APP && userModelParts(C.doc.peek().parts).length > 0 && <p class="share-note" data-share-user-models>{userModelParts(C.doc.peek().parts).length} part{userModelParts(C.doc.peek().parts).length === 1 ? '' : 's'} came from your own model files. Their parameter values are in the link, so whoever opens it can read them. The model files themselves are not in the link.</p>}
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           {webShort && <p class="muted">Prefer that nothing is uploaded? <button class="btn2 sm" onClick={() => { setUseLong(true); setCopied(null); }}>Use the long link</button></p>}
           {IS_WEB_APP && useLong && <p class="muted"><button class="btn2 sm" onClick={() => { setUseLong(false); setCopied(null); }}>Use the short link</button></p>}
