@@ -97,6 +97,8 @@ export async function startupDocs(discarded: boolean, recover: () => number): Pr
 }
 
 let watching = false;
+/** The start-up session has been restored (the tabs of last time are back). */
+export const sessionStarted = () => watching;
 /** Keep the stored tabs current: shortly after tabs open, close, switch or turn unsaved (edits are kept by autosave's
  *  timer), and when the page is hidden or closed. */
 function watchSession() {

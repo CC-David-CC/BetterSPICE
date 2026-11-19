@@ -7,6 +7,8 @@ import { normalizeViewerUrl } from '@/share/codec';
 import { saveDocJson } from '@/shell/adapters';
 import * as C from '@/state/circuit';
 import { saveUserFile } from '@/shell/files';
+import { IS_WEB_APP } from '@/web/mode';
+import { createShortLink, shortLinkUrl } from '@/web/shortLink';
 import './share.css';
 
 async function copyText(text: string, field: HTMLInputElement | null): Promise<boolean> {
@@ -27,10 +29,18 @@ export async function exportHtmlWithToast() {
   }
 }
 
+// web app: a short link per circuit text, made once (a reopened dialog or a changed address does not spend the daily cap again)
+const shortIds = new Map<string, string>();
+
 export function ShareDialog() {
   const [info, setInfo] = useState<ShareInfo | null>(null);
   const [err, setErr] = useState('');
-  const [base, setBase] = useState(viewerBaseUrl());
+  // the web app opens links in its own full editor; the desktop app and the plain browser build use the viewer address
+  const [base, setBase] = useState(IS_WEB_APP ? location.origin + '/' : viewerBaseUrl());
+  // web app: the short link (null while it is made, '' when it could not be, with the reason in shortErr) and the choice of the long one
+  const [short, setShort] = useState<string | null>(null);
+  const [shortErr, setShortErr] = useState('');
+  const [useLong, setUseLong] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const first = useRef(true);
@@ -40,6 +50,18 @@ export function ShareDialog() {
       if (!live) return;
       setInfo(i); setErr('');
       // the first time: copy at once, as the command promises
+      if (IS_WEB_APP) {
+        const known = shortIds.get(i.payload);
+        const done = (url: string, link: string) => {
+          if (!live) return;
+          setShort(url);
+          if (first.current && (url || i.size !== 'toobig')) { first.current = false; copyText(url || link, field.current).then(ok => { if (live) setCopied(ok); }); }
+        };
+        if (known) done(shortLinkUrl(location.origin, known), i.link);
+        else createShortLink(i.payload).then(id => { shortIds.set(i.payload, id); done(shortLinkUrl(location.origin, id), i.link); })
+          .catch(e => { if (live) setShortErr((e as Error).message); done('', i.link); });
+        return;
+      }
       if (first.current && i.size !== 'toobig') { first.current = false; copyText(i.link, field.current).then(ok => { if (live) setCopied(ok); }); }
     }).catch(e => { if (live) setErr((e as Error).message || String(e)); });
     return () => { live = false; };
@@ -57,34 +79,45 @@ export function ShareDialog() {
   const n = (v: number) => v.toLocaleString('en-US');
   const custom = base !== DEFAULT_VIEWER_URL;
   const miss = info?.missing ?? [];
+  // what the link row shows: in the web app the short link, else (no service, or the long one asked for) the circuit-in-the-link
+  const webShort = IS_WEB_APP && !!short && !useLong;
+  const shownLink = webShort ? short! : info?.link ?? '';
+  const waiting = IS_WEB_APP && !!info && short === null;
+  const canShow = !!info && !waiting && (webShort || info.size !== 'toobig');
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg share" role="dialog" aria-label="Share link">
         <div class="dlg-h"><h2>Share link</h2><span class="x">Esc to close</span></div>
         <div class="share-b">
-          <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>
+          {IS_WEB_APP
+            ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link keeps a copy of the circuit on the BetterSPICE server so the link stays short; anyone who has the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
+            : <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>}
+          {waiting && <p class="muted">Making the short link…</p>}
+          {IS_WEB_APP && short === '' && <p class="share-note">The short link could not be made: {shortErr} This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
           {err && <p class="share-note bad">The link could not be made: {err}</p>}
-          {info && info.size !== 'toobig' && <>
+          {canShow && info && <>
             <label for="share-link">Link</label>
             <div class="share-row">
-              <input id="share-link" ref={field} readOnly value={info.link} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
-              <button class="btn2 pri" onClick={async () => { const ok = await copyText(info.link, field.current); setCopied(ok); showToast(ok ? 'Link copied' : 'Copy failed: select the link and press Ctrl+C'); }}>Copy link</button>
+              <input id="share-link" ref={field} readOnly value={shownLink} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
+              <button class="btn2 pri" onClick={async () => { const ok = await copyText(shownLink, field.current); setCopied(ok); showToast(ok ? 'Link copied' : 'Copy failed: select the link and press Ctrl+C'); }}>Copy link</button>
             </div>
-            <p class="muted" id="share-state">{copied === true ? 'Copied to the clipboard. ' : copied === false ? 'Could not copy by itself: select the link and press Ctrl+C. ' : ''}{n(info.length)} characters{info.compressed ? '' : ', not compressed (this window cannot compress)'}.</p>
-            {info.size === 'long' && <p class="share-note">This link is longer than {n(LINK_SHORT)} characters. Some chat apps and forums cut long links. If the reader sees an error, send the interactive HTML file instead.</p>}
+            <p class="muted" id="share-state">{copied === true ? 'Copied to the clipboard. ' : copied === false ? 'Could not copy by itself: select the link and press Ctrl+C. ' : ''}{n(shownLink.length)} characters{webShort || info.compressed ? '' : ', not compressed (this window cannot compress)'}.</p>
+            {!webShort && info.size === 'long' && <p class="share-note">This link is longer than {n(LINK_SHORT)} characters. Some chat apps and forums cut long links. If the reader sees an error, send the interactive HTML file instead.</p>}
           </>}
-          {info && info.size === 'toobig' && <>
+          {info && !waiting && !webShort && info.size === 'toobig' && <>
             <p class="share-note bad">This circuit is too big for a link: it needs {n(info.length)} characters and the limit is {n(LINK_MAX)}. Two other ways to share it:</p>
             <p><b>Interactive HTML</b>: one file anyone can open in a browser. Attach it to a post or an email.</p>
             <p><b>The .bsc file</b>: the viewer opens it with Open file, and the full app opens it too. Put it on any web host and a link of the form viewer-address#u=file-address opens it in the viewer.</p>
           </>}
           {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). In the viewer they run as generic devices, or not at all, so results near them are approximate.</p>}
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
-          <label for="share-base">Viewer address</label>
+          {webShort && <p class="muted">Prefer that nothing is uploaded? <button class="btn2 sm" onClick={() => { setUseLong(true); setCopied(null); }}>Use the long link</button></p>}
+          {IS_WEB_APP && useLong && <p class="muted"><button class="btn2 sm" onClick={() => { setUseLong(false); setCopied(null); }}>Use the short link</button></p>}
+          {!IS_WEB_APP && <><label for="share-base">Viewer address</label>
           <div class="share-row">
             <input id="share-base" defaultValue={custom ? base : ''} placeholder={DEFAULT_VIEWER_URL} spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); setBaseUrl((e.currentTarget as HTMLInputElement).value); } }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (normalizeViewerUrl(v) !== (custom ? base : '')) setBaseUrl(v); }} />
           </div>
-          <p class="muted">Empty means the viewer on bspicesim.com. To use your own copy, type where it is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p>
+          <p class="muted">Empty means the viewer on bspicesim.com. To use your own copy, type where it is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p></>}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={saveBsc}>Save .bsc</button>
