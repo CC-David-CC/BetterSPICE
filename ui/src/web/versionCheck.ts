@@ -12,7 +12,7 @@ export function parseVersionInfo(text: string): VersionInfo | null {
   const v = o as Partial<Record<keyof VersionInfo, unknown>> | null;
   if (!v || typeof v !== 'object' || typeof v.version !== 'string' || !/^\d+\.\d+\.\d+/.test(v.version)) return null;
   const s = (x: unknown) => (typeof x === 'string' ? x : '');
-  return { version: v.version, commit: s(v.commit), date: s(v.date), notes: /^https:\/\//.test(s(v.notes)) ? s(v.notes) : '' };
+  return { version: v.version, commit: s(v.commit), date: s(v.date), notes: /^https:\/\/(www\.)?bspicesim\.com\//.test(s(v.notes)) ? s(v.notes) : '' };
 }
 
 /** The server has a different build than the one this page is running. A commit is compared when both sides have one

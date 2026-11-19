@@ -13,3 +13,8 @@ CREATE TABLE IF NOT EXISTS quota (
   n   INTEGER NOT NULL,
   PRIMARY KEY (day, key)
 );
+-- Bytes stored in shares, for the ceiling (MAX_TOTAL_BYTES); recounted by the daily clean-up.
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, n INTEGER NOT NULL);
+INSERT OR IGNORE INTO meta (k, n) VALUES ('bytes', 0);
+-- the daily expiry deletes by age
+CREATE INDEX IF NOT EXISTS shares_created ON shares (created);

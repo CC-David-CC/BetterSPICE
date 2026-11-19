@@ -8,7 +8,7 @@
 #   prev-1, prev-2   the /assets of the last two deploys. They are merged into the upload (hashed names never collide), so a
 #                    tab opened before a deploy still finds the chunks it loads later. Rotated after a successful preview/live.
 # Switches (environment): BUILD_CMD (default "npm run build:web", run in ui/), SKIP_BUILD=1 (use the ui/dist-web that is
-# there), NOTES_URL (default the GitHub release page of the version).
+# there), NOTES_URL (a bspicesim.com page, default none).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)" || exit 1
 repo="$(cd "$here/../.." && pwd)" || exit 1
@@ -22,7 +22,7 @@ export WRANGLER_SEND_METRICS=false
 version="$(python -c "import json,sys; print(json.load(open(sys.argv[1],encoding='utf8'))['version'])" "$repo/src-tauri/tauri.conf.json")" || exit 1
 commit="$(git -C "$repo" rev-parse --short=9 HEAD)" || exit 1
 date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-notes="${NOTES_URL:-https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v$version}"
+notes="${NOTES_URL:-}"   # a bspicesim.com page only (the app ignores any other host); empty = no link, the app shows its own What's new
 echo "BetterSPICE web app $version ($commit)"
 
 # a deploy needs the real database id (web/wrangler.jsonc)

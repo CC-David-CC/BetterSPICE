@@ -21,7 +21,7 @@ async function errorOf(r: Response): Promise<ShortLinkError> {
 /** Store `payload` (the text after #c=) and return the id of its short link. Throws ShortLinkError. */
 export async function createShortLink(payload: string, fetchImpl: Fetch = (u, i) => fetch(u, i)): Promise<string> {
   let r: Response;
-  try { r = await fetchImpl('/api/s', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: payload }); }
+  try { r = await fetchImpl('/api/s', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-bspice': '1' }, body: payload }); }
   catch { throw new ShortLinkError('The share service could not be reached.', 'network'); }
   if (!r.ok) throw await errorOf(r);
   let id = '';
