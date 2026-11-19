@@ -4,7 +4,7 @@
 // own families (B3-11, B3-28, B3-30) and are left out here.
 import { check, DIVIDER, sleep } from './core.mjs';
 
-const OWN_FAMILY = /^(file\.(open|save|saveAs|import|exportNetlist|exportHtml|reportAll|report|close|new|restoreSession)|file\.recent|help\.(updates|patch|manual)|tools\.aiDemo|view\.followAI|palette|escape|examples\.open)/;
+const OWN_FAMILY = /^(file\.(open|save|saveAs|quit|import|exportNetlist|exportHtml|reportAll|report|close|new|restoreSession)|file\.recent|help\.(updates|patch|manual)|tools\.aiDemo|view\.followAI|palette|escape|examples\.open)/;
 
 export const SNAP = () => {
   const { C, S } = window.__bsState, d = C.doc.peek();

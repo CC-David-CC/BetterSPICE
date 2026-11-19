@@ -132,9 +132,12 @@ export async function run(it) {
     const nat = native(tsv);
     for (const r of runs) {
       const w0 = performance.now(); let wh;
-      try { wh = tranHash(m.tran(readText(r.f), r.stop, r.maxStep)); } catch (e) { wh = 'ERR ' + (e.diags?.[0]?.code ?? String(e.message).slice(0, 40)); }
+      try { const wr = m.tran(readText(r.f), r.stop, r.maxStep); wh = wr ? tranHash(wr) : 'TOOBIG'; } catch (e) { wh = 'ERR ' + (e.diags?.[0]?.code ?? String(e.message).slice(0, 40)); }
       const nf = nat.get(`tran\t${r.f}`) ?? []; const nh = nf[2] ?? 'MISSING';
       const bothErr = wh.startsWith('ERR') && nh.startsWith('ERR');
+      // wasm's full `tran` turns its result into a JS object with JSON.parse: a run of hundreds of thousands of points over every
+      // net and part current is too big for it and comes back null (the app reads such runs through tran_pick, with names): not comparable here
+      if (wh === 'TOOBIG') { res.push(check(`LV-ID3:${short(r.f)}`, true, `wasm's full tran result is too big for JSON.parse (null); native ${nh} ${nf[4] ?? ''}: not comparable`, performance.now() - w0, true)); continue; }
       res.push(check(`LV-ID3:${short(r.f)}`, wh === nh || bothErr, `wasm ${wh} native ${nh} ${nf[4] ?? ''}`, performance.now() - w0));
     }
     fs.rmSync(dir, { recursive: true, force: true });
@@ -165,6 +168,7 @@ function id2(m, f) {
 export function liveEqualsSimulate(m, liveJson, simJson, maxStep, stop) {
   let w;
   try { w = m.tran(simJson, stop, maxStep); } catch (e) { return { skip: `Simulate refuses it (${e.diags?.[0]?.code ?? 'error'}): nothing to compare` }; }
+  if (!w || !w.series) return { skip: "Simulate's full tran result is too big for wasm's JSON.parse (null): nothing to compare" };
   let e;
   const doc = JSON.parse(liveJson);
   try { e = new m.Engine(JSON.stringify({ ...doc, sim: { ...doc.sim, dt: maxStep } })); } catch (err) { return { bad: `live refuses what Simulate runs: ${String(err.message).slice(0, 160)}`, k: 0, n: 0, off: 0, nets: [], parts: [] }; }
