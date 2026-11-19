@@ -7,6 +7,12 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.9.0',
+    items: [
+      { title: "Bypass a part", text: "Leave a part out of the simulation without deleting it: Ctrl+Shift+X, the right-click menu or the Inspector's Simulation row. Open is the part not fitted, short is a wire between its two pins. It stays in the drawing, faint and hatched, and every analysis leaves it out." },
+    ],
+  },
+  {
     version: '0.8.3',
     items: [
       { title: "Slate theme", text: "View > Theme has a fifth theme between Graphite and Gray: Slate, a cool blue-gray. Ctrl+Shift+L steps through all five: Dark, Graphite, Slate, Gray, Light." },
