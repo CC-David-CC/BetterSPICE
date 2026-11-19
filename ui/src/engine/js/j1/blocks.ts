@@ -2,7 +2,7 @@
 // Voltages are relative to the block's gnd pin, the inputs load their net with 1 GOhm to gnd, the output is a level behind
 // rout with an edge of tr (msig.rs LvlOut), powered internally (its current returns through gnd).
 import type { BscPart } from '../../types';
-import { Dev, nv, type Ctx, type ParamSpec } from '../devices';
+import { Dev, nv, stGm, stI, type Ctx, type ParamSpec } from '../devices';
 import type { DevCtor } from './index';
 import { num, clampf, reached, nextAfter, Leak, LvlOut } from './common';
 
@@ -95,10 +95,13 @@ class SampleClock {
 }
 
 /** pid (in, sp, out, gnd): a sampled PID controller, e = V(sp) - V(in) at every 1 / fs, u = kp e + integ + kd de / ts
- *  (no derivative at the DC point) clamped to [out_min, out_max], the integral kept only while it does not push further
- *  into a limit (anti-windup); the output is u behind rout with an edge of tr. */
+ *  clamped to [out_min, out_max], the integral kept only while it does not push further into a limit (anti-windup); the
+ *  output is u behind rout with an edge of tr. The DC point is the loop's steady state: u = clamp(kp e + integ) solved by
+ *  Newton with the circuit (integrator held, no derivative), as blocks.rs Pid::load. */
 class Pid extends Dev {
   spec: ParamSpec = {};
+  nl = true; iter = true;
+  lastE = NaN;
   kp = 1; ki = 0; kd = 0; lo = 0; hi = 5;
   clk = new SampleClock(1e4);
   lk: Leak[] = []; out!: LvlOut;
@@ -115,11 +118,32 @@ class Pid extends Dev {
     this.lk = [new Leak(this.n[0], this.n[3], 1e9), new Leak(this.n[1], this.n[3], 1e9)];
   }
   stampA(c: Ctx) { for (const l of this.lk) l.stamp(c); this.out.stampA(c); }
-  stampZ(c: Ctx) { this.out.stampZ(c); }
+  stampZ(c: Ctx) { if (!c.dc) this.out.stampZ(c); }
+  err(c: Ctx) { const g = this.n[3]; return vrel(c, this.n[1], g) - vrel(c, this.n[0], g); }
+  /** the DC output and its slope in kp e: clamp(kp e + integ) */
+  dcU(e: number): [number, number] { const raw = this.kp * e + this.integ; return raw > this.hi ? [this.hi, 0] : raw < this.lo ? [this.lo, 0] : [raw, 1]; }
+  stampNL(c: Ctx) {
+    if (!c.dc) return;
+    const e = this.err(c), [u, du] = this.dcU(e), g = 1 / this.out.rout;
+    stI(c, this.n[2], this.n[3], -g * (u - du * this.kp * e));
+    stGm(c, this.n[2], this.n[3], this.n[1], this.n[0], -g * du * this.kp);
+    this.lastE = e;
+  }
+  update(c: Ctx) {
+    if (!c.dc) return 0;
+    const e = this.err(c), d = Math.abs(e - this.lastE) / (1e-6 + 1e-3 * Math.max(Math.abs(e), Math.abs(this.lastE)));
+    return d > 1 ? d : 0;
+  }
   accept(c: Ctx) {
     this.t = c.t;
     const dc = !!c.dc;
-    if (this.clk.due(c.t)) {
+    if (dc) {
+      // the operating point: the output Newton solved (stampNL); the sample grid starts here as before
+      this.clk.due(c.t);
+      const e = this.err(c);
+      this.ePrev = e; this.e = e; this.u = this.dcU(e)[0];
+      this.out.set(c.t, this.u, true);
+    } else if (this.clk.due(c.t)) {
       const g = this.n[3];
       const e = vrel(c, this.n[1], g) - vrel(c, this.n[0], g);
       const ts = 1 / this.clk.fs;

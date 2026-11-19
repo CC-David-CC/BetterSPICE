@@ -90,7 +90,7 @@ test('vco: a 2 V control gives f0 + kvco 2 V = 2 kHz at duty 0.5, its edges wher
   assert.ok(Math.abs(at(j, 1e-4) - 5 * 1e4 / (1e4 + 50)) < 1e-9, `high level ${at(j, 1e-4)}`);
 });
 
-test('pid: e = 1 V, kp 1, ki 100, fs 10 kHz: u = 1 + 0.01 (k + 1) at the k-th sample (the DC point samples too), as the WASM engine', { skip: noWasm }, () => {
+test('pid: e = 1 V, kp 1, ki 100, fs 10 kHz: u = 1 + 0.01 k at the k-th sample (the DC point is kp e with the integrator held, 0.9.0), as the WASM engine', { skip: noWasm }, () => {
   const d = doc('pid', 1e-5, [
     P('VIN', 'vdc', [[0, 0], [0, 8]], { v: 1 }), P('VSP', 'vdc', [[4, 0], [4, 8]], { v: 2 }),
     P('U1', 'pid', [[0, 0], [4, 0], [12, 0], [8, 8]], { kp: 1, ki: 100, fs: 1e4 }), P('G1', 'gnd', [[0, 8]]),
@@ -100,7 +100,7 @@ test('pid: e = 1 V, kp 1, ki 100, fs 10 kHz: u = 1 + 0.01 (k + 1) at the k-th sa
   assert.ok(dv < 1e-9, `V(OUT) ${dv} V apart at ${when}`);
   // just before each sample k / fs the output holds the value of sample k - 1 (the edge of tr = 1 ns has long ended)
   for (const k of [1, 2, 10, 100, 250, 399, 450]) {
-    const u = Math.min(5, 1 + 0.01 * k);
+    const u = Math.min(5, 1 + 0.01 * (k - 1));
     assert.ok(Math.abs(at(j, k / 1e4 - 2e-6) - u) < 1e-9, `sample ${k - 1}: ${at(j, k / 1e4 - 2e-6)} vs ${u}`);
   }
   // the anti-windup holds the output at out_max 5 V
