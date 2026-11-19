@@ -36,6 +36,9 @@ import { BlockTable, BLOCK_TABLE_TYPES } from './BlockTables';
 import { LiveValues } from './LiveValues';
 import { PartRating } from './PartRating';
 import { FuseBox } from './FuseBox';
+import { BypassToggle } from './BypassToggle';
+import { bypassOf } from '@/editor/bypass';
+import { probeBypass } from '@/engine/probe';
 import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
 import { PowerFlagFields } from './PowerFlagFields';
@@ -217,6 +220,9 @@ function PotSplit({ part }: { part: Part }) {
 /** Live V / I / P: its own component so only it re-renders at 10 Hz. */
 function Readouts({ id }: { id: string }) {
   const r = readingOf(id);
+  // a bypassed part has no live values: the simulation leaves it out (the Simulation row above says how)
+  const by = bypassOf(doc.value.parts.find(p => p.id === id));
+  if (by) return <div class="insp-read insp-read-byp" data-bypass-read><div class="stat"><div class="stat-lab">Live values</div><div class="stat-fig">Not simulated · bypassed ({by})</div></div></div>;
   return (
     <div class="insp-read">
       <div class="stat" title={r ? eng(r.v, 'V', 6) : undefined}><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(floored(r.v, 'V'), 'V') : '–'}</div></div>
@@ -271,6 +277,7 @@ export function Inspector() {
       </div>
       {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together. A value set here goes to all of them.</div>
         : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected, showing {part.id}.</div>}
+      <BypassToggle part={part} />
       {/* the main ground is 0 V by definition: no readouts and nothing to add to a scope */}
       {!group && !(part.type === 'gnd' && !dom) && <Readouts id={part.id} />}
       {part.type === 'pot' && <PotSplit part={part} />}
@@ -399,7 +406,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
         </div>
       ) : (
       <div class="insp-read">
-        <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{isFinite(v) ? eng(floored(v, unit), unit) : '–'}</div></div>
+        <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{probe && probeBypass(probe, doc.value) ? 'bypassed' : isFinite(v) ? eng(floored(v, unit), unit) : '–'}</div></div>
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>

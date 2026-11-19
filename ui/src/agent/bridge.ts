@@ -10,6 +10,7 @@
 //  - browser (dev):   WebSocket to ws://127.0.0.1:47800/ui served by `bspice serve`.
 // Importing this module starts the bridge once (main.tsx: `import './agent/bridge';`).
 import { quantityOf } from '@/engine/probepair';
+import { bypassOf } from '@/editor/bypass';
 import { effect, signal } from '@preact/signals';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -779,9 +780,13 @@ async function modelInfoTool(p: Json) {
   const store = await import('../panels/library/figureStore');
   const kf = await import('../panels/library/keyfigures');
   let d: Awaited<ReturnType<typeof store.descOfPart>> = null;
+  // a bypassed part keeps its model, but the simulation leaves it out: the answer says so (editor/bypass.ts)
+  let bypass: Json = {};
   if (p.part !== undefined) {
     const part = C.doc.peek().parts.find(x => x.id === String(p.part));
     if (!part) throw new RpcError(E_TOOL, `No part "${String(p.part)}" in the open circuit. Call get_circuit for the ids.`);
+    const by = bypassOf(part);
+    if (by) bypass = { bypass: by, bypassNote: `${part.id} is bypassed (${by}): the simulation ${by === 'short' ? 'joins its two pins with a wire and leaves the part out' : 'leaves it out'}. Its figures below are the model's, not the circuit's.` };
     d = await store.descOfPart(part);
     if (!d) throw new RpcError(E_TOOL, `${part.id} has no vendor model, so it has no key figures. Assign one from the library first.`);
   } else {
@@ -806,6 +811,7 @@ async function modelInfoTool(p: Json) {
     id: d.id, mpn: d.mpn, kind: d.kind, storedBenchResults: st.stored, encrypted: st.encrypted, canMeasure: st.canMeasure,
     ...(st.failure ? { failure: st.failure } : {}),
     keyFigures: st.set ?? null, lines: st.set ? st.set.figures.map(f => kf.figureLine(f)) : [],
+    ...bypass,
   };
 }
 async function symbolsList(p: Json) {

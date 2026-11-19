@@ -17,6 +17,7 @@ import { RATING_KEYS } from './rating';
 import { flatten, replaceAtPath, resolvePath } from './flatten';
 import { pinContinuity, windingsOf } from './xfmr';
 import { boxIssues, issuesAt, nameCells, sheetRect, flagHits } from './modplace';
+import { bypassOf, canBypass, canShort } from './bypass';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
@@ -26,6 +27,9 @@ export type Op =
   | { op: 'mirror'; ids: string[] }
   | { op: 'set'; id: string; key: string; value: unknown }
   | { op: 'del'; ids: string[] }
+  /** leave parts out of the simulation without deleting them: "open" (not fitted), "short" (a wire between the two pins
+   *  of a two-pin part), null (back in the circuit). One op for a whole selection. editor/bypass.ts */
+  | { op: 'bypass'; ids: string[]; mode: 'open' | 'short' | null }
   | { op: 'label'; name: string; at: Pt; value?: boolean; dir?: BscLabel['dir']; dirHand?: boolean }
   | { op: 'probe'; probe: BscProbe }
   | { op: 'doc'; key: string; value: unknown }
@@ -1134,6 +1138,10 @@ function checkOp(op: Op) {
     case 'global': case 'port': need(isName(o.name), `${op.op} needs a name`, o.name); needPt(o.at, `${op.op}.at`); break;
     case 'sheet': need(!!o.sheet && isName(o.sheet.name), 'sheet needs a name', o.sheet); needPt(o.sheet.at, 'sheet.at'); if (o.sheet.size !== undefined) needPt(o.sheet.size, 'sheet.size'); break;
     case 'busEntry': needPt(o.at, 'busEntry.at'); needPt(o.to, 'busEntry.to'); break;
+    case 'bypass':
+      need(Array.isArray(o.ids) && o.ids.length > 0 && o.ids.every((x: unknown) => typeof x === 'string'), 'bypass needs ids: the part ids', o.ids);
+      need(o.mode === null || o.mode === undefined || o.mode === 'open' || o.mode === 'short', 'bypass mode is "open", "short" or null (back in the circuit)', o.mode);
+      break;
     case 'pindir': need(typeof o.sheet === 'string' && typeof o.pin === 'string', 'pindir needs sheet: "S1" and pin: the pin name', o.sheet); need(o.dir === null || o.dir === 'in' || o.dir === 'out' || o.dir === 'io', 'pindir dir is "in", "out", "io" or null', o.dir); break;
     case 'modpins': need(typeof o.sheet === 'string' && Array.isArray(o.pins), 'modpins needs sheet: "S1" and pins: [{name, ...}]', o.sheet); for (const q of o.pins) { need(!!q && typeof q === 'object' && typeof q.name === 'string', 'every pin needs a name', q); if (q.tie !== undefined && q.tie !== null) needPt(q.tie, 'pin.tie'); if (q.offset !== undefined) need(Number.isInteger(q.offset) && q.offset >= 0, 'pin.offset must be a whole number of grid units', q.offset); } break;
     case 'probe':
@@ -1171,7 +1179,7 @@ export function isNumericParam(type: string, key: string): boolean {
 export function paramNumber(type: string, id: string, key: string, v: unknown): unknown {
   return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key);
 }
-const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'breakpoints', 'symbol', 'rot', 'mirror', 'at']);
+const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'breakpoints', 'symbol', 'rot', 'mirror', 'at', 'bypass']);
 /** The op with engineering text for numeric parameters stored as numbers (set on a part, add, place_part's p). */
 function numericOp(doc: BscDoc, op: Op): Op {
   const o = op as any;
@@ -1277,6 +1285,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (op.id === '$doc' || op.id === '') return applyOp(doc, { op: 'doc', key: op.key, value: op.value });
       const ext = setExtra(doc, op.id, op.key, op.value);
       if (ext) return ext;
+      // the bypass is not a parameter: the bypass op checks it (open, short on two pins, null)
+      if (op.key === 'bypass') return applyOp(doc, { op: 'bypass', ids: [op.id], mode: (op.value ?? null) as 'open' | 'short' | null });
       const idx = doc.parts.findIndex(p => p.id === op.id);
       if (idx < 0) throw new Error(`No part named ${op.id}.`);
       const part = doc.parts[idx];
@@ -1405,6 +1415,29 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       }
       if (kind === 'topology') nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Set ${part.id}.${op.key} = ${fmtParam(part.type, op.key, op.value)}${pinNote}`, partIds: [part.id], kind };
+    }
+    case 'bypass': {
+      const mode = op.mode ?? null;
+      if (mode !== null && mode !== 'open' && mode !== 'short') throw new Error(`A bypass is "open", "short" or null (back in the circuit), not ${JSON.stringify(mode)}.`);
+      const ids = [...new Set(op.ids)];
+      for (const id of ids) {
+        const p = doc.parts.find(x => x.id === id);
+        if (!p) throw new Error(`No part named ${id}.`);
+        if (mode && !canBypass(p)) throw new Error(`${id} is a ground symbol, which cannot be bypassed.`);
+        if (mode === 'short' && !canShort(p)) throw new Error(`${id} has ${p.pins.length} pins, so it cannot be bypassed as a short: only a two-pin part can be. Bypass it as open.`);
+      }
+      const set = new Set(ids);
+      let changed = false;
+      const parts = doc.parts.map(p => {
+        if (!set.has(p.id) || bypassOf(p) === mode) return p;
+        changed = true;
+        if (mode) return { ...p, bypass: mode };
+        const { bypass: _b, ...rest } = p as BscPart & { bypass?: unknown };
+        return rest as BscPart;
+      });
+      const list = ids.join(', ');
+      const summary = mode ? `Bypassed ${list} (${mode})` : `Put ${list} back in the circuit`;
+      return changed ? { doc: { ...doc, parts }, summary, partIds: ids, kind: 'topology' } : { doc, summary, partIds: ids, kind: 'meta' };
     }
     case 'del': {
       const sel = new Set(op.ids);

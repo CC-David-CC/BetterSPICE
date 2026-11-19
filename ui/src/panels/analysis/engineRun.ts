@@ -2,6 +2,7 @@
 // view keeps running and a parameter step uses one core per value); the JS live engine only when the pkg is missing.
 // Transient, operating point, parameter step and FFT are real; AC and DC sweep use the preview generator until
 // the engine exposes small-signal analysis (bs-engine analysis::ac / dc_sweep via WASM or Tauri).
+import { bypassOf } from '@/editor/bypass';
 import { signal } from '@preact/signals';
 import type { BscDoc, BscProbe } from '@/engine';
 import type { Frame } from '@/engine/types';
@@ -100,11 +101,11 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
  *  source's v, else the first numeric value of any part; '' when the circuit has none. */
 export function defaultStepParam(parts: { id: string; type: string; p?: Record<string, unknown> }[]): string {
   for (const [type, key] of [['res', 'r'], ['cap', 'c'], ['ind', 'l'], ['vdc', 'v'], ['battery', 'v'], ['idc', 'i']] as const) {
-    const q = parts.find(x => x.type === type);
+    const q = parts.find(x => x.type === type && !bypassOf(x));
     if (q) return `${q.id}.${key}`;
   }
   for (const q of parts) {
-    if (q.type === 'gnd') continue;
+    if (q.type === 'gnd' || bypassOf(q)) continue;
     const k = Object.entries(q.p ?? {}).find(([, v]) => typeof v === 'number')?.[0];
     if (k) return `${q.id}.${k}`;
   }
@@ -133,6 +134,9 @@ export function stepPlan(src: BscDoc, p: Params): { id: string; key: string; val
   const id = dot > 0 ? param.slice(0, dot) : param, key = dot > 0 ? param.slice(dot + 1) : '';
   const part = src.parts.find(x => x.id === id) ?? src.parts.find(x => x.id.toLowerCase() === id.toLowerCase());
   if (!part) throw new AnalysisError(`There is no part ${id} in this circuit.`);
+  // a bypassed part is not simulated: every run would be the same circuit
+  const by = bypassOf(part);
+  if (by) throw new AnalysisError(`${part.id} is bypassed (${by}), so stepping its values changes nothing. Put it back in the circuit first (Inspector, Simulation: In circuit), or step another part.`);
   const numeric = Object.entries(part.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => k);
   if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${part.id}.${numeric[0] ?? 'r'} (part.key).`);
   // a key the part does not have would run the same circuit every time: say so instead of plotting identical traces

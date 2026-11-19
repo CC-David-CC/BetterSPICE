@@ -1,5 +1,6 @@
 // Measurements: live V / I / P for every part from the sim frame. Click selects the part (and pans to it when it is
 // off screen); a filter box and sortable columns find a part, or the hottest one, on a board-sized circuit.
+import { bypassOf } from '@/editor/bypass';
 import { Resizer } from '@/shell/Resizer';
 import { Fragment } from 'preact';
 import { doc, readingOf, selection, sheetPrefix } from '@/shell/adapters';
@@ -50,12 +51,15 @@ function valueOf(part: { type: string; variant?: string; p?: Record<string, unkn
 
 function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; variant?: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
+  const by = bypassOf(part);
   const over = x && isRated(part) ? overOf(part, x) : null;
   return (
     <div class={'mrow2' + (sel ? ' sel' : '') + (over ? ' over over-' + over.unit : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
       <span class="m-id">{prefix}{part.id}</span><span class="m-val" title={valueOf(part)}>{valueOf(part).split(' · ').map((t, i, a) => <Fragment key={i}>{i ? ' ' : ''}<span class="m-tok">{t}{i < a.length - 1 ? ' ·' : ''}</span></Fragment>)}</span>
+      {/* a bypassed part is not simulated: it says so instead of numbers (editor/bypass.ts) */}
+      {by ? <span class="fig m-byp" title={`${part.id} is bypassed (${by}): the simulation ${by === 'short' ? 'has a wire between its two pins instead' : 'leaves it out'}`}>bypassed · {by}</span> : <>
       {/* solver residue reads 0 (the exact value on hover) */}
-      <span class="fig" title={x ? eng(x.v, 'V', 6) : undefined}>{x ? eng(floored(x.v, 'V'), 'V') : '–'}</span><span class="fig" title={x ? eng(x.i, 'A', 6) : undefined}>{x ? eng(floored(x.i, 'A'), 'A') : '–'}</span><span class="fig" title={over ? over.text((v, u) => eng(v, u, 6)) : x ? eng(x.p, 'W', 6) : undefined}>{x ? eng(floored(x.p, 'W'), 'W') : '–'}</span>
+      <span class="fig" title={x ? eng(x.v, 'V', 6) : undefined}>{x ? eng(floored(x.v, 'V'), 'V') : '–'}</span><span class="fig" title={x ? eng(x.i, 'A', 6) : undefined}>{x ? eng(floored(x.i, 'A'), 'A') : '–'}</span><span class="fig" title={over ? over.text((v, u) => eng(v, u, 6)) : x ? eng(x.p, 'W', 6) : undefined}>{x ? eng(floored(x.p, 'W'), 'W') : '–'}</span></>}
     </div>
   );
 }

@@ -5,6 +5,7 @@
 import type { BscDoc, Pt } from './types';
 import { pkey, sheetPinAt, isGroundPower, isBusName, gndDomain } from './types';
 import { auxPinPoints, useDocSymbols } from '../editor/symbols/index';
+import { bypassOf } from '../editor/bypass';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
 
@@ -59,6 +60,14 @@ export function buildTopology(doc: BscDoc): Topology {
       const k = pkey(p.pins[0][0], p.pins[0][1]);
       if (gk) uni(gk, k); else gk = k;
     }
+  }
+  // a part bypassed as a short is a wire from its first pin to its second (editor/bypass.ts, the engine's take_bypassed):
+  // one net, and an edge of the spanning forest so the wire currents on both sides add up through it
+  const shorts: [string, string][] = [];
+  for (const p of doc.parts) {
+    if (bypassOf(p) !== 'short' || p.pins.length !== 2 || p.type === 'gnd') continue;
+    const a = pkey(p.pins[0][0], p.pins[0][1]), b = pkey(p.pins[1][0], p.pins[1][1]);
+    uni(a, b); shorts.push([a, b]);
   }
   // custom symbols: extra package pins tied to a device pin (several GND pins, exposed pad) are the same net
   for (const p of doc.parts) {
@@ -133,6 +142,8 @@ export function buildTopology(doc: BscDoc): Topology {
   const adj = new Map<string, { w: number; o: string }[]>();
   const link = (k: string, w: number, o: string) => { let l = adj.get(k); if (!l) adj.set(k, l = []); l.push({ w, o }); };
   wk.forEach(([a, b], i) => { if (a !== b) { link(a, i, b); link(b, i, a); } });
+  // shorted parts: edges with no wire (-1), so the tree passes the current across them
+  for (const [a, b] of shorts) if (a !== b) { link(a, -1, b); link(b, -1, a); }
   const seen = new Set<string>();
   const order: TreeEdge[] = [];
   for (const start of adj.keys()) {
@@ -144,7 +155,7 @@ export function buildTopology(doc: BscDoc): Topology {
       for (const e of adj.get(k)!) {
         if (seen.has(e.o)) continue;
         seen.add(e.o);
-        order.push({ child: e.o, parent: k, wire: e.w, aIsParent: wk[e.w][0] === k });
+        order.push({ child: e.o, parent: k, wire: e.w, aIsParent: e.w >= 0 && wk[e.w][0] === k });
         q.push(e.o);
       }
     }
@@ -194,7 +205,7 @@ export function wireCurrents(doc: BscDoc, topo: Topology, pinI: ArrayLike<number
   const n = P.child.length;
   for (let k = 0; k < n; k++) {
     const s = inj[P.child[k]];
-    res[P.wire[k]] = P.sign[k] * s;
+    if (P.wire[k] >= 0) res[P.wire[k]] = P.sign[k] * s;
     inj[P.parent[k]] += s;
   }
   return res;

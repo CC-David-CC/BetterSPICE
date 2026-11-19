@@ -7,6 +7,7 @@
 //   partIds()                   -> engine part order (order of pinOffsets)
 //   setParam(id, key, number)   throws EngineError;  edit(json) throws EngineError;  diags() -> Diag[]
 // Every error becomes a Diag with the exact engine message; nothing is swallowed.
+import { bypassOf } from '../editor/bypass';
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from './types';
 import type { DbgCmd, DbgState } from './mcuDebugTypes';
 
@@ -416,14 +417,15 @@ export class WasmEngine implements LiveEngine {
       const d = this.edit(this.doc);
       return d.find(x => x.severity === 'error') || null;
     }
-    if (this.symbolOnly.has(id)) return null;
+    // a bypassed part is not in the engine: the value waits in the document until the part is back (editor/bypass.ts)
+    if (this.symbolOnly.has(id) || bypassOf(this.doc.parts.find(p => p.id === id))) return null;
     try { this.eng.setParam(id, key, num); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
   /** A slider dragged while running: the number moves there linearly over the simulated time since the drag's previous
    *  value (Live::ramp_param) instead of jumping. An engine build without it sets the value outright. */
   rampParam(id: string, key: string, value: number, firstSpan: number, maxSpan: number): Diag | null {
-    if (!this.eng || !this.doc || typeof this.eng.rampParam !== 'function' || this.symbolOnly.has(id) || key === 'variant') return this.setParam(id, key, value);
+    if (!this.eng || !this.doc || typeof this.eng.rampParam !== 'function' || this.symbolOnly.has(id) || key === 'variant' || bypassOf(this.doc.parts.find(p => p.id === id))) return this.setParam(id, key, value);
     this.doc = { ...this.doc, parts: this.doc.parts.map(p => (p.id === id ? { ...p, p: { ...(p.p || {}), [key]: value } } : p)) };
     try { this.eng.rampParam(id, key, value, firstSpan, maxSpan); return null; } catch (e) { return toDiags(e)[0]; }
   }
