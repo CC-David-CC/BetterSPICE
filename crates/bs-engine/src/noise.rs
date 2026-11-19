@@ -37,14 +37,36 @@ pub struct NoiseSrc {
     pub fexp: f64,
 }
 
+thread_local! {
+    /// The temperature (K) of the resistive part whose generators are being collected (`noise`): its own `temp`, else
+    /// the circuit temperature (temperature.rs). Its generators made at the default 27 degC take it instead.
+    static PART_K: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Part types whose thermal noise is that of a plain resistance at the part's temperature (ngspice: `R` elements at
+/// the instance or circuit temperature). The semiconductors take their own device temperature; the datasheet noise of
+/// op-amps, references and regulators does not follow the circuit temperature.
+fn resistive(kind: &str) -> bool {
+    matches!(kind, "res" | "pot" | "cap" | "ind" | "wireseg" | "xfmr" | "xfmr_wdg" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery")
+}
+
+/// `temp` as given, or the resistive part's own temperature when it is the default 27 degC (see `PART_K`).
+fn at_part(temp: f64) -> f64 {
+    if temp == T_NOM {
+        PART_K.with(|k| k.get()).unwrap_or(temp)
+    } else {
+        temp
+    }
+}
+
 impl NoiseSrc {
     /// Thermal noise of a conductance `g` (S) at `temp` (K): 4kTg.
     pub fn thermal(name: &'static str, a: usize, b: usize, g: f64, temp: f64) -> NoiseSrc {
-        NoiseSrc { name, a, b, white: 4.0 * K_BOLTZ * temp * g.abs(), flicker: 0.0, fexp: 1.0 }
+        NoiseSrc { name, a, b, white: 4.0 * K_BOLTZ * at_part(temp) * g.abs(), flicker: 0.0, fexp: 1.0 }
     }
     /// Series voltage noise of a resistance `r` on a branch row: 4kTR (V²/Hz).
     pub fn thermal_v(name: &'static str, branch: usize, r: f64, temp: f64) -> NoiseSrc {
-        NoiseSrc { name, a: branch, b: 0, white: 4.0 * K_BOLTZ * temp * r.abs(), flicker: 0.0, fexp: 1.0 }
+        NoiseSrc { name, a: branch, b: 0, white: 4.0 * K_BOLTZ * at_part(temp) * r.abs(), flicker: 0.0, fexp: 1.0 }
     }
     /// Shot noise of a current `i` (A): 2q|i|.
     pub fn shot(name: &'static str, a: usize, b: usize, i: f64) -> NoiseSrc {
@@ -235,9 +257,6 @@ pub fn integrate(f: &[f64], d: &[f64]) -> f64 {
 pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64, ppd: u32, o: &SimOptions) -> Result<NoiseResult, Vec<Diag>> {
     let bad = |m: String, fix: &str| vec![Diag::error(codes::E_PARAM, m, fix.to_string())];
     let Some(si) = c.part_index(source) else {
-        if let Some(why) = crate::circuit::bypass_reason(c, source) {
-            return Err(bad(format!("Noise input source {why}, so it is not in the simulated circuit."), "Put the source back in the circuit, or name another one."));
-        }
         return Err(bad(format!("Noise input source {source} is not in the circuit."), "Name the input source by its id, for example V1."));
     };
     let kind = c.parts[si].kind.as_str();
@@ -293,7 +312,11 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
     let mut buf = Vec::new();
     for (k, d) in e.devs.iter().enumerate() {
         buf.clear();
+        // a resistive part's thermal noise at its temperature: its own `temp`, else the circuit temperature (sim.temp)
+        let part_k = c.parts.get(k).filter(|p| resistive(&p.kind)).map(|p| crate::temperature::noise_kelvin(p, &c.file));
+        PART_K.with(|t| t.set(part_k));
         d.noise(&e.x, &mut buf);
+        PART_K.with(|t| t.set(None));
         for s in buf.drain(..) {
             if s.white != 0.0 || s.flicker != 0.0 {
                 gens.push((k, s));

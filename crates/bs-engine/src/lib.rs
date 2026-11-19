@@ -27,6 +27,7 @@ pub mod par;
 pub mod params;
 pub mod pz;
 pub mod stress;
+pub mod temperature;
 pub mod threads;
 pub mod tolerance;
 pub mod types;
@@ -42,16 +43,21 @@ pub use types::{AcResult, AcSeries, Frame, OpResult, Report, Series, Waves};
 /// Parse `.bsc` JSON and build nets, without validation.
 pub fn parse(json: &str) -> Result<Circuit, Vec<Diag>> {
     let f = circuit::parse_file(json)?;
-    Ok(circuit::netlist(f))
+    let mut c = circuit::netlist(f);
+    temperature::apply(&mut c);
+    Ok(c)
 }
 
 /// Build a circuit from an already parsed file model.
 pub fn from_file(file: BscFile) -> Result<Circuit, Vec<Diag>> {
     let mut c = circuit::netlist(file);
-    let d = checks::check(&c);
+    // the circuit temperature (sim.temp) goes to every part whose model depends on it
+    temperature::apply(&mut c);
+    let mut d = checks::check(&c);
     if diag::has_errors(&d) {
         return Err(d);
     }
+    d.extend(temperature::check(&c.file));
     c.diags = d;
     Ok(c)
 }
