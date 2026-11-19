@@ -44,8 +44,8 @@
     // every /mcp request, whatever its token (a forged token wakes a Durable Object)
     { "name": "RL_MCP", "namespace_id": "1006", "simple": { "limit": 120, "period": 60 } }
   ],
-  // The daily clean-up (worker.js cleanUp) runs from new links for now. A cron needs a workers.dev subdomain on the
-  // account (Workers dashboard, opened once); then add:  "triggers": { "crons": ["17 3 * * *"] },
+  // The daily clean-up (worker.js cleanUp): this cron, and also one in 50 new links (once a day at most).
+  "triggers": { "crons": ["17 3 * * *"] },
   "routes": [
     { "pattern": "app.bspicesim.com", "custom_domain": true }
   ],
