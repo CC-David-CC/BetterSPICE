@@ -192,7 +192,10 @@
    "status": "allowed",
    "licence": "BSD-style (NCSA-type) permission notice, Czech Technical University in Prague, 2019",
    "evidence": "library/raw/gh-DDD-FIT-CTU-CMOS-SPICE-Model-Collections/LICENSE: \"Permission is hereby granted, free of charge ... to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies\"; conditions: keep the copyright notice and the disclaimers in source and in the documentation of a binary distribution; no use of the group's or the university's names to endorse.",
-   "notice": "Keep \"Copyright (c) 2019 Czech Technical University in Prague, Digital Design and Dependability Research Group\" and the disclaimer text in the web build notices; do not use the names to endorse."
+   "notice": "Keep \"Copyright (c) 2019 Czech Technical University in Prague, Digital Design and Dependability Research Group\" and the disclaimer text in the web build notices; do not use the names to endorse.",
+   "texts": [
+    "texts/gh-DDD-FIT-CTU-CMOS-SPICE-Model-Collections/LICENSE.txt"
+   ]
   },
   {
    "source": "diotec",
@@ -218,7 +221,11 @@
     "Examples/",
     "library/ihp integration/"
    ],
-   "notice": "GPL-3.0: name eSim (FOSSEE, IIT Bombay) as the source, link the licence and the source repository (https://github.com/FOSSEE/eSim). The models are data read by the app, not combined with its code."
+   "notice": "GPL-3.0: name eSim (FOSSEE, IIT Bombay) as the source, link the licence and the source repository (https://github.com/FOSSEE/eSim). The models are data read by the app, not combined with its code.",
+   "url": "https://github.com/FOSSEE/eSim",
+   "texts": [
+    "texts/gh-FOSSEE-eSim/LICENSE.txt"
+   ]
   },
   {
    "source": "ti-regulators",
@@ -369,7 +376,11 @@
    "status": "allowed",
    "licence": "Apache-2.0 (SkyWater SKY130 PDK models)",
    "evidence": "library/raw/gh-mkghub-skywater130_fd_pr_models/LICENSE (Apache License 2.0); a scan of the 531 model files: 460 carry a \"Copyright ... SkyWater PDK Authors\" header and none a maker \"all rights reserved\" line.",
-   "notice": "Apache-2.0: keep the SkyWater PDK Authors copyright and name the licence."
+   "notice": "Apache-2.0: keep the SkyWater PDK Authors copyright and name the licence.",
+   "url": "https://github.com/mkghub/skywater130_fd_pr_models",
+   "texts": [
+    "texts/gh-mkghub-skywater130_fd_pr_models/LICENSE.txt"
+   ]
   },
   {
    "source": "torex",
@@ -400,7 +411,12 @@
    "status": "allowed",
    "licence": "Apache-2.0 (SkyWater SKY130 PDK models)",
    "evidence": "library/raw/gh-chrisklaus83188-sky130-ngspice-models/LICENSE (Apache License 2.0) and /NOTICE: \"Copyright 2020 The SkyWater PDK Authors. Licensed under the Apache License, Version 2.0\"; model content \"unmodified\" from the open_pdks build.",
-   "notice": "Apache-2.0: keep the copyright and the NOTICE text (SkyWater PDK Authors) and say the models are unmodified SKY130 PDK models."
+   "notice": "Apache-2.0: keep the copyright and the NOTICE text (SkyWater PDK Authors) and say the models are unmodified SKY130 PDK models.",
+   "url": "https://github.com/chrisklaus83188/sky130-ngspice-models",
+   "texts": [
+    "texts/gh-chrisklaus83188-sky130-ngspice-models/LICENSE.txt",
+    "texts/gh-chrisklaus83188-sky130-ngspice-models/NOTICE.txt"
+   ]
   },
   {
    "source": "onsemi-reg",
@@ -474,7 +490,11 @@
    "exclude_prefixes": [
     "measurement/wattmeters/IDX_E120_L2.lib"
    ],
-   "notice": "MIT: keep the copyright line and the permission notice."
+   "notice": "MIT: keep the copyright line and the permission notice.",
+   "url": "https://github.com/eduardobehr/ngspice-lib",
+   "texts": [
+    "texts/gh-eduardobehr-ngspice-lib/LICENSE.txt"
+   ]
   },
   {
    "source": "gh-caiogsm-LTspice-Library",
@@ -614,7 +634,11 @@
    "encrypted_models": 0,
    "status": "allowed",
    "licence": "CC0-1.0",
-   "evidence": "library/raw/gh-gsuberland-spice_models/LICENSE: \"Creative Commons Legal Code CC0 1.0 Universal\"; LEDs/CREE_XLamp_XP_E2.txt is the repository author's own model made from the datasheet (header lines 1-5)."
+   "evidence": "library/raw/gh-gsuberland-spice_models/LICENSE: \"Creative Commons Legal Code CC0 1.0 Universal\"; LEDs/CREE_XLamp_XP_E2.txt is the repository author's own model made from the datasheet (header lines 1-5).",
+   "url": "https://github.com/gsuberland/spice_models",
+   "texts": [
+    "texts/gh-gsuberland-spice_models/LICENSE.txt"
+   ]
   },
   {
    "source": "gh-thecowgoesmoo-SPICEyPedals",
@@ -805,7 +829,11 @@
    "status": "allowed",
    "licence": "MIT (INRIM Quantum Electrical Metrology, 2018)",
    "evidence": "library/raw/gh-INRIMQuantumElectricalMetrology-QHESpice/LICENSE (MIT, Copyright (c) 2018 INRIM Quantum Electrical Metrology); the .sub files are the project's own quantum Hall resistor subcircuits.",
-   "notice": "MIT: keep the copyright line and the permission notice."
+   "notice": "MIT: keep the copyright line and the permission notice.",
+   "url": "https://github.com/INRIMQuantumElectricalMetrology/QHESpice",
+   "texts": [
+    "texts/gh-INRIMQuantumElectricalMetrology-QHESpice/LICENSE.txt"
+   ]
   },
   {
    "source": "gh-Onemanue-LTspice_Library",
@@ -836,7 +864,11 @@
    "status": "allowed",
    "licence": "MIT (kitanokitsune, 2026)",
    "evidence": "library/raw/gh-kitanokitsune-universal_opamp_for_ngspice/LICENSE (MIT, Copyright (c) 2026 kitanokitsune); UniversalOpAmp4NGS.lib is the author's own universal model (header lines 1-6).",
-   "notice": "MIT: keep the copyright line and the permission notice."
+   "notice": "MIT: keep the copyright line and the permission notice.",
+   "url": "https://github.com/kitanokitsune/universal_opamp_for_ngspice",
+   "texts": [
+    "texts/gh-kitanokitsune-universal_opamp_for_ngspice/LICENSE.txt"
+   ]
   },
   {
    "source": "gh-NinjaNymo-NinjaSpice",
@@ -937,7 +969,11 @@
    "status": "allowed",
    "licence": "MIT (Jackson Riding, 2025)",
    "evidence": "library/raw/gh-jacksonriding-LTSpice-MCP1825_ADJ-Model/LICENSE (MIT, Copyright (c) 2025 Jackson Riding); MCP1825_ADJ.sub is the author's own \"behavioral macro-model\" (header lines 1-5), not a Microchip file.",
-   "notice": "MIT: keep the copyright line and the permission notice."
+   "notice": "MIT: keep the copyright line and the permission notice.",
+   "url": "https://github.com/jacksonriding/LTSpice-MCP1825_ADJ-Model",
+   "texts": [
+    "texts/gh-jacksonriding-LTSpice-MCP1825_ADJ-Model/LICENSE.txt"
+   ]
   },
   {
    "source": "gh-lucajungnickel-LM13700-spice-model",
