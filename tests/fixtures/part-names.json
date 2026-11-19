@@ -1,0 +1,21 @@
+{
+  "note": "Real catalog names (ui/public/catalog/models-*.json). Shared by crates/bs-models/src/partname.rs and ui/tests/part-names.test.mjs.",
+  "core": [
+    ["DI_1N5819HW", "1n5819hw"], ["DI_1N5819M", "1n5819m"], ["M_1N5819", "1n5819"],
+    ["AMS1117-1.2", "ams1117-1.2"], ["AMS1117-ADJ", "ams1117-adj"],
+    ["LM1117_N_3P3_TRANS", "lm1117_n_3p3"], ["LM1117_N_ADJ_TRANS", "lm1117_n_adj"],
+    ["TPS54331_TRANS", "tps54331"], ["2N3904_C", "2n3904"], ["2N3904_CA", "2n3904"],
+    ["2N3904-springer", "2n3904"], ["Q2N3904X", "2n3904"], ["Q2N3906X", "2n3906"],
+    ["2N3906_Cordell", "2n3906"], ["2n3904_NPN", "2n3904"], ["2n3904_avalanche", "2n3904_avalanche"],
+    ["1N4148", "1n4148"], ["BC547B", "bc547b"], ["Q1", "q1"]
+  ],
+  "variant": [
+    ["1N5819", "M_1N5819", "yes"], ["1N5819", "DI_1N5819HW", "yes"], ["1N5819", "DI_1N5819M", "yes"],
+    ["AMS1117", "AMS1117-3.3", "voltage"], ["AMS1117", "AMS1117-ADJ", "voltage"], ["AMS1117", "AMS1117-2.85", "voltage"],
+    ["LM1117", "LM1117_N_3P3_TRANS", "voltage"], ["LM1117", "LM1117_N_2P85_TRANS", "voltage"],
+    ["TPS54331", "TPS54331_TRANS", "yes"],
+    ["2N3904", "2N3904_C", "yes"], ["2N3904", "2N3904-springer", "yes"], ["2N3904", "Q2N3904X", "yes"], ["2N3904", "2n3904T", "yes"],
+    ["2N3904", "2n3904_avalanche", "no"], ["2N3906", "Q2N3906X", "yes"],
+    ["1N581", "1N5819", "no"], ["1N5819", "1N58190", "no"], ["LM117", "LM1117_N_3P3_TRANS", "no"], ["AMS1117", "AMS11170", "no"]
+  ]
+}

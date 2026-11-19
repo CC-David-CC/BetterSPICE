@@ -272,13 +272,27 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
     let tmp = std::env::temp_dir().join(format!("bs-smoke-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
     let mut work: Vec<(Entry, String, String, PathBuf)> = vec![];
+    // `only` is an id or a part number; with no exact name a plain part number finds the vendor models (partname.rs)
+    let mut only_ids: Option<Vec<String>> = None;
+    if let Some(o) = only {
+        let exact = kinds.iter().any(|k| cat.entries(k).is_ok_and(|es| es.iter().any(|e| e.id == o || e.named(o))));
+        if !exact {
+            match crate::partname::find_part(cat, o, &|k| kinds.iter().any(|x| x == k)) {
+                Some(ph) => {
+                    eprintln!("bspice models smoke: {}", ph.note);
+                    only_ids = Some(ph.hits.iter().map(|e| e.id.clone()).collect());
+                }
+                None => eprintln!("bspice models smoke: no model `{o}` in the catalog (match is on the id, the part number, or a plain part number's vendor names)."),
+            }
+        }
+    }
     for k in kinds {
         let Ok(es) = cat.entries(k) else { continue };
         let status = crate::pool::load_status(&cat.dir.join("model-status"), k);
         let params = crate::pool::load_shards(&cat.dir.join("model-params"), k);
         let st = |e: &Entry| status.get(&e.id).and_then(|v| v.get("s")).and_then(|s| s.as_str()).unwrap_or("?").to_string();
         // models that validated (works / converted): a smoke failure there is a placement or accurate-path bug
-        let pool: Vec<&Entry> = es.iter().filter(|e| only.map(|o| e.id == o || e.mpn.eq_ignore_ascii_case(o)).unwrap_or(true)).filter(|e| only.is_some() || matches!(st(e).as_str(), "works" | "converted")).collect();
+        let pool: Vec<&Entry> = es.iter().filter(|e| only.map(|o| match &only_ids { Some(ids) => ids.contains(&e.id), None => e.id == o || e.named(o) }).unwrap_or(true)).filter(|e| only.is_some() || matches!(st(e).as_str(), "works" | "converted")).collect();
         if pool.is_empty() {
             continue;
         }

@@ -825,6 +825,7 @@ async function modelInfoTool(p: Json) {
   let d: Awaited<ReturnType<typeof store.descOfPart>> = null;
   // a bypassed part keeps its model, but the simulation leaves it out: the answer says so (editor/bypass.ts)
   let bypass: Json = {};
+  let matchedBy: Json = {};
   if (p.part !== undefined) {
     const part = C.doc.peek().parts.find(x => x.id === String(p.part));
     if (!part) throw new RpcError(E_TOOL, `No part "${String(p.part)}" in the open circuit. Call get_circuit for the ids.`);
@@ -846,7 +847,15 @@ async function modelInfoTool(p: Json) {
       const hit = cat.models.peek().find(m => (m.id === q || m.mpn.toLowerCase() === ql) && (!p.kind || m.kind === p.kind));
       d = hit ? store.descOfModel(hit) : null;
     }
-    if (!d) throw new RpcError(E_TOOL, `No model "${q}" of a kind with key figures in the catalog. The match is on the catalog id or the part number.`);
+    if (!d) {
+      // no exact name: a plain part number finds the vendor models (library/partname.ts, as `bspice models info`)
+      const { findPart } = await import('../panels/library/partname');
+      const ph = findPart(cat.models.peek().filter(m => m.id && kf.FIGURE_KINDS.includes(m.kind) && (!p.kind || m.kind === p.kind)).map(m => ({ id: m.id, mpn: m.mpn, kind: m.kind, mfr: m.mfr, status: m.status })), q);
+      if (ph?.choose) return { query: q, matches: 0, needsChoice: true, message: ph.note, candidates: ph.hits.map(h => ({ id: h.id, mpn: h.mpn, kind: h.kind, manufacturer: h.mfr })) };
+      const hit = ph && cat.models.peek().find(m => m.id === ph.hits[0].id);
+      if (hit) { d = store.descOfModel(hit); matchedBy = { matchedBy: ph!.note }; }
+    }
+    if (!d) throw new RpcError(E_TOOL, `No model "${q}" of a kind with key figures in the catalog. The match is on the catalog id or the part number; a plain part number also finds its vendor-named models.`);
   }
   if (p.measure === true) await store.measureNow(d);
   const st = await store.figuresFor(d);
@@ -854,7 +863,7 @@ async function modelInfoTool(p: Json) {
     id: d.id, mpn: d.mpn, kind: d.kind, storedBenchResults: st.stored, encrypted: st.encrypted, canMeasure: st.canMeasure,
     ...(st.failure ? { failure: st.failure } : {}),
     keyFigures: st.set ?? null, lines: st.set ? st.set.figures.map(f => kf.figureLine(f)) : [],
-    ...bypass,
+    ...bypass, ...matchedBy,
   };
 }
 async function symbolsList(p: Json) {

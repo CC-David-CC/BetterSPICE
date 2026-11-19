@@ -107,7 +107,7 @@ included, alone or in a selection, and keeps its turn when copied.
   with its own search, maker and source pills and a count such as "39 of 6,280". **Switch** and **Relay** are one tile
   each, with a pill for every kind (toggle, push, SPDT, and SPST, SPDT, latching) that you click or drag. The **Generic IC**
   tile is a box whose pins and title you edit in the Inspector, with **Assign model** and **Move pins**. Some families
-  load their many unsorted vendor models only when you open them, search or press **Show all**. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the
+  load their many unsorted vendor models only when you open them, search or press **Show all**. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the A plain part number finds the vendor models listed under their vendor names: **1N5819** finds M_1N5819 and DI_1N5819HW, **TPS54331** finds TPS54331_TRANS, **2N3904** finds 2N3904_C, Q2N3904X and the others, and the models that run come first. A part with one model per output voltage (**LM1117**, **AMS1117**) lists them all for you to pick; the agent tools and `bspice models info|show|smoke` answer the same way, with the list and a message instead of a guess.
   search first; ↑ ↓ and Enter place from the keyboard, and a value works too ("10k resistor", "100n cap"). The last
   placed parts are under **Recent**. A group marked *Behavioural*, *Pass-through* or *Placeholder* is modelled
   less exactly than the unmarked ones (its tooltip explains).
