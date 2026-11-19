@@ -1,51 +1,51 @@
-{
-  "bsc": 1,
-  "name": "Flyback supply with a customised transformer (24 V to 12 V)",
-  "category": "Transformers",
-  "description": "A 20-turn primary (35 µH, 0.5 µH leakage) and a 10-turn secondary on a 35 mm² core with Bsat 0.32 T: the inspector shows the flux swing, peak B and the margin to saturation for the design drive. M1 stores 96 µVs in the core for 4 µs of every 10 µs (peak primary current about 2.7 A), the secondary dumps it into 22 µF and 12 Ω through D1 once M1 opens, and D2 / R2 / C2 clamp the leakage spike. Design: DCM, reflected voltage 25 V, 13 W in for 12 W out, so Vout is about 12 V (a little below with the drops).",
-  "sim": {"dt":5e-8,"speed":0.00015,"vRange":80,"simulate":{"stop":0.0015,"maxStep":1e-7}},
-  "parts": [
-    {"id":"V1","type":"vdc","pins":[[0,4],[0,8]],"p":{"v":24}},
-    {"id":"T1","type":"xfmr_wdg","pins":[[20,10],[20,12],[24,10],[24,12]],"p":{"windings":[{"name":"Pri","pins":["P1","P2"],"turns":[20],"side":"l","r":0.04,"llk":5e-7},{"name":"Sec","pins":["S1","S2"],"turns":[10],"side":"r","r":0.02,"llk":1.25e-7}],"lp":0.000035,"ae":0.000035,"bsat":0.32,"lsat":0.03,"rc":20000,"calc_mode":"unipolar","calc_v":24,"calc_f":100000,"calc_d":0.4,"calc_i":2.74}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[8,12],[5,14],[8,16]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"VG","type":"vpulse","pins":[[0,14],[0,18]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
-    {"id":"D2","type":"diode","pins":[[12,12],[12,8]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
-    {"id":"R2","type":"res","pins":[[10,8],[10,4]],"p":{"r":2200}},
-    {"id":"C2","type":"cap","pins":[[14,8],[14,4]],"p":{"c":1e-8}},
-    {"id":"D1","type":"diode","pins":[[28,12],[32,12]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
-    {"id":"R3","type":"res","pins":[[28,16],[32,16]],"p":{"r":22}},
-    {"id":"C3","type":"cap","pins":[[32,16],[36,16]],"p":{"c":1e-9}},
-    {"id":"C1","type":"cap","pins":[[40,12],[40,16]],"p":{"c":0.000022,"esr":0.02}},
-    {"id":"RL","type":"res","pins":[[44,12],[44,16]],"p":{"r":12}},
-    {"id":"GND1","type":"gnd","pins":[[0,8]]},
-    {"id":"GND2","type":"gnd","pins":[[24,10]]},
-    {"id":"GND3","type":"gnd","pins":[[8,16]]},
-    {"id":"GND4","type":"gnd","pins":[[0,18]]},
-    {"id":"GND5","type":"gnd","pins":[[40,16]]},
-    {"id":"GND6","type":"gnd","pins":[[44,16]]}
-  ],
+{
+  "bsc": 1,
+  "name": "Flyback supply with a customised transformer (24 V to 12 V)",
+  "category": "Transformers",
+  "description": "A 20-turn primary (35 µH, 0.5 µH leakage) and a 10-turn secondary on a 35 mm² core with Bsat 0.32 T: the inspector shows the flux swing, peak B and the margin to saturation for the design drive. M1 stores 96 µVs in the core for 4 µs of every 10 µs (peak primary current about 2.7 A), the secondary dumps it into 22 µF and 12 Ω through D1 once M1 opens, and D2 / R2 / C2 clamp the leakage spike. Design: DCM, reflected voltage 25 V, 13 W in for 12 W out, so Vout is about 12 V (a little below with the drops).",
+  "sim": {"dt":5e-8,"speed":0.00015,"vRange":80,"simulate":{"stop":0.0015,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[0,4],[0,8]],"p":{"v":24}},
+    {"id":"T1","type":"xfmr_wdg","pins":[[20,10],[20,12],[26,10],[26,12]],"p":{"windings":[{"name":"Pri","pins":["P1","P2"],"turns":[20],"side":"l","r":0.04,"llk":5e-7},{"name":"Sec","pins":["S1","S2"],"turns":[10],"side":"r","r":0.02,"llk":1.25e-7}],"lp":0.000035,"ae":0.000035,"bsat":0.32,"lsat":0.03,"rc":20000,"calc_mode":"unipolar","calc_v":24,"calc_f":100000,"calc_d":0.4,"calc_i":2.74}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[8,12],[5,14],[8,16]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[0,14],[0,18]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D2","type":"diode","pins":[[12,12],[12,8]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
+    {"id":"R2","type":"res","pins":[[10,8],[10,4]],"p":{"r":2200}},
+    {"id":"C2","type":"cap","pins":[[14,8],[14,4]],"p":{"c":1e-8}},
+    {"id":"D1","type":"diode","pins":[[28,12],[32,12]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"R3","type":"res","pins":[[28,16],[32,16]],"p":{"r":22}},
+    {"id":"C3","type":"cap","pins":[[32,16],[36,16]],"p":{"c":1e-9}},
+    {"id":"C1","type":"cap","pins":[[40,12],[40,16]],"p":{"c":0.000022,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[44,12],[44,16]],"p":{"r":12}},
+    {"id":"GND1","type":"gnd","pins":[[0,8]]},
+    {"id":"GND2","type":"gnd","pins":[[26,10]]},
+    {"id":"GND3","type":"gnd","pins":[[8,16]]},
+    {"id":"GND4","type":"gnd","pins":[[0,18]]},
+    {"id":"GND5","type":"gnd","pins":[[40,16]]},
+    {"id":"GND6","type":"gnd","pins":[[44,16]]}
+  ],
   "wires": [
     [0,4,10,4], [10,4,14,4], [14,4,20,4], [20,4,20,10], [20,12,12,12], [12,12,8,12],
-    [10,8,12,8], [12,8,14,8], [0,14,5,14], [24,12,26,12], [26,12,28,12], [26,12,26,16],
+    [10,8,12,8], [12,8,14,8], [0,14,5,14], [26,12,28,12], [26,12,26,16],
     [26,16,28,16], [36,16,36,12], [32,12,36,12], [36,12,40,12], [40,12,44,12]
-  ],
+  ],
   "labels": [
     {"name":"DRAIN","at":[20,12]},
     {"name":"OUT","at":[32,12]}
-  ],
+  ],
   "probes": [
     {"label":"V drain","kind":"v","at":[20,12]},
     {"label":"V out","kind":"v","at":[32,12]},
     {"label":"I primary","kind":"i","part":"T1","pin":0},
     {"label":"I secondary","kind":"i","part":"T1","pin":2}
-  ],
-  "graphics": [
-    {"kind":"text","at":[50,2],"text":"WHAT IT DOES: a flyback supply that turns 24 V into 12.1 V at 1 A (12 W) with a\ntransformer you can edit: T1's inspector shows the flux swing and how far it is from\nsaturation.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us) the 24 V supply is across the 20-turn\nprimary (35 uH), so its current ramps up 0.69 A per us to 2.8 A, and the core stores 0.5 x\n35 uH x 2.8 A squared = 137 uJ as magnetic field. The secondary is wound so that its diode\nend is negative then, so D1 blocks and C1 alone feeds the load. When M1 opens the field\nhas to go somewhere: the secondary (10 turns, half the primary) pushes current through D1,\n5.9 A at first, twice the primary's, falling to zero in about 3.5 us into C1 and the 12\nohm load. The drain is pushed up to the supply plus the output reflected through the 2:1\nturns ratio, 24 V + 2 x 12.7 V = 49 V, and the leakage inductance adds a spike to 73 V\nthat D2, R2 and C2 absorb. 137 uJ x 100 kHz = 13.7 W goes through the core; the load takes\n12.2 W. Nothing is regulated: the duty sets the power, and Vout settles where the load\ntakes it.","explain":true},
-    {"kind":"text","at":[50,17],"text":"WATCH: I primary ramps to 2.8 A and drops to zero at\nturn-off; I secondary jumps to 5.9 A and falls back in about\n3.5 us, then stays at zero until the next cycle (the current\nnever carries over). V out is 12.1 V with 0.3 V of ripple,\nsteady from about 0.4 ms. V drain is 0 V on, 49 V off with\nringing.\n\nTRY: set VG width to 6 us (60 %). The peak primary current\ngoes to 4.1 A, V out rises to 17.6 V and the flux swing\ngrows from 0.14 T to 0.21 T, closer to the 0.32 T limit.\nWith 3 us, V out falls to 9.0 V.","explain":true},
-    {"kind":"text","at":[16,22],"text":"T1: 20 turns primary (35\nuH), 10 turns secondary.\nA flyback transformer is\nreally a coupled\ninductor: it stores\nenergy while M1 is on\nand gives it up when M1\nis off.","explain":true},
-    {"kind":"text","at":[2,28],"text":"When M1 opens, the leakage (the field\nthat misses the secondary) has no\npath. D2, R2 (2.2k) and C2 (10 nF)\nsend it to the input rail and clip the\nspike.","explain":true},
-    {"kind":"text","at":[28,20],"text":"R3 (22 ohm) and C3 (1 nF)\ndamp the ringing across D1.","explain":true},
-    {"kind":"text","at":[38,20],"text":"C1 (22 uF) and RL (12 ohm): 1 A at\n12 V. The reflected voltage is (12\nV + diode drop) x 2 = 25 V. The\nflux swing is 96 uVs / (20 turns x\n35 mm2) = 0.14 T against the\ncore's 0.32 T.","explain":true},
-    {"kind":"text","at":[16,30],"text":"Dots: the primary dot (P1) is on the supply, the\nsecondary dot (S1) on ground and the diode on S2. While\nM1 is on, the dot ends are positive, S2 is negative and\nD1 blocks. After M1 opens, every polarity reverses, S2\ngoes positive and D1 conducts: a flyback.","explain":true}
-  ]
-}
+  ],
+  "graphics": [
+    {"kind":"text","at":[50,2],"text":"WHAT IT DOES: a flyback supply that turns 24 V into 12.1 V at 1 A (12 W) with a\ntransformer you can edit: T1's inspector shows the flux swing and how far it is from\nsaturation.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us) the 24 V supply is across the 20-turn\nprimary (35 uH), so its current ramps up 0.69 A per us to 2.8 A, and the core stores 0.5 x\n35 uH x 2.8 A squared = 137 uJ as magnetic field. The secondary is wound so that its diode\nend is negative then, so D1 blocks and C1 alone feeds the load. When M1 opens the field\nhas to go somewhere: the secondary (10 turns, half the primary) pushes current through D1,\n5.9 A at first, twice the primary's, falling to zero in about 3.5 us into C1 and the 12\nohm load. The drain is pushed up to the supply plus the output reflected through the 2:1\nturns ratio, 24 V + 2 x 12.7 V = 49 V, and the leakage inductance adds a spike to 73 V\nthat D2, R2 and C2 absorb. 137 uJ x 100 kHz = 13.7 W goes through the core; the load takes\n12.2 W. Nothing is regulated: the duty sets the power, and Vout settles where the load\ntakes it.","explain":true},
+    {"kind":"text","at":[50,17],"text":"WATCH: I primary ramps to 2.8 A and drops to zero at\nturn-off; I secondary jumps to 5.9 A and falls back in about\n3.5 us, then stays at zero until the next cycle (the current\nnever carries over). V out is 12.1 V with 0.3 V of ripple,\nsteady from about 0.4 ms. V drain is 0 V on, 49 V off with\nringing.\n\nTRY: set VG width to 6 us (60 %). The peak primary current\ngoes to 4.1 A, V out rises to 17.6 V and the flux swing\ngrows from 0.14 T to 0.21 T, closer to the 0.32 T limit.\nWith 3 us, V out falls to 9.0 V.","explain":true},
+    {"kind":"text","at":[16,22],"text":"T1: 20 turns primary (35\nuH), 10 turns secondary.\nA flyback transformer is\nreally a coupled\ninductor: it stores\nenergy while M1 is on\nand gives it up when M1\nis off.","explain":true},
+    {"kind":"text","at":[2,28],"text":"When M1 opens, the leakage (the field\nthat misses the secondary) has no\npath. D2, R2 (2.2k) and C2 (10 nF)\nsend it to the input rail and clip the\nspike.","explain":true},
+    {"kind":"text","at":[28,20],"text":"R3 (22 ohm) and C3 (1 nF)\ndamp the ringing across D1.","explain":true},
+    {"kind":"text","at":[38,20],"text":"C1 (22 uF) and RL (12 ohm): 1 A at\n12 V. The reflected voltage is (12\nV + diode drop) x 2 = 25 V. The\nflux swing is 96 uVs / (20 turns x\n35 mm2) = 0.14 T against the\ncore's 0.32 T.","explain":true},
+    {"kind":"text","at":[16,30],"text":"Dots: the primary dot (P1) is on the supply, the\nsecondary dot (S1) on ground and the diode on S2. While\nM1 is on, the dot ends are positive, S2 is negative and\nD1 blocks. After M1 opens, every polarity reverses, S2\ngoes positive and D1 conducts: a flyback.","explain":true}
+  ]
+}

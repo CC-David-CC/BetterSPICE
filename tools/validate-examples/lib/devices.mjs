@@ -222,7 +222,7 @@ for (const t of ['irrx', 'photodiode', 'phototr']) if (DEVICES[t]) DEVICES[t].p.
     d.variants = [...new Set([...(d.variants || []), ...variants])];
     for (const [k, ty] of Object.entries(params)) d.p[k] ??= [ty, null];
   };
-  add('fuse', ['fast', 'slow', 'breaker', 'thermal', 'thermostat'], { irated: N, i2t: N, vrated: N, r_hot: N, roff: N, imag: N, t_open: N, t_close: N, link: S, blown: N });
+  add('fuse', ['veryfast', 'fast', 'slow', 'breaker', 'thermal', 'thermostat'], { irated: N, i2t: N, vrated: N, r_hot: N, roff: N, imag: N, t_open: N, t_close: N, link: S, blown: N });
   add('diode', ['tvs_bi'], {});
   add('gate', [], { vcc: N });
   add('battery', ['liion', 'lifepo4', 'nimh', 'alkaline', 'coin', 'leadacid'], { cells: N, soc: N, r_int: N });

@@ -909,7 +909,7 @@
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "enum": ["fast", "slow", "breaker", "thermal", "thermostat"]
+                "enum": ["veryfast", "fast", "slow", "breaker", "thermal", "thermostat"]
               },
               "pins": {
                 "type": "array",
