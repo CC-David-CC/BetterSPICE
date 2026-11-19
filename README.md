@@ -12,11 +12,11 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.8.3">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.9.0">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="3,797 of 3,797 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
-  <img src="docs/readme/brand/badge-examples.svg" alt="715 examples">
+  <img src="docs/readme/brand/badge-examples.svg" alt="1,000 examples">
 </p>
 
 <p align="center">
@@ -56,7 +56,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.8.3 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. 0.8.3 is the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. Unsaved edits are never replaced when another program touches the file, three ways to freeze the window are gone, bad files, pastes and values get plain messages, and there is a fifth theme, Slate. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.8.3 on 19 November 2026 and match the 0.8.0 run exactly: every one of the 438 test circuits passes.
+**Version 0.9.0 beta**, for Windows and macOS (Apple Silicon), with Ubuntu, Arch, NixOS and the AppImage following shortly (they stay on 0.8.3 until then). 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.8.3 on 19 November 2026 and match the 0.8.0 run exactly: every one of the 438 test circuits passes.
 
 ## Live, from the first wire
 
@@ -348,7 +348,7 @@ Scripts and agents without MCP use the same tools from the shell: `bspice app ad
 
 **Safe for scripts.** A transient that would not fit in memory is refused at once with `E_MEMORY` and the ways out (`--max-step`, `--stop`, `--probes`, `--max-memory`), and `--timeout` stops a run in time, on the command line and in MCP alike, with every step of a run that fits still kept. Agents that edit one file at the same time keep every edit: `bspice app --file` locks the file for each edit, and an MCP session never saves over a file another session changed. No command writes its output over the circuit it reads. `bspice validate` catches a missing vendor library, a net label that looks misspelt (VCX for VCC) or leaves a part with nothing connected, a wrong format version and absurd model values before a run starts, and a part placed headless is the library part, with its pins, variant and catalog defaults.
 
-## 715 circuits to start from
+## 1,000 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
@@ -378,7 +378,7 @@ The website, [bspicesim.com](https://bspicesim.com), has the [online manual](htt
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system: install one, then **Help > Check for updates** brings it to 0.8.3 in one step.
+**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system: install one, then **Help > Check for updates** brings it to 0.9.0 in one step.
 
 | System | Full | App only | Updates |
 |---|---|---|---|
@@ -389,19 +389,19 @@ BetterSPICE is in beta and this repository is private until the beta ends. Every
 | **NixOS** and Nix | [Prebuilt closure 0.8.3](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/betterspice-full-closure-x86_64-linux.nar.zst), 912 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-NixOS-STORE-PATHS.txt)) | [Flake 0.8.3](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/betterspice-flake-0.8.3.tar.gz), 67 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library.zip), 897 MB, the one the flake expects (by name and hash). [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-NixOS-README.md), [checksums](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/SHA256SUMS-NixOS.txt) | A new flake or closure, as here |
 | **Any Linux**, x86-64 | [AppImage Full 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-Full-x86_64.AppImage), 467 MB | [AppImage 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-x86_64.AppImage), 151 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | The app offers the next AppImage. Or replace the file yourself |
 
-**0.8.3 updates for a copy that is already installed**, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to 0.8.3:
+**Updates for a copy that is already installed**: 0.9.0 for Windows and macOS, 0.8.3 for the Linux rows until 0.9.0 follows shortly, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to the version in its row:
 
 | System | Update | Size |
 |---|---|---|
-| Windows | [BetterSPICE-0.8.3-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-Windows-Patch.exe) | 85 MB |
-| macOS | [BetterSPICE-0.8.3-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-macOS-arm64.app.tar.gz), the whole app | 85 MB |
+| Windows | [BetterSPICE-0.9.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-Windows-Patch.exe) | 90 MB |
+| macOS | [BetterSPICE-0.9.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-macOS-arm64.app.tar.gz), the whole app | 89 MB |
 | Ubuntu and Debian | [BetterSPICE-0.8.3-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-Linux-deb-Patch) | 90 MB |
 | Arch | [BetterSPICE-0.8.3-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-Arch-Patch) | 86 MB |
 | AppImage | [BetterSPICE-0.8.3-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/BetterSPICE-0.8.3-Linux-x86_64.AppImage), the whole app | 166 MB |
 
-Checksums are in the [0.8.3 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/SHA256SUMS.txt) and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
+Checksums are in the [0.9.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/SHA256SUMS.txt) for Windows and macOS, the [0.8.3 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.8.3/SHA256SUMS.txt) and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
 
-**Every system is on 0.8.3, macOS included.** On NixOS there is no in-app update: take the 0.8.3 flake or closure from the table above.
+**Windows and macOS are on 0.9.0.** Ubuntu, Arch, NixOS and the AppImage are on 0.8.3 for now, and 0.9.0 for them follows shortly. On NixOS there is no in-app update: take the flake or closure from the table above.
 
 The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
@@ -412,6 +412,8 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**0.9.0** (Windows and macOS first, the Linux systems follow shortly). **Open SPICE netlists, Multisim and Altium**: File > Import and drag and drop take SPICE netlists (.cir, .net, .sp, .spi, .spice, .ckt), Multisim designs (.ms11 to .ms14, including Multisim Live exports) and Altium schematics (.SchDoc, .PrjPcb projects or a .zip of the folder). Each comes in as a drawn schematic with wires and an Import report that lists every part as matched, approximated or not imported. **Bypass a part**: leave a part out of the simulation without deleting it (Ctrl+Shift+D, the right-click menu or the Inspector). Open is the part not fitted, short is a wire across a two-pin part. The result is exactly that of the edited circuit. **Temperature sweep and corners**: Parameter step (Shift+F7) steps the circuit temperature (-40, 25, 85 C) or runs supply low, nominal and high at each temperature, overlaid and labelled, with the measurements per run. The circuit temperature now reaches every part whose model depends on it, and matches ngspice. **Live view equals Simulate**: at Simulate's step the live view gives the same numbers, to the last digit. **Find a part by its plain number**: 1N5819, AMS1117 or TPS54331 find their vendor models in the library, the agent tools and the command line. **1,000 examples**: every part type in at least three working examples, each with notes on what it does, how it works, what to watch and what to try. **Corrected models**: the triac and SSR turn off at the current zero at any step, the LDO's supply rejection, enable and power good, the PID start, IGBT temperature, the audio amplifier in shutdown, the PIR sensor, the power supply module and the NTC rating. Convergence retries end instead of running on. **A bug hunt before release** fixed 27 more problems, among them current sources imported backwards, netlist values like 4k7 and 10UF misread, and the bypass key on PCs where a graphics driver holds Ctrl+Shift+X.
 
 **0.8.3** (Windows, macOS, Ubuntu, Arch, NixOS and the AppImage). **Your unsaved edits stay**: when another program touches the open file, BetterSPICE no longer reloads it over edits you have not saved. **No more freezes**: a very big drawn circle or diagonal wire, long wrapped lines in the Console, a huge pasted search text and circuits with huge coordinates no longer freeze the window. **Clearer messages**: a loop with no resistance, a mistyped part setting, a bad circuit file, a paste that is not a circuit, an export with no ground and a negative value in a calculator field are named in plain words, with what to do. **Slate**: a fifth theme, a cool blue-gray between Graphite and Gray. **File > Quit and Help > Open log folder** in the desktop app. **Undo** holds up to 2,000 steps and keeps the Simulate analysis. **Smaller windows**: a narrower library and Inspector at 1100 px and below, and a menu bar that fits down to 600 px. **Command line**: per-command --help, auto-named nets in --probes and --output.
 
