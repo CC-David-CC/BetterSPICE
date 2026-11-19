@@ -44,6 +44,14 @@ pub trait Files {
 pub struct DirFiles {
     pub root: PathBuf,
 }
+/// True when a path named inside a design (a netlist's `.include`) points outside the folder of the import: absolute,
+/// with a drive, or climbing out with `..`. Netlists never read there (a project's sheets may use `..`, they are the
+/// user's own files and are parsed as schematics only).
+pub fn escapes_folder(name: &str) -> bool {
+    let n = name.replace('\\', "/");
+    n.starts_with('/') || n.starts_with('~') || n.as_bytes().get(1) == Some(&b':') || n.split('/').any(|c| c == "..")
+}
+
 impl Files for DirFiles {
     fn read(&self, name: &str) -> Option<Vec<u8>> {
         let rel = name.replace('\\', "/");
@@ -246,6 +254,44 @@ pub const NETLIST_EXTS: [&str; 7] = ["cir", "net", "sp", "spi", "spice", "ckt", 
 /// SPICE netlists and Multisim designs: no drawing to keep (a netlist) or a drawing our symbols cannot sit on
 /// (Multisim), so they are read into a [`layout::Circuit`] and drawn by [`layout`]. `None` for the other formats.
 pub fn read_circuit(name: &str, bytes: &[u8], files: &dyn Files) -> Option<Result<layout::Circuit, Vec<Diag>>> {
+    // a .zip of a netlist (or a Multisim design) with the model files it includes: the netlist is read from the archive
+    if bytes.starts_with(b"PK") {
+        let names = zip::names(bytes);
+        let lower: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+        let other = lower.iter().any(|n| [".kicad_sch", ".epru", ".schdoc", ".prjpcb", ".asc", ".eprj"].iter().any(|e| n.ends_with(e)) || n == "project.json");
+        let mut cands: Vec<&String> = names.iter().filter(|n| NETLIST_EXTS.contains(&ext_of(n).as_str()) || (ext_of(n).starts_with("ms") && ext_of(n).len() > 2 && ext_of(n)[2..].chars().all(|c| c.is_ascii_digit()))).collect();
+        if other || cands.is_empty() {
+            return None;
+        }
+        let entries = match zip::read(bytes) {
+            Ok(e) => e,
+            Err(e) => return Some(Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: {e}"), "Re-create the archive (zip, deflate or store) and import again.")])),
+        };
+        let mut mem = MemFiles::default();
+        for (n, b) in entries {
+            mem.insert(&n, b);
+        }
+        // the netlist no other netlist of the archive includes, shortest path first
+        let text_of = |n: &str| String::from_utf8_lossy(mem.files.get(n).map(|v| v.as_slice()).unwrap_or(&[])).to_ascii_lowercase();
+        let all: Vec<(String, String)> = cands.iter().map(|n| ((*n).clone(), text_of(n))).collect();
+        cands.sort_by_key(|n| {
+            let base = n.rsplit('/').next().unwrap_or(n).to_ascii_lowercase();
+            let included = all.iter().any(|(o, t)| *o != **n && t.contains(&base));
+            (included, n.matches('/').count(), (*n).clone())
+        });
+        let pick = cands[0].clone();
+        let others: Vec<String> = cands.iter().skip(1).map(|n| (*n).clone()).collect();
+        let bytes_of = mem.files.get(&pick).cloned().unwrap_or_default();
+        let r = read_circuit(&pick, &bytes_of, &mem);
+        return r.map(|res| {
+            res.map(|mut c| {
+                if !others.is_empty() {
+                    c.notes.push(Diag::warning(diag::codes::W_NET, format!("{name}: the archive holds {} netlists. Imported '{pick}'. Others: {}.", others.len() + 1, others.join(", ")), "Zip the one you want on its own to import another."));
+                }
+                c
+            })
+        });
+    }
     let ext = ext_of(name);
     if multisim::is_container(bytes) || ext.starts_with("ms") && ext[2..].chars().all(|c| c.is_ascii_digit()) && ext.len() > 2 || bytes.starts_with(b"<?xml") && bytes.windows(23).take(4000).any(|w| w == b"<MSMElectronicsWorkbench") {
         return Some(multisim::read(name, bytes, files));

@@ -90,6 +90,15 @@ pub fn num(s: &str) -> Option<f64> {
         Some(k) => (&mant[..k], mant[k + 1..].parse::<i32>().ok()?),
         None => (mant, 0),
     };
+    // ngspice reads digits right after a scale letter as more decimals: 4k7 = 4.7k, 3m3 = 3.3m, 1meg5 = 1.5meg, and 2R2 =
+    // 2.2 (R only when the digits end the token; the letters after the digits, "4k7ohm", are a unit)
+    let after = &rest[if rest.starts_with("meg") { 3 } else { rest.chars().next().map_or(0, char::len_utf8) }..];
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    let rkm = rest.starts_with('r') && after.len() == digits.len();
+    if !digits.is_empty() && (sc != 0 || rkm) && !rest.starts_with("mil") {
+        let m2 = if m.contains('.') { format!("{m}{digits}") } else { format!("{m}.{digits}") };
+        return format!("{m2}e{}", e1 + sc).parse().ok();
+    }
     format!("{m}e{}", e1 + sc).parse().ok()
 }
 
@@ -388,6 +397,13 @@ pub fn logical_lines(text: &str, file: &str) -> Vec<Line> {
         if let Some(p) = l.find(" $").or_else(|| l.find("\t$")) {
             l.truncate(p);
         }
+        // `//` starts a comment too (ngspice): at the line start, or after a blank (paths in .include keep their //)
+        let lw = l.trim_start().to_ascii_lowercase();
+        if !(lw.starts_with(".inc") || lw.starts_with(".lib")) {
+            if let Some(p) = l.match_indices("//").map(|(p, _)| p).find(|&p| p == 0 || l[..p].ends_with(char::is_whitespace)) {
+                l.truncate(p);
+            }
+        }
         let t = l.trim();
         if t.is_empty() || t.starts_with('*') {
             continue;
@@ -478,10 +494,21 @@ pub fn parse(name: &str, text: &str, files: &dyn Files, title_line: bool) -> Dec
         if lines.first().is_some_and(|l| l.no == 1) {
             let l = lines.remove(0);
             let t = l.text.trim();
-            if t.chars().next().is_some_and(|c| "RCLVIDQMJEFGHBKXSWT".contains(c.to_ascii_uppercase())) && tokens(t).len() >= 3 && !t.starts_with('.') {
+            // a title that reads like a part: an element name (with a digit, as R1 or Vin1, or one or two letters) and a number
+            // among the rest; "Simple RC filter" and "edge cases one" are titles
+            let tk = tokens(t);
+            let looks_like_part = tk.len() >= 3 && tk[0].chars().any(|c| c.is_ascii_digit()) || tk.first().is_some_and(|f| f.chars().count() <= 2);
+            if t.chars().next().is_some_and(|c| "RCLVIDQMJEFGHBKXSWT".contains(c.to_ascii_uppercase())) && tk.len() >= 3 && looks_like_part && tk.iter().skip(1).any(|x| d.value(x).is_some()) && !t.starts_with('.') {
                 d.notes.push(Diag::warning(codes::W_VALUE, format!("{name}: the first line '{t}' is read as the title, as SPICE does. If it was meant as a part, the netlist has no title line."), "Add a title line (any text) at the top of the netlist."));
             }
         }
+    }
+    // ngspice stops reading at the deck's own `.end`: what follows is not part of the circuit
+    if let Some(k) = lines.iter().position(|l| {
+        let t = l.text.trim().to_ascii_lowercase();
+        t == ".end" || t.strip_prefix(".end").is_some_and(|r| r.starts_with(char::is_whitespace))
+    }) {
+        lines.truncate(k + 1);
     }
     let mut seen_files: Vec<String> = Vec::new();
     expand_includes(&mut lines, files, &mut d, &mut seen_files, 0);
@@ -631,14 +658,17 @@ fn expand_includes(lines: &mut Vec<Line>, files: &dyn Files, d: &mut Deck, seen:
             }
             let (file, section) = if kw == ".lib" && rest.len() >= 2 { (rest[0].clone(), Some(rest[1].clone())) } else { (rest.join(" "), None) };
             // `.lib section` inside a library file (one word, no such file): a section header
-            if kw == ".lib" && rest.len() == 1 && files.read(&file).is_none() && depth > 0 {
+            // a netlist never reads outside its own folder: a path that leaves it is looked up by its file name only
+            let outside = crate::escapes_folder(&file);
+            let lookup = if outside { file.replace('\\', "/").rsplit('/').next().unwrap_or("").to_string() } else { file.clone() };
+            if kw == ".lib" && rest.len() == 1 && files.read(&lookup).is_none() && depth > 0 {
                 skip_lib_section += 1;
                 continue;
             }
             if depth >= 8 || seen.iter().filter(|s| **s == format!("{file}#{section:?}")).count() > 0 {
                 continue;
             }
-            match files.read(&file) {
+            match files.read(&lookup) {
                 Some(b) => {
                     seen.push(format!("{file}#{section:?}"));
                     let text = crate::ltspice::decode(&b);
@@ -649,6 +679,7 @@ fn expand_includes(lines: &mut Vec<Line>, files: &dyn Files, d: &mut Deck, seen:
                     expand_includes(&mut inc, files, d, seen, depth + 1);
                     out.extend(inc);
                 }
+                None if outside => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} is outside the netlist's folder, so it was not read (a netlist never reads outside its own folder). Parts that use its models are placed but may not simulate.", l.file, l.no), "Copy the file next to the netlist (or import the folder as a .zip) and import again.")),
                 None => d.notes.push(Diag::warning(codes::W_MODEL, format!("{}:{}: the file '{file}' named by {kw} was not found next to the netlist. Parts that use its models are placed but may not simulate.", l.file, l.no), "Put the file next to the netlist (or import the folder as a .zip) and import again.")),
             }
             continue;
@@ -908,6 +939,28 @@ pub fn to_circuit(d: &Deck, file: &str, format: &str) -> Circuit {
         }
     }
     // F / H sense ports put in series with a source that stays: that source's + lead moves to the port
+    // several F / H elements that read one source that stays (or one 0 V source): their sense ports go in a chain, one
+    // after the other, not side by side (two ports between the same two nodes are a loop of voltage sources)
+    {
+        let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (i, p) in c.parts.iter().enumerate() {
+            if let Some((src, _, _)) = &p.relink {
+                groups.entry(src.to_ascii_uppercase()).or_default().push(i);
+            }
+        }
+        for idxs in groups.values().filter(|v| v.len() > 1) {
+            let first = c.parts[idxs[0]].nets[2].clone();
+            let mids: Vec<String> = (0..idxs.len()).map(|j| format!("{first}~sense{}", j + 1)).collect();
+            for (j, &i) in idxs.iter().enumerate() {
+                let part = &mut c.parts[i];
+                part.nets[2] = if j == 0 { first.clone() } else { mids[j - 1].clone() };
+                part.nets[3] = mids[j].clone();
+                if let Some(r) = part.relink.as_mut() {
+                    r.2 = mids[idxs.len() - 1].clone();
+                }
+            }
+        }
+    }
     let relinks: Vec<(String, usize, String)> = c.parts.iter().filter_map(|p| p.relink.clone()).collect();
     for (pid, k, n) in relinks {
         if let Some(p) = c.parts.iter_mut().find(|p| p.id.eq_ignore_ascii_case(&pid)) {
@@ -1084,7 +1137,8 @@ fn map_elem(d: &Deck, e: &Elem, id: &str, sense: &Option<(Vec<String>, bool)>) -
             }
             let current = e.letter == 'I';
             let s = parse_source(d, &toks[2..]);
-            let mut part = base(id, e, "vdc", &["+", "−"], vec![n(0), n(1)]);
+            // SPICE's current source drives from n+ through itself to n-, so the current leaves n-; ours leaves its +
+            let mut part = base(id, e, "vdc", &["+", "−"], if current { vec![n(1), n(0)] } else { vec![n(0), n(1)] });
             part.value = toks[2..].join(" ");
             let (ty, approx) = source_part(&s, current, &mut part.p);
             part.ty = ty.to_string();
@@ -1466,6 +1520,7 @@ pub fn wrap(d: &Deck, es: &[&Elem], id: &str, why: &str) -> NPart {
     let mut ports: Vec<String> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
     let mut models: BTreeSet<String> = BTreeSet::new();
+    let mut cur_outside: Vec<String> = Vec::new();
     for e in es {
         let toks = &e.toks;
         let nn = node_count(d, e);
@@ -1473,6 +1528,19 @@ pub fn wrap(d: &Deck, es: &[&Elem], id: &str, why: &str) -> NPart {
             let k = node(d, t);
             if k != "0" && !ports.contains(&k) {
                 ports.push(k);
+            }
+        }
+        // nodes an expression reads, V(a) V(a,b) VDB(a): they sit outside the block, so they are ports too
+        let (rn, rcur) = expression_refs(&e.line.text);
+        for t in rn {
+            let k = node(d, &t);
+            if k != "0" && !ports.contains(&k) {
+                ports.push(k);
+            }
+        }
+        for src in rcur {
+            if !es.iter().any(|x| x.name.eq_ignore_ascii_case(&src)) {
+                cur_outside.push(src);
             }
         }
         let mut l = e.line.text.clone();
@@ -1521,7 +1589,43 @@ pub fn wrap(d: &Deck, es: &[&Elem], id: &str, why: &str) -> NPart {
     part.p.insert("modelText".into(), json!(text));
     part.confidence = 0.7;
     part.rule = format!("approximated: {why}. It is drawn as a block that Simulate runs as written; the live view does not run it");
+    if !cur_outside.is_empty() {
+        part.confidence = 0.5;
+        part.rule.push_str(&format!(". It reads the current of {}, a source outside the block, which ngspice cannot see inside a subcircuit", cur_outside.join(", ")));
+    }
     part
+}
+
+/// The nodes an element line reads in `V(a)`, `V(a,b)`, `VM(a)`, `VDB(a)` ... and the sources in `I(Vname)`.
+fn expression_refs(line: &str) -> (Vec<String>, Vec<String>) {
+    let (mut nodes, mut curs) = (Vec::new(), Vec::new());
+    let ch: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    while i < ch.len() {
+        if ch[i].is_ascii_alphabetic() && (i == 0 || !(ch[i - 1].is_ascii_alphanumeric() || ch[i - 1] == '_' || ch[i - 1] == '.')) {
+            let st = i;
+            while i < ch.len() && (ch[i].is_ascii_alphanumeric() || ch[i] == '_') {
+                i += 1;
+            }
+            let word: String = ch[st..i].iter().collect::<String>().to_ascii_lowercase();
+            if i < ch.len() && ch[i] == '(' && matches!(word.as_str(), "v" | "vm" | "vp" | "vr" | "vi" | "vdb" | "vph" | "i" | "im" | "ip" | "ir" | "ii" | "idb") {
+                if let Some(close) = ch[i..].iter().position(|&c| c == ')') {
+                    let inner: String = ch[i + 1..i + close].iter().collect();
+                    for a in inner.split(',').map(str::trim).filter(|a| !a.is_empty() && !a.contains(['(', '+', '*', '/', ' '])) {
+                        if word.starts_with('v') {
+                            nodes.push(a.to_string());
+                        } else {
+                            curs.push(a.to_string());
+                        }
+                    }
+                    i += close;
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    (nodes, curs)
 }
 
 fn sanitize_node(n: &str) -> String {
@@ -1663,6 +1767,16 @@ pub fn parse_source(d: &Deck, toks: &[String]) -> Source {
         }
         if f("pwl") {
             s.kind = SrcKind::Pwl;
+            // `pwl(0 0 1m 5 r=0 td=1u)`: the keywords may sit inside the parentheses
+            if let Some((_, inner)) = toks[k].split_once('(') {
+                for x in tokens(inner.strip_suffix(')').unwrap_or(inner)) {
+                    match kv(&x) {
+                        Some((key, v)) if key == "r" => s.pwl_r = d.value(&v),
+                        Some((key, v)) if key == "td" => s.pwl_td = d.value(&v),
+                        _ => {}
+                    }
+                }
+            }
             s.args = take_args(&mut k);
             continue;
         }
@@ -1882,6 +1996,11 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Circuit, Vec<
     if text.trim().is_empty() {
         return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} is empty."), "Pick the netlist file.")]);
     }
+    // a binary file with the right extension is not a netlist (random bytes would otherwise import as stray parts)
+    let ctl = text.chars().filter(|c| (*c < ' ' && !matches!(*c, '\t' | '\r' | '\n' | '\u{c}')) || *c == '\u{fffd}').count();
+    if ctl > 0 && ctl * 50 >= text.chars().count() {
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} is not a text file (it holds binary data), so it is not a SPICE netlist."), "Pick the netlist as plain text (.cir, .net, .sp), or export it again from the tool that made it.")]);
+    }
     let d = parse(name, &text, files, true);
     if d.elems.is_empty() {
         return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it, not only models or a library.")]);
@@ -1993,5 +2112,163 @@ mod tests {
         assert_eq!(b.ty, "subckt");
         assert!(b.confidence < 0.75);
         assert!(b.p["modelText"].as_str().unwrap().contains("B1 b 0 V=V(a)*2"));
+    }
+
+    // ---- HU1 (0.9.0 hunt): each of these failed before its fix, against ngspice running the same netlist ----
+
+    /// ngspice reads digits after a scale letter as decimals: 4k7 is 4.7 k (the importer read 4 k).
+    #[test]
+    fn digits_after_a_scale_letter_are_decimals() {
+        for (t, v) in [("4k7", 4.7e3), ("4K7", 4.7e3), ("2R2", 2.2), ("4r7", 4.7), ("1u5", 1.5e-6), ("3m3", 3.3e-3), ("1meg5", 1.5e6), ("1.5k5", 1.55e3), ("10k5", 10.5e3), ("4k7ohm", 4.7e3), ("1e3k5", 1.5e6)] {
+            let got = num(t).unwrap_or(f64::NAN);
+            assert!((got - v).abs() <= 1e-12 * v.abs(), "{t}: {got} not {v}");
+        }
+        // unchanged: a unit letter then digits, mil, plain scales
+        assert_eq!(num("100R"), Some(100.0));
+        assert_eq!(num("1mil"), Some(25.4e-6));
+        assert_eq!(num("1uF"), Some(1e-6));
+        assert_eq!(num("2R2ohm"), Some(2.0));
+    }
+
+    /// ngspice stops at the deck's own `.end`.
+    #[test]
+    fn nothing_after_end_is_read() {
+        let c = deck("x\nV1 a 0 1\nR1 a 0 1k\n.end\nR9 a 0 5\n");
+        assert_eq!(c.parts.len(), 2, "{:?}", c.parts.iter().map(|p| &p.id).collect::<Vec<_>>());
+        // .ends is not the end
+        let c = deck("x\n.subckt S a b\nR1 a b 1k\n.ends\nV1 a 0 1\nX1 a 0 S\nR2 a 0 1k\n.end\n");
+        assert_eq!(c.parts.len(), 3);
+    }
+
+    /// `//` is a comment (ngspice), as a whole line and after a blank; a path in .include keeps its slashes.
+    #[test]
+    fn double_slash_comments() {
+        let c = deck("x\n// R9 1 0 1\nV1 a 0 1 // volts\nR1 a 0 1k\n");
+        assert_eq!(c.parts.len(), 2);
+        assert!(c.notes.iter().all(|n| !n.message.contains("not a SPICE element")), "{:?}", c.notes);
+        let l = logical_lines(".include //srv/models.lib\nR1 a b 1k // c\n", "t");
+        assert_eq!(l[0].text, ".include //srv/models.lib");
+        assert_eq!(l[1].text, "R1 a b 1k");
+    }
+
+    /// SPICE `I n+ n-`: the current leaves n-. Ours leaves its + pin: the nets are swapped (the import gave -1 V where
+    /// ngspice gives +1 V across the load).
+    #[test]
+    fn current_sources_leave_the_spice_minus_node() {
+        let c = deck("x\nI1 0 f DC 1m\nR1 f 0 1k\nI2 a b SIN(0 1m 1k)\nR2 b 0 1k\nR3 a 0 1k\n");
+        let i1 = c.parts.iter().find(|p| p.id == "I1").unwrap();
+        assert_eq!(i1.nets, vec!["f", "0"]);
+        assert_eq!(i1.ty, "idc");
+        let i2 = c.parts.iter().find(|p| p.id == "I2").unwrap();
+        assert_eq!(i2.nets, vec!["b", "a"]);
+        // a voltage source keeps its order
+        let c = deck("x\nV1 p q 1\nR1 p q 1k\n");
+        assert_eq!(c.parts.iter().find(|p| p.id == "V1").unwrap().nets, vec!["p", "q"]);
+    }
+
+    /// `PWL(... r=0 td=10u)`: the keywords inside the parentheses were dropped (ngspice repeats from 0 after the delay).
+    #[test]
+    fn pwl_keywords_inside_the_parentheses() {
+        let c = deck("x\nV1 a 0 PWL(0 0 50u 1 100u 3 r=0 td=10u)\nR1 a 0 1k\n");
+        let v = &c.parts[0];
+        assert_eq!(v.ty, "vpwl");
+        assert_eq!(v.p["r"], json!(0.0));
+        assert!((v.p["td"].as_f64().unwrap() - 10e-6).abs() < 1e-15);
+        assert_eq!(v.p["points"].as_array().unwrap().len(), 3);
+    }
+
+    /// Two F / H elements that read one source: their sense ports sit in a chain with it, not side by side (two ports
+    /// between the same nodes were a loop of voltage sources: Simulate refused the circuit, ngspice ran it).
+    #[test]
+    fn two_current_controlled_sources_on_one_source_chain_their_ports() {
+        let c = deck("x\nV1 in 0 2\nR1 in 0 1k\nF1 0 f V1 2\nRF f 0 1k\nH1 h 0 V1 100\nRH h 0 1k\n");
+        let f = c.parts.iter().find(|p| p.id == "F1").unwrap();
+        let h = c.parts.iter().find(|p| p.id == "H1").unwrap();
+        let v = c.parts.iter().find(|p| p.id == "V1").unwrap();
+        // in -> F1 port -> mid -> H1 port -> mid2 -> V1 +
+        assert_eq!((f.nets[2].as_str(), f.nets[3].as_str()), ("in", "in~sense1"));
+        assert_eq!((h.nets[2].as_str(), h.nets[3].as_str()), ("in~sense1", "in~sense2"));
+        assert_eq!(v.nets[0], "in~sense2");
+        assert_eq!(v.nets[1], "0");
+    }
+
+    /// A B source reads V(in) from outside: `in` is a port of its block, or ngspice stops with a singular matrix.
+    #[test]
+    fn a_wrapped_expression_gets_the_nodes_it_reads_as_ports() {
+        let c = deck("x\nV1 in 0 3\nR1 in 0 1k\nB1 b 0 V=V(in)*2+1\nRB b 0 1k\nB2 0 bi I=v(in,b)/1k\nRBI bi 0 1k\n");
+        let b1 = c.parts.iter().find(|p| p.id == "B1").unwrap();
+        assert_eq!(b1.nets, vec!["b", "in"]);
+        assert!(b1.p["modelText"].as_str().unwrap().contains(".subckt BSW_B1 b in"), "{}", b1.p["modelText"]);
+        let b2 = c.parts.iter().find(|p| p.id == "B2").unwrap();
+        assert!(b2.nets.contains(&"in".to_string()) && b2.nets.contains(&"b".to_string()), "{:?}", b2.nets);
+        // a current read from a source outside the block cannot be a port: said in the rule
+        let c = deck("x\nV1 in 0 3\nR1 in 0 1k\nB1 b 0 V=I(V1)*1k\nRB b 0 1k\n");
+        let b1 = c.parts.iter().find(|p| p.id == "B1").unwrap();
+        assert!(b1.rule.contains("current of V1"), "{}", b1.rule);
+    }
+
+    /// An include outside the netlist's folder is not read (absolute paths, drives, `..`).
+    #[test]
+    fn includes_never_leave_the_folder() {
+        for p in ["../x.lib", "..\\x.lib", "a/../../x.lib", "/etc/passwd", "C:/Windows/win.ini", "C:\\Windows\\win.ini", "~/x.lib"] {
+            assert!(crate::escapes_folder(p), "{p}");
+        }
+        for p in ["x.lib", "sub/x.lib", "sub\\x.lib", "a..b/x.lib"] {
+            assert!(!crate::escapes_folder(p), "{p}");
+        }
+        let base = std::env::temp_dir().join(format!("bs_inc_{}", std::process::id()));
+        let sub = base.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(base.join("secret.lib"), ".model SECRET D(IS=1f)\n").unwrap();
+        std::fs::write(sub.join("ok.lib"), ".model OKM D(IS=2f)\n").unwrap();
+        let files = crate::DirFiles { root: sub.clone() };
+        let abs = base.join("secret.lib").to_string_lossy().replace('\\', "/");
+        let t = format!("x\n.include ../secret.lib\n.include {abs}\n.include ok.lib\nV1 a 0 1\nD1 a 0 SECRET\nD2 a 0 OKM\n");
+        let d = parse("t.cir", &t, &files, true);
+        let c = to_circuit(&d, "t.cir", "spice");
+        let _ = std::fs::remove_dir_all(&base);
+        assert!(!d.models.contains_key("SECRET"), "read a file outside the folder");
+        assert!(d.models.contains_key("OKM"));
+        assert!(d.notes.iter().any(|n| n.message.contains("outside the netlist's folder")), "{:?}", d.notes);
+        assert!(c.parts.iter().any(|p| p.id == "D2"));
+    }
+
+    /// Random bytes with a netlist extension are refused with a plain message, not imported as stray parts.
+    #[test]
+    fn a_binary_file_is_not_a_netlist() {
+        let mut junk: Vec<u8> = Vec::new();
+        let mut x = 12345u32;
+        for _ in 0..4000 {
+            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+            junk.push((x >> 24) as u8);
+        }
+        let e = read("junk.cir", &junk, &MemFiles::default()).err().expect("refused");
+        assert!(e[0].message.contains("not a text file"), "{}", e[0].message);
+        // UTF-16 text of both byte orders still reads
+        let text = "t\nV1 1 0 5\nR1 1 0 1k\n.end\n";
+        let mut le = vec![0xFF, 0xFE];
+        let mut be = vec![0xFE, 0xFF];
+        for u in text.encode_utf16() {
+            le.extend(u.to_le_bytes());
+            be.extend(u.to_be_bytes());
+        }
+        for b in [le, be] {
+            let c = read("u.cir", &b, &MemFiles::default()).expect("utf-16");
+            assert_eq!(c.parts.len(), 2);
+        }
+    }
+
+    /// A title is not a part ("Simple RC filter", "edge cases one"): no warning, as the netlist has a title.
+    #[test]
+    fn an_ordinary_title_is_not_warned_about() {
+        let d = parse("t.cir", "Simple RC filter 10 k
+V1 a 0 1
+R1 a 0 1k
+", &MemFiles::default(), true);
+        assert!(d.notes.is_empty(), "{:?}", d.notes);
+        let d = parse("t.cir", "R1 a 0 1k
+V1 a 0 1
+", &MemFiles::default(), true);
+        assert!(d.notes.iter().any(|n| n.message.contains("read as the title")), "a part in the title line is still said");
     }
 }

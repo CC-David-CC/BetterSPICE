@@ -545,6 +545,12 @@ fn is_source(ty: &str) -> bool {
 
 /// Signal-flow placement: sources in the first column, every other part one column right of the parts that feed it,
 /// rows by barycentre, then annealing on wire length.
+/// Annealing steps for `n` parts. Each step prices every net and every pair of two-pin nets (n squared), so big netlists
+/// get fewer: the drawing time stays in seconds (1000 parts took 24 s, 2000 took 85 s, 50,000 never finished).
+pub(crate) fn anneal_steps(n: usize) -> usize {
+    (500 * n).min(15000).min(300_000_000 / (n * n).max(1))
+}
+
 fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String, Vec<(usize, usize)>>, spread: f64) {
     let n = parts.len();
     if n == 0 {
@@ -713,7 +719,9 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
         total
     };
     let mut cur = cost(&slot, parts);
-    let iters = (500 * n).min(15000);
+    // each step prices every net and every pair of two-pin nets (n squared): big netlists get fewer steps, so the
+    // drawing time stays in seconds (1000 parts took 24 s, 2000 took 85 s)
+    let iters = anneal_steps(n);
     let (cmin, cmax) = (slot.iter().map(|s| s.0).min().unwrap_or(0) - 1, slot.iter().map(|s| s.0).max().unwrap_or(0) + 1);
     let (rmin, rmax) = (-1, slot.iter().map(|s| s.1).max().unwrap_or(0) + 2);
     let mut temp = px.max(py);
@@ -1305,4 +1313,19 @@ fn commit(g: &mut Grid, path: &[Gp], net: usize, wires: &mut Vec<(Gp, Gp, usize)
         }
     }
     g.at(path[0]).node = Some(net);
+}
+
+#[cfg(test)]
+mod hu1_tests {
+    /// The cost of a step grows with n squared: the work (steps times n squared) stays under a fixed budget.
+    #[test]
+    fn annealing_work_is_bounded_for_big_netlists() {
+        assert_eq!(super::anneal_steps(10), 5000);
+        assert_eq!(super::anneal_steps(30), 15000);
+        for n in [300usize, 1000, 2000, 5000, 50_000] {
+            let work = super::anneal_steps(n) as u128 * (n * n) as u128;
+            assert!(work <= 300_000_000, "{n}: {work}");
+        }
+        assert!(super::anneal_steps(2000) <= 100);
+    }
 }

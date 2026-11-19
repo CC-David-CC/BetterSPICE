@@ -31,6 +31,38 @@ fn too_big(name: &str, max_entry: usize) -> String {
     )
 }
 
+/// The file names in the central directory (directories skipped), without inflating anything. Empty when the bytes are
+/// not a readable archive.
+pub fn names(b: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let min = b.len().saturating_sub(22 + 65535);
+    let mut i = b.len().saturating_sub(22);
+    let eocd = loop {
+        if b.get(i..i + 4) == Some(&[0x50, 0x4b, 0x05, 0x06]) {
+            break i;
+        }
+        if i == min || i == 0 {
+            return out;
+        }
+        i -= 1;
+    };
+    let (Some(count), Some(off)) = (u16le(b, eocd + 10), u32le(b, eocd + 16)) else { return out };
+    let mut off = off as usize;
+    for _ in 0..count {
+        if b.get(off..off + 4) != Some(&[0x50, 0x4b, 0x01, 0x02]) {
+            break;
+        }
+        let (Some(nlen), Some(xlen), Some(clen)) = (u16le(b, off + 28), u16le(b, off + 30), u16le(b, off + 32)) else { break };
+        let Some(nb) = b.get(off + 46..off + 46 + nlen as usize) else { break };
+        let name = String::from_utf8_lossy(nb).replace('\\', "/");
+        off += 46 + nlen as usize + xlen as usize + clen as usize;
+        if !name.ends_with('/') {
+            out.push(name);
+        }
+    }
+    out
+}
+
 /// All file entries (directories skipped) as (name, bytes).
 pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     read_with_limit(b, MAX_ENTRY)

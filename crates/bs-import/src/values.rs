@@ -33,10 +33,12 @@ pub fn parse(s: &str, kind: Kind) -> Option<f64> {
     let raw: Vec<&str> = s.split(|c: char| c.is_whitespace() || c == ',' || c == '/' || c == '_' || c == ';' || c == '，' || c == '@' || c == '(' || c == ')').filter(|t| !t.is_empty()).collect();
     // a number and its unit written apart ("10 uF", "4.7 kΩ", "22 µH", Altium libraries do): one value
     let unit_word = |t: &str| -> bool {
-        let rest = t.trim_start_matches(|c: char| "fpnuµμmkKMGT".contains(c));
-        let had_prefix = rest.len() < t.len();
+        // one prefix letter (u, n and p in either case: "10 UF", "22 pf") and the unit; "10 uf" and "100 nf" were read as 10 and 100 F
+        let ch: Vec<char> = t.chars().collect();
+        let had_prefix = ch.first().is_some_and(|c| "fpnuµμmkKMGTUNP".contains(*c));
+        let rest: String = if had_prefix { ch[1..].iter().collect() } else { t.to_string() };
         let u = rest.to_ascii_lowercase();
-        matches!(u.as_str(), "f" | "h" | "Ω" | "ω" | "ohm" | "ohms") || (had_prefix && u.is_empty() && t.chars().count() == 1) || (had_prefix && u == "meg")
+        matches!(u.as_str(), "f" | "h" | "Ω" | "ω" | "ohm" | "ohms") || (had_prefix && u.is_empty() && t.chars().count() == 1) || t.eq_ignore_ascii_case("meg") || (had_prefix && t.to_ascii_lowercase().starts_with("meg") && matches!(&t.to_ascii_lowercase()[3..], "" | "ohm" | "ohms" | "Ω"))
     };
     let mut merged: Vec<String> = Vec::new();
     let mut i = 0;
@@ -133,12 +135,19 @@ fn parse_one(s: &str, kind: Kind) -> Option<f64> {
     if rest_low.starts_with("meg") {
         return Some(v * 1e6);
     }
-    if let Some(c) = rest.chars().next() {
+    // an upper-case U, N or P is the same prefix as in SPICE ("10UF", "100NF", "22PF", "4N7"); not in a part number
+    // ("2N3904": more than two digits follow)
+    let first = rest.chars().next().map(|c| {
+        let tail: String = rest.chars().skip(1).collect();
+        let ok = tail.is_empty() || matches!(tail.to_ascii_lowercase().as_str(), "f" | "h" | "ohm") || (tail.len() <= 2 && tail.chars().all(|d| d.is_ascii_digit()));
+        if matches!(c, 'U' | 'N' | 'P') && ok { c.to_ascii_lowercase() } else { c }
+    });
+    if let Some(c) = first {
         if let Some(m) = mult(c) {
             let mut m = m;
-            // "1M" on a capacitor/inductor is unusual: treat as milli only for SPICE-style lowercase 'm'
-            if c == 'M' && kind != Kind::Res && kind != Kind::Other {
-                m = 1e6;
+            // "1M" on a capacitor or inductor is milli: nobody has a megafarad or a megahenry (it read as mega before)
+            if c == 'M' && (kind == Kind::Cap || kind == Kind::Ind) {
+                m = 1e-3;
             }
             if c == 'm' && kind == Kind::Res && rest_low.starts_with("mohm") {
                 m = 1e-3;
@@ -365,5 +374,31 @@ mod tests {
         assert_eq!(voltage_in("VCC_12V"), Some(12.0));
         assert_eq!(voltage_in("-12V"), Some(-12.0));
         assert_eq!(voltage_in("LP5907MFX-3.3/NOPB"), Some(3.3));
+    }
+
+    /// HU1: Altium and Multisim value fields in upper case or with the unit apart ("10UF", "100 nf", "1 Meg") were read as
+    /// 10 F, 10 pF, 1 ohm.
+    #[test]
+    fn upper_case_prefixes_and_lower_case_units() {
+        assert!(close(parse("10UF", Kind::Cap), 10e-6));
+        assert!(close(parse("100NF", Kind::Cap), 100e-9));
+        assert!(close(parse("22PF", Kind::Cap), 22e-12));
+        assert!(close(parse("4N7", Kind::Cap), 4.7e-9));
+        assert!(close(parse("4U7", Kind::Cap), 4.7e-6));
+        assert!(close(parse("10UF/16V", Kind::Cap), 10e-6));
+        assert!(close(parse("10UH", Kind::Ind), 10e-6));
+        assert!(close(parse("10 uf", Kind::Cap), 10e-6));
+        assert!(close(parse("22 pf", Kind::Cap), 22e-12));
+        assert!(close(parse("100 nf", Kind::Cap), 100e-9));
+        assert!(close(parse("100 NF", Kind::Cap), 100e-9));
+        assert!(close(parse("10 uh", Kind::Ind), 10e-6));
+        assert!(close(parse("1 Meg", Kind::Res), 1e6));
+        assert!(close(parse("1 Mohm", Kind::Res), 1e6));
+        // a megafarad does not exist: M is milli on a capacitor and an inductor
+        assert!(close(parse("1MF", Kind::Cap), 1e-3));
+        assert!(close(parse("1MH", Kind::Ind), 1e-3));
+        // part numbers are not values
+        assert!(close(parse("2N3904", Kind::Other), 2.0));
+        assert!(close(parse("1 M", Kind::Res), 1e6));
     }
 }

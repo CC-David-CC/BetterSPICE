@@ -23,7 +23,8 @@ use std::path::{Path, PathBuf};
 
 /// Does this part ask for a vendor model?
 pub fn has_vendor_model(p: &bs_engine::Part) -> bool {
-    p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) && (p.p.contains_key("lib") || p.p.contains_key("modelId"))
+    // a subcircuit that carries its own definition (p.modelText: an imported netlist's X / B parts) needs no file
+    p.p.get("model").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) && (p.p.contains_key("lib") || p.p.contains_key("modelId") || (p.kind == "subckt" && edited_text(p).is_some()))
         || p.p.get("modelId").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
 }
 
@@ -2188,6 +2189,30 @@ R1 a b 4k
         let (deck, diags) = prepare_accurate(&bs_engine::load(&mk("")).unwrap(), &dir).unwrap();
         assert!(deck.contains("R1 a b 4k") && !diags.iter().any(|d| d.message.contains("edited copy")), "{deck}");
         assert_eq!(std::fs::read_to_string(dir.join("v.lib")).unwrap(), vendor, "the vendor file is untouched");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// HU1: an imported netlist's X / B parts are `subckt` parts that carry their definition in p.modelText and have no
+    /// vendor file. Simulate refused them ("a subcircuit part without a vendor model") although the import report says
+    /// Simulate runs them as written.
+    #[test]
+    fn a_subckt_with_its_own_text_runs_without_a_vendor_file() {
+        let dir = std::env::temp_dir().join(format!("bs_own_text_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = ".subckt LOAD a b
+R1 a b 4k
+.ends
+";
+        let json = format!(r#"{{"bsc":1,"name":"t","sim":{{}},"parts":[{{"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{{"v":8}}}},{{"id":"G","type":"gnd","pins":[[0,8]]}},
+          {{"id":"U1","type":"subckt","pins":[[0,0],[0,8]],"p":{{"model":"LOAD","pinmap":[0,1],"modelText":{}}}}}],"wires":[],"labels":[],"probes":[]}}"#, serde_json::to_string(text).unwrap());
+        let c = bs_engine::load(&json).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(has_vendor_model(&c.parts.iter().find(|p| p.id == "U1").unwrap()));
+        let (deck, _) = prepare_accurate(&c, &dir).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(deck.contains("R1 a b 4k") && deck.contains("XU1"), "{deck}");
+        // without the text it is still an error
+        let bare = json.replace("modelText", "title");
+        let c = bs_engine::load(&bare).unwrap();
+        assert!(prepare_accurate(&c, &dir).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
