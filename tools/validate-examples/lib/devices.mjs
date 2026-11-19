@@ -190,6 +190,11 @@ if (DEVICES.xfmr_multi) for (const k of ['ratio_aux', 'rp', 'rs', 'n']) DEVICES.
   }
 }
 
+// wireseg (DEVICES.md): length, size (mm2, awg or d), material and temperature. irrx `link` names the IR LED part it
+// listens to (a part id, as the engine reads it), not a number.
+if (DEVICES.wireseg) for (const [k, ty] of Object.entries({ len: N, mm2: N, awg: N, d: N, material: S, temp: N })) DEVICES.wireseg.p[k] ??= [ty, null];
+if (DEVICES.irrx) DEVICES.irrx.p.link = [S, null];
+
 // Base types refined by docs/DEVICES_EXT.md (extra variants and parameters).
 {
   const add = (t, variants, params) => {
