@@ -77,3 +77,34 @@ fn buzzers() {
     assert!(close(op(5.0), 30e-3, 1e-3), "{}", op(5.0));
     assert!(op(2.0).abs() < 1e-4 && op(-5.0).abs() < 1e-6, "{} {}", op(2.0), op(-5.0));
 }
+
+/// A bridge-tied class D amplifier driving a speaker, shut down (SD low) while 0.1 A flows in the voice coil: E_SINGULAR
+/// at the SD edge. The outputs went to 1 GOhm with nowhere for the coil current to go but the leak (a kick of kV, and
+/// the class D supply model turned it into an absurd supply current). The output stage's body diodes now take it back
+/// to the supply: the outputs stay within the rails +- 0.6 V, the coil current dies within microseconds, and the run
+/// goes on in shutdown (DEVICES_EXT audioamp).
+#[test]
+fn btl_shutdown_into_a_speaker_keeps_its_outputs_clamped() {
+    let c = net_var(
+        &[
+            ("VS", "vdc", &["vdd", "0"], r#"{"v":3.7}"#),
+            ("VIN", "vsin", &["in", "0"], r#"{"amp":0.1,"freq":1000}"#),
+            ("VSD", "vpwl", &["sd", "0"], r#"{"points":[[0,3.7],[0.004,3.7],[0.0041,0],[0.006,0]]}"#),
+            ("U1", "audioamp", &["in", "0", "op", "on", "vdd", "0", "sd"], r#"{"gain":12,"rail":0.3,"iq":0.004}"#),
+            ("SP", "speaker", &["op", "on"], r#"{"z":8}"#),
+        ],
+        &[("U1", "btl")],
+    );
+    let w = analysis::tran(&c, 0.006, 2.5e-5).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert!(w.diags.iter().all(|d| !d.is_error()), "{:?}", w.diags);
+    let (op, on, isp) = (wave(&w, "V(op)"), wave(&w, "V(on)"), wave(&w, "I(SP)"));
+    // on: the speaker carries the tone (1.2 V peak across it, about 0.1 A)
+    let before = w.t.iter().zip(isp).filter(|(t, _)| **t > 0.002 && **t < 0.004).map(|(_, i)| i.abs()).fold(0.0, f64::max);
+    assert!(before > 0.05, "speaker current before shutdown {before}");
+    for (k, &t) in w.t.iter().enumerate() {
+        assert!(op[k] > -0.7 && op[k] < 4.4 && on[k] > -0.7 && on[k] < 4.4, "outputs {} / {} V at {t}", op[k], on[k]);
+    }
+    // shut down: no current in the speaker 0.2 ms after SD fell
+    let after = w.t.iter().zip(isp).filter(|(t, _)| **t > 0.0045).map(|(_, i)| i.abs()).fold(0.0, f64::max);
+    assert!(after < 1e-6, "speaker current in shutdown {after}");
+}

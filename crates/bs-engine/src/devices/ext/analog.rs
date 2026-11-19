@@ -18,7 +18,7 @@ use crate::circuit::Part;
 use crate::device::{Cap2, Device, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
-use crate::num::{sclamp, smax};
+use crate::num::{sclamp, smax, softplus};
 use std::f64::consts::PI;
 
 pub const ANALOG_TYPES: &[&str] = &["darr", "timer556", "pot_dual", "xfmr_multi", "bridge_sensor", "asensor", "inamp", "isense_hall", "mult", "audioamp", "digipot", "display"];
@@ -728,6 +728,26 @@ fn out_stage_d(r: f64, eff: f64, v: &[f64], i: &mut [f64]) {
     i[3] = 0.0;
 }
 
+/// An audio amplifier's output in shutdown, pins [out, VDD, GND, pole]: the output stage is off (a 1 GOhm leak to the
+/// pole), and the output transistors' body diodes clamp the pin to VDD + 0.6 V and GND - 0.6 V (0.2 Ohm once on, a
+/// 25 mV knee). Nothing is converted: a class D stage draws no output power from VDD (its `out_stage_d` turned the
+/// leak's current at a huge voltage into an absurd supply current). A speaker's voice coil carrying 0.1 A when SD
+/// fell had nowhere to go but the leak: the outputs kicked to kV and the matrix went singular (E_SINGULAR at the SD
+/// edge of a BTL amplifier with a speaker load); the diodes return that current to the supply, as the H-bridge does.
+fn out_stage_off(v: &[f64], i: &mut [f64]) {
+    const LEAK: f64 = 1e-9;
+    const GON: f64 = 1.0 / 0.2;
+    const VF: f64 = 0.6;
+    const KNEE: f64 = 0.025;
+    let io = (v[0] - v[3]) * LEAK;
+    let hi = GON * KNEE * softplus((v[0] - v[1] - VF) / KNEE);
+    let lo = GON * KNEE * softplus((v[2] - v[0] - VF) / KNEE);
+    i[0] = io + hi - lo;
+    i[1] = smax(-io, 0.0, 1e-7) - hi;
+    i[2] = -smax(io, 0.0, 1e-7) + lo;
+    i[3] = 0.0;
+}
+
 pub struct Amp {
     nets: Vec<usize>,
     outs: Vec<OutDef>,
@@ -947,11 +967,11 @@ impl Device for Amp {
             if let Some(pl) = &o.pole {
                 pl.load(cx);
             }
-            // shutdown: outputs high impedance
-            let r = if on { o.r } else { 1e9 };
+            // shutdown: outputs high impedance, clamped by the body diodes (out_stage_off)
             match o.eff {
-                Some(eff) => o.fd.load(cx, |v, i| out_stage_d(r, eff, v, i)),
-                None => o.fd.load(cx, |v, i| out_stage(r, v, i)),
+                _ if !on => o.fd.load(cx, out_stage_off),
+                Some(eff) => o.fd.load(cx, |v, i| out_stage_d(o.r, eff, v, i)),
+                None => o.fd.load(cx, |v, i| out_stage(o.r, v, i)),
             }
         }
         for (g, c, _, _) in &self.lin {
@@ -991,10 +1011,11 @@ impl Device for Amp {
         let kq = if self.on { 1.0 } else { 1e-3 };
         for o in &self.outs {
             let y = o.pole.as_ref().map_or(0, |p| p.y);
-            let (r, w) = (if self.on { o.r } else { 1e9 }, [x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]]);
+            let w = [x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]];
             match o.eff {
-                Some(eff) => out_stage_d(r, eff, &w, &mut i4),
-                None => out_stage(r, &w, &mut i4),
+                _ if !self.on => out_stage_off(&w, &mut i4),
+                Some(eff) => out_stage_d(o.r, eff, &w, &mut i4),
+                None => out_stage(o.r, &w, &mut i4),
             }
             out[o.pin] += i4[0];
             out[o.vp] += i4[1];
