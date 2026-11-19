@@ -91,6 +91,29 @@ fn triac_gate_pulse_conducts_to_zero_cross() {
     assert!(il(15e-3).abs() < 1e-3, "{}", il(15e-3));
 }
 
+/// A three-quadrant triac (quadrants 123, the default) held on by a steady positive gate current conducts the positive
+/// half cycles (quadrant 1) and is blocked in the negative ones (quadrant 4) at every step. With a step longer than
+/// the holding window around the zero crossing (1 kW heater: 6 A peak, ih 15 mA, about 16 us) the current went from
+/// +0.2 A to -0.2 A without a point below ih and the triac stayed on through the negative half cycle (100 us), where
+/// 20 us blocked it (examples agent repro_triac_step.bsc).
+#[test]
+fn triac_quadrant_4_is_blocked_at_any_step() {
+    let c = net(&[
+        ("VL", "vsin", &["vl", "0"], r#"{"amp":325,"freq":50}"#),
+        ("RH", "res", &["vl", "m2"], r#"{"r":52.9}"#),
+        ("VG", "vdc", &["vg", "0"], r#"{"v":12}"#),
+        ("RG", "res", &["vg", "g"], r#"{"r":1000}"#),
+        ("X1", "triac", &["0", "m2", "g"], r#"{"igt":0.01,"ih":0.015,"vtm":1.5,"quadrants":"123"}"#),
+    ]);
+    for ms in [2e-5, 1e-4, 5e-4] {
+        let w = analysis::tran(&c, 0.06, ms).unwrap_or_else(|d| panic!("{d:#?}"));
+        let i = wave(&w, "I(RH)");
+        let (hi, lo) = i.iter().fold((f64::MIN, f64::MAX), |(a, b), &x| (a.max(x), b.min(x)));
+        assert!(hi > 6.0, "max step {ms}: positive half cycles conduct ({hi} A)");
+        assert!(lo > -0.01, "max step {ms}: the negative half cycles are blocked ({lo} A)");
+    }
+}
+
 #[test]
 fn diac_breakover_and_mov_and_gdt() {
     // ramp 0 -> 50 V over 50 ms through 10 k: breaks over at 32 V, folds back to ~26 V
