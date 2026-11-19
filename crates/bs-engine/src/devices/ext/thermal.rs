@@ -848,7 +848,11 @@ impl Device for ThermR {
         let t = self.th.t(a.x);
         let v = self.g2.v(a.x);
         let (r, _) = self.law.r(Self::tclamp(t));
-        let p = v * v / r;
+        // pmax is the part's steady dissipation rating, so the power compared is the heat the part holds: delta (T - t_amb),
+        // which is v^2 / R at rest and lags a short surge by the thermal time constant (a 20 V step into 10 ohm is 40 W for
+        // microseconds, a few joules into a thermistor that takes 60 s to heat: no overstress, and the first sample over the
+        // limit used to be reported as the power, 3.6 W for a 40 W peak)
+        let p = (t - self.th.t_amb).max(0.0) / self.th.rth;
         if !self.warned && p > self.pmax {
             self.warned = true;
             self.diags.push(rating(&self.id, "power", p, "W", "pmax", self.pmax, a.t));

@@ -387,7 +387,7 @@ Pins: a, b (two-pin). Variants: `sensor` (default), `icl` (power NTC inrush-curr
 | `tau` | 10 / 60 | s | Q | thermal time constant (cth = tau · δ) |
 | `t_ref` | 25 | °C | A | |
 | `sh_a`, `sh_b`, `sh_c` | 0 | – | A | Steinhart–Hart coefficients; used instead of beta when sh_b ≠ 0: 1/T = a + b·ln R + c·ln³R |
-| `pmax` | 0.2 / 2.5 | W | A | W_RATING |
+| `pmax` | 0.2 / 2.5 | W | A | W_RATING when the heat the part holds, delta (T - t_amb), exceeds it (steady dissipation rating: a short surge is not power, it is energy the thermal mass takes) |
 
 Physics: `R(T) = r25 · exp(beta · (1/T − 1/T_ref))` (kelvin), thermal node per 0.3 with self-heating `P = v²/R`. Inrush limiting (icl) emerges: cold R limits the first surge, self-heating lowers R. Readouts: `T`, `r`.
 

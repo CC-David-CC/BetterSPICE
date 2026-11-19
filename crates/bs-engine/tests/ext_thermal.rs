@@ -254,3 +254,26 @@ fn ntc_starts_at_ambient_from_rest() {
     let want = 5.0 * 3.588e3 / (10e3 + 3.588e3);
     assert!((v - want).abs() < 0.03, "{v} {want}");
 }
+
+/// An inrush limiter takes a surge far over its pmax for a few milliseconds: 20 V into a cold 10 ohm and 100 uF is 40 W at the
+/// first instant (hand calculation V^2 / R), 4 J in all into a part that holds 12 mW per kelvin and takes 60 s to heat, so
+/// the heat it holds stays under 0.1 W and pmax = 2.5 W is not exceeded. The warning compares the heat the part holds
+/// (delta (T - t_amb)), as it did the steady power at rest. A steady 1 A through it heats it to about 1 W and does warn, with the
+/// steady value (before: the first sample over the limit, 3.6 W for the 40 W surge, was reported).
+#[test]
+fn ntc_surge_is_judged_on_the_heat_it_holds() {
+    let vp = r#"{"v1":0,"v2":20,"delay":1e-3,"rise":1e-6,"width":1e9,"period":2e9}"#;
+    let c = net_var(
+        &[("V1", "vpulse", &["a", "0"], vp), ("X1", "ntc", &["a", "b"], r#"{"r25":10,"beta":3000,"pmax":2.5}"#), ("C1", "cap", &["b", "0"], r#"{"c":100e-6}"#)],
+        &[("X1", "icl")],
+    );
+    let w = analysis::tran(&c, 0.05, 5e-5).unwrap();
+    let peak = wave(&w, "V(a)").iter().zip(wave(&w, "V(b)")).map(|(a, b)| (a - b).powi(2) / 10.0).fold(0.0, f64::max);
+    assert!(peak > 30.0, "surge {peak} W");
+    assert!(!w.diags.iter().any(|d| d.code == "W_RATING"), "{:?}", w.diags);
+    // 1 A for good: 10 W cold, it heats until delta (T - t_amb) = R(T) i^2 (about 1 W, hand-solved), over pmax = 0.5 W
+    let c = net_var(&[("I1", "idc", &["a", "0"], r#"{"i":1}"#), ("X1", "ntc", &["a", "0"], r#"{"r25":10,"beta":3000,"pmax":0.5,"tau":0.05}"#)], &[("X1", "icl")]);
+    let w = analysis::tran(&c, 0.5, 1e-3).unwrap();
+    let d = w.diags.iter().find(|d| d.code == "W_RATING").unwrap_or_else(|| panic!("{:?}", w.diags));
+    assert!(d.message.starts_with("X1 power ") && d.message.contains("exceeds pmax = 500 mW"), "{}", d.message);
+}
