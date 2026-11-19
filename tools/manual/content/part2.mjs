@@ -84,7 +84,7 @@ ${tbl(['Choice', 'What the simulation sees'], [
   ['<b>Bypassed: short</b>', 'A wire between its two pins, for a part with two pins only (a resistor, capacitor, inductor, diode, fuse or source). The two nets become one.'],
 ])}
 ${bullets([
-  'Select one part or several, then press ' + k('Ctrl+Shift+X') + ' (' + m('Edit', 'Bypass part') + '): every selected part is bypassed as open, or put back when all of them already are. Each change is one undo step.',
+  'Select one part or several, then press ' + k('Ctrl+Shift+D') + ' (' + m('Edit', 'Bypass part') + '): every selected part is bypassed as open, or put back when all of them already are. Each change is one undo step.',
   'Or right-click a part: <b>Bypass (open)</b>, <b>Bypass (short)</b> or <b>Put back in the circuit</b>. Or use the Inspector\u2019s <b>Simulation</b> row: <b>In circuit</b>, <b>Bypassed: open</b>, <b>Bypassed: short</b>. With several parts selected, both act on all of them. ' + m('Edit', 'Bypass part as a short') + ' and ' + m('Edit', 'Put part back in the circuit') + ' are in the menu and the palette too.',
   'A bypassed part is drawn faint and hatched inside a dashed box with an OPEN or SHORT tag, a shorted one with a line across it in the colour of its net, and its value line ends in <i>bypassed</i>. Exported images show it the same way.',
   'It draws no power, has no stress or rating warnings and is not in the energy ledger. The Inspector says <i>Not simulated</i>, the Measurements table <i>bypassed \u00b7 open</i>, and its current probes <i>bypassed</i>, never a stale number.',

@@ -62,7 +62,7 @@ await ev(() => window.__bs.run('edit.undo')); await ev(() => window.__bs.run('ed
 await ev(() => window.__bs.select(['R1', 'R2'])); await sleep(100);
 const n0 = await ev(() => window.__bsState.C.undoDepth?.() ?? null);
 await ev(() => window.__bs.run('part.bypass')); await sleep(150);
-ok(await part('R1') === 'open' && await part('R2') === 'open', 'Ctrl+Shift+X command: R1 and R2 both open');
+ok(await part('R1') === 'open' && await part('R2') === 'open', 'Ctrl+Shift+D command: R1 and R2 both open');
 await ev(() => window.__bs.run('edit.undo')); await sleep(150);
 ok(await part('R1') === null && await part('R2') === null, 'one Undo puts both back (one undo step)', n0);
 await ev(() => window.__bs.run('part.bypass')); await sleep(100);
@@ -74,9 +74,9 @@ await ev(() => window.__bs.select(['RL'])); await sleep(100);
 const cv = await ev(() => { const r = window.__bsEditor.canvas.getBoundingClientRect(); return [r.left + 30, r.top + r.height - 30]; });
 await page.mouse.move(cv[0], cv[1]);
 await ev(() => window.__bsEditor.canvas.focus());
-await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.keyboard.press('KeyX'); await page.keyboard.up('Shift'); await page.keyboard.up('Control');
+await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.keyboard.press('KeyD'); await page.keyboard.up('Shift'); await page.keyboard.up('Control');
 await sleep(200);
-ok(await part('RL') === 'open', 'Ctrl+Shift+X on the canvas bypasses RL');
+ok(await part('RL') === 'open', 'Ctrl+Shift+D on the canvas bypasses RL');
 
 // a part with three pins: no short
 await ev(() => window.__bsState.C.applyOps([{ op: 'add', part: { id: 'Q9', type: 'npn', at: [30, 4] } }]));

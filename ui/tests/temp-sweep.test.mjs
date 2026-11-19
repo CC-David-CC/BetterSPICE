@@ -50,3 +50,16 @@ test('the setup refusals and counts the toolbar and Run use', () => {
   assert.equal(R.stepCount({ mode: 'temp', temps: '-40 to 85 step 25' }, () => 0), 6);
   assert.equal(R.stepWords({ mode: 'temp', temps: '-40, 85' }), 'temperature -40, 85 °C');
 });
+
+test('corners refuse a supply that has no such value instead of running identical circuits (HU3)', () => {
+  const p = { mode: 'corners', temps: '25', supplyValues: '10, 12' };
+  assert.equal(R.stepRuns(doc(), { ...p, supply: 'VIN' }).length, 2);           // the source's own value
+  assert.throws(() => R.stepRuns(doc(), { ...p, supply: 'R1' }), /R1 has no value "v"/);      // a resistor has no v
+  assert.throws(() => R.stepRuns(doc(), { ...p, supply: 'VIN.nokey' }), /no value "nokey"/);
+  assert.equal(R.stepRuns(doc(), { ...p, supply: 'R1.r' }).length, 2);          // a real value of any part is allowed
+  const d = doc(); d.parts[0] = { id: 'VP', type: 'vpulse', pins: [[0, 0], [0, 4]], p: { v1: 0, v2: 5 } };
+  assert.throws(() => R.stepRuns(d, { ...p, supply: '' }), /VP has no value "v"/);
+  assert.equal(R.stepRuns(d, { ...p, supply: 'VP.v2' }).length, 2);
+  const e = doc(); e.parts[0] = { id: 'VIN', type: 'vdc', pins: [[0, 0], [0, 4]], p: {} };   // v left at its default
+  assert.equal(R.stepRuns(e, { ...p, supply: '' }).length, 2);
+});

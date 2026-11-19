@@ -91,6 +91,6 @@ export function findPart(cands: PartCand[], q: string): PartHits | null {
   }
   const [picked, ...same] = all;
   const rest = [...same, ...lower];
-  const why = rest.length ? ` It is the best of ${rest.length + 1} matches (validated, maker known, shortest name). Also matched: ${names(rest)}.` : '';
+  const why = rest.length ? ` It is the best of ${rest.length + 1} matches (validated first, then maker known, then shortest name). Also matched: ${names(rest)}.` : '';
   return { level: level as 1 | 2, hits: [picked.e], choose: false, others: rest.map(r => r.e), note: `\`${q}\` is in the catalog ${how}: using ${picked.e.mpn} (${picked.e.kind}, ${picked.e.id ?? ''}).${why}` };
 }

@@ -169,7 +169,7 @@ included, alone or in a selection, and keeps its turn when copied.
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
 - **Bypass a part** (from 0.9.0): leave a part out of the simulation without deleting it, for a quick check with and
   without it (the snubber, the extra filter capacitor, the optional pull-up). Select one part or several, then
-  **Ctrl+Shift+X** (**Edit → Bypass part**), the part's right-click menu (**Bypass (open)**, **Bypass (short)**) or the
+  **Ctrl+Shift+D** (**Edit → Bypass part**), the part's right-click menu (**Bypass (open)**, **Bypass (short)**) or the
   Inspector's **Simulation** row: **In circuit**, **Bypassed: open**, **Bypassed: short**. *Open* is the part not
   fitted: the circuit is exactly the one with the part deleted, so a net only it held floats, and the diagnostic says
   why ("R5 is bypassed (open), so net X floats"). *Short* is a wire between its two pins, offered for two-pin parts
@@ -178,7 +178,7 @@ included, alone or in a selection, and keeps its turn when copied.
   "bypassed". It draws no power, gets no rating warnings and is not in the energy ledger; the Inspector, the
   Measurements table, the hover card and its current probes say "bypassed" instead of a number. Simulate, the SPICE
   export (a comment in place of the part), the report, tolerance runs and `bspice verify` leave it out the same way. A
-  parameter step of a bypassed part is refused (every run would be the same). **Ctrl+Shift+X** again, or **Put back in
+  parameter step of a bypassed part is refused (every run would be the same). **Ctrl+Shift+D** again, or **Put back in
   the circuit**, ends it; each change is one undo step. The file keeps it as `"bypass": "open"` or `"short"` on the
   part; older versions open the file and simulate the part as usual.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector. A value written as text in

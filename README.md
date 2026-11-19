@@ -24,8 +24,11 @@
 </p>
 
 <p align="center">
+  <b>Run the full app in your browser: <a href="https://app.bspicesim.com">app.bspicesim.com</a></b> (free, nothing to install)
+</p>
+
+<p align="center">
   <b>Website: <a href="https://bspicesim.com">bspicesim.com</a></b> ·
-  <a href="https://bspicesim.com/try.html">Try it in your browser</a> (a simplified live demo, nothing to install) ·
   <a href="https://bspicesim.com/manual/">Online manual</a> ·
   <a href="https://bspicesim.com/calculators.html">Calculators</a>
 </p>
@@ -53,7 +56,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.8.3 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. 0.8.3 is the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. Unsaved edits are never replaced when another program touches the file, three ways to freeze the window are gone, bad files, pastes and values get plain messages, and there is a fifth theme, Slate. 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with a simplified live demo to try in the browser, the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures are from that suite's run on 0.8.0 on 16 November 2026: every one of the 438 test circuits passes.
+**Version 0.8.3 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. 0.8.3 is the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. Unsaved edits are never replaced when another program touches the file, three ways to freeze the window are gone, bad files, pastes and values get plain messages, and there is a fifth theme, Slate. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.8.3 on 19 November 2026 and match the 0.8.0 run exactly: every one of the 438 test circuits passes.
 
 ## Live, from the first wire
 
@@ -177,9 +180,9 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result on 16 November 2026, 0.8.0 | |
+| Result on 19 November 2026, 0.8.3 | |
 |---|---|
-| Circuits (`verification/circuits`) | **438 of 438** pass, 259 of them new |
+| Circuits (`verification/circuits`) | **438 of 438** pass |
 | Analyses | **791 of 791** pass |
 | Signals | **4,892 of 4,892** pass: 3,797 against ngspice, 1,095 against a closed form or a datasheet window |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
@@ -331,7 +334,7 @@ Most imported boards draw straight away. Fewer solve a DC operating point on the
 </tr>
 </table>
 
-**File > Share link** puts the circuit into a web address on [bspicesim.com/view/](https://bspicesim.com/view/) and copies it. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and can draw wires, delete, undo and redo (W, Del, Ctrl+Z, Ctrl+Y), on a phone or tablet too. Nothing is uploaded: the circuit is inside the link. The website's [Try it](https://bspicesim.com/try.html) page runs the same viewer as a simplified live demo. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
+**File > Share link** puts the circuit into a web address on [bspicesim.com/view/](https://bspicesim.com/view/) and copies it. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and can draw wires, delete, undo and redo (W, Del, Ctrl+Z, Ctrl+Y), on a phone or tablet too. Nothing is uploaded: the circuit is inside the link. The website's [browser demo](https://bspicesim.com/try.html) runs the same viewer with twelve circuits, and [app.bspicesim.com](https://app.bspicesim.com) runs the whole app. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
 
 ## An AI agent on the same schematic
 
@@ -355,7 +358,23 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 New here? [docs/QUICK_START.md](docs/QUICK_START.md) takes you from the installer to a first circuit and a first simulation in about ten minutes.
 
-The website, [bspicesim.com](https://bspicesim.com), has a simplified live demo to [try in your browser](https://bspicesim.com/try.html), the [online manual](https://bspicesim.com/manual/) and the [calculators](https://bspicesim.com/calculators.html). In the app, **Help > BetterSPICE website** opens it.
+The website, [bspicesim.com](https://bspicesim.com), has the [online manual](https://bspicesim.com/manual/) and the [calculators](https://bspicesim.com/calculators.html). In the app, **Help > BetterSPICE website** opens it.
+
+### In your browser
+
+[app.bspicesim.com](https://app.bspicesim.com) is the same program as the desktop app, running in the browser on the built-in engine. Free, nothing to install. Install the desktop app for the full vendor library and the full experience.
+
+| Runs in the browser | Desktop app only |
+|---|---|
+| The editor, live view, scope, logic analyzer and inspector | The full vendor library (169,574 models) and ngspice: the browser app has about 2,000 open-licensed models |
+| Simulate on the built-in engine: transient, AC, DC, noise, pole-zero, loop gain, FFT | Save in place to your own folders |
+| Tolerance and Monte Carlo | The full HTML report |
+| Microcontrollers and the MCU debugger | AI agents and the MCP server |
+| All but 8 of the examples, the 17 calculators and the Part Wizard | Full speed on large boards: up to about 1.4x faster than the browser |
+| Import KiCad, EasyEDA Pro and LTspice schematics | |
+| Autosave, open a file, save as a download, share a circuit as a link | |
+
+### Install
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
