@@ -15,6 +15,8 @@ import { ensureFits, fitOf } from './fits';
 import { loadAliases, loadRetired, resolveAlias, retiredIn } from './aliases';
 import { genericNotice, nounOf, retiredNotice } from './noticeText';
 import type { BscPart as Part, Diag } from '@/engine/types';
+import { IS_WEB_APP } from '@/web/mode';
+import { webModelNotices } from '@/web/vendorModels';
 
 
 /** True: the catalog has a live-view fit of `id` for device type `type`. False: it has fits for the type's kinds but
@@ -33,10 +35,13 @@ async function hasFit(type: string, id: string, aliases: Record<string, string>)
 
 /** The notices of `parts` (pure of the document: fits and retired.json come from the catalog). */
 export async function noticesFor(parts: Part[]): Promise<Diag[]> {
-  const cand = parts.filter(p => typeof p.p?.modelId === 'string' && p.p.modelId);
-  if (!cand.length) return [];
+  // the web app holds only open-licensed models: a part whose vendor model is not there says so (web/vendorModels.ts)
+  const web = IS_WEB_APP ? await webModelNotices(parts, loadAliases, resolveAlias) : [];
+  const skip = new Set(web.flatMap(d => d.parts));
+  const cand = parts.filter(p => typeof p.p?.modelId === 'string' && p.p.modelId && !skip.has(p.id));
+  if (!cand.length) return web;
   const [retired, aliases] = await Promise.all([loadRetired(), loadAliases()]);
-  const out: Diag[] = [];
+  const out: Diag[] = [...web];
   for (const p of cand) {
     const id = String(p.p!.modelId);
     const r = retiredIn(id, retired, aliases);
@@ -58,7 +63,7 @@ export function watchModelNotices(): () => void {
     const parts = doc.value.parts;
     const mine = ++seq;
     clearTimeout(timer);
-    if (!parts.some(p => typeof p.p?.modelId === 'string' && p.p.modelId)) {
+    if (!parts.some(p => (typeof p.p?.modelId === 'string' && p.p.modelId) || (IS_WEB_APP && typeof p.p?.lib === 'string' && p.p.lib))) {
       if (modelDiags.peek().length) modelDiags.value = [];
       return;
     }

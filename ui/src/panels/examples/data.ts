@@ -6,8 +6,10 @@ import { openDoc, type Doc } from '@/shell/adapters';
 import { markExample } from '@/state/circuit';
 import { showToast, closeDialog, docSaved } from '@/state/ui';
 import * as D from '@/agent/desktop';
+import { IS_WEB_APP } from '@/web/mode';
+import { MSG_VENDOR_MISSING } from '@/web/vendorModels';
 
-export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string; tags?: string[] }
+export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string; tags?: string[]; /** web build: the circuit names a vendor model that the web app does not ship */ needsVendor?: boolean }
 
 const indexFiles = import.meta.glob('../../../../examples/index.json', { import: 'default' });
 const bscFiles = import.meta.glob('../../../../examples/**/*.bsc', { query: '?raw', import: 'default' });
@@ -18,7 +20,7 @@ function norm(r: Record<string, unknown>): ExampleEntry {
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   let path = s(r.path ?? r.file);
   if (path && !path.startsWith('examples/')) path = 'examples/' + path;
-  return { path, name: s(r.name ?? r.title) || path, category: s(r.category) || 'Other', description: s(r.description ?? r.summary), thumb: s(r.thumb) || undefined, tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : undefined };
+  return { path, name: s(r.name ?? r.title) || path, category: s(r.category) || 'Other', description: s(r.description ?? r.summary), thumb: s(r.thumb) || undefined, needsVendor: r.needsVendor === true || undefined, tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : undefined };
 }
 
 export const examples = signal<ExampleEntry[]>((sample.examples as Record<string, unknown>[]).map(norm));
@@ -81,4 +83,6 @@ export async function openExample(e: ExampleEntry, replace: boolean) {
   // the tab is named by the example's title and reads "example" until it is saved
   if (openDoc(d, undefined, { newTab: !replace || keep })) markExample();
   if (keep) showToast('The open circuit has unsaved changes, so the example opened in a new tab.', 5000);
+  // the web app does not ship this example's vendor chip model: say so once, the part itself carries the same notice
+  if (IS_WEB_APP && (e.needsVendor || e.tags?.includes('vendor-models'))) showToast(MSG_VENDOR_MISSING, 12000);
 }

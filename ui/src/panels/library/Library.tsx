@@ -24,6 +24,8 @@ import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { defaultVariant } from '@/editor/symbols/catalog';
 import { tool, startPower } from '@/state/circuit';
+import { IS_WEB_APP } from '@/web/mode';
+import { newPartInWizard } from '@/panels/wizard/open';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
@@ -145,6 +147,7 @@ function EmptyModels({ r }: { r: Extract<Row, { k: 'z' }> }) {
       {r.filtered && r.withoutFilters > 0 && <span>{r.withoutFilters.toLocaleString('en-US')} match without filters{r.near.length ? `: ${r.near.join(', ')}` : ''}. <button class="more" onClick={() => toggleChip('All')}>Clear filters</button></span>}
       {r.shorter && <span>Nearest search with results: <button class="more" onClick={() => set(r.shorter!)}>{r.shorter}</button></span>}
       {!r.withoutFilters && !r.shorter && <span>Nothing close either. Check the part number, search by function ("ldo 3.3", "opamp rail") or by maker, or build a Quick model from datasheet values (Assign model → Quick model).</span>}
+      {IS_WEB_APP && <span data-web-vendor-note>The web app lists only the open-licensed part of the model library: the makers' own models (TI, Murata, Infineon and others) are not included. Make the part from its datasheet or from the model file you have with the Part Wizard, or use the desktop app, which has the full library. <button class="more" data-web-wizard onClick={() => newPartInWizard()}>Open the Part Wizard</button></span>}
       <button class="more" onClick={() => set('')}>Clear search</button>
     </div>
   );
@@ -426,7 +429,8 @@ const results = computed<Row[]>(() => {
     rows[at] = { k: 'h', text: `Models · ${fmtCount(parts)}${parts !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${loading}` };
   }
   // no model, but a part, symbol or example matched: one quiet line, not the "nothing close either" block
-  if (q && !ms.length && !ld) rows.push(rows.some(pickable) ? { k: 'h', text: `No model matches “${q}”` } : emptyState(q, chips.value));
+  // the web app always gives the empty state: it says where the vendor models went and offers the Part Wizard
+  if (q && !ms.length && !ld) rows.push(rows.some(pickable) && !IS_WEB_APP ? { k: 'h', text: `No model matches “${q}”` } : emptyState(q, chips.value));
   return rows;
 });
 

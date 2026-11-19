@@ -25,6 +25,8 @@ import {
 import { PACKAGES, findPackage, packagesFor, type PkgPreset } from './packages';
 import { verifyPart, type VerifyResult } from './verify';
 import { importBspartText } from './open';
+import { IS_WEB_APP } from '@/web/mode';
+import { MSG_ENCRYPTED } from '@/web/vendorModels';
 import { TYPE_SYM } from '@/panels/inspector/params';
 import { CATALOG } from '@/editor/symbols/catalog';
 import { filterModels, loadCatalog, ensureAll, models, partDocs, makerName, type Model } from '@/panels/library/catalog';
@@ -120,6 +122,7 @@ export function attachSpiceText(file: string, text: string) {
   const sub = found.find(f => f.name.toLowerCase() === mpn) ?? found.find(f => mpn && (mpn.startsWith(f.name.toLowerCase()) || f.name.toLowerCase().startsWith(mpn))) ?? found[0];
   const encrypted = /\$CDNENCSTART|BEGIN_PROTECTED|\.protect|encrypted/i.test(text);
   patch({ spice: { ...st.spice, file, found, encrypted, subckt: sub?.name ?? st.spice.subckt, nodes: sub?.nodes ?? [], pins: sub ? mapNodes(sub.nodes, st.pkg.pins) : st.spice.pins } });
+  if (IS_WEB_APP && encrypted) showToast(MSG_ENCRYPTED, 10000, { kind: 'warn' });
   showToast(found.length ? `Read ${found.length} subcircuit${found.length > 1 ? 's' : ''} from ${file}${sub ? `; using ${sub.name} (${sub.nodes.length} nodes)` : ''}` : `${file} has no .SUBCKT line: type the subcircuit name and its pins by hand`);
 }
 function mapNodes(nodes: string[], pins: PinRow[]): string[] {
@@ -618,6 +621,7 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
     {!isGeneric(t) && <ParamTable r={r} fitted={fitted} title="Model parameters" intro="What the simulation uses, from your datasheet fields (or the model default). Type a value to override one, for example to match a curve. It is saved in model.live.p. The inspector shows the same parameters." />}
     <VerifyCard t={t} />
     <div class="fgrp"><h4>Vendor SPICE model (optional, used by Simulate)</h4>
+      {IS_WEB_APP && <p class="wiz-p muted" data-web-spice-note>In the web app the file is read here only for its subcircuit names and nodes. Its text is not stored, and Simulate does not run it in the browser: the live view and Simulate use the model fitted from your datasheet fields above. The part keeps the file name, so the desktop app can run the vendor model.</p>}
       <label class="idrow"><span class="nm">Model file</span>
         <span class="wiz-pick"><input class="input" value={sp.file} placeholder="vendor/AP2112.lib" aria-label="SPICE model file" onInput={e => set({ file: (e.currentTarget as HTMLInputElement).value })} />
           <button class="btn2 sm" onClick={async e => {
@@ -636,6 +640,7 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
           <span class="hint"><span>The name after .SUBCKT in the model file.</span></span></label>
         <label class="idrow"><span class="nm">Dialect</span><select class="input" value={sp.dialect} aria-label="SPICE dialect" onChange={e => set({ dialect: (e.currentTarget as HTMLSelectElement).value as typeof sp.dialect })}>{['spice3', 'pspice', 'ltspice', 'hspice'].map(d => <option key={d}>{d}</option>)}</select><span class="hint"><span>Which simulator the file was written for. BetterSPICE converts it.</span></span></label>
         <label class="idrow"><span class="nm">Encrypted</span><select class="input" value={sp.encrypted ? 'yes' : 'no'} aria-label="Encrypted model" onChange={e => set({ encrypted: (e.currentTarget as HTMLSelectElement).value === 'yes' })}><option value="no">No</option><option value="yes">Yes</option></select><span class="hint"><span>Encrypted files cannot be converted, so Simulate uses the live model and says so.</span></span></label>
+        {IS_WEB_APP && sp.encrypted && <p class="fmsg err" role="alert" data-web-encrypted>{MSG_ENCRYPTED}</p>}
         <div class="prow hd"><span>Node</span><span>Subcircuit node</span><span>Package pin</span><span /></div>
         {(sp.nodes.length ? sp.nodes : sp.pins.map((_, i) => `node ${i + 1}`)).map((n, i) => (
           <div class="prow" key={i}>

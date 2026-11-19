@@ -13,6 +13,7 @@ import { prettyNetText } from '@/editor/netname';
 import { activeTool, showToast } from '@/state/ui';
 import { openGuide } from '@/guide/state';
 import { codeId } from '@/guide/helpMap';
+import { newPartInWizard } from '@/panels/wizard/open';
 
 type Pt = [number, number];
 const SOURCES = /^(vdc|vsin|vpulse|vpwl|vsquare|vfunc|battery|idc|isin|ifunc)$/;
@@ -44,6 +45,8 @@ function tiePath(wires: number[][], starts: string[], targets: Set<string>): str
 /** One-click repairs for the frequent codes, each one undo step. Null when there is nothing safe to offer. */
 function quickFixes(d: Diag): { label: string; title: string; run: () => void }[] {
   const parts = doc.value.parts;
+  // web app: a vendor model that is not in the web app (web/vendorModels.ts); the Part Wizard is one click away
+  if (d.code === 'W_WEB_MODEL') return [{ label: 'Open Part Wizard', title: 'Make a part from the model file or the datasheet', run: () => newPartInWizard() }];
   if (d.code === 'E_NO_GROUND') {
     // ground the negative pin (pin 2) of the first source, else the last pin of the first part
     const src = parts.find(p => SOURCES.test(p.type)) ?? parts.find(p => p.type !== 'gnd');

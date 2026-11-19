@@ -24,6 +24,7 @@ import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, logicNetSpecs, digitalNetEdges, type DigitalState } from '../logic/digital';
 import { pushConsole, showToast, viewMode } from './ui';
 import { modelDiags } from './modelDiags';
+import { IS_WEB_APP } from '@/web/mode';
 import { onDebugMsg, debugReset } from '../engine/mcuDebug';
 import type { DbgCmd, DbgMsg } from '../engine/mcuDebugTypes';
 
@@ -150,7 +151,14 @@ function onePerNote(list: Diag[]): Diag[] {
   list.forEach((d, i) => { if (isNoteCode(d.code)) last.set(key(d), i); });
   return last.size ? list.filter((d, i) => !isNoteCode(d.code) || last.get(key(d)) === i) : list;
 }
-export const diags = computed<Diag[]>(() => onePerNote([...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value].filter(d => d.code !== 'W_DC_CYCLE')));
+/** Web app: a part whose vendor model is not in the web app has its own notice (web/vendorModels.ts); the engine's
+ *  "accurate-only ... Simulate runs it in ngspice" for the same part would say something the web app cannot do. */
+const webModelParts = (): Set<string> => IS_WEB_APP ? new Set(modelDiags.value.filter(d => d.code === 'W_WEB_MODEL' || d.code === 'W_WEB_ENCRYPTED').flatMap(d => d.parts)) : new Set();
+export const diags = computed<Diag[]>(() => {
+  const skip = webModelParts();
+  return onePerNote([...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value]
+    .filter(d => d.code !== 'W_DC_CYCLE' && !(skip.size && (d.code === 'E_MODEL' || d.code === 'W_LIVE_GENERIC' || d.code === 'W_NO_MODEL') && d.parts.some(id => skip.has(id)))));
+});
 
 /** Scope rows per real second, whatever the zoom or the window: what is recorded does not depend on what is shown
  *  (state/trace-record). The zoom only chooses how much of it is read back. */

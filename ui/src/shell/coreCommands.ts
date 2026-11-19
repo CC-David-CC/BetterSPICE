@@ -3,6 +3,7 @@ import { checkForUpdates, installPatchFile } from './Updates';
 import { openWebsite } from './website';
 import { isDesktop } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
+import { IS_WEB_APP } from '@/web/mode';
 /** The desktop window itself (not the app in a browser tab, which reaches the same app through browser.rs). */
 const inWindow = () => isDesktop() && !isBrowserMode();
 const UPDATE_HINT = 'Updates install from the BetterSPICE window (in a browser tab the app keeps running underneath).';
@@ -370,6 +371,8 @@ export function registerCoreCommands() {
     // Help
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', hotkey: '?', menuPath: 'Help/Shortcuts', group: 0, run: () => openDialog('shortcuts') },
     { id: 'help.website', label: 'BetterSPICE website (bspicesim.com)', menuPath: 'Help/BetterSPICE website', group: 2, run: () => { void openWebsite(); } },
+    // the hosted web app lists what it ships from others (fonts, ngspice-derived code, the open model sources): /notices.html
+    ...(IS_WEB_APP ? [{ id: 'help.notices', label: 'Licences and notices', menuPath: 'Help/Licences and notices', group: 2, run: () => { window.open('/notices.html', '_blank', 'noopener'); } }] : []),
     { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => checkForUpdates() },
     { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { void installPatchFile(); } },
     { id: 'help.logFolder', label: 'Open log folder', menuPath: 'Help/Open log folder', group: 2, enabled: inWindow, disabledHint: 'The log belongs to the BetterSPICE window. In a browser tab the errors are in the browser console (F12).', run: () => { void import('./appExit').then(m => m.openLogFolder()); } },

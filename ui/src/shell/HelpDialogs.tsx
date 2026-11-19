@@ -4,6 +4,7 @@ import { commandsVersion } from './commands';
 import { Shortcuts } from './KeyBindings';
 import { appInfo } from '@/agent/desktop-shell';
 import { openWebsite, WEBSITE_NAME } from './website';
+import { IS_WEB_APP } from '@/web/mode';
 
 export function HelpDialogs() {
   commandsVersion.value;
@@ -15,6 +16,7 @@ export function HelpDialogs() {
           <div class="about-b">
             <p>A live circuit simulator with a real MNA engine, accurate SPICE runs through ngspice, a part standard you can fill from a datasheet, and an AI agent that works in the same view you do.</p>
             <p class="about-web">Website: <a href="https://bspicesim.com" onClick={e => { e.preventDefault(); void openWebsite(); }}>{WEBSITE_NAME}</a>, with the live demo, the online manual and the calculators.</p>
+            {IS_WEB_APP && <p class="about-web">This is the web app: it holds only the open-licensed part of the model library and no encrypted models. <a href="/notices.html" target="_blank" rel="noopener" data-about-notices>Licences and notices</a></p>}
             <AboutVersions />
           </div>
           <div class="dlg-f"><span class="grow" /><button class="btn2 pri" onClick={closeDialog}>Close</button></div>
