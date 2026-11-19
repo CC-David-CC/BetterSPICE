@@ -30,7 +30,30 @@ pub enum Kind {
 
 /// Parse a component value, skipping ratings: "100V 100uF" -> 100 µF, "4.7uH_1.4A" -> 4.7 µH, "10k 1%" -> 10 kΩ.
 pub fn parse(s: &str, kind: Kind) -> Option<f64> {
-    let toks: Vec<&str> = s.split(|c: char| c.is_whitespace() || c == ',' || c == '/' || c == '_' || c == ';' || c == '，' || c == '@' || c == '(' || c == ')').filter(|t| !t.is_empty()).collect();
+    let raw: Vec<&str> = s.split(|c: char| c.is_whitespace() || c == ',' || c == '/' || c == '_' || c == ';' || c == '，' || c == '@' || c == '(' || c == ')').filter(|t| !t.is_empty()).collect();
+    // a number and its unit written apart ("10 uF", "4.7 kΩ", "22 µH", Altium libraries do): one value
+    let unit_word = |t: &str| -> bool {
+        let rest = t.trim_start_matches(|c: char| "fpnuµμmkKMGT".contains(c));
+        let had_prefix = rest.len() < t.len();
+        let u = rest.to_ascii_lowercase();
+        matches!(u.as_str(), "f" | "h" | "Ω" | "ω" | "ohm" | "ohms") || (had_prefix && u.is_empty() && t.chars().count() == 1) || (had_prefix && u == "meg")
+    };
+    let mut merged: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < raw.len() {
+        let t = raw[i];
+        if i + 1 < raw.len() && !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.') && unit_word(raw[i + 1]) {
+            merged.push(format!("{t}{}", raw[i + 1]));
+            i += 2;
+        } else {
+            merged.push(t.to_string());
+            i += 1;
+        }
+    }
+    let toks: Vec<&str> = merged.iter().map(|x| x.as_str()).collect();
+    if toks.len() == 1 && raw.len() > 1 {
+        return parse_one(toks[0], kind);
+    }
     if toks.len() <= 1 {
         return parse_one(s, kind);
     }
@@ -302,6 +325,19 @@ mod tests {
         assert!(close(parse("4.7uH，1.6A", Kind::Ind), 4.7e-6));
         assert!(close(parse("600Ω@100MHz", Kind::Res), 600.0));
     }
+    #[test]
+    fn number_and_unit_apart() {
+        // Altium libraries write a space between the number and the unit
+        assert!(close(parse("10 uF", Kind::Cap), 10e-6));
+        assert!(close(parse("22 µF", Kind::Cap), 22e-6));
+        assert!(close(parse("100 nF", Kind::Cap), 100e-9));
+        assert!(close(parse("5.6 uH", Kind::Ind), 5.6e-6));
+        assert!(close(parse("4.7 kΩ", Kind::Res), 4700.0));
+        assert!(close(parse("4.7 k", Kind::Res), 4700.0));
+        assert!(close(parse("50 V 10 uF", Kind::Cap), 10e-6));
+        assert!(close(parse("10 uF 16V", Kind::Cap), 10e-6));
+    }
+
     #[test]
     fn mpns() {
         assert!(close(from_mpn("CL05A105KA5NQNC", Kind::Cap), 1e-6));

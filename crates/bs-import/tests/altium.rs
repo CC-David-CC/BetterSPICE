@@ -77,6 +77,9 @@ fn buck_matches_its_board() {
     assert_eq!(get("R2")["type"], "res");
     assert_eq!(get("L1")["type"], "ind");
     assert_eq!(get("C5")["type"], "cap");
+    // "22 uF": number and unit written apart, read as 22 µF
+    let c5 = r.doc["parts"].as_array().unwrap().iter().find(|p| p["id"] == "C5").unwrap();
+    assert!((c5["p"]["c"].as_f64().unwrap() - 22e-6).abs() < 1e-12, "{}", c5["p"]);
     let u = r.report["unmatched"].as_array().unwrap();
     assert!(u.iter().any(|x| x["ref"] == "U1"), "TPS56339 has no model: a box, listed");
     // the .bsc opens in the engine
