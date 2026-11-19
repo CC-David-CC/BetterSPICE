@@ -10,6 +10,16 @@ AI agents are first-class users: they read and edit the same document, drive the
 
 ## Setup
 
+### The web app (nothing to install)
+
+The hosted web app at https://app.bspicesim.com can be driven by Claude too: the Claude apps (web or desktop) and Claude Code. It has 35 of the tools (no files, no saving, no ngspice check, no report; every part runs on its generic model and vendor SPICE models need the desktop app). The list is `web/mcp-tools.json`, made from the desktop tool list by `scripts/web/gen-mcp-tools.mjs`.
+
+1. Add the connector once. In the Claude apps: Customize, Connectors, Add custom connector, address `https://app.bspicesim.com/mcp`. In Claude Code: `claude mcp add --transport http bspice https://app.bspicesim.com/mcp`, then `/mcp` and choose Authenticate.
+2. In the web app open Help > Connect Claude and press Get a pairing code. Claude opens a page that asks for the code. Type it there.
+3. The web app asks Claude wants to control this circuit. Press Allow. Every call then shows in the Activity panel as made by Claude.
+
+The pairing ends when the tab closes or reloads, when you press Disconnect, or after 30 minutes without a call. The next session needs a new code, not a new connector. How it works and its limits: `web/claude.js` (header comment).
+
 ### Claude Code
 
 ```

@@ -31,6 +31,11 @@ for (const t of all) {
   description = description.replace(/ \(app only\)/g, '');
   if (t.name === 'open_circuit') description = 'Open a circuit from `json` (a document {bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). It opens in a new tab and never replaces the user\'s work.';
   if (t.name === 'import_file') description = 'Import a KiCad, EasyEDA Pro, LTspice or Multisim schematic or a SPICE netlist given as `name` (with its extension) + `base64` (the file bytes) or `text`, and open it. Returns the import report.';
+  // the owner's wording for the browser app: every part runs on its generic model, vendor SPICE models need the desktop app
+  const WEB_MODELS = 'In the browser app every part runs on its generic model; vendor SPICE models need the desktop app.';
+  description = description.replace(/ vendor models run in ngspice at \.temp\./, '');
+  if (t.name === 'model_info') description = `Key figures of the model a part or part number runs on, each marked with where the number comes from. ${WEB_MODELS} \`id\` is a part number or a part's model id from get_circuit.`;
+  if (t.name === 'place_part') description += ` ${WEB_MODELS}`;
   tools.push({ name: t.name, description, inputSchema: { type: 'object', properties: props, required: (t.inputSchema.required || []).filter(k => k in props) } });
 }
 const out = fileURLToPath(new URL('../../web/mcp-tools.json', import.meta.url));
