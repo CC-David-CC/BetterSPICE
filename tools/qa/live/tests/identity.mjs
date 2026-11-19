@@ -145,17 +145,16 @@ export async function run(it) {
   return res;
 }
 
-/** LV-ID2: the live engine with sim.dt = setDt = Simulate's max step takes Simulate's steps, bit for bit, up to the last
- *  3 steps before the stop time (Simulate shortens those to land on it). */
+/** LV-ID2: the live engine with sim.dt = setDt = Simulate's max step takes Simulate's steps, bit for bit, every step up
+ *  to and including the stop time (the live run takes the stop of its Setup as Simulate does: first step and breakpoint). */
 function id2(m, f) {
   const id = `LV-ID2:${short(f)}`; const w0 = performance.now();
   const json = readText(f); const doc = JSON.parse(json); const t = docTimes(doc);
   const kd = knownDifference(doc);
   if (kd) return check(id, true, `known difference: ${kd}`, 0, true);
   const stop = Math.min(t.stop, CAP * t.maxStep);
-  // Simulate's first step comes from min(stop / 100, max step) (engine.rs start_tran_until); the live view takes it from
-  // the stop time of the document's Setup (live.rs first_step), so only a run to another stop starts differently
-  if (stop / 100 < t.maxStep && stop !== doc.sim?.simulate?.stop) return check(id, true, `known difference: stop ${stop} is under 100 max steps (${t.maxStep}) and not the Setup's stop, Simulate's first step uses it`, 0, true);
+  // Simulate's first step and its last steps come from its stop (engine.rs start_tran_until, stop_bp); the live view takes
+  // both from the stop of the document's Setup (live.rs first_step), so liveEqualsSimulate gives the live run this stop
   const r = liveEqualsSimulate(m, json, json, t.maxStep, stop);
   if (r.skip) return check(id, true, r.skip, 0, true);
   const { bad, k, n, off, nets, parts, need } = r;
@@ -163,15 +162,16 @@ function id2(m, f) {
   return check(id, !bad, bad ? `${tag}${bad} (step ${k + off} of ${n})` : `${need} steps the same bits (${nets.length} V, ${parts.length} I)`, performance.now() - w0);
 }
 
-/** Live (sim.dt = setDt = maxStep) against Simulate of `simJson` at maxStep: the first step where the times or the bits
- *  of up to 6 node voltages and 2 part currents differ, excluding the last 3 before stop and those within 2 max steps of it. */
+/** Live (sim.dt = setDt = maxStep, the Setup's stop = `stop`) against Simulate of `simJson` to `stop` at maxStep: the first
+ *  step where the times or the bits of up to 6 node voltages and 2 part currents differ, every step up to and including the
+ *  stop (Simulate lands on its stop breakpoint; the live run lands on its Setup's stop the same way, then runs on). */
 export function liveEqualsSimulate(m, liveJson, simJson, maxStep, stop) {
   let w;
   try { w = m.tran(simJson, stop, maxStep); } catch (e) { return { skip: `Simulate refuses it (${e.diags?.[0]?.code ?? 'error'}): nothing to compare` }; }
   if (!w || !w.series) return { skip: "Simulate's full tran result is too big for wasm's JSON.parse (null): nothing to compare" };
   let e;
   const doc = JSON.parse(liveJson);
-  try { e = new m.Engine(JSON.stringify({ ...doc, sim: { ...doc.sim, dt: maxStep } })); } catch (err) { return { bad: `live refuses what Simulate runs: ${String(err.message).slice(0, 160)}`, k: 0, n: 0, off: 0, nets: [], parts: [] }; }
+  try { e = new m.Engine(JSON.stringify({ ...doc, sim: { ...doc.sim, dt: maxStep, simulate: { ...doc.sim?.simulate, stop } } })); } catch (err) { return { bad: `live refuses what Simulate runs: ${String(err.message).slice(0, 160)}`, k: 0, n: 0, off: 0, nets: [], parts: [] }; }
   e.setDt(maxStep);
   const nn = e.netNames(); const ids = [...e.partIds()];
   const vs = w.series.filter(s => /^V\(/.test(s.name) && nn.includes(s.name.slice(2, -1))).slice(0, 6);
@@ -180,7 +180,7 @@ export function liveEqualsSimulate(m, liveJson, simJson, maxStep, stop) {
   e.setSampler(Int32Array.from(nets), Uint32Array.from(parts), 1e-300);
   const W = 1 + nets.length + parts.length; const rows = []; let tt = 0, guard = 0, stopped = '';
   const n = w.t.length;
-  while (tt < w.t[Math.max(0, n - 4)] && guard++ < 1e5) {
+  while (tt < w.t[n - 1] && guard++ < 1e5) {
     const r = e.advance(stop / 50, 1e9); tt = r.t;
     const k = e.sampledLen(); const o = new Float64Array(k); e.takeSamples(o); for (const x of o) rows.push(x);
     if (r.stopped) { stopped = (r.diags || []).map(d => d.code).join(','); break; }
@@ -188,9 +188,8 @@ export function liveEqualsSimulate(m, liveJson, simJson, maxStep, stop) {
   e.free();
   // live rows start at the first step; Simulate starts with t = 0 unless it starts with uic (ic on a cap / inductor)
   const off = w.t[0] === 0 ? 1 : 0;
-  // the last 3 steps, and every step within 2 max steps of the stop time: Simulate's steps there aim at the stop
-  // breakpoint (measured: up to 35 steps, 0.5 of a max step before stop)
-  let need = n - 3 - off; while (need > 0 && w.t[need - 1 + off] > stop - 2 * maxStep) need--;
+  // every step up to and including the stop (LV3: the last steps were left out while the live run had no stop breakpoint)
+  const need = n - off;
   let k = 0, bad = '';
   for (; k < need; k++) {
     const lt = rows[k * W], st = w.t[k + off];

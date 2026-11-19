@@ -263,10 +263,15 @@ fn sim_stop(c: &Circuit) -> Option<f64> {
 /// step is min(stop / 100, max step) / 100; the live view, which has no stop, took max step / 100, so a circuit whose
 /// max step is above a hundredth of its stop time (the diode examples: 0.2 ms of 5 ms) started with a step 4 times
 /// Simulate's and every later point differed in the last digits (live accuracy figure, 3.1). Only the first step comes
-/// from the stop time: the live run still has no stop breakpoint (`stop_bp` stays infinite) and runs on past it. The
-/// first step is never larger than before (min(stop / 100, dt) <= dt).
+/// from the stop time. The first step is never larger than before (min(stop / 100, dt) <= dt).
+/// The Setup's stop is also the live run's stop breakpoint (`stop_bp`, as Simulate sets it): Simulate shortens its last
+/// steps to land on its stop (the gap split in two, and after a switch event a tenth of the way to it), so a live run
+/// without that breakpoint took other steps over the last stretch before the stop (LV-ID2 mains-emi-filter: the last 16
+/// of 8,710 steps). The live run lands on the stop as Simulate does and then runs on past it (the breakpoint lies behind it).
 fn first_step(eng: &mut Engine, c: &Circuit, dt: f64) {
-    eng.start_tran_until(dt, sim_stop(c).unwrap_or(f64::INFINITY));
+    let stop = sim_stop(c).unwrap_or(f64::INFINITY);
+    eng.stop_bp = stop;
+    eng.start_tran_until(dt, stop);
 }
 
 fn live_dt(c: &Circuit) -> f64 {
@@ -573,6 +578,8 @@ impl Live {
         ne.start_tran(self.kept_max_step(&c));
         ne.ring_note_once = true;
         ne.t = self.eng.t;
+        // the Setup's stop stays a breakpoint (first_step); one behind the time reached is never taken
+        ne.stop_bp = sim_stop(&c).unwrap_or(f64::INFINITY);
         ne.opts = self.eng.opts.clone();
         self.eng = ne;
         self.stopped = None;
@@ -1062,6 +1069,7 @@ impl Live {
         // the live max step set from outside (setDt: the page's timebase and Live quality) stays, as on the fast path; a new
         // sim.dt (or speed without one) replaces it (hunt HL2: a value that rebuilds the part, a capacitor's ESR typed in the
         // Inspector, went back to the document's step, 100 times the one the page had set, and the page did not know)
+        ne.stop_bp = sim_stop(c).unwrap_or(f64::INFINITY);
         ne.start_tran(self.kept_max_step(c));
         ne.ring_note_once = true;
         self.eng = ne;

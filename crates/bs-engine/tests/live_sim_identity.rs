@@ -1,9 +1,9 @@
 //! The live view at Simulate's step gives Simulate's numbers to the last bit (the live accuracy figure, section 3.1).
 //! The live engine runs with the document's `sim.dt` and `set_dt` both at Simulate's max step, a scope row on every
 //! step; every Simulate time point the live run also has is compared bit for bit, every node voltage and every pin
-//! current of a two-pin part. Simulate ends on its stop breakpoint (the last two points: the gap before it split in
-//! two, then the stop itself) and the live run has no stop, so points within 3 max steps of the stop are not compared,
-//! as in the figure.
+//! current of a two-pin part. `compare` (the figure's check) leaves out the points within 3 max steps of the stop, as
+//! the figure does; `stepwise` (LV-ID2's check) compares every step up to and including the stop: the live run takes
+//! the Setup's stop as its stop breakpoint (live.rs first_step) and lands on it as Simulate does.
 //! The diode and LED examples differed (V(RECTIFIER) 6.6e-8 of its range): their max step is 1 / 25 of the stop time,
 //! Simulate's first step min(stop / 100, max step) / 100 = 0.5 us and the live view's max step / 100 = 2 us; Newton then
 //! ended at other last digits at the first shared point (2 us) and every point after it differed.
@@ -15,11 +15,23 @@ struct Run {
 }
 
 fn doc(path: &str, dt: Option<f64>) -> Circuit {
+    doc_until(path, dt, None, false)
+}
+
+/// The example with the live step `dt` and the Setup's stop time `stop` (when given); `trap`: the Setup's method set to
+/// trap (the live view's, LV-SET1).
+fn doc_until(path: &str, dt: Option<f64>, stop: Option<f64>, trap: bool) -> Circuit {
     let p = format!("{}/../../examples/{}", env!("CARGO_MANIFEST_DIR"), path);
     let txt = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
     let mut v: serde_json::Value = serde_json::from_str(&txt).unwrap();
     if let Some(dt) = dt {
         v["sim"]["dt"] = serde_json::json!(dt);
+    }
+    if let Some(stop) = stop {
+        v["sim"]["simulate"]["stop"] = serde_json::json!(stop);
+    }
+    if trap {
+        v["sim"]["simulate"]["method"] = serde_json::json!("trap");
     }
     load(&v.to_string()).unwrap_or_else(|d| panic!("{path}: {d:#?}"))
 }
@@ -143,4 +155,110 @@ fn coarse_step_examples_live_equals_simulate() {
         assert_eq!(r.unmatched, 0, "{path}: {} of Simulate's points have no live point at the same time", r.unmatched);
         assert_eq!(r.differ, 0, "{path}: {} of {} signals differ between live and Simulate", r.differ, r.signals);
     }
+}
+
+/// Step by step, as LV-ID2 checks it: Simulate to `stop` = min(Setup stop, `cap` max steps) and the live run of the same
+/// document with that stop in its Setup take the same steps with the same bits, every step up to and including the stop.
+/// Returns the first difference (step, what) or None, and the number of steps compared.
+fn stepwise(path: &str, cap: f64, trap: bool) -> (Option<String>, usize) {
+    let c0 = doc_until(path, None, None, trap);
+    let (setup_stop, ms) = times(&c0);
+    let stop = setup_stop.min(cap * ms);
+    let c = doc_until(path, Some(ms), Some(stop), trap);
+    let sim = analysis::tran(&c0, stop, ms).unwrap_or_else(|d| panic!("{path}: {d:#?}"));
+    let names: Vec<String> = sim.series.iter().map(|s| s.name.clone()).filter(|n| (n.starts_with("V(") && !n.starts_with("V(N@")) || c0.parts.iter().any(|p| p.pins.len() == 2 && p.kind != "gnd" && *n == format!("I({})", p.id))).collect();
+    let lv = live(&c, ms, stop, &names);
+    // the live rows start with the frame at t = 0; Simulate starts there too unless it starts with uic
+    let off = if sim.t[0] == 0.0 { 0 } else { 1 };
+    let n = sim.t.len();
+    if sim.t[n - 1] != stop {
+        eprintln!("{path}: Simulate ends at {:e}, stop {stop:e}, {n} points", sim.t[n - 1]);
+    }
+    for k in 0..n {
+        let Some(&lt) = lv.t.get(k + off) else { return (Some(format!("step {k}: no live row")), k) };
+        if lt.to_bits() != sim.t[k].to_bits() {
+            return (Some(format!("step {k} of {n}: time live {lt:e} Simulate {:e} (stop {stop:e}, max step {ms:e})", sim.t[k])), k);
+        }
+        for (nm, v) in &lv.s {
+            let sv = sim.series.iter().find(|s| &s.name == nm).unwrap().values[k];
+            if v[k + off].to_bits() != sv.to_bits() {
+                return (Some(format!("step {k} of {n}: {nm} at t = {lt:e}: live {:e} Simulate {sv:e}", v[k + off])), k);
+            }
+        }
+    }
+    (None, n)
+}
+
+/// The X2 / common-mode choke / Y capacitor mains filter (LV-ID2, 0.9.0 gate): Simulate shortens its last steps to land
+/// on the stop time (its stop breakpoint, and after a switch event a tenth of the way to it); the live run had no stop
+/// breakpoint and went on at its own steps, so the last 16 steps before the stop differed (step 8694 of 8710: live
+/// 2.4981185e-3, Simulate 2.4981093e-3).
+#[test]
+fn mains_emi_filter_live_equals_simulate_up_to_the_stop() {
+    let (bad, n) = stepwise("protection/mains-emi-filter-x2-cmc-y-capacitor-conducted-noise.bsc", 5000.0, false);
+    assert!(bad.is_none(), "{}", bad.unwrap());
+    assert!(n > 8000, "{n} steps");
+}
+
+/// Every example, step by step (LV-ID2's check over all of them, every node voltage and two-pin current instead of
+/// LV-ID2's 6 and 2): `cargo test --test live_sim_identity all_examples -- --ignored`, sharded with LV_SHARD=k/n.
+/// Documents whose live run differs from Simulate by design are left out as LV-ID2 leaves them out (lib.mjs
+/// knownDifference: a Setup gmin, sim.start rest), and so are those Simulate refuses; a Setup method other than trap is
+/// compared against Simulate with trap (LV-SET1).
+#[test]
+#[ignore]
+fn all_examples_live_equals_simulate_stepwise() {
+    let root = format!("{}/../../examples", env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_string();
+            if p.is_dir() {
+                if !name.starts_with('_') {
+                    walk(&p, root, out);
+                }
+            } else if name.ends_with(".bsc") {
+                out.push(p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    walk(std::path::Path::new(&root), std::path::Path::new(&root), &mut files);
+    files.sort();
+    let (k, n) = std::env::var("LV_SHARD").ok().and_then(|s| s.split_once('/').map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap()))).unwrap_or((0, 1));
+    let (mut same, mut bad, mut skip) = (0, Vec::new(), 0);
+    for (i, f) in files.iter().enumerate() {
+        if i % n != k {
+            continue;
+        }
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/{f}")).unwrap()).unwrap();
+        let s = &v["sim"]["simulate"];
+        // a Setup method other than trap alone: compared against Simulate with trap, as LV-SET1 does
+        let trap = s["method"].as_str().is_some_and(|m| m != "trap");
+        let known = !s["gmin"].is_null() || v["sim"]["start"].as_str() == Some("rest");
+        let mut v = v.clone();
+        if trap {
+            v["sim"]["simulate"]["method"] = serde_json::json!("trap");
+        }
+        let Ok(c0) = load(&v.to_string()) else {
+            skip += 1;
+            continue;
+        };
+        let (stop, ms) = times(&c0);
+        if known || analysis::tran(&c0, stop.min(5000.0 * ms), ms).is_err() {
+            skip += 1;
+            continue;
+        }
+        let r = std::panic::catch_unwind(|| stepwise(f, 5000.0, trap));
+        match r {
+            Ok((None, _)) => same += 1,
+            Ok((Some(d), _)) => bad.push(format!("{f}: {d}")),
+            Err(e) => bad.push(format!("{f}: live failed: {}", e.downcast_ref::<String>().map(|s| s.as_str()).unwrap_or("panic").chars().take(200).collect::<String>())),
+        }
+    }
+    for b in &bad {
+        eprintln!("DIFF {b}");
+    }
+    eprintln!("SHARD {k}/{n}: {same} identical, {} differ, {skip} not compared", bad.len());
+    assert!(bad.is_empty());
 }
