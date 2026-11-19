@@ -146,7 +146,8 @@ ${tbl(['View', 'Key', 'Shows'], [
 <h3>Themes and colours</h3>
 <p>${m('View', 'Theme')} has five themes. Each changes every colour of the window, the canvas, the scope and the plots, and the layout stays the same. ${k('Ctrl+Shift+L')} moves to the next one.</p>
 ${pair('window', 'Dark, the default: a near-black ground.', 'window-graphite', 'Graphite: dark gray, softer than Dark (0.8.2).')}
-${pair('window-gray', 'Gray: light gray with no white, softer than Light (0.8.2).', 'window-light', 'Light: white panels, for printing and bright rooms.')}
+${pair('window-slate', 'Slate: a cool blue-gray between Graphite and Gray (0.8.3).', 'window-gray', 'Gray: light gray with no white, softer than Light (0.8.2).')}
+${fig('window-light', 'Light: white panels, for printing and bright rooms.', 'narrow', { crop: false })}
 ${tbl(['Theme', 'Ground and panels', 'For'], [
   ['<b>Dark</b>', '#0D0D0D and #1A1A1A, white text', 'The default.'],
   ['<b>Graphite</b>', '#1E1E1E and #282828, off-white text', 'Long sessions: less glare than Dark, the same orange and the same voltage colours.'],
@@ -166,7 +167,7 @@ ${tbl(['Setting', 'Key', 'What changes'], [
 ${fig('t1-duplicate-toast', 'A message at the top right of the canvas: probing a net twice adds nothing.', '', { width: 120, crop: false })}
 <h3>What's new</h3>
 <p>A short panel lists what a version brings. It opens by itself once, on the first start after the app's version changed, and it waits for any open dialog to close first. Close it with <b>Close</b> or ${k('Esc')}. ${m('Help', 'What\'s new')} opens it at any time. A patch release without notes shows nothing.</p>
-${fig('whatsnew', 'The What\'s new panel for version 0.8.2.', 'narrow', { crop: false })}
+${fig('whatsnew', 'The What\'s new panel for version 0.8.3.', 'narrow', { crop: false })}
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Ctrl+R, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Start where you left off</h3>
@@ -220,7 +221,7 @@ const DESC = {
   'view.plotDrawing.auto': 'The Analysis plot draws on the graphics card where that works, else on the processor. The default (' + ref('analysis-view#Plot drawing') + ').',
   'view.plotDrawing.gpu': 'The Analysis plot always draws on the graphics card (WebGL2).', 'view.plotDrawing.cpu': 'The Analysis plot draws on the processor: compatible, slower with many traces.',
   'sim.predictor': 'Starts each time step of a Simulate transient from a point extrapolated from the last two steps. Off by default: faster on some smooth analog circuits, not exact (' + ref('analysis-view#Newton predictor') + ').',
-  'examples.open': 'Opens the example browser.', 'help.updates': 'Asks the releases server for a newer version. Desktop app.', 'help.patch': 'Installs a patch file, with no server needed. Desktop app.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.guide': 'Opens the user guide, this manual inside the app (' + ref('menus#The user guide') + '). With the pointer over something, it opens at the section that explains it.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder, and the website.', 'help.website': 'Opens the BetterSPICE website, <b>bspicesim.com</b>, in your web browser: the live demo, the online manual and the calculators (' + ref('menus#The BetterSPICE website') + ').',
+  'examples.open': 'Opens the example browser.', 'help.updates': 'Asks the releases server for a newer version. Desktop app.', 'help.patch': 'Installs a patch file, with no server needed. Desktop app.', 'help.logFolder': 'Opens the folder that holds the app\'s log file, for a bug report. Desktop app.', 'file.quit': 'Closes BetterSPICE. Tabs with unsaved changes ask Save, Don\'t save or Cancel first, as closing the window does. Desktop app.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.guide': 'Opens the user guide, this manual inside the app (' + ref('menus#The user guide') + '). With the pointer over something, it opens at the section that explains it.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder, and the website.', 'help.website': 'Opens the BetterSPICE website, <b>bspicesim.com</b>, in your web browser: the live demo, the online manual and the calculators (' + ref('menus#The BetterSPICE website') + ').',
 };
 const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];
 // Commands that exist only in development builds are left out.

@@ -1020,6 +1020,11 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "window-slate": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -1172,6 +1177,13 @@
   {
    "id": "file.restoreSession",
    "label": "Reopen the last session on start",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.quit",
+   "label": "Quit BetterSPICE",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
@@ -1583,6 +1595,13 @@
    "menu": "View"
   },
   {
+   "id": "view.theme.slate",
+   "label": "Theme: Slate (blue-gray, between Graphite and Gray)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "view.theme.gray",
    "label": "Theme: Gray (light gray, softer than Light)",
    "hotkey": "",
@@ -1598,7 +1617,7 @@
   },
   {
    "id": "view.theme",
-   "label": "Next theme (Dark, Graphite, Gray, Light)",
+   "label": "Next theme (Dark, Graphite, Slate, Gray, Light)",
    "hotkey": "Ctrl+Shift+L",
    "scope": "shell",
    "menu": "View"
@@ -2404,6 +2423,13 @@
   {
    "id": "help.patch",
    "label": "Install patch file\u2026",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.logFolder",
+   "label": "Open log folder",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"

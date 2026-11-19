@@ -61,6 +61,7 @@ export function DS(h) {
     { name: 'window', regions: true, steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), warm(0.12), select(['U1']), wait(1500)] },
     { name: 'window-light', steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), run('view.theme.light'), warm(0.12), select(['C1']), wait(1500)] },
     { name: 'window-graphite', steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), run('view.theme.graphite'), warm(0.12), select(['C1']), wait(1500)] },
+    { name: 'window-slate', steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), run('view.theme.slate'), warm(0.12), select(['C1']), wait(1500)] },
     { name: 'window-gray', steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), run('view.theme.gray'), warm(0.12), select(['C1']), wait(1500)] },
     { name: 'library-search', steps: [pause, typeLib('TLV9062')], clip: clipSel('aside.lib', 0, 600) },
     { name: 'library-search-mosfet', steps: [pause, typeLib('IRLZ44')], clip: clipSel('aside.lib', 0, 600) },

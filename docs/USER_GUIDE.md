@@ -31,6 +31,9 @@ bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard bet
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Themes: **View → Theme** has Dark (the default), Graphite (dark gray, softer than Dark), Slate (a cool blue-gray between Graphite and Gray), Gray (light gray with no
 white, softer than Light) and Light; **Ctrl+Shift+L** moves to the next one. Each changes the window, the canvas, the
 scope and the plots, and every text colour stays at 4.5:1 or more. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
+In the desktop app, **File → Quit** closes BetterSPICE (tabs with unsaved changes ask Save, Don't save or Cancel first,
+as closing the window does), and **Help → Open log folder** opens the folder that holds the app's log file, for a bug
+report.
 
 **Keys another program takes.** A program can claim a key for the whole PC (a graphics driver's recording keys can take
 **Ctrl+Shift+C**, **Ctrl+Shift+S** and others), and Windows then gives that key to it and never to BetterSPICE. Shortly
