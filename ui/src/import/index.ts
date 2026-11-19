@@ -1,4 +1,4 @@
-// In-app import (AG8): KiCad (.kicad_sch, .kicad_pro project .zip), EasyEDA Pro (.epro, .epro2, .eprj), LTspice (.asc),
+// In-app import (AG8): KiCad (.kicad_sch, .kicad_pro project .zip), EasyEDA Pro (.epro, .epro2, .eprj), LTspice (.asc), Altium (.SchDoc, .PrjPcb),
 // Multisim (.ms11 to .ms14) and SPICE netlists (.cir, .net, .sp) -> .bsc.
 // The converter is crates/bs-import: in the desktop app through the Tauri command `import_file`
 // (src-tauri/src/import.rs, native, finds sub-sheets next to the file when a path is known), in a plain browser
@@ -35,7 +35,7 @@ export interface ImportResult {
 }
 
 /** File types the importer reads (for <input accept> / dialogs). */
-export const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.zip,.epro,.epro2,.eprj,.asc,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
+export const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.schdoc,.prjpcb,.zip,.epro,.epro2,.eprj,.asc,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
 
 function fail(name: string, message: string, diags: any[] = []): Error {
   const e = new Error(message.startsWith(name) ? message : `${name}: ${message}`);

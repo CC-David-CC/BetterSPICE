@@ -19,7 +19,7 @@ pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
         .dialog()
         .file()
         .set_title("Import schematic")
-        .add_filter("KiCad / EasyEDA Pro / LTspice / Multisim schematic, SPICE netlist", &bs_import::IMPORT_EXTS)
+        .add_filter("KiCad / EasyEDA Pro / LTspice / Altium / Multisim schematic, SPICE netlist", &bs_import::IMPORT_EXTS)
         .add_filter("All files", &["*"]);
     let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
     let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?;
@@ -44,7 +44,7 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, optio
         // a path from script: only the schematic kinds the Import dialog offers, not any file on the disk (BF-07)
         let ok = pb.extension().and_then(|e| e.to_str()).is_some_and(|e| bs_import::IMPORT_EXTS.iter().any(|k| e.eq_ignore_ascii_case(k)));
         if !ok {
-            return Err(err(format!("{p} is not a schematic file BetterSPICE imports (.kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2, .eprj, Multisim .ms11 to .ms14, SPICE .cir / .net / .sp)."), "Pick a KiCad, EasyEDA Pro, LTspice or Multisim schematic, or a SPICE netlist."));
+            return Err(err(format!("{p} is not a schematic file BetterSPICE imports (.kicad_sch, .kicad_pro, .asc, Altium .SchDoc / .PrjPcb, .zip, .epro, .epro2, .eprj, Multisim .ms11 to .ms14, SPICE .cir / .net / .sp)."), "Pick a KiCad, EasyEDA Pro, LTspice, Altium or Multisim schematic, or a SPICE netlist."));
         }
         let data = std::fs::read(&pb).map_err(|e| err(format!("Cannot read {p}: {e}."), "Check that the file exists and is not open exclusively in another program."))?;
         let files = bs_import::DirFiles { root: pb.parent().map(|x| x.to_path_buf()).unwrap_or_default() };

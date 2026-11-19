@@ -6,7 +6,7 @@ import { openDoc } from './adapters';
 import { logActivity, plainFileError, showToast } from '@/state/ui';
 import * as C from '@/state/circuit';
 
-const IMPORTS = /\.(kicad_sch|kicad_pro|zip|epro2?|eprj|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
+const IMPORTS = /\.(kicad_sch|kicad_pro|schdoc|prjpcb|zip|epro2?|eprj|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
 
 export function acceptsFiles(e: DragEvent): boolean {
   return !!e.dataTransfer?.types.includes('Files');
@@ -34,7 +34,7 @@ export async function openDroppedFiles(files: File[]) {
         importing.value = f.name;
         try { finishImport(f.name, await importFile(f), ' (dropped)'); } finally { importing.value = null; }
       } else {
-        showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts, KiCad / EasyEDA Pro / LTspice (.asc) / Multisim (.ms14) files and SPICE netlists (.cir, .net, .sp).`, 5000, { kind: 'warn' });
+        showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts, KiCad / EasyEDA Pro / LTspice (.asc) / Altium (.SchDoc, .PrjPcb) / Multisim (.ms14) files and SPICE netlists (.cir, .net, .sp).`, 5000, { kind: 'warn' });
       }
     } catch (e) {
       showToast(`Could not open ${f.name}: ${plainFileError(e)}`, 6000, { kind: 'error' });
