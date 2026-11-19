@@ -194,6 +194,18 @@ if (DEVICES.xfmr_multi) for (const k of ['ratio_aux', 'rp', 'rs', 'n']) DEVICES.
 // listens to (a part id, as the engine reads it), not a number.
 if (DEVICES.wireseg) for (const [k, ty] of Object.entries({ len: N, mm2: N, awg: N, d: N, material: S, temp: N })) DEVICES.wireseg.p[k] ??= [ty, null];
 if (DEVICES.irrx) DEVICES.irrx.p.link = [S, null];
+// Controllers and drivers: every key devices/ext/ctrl.rs and ctrl_pwm.rs read (DEVICES_EXT.md "Controllers and drivers").
+{
+  const CTRL = {
+    supervisor: 'vth hys vth_hi delay rout open_drain active_high',
+    gatedrv: 'src_a snk_a tpd vth vhys vdd_uvlo vdd_hys vb_uvlo deadtime interlock boot_diode iq',
+    hbridge: 'rds_on ilim deadtime vth vm_uvlo',
+    pwmctl: 'vref fsw dmax dmin ea_gm ea_gain cs_gain cs_limit slope blanking ss_time uvlo_on uvlo_off deadtime gate_drive vclamp vramp ton toff_min vhys fmin fmax zcd_th t_restart iq',
+    ledctl: 'vcs fsw dmax dmin blanking ss_time uvlo_on uvlo_off deadtime gate_drive vclamp iq',
+    chgctl: 'ichg vfloat iterm precharge vpre rsense',
+  };
+  for (const [t, keys] of Object.entries(CTRL)) if (DEVICES[t]) for (const k of keys.split(' ')) DEVICES[t].p[k] ??= [N, null];
+}
 
 // Base types refined by docs/DEVICES_EXT.md (extra variants and parameters).
 {
