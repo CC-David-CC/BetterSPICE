@@ -56,11 +56,13 @@ export function buildWebCatalog(srcDir: string, outDir: string, ledgerFile: stri
   const ids = new Set<string>();
   const keptBySource: Record<string, number> = {};
   const encryptedIds: string[] = [];
+  const allKinds = new Set<string>(); // every kind in the source catalog, kept or not (the page may ask for any)
   const modelFiles = readdirSync(srcDir).filter(f => /^models(-.*)?\.json$/.test(f)).sort();
   for (const f of modelFiles) {
     const arr = readJson(join(srcDir, f)) as Entry[];
     for (const e of arr) {
       stats.total++;
+      if (e.kind) allKinds.add(e.kind);
       const key = sourceKey(e.source, e.file);
       const s = ledger.get(key);
       if (!s) unknown.add(key);
@@ -174,11 +176,11 @@ export function buildWebCatalog(srcDir: string, outDir: string, ledgerFile: stri
     const j = readJson(join(srcDir, 'fragments.json')) as Entry[];
     writeJson(join(outDir, 'fragments.json'), j.filter(e => allowedModels(e) && e.encrypted !== true));
   }
-  // The page asks for params, equivalents and figures of every kind it loads: a kind that has none left gets an empty
-  // file of the same shape, so the console shows no 404.
+  // The page asks for params, equivalents and figures of every kind it loads (and the calculators and the user's own
+  // models ask for any kind): a kind that has none left, or a catalog without that folder, gets an empty file of the same
+  // shape, so the console shows no 404.
   for (const dir of ['model-params', 'model-equiv', 'model-figures']) {
-    if (!existsSync(join(srcDir, dir))) continue;
-    for (const k of Object.keys(byKind)) {
+    for (const k of new Set([...Object.keys(byKind), ...allKinds])) {
       const f = join(outDir, dir, `${k}.json`);
       if (!existsSync(f)) writeJson(f, dir === 'model-figures' ? { kind: k, models: {}, total: 0 } : { kind: k, models: {}, ...(dir === 'model-equiv' ? { count: 0 } : { classes: {} }) });
     }
