@@ -3,7 +3,8 @@
 //   GET  /api/s/<id>   the stored text (what the app fetches to open a short link), cached at the edge
 //   GET  /s/<id>       the short link people share: a 302 to /#s=<id>, which the app opens in the full editor
 //   anything else that is not a file is a JSON 404
-//   scheduled (daily)  expire old links, drop old counters, recount the stored bytes
+//   clean-up           expire old links, drop old counters, recount the stored bytes: run by the daily cron when the
+//                      account has one, and otherwise by about one in 50 new links (at most once a day, see cleanUp)
 // Why /#s=<id> and not /#c=<payload>: a circuit link can be 60 KB and more, far over what a Location header and the
 // chat apps that copy it keep intact. The fragment never reaches a server.
 //
@@ -111,7 +112,7 @@ async function limited(binding, key) {
   try { return !(await binding.limit({ key })).success; } catch { return false; }
 }
 
-async function createLink(request, env, url) {
+async function createLink(request, env, url, ctx) {
   if (!env.DB || !env.IP_SALT) return fail(503, 'not_set_up', 'Short links are not set up on this server. Use the long link instead.');
   if (!sameOrigin(request, url)) return fail(403, 'forbidden', 'Short links can only be made from the BetterSPICE web app.');
   const ip = ipKeyOf(request.headers.get('cf-connecting-ip') || 'unknown');
@@ -157,6 +158,7 @@ async function createLink(request, env, url) {
         env.DB.prepare('INSERT INTO shares (id, payload, created) VALUES (?1, ?2, ?3)').bind(id, payload, now),
         env.DB.prepare("UPDATE meta SET n = n + ?1 WHERE k = 'bytes'").bind(payload.length),
       ]);
+      if (Math.random() < 0.02) ctx.waitUntil(cleanUp(env).catch(() => {}));
       return json({ id }, 201);
     } catch (e) {
       if (!/UNIQUE|constraint/i.test(String((e && e.message) || e))) break;
@@ -185,6 +187,27 @@ async function readLink(id, env, head, ctx, request) {
   return head ? new Response(null, res) : res;
 }
 
+/** Expire links older than EXPIRE_DAYS, drop counters of earlier days, recount the stored bytes. Once a day at most
+ *  (a row in meta remembers the day), unless `force`. */
+async function cleanUp(env, force = false) {
+  if (!env.DB) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const today = Number(day.replace(/-/g, ''));
+  if (!force) {
+    const r = await env.DB.prepare("UPDATE meta SET n = ?1 WHERE k = 'cleaned' AND n < ?1 RETURNING n").bind(today).first();
+    if (!r) {
+      const made = await env.DB.prepare("INSERT OR IGNORE INTO meta (k, n) VALUES ('cleaned', ?1) RETURNING n").bind(today).first();
+      if (!made) return; // someone cleaned today already
+    }
+  }
+  const cutoff = Math.floor(Date.now() / 1000) - num(env.EXPIRE_DAYS, 365) * 86400;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM shares WHERE created < ?1').bind(cutoff),
+    env.DB.prepare('DELETE FROM quota WHERE day < ?1').bind(day),
+    env.DB.prepare("UPDATE meta SET n = (SELECT COALESCE(SUM(length(payload)), 0) FROM shares) WHERE k = 'bytes'"),
+  ]);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -192,7 +215,7 @@ export default {
     const m = request.method;
     try {
       if (p === '/api/s') {
-        if (m === 'POST') return await createLink(request, env, url);
+        if (m === 'POST') return await createLink(request, env, url, ctx);
         return fail(405, 'method', 'Use POST to make a link.', { allow: 'POST' });
       }
       let r = /^\/api\/s\/([^/]+)$/.exec(p);
@@ -214,15 +237,6 @@ export default {
     }
   },
 
-  /** Daily: expire links older than EXPIRE_DAYS, drop counters of earlier days, recount the stored bytes. */
-  async scheduled(event, env) {
-    if (!env.DB) return;
-    const day = new Date().toISOString().slice(0, 10);
-    const cutoff = Math.floor(Date.now() / 1000) - num(env.EXPIRE_DAYS, 365) * 86400;
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM shares WHERE created < ?1').bind(cutoff),
-      env.DB.prepare('DELETE FROM quota WHERE day < ?1').bind(day),
-      env.DB.prepare("UPDATE meta SET n = (SELECT COALESCE(SUM(length(payload)), 0) FROM shares) WHERE k = 'bytes'"),
-    ]);
-  },
+  /** The daily cron (when the account has a workers.dev subdomain, which cron triggers need). */
+  async scheduled(event, env) { await cleanUp(env, true); },
 };

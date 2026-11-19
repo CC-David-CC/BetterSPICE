@@ -31,8 +31,8 @@
     { "name": "RL_POST", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "RL_GET", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
   ],
-  // the daily clean-up in worker.js scheduled(): expired links, old counters, the stored-bytes recount
-  "triggers": { "crons": ["17 3 * * *"] },
+  // The daily clean-up (worker.js cleanUp) runs from new links for now. A cron needs a workers.dev subdomain on the
+  // account (Workers dashboard, opened once); then add:  "triggers": { "crons": ["17 3 * * *"] },
   "routes": [
     { "pattern": "app.bspicesim.com", "custom_domain": true }
   ],
