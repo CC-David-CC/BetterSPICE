@@ -185,6 +185,8 @@ export function buildWebCatalog(srcDir: string, outDir: string, ledgerFile: stri
   // a catalog without the audit files (older than the model audit) still gets them, empty, so the page gets no 404
   if (!existsSync(join(outDir, 'aliases.json'))) writeJson(join(outDir, 'aliases.json'), { count: 0, aliases: {} });
   if (!existsSync(join(outDir, 'retired.json'))) writeJson(join(outDir, 'retired.json'), { count: 0, retired: {} });
+  // the page reads model-equiv/index.json (the kinds that have equivalents) even when the catalog has no equivalents
+  if (!existsSync(join(outDir, 'model-equiv', 'index.json'))) { mkdirSync(join(outDir, 'model-equiv'), { recursive: true }); writeJson(join(outDir, 'model-equiv', 'index.json'), { kinds: {} }); }
   // What the page needs to tell a part whose vendor model is not here from one that is (ui/src/web/vendorModels.ts):
   // the ids that ship, the ids of Cadence-encrypted entries (hashes only), and the rules of the allowed sources.
   const rules = [...ledger.values()].filter(s => s.status === 'allowed').map(s => ({ source: s.source, origin: s.origin, ...(s.allow_prefixes ? { allow: s.allow_prefixes } : {}), ...(s.exclude_prefixes ? { exclude: s.exclude_prefixes } : {}) }));
