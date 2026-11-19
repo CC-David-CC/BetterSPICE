@@ -400,7 +400,8 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
             bs_ngspice::prep::count(found - 1, n_vendor);
             match resolve(p, base_dir, &mut cat) {
                 Ok((f, m)) => {
-                    if edited_text(p).is_some() {
+                    // a part with no vendor file of its own (an imported netlist's X / B block) has no vendor model to compare with
+                    if edited_text(p).is_some() && (p.p.contains_key("lib") || p.p.contains_key("modelId")) {
                         diags.push(warn(format!("{}: runs an edited copy of {m} kept in the circuit, not the vendor model. The vendor file is untouched.", p.id), "Nothing to do. Assign model > Model text > Use the vendor model again goes back to the vendor's own text.", &p.id));
                     }
                     vendor.push((i, f, m))
@@ -2207,8 +2208,9 @@ R1 a b 4k
           {{"id":"U1","type":"subckt","pins":[[0,0],[0,8]],"p":{{"model":"LOAD","pinmap":[0,1],"modelText":{}}}}}],"wires":[],"labels":[],"probes":[]}}"#, serde_json::to_string(text).unwrap());
         let c = bs_engine::load(&json).unwrap_or_else(|d| panic!("{d:?}"));
         assert!(has_vendor_model(&c.parts.iter().find(|p| p.id == "U1").unwrap()));
-        let (deck, _) = prepare_accurate(&c, &dir).unwrap_or_else(|d| panic!("{d:?}"));
+        let (deck, diags) = prepare_accurate(&c, &dir).unwrap_or_else(|d| panic!("{d:?}"));
         assert!(deck.contains("R1 a b 4k") && deck.contains("XU1"), "{deck}");
+        assert!(!diags.iter().any(|d| d.message.contains("edited copy")), "no vendor file, so no edited copy of one: {diags:?}");
         // without the text it is still an error
         let bare = json.replace("modelText", "title");
         let c = bs_engine::load(&bare).unwrap();
