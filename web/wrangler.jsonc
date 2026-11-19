@@ -1,0 +1,29 @@
+{
+  // BetterSPICE web app (https://app.bspicesim.com): the browser build as Workers static assets on the free plan.
+  // Static files are served straight from the assets without running the Worker, so they never count against the
+  // 100k requests a day. worker.js runs only for /api/* and /s/* (share links). The folder below is assembled by scripts/web/deploy-app.sh.
+  "name": "bspice-app",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "D:/BetterSPICE-temp/web-deploy/out",
+    "binding": "ASSETS",
+    // "none": a path that is not a file reaches the Worker, which answers a JSON 404
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/s/*"]
+  },
+  // Share links: the D1 database made with `wrangler d1 create bspice-app-links` (schema.sql is applied to it).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bspice-app-links", "database_id": "b01aa0b7-c47c-4878-9e0a-494f2ec83756" }
+  ],
+  "vars": {
+    "MAX_LINK_BYTES": "262144",
+    "PER_IP_DAILY": "30",
+    "GLOBAL_DAILY": "3000"
+  },
+  "routes": [
+    { "pattern": "app.bspicesim.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": true
+}
