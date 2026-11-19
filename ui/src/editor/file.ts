@@ -4,6 +4,7 @@
 import * as C from '../state/circuit';
 import * as D from '../agent/desktop';
 import { inlineAsk } from './inline';
+import { fsaAvailable, setLastSave } from '../web/support';
 
 const FILTERS = [{ name: 'BetterSPICE circuit', extensions: ['bsc', 'json'] }];
 
@@ -45,6 +46,9 @@ function load(text: string, path: string): boolean {
   return fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
 }
 
+/** Load a circuit as Open does (the hosted web app's recent files and Open picker use it). */
+export const openLoaded = load;
+
 /** Show an Open dialog and load the chosen .bsc. Resolves true when a circuit was opened. */
 export async function openFile(): Promise<boolean> {
   try {
@@ -53,6 +57,8 @@ export async function openFile(): Promise<boolean> {
       if (!r) return false;
       return load(r.text, r.path);
     }
+    // the hosted web app in Chromium: the picker keeps the file, so Save writes back to it (web/files.ts)
+    if (fsaAvailable()) return await (await import('../web/files')).openPicked(load);
     const f = await pick('.bsc,.json,application/json');
     if (!f) return false;
     return load(await f.text(), f.name);
@@ -63,7 +69,7 @@ export async function openFile(): Promise<boolean> {
 function askName(name: string): Promise<string | null> {
   return new Promise(resolve => {
     const shown = inlineAsk({
-      label: 'Save as (file name)', value: name, hint: 'Enter to download · Esc to cancel',
+      label: 'Save as (file name)', value: name, hint: 'Enter to download a copy · Esc to cancel',
       validate: t => (t && !/[\\/:*?"<>|]/.test(t) ? null : 'Type a file name without \\ / : * ? " < > |.'),
       onCommit: t => resolve(t), onCancel: () => resolve(null),
     });
@@ -93,12 +99,19 @@ export async function saveFile(saveAs = false): Promise<string | null> {
       }
       return path;
     }
+    // the hosted web app in Chromium: back to the file the tab was opened from, else the Save picker (web/files.ts)
+    if (fsaAvailable()) {
+      const saved = await (await import('../web/files')).saveWeb(text, tab, name, saveAs);
+      if (saved) C.markSaved(saved, r, tab);
+      return saved;
+    }
     // browser Save as, and the first Save of a circuit that has no file yet (it downloaded "untitled.bsc" without a word):
     // ask for the file name first (a download cannot show a dialog); without a canvas it downloads as is
     const asked = saveAs || !C.filePath.peek() ? await askName(name) : name;
     if (asked === null) return null;
     const file = /\.bsc$/i.test(asked) ? asked : asked + '.bsc';
     download(file, text);
+    setLastSave('download');
     C.markSaved(file, r, tab);
     return file;
   } catch (e) { fileError('Save', e); return null; }

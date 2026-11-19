@@ -35,4 +35,5 @@ installTutorial();
 if (IS_WEB_APP) {
   void import('./web/updateNotice').then(m => m.startUpdateWatch());
   void import('./web/openLink').then(m => m.startOpenLinks());
+  void import('./web/files').then(m => m.startWebFiles());
 }

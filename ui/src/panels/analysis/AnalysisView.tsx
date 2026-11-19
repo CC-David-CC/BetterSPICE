@@ -10,6 +10,7 @@ import { readout as readVal } from '@/shell/readDigits';
 import { DigitsControl } from '@/shell/DigitsControl';
 import { partNum } from '@/engine/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
+import { fsaAvailable } from '@/web/support';
 import { WaveView, cssColour, type Pane } from './WaveView';
 import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
 import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
@@ -214,15 +215,17 @@ const toCsv = csvText;
 
 /** A CSV of more rows than CSV_ROWS in the desktop app: every row, written to the file in pieces of a few megabytes
  *  (csv_begin / csv_append), never the whole text in memory. */
-async function saveCsvPieces(name: string, x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[], i0: number, i1: number, path?: string) {
+async function saveCsvPieces(name: string, x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[], i0: number, i1: number, path?: string, toFile = false) {
   const t0 = performance.now();
+  let sink: ReturnType<typeof import('@/web/files').fileSink> | null = null;
   try {
+    if (toFile) sink = (await import('@/web/files')).fileSink(name);
     if (i1 - i0 > CSV_ROWS) showToast(`Writing ${name}: ${(i1 - i0).toLocaleString('en-US')} rows`, 5000);
-    const done = await writeCsvPieces(x, xName, cols, i0, i1, text => D.csvBegin(text, name, path), (p, text, last) => D.csvAppend(p, text, last));
+    const done = await writeCsvPieces(x, xName, cols, i0, i1, text => sink ? sink.begin(text) : D.csvBegin(text, name, path), (p, text, last) => sink ? sink.append(p, text, last) : D.csvAppend(p, text, last));
     if (!done) return;
     csvLast.value = { ...done, ms: performance.now() - t0 };
     showToast(`Saved ${done.path} (${done.rows.toLocaleString('en-US')} rows)`);
-  } catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
+  } catch (e) { await sink?.abort(); showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
 }
 
 /** One cell of the statistics table. */
@@ -405,6 +408,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
     // the desktop app writes a long run whole, in pieces; the browser (and a short run) as before
     const test = csvTestPath.peek() ?? undefined;
     if (D.isDesktop() && (i1 - i0 > CSV_ROWS || test)) { void saveCsvPieces(name, view.x, xName, view.cols, i0, i1, test); return; }
+    // the hosted web app in Chromium: every row, streamed to a file picked with the Save picker (web/files.ts fileSink)
+    if (fsaAvailable() && i1 - i0 > CSV_ROWS) { void saveCsvPieces(name, view.x, xName, view.cols, i0, i1, undefined, true); return; }
     saveCsv(name, toCsv(view.x, xName, view.cols, i0, i1));
   };
   const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(prettyName(x.name)), x.value, x.unit].join(','))].join('\n')); };
