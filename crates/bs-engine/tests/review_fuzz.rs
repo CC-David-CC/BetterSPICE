@@ -18,6 +18,19 @@ impl Rng {
     }
 }
 
+/// FNV-1a 64 of a file's path below examples/ ('/' separators): each example's mutations come from its own name, so
+/// examples added or removed elsewhere do not change which mutations another one gets (the seed was its index in the
+/// sorted list, and every new example shifted the rest).
+fn name_seed(root: &std::path::Path, f: &std::path::Path) -> u64 {
+    let rel = f.strip_prefix(root).unwrap_or(f).to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/");
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in rel.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
 fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
@@ -103,12 +116,13 @@ fn mutate(v: &mut Value, r: &mut Rng) -> String {
 #[test]
 fn mutated_examples_never_panic() {
     let mut files = Vec::new();
-    collect(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples"), &mut files);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    collect(&root, &mut files);
     files.sort();
     let per_file: usize = std::env::var("FUZZ_N").ok().and_then(|s| s.parse().ok()).unwrap_or(2);
     let mut bad = Vec::new();
     let mut runs = 0;
-    // watchdog: a case that does not finish in 30 s is a hang
+    // watchdog: an analysis (op, tran or live) of a case that does not finish in 30 s is a hang
     let progress = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let last = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     {
@@ -126,7 +140,7 @@ fn mutated_examples_never_panic() {
             }
         });
     }
-    for (fi, f) in files.iter().enumerate() {
+    for f in files.iter() {
         if let Ok(only) = std::env::var("FUZZ_ONLY") {
             if !f.to_string_lossy().contains(&only) {
                 continue;
@@ -138,7 +152,7 @@ fn mutated_examples_never_panic() {
         // 20 us is 4000 GHz cycles (minutes in debug), which the watchdog would report as a hang
         let stop = base.pointer("/sim/simulate/stop").and_then(|v| v.as_f64()).filter(|s| *s > 0.0).unwrap_or(2e-5).min(2e-5);
         for m in 0..per_file {
-            let mut r = Rng(0x9E3779B97F4A7C15 ^ ((fi as u64) << 20) ^ m as u64);
+            let mut r = Rng(0x9E3779B97F4A7C15 ^ name_seed(&root, f).rotate_left(20) ^ m as u64);
             let mut v = base.clone();
             let mut what = Vec::new();
             for _ in 0..1 + r.below(2) {
@@ -154,7 +168,10 @@ fn mutated_examples_never_panic() {
                 eprintln!("RUN {} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "));
             }
             // Ok(None): fine; Ok(Some(what)): a result that claims success holds NaN / inf (silent failure)
-            let res = std::panic::catch_unwind(|| -> Option<&'static str> {
+            let stage = |p: &std::sync::atomic::AtomicUsize| {
+                p.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            };
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Option<&'static str> {
                 let fin = |v: &[f64]| v.iter().all(|x| x.is_finite());
                 let Ok(c) = load(&json) else { return None };
                 if let Ok(op) = analysis::op(&c) {
@@ -162,11 +179,13 @@ fn mutated_examples_never_panic() {
                         return Some("op");
                     }
                 }
+                stage(&progress);
                 if let Ok(w) = analysis::tran(&c, stop, (stop / 20.0).min(1e-6)) {
                     if !w.series.iter().all(|s| fin(&s.values)) {
                         return Some("tran");
                     }
                 }
+                stage(&progress);
                 if let Ok(mut l) = Live::new(&c) {
                     let r = l.advance(stop, 1e3);
                     if !r.stopped && !fin(&l.frame().node_v) {
@@ -175,7 +194,7 @@ fn mutated_examples_never_panic() {
                     let _ = l.edit(&c);
                 }
                 None
-            });
+            }));
             runs += 1;
             match res {
                 Err(_) => bad.push(format!("{} :: {}", f.file_name().unwrap().to_string_lossy(), what.join("; "))),

@@ -304,6 +304,7 @@ pub fn op(c: &Circuit) -> Result<OpResult, Vec<Diag>> {
 
 pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     let secs = crate::doctor::stopwatch();
+    let w0 = crate::doctor::dc_work();
     let first = op_once(c, o);
     let took = secs();
     let Err(errs) = first else { return first };
@@ -311,7 +312,7 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
         return Err(crate::checks::explain_singular(c, errs));
     }
     let mut tried: Vec<String> = Vec::new();
-    let budget = crate::doctor::Budget::new(took);
+    let budget = crate::doctor::Budget::with_work(took, crate::doctor::dc_work() - w0);
     for r in crate::doctor::rungs(o, 0.0, false) {
         if budget.spent() {
             break;
@@ -405,16 +406,18 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
 /// signal at every step.
 pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
     let secs = crate::doctor::stopwatch();
+    let w0 = crate::doctor::dc_work();
     let first = tran_once(c, stop, max_step, o, keep, buckets);
     let took = secs();
     // the convergence doctor runs only after a failure: a run that converges is never touched
     let Err(errs) = first else { return first };
+    let first_work = crate::doctor::dc_work() - w0;
     if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
         return Err(crate::checks::explain_singular(c, errs));
     }
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     let mut tried: Vec<String> = Vec::new();
-    let budget = crate::doctor::Budget::new(took);
+    let budget = crate::doctor::Budget::with_work(took, first_work);
     for r in crate::doctor::rungs(o, ms, true) {
         if budget.spent() {
             break;

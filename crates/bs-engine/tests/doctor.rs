@@ -118,3 +118,36 @@ fn load_file_in_tests(name: &str) -> Circuit {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/circuits").join(name);
     load_path(&p).unwrap_or_else(|d| panic!("{d:#?}"))
 }
+
+/// review_fuzz: the LDO example with the ground of one load resistor removed (GND13) has an operating point (ngspice:
+/// 3.30008 V out, gate 2.98891 V) that none of the DC methods finds here. The ladder after that failure ran every rung in
+/// full where no clock is read: 15 s for an operating point and 31 s for a transient in the WebAssembly build, 13 s for the
+/// live view's start (native, which had no budget at all). Now every ladder (op, tran, live start) ends within
+/// WORK_FACTOR times the failed run's DC iterations (at least WORK_FLOOR), on every build, with the first error and a note
+/// of what was tried.
+#[test]
+fn a_hopeless_operating_point_ends_within_its_budget() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/linear-regulators/ldo-output-capacitor-esr-stability.bsc");
+    let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    v["parts"].as_array_mut().unwrap().retain(|q| q["id"] != "GND13");
+    let c = load(&v.to_string()).unwrap();
+    let no = SimOptions { rescue: false, ..SimOptions::for_circuit(&c) };
+    let w0 = doctor::dc_work();
+    assert_eq!(op_with(&c, &no).unwrap_err()[0].code, codes::E_NEWTON);
+    let first = doctor::dc_work() - w0;
+    let most = first + (doctor::WORK_FACTOR * first).max(doctor::WORK_FLOOR);
+    let aids = |e: &[Diag]| e[0].code == codes::E_NEWTON && e.iter().any(|d| d.code == codes::W_CONVERGENCE_AIDS);
+    let w0 = doctor::dc_work();
+    let e = op_with(&c, &SimOptions::for_circuit(&c)).unwrap_err();
+    let used = doctor::dc_work() - w0;
+    assert!(aids(&e) && used <= most, "op: {used} DC iterations (budget {most}), {e:?}");
+    let w0 = doctor::dc_work();
+    let e = tran_with(&c, 2e-5, 1e-6, &SimOptions::for_circuit(&c)).unwrap_err();
+    let used = doctor::dc_work() - w0;
+    assert!(aids(&e) && used <= most, "tran: {used} DC iterations (budget {most}), {e:?}");
+    let w0 = doctor::dc_work();
+    let e = Live::new(&c).err().expect("the live view cannot start either");
+    let used = doctor::dc_work() - w0;
+    assert!(aids(&e) && used <= most, "live: {used} DC iterations (budget {most}), {e:?}");
+    eprintln!("first {first}, budget {most}");
+}

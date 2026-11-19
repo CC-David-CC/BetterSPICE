@@ -299,29 +299,52 @@ impl Live {
         let mut eng = Engine::new(c)?;
         o.apply(&mut eng);
         let mut notes = Vec::new();
+        let secs = crate::doctor::stopwatch();
+        let w0 = crate::doctor::dc_work();
         if crate::analysis::needs_uic(c) || starts_at_rest(c) {
             eng.uic_start();
         } else if let Err(first) = eng.op() {
-            // the convergence doctor for the starting point: the same rungs as an operating-point analysis
+            // the convergence doctor for the starting point: the same rungs and the same budget as an operating-point
+            // analysis (analysis::op_with); the live view ran every rung in full (13 s native for a regulator whose load
+            // resistor lost its ground, review_fuzz)
             let errs = vec![first];
             if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
                 return Err(errs);
             }
+            let budget = crate::doctor::Budget::with_work(secs(), crate::doctor::dc_work() - w0);
             let mut found = None;
+            let mut tried: Vec<String> = Vec::new();
             for r in crate::doctor::rungs(o, 0.0, false) {
-                let Ok(mut e2) = Engine::new(c) else { break };
-                r.opts.apply(&mut e2);
-                if e2.op().is_ok() {
-                    found = Some((e2, r));
+                if budget.spent() {
                     break;
                 }
+                let Ok(mut e2) = Engine::new(c) else { break };
+                r.opts.apply(&mut e2);
+                match e2.op() {
+                    Ok(_) => {
+                        found = Some((e2, r));
+                        break;
+                    }
+                    Err(d) => {
+                        if crate::doctor::is_convergence_failure(std::slice::from_ref(&d)) {
+                            tried.push(r.words.to_string());
+                        }
+                    }
+                }
             }
+            drop(budget);
             match found {
                 Some((e2, r)) => {
                     notes.push(crate::doctor::success(c, &errs, &r, 0.0));
                     eng = e2;
                 }
-                None => return Err(errs),
+                None => {
+                    let mut out = errs;
+                    if !tried.is_empty() {
+                        out.push(crate::doctor::failure(c, &out, &tried));
+                    }
+                    return Err(out);
+                }
             }
         }
         first_step(&mut eng, c, live_dt(c));

@@ -29,28 +29,84 @@ pub struct Rung {
     pub apply: Value,
 }
 
-/// Wall-clock budget of one ladder: the retries together may take about twice as long as the run that failed (and at least
-/// 3 s), so a hopeless circuit does not cost minutes. Native builds only: the WebAssembly build has no clock to read and
-/// runs every rung.
+/// Budget of one ladder. The retries together may take about twice as long as the run that failed (and at least 3 s) on
+/// a native build, and, on every build, at most `WORK_FACTOR` times the Newton iterations the failed run's DC solves took
+/// (at least `WORK_FLOOR`), counted on this thread. The clock is checked between rungs; the iteration budget also inside
+/// a rung: once it is used up, every DC solve (an operating point) fails at once and the ladder ends with the first
+/// error. Without it a hopeless circuit ran every rung in full where no clock is read (the WebAssembly build: 15 s for an
+/// operating point and 31 s for a transient of a regulator whose load resistor lost its ground, review_fuzz) and in the live
+/// view's start (13 s native), the patient rung alone costing ten times the failed run. The budget does not touch a run
+/// that converges: it only ever exists after a failure, and only DC iterations count (transient steps never do).
 pub struct Budget {
     #[cfg(not(target_arch = "wasm32"))]
     start: std::time::Instant,
     #[cfg(not(target_arch = "wasm32"))]
     limit: f64,
+    /// the DC iteration count at which this ladder's work is used up, and the cap it replaced (restored on drop)
+    cap: u64,
+    prev_cap: u64,
+}
+
+/// How many times the failed run's DC iterations the ladder may spend, and the least it may spend (a failure found after
+/// a few iterations, a starved iteration limit, still gets a patient solve).
+pub const WORK_FACTOR: u64 = 2;
+pub const WORK_FLOOR: u64 = 200_000;
+
+std::thread_local! {
+    /// Newton iterations of DC solves on this thread (operating points, DC sweep points), and the count at which they are
+    /// refused (a ladder's budget; u64::MAX when none is set).
+    static DC_WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static DC_CAP: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
+}
+
+/// DC Newton iterations on this thread so far.
+pub fn dc_work() -> u64 {
+    DC_WORK.with(|w| w.get())
+}
+
+/// Count one DC Newton iteration; false when the present ladder's budget is used up (the iteration is not taken).
+pub(crate) fn dc_work_tick() -> bool {
+    let w = DC_WORK.with(|w| w.get());
+    if w >= DC_CAP.with(|c| c.get()) {
+        return false;
+    }
+    DC_WORK.with(|x| x.set(w + 1));
+    true
 }
 
 impl Budget {
-    /// Start the clock; `first` is the time the failed run took.
+    /// Start the clock; `first` is the time the failed run took. No iteration budget (DC sweeps: their rungs solve every
+    /// point of the sweep again).
     pub fn new(first: f64) -> Budget {
+        let cap = DC_CAP.with(|c| c.get());
+        Budget::make(first, cap, cap)
+    }
+
+    /// `new` with the iteration budget too: `first_work` is the DC iterations the failed run took (`dc_work` after it
+    /// minus before it).
+    pub fn with_work(first: f64, first_work: u64) -> Budget {
+        let prev = DC_CAP.with(|c| c.get());
+        let cap = dc_work().saturating_add(first_work.saturating_mul(WORK_FACTOR).max(WORK_FLOOR)).min(prev);
+        DC_CAP.with(|c| c.set(cap));
+        Budget::make(first, cap, prev)
+    }
+
+    fn make(first: f64, cap: u64, prev_cap: u64) -> Budget {
         let _ = first;
         Budget {
             #[cfg(not(target_arch = "wasm32"))]
             start: std::time::Instant::now(),
             #[cfg(not(target_arch = "wasm32"))]
             limit: (2.0 * first).max(3.0),
+            cap,
+            prev_cap,
         }
     }
+
     pub fn spent(&self) -> bool {
+        if dc_work() >= self.cap {
+            return true;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.start.elapsed().as_secs_f64() > self.limit
@@ -59,6 +115,13 @@ impl Budget {
         {
             false
         }
+    }
+}
+
+impl Drop for Budget {
+    fn drop(&mut self) {
+        let prev = self.prev_cap;
+        DC_CAP.with(|c| c.set(prev));
     }
 }
 

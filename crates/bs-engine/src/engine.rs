@@ -661,6 +661,10 @@ impl Engine {
             if it >= limit {
                 break;
             }
+            // a DC solve inside a convergence ladder whose iteration budget is used up fails at once (doctor::Budget)
+            if mode == Mode::Dc && !crate::doctor::dc_work_tick() {
+                return Err(NewtonFail::NoConv);
+            }
             self.vals.iter_mut().for_each(|v| *v = 0.0);
             self.rhs.iter_mut().for_each(|v| *v = 0.0);
             let args = crate::par::LoadArgs {
