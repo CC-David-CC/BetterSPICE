@@ -1,0 +1,41 @@
+{
+  // BetterSPICE web app (https://app.bspicesim.com): the browser build as Workers static assets on the free plan.
+  // Static files are served straight from the assets without running the Worker, so they never count against the
+  // 100k requests a day. worker.js runs only for /api/* and /s/* (share links). The folder below is assembled by scripts/web/deploy-app.sh.
+  "name": "bspice-app",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "D:/BetterSPICE-temp/web-deploy/out",
+    "binding": "ASSETS",
+    // "none": a path that is not a file reaches the Worker, which answers a JSON 404
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/s/*"]
+  },
+  // Share links: the D1 database made with `wrangler d1 create bspice-app-links` (schema.sql is applied to it).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bspice-app-links", "database_id": "b01aa0b7-c47c-4878-9e0a-494f2ec83756" }
+  ],
+  // Abuse limits (security audit SA1). The D1 free plan holds 500 MB per database: 64 KB x 1000 links a day, a 300 MB
+  // ceiling on stored bytes and a one-year expiry keep it well inside. IP_SALT is a secret, not a var:
+  //   npx wrangler@4 secret put IP_SALT --config web/wrangler.jsonc     (the Worker refuses to make links without it)
+  "vars": {
+    "MAX_LINK_BYTES": "65536",
+    "MAX_TOTAL_BYTES": "300000000",
+    "PER_IP_DAILY": "20",
+    "GLOBAL_DAILY": "1000",
+    "EXPIRE_DAYS": "365"
+  },
+  // Burst limits per address (per Cloudflare location, approximate; period 10 or 60 s only). The Worker works without them.
+  "ratelimits": [
+    { "name": "RL_POST", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RL_GET", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // the daily clean-up in worker.js scheduled(): expired links, old counters, the stored-bytes recount
+  "triggers": { "crons": ["17 3 * * *"] },
+  "routes": [
+    { "pattern": "app.bspicesim.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

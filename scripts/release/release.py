@@ -10,6 +10,11 @@
   add --version V --commit C --dir DIR   more packages on a release that is out, and a new signed app.json listing everything in DIR
   delete --tag T          a release and its tag (update test builds)
   list                    the releases on the server
+  web [--preview | --live]
+                          the hosted web app (https://app.bspicesim.com) through scripts/web/deploy-app.sh: no flag = check (build, assemble, check,
+                          wrangler dry run, publishes nothing), --preview = a preview URL, --live = the live site. Run it AFTER the desktop packages
+                          are published (publish / add), from the same commit, so web and desktop carry the same version (src-tauri/tauri.conf.json):
+                          the web app tells open tabs about the new build by that number.
 
 Writing uses the login Git Credential Manager keeps for github.com (the same as git push), or GITHUB_TOKEN; never printed.
 The signing key is ~/.betterspice/release_signing.key: keep a copy; a new key means older copies refuse new patches.
@@ -218,6 +223,12 @@ def cmd_list(a):
     return 0
 
 
+def cmd_web(a):
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'deploy-app.sh')
+    mode = 'live' if a.live else 'preview' if a.preview else 'check'
+    return subprocess.call(['bash', script, mode])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -244,8 +255,12 @@ def main():
     d = sub.add_parser('delete')
     d.add_argument('--tag', required=True)
     sub.add_parser('list')
+    w = sub.add_parser('web')
+    g = w.add_mutually_exclusive_group()
+    g.add_argument('--preview', action='store_true')
+    g.add_argument('--live', action='store_true')
     a = ap.parse_args()
-    return {'stage': cmd_stage, 'publish': cmd_publish, 'add': cmd_add, 'delete': cmd_delete, 'list': cmd_list}[a.cmd](a) or 0
+    return {'stage': cmd_stage, 'publish': cmd_publish, 'add': cmd_add, 'delete': cmd_delete, 'list': cmd_list, 'web': cmd_web}[a.cmd](a) or 0
 
 
 if __name__ == '__main__':

@@ -114,7 +114,9 @@ export const highlight = signal<{ parts: string[]; points: [number, number][] }>
 
 export type ToastKind = 'info' | 'ok' | 'warn' | 'error';
 export interface ToastAction { label: string; run: () => void }
-export interface Toast { id: number; text: string; kind: ToastKind; at: number; action?: ToastAction }
+/** A second, plain link on a toast (the web app's update notice: What's new). */
+export interface ToastLink { label: string; href: string }
+export interface Toast { id: number; text: string; kind: ToastKind; at: number; action?: ToastAction; link?: ToastLink }
 /** Toasts on screen, oldest first (at most 3). */
 export const toasts = signal<Toast[]>([]);
 
@@ -134,7 +136,7 @@ export function logActivity(author: Author | 'notice', summary: string, partIds:
 /** Show a toast for `ms` (default 2.4 s; failures and warnings pass longer so they are read, not missed). `kind` colours
  *  it (failures are recognised by their wording when not given); `action` adds one button (Undo, Open Diagnostics).
  *  Click dismisses, hovering keeps it, up to 3 stack, and each is logged to Activity as a notice. */
-export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; action?: ToastAction } = {}) {
+export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; action?: ToastAction; link?: ToastLink } = {}) {
   text = plainToastText(text);
   // long messages (failures with their reason) stay long enough to read: about 45 ms per character, up to 10 s
   ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45), opts.action ? 6000 : 0);
@@ -148,7 +150,7 @@ export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; act
     toasts.value = [...toasts.peek().filter(x => x !== same), { ...same, at: Date.now() }];
     return;
   }
-  const t: Toast = { id: toastSeq++, text, kind, at: Date.now(), action: opts.action };
+  const t: Toast = { id: toastSeq++, text, kind, at: Date.now(), action: opts.action, link: opts.link };
   const list = [...toasts.peek(), t];
   for (const old of list.slice(0, -3)) toastTimers.get(old.id)?.stop();
   toasts.value = list.slice(-3);

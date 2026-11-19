@@ -179,6 +179,7 @@ export function App() {
               {/* #toast: the newest message's text (tools/e2e and tools/qa read it) */}
               <span id={i === a.length - 1 ? 'toast' : undefined}>{t.text}</span>
               {t.action && <button class="btn2 sm" onClick={e => { e.stopPropagation(); dismissToast(t.id); t.action!.run(); }}>{t.action.label}</button>}
+              {t.link && <a class="btn2 sm toast-link" href={t.link.href} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>{t.link.label}</a>}
             </div>
           ))}
         </div>
