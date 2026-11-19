@@ -5,7 +5,7 @@
 import { runTran, type TranJob } from './tranCore';
 import { loadWasmModule, toDiags } from '@/engine/wasm';
 
-export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'netMap' | 'noise' | 'pz' | 'loopgain'; args: unknown[] }
+export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'tran' | 'netMap' | 'noise' | 'pz' | 'loopgain'; args: unknown[] }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<{ id: number; job: TranJob | CallJob }>) => {

@@ -2,3 +2,4 @@
 .claude-code { font: 600 30px/1.2 ui-monospace, 'JetBrains Mono', monospace; letter-spacing: .14em; text-align: center; padding: 14px 10px; background: var(--ground); border: 1px solid var(--accent); border-radius: var(--radius-surface); user-select: all; }
 .claude-ask { font-size: 16px; }
 .claude-step { margin-top: 4px; }
+.claude-warn { color: var(--danger); font-weight: 600; border: 1px solid var(--danger); border-radius: var(--radius-surface); padding: 8px 10px; }

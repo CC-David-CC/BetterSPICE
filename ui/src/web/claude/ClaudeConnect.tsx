@@ -37,7 +37,8 @@ export function ClaudeConnect() {
         <div class="share-b">
           {s.phase === 'asking' && <>
             <p class="claude-ask"><b>Claude wants to control this circuit.</b></p>
-            <p>The request comes from {s.from}. If you allow it, Claude can read and change the open circuit and run simulations. Every change shows in the Activity panel as made by Claude, and you can undo it. You can disconnect at any time.</p>
+            {s.mismatch && <p class="claude-warn" role="alert" data-claude-mismatch>This request comes from a different network or country than this tab. Deny it unless you know it is you.</p>}
+            <p>The request comes from {s.from}. If you allow it, Claude can read and change the open circuit and your saved parts and symbols, and run simulations. Every change shows in the Activity panel as made by Claude, and you can undo it. You can disconnect at any time.</p>
             <p class="muted">Press Deny if you did not just start this in Claude.</p>
           </>}
           {s.phase === 'allowed' && <p>Allowed. Claude is finishing the connection.</p>}
@@ -66,7 +67,7 @@ export function ClaudeConnect() {
           </>}
         </div>
         <div class="dlg-f">
-          {s.phase === 'asking' && <><button class="btn2 pri" data-claude-allow onClick={() => answerClaim(true)}>Allow</button><button class="btn2" data-claude-deny onClick={() => answerClaim(false)}>Deny</button></>}
+          {s.phase === 'asking' && <><button class="btn2 pri" data-claude-allow onClick={() => answerClaim(true)}>Allow</button><button class="btn2" data-claude-deny autoFocus={s.mismatch} onClick={() => answerClaim(false)}>Deny</button></>}
           {(s.phase === 'live' || s.phase === 'waiting' || s.phase === 'allowed') && <button class="btn2" data-claude-disconnect onClick={disconnect}>Disconnect</button>}
           <span class="grow" />
           {s.phase !== 'asking' && <button class="btn2" onClick={closeDialog}>Close</button>}

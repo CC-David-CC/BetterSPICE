@@ -23,6 +23,7 @@ import type { Pt, BscProbe } from '../engine/types';
 import { probeName } from '../engine/probeName';
 import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
 import { autoStepOf } from '../panels/analysis/autoStepDoc';
+import { LIMITS } from '../web/claude/shape';
 import { loopSummary, loopToJson } from '../panels/analysis/loopGain';
 
 type Json = any;
@@ -113,16 +114,6 @@ function applyAs(ops: Json[], author: string) {
 
 /* ------------------------------------------------------------ simulation helpers */
 const WASM = import.meta.glob('../engine/wasm/pkg/bs_wasm.js');
-let wasmMod: any = null;
-async function wasmEngine(): Promise<any> {
-  if (wasmMod) return wasmMod;
-  const load = Object.values(WASM)[0];
-  if (!load) throw new RpcError(E_TOOL, 'simulate in the browser needs the WASM engine: run scripts/build-wasm.ps1, then reload the page.');
-  const m: any = await load();
-  await m.default();
-  wasmMod = m;
-  return m;
-}
 const num = (v: any, d?: number): number | undefined => {
   if (typeof v === 'number') return v;
   if (typeof v === 'string') {
@@ -160,25 +151,54 @@ async function runAnalysis(analysis: string, p: Json): Promise<Json> {
   return fallback ? { ...r, diags: [...((r as any).diags ?? []), fallback], note: (fallback as any).message } : r;
 }
 
+/** One call of the built-in (WASM) engine in the analysis worker pool, the one the Simulate button uses, so the page stays
+ *  alive and Cancel (and the Disconnect button of Connect Claude) answer during a long run. In the browser app a run is also
+ *  stopped after 60 s (the pool's workers are terminated, as Cancel does). On the desktop the fallback has no clock. */
+export const WASM_WALL_MS = 60_000;
+async function inPool(call: 'op' | 'tran' | 'ac' | 'dcSweep' | 'noise' | 'pz' | 'loopgain', args: unknown[]): Promise<Json> {
+  if (!Object.values(WASM)[0]) throw new RpcError(E_TOOL, 'simulate in the browser needs the WASM engine: run scripts/build-wasm.ps1, then reload the page.');
+  const P = await import('../panels/analysis/pool');
+  if (D.isDesktop()) return P.runCall(call, args);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clock = new Promise<never>((_, rej) => { timer = setTimeout(() => { P.cancelPool(); rej(new RpcError(E_TOOL, `The simulation ran for more than ${WASM_WALL_MS / 1000} seconds and was stopped. Use a shorter stop time, a larger maxStep or fewer points.`)); }, WASM_WALL_MS); });
+  try { return await Promise.race([P.runCall(call, args), clock]); } finally { clearTimeout(timer); }
+}
+
+/** The browser app refuses a run past these before it starts (the same numbers shape.ts holds a call's named arguments to). */
+function webWork(analysis: string, a: { steps?: number; points?: number }) {
+  if (D.isDesktop()) return;
+  if (analysis === 'tran' && Math.round(a.steps ?? 0) > LIMITS.tranPoints) throw new RpcError(E_PARAMS, `This transient is ${Math.round(a.steps!)} steps (stop / maxStep). The web app allows ${LIMITS.tranPoints}. Use a larger maxStep or a shorter stop.`);
+  if (analysis === 'ac' && Math.round(a.points ?? 0) > LIMITS.acPoints) throw new RpcError(E_PARAMS, `This frequency sweep is ${Math.round(a.points!)} points. The web app allows ${LIMITS.acPoints}. Use a smaller ptsPerDec or a narrower band.`);
+  if (analysis === 'dc' && Math.round(a.points ?? 0) > LIMITS.dcPoints) throw new RpcError(E_PARAMS, `This DC sweep is ${Math.round(a.points!)} points. The web app allows ${LIMITS.dcPoints}. Use a larger step.`);
+}
+
 /** The analysis in the built-in (WASM) engine. */
 async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
-  const m = await wasmEngine();
   const d = C.doc.peek();
   try {
     switch (analysis) {
-      case 'op': return { analysis, ...m.op(json) };
+      case 'op': return { analysis, ...await inPool('op', [json]) };
       case 'tran': {
         const stop = numP(p, 'stop', d.sim.simulate?.stop as number | undefined);
         if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
         // no step in the call or the circuit: the Auto maximum step the app's Simulate and the bspice CLI use
         const ms = numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || undefined) ?? autoStepOf(JSON.parse(json), stop)?.value ?? stop / 1000;
-        return { analysis, ...m.tran(json, stop, ms) };
+        webWork('tran', { steps: stop / ms });
+        return { analysis, ...await inPool('tran', [json, stop, ms]) };
       }
-      case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
-      case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };
-      case 'noise': return { analysis, ...m.noise(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source')), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
-      case 'pz': return { analysis, ...m.pz(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source'))) };
-      case 'loopgain': return { analysis, ...m.loopgain(json, need(p.at ?? (d.sim as any)?.loopgain?.at, 'at'), numP(p, 'fStart', 10), numP(p, 'fStop', 1e7), Math.round(numP(p, 'ptsPerDec', 20)!)) };
+      case 'ac': {
+        const f0 = numP(p, 'fStart', 1)!, f1 = numP(p, 'fStop', 1e6)!, ppd = Math.round(numP(p, 'ptsPerDec', 20)!);
+        webWork('ac', { points: ppd * Math.max(1, Math.log10(f1 / f0)) });
+        return { analysis, ...await inPool('ac', [json, need(p.source, 'source'), f0, f1, ppd]) };
+      }
+      case 'dc': {
+        const a0 = need(numP(p, 'start'), 'start'), a1 = need(numP(p, 'stop'), 'stop'), st = numP(p, 'step', 0.01)!;
+        webWork('dc', { points: Math.abs((a1 - a0) / st) });
+        return { analysis, ...await inPool('dcSweep', [json, need(p.source, 'source'), a0, a1, st]) };
+      }
+      case 'noise': return { analysis, ...await inPool('noise', [json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source')), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)]) };
+      case 'pz': return { analysis, ...await inPool('pz', [json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source'))]) };
+      case 'loopgain': return { analysis, ...await inPool('loopgain', [json, need(p.at ?? (d.sim as any)?.loopgain?.at, 'at'), numP(p, 'fStart', 10), numP(p, 'fStop', 1e7), Math.round(numP(p, 'ptsPerDec', 20)!)]) };
     }
   } catch (e: any) {
     if (e instanceof RpcError) throw e;
