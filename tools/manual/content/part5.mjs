@@ -6,7 +6,7 @@ import { EXAMPLES, N } from './part1.mjs';
 
 // ------------------------------------------------------------------ import
 export const importCh = () => `
-<p>${m('File', 'Import KiCad / EasyEDA / LTspice…')} (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
+<p>${m('File', 'Import KiCad / EasyEDA / LTspice / Multisim / SPICE…')} (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
 ${tbl(['Tool', 'Files'], [
   ['KiCad 6 to 10', '<code>.kicad_sch</code>, <code>.kicad_pro</code>, or a <code>.zip</code> of the project'],
   ['EasyEDA Pro', '<code>.epro</code>, <code>.epro2</code>, or a local <code>.eprj</code>'],

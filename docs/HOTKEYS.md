@@ -122,7 +122,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
 | `Ctrl+F6` | Next pane (library, canvas, inspector, dock) | shell | View |
 | `Ctrl+G` | Create module from selection… | shell | Edit |
-| `Ctrl+I` | Import KiCad / EasyEDA / LTspice… | shell | File |
+| `Ctrl+I` | Import KiCad / EasyEDA / LTspice / Multisim / SPICE… | shell | File |
 | `Ctrl+J` | Hide dock (scope and panels) | shell | View |
 | `Ctrl+K` | Command palette | shell | View |
 | `Ctrl+M` | Assign model… | shell | Edit |

@@ -1,7 +1,7 @@
-# Importing KiCad, EasyEDA Pro and LTspice schematics
+# Importing KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists
 
-`crates/bs-import` turns a KiCad, EasyEDA Pro or LTspice schematic into a BetterSPICE `.bsc` circuit plus an import
-report. The drawing is kept, so the circuit renders on our canvas with live voltage and current overlays.
+`crates/bs-import` turns a KiCad, EasyEDA Pro, LTspice or Multisim schematic, or a SPICE netlist, into a BetterSPICE
+`.bsc` circuit plus an import report. The drawing is kept, so the circuit renders on our canvas with live voltage and current overlays.
 Every symbol is matched to a BetterSPICE device type with an explicit pin map, and the SPICE models the
 project references are carried over.
 
@@ -12,8 +12,104 @@ project references are carried over.
 | EasyEDA Pro local project | `.eprj` (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
 | EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
 | LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16) | `ltspice.rs` |
+| Multisim 11, 12, 13, 14 (NI Circuit Design Suite) | `.ms11` .. `.ms14` (compressed Electronics Workbench XML), or the same XML uncompressed | `multisim.rs` + `dcl.rs`, drawn by `layout.rs` |
+| SPICE netlist (ngspice, Multisim's exported netlist, LTspice `.net`, PSpice-style decks) | `.cir`, `.net`, `.sp`, `.spi`, `.spice`, `.ckt`, `.cki` | `spice.rs`, drawn by `layout.rs` |
 
 KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
+
+## SPICE netlists
+
+A netlist has no drawing, so `spice.rs` maps every element to a part and `layout.rs` draws the schematic.
+
+- **Reading**, as ngspice reads a deck: the first line is the title; `+` continues a line; `*` starts a comment line,
+  `;` and ` $` an inline comment; names are case-insensitive; `0` and `gnd` are ground. Numbers take the SPICE scale
+  letters (`1k`, `4.7u`, `1meg`, `10mil`; `M` is milli) and any unit after them (`5V`, `10kohm`).
+- `.param` values and `{expressions}` / `'expressions'` are evaluated (+ - * / ^ **, sqrt, exp, log, ln, log10, abs,
+  sin, cos, tan, atan, sinh, cosh, tanh, floor, ceil, int, round, sgn, pow, min, max, pi).
+- `.include`, `.inc` and `.lib file [section]` read files next to the netlist (or in the imported `.zip`).
+- `.model` cards and `.subckt` definitions travel with the parts that use them (`p.modelText`).
+- `.tran`, `.ac` (dec / oct / lin), `.dc` (the first source) and `.op` fill the circuit's analysis setup (`sim.simulate`;
+  `sim.ac` with the source that has an `ac` value; `sim.dc`; `sim.op`; `sim.analysis` is the first one). `.control`
+  blocks, `.ic`, `.nodeset`, `.options`, `.temp`, `.func`, `.meas` and output directives are not carried over; the
+  report names each one.
+
+| Element | BetterSPICE part |
+|---|---|
+| `R`, `C`, `L` (value, `{expr}`, `m=`, `tc1` / `tc2` / `tc=`, `ic=`) | `res`, `cap`, `ind` |
+| `K` coupling exactly two inductors | `xfmr` (`lp` = L1, `ratio` = sqrt(L2 / L1), `k`) |
+| `V`, `I`: `dc`, `ac mag phase`, `sin`, `pulse`, `pwl` (`r=`, `td=`), `exp`, `sffm`, `am` | `vdc` / `idc`, `vsin` / `isin` (`wave` exp / sffm / am), `vpulse`, `vpwl`, with `ac_mag` / `ac_phase`. A pulse current source becomes a square-wave current generator (approximated) |
+| `D`, `Q`, `M`, `J` with a `.model` | `diode` (`led` for an LED model, the `zener` variant when BV < 100 V), `npn` / `pnp`, `nmos` / `pmos` (`4pin` when the bulk is not the source, `power` for VDMOS), `njf` / `pjf`, with `p.model`, `p.modelText` and the card's numbers for the live view; `area`, MOS `l` / `w`. A BSIM-level MOSFET is approximated (the live view runs level 1) |
+| `E`, `G` (a gain or POLY(1..4)) | `vcvs`, `vccs` (`poly`, variants `poly2` .. `poly4`) |
+| `F`, `H` | `cccs`, `ccvs`. A 0 V source used only as their ammeter becomes the sense port; any other source keeps its place and gets the sense port in series with it |
+| `S` | `vswitch` (approximated: BetterSPICE's switch turns on smoothly between `voff` and `von`) |
+| `T` (lossless) | `tline` (`z0`, `td`, or `f` and `nl`) |
+| `X` | a `subckt` box with the definition in `p.modelText`; instance `params:` make a copy of the definition with those defaults. A name defined nowhere stays `p.model` (Simulate searches the model libraries) |
+| `B`, `E` / `G` with `VALUE` / `TABLE` / `LAPLACE`, `W` (with its control source), `A` (XSPICE), lossy lines, three or more coupled inductors, R / C / L whose value uses V(), I() or time | a `subckt` block holding the lines as written: Simulate runs them exactly; the report lists them as approximated because the live view does not |
+
+Every element is in the report: matched, approximated (with what was approximated), placed as a box, or not imported
+with the reason.
+
+### Drawing (`layout.rs`)
+
+- Parts get BetterSPICE's own symbols, two-pin parts 4 units long. Sources stand with + up, a part with a pin on ground
+  stands with that pin down, a part on a supply rail with that pin up, PNP and P-channel parts with the emitter or
+  source up.
+- Netlists: sources go in the first column and every other part one column right of the parts that feed it; rows by
+  barycentre; then a deterministic annealing on wire length, wire crossings, lying series parts, supplies up and
+  grounds down. Multisim: each part where its symbol was, scaled to our grid, turned to match the source pins, pulled
+  apart where our symbols would overlap.
+- Wires come from a maze router on the grid: a wire leaves a pin along the pin's direction, never enters a part body
+  (with one unit of clearance), never runs along or bends on another net's wire, never touches another net's pin,
+  and crosses other wires only straight through. Each grounded pin gets its own ground symbol, as close below it as
+  there is room. A net that finds no path makes the sheet spread out and route again (three times); only then does it
+  fall back to a pair of net labels, with a warning that names the net.
+- Nets with a name in the source (not a bare node number) get a label.
+
+## Multisim
+
+- **Container.** The file starts with `MSMCompressedElectronicsWorkbenchXML` (or `CompressedElectronicsWorkbenchXML`),
+  then a little-endian u64 total size, then blocks of { u32 size, u32 compressed size, PKWARE DCL implode data } of at
+  most 900,000 bytes. `dcl.rs` is a port of the explode algorithm of Mark Adler's `blast.c` (zlib licence). The payload
+  is XML with attributes only; strings are `&ASC<text>` or `&UNI<text>` with `_uc<n><n x 4 hex digits>` escapes.
+- **Circuit.** Read from Multisim's own circuit model (`CiComponent`, `CiPort`, `CiNode`), so the nets are Multisim's.
+  Each component's SPICE template (`r%p %t1 %t2 #1`, `q%p %tC %tB %tE %m`) is expanded the way Multisim netlists it
+  (`%p` reference, `%t<port>` node, `#k` parameter, `<expr>`, `%v<k>?a%v:b%v;`, `%S<k>`, `%m` model) and read by the
+  SPICE reader, so values, models and pin order are Multisim's. Models (`.MODEL`, `.SUBCKT`) come from the file.
+- **Drawing.** Each part sits where its Multisim symbol was, turned to match the source pins, and is wired by
+  `layout.rs`.
+- **Probes and readings.** Every Multisim measurement probe becomes a voltage probe on its net, and the reading
+  Multisim saved with the file (`V`, `V(dc)`, `I` ...) goes into the report as `sourceReadings`.
+
+| Multisim | BetterSPICE |
+|---|---|
+| Virtual and real R, C, L; manufacturer resistors; rated R / C / L | `res`, `cap`, `ind` |
+| DC, AC, pulse and PWL sources; VCC / VDD / VEE supply symbols (one source per supply net) | `vdc`, `vsin` (AC_POWER: the RMS value × √2), `vpulse`, `vpwl` |
+| Diodes, BJTs, JFETs, MOSFETs with `.MODEL` cards | `diode`, `npn` / `pnp`, `njf` / `pjf`, `nmos` / `pmos` with the card |
+| Op-amps (741, OP37, ...), and FETs, diodes and LEDs with `.SUBCKT` models | `opamp` (5 pin), `njf`, `nmos`, `diode`, `led` with the subcircuit in `p.modelText` and `p.pinmap`: Simulate runs Multisim's model; the live view runs the generic part (op-amp gain, GBW, slew rate and output resistance from the model's header) |
+| 3-terminal virtual op-amp, transformers, ideal diodes, 555 and other subcircuit parts | a `subckt` with Multisim's model (the instance's parameters applied) |
+| Controlled sources (VCVS, VCCS, CCCS, CCVS) | `vcvs`, `vccs`, `cccs`, `ccvs` |
+| Potentiometer, variable R / C / L, interactive DC voltage / current | `pot`, `res` / `cap` / `ind`, `vdc` / `idc` at the setting saved in the file |
+| Switches (SPST, SPDT, push buttons) | `sw` in the default position (Multisim does not save the key position) |
+| LEDs | `led` with Multisim's diode model and colour |
+| Lamp `12V_10W` | `lamp` rated 12 V 10 W (approximated: our filament warms up) |
+| Ammeter; multimeter on A | `vdc` 0 V (an ideal ammeter) |
+| Voltmeter | `res` 10 MΩ and a voltage probe (approximated) |
+| Function generator | `vsin`, `vsquare` or a triangle `vfunc` with its frequency, amplitude (peak), offset and duty; an open common terminal is ground |
+| Oscilloscope, multimeter on V | voltage probes on the inputs; the oscilloscope's time base sets the transient stop time (10 divisions) |
+| Bode plotter | the AC analysis setup (its frequency range and the source on its input) and a probe on its output |
+| Ideal gates AND2, OR2, NAND2, NOR2, XOR2, NOT | `and`, `or`, `nand`, `nor`, `xor`, `not` (approximated: 5 V logic) |
+| Other digital parts (74xx, flip-flops: XSPICE models that rely on Multisim's own analog-digital bridges) | a box, not simulated |
+| Other instruments, NI ELVIS / myDAQ panels | not imported, listed with the reason |
+
+Not read: Multisim 10 and older (`.ms10`, `.ms9`, `.msm` keep the circuit in a binary MFC archive: open the file in
+Multisim 11 or newer and save, or export a SPICE netlist); Multisim Live downloads (`.msjs`: no sample file was
+available to build a reader from; Live's Export > NI Multisim 14 gives a `.ms14`, which is read); hierarchical blocks
+and subcircuits on other sheets.
+
+**Checked:** 237 Multisim files (11.0 to 14.3, from MIT-licensed course and example collections) all unpack and import
+with no import-check error. The operating point of the imported circuits matches the probe readings Multisim saved
+in the files (see the agent report for the table); two of them are in `tests/fixtures/multisim` (MIT, NOTICE there) and
+`cargo test -p bs-import --test netlist_multisim` compares them on every run.
 
 ## LTspice
 
@@ -69,7 +165,7 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 
 | Where | Call |
 |---|---|
-| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.zip\|.epro\|.epro2\|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
+| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.zip\|.epro\|.epro2\|.eprj\|.ms11 to .ms14\|.cir\|.net\|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
 | Desktop app | Tauri command `import_file({ path })` or `import_file({ name, bytes })`, with optional `options: { flat, addSupplies }`. It resolves to `{ doc, report, diags }` (`src-tauri/src/import.rs`). |
 | Browser / WASM | `importFile(bytes, name, optionsJson?)` from `crates/bs-wasm`. It returns `{ doc, report, diags }` and throws `ImportError` with `.diags`. For multi-sheet KiCad projects, pass a `.zip` of the folder. |
 | UI | `ui/src/import/index.ts`: `importFile(file \| {name, bytes, path?}, options?)` returns `{ doc, name, report, diags }`. It calls the Tauri command in the desktop app and WASM in a plain browser. File → Import (AG3) calls it. |
@@ -280,7 +376,7 @@ Tests:
 
 ## Limitations
 
-- KiCad 5 `.sch`, EasyEDA Standard (`.json`), LTspice, Altium and OrCAD are not read yet.
+- KiCad 5 `.sch`, EasyEDA Standard (`.json`), Altium, OrCAD, Multisim 10 and older and Multisim Live `.msjs` are not read yet.
 - EasyEDA Pro hierarchy (sheet symbols, type 20) is not imported; nets through it rely on matching names.
   When a project has several schematics, the one with the most components is imported, with a warning that
   lists the others.

@@ -1,4 +1,4 @@
-// File -> Import (KiCad / EasyEDA Pro). Calls importFile from '@/import' (AG8) when that module exists.
+// File -> Import (KiCad / EasyEDA Pro / LTspice / Multisim / SPICE netlist). Calls importFile from '@/import' (AG8) when that module exists.
 // Expected shape (tolerant): importFile(file: File) -> { doc | bsc, name?, report?: { matched?: [], unmatched?: [], pinMaps?: [], warnings?: [] } }
 import { signal } from '@preact/signals';
 import { openDialog, showToast, logActivity, toasts, dismissToast } from '@/state/ui';
@@ -7,8 +7,8 @@ import { openDoc } from '@/shell/adapters';
 import { pickFile } from '@/shell/files';
 import * as C from '@/state/circuit';
 import { isDesktop } from '@/agent/desktop';
-/** File types bs-import reads (same list as IMPORT_ACCEPT in @/import; no LTspice reader exists). */
-const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.epro,.epro2,.eprj,.zip';
+/** File types bs-import reads (same list as IMPORT_ACCEPT in @/import and bs_import::IMPORT_EXTS). */
+const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.epro,.epro2,.eprj,.zip,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);
