@@ -55,6 +55,7 @@ in
         ../ui/public/catalog/model-status
       ])
       ../parts
+      ../web/mcp-tools.json # imported by ui/src/web/claude/link.ts
     ];
   };
 }
