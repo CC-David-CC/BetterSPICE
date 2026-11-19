@@ -135,6 +135,7 @@ const schema = {
         variant: { type: 'string' },
         pins: { type: 'array', items: { $ref: '#/$defs/point' } },
         p: { type: 'object' },
+        bypass: { enum: ['open', 'short', null], description: 'left out of the simulation, kept in the drawing (docs/ARCHITECTURE.md): open = not fitted, short = a wire between the two pins of a two-pin part; absent or null = in the circuit' },
       },
       allOf,
     },

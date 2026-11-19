@@ -140,6 +140,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+P` | Export image (SVG / PNG)… | shell | File |
 | `Ctrl+Shift+Tab` | Previous tab | shell | View |
 | `Ctrl+Shift+W` | Show results (Analysis view) | shell | Analysis |
+| `Ctrl+Shift+X` | Bypass part (leave it out of the simulation) or put it back | shell | Edit |
 | `Ctrl+Tab` | Next tab | shell | View |
 | `Ctrl+W` | Close tab | shell | File |
 | `E` | Browse examples… | shell | Examples |

@@ -76,11 +76,26 @@ ${tbl(['Action', 'How'], [
 ])}
 ${fig('rotate-all', 'Grounds, test points, power flags and connectors, each in its four turns.')}
 <p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dropping files on the window works too: a <code>.bsc</code> or <code>.json</code> opens in a new tab (as an unsaved copy, without its path), a <code>.bspart</code> or <code>.bssym</code> goes to My parts, and a KiCad or EasyEDA Pro file is imported.</p>
+<h3>Bypassing a part</h3>
+<p>To compare the circuit with and without a part (the snubber, an extra filter capacitor, an optional pull-up), bypass it instead of deleting it and undoing. The part stays in the drawing, the file and the parts list; the live view, Simulate, the SPICE export, the report, tolerance runs and <code>bspice verify</code> leave it out.</p>
+${tbl(['Choice', 'What the simulation sees'], [
+  ['<b>In circuit</b>', 'The part as drawn. The default.'],
+  ['<b>Bypassed: open</b>', 'The part not fitted: exactly the circuit with the part deleted. Its pins stay wired as they are, so a net only it held floats, and the diagnostic names it: <i>R5 is bypassed (open), so net X floats</i>.'],
+  ['<b>Bypassed: short</b>', 'A wire between its two pins, for a part with two pins only (a resistor, capacitor, inductor, diode, fuse or source). The two nets become one.'],
+])}
+${bullets([
+  'Select one part or several, then press ' + k('Ctrl+Shift+X') + ' (' + m('Edit', 'Bypass part') + '): every selected part is bypassed as open, or put back when all of them already are. Each change is one undo step.',
+  'Or right-click a part: <b>Bypass (open)</b>, <b>Bypass (short)</b> or <b>Put back in the circuit</b>. Or use the Inspector\u2019s <b>Simulation</b> row: <b>In circuit</b>, <b>Bypassed: open</b>, <b>Bypassed: short</b>. With several parts selected, both act on all of them. ' + m('Edit', 'Bypass part as a short') + ' and ' + m('Edit', 'Put part back in the circuit') + ' are in the menu and the palette too.',
+  'A bypassed part is drawn faint and hatched inside a dashed box with an OPEN or SHORT tag, a shorted one with a line across it in the colour of its net, and its value line ends in <i>bypassed</i>. Exported images show it the same way.',
+  'It draws no power, has no stress or rating warnings and is not in the energy ledger. The Inspector says <i>Not simulated</i>, the Measurements table <i>bypassed \u00b7 open</i>, and its current probes <i>bypassed</i>, never a stale number.',
+  'A parameter step of a bypassed part is refused, since every run would be the same circuit. A source that is bypassed cannot drive an AC, DC, noise or pole-zero analysis: the message says so.',
+  'The file keeps the choice on the part as <code>"bypass": "open"</code> or <code>"short"</code>. Older versions open the file and simulate the part as usual.',
+])}
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
 <div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
 ${tbl(['On', 'Entries'], [
-  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one: resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it\'s probed, <b>Create module from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
+  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one: resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Bypass (open)</b> and <b>Bypass (short)</b> (two-pin parts), or <b>Put back in the circuit</b> on a bypassed part, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it\'s probed, <b>Create module from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
   ['A sheet', '<b>Edit subcircuit</b> (opens the inside in its own tab), <b>Copy</b>, <b>Duplicate</b>, <b>Rotate</b>, <b>Delete</b>.'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
   ['A ground', 'On any ground: <b>Start a new ground domain (ISO3)</b>, which makes that ground the first symbol of the next free domain. On an isolated ground also <b>Rename domain ISO1…</b> (renames every ground symbol, power flag, global and net label of that name on the sheet, in one undo step) and <b>Make it the main ground</b>.'],
