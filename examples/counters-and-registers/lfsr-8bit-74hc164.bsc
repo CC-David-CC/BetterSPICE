@@ -3,7 +3,7 @@
   "name": "8-bit maximal-length LFSR noise source",
   "category": "Counters and registers",
   "description": "A 74HC164 shift register with XNOR feedback from taps 8, 6, 5 and 4 (polynomial x^8 + x^6 + x^5 + x^4 + 1) cycles through all 255 non-lock-up states before repeating. The serial output QH is a pseudo-random bit stream with a flat spectrum, the digital noise source used in test equipment and spread-spectrum links.",
-  "sim": {"dt":0.0000025,"speed":0.002,"vRange":5,"simulate":{"stop":0.026000000000000002,"maxStep":0.000005}},
+  "sim": {"dt":0.0000025,"speed":0.002,"vRange":5,"simulate":{"stop":0.026,"maxStep":0.000005}},
   "parts": [
     {"id":"VC","type":"vsquare","pins":[[7,17],[7,21]],"p":{"vlo":0,"vhi":5,"freq":10000}},
     {"id":"VS","type":"vdc","pins":[[7,26],[7,30]],"p":{"v":5}},
