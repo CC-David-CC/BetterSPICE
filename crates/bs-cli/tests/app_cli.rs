@@ -83,6 +83,8 @@ impl Env {
             .env("XDG_CONFIG_HOME", &home)
             .env("HOME", &home)
             .env("BSPICE_EXAMPLES", self.dir.join("examples"))
+            // the repo's own parts/ library: without this the exe-first search finds any stray parts/ folder above a target dir (a build on another drive)
+            .env("BSPICE_PARTS", PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("parts"))
             .env("BSPICE_PSPICE", "off")
             .env_remove("BSPICE_HEADLESS")
             .env_remove("BSPICE_AGENT_NAME")

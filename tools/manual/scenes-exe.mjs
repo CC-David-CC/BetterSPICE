@@ -255,3 +255,38 @@ export function NEW081(h) {
     { name: 'calc-verify-buck', steps: verify('buck', '^Place circuit and run$') },
   ];
 }
+
+// ---- 0.9.0: Bypass a part, the Step modes Temperature and Corners, the three new imports, the plain part-number search
+export function NEW090(h) {
+  const { ev: e, wait, sleep, run, select, clipSel, pause, warm } = h;
+  const { idle, typeLib } = helpers(h);
+  const DIV = 'basics/voltage-divider.bsc';
+  const LED = 'basics/led-current-limit.bsc';
+  const b64 = f => readFileSync(new URL('../../' + f, import.meta.url)).toString('base64');
+  // a file dropped on the window (the same path as File > Import)
+  const drop = (name, b64s, mime = 'application/octet-stream') => async p => {
+    await p.evaluate((name, b64s, mime) => {
+      const bin = Uint8Array.from(atob(b64s), c => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([bin], name, { type: mime }));
+      const ev = t => new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true });
+      const T = document.querySelector('main.canvas'); T.dispatchEvent(ev('dragover')); T.dispatchEvent(ev('drop'));
+    }, name, b64s, mime);
+    for (let i = 0; i < 80; i++) { if (await p.evaluate(() => !!document.querySelector('.dlg, [role=dialog]'))) break; await sleep(250); }
+    await sleep(900);
+  };
+  const CIR = ['* RC low-pass from a SPICE netlist', 'V1 in 0 SIN(0 1 1k)', 'R1 in out 1k', 'C1 out 0 100n', '.tran 10u 5m', '.end', ''].join('\n');
+  const stepRun = (params) => [...Object.entries(params).map(([pp, v]) => e((pp, v) => window.__bs.setAnalysisParam('step', pp, v), pp, v)), e(() => window.__bs.runAnalysis('step')), wait(2500), idle, wait(1200)];
+  return [
+    { name: 'bypass-canvas', steps: [...h.ex(DIV), warm(0.02), e(() => window.__bs.select(['RL'])), run('part.bypass'), e(() => window.__bs.select(['R1'])), run('part.bypassShort'), wait(1500), e(() => window.__bs.select(['RL'])), wait(1200)] },
+    { name: 'bypass-inspector', steps: [...h.ex(DIV), warm(0.02), e(() => window.__bs.select(['RL'])), run('part.bypass'), wait(1500)], clip: clipSel('aside.side', 0, 560) },
+    { name: 'step-temp-setup', steps: [...h.ex(LED), pause, e(() => { window.__bs.setAnalysisParam('step', 'mode', 'temp'); window.__bs.setup('step'); }), wait(900)], clip: clipSel('.dlg', 0) },
+    { name: 'step-corners-setup', steps: [...h.ex(LED), pause, e(() => { window.__bs.setAnalysisParam('step', 'mode', 'corners'); window.__bs.setup('step'); }), wait(900)], clip: clipSel('.dlg', 0) },
+    { name: 'analysis-step-temp', steps: [...h.ex(LED), ...stepRun({ mode: 'temp', temps: '-40, 25, 85', base: 'tran' })] },
+    { name: 'analysis-step-corners', steps: [...h.ex(LED), ...stepRun({ mode: 'corners', temps: '-40, 85', base: 'tran' })] },
+    { name: 'import-cir', steps: [pause, drop('rc-lowpass.cir', Buffer.from(CIR).toString('base64'), 'text/plain')] },
+    { name: 'import-multisim', steps: [pause, drop('VoltageDivider.ms13', b64('crates/bs-import/tests/fixtures/multisim/VoltageDivider.ms13'))] },
+    { name: 'import-altium', steps: [pause, drop('Buck.SchDoc', b64('crates/bs-import/tests/fixtures/altium/buck/Buck.SchDoc'))] },
+    { name: 'library-search-plain', steps: [pause, typeLib('1N5819')], clip: clipSel('aside.lib', 0, 600) },
+    { name: 'library-search-plain2', steps: [pause, typeLib('AMS1117')], clip: clipSel('aside.lib', 0, 600) },
+  ];
+}

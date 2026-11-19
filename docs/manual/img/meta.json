@@ -12,13 +12,13 @@
    "errors": []
   },
   "menu-file": {
-   "w": 330,
-   "h": 472,
+   "w": 479,
+   "h": 511,
    "errors": []
   },
   "menu-edit": {
-   "w": 333,
-   "h": 571,
+   "w": 620,
+   "h": 390,
    "errors": []
   },
   "menu-view": {
@@ -53,7 +53,7 @@
   },
   "menu-help": {
    "w": 306,
-   "h": 352,
+   "h": 382,
    "errors": []
   },
   "palette": {
@@ -773,7 +773,7 @@
   },
   "whatsnew": {
    "w": 560,
-   "h": 717,
+   "h": 774,
    "errors": []
   },
   "live-quality": {
@@ -1025,6 +1025,61 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "bypass-canvas": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "bypass-inspector": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "step-temp-setup": {
+   "w": 760,
+   "h": 650,
+   "errors": []
+  },
+  "step-corners-setup": {
+   "w": 760,
+   "h": 756,
+   "errors": []
+  },
+  "analysis-step-temp": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-step-corners": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "import-cir": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "import-multisim": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "import-altium": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "library-search-plain": {
+   "w": 280,
+   "h": 600,
+   "errors": []
+  },
+  "library-search-plain2": {
+   "w": 280,
+   "h": 600,
+   "errors": []
   }
  },
  "regions": {
@@ -1134,7 +1189,7 @@
   },
   {
    "id": "file.importReport",
-   "label": "Import report\u2026",
+   "label": "Import report\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
@@ -1155,7 +1210,7 @@
   },
   {
    "id": "file.open",
-   "label": "Open\u2026",
+   "label": "Open\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+O",
    "scope": "editor",
    "menu": "File"
@@ -1169,7 +1224,7 @@
   },
   {
    "id": "file.saveAs",
-   "label": "Save as\u2026",
+   "label": "Save as\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+S",
    "scope": "editor",
    "menu": "File"
@@ -1211,7 +1266,7 @@
   },
   {
    "id": "file.report",
-   "label": "Generate report\u2026",
+   "label": "Generate report\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+G",
    "scope": "shell",
    "menu": "File"
@@ -1225,35 +1280,35 @@
   },
   {
    "id": "file.import",
-   "label": "Import KiCad / EasyEDA / LTspice\u2026",
+   "label": "Import KiCad / EasyEDA / LTspice / Altium / Multisim / SPICE\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+I",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportNetlist",
-   "label": "Export SPICE netlist\u2026",
+   "label": "Export SPICE netlist\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Alt+N",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.share",
-   "label": "Share link\u2026",
+   "label": "Share link\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportHtml",
-   "label": "Export interactive HTML\u2026",
+   "label": "Export interactive HTML\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportPng",
-   "label": "Export image (SVG / PNG)\u2026",
+   "label": "Export image (SVG / PNG)\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+P",
    "scope": "shell",
    "menu": "File"
@@ -1309,7 +1364,7 @@
   },
   {
    "id": "edit.subcircuit",
-   "label": "Create module from selection\u2026",
+   "label": "Create module from selection\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+G",
    "scope": "shell",
    "menu": "Edit"
@@ -1330,14 +1385,14 @@
   },
   {
    "id": "part.assignModel",
-   "label": "Assign model\u2026",
+   "label": "Assign model\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+M",
    "scope": "shell",
    "menu": "Edit"
   },
   {
    "id": "part.movePins",
-   "label": "Move pins (edit symbol)\u2026",
+   "label": "Move pins (edit symbol)\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "Edit"
@@ -1351,7 +1406,7 @@
   },
   {
    "id": "part.quickModel",
-   "label": "Quick model from datasheet\u2026",
+   "label": "Quick model from datasheet\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+M",
    "scope": "shell",
    "menu": "Edit"
@@ -2128,7 +2183,7 @@
   },
   {
    "id": "sim.setup",
-   "label": "Simulation setup\u2026",
+   "label": "Simulation setup\u00e2\u20ac\u00a6",
    "hotkey": "F6",
    "scope": "shell",
    "menu": "Simulate"
@@ -2275,14 +2330,14 @@
   },
   {
    "id": "tools.wizard",
-   "label": "Part Wizard\u2026",
+   "label": "Part Wizard\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+N",
    "scope": "shell",
    "menu": "Tools"
   },
   {
    "id": "tools.symbolEditor",
-   "label": "Symbol editor\u2026",
+   "label": "Symbol editor\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Alt+B",
    "scope": "shell",
    "menu": "Tools"
@@ -2394,7 +2449,7 @@
   },
   {
    "id": "examples.open",
-   "label": "Browse examples\u2026",
+   "label": "Browse examples\u00e2\u20ac\u00a6",
    "hotkey": "E",
    "scope": "shell",
    "menu": "Examples"
@@ -2415,14 +2470,14 @@
   },
   {
    "id": "help.updates",
-   "label": "Check for updates\u2026",
+   "label": "Check for updates\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
   {
    "id": "help.patch",
-   "label": "Install patch file\u2026",
+   "label": "Install patch file\u00e2\u20ac\u00a6",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
@@ -2443,7 +2498,7 @@
   },
   {
    "id": "tools.calc",
-   "label": "Calculators\u2026",
+   "label": "Calculators\u00e2\u20ac\u00a6",
    "hotkey": "Ctrl+Shift+C",
    "scope": "shell",
    "menu": "Tools"
@@ -2671,6 +2726,27 @@
    "hotkey": "Alt+M",
    "scope": "shell",
    "menu": "Place"
+  },
+  {
+   "id": "part.bypass",
+   "label": "Bypass part (leave it out of the simulation) or put it back",
+   "hotkey": "Ctrl+Shift+D",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.bypassShort",
+   "label": "Bypass part as a short (a wire between its two pins)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.unbypass",
+   "label": "Put part back in the circuit (end its bypass)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Edit"
   }
  ],
  "examples": [

@@ -31,6 +31,8 @@ ${steps([
   'Where a part names a vendor model in the project, keeps it for Simulate and fits the live model from the catalogue model of the same name.',
 ])}
 <p>A bare resistor value from KiCad or EasyEDA, such as <code>500</code>, is 500 Ω. The three-digit marking code (<code>104</code> = 100 nF) is read on capacitors only. An <code>.epro</code> that holds an entry over 256 MB is refused at once with a short message, before anything is unpacked.</p>
+${fig('import-cir', 'The Import report of a SPICE netlist dropped on the window.')}
+${pair('import-multisim', 'A Multisim .ms13 file.', 'import-altium', 'An Altium .SchDoc: a part it could not match is placed as a box, with Assign model.')}
 <h3>The Import report</h3>
 ${fig('import-report', 'The Import report after a KiCad import.')}
 <p>While the importer runs, a message says <i>"Importing &lt;file&gt;…"</i>, and a second import waits for it. The report opens after the import. It has a summary sentence, number tiles and sections. Rows that name a part are links: a click selects the part, zooms to it (no further than a fit, 1.3×) and closes the report. Parts that were not recognised have an <b>Assign model…</b> button. ${m('File', 'Import report…')} reopens the report of an imported tab.</p>

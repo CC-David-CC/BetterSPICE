@@ -28,7 +28,7 @@ import { calcDb } from './calc-db.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
-export const VERSION = '0.8.3';
+export const VERSION = '0.9.0';
 export const DATE = '19 November 2026';
 export const FRONT = FRONT_PAGES;
 

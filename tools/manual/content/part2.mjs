@@ -91,6 +91,7 @@ ${bullets([
   'A parameter step of a bypassed part is refused, since every run would be the same circuit. A source that is bypassed cannot drive an AC, DC, noise or pole-zero analysis: the message says so.',
   'The file keeps the choice on the part as <code>"bypass": "open"</code> or <code>"short"</code>. Older versions open the file and simulate the part as usual.',
 ])}
+${pair('bypass-canvas', 'R1 bypassed as a short and RL bypassed as open: faint, hatched, tagged SHORT and OPEN.', 'bypass-inspector', 'The Inspector’s Simulation row for RL, with the live values replaced by Not simulated.')}
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
 <div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
@@ -213,6 +214,7 @@ ${bullets([
   'When nothing matches, the card shows near matches, how many results there would be without the filters, and buttons to <b>Clear filters</b> or <b>Clear search</b>. It suggests a function search such as <code>ldo 3.3</code> or building a Quick model.',
 ])}
 ${fig('library-search-mosfet', 'Searching IRLZ44: every IRLZ44 model from every library, with its source.', 'narrow')}
+${fig('library-search-plain', 'Searching the plain number 1N5819: the part, the examples that use it and every vendor model of it.', 'narrow')}
 <h3>Source filters</h3>
 ${tbl(['Chip', 'Shows'], [
   ['All', 'Everything. Clicking it clears the other chips.'], ['BSPART', 'BetterSPICE part files: a symbol, a model and the datasheet limits in one file.'],
