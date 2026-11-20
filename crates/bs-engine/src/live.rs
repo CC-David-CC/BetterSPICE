@@ -578,6 +578,9 @@ impl Live {
         ne.start_tran(self.kept_max_step(&c));
         ne.ring_note_once = true;
         ne.t = self.eng.t;
+        // the time history starts at the time reached, as after `init_from` (`start_tran` ran at t = 0 and left zeros: the
+        // truncation estimate of the second and third step then divided by the time instead of the step)
+        ne.times = [ne.t; 4];
         // the Setup's stop stays a breakpoint (first_step); one behind the time reached is never taken
         ne.stop_bp = sim_stop(&c).unwrap_or(f64::INFINITY);
         ne.opts = self.eng.opts.clone();
@@ -1156,6 +1159,34 @@ mod tests {
         assert_eq!(l.eng.parts[1].pins, vec![[20, 0], [20, 4]]);
         l.set_param("R1", "r", 2000.0).unwrap();
         assert_eq!(l.eng.parts[1].pins, vec![[20, 0], [20, 4]]);
+    }
+
+    /// `restart_in_place` builds the engine with `start_tran` at t = 0 and then sets `t`: the engine's time history
+    /// (`times`) must start at the time reached, as after `init_from`, or the truncation estimate of the second and third
+    /// step divides by the time instead of the step (FR1: 2 of 48 restarts of a diode / RC circuit, over four time
+    /// constants, four maximum steps and three restart times, took other steps with the history at zero).
+    #[test]
+    fn restart_in_place_starts_the_time_history_at_the_time_reached() {
+        let c = crate::load(r#"{"bsc":1,"parts":[
+              {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":5,"freq":1000}},
+              {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":100}},
+              {"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-6}},
+              {"id":"G","type":"gnd","pins":[[0,4]]}],
+              "wires":[[0,4,4,4]],"labels":[]}"#).unwrap();
+        for t0 in [2.57e-4, 1.003e-3, 3.1e-2] {
+            let mut l = Live::new(&c).unwrap();
+            l.set_steps_per_ms(1.0);
+            l.set_clock(Box::new(|| 0.0));
+            l.advance(t0, 1e9);
+            let t = l.eng.t;
+            assert!(t > 0.0);
+            l.restart_in_place().unwrap();
+            assert_eq!(l.eng.t, t);
+            assert_eq!(l.eng.times, [t; 4], "restart at {t:e}");
+            for _ in 0..8 {
+                l.eng.step().unwrap();
+            }
+        }
     }
 }
 

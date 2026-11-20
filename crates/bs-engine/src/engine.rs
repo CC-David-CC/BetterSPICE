@@ -321,7 +321,7 @@ pub struct Engine {
     delmin: f64,
     /// Accepted points since the last integration restart.
     npts: usize,
-    times: [f64; 4],
+    pub(crate) times: [f64; 4],
     bp_devs: Vec<usize>,
     /// Devices with a dynamic step limit (`Device::step_limit`).
     limit_devs: Vec<usize>,
