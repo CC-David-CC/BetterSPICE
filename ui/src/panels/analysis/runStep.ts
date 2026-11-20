@@ -1,4 +1,5 @@
 // Every Simulate run as numbered steps (the Analysis view's progress line and empty plot).
+import { barFrac } from './timeLeft';
 /** Every Simulate run as numbered steps, each with its own progress, so no stage is an unexplained spinner. ngspice:
  *  reading the circuit, finding the vendor models (a count), loading the netlist, the operating point, simulating (%),
  *  wrapping up (packing, receiving MB of total, reading, drawing). PSpice and the built-in engine have 4 steps. */
@@ -6,7 +7,7 @@ const STEPS_NG = ['Reading the circuit', 'Finding the vendor models', 'Loading t
 const STEPS_PS = ['Finding the vendor models', 'Starting PSpice', 'Simulating', 'Wrapping up'];
 const STEPS_BE = ['Preparing the circuit', 'Finding the operating point', 'Simulating', 'Wrapping up'];
 export interface RunStep { step: number; steps: number; label: string; detail?: string; frac: number | null; simulating: boolean }
-type RunState = { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean; reached?: number };
+type RunState = { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean; poolDone?: boolean; reached?: number };
 type Phase = { label: string; done?: number; total?: number } | null;
 /** `s.reached`: the furthest step this run has shown (reachedStep, kept by the window's poll). A preparation step before
  *  it is not shown again: an accurate-mode run loads the netlist into ngspice again when the vendor text and then the
@@ -19,7 +20,7 @@ export function runStep(s: RunState | null | undefined, pct: number | null, phas
   const r = s?.reached ?? 0;
   if (st.step >= r || st.step >= sim) return st;
   const k = Math.min(r, sim);
-  return { step: k, steps: names.length, label: names[k - 1], frac: k === sim && pct != null && pct > 0 ? pct / 100 : null, simulating: k === sim };
+  return { step: k, steps: names.length, label: names[k - 1], frac: k === sim && pct != null && pct > 0 ? barFrac(pct / 100) : null, simulating: k === sim };
 }
 /** The furthest step shown so far, with this reply (the window's poll keeps it in RunStatus.reached). */
 export function reachedStep(s: RunState | null | undefined, pct: number | null, phase: Phase): number {
@@ -28,11 +29,11 @@ export function reachedStep(s: RunState | null | undefined, pct: number | null, 
 function stepOf(s: RunState | null | undefined, pct: number | null, phase: Phase): RunStep {
   const names = s?.pspice ? STEPS_PS : s?.ngspice ? STEPS_NG : STEPS_BE;
   const n = names.length;
-  const at = (k: number, frac: number | null, detail?: string): RunStep => ({ step: k, steps: n, label: names[k - 1], detail, frac, simulating: names[k - 1] === 'Simulating' });
+  const at = (k: number, frac: number | null, detail?: string): RunStep => ({ step: k, steps: n, label: names[k - 1], detail, frac: frac == null ? null : barFrac(frac), simulating: names[k - 1] === 'Simulating' });
   if (phase) return at(n, phase.total ? Math.min(1, (phase.done ?? 0) / phase.total) : null,
     phase.label + (phase.total ? `, ${Math.round((phase.done ?? 0) / 1e6).toLocaleString('en-US')} of ${Math.round(phase.total / 1e6).toLocaleString('en-US')} MB` : ''));
   if (s?.wrap) return at(n, null, s.wrap);
-  if (s?.engineDone || (pct != null && pct >= 99.95)) return at(n, null, 'reading the results');
+  if (s?.engineDone || s?.poolDone || (pct != null && pct >= 99.95)) return at(n, null, 'reading the results');
   if (s?.ngspice && !s.pspice) {
     if (s.prep && s.prep.step >= 1 && s.prep.step <= 4) return at(s.prep.step, s.prep.total ? s.prep.done / s.prep.total : null, s.prep.total ? `${s.prep.done} of ${s.prep.total}` : undefined);
     if (pct != null && pct > 0) return at(5, pct / 100);
@@ -41,7 +42,8 @@ function stepOf(s: RunState | null | undefined, pct: number | null, phase: Phase
   }
   if (s?.pspice) return pct != null && pct > 0 ? at(3, pct / 100) : at(2, null);
   if (pct != null && pct > 0) return at(3, pct / 100);
-  return at(pct === 0 ? 2 : 1, null);
+  // the built-in engine and the browser: loading the engine and building the circuit before the first step is made
+  return pct === 0 ? at(2, null) : at(1, null, 'loading the engine and building the circuit');
 }
 
 /** A simulate_progress reply into the run's state (the window's poll, state.ts). `eng`: the reply's engine ("ngspice",

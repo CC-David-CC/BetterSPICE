@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, hotkeyParen, hotkeyOf, type Command } from './commands';
-import { stepValues } from '@/panels/analysis/engineRun';
+import { stepValues, analysisProgress } from '@/panels/analysis/engineRun';
+import { showPct } from '@/panels/analysis/timeLeft';
 import { stepMode, stepCount } from '@/panels/analysis/stepRuns';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
@@ -136,7 +137,7 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
       {analysisBusy.value
         // one width running or idle (QL-26): the toolbar does not shift when a run starts
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
-            <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`} · Cancel
+            <span class="simspin" />{(() => { const p = runStatus.value?.percent ?? (analysisProgress.value != null ? analysisProgress.value * 100 : null); return p != null && !runStatus.value?.engineDone && !runStatus.value?.poolDone ? `${showPct(p)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`; })()} · Cancel
           </button>
         : <button class="simbtn" style={SIMBTN_W} title={`Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
     </div>;

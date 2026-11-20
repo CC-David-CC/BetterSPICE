@@ -18,6 +18,9 @@ import { fftOf, fftUnit } from './synthetic';
 import { noteRunFuses } from '@/editor/fuseState';
 
 export const analysisProgress = signal<number | null>(null);
+/** The whole units of the run in flight (runs of a tolerance / Monte Carlo analysis, values of a parameter step): `n` done
+ *  of `of`, for the progress line beside the bar. Null for a single run. */
+export const analysisCount = signal<{ n: number; of: number; what: 'run' | 'value' } | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
 
 export class AnalysisError extends Error {}
@@ -170,9 +173,11 @@ export async function engineStep(runs0: { label: string; doc: BscDoc }[], p: Par
   const stop = num(tran.stop, 0.2), maxStep = num(tran.maxStep, 1e-6);
   const jobs = runs0.map(r => ({ doc: r.doc, stop, maxStep, start: 0, extra, only: false }));
   let runs: Awaited<ReturnType<typeof runTrans>>;
-  try { runs = await runTrans(jobs, p => { analysisProgress.value = p; }); }
+  let finished = 0;
+  analysisCount.value = { n: 0, of: jobs.length, what: 'value' };
+  try { runs = await runTrans(jobs, p => { analysisProgress.value = p; }, { reduce: (o: TranOut) => { analysisCount.value = { n: ++finished, of: jobs.length, what: 'value' }; return o; } }); }
   catch (e) { throw e instanceof TranError ? new AnalysisError(e.message) : e; }
-  finally { analysisProgress.value = null; }
+  finally { analysisProgress.value = null; analysisCount.value = null; }
   let tRef: Float64Array | null = null;
   const series: Series[] = [];
   // every probe (or the one named in the setup) once per value

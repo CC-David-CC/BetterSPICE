@@ -28,6 +28,7 @@ import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 import { liveResult, liveView } from './live';
 import { runPhase } from '@/state/runPhase';
+import { wrapGuess, type WrapMemory } from './timeLeft';
 import { reachedStep, applyProgress } from './runStep';
 /** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
 export { liveResult, liveView };
@@ -167,7 +168,11 @@ export interface RunStatus { startedAt: number; elapsedMs: number; percent: numb
   /** the run time estimated before it started (s), for the time left until the progress gives a better one */
   estimate?: number; /** the furthest step shown so far in this run (runStep.ts reachedStep) */ reached?: number;
   /** the whole run time projected from the recent progress (estimate.ts projectRest), "at least" while the run slows down */
-  proj?: Projection | null }
+  proj?: Projection | null;
+  /** seconds into the run when the wrap-up began (the engine done, or the result on its way), and when its bytes began to arrive */
+  wrapAt?: number | null; recvAt?: number | null;
+  /** what the last run of this circuit spent wrapping up, scaled to this run's steps (s); null when none was measured */
+  wrapMeasured?: number | null; /** the pool's runs are over, the result is being put together */ poolDone?: boolean }
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
@@ -205,6 +210,8 @@ const preRunKey = (p: Params) => JSON.stringify([p.stop, p.maxStep, p.method, ro
 /** Microseconds per step a Simulate transient of a circuit took (measured after each run). The live view's cost per step is
  *  about three times a Simulate step (it also draws), so estimates use the measured one when there is one. */
 const simSpeed = new Map<string, number>();
+/** What the last finished run of a circuit spent wrapping up (receiving, reading, drawing), for the next run's time left */
+const wrapMemory = new Map<string, WrapMemory>();
 const circuitKey = () => JSON.stringify([root.peek().name, root.peek().parts.length, root.peek().wires.length]);
 /** Points an ngspice transient of a circuit made (or was heading for when it stopped) per step of stop / max step: the
  *  mains flyback example makes 55 (4.95 million points where the setup gives 90,000). The pre-run count of its next run. */
@@ -406,8 +413,9 @@ export async function runCurrentAnalysis() {
   analysisBusy.value = true;
   analysisError.value = null;
   const startedAt = Date.now();
-  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, ...(estimate ? { estimate } : {}) };
+  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, wrapMeasured: wrapGuess(wrapMemory.get(circuitKey()), setupSteps), ...(estimate ? { estimate } : {}) };
   let polling = false;
+  let sawPool = false;
   /** the last size an ngspice transient reported (simulate_progress `memory`) */
   let memSeen: D.SimMemory | null = null;
   /** seconds into the run when memSeen came */
@@ -460,6 +468,16 @@ export async function runCurrentAnalysis() {
       next = { ...next, proj };
       if (kind === 'tran' && proj) noteLongRun(proj);
     }
+    // the worker pool's runs (the web app, steps, tolerance) end when their progress signal clears: the result is then put
+    // together (a run inside the run, the Gear retry, starts the signal again and takes the line back to simulating)
+    if (analysisProgress.peek() != null) sawPool = true;
+    next = { ...next, poolDone: sawPool && analysisProgress.peek() == null };
+    // when the wrap-up began (the engine done, or the result on its way) and when its bytes began to arrive, in run seconds
+    {
+      const ph = runPhase.peek(), now = next.elapsedMs / 1000;
+      if (next.wrapAt == null && (next.engineDone || next.poolDone || ph)) next = { ...next, wrapAt: now };
+      if (next.recvAt == null && ph?.total) next = { ...next, recvAt: now };
+    }
     // the furthest step shown so far: a retry inside the run does not put the line back on an earlier step (runStep)
     const ap = analysisProgress.peek();
     next = { ...next, reached: reachedStep(next, next.percent ?? (ap !== null ? ap * 100 : null), runPhase.peek()) };
@@ -483,6 +501,8 @@ export async function runCurrentAnalysis() {
     // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
     if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
     finished = true;
+    // what wrapping up cost this time (the poll's last look at when it began; none seen: it took less than a poll)
+    { const st = runStatus.peek(), at = st?.wrapAt; wrapMemory.set(circuitKey(), { s: at != null ? Math.max(0, (Date.now() - startedAt) / 1000 - at) : 0, steps: setupSteps }); }
     // the points an ngspice run really made per step of its setup (the next pre-run notice counts with it)
     if (r.kind === 'tran' && r.ngspice && setupSteps > 0 && r.waves.t.length > 1) pointRatio.set(circuitKey(), { ratio: r.waves.t.length / setupSteps, final: true });
     // the tab that ran it keeps it, also when another tab was picked meanwhile

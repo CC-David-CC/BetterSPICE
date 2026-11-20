@@ -22,6 +22,7 @@ import { LoopView } from './LoopView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration } from './estimate';
+import { showPct, timeLeft } from './timeLeft';
 import { ALL_BUDGET } from './tranCore';
 import { liveResult } from './live';
 import './live.css';
@@ -42,7 +43,7 @@ import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type 
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
-import { analysisProgress } from './engineRun';
+import { analysisProgress, analysisCount } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
 import { KickNotice } from './KickNotice';
@@ -642,7 +643,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </ScrollTabs>
         <span class="grow" />
-        {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
+        {analysisProgress.value !== null && <span class="an-meta">Running · {showPct(analysisProgress.value * 100)} %</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
@@ -655,17 +656,18 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const secs = s ? s.elapsedMs / 1000 : 0;
         // time left: projected from the recent progress once there is some (state.ts, "at least" while the run slows
         // down), else the estimate made before the run
-        const total = s?.proj?.total ?? s?.estimate ?? null;
-        const left = total != null ? Math.max(1, total - secs) : null;
-        const atLeast = !!s?.proj?.lowerBound;
-        const st = runStep(s, pct, runPhase.value);
+        const ph = runPhase.value, cnt = analysisCount.value;
+        const st = runStep(s, pct, ph);
+        // every phase still to come counts (timeLeft.ts): the simulation left and the wrap-up, "at least" where one is not timed
+        const lf = timeLeft({ secs, simulating: st.simulating, wrapping: st.step === st.steps, total: s?.proj?.total ?? s?.estimate ?? null, lowerBound: !!s?.proj?.lowerBound,
+          wrapAt: s?.wrapAt, recvAt: s?.recvAt, done: ph?.done, bytes: ph?.total, wrapMeasured: s?.wrapMeasured ?? null });
         return (
           <div class="an-run" role="status" aria-live="polite" data-testid="run-status">
             <div class={'an-run-bar' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
             <span class="an-run-txt">
               Step {st.step} of {st.steps}: {st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
-              {st.detail ? ` · ${st.detail}` : ''}{st.simulating && pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
-              {st.simulating && left != null && secs >= 1 ? ` · ${atLeast ? 'at least' : 'about'} ${fmtDuration(left)} left` : ''}
+              {st.detail ? ` · ${st.detail}` : ''}{st.simulating && pct != null ? ` · ${showPct(pct)} %` : ''}{st.simulating && cnt ? ` · ${cnt.n} of ${cnt.of} ${cnt.what}s done` : ''} · {fmtDuration(secs)}
+              {lf && secs >= 1 ? ` · ${lf.atLeast ? 'at least' : 'about'} ${fmtDuration(lf.s)} left` : ''}
               {secs > 15 ? ' · Cancel stops it' : ''}
             </span>
           </div>
@@ -834,7 +836,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
               const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
               const st = runStep(s, pct, runPhase.value);
               return <div class="an-empty" role="status" data-testid="run-empty"><b>Step {st.step} of {st.steps}: {st.label}</b>
-                <span class="dock-meta">{st.simulating && pct != null ? `${pct.toFixed(0)} %` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Working on it'}</span>
+                <span class="dock-meta">{st.simulating && pct != null ? `${showPct(pct)} %${analysisCount.value ? ` · ${analysisCount.value.n} of ${analysisCount.value.of} ${analysisCount.value.what}s done` : ''}` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Working on it'}</span>
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()

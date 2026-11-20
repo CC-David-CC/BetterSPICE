@@ -8,7 +8,7 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf, fftUnit } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft, stepPlan, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, chosen, analysisProgress, analysisCount, warningNote, joinNotes } from '@/panels/analysis/engineRun';
 import { stepRuns, type StepRun } from '@/panels/analysis/stepRuns';
 import { plotted, requestNames, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
@@ -367,13 +367,14 @@ async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[
   const base = (['tran', 'ac', 'dc', 'op'] as const).find(b => b === p.base) ?? 'tran';
   const sp = base === 'ac' ? setups?.ac : base === 'dc' ? setups?.dc : setups?.op;
   const saved = (measureOverride ?? (C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
-  analysisProgress.value = 0;
+  analysisProgress.value = 0; analysisCount.value = null;
   try {
     const tol = await runTolerance({
       doc: d, extra, saved,
       setup: { base, mode: p.mode === 'worst' ? 'worst' : 'mc', n: Math.round(n(p.runs, 200)), seed: Math.max(0, Math.round(n(p.seed, 1))), metric: (p.metric ?? '').trim() },
       tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6), start: n(tran.start, 0) },
       progress: x => { analysisProgress.value = x; },
+      count: (n, of) => { analysisCount.value = { n, of, what: 'run' }; },
       sweepMany: async (docs, limit, each) => {
         const params = sp ?? {};
         return inParallel(docs, limit, async dv => {
@@ -393,7 +394,7 @@ async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[
     return { kind: 'tol', waves: { t: new Float64Array(0), series: [] }, tol, elapsedMs: performance.now() - t0 };
   } catch (e) {
     throw e instanceof TolError ? new Error(e.message) : e;
-  } finally { analysisProgress.value = null; }
+  } finally { analysisProgress.value = null; analysisCount.value = null; }
 }
 
 /** The built-in engine's run of an analysis (WASM pool / live engine; Cadence-encrypted parts use their fitted models). */
@@ -495,10 +496,10 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
   // too), and what they report afterwards must not replace its error in Diagnostics
   const run: NativeRun = { group: Date.now() * 1024 + (nextRunGroup++ % 1024), over: false };
   try {
-    analysisProgress.value = 0;
+    analysisProgress.value = 0; analysisCount.value = null;
     const runs = await inParallel(plan, lanes, async (sr: StepRun) => {
       return withProbes(await nativeAnalysis('tran', tran, sr.doc, probes, run, false), sr.doc, probes, {});
-    }, n => { analysisProgress.value = n / plan.length; }).catch(e => {
+    }, n => { analysisProgress.value = n / plan.length; analysisCount.value = { n, of: plan.length, what: 'value' }; }).catch(e => {
       run.over = true;
       D.simulateCancelGroup(run.group).catch(() => { /* an older desktop build: they run to their end */ });
       throw e;
@@ -510,7 +511,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
       if (!tRef) tRef = w.t;
       for (const s of chosen(w.series, p.signal)) series.push({ ...s, name: `${s.name} · ${plan[k].label}`, values: w.t.length === tRef.length ? s.values : resampleTo(w.t, s.values, tRef) });
     });
-  } finally { analysisProgress.value = null; }
+  } finally { analysisProgress.value = null; analysisCount.value = null; }
   return { kind: 'step', ngspice: true, waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
 }
 
@@ -563,14 +564,14 @@ async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[
   const lanes = Math.max(1, Math.min(plan.length, accurateDesktop(d) ? nativeThreads() : poolThreads()));
   let runs: AnalysisResult[];
   try {
-    analysisProgress.value = 0;
+    analysisProgress.value = 0; analysisCount.value = null;
     runs = await inParallel(plan, lanes, async (sr: StepRun) => {
       const r = await sweepOnce(base, sweep, sr.doc, probes);
       if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
       return withProbes(r, sr.doc, probes, sweep);
-    }, n => { analysisProgress.value = n / plan.length; });
+    }, n => { analysisProgress.value = n / plan.length; analysisCount.value = { n, of: plan.length, what: 'value' }; });
     runThreads = lanes;
-  } finally { analysisProgress.value = null; }
+  } finally { analysisProgress.value = null; analysisCount.value = null; }
   const tag = (name: string, k: number) => `${name} · ${plan[k].label}`;
   if (base === 'ac') {
     const bodes = runs.map(r => (r as Extract<AnalysisResult, { kind: 'ac' }>).bode);
@@ -592,13 +593,13 @@ async function stepOp(d: Doc, p: Params, probes: BscProbe[]): Promise<AnalysisRe
   const lanes = Math.max(1, Math.min(plan.length, desk ? nativeThreads() : poolThreads()));
   let runs: AnalysisResult[];
   try {
-    analysisProgress.value = 0;
+    analysisProgress.value = 0; analysisCount.value = null;
     runs = await inParallel(plan, lanes, async (sr: StepRun) => {
       const r = desk ? await orFitted(() => nativeAnalysis('op', {}, sr.doc, probes, undefined, false), () => engineOp(sr.doc)) : await engineOp(sr.doc);
       return withProbes(r, sr.doc, probes, {});
-    }, n => { analysisProgress.value = n / plan.length; });
+    }, n => { analysisProgress.value = n / plan.length; analysisCount.value = { n, of: plan.length, what: 'value' }; });
     runThreads = lanes;
-  } finally { analysisProgress.value = null; }
+  } finally { analysisProgress.value = null; analysisCount.value = null; }
   const want = (p.signal || '').trim().toLowerCase();
   const rows: { name: string; value: number; unit: string }[] = [];
   // each signal's runs one under the other: every name in the order of the first run, then each run's value of it
