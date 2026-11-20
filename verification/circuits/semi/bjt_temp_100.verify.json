@@ -18,5 +18,14 @@
    "fstop": 100000000.0,
    "ppd": 10
   }
+ ],
+ "knownDifferences": [
+  {
+   "analysis": "ac",
+   "signal": "V(B3)",
+   "bound": 0.08,
+   "why": "ngspice's bjtload.c stamps the base resistance gx = 1 / rbb as a plain conductance, but with RBM below RB and IRB (TIP31C card: RB 164.8, RBM 0.1, IRB 124 nA) rbb falls with the base current, so its AC gain misses vrb d gx / d v. BetterSPICE stamps that derivative (two more matrix entries, FX4); the DC solution is the same. Independent reference: the slope of the circuit's own DC transfer at VB 1 V from operating points solved at reltol 1e-12. At 100 C: V(B3) slope 0.1243832, BetterSPICE's AC 0.1243832 (1.0000000), ngspice's 0.1252115 (0.67 % high, 0.058 dB at 10 Hz; 0.065 dB at 251 kHz). crates/bs-engine/tests/fx4_device_derivs.rs tip31c_ac_gain_equals_the_dc_slope_in_the_temperature_circuits, bjt.rs base_resistance_derivatives_are_the_derivatives_of_gx.",
+   "when": ""
+  }
  ]
 }

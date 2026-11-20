@@ -104,6 +104,13 @@ const TCOEF: &[&str] = &[
 ];
 
 impl BjtModel {
+    /// RB with a bias-dependent part: RBM different from RB (rbb falls from RB to RBM with qb, or with the base current
+    /// when IRB is given), or temperature coefficients that make RB and RBM differ away from the nominal temperature.
+    /// Such a base resistance has two more matrix entries. With RBM = RB (or not given) and no coefficients rbb is RB
+    /// at every bias and temperature, IRB or not, and the matrix stays as before.
+    fn bias_dependent_rb(&self) -> bool {
+        self.rb != 0.0 && (self.rbm.is_some_and(|m| m != self.rb) || ["trb1", "trb2", "trm1", "trm2"].iter().any(|k| self.given(k)))
+    }
     pub fn from_part(p: &Part) -> BjtModel {
         let r = Pr::new(p);
         let pnp = p.kind == "pnp";
@@ -577,6 +584,10 @@ struct Op {
     gm: f64,
     go: f64,
     gx: f64,
+    /// d gx / d vbe and d gx / d vbc: RBM (through qb) and IRB (through the base current) make the base resistance
+    /// bias-dependent (FX4)
+    gx_vbe: f64,
+    gx_vbc: f64,
     cdsub: f64,
     gdsub: f64,
     // charges and capacitances
@@ -715,14 +726,36 @@ impl BjtModel {
         let cc = (cex - cbc) / qb - cbc / t.tbr - cbcn;
         let cb = cbe / t.tbf + cben + cbc / t.tbr + cbcn;
         let mut gx = t.trbm + rbpi / qb;
+        // d rbb / d vbe, d vbc (the resistance before inversion): RBM's term through qb
+        let (mut drx_e, mut drx_c) = (-rbpi / (qb * qb) * dqbdve, -rbpi / (qb * qb) * dqbdvc);
         if t.tirb != 0.0 {
             let a1 = (cb / t.tirb).max(1e-9);
             let a2 = (-1.0 + (1.0 + 14.59025 * a1).sqrt()) / 2.4317 / a1.sqrt();
-            let a1 = a2.cr_tan();
-            gx = t.trbm + 3.0 * rbpi * (a1 - a2) / a2 / a1 / a1;
+            let z = a2;
+            let a1t = a2.cr_tan();
+            {
+                let a1 = a1t;
+                gx = t.trbm + 3.0 * rbpi * (a1 - a2) / a2 / a1 / a1;
+            }
+            // IRB: rbb = rbm + 3 (rb - rbm) (tan z - z) / (z tan^2 z), z of a1 = ib / irb (no qb term)
+            let dz_da = if cb / t.tirb > 1e-9 {
+                let sq = (1.0 + 14.59025 * a1).sqrt();
+                (14.59025 / (2.0 * sq) * a1.sqrt() - (sq - 1.0) / (2.0 * a1.sqrt())) / (2.4317 * a1)
+            } else {
+                0.0
+            };
+            let (num, den) = (a1t - z, z * a1t * a1t);
+            let df_dz = (a1t * a1t * den - num * (a1t * a1t + 2.0 * z * a1t * (1.0 + a1t * a1t))) / (den * den);
+            let k = 3.0 * rbpi * df_dz * dz_da / t.tirb;
+            // d ib / d vbe and d vbc: gpi and gmu before the charge terms
+            drx_e = k * (gbe / t.tbf + gben);
+            drx_c = k * (gbc / t.tbr + gbcn);
         }
+        let (mut gx_vbe, mut gx_vbc) = (0.0, 0.0);
         if gx != 0.0 {
             gx = 1.0 / gx;
+            gx_vbe = -gx * gx * drx_e;
+            gx_vbc = -gx * gx * drx_c;
         }
         let gpi = gbe / t.tbf + gben;
         let gmu = gbc / t.tbr + gbcn;
@@ -808,6 +841,8 @@ impl BjtModel {
             gm,
             go,
             gx,
+            gx_vbe,
+            gx_vbc,
             cdsub,
             gdsub,
             qbe,
@@ -842,7 +877,7 @@ const TEP: usize = 6;
 const TSU: usize = 7;
 const SUBCON: usize = 8;
 /// (row, column) terminals of every matrix entry bjtload.c touches.
-const STAMPS: [(usize, usize); 35] = [
+const STAMPS: [(usize, usize); 37] = [
     (TC, TC),
     (TB, TB),
     (TE, TE),
@@ -879,6 +914,9 @@ const STAMPS: [(usize, usize); 35] = [
     (TCX, TCX),
     (TBP, TCX),
     (TCX, TBP),
+    // bias-dependent base resistance (RBM, IRB): the base row against e' and c' (FX4)
+    (TB, TEP),
+    (TB, TCP),
 ];
 
 pub struct Bjt {
@@ -886,7 +924,10 @@ pub struct Bjt {
     n: [usize; 9],
     pub md: BjtModel,
     t: BjtT,
-    h: [usize; 35],
+    h: [usize; 37],
+    /// the base resistance depends on the bias (RB with RBM or IRB, or RB's and RBM's temperature coefficients):
+    /// its derivative is stamped, in two more matrix entries
+    rbx: bool,
     sbe: usize,
     sbc: usize,
     sbx: usize,
@@ -908,7 +949,7 @@ pub struct Bjt {
     irci_vrci: f64,
     irci_vbci: f64,
     irci_vbcx: f64,
-    sv: [f64; 35],
+    sv: [f64; 37],
     rhs: [f64; 9],
     /// flicker noise KF, AF (noise analysis)
     kf: f64,
@@ -924,7 +965,8 @@ impl Bjt {
             n: [c, b, e, c, c, b, e, 0, 0],
             md,
             t,
-            h: [0; 35],
+            h: [0; 37],
+            rbx: false,
             sbe: 0,
             sbc: 0,
             sbx: 0,
@@ -945,7 +987,7 @@ impl Bjt {
             irci_vrci: 0.0,
             irci_vbci: 0.0,
             irci_vbcx: 0.0,
-            sv: [0.0; 35],
+            sv: [0.0; 37],
             rhs: [0.0; 9],
             kf: crate::noise::kf_af(p).0,
             af: crate::noise::kf_af(p).1,
@@ -984,7 +1026,9 @@ impl Device for Bjt {
         let bp = if self.md.rb != 0.0 { s.internal("base'") } else { b };
         let ep = if self.md.re != 0.0 { s.internal("emitter'") } else { e };
         self.n = [c, b, e, cx, cp, bp, ep, 0, if self.md.vertical { cp } else { bp }];
-        for (k, &(r, cc)) in STAMPS.iter().enumerate() {
+        self.rbx = self.md.bias_dependent_rb();
+        let nst = if self.rbx { 37 } else { 35 };
+        for (k, &(r, cc)) in STAMPS.iter().enumerate().take(nst) {
             self.h[k] = s.entry(self.n[r], self.n[cc]);
         }
         self.sbe = s.state_charge();
@@ -1077,7 +1121,7 @@ impl Device for Bjt {
         rhs[TEP] += ceqbe;
         rhs[TSU] += -ceqsub;
         let (gcol, gemit) = (self.t.gcol, self.t.gemit);
-        let mut sv = [0.0; 35];
+        let mut sv = [0.0; 37];
         let main = [
             gcol,
             gx + geqbx,
@@ -1106,6 +1150,25 @@ impl Device for Bjt {
             -geqbx,
         ];
         sv[..25].copy_from_slice(&main);
+        if self.rbx && gx != 0.0 && !cx.init {
+            // The base resistance's current gx (vb - vb') with gx a function of vbe and vbc (RBM through qb, IRB through
+            // the base current): its derivative against vb' (through vbe and vbc), e' and c', with the constant
+            // -vrb (gx_vbe vbe + gx_vbc vbc) on the right-hand side, so the converged solution is unchanged. ngspice's
+            // bjtload.c stamps gx as a plain conductance, so its AC gain of a stage with RBM / IRB misses this (FX4).
+            let vrb = cx.x[self.n[TB]] - cx.x[self.n[TBP]];
+            let (ge, gc) = (vrb * o.gx_vbe, vrb * o.gx_vbc);
+            // row b (current gx vrb leaving b): columns b', e', c'
+            sv[9] += t * (ge + gc);
+            sv[35] = -t * ge;
+            sv[36] = -t * gc;
+            // row b' (the same current entering b')
+            sv[6] -= t * (ge + gc);
+            sv[16] += t * ge;
+            sv[15] += t * gc;
+            let c0 = ge * vbe + gc * vbc;
+            rhs[TB] += c0;
+            rhs[TBP] -= c0;
+        }
         if self.md.rco.is_some() {
             let (iv, ib, ix) = (o.irci_vrci, o.irci_vbci, o.irci_vbcx);
             let rhs_current = t * (o.irci - iv * vrci - ib * vbc - ix * vbcx);
@@ -1127,7 +1190,7 @@ impl Device for Bjt {
             sv[33] = -gbcx;
             sv[34] = -gbcx;
         }
-        for k in 0..35 {
+        for k in 0..if self.rbx { 37 } else { 35 } {
             cx.m[self.h[k]] += m * sv[k];
         }
         for (k, v) in rhs.iter().enumerate() {
@@ -1223,6 +1286,7 @@ impl Device for Bjt {
             || (md.rc != 0.0) != (self.md.rc != 0.0)
             || (md.re != 0.0) != (self.md.re != 0.0)
             || md.rco.is_some() != self.md.rco.is_some()
+            || md.bias_dependent_rb() != self.md.bias_dependent_rb()
             || md.vertical != self.md.vertical
             || md.pnp != self.md.pnp
         {
@@ -1361,6 +1425,48 @@ mod tests {
                 let fd = (p.qbcx - m.qbcx) / (2.0 * h);
                 assert!((fd - o.capbcx).abs() <= 1e-5 * (fd.abs() + o.capbcx.abs()) + 1e-18, "capbcx {:e} against FD {fd:e} at vbc {vbc}, vrci {}", o.capbcx, -s * 1e-3);
             }
+        }
+    }
+
+    /// FX4: the bias-dependent base resistance's derivatives d gx / d vbe and d gx / d vbc against central differences
+    /// of gx, with RBM alone (gx through qb, with and without IKF / IKR and NKF) and with IRB (through the base
+    /// current), from cut-off through high injection and saturation.
+    #[test]
+    fn base_resistance_derivatives_are_the_derivatives_of_gx() {
+        let cards = [
+            ("rbm", r#"{"is":1e-15,"bf":200,"vaf":80,"var":20,"rb":200,"rbm":20}"#),
+            ("rbm ikf ikr", r#"{"is":1e-15,"bf":200,"vaf":80,"var":20,"ikf":0.02,"ikr":0.005,"rb":200,"rbm":20}"#),
+            ("rbm ikf nkf", r#"{"is":1e-15,"bf":200,"vaf":80,"ikf":0.02,"nkf":0.58,"rb":200,"rbm":20}"#),
+            ("irb", r#"{"is":1e-15,"bf":200,"vaf":80,"ikf":0.02,"rb":200,"rbm":20,"irb":1e-4,"ise":1e-13,"ne":1.6}"#),
+            ("irb, no ikf", r#"{"is":1e-15,"bf":100,"rb":500,"rbm":50,"irb":1e-5}"#),
+        ];
+        for (name, p) in cards {
+            let (md, t) = model(p);
+            // [0]: every point, relative; [1]: IRB with ib < 1e-3 IRB, where (tan z - z) / (z tan^2 z) cancels and
+            // gx moves by ~1e-13 of itself per uV, so the central difference is rounding-limited: there the error is
+            // taken against gx per volt (the derivative itself is below 1e-4 gx per volt; measured 2e-5 at most)
+            let mut worst = [(0.0f64, 0.0, 0.0); 2];
+            for &vbe in &[-0.3, 0.3, 0.55, 0.65, 0.72, 0.78, 0.85, 0.95] {
+                for &vbc in &[-5.0, -1.0, -0.2, 0.3, 0.6, 0.75] {
+                    let o = md.eval(&t, vbe, vbc, vbc, vbc, 0.0, 1e-12);
+                    // central differences with Richardson extrapolation (h 1e-4 and 5e-5 V: truncation of order h^4)
+                    let g = |e: f64, c: f64| md.eval(&t, e, c, c, c, 0.0, 1e-12).gx;
+                    let cd = |h: f64, f: &dyn Fn(f64) -> f64| (f(h) - f(-h)) / (2.0 * h);
+                    let rich = |f: &dyn Fn(f64) -> f64| (4.0 * cd(5e-5, f) - cd(1e-4, f)) / 3.0;
+                    let fe = rich(&|d| g(vbe + d, vbc));
+                    let fc = rich(&|d| g(vbe, vbc + d));
+                    // relative to the larger derivative, with a floor of 1e-4 gx per volt
+                    let sc = fe.abs().max(fc.abs()).max(o.gx_vbe.abs()).max(o.gx_vbc.abs()) + 1e-4 * o.gx;
+                    let k = if t.tirb != 0.0 && o.cb < 1e-3 * t.tirb { 1 } else { 0 };
+                    let e = (o.gx_vbe - fe).abs().max((o.gx_vbc - fc).abs()) / if k == 0 { sc } else { o.gx };
+                    if e > worst[k].0 {
+                        worst[k] = (e, vbe, vbc);
+                    }
+                }
+            }
+            eprintln!("{name}: d gx worst {:.2e} at (vbe, vbc) ({}, {}); IRB at ib < 1e-3 IRB {:.2e} at ({}, {})", worst[0].0, worst[0].1, worst[0].2, worst[1].0, worst[1].1, worst[1].2);
+            assert!(worst[0].0 < 1e-6, "{name}: d gx off by {:.2e} at (vbe, vbc) ({}, {})", worst[0].0, worst[0].1, worst[0].2);
+            assert!(worst[1].0 < 1e-4, "{name}: d gx off by {:.2e} at small ib, (vbe, vbc) ({}, {})", worst[1].0, worst[1].1, worst[1].2);
         }
     }
 }
