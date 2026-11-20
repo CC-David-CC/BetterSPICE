@@ -36,7 +36,11 @@ pub mod run_state {
     /// cleared when the last run ended, also stopped a run started while a cancelled one was still finishing, or
     /// beside a long one: the new run failed with "Simulation cancelled." nobody had asked for.)
     static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
-    static FRAC: AtomicU64 = AtomicU64::new(0);
+    /// The progress of each run in flight (run id, fraction 0..1) and how many runs of this burst have finished. One
+    /// shared value (last writer wins) made two runs at once jump back and forth and show 99.5 % at a quarter of the
+    /// long one; the share reported is the mean over every run begun since the process was idle (a finished run
+    /// counts as 1), which only falls when a new run begins (more work arrives).
+    static FRACS: Mutex<(Vec<(u64, f64)>, usize)> = Mutex::new((Vec::new(), 0));
     static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
 
     /// (fraction done 0..1, ms since the first run started) while a run is going; None when idle.
@@ -45,7 +49,10 @@ pub mod run_state {
             return None;
         }
         let ms = STARTED.lock().ok().and_then(|s| *s).map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
-        Some((f64::from_bits(FRAC.load(Ordering::SeqCst)), ms))
+        let g = FRACS.lock().unwrap_or_else(|e| e.into_inner());
+        let n = g.0.len() + g.1;
+        let frac = if n == 0 { 0.0 } else { (g.0.iter().map(|r| r.1).sum::<f64>() + g.1 as f64) / n as f64 };
+        Some((frac.clamp(0.0, 1.0), ms))
     }
 
     /// Ask the running runs to stop (they return "Simulation cancelled."). False when nothing runs.
@@ -100,24 +107,36 @@ pub mod run_state {
     }
     impl Drop for Run {
         fn drop(&mut self) {
+            {
+                let mut g = FRACS.lock().unwrap_or_else(|e| e.into_inner());
+                g.0.retain(|r| r.0 != self.id);
+                g.1 += 1;
+            }
             ACTIVE.fetch_sub(1, Ordering::SeqCst);
         }
     }
     #[doc(hidden)]
     pub fn begin() -> Run {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         if ACTIVE.fetch_add(1, Ordering::SeqCst) == 0 {
-            FRAC.store(0f64.to_bits(), Ordering::SeqCst);
+            *FRACS.lock().unwrap_or_else(|e| e.into_inner()) = (Vec::new(), 0);
             if let Ok(mut s) = STARTED.lock() {
                 *s = Some(Instant::now());
             }
         }
-        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id: NEXT_ID.fetch_add(1, Ordering::Relaxed) }
+        FRACS.lock().unwrap_or_else(|e| e.into_inner()).0.push((id, 0.0));
+        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id }
     }
     impl Run {
         /// Report the progress; true when this run has been cancelled.
         pub fn tick(&self, frac: f64) -> bool {
             let frac = frac.clamp(0.0, 1.0);
-            FRAC.store(frac.to_bits(), Ordering::SeqCst);
+            {
+                let mut g = FRACS.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(r) = g.0.iter_mut().find(|r| r.0 == self.id) {
+                    r.1 = frac;
+                }
+            }
             let stop = HOOK.with(|h| h.try_borrow_mut().ok().and_then(|mut h| h.as_mut().map(|f| f(frac))).unwrap_or(false));
             stop || CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
         }
