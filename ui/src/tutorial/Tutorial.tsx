@@ -216,7 +216,8 @@ function Tour() {
   // a click on a locked area: the card shakes
   useEffect(() => { if (nudge.value) { setShake(true); const t = setTimeout(() => setShake(false), 320); return () => clearTimeout(t); } }, [nudge.value]);
 
-  const pct = Math.round(100 * (p.i + (done || !s.tryIt ? 1 : 0)) / steps.length);
+  // the steps finished: the ones before this one, and this one once its try-it is done (a read step counts when the next is reached, so the last never shows 100 % before the tour ends)
+  const pct = Math.floor(100 * (p.i + (s.tryIt && done ? 1 : 0)) / steps.length);
   const eyebrow = p.kind === 'quick' ? 'Quick intro' : `Chapter ${p.ch + 1} · ${ch!.short}`;
   const count = p.kind === 'quick' ? `Step ${p.i + 1} of ${steps.length}` : `Full tour · Step ${p.i + 1} of ${steps.length}`;
   const fr = frame, pl = fr?.pl;
