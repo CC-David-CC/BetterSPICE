@@ -506,7 +506,7 @@ mod tests {
         let (port, n) = serve(401, br#"{"message":"Bad credentials"}"#.to_vec());
         std::env::set_var("BS_UPDATE_API", format!("http://127.0.0.1:{port}"));
         std::env::set_var("BS_UPDATE_TOKEN", "ghp_APPSIDE_TOKEN_do_not_print");
-        let r = tauri::async_runtime::block_on(update_check(a.handle().clone())).unwrap();
+        let r = tauri::async_runtime::block_on(update_check(a.handle().clone(), None)).unwrap();
         assert!(!r.ok && r.error.contains("token expired or was deleted"), "{}", r.error);
         assert!(!serde_json::to_string(&r).unwrap().contains("ghp_APPSIDE"), "the token is in the answer");
         assert_eq!(n.load(Ordering::SeqCst), 1);

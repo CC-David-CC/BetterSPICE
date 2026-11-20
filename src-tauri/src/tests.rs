@@ -352,6 +352,7 @@ fn report_progress_follows_the_build_and_cancel_stops_it() {
     let t0 = Instant::now();
     let mut seen = vec![];
     let mut in_tol = None;
+    let mut hi = 0.0f64;
     while t0.elapsed() < Duration::from_secs(120) && !h.is_finished() {
         let p = report::report_progress();
         if p["busy"] == json!(true) {
@@ -360,6 +361,10 @@ fn report_progress_follows_the_build_and_cancel_stops_it() {
                 seen.push(st.clone());
             }
             assert!(p["fraction"].as_f64().is_some_and(|f| (0.0..=1.0).contains(&f)), "{p}");
+            // the bar never falls (PB2: steps weighted by measured cost, a high-water mark)
+            let f = p["fraction"].as_f64().unwrap();
+            assert!(f >= hi - 1e-12, "the fraction fell from {hi} to {f}: {p}");
+            hi = hi.max(f);
             if st == "Tolerance analysis" && p["runsDone"].as_u64().unwrap_or(0) > 0 {
                 in_tol = Some(p.clone());
                 break;
@@ -374,7 +379,9 @@ fn report_progress_follows_the_build_and_cancel_stops_it() {
     // polled list of stages cannot: in a release build the operating point and the transient of this RC take a few
     // milliseconds, less than the 20 ms between polls, and the run seen in the 0.7.0 check had only ["Tolerance analysis"]
     let (step, steps) = (p["step"].as_u64().unwrap() as f64, p["steps"].as_u64().unwrap() as f64);
-    assert!(p["fraction"].as_f64().unwrap() >= (step - 1.0) / steps - 1e-9, "the fraction counts the steps done: {p} (stages polled: {seen:?})");
+    // the steps are weighted by their measured cost (PB2), so a cheap early step can count for little: what holds is that
+    // the fraction is above zero once a step is done
+    assert!(step < 2.0 || p["fraction"].as_f64().unwrap() > 0.0, "a finished step moved the bar: {p} (stages polled: {seen:?}, steps {steps})");
     assert!(report::report_cancel(), "a report is being built");
     assert_eq!(report::report_progress()["cancelling"], json!(true));
     let t1 = Instant::now();
