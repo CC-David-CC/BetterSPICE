@@ -519,8 +519,10 @@ export function serialize(d: BscDoc = root.peek(), embedSheets = false): string 
   if (!embedSheets && d.sheets && d.sheets.some(sh => sheetFileBacked(sh))) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
   // compact arrays of numbers on one line for readable diffs
   const s = JSON.stringify(d, null, 2);
-  return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
-    .replace(/\[\s+(-?\d+),\s+(-?\d+),\s+(-?\d+),\s+(-?\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n';
+  // anchored on real line breaks: pretty JSON puts every array element on its own line, and a JSON string never holds a raw
+  // line break (it is written \n), so text the user typed inside a string ("[ 1,  10 ]") can not match
+  return s.replace(/\[\n\s*(-?[\d.e+-]+),\n\s*(-?[\d.e+-]+)\n\s*\]/g, '[$1, $2]')
+    .replace(/\[\n\s*(-?\d+),\n\s*(-?\d+),\n\s*(-?\d+),\n\s*(-?\d+)\n\s*\]/g, '[$1, $2, $3, $4]') + '\n';
 }
 /** The open document is not on disk (a recovered autosave copy): no undo step leads back to a saved state. */
 /** True when `text` (the open file's content) is a document other than the one last opened or saved and other than the
