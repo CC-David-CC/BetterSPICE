@@ -883,6 +883,7 @@ async function modelInfoTool(p: Json) {
     id: d.id, mpn: d.mpn, kind: d.kind, storedBenchResults: st.stored, encrypted: st.encrypted, canMeasure: st.canMeasure,
     ...(st.failure ? { failure: st.failure } : {}),
     keyFigures: st.set ?? null, lines: st.set ? st.set.figures.map(f => kf.figureLine(f)) : [],
+    datasheetCheck: await (async () => { const ds = await import('../panels/library/dsCheckStore'); await ds.ensureChecks(); return ds.checkForAgent(ds.checkOfId(d!.id)) ?? null; })(),
     ...bypass, ...matchedBy,
   };
 }
