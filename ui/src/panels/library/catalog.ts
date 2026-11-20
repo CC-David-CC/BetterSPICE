@@ -406,7 +406,7 @@ export function countForKinds(kinds: string[]): number {
 export const totalModels = computed(() => (catalogIndex.value?.total ?? 0) + (catalogIndex.value ? models.value.filter(m => m.dialect === 'BSPART').length : models.value.length));
 
 // ---------- filters ----------
-export const CHIPS = ['All', 'BSPART', 'LTspice', 'PSpice', 'TI', 'ADI', 'HSPICE', 'Verified only'] as const;
+export const CHIPS = ['All', 'BSPART', 'LTspice', 'PSpice', 'TI', 'ADI', 'HSPICE', 'Verified only', 'Datasheet checked'] as const;
 export const chips = signal<string[]>(['All']);
 rememberPref('libChips', chips, v => Array.isArray(v) && v.length > 0 && v.every(x => (CHIPS as readonly string[]).includes(x)));
 
@@ -428,7 +428,8 @@ export const isVerified = (m: Model) => (m.status === 'ok' || m.status === 'cv')
 export function passesChips(m: Model, active: string[]): boolean {
   if (active.includes('All')) return true;
   if (active.includes('Verified only') && !isVerified(m)) return false;
-  const src = active.filter(a => a !== 'Verified only');
+  if (active.includes('Datasheet checked') && !isChecked(m)) return false;
+  const src = active.filter(a => a !== 'Verified only' && a !== 'Datasheet checked');
   if (!src.length) return true;
   const d = m.dialect.toLowerCase(), f = m.mfr.toLowerCase();
   return src.some(a => VENDOR_CHIPS[a] ? VENDOR_CHIPS[a].some(v => vendorIs(f, v)) : d === a.toLowerCase());
@@ -436,6 +437,7 @@ export function passesChips(m: Model, active: string[]): boolean {
 
 /** Part number without spaces, dashes, underscores and dots: "IRF 540", "irf-540" and "IRF540" are the same part. */
 import { partLevel } from './partname';
+import { isChecked } from './dsCheckStore';
 export const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, '');
 const nmOf = (m: Model) => (m.nm ??= squash(m.mpn));
 

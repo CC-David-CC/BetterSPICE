@@ -8,6 +8,7 @@ import { isDesktop, tauriInvoke } from '@/agent/desktop';
 import { models, kindsForType, type Model } from './catalog';
 import { loadFit } from './fits';
 import { resolveModelId } from './aliases';
+import { ensureChecks, checkOfId, checkForAgent } from './dsCheckStore';
 import { buildFigures, hasFigures, type FigureInput, type KeyFigureSet } from './keyfigures';
 
 type Stored = Record<string, Record<string, number | string>>;
@@ -88,6 +89,8 @@ export async function figuresFor(d: Desc): Promise<FigureState> {
   const fit = d.id ? await loadFit({ kind: d.kind, id: d.id }) : undefined;
   const input: FigureInput = { kind: d.kind, mpn: d.mpn, m, params: fit?.params, cls: fit?.class, pins: d.pins, measured: !wasStored && !!m };
   const set = buildFigures(input);
+  // the datasheet-check record rides on the figure set, so the agent's model_info (bridge.ts keyFigures) carries it too
+  if (set && d.id) { await ensureChecks(); const dc = checkForAgent(checkOfId(d.id)); if (dc) (set as KeyFigureSet & { datasheetCheck?: unknown }).datasheetCheck = dc; }
   const encrypted = d.status === 'enc' && !d.pspice;
   const isMeasuring = !!d.id && measuring.peek().has(d.id);
   return {

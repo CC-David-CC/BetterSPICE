@@ -1,0 +1,154 @@
+"""Datasheet-check records for the catalog: turns the part-check results (one JSON per checked part, written by the
+datasheet program) into ui/public/catalog/datasheet-check.json, keyed by catalog model id.
+
+  python -I tools/model-index/datasheet_check.py [--results DIR] [--catalog DIR] [--out FILE] [--dry]
+
+Rerunnable: it reads every results/<vendor>/<core>.json again and rewrites the one output file; nothing else is touched.
+A result becomes a record only when it is backed: part status PASS or FLAG, a catalog model id that exists in
+models-*.json, and at least one spec with a datasheet number and a verdict. REVIEW, FLAG-REVIEW (flag not confirmed yet)
+and NOT-CHECKABLE results produce no record, so the app never shows a mark without a result behind it.
+
+Record (compact keys): { c: 1, d: date, o: PASS|PARTIAL|FLAG, v: vendor folder, k: kind, t: datasheet title, u: source URL,
+  h: start of the sheet's sha256, s: [ { i: spec id, r: PASS|FLAG|NOTE, q: 1 when the reading is unsure, lo/ty/hi: sheet
+  min/typ/max in SI units, u: SI unit, m: model value (SI), p: sheet page, w: the sheet row text, b: bias } ],
+  n: number of specs that could not be checked }. PARTIAL = every checked spec passed but some spec could not be checked."""
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+import urllib.parse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_RESULTS = "D:/BetterSPICE-temp/part-check/results"
+DEFAULT_CATALOG = os.path.join(ROOT, "ui", "public", "catalog")
+SHOWN = {"PASS", "FLAG"}  # part statuses that become a record
+VERDICT = {"PASS": "PASS", "PASS-UNSURE": "PASS", "NOTE": "NOTE", "NOTE-UNSURE": "NOTE", "FLAG": "FLAG"}
+
+
+def title_of(doc, core):
+    path = urllib.parse.unquote(urllib.parse.urlparse((doc or {}).get("url", "")).path)
+    base = re.sub(r"\.pdf$", "", os.path.basename(path), flags=re.I)
+    return (base or core).replace("_", " ")
+
+
+def si(v, scale):
+    return None if v is None else float(f"{v * (scale if scale is not None else 1):.6g}")
+
+
+def spec_record(s):
+    verdict = VERDICT.get(s.get("status"))
+    if verdict is None or s.get("page") is None:
+        return None
+    r = {"i": s["id"], "r": verdict, "p": s["page"], "u": s.get("unit") or "",
+         "m": float(f"{s['model']:.6g}") if s.get("model") is not None else None}
+    if s.get("status", "").endswith("UNSURE"):
+        r["q"] = 1
+    for key, src in (("lo", "min"), ("ty", "typ"), ("hi", "max")):
+        v = si(s.get(src), s.get("scale"))
+        if v is not None:
+            r[key] = v
+    if s.get("row"):
+        r["w"] = s["row"]
+    if s.get("bias"):
+        r["b"] = s["bias"]
+    return r
+
+
+def record_of(res):
+    """The compact record of one result, or None when the result is not a backed check."""
+    if res.get("status") not in SHOWN:
+        return None
+    specs = [x for x in (spec_record(s) for s in res.get("specs", [])) if x and x["m"] is not None]
+    if not specs:
+        return None
+    unchecked = sum(1 for s in res.get("specs", []) if s.get("status") == "NOT-CHECKABLE")
+    flagged = any(x["r"] == "FLAG" for x in specs)
+    overall = "FLAG" if flagged else ("PARTIAL" if unchecked else "PASS")
+    doc = res.get("doc") or {}
+    return {"c": 1, "d": (res.get("when") or "")[:10], "o": overall, "v": res.get("vendor", ""), "k": res.get("kind", ""),
+            "t": title_of(doc, res.get("core", "")), "u": doc.get("url", ""), "h": (doc.get("sha256") or "")[:16],
+            "s": specs, "n": unchecked}
+
+
+def catalog_ids(cat):
+    ids = set()
+    for f in glob.glob(os.path.join(cat, "models-*.json")):
+        with open(f, encoding="utf8") as fh:
+            ids.update(m["id"] for m in json.load(fh))
+    return ids
+
+
+def load_aliases(cat):
+    """Old catalog id -> keeper id (aliases.json, written when the dedupe drops a duplicate)."""
+    try:
+        with open(os.path.join(cat, "aliases.json"), encoding="utf8") as fh:
+            j = json.load(fh)
+    except OSError:
+        return {}
+    a = j.get("aliases", j) if isinstance(j, dict) else {}
+    return {k: v for k, v in a.items() if isinstance(v, str)}
+
+
+def resolve(mid, ids, aliases):
+    """The catalog id a result belongs to: itself, else its keeper through the aliases (chains followed), else None."""
+    seen = set()
+    while mid not in ids and mid in aliases and mid not in seen:
+        seen.add(mid)
+        mid = aliases[mid]
+    return mid if mid in ids else None
+
+
+def build(results_dir, ids, aliases=None):
+    """(records by model id, stats). Results with no catalog id, or whose id is not in the catalog, are counted and skipped."""
+    out, st = {}, {"results": 0, "no_record": 0, "no_catalog_match": 0, "matched": 0, "duplicate_id": 0, "by_overall": {}}
+    for f in sorted(glob.glob(os.path.join(results_dir, "*", "*.json"))):
+        with open(f, encoding="utf8") as fh:
+            res = json.load(fh)
+        st["results"] += 1
+        rec = record_of(res)
+        if rec is None:
+            st["no_record"] += 1
+            continue
+        mid = (res.get("model") or {}).get("id")
+        if mid and ids is not None:
+            keeper = resolve(mid, ids, aliases or {})
+            if keeper and keeper != mid:
+                st["via_alias"] = st.get("via_alias", 0) + 1
+            mid = keeper
+        if not mid:
+            st["no_catalog_match"] += 1
+            continue
+        if mid in out:
+            st["duplicate_id"] += 1
+            if out[mid]["d"] >= rec["d"]:
+                continue
+        else:
+            st["matched"] += 1
+        out[mid] = rec
+    for r in out.values():
+        st["by_overall"][r["o"]] = st["by_overall"].get(r["o"], 0) + 1
+    return out, st
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--results", default=DEFAULT_RESULTS)
+    ap.add_argument("--catalog", default=DEFAULT_CATALOG)
+    ap.add_argument("--out")
+    ap.add_argument("--dry", action="store_true")
+    a = ap.parse_args(argv)
+    out_file = a.out or os.path.join(a.catalog, "datasheet-check.json")
+    recs, st = build(a.results, catalog_ids(a.catalog), load_aliases(a.catalog))
+    doc = {"about": "Datasheet check per catalog model id (tools/model-index/datasheet_check.py, from the part-check results). See that file for the keys.",
+           "count": len(recs), "models": dict(sorted(recs.items()))}
+    if not a.dry:
+        with open(out_file, "w", encoding="utf8", newline="\n") as fh:
+            json.dump(doc, fh, separators=(",", ":"), ensure_ascii=False)
+    print(json.dumps(st))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -222,6 +222,8 @@ async function assign(part: Part, picked: Model) {
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { ModelKeyFigures } from '@/panels/library/KeyFiguresView';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
+import { CheckMark, CheckPanel } from '@/panels/library/DatasheetCheck';
+import { checkOfModel, ensureChecks } from '@/panels/library/dsCheckStore';
 import { ModelCompare, COMPARE_COLORS, MAX_COMPARE } from './ModelCompare';
 
 function LibraryTab({ part }: { part: Part }) {
@@ -288,7 +290,7 @@ function LibraryTab({ part }: { part: Part }) {
               {cmpAt(m) >= 0 && <i style={{ background: COMPARE_COLORS[cmpAt(m)] }} />}
             </label>
             <button class={'mrow' + (pick === m ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}{mismatchOfModel(m) && <span class="dsm" data-ds-mark title={mismatchSentence(mismatchOfModel(m)!)}>{MARK_TEXT}</span>}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}{mismatchOfModel(m) && <span class="dsm" data-ds-mark title={mismatchSentence(mismatchOfModel(m)!)}>{MARK_TEXT}</span>}{checkOfModel(m) && <CheckMark c={checkOfModel(m)!} />}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
             </div>
           )} />}
@@ -297,6 +299,7 @@ function LibraryTab({ part }: { part: Part }) {
         {comparing ? <ModelCompare list={cmp} onAssign={m => { assign(part, m); closeDialog(); }} onRemove={m => toggleCmp(m)} onClear={() => setCmp([])} /> : pick ? <>
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
+          <CheckPanel c={checkOfModel(pick)} quiet />
           {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
           {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}
@@ -539,6 +542,7 @@ export function ModelDialog() {
   const t = modelTarget.value;
   const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
   useEffect(() => {
+    void ensureChecks();
     loadCatalog().then(() => { if (!part) return; if (part.type === 'subckt' || !CATALOG[part.type]) ensureAll(); else ensureKinds(kindsForType(part.type)); });
   }, [part?.id, part?.type]);
   const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');

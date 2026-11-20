@@ -417,6 +417,22 @@ pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, S
     Err(format!("No model `{q}` of a kind with key figures ({}) in the catalog at {}. The match is on the catalog id or the part number, any case; a plain part number also finds its vendor-named models.", figure_kinds.join(", "), cat.dir.display()))
 }
 
+/// The datasheet-check record of a model (`datasheet-check.json` in the catalog, written by tools/model-index/datasheet_check.py),
+/// in the keys an agent reads. `{"checkedAgainstDatasheet": false}` when the catalog holds no result for the model.
+pub fn datasheet_check(dir: &std::path::Path, id: &str) -> Value {
+    let rec = std::fs::read_to_string(dir.join("datasheet-check.json")).ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|j| j["models"].get(id).cloned());
+    let Some(c) = rec else { return json!({ "checkedAgainstDatasheet": false }) };
+    let label = |i: &str| match i { "vos" => "Input offset voltage", "iq" => "Supply current", "gbw" => "Gain-bandwidth", "sr" => "Slew rate", "hfe" => "DC current gain (hFE)", "vcesat" => "Vce(sat)", "vbesat" => "Vbe(sat)", o => o }.to_string();
+    let specs: Vec<Value> = c["s"].as_array().map(|a| a.iter().map(|s| json!({
+        "spec": s["i"], "label": label(s["i"].as_str().unwrap_or("")), "verdict": s["r"], "unsureReading": s["q"].as_i64() == Some(1), "unit": s["u"],
+        "datasheetMin": s["lo"], "datasheetTyp": s["ty"], "datasheetMax": s["hi"], "datasheetPage": s["p"], "model": s["m"], "row": s["w"], "bias": s["b"],
+    })).collect()).unwrap_or_default();
+    json!({ "checkedAgainstDatasheet": true, "result": c["o"], "date": c["d"],
+        "datasheet": { "title": c["t"], "url": c["u"], "sha256": c["h"], "vendor": c["v"] }, "specs": specs, "specsNotCheckable": c["n"] })
+}
+
 fn info_rows(cat: &Catalog, _q: &str, kind: Option<&str>, figure_kinds: &[String], pred: &dyn Fn(&crate::catalog::Entry) -> bool) -> Result<Vec<Value>, String> {
     let mut out: Vec<Value> = vec![];
     for k in cat.kinds() {
@@ -450,6 +466,7 @@ fn info_rows(cat: &Catalog, _q: &str, kind: Option<&str>, figure_kinds: &[String
                 "status": status, "encrypted": encrypted, "storedBenchResults": stored,
                 "note": if encrypted && !stored { Some("The model is encrypted: it cannot be run here, so only datasheet figures are shown where the table has them.") } else if !stored { Some("No stored bench result for this model. The desktop app measures it on demand (bspice models measure).") } else { None },
                 "keyFigures": set, "lines": lines,
+                "datasheetCheck": datasheet_check(&cat.dir, &e.id),
             }));
         }
     }

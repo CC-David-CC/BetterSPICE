@@ -11,6 +11,8 @@ import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
 import { ModelHoverCard } from './KeyFiguresView';
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from './datasheetMismatch';
+import { CheckMark } from './DatasheetCheck';
+import { checkOfModel, ensureChecks } from './dsCheckStore';
 import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, whenIdle, statusText, replacedText, pspiceBadge, models, passesChips, makerName, squash, type Model } from './catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { families, loadTaxonomy, partInfo, tilesOf, LEVEL_LABEL, type Family, type Subcategory, type TaxPart, type Tile } from './taxonomy';
@@ -175,9 +177,10 @@ function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   const rep = replacedText(m);
   const ds = mismatchOfModel(m);
+  const dsc = checkOfModel(m);
   return (
     <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => { hoverOff(); placeModelRow(m); }} onMouseEnter={e => hoverOn(m, e.currentTarget as HTMLElement)} onMouseLeave={hoverOff} {...dragFrom(modelItem(m))}>
-      <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
+      <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}{dsc && <CheckMark c={dsc} />}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       {m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={st}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
       {more ? <span class="more mrow-more" role="button" tabIndex={0} title={`Show the other ${more} model${more > 1 ? 's' : ''} named ${m.mpn}`}
         onClick={e => { e.stopPropagation(); toggleMore(m.mpn); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); toggleMore(m.mpn); } }}>{expanded.value.has(m.mpn.toLowerCase()) ? '− fewer' : `+${more} other model${more > 1 ? 's' : ''}`}</span> : null}
@@ -530,7 +533,7 @@ function listKeys(e: KeyboardEvent): boolean {
 }
 
 /** Sources offered in a group's list: the same filters as the chips under the library search. */
-const SOURCE_PILLS: [string, string][] = [['Verified only', 'Verified'], ['BSPART', 'Built-in parts'], ['LTspice', 'LTspice'], ['PSpice', 'PSpice']];
+const SOURCE_PILLS: [string, string][] = [['Verified only', 'Verified'], ['Datasheet checked', 'Checked against datasheet'], ['BSPART', 'Built-in parts'], ['LTspice', 'LTspice'], ['PSpice', 'PSpice']];
 const MAKERS_SHOWN = 5;
 
 function GroupTools({ label }: { label: string }) {
@@ -596,7 +599,7 @@ function Results() {
 }
 
 export function Library() {
-  useEffect(() => { loadCatalog(); loadTaxonomy(); }, []);
+  useEffect(() => { loadCatalog(); loadTaxonomy(); void ensureChecks(); }, []);
   useEffect(() => { if (query.value.trim()) ensureAll(); }, [query.value.trim() !== '']);
   const flat = query.value.trim() !== '' || showAll.value !== null;
   const total = totalModels.value;

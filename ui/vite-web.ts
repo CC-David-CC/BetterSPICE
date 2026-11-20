@@ -194,6 +194,12 @@ export function buildWebCatalog(srcDir: string, outDir: string, ledgerFile: stri
   // the ids that ship, the ids of Cadence-encrypted entries (hashes only), and the rules of the allowed sources.
   const rules = [...ledger.values()].filter(s => s.status === 'allowed').map(s => ({ source: s.source, origin: s.origin, ...(s.allow_prefixes ? { allow: s.allow_prefixes } : {}), ...(s.exclude_prefixes ? { exclude: s.exclude_prefixes } : {}) }));
   writeJson(join(outDir, 'web-models.json'), { version: 1, ids: [...ids], encrypted: encryptedIds, rules });
+  // datasheet-check.json: the datasheet program's results by model id, kept for the models the web catalog kept
+  if (existsSync(join(srcDir, 'datasheet-check.json'))) {
+    const j = readJson(join(srcDir, 'datasheet-check.json')); const m: Record<string, unknown> = {};
+    for (const [id, r] of Object.entries(j.models ?? {})) if (ids.has(id)) m[id] = r;
+    writeJson(join(outDir, 'datasheet-check.json'), { ...j, models: m, count: Object.keys(m).length });
+  }
   // not model data: the category tree and the pin conventions
   for (const f of ['taxonomy.json', 'pinouts.json']) if (existsSync(join(srcDir, f))) writeFileSync(join(outDir, f), readFileSync(join(srcDir, f)));
 

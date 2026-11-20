@@ -1200,3 +1200,26 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .keys-msg.warn { color: var(--warn); } .keys-k kbd.held { border-color: var(--warn); color: var(--warn); }
 .keys-act { display: inline-flex; gap: 6px; margin-left: 8px; }
 .keys-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+
+/* "Checked against datasheet" (panels/library/DatasheetCheck.tsx) */
+.dsc { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--ok); border-radius: var(--radius-surface); color: var(--ok); font-size: 10px; font-weight: 600; letter-spacing: .04em; line-height: 14px; white-space: nowrap; vertical-align: 1px; }
+.dsc-flag { border-color: var(--warn); color: var(--warn); }
+.insp-t > .dsc { margin: 4px 0 0 6px; }
+.dsc-box { margin: 8px 0 10px; border: 1px solid var(--rule); border-left: 2px solid var(--ok); border-radius: var(--radius-surface); font-size: 12px; line-height: 1.45; color: var(--text); }
+.dsc-box.dsc-flag { border-left-color: var(--warn); }
+.dsc-btn { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dsc-btn:hover { background: var(--raised); }
+.dsc-ic { flex: none; width: 16px; height: 16px; margin-top: 1px; border: 1px solid var(--ok); border-radius: 50%; color: var(--ok); font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.dsc-flag .dsc-ic { border-color: var(--warn); color: var(--warn); }
+.dsc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dsc-s { color: var(--muted); }
+.dsc-chev { flex: none; color: var(--muted); }
+.dsc-det { padding: 0 10px 8px; }
+.dsc-det table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.dsc-det th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 4px 2px 0; border-bottom: 1px solid var(--rule); }
+.dsc-det td { padding: 3px 4px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.dsc-det tr.v-flag .dsc-v { color: var(--warn); font-weight: 600; }
+.dsc-det tr.v-pass .dsc-v { color: var(--ok); }
+.dsc-pg { color: var(--muted); }
+.dsc-p { margin: 6px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.dsc-none { margin: 6px 0; font-size: 11px; color: var(--faint); }

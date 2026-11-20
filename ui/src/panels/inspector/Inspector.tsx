@@ -47,6 +47,8 @@ import { CmcCurves } from './CmcCurves';
 import { CurveEditor } from './CurveEditor';
 import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
+import { CheckMark, CheckPanel } from '@/panels/library/DatasheetCheck';
+import { checkOfPart, ensureChecks } from '@/panels/library/dsCheckStore';
 import { GateCapsHint } from './GateCapsHint';
 import { PartKeyFigures } from '@/panels/library/KeyFiguresView';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
@@ -259,6 +261,8 @@ export function Inspector() {
   const shownDefs = (ds: ParamDef[]) => (part.type === 'gnd' && !dom ? ds.filter(d => d.key !== 'r_iso' && d.key !== 'c_iso') : ds);
   const model = typeof part.p?.model === 'string' && part.p.model ? part.p.model as string : '';
   const dsm = model ? mismatchOfPart(part) : undefined;
+  void ensureChecks();
+  const dsc = model ? checkOfPart(part) : undefined;
   const edited = !!model && typeof part.p?.modelText === 'string' && part.p.modelText.trim() !== '';
   const typeName = TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type;
   const nAll = advancedDefs(part).length;
@@ -273,6 +277,7 @@ export function Inspector() {
           {!group && model && <div class="insp-mtag" title={`Model: ${model}`}>{model}</div>}
           {!group && edited && <span class="dsm edited" data-edited-mark title="This part runs an edited copy of the vendor model, kept in the circuit. Simulate uses the copy. The vendor file is untouched.">edited copy</span>}
           {!group && dsm && <span class="dsm" data-ds-mark title={mismatchSentence(dsm)}>{MARK_TEXT}</span>}
+          {!group && dsc && <CheckMark c={dsc} />}
         </div>
       </div>
       {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together. A value set here goes to all of them.</div>
@@ -319,6 +324,7 @@ export function Inspector() {
               <button class="insp-btn sm" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
             </div>
             {dsm && <DatasheetNote rec={dsm} />}
+            {model && <CheckPanel c={dsc} quiet />}
             <GateCapsHint part={part} />
             <div class="insp-more">
               {/* a resistor's "quick model" only restates its value */}
