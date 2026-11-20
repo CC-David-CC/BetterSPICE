@@ -83,7 +83,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 42 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 43 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|

@@ -146,6 +146,16 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
     Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()))
 }
 
+/// A value option typed without its value (`bspice tran f.bsc --stop`, or `--stop --max-step 1u`): it was taken for a
+/// switch and the run went on with the default.
+fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
+    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain") {
+        return None;
+    }
+    let bad = a.flags.iter().find(|n| !matches!(n.as_str(), "help" | "h" | "predictor"))?;
+    Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()))
+}
+
 fn is_flag(name: &str) -> bool {
     // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
     matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor")
@@ -263,6 +273,9 @@ fn main() -> ExitCode {
         let known = known_options(&cmd, &args).unwrap_or(&[]);
         let list = if known.is_empty() { "it takes no options".to_string() } else { format!("known: {}", known.iter().map(|k| if k.len() == 1 { format!("-{k}") } else { format!("--{k}") }).collect::<Vec<_>>().join(", ")) };
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
+    }
+    if let Some(o) = valueless_option(&cmd, &args) {
+        return usage_err(&format!("`{o}` needs a value (for example `{o} 10m`); without it the run would use the default"));
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
@@ -1188,6 +1201,17 @@ mod tests {
         assert_eq!(unknown_option("tline-calc", &args(&["microstrip", "--w", "3m"])), None);
         assert_eq!(unknown_option("tline-calc", &args(&["f.bsc", "--w", "3m"])).as_deref(), Some("--w"));
         assert_eq!(unknown_option("tran", &args(&["f.bsc", "--help"])), None);
+    }
+
+    #[test]
+    fn a_value_option_without_its_value_is_reported() {
+        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop"])).as_deref(), Some("--stop"));
+        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop", "--max-step", "1u"])).as_deref(), Some("--stop"));
+        assert_eq!(valueless_option("ac", &args(&["f.bsc", "--out"])).as_deref(), Some("--out"));
+        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop", "10m", "--predictor"])), None);
+        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop=10m", "--corners", ""])), None);
+        assert_eq!(valueless_option("dc", &args(&["f.bsc", "--start", "-5"])), None);
+        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--help"])), None);
     }
 
     #[test]
