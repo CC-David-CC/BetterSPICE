@@ -4,6 +4,44 @@ Every exact-class device (docs/ARCHITECTURE.md, "Verification against SPICE") is
 same circuit through bs-engine and through ngspice-47 and comparing the results point by point. The tool is
 `crates/bs-verify` behind `bspice verify`; the suite lives in `verification/circuits/`.
 
+## What is checked, against what, and what is not (the statement of 20 November 2026)
+
+Three different things are called "verified". They are kept apart here and in the README, and every number is a measured count.
+
+**1. The engine against ngspice (this document).** The same circuit goes through BetterSPICE and ngspice 47 and the signals are compared
+point by point. 0.9.0: 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892 signals pass (3,797 against ngspice, 1,095 against a closed
+form or a datasheet window), and 74 of 74 part-parameter circuits. Re-run it with `bspice verify verification/circuits`. A circuit ngspice
+cannot simulate (a microcontroller, a control script, a behavioural block) is **not comparable** and is counted apart: it is never counted as
+an ngspice pass and never as a failure. This proves the engine solves the equations the way ngspice does. It does not prove a model is right.
+
+**2. A library model against its datasheet (the datasheet program, running now).** Every one of the 169,551 catalog models has been run in
+a bench and gave values inside a sanity window for its kind: that is what the "works" label means (it simulates and is plausible), not that
+it matches the datasheet. The stored fits of a part come from the vendor model, not from the datasheet. A real datasheet comparison
+(download the vendor's PDF, read the table, run the part in a bench, compare each limit) has been done for part of the library, and the
+number grows every day while the program runs. **Status on 20 November 2026, 02:45:** 889 parts compared, which is 0.5 % of the library.
+
+| Result of the datasheet comparison | Parts |
+|---|---:|
+| PASS (every checkable limit within the datasheet's limit) | 449 |
+| REVIEW (the datasheet may not be the part's own: its identity is not sure) | 91 |
+| FLAG (a figure of the model is outside the datasheet's limit; being looked at, not yet called a model error) | 17 |
+| NOT-CHECKABLE (no rule or bench for that kind of figure yet) | 332 |
+
+Of the 1,881 individual datasheet figures read for these parts, 770 passed, 38 passed with an unsure reading, 54 are notes or flags, and
+1,019 could not be checked yet. By kind so far: op-amps 242 parts, bipolar and MOS transistors 555, diodes, Schottky and zeners 26, regulators, references and
+comparators are mostly "not checkable" yet. The comparison covers what a datasheet states as limits (offset voltage, quiescent current,
+gain-bandwidth, and the like); a limit is checked only when the datasheet's own table and the part's identity agree. The numbers are a
+snapshot of a running job, not a result: this paragraph is updated with the date when they change, and a part's mark, once it exists,
+says which datasheet and which figures it rests on.
+
+**3. What is not checked.** About 99.5 % of the library has no datasheet comparison yet. Parts the vendor encrypted (PSpice-encrypted TI
+models) need PSpice for TI and otherwise use fitted models, and the app says so. A model can be accurate for the vendor's test conditions
+and wrong outside them. Passive components are checked against the value in their part number (27,879 of them), which is a check of the
+naming, not of tolerance or temperature behaviour. 70 of the 125 part types used in the shipped examples have no direct outside check beyond
+ngspice. The microcontroller and behavioural parts are checked against closed forms or datasheet windows, not against another simulator.
+Accuracy beyond that depends on the model you assign, the solver settings (Simulate > Setup) and the circuit. If a result looks wrong,
+compare it with ngspice (the tool is `bspice verify`) and send the circuit with **Help > Report a problem**.
+
 ## Run it
 
 ```

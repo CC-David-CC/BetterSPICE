@@ -216,6 +216,16 @@ Vendor models get the same treatment across systems. A TI TLV9062 follower, with
 | Within the strict verify tolerances of ngspice | 929 of 1,052 | 930 of 1,053 | reference | 420 of 672 |
 | Median time per run, process start to exit | 0.06 s | 0.06 s | 0.08 s | 0.51 s |
 
+## How accurate is it, and what that does not mean
+
+Three different checks, kept apart (the full statement, with the numbers and the dates, is in [docs/VERIFICATION.md](docs/VERIFICATION.md)):
+
+- **The engine against ngspice**: the table above. 4,892 of 4,892 signals in 438 circuits, re-run with `bspice verify verification/circuits`. A part ngspice cannot simulate is "not comparable", never an ngspice pass and never a failure.
+- **A model against its datasheet**: the datasheet program is running and the number grows. On 20 November 2026, 889 parts had been compared with their datasheet (0.5 % of the library): 449 pass, 91 need a person to confirm the datasheet is the part's own, 17 are flagged for a look, 332 could not be checked yet for lack of a rule. Everything else in the library carries the "works" label only: it simulates and gives plausible values for its kind, which is not "matches the datasheet".
+- **Passives** are checked against the value in their part number, not against tolerance or temperature curves.
+
+Known limits are listed under [Known limits](#known-limits). A bug found by comparing with ngspice or a datasheet is welcome: **Help > Report a problem**.
+
 ## 169,574 vendor models, ready to assign
 
 <img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
@@ -476,6 +486,7 @@ While the repository is private, a copy needs a read-only token in `update.json`
 ## Known limits
 
 - Mac builds are made on Codemagic's Apple Silicon Macs, started by hand for each release, and every release since 0.5.0 ships for macOS too. There the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet, and the in-app update has not been tried on a Mac. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
+- Datasheet-checked parts are 0.5 % of the library today (see [How accurate is it](#how-accurate-is-it-and-what-that-does-not-mean)); the rest is "works", not "matches the datasheet". The stored fits of a part come from the vendor model.
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
 - Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.9.0 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
 - The Auto maximum step reads the circuit's sources, edges, PWM, time constants and the rings an inductor makes with the capacitance of the semiconductors on its node. It never asks for more than 50,000 steps over the stop time, so a ring too fast for that is left alone, and an oscillator timed by a threshold, such as a neon lamp, reads about 1 % slow: type a smaller step for those.
