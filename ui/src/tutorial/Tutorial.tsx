@@ -13,6 +13,7 @@ import { place, type Place, type R } from './layout';
 import { askLeave, back, chaptersOf, chooser, ctx, curStep, dismissWelcome, exit, hintText, last, next, nudge, openChapters, pos, saved, startFull, startQuick, stepsOf, tryState, totalSteps } from './store';
 import { enterPractice, practiceTab } from './practice';
 import { Wordmark } from '@/shell/icons';
+import { UpdateNote } from '@/shell/UpdateNote';
 
 const nf = new Intl.NumberFormat('en-US');
 /** {models} and {examples} come from the app, so a count is never typed into a step */
@@ -358,6 +359,7 @@ function Welcome() {
             <p>Every part of the app, one chapter at a time: editing, models, simulation, analysis, modules, reports. Stop at any chapter and pick up later.</p>
             <button class="btn2" onClick={() => openChapters()}>Start Full tour</button></div>
         </div>
+        <UpdateNote />
         <div class="tut-wf"><button class="tut-quiet" onClick={dismissWelcome}>Not now</button><span class="grow" /><span>You can start either one again any time from <b>Help</b>.</span></div>
       </div>
     </div>
