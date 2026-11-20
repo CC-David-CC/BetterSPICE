@@ -895,6 +895,8 @@ impl MosModel {
         // d clfact / d vds and d vbs, exact (for gds and gmbs; gm keeps ngspice's dldvgs): clfact = 1 - xlamda vds,
         // with xlamda vds a function of vds - vdsat and, with VMAX, of the mobility (OR1-3)
         let (mut dcl_d, mut dcl_b, mut dcl_s) = (0.0, 0.0, 0.0);
+        // d clfact / d vgs, exact (for gm, FX4): through vdsat (dsdvx) and, with VMAX, through the mobility
+        let mut dcl_g = 0.0;
         let mut skip610 = true;
         if lvds != 0.0 {
             gammad = gamasd;
@@ -922,6 +924,7 @@ impl MosModel {
                     dcl_d = -dldsat * (1.0 - dsdvds);
                     dcl_b = dldsat * dsdvbs;
                     dcl_s = dldsat;
+                    dcl_g = dldsat * dsdvx;
                 }
             } else {
                 let argv = (vgsx - vbin) / eta - vdsat;
@@ -957,6 +960,7 @@ impl MosModel {
                     dcl_d = -(kd * (1.0 - dsdvds) - kx * xlv * dudvds / ufact);
                     dcl_b = -(-kd * dsdvbs_x - kx * xlv * dudvbs / ufact);
                     dcl_s = kd;
+                    dcl_g = kd * dsdvx + kx * xlv * dudvgs / ufact;
                 }
                 dsdvbs = dsdvbs_x;
             }
@@ -983,6 +987,7 @@ impl MosModel {
             dcl_d = -xlamda;
             dcl_b = 0.0;
             dcl_s = 0.0;
+            dcl_g = 0.0;
         }
         let mut xleff = leff * clfact;
         let deltal = xlamda * lvds * leff;
@@ -999,7 +1004,11 @@ impl MosModel {
             dcl_d *= dfact;
             dcl_b *= dfact;
             dcl_s *= dfact;
+            dcl_g *= dfact;
         }
+        // ngspice's gm uses dldvgs (dldsat dsdvgs: its `dfund` d vdsat / d vgs, and the channel-length term applied
+        // below vdsat where the clamped xlamda does not move); BetterSPICE's gm uses dcl_g (FX4)
+        let _ = dldvgs;
         let beta1 = beta_inst * ufact / clfact;
         gammad = gamasd;
         dgdvbs = dgddvb;
@@ -1054,10 +1063,10 @@ impl MosModel {
             let expg = (argg * (lvgs - von)).cr_exp();
             let cdrain = cdson * expg;
             let gmw = cdrain * argg;
-            let mut gm = gmw;
-            if lvds > vdsat {
-                gm = gmw + didvds * dsdvgs * expg;
-            }
+            // gm, exact (FX4): vgsx = von here, so cdson (vdsat, the channel length, the mobility with udenom <= 0) does
+            // not move with vgs and gm is the exponential's alone; ngspice adds a vdsat term (didvds dsdvgs expg)
+            let _ = (didvds, dsdvgs);
+            let gm = gmw;
             let tmp = gmw * (lvgs - von) / xn;
             let _ = (gdson, gbson);
             // gds and gmbs, exact (OR1-3): the current is cdson (vgsx = von) exp((vgs - von) / (vt xn)), and cdson moves
@@ -1074,14 +1083,16 @@ impl MosModel {
         let (cdrain, gm, gds, gmbs);
         if lvds <= vdsat {
             cdrain = beta1 * ((lvgs - vbin - eta * lvds / 2.0) * lvds - gammad * body / 1.5);
-            gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * lvds;
+            gm = cdrain * (dudvgs / ufact - dcl_g / clfact) + beta1 * lvds;
             gds = cdrain * (dudvds / ufact - dcl_d / clfact) + beta1 * (lvgs - vbin - eta * lvds - gb_barg - dgdvds * body / 1.5);
             gmbs = cdrain * (dudvbs / ufact - dcl_b / clfact) - beta1 * (gdbdv + dgdvbs * body / 1.5 - factor * lvds);
         } else {
             cdrain = beta1 * ((lvgs - vbin - eta * vdsat / 2.0) * vdsat - gammad * bodys / 1.5);
-            gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * vdsat + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvgs;
-            // d cdrain / d vdsat = beta1 (vgs - vbin - eta vdsat - gammad bsarg): the vdsat terms of gds and gmbs
+            // d cdrain / d vdsat = beta1 (vgs - vbin - eta vdsat - gammad bsarg): the vdsat terms of gm, gds and gmbs
             let didvs = beta1 * (lvgs - vbin - eta * vdsat - gb_bsarg);
+            // gm, exact (FX4): d vdsat / d vgs of the vdsat actually used (dsdvx: the quartic's root with VMAX, zero
+            // where vdsat is held at 0) and d clfact / d vgs (dcl_g); ngspice uses dsdvgs (`dfund`) and dldvgs
+            gm = cdrain * (dudvgs / ufact - dcl_g / clfact) + beta1 * vdsat + didvs * dsdvx;
             gds = cdrain * (dudvds / ufact - dcl_d / clfact) - beta1 * dgdvds * bodys / 1.5 + didvs * dsdvds;
             gmbs = cdrain * (dudvbs / ufact - dcl_b / clfact) - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat) + didvs * dsdvbs;
         }
@@ -2015,12 +2026,13 @@ mod tests {
     /// OR1-3: level 2 gds and gmbs are the derivatives of the drain current (central differences) on a grid through
     /// weak and strong inversion, linear and saturated, with the bulk reverse- and forward-biased, for eight cards (VMAX,
     /// the nsub channel-length modulation, DELTA, NFS, XJ on and off). ngspice's mos2load.c is up to 50 % off in gds and
-    /// gmbs on these cards. gm is ngspice's (left as it is; its errors are listed in the FX3 report).
+    /// gmbs on these cards, and gm up to 32 % (linear region, VMAX with the nsub channel-length model), 2.8 % in
+    /// saturation, 1.6-10 % in weak inversion, nonzero where the current is zero (FX4: gm exact as well).
     #[test]
-    fn mos2_gds_and_gmbs_are_the_derivatives_of_the_current() {
+    fn mos2_gm_gds_and_gmbs_are_the_derivatives_of_the_current() {
         for (name, p) in l2_cases() {
             let (md, t) = model(&p);
-            let mut worst = [(0.0, [0.0; 3], 0.0, 0.0); 2];
+            let mut worst = [(0.0, [0.0; 3], 0.0, 0.0); 3];
             for &g in &grid(0.3, 5.0, 14) {
                 for &d in &grid(0.05, 8.0, 16) {
                     for &b in &[-2.0, -1.0, -0.3, -0.01, 0.05, 0.2, 0.4] {
@@ -2029,10 +2041,11 @@ mod tests {
                         let f = |g: f64, d: f64, b: f64| md.ids(&t, g, d, b).cdrain;
                         let fd = [(f(g, d + h(d), b) - f(g, d - h(d), b)) / (2.0 * h(d)), (f(g, d, b + h(b)) - f(g, d, b - h(b))) / (2.0 * h(b))];
                         let fdm = (f(g + h(g), d, b) - f(g - h(g), d, b)) / (2.0 * h(g));
-                        let an = [o.gds, o.gmbs];
+                        let an = [o.gds, o.gmbs, o.gm];
+                        let fd = [fd[0], fd[1], fdm];
                         // scale: the largest conductance at this point (a near-zero one is compared against it)
                         let sc = [o.gm, o.gds, o.gmbs, fdm, fd[0], fd[1]].iter().fold(0.0f64, |m, v| m.max(v.abs()));
-                        for k in 0..2 {
+                        for k in 0..3 {
                             let e = (an[k] - fd[k]).abs() / (an[k].abs().max(fd[k].abs()) + 1e-3 * sc + 1e-12);
                             if e > worst[k].0 {
                                 worst[k] = (e, [g, d, b], an[k], fd[k]);
@@ -2041,7 +2054,7 @@ mod tests {
                     }
                 }
             }
-            for (k, n) in ["gds", "gmbs"].iter().enumerate() {
+            for (k, n) in ["gds", "gmbs", "gm"].iter().enumerate() {
                 eprintln!("level 2 {name}: {n} {:.2e} at {:?} (analytic {:e}, FD {:e})", worst[k].0, worst[k].1, worst[k].2, worst[k].3);
                 assert!(worst[k].0 < 3e-6, "level 2 {name}: {n} off by {:.2e} at (vgs, vds, vbs) {:?}: analytic {:e}, FD {:e}", worst[k].0, worst[k].1, worst[k].2, worst[k].3);
             }

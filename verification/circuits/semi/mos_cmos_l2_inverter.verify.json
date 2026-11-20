@@ -44,8 +44,8 @@
   {
    "analysis": "ac",
    "signal": "V(OUT)",
-   "bound": 1.1,
-   "why": "ngspice level-2 gds and gmbs are not the derivatives of its own drain current (mos2load.c: no d vdsat / d vds, a channel-length term below vdsat where it is clamped, weak-inversion sign errors). At VIN 2.5 V the slope of the DC transfer curve (engine, ngspice agree on the curve) is -2.5898 (8.27 dB); ngspice's AC gives 2.208 (6.88 dB, 14.7 % low), the engine 2.499 (7.96 dB, 3.5 % low: the rest is gm, which is still ngspice's). FX3 / OR1-3, crates/bs-engine/src/devices/semi/mos.rs mos2_gds_and_gmbs_are_the_derivatives_of_the_current.",
+   "bound": 1.45,
+   "why": "ngspice level-2 gm, gds and gmbs are not the derivatives of its own drain current (mos2load.c: no d vdsat / d vds, d vdsat / d vgs from another function than the VMAX quartic, a channel-length term below vdsat where it is clamped, weak-inversion sign errors). At VIN 2.5 V the slope of the DC transfer curve (engine at reltol 1e-10; engine and ngspice agree on the curve) is -2.5898 (8.265 dB); ngspice's AC gives 2.208 (6.880 dB, 14.7 % low), the engine 8.265 dB (AC / DC slope 1.00006) since gds / gmbs (FX3, OR1-3) and gm (FX4) are exact. crates/bs-engine/src/devices/semi/mos.rs mos2_gm_gds_and_gmbs_are_the_derivatives_of_the_current, crates/bs-engine/tests/fx3_device_derivs.rs cmos_l2_inverter_ac_gain_against_the_dc_slope.",
    "when": ""
   }
  ]
