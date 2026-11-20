@@ -298,7 +298,7 @@ fn find_asy(name: &str, files: &dyn Files, index: &mut Option<HashMap<String, Pa
 /// LTspice orientation: R0/R90/R180/R270 rotate clockwise on screen; M* rotate the same way, then mirror left-right
 /// (checked against LTspice's own netlists: a capacitor at M90 has its pins at (y, x)).
 fn orient(x: i64, y: i64, o: &str) -> (i64, i64) {
-    let (m, r) = (o.starts_with('M'), o[1..].parse::<i32>().unwrap_or(0));
+    let (m, r) = (o.starts_with('M'), o.get(1..).and_then(|t| t.parse::<i32>().ok()).unwrap_or(0));
     let (x, y) = match r.rem_euclid(360) {
         90 => (-y, x),
         180 => (-x, -y),
