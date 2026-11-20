@@ -551,6 +551,13 @@ export function diskChanged(text: string, path: string | null = filePath.peek())
     { kind: 'info', action: { label: 'Load the disk version', run: () => { conflictShown = ''; reloadDoc(text, 'file'); } } });
   return 'conflict';
 }
+/** The first look at the file of a tab when it is watched (opened, switched to, brought back). A tab restored with unsaved
+ *  edits has no saved baseline, so the disk differing from its edits is not a change made on disk: say nothing then (the
+ *  web path does the same, web/files.ts). Later writes arrive as events and go through `diskChanged`. */
+export function diskLookedAt(text: string, path: string | null = filePath.peek()): 'same' | 'reloaded' | 'conflict' {
+  if (dirty.peek() && !savedRoot) return 'same';
+  return diskChanged(text, path);
+}
 /** The name an export (picture, report, interactive page, shared copy) suggests, without its extension: the open file's own
  *  name when it has one ("save-test" for save-test.bsc), else the circuit's name as before. The dialogs suggested
  *  "untitled_2.svg" for a circuit saved as save-test.bsc, because the circuit's inner name is not the file's name (UX-11). */
