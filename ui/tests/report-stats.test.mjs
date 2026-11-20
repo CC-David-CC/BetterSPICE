@@ -30,3 +30,17 @@ test('a flat trace and a single point do not throw', () => {
   const s = waveStats([0, 1, 2], [5, 5, 5]); assert.equal(s.mean, 5); assert.equal(s.pp, 0);
   const one = waveStats([0], [3]); assert.equal(one.mean, 3);
 });
+
+test('BUG-HN1-2: ripple is the last 20 % of the run in time, rise is interpolated between samples', () => {
+  // RC exp decay, samples crowded at the start (t = 20 ms * (k/N)^3): the last 20 % of the count is not the last 20 % of time
+  const N = 2000, T = 20e-3, tau = 1e-3, t = [], v = [];
+  for (let k = 0; k <= N; k++) { const tt = T * (k / N) ** 3; t.push(tt); v.push(5 * Math.exp(-tt / tau)); }
+  const s = waveStats(t, v);
+  const want = 5 * Math.exp(-16e-3 / tau) - 5 * Math.exp(-20e-3 / tau);
+  assert.ok(Math.abs(s.ripple - want) < 2e-3 * 5, `ripple ${s.ripple} want ${want}`);
+  // 0 to 5 V ramp of 1 us on a 10 us grid: 10-90 % = 800 ns
+  const r = waveStats([0, 10e-6, 20e-6, 21e-6, 30e-6], [0, 0, 0, 5, 5]);
+  assert.ok(Math.abs(r.rise - 0.8e-6) < 1e-9, `rise ${r.rise}`);
+  const r2 = waveStats([0, 10e-6, 20e-6], [0, 0, 5]);
+  assert.ok(Math.abs(r2.rise - 8e-6) < 1e-9, `rise2 ${r2.rise}`);
+});
