@@ -8,6 +8,10 @@
                           one release, tag betterspice-v<V>: every package found in DIR, app.json and its signature, checked by
                           name against the rules below. A draft until everything has arrived.
   add --version V --commit C --dir DIR   more packages on a release that is out, and a new signed app.json listing everything in DIR
+  latest --version V --commit C --dir DIR [--out OUT]
+                          latest.json and latest.json.sig for the site (https://bspicesim.com/update/): the signed manifest of a stable release plus
+                          download_base, the first place the app's daily check asks (GitHub's API is only the fallback). publish and add write the
+                          pair to DIR/site-update/ by themselves (never for a pre-release). Uploading it to the site is the website session's step.
   delete --tag T          a release and its tag (update test builds)
   list                    the releases on the server
   web [--preview | --live]
@@ -17,7 +21,7 @@
                           the web app tells open tabs about the new build by that number.
 
 Writing uses the login Git Credential Manager keeps for github.com (the same as git push), or GITHUB_TOKEN; never printed.
-The signing key is ~/.betterspice/release_signing.key: keep a copy; a new key means older copies refuse new patches.
+The signing key is ~/.betterspice/release_signing.key (or the file named by BETTERSPICE_KEY_FILE): keep a copy (docs/RELEASING.md); a new key means older copies refuse new patches.
 """
 import argparse, datetime, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
@@ -31,7 +35,7 @@ REPO = 'arwidcool/BetterSPICE'
 API = 'https://api.github.com'
 UPLOADS = 'https://uploads.github.com'
 HOME = os.path.join(os.path.expanduser('~'), '.betterspice')
-KEY = os.path.join(HOME, 'release_signing.key')
+KEY = os.environ.get('BETTERSPICE_KEY_FILE') or os.path.join(HOME, 'release_signing.key')
 TOKEN = os.path.join(HOME, 'update_token.txt')
 TAG = 'betterspice-v'
 
@@ -112,6 +116,28 @@ def sign(bs_patch, path):
     return r.stdout.strip()
 
 
+def write_latest(m, out, bs_patch):
+    """latest.json = the release's app.json plus download_base, signed with the release key (the same one as app.json)."""
+    latest = dict(m)
+    latest['download_base'] = f"https://github.com/{REPO}/releases/download/{TAG + m['version']}"
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, 'latest.json')
+    with open(path, 'wb') as f:
+        f.write(json.dumps(latest, indent=2).encode())
+    sig = sign(bs_patch, path)
+    with open(path + '.sig', 'w', encoding='ascii') as f:
+        f.write(sig)
+    print(f"{path} and {path}.sig: {len(m['packages'])} packages; the website session publishes both at /update/")
+    return path
+
+
+def cmd_latest(a):
+    notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
+    m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
+    write_latest(m, a.out or os.path.join(a.dir, 'site-update'), a.bs_patch)
+    return 0
+
+
 def cmd_stage(a):
     tok = ''
     if os.path.exists(TOKEN):
@@ -159,6 +185,8 @@ def cmd_publish(a):
     os.remove(mpath)
     os.rmdir(work)
     print(f"published {tag}{' (pre-release)' if a.prerelease else ''}: {len(m['packages'])} packages + app.json + signature")
+    if not a.prerelease:
+        write_latest(m, os.path.join(a.dir, 'site-update'), a.bs_patch)
     return 0
 
 
@@ -197,6 +225,7 @@ def cmd_add(a):
     os.remove(mpath)
     os.rmdir(work)
     print(f"{TAG + a.version}: {len(m['packages'])} packages + app.json + signature")
+    write_latest(m, os.path.join(a.dir, 'site-update'), a.bs_patch)
     return 0
 
 
@@ -252,6 +281,15 @@ def main():
     q.add_argument('--notes', default='')
     q.add_argument('--notes-file', default='')
     q.add_argument('--bs-patch', default='bs-patch')
+    l = sub.add_parser('latest')
+    l.add_argument('--version', required=True)
+    l.add_argument('--commit', required=True)
+    l.add_argument('--dir', required=True)
+    l.add_argument('--out', default='')
+    l.add_argument('--min-from', default='0.2.0')
+    l.add_argument('--notes', default='')
+    l.add_argument('--notes-file', default='')
+    l.add_argument('--bs-patch', default='bs-patch')
     d = sub.add_parser('delete')
     d.add_argument('--tag', required=True)
     sub.add_parser('list')
@@ -260,7 +298,7 @@ def main():
     g.add_argument('--preview', action='store_true')
     g.add_argument('--live', action='store_true')
     a = ap.parse_args()
-    return {'stage': cmd_stage, 'publish': cmd_publish, 'add': cmd_add, 'delete': cmd_delete, 'list': cmd_list, 'web': cmd_web}[a.cmd](a) or 0
+    return {'stage': cmd_stage, 'publish': cmd_publish, 'add': cmd_add, 'latest': cmd_latest, 'delete': cmd_delete, 'list': cmd_list, 'web': cmd_web}[a.cmd](a) or 0
 
 
 if __name__ == '__main__':

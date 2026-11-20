@@ -110,9 +110,12 @@ fn acc(token: &str) -> Access {
 fn with_api<T>(m: &Mock, f: impl FnOnce() -> T) -> T {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     std::env::set_var("BS_UPDATE_API", m.url(""));
+    // the signed latest.json comes from the same mock, under /site (never the real site)
+    std::env::set_var("BS_UPDATE_SITE", m.url("/site"));
     std::env::remove_var("BS_UPDATE_PRERELEASE");
     let r = f();
     std::env::remove_var("BS_UPDATE_API");
+    std::env::remove_var("BS_UPDATE_SITE");
     r
 }
 
@@ -391,4 +394,108 @@ fn a_local_test_server_is_asked_directly_never_through_a_proxy() {
     assert!(through.is_empty(), "the request went through the proxy, token included: {:?}", through.iter().map(|q| &q.path).collect::<Vec<_>>());
     assert!(r.ok, "{}", r.error);
     assert_eq!(m.count("/repos/o/r/releases"), 1);
+}
+
+// ---- M3: the signed latest.json on the site first, GitHub only as the fallback ----
+
+/// A latest.json (signed by `private` unless `bad_sig`) naming a package under the mock's own /dl folder.
+fn latest_for(port: u16, version: &str, base: &str, pkg: &[u8], private: &str, bad_sig: bool) -> (Vec<u8>, String) {
+    let m = serde_json::json!({"format": 1, "app": "betterspice", "version": version, "commit": "abc", "date": "2026-12-01", "notes": "n",
+        "download_base": base.replace("{port}", &port.to_string()),
+        "packages": [{"asset": "BS-setup.exe", "platform": "windows-x64", "kind": "setup", "min_from": "", "size": pkg.len(), "sha256": sha(pkg)}]});
+    let m = serde_json::to_vec(&m).unwrap();
+    let signer = if bad_sig { sign::generate().unwrap().0 } else { private.to_string() };
+    let sig = sign::sign(&m, &signer).unwrap();
+    (m, sig)
+}
+
+#[test]
+fn the_signed_latest_json_answers_without_asking_github() {
+    let (private, public) = sign::generate().unwrap();
+    let pkg: Vec<u8> = (0..50_000u32).map(|i| (i % 241) as u8).collect();
+    let base = "http://127.0.0.1:{port}/dl";
+    // the mock's port is needed inside the file: start it, then fill the file through a shared cell
+    let cell: Arc<Mutex<Option<(Vec<u8>, String)>>> = Arc::default();
+    let (c2, p2) = (cell.clone(), pkg.clone());
+    let m = Mock::start(move |req: &Req, _| match req.path.as_str() {
+        "/site/latest.json" => resp(200, c2.lock().unwrap().as_ref().unwrap().0.clone()),
+        "/site/latest.json.sig" => resp(200, c2.lock().unwrap().as_ref().unwrap().1.clone()),
+        "/dl/BS-setup.exe" => resp(200, p2.clone()),
+        _ => resp(500, "github must not be asked"),
+    });
+    *cell.lock().unwrap() = Some(latest_for(m.port, "9.9.9", base, &pkg, &private, false));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(r.ok && r.source == "site", "{r:?}");
+    let u = r.update.clone().expect("an update");
+    assert_eq!(u.version, "9.9.9");
+    let p = u.package.unwrap();
+    assert_eq!(p.asset, "BS-setup.exe");
+    assert!(p.url.ends_with("/dl/BS-setup.exe"), "{}", p.url);
+    assert_eq!(m.count("/repos"), 0, "GitHub was not asked");
+    // no token ever goes to the site
+    assert!(m.requests("/site").iter().all(|q| q.headers.get("authorization").is_none()));
+    // the same version is no update, and still no GitHub request
+    let r = with_api(&m, || net::check(&acc(TOKEN), "9.9.9", "windows-x64", &public));
+    assert!(r.ok && r.update.is_none() && r.latest == "9.9.9" && m.count("/repos") == 0, "{r:?}");
+    // the package downloads from the folder and checks
+    let pk = Package { ..p };
+    let dir = scratch("site-dl");
+    let got = with_api(&m, || net::download(&acc(""), &pk, &dir, |_, _| {}, || false));
+    assert!(got.is_ok(), "{got:?}");
+}
+
+#[test]
+fn a_site_file_that_does_not_verify_or_is_missing_falls_back_to_github() {
+    let rel = release("9.9.9", true);
+    // 1: a latest.json signed by another key
+    let (other_private, _) = sign::generate().unwrap();
+    let (man, sig) = latest_for(0, "9.8.8", "http://127.0.0.1:1/dl", &rel.pkg, &other_private, false);
+    let gh = serving(&rel, "9.9.9", vec![]);
+    let m = Mock::start(move |req: &Req, n| match req.path.as_str() {
+        "/site/latest.json" => resp(200, man.clone()),
+        "/site/latest.json.sig" => resp(200, sig.clone()),
+        _ => gh(req, n),
+    });
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &rel.public));
+    assert!(r.ok && r.source == "github" && r.update.as_ref().unwrap().version == "9.9.9", "{r:?}");
+    assert_eq!(m.count("/repos"), 1);
+    // 2: the site has no file at all
+    let m = Mock::start(serving(&rel, "9.9.9", vec![]));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &rel.public));
+    assert!(r.ok && r.source == "github", "{r:?}");
+    // 3: a download folder that is not this app's is not trusted
+    let (private, public) = sign::generate().unwrap();
+    let (man, sig) = latest_for(0, "9.9.9", "https://evil.example/dl", &rel.pkg, &private, false);
+    let m = Mock::start(move |req: &Req, _| match req.path.as_str() {
+        "/site/latest.json" => resp(200, man.clone()),
+        "/site/latest.json.sig" => resp(200, sig.clone()),
+        _ => resp(404, "{}"),
+    });
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(!r.ok && r.error.contains("download folder"), "{}", r.error);
+}
+
+#[test]
+fn an_anonymous_rate_limit_is_a_quiet_clear_message_with_the_time() {
+    let reset = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 1800;
+    let m = Mock::start(move |req: &Req, _| {
+        if req.path.starts_with("/repos") {
+            let mut r = resp(403, r#"{"message":"API rate limit exceeded for 203.0.113.9. (But here's the good news)"}"#);
+            r.headers = vec![("x-ratelimit-remaining".into(), "0".into()), ("x-ratelimit-reset".into(), reset.to_string())];
+            r
+        } else {
+            resp(404, "")
+        }
+    });
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &sign::PUBLIC_KEY));
+    assert!(!r.ok && r.rate_limited, "{r:?}");
+    assert!(r.error.contains("60 checks an hour") && r.error.contains("UTC") && r.error.contains("Nothing is wrong"), "{}", r.error);
+    assert_eq!(m.count("/repos"), 1, "a rate limit is not retried");
+    // the quiet path keeps the answer for an hour, so the next start asks nobody
+    let f = scratch("ratefile").join("update-check.json");
+    let n = std::cell::Cell::new(0);
+    let ask = || { n.set(n.get() + 1); r.clone() };
+    bs_update::schedule::quiet(&f, "0.7.0", 10_000, ask);
+    let again = bs_update::schedule::quiet(&f, "0.7.0", 10_000 + 600, ask);
+    assert!(again.rate_limited && n.get() == 1);
 }

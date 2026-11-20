@@ -9,6 +9,11 @@
 //! beside the app or in the settings folder. With no token the app asks anonymously, which is all it needs once the repo is
 //! public. BS_UPDATE_TOKEN overrides it (tests). The token is never logged or shown. Pre-releases are offered
 //! only with BS_UPDATE_PRERELEASE=1 (the update tests' builds).
+//!
+//! First source (M3): a small signed file on the project's own site, `<site>/latest.json` with `latest.json.sig` (the same
+//! Ed25519 key as `app.json`; the file is `app.json` of the newest stable release plus `download_base`, the folder the package
+//! files are downloaded from). GitHub's API is asked only when the site's file can't be had or does not verify, so a public
+//! repo's anonymous limit (60 requests an hour per address) is not spent by every start. See docs/RELEASING.md.
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -44,6 +49,17 @@ fn api_base() -> String {
     match std::env::var("BS_UPDATE_API") {
         Ok(v) if is_local_base(&v) => v.trim_end_matches('/').to_string(),
         _ => API.to_string(),
+    }
+}
+/// Where the signed latest.json lives. BS_UPDATE_SITE replaces it for the update tests, for a local address only.
+const SITE: &str = "https://bspicesim.com/update";
+const LATEST: &str = "latest.json";
+const LATEST_SIGNATURE: &str = "latest.json.sig";
+
+fn site_base() -> String {
+    match std::env::var("BS_UPDATE_SITE") {
+        Ok(v) if is_local_base(&v) => v.trim_end_matches('/').to_string(),
+        _ => SITE.to_string(),
     }
 }
 const MANIFEST: &str = "app.json";
@@ -105,10 +121,13 @@ pub struct Manifest {
     pub date: String,
     #[serde(default)]
     pub notes: String,
+    /// latest.json only: the folder the package files are downloaded from (a github.com release folder of this repo)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub download_base: String,
     pub packages: Vec<ManifestPackage>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Package {
     pub asset: String,
     pub platform: String,
@@ -122,7 +141,7 @@ pub struct Package {
     pub digest: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Update {
     pub version: String,
     pub tag: String,
@@ -134,7 +153,7 @@ pub struct Update {
     pub prerelease: bool,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CheckResult {
     /// false only when the server could not be asked
     pub ok: bool,
@@ -144,6 +163,12 @@ pub struct CheckResult {
     pub error: String,
     /// a word for the user about the token running out
     pub warning: String,
+    /// GitHub's anonymous limit is used up (the message in `error` says when it asks again); the app stays quiet about it
+    #[serde(default)]
+    pub rate_limited: bool,
+    /// where the answer came from: "site" (the signed latest.json), "github"
+    #[serde(default)]
+    pub source: String,
 }
 
 fn agent(body_timeout_s: u64, url: &str) -> ureq::Agent {
@@ -191,7 +216,10 @@ fn open(url: &str, token: &str, accept: &str, start: u64, body_timeout_s: u64) -
     Ok(r)
 }
 
-fn get_bytes(url: &str, token: &str, accept: &str) -> Result<(u16, Vec<u8>, String), String> {
+/// (status, body, token expiry header, rate-limit reset time when the limit is used up)
+type Got = (u16, Vec<u8>, String, String);
+
+fn get_bytes(url: &str, token: &str, accept: &str) -> Result<Got, String> {
     let mut last = String::new();
     for attempt in 0..3 {
         if attempt > 0 {
@@ -201,8 +229,10 @@ fn get_bytes(url: &str, token: &str, accept: &str) -> Result<(u16, Vec<u8>, Stri
             Ok(mut r) => {
                 let st = r.status().as_u16();
                 let exp = r.headers().get("github-authentication-token-expiration").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                let hv = |n: &str| r.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+                let reset = if hv("x-ratelimit-remaining") == "0" { hv("x-ratelimit-reset") } else { String::new() };
                 match r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec() {
-                    Ok(b) if st < 500 => return Ok((st, b, exp)),
+                    Ok(b) if st < 500 => return Ok((st, b, exp, reset)),
                     Ok(_) => last = format!("the server answered HTTP {st}"),
                     Err(e) => last = e.to_string(),
                 }
@@ -211,6 +241,32 @@ fn get_bytes(url: &str, token: &str, accept: &str) -> Result<(u16, Vec<u8>, Stri
         }
     }
     Err(format!("server not reachable ({last})"))
+}
+
+/// HH:MM UTC of a unix time, "" when it is not one.
+fn clock_utc(secs: &str) -> String {
+    match secs.parse::<u64>() {
+        Ok(t) if t > 0 => format!("{:02}:{:02} UTC", t % 86400 / 3600, t % 3600 / 60),
+        _ => String::new(),
+    }
+}
+
+/// Is this answer GitHub's "too many requests from this address"?
+fn rate_limited(status: u16, body: &[u8], reset: &str) -> bool {
+    if status != 403 && status != 429 {
+        return false;
+    }
+    let msg = serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(|m| m.to_lowercase())).unwrap_or_default();
+    status == 429 || !reset.is_empty() || msg.contains("rate limit")
+}
+
+fn rate_limit_text(body: &[u8], reset: &str, has_token: bool) -> String {
+    let when = clock_utc(reset);
+    let again = if when.is_empty() { "in about an hour".to_string() } else { format!("after {when}") };
+    let who = if has_token { "The update access has" } else { "GitHub allows 60 checks an hour from one network address without a token, and this one has" };
+    let said = serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(String::from)).unwrap_or_default();
+    let said = if said.is_empty() { String::new() } else { format!(" ({said})") };
+    format!("The rate limit of the update server is used up: {who} used them{said}. Nothing is wrong with BetterSPICE: it asks again {again}")
 }
 
 fn why(status: u16, body: &[u8]) -> String {
@@ -265,13 +321,74 @@ pub fn choose<'a>(packages: &'a [ManifestPackage], platform: &str, current: &str
     mine.iter().find(|p| p.kind == "patch" && !version::newer(&p.min_from, current)).or_else(|| mine.iter().find(|p| p.kind != "patch" && p.kind != "dmg" && p.kind != "pkg")).copied()
 }
 
-/// Is there a newer version than `current` for this platform?
+/// One plain request to the site, no token and no retries (the fallback is GitHub).
+fn site_get(url: &str) -> Result<Vec<u8>, String> {
+    let mut r = open(url, "", "application/json", 0, 30)?;
+    let st = r.status().as_u16();
+    if st != 200 {
+        return Err(format!("HTTP {st}"));
+    }
+    r.body_mut().with_config().limit(1024 * 1024).read_to_vec().map_err(|e| e.to_string())
+}
+
+/// The signed latest.json of the site. Err: it can't be used (not there, not signed by the release key, not this app),
+/// and the caller asks GitHub instead.
+fn check_site(current: &str, platform: &str, public_key: &str) -> Result<CheckResult, String> {
+    let base = site_base();
+    let text = site_get(&format!("{base}/{LATEST}"))?;
+    let sig = site_get(&format!("{base}/{LATEST_SIGNATURE}"))?;
+    if !sign::verify(&text, &String::from_utf8_lossy(&sig), public_key) {
+        return Err("its signature does not match".into());
+    }
+    let m: Manifest = serde_json::from_slice(&text).map_err(|e| format!("can't be read ({e})"))?;
+    if m.app != APP || m.format != 1 || m.version.is_empty() {
+        return Err("it is not this app's manifest".into());
+    }
+    let mut out = CheckResult { ok: true, latest: m.version.clone(), source: "site".into(), ..Default::default() };
+    if !version::newer(&m.version, current) {
+        return Ok(out);
+    }
+    // the files come from this repo's release folder on github.com (or a local test server), nowhere else
+    let gh = format!("https://github.com/{REPO}/releases/download/");
+    let dl = m.download_base.trim_end_matches('/').to_string();
+    if !(m.download_base.starts_with(&gh) || is_local_base(&m.download_base)) || dl.contains("..") {
+        return Err("its download folder is not this app's".into());
+    }
+    let package = choose(&m.packages, platform, current).and_then(|p| {
+        if p.asset.contains('/') || p.asset.contains('\\') || p.asset.contains("..") {
+            return None;
+        }
+        Some(Package { asset: p.asset.clone(), platform: p.platform.clone(), kind: p.kind.clone(), size: p.size, sha256: p.sha256.to_lowercase(), url: format!("{dl}/{}", p.asset), digest: String::new() })
+    });
+    out.update = Some(Update { version: m.version.clone(), tag: format!("{TAG_PREFIX}{}", m.version), date: m.date, commit: m.commit, notes: m.notes, package, prerelease: false });
+    Ok(out)
+}
+
+/// Is there a newer version than `current` for this platform? The site's signed latest.json first (stable releases only),
+/// GitHub's API when that can't be used.
 pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> CheckResult {
-    let mut out = CheckResult::default();
     let prerelease = std::env::var("BS_UPDATE_PRERELEASE").as_deref() == Ok("1");
+    let site_failed = if prerelease {
+        String::new()
+    } else {
+        match check_site(current, platform, public_key) {
+            Ok(r) => return r,
+            Err(e) => e,
+        }
+    };
+    let mut out = check_github(acc, current, platform, public_key, prerelease);
+    // the site's reason is added only when GitHub could not answer either
+    if !out.ok && !site_failed.is_empty() && !out.rate_limited {
+        out.error = format!("{} (the update file on the project's site: {site_failed})", out.error);
+    }
+    out
+}
+
+fn check_github(acc: &Access, current: &str, platform: &str, public_key: &str, prerelease: bool) -> CheckResult {
+    let mut out = CheckResult::default();
     let mut rels: Vec<Release> = vec![];
     for page in 1..=5 {
-        let (st, body, exp) = match get_bytes(&format!("{}/repos/{}/releases?per_page=100&page={page}", api_base(), acc.repo), &acc.token, "application/vnd.github+json") {
+        let (st, body, exp, reset) = match get_bytes(&format!("{}/repos/{}/releases?per_page=100&page={page}", api_base(), acc.repo), &acc.token, "application/vnd.github+json") {
             Ok(x) => x,
             Err(e) => {
                 out.error = e;
@@ -279,6 +396,11 @@ pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> C
             }
         };
         if st != 200 {
+            if rate_limited(st, &body, &reset) {
+                out.rate_limited = true;
+                out.error = rate_limit_text(&body, &reset, !acc.token.is_empty());
+                return out;
+            }
             out.error = if st == 404 && acc.token.is_empty() { format!("this copy has no access to the private releases ({CONFIG_NAME} beside the app). A patch file installs without it") } else { why(st, &body) };
             return out;
         }
@@ -303,6 +425,7 @@ pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> C
     let mut mine: Vec<(String, Release)> = rels.into_iter().filter(|r| prerelease || !r.prerelease).filter_map(|r| r.tag_name.strip_prefix(TAG_PREFIX).map(String::from).map(|v| (v, r))).collect();
     mine.sort_by(|a, b| version::compare(&b.0, &a.0));
     out.ok = true;
+    out.source = "github".into();
     out.latest = mine.first().map(|x| x.0.clone()).unwrap_or_default();
     for (ver, rel) in &mine {
         if !version::newer(ver, current) {
@@ -310,7 +433,7 @@ pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> C
         }
         let fetch = |name: &str| -> Result<Vec<u8>, String> {
             let a = rel.assets.iter().find(|a| a.name == name).ok_or(format!("{}: no {name}", rel.tag_name))?;
-            let (st, b, _) = get_bytes(&a.url, &acc.token, "application/octet-stream")?;
+            let (st, b, _, _) = get_bytes(&a.url, &acc.token, "application/octet-stream")?;
             if st == 200 { Ok(b) } else { Err(format!("{}: {name} not read ({})", rel.tag_name, why(st, &b))) }
         };
         let (text, sig) = match (fetch(MANIFEST), fetch(SIGNATURE)) {

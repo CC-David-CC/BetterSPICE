@@ -9,7 +9,7 @@ import { isBrowserMode } from '@/shell/browserMode';
 
 export interface UpdateInfo { version: string; date: string; commit: string; notes: string; prerelease: boolean; package: { asset: string; kind: string; size: number } | null }
 interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null } | null }
-interface CheckResult { ok: boolean; update: UpdateInfo | null; latest: string; error: string; warning: string }
+interface CheckResult { ok: boolean; update: UpdateInfo | null; latest: string; error: string; warning: string; rate_limited?: boolean }
 interface PatchInfo { version: string; date: string; commit: string; notes: string; files: number; removed: number; size: number; refusal: string | null; same: boolean }
 type Step =
   | { s: 'idle' } | { s: 'checking' } | { s: 'none'; latest: string } | { s: 'error'; error: string }
@@ -25,13 +25,13 @@ const warning = signal('');
 
 const mb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB` : `${Math.ceil(n / 1e3)} kB`);
 const lines = (t: string) => t.split('\n').map(l => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
-const autoCheck = signal((() => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch { return true; } })());
-function setAuto(on: boolean) { autoCheck.value = on; try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* the choice lasts this run */ } }
+export const autoCheck = signal((() => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch { return true; } })());
+export function setAutoCheck(on: boolean) { autoCheck.value = on; try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* the choice lasts this run */ } }
 
 async function check(quiet: boolean) {
   if (!quiet) step.value = { s: 'checking' };
   try {
-    const r = await invoke<CheckResult>('update_check');
+    const r = await invoke<CheckResult>('update_check', { quiet });
     warning.value = r.warning;
     update.value = r.update;
     if (quiet) return;
@@ -158,7 +158,7 @@ export function UpdateDialog() {
           {warning.value && <p class="muted">{warning.value}</p>}
         </div>
         <div class="dlg-f">
-          <label class="update-auto"><input type="checkbox" checked={autoCheck.value} onChange={e => setAuto((e.currentTarget as HTMLInputElement).checked)} /> Check at every start</label>
+          <label class="update-auto"><input type="checkbox" checked={autoCheck.value} onChange={e => setAutoCheck((e.currentTarget as HTMLInputElement).checked)} /> Check for updates automatically</label>
           <span class="grow" />{foot}
         </div>
       </div>

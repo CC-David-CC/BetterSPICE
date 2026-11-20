@@ -2,7 +2,7 @@
 //! install it; or install a patch file by hand. The UI side is ui/src/shell/Updates.tsx.
 //!
 //! - `update_status() -> {version, platform, root, access, how, recovered}`; `how` says what this kind of install can do
-//! - `update_check() -> CheckResult`
+//! - `update_check({quiet}) -> CheckResult`; quiet: at most one request a day (bs_update::schedule), else always asks
 //! - `update_install()`: the found update: download (`update://progress`), check, install. `{restart: bool, message}`
 //! - `update_cancel()`
 //! - `patch_pick() -> path | null`, `patch_info({path}) -> {manifest, refusal}`, `patch_apply({path}) -> Applied`
@@ -215,11 +215,21 @@ pub async fn update_status<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 }
 
 #[tauri::command]
-pub async fn update_check<R: Runtime>(app: tauri::AppHandle<R>) -> Result<CheckResult, String> {
+pub async fn update_check<R: Runtime>(app: tauri::AppHandle<R>, quiet: Option<bool>) -> Result<CheckResult, String> {
     let current = app.package_info().version.to_string();
     let plat = platform();
     let acc: Access = net::access(&token_dirs());
-    let r = tauri::async_runtime::spawn_blocking(move || net::check(&acc, &current, &plat, sign::PUBLIC_KEY)).await.map_err(|e| e.to_string())?;
+    // the start's quiet check asks at most once a day (the saved answer is shown in between); "Check now" always asks.
+    // The off switch is the page's: with it off the page never calls this quietly
+    let file = config_dir().join("update-check.json");
+    let quiet = quiet.unwrap_or(false);
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        let now = bs_update::schedule::now_secs();
+        let ask = || net::check(&acc, &current, &plat, sign::PUBLIC_KEY);
+        if quiet { bs_update::schedule::quiet(&file, &current, now, ask) } else { bs_update::schedule::forced(&file, &current, now, ask) }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     *app.state::<UpdateState>().found.lock().unwrap_or_else(|e| e.into_inner()) = r.update.clone();
     Ok(r)
 }
