@@ -566,10 +566,15 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
             let mut o = fs::File::create(&target).map_err(|e| denied(&e, &target))?;
             let mut h = Sha256::new();
             let mut buf = vec![0u8; 1 << 20];
+            let mut this_file = 0u64;
             loop {
                 let n = e.read(&mut buf).map_err(|e| format!("{}: the patch is damaged ({e})", f.path))?;
                 if n == 0 {
                     break;
+                }
+                this_file += n as u64;
+                if this_file > f.size {
+                    return Err(format!("{}: the patch is damaged (larger than its signed size)", f.path));
                 }
                 h.update(&buf[..n]);
                 o.write_all(&buf[..n]).map_err(|e| format!("{}: {e}", f.path))?;
