@@ -1744,6 +1744,18 @@ impl Engine {
         })
     }
 
+    /// The step of the jump (see `step`): the full step, shortened to the next breakpoint (a source edge, the stop
+    /// time) when that lies within it, so that the jump lands on it like any other step. Returns the length and
+    /// whether it ends on the breakpoint.
+    fn jump_step(&mut self, h_first: f64, bp: f64) -> (f64, bool) {
+        if bp.is_finite() && self.t + h_first >= bp - 1e-15 * (1.0 + bp.abs()) {
+            self.save_delta = h_first;
+            (bp - self.t, true)
+        } else {
+            (h_first, false)
+        }
+    }
+
     /// Advance one accepted step (with internal retries), following ngspice
     /// DCtran: land exactly on breakpoints (saving the step), truncation
     /// check on every step but the first, reject to the LTE proposal,
@@ -1775,6 +1787,10 @@ impl Engine {
         // as a long step does in ngspice; the truncation check is skipped for it, as for any forced step. Only where the
         // step would otherwise end in an error: a tiny step that converges is taken as before.
         let h_first = ms;
+        // the length of the jump step (h_first, or the gap to the next breakpoint when that is shorter)
+        let mut jump_h = h_first;
+        // the jump was cut to a breakpoint: if that shorter step does not converge, the full step is tried once as before
+        let mut jump_cut = false;
         // a set iteration limit (Setup ITL4, a test that forces a failure) is kept: no jump then
         let mut jumped = self.opts.itl_tran != DEFAULT_ITL_TRAN;
         // the predicted start of this step did not converge: the exact start from then on (Engine::predictor)
@@ -1802,7 +1818,7 @@ impl Engine {
             } else {
                 [0.0; 3]
             };
-            let jump_now = jumped && h == h_first;
+            let jump_now = jumped && h == jump_h;
             // the Newton predictor (off unless asked for): start from the extrapolated point; a start that fails is
             // retried once from the accepted point at the same step before anything else happens
             let predicted = self.predictor && !pred_failed && !jump_now && self.pred_hold == 0 && self.can_predict();
@@ -1836,11 +1852,16 @@ impl Engine {
                         hit_bp = false;
                         continue;
                     }
+                    if jump_cut && h == jump_h {
+                        (h, hit_bp, jump_h, jump_cut) = (h_first, false, h_first, false);
+                        continue;
+                    }
                     if !jumped && h < 1e-6 * h_first {
                         jumped = true;
-                        h = h_first;
+                        (h, hit_bp) = self.jump_step(h_first, bp);
+                        jump_h = h;
+                        jump_cut = hit_bp;
                         forced = true;
-                        hit_bp = false;
                         self.order1 = true;
                         continue;
                     }
@@ -1856,11 +1877,16 @@ impl Engine {
                     }
                     self.rejected += 1;
                     self.last_fail_devs = self.worst_devices();
+                    if jump_cut && h == jump_h {
+                        (h, hit_bp, jump_h, jump_cut) = (h_first, false, h_first, false);
+                        continue;
+                    }
                     if !jumped && h / 8.0 < self.delmin && h < 1e-6 * h_first {
                         jumped = true;
-                        h = h_first;
+                        (h, hit_bp) = self.jump_step(h_first, bp);
+                        jump_h = h;
+                        jump_cut = hit_bp;
                         forced = true;
-                        hit_bp = false;
                         self.order1 = true;
                         continue;
                     }
@@ -2323,4 +2349,22 @@ fn weak_nets(c: &Circuit) -> Vec<usize> {
     }
     let r0 = find(&mut parent, 0);
     (1..nn).filter(|&n| find(&mut parent, n) != r0).collect()
+}
+
+#[cfg(test)]
+mod jump_tests {
+    use super::*;
+
+    /// The jump step (see `step`) is the full step, cut to the next breakpoint when that lies within it.
+    #[test]
+    fn jump_step_is_cut_to_the_next_breakpoint() {
+        let c = crate::load(r#"{"bsc":1,"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#).unwrap();
+        let mut e = Engine::new(&c).unwrap();
+        e.t = 0.035;
+        let hf = 1e-5;
+        assert_eq!(e.jump_step(hf, 0.035 + 4e-6), (0.035 + 4e-6 - 0.035, true), "a breakpoint inside the step cuts it");
+        assert_eq!(e.jump_step(hf, 0.035 + hf), (0.035 + hf - 0.035, true), "a breakpoint at the end of the step lands on it");
+        assert_eq!(e.jump_step(hf, 0.035 + 2e-5), (hf, false), "a breakpoint beyond the step leaves it");
+        assert_eq!(e.jump_step(hf, f64::INFINITY), (hf, false), "no breakpoint, no cut");
+    }
 }
