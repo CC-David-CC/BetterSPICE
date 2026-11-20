@@ -354,8 +354,18 @@ export function distortion(amp: ArrayLike<number>, df: number, enbw: number, lob
     ph += ms;
   }
   // noise: every bin above the DC lobe that no tone band covers
+  // A tone that falls between bins leaks past its main lobe (a Hann sine caps SNR near 34 dB if only the lobe is left out),
+  // so for the noise figure the fundamental and every harmonic found are masked LEAK bins wider than the band their own
+  // power was read from.
+  const LEAK = 8;
+  const mask = new Uint8Array(n);
+  const maskBand = (a: number, b: number) => { for (let k = Math.max(0, a - LEAK); k <= Math.min(nyq, b + LEAK); k++) mask[k] = 1; };
+  maskBand(a1, b1);
+  for (const hm of harmonics) { const [a, b] = band(hm.f / df); maskBand(a, b); }
   let noise = 0, nBins = 0, nUsed = 0;
-  for (let k = lobe + 1; k < nyq; k++) { nBins++; if (used[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; }
+  for (let k = lobe + 1; k < nyq; k++) { nBins++; if (mask[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; }
+  // (a spectrum so narrow that the masks leave almost nothing: read the noise outside the bands themselves)
+  if (nBins - nUsed < 16) { noise = 0; nUsed = 0; for (let k = lobe + 1; k < nyq; k++) { if (used[k]) { nUsed++; continue; } noise += amp[k] * amp[k]; } }
   noise /= 2 * enbw;
   // the bins under the tone bands carry noise too: scale up by the bins left out
   if (nBins > nUsed && nUsed > 0) noise *= nBins / (nBins - nUsed);

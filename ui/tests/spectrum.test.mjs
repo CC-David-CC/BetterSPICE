@@ -192,3 +192,15 @@ test('a sine sampled for a non-integer number of cycles still reads its level wi
     near(20 * Math.log10(best), 0, 0.12, 'flattop peak, offset ' + frac);
   }
 });
+
+test('BUG-HN1-1: SNR of an off-bin tone under the default Hann window is not capped by its leakage', () => {
+  // 1 V peak at bin 100.37 (not coherent), noise 1 mV rms: SNR = 20 log(0.7071 / 1e-3) = 56.99 dB. The Hann sidelobes
+  // outside the main lobe used to count as noise and capped the figure near 34 dB.
+  const n = 16384;
+  const x = sig([[1, (100.37 * FS) / n]], 1e-3, n);
+  for (const w of ['hann', 'blackmanharris', 'flattop']) {
+    const sp = S.spectrumOf(x, DT, w), d = S.distortion(sp.amp, sp.df, sp.enbw, S.windowInfo(w).lobe);
+    near(d.snr, 56.99, 0.8, w + ' SNR');
+    near(d.enob, (56.99 - 1.76) / 6.02, 0.15, w + ' ENOB');
+  }
+});
