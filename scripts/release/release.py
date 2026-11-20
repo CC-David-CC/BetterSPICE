@@ -23,7 +23,7 @@
 Writing uses the login Git Credential Manager keeps for github.com (the same as git push), or GITHUB_TOKEN; never printed.
 The signing key is ~/.betterspice/release_signing.key (or the file named by BETTERSPICE_KEY_FILE): keep a copy (docs/RELEASING.md); a new key means older copies refuse new patches.
 """
-import argparse, datetime, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
+import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
 try:  # Windows' own certificate store: Python's fails on some PCs with "unable to get issuer certificate"
     import truststore
