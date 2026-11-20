@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "MCU makes a 500 Hz sine with its DAC",
+  "category": "Digital control",
+  "description": "A 20 kHz timer interrupt (every 50 us) steps a two-term recurrence that gives the next sample of a sine, and the 12-bit DAC puts it out: a 500 Hz staircase of 40 steps per period. R1 and C1 (2.2 kHz) smooth the steps into a clean sine on OUT.",
+  "sim": {"dt":0.000002,"speed":0.01,"vRange":3.3,"simulate":{"stop":0.02,"maxStep":0.000005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,6],[16,14],[19,10]],"p":{"code":"# 500 Hz sine: one sample per 50 us timer interrupt, 40 samples a period\npin OUT dac bits 12\nk = 1.97537668     # 2 cos(2 pi 500 Hz / 20 kHz)\ny1 = 0             # last sample\ny2 = -0.15643447   # the one before: sin(-2 pi / 40), so the sine starts at 0\n\nevery 50us\n  y = k * y1 - y2  # next sample of sin(2 pi 500 Hz t)\n  y2 = y1\n  y1 = y\n  OUT = 1.65V + 1.5V * y\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"R1","type":"res","pins":[[23,10],[27,10]],"p":{"r":3300}},
+    {"id":"C1","type":"cap","pins":[[29,10],[29,14]],"p":{"c":2.2e-8}},
+    {"id":"GND3","type":"gnd","pins":[[29,15]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [14,6,16,6], [14,14,16,14], [19,10,22,10], [22,10,23,10],
+    [22,8,22,10], [27,10,29,10], [29,10,32,10], [29,14,29,15]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[14,6]},
+    {"name":"DAC","at":[22,8]},
+    {"name":"OUT","at":[32,10]}
+  ],
+  "probes": [
+    {"label":"V DAC","kind":"v","at":[22,10]},
+    {"label":"V OUT","kind":"v","at":[29,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,-10.2],"text":"WHAT IT DOES: makes a 500 Hz sine wave out of numbers, the way a signal generator or an\naudio player does: a timer interrupt works out one sample at a time and the DAC turns each\none into a voltage.\n\nHOW IT WORKS: \"every 50us\" is a timer interrupt that runs 20,000 times a second, so one\nperiod of 500 Hz gets 40 samples. The language has no sin(), so each new sample comes from\nthe two before it: y = k x y1 - y2, with k = 2 cos(2 pi x 500 Hz / 20 kHz) = 1.9754.\nStarted at y1 = 0 and y2 = sin(-2 pi / 40), this gives sin(2 pi x 500 Hz x t), one sample\nper call. OUT = 1.65 V + 1.5 V x y centres the sine in the 3.3 V supply. The 12-bit DAC\nrounds each value to one of 4096 steps of 0.8 mV and holds it until the next call, so DAC\nis a staircase. R1 and C1 are a low-pass filter with its corner at 1 / (2 pi x 3.4 kohm x\n22 nF) = 2.1 kHz (R1 plus the DAC's own 100 ohm): it passes 500 Hz and smooths away the 20\nkHz steps.","explain":true},
+    {"kind":"text","at":[0,17],"text":"WATCH: V DAC is a staircase from 0.15 to 3.15 V, 40 steps in each 2 ms period. V OUT is a\nsmooth sine of 1.46 V amplitude around 1.65 V (1.5 V times 0.97, the filter's gain at 500\nHz), 13 degrees behind. In Analysis, the FFT of V DAC shows the 500 Hz line and the\nsampling images at 19.5 and 20.5 kHz, 37 mV each (-32 dBV, the sine itself is 0 dBV). On V\nOUT the filter has cut them to 4 mV (-51 dBV).\n\nTRY: in the code, set k = 1.90211303 and y2 = -0.30901699 (the same formulas with 20\nsamples a period). The output is now 1 kHz, and V OUT drops to 1.36 V because the filter\npasses only 0.90 of it.","explain":true},
+    {"kind":"text","at":[22,4.5],"text":"U1's timer interrupt\ncomputes each sample, the\nDAC puts it out.","explain":true},
+    {"kind":"text","at":[20.5,12],"text":"R1 and C1\nsmooth the 20\nkHz steps.","explain":true}
+  ]
+}

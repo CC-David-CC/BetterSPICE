@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Low-side N-channel load switch with flyback diode",
+  "category": "Electromechanical",
+  "description": "A logic-level NMOS switches the ground side of a 12 V relay coil: the 3.3 V enable signal drives the gate through 100 Ω, a 100 kΩ resistor keeps the gate low when the driver is off, and a diode across the coil catches the inductive spike when the MOSFET turns off. The drain falls to a few millivolts when on.",
+  "sim": {"dt":0.00001,"speed":0.004,"vRange":12,"simulate":{"stop":0.04,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":12}},
+    {"id":"VE","type":"vsquare","pins":[[8,22],[8,26]],"p":{"vlo":0,"vhi":3.3,"freq":50}},
+    {"id":"K1","type":"relay","variant":"spst_no","pins":[[28,13],[28,19],[32,19],[32,13]],"p":{"vcoil":12,"rcoil":400,"t_op":0.003,"t_rel":0.002,"lcoil":0.02}},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[22,22],[22,16]]},
+    {"id":"Q1","type":"nmos","variant":"power","pins":[[31,32],[28,34],[31,36]],"p":{"vto":2,"kp":10,"lambda":0.01,"bodyDiode":1}},
+    {"id":"R1","type":"res","pins":[[14,34],[22,34]],"p":{"r":100}},
+    {"id":"R2","type":"res","pins":[[22,40],[22,44]],"p":{"r":100000}},
+    {"id":"RD2","type":"res","pins":[[39,14],[42,14]],"p":{"r":470}},
+    {"id":"D2","type":"led","pins":[[42,14],[46,14]],"p":{"color":"yellow"}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[8,27]]},
+    {"id":"GND3","type":"gnd","pins":[[31,37]]},
+    {"id":"GND4","type":"gnd","pins":[[22,45]]},
+    {"id":"GND5","type":"gnd","pins":[[47,15]]}
+  ],
+  "wires": [
+    [8,17,8,18], [8,26,8,27], [31,36,31,37], [22,44,22,45], [46,14,47,14], [47,14,47,15],
+    [8,11,8,13], [28,11,28,13], [32,19,32,21], [22,14,22,16], [32,12,32,13], [32,12,33,12],
+    [33,12,33,14], [33,14,39,14], [8,21,8,22], [8,21,9,21], [9,21,9,34], [9,34,14,34],
+    [22,34,23,34], [23,34,28,34], [23,34,23,35], [22,35,23,35], [22,35,22,40], [28,19,28,23],
+    [22,23,28,23], [22,22,22,23], [28,23,28,24], [28,24,31,24], [31,24,31,32]
+  ],
+  "labels": [
+    {"name":"V12","at":[8,11]},
+    {"name":"V12","at":[28,11]},
+    {"name":"V12","at":[32,21]},
+    {"name":"V12","at":[22,14]},
+    {"name":"LOAD","at":[32,13]},
+    {"name":"EN","at":[8,22]},
+    {"name":"DRAIN","at":[28,19]}
+  ],
+  "probes": [
+    {"label":"EN","kind":"v","at":[8,22]},
+    {"label":"DRAIN","kind":"v","at":[28,19]},
+    {"label":"LOAD","kind":"v","at":[32,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[48.5,10.96],"text":"WHAT IT DOES: lets a 3.3 V logic signal switch a 12 V relay by connecting the\nbottom of its coil to ground. The relay contact then lights a lamp.\n\nHOW IT WORKS: a logic pin cannot supply the relay coil's 30 mA, so Q1 does it.\nQ1 is an N-channel MOSFET, a switch controlled by voltage at its gate that needs\nalmost no gate current. EN rises to 3.3 V, above Q1's gate threshold of about 2\nV, so Q1 turns on and pulls DRAIN to ground. 12 V across the 400 ohm coil means\n30 mA, and the contact closes 3 ms later and lights D2. When EN falls, Q1 turns\noff. The coil is an inductor, so its current resists stopping and the drain\nvoltage would shoot up. D1 across the coil lets that current circulate until it\ndies away, so DRAIN only rises to 12.7 V, which is 12 V plus the diode's 0.7 V.\nWithout D1, this ideal model spikes to millions of volts.\n\nWATCH: DRAIN is 12 V while off and falls to essentially 0 V while on, with I\ncoil at 30 mA. LOAD reaches 12 V when the contact closes, and the lamp D2\ncarries 21 mA.\n\nTRY: set VE's high level from 3.3 V to 1.8 V. That is below Q1's threshold, so\nthe coil never gets current. At 2.5 V it still works.","explain":true},
+    {"kind":"text","at":[10,36.5],"text":"R1 limits the surge into the\ngate when EN changes. R2 pulls\nthe gate to ground so Q1 stays\noff when nothing drives EN.","explain":true},
+    {"kind":"text","at":[15.5,16.5],"text":"D1 gives the coil\ncurrent a loop when\nQ1 turns off.","explain":true},
+    {"kind":"text","at":[34,23],"text":"K1 closes when its coil has\ncurrent. It switches the\nlamp D2 through RD2 (470\nohm).","explain":true}
+  ]
+}

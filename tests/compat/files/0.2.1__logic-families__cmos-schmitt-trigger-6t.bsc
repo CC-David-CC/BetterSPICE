@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "CMOS Schmitt trigger (6 transistors)",
+  "category": "Logic families",
+  "description": "Positive feedback through two extra transistors moves the switching threshold: once the output has gone low the NMOS stack needs a higher input to flip it back, and once high a lower one. A slow triangle on IN shows the output falling at a higher voltage than it rises: the hysteresis that cleans up slow or noisy edges.",
+  "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00005}},
+  "parts": [
+    {"id":"VI","type":"vpwl","pins":[[18,12],[18,16]],"p":{"points":[[0,0],[0.01,5],[0.02,0]]}},
+    {"id":"VS","type":"vdc","pins":[[18,21],[18,25]],"p":{"v":5}},
+    {"id":"M1","type":"pmos","pins":[[27,16],[24,14],[27,12]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"M2","type":"pmos","pins":[[27,24],[24,22],[27,20]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"M3","type":"nmos","pins":[[27,28],[24,30],[27,32]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"M4","type":"nmos","pins":[[27,36],[24,38],[27,40]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"M5","type":"nmos","pins":[[36,32],[33,34],[36,36]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"M6","type":"pmos","pins":[[36,20],[33,18],[36,16]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"CL","type":"cap","pins":[[42,24],[42,28]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[18,17]]},
+    {"id":"GND2","type":"gnd","pins":[[18,26]]},
+    {"id":"GND3","type":"gnd","pins":[[28,41]]},
+    {"id":"GND4","type":"gnd","pins":[[37,21]]},
+    {"id":"GND5","type":"gnd","pins":[[42,29]]}
+  ],
+  "wires": [
+    [18,16,18,17], [18,25,18,26], [27,40,28,40], [28,40,28,41], [36,20,37,20], [37,20,37,21],
+    [42,28,42,29], [18,19,18,21], [27,12,29,12], [36,32,38,32], [27,16,28,16], [28,16,28,20],
+    [27,20,28,20], [28,15,28,16], [28,15,37,15], [37,15,37,16], [36,16,37,16], [27,32,28,32],
+    [28,32,28,36], [27,36,28,36], [28,36,28,37], [28,37,37,37], [37,36,37,37], [36,36,37,36],
+    [27,24,28,24], [28,24,28,28], [27,28,28,28], [28,24,29,24], [29,18,29,23], [29,23,29,24],
+    [29,18,33,18], [28,28,29,28], [29,28,29,34], [29,34,33,34], [29,23,42,23], [42,23,42,24],
+    [18,11,18,12], [18,11,19,11], [19,11,19,14], [19,14,23,14], [23,14,24,14], [23,14,23,22],
+    [23,22,24,22], [23,22,23,30], [23,30,24,30], [23,30,23,38], [23,38,24,38]
+  ],
+  "labels": [
+    {"name":"VCC","at":[18,19]},
+    {"name":"VCC","at":[29,12]},
+    {"name":"VCC","at":[38,32]},
+    {"name":"OUT","at":[27,24]},
+    {"name":"IN","at":[18,12]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[18,12]},
+    {"label":"OUT","kind":"v","at":[27,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[46.7,11.4],"text":"WHAT IT DOES: an inverter that is\nhard to flip. OUT falls only when IN\nrises past about 3.1 V, and rises\nagain only when IN falls below about\n1.9 V. That gap, the hysteresis,\nstops a slow or noisy input from\nmaking OUT chatter.","explain":true},
+    {"kind":"text","at":[46.7,17.4],"text":"HOW IT WORKS: M1 to M4 are an ordinary CMOS inverter, except that\neach side has two transistors in series, so there is a middle node\nbetween the two PMOS (the upper one) and another between the two\nNMOS (the lower one). M5 and M6 look at OUT and feed it back to\nthose nodes. While OUT is high, M5 is on and holds the lower\nmiddle node up: it sits at 4.0 V while IN is low and follows 5 V\nminus IN as IN rises (3.0 V at IN = 2 V, 2.0 V at IN = 3 V). M3\nhas its source on that node, so it needs IN above the node's\nvoltage plus its 1 V threshold, and that only happens at IN = 3.1\nV. Then OUT falls, M5 turns off, M6 turns on and holds the upper\nmiddle node down, and the reverse happens: it is 1.0 V at IN = 4 V\nand 2.0 V at IN = 3 V, so M2, whose source is on that node, does\nnot conduct again until IN falls to 1.9 V.\n\nWATCH: IN is a triangle, 0 to 5 V and back in 20 ms. OUT is 5 V\nuntil IN = 3.14 V (at 6.3 ms), then 0 V. On the way down OUT stays\n0 V until IN = 1.86 V (at 16.3 ms). The hysteresis is 1.28 V.\n\nTRY: set M5 and M6 kp to 0.005, a quarter of the strength. The\nfeedback is weaker, so the thresholds move together: OUT falls at\n2.69 V and rises at 2.31 V, a hysteresis of 0.38 V.","explain":true},
+    {"kind":"text","at":[14,32],"text":"M1 to M4: the normal\ninverter stack, each\nhalf with a middle\nnode.","explain":true},
+    {"kind":"text","at":[38,38.5],"text":"M5 and M6 feed OUT back to\nthe middle nodes and move\nthe switching point.","explain":true}
+  ]
+}

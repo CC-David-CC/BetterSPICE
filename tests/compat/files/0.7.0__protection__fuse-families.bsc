@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "Very fast, fast and slow fuses on the same overload",
+  "category": "Protection",
+  "description": "Three 1 A fuses of different speed, each feeding its own 4.26 ohm load from 12 V: 2.75 times their rating. The very fast fuse (FF) opens after about 27 ms, the fast one (F) after about 0.14 s, the time-lag one (T) after about 1.75 s, inside the limits of their standards (IEC 60127-2). Each blown fuse draws open and says BLOWN; click it (or Replace fuse in the Inspector) to put in a new one.",
+  "sim": {"dt":0.00002,"speed":0.25,"vRange":12,"simulate":{"stop":2,"maxStep":0.0005}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[2,6],[2,10]],"p":{"points":[[0,0],[0.01,0],[0.0101,12],[3,12]]}},
+    {"id":"F1","type":"fuse","variant":"veryfast","pins":[[8,3],[8,7]],"p":{"irated":1}},
+    {"id":"F2","type":"fuse","variant":"fast","pins":[[15,3],[15,7]],"p":{"irated":1}},
+    {"id":"F3","type":"fuse","variant":"slow","pins":[[22,3],[22,7]],"p":{"irated":1}},
+    {"id":"R1","type":"res","pins":[[8,9],[8,13]],"p":{"r":4.26}},
+    {"id":"R2","type":"res","pins":[[15,9],[15,13]],"p":{"r":4.26}},
+    {"id":"R3","type":"res","pins":[[22,9],[22,13]],"p":{"r":4.26}},
+    {"id":"GND1","type":"gnd","pins":[[2,15]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,15],
+    [2,2,8,2], [8,2,15,2], [15,2,22,2],
+    [8,2,8,3], [15,2,15,3], [22,2,22,3],
+    [8,7,8,9], [15,7,15,9], [22,7,22,9],
+    [8,13,8,15], [15,13,15,15], [22,13,22,15],
+    [2,15,8,15], [8,15,15,15], [15,15,22,15]
+  ],
+  "labels": [],
+  "probes": [
+    {"label":"I very fast","kind":"i","part":"F1"},
+    {"label":"I fast","kind":"i","part":"F2"},
+    {"label":"I slow","kind":"i","part":"F3"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[28,1],"text":"WHAT IT DOES: puts the same overload, 2.75 times the rating, on three 1 A fuses of\ndifferent speed, so you can see why a fuse's speed letter matters.\n\nHOW IT WORKS: at 10 ms V1 switches 12 V onto all three branches: 2.75 A each. A fuse\nelement heats with the square of the current and melts when it has taken in its\nmelting energy (I squared t). The very fast fuse F1 (FF) has a thin element with a tiny\nI squared t (0.15 A squared s): it opens after about 27 ms, quick enough to save a\nsemiconductor. The fast fuse F2 (F, 0.7 A squared s) opens after about 0.14 s. The\ntime-lag fuse F3 (T) has a heavier element in a body that soaks up heat: it rides\nthrough short surges such as a motor start or a capacitor inrush and opens only after\nabout 1.75 s. All three carry 1.5 times their rating for an hour and never blow below\nabout 1.9 times it (1.6 for FF), as IEC 60127-2 asks.\n\nWATCH: the three currents step to 2.75 A at 10 ms, then drop to 0 one after the other.\nEach blown fuse flashes, draws its element broken and says BLOWN.\n\nTRY: click a blown fuse to replace it: it closes again, cold, and blows again after\nthe same time. Set R3 to 7 ohm (1.7 A, under its minimum fusing current of 1.9 A):\nthe slow fuse now never opens.","explain":true}
+  ]
+}

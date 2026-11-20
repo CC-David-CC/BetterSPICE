@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "LC Butterworth low-pass, 3rd order, 1 MHz",
+  "category": "Filters",
+  "description": "Doubly terminated 50 Ω π filter: C1 = C3 = 3.18 nF, L2 = 15.9 µH (g = 1, 2, 1). Flat to 1 MHz (−6 dB in the middle of a matched divider), then −60 dB/decade. 500 kHz passes, 5 MHz is removed.",
+  "sim": {"dt":1e-9,"speed":0.0000016666666666666669,"vRange":1,"simulate":{"stop":0.00002,"maxStep":2e-9},"ac":{"source":"V1","fStart":10000,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":500000}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":5000000}},
+    {"id":"RS","type":"res","pins":[[12,21],[16,21]],"p":{"r":50}},
+    {"id":"C1","type":"cap","pins":[[14,27],[14,31]],"p":{"c":3.183098861837907e-9}},
+    {"id":"L2","type":"ind","pins":[[20,21],[24,21]],"p":{"l":0.000015915494309189534}},
+    {"id":"C3","type":"cap","pins":[[22,27],[22,31]],"p":{"c":3.183098861837907e-9}},
+    {"id":"RL","type":"res","pins":[[26,27],[26,31]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,31]]},
+    {"id":"GND3","type":"gnd","pins":[[22,31]]},
+    {"id":"GND4","type":"gnd","pins":[[26,31]]}
+  ],
+  "wires": [
+    [8,13,8,19], [24,21,24,27], [22,27,24,27], [24,27,26,27], [16,21,20,21], [16,21,16,27],
+    [14,27,16,27], [8,9,12,9], [12,9,12,21]
+  ],
+  "labels": [
+    {"name":"IN","at":[16,21]},
+    {"name":"OUT","at":[24,21]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[16,21]},
+    {"label":"V out","kind":"v","at":[24,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,8],"text":"WHAT IT DOES: passes a 500 kHz signal (V1, 1 V) and blocks a 5\nMHz one (V2, 0.5 V) that is mixed with it, between a 50 ohm\nsource and a 50 ohm load such as a radio or cable would give.\nThe cutoff is at 1 MHz, and above it the filter falls steeply,\n60 dB per tenfold rise in frequency, using only coils and\ncapacitors, which waste almost no power in what they pass.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor, in that\norder (a pi filter). A capacitor's resistance to AC falls as\nfrequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L), so\nC1 and C3 shunt fast signals to ground and L2 resists them in\nthe signal path. At 500 kHz C1 and C3 are 100 ohm each and L2\nonly 50 ohm, so the signal passes on to RL. At 5 MHz C1 and C3\nare only 10 ohm, much less than RS and RL, so they drain nearly\nall the signal to ground, and L2 is 500 ohm, ten times RL, so it\nchokes off what is left. Three stages each cut by a further 20\ndB per decade. Butterworth is the choice of values (C1=C3=3.18\nnF, L2=15.9 uH) that makes the passband as flat as possible.","explain":true},
+    {"kind":"text","at":[31,21.5],"text":"WATCH: with RS and RL both 50 ohm, only half of the source\nreaches the load even where the filter does nothing, which is\nthe -6 dB in the sweep. OUT shows the 500 kHz tone at 0.50 V (-6\ndB), and the 5 MHz tone at only 1.9 mV (-48 dB). At the 1 MHz\ncorner the gain is -9 dB.\n\nTRY: halve C1, C3 and L2 (1.59 nF and 7.96 uH). The reactances\ndouble in size at a given frequency, so the corner moves up to 2\nMHz and the 5 MHz tone on OUT rises from 1.9 mV to 16 mV (-30\ndB), while 500 kHz is still 0.50 V.","explain":true},
+    {"kind":"text","at":[13.5,11],"text":"V1 and V2 in series are the input. RS\nis the 50 ohm source resistance and RL\nthe 50 ohm load: they split the signal\nin half, and the filter's values are\nchosen with them in mind.","explain":true},
+    {"kind":"text","at":[19,15.5],"text":"L2 sits in the signal path.\nIts resistance rises with\nfrequency, so it chokes off\nfast signals.","explain":true},
+    {"kind":"text","at":[8,33.5],"text":"C1 and C3 go to ground. Their resistance falls with frequency,\nso they drain fast signals away before they reach RL.","explain":true}
+  ]
+}

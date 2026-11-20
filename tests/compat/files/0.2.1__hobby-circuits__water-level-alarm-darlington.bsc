@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Water level alarm with a Darlington transistor",
+  "category": "Hobby circuits",
+  "description": "Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn \"darlington\" variant is only a symbol); the pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.",
+  "sim": {"dt":0.00001,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.000025}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[12,8],[12,12]],"p":{"v":5}},
+    {"id":"VW","type":"vpwl","pins":[[12,17],[12,21]],"p":{"points":[[0,0],[0.005,0],[0.005001,5],[0.02,5],[0.020001,0],[0.03,0]]}},
+    {"id":"S1","type":"vswitch","pins":[[18,14],[22,14],[19,16],[21,16]],"p":{"von":2.5,"voff":2.5,"ron":20000,"roff":10000000000}},
+    {"id":"RB","type":"res","pins":[[28,14],[34,14]],"p":{"r":1000}},
+    {"id":"Q1A","type":"npn","pins":[[41,16],[38,18],[41,20]]},
+    {"id":"Q1B","type":"npn","pins":[[49,22],[46,24],[49,26]]},
+    {"id":"BZ1","type":"buzzer","pins":[[46,8],[46,14]]},
+    {"id":"D1","type":"diode","variant":"rectifier","pins":[[52,8],[52,14]]},
+    {"id":"GND1","type":"gnd","pins":[[12,13]]},
+    {"id":"GND2","type":"gnd","pins":[[12,22]]},
+    {"id":"GND3","type":"gnd","pins":[[21,17]]},
+    {"id":"GND4","type":"gnd","pins":[[49,27]]}
+  ],
+  "wires": [
+    [12,12,12,13], [12,21,12,22], [21,16,21,17], [49,26,49,27], [12,6,12,8], [16,14,18,14],
+    [46,6,46,8], [52,14,52,16], [22,14,28,14], [12,16,12,17], [12,16,13,16], [13,16,13,17],
+    [13,17,19,17], [19,16,19,17], [34,14,35,14], [35,14,35,18], [35,18,38,18], [41,20,41,24],
+    [41,24,46,24], [41,15,41,16], [41,15,46,15], [46,14,46,15], [46,15,46,16], [46,16,49,16],
+    [49,16,49,22], [49,16,50,16], [50,7,50,16], [50,7,52,7], [52,7,52,8]
+  ],
+  "labels": [
+    {"name":"V5","at":[12,6]},
+    {"name":"V5","at":[16,14]},
+    {"name":"V5","at":[46,6]},
+    {"name":"V5","at":[52,16]},
+    {"name":"WET","at":[12,17]},
+    {"name":"BZN","at":[41,16]}
+  ],
+  "probes": [
+    {"label":"I buzzer","kind":"i","part":"BZ1"},
+    {"label":"WET","kind":"v","at":[12,17]},
+    {"label":"BZN","kind":"v","at":[41,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,-8.5],"text":"WHAT IT DOES: sounds a buzzer when water rises to touch two contacts in a tank, even\nthough water conducts only weakly.\n\nHOW IT WORKS: with the contacts dry there is no path to the base of Q1, so no current\nflows and the buzzer is silent. When water bridges the contacts (here VW closes S1, a 20k\npath), a small current flows from 5 V through the water and RB into the base of Q1. Q1 is\na Darlington pair: Q1A's emitter feeds Q1B's base, so the two gains multiply. The 0.17 mA\nbase current becomes 2.5 mA in Q1B's base and 0.26 A through the buzzer BZ1, enough to\nsound it. The base sits at about 1.6 V, the two base-emitter drops added together. D1\ngives the buzzer's coil current a path when Q1 switches off, so it does not spike.\n\nWATCH: at 5 ms the water arrives. The base current becomes 0.17 mA, the buzzer current\n0.26 A, and BZN falls from 5 V to 0.87 V. At 20 ms the water leaves and the current falls\nback to 0.\n\nTRY: change S1's ron to 5k, as if the contacts were closer together or the water saltier.\nThe buzzer current hardly changes, 0.26 A, because the coil limits it. With 2M it falls to\n19 mA and with 10M to 4 mA.","explain":true},
+    {"kind":"text","at":[13.5,10.4],"text":"VW and S1 model the water: it\nconnects the two contacts with a\n20k path from 5 ms to 20 ms.","explain":true},
+    {"kind":"text","at":[20,19.4],"text":"RB limits the base current to\na safe value, in series with\nthe water's own resistance.","explain":true},
+    {"kind":"text","at":[49.5,20.4],"text":"Q1 amplifies the tiny base current\ninto the larger buzzer current.","explain":true},
+    {"kind":"text","at":[50,4.9],"text":"D1 catches the buzzer's\ncurrent when Q1 turns\noff.","explain":true}
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Tri-state shared bus",
+  "category": "Combinational logic",
+  "description": "Two tri-state buffers drive one wire. The select line enables one buffer at a time (the other is switched to high impedance), so the shared bus carries D1 while SEL is low and D2 while SEL is high. Never enable both at once: they would fight.",
+  "sim": {"dt":0.000002,"speed":0.0004,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.000005}},
+  "parts": [
+    {"id":"VD1","type":"vsquare","pins":[[11,12],[11,16]],"p":{"vlo":0,"vhi":5,"freq":4000}},
+    {"id":"VD2","type":"vsquare","pins":[[11,21],[11,25]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VS","type":"vsquare","pins":[[11,30],[11,34]],"p":{"vlo":0,"vhi":5,"freq":125}},
+    {"id":"N","type":"gate","variant":"inv","pins":[[17,14],[23,14]]},
+    {"id":"B1","type":"gate","variant":"tri_buf","pins":[[29,22],[32,20],[35,22]]},
+    {"id":"B2","type":"gate","variant":"tri_buf","pins":[[29,30],[32,28],[35,30]]},
+    {"id":"RP","type":"res","pins":[[41,22],[41,26]],"p":{"r":100000}},
+    {"id":"RDB","type":"res","pins":[[47,26],[50,26]],"p":{"r":330}},
+    {"id":"DB","type":"led","pins":[[50,26],[54,26]],"p":{"color":"green"}},
+    {"id":"GND1","type":"gnd","pins":[[11,17]]},
+    {"id":"GND2","type":"gnd","pins":[[11,26]]},
+    {"id":"GND3","type":"gnd","pins":[[11,35]]},
+    {"id":"GND4","type":"gnd","pins":[[41,27]]},
+    {"id":"GND5","type":"gnd","pins":[[55,27]]}
+  ],
+  "wires": [
+    [11,16,11,17], [11,25,11,26], [11,34,11,35], [41,26,41,27], [54,26,55,26], [55,26,55,27],
+    [23,14,24,14], [24,14,24,24], [24,24,32,24], [32,24,32,28], [11,20,11,21], [11,20,12,20],
+    [12,20,12,30], [12,30,29,30], [11,11,11,12], [11,11,25,11], [25,11,25,22], [25,22,29,22],
+    [11,29,11,30], [11,29,14,29], [14,14,14,19], [14,19,14,29], [14,14,17,14], [14,19,32,19],
+    [32,19,32,20], [35,22,36,22], [36,21,36,22], [36,21,41,21], [41,21,41,22], [36,22,36,30],
+    [35,30,36,30], [41,21,42,21], [42,21,42,26], [42,26,47,26]
+  ],
+  "labels": [
+    {"name":"D2","at":[11,21]},
+    {"name":"D1","at":[11,12]},
+    {"name":"SEL","at":[11,30]},
+    {"name":"BUS","at":[35,22]}
+  ],
+  "probes": [
+    {"label":"D1","kind":"v","at":[11,12]},
+    {"label":"D2","kind":"v","at":[11,21]},
+    {"label":"SEL","kind":"v","at":[11,30]},
+    {"label":"BUS","kind":"v","at":[35,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.7,1.9],"text":"WHAT IT DOES: lets two sources, D1\nand D2, share one wire, BUS, without\nfighting: SEL picks which source\ndrives the wire and the other lets\ngo of it completely. This is how\nmany chips share a data bus.","explain":true},
+    {"kind":"text","at":[15.2,1.9],"text":"HOW IT WORKS: a normal gate output is always high or low, so two tied together would fight\nwhen they disagree. A tri-state buffer has a third state: when it is not enabled its\noutput is high impedance, effectively disconnected. B1 is enabled while SEL is low; the\ninverter N flips SEL so B2 is enabled while SEL is high. Exactly one buffer is on at any\nmoment, so exactly one source drives BUS (RP, a 100 kohm pull-down, would hold it at 0 V\nonly if neither were). With SEL=1, D1=0 and D2=5 V, B2 is on and BUS follows D2 at 4.6 V\n(the LED's 8 mA pulls it a little below 5 V). When SEL falls at 4.2 ms, B1 takes over and\nBUS is 0 V even though D2 is still 5 V.","explain":true},
+    {"kind":"text","at":[39.9,1.9],"text":"WATCH: SEL (125 Hz) starts high, so for the first 4 ms BUS copies D2 (1\nkHz) and for the next 4 ms it copies D1 (4 kHz); the green LED flickers\nat the bus rate. At 0.7 ms D2 is low, so BUS is 0 V; at 5.3 ms D1 is\nhigh, so BUS is 4.6 V.\n\nTRY: set VS's vhi to 0 V so SEL is always low. B1 stays enabled and BUS\nfollows D1 throughout: 0 V at 0.2 ms (D1 low, D2 5 V) and 4.6 V at 5.3\nms (D1 high).","explain":true},
+    {"kind":"text","at":[17,9],"text":"N inverts SEL, so the second buffer\nis enabled when the first is not.","explain":true},
+    {"kind":"text","at":[24,35.5],"text":"B1 passes D1 to BUS while SEL is low. B2 passes D2 while\nSEL is high. The buffer that is off floats. RP pulls an\nundriven BUS to 0 V. Never enable both at once: they\nwould fight.","explain":true},
+    {"kind":"text","at":[44,31],"text":"DB (green) shows the voltage\non BUS through RDB.","explain":true}
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Elevator door controller",
+  "category": "State machines",
+  "description": "The OPEN button starts the door motor opening; the door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.",
+  "sim": {"dt":0.00002,"speed":0.004,"vRange":5,"simulate":{"stop":0.04,"maxStep":0.00004}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[13,13],[13,17]],"p":{"points":[[0,0],[0.002,0],[0.002002,5],[0.0025,5],[0.002502,0],[0.04,0]]}},
+    {"id":"VS","type":"vpwl","pins":[[13,22],[13,26]],"p":{"points":[[0,0],[0.0115,0],[0.011502,5],[0.0125,5],[0.012502000000000001,0],[0.04,0]]}},
+    {"id":"U1","type":"fsm","pins":[[19,15],[19,17],[25,15],[25,17],[22,20]],"p":{"vhi":5,"initial":"closed","clk":0,"states":[{"name":"closed","out":"00"},{"name":"opening","out":"10"},{"name":"open","out":"00"},{"name":"closing","out":"01"}],"transitions":[{"from":"closed","to":"opening","when":"in0"},{"from":"opening","to":"open","after":0.003},{"from":"open","to":"closing","after":0.004},{"from":"closing","to":"opening","when":"in1"},{"from":"closing","to":"closed","after":0.003}],"inputs":2,"outputs":2}},
+    {"id":"RD1","type":"res","pins":[[31,14],[34,14]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[34,14],[38,14]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[31,18],[34,18]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[34,18],[38,18]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[13,18]]},
+    {"id":"GND2","type":"gnd","pins":[[13,27]]},
+    {"id":"GND3","type":"gnd","pins":[[22,21]]},
+    {"id":"GND4","type":"gnd","pins":[[39,15]]},
+    {"id":"GND5","type":"gnd","pins":[[39,19]]}
+  ],
+  "wires": [
+    [13,17,13,18], [13,26,13,27], [22,20,22,21], [38,14,39,14], [39,14,39,15], [38,18,39,18],
+    [39,18,39,19], [25,15,26,15], [26,14,26,15], [26,14,31,14], [25,17,26,17], [26,17,26,18],
+    [26,18,31,18], [13,12,13,13], [13,12,14,12], [14,12,14,15], [14,15,19,15], [13,21,13,22],
+    [13,21,14,21], [14,17,14,21], [14,17,19,17]
+  ],
+  "labels": [
+    {"name":"MOTOR_OPEN","at":[25,15]},
+    {"name":"MOTOR_CLOSE","at":[25,17]},
+    {"name":"OPEN","at":[13,13]},
+    {"name":"SENSOR","at":[13,22]}
+  ],
+  "probes": [
+    {"label":"OPEN","kind":"v","at":[13,13]},
+    {"label":"SENSOR","kind":"v","at":[13,22]},
+    {"label":"MOTOR_OPEN","kind":"v","at":[25,15]},
+    {"label":"MOTOR_CLOSE","kind":"v","at":[25,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17,27.5],"text":"WHAT IT DOES: controls the motor of a lift door. Pressing OPEN opens the door, it\nwaits, and then closes by itself. If something breaks the light curtain (SENSOR) while\nthe door is closing, the door turns round and opens again, so it cannot shut on a\nperson.\n\nHOW IT WORKS: U1 has four states and each one decides which motor winding is driven:\nclosed (both outputs low), opening (MOTOR_OPEN high), open (both low: the door just\nwaits) and closing (MOTOR_CLOSE high). A state ends in one of two ways: an input, or a\ntimer. Closed waits for OPEN. Opening ends after 3 ms, open after 4 ms and closing\nafter 3 ms. The one special rule: while in closing, a high SENSOR sends the machine\nstraight back to opening. SENSOR is not looked at in any other state.\nWalk-through: OPEN pulses at 2 ms, so the machine leaves closed for opening and\nMOTOR_OPEN rises to 4.6 V until 5 ms. Open lasts to 9 ms. Closing starts at 9 ms and\nMOTOR_CLOSE rises. At 11.5 ms SENSOR goes high: MOTOR_CLOSE falls and MOTOR_OPEN comes\nback at once, so the door reverses. It opens until 14.5 ms, waits to 18.5 ms, closes\nfrom 18.5 to 21.5 ms and is closed again.\n\nWATCH: the two motor outputs are never high together; between the two there is always\na state (open or closed) with both low.","explain":true},
+    {"kind":"text","at":[17,42.08],"text":"TRY: change the delay of the open to closing transition from 4 ms to 8 ms. Closing now\nstarts at 13 ms, after the SENSOR pulse (11.5 to 12.5 ms) is over, so the pulse is\nignored and MOTOR_CLOSE stays high from 13 to 16 ms.","explain":true},
+    {"kind":"text","at":[2,12],"text":"VB is the OPEN button, one pulse\nat 2 ms. VS is the light\ncurtain: it is broken from 11.5\nto 12.5 ms.","explain":true},
+    {"kind":"text","at":[19,23],"text":"U1: in0 is OPEN, in1 is SENSOR.\nIts four states and delays are\nin its transition table.","explain":true},
+    {"kind":"text","at":[28,10.5],"text":"D1 (green) shows the open winding\ndriven, D2 (red) the close\nwinding.","explain":true}
+  ]
+}

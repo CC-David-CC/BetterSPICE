@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Bipolar stepper in half-step mode",
+  "category": "Motors",
+  "description": "Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting), giving eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.",
+  "sim": {"dt":0.00002,"speed":0.016,"vRange":12,"simulate":{"stop":0.16,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[9,16],[9,20]],"p":{"v":12}},
+    {"id":"VS","type":"vdc","pins":[[9,25],[9,29]],"p":{"v":5}},
+    {"id":"U1","type":"ctrl","pins":[[15,24],[21,21],[21,23],[21,25],[21,27],[18,31]],"p":{"inputs":1,"outputs":4,"fs":10000,"vhi":5,"vref":5,"code":"fn init(s) { s.n = 0; s.t = [[1, 0, 1, 0], [0, 0, 1, 0], [0, 1, 1, 0], [0, 1, 0, 0], [0, 1, 0, 1], [0, 0, 0, 1], [1, 0, 0, 1], [1, 0, 0, 0]]; }\nfn step(s, t, ain) {\n  let k = (t / 0.01).to_int() % s.t.len();\n  let row = s.t[k];\n  for i in 0..4 { dout(i, row[i] == 1); }\n}"}},
+    {"id":"U2","type":"hbridge2","variant":"in_in","pins":[[27,20],[27,22],[27,24],[27,26],[35,21],[35,23],[35,25],[35,27],[31,16],[31,32],[27,28]]},
+    {"id":"M1","type":"stepper","variant":"bipolar","pins":[[41,21],[41,23],[41,25],[41,27]],"p":{"i_rated":1,"r_phase":12,"l_phase":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[9,21]]},
+    {"id":"GND2","type":"gnd","pins":[[9,30]]},
+    {"id":"GND3","type":"gnd","pins":[[14,25]]},
+    {"id":"GND4","type":"gnd","pins":[[18,32]]},
+    {"id":"GND5","type":"gnd","pins":[[31,33]]}
+  ],
+  "wires": [
+    [9,20,9,21], [9,29,9,30], [14,24,15,24], [14,24,14,25], [18,31,18,32], [31,32,31,33],
+    [9,14,9,16], [31,14,31,16], [9,23,9,25], [25,28,27,28], [35,21,41,21], [35,23,41,23],
+    [35,25,41,25], [35,27,41,27], [21,21,22,21], [22,20,22,21], [22,20,27,20], [21,23,22,23],
+    [22,22,22,23], [22,22,27,22], [21,25,22,25], [22,24,22,25], [22,24,27,24], [21,27,22,27],
+    [22,26,22,27], [22,26,27,26]
+  ],
+  "labels": [
+    {"name":"V12","at":[9,14]},
+    {"name":"V12","at":[31,14]},
+    {"name":"VCC","at":[9,23]},
+    {"name":"VCC","at":[25,28]},
+    {"name":"AIN1","at":[21,21]},
+    {"name":"AIN2","at":[21,23]},
+    {"name":"BIN1","at":[21,25]},
+    {"name":"BIN2","at":[21,27]}
+  ],
+  "probes": [
+    {"label":"I coil A","kind":"i","part":"M1","pin":0},
+    {"label":"I coil B","kind":"i","part":"M1","pin":2},
+    {"label":"AIN1","kind":"v","at":[21,21]},
+    {"label":"AIN2","kind":"v","at":[21,23]},
+    {"label":"BIN1","kind":"v","at":[21,25]},
+    {"label":"BIN2","kind":"v","at":[21,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-1],"text":"WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many\npositions per turn as full-step drive, by adding a state in which only one winding is\non.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings\ncarry current and the rotor sits between their poles; in the four between, one winding\nis off (both its bridge inputs low) and the rotor lines up with the other alone.\nAlternating them moves the rotor half the distance each time: one electrical cycle takes\neight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current\nalternates between 1.9 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only\n0.25 A instead of 0.86 A.","explain":true},
+    {"kind":"text","at":[9,11.6],"text":"U1 steps through eight states, 10 ms each: the full-step\nstates plus four in which only one coil is on.","explain":true},
+    {"kind":"text","at":[18,15],"text":"U2 has two H-bridges, one per\ncoil. In the half-states one\nbridge has both inputs low and\nlets go of its coil.","explain":true},
+    {"kind":"text","at":[35,17],"text":"M1 sees three-level\ncurrents (+0.9 A, 0, -0.9\nA), half a step per state,\n80 ms per electrical\ncycle.","explain":true}
+  ]
+}

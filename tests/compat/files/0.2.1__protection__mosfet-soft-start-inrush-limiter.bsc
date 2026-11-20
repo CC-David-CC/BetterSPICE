@@ -1,0 +1,41 @@
+{
+  "bsc": 1,
+  "name": "P-MOSFET soft-start (slow gate turn-on)",
+  "category": "Protection",
+  "description": "A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over ~20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":14,"simulate":{"stop":0.1,"maxStep":0.00004}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":12,"delay":0.001,"rise":0.000001,"fall":0.000001,"width":1,"period":2}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[17,15],[14,17],[17,19]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1,"cgs":1e-10,"cgd":1e-11}},
+    {"id":"C1","type":"cap","pins":[[8,9],[12,9]],"p":{"c":1e-7}},
+    {"id":"R1","type":"res","pins":[[10,25],[10,29]],"p":{"r":220000}},
+    {"id":"C2","type":"cap","pins":[[16,25],[16,29]],"p":{"c":0.001}},
+    {"id":"RL","type":"res","pins":[[20,25],[20,29]],"p":{"r":24}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,29]]},
+    {"id":"GND3","type":"gnd","pins":[[16,29]]},
+    {"id":"GND4","type":"gnd","pins":[[20,29]]}
+  ],
+  "wires": [
+    [17,14,17,15], [17,14,19,14], [19,14,19,25], [16,25,19,25], [19,25,20,25], [8,15,10,15],
+    [8,9,8,15], [10,15,12,15], [12,15,12,20], [12,20,17,20], [17,19,17,20], [13,17,14,17],
+    [13,9,13,17], [12,9,13,9], [12,7,12,9], [6,7,12,7], [6,7,6,25], [6,25,10,25]
+  ],
+  "labels": [
+    {"name":"IN","at":[10,15]},
+    {"name":"GATE","at":[14,17]},
+    {"name":"OUT","at":[17,15]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[10,15]},
+    {"label":"V gate","kind":"v","at":[14,17]},
+    {"label":"V out","kind":"v","at":[17,15]},
+    {"label":"I load cap","kind":"i","part":"C2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,7],"text":"WHAT IT DOES: connects a 12 V supply to a 1000 uF capacitor and a 24 ohm load without\nthe huge current surge that an empty capacitor would take, by turning the series\nP-MOSFET on slowly.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit, so M1 must not turn fully\non at once. At 1 ms the supply jumps to 12 V. C1 passes that step to the gate, so the\ngate rises to 12 V along with the source and M1's gate-source voltage V_SG is 0: M1 is\noff. Then R1 pulls the gate down slowly, with a time constant of R1 x C1 = 22 ms, so\nV_SG grows as 12 V x (1 - e^(-t/22 ms)). M1 starts to conduct when V_SG reaches 2 V (at\nabout 5 ms) and C2 charges at a current that M1 allows, rising as V_SG rises: OUT passes\n1 V at 9 ms, 6 V at 12.7 ms and 11 V at 15 ms. The peak charging current is 2.5 A. When\nC2 is full M1 is fully on (12 V of V_SG) and only the 0.5 A of the load flows.\n\nWATCH: V gate jumps to 12 V at 1 ms and drifts down; V out stays at 0 V until about 5\nms, then rises to 11.8 V by 20 ms. I load cap peaks at 2.5 A at about 14 ms and returns\nto 0.\n\nTRY: set R1 to 22 kohm so the gate falls ten times faster. The output reaches 11 V at 4\nms instead of 15 ms, but the charging current peaks at 8.4 A.","explain":true},
+    {"kind":"text","at":[13.5,8],"text":"C1 and R1 are the soft\nstart. C1 carries the\nsupply step to the gate,\nso M1 starts off; R1 then\nlets the gate fall slowly.","explain":true},
+    {"kind":"text","at":[19.5,21.5],"text":"M1 (P-MOSFET) is the\nswitch. It turns on as its\ngate falls below the\nsource by more than 2 V.","explain":true},
+    {"kind":"text","at":[23,25],"text":"C2 (1000 uF) is the load\ncapacitor whose charging\ncurrent is limited. RL (24\nohm) draws 0.5 A once it\nis charged.","explain":true}
+  ]
+}

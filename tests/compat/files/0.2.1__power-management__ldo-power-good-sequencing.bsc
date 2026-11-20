@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "LDO power-good sequencing (3.3 V then 1.8 V)",
+  "category": "Power management",
+  "description": "EN1 turns on U1 at 1 ms; its 3.3 V output rises (limited by its 0.5 A current limit charging C1) and, once it passes 92 % of 3.3 V, the open-drain PG1 is released and pulled up by RPG1. PG1 is U2’s enable, so the 1.8 V rail starts only after the 3.3 V rail is good (core-after-I/O sequencing). PG2 then reports that both rails are up.",
+  "sim": {"dt":0.000001,"speed":0.005,"vRange":5,"simulate":{"stop":0.012,"maxStep":0.000005}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[2,12],[2,16]],"p":{"v":5}},
+    {"id":"U1","type":"ldo","variant":"en_pg","pins":[[7,5],[13,5],[7,7],[13,7],[10,10]],"p":{"vset":3.3,"vdo":0.2,"ilim":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[10,10]]},
+    {"id":"RPG1","type":"res","pins":[[15,5],[15,7]],"p":{"r":10000}},
+    {"id":"RL1","type":"res","pins":[[20,6],[20,10]],"p":{"r":33}},
+    {"id":"GND2","type":"gnd","pins":[[20,11]]},
+    {"id":"C1","type":"cap","pins":[[23,6],[23,10]],"p":{"c":0.00047}},
+    {"id":"GND3","type":"gnd","pins":[[23,11]]},
+    {"id":"U2","type":"ldo","variant":"en_pg","pins":[[7,15],[13,15],[7,17],[13,17],[10,20]],"p":{"vset":1.8,"vdo":0.2,"ilim":0.5}},
+    {"id":"GND4","type":"gnd","pins":[[10,20]]},
+    {"id":"RPG2","type":"res","pins":[[15,15],[15,17]],"p":{"r":10000}},
+    {"id":"RL2","type":"res","pins":[[20,16],[20,20]],"p":{"r":18}},
+    {"id":"GND5","type":"gnd","pins":[[20,21]]},
+    {"id":"C2","type":"cap","pins":[[23,16],[23,20]],"p":{"c":0.00047}},
+    {"id":"GND6","type":"gnd","pins":[[23,21]]},
+    {"id":"GND7","type":"gnd","pins":[[2,22]]},
+    {"id":"VEN","type":"vpulse","pins":[[28,7],[28,11]],"p":{"v1":0,"v2":3.3,"delay":0.001,"rise":0.000001,"fall":0.000001,"width":1,"period":2}},
+    {"id":"GND8","type":"gnd","pins":[[28,13]]}
+  ],
+  "wires": [
+    [2,5,2,12], [2,16,2,22], [2,5,4,5], [4,5,7,5], [4,5,4,15], [4,15,7,15],
+    [6,7,7,7], [13,5,15,5], [15,5,20,5], [13,7,15,7], [15,7,17,7], [20,5,20,6],
+    [20,10,20,11], [20,5,23,5], [23,5,23,6], [23,10,23,11], [6,17,7,17], [13,15,15,15],
+    [15,15,20,15], [13,17,15,17], [15,17,17,17], [20,15,20,16], [20,20,20,21], [20,15,23,15],
+    [23,15,23,16], [23,20,23,21], [28,5,28,7], [28,11,28,13]
+  ],
+  "labels": [
+    {"name":"EN1","at":[6,7]},
+    {"name":"PG1","at":[17,7]},
+    {"name":"PG1","at":[6,17]},
+    {"name":"PG2","at":[17,17]},
+    {"name":"EN1","at":[28,5]},
+    {"name":"V3V3","at":[20,5]},
+    {"name":"V1V8","at":[20,15]}
+  ],
+  "probes": [
+    {"label":"3.3 V rail","kind":"v","at":[20,5]},
+    {"label":"1.8 V rail","kind":"v","at":[20,15]},
+    {"label":"PG1","kind":"v","at":[17,7]},
+    {"label":"PG2","kind":"v","at":[17,17]},
+    {"label":"EN1","kind":"v","at":[28,5]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-8.5],"text":"WHAT IT DOES: brings up two rails in order: 3.3 V first, and 1.8 V only after the 3.3 V\nis ready, as a chip with separate I/O and core supplies needs.\n\nHOW IT WORKS: U1 and U2 are LDOs (low-dropout regulators) with an enable input and a\npower-good output. At 1 ms VEN enables U1. Its output rises slowly: U1 supplies only 0.5\nA, and that must charge C1 (470 uF) as well as feed RL1. When V3V3 passes 92 % of 3.3 V\n(3.04 V, at 4.16 ms) U1 lets go of its open-drain power-good pin, which U1 can only pull\ndown, so RPG1 pulls PG1 up. PG1 is also U2's enable, so U2 starts only now and charges\nC2 the same way until it passes 92 % of 1.8 V (1.66 V, at 5.93 ms) and PG2 goes high.\n\nWATCH: V3V3 ramps from 1 ms and settles at 3.298 V by 4.4 ms. PG1 stays near 0 V until\nV3V3 crosses 3.04 V, then jumps to 3.27 V. V1V8 then reaches 1.80 V by 6.1 ms.\n\nTRY: set C1 to 100 uF. V3V3 crosses 3.04 V at 1.67 ms instead of 4.16 ms, and PG2 rises\nat 3.46 ms instead of 5.99 ms.","explain":true},
+    {"kind":"text","at":[30,12],"text":"VEN raises EN1 at 1 ms.\nU1 starts at once, but\nits 0.5 A limit has to\ncharge C1 (470 uF) and\nfeed RL1, so the rail\ntakes about 3 ms.","explain":true},
+    {"kind":"text","at":[11.5,19.5],"text":"PG1 is open drain: U1 can\nonly pull it low. Once\nV3V3 passes 92 % (3.04 V),\nU1 lets go and RPG1 (10\nkohm) pulls PG1 up. PG1 is\nalso U2's enable.","explain":true},
+    {"kind":"text","at":[3.5,22.5],"text":"U2 waits for PG1, so the\n1.8 V core supply starts\nafter the 3.3 V I/O\nsupply. PG2 tells the\nrest of the board that\nboth rails are up.","explain":true}
+  ]
+}

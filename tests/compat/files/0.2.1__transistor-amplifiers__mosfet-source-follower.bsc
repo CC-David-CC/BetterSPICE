@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "MOSFET common-drain (source follower)",
+  "category": "Transistor amplifiers",
+  "description": "The source follows the gate one V_GS below (about 1.5-2 V) with a gain just under 1 and a very high input resistance. Here a 100 kΩ source drives a 4.7 kΩ load through the follower without loss.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":1,"freq":1000}},
+    {"id":"RS1","type":"res","pins":[[12,19],[16,19]],"p":{"r":100000}},
+    {"id":"CIN","type":"cap","pins":[[20,19],[24,19]],"p":{"c":0.000001}},
+    {"id":"R1","type":"res","pins":[[22,9],[22,13]],"p":{"r":1000000}},
+    {"id":"R2","type":"res","pins":[[22,27],[22,31]],"p":{"r":1000000}},
+    {"id":"M1","type":"nmos","pins":[[31,17],[28,19],[31,21]],"p":{"vto":2,"kp":0.1,"lambda":0.01}},
+    {"id":"RS","type":"res","pins":[[30,27],[30,31]],"p":{"r":2200}},
+    {"id":"COUT","type":"cap","pins":[[35,19],[39,19]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[37,27],[37,31]],"p":{"r":4700}},
+    {"id":"GND1","type":"gnd","pins":[[8,31]]},
+    {"id":"GND2","type":"gnd","pins":[[8,21]]},
+    {"id":"GND3","type":"gnd","pins":[[22,31]]},
+    {"id":"GND4","type":"gnd","pins":[[30,31]]},
+    {"id":"GND5","type":"gnd","pins":[[37,31]]}
+  ],
+  "wires": [
+    [8,26,8,27], [22,8,22,9], [31,16,31,17], [16,19,20,19], [8,17,12,17], [12,17,12,19],
+    [39,19,39,27], [37,27,39,27], [31,21,35,21], [35,19,35,21], [31,21,31,27], [30,27,31,27],
+    [24,19,28,19], [24,13,24,19], [22,13,24,13], [24,19,24,27], [22,27,24,27]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,26]},
+    {"name":"VCC","at":[22,8]},
+    {"name":"VCC","at":[31,16]},
+    {"name":"GATE","at":[24,19]},
+    {"name":"SOURCE","at":[31,21]},
+    {"name":"OUT","at":[39,19]}
+  ],
+  "probes": [
+    {"label":"V gate","kind":"v","at":[24,19]},
+    {"label":"V source","kind":"v","at":[31,21]},
+    {"label":"V out","kind":"v","at":[39,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-13.27,7.91],"text":"WHAT IT DOES: copies a signal from a source with 100 kohm of output\nresistance to a 4.7 kohm load, almost without loss: a buffer with a\ngain of about 0.97.\n\nHOW IT WORKS: a MOSFET's gate draws no current, so the 100 kohm source\nresistance RS1 drops no voltage on its way to the gate. R1 and R2 (1\nMohm each) bias the gate at 6 V, half of the supply. M1's source sits\nabout 2.2 V below the gate, at 3.8 V, and RS (2.2 k) sets the current\nat about 1.7 mA. When the gate rises, the transistor passes more\ncurrent through RS, and the source voltage rises with it until the\ngate-source voltage is back at what that current needs. So the source\nfollows the gate. The gain is a little under 1, because a small change\nof gate-source voltage is needed to change the current. COUT passes\nthe signal to RL and blocks the DC.\n\nWATCH: V in is 1 V peak, and about 0.83 V peak reaches V gate: R1 and\nR2 in parallel (500 k) and RS1 share the source. V source swings from\n3.0 V to 4.6 V. V out is 0.80 V peak, almost as much as the gate.\n\nTRY: change RL to 470. A load ten times heavier makes the follower\nwork harder: V out falls to 0.70 V peak, a gain of 0.84.","explain":true},
+    {"kind":"text","at":[9.19,20.36],"text":"RS1 is the\nweak source\nresistance. R1\nand R2 set the\ngate at 6 V.","explain":true},
+    {"kind":"text","at":[30.71,30.46],"text":"M1's source follows\nits gate. RS sets\nthe current.","explain":true},
+    {"kind":"text","at":[31.8,23.45],"text":"COUT passes the\nsignal to the\nload.","explain":true}
+  ]
+}

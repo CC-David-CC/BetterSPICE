@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Synchronous buck with dead time",
+  "category": "Switching converters",
+  "description": "M2 replaces the diode: it turns on 100 ns after M1 turns off and off 200 ns before M1 turns on again. During the dead time the body diode of M2 carries the current; look for the short dips below 0 V on SW.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.01,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":12}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[6,2],[8,-1],[10,2]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG1","type":"vpulse","pins":[[8,-1],[8,-5]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000043,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[14,4],[11,6],[14,8]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG2","type":"vpulse","pins":[[8,6],[8,10]],"p":{"v1":0,"v2":10,"delay":0.0000044,"width":0.000005400000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"L1","type":"ind","pins":[[16,2],[20,2]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[22,6],[22,10]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[26,6],[26,10]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[18,14]]}
+  ],
+  "wires": [
+    [2,2,2,6], [2,10,2,14], [2,2,6,2], [8,-5,11,-5], [11,-5,11,2], [10,2,11,2],
+    [11,2,12,2], [12,2,14,2], [14,2,14,4], [14,8,14,14], [8,6,11,6], [8,10,8,14],
+    [14,2,16,2], [20,2,22,2], [22,2,22,6], [22,10,22,14], [22,2,26,2], [26,2,26,6],
+    [26,10,26,14], [2,14,8,14], [8,14,14,14], [14,14,18,14], [18,14,22,14], [22,14,26,14]
+  ],
+  "labels": [
+    {"name":"SW","at":[12,2]},
+    {"name":"VOUT","at":[26,2]}
+  ],
+  "probes": [
+    {"label":"V SW","kind":"v","at":[12,2]},
+    {"label":"V out","kind":"v","at":[26,2]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I M2","kind":"i","part":"M2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[29,-5],"text":"WHAT IT DOES: a buck converter that steps 12 V down to 5.14\nV like the basic one, but replaces the freewheel diode with\na second transistor (M2), so there is almost no voltage lost\nwhile the inductor current flows around the loop.\n\nHOW IT WORKS: M1 is on for 4.3 us of every 10 us. While it\nis on, SW is at 12 V, L1 sees 12 V minus Vout, and its\ncurrent ramps up from 0.71 A to 1.34 A. When M1 turns off,\nL1 keeps its current flowing, and it needs a path from\nground. The basic buck uses a diode, which drops about 0.7\nV: at 1 A that is 0.7 W of heat. Here M2 turns on and gives\nL1 a path with a drop of only 8 mV (1 A x its 10 milliohm\nresistance). Both transistors must never be on together, or\nthey would short the 12 V supply, so M2 waits 100 ns after\nM1 turns off and switches off 200 ns before M1 turns on\nagain. During those gaps, nothing is switched on, and the\ncurrent in L1 goes through the body diode inside M2, pulling\nSW 0.7 V below ground. Vout is about 12 V x 43 % = 5.16 V,\n5.14 V measured.","explain":true},
+    {"kind":"text","at":[29,9.5],"text":"WATCH: V SW is 12 V while M1 is on, about -0.008 V while M2\nis on, and dips to -0.7 V for the short dead times at each\nedge. I M2 is the falling half of I L1, which is a triangle\n0.71 A to 1.34 A. V out is 5.14 V with 20 mV of ripple.\n\nTRY: set VG2 v2 (its high level) to 0, so M2 never turns on\nand the body diode does the job. V out drops from 5.14 V to\n4.76 V, and the efficiency (output power over input power)\nfrom 98.7 % to 91.5 %.","explain":true},
+    {"kind":"text","at":[2.5,4.4],"text":"M1 is on 4.3 us\nof 10 us. VG1\nfloats on SW.","explain":true},
+    {"kind":"text","at":[16,4],"text":"M2 is the low-side\nswitch. VG2 turns\nit on 100 ns after\nM1 turns off and\noff 200 ns before\nM1 turns on again,\nso they never\noverlap.","explain":true},
+    {"kind":"text","at":[16,10.5],"text":"In the dead times\nthe body diode\ninside M2 carries\nL1's current: SW\ndips to -0.7 V.","explain":true},
+    {"kind":"text","at":[19.5,15.5],"text":"L1 (47 uH) and C1 (100 uF) smooth\nthe pulses. RL (5 ohm) draws 5.14\nV / 5 ohm = 1.03 A.","explain":true}
+  ]
+}

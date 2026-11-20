@@ -1,0 +1,371 @@
+{
+  "bspart": "1.1",
+  "kind": "transistor.nmos",
+  "identity": {
+    "mpn": "QA-NMOS-CURVES",
+    "manufacturer": "QA"
+  },
+  "package": {
+    "mounting": "smd",
+    "pins": [
+      {
+        "number": "1",
+        "name": "D",
+        "function": "d"
+      },
+      {
+        "number": "2",
+        "name": "G",
+        "function": "g"
+      },
+      {
+        "number": "3",
+        "name": "S",
+        "function": "s"
+      }
+    ],
+    "fields": {
+      "pin_count": {
+        "typ": 44.72135955,
+        "unit": ""
+      }
+    }
+  },
+  "electrical": {
+    "vds_max": {
+      "max": 60,
+      "unit": "V"
+    },
+    "id_max": {
+      "max": 60,
+      "unit": "A"
+    },
+    "vgs_th": {
+      "min": 2,
+      "typ": 3,
+      "max": 4,
+      "unit": "V",
+      "conditions": {
+        "id": 0.00025
+      }
+    },
+    "rds_on": {
+      "typ": 0.022,
+      "max": 0.028,
+      "unit": "Ohm",
+      "conditions": {
+        "vgs": 10,
+        "id": 20,
+        "tj": 25
+      }
+    },
+    "vgs_max": {
+      "max": 20,
+      "unit": "V"
+    },
+    "ciss": {
+      "typ": 1.8e-9,
+      "unit": "F"
+    },
+    "coss": {
+      "typ": 4.2e-10,
+      "unit": "F"
+    },
+    "crss": {
+      "typ": 3e-11,
+      "unit": "F"
+    },
+    "qg": {
+      "typ": 0.000005,
+      "max": 0.0000055,
+      "unit": "C",
+      "conditions": {
+        "vgs": 0.01,
+        "vds": 0.01
+      }
+    },
+    "gfs": {
+      "min": 4500,
+      "typ": 5000,
+      "unit": "S",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01
+      }
+    },
+    "vsd": {
+      "max": 2.75,
+      "unit": "V",
+      "conditions": {
+        "if": 0.01
+      }
+    },
+    "trr": {
+      "typ": 0.00005,
+      "unit": "s"
+    },
+    "id_100c": {
+      "max": 2.45967477525,
+      "unit": "A"
+    },
+    "id_pulse": {
+      "max": 4.9193495505,
+      "unit": "A",
+      "conditions": {
+        "t": 0.01
+      }
+    },
+    "rds_on_low": {
+      "typ": 0.0316227766017,
+      "max": 0.0347850542619,
+      "unit": "Ohm",
+      "conditions": {
+        "vgs": 0.01,
+        "id": 0.01,
+        "tj": 25
+      }
+    },
+    "rds_on_hot": {
+      "typ": 0.0316227766017,
+      "max": 0.0347850542619,
+      "unit": "Ohm",
+      "conditions": {
+        "vgs": 0.01,
+        "id": 0.01,
+        "tj": 25
+      }
+    },
+    "idss": {
+      "max": 0.055,
+      "unit": "A",
+      "conditions": {
+        "vds": 0.01,
+        "tj": 25
+      }
+    },
+    "igss": {
+      "max": 0.00055,
+      "unit": "A",
+      "conditions": {
+        "vgs": 0.01
+      }
+    },
+    "rg": {
+      "typ": 1,
+      "unit": "Ohm",
+      "conditions": {
+        "f": 1000
+      }
+    },
+    "qgs": {
+      "typ": 0.000005,
+      "unit": "C",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "qgd": {
+      "typ": 0.000005,
+      "unit": "C",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "td_on": {
+      "typ": 3.16227766017e-7,
+      "unit": "s",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "tr": {
+      "typ": 3.16227766017e-7,
+      "unit": "s",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "td_off": {
+      "typ": 3.16227766017e-7,
+      "unit": "s",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "tf": {
+      "typ": 3.16227766017e-7,
+      "unit": "s",
+      "conditions": {
+        "vds": 0.01,
+        "id": 0.01,
+        "vgs": 0.01
+      }
+    },
+    "is_body": {
+      "max": 2.45967477525,
+      "unit": "A"
+    },
+    "qrr": {
+      "typ": 0.0005,
+      "unit": "C",
+      "conditions": {
+        "if": 0.01
+      }
+    },
+    "eas": {
+      "max": 0.347850542619,
+      "unit": "J"
+    }
+  },
+  "thermal": {
+    "theta_ja": {
+      "typ": 14.1421356237,
+      "max": 15.5563491861,
+      "unit": "C/W"
+    },
+    "theta_jc": {
+      "typ": 2.2360679775,
+      "max": 2.45967477525,
+      "unit": "C/W"
+    },
+    "tj_max": {
+      "max": 165,
+      "unit": "C"
+    },
+    "pd_max": {
+      "max": 2.45967477525,
+      "unit": "W",
+      "conditions": {
+        "ta": 25
+      }
+    }
+  },
+  "curves": {
+    "coss_vs_vds": {
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "points": [
+        [
+          0.1,
+          2.955e-9
+        ],
+        [
+          0.1635,
+          2.896e-9
+        ],
+        [
+          0.2674,
+          2.809e-9
+        ],
+        [
+          0.4372,
+          2.697e-9
+        ],
+        [
+          0.7148,
+          2.538e-9
+        ],
+        [
+          1.169,
+          2.339e-9
+        ],
+        [
+          1.911,
+          2.074e-9
+        ],
+        [
+          3.125,
+          1.824e-9
+        ],
+        [
+          5.109,
+          1.556e-9
+        ],
+        [
+          8.355,
+          1.301e-9
+        ],
+        [
+          13.66,
+          1.065e-9
+        ],
+        [
+          22.34,
+          8.727e-10
+        ],
+        [
+          36.52,
+          7.076e-10
+        ],
+        [
+          59.72,
+          5.679e-10
+        ],
+        [
+          97.65,
+          4.605e-10
+        ]
+      ],
+      "x_scale": "log",
+      "y_scale": "log",
+      "digitized": true,
+      "unverified": true
+    },
+    "rds_vs_tj": {
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "Ohm",
+      "points": [
+        [
+          -50,
+          0.014
+        ],
+        [
+          0,
+          0.018
+        ],
+        [
+          25,
+          0.022
+        ],
+        [
+          75,
+          0.03
+        ],
+        [
+          125,
+          0.04
+        ],
+        [
+          150,
+          0.045
+        ]
+      ]
+    }
+  },
+  "model": {
+    "live": {
+      "p": {
+        "cbd": 3.03270457038e-9,
+        "pb": 1.47754732777,
+        "mj": 0.448598390721
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE Part Wizard",
+    "created": "2026-11-08T02:20:40Z",
+    "tool": "BetterSPICE Part Wizard"
+  }
+}

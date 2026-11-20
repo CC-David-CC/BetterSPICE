@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Back-to-back diode input limiter",
+  "category": "Diode circuits",
+  "description": "Two antiparallel 1N4148 diodes across a follower input clamp the node at about ±0.65 V however large the source is. R1 limits the diode current to about 10 mA at 10 V. This is the standard protection for op-amp and ADC inputs.",
+  "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,12],[8,16]],"p":{"amp":10,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[12,12],[16,12]],"p":{"r":1000}},
+    {"id":"D1","type":"diode","pins":[[20,16],[20,20]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[24,20],[24,16]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[30,13],[30,11],[36,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,16]]},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"GND3","type":"gnd","pins":[[24,20]]}
+  ],
+  "wires": [
+    [8,12,12,12], [28,11,30,11], [28,11,28,7], [28,7,38,7], [38,7,38,12], [36,12,38,12], [24,15,24,16],
+    [24,15,20,15], [20,12,20,13], [20,12,16,12], [20,13,20,15], [20,13,30,13], [20,15,20,16]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,12]},
+    {"name":"LIMITED","at":[16,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,12]},
+    {"label":"V limited","kind":"v","at":[16,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-16.759999999999998,9.36],"text":"WHAT IT DOES: protects the input of an op-amp (or an ADC) from a\nsignal that is much bigger than it can take, by limiting it to about\n+/-0.7 V.\n\nHOW IT WORKS: R1 is in series with the input, and D1 and D2 are two\ndiodes in opposite directions from the op-amp's input to ground. When\nthe signal is small, the diodes do nothing. When LIMITED tries to go\nabove +0.65 V, D1 conducts and holds it there, and when it tries to go\nbelow -0.65 V, D2 does the same. The rest of the voltage falls across\nR1: at the 10 V peak of the source, 9.3 V is across R1 and 9.3 mA\nflows in the diode. R1 limits that current so that the diodes are not\nharmed. The op-amp is a follower: it just copies LIMITED to its\noutput, with its input drawing almost no current.\n\nWATCH: V in is a 10 V peak, 1 kHz sine. V limited is the same wave\nclipped at +/-0.69 V, and the diode current peaks at 9.3 mA.\n\nTRY: change R1 to 10k. The diodes now carry less than 1 mA, and V\nlimited is held to +/-0.58 V: a smaller current needs a slightly\nsmaller voltage.","explain":true},
+    {"kind":"text","at":[10,25.36],"text":"R1 limits the current in\nthe diodes to a safe\nvalue.","explain":true},
+    {"kind":"text","at":[20.92,25.36],"text":"D1 and D2 clamp LIMITED to\nabout +/-0.65 V.","explain":true},
+    {"kind":"text","at":[32.5,25.36],"text":"The op-amp\nfollower only\nsenses LIMITED\nand draws almost\nno current.","explain":true}
+  ]
+}

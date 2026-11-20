@@ -1,0 +1,42 @@
+{
+  "bsc": 1,
+  "name": "Lossy FR4 microstrip: edge degradation over 1.5 m",
+  "category": "Transmission lines",
+  "description": "A 1.5 m microstrip on FR4 (tan δ = 0.02, 0.2 mm dielectric, 0.35 mm trace, Z0 about 55 Ω, about 9 ns delay) carries a 3.3 V, 0.1 ns edge to a 50 Ω load. Skin-effect and dielectric losses attenuate the high-frequency content, so the far-end step arrives lower (2.1 V creeping slowly toward 2.4 V) than the lossless line below it (2.47 V at once).",
+  "sim": {"dt":2e-11,"speed":1.3333333333333333e-9,"vRange":4,"simulate":{"stop":4e-8,"maxStep":2e-11}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[10,19],[10,23]],"p":{"v1":0,"v2":3.3,"delay":1e-9,"rise":1e-10,"fall":1e-10,"width":2e-8,"period":4e-8}},
+    {"id":"RS1","type":"res","pins":[[8,11],[12,11]],"p":{"r":15}},
+    {"id":"T1","type":"tline","variant":"microstrip","pins":[[16,10],[16,12],[22,10],[22,12]],"p":{"len":1.5,"w":0.00035,"h":0.0002,"t":0.000035,"er":4.3,"tand":0.02}},
+    {"id":"RT1","type":"res","pins":[[19,19],[19,23]],"p":{"r":50}},
+    {"id":"RS2","type":"res","pins":[[8,29],[12,29]],"p":{"r":15}},
+    {"id":"T2","type":"tline","variant":"ideal","pins":[[16,30],[16,32],[22,30],[22,32]],"p":{"len":1.74,"z0":55,"td":8.8e-9}},
+    {"id":"RT2","type":"res","pins":[[19,39],[19,43]],"p":{"r":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,23]]},
+    {"id":"GND2","type":"gnd","pins":[[16,12]]},
+    {"id":"GND3","type":"gnd","pins":[[22,12]]},
+    {"id":"GND4","type":"gnd","pins":[[19,23]]},
+    {"id":"GND5","type":"gnd","pins":[[16,32]]},
+    {"id":"GND6","type":"gnd","pins":[[22,32]]},
+    {"id":"GND7","type":"gnd","pins":[[19,43]]}
+  ],
+  "wires": [
+    [12,10,12,11], [12,10,16,10], [12,29,12,30], [12,30,16,30], [22,10,23,10], [23,10,23,19],
+    [19,19,23,19], [22,30,23,30], [23,30,23,39], [19,39,23,39], [8,19,10,19], [8,11,8,19],
+    [8,19,8,29]
+  ],
+  "labels": [
+    {"name":"LOSSY_FAR","at":[22,10]},
+    {"name":"IDEAL_FAR","at":[22,30]}
+  ],
+  "probes": [
+    {"label":"V lossy far","kind":"v","at":[22,10]},
+    {"label":"V ideal far","kind":"v","at":[22,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[34,10],"text":"WHAT IT DOES: sends a fast edge down 1.5 m of FR4 circuit-board trace (top) and down a\nlossless line with the same impedance and delay (bottom), to show how a long trace\nblurs a sharp edge.\n\nHOW IT WORKS: a sharp edge is made of many frequencies, and a real trace weakens the\nhigh ones most. At high frequency the current crowds toward the surface of the copper\n(the skin effect), which raises the resistance, and the FR4 absorbs energy from the\nchanging field (dielectric loss, tan delta = 0.02). With the fast components gone, the\nedge arrives smaller and slower. The lossless line T2 shows the clean case: RS2 (15\nohm) and the 55 ohm line share the 3.3 V to launch 2.59 V, and the 50 ohm load\nreflects only -0.048 of it, so IDEAL_FAR shows 2.59 x (1-0.048) = 2.47 V in one step.\nBoth lines take the same 9 ns.\n\nWATCH: both far ends move at about 10 ns. IDEAL_FAR jumps straight to 2.47 V.\nLOSSY_FAR jumps only to 2.07 V and then creeps up: 2.19 V at 12 ns, 2.32 V at 16 ns,\n2.41 V at 25 ns.\n\nTRY: set the length of T1 to 0.5 m. LOSSY_FAR jumps to 2.37 V as soon as the edge\narrives and is at 2.47 V by 12 ns, much closer to the lossless line.","explain":true},
+    {"kind":"text","at":[-2,14],"text":"V1 and RS1 (15 ohm) are\nthe driver of a fast logic\nedge. The same driver\nfeeds the lossless line\nbelow.","explain":true},
+    {"kind":"text","at":[24,13.5],"text":"T1 is the trace: 0.35 mm\nwide copper on 0.2 mm FR4,\n1.5 m long. RT1 (50 ohm) is\nthe load.","explain":true},
+    {"kind":"text","at":[26,35],"text":"T2 is a perfect line with the\nsame 55 ohm, 8.8 ns, but no\nloss. It has the same 50 ohm\nload.","explain":true}
+  ]
+}

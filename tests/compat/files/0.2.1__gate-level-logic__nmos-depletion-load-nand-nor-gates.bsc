@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "NMOS logic with depletion-mode load: NAND and NOR",
+  "category": "Gate-level logic",
+  "description": "Before CMOS, logic used only N-channel transistors: a depletion-mode device with its gate tied to its source is a nearly constant current source that pulls the output up, and enhancement transistors pull it down - in series for NAND, in parallel for NOR. The pull-down is ten times stronger than the load, so the low level is a few hundred millivolts, and the gate burns power whenever it is low.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VDD5","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":5}},
+    {"id":"ML1","type":"nmos","variant":"dep","pins":[[15,9],[12,11],[15,13]],"p":{"vto":-2,"kp":0.02,"lambda":0.01}},
+    {"id":"MA1","type":"nmos","pins":[[15,18],[12,20],[15,22]],"p":{"vto":1,"kp":0.2,"lambda":0.01}},
+    {"id":"MB1","type":"nmos","pins":[[15,27],[12,29],[15,31]],"p":{"vto":1,"kp":0.2,"lambda":0.01}},
+    {"id":"ML2","type":"nmos","variant":"dep","pins":[[23,9],[20,11],[23,13]],"p":{"vto":-2,"kp":0.02,"lambda":0.01}},
+    {"id":"MA2","type":"nmos","pins":[[23,18],[20,20],[23,22]],"p":{"vto":1,"kp":0.2,"lambda":0.01}},
+    {"id":"MB2","type":"nmos","pins":[[30,18],[27,20],[30,22]],"p":{"vto":1,"kp":0.2,"lambda":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[8,31]]},
+    {"id":"GND4","type":"gnd","pins":[[15,31]]},
+    {"id":"GND5","type":"gnd","pins":[[23,22]]},
+    {"id":"GND6","type":"gnd","pins":[[30,22]]}
+  ],
+  "wires": [
+    [8,26,8,27], [15,8,15,9], [23,8,23,9], [15,22,15,27], [11,11,12,11], [11,11,11,14],
+    [11,14,15,14], [15,13,15,14], [15,14,15,18], [19,11,20,11], [19,11,19,14], [19,14,23,14],
+    [23,13,23,14], [23,14,23,17], [23,17,23,18], [23,17,30,17], [30,17,30,18], [8,9,10,9],
+    [10,9,10,16], [10,16,10,20], [10,20,12,20], [10,16,16,16], [16,16,16,20], [16,20,20,20],
+    [6,18,8,18], [6,18,6,34], [6,34,10,34], [10,29,10,34], [10,29,12,29], [10,34,24,34],
+    [24,20,24,34], [24,20,27,20]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,26]},
+    {"name":"VCC","at":[15,8]},
+    {"name":"VCC","at":[23,8]},
+    {"name":"A","at":[8,9]},
+    {"name":"B","at":[8,18]},
+    {"name":"NAND","at":[12,11]},
+    {"name":"NOR","at":[20,11]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[8,9]},
+    {"label":"B","kind":"v","at":[8,18]},
+    {"label":"NAND","kind":"v","at":[12,11]},
+    {"label":"NOR","kind":"v","at":[20,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[34,9],"text":"WHAT IT DOES: two logic gates in the style used before CMOS, with N-channel\ntransistors only: a NAND (left) and a NOR (right) on the same inputs A and B.\n\nHOW IT WORKS: each gate has a load that pulls its output up and pull-down\ntransistors that drag it down. The load, ML1 or ML2, is a depletion-mode\ntransistor, one that conducts even with zero gate-to-source voltage; with its\ngate tied to its source it acts as a steady pull-up, much like a resistor. The\npull-down transistors are ten times stronger, so whenever they conduct they win\nand the output falls close to 0 V. In the NAND, MA1 and MB1 are in series, so\nthe output can only fall when A and B are both 1. In the NOR, MA2 and MB2 are in\nparallel, so one input at 1 is enough. With A=1 and B=1 both gates fall: NAND to\n0.11 V, NOR to 0.03 V. With A=0 and B=1, MA1 is off and breaks the series path,\nso the load lifts NAND to 5 V, while MB2 is on and holds NOR low.\n\nWATCH: NAND is 0.11 V at 0.25 ms (A=B=1) and 5 V at 0.75, 1.25 and 1.75 ms. NOR\nis 5 V only at 1.75 ms (A=B=0) and 0.03 to 0.05 V in the other steps. The low is\nnot exactly 0 V because the load keeps pushing current into a pull-down that is\nonly partly on.\n\nTRY: set kp of MA1, MB1, MA2 and MB2 to 0.02, the same as the load. The\npull-down no longer overpowers it: at 0.25 ms NAND only falls to 1.2 V and NOR\nto 0.27 V.","explain":true},
+    {"kind":"text","at":[34,32],"text":"NAND gate: ML1 is the load, MA1 and MB1\nin series are the pull-down.","explain":true},
+    {"kind":"text","at":[34,36],"text":"NOR gate: ML2 is the load, MA2 and MB2\nin parallel are the pull-down.","explain":true}
+  ]
+}

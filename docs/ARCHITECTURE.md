@@ -22,6 +22,8 @@ The live view runs the engine as WASM inside the webview (zero IPC, also runs in
 
 `"bsc"` is the format version, the number 1 (`1.0` is read as 1, from 0.8.0 also by the engine and `bspice app`). Any other value, and a part without an id or with a repeated id, is refused by the app, the engine and the CLI alike with `E_PARSE` ("Unsupported .bsc version").
 
+What 1.x promises about this format, how a change is versioned and the frozen test corpus: [COMPATIBILITY.md](COMPATIBILITY.md).
+
 ```json
 {
   "bsc": 1,

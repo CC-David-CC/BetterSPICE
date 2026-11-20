@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Gated D latch from NAND gates",
+  "category": "Latches and flip-flops",
+  "description": "While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
+  "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.006,"maxStep":0.000004}},
+  "parts": [
+    {"id":"VD","type":"vsquare","pins":[[4,16],[4,20]],"p":{"vlo":0,"vhi":5,"freq":1700}},
+    {"id":"VE","type":"vsquare","pins":[[4,9],[4,13]],"p":{"vlo":0,"vhi":5,"freq":500,"duty":0.3}},
+    {"id":"NI","type":"gate","variant":"inv","pins":[[11,7],[17,7]]},
+    {"id":"N1","type":"gate","variant":"nand2","pins":[[11,12],[11,14],[17,13]]},
+    {"id":"N2","type":"gate","variant":"nand2","pins":[[24,11],[24,13],[30,12]]},
+    {"id":"N3","type":"gate","variant":"nand2","pins":[[50,9],[50,11],[56,10]],"p":{"tpd":8e-9}},
+    {"id":"N4","type":"gate","variant":"nand2","pins":[[37,9],[37,11],[43,10]],"p":{"tpd":1.2e-8}},
+    {"id":"RD1","type":"res","pins":[[63,10],[66,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[74,8],[78,8]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[50,16],[53,16]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[63,15],[67,15]],"p":{"color":"red"}},
+    {"id":"GND1","type":"gnd","pins":[[4,20]]},
+    {"id":"GND2","type":"gnd","pins":[[4,13]]},
+    {"id":"GND3","type":"gnd","pins":[[78,8]]},
+    {"id":"GND4","type":"gnd","pins":[[67,15]]}
+  ],
+  "wires": [
+    [18,7,17,7], [18,7,18,11], [18,11,24,11], [44,16,18,16], [44,16,44,9], [18,13,17,13], [18,13,18,16],
+    [44,9,50,9], [31,9,37,9], [31,9,31,12], [30,12,31,12], [53,15,53,16], [53,15,63,15], [68,8,68,10],
+    [68,8,74,8], [68,10,66,10], [7,11,7,9], [7,11,7,14], [7,11,16,11], [7,9,4,9], [11,14,7,14],
+    [16,11,16,12], [16,12,24,12], [24,12,24,13], [11,7,11,12], [4,16,12,16], [12,16,12,12],
+    [12,12,11,12], [57,10,56,10], [57,10,57,6], [57,10,63,10], [38,6,38,11], [38,6,57,6], [37,11,38,11],
+    [48,11,43,11], [48,11,48,16], [48,11,50,11], [43,10,43,11], [48,16,50,16]
+  ],
+  "labels": [
+    {"name":"QN","at":[50,11]},
+    {"name":"Q","at":[56,10]},
+    {"name":"EN","at":[4,9]},
+    {"name":"D","at":[4,16]}
+  ],
+  "probes": [
+    {"label":"D","kind":"v","at":[4,16]},
+    {"label":"EN","kind":"v","at":[4,9]},
+    {"label":"Q","kind":"v","at":[56,10]},
+    {"label":"QN","kind":"v","at":[50,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,26.36],"text":"WHAT IT DOES: a one-bit memory with a gate. While EN is\nhigh, Q follows D. When EN goes low, Q freezes at the\nvalue D had at that moment and ignores D from then on.\n\nHOW IT WORKS: N3 and N4 are cross-coupled NAND gates: each\none's output feeds the other's input, so the pair can rest\nin either of two states and stay there. A NAND output is\nlow only when both inputs are high. N1 and N2 steer D into\nthat pair. With EN low both of them output 1, which leaves\nN3 and N4 alone, so Q and QN hold. With EN high, N1\noutputs the opposite of D and N2 outputs D. If D=1, N1\ngoes low, which forces Q high, and QN then goes low. If\nD=0, N2 goes low, which forces QN high and Q low.","explain":true},
+    {"kind":"text","at":[26.14,26.36],"text":"WATCH: D rises at 0.588 ms and Q follows it up, since EN\nis high until 0.6 ms. Once EN falls Q stays at 4.6 V while\nD drops at 0.88 ms, rises at 1.18 ms and so on. Q only\ndrops at 2.06 ms, after EN has risen again at 2.0 ms and D\nhas fallen. QN is always the opposite of Q.\n\nTRY: set VE duty to 0.9, so EN is almost always high. Q\nnow mostly just copies D: its pulses are D's 294 us\npulses.","explain":true},
+    {"kind":"text","at":[48.28,26.36],"text":"NI makes the opposite of D for\nN2.","explain":true},
+    {"kind":"text","at":[4,38.72],"text":"N1 and N2 pass D (and its opposite) only while EN\nis high. N3 and N4 are the memory: each holds the\nother.","explain":true}
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "bspart": "1.0",
+  "kind": "diode.schottky",
+  "identity": {
+    "mpn": "1N5819",
+    "manufacturer": "Vishay",
+    "description": "Schottky barrier rectifier, 40 V, 1 A",
+    "aliases": ["1N5819-E3/54"]
+  },
+  "package": {
+    "name": "DO-41",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "anode"
+      },
+      {
+        "number": "2",
+        "name": "K",
+        "function": "cathode"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "vf": {
+      "max": 0.6,
+      "unit": "V",
+      "conditions": {
+        "if": 1.0,
+        "ta": 25
+      }
+    },
+    "vrrm": { "max": 40, "unit": "V" },
+    "if_avg": { "max": 1.0, "unit": "A" },
+    "ifsm": { "max": 25, "unit": "A" },
+    "ir": {
+      "max": 0.001,
+      "unit": "A",
+      "conditions": {
+        "vr": 40,
+        "ta": 25
+      }
+    },
+    "cj": {
+      "typ": 1.1e-10,
+      "unit": "F",
+      "conditions": {
+        "vr": 4,
+        "f": 1000000.0
+      },
+      "unverified": true
+    },
+    "n_ideality": { "typ": 1.0, "unit": "", "unverified": true },
+    "rs": { "typ": 0.05, "unit": "Ohm", "unverified": true }
+  },
+  "thermal": {
+    "theta_ja": { "typ": 50, "unit": "C/W", "unverified": true, "note": "lead length 9.5 mm" },
+    "tj_max": { "max": 125, "unit": "C" }
+  },
+  "curves": {
+    "vf_vs_if": {
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "points": [
+        [0.01, 0.22],
+        [0.1, 0.3],
+        [1.0, 0.45],
+        [3.0, 0.6]
+      ],
+      "conditions": {
+        "ta": 25
+      },
+      "unverified": true
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.vishay.com/docs/88525/1n5817.pdf"
+    }
+  }
+}

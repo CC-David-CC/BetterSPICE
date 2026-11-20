@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "First-order sigma-delta modulator",
+  "category": "Digital control",
+  "description": "U1 accumulates the difference between the input and its own 1-bit output and outputs 1 whenever the sum is positive. The bit density follows the input sine; R1-C1 (and R2-C2) average the bit stream back into an analog copy.",
+  "sim": {"dt":2e-7,"speed":0.005,"vRange":3.3,"simulate":{"stop":0.02,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1.2,"freq":200,"offset":1.65}},
+    {"id":"GND1","type":"gnd","pins":[[6,12]]},
+    {"id":"U1","type":"ctrl","pins":[[12,4],[20,4],[16,7]],"p":{"inputs":1,"outputs":1,"fs":200000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// First-order sigma-delta modulator at 200 kHz.\n// ain[0] = analog input 0..3.3 V. out0 = 1-bit stream (3.3 V = 1).\nfn init(s) {\n    s.integ = 0.0;\n    s.bit = false;\n    s.n = 0;\n    s.ones = 0.0;\n}\nfn step(s, t, ain) {\n    let fb = if s.bit { 3.3 } else { 0.0 };   // 1-bit DAC in the feedback path\n    s.integ += ain[0] - fb;                    // sigma of the delta\n    s.bit = s.integ > 0.0;                     // 1-bit quantizer\n    dout(0, s.bit);\n    if s.bit { s.ones += 1.0; }\n    s.n += 1;\n    if s.n >= 400 { log(\"bit density \" + s.ones / 400.0 + \"  (input \" + ain[0] + \" V)\"); s.n = 0; s.ones = 0.0; }   // every 2 ms\n}"}},
+    {"id":"GND2","type":"gnd","pins":[[16,7]]},
+    {"id":"R1","type":"res","pins":[[25,4],[29,4]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[30,5],[30,9]],"p":{"c":4.7e-7}},
+    {"id":"R2","type":"res","pins":[[31,4],[35,4]],"p":{"r":1000}},
+    {"id":"C2","type":"cap","pins":[[36,5],[36,9]],"p":{"c":4.7e-7}},
+    {"id":"GND3","type":"gnd","pins":[[33,10]]}
+  ],
+  "wires": [
+    [2,4,2,6], [2,4,4,4], [4,4,12,4], [2,10,2,12], [2,12,6,12], [20,4,22,4], [22,4,24,4], [24,4,25,4],
+    [29,4,30,4], [30,4,30,5], [30,4,31,4], [30,9,30,10], [36,9,36,10], [30,10,33,10], [33,10,36,10],
+    [35,4,36,4], [36,4,36,5]
+  ],
+  "labels": [
+    {"name":"AIN","at":[4,4]},
+    {"name":"BITS","at":[22,4]},
+    {"name":"AOUT","at":[36,4]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,4]},
+    {"label":"Bit stream","kind":"v","at":[22,4]},
+    {"label":"V out (filtered)","kind":"v","at":[36,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,14.5],"text":"WHAT IT DOES: turns an analog voltage into a stream of 1-bit\npulses whose density of ones follows the voltage. Filtering the\nstream gives the voltage back.\n\nHOW IT WORKS: U1 runs 200,000 times a second. Each time it takes\nthe difference between the input and what it last sent (3.3 V for\na 1, 0 V for a 0) and adds it to a running total, called the\nintegrator. If the total is above zero it sends a 1, otherwise a\n0. A 1 pulls the total down by 3.3 V each time, so the stream has\nto hold the average of what it sends equal to the input. With the\ninput at 1.65 V, mid-range, the ones and zeros alternate: 50 %\nones. With the input at 2.85 V, the peak, about 86 % of the\npulses are ones, and at the 0.45 V trough about 14 %. R1, C1, R2\nand C2 are two RC filters in a row (each 1 kohm and 470 nF) that\naverage the pulses back into AOUT.","explain":true},
+    {"kind":"text","at":[26.05,14.5],"text":"WATCH: V in is a 200 Hz sine from 0.45 V to 2.85 V. The bit\nstream is nearly all high at the peaks, nearly all low at the\ntroughs and half and half at 1.65 V. Its measured density is 84 %\nat the 11.25 ms peak and 13 % at the 13.75 ms trough. V out\n(filtered) is a smaller copy of the sine, from 1.03 V to 2.27 V,\nand it lags behind the input.\n\nTRY: make C1 and C2 47 nF. The filters now pass 200 Hz almost\nunchanged and V out swings 0.45 V to 2.85 V, matching V in.","explain":true},
+    {"kind":"text","at":[8,10.5],"text":"V1 is the input: a 200\nHz sine on 1.65 V.","explain":true},
+    {"kind":"text","at":[17,10],"text":"U1 integrates input minus\nits own last bit and outputs\n1 while the total is\npositive.","explain":true},
+    {"kind":"text","at":[29,11.8],"text":"R1, C1, R2 and C2 average\nthe bit stream back into\nan analog voltage.","explain":true}
+  ]
+}
