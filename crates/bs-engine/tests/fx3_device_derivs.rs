@@ -4,8 +4,10 @@
 //! - OR1-1: the BJT's Kull quasi-saturation charges were set only for a positive epi-layer voltage and jumped by
 //!   qco (K - 1) whenever the collector current reversed in saturation, so the transient current spiked to +-0.12 A
 //!   from step to step around every zero crossing (ngspice, which has the same step, stops with "timestep too small").
+//! - OR1-2: MOS level 3 with VMAX: gm, gds and gmbs missed the dependence through vdsat, so the AC gain of a
+//!   saturated stage was 6-8 % below the slope of its own DC transfer curve (as in ngspice's mos3load.c).
 mod common;
-use bs_engine::analysis::tran;
+use bs_engine::analysis::{ac, dc_sweep, tran};
 use common::*;
 
 /// The reviewer's circuit: an NPN with RCO, base held at 0.85 V (B-C forward-biased whenever the collector is
@@ -36,4 +38,37 @@ fn quasi_saturation_collector_current_is_smooth_through_its_zero_crossings() {
     // the sine moves the collector by at most 1.9 mV per 0.1 us step: a few mA of Ic; before the fix 0.24 A
     assert!(worst < 5e-3, "largest step-to-step change of Ic {worst:e} A");
     assert!(worst_b < 5e-3, "largest step-to-step change of Ib {worst_b:e} A");
+}
+
+/// AC gain at 1 Hz against the central-difference slope of the DC transfer curve from a DC sweep of the same circuit.
+fn ac_over_dc_slope(c: &bs_engine::Circuit, src: &str, v0: f64, dv: f64, out: &str) -> f64 {
+    let w = dc_sweep(c, src, v0 - dv, v0 + dv, dv).unwrap();
+    let so = wave(&w, out);
+    let gdc = (so[2] - so[0]) / (2.0 * dv);
+    let a = ac(c, src, 1.0, 10.0, 1).unwrap();
+    let sa = a.series.iter().find(|q| q.name.eq_ignore_ascii_case(out)).unwrap();
+    let gac = 10f64.powf(sa.mag_db[0] / 20.0);
+    gac / gdc.abs()
+}
+
+fn cs_stage(card: &str, vg: f64) -> bs_engine::Circuit {
+    net(&[
+        ("M1", "nmos:4pin", &["out", "g", "0", "bb"], card),
+        ("RL", "res", &["vdd", "out"], r#"{"r":100000}"#),
+        ("VDD", "vdc", &["vdd", "0"], r#"{"v":15}"#),
+        ("VB", "vdc", &["bb", "0"], r#"{"v":-1}"#),
+        ("VG", "vdc", &["g", "0"], &format!(r#"{{"v":{vg}}}"#)),
+    ])
+}
+
+/// The reviewer's level-3 card (every parameter group on, VMAX 5e4): common-source stage, 100 k load, bulk at -1 V.
+const L3: &str = r#"{"level":3,"theta":0.1,"eta":0.05,"kappa":0.2,"delta":0.5,"vto":0.7,"kp":5e-5,"gamma":0.5,"phi":0.7,"lambda":0.02,"tox":2e-8,"w":10e-6,"l":1e-6,"nsub":1e16,"uo":600,"ucrit":1e4,"uexp":0.1,"vmax":5e4,"neff":1,"xj":0.3e-6,"nfs":1e11,"bodyDiode":0}"#;
+
+#[test]
+fn mos3_vmax_ac_gain_equals_the_dc_slope() {
+    for &vg in &[1.2, 1.5, 1.8, 2.5] {
+        let r = ac_over_dc_slope(&cs_stage(L3, vg), "VG", vg, 1e-4, "V(out)");
+        eprintln!("level 3, Vgs {vg}: AC gain / DC slope {r:.6}");
+        assert!((r - 1.0).abs() < 0.01, "level 3, Vgs {vg}: AC gain / DC slope {r}");
+    }
 }

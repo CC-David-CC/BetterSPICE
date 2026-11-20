@@ -1046,7 +1046,12 @@ impl MosModel {
         let onfbdy = 1.0 / (1.0 + fbody);
         let dfbdvb = -fbodys * dsqdvb / sqphbs + fbodys * dfsdvb / fshort;
         let qbonco = gammas * sqphbs + narrow * phibs / weff;
-        let dqbdvb = gammas * dsqdvb + gamma * dfsdvb * sqphbs - narrow / weff;
+        // d phibs / d vbs is -1 for vbs <= 0; with the bulk forward-biased phibs = sqphbs^2 (ngspice keeps -1 there)
+        let dqbdvb = if lvbs <= 0.0 {
+            gammas * dsqdvb + gamma * dfsdvb * sqphbs - narrow / weff
+        } else {
+            gammas * dsqdvb + gamma * dfsdvb * sqphbs + narrow * 2.0 * sqphbs * dsqdvb / weff
+        };
         let vbix = t.tvbi * self.ty() - eta * lvds;
         let vth = vbix + qbonco;
         let dvtdvd = -eta;
@@ -1106,6 +1111,17 @@ impl MosModel {
         let mut gm = vdsx;
         let mut gds = if lvds > vdsat { -dvtdvd * vdsx } else { vgsx - vth - (1.0 + fbody + dvtdvd) * vdsx };
         let mut gmbs = dcodvb * vdsx;
+        // In saturation vdsx = vdsat(vgs, vds, vbs). Without VMAX cdnorm is stationary there (vdsat is where its
+        // derivative is zero); with VMAX vdsat lies below that point and cdnorm and fdrain both change with it. ngspice's
+        // mos3load.c leaves this chain out, so its gm, gds and gmbs (and its AC gain) are 6-8 % low in saturation;
+        // BetterSPICE adds it (OR1-2). The currents are unchanged.
+        let sat_vmax = lvds > vdsat && self.vmax > 0.0;
+        if sat_vmax {
+            let dcndvx = vgsx - vth - (1.0 + fbody) * vdsx;
+            gm += dcndvx * dvsdvg;
+            gds += dcndvx * dvsdvd;
+            gmbs += dcndvx * dvsdvb;
+        }
         let cd1 = beta * cdnorm;
         beta *= fgate;
         let mut cdrain = beta * cdnorm;
@@ -1121,6 +1137,13 @@ impl MosModel {
             dfddvg = -dfgdvg * arga;
             dfddvd = if lvds > vdsat { -dfgdvd * arga } else { -dfgdvd * arga - fd2 * onvdsc };
             dfddvb = -dfgdvb * arga;
+            if sat_vmax {
+                // fdrain = 1 / (1 + vdsat / vdsc): its dependence through vdsat
+                let fdvx = fd2 * onvdsc;
+                dfddvg -= fdvx * dvsdvg;
+                dfddvd -= fdvx * dvsdvd;
+                dfddvb -= fdvx * dvsdvb;
+            }
             gm = fdrain * gm + dfddvg * cdrain;
             gds = fdrain * gds + dfddvd * cdrain;
             gmbs = fdrain * gmbs + dfddvb * cdrain;
@@ -1129,8 +1152,10 @@ impl MosModel {
         // channel length modulation
         let alpha = t.alpha;
         let kappa = self.kappa;
-        let mut gds0 = 0.0;
-        let mut clm: Option<(f64, f64, f64, f64, f64)> = None; // delxl, dldvd, ddldvg, ddldvd, ddldvb
+        // delxl, then its derivatives: dldvd (vds, at fixed vdsat and emax), ddldvg / ddldvd / ddldvb (through emax),
+        // dldsat (through vdsat). ngspice's mos3load.c stores -dldvd for the vdsat term in every case and multiplies
+        // the emax term of vds by dvsdvd as well; the exact partial derivatives are used here (OR1-2).
+        let mut clm: Option<(f64, f64, f64, f64, f64, f64)> = None;
         if lvds <= vdsat {
             if !(self.vmax > 0.0 || alpha == 0.0) {
                 let mut arga = lvds / vdsat;
@@ -1139,13 +1164,15 @@ impl MosModel {
                 arga *= arga;
                 arga *= arga;
                 delxl *= arga;
-                clm = Some((delxl, dldvd, 0.0, -dldvd, 0.0));
+                // delxl = sqrt(kappa alpha vdsat / 8) (vds / vdsat)^4: d / d vdsat = -3.5 delxl / vdsat
+                clm = Some((delxl, dldvd, 0.0, 0.0, 0.0, -3.5 * delxl / vdsat));
             }
         } else if self.vmax <= 0.0 {
             // line510
             let delxl = (kappa * alpha * (lvds - vdsat + vdsat / 8.0)).sqrt();
             let dldvd = 0.5 * delxl / (lvds - vdsat + vdsat / 8.0);
-            clm = Some((delxl, dldvd, 0.0, -dldvd, 0.0));
+            // the argument is vds - 7/8 vdsat
+            clm = Some((delxl, dldvd, 0.0, 0.0, 0.0, -0.875 * dldvd));
         } else if alpha != 0.0 {
             let cdsat = cdrain;
             let gdsat = (cdsat * (1.0 - fdrain) * onvdsc).max(1.0e-12);
@@ -1166,9 +1193,9 @@ impl MosModel {
             let argb = (arga * arga + argc * (lvds - vdsat)).sqrt();
             let delxl = argb - arga;
             let (dldvd, dldem) = if argb != 0.0 { (argc / (argb + argb), 0.5 * (arga / argb - 1.0) * alpha) } else { (0.0, 0.0) };
-            clm = Some((delxl, dldvd, dldem * demdvg, dldem * demdvd - dldvd, dldem * demdvb));
+            clm = Some((delxl, dldvd, dldem * demdvg, dldem * demdvd, dldem * demdvb, -dldvd));
         }
-        if let Some((mut delxl, mut dldvd, mut ddldvg, mut ddldvd, mut ddldvb)) = clm {
+        if let Some((mut delxl, mut dldvd, mut ddldvg, mut ddldvd, mut ddldvb, mut dldsat)) = clm {
             // line520: punch-through approximation
             if delxl > 0.5 * leff {
                 delxl = leff - (leff * leff / (4.0 * delxl));
@@ -1177,17 +1204,16 @@ impl MosModel {
                 ddldvd *= arga;
                 ddldvb *= arga;
                 dldvd *= arga;
+                dldsat *= arga;
             }
             let dlonxl = delxl * oneoverxl;
             let xlfact = 1.0 / (1.0 - dlonxl);
             cdrain *= xlfact;
             let diddl = cdrain / (leff - delxl);
-            gm = gm * xlfact + diddl * ddldvg;
-            gmbs = gmbs * xlfact + diddl * ddldvb;
-            gds0 = diddl * ddldvd;
-            gm += gds0 * dvsdvg;
-            gmbs += gds0 * dvsdvb;
-            gds = gds * xlfact + diddl * dldvd + gds0 * dvsdvd;
+            let gds0 = diddl * dldsat;
+            gm = gm * xlfact + diddl * ddldvg + gds0 * dvsdvg;
+            gmbs = gmbs * xlfact + diddl * ddldvb + gds0 * dvsdvb;
+            gds = gds * xlfact + diddl * (dldvd + ddldvd) + gds0 * dvsdvd;
         }
         // line700: weak inversion
         if lvgs < von {
@@ -1197,10 +1223,9 @@ impl MosModel {
             cdrain *= wfact;
             let gms = gm * wfact;
             let gmw = cdrain * ondvt;
+            // vgsx = von here does not depend on vgs, so neither does the channel-length term: ngspice's mos3load.c
+            // adds gds0 dvsdvg wfact to gm in saturation, which is not part of the derivative (OR1-2)
             gm = gmw;
-            if lvds > vdsat {
-                gm += gds0 * dvsdvg * wfact;
-            }
             gds = gds * wfact + (gms - gmw) * dvodvd;
             gmbs = gmbs * wfact + (gms - gmw) * dvodvb - gmw * (lvgs - von) * onxn * dxndvb;
         }
@@ -1794,6 +1819,82 @@ impl Mos {
             bd.noise(x, out);
             for g in &mut out[k..] {
                 g.name = if g.name == "shot" { "body shot" } else { "body" };
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(p: &str) -> (MosModel, MosT) {
+        let part = Part { id: "M1".into(), kind: "nmos".into(), variant: None, pins: vec![], nets: vec![1, 2, 0, 3], p: serde_json::from_str(p).unwrap() };
+        let md = MosModel::from_part(&part);
+        let t = md.temp_update();
+        (md, t)
+    }
+
+    /// Largest error of (gm, gds, gmbs) against central differences of the drain current over a bias grid, each
+    /// relative to |g| + 1e-6 of the largest |g| on the grid (so near-zero conductances do not dominate); with the
+    /// bias point where it is largest.
+    fn fd_errors(p: &str, vgs: &[f64], vds: &[f64], vbs: &[f64]) -> [(f64, [f64; 3], f64, f64); 3] {
+        let (md, t) = model(p);
+        let mut pts = Vec::new();
+        let mut gmax: f64 = 0.0;
+        for &g in vgs {
+            for &d in vds {
+                for &b in vbs {
+                    let o = md.ids(&t, g, d, b);
+                    let h = |x: f64| 1e-6 * (1.0 + x.abs());
+                    let f = |g: f64, d: f64, b: f64| md.ids(&t, g, d, b).cdrain;
+                    let fd = [
+                        (f(g + h(g), d, b) - f(g - h(g), d, b)) / (2.0 * h(g)),
+                        (f(g, d + h(d), b) - f(g, d - h(d), b)) / (2.0 * h(d)),
+                        (f(g, d, b + h(b)) - f(g, d, b - h(b))) / (2.0 * h(b)),
+                    ];
+                    gmax = gmax.max(o.gm.abs()).max(o.gds.abs()).max(o.gmbs.abs());
+                    pts.push(([g, d, b], [o.gm, o.gds, o.gmbs], fd));
+                }
+            }
+        }
+        let mut worst = [(0.0, [0.0; 3], 0.0, 0.0); 3];
+        for (x, an, fd) in pts {
+            for k in 0..3 {
+                let e = (an[k] - fd[k]).abs() / (an[k].abs().max(fd[k].abs()) + 1e-6 * gmax);
+                if e > worst[k].0 {
+                    worst[k] = (e, x, an[k], fd[k]);
+                }
+            }
+        }
+        worst
+    }
+
+    const L3: &str = r#"{"level":3,"theta":0.1,"eta":0.05,"kappa":0.2,"delta":0.5,"vto":0.7,"kp":5e-5,"gamma":0.5,"phi":0.7,"tox":2e-8,"w":10e-6,"l":1e-6,"nsub":1e16,"uo":600,"vmax":5e4,"xj":0.3e-6,"nfs":1e11}"#;
+
+    fn grid(a: f64, b: f64, n: usize) -> Vec<f64> {
+        // offset so that no point lands on a region boundary by accident
+        (0..n).map(|i| a + (b - a) * (i as f64 + 0.37) / n as f64).collect()
+    }
+
+    /// OR1-2: level 3 gm, gds and gmbs are the derivatives of the drain current (central differences), with VMAX
+    /// (saturation through vdsat, the velocity-saturated channel-length modulation), without it (KAPPA's linear and
+    /// saturated channel shortening), in weak inversion (NFS) and with the bulk forward-biased. ngspice's mos3load.c
+    /// is 16 % off in gm with VMAX (the reviewer's card) and up to 5 % without.
+    #[test]
+    fn mos3_conductances_are_the_derivatives_of_the_current() {
+        let cases: Vec<(&str, String)> = vec![
+            ("full", L3.to_string()),
+            ("vmax 0", L3.replace(r#""vmax":5e4"#, r#""vmax":0"#)),
+            ("vmax 1e5", L3.replace(r#""vmax":5e4"#, r#""vmax":1e5"#)),
+            ("kappa + vmax", L3.replace(r#""theta":0.1,"eta":0.05"#, r#""theta":0,"eta":0"#).replace(r#""nfs":1e11"#, r#""nfs":0"#).replace(r#""delta":0.5"#, r#""delta":0"#)),
+            ("kappa", L3.replace(r#""theta":0.1,"eta":0.05"#, r#""theta":0,"eta":0"#).replace(r#""nfs":1e11"#, r#""nfs":0"#).replace(r#""delta":0.5"#, r#""delta":0"#).replace(r#""vmax":5e4"#, r#""vmax":0"#)),
+        ];
+        for (name, p) in cases {
+            let w = fd_errors(&p, &grid(0.3, 5.0, 14), &grid(0.05, 8.0, 16), &[-2.0, -1.0, -0.3, -0.01, 0.05, 0.2, 0.4]);
+            for (k, n) in ["gm", "gds", "gmbs"].iter().enumerate() {
+                eprintln!("level 3 {name}: {n} {:.2e} at {:?} (analytic {:e}, FD {:e})", w[k].0, w[k].1, w[k].2, w[k].3);
+                assert!(w[k].0 < 3e-6, "level 3 {name}: {n} off by {:.2e} at (vgs, vds, vbs) {:?}: analytic {:e}, FD {:e}", w[k].0, w[k].1, w[k].2, w[k].3);
             }
         }
     }

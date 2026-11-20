@@ -1,5 +1,5 @@
 {
- "note": "DN2530 card: gate bias -1.0 V + 10 mV 10 kHz, 20 Ohm drain load to 10 V; AC to 1 GHz and transient.",
+ "note": "DN2530 card: gate bias -1.0 V + 10 mV 10 kHz, 20 Ohm drain load to 10 V; AC to 1 GHz and transient. AC differs from ngspice by 2e-4 dB (within the 0.01 dB tolerance, so no knownDifferences entry): since 1.0.0 the level-3 VMAX saturation derivatives include the vdsat chain that ngspice's mos3load.c leaves out (OR1-2, crates/bs-engine/tests/fx3_device_derivs.rs, mos.rs mos3_conductances_are_the_derivatives_of_the_current).",
  "analyses": [
   {
    "type": "op"
