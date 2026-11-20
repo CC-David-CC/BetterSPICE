@@ -42,7 +42,7 @@ def spec_record(s):
     if verdict is None or s.get("page") is None:
         return None
     r = {"i": s["id"], "r": verdict, "p": s["page"], "u": s.get("unit") or "",
-         "m": float(f"{s['model']:.6g}") if s.get("model") is not None else None}
+         "m": float(f"{s['model']:.6g}") if isinstance(s.get("model"), (int, float)) else None}  # a list (one value per bias point) has no single model value to show
     if s.get("status", "").endswith("UNSURE"):
         r["q"] = 1
     for key, src in (("lo", "min"), ("ty", "typ"), ("hi", "max")):
@@ -56,6 +56,23 @@ def spec_record(s):
     return r
 
 
+def confirmed_flags(results_dir):
+    """Flags a person checked against the sheet's page and found real (results/ds5_checked.txt, lines "vendor/core:spec real").
+    Only these reach the app: on parts the guards were not fitted on about 1 flag in 3 was a misreading (DS5, 20 Nov)."""
+    p = os.path.join(results_dir, "ds5_checked.txt")
+    if not os.path.exists(p):
+        return set()
+    out = set()
+    for line in open(p, encoding="utf-8", errors="replace"):
+        k, _, v = line.strip().partition(" ")
+        if k and v.startswith("real"):
+            out.add(k)
+    return out
+
+
+CONFIRMED = set()
+
+
 def record_of(res):
     """The compact record of one result, or None when the result is not a backed check."""
     if res.get("status") not in SHOWN:
@@ -64,6 +81,13 @@ def record_of(res):
     if not specs:
         return None
     unchecked = sum(1 for s in res.get("specs", []) if s.get("status") == "NOT-CHECKABLE")
+    # an unconfirmed flag is not shown: the spec is left out and counted as under review
+    key = f'{res.get("vendor", "")}/{res.get("core", "")}'
+    review = [x for x in specs if x["r"] == "FLAG" and f'{key}:{x["i"]}' not in CONFIRMED]
+    specs = [x for x in specs if x not in review]
+    if not specs:
+        return None
+    unchecked += len(review)
     flagged = any(x["r"] == "FLAG" for x in specs)
     overall = "FLAG" if flagged else ("PARTIAL" if unchecked else "PASS")
     doc = res.get("doc") or {}
@@ -103,6 +127,8 @@ def resolve(mid, ids, aliases):
 def build(results_dir, ids, aliases=None):
     """(records by model id, stats). Results with no catalog id, or whose id is not in the catalog, are counted and skipped."""
     out, st = {}, {"results": 0, "no_record": 0, "no_catalog_match": 0, "matched": 0, "duplicate_id": 0, "by_overall": {}}
+    global CONFIRMED
+    CONFIRMED = confirmed_flags(results_dir)
     for f in sorted(glob.glob(os.path.join(results_dir, "*", "*.json"))):
         with open(f, encoding="utf8") as fh:
             res = json.load(fh)

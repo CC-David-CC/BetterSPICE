@@ -42,7 +42,14 @@ class Mapping(unittest.TestCase):
         self.assertEqual(r["d"], "2026-11-20")
 
     def test_flag_wins(self):
+        # a flag reaches the app only when a person confirmed it against the page (results/ds5_checked.txt)
+        D.CONFIRMED = {"diodes/P1:b"}
         self.assertEqual(D.record_of(res("FLAG", [spec("a", "PASS"), spec("b", "FLAG")]))["o"], "FLAG")
+        D.CONFIRMED = set()
+        r = D.record_of(res("FLAG", [spec("a", "PASS"), spec("b", "FLAG")]))
+        self.assertEqual(r["o"], "PARTIAL")
+        self.assertEqual([x["i"] for x in r["s"]], ["a"], "the unconfirmed flag is left out")
+        self.assertIsNone(D.record_of(res("FLAG", [spec("b", "FLAG")])), "nothing shown when the only spec is an unconfirmed flag")
 
     def test_unsure_and_note(self):
         r = D.record_of(res("PASS", [spec("a", "PASS-UNSURE"), spec("b", "NOTE")]))
