@@ -126,10 +126,13 @@ export function UpdateDialog() {
     </>;
     foot = <>{closeBtn()}{pkg && <button class="btn2 pri" data-testid="update-go" onClick={() => { void run('update_install'); }}>{pkg.kind === 'setup' ? 'Download and open setup' : 'Update'}</button>}</>;
   } else if (st.s === 'work') {
-    const pct = st.total > 0 ? Math.min(100, Math.round(100 * st.done / st.total)) : 0;
+    // a percent only where the total is known: rounded down and held under 100 while the work goes on (the dialog moves on
+    // when it is done); while the signature and the files are checked there is no total, so the bar says "busy", not 0 %
+    const known = st.total > 0;
+    const pct = known ? Math.min(99, Math.floor(100 * st.done / st.total)) : null;
     body = <>
-      <p>{st.stage === 'download' ? 'Downloading' : 'Checking and installing'}{st.total > 0 ? ` ${mb(st.done)} of ${mb(st.total)}` : '…'}</p>
-      <div class="update-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
+      <p>{st.stage === 'download' ? 'Downloading' : known ? 'Installing' : 'Checking the signature and the files'}{known ? ` ${mb(st.done)} of ${mb(st.total)} · ${pct} %` : '…'}</p>
+      <div class={'update-bar' + (known ? '' : ' indet')} role="progressbar" aria-busy={!known} aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}><i style={{ width: known ? `${pct}%` : '30%' }} /></div>
       <p class="muted">You can keep working: nothing changes in the open app until it starts again.</p>
     </>;
     foot = st.stage === 'download' ? <button class="btn2" onClick={() => { void invoke('update_cancel'); }}>Cancel</button> : null;

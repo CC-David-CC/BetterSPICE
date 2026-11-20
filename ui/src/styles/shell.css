@@ -283,6 +283,8 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .update-err { color: var(--danger); overflow-wrap: anywhere; }
 .update-bar { height: 4px; background: var(--rule); margin: 8px 0; }
 .update-bar i { display: block; height: 100%; background: var(--accent); transition: width 150ms linear; }
+.update-bar { overflow: hidden; position: relative; }
+.update-bar.indet i { position: absolute; animation: an-sweep 1.2s ease-in-out infinite; transition: none; }
 .update-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 
 /* Energy view: the loss ledger on the canvas (shell/EnergyLedger.tsx). Hairlines, flat, one accent. */
