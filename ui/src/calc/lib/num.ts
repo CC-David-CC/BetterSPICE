@@ -169,3 +169,9 @@ export function fieldValue(text: string, unit: string, units: [string, number][]
   const si = own ? x : x * mult;
   return { si: usableValue(si) ? si : NaN, own };
 }
+
+/** An error figure with its sign and `d` decimals ("+0.37", "-0.06"). A value that rounds to zero is "+0.00", never "-0.00". */
+export function signedFixed(v: number, d: number): string {
+  const a = Math.abs(v).toFixed(d);
+  return (v < 0 && Number(a) !== 0 ? '-' : '+') + a;
+}

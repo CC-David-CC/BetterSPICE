@@ -5,7 +5,7 @@
 import { register, type CalcDef, type CalcState, type Solved, type Visual, type CalcContext, type CalcAction } from '../types';
 import type { Op } from '../../editor/docops';
 import { eng } from '../../shell/format';
-import { ladderH, ladderZin, nearest, cabs, type El } from '../lib/num';
+import { ladderH, ladderZin, nearest, cabs, signedFixed, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
 import { defaults as advDefaults } from '../adv/atten/defaults';
@@ -42,7 +42,7 @@ function solve(s: CalcState): Solved {
       { label: t ? 'R1, R3 series' : 'R1, R3 shunt', value: r1, unit: 'Ω', accent: true },
       { label: t ? 'R2 shunt' : 'R2 series', value: r2, unit: 'Ω', accent: true },
       { label: 'Attenuation', value: act.db, unit: 'dB', text: `${act.db.toFixed(2)} dB` },
-      { label: 'Error', value: act.db - db, unit: 'dB', text: `${(act.db - db >= 0 ? '+' : '') + (act.db - db).toFixed(2)} dB` },
+      { label: 'Error', value: act.db - db, unit: 'dB', text: `${signedFixed(act.db - db, 2)} dB` },
       { label: 'Input impedance', value: act.zin, unit: 'Ω', digits: 4 },
     ],
     warnings,
@@ -55,7 +55,7 @@ function visuals(s: CalcState, r: Solved): Visual[] {
   if (!(db > 0) || !(z > 0)) return [];
   const rows = ['exact', 'E12', 'E24', 'E96'].map(name => {
     const a = nearest(e1, name), b = nearest(e2, name), x = padActual(t, a, b, z);
-    return [name === 'exact' ? 'Exact' : name, eng(a, 'Ω'), eng(b, 'Ω'), `${x.db.toFixed(3)} dB`, `${(x.db - db >= 0 ? '+' : '') + (x.db - db).toFixed(3)} dB`, eng(x.zin, 'Ω')];
+    return [name === 'exact' ? 'Exact' : name, eng(a, 'Ω'), eng(b, 'Ω'), `${x.db.toFixed(3)} dB`, `${signedFixed(x.db - db, 3)} dB`, eng(x.zin, 'Ω')];
   });
   return [
     { kind: 'schematic', title: t ? 'T pad' : 'Pi pad', ...ladderSketch(padEls(t, r1, r2), { inName: `IN ${eng(z, 'Ω')}`, outName: `OUT ${eng(z, 'Ω')}` }) },

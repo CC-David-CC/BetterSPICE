@@ -8,7 +8,7 @@
 import { register, type CalcDef, type CalcState, type Solved, type Visual, type CalcContext, type CalcAction, type CalcSuggestion, type Output } from '../types';
 import type { Op } from '../../editor/docops';
 import { eng } from '../../shell/format';
-import { seriesValues, around, type El } from '../lib/num';
+import { seriesValues, around, signedFixed, type El } from '../lib/num';
 import { ladderOps } from '../lib/ladder';
 import { ladderSketch } from '../lib/sketch';
 import { defaults as advDefaults } from '../adv/divider/defaults';
@@ -105,7 +105,7 @@ function solvePick(s: CalcState): Solved {
       { label: 'R1 (top)', value: best.r1, unit: 'Ω', accent: true },
       { label: 'R2 (bottom)', value: best.r2, unit: 'Ω', accent: true },
       { label: 'Output', value: best.vout, unit: 'V', digits: 5 },
-      { label: 'Error', value: best.err * 100, unit: '%', text: `${best.err >= 0 ? '+' : ''}${(best.err * 100).toFixed(3)} %` },
+      { label: 'Error', value: best.err * 100, unit: '%', text: `${signedFixed(best.err * 100, 3)} %` },
       { label: 'Divider current', value: best.i, unit: 'A' },
       { label: 'Divider power', value: best.p, unit: 'W' },
     ] : [{ label: 'Ratio', value: ratio, unit: '', digits: 4 }],
@@ -157,7 +157,7 @@ function visuals(_s: CalcState, r: Solved): Visual[] {
   if (!best) return [];
   const sketch: Visual = { kind: 'schematic', title: 'Circuit', ...ladderSketch(els(best, rl), { source: { kind: 'dc', label: 'V1', value: eng(vs, 'V') } }) };
   if (mode === 'pick') {
-    return [sketch, { kind: 'table', title: `Best ${_s.c.e ?? 'E24'} pairs`, head: ['R1', 'R2', 'Output', 'Error', 'Current', 'Power'], rows: pairs.map(p => [eng(p.r1, 'Ω'), eng(p.r2, 'Ω'), eng(p.vout, 'V', 5), `${p.err >= 0 ? '+' : ''}${(p.err * 100).toFixed(3)} %`, eng(p.i, 'A'), eng(p.p, 'W')]), highlight: 0 }];
+    return [sketch, { kind: 'table', title: `Best ${_s.c.e ?? 'E24'} pairs`, head: ['R1', 'R2', 'Output', 'Error', 'Current', 'Power'], rows: pairs.map(p => [eng(p.r1, 'Ω'), eng(p.r2, 'Ω'), eng(p.vout, 'V', 5), `${signedFixed(p.err * 100, 3)} %`, eng(p.i, 'A'), eng(p.p, 'W')]), highlight: 0 }];
   }
   // the output against R2 over two decades around it, with the point worked out marked
   const pts: [number, number][] = [];
