@@ -38,7 +38,9 @@ const LAB: Record<Unit, string> = { dBm: 'dBm', dBW: 'dBW', dBV: 'dBV', dBu: 'dB
 
 function levels(unit: Unit, x: number, z: number) {
   const V = toVrms(unit, x, z), P = V * V / z;
-  return { V, P, dBm: 10 * Math.log10(P / 1e-3), dBW: 10 * Math.log10(P), dBV: 20 * Math.log10(V), dBu: 20 * Math.log10(V / DBU_REF), dBuV: 20 * Math.log10(V / 1e-6), Vrms: V, Vpk: V * Math.SQRT2, Vpp: V * 2 * Math.SQRT2, W: P } as Record<string, number>;
+  // a level that is 0 dB in exact arithmetic (30 dBm is 0 dBW) comes out as 1e-16 after the square root and the square: show it as 0
+  const z0 = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
+  return { V, P, dBm: z0(10 * Math.log10(P / 1e-3)), dBW: z0(10 * Math.log10(P)), dBV: z0(20 * Math.log10(V)), dBu: z0(20 * Math.log10(V / DBU_REF)), dBuV: z0(20 * Math.log10(V / 1e-6)), Vrms: V, Vpk: V * Math.SQRT2, Vpp: V * 2 * Math.SQRT2, W: P } as Record<string, number>;
 }
 
 const PFXS: [string, number][] = [['T', 1e12], ['G', 1e9], ['M', 1e6], ['k', 1e3], ['(none)', 1], ['m', 1e-3], ['µ', 1e-6], ['n', 1e-9], ['p', 1e-12], ['f', 1e-15]];

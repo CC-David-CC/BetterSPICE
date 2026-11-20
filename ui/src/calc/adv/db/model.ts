@@ -5,7 +5,7 @@
 // (Friis, Fresnel zone), ADC SNR (quantisation, jitter, the datasheet figure), and mismatch (reflection coefficient, VSWR).
 import { eng, pct } from '../plot';
 const log10 = Math.log10;
-export const fdb = (x, u = 'dB', d = 1) => x === Infinity ? '∞' : x === -Infinity ? '−∞' : !isFinite(x) ? '–' : `${x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}${u ? ' ' + u : ''}`;
+export const fdb = (x, u = 'dB', d = 1) => x === Infinity ? '∞' : x === -Infinity ? '−∞' : !isFinite(x) ? '–' : `${x < 0 && Number(Math.abs(x).toFixed(d)) !== 0 ? '−' : ''}${Math.abs(x).toFixed(d)}${u ? ' ' + u : ''}`;
 export const degC = (x, d = 0) => (isFinite(x) ? `${x.toFixed(d)} °C` : '–');
 export const DBU = Math.sqrt(0.6), KB = 1.380649e-23, C0 = 299792458;
 export const dbDefaults = () => ({ tab: 'levels',
