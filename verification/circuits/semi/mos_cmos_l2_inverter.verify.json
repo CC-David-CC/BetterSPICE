@@ -40,6 +40,13 @@
    "bound": 6.5e-05,
    "why": "ngspice level-2 with vmax: between vbin and the threshold its vdsat quartic root is negative and the channel conducts a falling current with no inversion charge (HC_N: 47 uA at vgs = 0). Hand charge-sheet integration (crates/bs-engine/tests/df_mos2.rs) and the engine agree that the current is zero there and agree with ngspice above the threshold.",
    "when": "0 .. 0.74"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(OUT)",
+   "bound": 1.1,
+   "why": "ngspice level-2 gds and gmbs are not the derivatives of its own drain current (mos2load.c: no d vdsat / d vds, a channel-length term below vdsat where it is clamped, weak-inversion sign errors). At VIN 2.5 V the slope of the DC transfer curve (engine, ngspice agree on the curve) is -2.5898 (8.27 dB); ngspice's AC gives 2.208 (6.88 dB, 14.7 % low), the engine 2.499 (7.96 dB, 3.5 % low: the rest is gm, which is still ngspice's). FX3 / OR1-3, crates/bs-engine/src/devices/semi/mos.rs mos2_gds_and_gmbs_are_the_derivatives_of_the_current.",
+   "when": ""
   }
  ]
 }

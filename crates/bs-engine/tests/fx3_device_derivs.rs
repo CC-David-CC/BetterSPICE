@@ -72,3 +72,27 @@ fn mos3_vmax_ac_gain_equals_the_dc_slope() {
         assert!((r - 1.0).abs() < 0.01, "level 3, Vgs {vg}: AC gain / DC slope {r}");
     }
 }
+
+/// OR1-3: the reviewer's level-2 card (VMAX, NFS, XJ, UCRIT): gds and gmbs are now exact (unit test in mos.rs); gm is
+/// still ngspice's (0.4 % off at Vgs 1.8 V), so the AC gain is held to 1 % of the DC slope (before: 1.3 %).
+const L2: &str = r#"{"level":2,"vto":0.7,"kp":5e-5,"gamma":0.5,"phi":0.7,"lambda":0.02,"tox":2e-8,"nsub":1e16,"uo":600,"ucrit":1e4,"uexp":0.1,"vmax":5e4,"neff":1,"xj":0.3e-6,"nfs":1e11,"w":10e-6,"l":2e-6,"bodyDiode":0}"#;
+
+#[test]
+fn mos2_ac_gain_against_the_dc_slope() {
+    for &vg in &[1.2, 1.8, 2.5] {
+        let r = ac_over_dc_slope(&cs_stage(L2, vg), "VG", vg, 1e-4, "V(out)");
+        eprintln!("level 2, Vgs {vg}: AC gain / DC slope {r:.6}");
+        assert!((r - 1.0).abs() < 0.01, "level 2, Vgs {vg}: AC gain / DC slope {r}");
+    }
+}
+
+/// OR1-3: the CD4069-style level-2 inverter of the verification suite at VIN 2.5 V. Its DC transfer slope is
+/// -2.5898; ngspice's AC gives 2.208 (14.7 % low), the engine 2.499 since the gds / gmbs fix (3.5 % low, the rest is
+/// gm, still ngspice's). The verify sidecar lists the AC difference with ngspice as a knownDifference.
+#[test]
+fn cmos_l2_inverter_ac_gain_against_the_dc_slope() {
+    let c = bs_engine::load_path(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../verification/circuits/semi/mos_cmos_l2_inverter.bsc"))).unwrap();
+    let r = ac_over_dc_slope(&c, "VIN", 2.5, 1e-4, "V(OUT)");
+    eprintln!("CMOS level-2 inverter at 2.5 V: AC gain / DC slope {r:.6}");
+    assert!((r - 1.0).abs() < 0.05, "AC gain / DC slope {r}");
+}
