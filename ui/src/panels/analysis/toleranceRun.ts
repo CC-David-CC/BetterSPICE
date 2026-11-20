@@ -33,6 +33,8 @@ export interface TolCtx {
    *  `{ error }`, a cancel rejects */
   sweepMany: (docs: BscDoc[], limit: number, each: (k: number) => void) => Promise<(AnalysisResult | { error: string })[]>;
   progress: (p: number) => void;
+  /** runs finished and runs in all (the nominal one counts), for the progress line */
+  count?: (n: number, of: number) => void;
 }
 
 /** A copy of the document with the part values of one run. */
@@ -66,8 +68,11 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
   const plan = (kind: string, n = 0, seed = 0, effect?: number[]): number[][] => m.tolPlan(partsJson, kind, n, seed, effect);
 
   let grid: Float64Array | null = null, xUnit = 's', xLog = false;
+  // every run is counted from the start, the nominal one too: the total is known before the first run ends (a total that
+  // grew from 1 to the real count read 100 % after the nominal run, then fell back)
   const done = { n: 0, total: 1 };
-  const bump = () => { done.n++; ctx.progress(Math.min(1, done.n / done.total)); };
+  const report = () => { ctx.progress(Math.min(1, done.n / done.total)); ctx.count?.(done.n, done.total); };
+  const bump = () => { done.n++; report(); };
 
   // one batch of runs: documents out, reduced results back in order
   let defs: MeasureDef[] = [], saved = false;
@@ -108,7 +113,12 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
   // the nominal run first: it fixes the cloud grid, the signal names and the measurements, and a circuit that does not run stops here
   setCallLanes(setup.base === 'op' ? 1 : MAX_JOBS);
   const nominalVals = parts.map(p => p.nominal);
-  done.total = 1; ctx.progress(0);
+  // the runs to come, from the plans (the nested corner plan only depends on the order of its runs, not their number)
+  const nominalPlan = setup.mode === 'mc' ? null : parts.length <= WC_FULL_MAX ? plan('corners') : null;
+  const oatPlan = setup.mode !== 'mc' && parts.length > WC_FULL_MAX ? plan('oat') : null;
+  const nestedLen = oatPlan ? plan('nested', 0, 0, parts.map(() => 0)).length : 0;
+  done.total = 1 + (setup.mode === 'mc' ? setup.n : nominalPlan ? nominalPlan.length : (oatPlan?.length ?? 0) + nestedLen);
+  report();
   let nominalRaw: Raw;
   try { [nominalRaw] = await runBatch([withValues(doc, parts, nominalVals)], true); }
   catch (e) { throw e instanceof TranError ? new TolError(e.message) : e; }
@@ -147,19 +157,19 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
 
   let corners: TolResult['corners'] = null;
   if (setup.mode === 'mc') {
-    done.total = 1 + setup.n; done.n = 1;
     await doRuns(plan('mc', setup.n, setup.seed));
   } else if (parts.length <= WC_FULL_MAX) {
-    const p = plan('corners');
-    done.total = 1 + p.length; done.n = 1; corners = 'all';
-    await doRuns(p);
+    corners = 'all';
+    await doRuns(nominalPlan ?? plan('corners'));
   } else {
     corners = 'ordered';
-    done.total = 1 + 4 * parts.length; done.n = 1;
-    await doRuns(plan('oat'));
+    await doRuns(oatPlan ?? plan('oat'));
     const mi = Math.max(0, defs.findIndex(d => d.name === setup.metric));
     const effect = parts.map((_, i) => { const h = runs[2 * i + 1].measures[mi]?.value, l = runs[2 * i].measures[mi]?.value; return h != null && l != null ? h - l : 0; });
-    await doRuns(plan('nested', 0, 0, effect));
+    const nested = plan('nested', 0, 0, effect);
+    // the plan's real length (the count above came from the same plan)
+    if (done.n + nested.length !== done.total) { done.total = done.n + nested.length; report(); }
+    await doRuns(nested);
   }
   const sum = summarize(parts, setup.mode, defs, nominal, runs, corners === 'ordered');
   return {
