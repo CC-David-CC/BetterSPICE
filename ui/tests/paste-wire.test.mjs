@@ -145,3 +145,24 @@ test('joined names: a wire between VIN and VOUT reports them; one inside a net r
   const same = D.applyOp(d, { op: 'wire', a: [10, 0], b: [10, -4] }).doc;
   assert.deepEqual(W.joinedNames(d, same), []);
 });
+
+test('BUG-HN1-3: a copy keeps exactly its source values: a diode, op amp or ground saved without values gets no library defaults', () => {
+  let d = empty();
+  // a part as an example file or an agent writes it: no `p`, no variant (the engine reads its own defaults for it)
+  d = { ...d, parts: [
+    { id: 'D1', type: 'diode', pins: [[0, 0], [4, 0]] },
+    { id: 'U1', type: 'opamp', pins: [[10, 0], [10, 2], [14, 1]] },
+    { id: 'R1', type: 'res', pins: [[20, 0], [24, 0]], p: { r: 4700 } },
+  ] };
+  const { ops } = D.cloneOps(d, { parts: d.parts, wires: [], labels: [] }, 0, 10);
+  const e = apply(d, ops);
+  for (const [from, to] of [['D1', 'D2'], ['U1', 'U2'], ['R1', 'R2']]) {
+    const a = d.parts.find(p => p.id === from), b = e.parts.find(p => p.id === to);
+    assert.ok(b, to + ' exists');
+    assert.deepEqual(b.p ?? {}, a.p ?? {}, `${to} values are those of ${from}`);
+    assert.equal(b.variant, a.variant, `${to} variant`);
+  }
+  // a part placed from the palette still gets the catalog values
+  const f = apply(empty(), [{ op: 'add', part: { type: 'diode', at: [0, 0] } }]);
+  assert.ok(Object.keys(f.parts[0].p).length > 0);
+});

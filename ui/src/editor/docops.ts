@@ -20,7 +20,7 @@ import { boxIssues, issuesAt, nameCells, sheetRect, flagHits } from './modplace'
 import { bypassOf, canBypass, canShort } from './bypass';
 
 export type Op =
-  | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
+  | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean; /** a copy of a part (paste, duplicate): exactly the source's values and variant, no catalog defaults added */ exact?: boolean }
   | { op: 'wire'; a: Pt; b: Pt; via?: 'hv' | 'vh'; /** a drawn wire: routed so it joins only what its two ends touch */ avoid?: boolean }
   | { op: 'move'; ids: string[]; dx: number; dy: number }
   | { op: 'rotate'; ids: string[]; dir?: 1 | -1 }
@@ -1209,9 +1209,11 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const taken = new Set(doc.parts.map(p => p.id));
       if (typeof src.id === 'string' && /[\s:/]/.test(src.id)) throw new Error(`Part id "${src.id}": a part id cannot hold spaces, ":" or "/".`);
       let id = typeof src.id === 'string' && src.id && !taken.has(src.id) ? src.id : nextId(doc, src.type);
-      const variant = src.variant ?? defaultVariant(src.type);
+      const variant = op.exact ? src.variant : src.variant ?? defaultVariant(src.type);
       // (a MOSFET given with its own level-1 values, an agent's or a fit's, stays level 1 on a power symbol: mosFitDefaults)
-      const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(isLevel1Mos(src.p) && ['power', 'gan', 'sic'].includes(variant ?? '') ? mosFitDefaults(src.type, variant, src.p!) : {}), ...(src.p || {}) };
+      // (a copy keeps exactly what its source had: a diode saved without values simulates with the engine's own, and its
+      // copy must not turn into the library's signal diode)
+      const p = op.exact ? { ...(src.p || {}) } : { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(isLevel1Mos(src.p) && ['power', 'gan', 'sic'].includes(variant ?? '') ? mosFitDefaults(src.type, variant, src.p!) : {}), ...(src.p || {}) };
       // null: a default the caller clears (a vendor .model card that leaves the key to the engine's default)
       for (const k of Object.keys(p)) if (p[k] === null) delete p[k];
       if (src.type === 'reg' && variant) p.kind = variant;
@@ -1666,7 +1668,7 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     const id = nextId(doc, p.type, taken);
     taken.add(id); ids.push(id); renamed.set(p.id, id);
     // a copy is not dropped onto a wire on purpose: it must not cut one it happens to land on
-    ops.push({ op: 'add', splice: false, part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
+    ops.push({ op: 'add', splice: false, exact: true, part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
   for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy], value: l.value, dir: l.dir, dirHand: l.dirHand }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
