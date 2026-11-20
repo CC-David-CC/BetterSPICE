@@ -2,7 +2,7 @@
 // as in the schematic, so the same logic can be flashed. Works on programs in the Arduino style (braces, setup / loop, every, on, fn).
 // A program in the line style (`LED on`, `wait 10ms`, `end`) is refused with a sentence that says so: it has no braces to carry over.
 // The sketch is a starting point: PWM frequency, ADC and timer setup are the board's (Arduino) or left as marked TODO lines (HAL).
-import { lexMcu, mcuSpecs, needsLowering, boardAlias, type McuPin } from '@/editor/symbols/mcu-code';
+import { lexMcu, mcuSpecs, needsLowering, boardAlias, blank, type McuPin } from '@/editor/symbols/mcu-code';
 
 type Tk = NonNullable<ReturnType<typeof lexMcu>>[number];
 export type ExportKind = 'arduino' | 'stm32';
@@ -43,7 +43,7 @@ function arduinoPin(chip: string | undefined, name: string): string {
   return /^A\d+$/.test(name) ? name : '/* TODO: the board pin of ' + (chip ?? name) + ' */ 0';
 }
 
-interface Ctx { kind: ExportKind; pins: Map<string, Pin>; dt?: string; vref: string; adcMax: string }
+interface Ctx { kind: ExportKind; pins: Map<string, Pin>; dt?: string; vref: string; /** the full-scale count of an analog pin: 2^bits - 1 */ adcMax: (pin: string) => string }
 
 const isStart = (t: Tk[], k: number) => k === 0 || t[k - 1].line < t[k].line || (t[k - 1].k === 'op' && [';', '{', '}'].includes(t[k - 1].s));
 const close = (t: Tk[], open: number) => { let d = 0; for (let k = open; k < t.length; k++) { if (t[k].s === '(' && t[k].k === 'op') d++; else if (t[k].s === ')' && t[k].k === 'op') { d--; if (!d) return k; } } return t.length - 1; };
@@ -77,8 +77,14 @@ function fixMod(t: Tk[]): Tk[] {
 /** The statements get their semicolons (the source has none): every line that does not end a block, a list or an unfinished expression. */
 function semis(text: string): string {
   return text.split('\n').map(l => {
-    const tr = l.trimEnd(), b = tr.trim();
-    if (!b || /[;{},(]$/.test(b) || /(&&|\|\||[-+*/=<>!?:])$/.test(b) || b.startsWith('//') || b.startsWith('/*') || b.startsWith('#') || b === 'else') return tr;
+    const tr = l.trimEnd();
+    // a trailing /* note */ is not the end of the statement: `x++` and `pwm(...) /* note */` still need their `;`
+    const note = /\s*\/\*(?:(?!\*\/).)*\*\/$/.exec(tr);
+    const code = note && note.index > 0 ? tr.slice(0, note.index) : tr, b = code.trim();
+    const tail = tr.slice(code.length);
+    // a line that goes on: an operator at its end, but not `++` / `--`
+    const open = /(&&|\|\||[-+*/=<>!?:])$/.test(b) && !/(\+\+|--)$/.test(b);
+    if (!b || /[;{},(]$/.test(b) || open || b.startsWith('//') || b.startsWith('/*') || b.startsWith('#') || b === 'else') return tr;
     // an if / while header on its own line: its brackets close at the end of the line
     if (/^(?:else\s+)?(if|while|for)\b/.test(b)) {
       const o = b.indexOf('(');
@@ -86,7 +92,7 @@ function semis(text: string): string {
       for (let i = o; i < b.length; i++) { if (b[i] === '(') d++; else if (b[i] === ')') { d--; if (!d) { e = i; break; } } }
       if (e === b.length - 1) return tr;
     }
-    return tr + ';';
+    return code + ';' + tail;
   }).join('\n');
 }
 
@@ -127,9 +133,9 @@ function rw1(t: Tk[], c: Ctx): string {
       const args = rawArgs.map((a, i) => (i === 0 && PIN_FNS.includes(x.s) && a.length === 1 && a[0].k === 'id' ? a[0].s : rw1(a, c)));
       let r: string | null = null;
       switch (x.s) {
-        case 'pinMode': r = ''; break;
+        case 'pinMode': case 'analogReadResolution': r = ''; break;
         case 'attachInterrupt': r = c.kind === 'arduino' ? `attachInterrupt(digitalPinToInterrupt(${args[0]}), ${args[1]}, ${args[2] ?? 'FALLING'})${args[3] ? ' /* debounce ' + args[3] + ': not applied, add a millis() test in the handler */' : ''}` : `/* TODO: enable the EXTI line of ${args[0]} (${args[2] ?? 'FALLING'}) in CubeMX and call ${args[1]}() from HAL_GPIO_EXTI_Callback */`; break;
-        case 'volts': r = c.kind === 'arduino' ? `(analogRead(${args[0]}) * ${c.vref} / ${c.adcMax})` : `(read_adc(${args[0]}) * ${c.vref} / ${c.adcMax})`; break;
+        case 'volts': r = c.kind === 'arduino' ? `(analogRead(${args[0]}) * ${c.vref} / ${c.adcMax(args[0])})` : `(read_adc(${args[0]}) * ${c.vref} / ${c.adcMax(args[0])})`; break;
         case 'analogRead': r = c.kind === 'arduino' ? `analogRead(${args[0]})` : `read_adc(${args[0]})`; break;
         case 'digitalRead': r = c.kind === 'arduino' ? `digitalRead(${args[0]})` : `HAL_GPIO_ReadPin(${args[0]}_PORT, ${args[0]}_PIN)`; break;
         case 'digitalWrite': r = c.kind === 'arduino' ? `digitalWrite(${args[0]}, ${args[1]})` : `HAL_GPIO_WritePin(${args[0]}_PORT, ${args[0]}_PIN, (${args[1]}) ? GPIO_PIN_SET : GPIO_PIN_RESET)`; break;
@@ -164,7 +170,7 @@ function rw1(t: Tk[], c: Ctx): string {
         put(role === 'pwm' ? (c.kind === 'arduino' ? `analogWrite(${x.s}, (${rhs}) * 255);` : `set_pwm_duty(${x.s}, ${rhs});`) : c.kind === 'arduino' ? `digitalWrite(${x.s}, ${rhs});` : `HAL_GPIO_WritePin(${x.s}_PORT, ${x.s}_PIN, (${rhs}) ? GPIO_PIN_SET : GPIO_PIN_RESET);`, x);
         k = e < 0 ? t.length : t[e].s === ';' ? e : e - 1; continue;
       }
-      put(role === 'analog' ? (c.kind === 'arduino' ? `(analogRead(${x.s}) * ${c.vref} / ${c.adcMax})` : `(read_adc(${x.s}) * ${c.vref} / ${c.adcMax})`) : role === 'pwm' ? `duty_${x.s}` : c.kind === 'arduino' ? `digitalRead(${x.s})` : `HAL_GPIO_ReadPin(${x.s}_PORT, ${x.s}_PIN)`, x);
+      put(role === 'analog' ? (c.kind === 'arduino' ? `(analogRead(${x.s}) * ${c.vref} / ${c.adcMax(x.s)})` : `(read_adc(${x.s}) * ${c.vref} / ${c.adcMax(x.s)})`) : role === 'pwm' ? `duty_${x.s}` : c.kind === 'arduino' ? `digitalRead(${x.s})` : `HAL_GPIO_ReadPin(${x.s}_PORT, ${x.s}_PIN)`, x);
       continue;
     }
     put(x.s, x);
@@ -250,7 +256,11 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
     const h = hal(chip) ?? hal(boardAlias(opts.variant ?? '', chip));
     pins.set(s.name, { spec: s, id: s.name, port: h?.port, num: h?.num, arduino: arduinoPin(chip, s.name) });
   }
-  const c: Ctx = { kind, pins, vref: String(vdd), adcMax: kind === 'arduino' ? '1023.0' : '4095.0' };
+  // ADC counts as the simulation reads them: the bits of the pin, else analogReadResolution(N), else 12
+  const strip = blank(code);
+  const globalBits = /analogReadResolution\s*\(\s*(\d+)\s*\)/.exec(strip)?.[1];
+  const bitsOf = (name: string): number => { const m = /(\d+)\s*bits?|bits?\s*(\d+)/.exec(pins.get(name)?.spec.note ?? ''); return Number(m?.[1] ?? m?.[2] ?? globalBits ?? 12); };
+  const c: Ctx = { kind, pins, vref: String(vdd), adcMax: n => `${2 ** bitsOf(n) - 1}.0` };
   const { blocks, plain } = items(toks);
   // `const int ledPin = 13;` is the Arduino pin number of ledPin
   for (const st of plain) {
@@ -294,7 +304,9 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
       if (eq > 0 && st[eq - 1].k === 'id' && !pins.has(st[eq - 1].s)) consts.push(`static const float ${st[eq - 1].s} = ${rw(st.slice(eq + 1), c)}`);
       continue;
     }
-    if (TYPE_WORDS.includes(w)) consts.push('/* in setup: */ ' + rw(st, c));
+    // every other statement at the top level (a declaration, `n = 0`, `attachInterrupt(...)`, `pwm(...)`) runs once at start
+    const text = rw(st, c).trim();
+    if (text) consts.push('/* in setup: */ ' + text);
   }
   const initTop = consts.filter(x => x.startsWith('/* in setup: */')).map(x => x.slice(15).trim());
   L.push(...consts.filter(x => !x.startsWith('/* in setup: */')), '');
@@ -326,7 +338,9 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
     if (kind === 'arduino') setupBody.push(r === 'out' || r === 'pwm' ? `pinMode(${p.id}, OUTPUT);` : r === 'in' ? `pinMode(${p.id}, ${pu ? 'INPUT_PULLUP' : 'INPUT'});` : `// ${p.id}: ${r}`);
     else setupBody.push(`/* ${p.id}: ${r}${pu ? ', pull-up' : ''}: configure ${p.port ?? 'the port'} ${p.num ?? ''} in CubeMX */`);
   }
-  if (kind === 'arduino') setupBody.push('Serial.begin(115200);');
+  const analogBits = [...pins.values()].filter(p => p.spec.role === 'analog').map(p => bitsOf(p.id));
+  if (kind === 'arduino') setupBody.push(`Serial.begin(${/Serial\.begin\s*\(\s*(\d+)/.exec(strip)?.[1] ?? 115200});`);
+  if (analogBits.length) setupBody.push(kind === 'arduino' ? `analogReadResolution(${analogBits[0]});  // the simulation reads ${analogBits[0]}-bit counts` : `/* ADC: ${analogBits[0]}-bit conversions (the simulation reads ${analogBits[0]}-bit counts): set the resolution of hadc1 in CubeMX */`);
   setupBody.push(...initTop, ...attach, ...setup.map(b => rw(b.body, c)));
   const loopBody: string[] = [];
   everys.forEach((b, i) => {

@@ -48,7 +48,9 @@ test('the Arduino sketch keeps the pin names and the logic', () => {
   assert.ok(r.ok);
   assert.equal(r.file, 'sketch.ino');
   assert.match(r.text, /#define VOUT_SENSE .*PA0/);
-  assert.match(r.text, /vout = \(analogRead\(VOUT_SENSE\) \* 3\.3 \/ 1023\.0\) \* DIVIDER;/);
+  assert.match(r.text, /vout = \(analogRead\(VOUT_SENSE\) \* 3\.3 \/ 4095\.0\) \* DIVIDER;/);
+  // the pin says 12bit, so the sketch reads 12-bit counts as the simulation does (an Arduino reads 10 bits unless told)
+  assert.match(r.text, /analogReadResolution\(12\);/);
   assert.match(r.text, /integ = fclamp\(integ \+ ki \* err \* \(50\.000 \* 1e-6f\), 0, 0\.9\);/);
   assert.match(r.text, /analogWrite\(GATE, duty_GATE \* 255\)/);
   assert.match(r.text, /void setup\(\)/);
@@ -194,4 +196,47 @@ test('Serial.print leaves the line open, Serial.println ends it, Serial.flush wr
   assert.match(h.text, /printf\("%s"/);
   assert.match(h.text, /printf\("%s\\n"/);
   assert.match(h.text, /printf\("\\n"\);/);
+});
+
+// HN2 (1.0.0 hunt): what the exported file does must be what the program does
+test('x++ and x-- on a line of their own get their semicolon', () => {
+  const code = 'let n = 0\nconst LED = PA5\nsetup { pinMode(LED, OUTPUT) }\nloop {\n  n++\n  n--\n  n += 2\n}\n';
+  for (const kind of ['arduino', 'stm32']) {
+    const r = exportFirmware(code, kind, {});
+    assert.ok(r.ok);
+    assert.match(r.text, /n \+\+;/);
+    assert.match(r.text, /n --;/);
+    assert.doesNotMatch(r.text, /n (\+\+|--)\s*$/m);
+  }
+});
+
+test('a statement that ends in a /* note */ still gets its semicolon', () => {
+  const r = exportFirmware('pin FAN = PA8 pwm 25kHz\nsetup { pwm(FAN, 25kHz, 0.4) }\nloop { delay(10) }\n', 'arduino', {});
+  assert.ok(r.ok);
+  assert.match(r.text, /analogWrite\(FAN, duty_FAN \* 255\)\);\s*\/\* Arduino fixes/);
+});
+
+test('statements at the top level of the program run once at the start of setup', () => {
+  const code = 'pin BTN = PB0 in pullup\nlet n = 0\nn = 5\nattachInterrupt(BTN, isr, CHANGE)\nfn isr() { n++ }\nloop { delay(10) }\n';
+  const a = exportFirmware(code, 'arduino', {});
+  assert.ok(a.ok);
+  assert.match(a.text, /n = 5;/);
+  assert.match(a.text, /attachInterrupt\(digitalPinToInterrupt\(BTN\), isr, CHANGE\)/);
+});
+
+test('Serial.begin keeps the baud rate of the program', () => {
+  const r = exportFirmware('setup { Serial.begin(9600) }\nloop { Serial.println("hi")\n delay(100) }\n', 'arduino', {});
+  assert.ok(r.ok);
+  assert.match(r.text, /Serial\.begin\(9600\);/);
+  assert.doesNotMatch(r.text, /115200/);
+});
+
+test('the ADC resolution of the program reaches the sketch and the scaling', () => {
+  const r = exportFirmware('analogReadResolution(10)\npin A = PA0 analog\nloop { Serial.println(volts(A))\n delay(5) }\n', 'arduino', { vdd: 5 });
+  assert.ok(r.ok);
+  assert.match(r.text, /analogReadResolution\(10\);/);
+  assert.match(r.text, /analogRead\(A\) \* 5 \/ 1023\.0/);
+  const d = exportFirmware('pin A = PA0 analog\nloop { Serial.println(volts(A))\n delay(5) }\n', 'stm32', {});
+  assert.ok(d.ok);
+  assert.match(d.text, /read_adc\(A\) \* 3\.3 \/ 4095\.0/);
 });
