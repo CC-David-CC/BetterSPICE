@@ -8,6 +8,7 @@
 //!   bs-patch make --base <dir> --new <dir> --version V --from V --platform P --commit C --key <file> [--notes-file F]
 //!                 [--date D] [--runner <bs-patch>] --out <file>
 //!   bs-patch sign --key <file> <file>                prints the signature of a file (app.json)
+//!   bs-patch pubkey <key file>                       the public half of a key file, and whether this build trusts it (key backup check)
 //!   bs-patch keygen <file>                           a new private key, prints the public half
 use bs_update::patch::{self, Manifest};
 use bs_update::sign;
@@ -260,6 +261,14 @@ fn main_inner(args: &[String]) -> Result<bool, String> {
             }
             std::fs::write(path, private).map_err(|e| e.to_string())?;
             println!("{public}");
+        }
+        Some("pubkey") => {
+            // the public half of a key file, and whether this build trusts it: the check of a key backup
+            let key = std::fs::read_to_string(args.get(1).ok_or("pubkey <key file>")?).map_err(|e| e.to_string())?;
+            let public = sign::public_of(key.trim())?;
+            let trusted = sign::PUBLIC_KEY.split(',').any(|k| k.trim() == public);
+            println!("{public}");
+            println!("{}", if trusted { "trusted by this build" } else { "NOT trusted by this build: copies of it refuse what this key signs" });
         }
         Some("sign") => {
             let key = std::fs::read_to_string(need(args, "--key")?).map_err(|e| e.to_string())?;

@@ -60,3 +60,6 @@ __pycache__/
 /plot_data_*.txt
 /scratch_cnt.js
 dist-web/
+
+# local release settings (paths only, no secrets)
+/scripts/release/release.env

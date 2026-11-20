@@ -109,6 +109,26 @@ def manifest(version, commit, folder, notes, min_from, date=''):
     return {'format': 1, 'app': 'betterspice', 'name': 'BetterSPICE', 'version': version, 'commit': commit, 'date': date or datetime.date.today().isoformat(), 'notes': notes, 'packages': pk}
 
 
+def check_no_token(m, folder):
+    """Refuse a release whose files carry a GitHub token: the read-only update token (when this PC has one) or anything that looks
+    like one. A packed file (the setup) can hide it, so the builds also ship an update.json with an empty token (build scripts)."""
+    needles = [b'github_pat_', b'ghp_']
+    if os.path.exists(TOKEN):
+        t = open(TOKEN, encoding='utf-8').read().strip().encode()
+        if len(t) > 12:
+            needles.append(t)
+    keep = max(len(n) for n in needles)
+    for p in m['packages']:
+        tail = b''
+        with open(os.path.join(folder, p['asset']), 'rb') as f:
+            for blk in iter(lambda: f.read(1 << 22), b''):
+                data = tail + blk
+                for n in needles:
+                    if n in data:
+                        sys.exit(f"{p['asset']} holds something that looks like a GitHub token: not published")
+                tail = data[-keep:]
+
+
 def sign(bs_patch, path):
     r = subprocess.run([bs_patch, 'sign', '--key', KEY, path], capture_output=True, text=True, timeout=60)
     if r.returncode:
@@ -152,6 +172,7 @@ def cmd_stage(a):
 def cmd_publish(a):
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
+    check_no_token(m, a.dir)
     for p in m['packages']:
         print(f"  {p['asset']:52s} {p['size'] / 1e6:7.1f} MB  {p['platform']:28s} {p['kind']:9s} {p['sha256'][:16]}")
     if a.dry_run:
@@ -198,6 +219,7 @@ def cmd_add(a):
         sys.exit(f'no release {TAG + a.version}')
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
+    check_no_token(m, a.dir)
     have = {x['name']: x for x in rel['assets']}
     up = f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name="
     for p in m['packages']:
