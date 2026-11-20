@@ -232,6 +232,7 @@ pub fn run() {
             desktop::close_now,
             desktop::quit_app,
             desktop::open_log_folder,
+            desktop::log_tail,
             desktop::app_info,
             desktop::held_hotkeys,
             update::update_status,
@@ -249,6 +250,7 @@ pub fn run() {
             agent_api::agent_info,
             browser::browser_open,
             browser::open_website,
+            browser::open_issue_page,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {

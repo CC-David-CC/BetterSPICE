@@ -285,6 +285,8 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .update-bar i { display: block; height: 100%; background: var(--accent); transition: width 150ms linear; }
 .update-bar { overflow: hidden; position: relative; }
 .update-bar.indet i { position: absolute; animation: an-sweep 1.2s ease-in-out infinite; transition: none; }
+.rp-text { width: 100%; box-sizing: border-box; font: 11px/1.4 var(--mono, ui-monospace, Consolas, monospace); background: var(--bg, var(--surface)); color: var(--text); border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 8px; margin: 6px 0 8px; resize: vertical; }
+.dlg.report-problem { width: min(640px, 94vw); }
 .update-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 
 /* Energy view: the loss ledger on the canvas (shell/EnergyLedger.tsx). Hairlines, flat, one accent. */
@@ -326,3 +328,7 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .en-panel header > b { flex: 0 0 auto; }
 .en-panel header > b:first-child:not(:only-child) { flex: 0 0 auto; }
 .en-modes { margin-left: auto; }
+
+/* First-run note about the update check (shell/UpdateNote.tsx), on the Welcome card */
+.tut-privacy { margin: 14px 28px 0; font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.tut-privacy label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }

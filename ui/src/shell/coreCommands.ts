@@ -1,5 +1,5 @@
 // Shell commands: every action gets a menu entry, a hotkey and a palette entry.
-import { checkForUpdates, installPatchFile } from './Updates';
+import { checkForUpdates, installPatchFile, autoCheck, setAutoCheck } from './Updates';
 import { openWebsite } from './website';
 import { isDesktop } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
@@ -382,6 +382,8 @@ export function registerCoreCommands() {
     // the hosted web app: let Claude (the apps or Claude Code) work in this tab (ui/src/web/claude, web/claude.js)
     ...(IS_WEB_APP ? [{ id: 'help.claude', label: 'Connect Claude…', menuPath: 'Help/Connect Claude', group: 1, run: () => openDialog('claude') }] : []),
     { id: 'help.updates', label: 'Check for updates…', menuPath: 'Help/Check for updates', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => checkForUpdates() },
+    { id: 'help.autoUpdates', label: 'Check for updates automatically', menuPath: 'Help/Check for updates automatically', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { setAutoCheck(!autoCheck.peek()); showToast(autoCheck.peek() ? 'BetterSPICE asks the update server once when it starts.' : 'BetterSPICE no longer asks for updates by itself. Help > Check for updates still does.', 6000); }, checked: () => autoCheck.value },
+    { id: 'help.report', label: 'Report a problem…', menuPath: 'Help/Report a problem', group: 2, run: () => openDialog('problem') },
     { id: 'help.patch', label: 'Install patch file…', menuPath: 'Help/Install patch file', group: 1, enabled: inWindow, disabledHint: UPDATE_HINT, run: () => { void installPatchFile(); } },
     { id: 'help.logFolder', label: 'Open log folder', menuPath: 'Help/Open log folder', group: 2, enabled: inWindow, disabledHint: 'The log belongs to the BetterSPICE window. In a browser tab the errors are in the browser console (F12).', run: () => { void import('./appExit').then(m => m.openLogFolder()); } },
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 2, run: () => openDialog('about') },

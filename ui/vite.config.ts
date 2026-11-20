@@ -5,6 +5,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { webBuild } from './vite-web.ts';
+import { execSync } from 'node:child_process';
+
+// the commit this build was made from, shown in Help > Report a problem (empty when git is not there)
+const COMMIT = (() => { try { return execSync('git rev-parse --short=10 HEAD', { stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).toString().trim(); } catch { return ''; } })();
 
 // public/catalog/model-status (139 MB) is the `bspice models validate` cache: the pipeline reads it from
 // ui/public/catalog on disk and the page never fetches it. Copied into dist it doubled the bundle and was embedded
@@ -158,7 +162,8 @@ export default defineConfig(({ mode }) => {
   // catalog (vite-web.ts) and the notices page, written to dist-web
   if (mode === 'web') {
     return {
-      plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
+      define: { __BS_COMMIT__: JSON.stringify(COMMIT) },
+    plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
       resolve: { alias },
       clearScreen: false,
       build: { target: 'es2022', outDir: 'dist-web', chunkSizeWarningLimit: 1000 },
@@ -166,6 +171,7 @@ export default defineConfig(({ mode }) => {
     };
   }
   return {
+    define: { __BS_COMMIT__: JSON.stringify(COMMIT) },
     plugins: [preact(), dropPipelineData(), carryViewerTemplate()],
     resolve: { alias },
     server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },

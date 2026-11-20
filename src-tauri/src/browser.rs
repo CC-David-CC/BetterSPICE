@@ -171,6 +171,38 @@ pub fn open_website() -> Result<String, String> {
     Ok(WEBSITE.to_string())
 }
 
+/// Help > Report a problem: the project's new-issue page. Only that address: the window gives the query (`title=..&body=..`,
+/// already percent-encoded) and nothing else, and a query with any other character is refused.
+pub const ISSUES: &str = "https://github.com/arwidcool/BetterSPICE/issues/new";
+
+fn issue_url(query: &str) -> Result<String, String> {
+    let q = query.trim_start_matches('?');
+    if q.len() > 8000 || !q.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~%=&".contains(&b)) {
+        return Err("The issue address can carry only a title and a body.".into());
+    }
+    Ok(if q.is_empty() { ISSUES.to_string() } else { format!("{ISSUES}?{q}") })
+}
+
+#[tauri::command]
+pub fn open_issue_page(query: Option<String>) -> Result<String, String> {
+    let url = issue_url(query.as_deref().unwrap_or(""))?;
+    open_url(&url);
+    Ok(ISSUES.to_string())
+}
+
+#[cfg(test)]
+mod issue_tests {
+    use super::*;
+    #[test]
+    fn the_issue_address_takes_only_a_title_and_a_body() {
+        assert_eq!(issue_url("").unwrap(), ISSUES);
+        assert_eq!(issue_url("?title=a%20b&body=x").unwrap(), format!("{ISSUES}?title=a%20b&body=x"));
+        assert!(issue_url("body=x#frag").is_err());
+        assert!(issue_url("body=x y").is_err());
+        assert!(issue_url(&"a".repeat(8001)).is_err());
+    }
+}
+
 /* ------------------------------------------------------------------ open tabs (event streams) */
 
 struct Tabs {

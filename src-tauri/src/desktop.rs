@@ -388,6 +388,18 @@ pub fn open_log_folder() -> Result<String, String> {
     Ok(log_path().display().to_string())
 }
 
+/// Help > Report a problem: the last `lines` lines (at most 500) of `betterspice.log`, for the diagnostics the user reads
+/// and copies. Nothing is sent anywhere; an unreadable or missing log is an empty answer.
+#[tauri::command]
+pub fn log_tail(lines: Option<usize>) -> String {
+    tail_lines(&std::fs::read(log_path()).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default(), lines.unwrap_or(200).min(500))
+}
+
+fn tail_lines(text: &str, n: usize) -> String {
+    let all: Vec<&str> = text.lines().collect();
+    all[all.len().saturating_sub(n)..].join("\n")
+}
+
 /// What a close request does: go through (`None`), or ask with this message (unsaved tabs, and the user has not
 /// confirmed closing yet).
 pub fn close_prompt(st: &DesktopState) -> Option<String> {
@@ -496,6 +508,13 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_log_tail_keeps_the_last_lines() {
+        assert_eq!(tail_lines("a\nb\nc\nd", 2), "c\nd");
+        assert_eq!(tail_lines("a\nb", 5), "a\nb");
+        assert_eq!(tail_lines("", 3), "");
+    }
 
     /// The window's error says what panicked and where; "task 12 panicked" alone hid the cause.
     #[test]
