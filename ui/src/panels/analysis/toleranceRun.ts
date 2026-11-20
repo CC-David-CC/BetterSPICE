@@ -2,7 +2,7 @@
 // (never more than MAX_JOBS at once, each result reduced to its measurements and a curve on a shared grid as soon as it
 // arrives), then the statistics. The sweeps (AC, DC, operating point) are injected by the adapter that owns them.
 import type { BscDoc, BscProbe } from '@/engine/types';
-import { loadWasmModule, toDiags } from '@/engine/wasm';
+import { needWasm, toDiags } from '@/engine/wasm';
 import { evalAll, type MData, type MeasureDef, type MeasureResult } from '@/panels/measure/measure';
 import type { AnalysisResult } from './types';
 import { runTrans, setCallLanes } from './pool';
@@ -59,7 +59,7 @@ export async function runTolerance(ctx: TolCtx): Promise<TolResult> {
   const { setup, doc } = ctx;
   if (setup.mode === 'mc' && !(setup.n >= 1 && setup.n <= MAX_RUNS)) throw new TolError(`The number of runs must be between 1 and ${MAX_RUNS.toLocaleString('en-US')}.`);
   let m: any;
-  try { m = await loadWasmModule(); } catch (e) { throw new TolError('The engine could not be loaded.'); }
+  try { m = await needWasm('The tolerance analysis'); } catch (e) { throw new TolError((e as Error).message); }
   if (typeof m.tolParts !== 'function' || typeof m.tolPlan !== 'function') throw new TolError('The engine package is older than this app. Rebuild it with scripts/build-wasm.ps1.');
   let parts: TolPart[];
   try { parts = m.tolParts(JSON.stringify(doc)); } catch (e) { throw new TolError(toDiags(e)[0]?.message ?? 'The engine could not read the circuit.'); }

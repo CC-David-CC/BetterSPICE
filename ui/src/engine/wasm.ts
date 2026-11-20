@@ -121,9 +121,28 @@ export async function loadWasmModule(): Promise<any> {
       }
       return m;
     })();
-    modPromise.catch(() => { modPromise = null; });
+    modPromise.catch(e => { modPromise = null; loadFailure = String((e as any)?.message ?? e); for (const cb of failCbs) cb(loadFailure); });
   }
   return modPromise;
+}
+
+let loadFailure: string | null = null;
+const failCbs = new Set<(why: string) => void>();
+/** Call `cb` now (when a load already failed) and whenever the WASM engine fails to load. Returns the unsubscribe. */
+export function onWasmLoadFailure(cb: (why: string) => void): () => void { if (loadFailure) cb(loadFailure); failCbs.add(cb); return () => { failCbs.delete(cb); }; }
+/** Why the WASM engine did not load (null: it loaded, or no load was tried yet). */
+export function wasmLoadFailure(): string | null { return loadFailure; }
+
+/** The message for an analysis that has no built-in JavaScript path (AC, DC sweep, noise, pole-zero, loop gain, tolerance,
+ *  parameter steps of a sweep) when the WASM engine did not load: the live view and the operating point still run (OR2 A6). */
+export function noWasmMessage(what: string, cause?: unknown): string {
+  const why = cause !== undefined ? String((cause as any)?.message ?? cause) : loadFailure;
+  return `${what} needs the WASM engine, which did not load${why ? ` (${why})` : ''}. The live view and the operating point still run on the built-in JavaScript engine. Reload the page, or rebuild ui/src/engine/wasm/pkg (scripts/build-wasm.ps1).`;
+}
+
+/** Load the WASM engine for an analysis that needs it; when it cannot load, throw the honest message instead of the raw load error. */
+export async function needWasm(what: string): Promise<any> {
+  try { return await loadWasmModule(); } catch (e) { throw new Error(noWasmMessage(what, e)); }
 }
 
 /** What the native engine's own run did since the last pull (WasmEngine.autoPull). */

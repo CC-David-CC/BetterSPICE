@@ -3,7 +3,7 @@
 // also leave the UI thread. Falls back to
 // running on the UI thread (yielding every 30 ms) when workers are unavailable or fail to start.
 import { runTran, TranError, type TranJob, type TranOut } from './tranCore';
-import { loadWasmModule } from '@/engine/wasm';
+import { needWasm } from '@/engine/wasm';
 import type { CallJob } from './analysis.worker';
 import { poolThreads } from '@/state/threads';
 
@@ -79,9 +79,12 @@ function idleLater() {
 /** One WASM engine analysis call (`ac`, `dcSweep`, `op`, `netMap` with their arguments) in a pool worker: a sweep
  *  that takes minutes (an engine converging slowly at every point) leaves the UI responsive and Cancel stops it.
  *  Runs on the UI thread when workers are unavailable. Rejects with the engine's error (its `diags` attached). */
+const CALL_LABELS: Record<string, string> = { ac: 'The AC analysis', dcSweep: 'The DC sweep', noise: 'The noise analysis', pz: 'The pole-zero analysis', loopgain: 'The loop-gain analysis' };
+const callLabel = (call: string) => CALL_LABELS[call] ?? `The ${call} call`;
+
 export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): Promise<T> {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  const inline = async () => { const m = await loadWasmModule(); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
+  const inline = async () => { const m = await needWasm(callLabel(call)); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
   if (broken) return inline();
   if (!workers.length) { const w = spawn(); if (!w) return inline(); workers.push(w); }
   // calls in flight at the same time (a tolerance analysis of AC sweeps) spread over up to `callLanes` workers, the least loaded first
@@ -93,6 +96,8 @@ export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): 
   try { return await runOn<T>(w, { call, args }, () => {}); }
   catch (e) {
     if ((e as any)?.workerFailed) { broken = true; workers.forEach(x => x.terminate()); workers = []; return inline(); }
+    // a worker that could not load the engine answers with the raw load error ("fetch failed"): say what it means
+    if (!(e as any)?.diags && !/cancelled/i.test((e as Error)?.message ?? '')) { const bad = await needWasm(callLabel(call)).then(() => null, x => x as Error); if (bad) throw bad; }
     throw e;
   } finally { inflight--; load.set(w, (load.get(w) ?? 1) - 1); idleLater(); }
 }

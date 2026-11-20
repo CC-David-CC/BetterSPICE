@@ -14,11 +14,15 @@ import { FIELDS, KIND_HELP, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind } from './types';
 import { parseEng, eng } from '@/shell/format';
 import { analysisDoc } from '@/shell/adapters';
+import { loadWasmModule, noWasmMessage, onWasmLoadFailure, wasmAvailable } from '@/engine/wasm';
+import { isDesktop } from '@/agent/desktop';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
 import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
+/** The analyses that have no built-in JavaScript path (the JS fallback engine runs the live view and the operating point only). */
+const NEEDS_WASM: Partial<Record<AnalysisKind, string>> = { ac: 'The AC analysis', dc: 'The DC sweep', tol: 'The tolerance analysis', noise: 'The noise analysis', pz: 'The pole-zero analysis', loop: 'The loop-gain analysis' };
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */
@@ -44,6 +48,16 @@ export function SimSetup() {
   const kind = analysisKind.value;
   // an empty source field takes the circuit's only source when the tab shows (not during the render itself)
   useEffect(() => { fillSources(kind); }, [kind]);
+  // the JS fallback engine has no AC, DC sweep, noise, pole-zero, loop gain or tolerance: when the WASM engine cannot load
+  // (old browser, blocked wasm, offline cache gone) those tabs say so and Run is off (OR2 A6)
+  const [wasmWhy, setWasmWhy] = useState<string | null>(null);
+  useEffect(() => {
+    if (isDesktop()) return;
+    const off = onWasmLoadFailure(w => setWasmWhy(w));
+    if (wasmAvailable()) loadWasmModule().catch(() => {}); else setWasmWhy('the engine package is not in this page');
+    return off;
+  }, []);
+  const unavailable = wasmWhy !== null && !isDesktop() && NEEDS_WASM[kind] ? noWasmMessage(NEEDS_WASM[kind]!, wasmWhy) : null;
   const p = analysisParams.value[kind];
   // (an empty maximum step is Auto, not a missing number)
   const badKeys = unreadable(kind, p), bad = FIELDS[kind].filter(f => badKeys.includes(f.key));
@@ -52,7 +66,7 @@ export function SimSetup() {
   const late = kind === 'tran' && parseEng(p.stop ?? '') > 0 && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   // values the run would refuse, said at the field before it starts
   const refused = refusals(kind, p, x => stepValues(x).why, q => stepRefusals(q, x => stepValues(x).why));
-  const blocked = bad.length > 0 || late || Object.keys(refused).length > 0;
+  const blocked = bad.length > 0 || late || Object.keys(refused).length > 0 || unavailable !== null;
   const run = () => { keepSetup(kind); closeDialog(); runCurrentAnalysis(); revealResults(); };
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
   const key = getCommand(`analysis.${kind}`)?.hotkey;
@@ -73,6 +87,7 @@ export function SimSetup() {
         </div>
         <div class="setup-b">
           <p class="setup-help">{KIND_HELP[kind]}</p>
+          {unavailable && <p class="setup-help" role="alert"><b class="badtxt">Unavailable: {unavailable}</b></p>}
           {FIELDS[kind].filter(f => !f.when || f.when(p)).map(f => {
             const v = p[f.key] ?? f.def;
             const isStep = f.key === 'maxStep' && kind === 'tran';
