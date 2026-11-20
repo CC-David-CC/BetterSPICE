@@ -5,7 +5,7 @@ About ten minutes. Everything here was checked against the app's own menus and k
 
 ## 1. Install
 
-Download the installer for your system from the [README](../README.md#get-betterspice) and run it. **Full** includes the vendor model
+Download the installer for your system from the [README](../README.md#get-betterspice) and run it. Requirements, the SmartScreen and Gatekeeper steps for the unsigned builds, the AppImage's `libfuse2t64` and how to uninstall are in [INSTALL.md](INSTALL.md). **Full** includes the vendor model
 library, **App only** is the program alone. Start BetterSPICE. On the first start a Welcome card offers a two-minute **Quick intro**
 and a **Full tour**; both run on a practice circuit, so nothing of yours is touched. They stay under **Help** afterwards.
 

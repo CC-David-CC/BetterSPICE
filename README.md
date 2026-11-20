@@ -362,7 +362,7 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 ## Get BetterSPICE
 
-New here? [docs/QUICK_START.md](docs/QUICK_START.md) takes you from the installer to a first circuit and a first simulation in about ten minutes.
+New here? [docs/QUICK_START.md](docs/QUICK_START.md) takes you from the installer to a first circuit and a first simulation in about ten minutes. Installing, the Windows SmartScreen and macOS Gatekeeper steps for the unsigned builds, `libfuse2t64` for the AppImage on newer Ubuntu, requirements, where your settings and logs live and how to uninstall completely are in [docs/INSTALL.md](docs/INSTALL.md).
 
 The website, [bspicesim.com](https://bspicesim.com), has the [online manual](https://bspicesim.com/manual/) and the [calculators](https://bspicesim.com/calculators.html). In the app, **Help > BetterSPICE website** opens it.
 
