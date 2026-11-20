@@ -66,7 +66,8 @@ export async function runImport() {
   if (!f) return;
   if (importing.peek()) { showToast(`Still importing ${importing.peek()}…`); return; }
   // busy notice while the importer runs (a big board takes seconds), gone when it is done
-  showToast(`Importing ${f.name}…`, 120000, { kind: 'info' });
+  // no timer ends it: it stays while the importer runs, however long (a 120 s timer took the busy sign off a long import)
+  showToast(`Importing ${f.name}…`, 6 * 3600 * 1000, { kind: 'info' });
   const busy = toasts.peek()[toasts.peek().length - 1]?.id;
   importing.value = f.name;
   try {
@@ -77,5 +78,5 @@ export async function runImport() {
   } catch (e) {
     if (busy !== undefined) dismissToast(busy);
     showToast(`Import of ${f.name} failed: ${e instanceof Error ? e.message : String(e)}`);
-  } finally { importing.value = null; }
+  } finally { importing.value = null; if (busy !== undefined) dismissToast(busy); }
 }
