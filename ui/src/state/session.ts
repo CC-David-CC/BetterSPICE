@@ -9,6 +9,7 @@ import * as C from './circuit';
 import * as D from '../agent/desktop';
 import { showToast, rememberPref } from './ui';
 import { AUTOSAVE_FAILED_KEY } from './autosave';
+import { otherTabAlive } from './tabs';
 import { handleIdOfTab } from '../web/tabHandles';
 import { buildSession, parseSession, planRestore, reopenedNote, skippedNote, type SessionTab } from './sessionCore';
 
@@ -23,6 +24,7 @@ let restoring = false;
 /** Keep the open tabs now (or forget the session when restoring is switched off). */
 export function saveSession() {
   if (restoring) return; // a half-restored list must not replace the whole one
+  if (otherTabAlive()) return; // two browser tabs: the stored list stays the one the first wrote, not whichever wrote last
   try {
     if (!restoreOnStart.peek()) { localStorage.removeItem(SESSION_KEY); return; }
     const list = C.sessionDocs().map(t => { const handle = handleIdOfTab(t.id); return handle ? { ...t, handle } : t; });
@@ -85,14 +87,15 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
  * so the app opens on what the user had, or on one blank sheet (the canvas then shows its own "Empty sheet" hint).
  * `discarded`: the last close was "Don't save", so unsaved edits are not brought back.
  */
-export async function startupDocs(discarded: boolean, recover: () => number): Promise<void> {
+export async function startupDocs(discarded: boolean, recover: () => number, another = false): Promise<void> {
   restoring = true;
   try {
     let raw: string | null = null;
     try { raw = localStorage.getItem(SESSION_KEY); } catch { /* storage unavailable */ }
-    const s = restoreOnStart.peek() ? parseSession(raw) : null;
+    // `another`: a second browser tab starts blank, the first one has the session's tabs
+    const s = restoreOnStart.peek() && !another ? parseSession(raw) : null;
     if (s) await reopen(planRestore(s, discarded), s.time);
-    else recover();
+    else if (!another) recover();
     if (startDemoUntouched()) C.closeTab(0); // the last tab becomes one blank, untitled sheet
   } finally { restoring = false; }
   saveSession();

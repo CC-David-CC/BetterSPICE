@@ -3,7 +3,7 @@
 // words as the window's own close prompt, src-tauri desktop.rs) before anything closes.
 import * as C from '@/state/circuit';
 import { showToast } from '@/state/ui';
-import { AUTOSAVE_KEY } from '@/state/autosave';
+import { dropAllAutosave } from '@/state/autosave';
 import { isDesktop } from '@/agent/desktop';
 import { unsavedMessage } from './unsaved';
 
@@ -32,7 +32,7 @@ export async function quitApp(): Promise<void> {
       if (C.docs.peek().some(t => t.id === start)) C.switchTab(start);
     } else if (said === "Don't save" || said === 'No') {
       // the unsaved copy kept for crash recovery was discarded on purpose
-      try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ }
+      dropAllAutosave();
     } else return; // Cancel, or the dialog closed
   }
   try { (await import('../state/autosave')).autosaveNow(); } catch { /* storage unavailable */ }

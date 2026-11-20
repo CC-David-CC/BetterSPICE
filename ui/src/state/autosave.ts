@@ -6,8 +6,18 @@
 import * as C from './circuit';
 import { showToast } from './ui';
 import { saveSession, startupDocs } from './session';
+import { tabId, tabAlive, otherTabAlive, beat, forgetTab, startHeartbeat } from './tabs';
 
 export const AUTOSAVE_KEY = 'bspice.autosave.v1';
+/** Each browser tab keeps its own copy (`bspice.autosave.v1.<tab id>`); the bare key is what older versions wrote, for all tabs. */
+const OWN_KEY = `${AUTOSAVE_KEY}.${tabId}`;
+const keysOfCopies = (): string[] => {
+  const out: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (k === AUTOSAVE_KEY || k.startsWith(AUTOSAVE_KEY + '.'))) out.push(k); }
+  return out;
+};
+/** Remove every autosave copy (the desktop app, one window: "Don't save" on close drops what the last run kept). */
+export function dropAllAutosave() { try { for (const k of keysOfCopies()) localStorage.removeItem(k); } catch { /* storage unavailable */ } }
 /** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
 export const AUTOSAVE_FAILED_KEY = 'bspice.autosave.failed';
 interface Saved { time: number; docs: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] }
@@ -20,8 +30,9 @@ export function autosaveNow(): number {
   if (timer) { clearTimeout(timer); timer = null; }
   const docs = C.dirtyDocs();
   try {
-    if (!docs.length) localStorage.removeItem(AUTOSAVE_KEY);
-    else localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ time: Date.now(), docs } satisfies Saved));
+    beat();
+    if (!docs.length) localStorage.removeItem(OWN_KEY);
+    else localStorage.setItem(OWN_KEY, JSON.stringify({ time: Date.now(), docs } satisfies Saved));
     warned = false;
     saveSession();
   } catch (e) {
@@ -38,8 +49,23 @@ function schedule() {
 
 /** Reopen documents an earlier session left unsaved. Returns how many were recovered. */
 export function recoverAutosave(): number {
+  // this tab's own copy (it was reloaded), the copies of tabs that stopped, and the bare key of older versions; never the
+  // copy of a tab that is open right now: that is its live work, not a crash leftover
   let saved: Saved | null = null;
-  try { const s = localStorage.getItem(AUTOSAVE_KEY); saved = s ? JSON.parse(s) : null; } catch { saved = null; }
+  const claimed: string[] = [];
+  try {
+    for (const k of keysOfCopies()) {
+      const id = k === AUTOSAVE_KEY ? '' : k.slice(AUTOSAVE_KEY.length + 1);
+      if (id && tabAlive(id)) continue;
+      let one: Saved | null = null;
+      try { const s = localStorage.getItem(k); one = s ? JSON.parse(s) : null; } catch { one = null; }
+      claimed.push(k);
+      if (!one || !Array.isArray(one.docs) || !one.docs.length) continue;
+      saved = saved ? { time: Math.max(saved.time, one.time), docs: [...saved.docs, ...one.docs] } : one;
+    }
+    // taken over: the copies move into this tab's own, which autosaveNow writes below
+    for (const k of claimed) { localStorage.removeItem(k); if (k !== AUTOSAVE_KEY && k !== OWN_KEY) forgetTab(k.slice(AUTOSAVE_KEY.length + 1)); }
+  } catch { /* storage unavailable */ }
   if (!saved || !Array.isArray(saved.docs) || !saved.docs.length) return 0;
   let n = 0;
   const when = new Date(saved.time).toLocaleString();
@@ -66,8 +92,11 @@ export function recoverAutosave(): number {
 export function installAutosave(opts: { recover?: boolean; desktop?: boolean; session?: boolean } = {}) {
   let discarded = false;
   const start = async () => {
+    // another browser tab is open: its work is its own, this one starts blank (the web app only; the desktop app is one window)
+    const another = !opts.desktop && otherTabAlive();
+    if (!opts.desktop) startHeartbeat();
     // session: reopen last time's tabs (or one blank sheet), see state/session.ts; otherwise only what a crash left unsaved
-    if (opts.session) await startupDocs(discarded, () => (opts.recover !== false ? recoverAutosave() : 0));
+    if (opts.session) await startupDocs(discarded, () => (opts.recover !== false ? recoverAutosave() : 0), another);
     if (opts.session) autosaveNow();
     else if (opts.recover !== false) recoverAutosave();
     C.onChange(() => schedule());
@@ -78,7 +107,7 @@ export function installAutosave(opts: { recover?: boolean; desktop?: boolean; se
     // desktop: after "Don't save" on close the Rust side leaves a marker; the copy is then dropped, not recovered
     import('@tauri-apps/api/core')
       .then(({ invoke }) => invoke<boolean>('take_autosave_discarded'))
-      .then(d => { discarded = !!d; if (discarded) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ } } })
+      .then(d => { discarded = !!d; if (discarded) dropAllAutosave(); })
       .catch(e => console.warn('take_autosave_discarded failed. Recovering the autosave copy', e))
       .finally(() => { void start(); });
   } else void start();
