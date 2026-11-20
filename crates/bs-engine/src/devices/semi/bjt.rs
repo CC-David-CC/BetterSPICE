@@ -632,11 +632,14 @@ impl BjtModel {
         let vrci = vbc - vbcx;
         let (mut irci, mut irci_vrci, mut irci_vbci, mut irci_vbcx, mut qbci, mut qbci_vbci, mut qbcx, mut qbcx_vbcx) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         if self.rco.is_some() {
+            // K at the internal and external B-C junctions. The charges qco*(K - 1)
+            // are functions of vbci and vbcx alone, so they are computed on both
+            // sides of vrci = 0; only the epi-layer current has two branches.
+            let kbci = (1.0 + t.tepi * exp_c(vbc / vt)).sqrt();
+            let kbci_vbci = t.tepi * exp_c(vbc / vt) / (2.0 * vt * kbci);
+            let kbcx = (1.0 + t.tepi * exp_c(vbcx / vt)).sqrt();
+            let kbcx_vbcx = t.tepi * exp_c(vbcx / vt) / (2.0 * vt * kbcx);
             if vrci > 0.0 {
-                let kbci = (1.0 + t.tepi * exp_c(vbc / vt)).sqrt();
-                let kbci_vbci = t.tepi * exp_c(vbc / vt) / (2.0 * vt * kbci);
-                let kbcx = (1.0 + t.tepi * exp_c(vbcx / vt)).sqrt();
-                let kbcx_vbcx = t.tepi * exp_c(vbcx / vt) / (2.0 * vt * kbcx);
                 let rkp1 = (1.0 + kbci) / (1.0 + kbcx);
                 let rkp1_vbci = kbci_vbci / (1.0 + kbcx);
                 let rkp1_vbcx = -(1.0 + kbci) * kbcx_vbcx / ((kbcx + 1.0) * (kbcx + 1.0));
@@ -656,18 +659,21 @@ impl BjtModel {
                 irci_vrci = iohm_vrci / quot - iohm * quot_vrci / (quot * quot) + gmin;
                 irci_vbci = iohm_vbci / quot;
                 irci_vbcx = iohm_vbcx / quot;
-                // ngspice uses qco*K here and 0 for vrci <= 0, a charge step of
-                // about qco whenever vrci changes sign (an impulse of qco/h that
-                // stops the time step). qco*(K - 1) gives the same currents on
-                // both sides and is continuous at vrci = 0.
-                qbci = self.qco * (kbci - 1.0);
-                qbci_vbci = self.qco * kbci_vbci;
-                qbcx = self.qco * (kbcx - 1.0);
-                qbcx_vbcx = self.qco * kbcx_vbcx;
             } else {
                 irci = vrci / t.trci + gmin * vrci;
                 irci_vrci = 1.0 / t.trci + gmin;
             }
+            // ngspice uses qco*K for vrci > 0 and 0 for vrci <= 0: a charge step
+            // of qco*K whenever the collector current reverses (an impulse of
+            // qco*K/h; ngspice stops with "timestep too small"). Setting the
+            // charges only for vrci > 0, as here before 1.0.0, still stepped by
+            // qco*(K - 1), which is large where the B-C junction is forward
+            // biased (OR1-1). qco*(K - 1) on both sides is continuous and gives
+            // the same DC currents.
+            qbci = self.qco * (kbci - 1.0);
+            qbci_vbci = self.qco * kbci_vbci;
+            qbcx = self.qco * (kbcx - 1.0);
+            qbcx_vbcx = self.qco * kbcx_vbcx;
         }
         // base charge
         let q1 = 1.0 / (1.0 - t.tinv_vaf * vbc - t.tinv_var * vbe);
@@ -1311,5 +1317,50 @@ impl Device for PreBias {
         self.g1 = 1.0 / p.num("r1", 10e3).max(1e-3);
         self.g2 = if r2 > 0.0 { 1.0 / r2 } else { 0.0 };
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(p: &str) -> (BjtModel, BjtT) {
+        let part = Part { id: "Q1".into(), kind: "npn".into(), variant: None, pins: vec![], nets: vec![1, 2, 0], p: serde_json::from_str(p).unwrap() };
+        let md = BjtModel::from_part(&part);
+        let t = md.temp_update();
+        (md, t)
+    }
+
+    /// OR1-1: the Kull quasi-saturation charges qco (K - 1) depend on vbci and vbcx only, so they must not jump when
+    /// the epi-layer voltage vrci = vbci - vbcx changes sign. Before 1.0.0 they were set only for vrci > 0: with the
+    /// B-C junction forward-biased (K about 115 at vbc 0.85 V here) the charge stepped by qco (K - 1) = 1.1e-8 C.
+    /// Checked on both sides of vrci = 0 at several vbc, and the stored capacitances against central differences of
+    /// the charges on each side.
+    #[test]
+    fn quasi_saturation_charges_are_continuous_at_vrci_zero() {
+        let (md, t) = model(r#"{"is":1e-15,"bf":200,"vaf":80,"rco":20,"qco":1e-10,"vo":5,"gamma":1e-11,"rc":1}"#);
+        let vbe = 0.85;
+        for &vbc in &[-0.5, 0.0, 0.4, 0.7, 0.8, 0.85] {
+            let d = 1e-9;
+            // vrci = vbc - vbcx: above zero with vbcx below vbc, below zero with vbcx above it
+            let up = md.eval(&t, vbe, vbc, vbc - d, vbc - d, 0.0, 1e-12);
+            let dn = md.eval(&t, vbe, vbc, vbc + d, vbc + d, 0.0, 1e-12);
+            let scale = 1e-12 + up.qbc.abs() + up.qbcx.abs();
+            // across 2 nV the charges may move by C * 2 nV, nothing more
+            let qbc_step = (up.qbc - dn.qbc).abs();
+            let qbcx_step = (up.qbcx - dn.qbcx).abs();
+            assert!(qbc_step < 1e-9 * scale + 2.0 * d * up.capbc.abs() * 1.01, "qbc steps by {qbc_step:e} at vbc {vbc}");
+            assert!(qbcx_step < 1e-9 * scale + 2.0 * d * up.capbcx.abs() * 1.01 + 1e-30, "qbcx steps by {qbcx_step:e} at vbc {vbc}");
+            // the capacitances are the derivatives of the charges, on both sides
+            for &s in &[1.0, -1.0] {
+                let vx = vbc + s * 1e-3; // vbcx: vrci = -s mV
+                let h = 1e-6;
+                let p = md.eval(&t, vbe, vbc, vx + h, vx, 0.0, 1e-12);
+                let m = md.eval(&t, vbe, vbc, vx - h, vx, 0.0, 1e-12);
+                let o = md.eval(&t, vbe, vbc, vx, vx, 0.0, 1e-12);
+                let fd = (p.qbcx - m.qbcx) / (2.0 * h);
+                assert!((fd - o.capbcx).abs() <= 1e-5 * (fd.abs() + o.capbcx.abs()) + 1e-18, "capbcx {:e} against FD {fd:e} at vbc {vbc}, vrci {}", o.capbcx, -s * 1e-3);
+            }
+        }
     }
 }
