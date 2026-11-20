@@ -334,3 +334,42 @@ fn sheet_ids_with_path_characters_are_refused() {
         assert!(e, "{id}");
     }
 }
+
+/// OR2 A3: a sheet that names its own file took 2^17 file reads (57 s for two sheets). Now one clear error at once.
+fn self_ref_dir(tag: &str, n: usize, other: bool) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("bs-selfref-{}-{tag}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let sheets = |file: &str| -> String {
+        (1..=n).map(|i| format!(r#"{{"id":"S{i}","name":"S{i}","at":[0,0],"size":[4,4],"file":"{file}","pins":[]}}"#)).collect::<Vec<_>>().join(",")
+    };
+    std::fs::write(dir.join("a.bsc"), format!(r#"{{"bsc":1,"name":"a","parts":[],"wires":[],"sheets":[{}]}}"#, sheets(if other { "b.bsc" } else { "a.bsc" }))).unwrap();
+    std::fs::write(dir.join("b.bsc"), format!(r#"{{"bsc":1,"name":"b","parts":[],"wires":[],"sheets":[{}]}}"#, sheets("a.bsc"))).unwrap();
+    dir
+}
+
+#[test]
+fn a_sheet_naming_its_own_file_is_refused_at_once() {
+    for (n, other) in [(1, false), (3, false), (3, true)] {
+        let dir = self_ref_dir(&format!("{n}{other}"), n, other);
+        let t0 = std::time::Instant::now();
+        let err = load_path(&dir.join("a.bsc")).err().expect("a self-referencing sheet must be an error");
+        assert!(t0.elapsed() < std::time::Duration::from_secs(5), "took {:?}", t0.elapsed());
+        let e = err.iter().find(|d| d.code == codes::E_MODEL).expect("E_MODEL diag");
+        assert!(e.message.contains("already open further up"), "{}", e.message);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn the_same_sheet_file_used_twice_side_by_side_is_not_a_cycle() {
+    let dir = std::env::temp_dir().join(format!("bs-twice-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("leaf.bsc"), r#"{"bsc":1,"name":"leaf","parts":[],"wires":[]}"#).unwrap();
+    let sh = |i: u32| format!(r#"{{"id":"S{i}","name":"S{i}","at":[0,0],"size":[4,4],"file":"leaf.bsc","pins":[]}}"#);
+    std::fs::write(dir.join("top.bsc"), format!(r#"{{"bsc":1,"name":"top","parts":[],"wires":[],"sheets":[{},{}]}}"#, sh(1), sh(2))).unwrap();
+    let r = load_path(&dir.join("top.bsc"));
+    if let Err(d) = &r {
+        assert!(!d.iter().any(|d| d.message.contains("already open")), "{d:#?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

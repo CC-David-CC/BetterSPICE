@@ -240,20 +240,53 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, 
     }
 }
 
-/// Load every sheet `file` (relative to `base`) into its `doc`, recursively.
+/// Most sheet files read for one circuit (a guard on top of the cycle check: a wide, deep tree of distinct files).
+pub const MAX_SHEET_LOADS: usize = 10_000;
+
+/// Load every sheet `file` (relative to `base`) into its `doc`, recursively. A sheet file that is already open
+/// further up (a sheet naming its own file, or two files naming each other) gets one clear error and is not read again;
+/// the depth is limited to 16 levels and the whole tree to `MAX_SHEET_LOADS` file reads.
 pub fn resolve_sheet_files(f: &mut BscFile, base: &std::path::Path, depth: usize) -> Vec<Diag> {
+    let mut stack = Vec::new();
+    let mut loads = 0usize;
+    resolve_sheets(f, base, depth, &mut stack, &mut loads)
+}
+
+fn resolve_sheets(f: &mut BscFile, base: &std::path::Path, depth: usize, stack: &mut Vec<std::path::PathBuf>, loads: &mut usize) -> Vec<Diag> {
     let mut diags = Vec::new();
     for sh in f.sheets.iter_mut() {
         let mut child_base = base.to_path_buf();
+        let mut canon = None;
         if let Some(file) = sh.file.clone() {
             let path = base.join(&file);
             if let Some(p) = path.parent() {
                 child_base = p.to_path_buf();
             }
             if sh.doc.is_none() {
+                let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                if stack.contains(&key) {
+                    diags.push(Diag::error(
+                        codes::E_MODEL,
+                        format!("Sheet {} ({}) refers to {}, which is already open further up: a sheet file cannot contain itself, directly or through other sheets.", sh.id, sh.name, path.display()),
+                        format!("Remove the recursive sheet {} or point it at a different file.", sh.id),
+                    ));
+                    continue;
+                }
+                if *loads >= MAX_SHEET_LOADS {
+                    diags.push(Diag::error(
+                        codes::E_MODEL,
+                        format!("Sheet {} ({}) was not loaded: this circuit's sheets read more than {MAX_SHEET_LOADS} files.", sh.id, sh.name),
+                        "Reduce the number of sheet instances, or check for sheets that refer to each other.".to_string(),
+                    ));
+                    continue;
+                }
+                *loads += 1;
                 match std::fs::read_to_string(&path) {
                     Ok(txt) => match parse_file(&txt) {
-                        Ok(child) => sh.doc = Some(Box::new(child)),
+                        Ok(child) => {
+                            sh.doc = Some(Box::new(child));
+                            canon = Some(key);
+                        }
                         Err(mut d) => diags.append(&mut d),
                     },
                     Err(e) => diags.push(Diag::error(
@@ -266,7 +299,14 @@ pub fn resolve_sheet_files(f: &mut BscFile, base: &std::path::Path, depth: usize
         }
         if depth < 16 {
             if let Some(doc) = sh.doc.as_deref_mut() {
-                diags.extend(resolve_sheet_files(doc, &child_base, depth + 1));
+                let pushed = canon.is_some();
+                if let Some(k) = canon {
+                    stack.push(k);
+                }
+                diags.extend(resolve_sheets(doc, &child_base, depth + 1, stack, loads));
+                if pushed {
+                    stack.pop();
+                }
             }
         }
     }
