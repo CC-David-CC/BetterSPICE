@@ -82,6 +82,9 @@ export function stGm(c: Ctx, a: number, b: number, cp: number, cn: number, gm: n
 export const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) { const A = c.A, i = r * c.S + col; A[i] += v; gw(A, i); } };
 export const row = (n: number) => n - 1; // node -> system row (-1 for ground)
 
+/** Highest source frequency (Hz): the WASM engine refuses more (crates/bs-engine/src/params.rs MAX_FREQ), the JS fallback must too. */
+export const MAX_FREQ = 1e15;
+
 export type ParamSpec = Record<string, { def: any; min?: number; max?: number; gt?: number; str?: boolean; unit?: string }>;
 
 export abstract class Dev {
@@ -127,6 +130,14 @@ export abstract class Dev {
         const bad = !isFinite(v) && v !== Infinity ? true
           : (s.gt !== undefined && !(v > s.gt)) || (s.min !== undefined && v < s.min) || (s.max !== undefined && v > s.max);
         if (bad || isNaN(v)) {
+          if (typeof v === 'number' && isFinite(v) && s.max !== undefined && v > s.max && k === 'freq') {
+            // the WASM engine's wording (params.rs): "<id> parameter freq = 1e16 is out of range. Allowed values: 0 to 1e15."
+            const fmt = (x: number) => (x === 0 || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e6) ? String(x) : x.toExponential().replace('e+', 'e'));
+            errs.push(`${this.id} parameter ${k} = ${fmt(v)} is out of range. Allowed values: ${fmt(s.gt ?? s.min ?? 0)} to ${fmt(s.max)}.`);
+            v = s.def;
+            this.p[k] = v;
+            continue;
+          }
           const range = s.gt !== undefined ? `${k} > ${s.gt}` : [s.min !== undefined ? `${k} ≥ ${s.min}` : '', s.max !== undefined ? `${k} ≤ ${s.max}` : ''].filter(Boolean).join(' and ');
           errs.push(`${this.id}: ${k} = ${v} is invalid. Allowed range: ${range}.`);
           v = s.def;
@@ -583,7 +594,7 @@ function sinMax(part: BscPart, p: Record<string, any>): number {
   return p.freq > 0 ? 1 / (20 * p.freq) : Infinity;
 }
 class Vsin extends VSrc {
-  spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
+  spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0, max: MAX_FREQ }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
   value(t: number) { const w = otherWave(this.part); return w ? otherWaveAt(w, this.part.p ?? {}, t) : sinAt(this.p, t); }
   waveBp(u: number) { return sinBp(this.part, this.p, u); }
   maxStep() { return sinMax(this.part, this.p); }
@@ -606,7 +617,7 @@ class Vpulse extends VSrc {
 }
 // function generator: the waveform comes from engine/funcgen.ts (shared with the inspector preview and the Rust engine)
 const FUNC_SPEC = (current: boolean): ParamSpec => ({
-  wave: { def: 'square', str: true }, levels: { def: 'from0', str: true }, freq: { def: 1e3, gt: 0 },
+  wave: { def: 'square', str: true }, levels: { def: 'from0', str: true }, freq: { def: 1e3, gt: 0, max: MAX_FREQ },
   [current ? 'ipp' : 'vpp']: { def: current ? 2e-3 : 5 }, offset: { def: 0 }, duty: { def: 0.5, min: 0 },
   rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 },
 });
@@ -715,13 +726,13 @@ abstract class ISrc extends Dev {
 }
 class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { return this.p.i; } }
 class Isin extends ISrc {
-  spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
+  spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0, max: MAX_FREQ }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 }, theta: { def: 0 } };
   value(t: number) { const w = otherWave(this.part); return w ? otherWaveAt(w, this.part.p ?? {}, t, true) : sinAt(this.p, t); }
   waveBp(u: number) { return sinBp(this.part, this.p, u); }
   maxStep() { return sinMax(this.part, this.p); }
 }
 class Vsquare extends VSrc {
-  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 }, rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, delay: { def: 0, min: 0 } };
+  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0, max: MAX_FREQ }, duty: { def: 0.5, min: 0 }, rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, delay: { def: 0, min: 0 } };
   private sh: FuncShape | null = null; private shp: unknown = null;
   // rise / fall unset keep the 1 ns edge (the spec's default would otherwise count as set); init() runs again after a live edit
   setup() { this.shp = null; }
