@@ -237,13 +237,32 @@ def cmd_add(a):
     with open(mpath, 'wb') as f:
         f.write(json.dumps(m, indent=2).encode())
     sig = sign(a.bs_patch, mpath)
-    # the signature goes last: until then a copy checking finds no signature pair and skips this release for a moment
-    for n in ('app.json.sig', 'app.json', 'SHA256SUMS.txt'):
-        if n in have:
-            call('DELETE', f"{API}/repos/{REPO}/releases/assets/{have[n]['id']}", tok)
-    call('POST', up + 'SHA256SUMS.txt', tok, ('\n'.join(f"{p['sha256']}  {p['asset']}" for p in m['packages']) + '\n').encode(), 'text/plain')
-    call('POST', up + 'app.json', tok, open(mpath, 'rb').read())
-    call('POST', up + 'app.json.sig', tok, sig.encode(), 'text/plain')
+    # The new manifest, checksums and signature go up under temporary names first, and the release keeps its old signed
+    # app.json until every one of them is verified on the server (a failed upload used to leave a release with none).
+    # Only then are the old ones deleted and the new ones renamed; the signature goes last: until then a copy checking
+    # finds no signature pair and skips this release for a moment.
+    sums = ('\n'.join(f"{p['sha256']}  {p['asset']}" for p in m['packages']) + '\n').encode()
+    new = {'SHA256SUMS.txt': (sums, 'text/plain'), 'app.json': (pathlib.Path(mpath).read_bytes(), 'application/json'), 'app.json.sig': (sig.encode(), 'text/plain')}
+    for n in new:  # left behind by an add that stopped half way
+        if n + '.new' in have:
+            call('DELETE', f"{API}/repos/{REPO}/releases/assets/{have[n + '.new']['id']}", tok)
+    fresh = {}
+    for n, (body, ctype) in new.items():
+        r = call('POST', up + n + '.new', tok, body, ctype)
+        if not isinstance(r, dict) or 'id' not in r or r.get('size') != len(body) or r.get('state', 'uploaded') != 'uploaded':
+            sys.exit(f"{n}.new did not upload correctly (got {r!r}); the release still has its old {n}. Run add again.")
+        fresh[n] = r['id']
+    try:
+        for n in ('app.json.sig', 'app.json', 'SHA256SUMS.txt'):
+            if n in have:
+                call('DELETE', f"{API}/repos/{REPO}/releases/assets/{have[n]['id']}", tok)
+        for n in ('SHA256SUMS.txt', 'app.json', 'app.json.sig'):
+            call('PATCH', f"{API}/repos/{REPO}/releases/assets/{fresh[n]}", tok, json.dumps({'name': n}).encode())
+    except SystemExit as e:
+        print(f"{e}\n"
+              f"The new files are on the release as app.json.new, app.json.sig.new and SHA256SUMS.txt.new (verified); "
+              f"{work} keeps the local copies. Run `release.py add` again: it finishes the swap.", file=sys.stderr)
+        raise
     os.remove(mpath)
     os.rmdir(work)
     print(f"{TAG + a.version}: {len(m['packages'])} packages + app.json + signature")
