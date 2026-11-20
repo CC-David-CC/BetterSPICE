@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -36,6 +36,58 @@ pub fn ui_timeout(method: &str) -> Duration {
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// A connection that has not authenticated this long after its handshake is closed with E_AUTH (OR2 A1).
+const AUTH_DEADLINE: Duration = Duration::from_secs(10);
+/// Connections held at once: unauthenticated ones (handshake included) and authenticated ones (OR2 A1).
+const MAX_UNAUTH: usize = 64;
+const MAX_AUTH: usize = 32;
+/// Largest message or frame before the connection has authenticated: an `auth` request is a few hundred bytes (OR2 A2).
+const PRE_AUTH_MESSAGE: usize = 16 * 1024;
+/// After authentication: tungstenite's own defaults (64 MiB message, 16 MiB frame).
+const AUTH_MESSAGE: usize = 64 << 20;
+const AUTH_FRAME: usize = 16 << 20;
+
+fn ws_config(message: usize, frame: usize) -> tungstenite::protocol::WebSocketConfig {
+    let mut c = tungstenite::protocol::WebSocketConfig::default();
+    c.max_message_size = Some(message);
+    c.max_frame_size = Some(frame);
+    c
+}
+
+/// One counted connection: unauthenticated until `promote`. Dropping it frees the slot.
+struct Slot {
+    hub: Arc<Hub>,
+    authed: bool,
+}
+
+impl Slot {
+    fn take(hub: &Arc<Hub>) -> Option<Slot> {
+        if hub.unauth.fetch_add(1, Ordering::SeqCst) >= hub.max_unauth.load(Ordering::SeqCst) {
+            hub.unauth.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Slot { hub: hub.clone(), authed: false })
+    }
+    /// Move to the authenticated count; false when that is full.
+    fn promote(&mut self) -> bool {
+        if self.authed {
+            return true;
+        }
+        if self.hub.auth.fetch_add(1, Ordering::SeqCst) >= self.hub.max_auth.load(Ordering::SeqCst) {
+            self.hub.auth.fetch_sub(1, Ordering::SeqCst);
+            return false;
+        }
+        self.hub.unauth.fetch_sub(1, Ordering::SeqCst);
+        self.authed = true;
+        true
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        (if self.authed { &self.hub.auth } else { &self.hub.unauth }).fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 pub const EVENTS: &[&str] = &["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "sim.frame", "file.changed", "activity"];
 
@@ -118,6 +170,11 @@ pub struct Hub {
     next: AtomicU64,
     clients: Mutex<Vec<Client>>,
     pub app_name: String,
+    unauth: AtomicUsize,
+    auth: AtomicUsize,
+    max_unauth: AtomicUsize,
+    max_auth: AtomicUsize,
+    auth_deadline_ms: AtomicU64,
 }
 
 fn random_token() -> String {
@@ -291,6 +348,11 @@ impl Hub {
             next: AtomicU64::new(1),
             clients: Mutex::new(vec![]),
             app_name: app_name.into(),
+            unauth: AtomicUsize::new(0),
+            auth: AtomicUsize::new(0),
+            max_unauth: AtomicUsize::new(MAX_UNAUTH),
+            max_auth: AtomicUsize::new(MAX_AUTH),
+            auth_deadline_ms: AtomicU64::new(AUTH_DEADLINE.as_millis() as u64),
         })
     }
 
@@ -459,7 +521,11 @@ impl Hub {
             .spawn(move || {
                 for s in l.incoming().flatten() {
                     let h = hub.clone();
-                    if let Err(e) = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s)) {
+                    let Some(slot) = Slot::take(&hub) else {
+                        // too many connections that have not authenticated: drop this one without a thread
+                        continue;
+                    };
+                    if let Err(e) = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s, slot)) {
                         eprintln!("BetterSPICE control API: cannot start a thread for a new connection ({e}); it was dropped");
                     }
                 }
@@ -468,7 +534,7 @@ impl Hub {
         Ok(())
     }
 
-    fn connection(self: Arc<Self>, stream: TcpStream) {
+    fn connection(self: Arc<Self>, stream: TcpStream, mut slot: Slot) {
         // a client that connects and says nothing held a thread for good, and one that stops reading blocked its thread
         // in `send` while its events piled up in memory: the handshake has a deadline, and a stuck write ends the connection
         let _ = stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT));
@@ -484,7 +550,7 @@ impl Hub {
             bearer = req.headers().get("authorization").and_then(|v| v.to_str().ok()).and_then(|s| s.strip_prefix("Bearer ")).map(|s| s.to_string());
             Ok(resp)
         };
-        let Ok(mut ws) = tungstenite::accept_hdr(stream, cb) else { return };
+        let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, cb, Some(ws_config(PRE_AUTH_MESSAGE, PRE_AUTH_MESSAGE))) else { return };
         let token_ok = query.get("token").map(|t| t == &self.token).unwrap_or(false) || bearer.as_deref() == Some(self.token.as_str());
         // Browsers always send Origin; reject cross-site pages that are not local.
         if let Some(o) = &origin {
@@ -501,6 +567,11 @@ impl Hub {
                 return;
             }
             if origin.as_deref().map(ui_origin_ok).unwrap_or(false) || token_ok {
+                drop(slot);
+                ws.set_config(|c| {
+                    c.max_message_size = Some(AUTH_MESSAGE);
+                    c.max_frame_size = Some(AUTH_FRAME);
+                });
                 self.ui_connection(ws);
             } else {
                 let _ = ws.close(None);
@@ -508,18 +579,44 @@ impl Hub {
             return;
         }
         let agent = query.get("agent").map(|a| sanitize_agent(a)).unwrap_or_else(|| "agent".into());
-        self.agent_connection(ws, token_ok, agent);
+        if token_ok && !slot.promote() {
+            let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","method":"error","params":{"code":E_AUTH,"message":"Too many connections to the BetterSPICE control API."}}).to_string()));
+            let _ = ws.close(None);
+            return;
+        }
+        if token_ok {
+            ws.set_config(|c| {
+                c.max_message_size = Some(AUTH_MESSAGE);
+                c.max_frame_size = Some(AUTH_FRAME);
+            });
+        }
+        self.agent_connection(ws, token_ok, agent, slot);
     }
 
-    fn agent_connection(self: Arc<Self>, mut ws: WebSocket<TcpStream>, mut authed: bool, mut agent: String) {
+    fn agent_connection(self: Arc<Self>, mut ws: WebSocket<TcpStream>, mut authed: bool, mut agent: String, mut slot: Slot) {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = channel::<String>();
         self.clients.lock().unwrap().push(Client { id, tx: tx.clone(), subs: None, last_frame: None });
         let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(25)));
+        let deadline = Instant::now() + Duration::from_millis(self.auth_deadline_ms.load(Ordering::SeqCst));
         // Requests are handled on worker threads so a slow UI call never blocks events or other requests.
         loop {
+            if !authed && Instant::now() >= deadline {
+                // an idle unauthenticated socket held a thread for good (OR2 A1)
+                let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","id":null,"error":{"code":E_AUTH,"message":"Not authenticated in time: the connection was closed. Connect with ?token=<token> or call auth {token} within a few seconds."}}).to_string()));
+                let _ = ws.close(None);
+                let _ = ws.flush();
+                break;
+            }
             match ws.read() {
                 Ok(Message::Text(t)) => {
+                    if !authed && t.len() > 4096 {
+                        // never parse a big message from a client that has not authenticated (OR2 A2)
+                        let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","id":null,"error":{"code":E_AUTH,"message":"Not authenticated: the message is too large for a client that has not called auth {token}."}}).to_string()));
+                        let _ = ws.close(None);
+                        let _ = ws.flush();
+                        break;
+                    }
                     let Ok(v) = serde_json::from_str::<Value>(&t) else {
                         let _ = tx.send(json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: the message is not valid JSON."}}).to_string());
                         continue;
@@ -540,7 +637,16 @@ impl Hub {
                     let params = v.get("params").cloned().unwrap_or(Value::Null);
                     if !authed {
                         if method == "auth" && params.get("token").and_then(|t| t.as_str()) == Some(self.token.as_str()) {
+                            if !slot.promote() {
+                                let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":"Too many connections to the BetterSPICE control API."}}).to_string());
+                                let _ = drain(&mut ws, &rx);
+                                break;
+                            }
                             authed = true;
+                            ws.set_config(|c| {
+                                c.max_message_size = Some(AUTH_MESSAGE);
+                                c.max_frame_size = Some(AUTH_FRAME);
+                            });
                         } else {
                             let path = self.token_path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| token_path().display().to_string());
                             let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":format!("Not authenticated. Connect with ?token=<token> or call auth {{token}} first. The token is in {path}.")}}).to_string());
@@ -718,5 +824,105 @@ mod token_tests {
         super::private_to_user(&p);
         assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
         let _ = std::fs::remove_file(&p);
+    }
+}
+
+#[cfg(test)]
+mod conn_tests {
+    use super::*;
+
+    fn free_port() -> u16 {
+        TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port()
+    }
+
+    fn connect(port: u16) -> WebSocket<TcpStream> {
+        let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        tungstenite::client(format!("ws://127.0.0.1:{port}/"), s).unwrap().0
+    }
+
+    /// An error reply that carries E_AUTH, or the end of the connection.
+    fn expect_auth_error_then_close(ws: &mut WebSocket<TcpStream>) {
+        let mut saw = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => saw |= t.contains(&E_AUTH.to_string()),
+                Ok(Message::Close(_)) | Err(_) => break,
+                Ok(_) => {}
+            }
+        }
+        assert!(saw, "no E_AUTH error before the close");
+    }
+
+    #[test]
+    fn idle_unauthenticated_connection_is_closed_with_e_auth() {
+        let hub = Hub::new("tok".into(), None, false, "t");
+        hub.auth_deadline_ms.store(600, Ordering::SeqCst);
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect(port);
+        let t0 = Instant::now();
+        expect_auth_error_then_close(&mut ws);
+        assert!(t0.elapsed() < Duration::from_secs(4), "took {:?}", t0.elapsed());
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(hub.unauth.load(Ordering::SeqCst), 0, "the slot was not freed");
+    }
+
+    #[test]
+    fn unauthenticated_connections_are_capped() {
+        let hub = Hub::new("tok".into(), None, false, "t");
+        hub.max_unauth.store(3, Ordering::SeqCst);
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut keep: Vec<_> = (0..3).map(|_| connect(port)).collect();
+        // the fourth is dropped before the handshake answers
+        let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        assert!(tungstenite::client(format!("ws://127.0.0.1:{port}/"), s).is_err());
+        // an authenticated connection leaves its slot free
+        keep[0].send(Message::text(json!({"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"tok"}}).to_string())).unwrap();
+        let _ = keep[0].read();
+        std::thread::sleep(Duration::from_millis(200));
+        let _ok = connect(port);
+    }
+
+    #[test]
+    fn a_big_message_before_auth_is_refused_not_parsed() {
+        let hub = Hub::new("tok".into(), None, false, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect(port);
+        // 2 MiB of a JSON array: over the pre-auth limit
+        let big = format!("[{}0]", "1,".repeat(1 << 20));
+        let _ = ws.send(Message::text(big));
+        let mut parsed = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => parsed |= t.contains("Batch requests"),
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(!parsed, "the message was parsed before authentication");
+        // the same size works after auth (limit lifted)
+        let mut ws = connect(port);
+        ws.send(Message::text(json!({"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"tok"}}).to_string())).unwrap();
+        let _ = ws.read();
+        let big = format!("[{}0]", "1,".repeat(1 << 20));
+        ws.send(Message::text(big)).unwrap();
+        let mut batch = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    batch |= t.contains("Batch requests");
+                    if batch {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(batch, "an authenticated client's big message was not answered");
     }
 }
