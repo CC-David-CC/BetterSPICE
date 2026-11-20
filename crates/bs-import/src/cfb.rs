@@ -117,21 +117,32 @@ impl<'a> Cfb<'a> {
         }
         // walk the tree: siblings via left/right, children via child; bounded by the entry count
         let mut seen = vec![false; raw.len()];
-        let mut stack: Vec<(u32, String)> = vec![(raw[0].child, String::new())];
-        while let Some((id, prefix)) = stack.pop() {
+        // Paths are shared (Rc) between siblings, depth and the total path bytes are bounded: a chain of nested
+        // storages costs memory linear in the file, never quadratic.
+        const MAX_DEPTH: usize = 64;
+        let mut path_bytes = 0usize;
+        let mut stack: Vec<(u32, std::rc::Rc<str>, usize)> = vec![(raw[0].child, "".into(), 0)];
+        while let Some((id, prefix, depth)) = stack.pop() {
             if id == NOSTREAM || id as usize >= raw.len() || seen[id as usize] {
                 continue;
             }
             seen[id as usize] = true;
             let r = &raw[id as usize];
-            stack.push((r.left, prefix.clone()));
-            stack.push((r.right, prefix.clone()));
-            let path = if prefix.is_empty() { r.name.clone() } else { format!("{prefix}/{}", r.name) };
+            stack.push((r.left, prefix.clone(), depth));
+            stack.push((r.right, prefix.clone(), depth));
+            let path: std::rc::Rc<str> = if prefix.is_empty() { r.name.as_str().into() } else { format!("{prefix}/{}", r.name).into() };
             if r.kind == 1 {
-                stack.push((r.child, path.clone()));
+                if depth >= MAX_DEPTH {
+                    return Err("the compound file nests storages too deep".into());
+                }
+                stack.push((r.child, path.clone(), depth + 1));
             }
             if r.kind == 1 || r.kind == 2 {
-                c.entries.push(Entry { path, kind: r.kind, start: r.start, size: r.size });
+                path_bytes += path.len();
+                if path_bytes > b.len().max(1 << 20) {
+                    return Err("the compound file's directory names are larger than the file".into());
+                }
+                c.entries.push(Entry { path: path.to_string(), kind: r.kind, start: r.start, size: r.size });
             }
         }
         c.entries.sort_by(|a, b| a.path.cmp(&b.path));
