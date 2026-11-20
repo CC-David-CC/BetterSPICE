@@ -44,15 +44,60 @@ const circuit = (name, r) => ({ bsc: 1, name, parts: [
   { id: 'G', type: 'gnd', pins: [[0, 4]] }], wires: [[0, 4, 4, 4]], labels: [], probes: [] });
 const A = 'C:\\x\\a.bsc', B = 'C:\\x\\b.bsc';
 
-test('F6: a restored tab with unsaved edits is not told its file "was changed on disk" at the first look', () => {
+// what the autosave keeps for an unsaved file tab, and what a restart does with it
+const restoreFrom = (entry, p) => {
+  const id = C.openTab(entry.text, p);
+  C.markUnsaved();
+  C.setRestoredBase(entry.base, id);
+  return id;
+};
+const keptCopy = (onDisk, p) => {
+  const first = C.openTab(onDisk, p);
+  C.applyOps([{ op: 'set', id: 'R1', key: 'r', value: 777 }], 'user');
+  const e = C.dirtyDocs().find(d => d.path === p);
+  C.closeTab(first);
+  return e;
+};
+
+test('F6: the file is as it was when the edits began: a restored tab gets no notice', () => {
+  const p = 'C:/x/t.bsc';
   const onDisk = C.serialize(circuit('t', 1000));
-  const id = C.openTab(circuit('t', 777), 'C:\\x\\t.bsc');
-  C.markUnsaved(); // what a restore does
+  const e = keptCopy(onDisk, p);
+  assert.ok(e.base, 'the kept copy carries the disk baseline');
+  const id = restoreFrom(e, p);
   const before = U.toasts.peek().length;
-  assert.equal(C.diskLookedAt(onDisk, 'C:\\x\\t.bsc'), 'same');
+  assert.equal(C.diskLookedAt(onDisk, p), 'same');
   assert.equal(U.toasts.peek().length, before, 'no notice');
-  // a write that arrives later is a real event: the notice stays true for it
-  assert.equal(C.diskChanged(onDisk, 'C:\\x\\t.bsc'), 'conflict');
+  // the restored tab, autosaved again before any Save, keeps the baseline
+  assert.equal(C.dirtyDocs().find(d => d.path === p).base, e.base);
+  C.closeTab(id);
+});
+
+test('F6: the file changed between the sessions: a restored tab gets the notice', () => {
+  const p = 'C:/x/v.bsc';
+  const e = keptCopy(C.serialize(circuit('v', 1000)), p);
+  const id = restoreFrom(e, p);
+  const before = U.toasts.peek().length;
+  assert.equal(C.diskLookedAt(C.serialize(circuit('v', 4242)), p), 'conflict');
+  assert.ok(U.toasts.peek().length > before);
+  assert.match(U.toasts.peek().at(-1).text, /changed on disk/);
+  C.closeTab(id);
+});
+
+test('F6: an older copy without a baseline says plainly that the file cannot be compared', () => {
+  const p = 'C:/x/w.bsc';
+  const id = C.openTab(circuit('w', 777), p);
+  C.markUnsaved();
+  C.setRestoredBase(undefined, id);
+  const before = U.toasts.peek().length;
+  assert.equal(C.diskLookedAt(C.serialize(circuit('w', 1000)), p), 'unknown');
+  assert.match(U.toasts.peek().at(-1).text, /cannot tell whether the file changed/);
+  assert.doesNotMatch(U.toasts.peek().at(-1).text, /was changed on disk/);
+  assert.equal(U.toasts.peek().length, before + 1);
+  C.diskLookedAt(C.serialize(circuit('w', 1000)), p); // said once
+  assert.equal(U.toasts.peek().length, before + 1);
+  // a write that arrives later is a real event
+  assert.equal(C.diskChanged(C.serialize(circuit('w', 1000)), p), 'conflict');
   C.closeTab(id);
 });
 

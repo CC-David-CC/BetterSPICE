@@ -20,7 +20,7 @@ const keysOfCopies = (): string[] => {
 export function dropAllAutosave() { try { for (const k of keysOfCopies()) localStorage.removeItem(k); } catch { /* storage unavailable */ } }
 /** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
 export const AUTOSAVE_FAILED_KEY = 'bspice.autosave.failed';
-interface Saved { time: number; docs: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] }
+interface Saved { time: number; docs: { title: string; path: string | null; text: string; sheetFiles?: string[]; base?: string }[] }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let warned = false;
@@ -78,6 +78,7 @@ export function recoverAutosave(): number {
     // the recovered copy is not on disk yet; its file-backed sheets came embedded and are saved to their files again
     if (Array.isArray(d.sheetFiles)) C.adoptSheetFiles(d.sheetFiles.filter((f: unknown) => typeof f === 'string'));
     C.markUnsaved();
+    C.setRestoredBase(typeof d.base === 'string' ? d.base : undefined);
     n++;
   }
   if (failed.length) { try { localStorage.setItem(AUTOSAVE_FAILED_KEY, JSON.stringify({ time: saved.time, docs: failed } satisfies Saved)); } catch { /* storage unavailable */ } }

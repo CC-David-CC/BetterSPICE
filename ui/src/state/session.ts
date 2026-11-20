@@ -62,7 +62,7 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
     // the hosted web app: the tab is bound to its file again, so Save writes back to it (web/files.ts)
     if (t.handle) await (await import('../web/files')).restoreHandle(id, t.handle);
     if (t.example) C.markExample();
-    if (t.dirty) { if (Array.isArray(t.sheetFiles)) C.adoptSheetFiles(t.sheetFiles.filter(f => typeof f === 'string')); C.markUnsaved(); }
+    if (t.dirty) { if (Array.isArray(t.sheetFiles)) C.adoptSheetFiles(t.sheetFiles.filter(f => typeof f === 'string')); C.markUnsaved(); C.setRestoredBase(t.base, id); }
     ids.push(id);
   }
   // a file the user asked for while this ran (double-clicked in Explorer) is what they want to see; otherwise the tab that

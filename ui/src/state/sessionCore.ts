@@ -18,13 +18,15 @@ export interface SessionTab {
   /** document text ('copy' tabs, and 'file' tabs with unsaved edits) */
   text?: string;
   sheetFiles?: string[];
+  /** unsaved file tabs: hash of the file as last loaded or saved, to tell at the next start whether it changed meanwhile */
+  base?: string;
   /** the hosted web app: the id of the file handle the tab is bound to (web/handleStore.ts), so Save still writes back after a reload */
   handle?: string;
 }
 export interface Session { v: 1; time: number; active: number; tabs: SessionTab[] }
 
 /** A tab as the document store reports it. */
-export interface OpenTab { title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[]; handle?: string }
+export interface OpenTab { title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[]; handle?: string; base?: string }
 
 /** C:\x, C:/x, \\server\x and /x are places on disk; a bare "name.bsc" (a browser file) is not. */
 export const isAbsolutePath = (p: string | null): p is string => !!p && /^([a-zA-Z]:[\\/]|[\\/])/.test(p);
@@ -38,7 +40,7 @@ export function buildSession(tabs: OpenTab[], active: number, time = Date.now())
       if (file && !t.dirty) return { kind: 'file', title: t.title, path: t.path, dirty: false };
       return {
         kind: file ? 'file' : 'copy', title: t.title, path: t.path, dirty: t.dirty, ...(t.example ? { example: true } : {}),
-        text: t.text, ...(t.sheetFiles?.length ? { sheetFiles: t.sheetFiles } : {}), ...(t.handle ? { handle: t.handle } : {}),
+        text: t.text, ...(t.sheetFiles?.length ? { sheetFiles: t.sheetFiles } : {}), ...(t.handle ? { handle: t.handle } : {}), ...(t.base ? { base: t.base } : {}),
       };
     }),
   };

@@ -554,9 +554,43 @@ export function diskChanged(text: string, path: string | null = filePath.peek())
 /** The first look at the file of a tab when it is watched (opened, switched to, brought back). A tab restored with unsaved
  *  edits has no saved baseline, so the disk differing from its edits is not a change made on disk: say nothing then (the
  *  web path does the same, web/files.ts). Later writes arrive as events and go through `diskChanged`. */
-export function diskLookedAt(text: string, path: string | null = filePath.peek()): 'same' | 'reloaded' | 'conflict' {
-  if (dirty.peek() && !savedRoot) return 'same';
+export function diskLookedAt(text: string, path: string | null = filePath.peek()): 'same' | 'reloaded' | 'conflict' | 'unknown' {
+  if (!(dirty.peek() && !savedRoot)) return diskChanged(text, path);
+  // restored with unsaved edits: the baseline kept with the copy says what the file was when the edits began
+  const base = restoredBase.get(activeDoc.peek());
+  if (base === undefined) {
+    // an older copy without a baseline: say plainly that the file cannot be compared (once per tab), never "changed on disk"
+    if (!baseNoted.has(activeDoc.peek())) {
+      baseNoted.add(activeDoc.peek());
+      const name = (path || 'The open file').split(/[\\/]/).pop();
+      showToast(`${name} came back with unsaved edits from an older copy: BetterSPICE cannot tell whether the file changed on disk meanwhile. Saving replaces the file.`, 12000, { kind: 'info' });
+    }
+    return 'unknown';
+  }
+  let h: string | null = null;
+  try { h = textHash(serialize(parse(text))); } catch { h = null; }
+  if (h !== null && h === base) return 'same'; // the file is as it was when the edits began
   return diskChanged(text, path);
+}
+/** Baselines of tabs restored with unsaved edits: a hash of the file as last loaded or saved (see `diskLookedAt`). */
+const restoredBase = new Map<number, string>();
+const baseNoted = new Set<number>();
+function textHash(s: string): string {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + s.length;
+}
+/** The baseline to keep with an unsaved copy of tab `id`: the file as last loaded or saved, or the one it was restored with. */
+function baseFor(id: number, saved: BscDoc | null, path: string | null): string | undefined {
+  if (!path) return undefined;
+  return saved ? textHash(serialize(saved)) : restoredBase.get(id);
+}
+/** The tab just restored with unsaved edits was edited against a file whose baseline hash is `base` (from `baseFor`). */
+export function setRestoredBase(base: string | undefined, tab: number = activeDoc.peek()) {
+  if (typeof base === 'string') restoredBase.set(tab, base); else restoredBase.delete(tab);
+  baseNoted.delete(tab);
 }
 /** The name an export (picture, report, interactive page, shared copy) suggests, without its extension: the open file's own
  *  name when it has one ("save-test" for save-test.bsc), else the circuit's name as before. The dialogs suggested
@@ -1036,25 +1070,26 @@ function restoreTab(id: number) {
 }
 
 /** Every open document with unsaved edits (active tab and background tabs), serialised: what autosave keeps. */
-export function dirtyDocs(): { title: string; path: string | null; text: string; sheetFiles?: string[] }[] {
-  const out: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] = [];
+export function dirtyDocs(): { title: string; path: string | null; text: string; sheetFiles?: string[]; base?: string }[] {
+  const out: { title: string; path: string | null; text: string; sheetFiles?: string[]; base?: string }[] = [];
   // file-backed sheets travel embedded, with their file names so a recovered copy saves them back to their files
-  const entry = (title: string, path: string | null, r: BscDoc, files?: Map<string, BscDoc>) => {
+  const entry = (title: string, path: string | null, r: BscDoc, files: Map<string, BscDoc> | undefined, id: number, saved: BscDoc | null) => {
     const sheetFiles = sheetFilesToSave(r, files).map(f => f.file);
-    out.push({ title, path, text: serialize(r, true), ...(sheetFiles.length ? { sheetFiles } : {}) });
+    const base = baseFor(id, saved, path);
+    out.push({ title, path, text: serialize(r, true), ...(sheetFiles.length ? { sheetFiles } : {}), ...(base ? { base } : {}) });
   };
   for (const t of docs.peek()) {
     if (practiceTabs.has(t.id)) continue;
-    if (t.id === activeDoc.peek()) { if (dirty.peek()) entry(t.title, filePath.peek(), root.peek()); continue; }
+    if (t.id === activeDoc.peek()) { if (dirty.peek()) entry(t.title, filePath.peek(), root.peek(), undefined, t.id, savedRoot); continue; }
     const st = tabStates.get(t.id);
-    if (st?.dirty) entry(t.title, st.file, st.root, st.sheetFiles);
+    if (st?.dirty) entry(t.title, st.file, st.root, st.sheetFiles, t.id, st.saved);
   }
   return out;
 }
 const sessionText = new WeakMap<BscDoc, string>();
 /** Every open document in tab order for the start-up session (state/session.ts): title, path, unsaved, example, and the
  *  text (embedded sheets included) unless the tab is a clean file on disk, which is read again at the next start. */
-export function sessionDocs(): { id: number; title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[] }[] {
+export function sessionDocs(): { id: number; title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[]; base?: string }[] {
   const out: ReturnType<typeof sessionDocs> = [];
   for (const t of docs.peek()) {
     if (practiceTabs.has(t.id)) continue;
@@ -1065,7 +1100,8 @@ export function sessionDocs(): { id: number; title: string; path: string | null;
     let text = '';
     if (!onDisk) { text = sessionText.get(r) ?? JSON.stringify(r); sessionText.set(r, text); }
     const files = dd ? sheetFilesToSave(r, active ? loadedSheetFiles : st!.sheetFiles).map(f => f.file) : [];
-    out.push({ id: t.id, title: t.title, path, dirty: dd, ...(t.example ? { example: true } : {}), text, ...(files.length ? { sheetFiles: files } : {}) });
+    const base = dd ? baseFor(t.id, active ? savedRoot : st!.saved, path) : undefined;
+    out.push({ id: t.id, title: t.title, path, dirty: dd, ...(t.example ? { example: true } : {}), text, ...(files.length ? { sheetFiles: files } : {}), ...(base ? { base } : {}) });
   }
   return out;
 }
