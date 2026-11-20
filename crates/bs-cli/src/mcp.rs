@@ -1034,6 +1034,9 @@ fn check_symbol(sym: &Value) -> Result<String, hub::RpcError> {
         if at.iter().any(|v| v.as_f64().map(|x| x.fract() != 0.0).unwrap_or(true)) {
             return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\".at {atv} is off the 20 px grid. Pin positions must be whole grid units.")));
         }
+        if at.iter().any(|v| v.as_f64().map(|x| x.abs() > crate::doc::MAX_GRID as f64).unwrap_or(false)) {
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\".at {atv} is out of range. E_PARAM: grid coordinates are whole numbers from -{0} to {0}.", crate::doc::MAX_GRID)));
+        }
         if p.get("number").map(|v| v.is_null()).unwrap_or(true) {
             return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" needs `number` (the package pin number, e.g. \"1\").")));
         }
@@ -2151,6 +2154,8 @@ mod platform_tests {
         assert_eq!(check_symbol(&ok).unwrap(), "x");
         let off = json!({"id": "x", "pins": [{"name": "EN", "number": "1", "at": [3.5, 1]}]});
         assert!(check_symbol(&off).unwrap_err().message.contains("\"EN\".at [3.5,1] is off the 20 px grid"));
+        let huge = json!({"id": "x", "pins": [{"name": "A", "number": "1", "at": [3000000000i64, 0]}]});
+        assert!(check_symbol(&huge).is_err());
         let dup = json!({"id": "x", "pins": [{"name": "A", "number": "1", "at": [0, 0]}, {"name": "B", "number": "2", "at": [0, 0]}]});
         assert!(check_symbol(&dup).unwrap_err().message.contains("shares point"));
         assert!(check_symbol(&json!({"pins": []})).unwrap_err().message.contains("symbol.id"));
