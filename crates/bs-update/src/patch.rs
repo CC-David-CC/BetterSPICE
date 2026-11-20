@@ -30,6 +30,7 @@ const FILES: &str = "files/";
 pub const WORK_DIR: &str = ".bs-update";
 const JOURNAL: &str = "journal.json";
 const LAST: &str = "last.json";
+const LOCK: &str = "lock";
 /// Never in a patch and never changed by one: the model library comes and goes on its own (3 GB), `uninstall.exe` is
 /// written by the setup itself, `prereq` holds other people's installers, `update.json` is this copy's own access token
 /// for the update check (a build tree that carries one made a patch that published the token, and a tree without one
@@ -387,10 +388,62 @@ fn roll_back(root: &Path, work: &Path, ops: &[Op]) -> Vec<String> {
 pub fn recover(root: &Path) -> Recovered {
     let Ok(root) = long_path(root) else { return Recovered::default() };
     let work = work_dir(&root);
-    let mut out = Recovered::default();
     if !work.is_dir() {
-        return out;
+        return Recovered::default();
     }
+    // a locked working folder belongs to a patch that is running right now: leave it alone
+    let Some(_lock) = Lock::take(&work) else { return Recovered::default() };
+    recover_locked(&root, &work)
+}
+
+/// The one lock of a working folder: an OS file lock (share mode 0 on Windows, flock on Unix) held for as long as this value
+/// lives. A process that dies lets go of it by itself; a lock file left behind is harmless, the lock is the open handle.
+struct Lock {
+    file: Option<fs::File>,
+    path: PathBuf,
+}
+
+impl Lock {
+    /// None: another process holds it (a patch is running).
+    fn take(work: &Path) -> Option<Lock> {
+        let path = work.join(LOCK);
+        let mut o = fs::OpenOptions::new();
+        o.create(true).write(true).truncate(false);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            o.share_mode(0);
+        }
+        let file = o.open(&path).ok()?;
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            extern "C" {
+                fn flock(fd: i32, op: i32) -> i32;
+            }
+            // LOCK_EX | LOCK_NB, the same numbers on Linux and macOS
+            // SAFETY: a valid open descriptor that lives through the call
+            if unsafe { flock(file.as_raw_fd(), 2 | 4) } != 0 {
+                return None;
+            }
+        }
+        Some(Lock { file: Some(file), path })
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        self.file = None; // let go first: Windows can't delete an open file
+        let _ = fs::remove_file(&self.path);
+        if let Some(work) = self.path.parent() {
+            let _ = fs::remove_dir(work);
+        }
+    }
+}
+
+fn recover_locked(root: &Path, work: &Path) -> Recovered {
+    let (root, work) = (root.to_path_buf(), work.to_path_buf());
+    let mut out = Recovered::default();
     if let Some(j) = fs::read(work.join(JOURNAL)).ok().and_then(|b| serde_json::from_slice::<Journal>(&b).ok()) {
         if j.state != "done" {
             let problems = roll_back(&root, &work, &j.ops);
@@ -464,9 +517,7 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
     if !root.is_dir() {
         return Err(format!("{} is not a folder", root.display()));
     }
-    recover(&root);
     let work = work_dir(&root);
-    let stage = work.join("stage");
     let denied = |e: &io::Error, what: &Path| {
         if e.kind() == io::ErrorKind::PermissionDenied {
             format!("no permission to change {}: run this as administrator (Linux: with sudo)", what.display())
@@ -474,6 +525,10 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
             format!("{}: {e}", what.display())
         }
     };
+    fs::create_dir_all(&work).map_err(|e| denied(&e, &work))?;
+    let _lock = Lock::take(&work).ok_or("another update is running on this install: wait for it to finish. Nothing was changed")?;
+    recover_locked(&root, &work);
+    let stage = work.join("stage");
     fs::create_dir_all(&stage).map_err(|e| denied(&e, &work))?;
     fs::create_dir_all(work.join("old")).map_err(|e| denied(&e, &work))?;
     let fail_clean = |msg: String| {
