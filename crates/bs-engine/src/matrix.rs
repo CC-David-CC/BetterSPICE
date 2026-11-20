@@ -249,6 +249,9 @@ pub struct SparseLu<T: Scalar> {
     growth0: f64,
 }
 
+/// Largest system whose pivot selection runs on dense arrays (n x n bools and values: 96 x 96 stays in cache).
+const DENSE_PICK_MAX: usize = 96;
+
 impl<T: Scalar> SparseLu<T> {
     fn new(n: usize, pat: &Pattern) -> SparseLu<T> {
         let inp = pat
@@ -307,10 +310,9 @@ impl<T: Scalar> SparseLu<T> {
         }
     }
 
-    /// Markowitz pivot selection on the current values, then symbolic fill.
-    fn order(&mut self, vals: &[T]) -> Result<(), Singular> {
+    /// Markowitz pivot selection on sparse rows (large n).
+    fn pick_btree(&self, vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
         let n = self.n;
-        self.reorders += 1;
         let mut rows: Vec<BTreeMap<usize, T>> = vec![BTreeMap::new(); n];
         for (h, &(r, c)) in self.inp.iter().enumerate() {
             if r == usize::MAX {
@@ -414,6 +416,149 @@ impl<T: Scalar> SparseLu<T> {
                 }
             }
         }
+        Ok((rperm, cperm))
+    }
+
+    /// The same selection as `pick_btree` on dense arrays (small n): the same pivots, the same arithmetic in the
+    /// same order, without the per-entry map and set nodes (the ordering was repeated thousands of times in one
+    /// operating point of a high-gain loop).
+    fn pick_dense(&self, vals: &[T]) -> Result<(Vec<usize>, Vec<usize>), Singular> {
+        let n = self.n;
+        let mut a: Vec<T> = vec![T::zero(); n * n];
+        let mut has = vec![false; n * n];
+        let mut rlen = vec![0usize; n];
+        let mut clen = vec![0usize; n];
+        for (h, &(r, c)) in self.inp.iter().enumerate() {
+            if r == usize::MAX {
+                continue;
+            }
+            if !has[r * n + c] {
+                has[r * n + c] = true;
+                rlen[r] += 1;
+                clen[c] += 1;
+            }
+            a[r * n + c] += vals[h];
+        }
+        let mut active = vec![true; n];
+        let mut col_done = vec![false; n];
+        let mut rperm = Vec::with_capacity(n);
+        let mut cperm = Vec::with_capacity(n);
+        let col_max = |a: &[T], has: &[bool], active: &[bool], c: usize| -> f64 {
+            let mut m = 0.0f64;
+            for r in 0..n {
+                if active[r] && has[r * n + c] {
+                    m = m.max(a[r * n + c].mag());
+                }
+            }
+            m
+        };
+        let mut colmax: Vec<f64> = (0..n).map(|c| col_max(&a, &has, &active, c)).collect();
+        const SEARCH_ROWS: usize = 4;
+        let mut prow: Vec<(usize, T)> = Vec::with_capacity(n);
+        for _step in 0..n {
+            let mut best: Option<(usize, usize)> = None;
+            let mut best_cost = usize::MAX;
+            let mut best_rel = 0.0f64;
+            let mut seen = 0;
+            let mut last: Option<(usize, usize)> = None;
+            'search: loop {
+                let mut nxt: Option<(usize, usize)> = None;
+                for r in 0..n {
+                    if !active[r] {
+                        continue;
+                    }
+                    let key = (rlen[r], r);
+                    if last.is_none_or(|l| key > l) && nxt.is_none_or(|x| key < x) {
+                        nxt = Some(key);
+                    }
+                }
+                let Some((_, r)) = nxt else { break };
+                last = nxt;
+                if best.is_some() && (seen >= SEARCH_ROWS || best_cost == 0) {
+                    break;
+                }
+                let rc = rlen[r].saturating_sub(1);
+                let mut offered = false;
+                for c in 0..n {
+                    if !has[r * n + c] {
+                        continue;
+                    }
+                    let m = a[r * n + c].mag();
+                    if m == 0.0 || colmax[c] == 0.0 {
+                        continue;
+                    }
+                    let rel = m / colmax[c];
+                    if rel < 1e-3 {
+                        continue;
+                    }
+                    offered = true;
+                    let cost = rc * (clen[c] - 1);
+                    if cost < best_cost || (cost == best_cost && rel > best_rel) {
+                        best_cost = cost;
+                        best_rel = rel;
+                        best = Some((r, c));
+                        if cost == 0 && rel >= 0.999 {
+                            break 'search;
+                        }
+                    }
+                }
+                if offered {
+                    seen += 1;
+                }
+            }
+            let Some((pr, pc)) = best else {
+                let c = (0..n).find(|&c| !col_done[c]).unwrap_or(0);
+                return Err(Singular { col: c + 1 });
+            };
+            prow.clear();
+            for c in 0..n {
+                if has[pr * n + c] {
+                    prow.push((c, a[pr * n + c]));
+                }
+            }
+            let piv = a[pr * n + pc];
+            for r in 0..n {
+                if r == pr || !active[r] || !has[r * n + pc] {
+                    continue;
+                }
+                let f = a[r * n + pc] / piv;
+                has[r * n + pc] = false;
+                rlen[r] -= 1;
+                for &(c, v) in &prow {
+                    if c == pc {
+                        continue;
+                    }
+                    if !has[r * n + c] {
+                        has[r * n + c] = true;
+                        a[r * n + c] = T::zero();
+                        rlen[r] += 1;
+                        clen[c] += 1;
+                    }
+                    a[r * n + c] -= f * v;
+                }
+            }
+            for &(c, _) in &prow {
+                clen[c] -= 1;
+            }
+            clen[pc] = 0;
+            active[pr] = false;
+            col_done[pc] = true;
+            rperm.push(pr);
+            cperm.push(pc);
+            for &(c, _) in &prow {
+                if c != pc {
+                    colmax[c] = col_max(&a, &has, &active, c);
+                }
+            }
+        }
+        Ok((rperm, cperm))
+    }
+
+    /// Markowitz pivot selection on the current values, then symbolic fill.
+    fn order(&mut self, vals: &[T]) -> Result<(), Singular> {
+        let n = self.n;
+        self.reorders += 1;
+        let (rperm, cperm) = if n <= DENSE_PICK_MAX { self.pick_dense(vals)? } else { self.pick_btree(vals)? };
         let mut rinv = vec![0; n];
         let mut cinv = vec![0; n];
         for k in 0..n {
