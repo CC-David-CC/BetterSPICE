@@ -77,11 +77,39 @@ pub fn pt(v: &Value) -> Option<Pt> {
 }
 
 /// Largest grid coordinate or move: far beyond any drawing, and sums of them cannot overflow.
-const MAX_GRID: i64 = 1_000_000_000_000;
+/// A `.bsc` stores coordinates as i32, so this is a quarter of that (OR2 A4: 1e12 was accepted, saved, and the file no longer opened).
+pub const MAX_GRID: i64 = (i32::MAX / 4) as i64;
+
+/// The reason to append to a coordinate error when the value is a number that is too large.
+fn range_note(v: &Value) -> String {
+    let big = |x: &Value| x.as_f64().map(|f| f.abs() > MAX_GRID as f64).unwrap_or(false);
+    if big(v) || v.as_array().map(|a| a.iter().any(big)).unwrap_or(false) {
+        format!(" E_PARAM: grid coordinates are whole numbers from -{MAX_GRID} to {MAX_GRID} (a .bsc file stores them as 32-bit integers).")
+    } else {
+        String::new()
+    }
+}
+
+/// Every pin, wire end, label and sheet position of the document is inside the grid range.
+fn check_range(doc: &Value, what: &str) -> Result<(), String> {
+    let bad = |q: &Value| q.as_array().map(|a| a.iter().any(|x| x.as_f64().map(|f| f.abs() > MAX_GRID as f64).unwrap_or(false))).unwrap_or(false);
+    let mut off = false;
+    for key in ["parts", "wires", "labels", "sheets", "probes"] {
+        for item in doc.get(key).and_then(|v| v.as_array()).into_iter().flatten() {
+            if bad(item) || bad(&item["at"]) || item.get("pins").and_then(|p| p.as_array()).map(|p| p.iter().any(|q| bad(q))).unwrap_or(false) {
+                off = true;
+            }
+        }
+    }
+    if off {
+        return Err(format!("{what} would put a part, wire or label outside the grid range. E_PARAM: grid coordinates are whole numbers from -{MAX_GRID} to {MAX_GRID} (a .bsc file stores them as 32-bit integers)."));
+    }
+    Ok(())
+}
 
 /// An integer, or a float with no fraction (JSON from Python / JS may spell 10 as 10.0).
 fn whole(v: &Value) -> Option<i64> {
-    v.as_i64().filter(|n| n.abs() < MAX_GRID).or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e12).map(|f| f as i64))
+    v.as_i64().filter(|n| n.abs() <= MAX_GRID).or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() <= MAX_GRID as f64).map(|f| f as i64))
 }
 
 fn wire(v: &Value) -> Option<[i64; 4]> {
@@ -317,7 +345,7 @@ fn ids_of(op: &Value) -> Result<HashSet<String>, String> {
 }
 
 fn need_pt(op: &Value, k: &str) -> Result<Pt, String> {
-    op.get(k).and_then(pt).ok_or_else(|| format!("Op {} needs \"{k}\": an [x, y] integer grid point.", op["op"]))
+    op.get(k).and_then(pt).ok_or_else(|| format!("Op {} needs \"{k}\": an [x, y] integer grid point.{}", op["op"], op.get(k).map(range_note).unwrap_or_default()))
 }
 
 /// Which part parameters are numbers (crates/bs-cli/src/param_kinds.json, written by tools/param-kinds/gen.mjs from the
@@ -487,12 +515,12 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             // the variant the library tile gives: the one named, else the type's default (docs/DEVICES.md, tools/headless-defaults)
             let variant: Option<String> = src.get("variant").and_then(|v| v.as_str()).map(|s| s.to_string()).or_else(|| add_type(&ty).and_then(|t| t["defaultVariant"].as_str()).map(|s| s.to_string()));
             let pins: Vec<Pt> = if let Some(p) = src.get("pins").and_then(|v| v.as_array()) {
-                p.iter().map(|q| pt(q).ok_or_else(|| format!("Op add {id}: pins must be [x, y] integer grid points."))).collect::<Result<_, _>>()?
+                p.iter().map(|q| pt(q).ok_or_else(|| format!("Op add {id}: pins must be [x, y] integer grid points.{}", range_note(&Value::Array(p.clone()))))).collect::<Result<_, _>>()?
             } else {
                 // a missing `at` means the origin; a malformed one used to be taken for the origin too (part silently misplaced)
                 let at = match src.get("at") {
                     None | Some(Value::Null) => [0, 0],
-                    Some(v) => pt(v).ok_or_else(|| format!("Op add {id}: `at` must be an [x, y] pair of whole grid units, got {v}."))?,
+                    Some(v) => pt(v).ok_or_else(|| format!("Op add {id}: `at` must be an [x, y] pair of whole grid units, got {v}.{}", range_note(v)))?,
                 };
                 if ty == "gnd" {
                     vec![at]
@@ -555,11 +583,12 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             let ids = ids_of(op)?;
             let delta = |k: &str| match op.get(k) {
                 None | Some(Value::Null) => Ok(0),
-                Some(v) => whole(v).ok_or_else(|| format!("Op move: \"{k}\" must be a whole number of grid units, got {v}.")),
+                Some(v) => whole(v).ok_or_else(|| format!("Op move: \"{k}\" must be a whole number of grid units, got {v}.{}", range_note(v))),
             };
             let (dx, dy) = (delta("dx")?, delta("dy")?);
             check_ids(doc, &ids)?;
             transform(doc, &ids, &|q| [q[0] + dx, q[1] + dy]);
+            check_range(doc, "This move")?;
             Ok(out(format!("Moved {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
         }
         "rotate" | "mirror" => {
@@ -576,6 +605,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             } else {
                 transform(doc, &ids, &|q| [2 * cx - q[0], q[1]]);
             }
+            check_range(doc, &format!("This {kind}"))?;
             let verb = if kind == "rotate" { "Rotated" } else { "Mirrored" };
             Ok(out(format!("{verb} {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
         }
@@ -1270,6 +1300,10 @@ mod tests {
         for op in [
             json!({"op": "move", "ids": ["R1"], "dx": big, "dy": 0}),
             json!({"op": "move", "ids": ["R1"], "dx": 1.5}),
+            json!({"op": "move", "ids": ["R1"], "dx": 2147483648i64}),
+            json!({"op": "move", "ids": ["R1"], "dx": 536870912i64}),
+            json!({"op": "wire", "a": [0, 0], "b": [3000000000i64, 0]}),
+            json!({"op": "add", "part": {"type": "res", "at": [3000000000i64, 0]}}),
             json!({"op": "add", "part": {"type": "res", "at": [big, 0]}}),
             json!({"op": "add", "part": {"type": "res", "pins": [[big, big], [0, 0]]}}),
             json!({"op": "wire", "a": [big, 0], "b": [0, 0]}),
@@ -1277,6 +1311,13 @@ mod tests {
         ] {
             assert!(apply_ops(&mut d, &[op.clone()]).is_err(), "{op}");
         }
+        let e = apply_ops(&mut d, &[json!({"op": "wire", "a": [0, 0], "b": [3000000000i64, 0]})]).unwrap_err();
+        assert!(e.contains("E_PARAM") && e.contains("536870911"), "{e}");
+        // two moves that each fit but add up past the range are refused on the second, and the file stays loadable
+        apply_ops(&mut d, &[json!({"op": "move", "ids": ["R1"], "dx": 536870911i64})]).unwrap();
+        let e = apply_ops(&mut d, &[json!({"op": "move", "ids": ["R1"], "dx": 536870911i64})]).unwrap_err();
+        assert!(e.contains("E_PARAM"), "{e}");
+        apply_ops(&mut d, &[json!({"op": "move", "ids": ["R1"], "dx": -536870911i64})]).unwrap();
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "id": format!("R{}", u64::MAX), "at": [8, 0]}})]).unwrap();
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [12, 0]}})]).unwrap();
     }
