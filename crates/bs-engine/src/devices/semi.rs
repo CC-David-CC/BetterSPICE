@@ -319,6 +319,16 @@ impl Device for Igbt {
             }
         }
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        if !self.mos.set_temp(tc) {
+            return false;
+        }
+        self.dio.set_temp_c(tc);
+        if let Some(d) = self.dfwd.as_mut() {
+            d.set_temp_c(tc);
+        }
+        true
+    }
     /// Only a new junction temperature (self-heating) is taken in place: any other edit rebuilds, as it always did.
     fn update(&mut self, p: &Part) -> Result<bool, crate::diag::Diag> {
         if !super::selfheat::wants(p) || igbt_sig(p) != self.sig || !p.has("temp") {

@@ -1705,6 +1705,17 @@ impl Device for Mos {
             out[2] = is + ib;
         }
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        let old = self.md.temp.replace(tc + CTOK);
+        let t = self.md.temp_update();
+        // `update` rebuilds when a series resistance appears or vanishes with the temperature
+        if (t.gdr != 0.0) != (self.t.gdr != 0.0) || (t.gsr != 0.0) != (self.t.gsr != 0.0) {
+            self.md.temp = old;
+            return false;
+        }
+        self.t = t;
+        true
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = MosModel::from_part(p);
         let t = md.temp_update();

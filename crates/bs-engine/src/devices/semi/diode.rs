@@ -792,6 +792,10 @@ impl Device for Diode {
             0.0
         }
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        self.set_temp_c(tc);
+        true
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = DiodeModel::from_part(p, self.led);
         if (md.rs != 0.0) != (self.md.rs != 0.0) {

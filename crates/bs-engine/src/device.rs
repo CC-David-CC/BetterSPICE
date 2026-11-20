@@ -155,6 +155,13 @@ pub trait Device: Send {
         Ok(false)
     }
 
+    /// The junction temperature in deg C of a self-heating part, set directly: the same state `update` reaches with the
+    /// part's `temp` key set to it (the model's temperature-adjusted values redone), without reading the part again.
+    /// false = not supported here or a structural change (the caller then goes through `update`).
+    fn set_temp(&mut self, _tc: f64) -> bool {
+        false
+    }
+
     /// A part's value changed in place (`update` returned true) while running: the integration states whose stored
     /// charge or flux must follow it, at the accepted solution `x` (`Keep`). A capacitor keeps its voltage and an
     /// inductor keeps its current when C or L is edited, because the stored charge q = C v or flux L i moves with the

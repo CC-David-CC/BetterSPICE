@@ -470,6 +470,11 @@ impl Device for Jfet {
         out[1] = ig;
         out[2] = -id - ig;
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        self.md.temp = Some(tc + CTOK);
+        self.t = self.md.temp_update();
+        true
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = JfetModel::from_part(p);
         if (md.rd != 0.0) != (self.md.rd != 0.0) || (md.rs != 0.0) != (self.md.rs != 0.0) || md.pjf != self.md.pjf {

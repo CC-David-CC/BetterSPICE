@@ -35,6 +35,15 @@ const TJ_TOL: f64 = 0.002;
 /// The most Tj moves in one Newton iteration (K).
 const TJ_STEP: f64 = 10.0;
 
+/// Take the junction temperature straight into the model (`Device::set_temp`). Off only in the test that runs a
+/// circuit both ways and compares every bit (tests/selfheat_direct_temp.rs).
+static DIRECT_TEMP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+#[doc(hidden)]
+pub fn set_direct_temp(on: bool) {
+    DIRECT_TEMP.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Thermal {
     rth: f64,
@@ -119,7 +128,12 @@ impl SelfHeat {
         ((self.tj_acc * (1.0 - th) + a * (p.max(0.0) + self.p_acc) + 2.0 * th * self.th.ta) / (1.0 + th)).min(TJ_MAX)
     }
     fn set_tj(&mut self, tj: f64) {
-        if tj != self.tj && self.inner.update(&at_temp(&self.part, tj)).unwrap_or(false) {
+        if tj == self.tj {
+            return;
+        }
+        // a model that takes the temperature directly skips the rebuild from the part (clone, parameter map, model)
+        // (a non-finite temperature goes the old way: a JSON number cannot hold it, `update` reads its default instead)
+        if (tj.is_finite() && DIRECT_TEMP.load(std::sync::atomic::Ordering::Relaxed) && self.inner.set_temp(tj)) || self.inner.update(&at_temp(&self.part, tj)).unwrap_or(false) {
             self.tj = tj;
         }
     }

@@ -1206,6 +1206,11 @@ impl Device for Bjt {
         out[1] = m * ib;
         out[2] = m * ie;
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        self.md.temp = Some(tc + CTOK);
+        self.t = self.md.temp_update();
+        true
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = BjtModel::from_part(p);
         if (md.rb != 0.0) != (self.md.rb != 0.0)

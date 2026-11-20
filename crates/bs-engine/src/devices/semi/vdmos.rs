@@ -777,6 +777,11 @@ impl Device for Vdmos {
             out[3] = 0.0;
         }
     }
+    fn set_temp(&mut self, tc: f64) -> bool {
+        self.md.temp = Some(tc + CTOK);
+        self.t = self.md.temp_update(crate::num::conv_tol().0);
+        true
+    }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = VdmosModel::from_part(p);
         if (md.rd > 0.0) != (self.md.rd > 0.0) || (md.rg > 0.0) != (self.md.rg > 0.0) || (md.rs > 0.0) != (self.md.rs > 0.0) || (md.rb > 0.0) != (self.md.rb > 0.0) || md.pmos != self.md.pmos {
