@@ -620,9 +620,7 @@
      "type": "array"
     },
     "out": {
-     "type": "string"
-    },
-    "output": {
+     "description": "noise: the output net, e.g. OUT or V(OUT,REF)",
      "type": "string"
     },
     "ptsPerDec": {},
