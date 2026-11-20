@@ -1013,7 +1013,8 @@ async function startTauri() {
     if (!path || !/^([a-zA-Z]:|[\\/])/.test(path)) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
-    D.watchFile(path, text => { C.diskChanged(text, path); }, msg => {
+    // a late event of the file watched before (the watcher waits before it reads) must not land in the tab switched to
+    D.watchFile(path, (text, evPath) => { if (D.eventIsForFile(evPath, path, C.filePath.peek())) C.diskChanged(text, path); }, msg => {
       try { U.showToast(`${path} changed on disk but could not be reloaded: ${msg}`); } catch { /* ui.ts not loaded */ }
     }).then(u => {
       if (mine !== watchSeq) { u(); return; }

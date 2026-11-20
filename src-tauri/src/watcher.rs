@@ -10,7 +10,7 @@ use tauri::{Emitter, Manager, Runtime};
 
 #[derive(Default)]
 pub struct WatchState {
-    inner: Mutex<Option<Active>>,
+    inner: Arc<Mutex<Option<Active>>>,
     /// Texts we wrote ourselves (path, text), newest last, so their change notifications are suppressed. One per path:
     /// a save writes the circuit and then its sheet files, and a single slot forgot the circuit before its event came.
     own: Arc<Mutex<Vec<(PathBuf, String)>>>,
@@ -58,6 +58,7 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
         .map(|d| d.to_path_buf())
         .ok_or_else(|| format!("Cannot watch {path}: it has no parent folder."))?;
     let own = state.own.clone();
+    let current = state.inner.clone();
     let tgt = target.clone();
     let app2 = app.clone();
     let last = Mutex::new((Instant::now(), String::new()));
@@ -112,6 +113,10 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
                 return; // duplicate event for the same write
             }
             *l = (Instant::now(), text.clone());
+        }
+        // this watch was replaced (another file opened) while the read waited: its text is not the open file's
+        if current.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|a| a.path != tgt).unwrap_or(true) {
+            return;
         }
         // the path as the user and agents know it (`C:\x`, not the canonical `\\?\C:\x`)
         let path = crate::commands::plain_path(&tgt);

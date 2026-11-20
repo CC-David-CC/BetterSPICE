@@ -150,6 +150,17 @@ export async function engineInputJson(json: string): Promise<string> {
 export const modelText = (json: string, partId: string, path?: string | null) => call<{ model: string; text: string }>('model_text', { json, partId, path: path ?? undefined });
 export const validate = (json: string) => call<Diag[]>('validate', { json }).then(d => normalizeDiags(d));
 
+/** A `file://changed` event carries the path it read. It may be a late one of the file watched before (the Rust side waits
+ *  before it reads), so it counts only when it names the file watched now and that file is the one open in the tab.
+ *  Case and slash direction are ignored; the Rust side reports the plain path of the canonical one, so a symlinked or
+ *  8.3 spelling is judged by the file name alone (the Rust side drops the events of a replaced watch itself). */
+export function eventIsForFile(eventPath: string | null | undefined, watched: string, openPath: string | null | undefined): boolean {
+  const norm = (p: string) => p.replaceAll('\\', '/').toLowerCase();
+  const base = (p: string) => norm(p).split('/').pop() || '';
+  const same = (a: string | null | undefined, b: string) => !!a && (norm(a) === norm(b) || base(a) === base(b));
+  return same(eventPath, watched) && same(openPath, watched);
+}
+
 /** Watch the open file; `cb` runs with the new text on every external write (agent, editor, git). */
 let watchGen = 0;
 export async function watchFile(path: string, cb: (text: string, path: string) => void, onError?: (message: string, path: string) => void): Promise<() => void> {
