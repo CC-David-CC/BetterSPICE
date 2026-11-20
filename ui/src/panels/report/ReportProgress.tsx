@@ -7,7 +7,8 @@ const secs = (ms: number) => { const s = Math.round(ms / 1000); return s < 60 ? 
 export function ReportProgress() {
   const r = reportRun.value;
   if (!r) return null;
-  const pct = r.fraction == null ? null : Math.round(r.fraction * 100);
+  // rounded down and held under 100 until the report is ready: a full bar is a finished report
+  const pct = r.fraction == null ? null : r.saving ? 100 : Math.min(99, Math.floor(r.fraction * 100));
   const where = r.steps ? `Step ${r.step} of ${r.steps}: ` : '';
   const runs = r.runs > 1 ? ` · run ${Math.min(r.runsDone + 1, r.runs)} of ${r.runs}` : '';
   return (
@@ -16,7 +17,7 @@ export function ReportProgress() {
         <b>{r.saving ? 'Report ready' : r.cancelling ? 'Cancelling the report' : 'Generating report'}</b>
         <span class="rep-prog-t">{secs(r.elapsedMs)}</span>
       </div>
-      <div class={'rep-prog-bar' + (pct == null ? ' indet' : '')}><i style={{ width: pct == null ? '30%' : `${Math.max(2, pct)}%` }} /></div>
+      <div class={'rep-prog-bar' + (pct == null ? ' indet' : '')}><i style={{ width: pct == null ? '30%' : `${pct}%` }} /></div>
       <div class="rep-prog-s">
         <span>{r.saving ? r.stage : r.cancelling ? 'It stops after the current step.' : `${where}${r.stage}${runs}`}</span>
         {pct != null && !r.saving && <span class="rep-prog-p">{pct} %</span>}

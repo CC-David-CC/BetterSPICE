@@ -7,8 +7,10 @@
 //! `tracked` (the app's) reports to it: `bspice report`, the agent tools and the tests leave it alone.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::time::Instant;
 
 thread_local! {
     /// this thread builds the tracked report
@@ -31,14 +33,36 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 static SUB_DONE: AtomicUsize = AtomicUsize::new(0);
 static SUB_TOTAL: AtomicUsize = AtomicUsize::new(0);
 
+/// What each kind of step took in the last report this process built (seconds): the next report weighs its steps by it.
+static MEASURED: Mutex<Option<HashMap<&'static str, f64>>> = Mutex::new(None);
+/// The highest share shown in this report: the bar never goes back.
+static HIGH: AtomicU64 = AtomicU64::new(0);
+
+/// What a step costs when no report has measured it yet: relative units by the kind of analysis (a run of the
+/// operating point is the unit). Only the order of size is claimed, the bar is true to the steps done, not to time.
+fn default_weight(label: &str) -> f64 {
+    match label {
+        "Transient" | "Parameter step" => 10.0,
+        "Tolerance analysis" => 30.0,
+        "Spectrum" => 3.0,
+        "AC analysis" | "DC sweep" => 2.0,
+        _ => 1.0,
+    }
+}
+
 struct Steps {
     /// the steps planned, in order (labels the app shows)
     plan: Vec<&'static str>,
+    /// `plan` has been called: the steps are known, so the share is true (before that the app shows a busy bar)
+    planned: bool,
+    /// when the step in flight began, and what each finished step took
+    since: Option<Instant>,
+    took: Vec<(&'static str, f64)>,
     /// index of the step in flight
     at: usize,
     label: String,
 }
-static STEPS: Mutex<Steps> = Mutex::new(Steps { plan: Vec::new(), at: 0, label: String::new() });
+static STEPS: Mutex<Steps> = Mutex::new(Steps { plan: Vec::new(), planned: false, since: None, took: Vec::new(), at: 0, label: String::new() });
 
 /// What the app shows.
 #[derive(Debug, Clone, serde::Serialize, PartialEq)]
@@ -55,6 +79,8 @@ pub struct Snapshot {
     /// 0..1 over the whole report
     pub fraction: f64,
     pub cancelling: bool,
+    /// the steps are known (`fraction` and `steps` mean something); false while the circuit is read
+    pub planned: bool,
 }
 
 fn lock() -> std::sync::MutexGuard<'static, Steps> {
@@ -66,8 +92,12 @@ pub fn begin() {
     CANCEL.store(false, Ordering::SeqCst);
     SUB_DONE.store(0, Ordering::SeqCst);
     SUB_TOTAL.store(0, Ordering::SeqCst);
+    HIGH.store(0, Ordering::SeqCst);
     let mut s = lock();
     s.plan = vec!["Reading the circuit"];
+    s.planned = false;
+    s.since = None;
+    s.took.clear();
     s.at = 0;
     s.label = "Reading the circuit".into();
     BUSY.store(true, Ordering::SeqCst);
@@ -80,6 +110,7 @@ pub fn plan(steps: Vec<&'static str>) {
     }
     let mut s = lock();
     s.plan = steps;
+    s.planned = true;
     s.at = 0;
     s.label.clear();
 }
@@ -92,6 +123,12 @@ pub fn stage(label: &'static str) {
     SUB_DONE.store(0, Ordering::SeqCst);
     SUB_TOTAL.store(0, Ordering::SeqCst);
     let mut s = lock();
+    // the step that ends: what it took, for the weights of the next report
+    if let (Some(t), Some(i)) = (s.since, s.plan.get(s.at).copied().filter(|_| s.planned)) {
+        let secs = t.elapsed().as_secs_f64();
+        s.took.push((i, secs));
+    }
+    s.since = Some(Instant::now());
     if let Some(i) = s.plan.iter().position(|l| *l == label) {
         s.at = i;
     }
@@ -114,6 +151,22 @@ pub fn run_done() {
 
 /// The report is done, failed or was cancelled.
 pub fn end() {
+    {
+        // a report that was not cancelled keeps what each of its steps took (the last one too)
+        let mut s = lock();
+        let finished = !CANCEL.load(Ordering::SeqCst) && BUSY.load(Ordering::SeqCst) && s.planned;
+        if finished {
+            if let (Some(t), Some(l)) = (s.since, s.plan.get(s.at).copied()) {
+                let secs = t.elapsed().as_secs_f64();
+                s.took.push((l, secs));
+            }
+            let mut m = MEASURED.lock().unwrap_or_else(|e| e.into_inner());
+            let m = m.get_or_insert_with(HashMap::new);
+            for (l, secs) in s.took.drain(..) {
+                m.insert(l, secs.max(0.05));
+            }
+        }
+    }
     BUSY.store(false, Ordering::SeqCst);
     SUB_DONE.store(0, Ordering::SeqCst);
     SUB_TOTAL.store(0, Ordering::SeqCst);
@@ -136,20 +189,52 @@ pub fn cancelled() -> bool {
 /// The message a cancelled build returns (the app matches "cancelled" to say so without an error).
 pub const CANCELLED: &str = "The report was cancelled.";
 
+/// The share of the whole report done: the steps finished weigh what they cost (the seconds the last report of this
+/// process measured for each, else units by kind of analysis) and the step in flight counts by its own runs, or by
+/// the engine's own fraction when it is one run. Nothing is claimed before the steps are planned, and the share
+/// never goes back.
+fn share(s: &Steps, done: usize, total: usize) -> f64 {
+    let m = MEASURED.lock().unwrap_or_else(|e| e.into_inner());
+    let all_measured = m.as_ref().is_some_and(|m| s.plan.iter().all(|l| m.contains_key(l)));
+    let w = |l: &&'static str| if all_measured { m.as_ref().and_then(|m| m.get(*l)).copied().unwrap_or(1.0) } else { default_weight(l) };
+    let sum: f64 = s.plan.iter().map(w).sum();
+    if !(sum > 0.0) {
+        return 0.0;
+    }
+    let before: f64 = s.plan.iter().take(s.at).map(w).sum();
+    let inner = if total > 0 {
+        done.min(total) as f64 / total as f64
+    } else {
+        // one run: the engine's own share of it (the bar does not wait on a step with no runs); a finished run waits for its step to end
+        bs_engine::analysis::run_state::progress().map(|(f, _)| f.min(0.99)).unwrap_or(0.0)
+    };
+    let cur = s.plan.get(s.at).map(w).unwrap_or(0.0);
+    ((before + cur * inner) / sum).clamp(0.0, 1.0)
+}
+
 pub fn snapshot() -> Snapshot {
     let busy = BUSY.load(Ordering::SeqCst);
     let s = lock();
+    let planned = busy && s.planned;
     let steps = s.plan.len().max(1);
     let (done, total) = (SUB_DONE.load(Ordering::SeqCst), SUB_TOTAL.load(Ordering::SeqCst));
-    let inner = if total > 0 { done.min(total) as f64 / total as f64 } else { 0.0 };
+    let fraction = if planned {
+        let f = share(&s, done, total);
+        let hi = f64::from_bits(HIGH.load(Ordering::SeqCst)).max(f);
+        HIGH.store(hi.to_bits(), Ordering::SeqCst);
+        hi
+    } else {
+        0.0
+    };
     Snapshot {
         busy,
+        planned,
         stage: if busy { s.label.clone() } else { String::new() },
-        step: if busy { s.at + 1 } else { 0 },
-        steps: if busy { steps } else { 0 },
+        step: if planned { s.at + 1 } else { 0 },
+        steps: if planned { steps } else { 0 },
         runs_done: done.min(total),
         runs: total,
-        fraction: if busy { ((s.at as f64 + inner) / steps as f64).clamp(0.0, 1.0) } else { 0.0 },
+        fraction,
         cancelling: busy && CANCEL.load(Ordering::SeqCst),
     }
 }
@@ -186,7 +271,15 @@ mod tests {
             run_done();
             let b = snapshot();
             assert_eq!((b.step, b.runs_done, b.runs), (2, 2, 4));
-            assert!((b.fraction - 0.5).abs() < 1e-9, "{b:?}");
+            // 1 + 30 + 1 units: the operating point is done, the tolerance step is half through its runs
+        assert!((b.fraction - 16.0 / 32.0).abs() < 1e-9, "{b:?}");
+        // a snapshot never goes back, and nothing is claimed before the steps are planned
+        run_done();
+        let c0 = snapshot().fraction;
+        assert!(c0 > b.fraction);
+        plan(vec!["Operating point", "Tolerance analysis", "Writing the report"]);
+        stage("Operating point");
+        assert!(snapshot().fraction >= c0, "the share never falls");
             assert!(cancel() && stop_now() && snapshot().cancelling);
         });
         assert!(!active() && !stop_now(), "the thread is no longer tracked");

@@ -17,7 +17,7 @@ export interface ReportRun {
 }
 export const reportRun = signal<ReportRun | null>(null);
 
-interface NativeProgress { busy: boolean; stage: string; step: number; steps: number; runsDone: number; runs: number; fraction: number; cancelling: boolean }
+interface NativeProgress { busy: boolean; stage: string; step: number; steps: number; runsDone: number; runs: number; fraction: number; cancelling: boolean; planned?: boolean }
 
 /** Show the panel and keep it current until `stop` is called. `native`: poll the desktop builder's progress. */
 export function trackReport(native: boolean, stage: string): () => void {
@@ -26,13 +26,14 @@ export function trackReport(native: boolean, stage: string): () => void {
   let polling = false;
   const timer = setInterval(async () => {
     const cur = reportRun.peek();
-    if (!cur || polling) return;
+    // the clock stops when the report is ready: the Save dialog waits for the user, not for the report
+    if (!cur || polling || cur.saving) return;
     let next: ReportRun = { ...cur, elapsedMs: Date.now() - startedAt };
     if (native && !cur.saving) {
       polling = true;
       try {
         const p = await D.tauriInvoke<NativeProgress>('report_progress');
-        if (p.busy) next = { ...next, stage: p.stage || next.stage, step: p.step, steps: p.steps, runsDone: p.runsDone, runs: p.runs, fraction: p.fraction, cancelling: p.cancelling || cur.cancelling };
+        if (p.busy) next = { ...next, stage: p.stage || next.stage, step: p.step, steps: p.steps, runsDone: p.runsDone, runs: p.runs, fraction: p.planned === false ? null : p.fraction, cancelling: p.cancelling || cur.cancelling };
       } catch { /* an older desktop build without report_progress: elapsed time only */ next.fraction = null; }
       polling = false;
     }
