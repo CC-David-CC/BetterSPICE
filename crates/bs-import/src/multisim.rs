@@ -34,6 +34,9 @@ pub fn is_container(bytes: &[u8]) -> bool {
     bytes.starts_with(SIG_MS) || bytes.starts_with(SIG_EW)
 }
 
+/// Largest unpacked design accepted (the header states the size).
+const MAX_XML: usize = 256 << 20;
+
 /// Unpack the container into the XML text bytes.
 pub fn unpack(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let sig = if bytes.starts_with(SIG_MS) {
@@ -47,14 +50,18 @@ pub fn unpack(bytes: &[u8]) -> Result<Vec<u8>, String> {
         bytes.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize).ok_or_else(|| "the file ends inside a block header".to_string())
     };
     let total = u32_at(sig)?;
-    if total > 512 << 20 {
+    // real designs are a few MB; a larger stated size is refused before anything is reserved
+    if total > MAX_XML {
         return Err(format!("stated size {total} bytes is not plausible"));
     }
-    let mut out = Vec::with_capacity(total);
+    let mut out = Vec::with_capacity(total.min(8 << 20));
     let mut i = sig + 8;
     while i < bytes.len() && out.len() < total {
         let (un, comp) = (u32_at(i)?, u32_at(i + 4)?);
         i += 8;
+        if un > total - out.len() {
+            return Err("a block is larger than the file says it holds".into());
+        }
         let end = i.checked_add(comp).filter(|e| *e <= bytes.len()).ok_or("a block runs past the end of the file")?;
         let block = dcl::explode(&bytes[i..end], un)?;
         if block.len() != un {
