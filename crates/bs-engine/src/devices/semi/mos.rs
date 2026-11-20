@@ -553,7 +553,17 @@ impl MosModel {
         let von = t.tvbi * self.ty() + t.gamma * sarg;
         let vgst = lvgs - von;
         let vdsat = vgst.max(0.0);
-        let arg = if sarg <= 0.0 { 0.0 } else { t.gamma / (sarg + sarg) };
+        // gmbs = gm * gamma * (-d sarg / d vbs): 1 / (2 sarg) on the square-root branch; with the bulk forward-biased
+        // sarg = sqrt(phi) - vbs / (2 sqrt(phi)) has the slope -1 / (2 sqrt(phi)), where ngspice's mos1load.c keeps
+        // 1 / (2 sarg) (OR1-4)
+        let arg = if sarg <= 0.0 {
+            0.0
+        } else if lvbs <= 0.0 {
+            t.gamma / (sarg + sarg)
+        } else {
+            let s = t.tphi.sqrt();
+            t.gamma / (s + s)
+        };
         if vgst <= 0.0 {
             return Ids { von, vdsat, ..Ids::default() };
         }
@@ -2035,6 +2045,16 @@ mod tests {
                 eprintln!("level 2 {name}: {n} {:.2e} at {:?} (analytic {:e}, FD {:e})", worst[k].0, worst[k].1, worst[k].2, worst[k].3);
                 assert!(worst[k].0 < 3e-6, "level 2 {name}: {n} off by {:.2e} at (vgs, vds, vbs) {:?}: analytic {:e}, FD {:e}", worst[k].0, worst[k].1, worst[k].2, worst[k].3);
             }
+        }
+    }
+
+    /// OR1-4: level 1 gmbs with the bulk forward-biased (the linearised sarg) is the derivative of the current.
+    #[test]
+    fn mos1_gmbs_is_the_derivative_with_a_forward_biased_bulk() {
+        let w = fd_errors(r#"{"level":1,"vto":0.7,"kp":5e-5,"gamma":0.5,"phi":0.7,"lambda":0.02,"w":10e-6,"l":2e-6}"#, &grid(0.8, 5.0, 12), &grid(0.05, 8.0, 16), &[-2.0, -0.3, 0.05, 0.2, 0.4]);
+        for (k, n) in ["gm", "gds", "gmbs"].iter().enumerate() {
+            eprintln!("level 1: {n} {:.2e} at {:?} (analytic {:e}, FD {:e})", w[k].0, w[k].1, w[k].2, w[k].3);
+            assert!(w[k].0 < 3e-6, "level 1: {n} off by {:.2e} at {:?}", w[k].0, w[k].1);
         }
     }
 }

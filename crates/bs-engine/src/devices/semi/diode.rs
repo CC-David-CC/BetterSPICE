@@ -535,11 +535,12 @@ impl DiodeModel {
         }
         let sw_common = self.jsw.is_some() && self.ns.is_none();
         let gen_rec = |v: f64| -> (f64, f64) {
-            // recombination generation factor and its derivative
+            // recombination generation factor t1^(m/2), t1 = (1 - v/VJ)^2 + 0.005, and its derivative
+            // (m/2) t1^(m/2 - 1) * 2 (1 - v/VJ) (-1/VJ). ngspice's dioload.c leaves out the 1/VJ (OR1-4).
             let t1 = (1.0 - v / t.tjctpot).cr_powi(2) + 0.005;
             // t1^(m/2) and t1^(m/2 - 1) with one logarithm of t1: the same bits as two `cr_powf` calls
             let (p0, p1) = crate::math::powf2(t1, t.tgrad / 2.0, t.tgrad / 2.0 - 1.0);
-            (p0, -t.tgrad * (1.0 - v / t.tjctpot) * p1)
+            (p0, -t.tgrad * (1.0 - v / t.tjctpot) / t.tjctpot * p1)
         };
         let (mut cdb, mut gdb);
         if vd >= -3.0 * vte {
@@ -552,11 +553,12 @@ impl DiodeModel {
             }
             if self.isr.is_some() {
                 let evd_rec = exp_c(vd / vterec);
-                let mut cdb_rec = t.trec * (evd_rec - 1.0);
-                let mut gdb_rec = t.trec * evd_rec / vterec;
+                let cdb_rec0 = t.trec * (evd_rec - 1.0);
+                let gdb_rec0 = t.trec * evd_rec / vterec;
                 let (gen_fac, gen_fac_vd) = gen_rec(vd);
-                cdb_rec *= gen_fac;
-                gdb_rec = gdb_rec * gen_fac + cdb_rec * gen_fac_vd;
+                let cdb_rec = cdb_rec0 * gen_fac;
+                // d (I0 f) = f dI0 + I0 df: ngspice's dioload.c multiplies the second term by f again (OR1-4)
+                let gdb_rec = gdb_rec0 * gen_fac + cdb_rec0 * gen_fac_vd;
                 cdb += cdb_rec;
                 gdb += gdb_rec;
             }
@@ -820,5 +822,36 @@ impl Device for Diode {
         };
         let d = q(&self.md, &self.t) - q(&om, &ot);
         if d != 0.0 && d.is_finite() { vec![Keep::Shift(self.st, d)] } else { Vec::new() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// OR1-4: with ISR the recombination current is I0 (exp(v / (NR vt)) - 1) ((1 - v/VJ)^2 + 0.005)^(M/2); its
+    /// conductance is now the derivative (central differences). Before 1.0.0 the derivative of the generation factor
+    /// lacked 1/VJ and was multiplied by the factor twice (0.26 % of the diode's conductance at 0.2 V for this card).
+    #[test]
+    fn isr_conductance_is_the_derivative_of_the_current() {
+        let p: serde_json::Map<String, serde_json::Value> = serde_json::from_str(r#"{"is":1e-14,"n":1.0,"isr":1e-9,"nr":2.0,"m":0.5,"vj":0.7,"cjo":1e-12}"#).unwrap();
+        let part = Part { id: "D1".into(), kind: "diode".into(), variant: None, pins: vec![], nets: vec![1, 0], p };
+        let md = DiodeModel::from_part(&part, false);
+        let t = md.temp_update(1e-3);
+        let mut worst: f64 = 0.0;
+        let mut at = 0.0;
+        for i in 0..80 {
+            let v = -0.07 + i as f64 * 0.01; // forward branch (above -3 N vt), through VJ
+            let h = 1e-7;
+            let fd = (md.dc(&t, v + h, 0.0).0 - md.dc(&t, v - h, 0.0).0) / (2.0 * h);
+            let g = md.dc(&t, v, 0.0).1;
+            let e = (g - fd).abs() / fd.abs().max(g.abs());
+            if e > worst {
+                worst = e;
+                at = v;
+            }
+        }
+        eprintln!("diode ISR: largest |g - FD| / g {worst:e} at {at} V");
+        assert!(worst < 1e-6, "diode ISR conductance off by {worst:e} at {at} V");
     }
 }
