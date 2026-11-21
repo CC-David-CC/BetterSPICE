@@ -57,6 +57,7 @@ USAGE
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.kicad_pro|.SchDoc|.PrjPcb|.zip|.epro|.epro2|.eprj|.asc|.ms11-.ms14|.cir|.net|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
+                                             | quick <kind> key=value ... | quick defaults <type> [variant]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice app <command> [options]             drive the running BetterSPICE window from the shell, one command per
                                              MCP tool (bspice app help lists them, JSON out, exit 3 / 4 when the
@@ -289,7 +290,8 @@ fn main() -> ExitCode {
         }
     }
     // `bspice tran --help` printed "tran needs a .bsc file" (exit 2); show the usage of that command instead
-    if args.flags.iter().any(|f| f == "help" || f == "h") && !matches!(cmd.as_str(), "parts" | "import" | "models") {
+    // import and parts too (HX4-4: `bspice import x.cir --help` imported and wrote x.bsc, `parts list --help` listed)
+    if args.flags.iter().any(|f| f == "help" || f == "h") && cmd != "models" {
         return match usage_of(&cmd) {
             Some(u) => {
                 println!("{u}");
@@ -825,10 +827,28 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
                 return ExitCode::from(1);
             }
             let v = serde_json::to_value(&w).unwrap_or(Value::Null);
-            let csvable = json!({
-                "t": w.x, "x_name": w.x_name,
-                "series": w.series.iter().map(|s| json!({"name": s.name, "values": s.values})).collect::<Vec<_>>()
-            });
+            let csvable = if w.x.is_empty() {
+                // an operating point has no table (HX4-5: the CSV was a header and no numbers, exit 0): E_FORMAT, as
+                // `bspice op --out csv` says
+                json!({ "series": [] })
+            } else if w.series.iter().any(|s| s.imag.is_some()) {
+                // AC: magnitude in dB and phase, as `bspice ac --out csv` writes them (HX4-5: only the real part was
+                // written, under the plain signal name)
+                json!({
+                    "f": w.x,
+                    "series": w.series.iter().map(|s| {
+                        let im = |i: usize| s.imag.as_ref().and_then(|v| v.get(i).copied()).unwrap_or(0.0);
+                        let db: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| 20.0 * re.hypot(im(i)).log10()).collect();
+                        let deg: Vec<f64> = s.values.iter().enumerate().map(|(i, re)| im(i).atan2(*re).to_degrees()).collect();
+                        json!({"name": s.name, "mag_db": db, "phase_deg": deg})
+                    }).collect::<Vec<_>>()
+                })
+            } else {
+                json!({
+                    "t": w.x, "x_name": w.x_name,
+                    "series": w.series.iter().map(|s| json!({"name": s.name, "values": s.values})).collect::<Vec<_>>()
+                })
+            };
             match args.opt(&["out", "o"]) {
                 Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => write_result(&csvable, Some(o), file),
                 o => write_result(&v, o, file),

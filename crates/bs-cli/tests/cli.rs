@@ -1037,3 +1037,54 @@ fn a_plain_part_number_finds_its_vendor_models() {
     assert!(out.contains("models smoke: 1 models") && !err.contains("vendor name"), "{out}{err}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// HX4-4: `--help` on import and parts did the work instead (`bspice import x.cir --help` wrote x.bsc, `parts list --help`
+/// listed parts, `import --help` said "missing file" with exit 2).
+#[test]
+fn import_and_parts_help_print_usage_and_do_nothing() {
+    let d = scratch("hx4help");
+    let f = d.join("div.cir");
+    std::fs::write(&f, "* div\nV1 in 0 5\nR1 in out 1k\nR2 out 0 1k\n.op\n.end\n").unwrap();
+    let out_bsc = d.join("div.bsc");
+    let (code, out, err) = run(&["import", &f.to_string_lossy(), "--out", &out_bsc.to_string_lossy(), "--help"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("bspice import <file"), "{out}");
+    assert!(!out_bsc.exists(), "--help must not import");
+    let (code, out, _) = run(&["import", "--help"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("USAGE"));
+    for sub in ["list", "show", "validate", "new", "quick"] {
+        let (code, out, err) = run(&["parts", sub, "--help"]);
+        assert_eq!(code, Some(0), "parts {sub}: {out}{err}");
+        assert!(out.contains("bspice parts list") && out.contains("quick <kind>"), "parts {sub}: {out}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// HX4-5: `bspice ngspice x.cir --out csv` wrote only the real part of an AC result under the signal's name, and an
+/// operating point as a header with no numbers (exit 0).
+#[test]
+fn ngspice_csv_of_ac_and_op() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let d = scratch("hx4ngcsv");
+    let ac = d.join("ac.cir");
+    std::fs::write(&ac, "* rc\nV1 in 0 DC 0 AC 1\nR1 in out 1k\nC1 out 0 1u\n.ac dec 2 10 1k\n.end\n").unwrap();
+    let (code, out, err) = run(&["ngspice", &ac.to_string_lossy(), "--out", "csv"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let mut lines = out.lines();
+    assert_eq!(lines.next(), Some("frequency,V(IN) dB,V(IN) deg,V(OUT) dB,V(OUT) deg,I(V1) dB,I(V1) deg"));
+    let last: Vec<f64> = out.lines().filter(|l| !l.is_empty()).last().unwrap().split(',').map(|x| x.parse().unwrap()).collect();
+    // 1 kHz, RC = 1 ms: |H| = 1 / sqrt(1 + (2 pi)^2) = -16.07 dB, phase -atan(2 pi) = -80.96 deg
+    let w = 2.0 * std::f64::consts::PI;
+    assert!((last[0] - 1000.0).abs() < 1e-6);
+    assert!((last[3] - (-10.0 * (1.0 + w * w).log10())).abs() < 1e-3, "{last:?}");
+    assert!((last[4] - (-w.atan().to_degrees())).abs() < 1e-3, "{last:?}");
+    let op = d.join("op.cir");
+    std::fs::write(&op, "* div\nV1 in 0 5\nR1 in out 1k\nR2 out 0 1k\n.op\n.end\n").unwrap();
+    let (code, out, _) = run(&["ngspice", &op.to_string_lossy(), "--out", "csv"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("E_FORMAT"), "{out}");
+    let _ = std::fs::remove_dir_all(&d);
+}
