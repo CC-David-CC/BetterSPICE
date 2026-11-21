@@ -23,8 +23,11 @@ export function pspiceSteps(): string {
 /** Most recently opened / saved circuits (desktop), newest first. */
 export const recentFiles = signal<RecentFile[]>([]);
 /** Versions for the About dialog. The browser build has no app_info command: the hosted web app's build is told its
- *  version (VITE_BS_VERSION, set by scripts/web/deploy-app.sh); the desktop app replaces this from app_info at start. */
-export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: String(import.meta.env?.VITE_BS_VERSION || '0.2.1'), engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
+ *  version (VITE_BS_VERSION, set by scripts/web/deploy-app.sh), any other build knows the package.json version it was
+ *  built from (__BS_VERSION__, vite.config.ts); the desktop app replaces this from app_info at start. A fixed "0.2.1"
+ *  stood here, so a build without either said 0.2.1 in About and Report a problem. */
+export const builtVersion = (): string => String(import.meta.env?.VITE_BS_VERSION || (typeof __BS_VERSION__ === 'string' ? __BS_VERSION__ : '') || 'unknown');
+export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: builtVersion(), engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');

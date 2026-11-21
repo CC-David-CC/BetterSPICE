@@ -45,6 +45,9 @@ const alias: Record<string, string> = { '@': fileURLToPath(new URL('./src', impo
 
 // ---- the viewer build (`vite build --mode viewer`) and its single-file form (`--mode single`) ----
 const here = fileURLToPath(new URL('.', import.meta.url));
+/** the app's version (package.json, bumped with tauri.conf.json at each release): the About box and Report a problem of a
+ *  build that has no app_info (a browser build) show it, not a fixed literal */
+const VERSION = String(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version ?? '');
 const SINGLE_FONT_FACES = ['barlow-latin-400', 'barlow-latin-500', 'barlow-latin-600', 'barlow-latin-700', 'jetbrains-mono-latin-400', 'jetbrains-mono-latin-500'];
 
 /** Parts of the app the viewer never runs but the editor imports for test and desktop hooks (the AI bridge, the symbol
@@ -143,6 +146,7 @@ function viewerConfig(single: boolean): UserConfig {
   return {
     base: './',
     publicDir: false,
+    define: { __BS_VERSION__: JSON.stringify(VERSION) },
     plugins: [viewerStubs(), preact(), ...(single ? [singleFonts(), viewerSingle()] : [viewerSite()])],
     resolve: { alias: single ? { '@': alias['@'] } : alias },
     clearScreen: false,
@@ -162,7 +166,7 @@ export default defineConfig(({ mode }) => {
   // catalog (vite-web.ts) and the notices page, written to dist-web
   if (mode === 'web') {
     return {
-      define: { __BS_COMMIT__: JSON.stringify(COMMIT) },
+      define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
     plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
       resolve: { alias },
       clearScreen: false,
@@ -171,7 +175,7 @@ export default defineConfig(({ mode }) => {
     };
   }
   return {
-    define: { __BS_COMMIT__: JSON.stringify(COMMIT) },
+    define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
     plugins: [preact(), dropPipelineData(), carryViewerTemplate()],
     resolve: { alias },
     server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },

@@ -123,3 +123,15 @@ test('HX1-9 a net label that is already at the point is not added again', async 
   assert.equal(applyOp(d1, { op: 'label', name: 'IN', at: [4, 0] }).doc.labels.length, 2, 'another name at the point is still added');
   assert.equal(applyOp(d1, { op: 'label', name: 'OUT', at: [0, 0] }).doc.labels.length, 2, 'the same name elsewhere is still added');
 });
+
+// HX1-10: a build without app_info and without VITE_BS_VERSION (any browser build but the deployed web app, or the desktop
+// app when app_info fails) named itself 0.2.1 in About and Report a problem, a literal left from 0.2. It now says the
+// package.json version it was built from (vite.config.ts defines __BS_VERSION__).
+test('HX1-10 the browser build names its own version', async () => {
+  const fs = await import('node:fs');
+  const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
+  const { appInfo, builtVersion } = await load('/src/agent/desktop-shell.ts');
+  assert.equal(builtVersion(), pkg);
+  assert.equal(appInfo.peek().version, pkg);
+  assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'src', 'agent', 'desktop-shell.ts'), 'utf8'), /'0\.2\.1'/);
+});
