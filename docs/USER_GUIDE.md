@@ -1053,7 +1053,8 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
 - EasyEDA Pro: `.epro`, `.epro2` or a local project `.eprj` / `.eprj2`.
 - LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
-  LTspice.
+  LTspice; LTspice's standard symbols (resistor, capacitor, sources, diodes, transistors, op-amps ...) also work without
+  LTspice, in the web app too. Vendor and custom symbols need their `.asy` file next to the schematic.
 - Altium Designer: a `.SchDoc`, the project's `.PrjPcb` (with its sheets next to it) or a `.zip` of the project folder.
   Sheet symbols open their sheets, and nets join across sheets the way the project's net identifier scope says
   (hierarchical, flat or global). Parts keep their parameters (value, manufacturer and part numbers, footprint) and

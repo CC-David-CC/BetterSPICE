@@ -19,6 +19,7 @@ pub mod ir;
 pub mod kicad;
 pub mod layout;
 pub mod ltspice;
+pub mod ltspice_std;
 pub mod matcher;
 pub mod netlist;
 pub mod pinouts;

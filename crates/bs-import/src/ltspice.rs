@@ -238,6 +238,10 @@ pub fn asy_symbol(a: &Asy, id: &str, name: &str) -> Option<serde_json::Value> {
 
 /// Folders holding LTspice symbol files on this computer.
 pub fn ltspice_sym_dirs() -> Vec<PathBuf> {
+    // BSPICE_LTSPICE_LIB=none: no installed library is read (only the schematic's own folder and the standard table)
+    if std::env::var("BSPICE_LTSPICE_LIB").is_ok_and(|v| v.eq_ignore_ascii_case("none")) {
+        return Vec::new();
+    }
     let mut v = Vec::new();
     if let Some(d) = std::env::var_os("BSPICE_LTSPICE_LIB") {
         let p = PathBuf::from(d);
@@ -545,13 +549,15 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
     let mut cache: HashMap<String, Option<Asy>> = HashMap::new();
     let mut auto = 0;
     for (sname, x, y, o, attrs) in placed {
-        let asy = cache.entry(sname.to_ascii_lowercase()).or_insert_with(|| find_asy(&sname, files, &mut index).map(|t| parse_asy(&t))).clone();
+        // next to the schematic, else an installed LTspice library, else our own table of LTspice's standard symbols (the
+        // web app and a desktop without LTspice: an ordinary .asc imports anywhere)
+        let asy = cache.entry(sname.to_ascii_lowercase()).or_insert_with(|| find_asy(&sname, files, &mut index).map(|t| parse_asy(&t)).or_else(|| crate::ltspice_std::builtin(&sname))).clone();
         let reference = attrs.get("InstName").cloned().unwrap_or_else(|| {
             auto += 1;
             format!("U?{auto}")
         });
         let Some(asy) = asy else {
-            ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' was not found next to the schematic or in an LTspice library on this computer. The part is left out."), "Put the .asy file next to the schematic, or install LTspice (its library has every standard symbol).").part(&reference));
+            ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' is not one of LTspice's standard symbols and was not found next to the schematic or in an LTspice library on this computer. The part is left out."), "Put the .asy file next to the schematic (or import the folder as a .zip).").part(&reference));
             continue;
         };
         if asy.block {

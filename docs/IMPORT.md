@@ -182,8 +182,11 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 
 - **Symbols:** pin positions come from the `.asy` files next to the schematic first, then the installed LTspice
   library (`%LOCALAPPDATA%/LTspice/lib/sym`, `Documents/LTspiceXVII/lib/sym`, macOS
-  `~/Library/Application Support/LTspice/lib/sym`, or `BSPICE_LTSPICE_LIB`). A symbol found in neither place is
-  reported and left out.
+  `~/Library/Application Support/LTspice/lib/sym`, or `BSPICE_LTSPICE_LIB`; `BSPICE_LTSPICE_LIB=none` reads no
+  library), then our own table of LTspice's 104 standard symbols (root folder, Misc, opamp, opamp2, UniversalOpAmp*:
+  pin positions, SPICE order, prefix and default values, `src/ltspice_std_table.rs`, written by
+  `tools/import/ltspice_std_table.py`), so an ordinary `.asc` imports in the web app and without LTspice. A part drawn
+  from the table gets a plain box. A symbol found nowhere (a vendor or custom symbol) is reported and left out.
 - **Orientation:** R0, R90, R180 and R270 rotate clockwise; M0, M90, M180 and M270 rotate first and then mirror
   left to right.
 - **Nets:** `FLAG name` joins every flag of that name, and `0` is ground. A `Misc\jumper` joins its two pins.
