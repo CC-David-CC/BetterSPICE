@@ -447,6 +447,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
   record(author, `Opened ${path || d.name}`, [], []);
   emit({ ops: [], author, kind: 'load', doc: d, prev, root: d, path: [] });
   warnUnknownTypes(d);
+  if ((d.sheets || []).some(sh => sh.file && !sh.doc)) void loadSheetFiles();
   return true;
 }
 
@@ -889,6 +890,54 @@ export function assignModel(id: string, model: string, opts: { variant?: string;
  *  file name was split out of its file and written over that design's own sheet file. */
 export const loadedSheetFiles = new Map<string, BscDoc>();
 
+/** Reads the file of a module kept in its own file (sheets[].file), relative to the open circuit's folder: set by the
+ *  desktop app, which can read files (editor.ts). Null in a browser. */
+let sheetReader: ((file: string) => Promise<string>) | null = null;
+export function setSheetReader(f: ((file: string) => Promise<string>) | null) { sheetReader = f; }
+
+/** Read the files of the modules kept in their own file, at every level, as soon as the circuit opens: the live view and
+ *  Simulate ran without them (the flat circuit just had no such module) until the module was opened by double-click, and
+ *  even then the live view kept running without it. Not an edit (the circuit stays saved); a file that cannot be read, or
+ *  that holds a module of its own chain (a cycle), is named in Diagnostics and that module stays out. */
+export async function loadSheetFiles(): Promise<boolean> {
+  const tab = activeDoc.peek(), start = root.peek(), base = filePath.peek();
+  const own = (base ?? '').split(/[\\/]/).pop()?.toLowerCase() ?? '';
+  const out = (sh: { id: string; name?: string; file?: string }, why: string) => pushDocDiag({ severity: 'warning', code: 'E_FILE', message: `Module ${sh.id}${sh.name ? ` (${sh.name})` : ''} is left out of the simulation: ${why}`, fix: sheetReader ? 'Check that the file is next to the circuit, or embed the module.' : 'Open the design in the desktop app, or embed the module.', parts: [], at: [], time: null, source: 'editor' });
+  const fill = async (d: BscDoc, chain: string[]): Promise<BscDoc> => {
+    let changed = false;
+    const sheets = [];
+    for (const sh of d.sheets || []) {
+      let next = sh;
+      if (sh.doc) { const c = await fill(sh.doc as BscDoc, chain); if (c !== sh.doc) next = { ...sh, doc: c }; }
+      else if (sh.file && /\.bsc$/i.test(sh.file)) {
+        const key = sh.file.split(/[\\/]/).pop()!.toLowerCase();
+        if (!sheetReader) out(sh, `its file ${sh.file} cannot be read here.`);
+        else if (chain.includes(key)) out(sh, `its file ${sh.file} holds a circuit that contains it (a module cannot contain itself).`);
+        else {
+          try {
+            const child = await fill(normalizeDoc(JSON.parse(await sheetReader(sh.file))), [...chain, key]);
+            loadedSheetFiles.set(sh.file, child);
+            next = { ...sh, doc: child };
+          } catch (e) { out(sh, `${sh.file} could not be read (${e instanceof Error ? e.message : e}).`); }
+        }
+      }
+      if (next !== sh) changed = true;
+      sheets.push(next);
+    }
+    return changed ? { ...d, sheets } : d;
+  };
+  const r = await fill(start, own ? [own] : []);
+  // the user moved on while the files were read (another tab, an edit): leave that alone
+  if (r === start || activeDoc.peek() !== tab || root.peek() !== start) return false;
+  const prev = doc.peek();
+  const view = resolvePath(r, sheetPath.peek()) ?? r;
+  batch(() => { root.value = r; doc.value = view; });
+  if (savedRoot === start) savedRoot = r;
+  if (cleanRoot === start) cleanRoot = r;
+  emit({ ops: [], author: 'file', kind: 'topology', doc: view, prev, root: r, path: sheetPath.peek() });
+  return true;
+}
+
 function goTo(path: SheetRef[], view: BscDoc, r: BscDoc = root.peek()) {
   const prev = doc.peek();
   batch(() => { root.value = r; sheetPath.value = path; doc.value = view; selection.value = []; highlights.value = null; fitRequest.value++; });
@@ -896,7 +945,7 @@ function goTo(path: SheetRef[], view: BscDoc, r: BscDoc = root.peek()) {
 }
 
 /** Open (descend into) a sheet of the current view. Loads file-based sheets through `loader` when needed. */
-export async function openSheet(sheetId: string, loader?: (file: string) => Promise<string>): Promise<boolean> {
+export async function openSheet(sheetId: string, loader: ((file: string) => Promise<string>) | undefined = sheetReader ?? undefined): Promise<boolean> {
   const cur = doc.peek();
   const sh = (cur.sheets || []).find(s => s.id === sheetId);
   if (!sh) return false;
@@ -924,6 +973,8 @@ export async function openSheet(sheetId: string, loader?: (file: string) => Prom
     if (cleanRoot === was) cleanRoot = r;
   }
   goTo(path, child!, r);
+  // a module read from its file now: the engine runs it (the view change alone kept the circuit it had)
+  if (r !== root.peek() || !sh.doc) emit({ ops: [], author: 'file', kind: 'topology', doc: child!, prev: cur, root: r, path });
   return true;
 }
 /** Go up `levels` sheets (default 1). */

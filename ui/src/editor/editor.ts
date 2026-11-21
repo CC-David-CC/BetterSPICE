@@ -2639,6 +2639,11 @@ export type { PartGeom };
 /** Open a sheet of the current view; file-based sheets are read next to the open file (desktop). */
 // the menu's "Edit subcircuit" opens sheets the same way (file-backed ones are read next to the open file)
 sheetOpener.open = id => openSheetById(id);
+// the module files of a circuit are read as it opens, and by every "Open inside" (the module pins window too)
+C.setSheetReader(isDesktop() ? (file: string) => {
+  const fp = C.filePath.peek(), dir = fp ? fp.replace(/[\\/][^\\/]*$/, '') : '';
+  return readText(/^([a-zA-Z]:|[\\/])/.test(file) || !dir ? file : dir + '/' + file);
+} : null);
 async function openSheetById(id: string) {
   const fp = C.filePath.peek();
   const loader = isDesktop() ? (file: string) => {
