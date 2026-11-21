@@ -30,8 +30,8 @@
     {"name":"RX2","at":[36,10]},
     {"name":"V5","at":[41,2]},
     {"name":"TXD","at":[8,8]},
-    {"name":"CANH","at":[22,12]},
-    {"name":"CANL","at":[22,10]}
+    {"name":"CANH","at":[22,12],"dir":"d","dirHand":true},
+    {"name":"CANL","at":[22,10],"dir":"u","dirHand":true}
   ],
   "probes": [
     {"label":"TXD","kind":"v","at":[8,8]},
@@ -46,6 +46,6 @@
     {"kind":"text","at":[43,17.3],"text":"WATCH: each low pulse on TXD (2 us long, every\n5 us) pushes CANH to 3.04 V and CANL to 1.96\nV, so CANH-CANL jumps from 0 V to 1.09 V. RX1\nand RX2 repeat TXD exactly.\n\nTRY: set RT1 and RT2 to 1G (open). The\ndifference rises to 2.0 V, because the drivers\nno longer feed the terminations. The model has\nno cable, so it does not show the reflections\nthe terminations are there to stop.","explain":true},
     {"kind":"text","at":[6,19.5],"text":"U1 is the sending node's\ntransceiver. It turns TXD into a\nvoltage difference on the bus, and\nreads the bus back into RX1 so the\nnode can check that what it sent\ngot through.","explain":true},
     {"kind":"text","at":[29,19.5],"text":"U2 is the transceiver at the\nother end. It watches the\ndifference between CANH and\nCANL and turns it back into\nlogic on RX2.","explain":true},
-    {"kind":"text","at":[17.2,13.3],"text":"RT1 and RT2 sit at the two ends of the\nbus. They stop a signal bouncing back\nfrom an open end, and together they load\nthe drivers with 60 ohm.","explain":true}
+    {"kind":"text","at":[17.2,15],"text":"RT1 and RT2 sit at the two ends of the\nbus. They stop a signal bouncing back\nfrom an open end, and together they load\nthe drivers with 60 ohm.","explain":true}
   ]
 }

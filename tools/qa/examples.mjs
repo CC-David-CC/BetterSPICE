@@ -42,8 +42,9 @@ for (const ex of pick) {
       const w0 = performance.now(), t0 = S.time.peek();
       while (S.time.peek() - t0 < target && performance.now() - w0 < 6000 && !S.halted.peek()) { await S.step(200); }
       const wall = performance.now() - w0;
-      const series = S.traceSeries();
-      const bad = series.filter(s => !s.v.length || ![...s.v.slice(-20)].every(Number.isFinite)).map(s => s.label);
+      // (the scope's traces as the scope reads them: S.traceSeries is gone)
+      const sl = S.traceSlice(null, 400), pr = S.traces.peek().probes;
+      const bad = sl.v.map((v, i) => (!v.length || ![...v.slice(-20)].every(Number.isFinite)) ? (pr[i]?.label ?? i) : null).filter(x => x !== null);
       // overlap check on the editor's own geometry
       const geo = window.__bsEditor.geo;
       const boxes = [];
