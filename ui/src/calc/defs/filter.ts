@@ -58,7 +58,9 @@ function solve(s: CalcState): Solved {
   const { v, d } = design(s);
   const outputs: Solved['outputs'] = [
     { label: 'Cutoff (design)', value: d.fc, unit: 'Hz', accent: true },
-    { label: '−3 dB measured', value: d.f3, unit: 'Hz' },
+    // the -3 dB point is measured from the passband gain: the gain at DC for a low pass (owner 21 Nov: a Chebyshev's
+    // ripple peak is not the reference), the gain at high frequency for a high pass
+    { label: d.low ? '−3 dB from the DC gain' : '−3 dB from passband gain', value: d.f3, unit: 'Hz' },
   ];
   const notes: string[] = [], warnings: string[] = [];
   if (!d.ladder) {
@@ -67,7 +69,7 @@ function solve(s: CalcState): Solved {
   } else {
     outputs.push({ label: 'Rolloff', value: 20 * d.els.length, unit: '', text: `${20 * d.els.length} dB/dec` });
     outputs.push({ label: 'Load', value: d.rl, unit: 'Ω' });
-    if (s.c.apx === 'cheb') notes.push(`The cutoff of a Chebyshev filter is the edge of its 0.5 dB ripple band. The gain is 3 dB down at ${eng(d.f3, 'Hz')}.`);
+    if (s.c.apx === 'cheb') notes.push(`The cutoff of a Chebyshev filter is the edge of its 0.5 dB ripple band. Measured from the gain at ${d.low ? 'DC' : 'high frequency'}, the gain is 3 dB down at ${eng(d.f3, 'Hz')}.`);
     if (d.els.length % 2 === 0 && s.c.apx === 'cheb') notes.push(`An even-order Chebyshev filter needs a load of ${eng(d.rl, 'Ω')} for the response shown.`);
     if ((s.c.e ?? 'exact') !== 'exact') notes.push(`With ${s.c.e} values the −3 dB point moves ${((d.f3 / (s.c.apx === 'cheb' ? find3dbExact(s) : d.fc) - 1) * 100).toFixed(1)} % from the exact design.`);
   }

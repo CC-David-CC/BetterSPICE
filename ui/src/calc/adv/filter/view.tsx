@@ -17,8 +17,8 @@ function tiles(r: FilterResult): Tile[] {
   const o = r.o, gmax = Math.max(...r.gbwNeed), f3sp = f3spread(r);
   return [
     { k: 'Op-amps', v: `${r.st.length}`, s: `order ${r.n}, ${o.topo === 'sk' ? 'Sallen-Key' : 'MFB'}` },
-    { k: '−3 dB, parts', v: eng(r.f3c, 'Hz'), s: `${sgn((r.f3c / r.f3d - 1) * 100, 2, ' %')} from design`, accent: true },
-    { k: `At ${eng(o.fstop, 'Hz')}`, v: `−${r.aStop.toFixed(1)} dB`, s: `need −${o.astop} dB`, state: r.aStop < o.astop ? 'bad' : undefined },
+    { k: '−3 dB, parts', v: eng(r.f3c, 'Hz'), s: `${r.low ? 'from DC gain' : 'from passband gain'} · ${sgn((r.f3c / r.f3d - 1) * 100, 2, ' %')}`, accent: true },
+    { k: `At ${eng(o.fstop, 'Hz')}`, v: sgn(-r.aStop, 1, " dB"), s: `need −${o.astop} dB`, state: r.aStop < o.astop ? 'bad' : undefined },
     { k: 'GBW needed', v: eng(gmax, 'Hz'), s: `part has ${eng(o.gbw, 'Hz')}`, state: o.gbw < gmax ? 'warn' : undefined },
     r.low ? { k: 'Delay, DC', v: eng(r.gdel[0][1], 's'), s: 'group delay' } : { k: 'Ripple', v: `${Math.max(r.passMax, 0).toFixed(2)} dB`, s: 'above unity' },
     { k: 'Overshoot', v: pct(r.os, 1), s: r.low ? `1 % in ${eng(r.ts, 's')}` : 'HP step undershoot' },
@@ -59,7 +59,7 @@ export default function View(p: AdvViewProps) {
       {o.topo === 'mfb' && <Num label="Gain" unit="V/V" value={o.gain} onChange={x => set({ gain: x })} />}
       <Num label="Input peak" unit="V" value={o.vpk} onChange={x => set({ vpk: x })} />
     </F3></div>
-    {o.apx === 'cheb' && <Choice label="Cutoff at" value={o.cnorm} options={[['edge', 'Ripple edge'], ['3db', '−3 dB']]} onChange={v => set({ cnorm: v as any })} />}
+    {o.apx === 'cheb' && <Choice label="Cutoff at" value={o.cnorm} options={[['edge', 'Ripple edge'], ['3db', o.pass === 'low' ? '−3 dB from DC gain' : '−3 dB from passband gain']]} onChange={v => set({ cnorm: v as any })} />}
   </Group>;
   const grpParts = <Group key="parts" title="Parts">
     <F3><Num label="R about" unit="kΩ" scale={1e3} value={o.rlevel} onChange={x => set({ rlevel: x })} /><Num label="R tol" unit="±%" value={o.rtol} onChange={x => set({ rtol: x })} /><Num label="C tol" unit="±%" value={o.ctol} onChange={x => set({ ctol: x })} /></F3>
