@@ -24,6 +24,14 @@ const step = signal<Step>({ s: 'idle' });
 const warning = signal('');
 
 const mb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB` : `${Math.ceil(n / 1e3)} kB`);
+/** the update server's texts are clause fragments ("this copy has no access ... (HTTP 404)"): shown on their own in the
+ *  dialog they start with a capital and end with a full stop (HX3-R2) */
+export function sentence(t: string): string {
+  const s = t.trim();
+  if (!s) return s;
+  const c = s[0].toLocaleUpperCase() + s.slice(1);
+  return /[.!?…]$/.test(c) ? c : c + '.';
+}
 const lines = (t: string) => t.split('\n').map(l => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
 export const autoCheck = signal((() => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch { return true; } })());
 export function setAutoCheck(on: boolean) { autoCheck.value = on; try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* the choice lasts this run */ } }
@@ -113,7 +121,7 @@ export function UpdateDialog() {
   } else if (st.s === 'none') {
     body = <p>You have the newest version ({cur?.version ?? st.latest}).</p>; foot = <>{patchBtn}{closeBtn(true)}</>;
   } else if (st.s === 'error') {
-    body = <p class="update-err" role="alert">{st.error}</p>; foot = <>{patchBtn}{closeBtn(true)}</>;
+    body = <p class="update-err" role="alert">{sentence(st.error)}</p>; foot = <>{patchBtn}{closeBtn(true)}</>;
   } else if (st.s === 'found' && u) {
     const pkg = u.package;
     const nix = cur?.how === 'nix';
@@ -141,7 +149,7 @@ export function UpdateDialog() {
     body = <>
       <p>Patch to <b>{i.version}</b>{i.date ? ` (${i.date})` : ''}: {i.files} files, {mb(i.size)} once unpacked. You have {cur?.version}.</p>
       <Notes text={i.notes} />
-      {i.refusal ? <p class="update-err" role="alert">{i.refusal}. Nothing will be changed.</p>
+      {i.refusal ? <p class="update-err" role="alert">{sentence(i.refusal)} Nothing will be changed.</p>
         : <p class="muted">{i.same ? 'This copy already has this version: only files that differ are replaced.' : 'Your circuits, settings and the model library stay. If anything goes wrong, every file is put back.'}</p>}
     </>;
     foot = <>{closeBtn()}{!i.refusal && <button class="btn2 pri" data-testid="patch-go" onClick={() => { void run('patch_apply', { path: st.path }); }}>Install patch</button>}</>;
@@ -155,7 +163,7 @@ export function UpdateDialog() {
         <div class="dlg-h"><h2>Updates</h2>{!busy && <span class="x">Esc to close</span>}</div>
         <div class="about-b">
           {body}
-          {warning.value && <p class="muted">{warning.value}</p>}
+          {warning.value && <p class="muted">{sentence(warning.value)}</p>}
         </div>
         <div class="dlg-f">
           <label class="update-auto"><input type="checkbox" checked={autoCheck.value} onChange={e => setAutoCheck((e.currentTarget as HTMLInputElement).checked)} /> Check for updates automatically</label>
