@@ -137,7 +137,7 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
       {analysisBusy.value
         // one width running or idle (QL-26): the toolbar does not shift when a run starts
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
-            <span class="simspin" />{(() => { const p = runStatus.value?.percent ?? (analysisProgress.value != null ? analysisProgress.value * 100 : null); return p != null && !runStatus.value?.engineDone && !runStatus.value?.poolDone ? `${showPct(p)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`; })()} · Cancel
+            <span class="simspin" />{(() => { const p = runStatus.value?.percent ?? (analysisProgress.value != null ? analysisProgress.value * 100 : null); return p != null && p < 99.95 && !runStatus.value?.engineDone && !runStatus.value?.poolDone ? `${showPct(p)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`; })()} · Cancel
           </button>
         : <button class="simbtn" style={SIMBTN_W} title={`Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
     </div>;

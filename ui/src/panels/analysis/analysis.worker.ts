@@ -5,7 +5,9 @@
 import { runTran, type TranJob } from './tranCore';
 import { loadWasmModule, toDiags } from '@/engine/wasm';
 
-export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'tran' | 'netMap' | 'noise' | 'pz' | 'loopgain'; args: unknown[] }
+/** `progressAt`: the call takes a progress function (0..1) at this argument (a function cannot be posted: the worker
+ *  passes one that posts the progress back, as for a transient). */
+export interface CallJob { call: 'ac' | 'dcSweep' | 'op' | 'tran' | 'netMap' | 'noise' | 'pz' | 'loopgain'; args: unknown[]; progressAt?: number }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<{ id: number; job: TranJob | CallJob }>) => {
@@ -13,7 +15,9 @@ scope.onmessage = async (e: MessageEvent<{ id: number; job: TranJob | CallJob }>
   if ('call' in job) {
     try {
       const m = await loadWasmModule();
-      const r = m[job.call](...job.args);
+      const args = [...job.args];
+      if (job.progressAt !== undefined) { while (args.length < job.progressAt) args.push(undefined); args[job.progressAt] = (p: number) => { scope.postMessage({ id, progress: p }); }; }
+      const r = m[job.call](...args);
       scope.postMessage({ id, result: typeof r === 'string' ? JSON.parse(r) : r });
     } catch (err) {
       const diags = toDiags(err);

@@ -643,7 +643,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </ScrollTabs>
         <span class="grow" />
-        {analysisProgress.value !== null && <span class="an-meta">Running · {showPct(analysisProgress.value * 100)} %</span>}
+        {/* (the engine done, the result being put together: no "99 %", HX2-2) */}
+        {analysisProgress.value !== null && <span class="an-meta">Running · {analysisProgress.value >= 0.9995 ? 'wrapping up' : `${showPct(analysisProgress.value * 100)} %`}</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
@@ -665,7 +666,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-run" role="status" aria-live="polite" data-testid="run-status">
             <div class={'an-run-bar' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
             <span class="an-run-txt">
-              Step {st.step} of {st.steps}: {st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
+              {st.steps > 1 ? `Step ${st.step} of ${st.steps}: ` : ''}{st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
               {st.detail ? ` · ${st.detail}` : ''}{st.simulating && pct != null ? ` · ${showPct(pct)} %` : ''}{st.simulating && cnt ? ` · ${cnt.n} of ${cnt.of} ${cnt.what}s done` : ''} · {fmtDuration(secs)}
               {lf && secs >= 1 ? ` · ${lf.atLeast ? 'at least' : 'about'} ${fmtDuration(lf.s)} left` : ''}
               {secs > 15 ? ' · Cancel stops it' : ''}
@@ -835,7 +836,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
               const s = runStatus.value;
               const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
               const st = runStep(s, pct, runPhase.value);
-              return <div class="an-empty" role="status" data-testid="run-empty"><b>Step {st.step} of {st.steps}: {st.label}</b>
+              return <div class="an-empty" role="status" data-testid="run-empty"><b>{st.steps > 1 ? `Step ${st.step} of ${st.steps}: ` : ''}{st.label}</b>
                 <span class="dock-meta">{st.simulating && pct != null ? `${showPct(pct)} %${analysisCount.value ? ` · ${analysisCount.value.n} of ${analysisCount.value.of} ${analysisCount.value.what}s done` : ''}` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Working on it'}</span>
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;

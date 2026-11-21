@@ -464,12 +464,15 @@ mod imp {
         let c = load(json)?;
         e::analysis::op(&c).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
-    /// Runs `body` with `progress` (a JS function taking 0..1) called at most every 100 ms while a transient runs; a
-    /// throw from it stops the run (cancelled).
-    fn reporting<T>(progress: Option<js_sys::Function>, body: impl FnOnce() -> T) -> T {
+    /// Runs `body` with `progress` (a JS function taking 0..1) called at most every 100 ms while a transient or a DC
+    /// sweep runs; a throw from it stops the run (cancelled). When the engine has finished it is called once more with 1:
+    /// turning the result into JS values comes after, and takes seconds for a big result (a 1 s transient of 1 us
+    /// steps: 4.5 s), which the progress line then shows as wrapping up, not as "Simulating 98 %" (HX2-2).
+    fn reporting<T, E>(progress: Option<js_sys::Function>, body: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
         let Some(f) = progress else { return body() };
+        let done = f.clone();
         let mut last = f64::NEG_INFINITY;
-        e::analysis::run_state::with_hook(
+        let r = e::analysis::run_state::with_hook(
             move |frac| {
                 let now = js_sys::Date::now();
                 if now - last < 100.0 {
@@ -479,7 +482,11 @@ mod imp {
                 f.call1(&JsValue::NULL, &JsValue::from_f64(frac)).is_err()
             },
             body,
-        )
+        );
+        if r.is_ok() {
+            let _ = done.call1(&JsValue::NULL, &JsValue::from_f64(1.0));
+        }
+        r
     }
     pub fn tran(json: &str, stop: f64, max_step: f64, progress: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         let c = load(json)?;
@@ -571,10 +578,10 @@ mod imp {
         }
         Ok(js)
     }
-    pub fn dc_sweep(json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>) -> Result<JsValue, JsValue> {
+    pub fn dc_sweep(json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>, progress: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let Some(names) = names else {
-            return e::analysis::dc_sweep(&c, source, start, stop, step).map(|r| to_js(&r)).map_err(|d| throw(&d));
+            return reporting(progress, || e::analysis::dc_sweep(&c, source, start, stop, step)).map(|r| to_js(&r)).map_err(|d| throw(&d));
         };
         // only the named series are kept (as tranPick: a long sweep of a big circuit would not fit in memory)
         let all = e::analysis::series_names(&c);
@@ -585,7 +592,7 @@ mod imp {
                 keep[k] = true;
             }
         }
-        e::analysis::dc_sweep_keep(&c, source, start, stop, step, &e::analysis::SimOptions::default(), Some(&keep)).map(|r| to_js(&r)).map_err(|d| throw(&d))
+        reporting(progress, || e::analysis::dc_sweep_keep(&c, source, start, stop, step, &e::analysis::SimOptions::default(), Some(&keep))).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
     /// The toleranced part values of a circuit (`p.tol`, or the default of the part's kind).
     pub fn tol_parts(json: &str) -> Result<JsValue, JsValue> {
@@ -744,7 +751,7 @@ mod imp {
     pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
-    pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>) -> Result<JsValue, JsValue> {
+    pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>, _p: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
     pub fn tol_parts(_j: &str) -> Result<JsValue, JsValue> {
@@ -832,10 +839,10 @@ pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue
 }
 
 /// DC sweep of a source (Waves). `names` (optional): keep only these series (`"V(OUT)"`, `"I(R1)"`, a name ending in
-/// "." matches the first series with that prefix). Throws EngineError.
+/// "." matches the first series with that prefix). `progress(fraction)`, when given, as for `tran`. Throws EngineError.
 #[wasm_bindgen(js_name = dcSweep)]
-pub fn dc_sweep(bsc_json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>) -> Result<JsValue, JsValue> {
-    imp::dc_sweep(bsc_json, source, start, stop, step, names)
+pub fn dc_sweep(bsc_json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>, progress: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
+    imp::dc_sweep(bsc_json, source, start, stop, step, names, progress)
 }
 
 /// Every Diag (errors and warnings) for a circuit. Never throws.

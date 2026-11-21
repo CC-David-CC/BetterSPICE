@@ -7,7 +7,7 @@ const STEPS_NG = ['Reading the circuit', 'Finding the vendor models', 'Loading t
 const STEPS_PS = ['Finding the vendor models', 'Starting PSpice', 'Simulating', 'Wrapping up'];
 const STEPS_BE = ['Preparing the circuit', 'Finding the operating point', 'Simulating', 'Wrapping up'];
 export interface RunStep { step: number; steps: number; label: string; detail?: string; frac: number | null; simulating: boolean }
-type RunState = { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean; poolDone?: boolean; reached?: number };
+type RunState = { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean; poolDone?: boolean; reached?: number; noCount?: string };
 type Phase = { label: string; done?: number; total?: number } | null;
 /** `s.reached`: the furthest step this run has shown (reachedStep, kept by the window's poll). A preparation step before
  *  it is not shown again: an accurate-mode run loads the netlist into ngspice again when the vendor text and then the
@@ -42,6 +42,9 @@ function stepOf(s: RunState | null | undefined, pct: number | null, phase: Phase
   }
   if (s?.pspice) return pct != null && pct > 0 ? at(3, pct / 100) : at(2, null);
   if (pct != null && pct > 0) return at(3, pct / 100);
+  // an analysis the built-in engine runs without a count (AC sweep, noise, ...): one step, named, with a busy bar (it
+  // said "Preparing the circuit · loading the engine and building the circuit" while the sweep ran, HX2-3)
+  if (s?.noCount && pct == null) return { step: 1, steps: 1, label: s.noCount, frac: null, simulating: false };
   // the built-in engine and the browser: loading the engine and building the circuit before the first step is made
   return pct === 0 ? at(2, null) : at(1, null, 'loading the engine and building the circuit');
 }

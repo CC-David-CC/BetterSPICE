@@ -172,7 +172,11 @@ export interface RunStatus { startedAt: number; elapsedMs: number; percent: numb
   /** seconds into the run when the wrap-up began (the engine done, or the result on its way), and when its bytes began to arrive */
   wrapAt?: number | null; recvAt?: number | null;
   /** what the last run of this circuit spent wrapping up, scaled to this run's steps (s); null when none was measured */
-  wrapMeasured?: number | null; /** the pool's runs are over, the result is being put together */ poolDone?: boolean }
+  wrapMeasured?: number | null; /** the pool's runs are over, the result is being put together */ poolDone?: boolean
+  /** what the line says for an analysis whose engine reports no progress (AC sweep, noise, ...): runStep.ts */ noCount?: string }
+/** The analyses the built-in engine runs without a progress count: the run line names them (an indeterminate bar) instead
+ *  of saying "Preparing the circuit" for the whole run (HX2-3). */
+const NO_COUNT: Partial<Record<AnalysisKind, string>> = { ac: 'Running the AC sweep', op: 'Finding the operating point', noise: 'Running the noise analysis', pz: 'Finding the poles and zeros', loop: 'Running the loop-gain analysis' };
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
@@ -403,8 +407,10 @@ export async function runCurrentAnalysis() {
     const pt = analysisParams.peek().tran;
     const te = tranEstimate(pt);
     // an ngspice run's count before it has been measured is only a lower bound: no time left from it (its own
-    // percentage gives the time left once it runs)
-    estimate = te && !te.lowerBound ? te.seconds : undefined;
+    // percentage gives the time left once it runs). Nor from a guess (the part count, or the live view's speed, which is
+    // slower): its time is an "up to about", and the progress line said "at least 39 s left" for a run that ended 9 s
+    // later (HX2-1). Only the speed of this circuit's last Simulate run gives a time left before the progress does.
+    estimate = te && !te.lowerBound && te.fromRun ? te.seconds : undefined;
     const rt0 = resolveTran(pt, analysisDoc().doc);
     setupSteps = parseEng(rt0.stop) / parseEng(rt0.maxStep);
     // the user saw the estimate (or the run is short): the progress projection raises its notice only if it is long after all
@@ -413,7 +419,7 @@ export async function runCurrentAnalysis() {
   analysisBusy.value = true;
   analysisError.value = null;
   const startedAt = Date.now();
-  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, wrapMeasured: wrapGuess(wrapMemory.get(circuitKey()), setupSteps), ...(estimate ? { estimate } : {}) };
+  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, wrapMeasured: wrapGuess(wrapMemory.get(circuitKey()), setupSteps), ...(estimate ? { estimate } : {}), ...(NO_COUNT[kind] ? { noCount: NO_COUNT[kind] } : {}) };
   let polling = false;
   let sawPool = false;
   /** the last size an ngspice transient reported (simulate_progress `memory`) */
@@ -475,7 +481,10 @@ export async function runCurrentAnalysis() {
     // when the wrap-up began (the engine done, or the result on its way) and when its bytes began to arrive, in run seconds
     {
       const ph = runPhase.peek(), now = next.elapsedMs / 1000;
-      if (next.wrapAt == null && (next.engineDone || next.poolDone || ph)) next = { ...next, wrapAt: now };
+      // (a pool run whose engine has finished, progress 1, is wrapping up too: the worker is turning the result into JS
+      // values, seconds for a big one, HX2-2)
+      const apDone = (analysisProgress.peek() ?? 0) >= 0.9995;
+      if (next.wrapAt == null && (next.engineDone || next.poolDone || ph || apDone)) next = { ...next, wrapAt: now };
       if (next.recvAt == null && ph?.total) next = { ...next, recvAt: now };
     }
     // the furthest step shown so far: a retry inside the run does not put the line back on an earlier step (runStep)

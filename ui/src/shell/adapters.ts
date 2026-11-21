@@ -419,7 +419,11 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
       return accurateDesktop(d) ? orFitted(() => stepNative(d, params, tran, probes), () => poolStep(d, params, tran, extra)) : poolStep(d, params, tran, extra);
     case 'fft': return accurateDesktop(d) ? orFitted(() => fftNative(d, params, tran, probes), () => engineFft(d, params, tran, extra)) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
-      const r = await wasmSweep(kind, params, d, probes);
+      // a DC sweep reports the share of its points done (the progress line had said "Preparing the circuit" for the
+      // whole of a 7 s sweep, HX2-3); an AC sweep has no count
+      let r: AnalysisResult | null;
+      try { r = await wasmSweep(kind, params, d, probes, kind === 'dc' ? x => { analysisProgress.value = x; } : undefined); }
+      finally { if (kind === 'dc') analysisProgress.value = null; }
       return r ? withProbes(r, d, probes, params) : ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
@@ -720,7 +724,7 @@ export const analysisNetMap = (): Promise<NetMap | null> => netMapOf(analysisDoc
 /** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`): every node and current it returns
  *  (withProbes narrows the plot to the probes), except a DC sweep too big to hold them all: then only the probes'
  *  signals. Null when the package is absent. */
-async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = []): Promise<AnalysisResult | null> {
+async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], onProgress?: (share: number) => void): Promise<AnalysisResult | null> {
   if (!wasmAvailable()) return null;
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
@@ -750,7 +754,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
   try {
     // in a pool worker: a sweep can take minutes (slow convergence at every point) and must stay cancellable
     r = kind === 'ac' ? await runCall('ac', [json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50)))])
-      : await runCall('dcSweep', [json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01), ...(names ? [names] : [])]);
+      : await runCall('dcSweep', [json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01), names], onProgress ? { at: 6, fn: onProgress } : undefined);
   } catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds = toDiags(e);

@@ -82,9 +82,16 @@ function idleLater() {
 const CALL_LABELS: Record<string, string> = { ac: 'The AC analysis', dcSweep: 'The DC sweep', noise: 'The noise analysis', pz: 'The pole-zero analysis', loopgain: 'The loop-gain analysis' };
 const callLabel = (call: string) => CALL_LABELS[call] ?? `The ${call} call`;
 
-export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): Promise<T> {
+export async function runCall<T = any>(call: CallJob['call'], args: unknown[], progress?: { at: number; fn: (p: number) => void }): Promise<T> {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  const inline = async () => { const m = await needWasm(callLabel(call)); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
+  // `progress`: the call takes a progress function at argument `at` (the DC sweep): its share done goes to `fn`
+  const inline = async () => {
+    const m = await needWasm(callLabel(call));
+    const a = [...args];
+    if (progress) { while (a.length < progress.at) a.push(undefined); a[progress.at] = progress.fn; }
+    const r = m[call](...a);
+    return (typeof r === 'string' ? JSON.parse(r) : r) as T;
+  };
   if (broken) return inline();
   if (!workers.length) { const w = spawn(); if (!w) return inline(); workers.push(w); }
   // calls in flight at the same time (a tolerance analysis of AC sweeps) spread over up to `callLanes` workers, the least loaded first
@@ -93,7 +100,7 @@ export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): 
   for (const x of workers.slice(0, cap)) if ((load.get(x) ?? 0) < (load.get(w) ?? 0)) w = x;
   if ((load.get(w) ?? 0) > 0 && workers.length < cap) { const nw = spawn(); if (nw) { workers.push(nw); w = nw; } }
   inflight++; load.set(w, (load.get(w) ?? 0) + 1);
-  try { return await runOn<T>(w, { call, args }, () => {}); }
+  try { return await runOn<T>(w, { call, args, ...(progress ? { progressAt: progress.at } : {}) }, progress?.fn ?? (() => {})); }
   catch (e) {
     if ((e as any)?.workerFailed) { broken = true; workers.forEach(x => x.terminate()); workers = []; return inline(); }
     // a worker that could not load the engine answers with the raw load error ("fetch failed"): say what it means
