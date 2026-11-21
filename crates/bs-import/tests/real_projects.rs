@@ -203,6 +203,57 @@ fn easyeda_projects_match_their_pcb() {
     assert!(ok as f64 >= 0.9 * compared as f64, "{ok} of {compared}");
 }
 
+/// PCB pad nets of an .eprj / .eprj2 (SQLite): the PCB documents (docType 3) hold PAD_NET lines like an .epro's .epcb.
+fn eprj_pcb_memberships(bytes: &[u8]) -> Vec<oracle::Membership> {
+    let Ok(db) = sqlite::Db::open(bytes) else { return Vec::new() };
+    let Ok(rows) = db.rows("documents") else { return Vec::new() };
+    let pcbs: Vec<(String, Vec<u8>)> = rows
+        .iter()
+        .filter(|r| r.get("docType").and_then(|v| v.int()) == Some(3))
+        .map(|r| ("board.epcb".to_string(), easyeda::data_str(&r.get("dataStr").map(|v| v.as_string()).unwrap_or_default()).into_bytes()))
+        .collect();
+    pcb_memberships(&pcbs)
+}
+
+/// EasyEDA Pro local projects (.eprj, .eprj2: SQLite, folders `easyeda_eprj_dirs` in local-tests.txt): each imports with
+/// its power and net ports (HX3 round 2: they were dropped as "not in the project"), and its schematic netlist equals
+/// the pad nets of its PCB for at least 90 % of the projects that have a PCB.
+#[test]
+fn easyeda_local_projects_match_their_pcb() {
+    let mut list: Vec<PathBuf> = Vec::new();
+    for d in local("easyeda_eprj_dirs") {
+        let Ok(rd) = std::fs::read_dir(d) else { continue };
+        list.extend(rd.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("eprj") || x.eq_ignore_ascii_case("eprj2"))));
+    }
+    if list.is_empty() {
+        eprintln!("no EasyEDA local projects found: skipped");
+        return;
+    }
+    list.sort();
+    let (mut compared, mut ok) = (0, 0);
+    for f in &list {
+        let bytes = std::fs::read(f).unwrap();
+        let name = f.file_name().unwrap().to_string_lossy().into_owned();
+        let Ok(r) = import(&name, &bytes, &MemFiles::default(), &Options::default()) else { continue };
+        let lost: Vec<String> = r.diags.iter().filter(|d| d.message.contains("which is not in the project")).map(|d| d.message.clone()).collect();
+        assert!(lost.is_empty(), "{}: {} parts or ports dropped, e.g. {}", f.display(), lost.len(), lost[0]);
+        let Ok(ir) = read_ir(&name, &bytes, &MemFiles::default()) else { continue };
+        let nl = netlist::build(&ir);
+        let ours = oracle::ours(&ir, &nl);
+        let best = eprj_pcb_memberships(&bytes).iter().map(|t| oracle::compare(t, &ours)).filter(|c| c.pins > 0).max_by_key(|c| (c.pins, std::cmp::Reverse(c.mismatched)));
+        if let Some(c) = best {
+            compared += 1;
+            if c.mismatched == 0 {
+                ok += 1;
+            } else {
+                eprintln!("{}: {} of {} pins differ from the PCB: {:?}", f.display(), c.mismatched, c.pins, c.examples.iter().take(3).collect::<Vec<_>>());
+            }
+        }
+    }
+    eprintln!("{ok} of {compared} EasyEDA local projects match their PCB exactly ({} read)", list.len());
+    assert!(ok as f64 >= 0.9 * compared as f64, "{ok} of {compared}");
+}
+
 /// KiCad's own simulation demos: no import adds a supply that a source already makes (generic_opamp_bip and mult_vca810
 /// draw a source with its + pin on ground and its - pin on the -5V rail; the import added a second -5 V source there and
 /// the engine refused the circuit with E_VSRC_LOOP).

@@ -616,14 +616,17 @@ pub fn project_from_eprj(bytes: &[u8]) -> Result<Project, String> {
             p.devices.insert(u.clone(), (t, dev_attrs.remove(&u).unwrap_or_default(), d));
         }
     }
-    // symbols (components docType 2) and footprint titles (docType 4)
+    // symbols and footprint titles (docType 4). A symbol is any other docType: 2 a part, 18 a power port (ground, +5V),
+    // 19 a net port, 20 a sheet symbol or a drawing frame, 22 a short; as in an .epro, whose project.json lists them all.
+    // Only docType 2 was read here, so every power and net port of an .eprj / .eprj2 was dropped as "not in the
+    // project": no ground, and nets joined by ports fell apart (HX3 round 2)
     for r in db.rows("components")? {
         let u = r.get("uuid").map(|v| v.as_string()).unwrap_or_default();
         let dt = r.get("docType").and_then(|v| v.int()).unwrap_or(0);
         let title = r.get("display_title").map(|v| v.as_string()).filter(|s| !s.is_empty()).or_else(|| r.get("title").map(|v| v.as_string())).unwrap_or_default();
-        if dt == 2 {
+        if matches!(dt, 2 | 18 | 19 | 20 | 22) {
             let text = data_str(&r.get("dataStr").map(|v| v.as_string()).unwrap_or_default());
-            p.symbols.insert(u.clone(), parse_symbol(&text, &title, 2));
+            p.symbols.insert(u.clone(), parse_symbol(&text, &title, dt));
         } else if dt == 4 {
             p.footprints.insert(u, title);
         }
