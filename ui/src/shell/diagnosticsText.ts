@@ -32,7 +32,7 @@ export function buildDiagnostics(f: DiagFacts, o: { withParts: boolean; partsTex
   L.push(`- Browser agent: ${f.userAgent}`, `- Graphics: ${f.gpu}`, `- Memory: ${f.memory}`,
     `- Open circuit: ${f.parts} part${f.parts === 1 ? '' : 's'}${f.sheets ? `, ${f.sheets} sheet${f.sheets === 1 ? '' : 's'}` : ''} (no circuit content is included)`);
   if (o.withParts) L.push('', '### Parts of the open circuit', '```', o.partsText || '(none)', '```');
-  if (withLog) L.push('', `### Log (last ${LOG_LINES} lines)`, '```', f.log || (f.desktop ? '(the log is empty)' : '(the log belongs to the desktop app; in a browser tab errors are in the console, F12)'), '```');
+  if (withLog) L.push('', `### Log (last ${LOG_LINES} lines)`, '```', f.log || (f.desktop ? '(the log is empty)' : '(the log belongs to the desktop app. In a browser tab the errors are in the console, F12)'), '```');
   return L.join('\n');
 }
 

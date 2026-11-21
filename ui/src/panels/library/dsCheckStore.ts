@@ -58,7 +58,7 @@ export const SPEC_LABEL: Record<string, string> = {
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
 /** 0.000097 V -> "97 µV". */
 export function fmtSI(v: number | undefined, unit: string): string {
-  if (v == null) return '—';
+  if (v == null) return '';
   // the records write ohms as "ohm" ("8 mohm" read as 8 megohm at a glance): the app's Ω
   if (unit === 'ohm') unit = 'Ω';
   if (v === 0) return `0 ${unit}`.trim();
@@ -72,7 +72,7 @@ export function sheetText(s: CheckSpec): string {
   if (s.lo != null) parts.push(`min ${fmtSI(s.lo, s.u)}`);
   if (s.ty != null) parts.push(`typ ${fmtSI(s.ty, s.u)}`);
   if (s.hi != null) parts.push(`max ${fmtSI(s.hi, s.u)}`);
-  return parts.join(' · ') || '—';
+  return parts.join(' · ');
 }
 export const OVERALL_TEXT: Record<Check['o'], string> = { PASS: 'Checked against datasheet', PARTIAL: 'Checked against datasheet', FLAG: 'Datasheet check: flagged' };
 /** One sentence: what was checked and how it came out. */

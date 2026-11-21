@@ -43,7 +43,7 @@ export function ReportProblemDialog() {
         <div class="about-b">
           <p class="muted">This is everything that will be copied. Nothing is sent by BetterSPICE: you paste it, or open the issue page and press Submit yourself.</p>
           <textarea class="rp-text" readOnly rows={14} value={text} aria-label="Diagnostics text" data-testid="diag-text" onFocus={e => (e.currentTarget as HTMLTextAreaElement).select()} />
-          <label class="update-auto"><input type="checkbox" checked={withParts} data-testid="diag-parts" onChange={e => setWithParts((e.currentTarget as HTMLInputElement).checked)} /> Add the open circuit's part list (names, kinds and values; no wires)</label>
+          <label class="update-auto"><input type="checkbox" checked={withParts} data-testid="diag-parts" onChange={e => setWithParts((e.currentTarget as HTMLInputElement).checked)} /> Add the open circuit's part list (names, kinds and values, no wires)</label>
           {isDesktop() && <label class="update-auto"><input type="checkbox" checked={withLog} onChange={e => setWithLog((e.currentTarget as HTMLInputElement).checked)} /> Add the last lines of the log</label>}
           <p class="muted" data-testid="diag-hint">{url ? 'The issue page opens with this text filled in.' : 'This text is too long for the address of the issue page: it is copied, and you paste it there.'}</p>
         </div>

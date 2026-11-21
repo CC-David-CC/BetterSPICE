@@ -9,7 +9,7 @@ export function UpdateNote() {
   return (
     <div class="tut-privacy" data-testid="update-note">
       <label><input type="checkbox" checked={autoCheck.value} onChange={e => setAutoCheck((e.currentTarget as HTMLInputElement).checked)} /> Check for updates automatically</label>
-      <span class="muted"> At most once a day, BetterSPICE reads a signed file on bspicesim.com that names the newest version; if that site does not answer it asks GitHub instead. The request carries no circuit, file or personal data, only the program name BetterSPICE-Update. Nothing else leaves this PC. Change it any time in Help.</span>
+      <span class="muted"> At most once a day, BetterSPICE reads a signed file on bspicesim.com that names the newest version. If that site does not answer, it asks GitHub instead. The request carries no circuit, file or personal data, only the program name BetterSPICE-Update. Nothing else leaves this PC. Change it any time in Help.</span>
     </div>
   );
 }
