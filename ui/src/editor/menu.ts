@@ -261,7 +261,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]]
         : [[id === partId ? "Probe this pin's current" : `Probe the current into ${id} ${pinName}`, '', () => probeOnce(want)]];
     }),
-    ['Calculate…', 'Ctrl Shift C', () => { uiRequest.value = { kind: 'calc', id: partId, t: Date.now() }; }],
+    ['Calculate…', keyHint('tools.calc'), () => { uiRequest.value = { kind: 'calc', id: partId, t: Date.now() }; }],
     ['Create module from selection…', keyHint('edit.subcircuit'), () => { openModuleDialog(); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
@@ -418,13 +418,13 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
       ? ['Rename net…', '', () => inlineAsk({ label: `Rename net ${labels[0].name}`, value: labels[0].name, validate: validName, onCommit: name => {
         if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at, value: l.value, dir: l.dir, dirHand: l.dirHand }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
       } }, [x, y])]
-      : ['Add net label…', 'N', () => inlineAsk({ label: 'Net label name', value: 'NET1', validate: validName, onCommit: name => C.applyOps({ op: 'label', name, at }) }, [x, y])],
+      : ['Add net label…', keyHint('tool.label'), () => inlineAsk({ label: 'Net label name', value: 'NET1', validate: validName, onCommit: name => C.applyOps({ op: 'label', name, at }) }, [x, y])],
     ...(labels.length ? [(() => {
       // every label of the net together, as Rename does
       const show = !labels.every(l => l.value === true);
       return [show ? 'Show voltage on label' : 'Hide voltage on label', '', () => C.applyOps(labels.map(l => ({ op: 'set' as const, id: labelId(l), key: 'value', value: show || undefined })), 'user', { summary: `${labels[0].name}: voltage ${show ? 'shown' : 'hidden'}` })] as Item;
     })()] : []),
-    ...(here.length ? [['Rotate label', 'R', () => C.rotateLabels(here.map(labelId))] as Item] : []),
+    ...(here.length ? [['Rotate label', keyHint('place.res'), () => C.rotateLabels(here.map(labelId))] as Item] : []),
     ['Highlight net', '', () => { const h = { at }; C.netHighlight.value = h; setTimeout(() => { if (C.netHighlight.peek() === h) C.netHighlight.value = null; }, 3000); }],
     ['Select connected', '', () => C.select([...d.wires.filter((_, i) => n !== undefined && t.wireNet[i] === n).map(wireId), ...labels.map(labelId)])],
   ];
@@ -436,10 +436,11 @@ export function showCanvasMenu(host: HTMLElement, x: number, y: number, at: [num
   const place = (type: string, name: string, key: string): Item => [`Place ${name}`, key, () => C.startPlacing(type)];
   showMenu(host, x, y, 'Schematic', [
     ...(C.hasClipboard() ? [['Paste here', keyHint('edit.paste'), () => C.paste(at)] as Item] : []),
-    place('res', 'resistor', 'R'), place('cap', 'capacitor', 'C'), place('vdc', 'DC source', 'V'), place('gnd', 'ground', 'G'),
-    ['Wire', 'W', () => C.setTool('wire')],
-    ['Net label', 'N', () => C.setTool('label', '')],
-    ['Fit view', 'F', () => C.viewFit()],
+    // the keys as bound now (a rebound key showed its old letter here)
+    place('res', 'resistor', keyHint('place.res')), place('cap', 'capacitor', keyHint('place.cap')), place('vdc', 'DC source', keyHint('place.vdc')), place('gnd', 'ground', keyHint('tool.gnd')),
+    ['Wire', keyHint('tool.wire'), () => C.setTool('wire')],
+    ['Net label', keyHint('tool.label'), () => C.setTool('label', '')],
+    ['Fit view', keyHint('view.fit'), () => C.viewFit()],
     ['Select all', keyHint('edit.selectAll'), () => C.select(elementIds(C.doc.peek(), false))],
   ]);
 }
