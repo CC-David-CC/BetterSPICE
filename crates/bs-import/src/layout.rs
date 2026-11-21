@@ -718,10 +718,10 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
         }
         total
     };
-    let mut cur = cost(&slot, parts);
     // each step prices every net and every pair of two-pin nets (n squared): big netlists get fewer steps, so the
-    // drawing time stays in seconds (1000 parts took 24 s, 2000 took 85 s)
+    // drawing time stays in seconds (1000 parts took 24 s, 2000 took 85 s); with no step the first price is not needed
     let iters = anneal_steps(n);
+    let mut cur = if iters > 0 { cost(&slot, parts) } else { 0.0 };
     let (cmin, cmax) = (slot.iter().map(|s| s.0).min().unwrap_or(0) - 1, slot.iter().map(|s| s.0).max().unwrap_or(0) + 1);
     let (rmin, rmax) = (-1, slot.iter().map(|s| s.1).max().unwrap_or(0) + 2);
     let mut temp = px.max(py);
@@ -773,6 +773,9 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
             temp *= 0.92;
         }
     }
+    // a netlist too big for one band (a chain of 9 000 parts made one row past the 100 000-unit drawing limit): the
+    // columns are wrapped into bands stacked downwards, and a column taller than the limit is cut into several
+    fold_big(&mut slot, parts, spread);
     // pack rows: drop empty rows and columns
     let used_rows: BTreeSet<i32> = slot.iter().map(|s| s.1).collect();
     let row_map: HashMap<i32, i32> = used_rows.iter().enumerate().map(|(k, &r)| (r, k as i32)).collect();
@@ -812,6 +815,51 @@ fn place_flow(c: &Circuit, parts: &mut [(usize, Pl)], keys: &[Vec<String>], nets
         pl.at = ((xs[cc] - mx).round() as i32, (ys[rr] - my).round() as i32);
     }
     let _ = keys;
+}
+
+/// Width or height (grid units) above which [`fold_big`] wraps a flow layout. Layouts below it are not touched.
+const FOLD_AT: f64 = 30_000.0;
+
+/// Wraps a flow layout whose packed size would pass [`FOLD_AT`] (the engine refuses coordinates past +/-100 000): a
+/// column with too many rows is cut into side-by-side columns, then the columns are wrapped into bands stacked
+/// downwards, about as wide as tall. Neighbouring columns stay neighbours except where a band wraps.
+fn fold_big(slot: &mut [(i32, i32)], parts: &[(usize, Pl)], spread: f64) {
+    if slot.is_empty() {
+        return;
+    }
+    let cols: BTreeSet<i32> = slot.iter().map(|s| s.0).collect();
+    let rows: BTreeSet<i32> = slot.iter().map(|s| s.1).collect();
+    let cell_w = parts.iter().map(|(_, p)| { let e = p.extent(); e[2] - e[0] }).fold(4.0f64, f64::max) + 7.0 * spread;
+    let cell_h = parts.iter().map(|(_, p)| { let e = p.extent(); e[3] - e[1] }).fold(4.0f64, f64::max) + 6.0 * spread;
+    if cols.len() as f64 * cell_w <= FOLD_AT && rows.len() as f64 * cell_h <= FOLD_AT {
+        return;
+    }
+    // dense indices
+    let cix: HashMap<i32, i64> = cols.iter().enumerate().map(|(k, &c)| (c, k as i64)).collect();
+    let rix: HashMap<i32, i64> = rows.iter().enumerate().map(|(k, &r)| (r, k as i64)).collect();
+    let mut cells: Vec<(i64, i64)> = slot.iter().map(|s| (cix[&s.0], rix[&s.1])).collect();
+    // 1. tall columns: rows past hmax go into extra columns beside it
+    let hmax = ((FOLD_AT / cell_h).floor() as i64).max(1);
+    let nrow = rows.len() as i64;
+    if nrow > hmax {
+        let sub = (nrow + hmax - 1) / hmax;
+        for c in cells.iter_mut() {
+            *c = (c.0 * sub + c.1 / hmax, c.1 % hmax);
+        }
+    }
+    // 2. wide: wrap the columns into bands, about square, as a snake (every other band right to left), so the columns
+    //    on either side of a wrap sit one above the other and their wires stay short
+    let ncol = cells.iter().map(|c| c.0).max().unwrap_or(0) + 1;
+    let band_rows = cells.iter().map(|c| c.1).max().unwrap_or(0) + 1;
+    let w = (((ncol as f64) * (band_rows as f64) * cell_h / cell_w).sqrt().ceil() as i64).clamp(1, ncol.max(1)).min(((FOLD_AT / cell_w).floor() as i64).max(1));
+    for c in cells.iter_mut() {
+        let band = c.0 / w;
+        let x = if band % 2 == 0 { c.0 % w } else { w - 1 - c.0 % w };
+        *c = (x, c.1 + band * (band_rows + 1));
+    }
+    for (s, c) in slot.iter_mut().zip(cells) {
+        *s = (c.0 as i32, c.1 as i32);
+    }
 }
 
 /// Source placement (Multisim): centres scaled to our grid, each part turned to match its source pins.
