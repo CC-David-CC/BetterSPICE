@@ -24,7 +24,8 @@ function CopyRow({ label, text }: { label: string; text: string }) {
 function useLeft(since: number, ttl: number, on: boolean) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [on]);
-  return Math.max(0, Math.round(ttl - (now - since) / 1000));
+  // `now` is from the last tick, which can be before `since` (a new code): never more than the code's own time (10:01 showed)
+  return Math.max(0, Math.min(ttl, Math.round(ttl - (now - since) / 1000)));
 }
 
 export function ClaudeConnect() {
@@ -32,7 +33,7 @@ export function ClaudeConnect() {
   const left = useLeft(s.since, s.ttl, s.phase === 'waiting');
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget && s.phase !== 'asking') closeDialog(); }}>
-      <div class="dlg share claude-dlg" role="dialog" aria-label="Connect Claude">
+      <div class="dlg share claude-dlg" role="dialog" aria-label="Connect Claude" data-answer-required={s.phase === 'asking' ? '' : undefined}>
         <div class="dlg-h"><h2>Connect Claude</h2><span class="x">{s.phase === 'asking' ? '' : 'Esc to close'}</span></div>
         <div class="share-b">
           {s.phase === 'asking' && <>

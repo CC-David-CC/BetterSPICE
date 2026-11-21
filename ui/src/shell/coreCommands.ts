@@ -137,7 +137,8 @@ function cyclePane(d: number) {
 }
 
 function escape() {
-  if (dialog.value) { closeDialog(); return; }
+  // a dialog that waits for an answer (Connect Claude's Allow or Deny) is not closed by Esc, like a click beside it
+  if (dialog.value) { if (!document.querySelector('[role="dialog"][data-answer-required]')) closeDialog(); return; }
   if (openMenu.value) { openMenu.value = null; return; }
   if (agentPresence.value) { takeOver(); return; }
   // a placing or drawing tool goes first: after a drop the new part is selected, and Esc only cleared that while the tool
