@@ -154,7 +154,8 @@ function Editor({ def, adding, acRun, signals, xUnit, onDone, onCancel }: { def:
   const [txt, setTxt] = useState<Record<string, string>>(() => {
     const t: Record<string, string> = {};
     for (const k of ['from', 'to', 'at', 'band', 'low', 'high', 'level', 'min', 'max'] as const) {
-      const v = def[k]; if (typeof v === 'number') t[k] = String(PCT.has(k) ? +(v * 100).toPrecision(6) : v);
+      // a delay's level is a fraction shown in percent, as the thresholds (Edit showed 0.3 for 30 % and Save made it 0.3 %, HX2-4)
+      const v = def[k]; if (typeof v === 'number') t[k] = String(PCT.has(k) || (k === 'level' && def.kind === 'delay') ? +(v * 100).toPrecision(6) : v);
     }
     return t;
   });
