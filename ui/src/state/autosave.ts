@@ -6,11 +6,12 @@
 import * as C from './circuit';
 import { showToast } from './ui';
 import { saveSession, startupDocs } from './session';
-import { tabId, tabAlive, otherTabAlive, beat, forgetTab, startHeartbeat } from './tabs';
+import { tabId, tabAlive, otherTabAlive, beat, forgetTab, startHeartbeat, claimTabId } from './tabs';
 
 export const AUTOSAVE_KEY = 'bspice.autosave.v1';
 /** Each browser tab keeps its own copy (`bspice.autosave.v1.<tab id>`); the bare key is what older versions wrote, for all tabs. */
-const OWN_KEY = `${AUTOSAVE_KEY}.${tabId}`;
+// a function: a duplicated tab's id changes at start (claimTabId)
+const ownKey = () => `${AUTOSAVE_KEY}.${tabId}`;
 const keysOfCopies = (): string[] => {
   const out: string[] = [];
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (k === AUTOSAVE_KEY || k.startsWith(AUTOSAVE_KEY + '.'))) out.push(k); }
@@ -31,8 +32,8 @@ export function autosaveNow(): number {
   const docs = C.dirtyDocs();
   try {
     beat();
-    if (!docs.length) localStorage.removeItem(OWN_KEY);
-    else localStorage.setItem(OWN_KEY, JSON.stringify({ time: Date.now(), docs } satisfies Saved));
+    if (!docs.length) localStorage.removeItem(ownKey());
+    else localStorage.setItem(ownKey(), JSON.stringify({ time: Date.now(), docs } satisfies Saved));
     warned = false;
     saveSession();
   } catch (e) {
@@ -47,8 +48,10 @@ function schedule() {
   timer = setTimeout(() => { timer = null; autosaveNow(); }, 1500);
 }
 
-/** Reopen documents an earlier session left unsaved. Returns how many were recovered. */
-export function recoverAutosave(): number {
+/** Reopen documents an earlier session left unsaved. Returns how many were recovered. `session`: a stored session was
+ *  just reopened, written by browser tab `tab` at `time`: that tab's copy is the session's own unsaved circuits (taken
+ *  over, not reopened twice) unless it is newer than the session (the session was not written while another tab was open). */
+export function recoverAutosave(session?: { tab: string; time: number }): number {
   // this tab's own copy (it was reloaded), the copies of tabs that stopped, and the bare key of older versions; never the
   // copy of a tab that is open right now: that is its live work, not a crash leftover
   let saved: Saved | null = null;
@@ -61,10 +64,11 @@ export function recoverAutosave(): number {
       try { const s = localStorage.getItem(k); one = s ? JSON.parse(s) : null; } catch { one = null; }
       claimed.push(k);
       if (!one || !Array.isArray(one.docs) || !one.docs.length) continue;
+      if (session && id === session.tab && !(Number(one.time) > session.time)) continue;
       saved = saved ? { time: Math.max(saved.time, one.time), docs: [...saved.docs, ...one.docs] } : one;
     }
     // taken over: the copies move into this tab's own, which autosaveNow writes below
-    for (const k of claimed) { localStorage.removeItem(k); if (k !== AUTOSAVE_KEY && k !== OWN_KEY) forgetTab(k.slice(AUTOSAVE_KEY.length + 1)); }
+    for (const k of claimed) { localStorage.removeItem(k); if (k !== AUTOSAVE_KEY && k !== ownKey()) forgetTab(k.slice(AUTOSAVE_KEY.length + 1)); }
   } catch { /* storage unavailable */ }
   if (!saved || !Array.isArray(saved.docs) || !saved.docs.length) return 0;
   let n = 0;
@@ -93,11 +97,13 @@ export function recoverAutosave(): number {
 export function installAutosave(opts: { recover?: boolean; desktop?: boolean; session?: boolean } = {}) {
   let discarded = false;
   const start = async () => {
+    // a duplicated browser tab has the id of the tab it came from: it takes its own first
+    if (!opts.desktop) await claimTabId();
     // another browser tab is open: its work is its own, this one starts blank (the web app only; the desktop app is one window)
     const another = !opts.desktop && otherTabAlive();
     if (!opts.desktop) startHeartbeat();
     // session: reopen last time's tabs (or one blank sheet), see state/session.ts; otherwise only what a crash left unsaved
-    if (opts.session) await startupDocs(discarded, () => (opts.recover !== false ? recoverAutosave() : 0), another);
+    if (opts.session) await startupDocs(discarded, session => (opts.recover !== false ? recoverAutosave(session) : 0), another);
     if (opts.session) autosaveNow();
     else if (opts.recover !== false) recoverAutosave();
     C.onChange(() => schedule());

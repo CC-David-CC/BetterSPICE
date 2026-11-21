@@ -175,7 +175,7 @@ await put('keep.bsc', JSON.stringify(DOC(12)));
 await cmd('file.open'); await sleep(800);
 await edit(13); await sleep(2200); // autosave runs 1.5 s after an edit
 await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-check(await ev(() => !!localStorage.getItem('bspice.autosave.v1')), 'autosave keeps the unsaved edit in browser storage');
+check(await ev(() => Object.keys(localStorage).some(k => k.startsWith('bspice.autosave.v1'))), 'autosave keeps the unsaved edit in browser storage');
 await boot('&autosave=1&session=1', url); await ready(); await sleep(1200);
 t = await tabs();
 check(t.some(x => x.path === 'keep.bsc'), `after a reload the tabs come back (${JSON.stringify(t.map(x => x.title))})`);

@@ -23,7 +23,12 @@ export interface SessionTab {
   /** the hosted web app: the id of the file handle the tab is bound to (web/handleStore.ts), so Save still writes back after a reload */
   handle?: string;
 }
-export interface Session { v: 1; time: number; active: number; tabs: SessionTab[] }
+export interface Session {
+  v: 1; time: number; active: number; tabs: SessionTab[];
+  /** the browser tab (state/tabs.ts id) that wrote it: its autosave copy holds the same unsaved circuits. Copies other
+   *  tabs left behind are reopened beside the session (state/autosave.ts recoverAutosave) */
+  tab?: string;
+}
 
 /** A tab as the document store reports it. */
 export interface OpenTab { title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[]; handle?: string; base?: string }
@@ -57,7 +62,7 @@ export function parseSession(raw: string | null | undefined): Session | null {
     && (t.kind === 'file' ? typeof t.path === 'string' : typeof t.text === 'string'));
   if (!tabs.length) return null;
   const idx = typeof o.active === 'number' && o.active >= 0 && o.active < o.tabs.length ? o.tabs[o.active] : undefined;
-  return { v: 1, time: typeof o.time === 'number' ? o.time : 0, active: Math.max(0, tabs.indexOf(idx as SessionTab)), tabs };
+  return { v: 1, time: typeof o.time === 'number' ? o.time : 0, active: Math.max(0, tabs.indexOf(idx as SessionTab)), tabs, ...(typeof o.tab === 'string' && o.tab ? { tab: o.tab } : {}) };
 }
 
 /** The tabs to reopen. After "Don't save" on close (`discarded`) the unsaved edits are gone on purpose: a file comes

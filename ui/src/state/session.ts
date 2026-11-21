@@ -9,7 +9,7 @@ import * as C from './circuit';
 import * as D from '../agent/desktop';
 import { showToast, rememberPref } from './ui';
 import { AUTOSAVE_FAILED_KEY } from './autosave';
-import { otherTabAlive } from './tabs';
+import { otherTabAlive, tabId } from './tabs';
 import { handleIdOfTab } from '../web/tabHandles';
 import { buildSession, parseSession, planRestore, reopenedNote, skippedNote, type SessionTab } from './sessionCore';
 
@@ -29,7 +29,7 @@ export function saveSession() {
     if (!restoreOnStart.peek()) { localStorage.removeItem(SESSION_KEY); return; }
     const list = C.sessionDocs().map(t => { const handle = handleIdOfTab(t.id); return handle ? { ...t, handle } : t; });
     if (!list.length) return;
-    const s = buildSession(list, Math.max(0, list.findIndex(t => t.id === C.activeDoc.peek())));
+    const s = { ...buildSession(list, Math.max(0, list.findIndex(t => t.id === C.activeDoc.peek()))), tab: tabId };
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
     catch {
       // storage full: keep the files and the unsaved work, drop the examples (they can be opened again)
@@ -87,15 +87,19 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
  * so the app opens on what the user had, or on one blank sheet (the canvas then shows its own "Empty sheet" hint).
  * `discarded`: the last close was "Don't save", so unsaved edits are not brought back.
  */
-export async function startupDocs(discarded: boolean, recover: () => number, another = false): Promise<void> {
+export async function startupDocs(discarded: boolean, recover: (session?: { tab: string; time: number }) => number, another = false): Promise<void> {
   restoring = true;
   try {
     let raw: string | null = null;
     try { raw = localStorage.getItem(SESSION_KEY); } catch { /* storage unavailable */ }
     // `another`: a second browser tab starts blank, the first one has the session's tabs
     const s = restoreOnStart.peek() && !another ? parseSession(raw) : null;
-    if (s) await reopen(planRestore(s, discarded), s.time);
-    else if (!another) recover();
+    if (s) {
+      await reopen(planRestore(s, discarded), s.time);
+      // unsaved circuits other browser tabs left behind (closed or crashed while this session was kept) are not in the
+      // session: they come back too. The copy of the tab that wrote the session holds the session's own circuits
+      if (s.tab && !discarded) recover({ tab: s.tab, time: s.time });
+    } else if (!another) recover();
     if (startDemoUntouched()) C.closeTab(0); // the last tab becomes one blank, untitled sheet
   } finally { restoring = false; }
   saveSession();

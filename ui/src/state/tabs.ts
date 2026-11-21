@@ -4,16 +4,53 @@
 // refreshes a heartbeat; a copy whose tab is alive belongs to that tab, a copy of a tab that stopped is free to recover.
 const ALIVE = 'bspice.alive.';
 const rand = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-/** This tab's id. Kept in sessionStorage so a reload of the tab finds its own copy again. */
-export const tabId: string = (() => {
+/** This tab's id. Kept in sessionStorage so a reload of the tab finds its own copy again. A duplicated tab (the browser's
+ *  Duplicate, or a page opened with an opener) starts with a copy of that sessionStorage, so the same id: `claimTabId`
+ *  gives it its own before autosave starts. */
+export let tabId: string = (() => {
   try { let v = sessionStorage.getItem('bspice.tabid'); if (!v) { v = rand(); sessionStorage.setItem('bspice.tabid', v); } return v; } catch { return rand(); }
 })();
+const CHANNEL = 'bspice.tabs';
+let answering: BroadcastChannel | null = null;
+/** Answer another page that asks whether this tab's id is in use (its sessionStorage is a copy of this one's). */
+export function answerTabIdQuestions() {
+  if (answering || typeof BroadcastChannel === 'undefined') return;
+  try {
+    answering = new BroadcastChannel(CHANNEL);
+    answering.onmessage = e => { if (e.data?.ask && e.data.ask === tabId) answering?.postMessage({ here: tabId }); };
+  } catch { answering = null; }
+}
+/** A live heartbeat under this tab's id before this page beat once: another open tab has the same id (a duplicate), or
+ *  this tab's previous page stopped without saying so (a crash; a reload removes it). The tab that answers is open: this
+ *  page then takes a new id, so the two tabs never share (and overwrite) one autosave copy. Resolves true when it did. */
+export async function claimTabId(waitMs = 400): Promise<boolean> {
+  let v: string | null = null;
+  try { v = localStorage.getItem(ALIVE + tabId); } catch { return false; }
+  if (!v || typeof BroadcastChannel === 'undefined') return false;
+  const asked = tabId;
+  const taken = await new Promise<boolean>(res => {
+    let ch: BroadcastChannel;
+    try { ch = new BroadcastChannel(CHANNEL); } catch { res(false); return; }
+    const done = (x: boolean) => { clearTimeout(t); try { ch.close(); } catch { /* closed */ } res(x); };
+    const t = setTimeout(() => done(false), waitMs);
+    ch.onmessage = e => { if (e.data?.here === asked) done(true); };
+    ch.postMessage({ ask: asked });
+  });
+  if (!taken) return false;
+  tabId = rand();
+  try { sessionStorage.setItem('bspice.tabid', tabId); } catch { /* storage unavailable */ }
+  return true;
+}
 /** A visible tab beats every 5 s; a hidden one is throttled by the browser (down to once a minute), so it is given longer. */
 const STALE_VISIBLE_MS = 20_000;
 const STALE_HIDDEN_MS = 4 * 60_000;
 
+let closed = false;
 /** Say now that this tab is alive. */
 export function beat() {
+  // a page that is going away (pagehide fired) never beats again: the browser fires visibilitychange after pagehide when
+  // a tab closes, and that beat left the closed tab "alive" for minutes, so the app opened again started blank
+  if (closed) return;
   try { localStorage.setItem(ALIVE + tabId, `${Date.now()}:${typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 'h' : 'v'}`); } catch { /* storage unavailable */ }
 }
 /** Is the tab with this id open (and not this one)? */
@@ -40,10 +77,12 @@ export function otherTabAlive(now = Date.now()): boolean {
 export function forgetTab(id: string) { try { localStorage.removeItem(ALIVE + id); } catch { /* storage unavailable */ } }
 /** Keep beating while the page lives; a closed or reloaded page says so at once. */
 export function startHeartbeat() {
+  answerTabIdQuestions();
   beat();
   setInterval(beat, 5000);
   if (typeof window === 'undefined') return;
-  window.addEventListener('pagehide', () => forgetTab(tabId));
-  window.addEventListener('pageshow', beat);
+  window.addEventListener('pagehide', () => { closed = true; forgetTab(tabId); });
+  // back from the back-forward cache: alive again
+  window.addEventListener('pageshow', () => { closed = false; beat(); });
   document.addEventListener('visibilitychange', beat);
 }
