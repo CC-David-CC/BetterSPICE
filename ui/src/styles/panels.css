@@ -781,6 +781,10 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .meas-h-r { display: inline-flex; align-items: center; gap: 10px; }
 /* a narrow side column (the 1024 px window): Live and Update go under the title instead of past the panel edge (HX4-8) */
 .meas-panel h2 { flex-wrap: wrap; row-gap: 6px; }
+/* a 320 px side column (1280 to 1600 px windows) holds the header on one line while the pill reads "Live"; "Paused" is
+   wider, so there the word "Update" gives way (the menu keeps its own label) instead of the header taking two lines */
+.meas-panel { container-type: inline-size; }
+@container (max-width: 299px) { .meas-panel h2:has(.pill i.off) .meas-rate { font-size: 0; gap: 0; } }
 .meas-rate { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .meas-rate select { height: 22px; padding: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--surface, none); color: var(--text); font-size: 11px; }
 /* probe inspector: show the value on the schematic */
