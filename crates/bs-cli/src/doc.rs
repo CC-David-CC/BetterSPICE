@@ -499,6 +499,16 @@ fn with_catalog_defaults(ty: &str, variant: Option<&str>, given: Value) -> Value
     Value::Object(out)
 }
 
+/// "No part named R9" with the parts there are, or, in an empty circuit, that there are none (HX4-11: "Existing parts: ."
+/// when no circuit was open).
+fn no_part(id: &str, parts: &[Value]) -> String {
+    let ids: Vec<&str> = parts.iter().filter_map(|p| p["id"].as_str()).collect();
+    if ids.is_empty() {
+        return format!("No part named {id}: the circuit has no parts. Open one first (open_circuit, or bspice app --file <circuit.bsc>).");
+    }
+    format!("No part named {id}. Existing parts: {}.", ids.join(", "))
+}
+
 /// Apply one op in place. Errors are full sentences naming the element.
 pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
     let kind = op.get("op").and_then(|v| v.as_str()).ok_or_else(|| e("Op has no \"op\" field (add, wire, move, rotate, mirror, set, del, bypass, label, probe, doc)."))?;
@@ -618,7 +628,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             }
             let parts = doc["parts"].as_array_mut().unwrap();
             let idx = parts.iter().position(|p| p["id"].as_str() == Some(&id)).ok_or_else(|| {
-                format!("No part named {id}. Existing parts: {}.", parts.iter().filter_map(|p| p["id"].as_str()).collect::<Vec<_>>().join(", "))
+                no_part(&id, parts)
             })?;
             match key.as_str() {
                 "id" => {
@@ -700,7 +710,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             let parts = doc["parts"].as_array_mut().unwrap();
             let mut idx = Vec::new();
             for id in &ids {
-                let k = parts.iter().position(|p| p["id"].as_str() == Some(id)).ok_or_else(|| format!("No part named {id}. Existing parts: {}.", parts.iter().filter_map(|p| p["id"].as_str()).collect::<Vec<_>>().join(", ")))?;
+                let k = parts.iter().position(|p| p["id"].as_str() == Some(id)).ok_or_else(|| no_part(id, parts))?;
                 let n = parts[k]["pins"].as_array().map(|a| a.len()).unwrap_or(0);
                 if mode.is_some() && parts[k]["type"] == "gnd" {
                     return Err(format!("{id} is a ground symbol, which cannot be bypassed."));
@@ -1528,5 +1538,18 @@ mod tests {
         assert_eq!(add(json!({"type": "reg", "variant": "buck", "at": [0, 0]}))["p"]["kind"], json!("buck"));
         // a part without catalog entry keeps the old behaviour
         assert_eq!(add(json!({"type": "res", "at": [0, 0]}))["p"]["r"].as_f64(), Some(1000.0));
+    }
+
+    /// HX4-11: a set or bypass in an empty circuit (no circuit open) said "Existing parts: ." with an empty list.
+    #[test]
+    fn unknown_part_in_an_empty_circuit_says_there_are_no_parts() {
+        let mut d = json!({"bsc": 1, "parts": [], "wires": [], "labels": [], "probes": []});
+        let e = apply_op(&mut d, &json!({"op": "set", "id": "R1", "key": "r", "value": 1})).unwrap_err();
+        assert!(e.contains("the circuit has no parts") && !e.contains("Existing parts: ."), "{e}");
+        let e = apply_op(&mut d, &json!({"op": "bypass", "ids": ["R1"], "mode": "open"})).unwrap_err();
+        assert!(e.contains("the circuit has no parts"), "{e}");
+        let mut d = json!({"bsc": 1, "parts": [{"id": "R2", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1}}], "wires": [], "labels": [], "probes": []});
+        let e = apply_op(&mut d, &json!({"op": "set", "id": "R1", "key": "r", "value": 1})).unwrap_err();
+        assert_eq!(e, "No part named R1. Existing parts: R2.");
     }
 }
