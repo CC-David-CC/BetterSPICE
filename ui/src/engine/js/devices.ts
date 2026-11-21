@@ -1738,7 +1738,9 @@ class Mos extends Dev {
     if (lvbs <= 0) sarg = Math.sqrt(T.tphi - lvbs);
     else { const s = Math.sqrt(T.tphi); sarg = Math.max(s - lvbs / (s + s), 0); }
     const von = T.tvbi * this.ty + T.gamma * sarg, vgst = lvgs - von, vdsat = Math.max(vgst, 0);
-    const arg = sarg <= 0 ? 0 : T.gamma / (sarg + sarg);
+    // gmbs = gm gamma (-d sarg / d vbs): 1 / (2 sarg) on the square-root branch, 1 / (2 sqrt(phi)) on the linearised one of
+    // a forward-biased bulk (mos.rs ids1, OR1-4; ngspice's mos1load.c keeps 1 / (2 sarg) there)
+    const arg = sarg <= 0 ? 0 : lvbs <= 0 ? T.gamma / (sarg + sarg) : T.gamma / (2 * Math.sqrt(T.tphi));
     if (vgst <= 0) return [0, 0, 0, 0, von, vdsat];
     const beta = T.beta, l = this.md.lambda, betap = beta * (1 + l * lvds);
     if (vgst <= lvds) { const gm = betap * vgst; return [betap * vgst * vgst * 0.5, gm, l * beta * vgst * vgst * 0.5, gm * arg, von, vdsat]; }
@@ -2017,17 +2019,27 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
   gammad = gamasd / eta; dgdvbs = dgddvb;
   if (nfs !== 0 && oxideCap !== 0) vgsx = Math.max(lvgs, von);
   let dsdvgs: number, dsdvbs: number, vdsatClamped = false;
+  // d vdsat / d vds (through gammad and, with VMAX, the mobility) and d vdsat / d vgsx, exact: for gm, gds and gmbs
+  // (mos.rs ids2, OR1-3 / FX4; ngspice's mos2load.c has neither)
+  let dsdvds = 0, dsdvx = 0;
   if (gammad > 0) {
     const gammd2 = gammad * gammad, argv = (vgsx - vbin) / eta + phiMinVbs;
     if (argv <= 0) { vdsat = 0; dsdvgs = 0; dsdvbs = 0; }
     else {
       const arg1 = Math.sqrt(1 + 4 * argv / gammd2);
       vdsat = (vgsx - vbin) / eta + gammd2 * (1 - arg1) / 2;
+      const held = vdsat < 0;
       vdsat = Math.max(vdsat, 0);
       dsdvgs = (1 - 1 / arg1) / eta;
       dsdvbs = (gammad * (1 - arg1) + 2 * argv / (gammad * arg1)) / eta * dgdvbs + 1 / arg1 + factor * dsdvgs;
+      // vdsat held at 0 does not move (gm keeps ngspice's dsdvgs; gds and gmbs exact)
+      if (held) dsdvbs = 0;
+      else { dsdvds = (gammad * (1 - arg1) + 2 * argv / (gammad * arg1)) / eta * dgdvds; dsdvx = (1 - 1 / arg1) / eta; }
     }
-  } else { vdsat = Math.max((vgsx - vbin) / eta, 0); dsdvgs = 1; dsdvbs = 0; }
+  } else { vdsat = Math.max((vgsx - vbin) / eta, 0); dsdvgs = 1; dsdvbs = 0; if (vdsat > 0) dsdvx = 1 / eta; }
+  let dsdvbQ: number | null = null;
+  // without a root of the quartic vdsat stays the value above, and so do its derivatives
+  const dsdvbsNv = dsdvbs;
   if (vmax > 0) {
     const v1 = (vgsx - vbin) / eta + phiMinVbs, v2 = phiMinVbs, xv = vmax * leff / ueff;
     const a1 = gammad / 0.75, b1 = -2 * (v1 + xv), c1 = -2 * gammad * xv, d1 = 2 * v1 * (v2 + xv) - v2 * v2 - 4 / 3 * gammad * sarg3;
@@ -2061,13 +2073,31 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
       if (x > xvalid) continue;
       xvalid = x;
     }
-    if (jknt > 0) vdsat = xvalid * xvalid - phiMinVbs;
+    if (jknt > 0) {
+      vdsat = xvalid * xvalid - phiMinVbs;
+      // vdsat = x^2 - phiMinVbs with P(x) = 0: the exact derivatives of the root (implicit function), as mos.rs ids2
+      const x = xvalid, dpdx = 4 * x * x * x + 3 * a1 * x * x + 2 * b1 * x + c1;
+      if (dpdx !== 0) {
+        // the root's change for changes of (v1, v2, xv, gammad, sarg3)
+        const droot = (dv1: number, dv2: number, dxv: number, dgam: number, ds3: number) => {
+          const da1 = dgam / 0.75, db1 = -2 * (dv1 + dxv), dc1 = -2 * (dgam * xv + gammad * dxv);
+          const dd1 = 2 * dv1 * (v2 + xv) + 2 * v1 * (dv2 + dxv) - 2 * v2 * dv2 - 4 / 3 * (dgam * sarg3 + gammad * ds3);
+          return -(x * x * x * da1 + x * x * db1 + x * dc1 + dd1) / dpdx;
+        };
+        const dxvD = -xv * dudvds / ufact, dxvB = -xv * dudvbs / ufact;
+        dsdvds = 2 * x * droot(0, 0, dxvD, dgdvds / eta, 0);
+        dsdvx = 2 * x * droot(1 / eta, 0, -xv * dudvgs / ufact, 0, 0);
+        dsdvbQ = 2 * x * droot(factor / eta - 1, -1, dxvB, dgdvbs / eta, 3 * sarg1 * sarg1 * dsrgdb) + 1;
+      }
+    }
     // below the threshold the quartic's positive root continues the saturation root through zero: no inversion charge
     // anywhere in the channel, so vdsat is held at zero (mos.rs, docs/DEVICES.md MOSFET level 2)
-    if (vdsat < 0) { vdsat = 0; vdsatClamped = true; }
+    if (vdsat < 0) { vdsat = 0; vdsatClamped = true; dsdvds = 0; dsdvx = 0; }
   }
   // effective channel length
   let bsarg = 0, dbsrdb = 0, bodys = 0, gdbdvs = 0, dldvgs: number, dldvds: number, dldvbs: number, skip610 = true;
+  // d clfact / d vds, d vbs, d vdsat and d vgs, exact (mos.rs ids2 dcl_d, dcl_b, dcl_s, dcl_g: for gm, gds and gmbs)
+  let dclD = 0, dclB = 0, dclS = 0, dclG = 0;
   if (lvds !== 0) {
     gammad = gamasd;
     if (lvbs - vdsat <= 0) { bsarg = Math.sqrt(vdsat + phiMinVbs); dbsrdb = -0.5 / bsarg; }
@@ -2079,6 +2109,7 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
       if (!(nsub === 0 || xlamda > 0)) {
         const argv = (lvds - vdsat) / 4, sargv = Math.sqrt(1 + argv * argv), arg1 = Math.sqrt(argv + sargv), xlfact = xd / (leff * lvds);
         xlamda = xlfact * arg1; dldsat = lvds * xlamda / (8 * sargv); skip610 = false;
+        dclD = -dldsat * (1 - dsdvds); dclB = dldsat * dsdvbs; dclS = dldsat; dclG = dldsat * dsdvx;
       }
     } else {
       const argv = (vgsx - vbin) / eta - vdsat, xdv = xd / Math.sqrt(md.neff), xlv = vmax * xdv / (2 * ueff);
@@ -2086,13 +2117,22 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
       const dfunds = vl * dqdsat - ueff * vqchan, dfundg = (vl - ueff * vdsat) / eta;
       const dfundb = -vl * (1 + dqdsat - factor / eta) + ueff * (gdbdvs - dgdvbs * bodys / 1.5) / eta;
       dsdvgs = -dfundg / dfunds; dsdvbs = -dfundb / dfunds;
-      if (vdsatClamped) { dsdvgs = 0; dsdvbs = 0; }
+      // gmbs: the exact derivative of the quartic's root (gm keeps ngspice's dsdvgs)
+      let dsdvbsX = dsdvbQ ?? dsdvbsNv;
+      if (vdsatClamped) { dsdvgs = 0; dsdvbs = 0; dsdvbsX = 0; }
       if (!(nsub === 0 || xlamda > 0)) {
         const argv2 = Math.max(lvds - vdsat, 0), xls = Math.sqrt(xlv * xlv + argv2);
         dldsat = xdv / (2 * xls);
         const xlfact = xdv / (leff * lvds);
         xlamda = xlfact * (xls - xlv); dldsat /= leff; skip610 = false;
+        // xlamda vds = xdv / leff (xls - xlv): through vds - vdsat (zero below vdsat, where it is clamped) and xlv
+        const kd = lvds - vdsat > 0 ? dldsat : 0, kx = xdv / leff * (xlv / xls - 1);
+        dclD = -(kd * (1 - dsdvds) - kx * xlv * dudvds / ufact);
+        dclB = -(-kd * dsdvbsX - kx * xlv * dudvbs / ufact);
+        dclS = kd;
+        dclG = kd * dsdvx + kx * xlv * dudvgs / ufact;
       }
+      dsdvbs = dsdvbsX;
     }
     if (!skip610) { dldvgs = dldsat * dsdvgs; dldvds = -xlamda + dldsat; dldvbs = dldsat * dsdvbs; }
     else { dldvgs = 0; dldvds = 0; dldvbs = 0; }
@@ -2102,6 +2142,7 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
   const xld = leff - xwb;
   let clfact = 1 - xlamda * lvds;
   dldvds = -xlamda - dldvds;
+  if (skip610) { dclD = -xlamda; dclB = 0; dclS = 0; dclG = 0; }
   let xleff = leff * clfact;
   const deltal = xlamda * lvds * leff;
   if (nsub === 0) xwb = 0.25e-6;
@@ -2110,9 +2151,14 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
     clfact = xleff / leff;
     const dfact = xleff * xleff / (xwb * xwb);
     dldvgs *= dfact; dldvds *= dfact; dldvbs *= dfact;
+    dclD *= dfact; dclB *= dfact; dclS *= dfact; dclG *= dfact;
   }
   const beta1 = betaInst * ufact / clfact;
   gammad = gamasd; dgdvbs = dgddvb;
+  // the gamma terms of gds and of the vdsat terms: gammad b (b = barg or bsarg), on the linearised branch of a
+  // forward-biased bulk -2 gammad b^2 db/dvbs (mos.rs gb_barg, gb_bsarg)
+  const gbBarg = lvbs - lvds <= 0 ? gammad * barg : -2 * gammad * barg * barg * dbrgdb;
+  const gbBsarg = lvbs - vdsat <= 0 ? gammad * bsarg : -2 * gammad * bsarg * bsarg * dbsrdb;
   if (lvds <= 1e-10) {
     if (lvgs <= von) {
       if (nfs === 0 || oxideCap === 0) return [0, 0, 0, 0, von, vdsat];
@@ -2129,29 +2175,33 @@ function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: numb
     const vdson = Math.min(vdsat, lvds);
     if (lvds > vdsat) { barg = bsarg; dbrgdb = dbsrdb; body = bodys; gdbdv = gdbdvs; }
     const cdson = beta1 * ((von - vbin - eta * vdson * 0.5) * vdson - gammad * body / 1.5);
-    const didvds = beta1 * (von - vbin - eta * vdson - gammad * barg);
-    let gdson = -cdson * dldvds / clfact - beta1 * dgdvds * body / 1.5;
-    if (lvds < vdsat) gdson += didvds;
-    let gbson = -cdson * dldvbs / clfact + beta1 * (dodvbs * vdson + factor * vdson - dgdvbs * body / 1.5 - gdbdv);
-    if (lvds > vdsat) gbson += didvds * dsdvbs;
+    const didvdsX = beta1 * (von - vbin - eta * vdson - (lvds > vdsat ? gbBsarg : gbBarg));
     const expg = Math.exp(argg * (lvgs - von)), cdrain = cdson * expg, gmw = cdrain * argg;
-    let gm = gmw;
-    if (lvds > vdsat) gm = gmw + didvds * dsdvgs * expg;
+    // gm, exact (mos.rs, FX4): vgsx = von here, so cdson does not move with vgs: gm is the exponential's alone
+    const gm = gmw;
     const tmp = gmw * (lvgs - von) / xn;
-    const gds = gdson * expg - gm * dodvds - tmp * dxndvd, gmbs = gbson * expg - gm * dodvbs - tmp * dxndvb;
+    // gds and gmbs, exact (mos.rs, OR1-3): cdson moves with von (explicitly, through vdsat and the channel length)
+    const sat = lvds > vdsat;
+    const dcdvon = beta1 * vdson + (sat ? didvdsX * dsdvx : 0) - cdson * dclS * dsdvx / clfact;
+    const gdsonX = -cdson * dclD / clfact - beta1 * dgdvds * body / 1.5 + (sat ? didvdsX * dsdvds : didvdsX);
+    const gbsonX = -cdson * dclB / clfact + beta1 * (factor * vdson - dgdvbs * body / 1.5 - gdbdv) + (sat ? didvdsX * dsdvbs : 0);
+    const gds = (gdsonX + dcdvon * dodvds) * expg - gmw * dodvds - tmp * dxndvd;
+    const gmbs = (gbsonX + dcdvon * dodvbs) * expg - gmw * dodvbs - tmp * dxndvb;
     return [cdrain, gm, gds, gmbs, von, vdsat];
   }
   let cdrain: number, gm: number, gds: number, gmbs: number;
   if (lvds <= vdsat) {
     cdrain = beta1 * ((lvgs - vbin - eta * lvds / 2) * lvds - gammad * body / 1.5);
-    gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * lvds;
-    gds = cdrain * (dudvds / ufact - dldvds / clfact) + beta1 * (lvgs - vbin - eta * lvds - gammad * barg - dgdvds * body / 1.5);
-    gmbs = cdrain * (dudvbs / ufact - dldvbs / clfact) - beta1 * (gdbdv + dgdvbs * body / 1.5 - factor * lvds);
+    gm = cdrain * (dudvgs / ufact - dclG / clfact) + beta1 * lvds;
+    gds = cdrain * (dudvds / ufact - dclD / clfact) + beta1 * (lvgs - vbin - eta * lvds - gbBarg - dgdvds * body / 1.5);
+    gmbs = cdrain * (dudvbs / ufact - dclB / clfact) - beta1 * (gdbdv + dgdvbs * body / 1.5 - factor * lvds);
   } else {
     cdrain = beta1 * ((lvgs - vbin - eta * vdsat / 2) * vdsat - gammad * bodys / 1.5);
-    gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * vdsat + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvgs;
-    gds = cdrain * (dudvds / ufact - dldvds / clfact) - beta1 * dgdvds * bodys / 1.5;
-    gmbs = cdrain * (dudvbs / ufact - dldvbs / clfact) - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat) + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvbs;
+    // d cdrain / d vdsat: the vdsat terms of gm, gds and gmbs (exact, mos.rs)
+    const didvs = beta1 * (lvgs - vbin - eta * vdsat - gbBsarg);
+    gm = cdrain * (dudvgs / ufact - dclG / clfact) + beta1 * vdsat + didvs * dsdvx;
+    gds = cdrain * (dudvds / ufact - dclD / clfact) - beta1 * dgdvds * bodys / 1.5 + didvs * dsdvds;
+    gmbs = cdrain * (dudvbs / ufact - dclB / clfact) - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat) + didvs * dsdvbs;
   }
   return [cdrain, gm, gds, gmbs, von, vdsat];
 }
@@ -2174,7 +2224,9 @@ function mosIds3(md: Record<string, number>, t: Record<string, number>, ty: numb
   } else { fshort = 1; dfsdvb = 0; }
   const gamma = t.gamma, narrow = t.narrow3, gammas = gamma * fshort, fbodys = 0.5 * gammas / (sqphbs + sqphbs), fbody = fbodys + narrow / weff, onfbdy = 1 / (1 + fbody);
   const dfbdvb = -fbodys * dsqdvb / sqphbs + fbodys * dfsdvb / fshort;
-  const qbonco = gammas * sqphbs + narrow * phibs / weff, dqbdvb = gammas * dsqdvb + gamma * dfsdvb * sqphbs - narrow / weff;
+  // d phibs / d vbs is -1 for vbs <= 0; with the bulk forward-biased phibs = sqphbs^2 (mos.rs ids3, OR1-2)
+  const qbonco = gammas * sqphbs + narrow * phibs / weff;
+  const dqbdvb = lvbs <= 0 ? gammas * dsqdvb + gamma * dfsdvb * sqphbs - narrow / weff : gammas * dsqdvb + gamma * dfsdvb * sqphbs + narrow * 2 * sqphbs * dsqdvb / weff;
   const vbix = t.tvbi * ty - eta * lvds, vth = vbix + qbonco, dvtdvd = -eta, dvtdvb = dqbdvb;
   let von = vth, xn = 0, dxndvb = 0, dvodvd = 0, dvodvb = 0;
   if (md.nfs !== 0) {
@@ -2207,6 +2259,9 @@ function mosIds3(md: Record<string, number>, t: Record<string, number>, ty: numb
   }
   const cdo = vgsx - vth - 0.5 * (1 + fbody) * vdsx, dcodvb = -dvtdvb - 0.5 * dfbdvb * vdsx, cdnorm = cdo * vdsx;
   let gm = vdsx, gds = lvds > vdsat ? -dvtdvd * vdsx : vgsx - vth - (1 + fbody + dvtdvd) * vdsx, gmbs = dcodvb * vdsx;
+  // in saturation with VMAX vdsx = vdsat lies below cdnorm's stationary point: cdnorm and fdrain change with it (mos.rs)
+  const satVmax = lvds > vdsat && md.vmax > 0;
+  if (satVmax) { const dcndvx = vgsx - vth - (1 + fbody) * vdsx; gm += dcndvx * dvsdvg; gds += dcndvx * dvsdvd; gmbs += dcndvx * dvsdvb; }
   const cd1 = beta * cdnorm;
   beta *= fgate;
   let cdrain = beta * cdnorm;
@@ -2216,23 +2271,29 @@ function mosIds3(md: Record<string, number>, t: Record<string, number>, ty: numb
     fdrain = 1 / (1 + vdsx * onvdsc);
     const fd2 = fdrain * fdrain, arga = fd2 * vdsx * onvdsc * onfg;
     dfddvg = -dfgdvg * arga; dfddvd = lvds > vdsat ? -dfgdvd * arga : -dfgdvd * arga - fd2 * onvdsc; dfddvb = -dfgdvb * arga;
+    // fdrain = 1 / (1 + vdsat / vdsc): its dependence through vdsat
+    if (satVmax) { const fdvx = fd2 * onvdsc; dfddvg -= fdvx * dvsdvg; dfddvd -= fdvx * dvsdvd; dfddvb -= fdvx * dvsdvb; }
     gm = fdrain * gm + dfddvg * cdrain; gds = fdrain * gds + dfddvd * cdrain; gmbs = fdrain * gmbs + dfddvb * cdrain;
     cdrain *= fdrain;
   }
   // channel length modulation
   const alpha = t.alpha, kappa = md.kappa;
-  let gds0 = 0, clm: [number, number, number, number, number] | null = null; // delxl, dldvd, ddldvg, ddldvd, ddldvb
+  // delxl, dldvd (vds at fixed vdsat and emax), ddldvg / ddldvd / ddldvb (through emax), dldsat (through vdsat): the exact
+  // partial derivatives (mos.rs ids3, OR1-2)
+  let clm: [number, number, number, number, number, number] | null = null;
   if (lvds <= vdsat) {
     if (!(md.vmax > 0 || alpha === 0)) {
       let arga = lvds / vdsat, delxl = Math.sqrt(kappa * alpha * vdsat / 8);
       const dldvd = 4 * delxl * arga * arga * arga / vdsat;
       arga *= arga; arga *= arga; delxl *= arga;
-      clm = [delxl, dldvd, 0, -dldvd, 0];
+      // delxl = sqrt(kappa alpha vdsat / 8) (vds / vdsat)^4: d / d vdsat = -3.5 delxl / vdsat
+      clm = [delxl, dldvd, 0, 0, 0, -3.5 * delxl / vdsat];
     }
   } else if (md.vmax <= 0) {
     // line510
     const delxl = Math.sqrt(kappa * alpha * (lvds - vdsat + vdsat / 8)), dldvd = 0.5 * delxl / (lvds - vdsat + vdsat / 8);
-    clm = [delxl, dldvd, 0, -dldvd, 0];
+    // the argument is vds - 7/8 vdsat
+    clm = [delxl, dldvd, 0, 0, 0, -0.875 * dldvd];
   } else if (alpha !== 0) {
     const cdsat = cdrain, gdsat = Math.max(cdsat * (1 - fdrain) * onvdsc, 1e-12), gdoncd = gdsat / cdsat, gdonfd = gdsat / (1 - fdrain), gdonfg = gdsat * onfg;
     const dgdvg = gdoncd * gm - gdonfd * dfddvg + gdonfg * dfgdvg, dgdvd = gdoncd * gds - gdonfd * dfddvd + gdonfg * dfgdvd, dgdvb = gdoncd * gmbs - gdonfd * dfddvb + gdonfg * dfgdvb;
@@ -2240,31 +2301,31 @@ function mosIds3(md: Record<string, number>, t: Record<string, number>, ty: numb
     const demdvg = emoncd * gm - emongd * dgdvg, demdvd = emoncd * gds - emongd * dgdvd, demdvb = emoncd * gmbs - emongd * dgdvb;
     const arga = 0.5 * emax * alpha, argc = kappa * alpha, argb = Math.sqrt(arga * arga + argc * (lvds - vdsat)), delxl = argb - arga;
     const [dldvd, dldem] = argb !== 0 ? [argc / (argb + argb), 0.5 * (arga / argb - 1) * alpha] : [0, 0];
-    clm = [delxl, dldvd, dldem * demdvg, dldem * demdvd - dldvd, dldem * demdvb];
+    clm = [delxl, dldvd, dldem * demdvg, dldem * demdvd, dldem * demdvb, -dldvd];
   }
   if (clm) {
-    let [delxl, dldvd, ddldvg, ddldvd, ddldvb] = clm;
+    let [delxl, dldvd, ddldvg, ddldvd, ddldvb, dldsat] = clm;
     // line520: punch-through approximation
     if (delxl > 0.5 * leff) {
       delxl = leff - (leff * leff / (4 * delxl));
       const arga = 4 * (leff - delxl) * (leff - delxl) / (leff * leff);
-      ddldvg *= arga; ddldvd *= arga; ddldvb *= arga; dldvd *= arga;
+      ddldvg *= arga; ddldvd *= arga; ddldvb *= arga; dldvd *= arga; dldsat *= arga;
     }
     const dlonxl = delxl * oneoverxl, xlfact = 1 / (1 - dlonxl);
     cdrain *= xlfact;
     const diddl = cdrain / (leff - delxl);
-    gm = gm * xlfact + diddl * ddldvg; gmbs = gmbs * xlfact + diddl * ddldvb;
-    gds0 = diddl * ddldvd;
-    gm += gds0 * dvsdvg; gmbs += gds0 * dvsdvb;
-    gds = gds * xlfact + diddl * dldvd + gds0 * dvsdvd;
+    const gds0 = diddl * dldsat;
+    gm = gm * xlfact + diddl * ddldvg + gds0 * dvsdvg;
+    gmbs = gmbs * xlfact + diddl * ddldvb + gds0 * dvsdvb;
+    gds = gds * xlfact + diddl * (dldvd + ddldvd) + gds0 * dvsdvd;
   }
   // line700: weak inversion
   if (lvgs < von) {
     const onxn = 1 / xn, ondvt = onxn / vt, wfact = Math.exp((lvgs - von) * ondvt);
     cdrain *= wfact;
     const gms = gm * wfact, gmw = cdrain * ondvt;
+    // vgsx = von here does not depend on vgs, so neither does the channel-length term (mos.rs ids3, OR1-2)
     gm = gmw;
-    if (lvds > vdsat) gm += gds0 * dvsdvg * wfact;
     gds = gds * wfact + (gms - gmw) * dvodvd;
     gmbs = gmbs * wfact + (gms - gmw) * dvodvb - gmw * (lvgs - von) * onxn * dxndvb;
   }
