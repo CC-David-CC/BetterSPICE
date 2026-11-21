@@ -990,19 +990,23 @@ R1 vcc vee 10k
 
     /// Run `go` on a thread and look at the run so far every 50 ms while it goes: (the pictures, the final result).
     fn watch(names: &[&str], width: f64, go: impl FnOnce() -> Value + Send + 'static) -> (Vec<Value>, Value) {
-        live_arm(0, Some(names.iter().map(|s| s.to_string()).collect()), Some(width));
+        watch_run(None, names, width, go)
+    }
+    /// `watch` of the run with `params.runId` = `id` (None: the only run going, as a caller without an id).
+    fn watch_run(id: Option<u64>, names: &[&str], width: f64, go: impl FnOnce() -> Value + Send + 'static) -> (Vec<Value>, Value) {
+        live_arm(id.unwrap_or(0), Some(names.iter().map(|s| s.to_string()).collect()), Some(width));
         let h = std::thread::spawn(go);
         let mut pics = vec![];
         while !h.is_finished() {
             std::thread::sleep(std::time::Duration::from_millis(50));
-            if let Some(p) = live_now(std::time::Duration::from_millis(300), None) {
+            if let Some(p) = live_now(std::time::Duration::from_millis(300), id) {
                 if !h.is_finished() {
                     pics.push(p);
                 }
             }
         }
         let fin = h.join().unwrap();
-        live_stop(None);
+        live_stop(id);
         (pics, fin)
     }
 
@@ -1093,15 +1097,22 @@ R1 vcc vee 10k
         (ot, ov)
     }
 
+    /// LO1: flaky under load. A look without a run id is answered by "the only run going", and other tests' bs-engine runs
+    /// (the report tests, which did not take SIM_TEST_LOCK) were that run in the moments before this run started and after it
+    /// ended while its result was still being built: the view then held the other circuit's points ("slice times" failed),
+    /// 5 of 5 with a run beside it on purpose. This test watches its own run by its id (the window does the same, HX2-5),
+    /// and the report tests take the lock too. Also, a first look under load may come before ten slices are done: the
+    /// ten slices are asked of the run's longest look, not of every look.
     #[test]
     fn the_thinned_run_so_far_keeps_every_slices_extremes() {
         let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let stop = 0.4;
         let width = stop / 2000.0;
-        let p = json!({"stop": stop, "maxStep": 1e-6});
-        let (pics, fin) = watch(&["V(OUT)"], width, move || crate::commands::simulate_blocking(RC, "tran", &p, None).unwrap());
+        let p = json!({"stop": stop, "maxStep": 1e-6, "runId": 71});
+        let (pics, fin) = watch_run(Some(71), &["V(OUT)"], width, move || crate::commands::simulate_blocking(RC, "tran", &p, None).unwrap());
         let (t, out) = (nums(&fin["t"]), series_of(&fin, "V(OUT)"));
         assert!(pics.len() >= 2, "only {} looks", pics.len());
+        let mut most = 0;
         for pic in &pics {
             let (pt, pv) = (nums(&pic["t"]), series_of(pic, "V(OUT)"));
             assert_eq!(pic["thinned"], true);
@@ -1110,10 +1121,12 @@ R1 vcc vee 10k
             let last = (pt[pt.len() - 1] / width).floor() as i64;
             let (et, ev) = slices(&t, &out, width, last);
             let n = et.len();
-            assert!(n > 10 && pt.len() >= n, "{n} slices done");
+            assert!(pt.len() >= n, "{} points for {n} slices done", pt.len());
             assert_eq!(&pt[..n], &et[..], "slice times");
             assert_eq!(&pv[..n], &ev[..], "slice extremes");
+            most = most.max(n);
         }
+        assert!(most > 10, "the longest look had {most} slices done");
         // the whole run, thinned, is the final result's slices
         let (et, _) = slices(&t, &out, width, i64::MAX);
         println!("LIVE thinned: {} looks, {} points of the {} the whole run thins to ({} samples)", pics.len(), nums(&pics[pics.len() - 1]["t"]).len(), et.len(), t.len());

@@ -309,11 +309,17 @@ fn verify_circuit_reports_bad_input_as_a_result() {
 }
 
 /// The report tests one at a time: the progress of the report being built is process-wide (the app builds one at a time).
+/// They run simulations, so they also take SIM_TEST_LOCK (after this one): a bs-engine run of theirs beside another test's
+/// run answered that test's look at "the only run going" (packed::the_thinned_run_so_far_keeps_every_slices_extremes, LO1).
 static REPORT_LOCK: Mutex<()> = Mutex::new(());
+/// The agent token file is one per test process (setup's folder): the tests that read or write it take turns (LO1: the
+/// token test failed 2 of 7 full runs under load when startup_commands_are_fast made a new token between its steps).
+static TOKEN_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn report_errors_and_output() {
     let _one = REPORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _sim = commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     setup();
     let e = block(report::report("{".into(), None, None, None, None, None)).unwrap_err();
     assert!(!e.is_empty());
@@ -338,6 +344,7 @@ fn report_errors_and_output() {
 #[test]
 fn report_progress_follows_the_build_and_cancel_stops_it() {
     let _one = REPORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _sim = commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     setup();
     // an RC whose 400-run tolerance analysis repeats a 20 ms transient: long enough to watch and cancel
     let doc = r#"{"bsc":1,"name":"slow rc","sim":{"simulate":{"stop":0.02,"maxStep":1e-6},"tol":{"base":"tran","runs":400}},"parts":[
@@ -557,6 +564,7 @@ fn close_asks_only_with_unsaved_work() {
 /// file equal, and a client reads the same token from either.
 #[test]
 fn the_agent_token_is_shared_outside_appdata_and_kept_in_the_old_place() {
+    let _tok = TOKEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     setup();
     let new = bs_cli::hub::token_path();
     let old = bs_cli::hub::config_dir().join("agent-token");
@@ -585,6 +593,7 @@ fn the_agent_token_is_shared_outside_appdata_and_kept_in_the_old_place() {
 /// queued files) and the first commands the page calls (app_info, recent_files, take_open_requests, list_examples).
 #[test]
 fn startup_commands_are_fast() {
+    let _tok = TOKEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let a = app();
     let h = a.handle().clone();
     let t = Instant::now();
