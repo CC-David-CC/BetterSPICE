@@ -61,7 +61,7 @@ try {
   const links = {};
   for (const [id, rel] of CASES) {
     const doc = fs.readFileSync(path.join(root, 'examples', rel), 'utf8');
-    await page.evaluate(d => window.__bsState.C.openDoc(d, 'x.bsc'), doc);
+    await page.evaluate((d, f) => window.__bsState.C.openDoc(d, f), doc, `${id}.bsc`);
     await sleep(500);
     await page.click('[data-menu="File"]');
     await page.click('[data-cmd="file.share"]');
@@ -94,10 +94,11 @@ try {
   // Export interactive HTML
   for (const [id, rel] of CASES) {
     const doc = fs.readFileSync(path.join(root, 'examples', rel), 'utf8');
-    const name = JSON.parse(doc).name.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 60) + '.html';
+    // the file is named after the circuit's file (state/circuit.ts exportBase), here <id>.bsc
+    const name = `${id}.html`;
     try { fs.unlinkSync(path.join(dl, name)); } catch { /* none yet */ }
     await page.bringToFront();
-    await page.evaluate(d => window.__bsState.C.openDoc(d, 'x.bsc'), doc);
+    await page.evaluate((d, f) => window.__bsState.C.openDoc(d, f), doc, `${id}.bsc`);
     await sleep(500);
     await page.click('[data-menu="File"]');
     await page.click('[data-cmd="file.exportHtml"]');

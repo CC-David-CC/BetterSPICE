@@ -101,11 +101,13 @@ try {
 
   // ----- light theme and a narrow window
   await page.evaluate(() => window.__bsState.C.selection.value = []);
-  const lightBtn = await page.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Light'));
-  await lightBtn.asElement().click(); await sleep(500);
+  // the Theme button steps through Dark, Graphite, Slate, Gray, Light (0.8.3): step to Light, then on round to Dark
+  const themeStep = () => page.evaluate(() => document.querySelector('button[aria-label="Theme"]')?.click());
+  const ground = () => page.evaluate(() => document.documentElement.dataset.theme || document.documentElement.dataset.ground);
+  for (let i = 0; i < 5 && (await ground()) !== 'light'; i++) { await themeStep(); await sleep(300); }
   check('the light theme applies', await page.evaluate(() => document.documentElement.dataset.ground === 'light'));
   await page.screenshot({ path: path.join(shots, 'viewer-light.png') });
-  await lightBtn.asElement().click().catch(() => {});
+  for (let i = 0; i < 5 && (await ground()) !== 'dark'; i++) { await themeStep(); await sleep(300); }
   await page.setViewport({ width: 420, height: 800 });
   await sleep(600);
   await page.screenshot({ path: path.join(shots, 'viewer-narrow.png') });
