@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, openDialog, showToast, logActivity, activeTool } from '@/state/ui';
 import { doc, applyOps, setParam, editor, type Part } from '@/shell/adapters';
-import { assignModel } from '@/state/circuit';
+import { assignModel, tool as editorTool } from '@/state/circuit';
 import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { PwlEditor } from '@/panels/inspector/PwlEditor';
@@ -179,9 +179,15 @@ export async function placementTarget(m: Model): Promise<{ model: Model; note?: 
 }
 
 /** Place a library model: waits for its fit (normally prefetched with the list), then starts placing. */
+/** The latest library pick: a model is read before it is on the pointer, so a pick made meanwhile (another row, a part
+ *  key, Esc) wins over an earlier one that finishes reading later (a slow vendor subcircuit put itself on the pointer over
+ *  the model clicked after it). */
+let pickSeq = 0;
 export async function placeModel(m: Model) {
+  const seq = ++pickSeq, tool0 = editorTool.peek();
   const { model, note: rep } = await placementTarget(m);
   const { type, variant, params, note } = await placementOf(model);
+  if (seq !== pickSeq || editorTool.peek() !== tool0) return;
   activeTool.value = 'place';
   editor.place(type, variant, model.mpn, params);
   const msg = [rep, note].filter(Boolean).join('. ');
