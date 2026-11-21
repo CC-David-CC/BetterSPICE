@@ -9,45 +9,15 @@ import { useMemo, useState } from 'preact/hooks';
 import { view, viewport, viewSet } from '@/state/circuit';
 import type { Pt } from '@/engine/types';
 import { eng } from '@/shell/format';
-import { partNum } from '@/engine/format';
-import { potText } from '@/engine/pot';
-import { batteryVoc } from '@/engine/sourcewave';
-import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
 import { floored, readoutHz, READOUT_EVERY_FRAME } from '@/state/sim';
 import { rememberPref } from '@/state/ui';
 import { isRated, overOf } from '@/editor/rating';
+import { valueOf } from './valueOf';
 
 const RATES = [1, 2, 4, 10, 20, 30, 60, READOUT_EVERY_FRAME];
 rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
-
-function valueOf(part: { type: string; variant?: string; p?: Record<string, unknown> }): string {
-  const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
-  // a value set as text in a file ("10k"), read as the engine reads it, or not set (the part's default)
-  const n = (k: string) => partNum(p.p[k] ?? CATALOG[p.type]?.params?.[k], NaN);
-  switch (p.type) {
-    case 'res': return eng(n('r'), 'Ω');
-    case 'cap': return eng(n('c'), 'F');
-    case 'ind': return eng(n('l'), 'H');
-    case 'wireseg': return `${eng(n('len') || 1, 'm')} · ${p.p.mm2 !== undefined ? n('mm2') + ' mm²' : p.p.awg !== undefined ? 'AWG ' + n('awg') : eng(n('d'), 'm')}`;
-    case 'vdc': return eng(n('v'), 'V');
-    case 'vsin': return `${eng(n('amp'), 'V')} · ${eng(n('freq'), 'Hz')}`;
-    case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')}`;
-    case 'idc': return eng(n('i'), 'A');
-    case 'vsquare': return `${eng(n('vlo') || 0, 'V')}–${eng(n('vhi'), 'V')} · ${eng(n('freq'), 'Hz')}`;
-    case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}`;
-    case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}`;
-    // a battery with a chemistry has no `v`: its open-circuit voltage at the starting charge (the inspector's figure)
-    case 'battery': return eng(batteryVoc(part.variant, { ...(CATALOG.battery?.params ?? {}), ...p.p }).v, 'V');
-    case 'pot': return potText(part as BscPart);
-    case 'opamp': case 'comparator': case 'ctrl': case 'pwmgen': return p.model ?? (part.p?.fs ? eng(n('fs'), 'Hz') : '');
-    case 'switch': return n('closed') ? 'Closed' : 'Open';
-    case 'reg': return `${String(p.p.kind ?? 'ldo').toUpperCase()} ${eng(n('vset'), 'V')}`;
-    case 'led': return String(p.p.color ?? 'red').replace(/^./, c => c.toUpperCase());
-    default: return p.model ?? '';
-  }
-}
 
 function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; variant?: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
