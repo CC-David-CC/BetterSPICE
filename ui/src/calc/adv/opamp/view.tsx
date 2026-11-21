@@ -152,8 +152,8 @@ export default function View(p: AdvViewProps) {
   ]} />} />;
 
   /* inputs */
-  const N = (k: keyof OpampState, label: string, unit: string, scale = 1, extra: { solved?: boolean; value?: number; onChange?: (x: number) => void } = {}) =>
-    <Num key={k} label={label} unit={unit} scale={scale} value={extra.value ?? (o[k] as number)} solved={extra.solved} part={!extra.solved && fromPart(k)} onChange={extra.onChange ?? (x => set({ [k]: x }))} />;
+  const N = (k: keyof OpampState, label: string, unit: string, scale = 1, extra: { solved?: boolean; value?: number; onChange?: (x: number) => void; signed?: boolean } = {}) =>
+    <Num key={k} label={label} unit={unit} scale={scale} value={extra.value ?? (o[k] as number)} solved={extra.solved} part={!extra.solved && fromPart(k)} signed={extra.signed} onChange={extra.onChange ?? (x => set({ [k]: x }))} />;
   const chip = part && pf
     ? <div class="adv-partchip">
       <div class="pn">{part.mpn} <span class="pm">{vendorOf(part)} · {(pf.v.intype ?? o.intype) === 'cmos' ? 'CMOS/JFET input' : 'bipolar input'}{part.rating?.vsmax ? ` · rated ${part.rating.vsmax} V` : ''}</span></div>
@@ -175,7 +175,7 @@ export default function View(p: AdvViewProps) {
     partc: <Group key="partc" title="Op-amp" badge={part ? 'from library' : undefined} badgeState="ok">{chip}</Group>,
     part: <Group key="part" title={part ? 'Op-amp, fields from the part' : 'Op-amp (datasheet)'} badge={o.intype === 'cmos' ? 'CMOS input' : 'Bipolar input'} badgeState={cw === 'bad' ? 'bad' : 'ok'}>
       {chip}
-      <F3>{N('gbw', 'GBW', 'MHz', 1e6)}{N('a0db', 'Aol', 'dB')}{N('pm', 'Phase margin', '°')}{N('sr', 'Slew rate', 'V/µs', 1e6)}{N('vos', 'Vos max', 'µV', 1e-6)}{N('tcvos', 'Vos drift', 'µV/°C', 1e-6)}{N('ib', 'Ib max', 'pA', 1e-12)}{N('ios', 'Ios max', 'pA', 1e-12)}{N('cmrr', 'CMRR', 'dB')}{N('psrr', 'PSRR', 'dB')}{N('swHi', 'Swing to V+', 'V')}{N('swLo', 'Swing to V−', 'V')}{N('icmHi', 'Input to V+', 'V')}{N('icmLo', 'Input to V−', 'V')}{N('ro', 'Ro open loop', 'Ω')}{N('isc', 'Isc', 'mA', 1e-3)}{N('cin', 'Cin', 'pF', 1e-12)}</F3>
+      <F3>{N('gbw', 'GBW', 'MHz', 1e6)}{N('a0db', 'Aol', 'dB')}{N('pm', 'Phase margin', '°')}{N('sr', 'Slew rate', 'V/µs', 1e6)}{N('vos', 'Vos max', 'µV', 1e-6)}{N('tcvos', 'Vos drift', 'µV/°C', 1e-6)}{N('ib', 'Ib max', 'pA', 1e-12)}{N('ios', 'Ios max', 'pA', 1e-12)}{N('cmrr', 'CMRR', 'dB')}{N('psrr', 'PSRR', 'dB')}{N('swHi', 'Swing to V+', 'V')}{N('swLo', 'Swing to V−', 'V')}{N('icmHi', 'Input to V+', 'V', 1, { signed: true })}{N('icmLo', 'Input to V−', 'V', 1, { signed: true })}{N('ro', 'Ro open loop', 'Ω')}{N('isc', 'Isc', 'mA', 1e-3)}{N('cin', 'Cin', 'pF', 1e-12)}</F3>
       <Sub>Noise</Sub><F3>{N('en', 'en', 'nV/√Hz', 1e-9)}{N('fce', '1/f corner', 'Hz')}{N('inn', 'in', 'fA/√Hz', 1e-15)}</F3>
       {pf?.missing.length ? <Note>Not in the catalog: {pf.missing.map(k => LABEL[k] ?? k).join(', ')}. The typed values are used.</Note> : null}
     </Group>,
