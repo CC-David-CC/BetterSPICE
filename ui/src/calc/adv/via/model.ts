@@ -43,10 +43,14 @@ export function viSolve(V0: ViState) {
   const antiGap = (V.anti - V.pad) / 2;
   // thermal pad array
   const dd = V.d + 2 * V.tp, edge = 0.15e-3;
-  const nx = Math.max(1, Math.floor((V.padL - dd - 2 * edge) / V.pitch + 1e-9) + 1), ny = Math.max(1, Math.floor((V.padW - dd - 2 * edge) / V.pitch + 1e-9) + 1);
-  const arr = (pitch: number, fill: string) => { const vv = { ...V, fill, pitch }; const oo = viaOne(vv); const ax = Math.max(1, Math.floor((V.padL - dd - 2 * edge) / pitch + 1e-9) + 1), ay = Math.max(1, Math.floor((V.padW - dd - 2 * edge) / pitch + 1e-9) + 1), nn = ax * ay; const Arem = Math.max(V.padL * V.padW - nn * Math.PI * dd * dd / 4, 0); const thFR = V.h / (V.kfr4 * Arem); return { n: nn, nx: ax, ny: ay, th: 1 / (nn / oo.th1 + 1 / thFR), thFR }; };
+  // vias closer than one plated diameter centre to centre would merge: a pitch below dd (or 0) counts the vias that fit
+  // at dd, so the count stays finite (pitch 0 made it Infinity and the pad drawing ran out of memory, HX3-3); the
+  // Hole spacing check still fails such a pitch
+  const pitchFit = (p: number) => (p >= dd ? p : dd);
+  const nx = Math.max(1, Math.floor((V.padL - dd - 2 * edge) / pitchFit(V.pitch) + 1e-9) + 1), ny = Math.max(1, Math.floor((V.padW - dd - 2 * edge) / pitchFit(V.pitch) + 1e-9) + 1);
+  const arr = (pitch: number, fill: string) => { const vv = { ...V, fill, pitch }; const oo = viaOne(vv); const pf = pitchFit(pitch); const ax = Math.max(1, Math.floor((V.padL - dd - 2 * edge) / pf + 1e-9) + 1), ay = Math.max(1, Math.floor((V.padW - dd - 2 * edge) / pf + 1e-9) + 1), nn = ax * ay; const Arem = Math.max(V.padL * V.padW - nn * Math.PI * dd * dd / 4, 0); const thFR = V.h / (V.kfr4 * Arem); return { n: nn, nx: ax, ny: ay, th: 1 / (nn / oo.th1 + 1 / thFR), thFR }; };
   const A0 = arr(V.pitch, V.fill), dTpad = V.P * A0.th;
-  return { V, o, I1, I2221: o.I2221(V.dT), need, n, Tv, R, trI, trMatch, L, Cp, Zbar, stub, fStub, fNyq, drill, aspect, padMin, ringReal, platReq, antiGap, A0, arr, dTpad, nx, ny, dd, micro, riseN };
+  return { V, o, I1, I2221: o.I2221(V.dT), need, n, Tv, R, trI, trMatch, L, Cp, Zbar, stub, fStub, fNyq, drill, aspect, padMin, ringReal, platReq, antiGap, A0, arr, dTpad, nx, ny, dd, pitchFit, micro, riseN };
 }
 export type ViResult = ReturnType<typeof viSolve>;
 
