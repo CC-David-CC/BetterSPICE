@@ -938,7 +938,8 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
   if (blocked && !readOnly) {
     const until = Number((U as any).aiBlockedUntil?.peek?.() || 0);
     const secs = Math.max(1, Math.ceil((until - Date.now()) / 1000));
-    return { error: { code: -32001, message: `user took over: ${req.method} refused, retry in ${secs} s or ask the user.` } };
+    // -32001 as since 0.2 (agents rely on it); `data.reason` tells it from "not authenticated" (docs/AGENT_API.md, Errors)
+    return { error: { code: -32001, message: `user took over: ${req.method} refused, retry in ${secs} s or ask the user.`, data: { reason: 'took_over', retry_s: secs } } };
   }
   try {
     return { result: (await m(req.params || {}, req.author || 'ai:agent')) ?? null };

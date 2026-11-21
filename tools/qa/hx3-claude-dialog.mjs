@@ -51,6 +51,16 @@ const res = await ev(() => window.__mock.sent.filter(m => m.t === 'result'));
 check((await ev(() => window.__bsState.C.doc.peek().parts.length)) === n0 + 1 && res.some(r => r.id === 'k1' && !r.error), 'after Allow a tool call runs in the tab');
 check(res.some(r => r.id === 'k2' && /not one of the BetterSPICE web tools/.test(r.error ?? '')), 'a tool the server does not offer is refused');
 check((await ev(() => window.__bsState.C.activity.peek().at(-1)?.author)) === 'ai:Claude', 'the edit is in the activity as Claude');
+// Take over (round 2): an edit after it is refused with -32001 and data.reason took_over (docs/AGENT_API.md, Errors)
+await ev(() => [...document.querySelectorAll('.claude-dlg button')].find(b => b.textContent.trim() === 'Close')?.click()); await sleep(200);
+await ev(() => window.__push({ t: 'call', id: 'k3', tool: 'set_param', args: { id: 'R55', key: 'r', value: 2200 } })); await sleep(500);
+const bar = await ev(() => document.querySelector('.presence')?.innerText ?? '');
+await page.keyboard.press('Escape'); await sleep(300);
+await ev(() => window.__push({ t: 'call', id: 'k4', tool: 'set_param', args: { id: 'R55', key: 'r', value: 3300 } })); await sleep(600);
+const k4 = await ev(() => window.__mock.sent.find(m => m.t === 'result' && m.id === 'k4'));
+const k4t = JSON.stringify(k4?.result ?? k4);
+check(/AI editing|Following AI/.test(bar), 'a Claude edit shows the presence bar', bar.replace(/\s+/g, ' ').slice(0, 60));
+check(/user took over/.test(k4t) && /took_over/.test(k4t) && /retry_s/.test(k4t), 'after Take over an edit is refused with the took_over reason', k4t.slice(0, 200));
 const errs = takeErrors();
 check(errs.length === 0, 'no console errors', errs.join(' | ').slice(0, 300));
 await browser.close();
