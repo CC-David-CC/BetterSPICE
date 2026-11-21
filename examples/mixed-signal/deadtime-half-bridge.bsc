@@ -37,7 +37,7 @@
   ],
   "probes": [
     {"label":"SW","kind":"v","at":[20,11]},
-    {"label":"HIN","kind":"v","at":[12,21]},
+    {"label":"HIN","kind":"v","at":[11,21]},
     {"label":"LIN","kind":"v","at":[12,23]},
     {"label":"V out","kind":"v","at":[31,11]},
     {"label":"I L1","kind":"i","part":"L1"}

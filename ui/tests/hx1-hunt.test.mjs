@@ -53,3 +53,29 @@ test('HX1-2 library search: µ, μ and u find the same models', async () => {
     assert.equal(hits('ua709')[0], 'µA709');
   } finally { cat.models.value = saved; }
 });
+
+// HX1-4: the example "Dead-time generator driving a half-bridge" had its HIN probe on no net (at [12,21], beside the HIN
+// label at [11,21] after the examples were redrawn): its trace was empty and every readout "–". Every voltage probe of
+// every example must sit on a net point (a pin, a wire end, a label, a flag, a port, a module pin).
+test('HX1-4 every example voltage probe sits on a net point', async () => {
+  const fs = await import('node:fs');
+  const root = path.join(here, '..', '..', 'examples');
+  const files = [];
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== '_src') walk(p); } else if (e.name.endsWith('.bsc')) files.push(p); } };
+  walk(root);
+  const bad = [];
+  const check = (d, f, where) => {
+    const pts = new Set(), k = (x, y) => x + ',' + y;
+    for (const p of d.parts || []) for (const q of p.pins || []) pts.add(k(q[0], q[1]));
+    for (const w of d.wires || []) { pts.add(k(w[0], w[1])); pts.add(k(w[2], w[3])); }
+    for (const l of [...(d.labels || []), ...(d.power || []), ...(d.globals || []), ...(d.ports || [])]) if (l.at) pts.add(k(l.at[0], l.at[1]));
+    for (const s of d.sheets || []) {
+      for (const pin of s.pins || []) pts.add(k(pin.side === 'l' ? s.at[0] : pin.side === 'r' ? s.at[0] + s.size[0] : s.at[0] + pin.offset, pin.side === 't' ? s.at[1] : pin.side === 'b' ? s.at[1] + s.size[1] : s.at[1] + pin.offset));
+      if (s.doc) check(s.doc, f, where + '/' + s.id);
+    }
+    for (const p of d.probes || []) if (p.at && (!p.kind || p.kind === 'v' || p.kind === 'vd') && !pts.has(k(p.at[0], p.at[1]))) bad.push(`${path.relative(root, f)}${where}: probe ${p.label} at ${p.at}`);
+  };
+  for (const f of files) check(JSON.parse(fs.readFileSync(f, 'utf8')), f, '');
+  assert.ok(files.length >= 900, String(files.length));
+  assert.deepEqual(bad, []);
+});
