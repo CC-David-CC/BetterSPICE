@@ -425,6 +425,8 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 
 **Help > Check for updates** looks for new versions on this repository's [releases](https://github.com/arwidcool/BetterSPICE/releases). On Windows, Debian and Arch an update is a signed patch of only the files that changed, about 90 MB. On a Mac it replaces the whole app, and an AppImage is replaced by the new file. If anything fails, the old files go back, and your circuits, settings and model library are not touched. One patch works from any older version it names, and it also runs by itself: double-click it on Windows, or run it with `sudo` on Linux.
 
+A patch only goes forward. To go back to the version you had, the Updates dialog offers **Go back to <version>**: install that release's full setup over the new one (docs/INSTALL.md, Updates).
+
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new

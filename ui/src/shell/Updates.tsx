@@ -1,6 +1,8 @@
 // The app's own updates (src-tauri/src/update.rs, crates/bs-update): a quiet check after the
 // start, an "Update x.y.z" pill in the menu bar when there is one, and one dialog through every step: what changed, the
 // download, the check, the install, then Restart. Help > Install patch file takes a patch by hand, no server needed.
+// Going back (REL-12): a patch only goes forward, so "Go back to <version>" (the version before the last update this app
+// installed, update.rs previous_version) says how to put the earlier full setup over this copy and opens its release page.
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { dialog, openDialog, closeDialog, showToast } from '@/state/ui';
@@ -8,14 +10,15 @@ import { isDesktop, tauriInvoke as invoke } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
 
 export interface UpdateInfo { version: string; date: string; commit: string; notes: string; prerelease: boolean; package: { asset: string; kind: string; size: number } | null }
-interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null } | null }
+interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null } | null; previous?: string | null }
 interface CheckResult { ok: boolean; update: UpdateInfo | null; latest: string; error: string; warning: string; rate_limited?: boolean }
 interface PatchInfo { version: string; date: string; commit: string; notes: string; files: number; removed: number; size: number; refusal: string | null; same: boolean }
 type Step =
   | { s: 'idle' } | { s: 'checking' } | { s: 'none'; latest: string } | { s: 'error'; error: string }
   | { s: 'found' } | { s: 'work'; stage: 'download' | 'install'; done: number; total: number }
   | { s: 'patch'; path: string; info: PatchInfo }
-  | { s: 'restart'; message: string; canRestart: boolean };
+  | { s: 'restart'; message: string; canRestart: boolean }
+  | { s: 'back'; version: string | null };
 
 const AUTO_KEY = 'bs.update.auto';
 export const update = signal<UpdateInfo | null>(null);
@@ -101,6 +104,24 @@ export function UpdatePill() {
   return <button class="update-pill" data-testid="update-pill" title={`BetterSPICE ${u.version} is ready to install`} onClick={openFound}>Update {u.version}</button>;
 }
 
+/** How to go back to `v` (the version before the last update), or to any earlier version (null). What the app can do and what
+ *  it cannot: it does not download or run an older setup itself, and a patch never goes back. */
+export function goBackSteps(v: string | null, current: string, platform: string): { lead: string; steps: string[]; after: string } {
+  const which = v ?? 'an earlier version';
+  const win = platform.startsWith('windows');
+  const file = win ? `the setup for Windows (the Full setup if you use the vendor model library from it)` : platform.startsWith('macos') ? 'the Mac app (.dmg)' : 'the package for your system (AppImage, .deb or the Arch package)';
+  return {
+    lead: `An update cannot be undone from inside BetterSPICE: a patch only goes forward. To go back to ${which}, install its full setup over this copy.`,
+    steps: [
+      `Open the release page below and download ${file}${v ? ` of ${v}` : ''}.`,
+      win ? 'Close BetterSPICE and run the setup. When it says a newer version is installed, choose Uninstall before installing. In the uninstaller leave Delete the application data unticked, so your settings stay.'
+        : 'Close BetterSPICE and install it the way you installed this copy.',
+      `Turn off Check for updates automatically (below, or in the Help menu), or the next daily check offers ${current} again.`,
+    ],
+    after: `Your circuits are your own files and are not touched. Circuits saved with ${current} open in ${which}: anything it does not know is ignored there and kept in the file.`,
+  };
+}
+
 function Notes({ text }: { text: string }) {
   const l = lines(text);
   if (!l.length) return null;
@@ -116,6 +137,11 @@ export function UpdateDialog() {
   let body: preact.ComponentChildren = null, foot: preact.ComponentChildren = null;
   const closeBtn = (pri = false) => <button class={'btn2' + (pri ? ' pri' : '')} onClick={close}>Close</button>;
   const patchBtn = <button class="btn2" onClick={() => { void installPatchFile(); }}>Install patch file…</button>;
+  // the way back, offered while nothing is being installed
+  const prev = cur?.previous ?? null;
+  const backLine = (st.s === 'none' || st.s === 'error' || st.s === 'found') && cur
+    ? <p class="muted update-back">{prev ? `You had ${prev} before the last update.` : 'Earlier versions stay on the releases page.'} <button class="btn2 sm" data-testid="update-back" onClick={() => { step.value = { s: 'back', version: prev }; }}>{prev ? `Go back to ${prev}…` : 'Go back to an earlier version…'}</button></p>
+    : null;
   if (st.s === 'checking' || st.s === 'idle') {
     body = <p>Asking the releases server…</p>; foot = closeBtn();
   } else if (st.s === 'none') {
@@ -153,6 +179,14 @@ export function UpdateDialog() {
         : <p class="muted">{i.same ? 'This copy already has this version: only files that differ are replaced.' : 'Your circuits, settings and the model library stay. If anything goes wrong, every file is put back.'}</p>}
     </>;
     foot = <>{closeBtn()}{!i.refusal && <button class="btn2 pri" data-testid="patch-go" onClick={() => { void run('patch_apply', { path: st.path }); }}>Install patch</button>}</>;
+  } else if (st.s === 'back') {
+    const g = goBackSteps(st.version, cur?.version ?? 'this version', cur?.platform ?? '');
+    body = <>
+      <p>{g.lead}</p>
+      <ol class="update-steps">{g.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
+      <p class="muted">{g.after}</p>
+    </>;
+    foot = <>{closeBtn()}<button class="btn2 pri" data-testid="update-back-open" onClick={() => { void invoke<string>('open_release_page', { version: st.version }).then(u => showToast(`Opened ${u} in your web browser.`, 6000)).catch(e => showToast(`The release page did not open (${e}).`, 8000, { kind: 'error' })); }}>{st.version ? `Open the ${st.version} release page` : 'Open the releases page'}</button></>;
   } else if (st.s === 'restart') {
     body = <p role="status">{st.message}. {st.canRestart ? 'Start BetterSPICE again to use it. If you have unsaved work, it asks first.' : ''}</p>;
     foot = st.canRestart ? <>{closeBtn()}<button class="btn2 pri" data-testid="update-restart" onClick={() => { void invoke('update_restart'); }}>Restart now</button></> : closeBtn(true);
@@ -164,6 +198,7 @@ export function UpdateDialog() {
         <div class="about-b">
           {body}
           {warning.value && <p class="muted">{sentence(warning.value)}</p>}
+          {backLine}
         </div>
         <div class="dlg-f">
           <label class="update-auto"><input type="checkbox" checked={autoCheck.value} onChange={e => setAutoCheck((e.currentTarget as HTMLInputElement).checked)} /> Check for updates automatically</label>

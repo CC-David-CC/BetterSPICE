@@ -92,11 +92,20 @@ changed; on a Mac the whole app is replaced; an AppImage is replaced by the new 
 circuits, settings and library are not touched, so a beta installs over to 1.0 the same way. Updates need the internet; a patch file also
 installs by hand: **Help > Install patch file**.
 
+**Going back to the version you had.** An update cannot be undone from inside the app: a patch only goes forward. After an
+update the app installed, the Updates dialog says which version you had and offers **Go back to <version>**: it lists the steps
+and opens that release's page in your browser. Download its full setup (on Windows the setup for Windows, or the Full setup if
+you use its model library), close BetterSPICE and run it. When it says a newer version is installed, choose **Uninstall before
+installing** and leave **Delete the application data** unticked, so your settings stay. Then switch off the automatic check in
+the Updates dialog, or the next daily check offers the newer version again. Circuits saved with the newer version open in the
+older one: anything it does not know is ignored there and kept in the file (docs/COMPATIBILITY.md). Every earlier release stays on
+the [releases page](https://github.com/arwidcool/BetterSPICE/releases).
+
 ## Where things live
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| Settings, recent files, window state, your parts (`parts/`), the log (`betterspice.log`), the downloaded update (`updates/`), the daily update check record (`update-check.json`) | `%APPDATA%\BetterSPICE` | `~/.config/BetterSPICE` | `$XDG_CONFIG_HOME/BetterSPICE`, else `~/.config/BetterSPICE` |
+| Settings, recent files, window state, your parts (`parts/`), the log (`betterspice.log`), the downloaded update (`updates/`), the daily update check record (`update-check.json`), the last update's from and to versions (`update-history.json`), the marker of a running window (`running`) | `%APPDATA%\BetterSPICE` | `~/.config/BetterSPICE` | `$XDG_CONFIG_HOME/BetterSPICE`, else `~/.config/BetterSPICE` |
 | AI agent token | `%USERPROFILE%\.bspice\agent-token` | `~/.config/BetterSPICE/agent-token` | `~/.config/BetterSPICE/agent-token` |
 | Program | `%LOCALAPPDATA%\BetterSPICE` (per-user install) | `/Applications/BetterSPICE.app` | `/usr/lib/BetterSPICE` (deb, Arch), the AppImage file, the Nix store |
 | Vendor model library | inside the install folder | `/Library/Application Support/BetterSPICE/models` | `/usr/lib/BetterSPICE` (deb, Arch), inside the AppImage (Full) |

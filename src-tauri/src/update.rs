@@ -7,6 +7,10 @@
 //! - `update_cancel()`
 //! - `patch_pick() -> path | null`, `patch_info({path}) -> {manifest, refusal}`, `patch_apply({path}) -> Applied`
 //! - `update_restart()`: close as usual (unsaved work is asked about), then start the new version
+//! - going back (REL-12): a patch only goes forward, so the way back is the earlier version's full setup. An update that went
+//!   in through this app is noted (`update-history.json` in the settings folder: from, to); `update_status` then names the
+//!   version this copy came from (`previous`), and `open_release_page({version})` opens that release's page (its setups) in
+//!   the user's browser. Nothing is downloaded or run by the app itself.
 //!
 //! Where an install can't be written by the user (a .deb or Arch package under /usr), the patch runs through
 //! `pkexec betterspice --apply-patch <file> --from <version>`, handled in `apply_patch_cli` before any window exists.
@@ -71,6 +75,61 @@ fn token_dirs() -> Vec<PathBuf> {
 
 fn downloads() -> PathBuf {
     config_dir().join("updates")
+}
+
+/* ---------- going back to the version before the last update (REL-12) ---------- */
+
+fn history_file() -> PathBuf {
+    config_dir().join("update-history.json")
+}
+
+/// Note that this copy went from `from` to `to` through the app (an update or a patch file).
+fn note_update(file: &Path, from: &str, to: &str) {
+    if from == to {
+        return;
+    }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let body = json!({ "from": from, "to": to, "at": at }).to_string();
+    if let Err(e) = std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| std::fs::write(file, body)) {
+        log!("BetterSPICE: cannot note the update ({e}); the Updates dialog will not offer the way back to {from}");
+    }
+}
+
+/// The version this copy had before its last update, when that update is the version running now (`current`). None when
+/// nothing was noted, the note is about another version (a full setup was run since), or it would not be a step back.
+pub fn previous_version(history: &str, current: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(history).ok()?;
+    let (from, to) = (v.get("from")?.as_str()?, v.get("to")?.as_str()?);
+    (to == current && is_version(from) && bs_update::version::newer(current, from)).then(|| from.to_string())
+}
+
+/// 1.2.3, 1.0.0-rc.1: what a release tag may carry (nothing that could change the address).
+fn is_version(v: &str) -> bool {
+    let (core, pre) = v.split_once('-').unwrap_or((v, ""));
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit()))
+        && pre.len() <= 20
+        && pre.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.')
+        && !(v.contains('-') && pre.is_empty())
+}
+
+/// The page of release `version` (its full setups for every system), or the list of every release.
+pub fn release_page(version: Option<&str>) -> Result<String, String> {
+    let base = format!("https://github.com/{}/releases", net::REPO);
+    match version {
+        None | Some("") => Ok(base),
+        Some(v) if is_version(v) => Ok(format!("{base}/tag/betterspice-v{v}")),
+        Some(v) => Err(format!("{v} is not a version number")),
+    }
+}
+
+/// Updates > Go back: open the release page of `version` (or every release) in the user's own browser.
+#[tauri::command]
+pub fn open_release_page(version: Option<String>) -> Result<String, String> {
+    let url = release_page(version.as_deref())?;
+    crate::browser::open_url(&url);
+    Ok(url)
 }
 
 /// What this kind of install does with an update, for the dialog.
@@ -211,6 +270,7 @@ pub async fn update_status<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
         "access": !net::access(&token_dirs()).token.is_empty(),
         "repo": net::REPO,
         "recovered": rec,
+        "previous": std::fs::read_to_string(history_file()).ok().and_then(|h| previous_version(&h, &app.package_info().version.to_string())),
     })
 }
 
@@ -271,17 +331,20 @@ fn install_found<R: Runtime>(h: &tauri::AppHandle<R>, update: &Update) -> Result
             let mut on = move |d: u64, t: u64| emit_progress(&p2, "install", d, t);
             let a = apply_any(&file, &current, &mut on)?;
             let _ = std::fs::remove_file(&file);
+            note_update(&history_file(), &current, &a.version);
             Ok(json!({ "restart": true, "message": format!("Patched to {}: {} files replaced or added", a.version, a.changed) }))
         }
         "appimage" => {
             let target = appimage().ok_or("this copy is no AppImage")?;
             replace_appimage(&file, &target)?;
+            note_update(&history_file(), &current, &update.version);
             Ok(json!({ "restart": true, "message": format!("{} replaced", target.display()) }))
         }
         "app" => {
             let target = patch::app_bundle_of(&exe()).ok_or("this copy is not an installed Mac app")?;
             patch::replace_app_bundle(&file, &target)?;
             let _ = std::fs::remove_file(&file);
+            note_update(&history_file(), &current, &update.version);
             Ok(json!({ "restart": true, "message": format!("{} replaced", target.display()) }))
         }
         // a copy too old for the patch: the whole setup, on screen, as the user knows it
@@ -383,6 +446,7 @@ pub async fn patch_apply<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> 
     tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
         let mut on = move |d: u64, t: u64| emit_progress(&h, "install", d, t);
         let a = apply_any(Path::new(&path), &current, &mut on)?;
+        note_update(&history_file(), &current, &a.version);
         Ok(json!({ "restart": a.changed + a.removed > 0, "message": format!("Patched to {}: {} files replaced or added", a.version, a.changed) }))
     })
     .await
@@ -425,6 +489,34 @@ mod tests {
     use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 
     static LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn the_way_back_names_the_version_before_the_last_update() {
+        let d = std::env::temp_dir().join(format!("bs-history-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = d.join("update-history.json");
+        note_update(&f, "0.9.0", "1.0.0");
+        let h = std::fs::read_to_string(&f).unwrap();
+        assert_eq!(previous_version(&h, "1.0.0").as_deref(), Some("0.9.0"), "after the update: back to 0.9.0");
+        assert_eq!(previous_version(&h, "1.0.1"), None, "a later full setup: the note is about another version");
+        assert_eq!(previous_version(&h, "0.9.0"), None, "running the older one again");
+        assert_eq!(previous_version(r#"{"from":"1.1.0","to":"1.0.0"}"#, "1.0.0"), None, "not a step back");
+        assert_eq!(previous_version(r#"{"from":"0.9.0/../x","to":"1.0.0"}"#, "1.0.0"), None, "not a version");
+        assert_eq!(previous_version("{oops", "1.0.0"), None);
+        note_update(&f, "1.0.0", "1.0.0");
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), h, "the same version is no update");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_release_page_takes_only_a_version() {
+        assert_eq!(release_page(None).unwrap(), "https://github.com/arwidcool/BetterSPICE/releases");
+        assert_eq!(release_page(Some("0.9.0")).unwrap(), "https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v0.9.0");
+        assert_eq!(release_page(Some("1.0.0-rc.1")).unwrap(), "https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v1.0.0-rc.1");
+        for bad in ["0.9", "0.9.0/../../x", "0.9.0?x=1", "0.9.0#x", "a.b.c", "0.9.0-", "1.2.3 4"] {
+            assert!(release_page(Some(bad)).is_err(), "{bad}");
+        }
+    }
 
     fn setup() {
         static ONCE: std::sync::Once = std::sync::Once::new();

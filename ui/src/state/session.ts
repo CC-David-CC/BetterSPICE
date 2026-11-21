@@ -85,21 +85,22 @@ async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: num
  * The start-up document policy, run once before autosave listens. Reopens the last session when asked to and there is
  * one; otherwise offers what a crash left unsaved (`recover`). Then the built-in example the app starts with is closed,
  * so the app opens on what the user had, or on one blank sheet (the canvas then shows its own "Empty sheet" hint).
- * `discarded`: the last close was "Don't save", so unsaved edits are not brought back.
+ * `discarded`: the last close was "Don't save", so unsaved edits are not brought back. `fresh`: "Start fresh" after a crash
+ * (state/autosave.ts): nothing is reopened, the app starts on one blank sheet.
  */
-export async function startupDocs(discarded: boolean, recover: (session?: { tab: string; time: number }) => number, another = false): Promise<void> {
+export async function startupDocs(discarded: boolean, recover: (session?: { tab: string; time: number }) => number, another = false, fresh = false): Promise<void> {
   restoring = true;
   try {
     let raw: string | null = null;
     try { raw = localStorage.getItem(SESSION_KEY); } catch { /* storage unavailable */ }
     // `another`: a second browser tab starts blank, the first one has the session's tabs
-    const s = restoreOnStart.peek() && !another ? parseSession(raw) : null;
+    const s = restoreOnStart.peek() && !another && !fresh ? parseSession(raw) : null;
     if (s) {
       await reopen(planRestore(s, discarded), s.time);
       // unsaved circuits other browser tabs left behind (closed or crashed while this session was kept) are not in the
       // session: they come back too. The copy of the tab that wrote the session holds the session's own circuits
       if (s.tab && !discarded) recover({ tab: s.tab, time: s.time });
-    } else if (!another) recover();
+    } else if (!another && !fresh) recover();
     if (startDemoUntouched()) C.closeTab(0); // the last tab becomes one blank, untitled sheet
   } finally { restoring = false; }
   saveSession();

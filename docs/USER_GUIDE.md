@@ -1248,9 +1248,13 @@ edits the same document you see, with the same operations as your own clicks.
   copy, because a dropped file brings no path: when it has sheet files, a notice says so and names **File → Open**,
   which finds them.
 - **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
-  window closes, crashes or reloads before you save, the next start reopens those circuits in their own tabs, marked
+  window closes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
   edits asks first.
+- **After a crash:** when BetterSPICE ended without closing (it crashed, it was stopped, the computer lost power, or the
+  browser tab crashed), the next start asks first. **Reopen** brings back the circuits that were open, with their unsaved
+  edits. **Start fresh** opens a blank sheet and keeps the unsaved copies for 7 days: **File → Recover unsaved circuits**
+  reopens them in that time. After a normal close nothing is asked.
 - **Export CSV** from the Analysis view writes every row of a long run in the desktop app, in pieces, so a result of
   millions of rows saves without filling memory (the desktop app asks where once). The browser viewer saves up to
   200,000 rows.

@@ -352,6 +352,41 @@ pub fn take_autosave_discarded() -> bool {
     take_autosave_discarded_in(&config_dir())
 }
 
+/* ------------------------------------------------------------ did the last run end the normal way? */
+
+/// A marker written at every start of the window and removed when the main window closes the normal way (the close
+/// button, File > Quit, the update's restart). Found at a start, it means the last run ended without closing: a crash,
+/// the process was killed, the power went. The page then asks whether to reopen the unsaved circuits it kept
+/// (ui/src/state/autosave.ts) instead of reopening them by itself. A file, as the Don't save marker: nothing else
+/// survives a killed process.
+fn running_marker(dir: &std::path::Path) -> PathBuf {
+    dir.join("running")
+}
+/// Note that this run has started. True when the marker of an earlier run was still there (it did not end the normal way).
+pub fn note_start_in(dir: &std::path::Path) -> bool {
+    let p = running_marker(dir);
+    let was = p.exists();
+    if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&p, std::process::id().to_string())) {
+        log!("BetterSPICE: cannot note the start ({e}); a crash will not be noticed at the next start");
+    }
+    was
+}
+/// The run ends the normal way: the next start is not asked about a crash.
+pub fn note_clean_exit_in(dir: &std::path::Path) {
+    let _ = std::fs::remove_file(running_marker(dir));
+}
+/// The last run ended without closing (set once at the start, taken once by the page).
+static UNCLEAN_EXIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// At the start of the window (not browser mode, not a second launch that hands its files over).
+pub fn note_start() {
+    UNCLEAN_EXIT.store(note_start_in(&config_dir()), std::sync::atomic::Ordering::SeqCst);
+}
+/// True once when the last run ended without closing the normal way (crash, killed, power loss).
+#[tauri::command]
+pub fn take_unclean_exit() -> bool {
+    UNCLEAN_EXIT.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Close the window without asking again (after the UI saved).
 #[tauri::command]
 pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, DesktopState>) {
@@ -424,6 +459,8 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
         return;
     }
     if let tauri::WindowEvent::Destroyed = ev {
+        // the normal end of the run (before an update's restart starts the next one)
+        note_clean_exit_in(&config_dir());
         for (label, pw) in w.app_handle().webview_windows() {
             if label != "main" {
                 let _ = pw.destroy();
@@ -538,6 +575,18 @@ mod tests {
         mark_autosave_discarded(&dir);
         assert!(take_autosave_discarded_in(&dir), "Don't save leaves the marker");
         assert!(!take_autosave_discarded_in(&dir), "the next start takes it; a later crash recovers again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_run_that_did_not_close_is_noticed_at_the_next_start() {
+        let dir = std::env::temp_dir().join(format!("bs-running-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!note_start_in(&dir), "the first start: nothing before it");
+        // killed: the marker stays
+        assert!(note_start_in(&dir), "the start after a run that never closed");
+        note_clean_exit_in(&dir);
+        assert!(!note_start_in(&dir), "the start after a normal close");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -344,3 +344,6 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .phone-btns { display: flex; flex-direction: column; gap: 10px; }
 .phone-btns button { min-height: 44px; font-size: 15px; }
 
+.update-steps { margin: 8px 0; padding-left: 20px; font-size: 13px; }
+.update-steps li { margin: 4px 0; }
+.update-back { margin-top: 10px; }

@@ -73,6 +73,19 @@ export function otherTabAlive(now = Date.now()): boolean {
   } catch { /* storage unavailable */ }
   return false;
 }
+/** Heartbeats of tabs that stopped without saying so: a closed or reloaded page removes its own (pagehide), so one left
+ *  behind means that page crashed, or the browser or the computer stopped. This tab's own counts too (it is the reload
+ *  of a page that crashed). Ask before this page beats for the first time. */
+export function leftBehind(now = Date.now()): string[] {
+  const out: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(ALIVE) && !tabAlive(k.slice(ALIVE.length), now)) out.push(k.slice(ALIVE.length));
+    }
+  } catch { /* storage unavailable */ }
+  return out;
+}
 /** Drop the heartbeat of a tab that stopped (its copy is being recovered). */
 export function forgetTab(id: string) { try { localStorage.removeItem(ALIVE + id); } catch { /* storage unavailable */ } }
 /** Keep beating while the page lives; a closed or reloaded page says so at once. */

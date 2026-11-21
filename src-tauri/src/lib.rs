@@ -165,6 +165,8 @@ pub fn run() {
                 })?;
                 browser::open_url(&url);
             } else {
+                // before the page asks (take_unclean_exit): did the last run end the normal way?
+                desktop::note_start();
                 create_main_window(app.handle())?;
             }
             let t_window = t0.elapsed();
@@ -228,6 +230,7 @@ pub fn run() {
             desktop::clear_recent,
             desktop::take_open_requests,
             desktop::take_autosave_discarded,
+            desktop::take_unclean_exit,
             desktop::set_dirty,
             desktop::close_now,
             desktop::quit_app,
@@ -243,6 +246,7 @@ pub fn run() {
             update::patch_pick,
             update::patch_info,
             update::patch_apply,
+            update::open_release_page,
             watcher::watch_file,
             watcher::unwatch_file,
             agent_api::agent_reply,

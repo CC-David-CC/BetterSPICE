@@ -31,6 +31,8 @@ import { DocTabs } from './DocTabs';
 import { HelpDialogs } from './HelpDialogs';
 import { ReportProblemDialog } from './ReportProblem';
 import { UpdateDialog } from './Updates';
+import { CrashPrompt } from './CrashPrompt';
+import { crashAsk } from '@/state/crashAsk';
 import { WhatsNew } from './WhatsNewDialog';
 import { Modal } from './Modal';
 import { acceptsFiles, openDroppedFiles } from './dropFiles';
@@ -176,6 +178,8 @@ export function App() {
       {dialog.value === 'calc' && <Modal key="calc"><CalcWindow /></Modal>}
       {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
       {dialog.value === 'claude' && <Modal key="claude"><ClaudeConnect /></Modal>}
+      {/* the start after a run that ended without closing: over every other dialog */}
+      {crashAsk.value && <Modal key="crash"><CrashPrompt /></Modal>}
       <ReportProgress />
       <PhoneNotice />
       <HeldKeysNotice />
