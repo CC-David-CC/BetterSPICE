@@ -217,3 +217,20 @@ export function pushConsole(part: string, text: string, level: 'log' | 'warn' | 
   });
   consoleQueue.push({ id: consoleId++, time: Date.now(), simTime, part, level, text });
 }
+
+/** A long piece of work the page cannot answer during (opening a circuit of many megabytes): the shell shows this text with
+ *  a spinner that keeps turning while the page is busy (a compositor animation), so the page never looks frozen. HX4-16. */
+export const busyNote = signal<string | null>(null);
+const frames = (n: number) => new Promise<void>(res => { const step = (k: number) => (k <= 0 ? setTimeout(res, 0) : requestAnimationFrame(() => step(k - 1))); step(n); });
+/** Show `label` (painted first), run `work`, and clear it once the frames after the work (drawing, the live view's
+ *  start) have run too. */
+export async function whileBusy<T>(label: string, work: () => T | Promise<T>): Promise<T> {
+  busyNote.value = label;
+  try {
+    if (typeof requestAnimationFrame === 'function') await frames(2);
+    const r = await work();
+    if (typeof requestAnimationFrame === 'function') await frames(3);
+    return r;
+  } finally { busyNote.value = null; }
+}
+

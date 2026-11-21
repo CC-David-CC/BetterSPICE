@@ -332,3 +332,7 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 /* First-run note about the update check (shell/UpdateNote.tsx), on the Welcome card */
 .tut-privacy { margin: 14px 28px 0; font-size: 12.5px; line-height: 1.5; color: var(--text); }
 .tut-privacy label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+/* a long open (HX4-16): a centred note whose spinner turns on the compositor while the page works */
+.busy-note { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid var(--rule); border-radius: var(--radius-surface, 6px); background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / 35%); font-size: 13px; pointer-events: none; }
+.busy-spin { width: 18px; height: 18px; flex: none; border: 2px solid var(--rule); border-top-color: var(--accent, #ff6a00); border-radius: 50%; animation: simspin 0.8s linear infinite; will-change: transform; }
+

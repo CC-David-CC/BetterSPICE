@@ -54,7 +54,9 @@ export async function openPath(path: string): Promise<boolean> {
   const already = C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase());
   if (already) { C.switchTab(already.id); return true; }
   const fresh = C.isFreshStart();
-  const ok = fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
+  const open = () => (fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null);
+  // a file of many megabytes (tens of thousands of parts) takes seconds: say so with a spinner (HX4-16)
+  const ok = text.length >= 1_500_000 ? await (await import('../state/ui')).whileBusy(`Opening ${path.split(/[\\/]/).pop()} (${(text.length / 1e6).toFixed(1)} MB)…`, open) : open();
   if (ok) invoke('add_recent', { path }).catch(e => toast(`${path} opened, but the recent files list could not be updated: ${e}`));
   return ok;
 }

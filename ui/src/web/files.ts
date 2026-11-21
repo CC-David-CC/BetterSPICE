@@ -47,21 +47,21 @@ function attach(tab: number, id: string, handle: any, file: { lastModified: numb
 
 /** Open a file by handle in a tab (or show the tab that already has it). Resolves true when it is shown. Throws what the
  *  browser throws when the file cannot be read (callers decide the words). */
-export async function openHandle(h: any, load: (text: string, name: string) => boolean): Promise<boolean> {
+export async function openHandle(h: any, load: (text: string, name: string) => boolean | Promise<boolean>): Promise<boolean> {
   for (const t of boundTabs()) {
     const b = handleOfTab(t);
     if (b && await sameEntry(b.handle, h)) { C.switchTab(t); void rememberSafe(h); return true; }
   }
   const file: File = await h.getFile();
   const text = await file.text();
-  if (!load(text, file.name)) return false;
+  if (!(await load(text, file.name))) return false;
   const tab = C.activeDoc.peek();
   attach(tab, (await rememberSafe(h)).id, h, file);
   return true;
 }
 
 /** File > Open: the picker, then the file in a tab. False when cancelled or the file did not open. */
-export async function openPicked(load: (text: string, name: string) => boolean): Promise<boolean> {
+export async function openPicked(load: (text: string, name: string) => boolean | Promise<boolean>): Promise<boolean> {
   let list: any[];
   try { list = await win().showOpenFilePicker({ types: TYPES, multiple: false, id: 'bsc-circuits' }); }
   catch (e) { if (aborted(e)) return false; throw e; }

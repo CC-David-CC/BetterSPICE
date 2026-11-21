@@ -4,7 +4,7 @@
 import * as C from '../state/circuit';
 import * as D from '../agent/desktop';
 import { inlineAsk } from './inline';
-import { showToast } from '../state/ui';
+import { showToast, whileBusy } from '../state/ui';
 import { fsaAvailable, setLastSave } from '../web/support';
 
 const FILTERS = [{ name: 'BetterSPICE circuit', extensions: ['bsc', 'json'] }];
@@ -47,8 +47,17 @@ function load(text: string, path: string): boolean {
   return fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
 }
 
+/** A circuit file this big (bytes of text) opens under a busy note: parsing, the drawing and the live view's start take
+ *  seconds at tens of thousands of parts (HX4-16). */
+const BIG_TEXT = 1_500_000;
+function loadShown(text: string, path: string): boolean | Promise<boolean> {
+  if (text.length < BIG_TEXT) return load(text, path);
+  const name = path.split(/[\\/]/).pop() || path;
+  return whileBusy(`Opening ${name} (${(text.length / 1e6).toFixed(1)} MB)…`, () => load(text, path));
+}
+
 /** Load a circuit as Open does (the hosted web app's recent files and Open picker use it). */
-export const openLoaded = load;
+export const openLoaded = loadShown;
 
 /** Show an Open dialog and load the chosen .bsc. Resolves true when a circuit was opened. */
 export async function openFile(): Promise<boolean> {
@@ -56,17 +65,17 @@ export async function openFile(): Promise<boolean> {
     if (isDesktop()) {
       const r = await D.openFile('Open circuit', FILTERS);
       if (!r) return false;
-      const ok = load(r.text, r.path);
+      const ok = await loadShown(r.text, r.path);
       // on the recent list only once it opened (HX4-6), and only a circuit's own file type: one opened by a typed name
       // of another type would be refused when picked from the list
       if (ok && /\.(bsc|json)$/i.test(r.path)) D.tauriInvoke<void>('add_recent', { path: r.path }).catch(e => showToast(`${r.path} opened, but the recent files list could not be updated: ${e}`));
       return ok;
     }
     // the hosted web app in Chromium: the picker keeps the file, so Save writes back to it (web/files.ts)
-    if (fsaAvailable()) return await (await import('../web/files')).openPicked(load);
+    if (fsaAvailable()) return await (await import('../web/files')).openPicked(loadShown);
     const f = await pick('.bsc,.json,application/json');
     if (!f) return false;
-    return load(await f.text(), f.name);
+    return await loadShown(await f.text(), f.name);
   } catch (e) { fileError('Open', e); return false; }
 }
 

@@ -9,7 +9,7 @@ import { dragRampSpans } from './dragRamp';
 import { isNoteCode } from '../editor/diagtag';
 import { TraceRecord } from './trace-record';
 import { signal, computed, batch, effect, untracked } from '@preact/signals';
-import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
+import type { BscDoc, BscPart, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
 import { devicePinNames } from '../editor/symbols';
@@ -1116,8 +1116,11 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   if (!f) return null;
   const d = doc.peek();
   const k = d.parts.findIndex(p => p.id === id);
-  if (k < 0) return null;
-  const part = d.parts[k];
+  return k < 0 ? null : readingAt(d.parts[k], k, f);
+}
+/** partReading of the part at index `k` of the document (no search: `readings` walks every part, and a search per part
+ *  made it quadratic, 2.2 s per readout at 30,000 parts, HX4-16). */
+function readingAt(part: BscPart, k: number, f: Frame): { v: number; i: number; p: number; pinV: number[]; pinI: number[] } | null {
   // a bypassed part is not simulated: no reading at all, never the voltage across its pins with 0 A (editor/bypass.ts)
   if (bypassOf(part)) return null;
   const pinV = part.pins.map(q => pointV(q, f));
@@ -1135,9 +1138,11 @@ export const readings = computed<Record<string, { v: number; i: number; p: numbe
   const f = readoutFrame.value;
   const out: Record<string, { v: number; i: number; p: number }> = {};
   if (!f) return out;
-  for (const part of doc.value.parts) {
+  const parts = doc.value.parts;
+  for (let k = 0; k < parts.length; k++) {
+    const part = parts[k];
     if (part.type === 'gnd') continue;
-    const r = partReading(part.id, f);
+    const r = readingAt(part, k, f);
     if (r) out[part.id] = { v: r.v, i: r.i, p: r.p };
   }
   return out;

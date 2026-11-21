@@ -8,7 +8,7 @@ import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
-import { viewMode, dialog, theme, themeId, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, showPane, docTitle, docSaved } from '@/state/ui';
+import { viewMode, dialog, theme, themeId, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, showPane, docTitle, docSaved, busyNote } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
@@ -177,6 +177,7 @@ export function App() {
       {dialog.value === 'claude' && <Modal key="claude"><ClaudeConnect /></Modal>}
       <ReportProgress />
       <HeldKeysNotice />
+      {busyNote.value && <div class="busy-note" role="status" aria-live="polite" data-busy><i class="busy-spin" aria-hidden="true" />{busyNote.value}</div>}
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">
           {toasts.value.map((t, i, a) => (

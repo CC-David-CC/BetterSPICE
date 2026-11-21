@@ -13,7 +13,7 @@ import { loadWasmModule } from '@/engine/wasm';
 import { heldNotice } from './heldKeys';
 import type { BscProbe } from '@/engine/types';
 import { normalizeWires } from '@/editor/docops';
-import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI, showToast } from '@/state/ui';
+import { agentPresence, logActivity, pushConsole, dialog, viewMode, scopeTab, theme, voltageColours, activity, followAI, showToast, busyNote } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
@@ -63,6 +63,8 @@ export function installTestHooks() {
       dockExtra.value = 'console';
     },
     toast: (text: string, kind?: 'info' | 'ok' | 'warn' | 'error') => showToast(text, 6000, { kind }),
+    /** the busy note of a long open (state/ui.ts whileBusy), set directly for screenshots (a blocked page cannot be shot) */
+    busy: (text: string | null) => { busyNote.value = text; },
     demoHeld: () => { heldNotice.value = [{ id: 'file.saveAs', label: 'Save as…', key: 'Ctrl+Shift+S' }]; },
     demoDiags: () => {
       docDiags.value = [
