@@ -24,7 +24,9 @@ check(await ev(() => !!document.querySelector('canvas')), 'the editor canvas is 
 await page.evaluate(async () => { await window.__bsLib.loadCatalog(); await window.__bsLib.ensureAll(); });
 const total = await ev(() => window.__bsLib.models.peek().length);
 console.log('models in the web catalog:', total);
-check(total > 1000 && total < 5000, `the web catalog lists only the open part (${total} models)`);
+// the open part was 1,983 models until NP1 (21 Nov) took the SKY130 / CMOS process cards and the generic blocks out of the
+// library (1,400 of them, all open-source cards): 583 open models + 23 BetterSPICE parts = 606 since
+check(total > 550 && total < 5000, `the web catalog lists only the open part (${total} models)`);
 const kinds = await ev(() => { const k = {}; for (const m of window.__bsLib.models.peek()) k[m.dialect === 'BSPART' ? 'BSPART' : m.kind] = (k[m.dialect === 'BSPART' ? 'BSPART' : m.kind] || 0) + 1; return k; });
 console.log(JSON.stringify(kinds));
 await shot('01-app-start');
