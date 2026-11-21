@@ -13,7 +13,7 @@ import { ModelHoverCard } from './KeyFiguresView';
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from './datasheetMismatch';
 import { CheckMark } from './DatasheetCheck';
 import { checkOfModel, ensureChecks } from './dsCheckStore';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, whenIdle, statusText, replacedText, pspiceBadge, models, passesChips, makerName, squash, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, whenIdle, statusText, replacedText, pspiceBadge, models, passesChips, makerName, squash, foldSearch, type Model } from './catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { families, loadTaxonomy, partInfo, tilesOf, LEVEL_LABEL, type Family, type Subcategory, type TaxPart, type Tile } from './taxonomy';
 import { groupKey, groupKinds, groupModels, groupCount, familyCount, makersOf, tierOf, unloadedShared, isBigKind, askKinds, askedKinds } from './groups';
@@ -467,7 +467,7 @@ const groupAll = computed(() => { const g = showAll.value?.group; return g ? gro
 const groupMakers = computed(() => makersOf(groupAll.value));
 /** Part-number matches first (exact, then starting with the query), then the rest in group order. */
 function matchGroup(list: Model[], q: string): Model[] {
-  const ql = q.toLowerCase().trim();
+  const ql = foldSearch(q).trim();
   if (!ql) return list;
   const terms = ql.split(/\s+/).filter(Boolean), cq = squash(ql);
   const hit = list.filter(m => terms.every(t => m.hay.includes(t)) || (cq.length >= 3 && squash(m.mpn).includes(cq)));

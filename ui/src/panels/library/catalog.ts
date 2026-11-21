@@ -61,6 +61,10 @@ const TYPE_KIND: Record<string, string> = {
   res: 'resistor', xfmr: 'transformer', igbt: 'igbt', vswitch: 'relay', relay: 'relay', battery: 'battery',
 };
 
+/** Search text: lower case, and the micro sign (µ U+00B5, μ U+03BC) as the "u" it is typed as, so "10µF", "10μF" and "10uF"
+ *  find the same models (the app writes values with µ, a model's name or description may use either). */
+export const foldSearch = (s: string) => s.toLowerCase().replace(/[µμ]/g, 'u');
+
 export function normalise(r: Raw): Model {
   const mpn = str(r.mpn ?? r.name ?? r.model);
   const desc = str(r.desc ?? r.description ?? r.summary);
@@ -72,7 +76,7 @@ export function normalise(r: Raw): Model {
   const status = (s === 'enc' || s === 'encrypted' ? 'enc' : s === 'cv' || s === 'converted' ? 'cv' : s === 'bad' || s === 'broken' ? 'bad' : 'ok') as Model['status'];
   const ci = catIndex.get(cat) ?? catIndex.get(typeToCat[type] ?? '') ?? -1;
   const kind = str(r.kind) || TYPE_KIND[`${type}|${str(r.variant)}`] || TYPE_KIND[type] || cat;
-  return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, id: str(r.id) || undefined, source: str(r.source) || undefined, ci, hay: `${mpn} ${desc} ${mfr} ${dialect} ${cat}`.toLowerCase() };
+  return { mpn, desc, mfr, dialect, status, cat, type, kind, variant: str(r.variant) || undefined, file: str(r.file) || undefined, id: str(r.id) || undefined, source: str(r.source) || undefined, ci, hay: foldSearch(`${mpn} ${desc} ${mfr} ${dialect} ${cat}`) };
 }
 
 export const models = signal<Model[]>((sample as Raw[]).map(normalise));
@@ -199,7 +203,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (typeof r.copies === 'number') m.copies = r.copies;
   const src = str(r.source);
   // a part number the model audit gave a renamed entry (its `mpn` stays the definition name Simulate looks up)
-  if (r.part) { m.hay = `${str(r.part).toLowerCase()} ${m.hay}`; m.desc = `${str(r.part)} · ${m.desc}`; }
+  if (r.part) { m.hay = `${foldSearch(str(r.part))} ${m.hay}`; m.desc = `${str(r.part)} · ${m.desc}`; }
   m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'rawfix' && str(r.file).startsWith('audit/') ? 'corrected from datasheet' : src === 'rawfix' ? `${str(r.file).split('/')[1] ?? ''} vendor download` : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
 }
@@ -438,7 +442,7 @@ export function passesChips(m: Model, active: string[]): boolean {
 /** Part number without spaces, dashes, underscores and dots: "IRF 540", "irf-540" and "IRF540" are the same part. */
 import { partLevel } from './partname';
 import { isChecked } from './dsCheckStore';
-export const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, '');
+export const squash = (s: string) => foldSearch(s).replace(/[\s\-_.]+/g, '');
 const nmOf = (m: Model) => (m.nm ??= squash(m.mpn));
 
 /** Edit distance between a and b if it is at most k, else k + 1 (banded Levenshtein). */
@@ -488,7 +492,7 @@ function rank(m: Model, q: string, cq: string): number {
  *  appear (part number, description, maker, format); a query whose terms only match together ("irf 540") matches the
  *  squashed part number. With no match at all, part numbers one or two edits away are returned (typos: "lm3l7"). */
 export function filterModels(q: string, scope: number | string[] | null, active: string[]): Model[] {
-  const ql = q.toLowerCase().trim();
+  const ql = foldSearch(q).trim();
   const terms = ql.split(/\s+/).filter(Boolean);
   const cq = squash(ql);
   const out: Model[] = [];

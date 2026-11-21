@@ -15,7 +15,7 @@ import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
 import { mosFitDefaults } from '@/editor/symbols/catalog';
 import { GateCapsHint } from '@/panels/inspector/GateCapsHint';
-import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, simulateRuns, type Model } from '@/panels/library/catalog';
+import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, simulateRuns, foldSearch, type Model } from '@/panels/library/catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { paramRefusal } from '@/engine/wasm';
 import { ensureFits, fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
@@ -240,7 +240,7 @@ function LibraryTab({ part }: { part: Part }) {
   }, [all]);
   const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
   const list = useMemo(() => {
-    const t = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const t = foldSearch(q).split(/\s+/).filter(Boolean);
     // models that run first (a broken copy of the same part listed first was picked by default); within that, models of
     // the part's own variant (a rectifier's list began with Zeners and TVS), and last the subcircuits whose pins cannot
     // be mapped onto this part
