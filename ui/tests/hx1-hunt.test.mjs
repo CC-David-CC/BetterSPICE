@@ -94,3 +94,19 @@ test('HX1-5 every datasheet-check spec has a name, ohms are written Ω', async (
   const c = { c: 1, d: '', o: 'FLAG', v: '', k: '', t: '', u: '', h: '', n: 0, s: [{ i: 'vth', r: 'FLAG', u: 'V', m: 0.59, lo: 1, hi: 2.5, p: 2 }] };
   assert.equal(ds.checkSentence(c), "Gate threshold voltage outside the sheet's limits.");
 });
+
+// HX1-8: three examples carried the same net label twice at one point (V5 and V33 of the power-good sequencing buck, FB,
+// VIN): two flags drawn on top of each other (the sequencing buck's V5 pointed up and right at once).
+test('HX1-8 no example has the same net label twice at one point', async () => {
+  const fs = await import('node:fs');
+  const root = path.join(here, '..', '..', 'examples');
+  const bad = [];
+  const walkDir = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== '_src') walkDir(p); } else if (e.name.endsWith('.bsc')) walkDoc(JSON.parse(fs.readFileSync(p, 'utf8')), path.relative(root, p)); } };
+  const walkDoc = (d, where) => {
+    const seen = new Set();
+    for (const l of d.labels || []) { const k = `${l.name}@${l.at}`; if (seen.has(k)) bad.push(`${where}: ${k}`); seen.add(k); }
+    for (const s of d.sheets || []) if (s.doc) walkDoc(s.doc, `${where}/${s.id}`);
+  };
+  walkDir(root);
+  assert.deepEqual(bad, []);
+});

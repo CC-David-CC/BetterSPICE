@@ -33,7 +33,6 @@
     {"name":"VIN","at":[39,15]},
     {"name":"VIN","at":[33,6]},
     {"name":"VIN","at":[25,20]},
-    {"name":"VIN","at":[4,10]},
     {"name":"OUT 3V3","at":[21,9]},
     {"name":"PG1","at":[30,16]},
     {"name":"OUT 1V8","at":[43,9]}
