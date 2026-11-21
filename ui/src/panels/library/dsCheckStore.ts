@@ -54,6 +54,9 @@ export const SPEC_LABEL: Record<string, string> = {
   ltpd: 'Propagation delay', ivce: 'Vce(sat)', ivth: 'Gate threshold voltage', lvf: 'Forward voltage',
   octr: 'Current transfer ratio (CTR)', jidss: 'Drain current at VGS = 0 (IDSS)', jvgsoff: 'Gate cut-off voltage VGS(off)',
   tigt: 'Gate trigger current', tvgt: 'Gate trigger voltage', vref: 'Reference voltage', ttrig: 'Trigger level',
+  // switchers (s), comparators (c), linear regulators (r) and timers (t) of the part-check program
+  svfb: 'Feedback voltage (VFB)', sfsw: 'Switching frequency', ctpd: 'Propagation delay', ciq: 'Supply current',
+  riq: 'Quiescent current', rdrop: 'Dropout voltage', rvout: 'Output voltage', tthr: 'Threshold voltage', tiq: 'Supply current',
 };
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
 /** 0.000097 V -> "97 µV". */

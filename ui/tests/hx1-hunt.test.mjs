@@ -89,6 +89,14 @@ test('HX1-5 every datasheet-check spec has a name, ohms are written Ω', async (
   const ids = new Set(Object.values(recs).flatMap(r => r.s.map(s => s.i)));
   assert.ok(ids.size >= 7, String(ids.size));
   assert.deepEqual([...ids].filter(i => !ds.SPEC_LABEL[i]), []);
+  // every spec id the part-check program writes (its stage tables, 21 Nov), also the ones no record carries yet: a new
+  // kind of check must bring its name, or the Inspector shows the raw id ('svfb' did)
+  const PROGRAM = ['vos', 'iq', 'gbw', 'sr', 'hfe', 'vcesat', 'vbesat', 'vf', 'ir', 'vz', 'vth', 'rds', 'cvos', 'ciq', 'ctpd',
+    'lvih', 'lvil', 'lvoh', 'lvol', 'ltpd', 'ivce', 'ivth', 'lvf', 'octr', 'jidss', 'jvgsoff', 'tigt', 'tvgt', 'vref', 'ttrig',
+    'tthr', 'tiq', 'svfb', 'sfsw', 'riq', 'rdrop', 'rvout'];
+  assert.deepEqual(PROGRAM.filter(i => !ds.SPEC_LABEL[i]), []);
+  // a name is words, not the id again
+  assert.deepEqual(Object.entries(ds.SPEC_LABEL).filter(([i, l]) => !l || l === i || !/[A-Z ]/.test(l)).map(([i]) => i), []);
   assert.equal(ds.fmtSI(0.0064, 'ohm'), '6.4 mΩ');
   assert.equal(ds.fmtSI(0.000097, 'V'), '97 µV');
   const c = { c: 1, d: '', o: 'FLAG', v: '', k: '', t: '', u: '', h: '', n: 0, s: [{ i: 'vth', r: 'FLAG', u: 'V', m: 0.59, lo: 1, hi: 2.5, p: 2 }] };
