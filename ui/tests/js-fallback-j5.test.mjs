@@ -80,8 +80,15 @@ test("channels of J4's ports (switch.rs Sw, blocks.rs Pfd and Divider, ctrl.rs H
     for (const name of want) assert.ok(W.ch.some(c => c.name === name), `${f}: ${name}`);
     W.ch.forEach((c, k) => {
       if (!want.includes(c.name)) return;
-      assert.deepEqual(J.ev[k].map(e => e[1]), W.ev[k].map(e => e[1]), `${f}: ${c.name} values`);
-      W.ev[k].forEach((e, i) => { assert.ok(Math.abs(J.ev[k][i][0] - e[0]) <= 1e-9, `${f}: ${c.name} edge ${i}: JS ${J.ev[k][i][0]}, WASM ${e[0]}`); n++; });
+      // the edges inside the window: both engines end a call with a step that may go past its end (live.rs advance), and
+      // where that last step lands depends on the whole step sequence. In the XO divider the 74HC74's clock starts at
+      // exactly its threshold, 2.5 V in WASM and 2.5000000000000004 V (one ulp, the linear solve's round-off) in JS, so
+      // U1 switches differently, the steps differ, and JS's last step lands on X1's edge at 14.00001 us, 10 ps past the
+      // window (WASM's stops at 14 us). The 225 edges inside are the same to the bit (HX4, FV1).
+      const inside = ev => ev.filter(e => e[0] <= stop * (1 + 1e-12));
+      const je = inside(J.ev[k]), we = inside(W.ev[k]);
+      assert.deepEqual(je.map(e => e[1]), we.map(e => e[1]), `${f}: ${c.name} values`);
+      we.forEach((e, i) => { assert.ok(Math.abs(je[i][0] - e[0]) <= 1e-9, `${f}: ${c.name} edge ${i}: JS ${je[i][0]}, WASM ${e[0]}`); n++; });
     });
   }
   assert.ok(n > 1000, `edges compared: ${n}`);
