@@ -330,7 +330,9 @@ async function scClose() {
   await DRIVE['q-place'].do(h);
   await h.waitDone();
   await sleep(2400);
-  const stored = await h.ev(() => localStorage.getItem('bspice.autosave.v1'));
+  // each browser tab keeps its own copy now (bspice.autosave.v1.<tab id>, state/autosave.ts); the bare key is the old one
+  const autosaved = () => h.ev(() => { const k = Object.keys(localStorage).filter(x => /^bspice\.autosave\.v1(\.|$)/.test(x)); return k.length ? k.map(x => localStorage.getItem(x)).find(v => v && /"docs"/.test(v)) ?? null : null; });
+  const stored = await autosaved();
   const parsed = stored ? JSON.parse(stored) : { docs: [] };
   ok(parsed.docs.length === 1 && /"name":\s*"mine"/.test(parsed.docs[0].text), 'autosave keeps the user\'s unsaved circuit and nothing else (' + parsed.docs.map(d => d.title).join(', ') + ')');
   ok(!/Practice circuit/.test(stored ?? ''), 'autosave never holds the practice circuit');
@@ -347,7 +349,7 @@ async function scClose() {
   await DRIVE['q-place'].do(h);
   await h.waitDone();
   await sleep(2200);
-  ok((await h.ev(() => localStorage.getItem('bspice.autosave.v1'))) === null, 'with only the practice circuit edited there is no autosave copy at all');
+  ok((await h.ev(() => { const k = Object.keys(localStorage).filter(x => /^bspice\.autosave\.v1(\.|$)/.test(x)); return k.map(x => localStorage.getItem(x)).find(v => v && /"docs":\s*\[\s*\{/.test(v)) ?? null; })) === null, 'with only the practice circuit edited there is no autosave copy at all');
   await h.page.reload({ waitUntil: 'load' }).catch(() => {});
   await h.page.waitForFunction(() => !!window.__bsTour, { timeout: 20000 }).catch(() => {});
   await sleep(1800);
