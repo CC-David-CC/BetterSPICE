@@ -855,6 +855,18 @@ impl EquivOut {
     }
 }
 
+/// A fit made across the two signal pins of a subckt with N.C. pins: its pin map in the subckt's own pin numbers.
+fn with_signal_pins(mut o: EquivOut, sig: &[usize], n: usize) -> EquivOut {
+    if sig == [0, 1] && n == 2 {
+        return o;
+    }
+    if let Some(Value::Object(e)) = o.equiv.as_mut() {
+        let own: Vec<usize> = e.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as usize)).collect()).unwrap_or_else(|| vec![0, 1]);
+        e.insert("pins".into(), json!(own.iter().map(|&i| sig[i]).collect::<Vec<_>>()));
+    }
+    o
+}
+
 // ------------------------------------------------------------------------------------------------------ worker (ngspice)
 
 /// One bench rig: the vendor deck and the mode it runs in.
@@ -865,6 +877,20 @@ struct Rig<'a> {
     timeout: Duration,
     dead: bool,
     series: bool,
+    /// the node of each subckt pin on the XDUT line: "a" and "0" for the two terminals, its own node for a pin named N.C.
+    /// (tied to ground through 1 TOhm: an unconnected pin inside the vendor model would leave the node floating)
+    xnodes: Vec<String>,
+}
+
+/// A pin a vendor symbol marks as not connected ("N.C.", "NC", "NC2", "N/C"): no terminal of the part.
+pub fn nc_pin(name: &str) -> bool {
+    let n = name.trim().to_ascii_lowercase();
+    n == "n/c" || n.strip_prefix("n.c.").or_else(|| n.strip_prefix("nc")).is_some_and(|r| r.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The subckt pins that are terminals of the part (every pin not named N.C.), by index.
+pub fn signal_pins(pins: &[String]) -> Vec<usize> {
+    (0..pins.len()).filter(|&i| !nc_pin(&pins[i])).collect()
 }
 
 impl Rig<'_> {
@@ -874,7 +900,10 @@ impl Rig<'_> {
         for opts in [".options reltol=1e-3 itl1=500 itl2=200".to_string(), ".options reltol=1e-3 abstol=1e-10 vntol=1e-5 gmin=1e-10 rshunt=1e12 itl1=1000 itl2=500 method=gear".to_string()] {
             let mut lines = vec![opts];
             lines.extend(src.lines().map(|l| l.to_string()));
-            lines.push(format!("XDUT a 0 {}", self.model));
+            for n in self.xnodes.iter().filter(|n| n.starts_with("nc")) {
+                lines.push(format!("R{n} {n} 0 1e12"));
+            }
+            lines.push(format!("XDUT {} {}", self.xnodes.join(" "), self.model));
             lines.push(ana.to_string());
             let a = assemble(self.deck, title, &lines);
             match ng::run(&a.lines, self.mode, self.timeout) {
@@ -1062,7 +1091,9 @@ impl EquivWorker {
             return EquivOut::rejected(job, "no-def", format!("no .subckt {} at line {}", job.mpn, job.line));
         };
         let (name, pins) = (lib.subckts[si].name.clone(), lib.subckts[si].pins.clone());
-        if job.mode.is_empty() && pins.len() != 2 {
+        // a two-terminal part may carry pins its symbol marks N.C. (Diotec's BAT54, BAS40, BAS70, BAS21: `A N.C. K`)
+        let sig = signal_pins(&pins);
+        if job.mode.is_empty() && sig.len() != 2 {
             return EquivOut::rejected(job, "not-2-pin", format!("{} has {} pins", name, pins.len()));
         }
         if !job.mode.is_empty() && !(3..=64).contains(&pins.len()) {
@@ -1095,8 +1126,9 @@ impl EquivWorker {
                 Mode::Native => (&conv.deck, conv.native_name(&name).to_string()),
             };
             let r = if job.mode.is_empty() {
-                let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false, series: false };
-                let r = measure(job, &mut rig);
+                let xnodes = (0..pins.len()).map(|i| if i == sig[0] { "a".to_string() } else if i == sig[1] { "0".to_string() } else { format!("nc{i}") }).collect();
+                let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false, series: false, xnodes };
+                let r = measure(job, &mut rig).map(|o| with_signal_pins(o, &sig, pins.len()));
                 self.dead |= rig.dead;
                 r
             } else {
@@ -1356,11 +1388,14 @@ pub fn select_pins(cat: &Catalog, kinds: &[String], only: Option<&std::collectio
             if !e.is_subckt() || e.encrypted || have.contains(&e.id) {
                 continue;
             }
+            // a part with two terminals and N.C. pins is a two-terminal part (HX4-13: Diotec's BAT54 `A N.C. K` went to the
+            // multi-pin path and became a generic N-port that does not conduct)
+            let two = signal_pins(&e.pins).len() == 2;
             if multi {
-                if !(3..=64).contains(&e.pins.len()) || crate::equiv_multi::engine_covers(&e.mpn, &e.pins) {
+                if two || !(3..=64).contains(&e.pins.len()) || crate::equiv_multi::engine_covers(&e.mpn, &e.pins) {
                     continue;
                 }
-            } else if e.pins.len() != 2 {
+            } else if !two {
                 continue;
             }
             if !matches!(st.get(&e.id).map(|s| s.as_str()), Some("w") | Some("c")) {
@@ -2065,6 +2100,52 @@ C1 2 port2 1u
         let o = w.run(&job("MYPOL", 18));
         assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "cap"), "{}", o.reason);
         near(o.equiv.as_ref().unwrap()["p"]["c"].as_f64().unwrap(), 100e-6, 0.03, "C");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// HX4-13: a diode whose subcircuit has a pin its symbol marks N.C. (Diotec's BAT54, BAS21, BAS40, BAS70: `A N.C. K`)
+    /// was taken for a multi-pin part and stored as a generic N-port that does not conduct in the live view. It is a
+    /// two-terminal diode: the fit must equal the one of the same diode as a plain two-pin subcircuit, mapped to pins A and K.
+    #[test]
+    fn a_diode_with_an_nc_pin_is_fitted_as_a_two_terminal_diode() {
+        assert!(nc_pin("N.C.") && nc_pin("nc") && nc_pin("NC2") && nc_pin("n/c") && !nc_pin("NCS") && !nc_pin("K") && !nc_pin("IN"));
+        assert_eq!(signal_pins(&["A".into(), "N.C.".into(), "K".into()]), vec![0, 2]);
+        if bs_ngspice::NgSpice::get(None).is_err() {
+            eprintln!("ngspice.dll not found: skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-equiv-nc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("nc.lib");
+        // the structure of Diotec's files: data-sheet parameters on the .subckt line, one diode from A to K, a pin N.C.
+        let model = ".model DX D(Is={Ir/20} Bv={Vr*1.05} Ibv={Ir} N={.8*Vf/25m/(ln(Ifav)-ln(Ir/20))} Rs={Rs} Cjo={Cj} M=.33 Tt=5n)";
+        std::fs::write(
+            &file,
+            format!("* test
+.subckt NCDIODE A N.C. K params: Vr=30 Ir=2u Vf=1.0 Ifav=0.1 Rs=0.125 Cj=10p
+D1 A K DX
+{model}
+.ends
+.subckt TWODIODE A K params: Vr=30 Ir=2u Vf=1.0 Ifav=0.1 Rs=0.125 Cj=10p
+D1 A K DX
+{model}
+.ends
+"),
+        )
+        .unwrap();
+        let mut w = EquivWorker::new(vec![]);
+        let job = |name: &str, line: usize| EquivJob { id: name.into(), mpn: name.into(), kind: "schottky".into(), path: file.clone(), line, native_only: false, mode: String::new() };
+        let nc = w.run(&job("NCDIODE", 2));
+        assert_eq!((nc.status.as_str(), nc.family.as_str()), ("fit", "diode"), "{}", nc.reason);
+        assert_eq!(nc.equiv.as_ref().unwrap()["pins"], json!([0, 2]), "anode A (pin 0), cathode K (pin 2)");
+        let two = w.run(&job("TWODIODE", 6));
+        assert_eq!(two.status, "fit", "{}", two.reason);
+        let (a, b) = (&nc.equiv.as_ref().unwrap()["p"], &two.equiv.as_ref().unwrap()["p"]);
+        for k in ["is", "n", "rs"] {
+            near(a[k].as_f64().unwrap(), b[k].as_f64().unwrap(), 1e-6, k);
+        }
+        // and the fit follows ngspice's run of the subcircuit itself within the fit tolerance of the two-pin one
+        assert!(nc.err <= two.err * 1.01 + 1e-12 && nc.max <= two.max * 1.01 + 1e-12, "{nc:?} / {two:?}");
         std::fs::remove_dir_all(&dir).ok();
     }
 }
