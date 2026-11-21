@@ -38,6 +38,10 @@
 .mrow.hl { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .mrow b { grid-column: 1; grid-row: 1; font-weight: 600; font-size: 12.5px; overflow-wrap: anywhere; }
 .mrow .d { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+/* a picked model whose data is still being read (ModelDialog.tsx pickPending): the row says so, the pointer is busy */
+.mrow.busy { cursor: progress; }
+.mrow .mrow-busy { color: var(--accent); font-weight: 600; }
+.bs-picking .bs-editor canvas, .bs-picking .lib .results { cursor: progress; }
 .mrow .tag { grid-column: 2; grid-row: 1 / span 2; }
 .mrow .st { grid-column: 3; grid-row: 1 / span 2; }
 .tag { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 1px 6px; border-radius: var(--radius-surface); border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; }

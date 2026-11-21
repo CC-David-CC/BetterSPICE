@@ -183,14 +183,25 @@ export async function placementTarget(m: Model): Promise<{ model: Model; note?: 
  *  key, Esc) wins over an earlier one that finishes reading later (a slow vendor subcircuit put itself on the pointer over
  *  the model clicked after it). */
 let pickSeq = 0;
+/** The model whose data is being read after its row was clicked (a vendor subcircuit takes about a second): its row says
+ *  so and the pointer is busy until the part is on it or the pick is given up (null otherwise). */
+export const pickPending = signal<string | null>(null);
+export const pickKey = (m: Model) => m.id ?? `${m.mpn}|${m.file ?? ''}`;
+if (typeof document !== 'undefined') pickPending.subscribe(v => document.documentElement.classList.toggle('bs-picking', !!v));
 export async function placeModel(m: Model) {
   const seq = ++pickSeq, tool0 = editorTool.peek();
-  const { model, note: rep } = await placementTarget(m);
-  const { type, variant, params, note } = await placementOf(model);
-  if (seq !== pickSeq || editorTool.peek() !== tool0) return;
+  pickPending.value = pickKey(m);
+  try {
+    const { model, note: rep } = await placementTarget(m);
+    const { type, variant, params, note } = await placementOf(model);
+    if (seq !== pickSeq || editorTool.peek() !== tool0) return;
+    pickPending.value = null;
+    placeNow(type, variant, model.mpn, params, [rep, note].filter(Boolean).join('. '));
+  } finally { if (seq === pickSeq) pickPending.value = null; }
+}
+function placeNow(type: string, variant: string | undefined, mpn: string, params: Record<string, unknown>, msg: string) {
   activeTool.value = 'place';
-  editor.place(type, variant, model.mpn, params);
-  const msg = [rep, note].filter(Boolean).join('. ');
+  editor.place(type, variant, mpn, params);
   if (msg) showToast(msg, 7000);
 }
 

@@ -20,7 +20,7 @@ import { groupKey, groupKinds, groupModels, groupCount, familyCount, makersOf, t
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
-import { placeModel, placementOf, placementTarget } from '@/panels/model/ModelDialog';
+import { placeModel, placementOf, placementTarget, pickPending, pickKey } from '@/panels/model/ModelDialog';
 import { placeItem, recentItems, valueItem, itemLabel, DRAG_MIME, type PlaceItem } from './place';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
@@ -178,9 +178,11 @@ function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   const rep = replacedText(m);
   const ds = mismatchOfModel(m);
   const dsc = checkOfModel(m);
+  // the row clicked while its model is read: an honest "reading" line until the part is on the pointer
+  const busy = pickPending.value === pickKey(m);
   return (
-    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => { hoverOff(); placeModelRow(m); }} onMouseEnter={e => hoverOn(m, e.currentTarget as HTMLElement)} onMouseLeave={hoverOff} {...dragFrom(modelItem(m))}>
-      <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}{dsc && <CheckMark c={dsc} />}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
+    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '') + (busy ? ' busy' : '')} aria-busy={busy || undefined} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => { hoverOff(); placeModelRow(m); }} onMouseEnter={e => hoverOn(m, e.currentTarget as HTMLElement)} onMouseLeave={hoverOff} {...dragFrom(modelItem(m))}>
+      <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}{dsc && <CheckMark c={dsc} />}</b><span class="d">{busy ? <span class="mrow-busy" role="status">Reading the model…</span> : rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       {m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={st}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
       {more ? <span class="more mrow-more" role="button" tabIndex={0} title={`Show the other ${more} model${more > 1 ? 's' : ''} named ${m.mpn}`}
         onClick={e => { e.stopPropagation(); toggleMore(m.mpn); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); toggleMore(m.mpn); } }}>{expanded.value.has(m.mpn.toLowerCase()) ? '− fewer' : `+${more} other model${more > 1 ? 's' : ''}`}</span> : null}

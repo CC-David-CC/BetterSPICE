@@ -6,7 +6,7 @@ import { activeTool } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { models, ensureKinds } from './catalog';
 import { resolveModelId } from './aliases';
-import { placeModel } from '@/panels/model/ModelDialog';
+import { placeModel, pickPending } from '@/panels/model/ModelDialog';
 import { tool } from '@/state/circuit';
 import { defaultVariant } from '@/editor/symbols/catalog';
 
@@ -48,12 +48,14 @@ export async function placeItem(it: PlaceItem): Promise<boolean> {
     remember(it);
     return true;
   }
+  // the row says "Reading the model…" from the click on: finding the entry can take a while too (aliases, a catalog shard)
+  pickPending.value = it.id;
   // a Recent entry saved before the model audit dropped its id as a duplicate finds the keeper (aliases.json)
   const id = await resolveModelId(it.id);
   const find = () => models.peek().find(m => m.id === id);
   let m = find();
   if (!m) { await ensureKinds([it.kind]); m = find(); }
-  if (!m) return false;
+  if (!m) { if (pickPending.peek() === it.id) pickPending.value = null; return false; }
   await placeModel(m);
   if (id !== it.id) recentItems.value = recentItems.peek().filter(x => !same(x, it));
   remember(id === it.id ? it : { ...it, id, mpn: m.mpn, kind: m.kind });
