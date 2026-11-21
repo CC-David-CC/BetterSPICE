@@ -250,7 +250,7 @@ pub struct LoopGainResult {
     pub crossover: Option<f64>,
     /// 180 + phase of T at the crossover, degrees.
     pub phase_margin: Option<f64>,
-    /// -|T| in dB at the first phase crossover above the crossover (T real and negative).
+    /// -|T| in dB at the phase crossover (T real and negative) nearest 0 dB, as margin() of MATLAB / python-control.
     pub gain_margin: Option<f64>,
     /// The frequency of that phase crossover, Hz.
     pub gain_margin_f: Option<f64>,
@@ -405,8 +405,11 @@ pub fn from_samples(f: &[f64], s: &[C64], flip: bool, mut eval: Option<&mut dyn 
         r.crossover = Some(cross[k].f);
         r.phase_margin = Some(cross[k].margin);
     }
-    let fc = main.map(|k| cross[k].f).unwrap_or(0.0);
-    if let Some(pc) = cross.iter().filter(|x| x.kind == "phase" && x.f > fc).min_by(|a, b| a.f.partial_cmp(&b.f).unwrap()) {
+    // the gain margin as MATLAB and python-control margin() give it: of every point where the phase passes -180 (mod 360),
+    // the one whose margin is nearest 0 dB (the smallest |log gm|; on a tie the lowest frequency). Taken only above the
+    // crossover, a loop whose phase reaches -180 below it (an unstable loop: T = 1000 / (1 + s / w0)^3 at 1.73 kHz,
+    // -41.9 dB) read "none (the phase stays above -180)" beside its own crossings table (HX2-8)
+    if let Some(pc) = cross.iter().filter(|x| x.kind == "phase").min_by(|a, b| a.margin.abs().partial_cmp(&b.margin.abs()).unwrap_or(std::cmp::Ordering::Equal)) {
         r.gain_margin = Some(pc.margin);
         r.gain_margin_f = Some(pc.f);
     }
@@ -589,5 +592,44 @@ mod tests {
         // the same samples seen from the other side
         let s2: Vec<C64> = s.iter().map(|&x| C64::new(2.0, 0.0) - x).collect();
         assert!(reversed(&s2));
+    }
+
+    /// The gain margin matches margin() of MATLAB / python-control (the -180 crossing nearest 0 dB): the reference values
+    /// are from D:/BetterSPICE-temp/agents/hx2/margin/ref.py (numpy + brentq on the same transfer functions) and by hand
+    /// for the third-order loops (phase -180 where tan = sqrt 3: f = 1732.05 Hz, |T| = K / 8).
+    #[test]
+    fn gain_margin_as_margin_gives_it() {
+        // T = K (1 + j f / z)... / (1 + j f / p)..., f in Hz; (name, K, zeros, poles, expected (Hz, dB) or none)
+        let cases: [(&str, f64, &[f64], &[f64], Option<(f64, f64)>); 6] = [
+            ("third order, unstable", 1000.0, &[], &[1e3, 1e3, 1e3], Some((1732.0508075688776, -41.938200260161125))),
+            ("third order, stable (crossing above fc)", 4.0, &[], &[1e3, 1e3, 1e3], Some((1732.0508075688776, 6.020599913279627))),
+            ("conditionally stable, the crossing below fc nearer 0 dB", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 1e5, 1e5], Some((97.14738626787437, -26.52560348877612))),
+            ("conditionally stable, the crossing above fc nearer 0 dB", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 3e3, 3e3], Some((2795.810042565069, 14.348939635740736))),
+            ("two crossings below fc", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 1e6], Some((96.96242520512861, -26.55920710037616))),
+            ("never reaches -180", 1000.0, &[], &[1e2, 1e6], None),
+        ];
+        for (name, k, zs, ps, want) in cases {
+            let tf = |x: f64| {
+                let mut t = C64::new(k, 0.0);
+                for &z in zs {
+                    t = t * C64::new(1.0, x / z);
+                }
+                for &p in ps {
+                    t = t / C64::new(1.0, x / p);
+                }
+                t
+            };
+            let f = crate::noise::decade_points(1e-2, 1e9, 50);
+            let s: Vec<C64> = f.iter().map(|&x| C64::new(1.0, 0.0) / (C64::new(1.0, 0.0) + tf(x))).collect();
+            let mut ev = |x: f64| Some(C64::new(1.0, 0.0) / (C64::new(1.0, 0.0) + tf(x)));
+            let r = from_samples(&f, &s, reversed(&s), Some(&mut ev));
+            match want {
+                Some((wf, wdb)) => {
+                    let (gf, gdb) = (r.gain_margin_f.unwrap_or(f64::NAN), r.gain_margin.unwrap_or(f64::NAN));
+                    assert!((gf / wf - 1.0).abs() < 1e-6 && (gdb - wdb).abs() < 1e-4, "{name}: {gdb} dB at {gf} Hz, margin() {wdb} dB at {wf} Hz");
+                }
+                None => assert!(r.gain_margin.is_none() && r.gain_margin_f.is_none(), "{name}: {:?}", r.gain_margin),
+            }
+        }
     }
 }

@@ -146,7 +146,8 @@ export function LoopView({ r }: { r: LoopRes }) {
         <span>Loop gain T, broken at <b>{d.breakDesc}</b>{d.engine === 'ngspice' ? ' (ngspice, vendor models)' : ''}</span>
         <span>Crossover <b class="nz-big">{d.crossover !== null ? eng(d.crossover, 'Hz', 4) : 'none in the sweep'}</b></span>
         <span>Phase margin <b class={'nz-big' + (pmLow ? ' warnfig' : '')}>{deg(d.phaseMargin)}</b></span>
-        <span>Gain margin <b>{d.gainMargin !== null ? `${dB(d.gainMargin)} at ${eng(d.gainMarginF!, 'Hz', 4)}` : d.crossover !== null ? 'none (the phase stays above -180°)' : 'none'}</b></span>
+        {/* (a margin at or below zero says so where it is read: the loop is unstable at this gain, HX2-8) */}
+        <span>Gain margin <b class={d.gainMargin !== null && d.gainMargin <= 0 ? 'warnfig' : undefined}>{d.gainMargin !== null ? `${dB(d.gainMargin)} at ${eng(d.gainMarginF!, 'Hz', 4)}${d.gainMargin <= 0 ? ': at or below zero, the loop is unstable at this gain' : ''}` : d.crossover !== null ? 'none (the phase stays above -180°)' : 'none'}</b></span>
         <span>Gain at {eng(d.f[0] ?? 0, 'Hz', 3)} <b>{dB(d.lowGainDb)}</b></span>
         <span class="grow" />
         <button class="btn2 sm" onClick={() => saveCsv('loop-gain.csv', loopCsv(d))}>Export CSV</button>

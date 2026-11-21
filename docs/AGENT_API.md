@@ -200,7 +200,8 @@ exact also where the parts at the break load each other). `at` is a pin (`U1.in-
 the analysis), a net joining exactly two pins, a 0 V voltage source in series with the loop (`VINJ`), or `wire:x,y` (the
 wire through that grid point). The circuit is not changed and the direction is found by itself. The result gives the
 crossover (Hz, the highest frequency where |T| falls through 1), the phase margin (180 + phase of T there, degrees), the
-gain margin (-|T| in dB at the first -180° point above the crossover, Hz in `gain_margin_f`), every crossing, and which nets
+gain margin (-|T| in dB at the -180° point nearest 0 dB, as MATLAB and python-control margin() pick it; below the
+crossover too, where it is negative: the loop is unstable; Hz in `gain_margin_f`), every crossing, and which nets
 sit on the two sides of the break (`enters`: where the injected signal enters the loop, `returns`: where it comes back).
 Defaults: `fStart` 10 Hz, `fStop` 10 MHz, `ptsPerDec` 20, or the circuit's `sim.loopgain` (`{at, fStart, fStop, ppd}`). A
 circuit with vendor models runs the two injections as two ngspice AC sweeps (`engine: "ngspice"`). CLI:
