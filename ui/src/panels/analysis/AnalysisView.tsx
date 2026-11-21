@@ -189,17 +189,28 @@ export function exportPlotPng(host: Element | null, kind: string) {
   if (cv.width < 1 || cv.height < 1) { showToast('Nothing to export: the plot has no room. Make the Analysis pane larger and try again.'); return; }
   const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off)') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
   const dpr = cv.width / Math.max(1, cv.clientWidth);
-  const lh = names.length ? 22 * dpr : 0;
   const out = document.createElement('canvas');
-  out.width = cv.width; out.height = cv.height + lh;
   const g = out.getContext('2d')!;
+  // the legend wraps onto as many lines as it needs (one line cut a 36-trace parameter step's legend to its first 10, HX2-7)
+  const font = `${11 * dpr}px Barlow, sans-serif`, row = 22 * dpr;
+  g.font = font;
+  const placed: { n: typeof names[number]; x: number; line: number }[] = [];
+  { let x = 8 * dpr, line = 0;
+    for (const n of names) {
+      const w = 16 * dpr + g.measureText(n.text).width;
+      if (x > 8 * dpr && x + w > cv.width - 8 * dpr) { x = 8 * dpr; line++; }
+      placed.push({ n, x, line }); x += w + 14 * dpr;
+    } }
+  const lh = names.length ? row * (placed[placed.length - 1].line + 1) : 0;
+  out.width = cv.width; out.height = cv.height + lh;
   g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--scope-bg').trim() || '#fff';
   g.fillRect(0, 0, out.width, out.height);
-  g.font = `${11 * dpr}px Barlow, sans-serif`; g.textBaseline = 'middle';
-  let x = 8 * dpr;
-  for (const n of names) {
-    g.fillStyle = n.colour; g.fillRect(x, lh / 2 - 4 * dpr, 12 * dpr, 8 * dpr); x += 16 * dpr;
-    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#222'; g.fillText(n.text, x, lh / 2); x += g.measureText(n.text).width + 14 * dpr;
+  g.font = font; g.textBaseline = 'middle';
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#222';
+  for (const { n, x, line } of placed) {
+    const y = row * line + row / 2;
+    g.fillStyle = n.colour; g.fillRect(x, y - 4 * dpr, 12 * dpr, 8 * dpr);
+    g.fillStyle = ink; g.fillText(n.text, x + 16 * dpr, y);
   }
   g.drawImage(cv, 0, lh);
   out.toBlob(async b => {
