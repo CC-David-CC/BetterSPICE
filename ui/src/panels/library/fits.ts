@@ -21,9 +21,9 @@ const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
 /** The file as JSON; `json` is null when it does not exist (404, or the dev server's HTML page for it), and `failed` is
  *  set when it could not be read (no network, a 5xx, a cut-off body): a failed read is retried, a missing file is not. */
-async function fetchJson(name: string): Promise<{ json: any | null; failed: boolean }> {
+async function fetchJson(name: string, dir = 'model-params'): Promise<{ json: any | null; failed: boolean }> {
   try {
-    const r = await fetch(base() + 'catalog/model-params/' + name);
+    const r = await fetch(base() + 'catalog/' + dir + '/' + name);
     if (r.status >= 500) return { json: null, failed: true };
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return { json: null, failed: false };
     return { json: await r.json(), failed: false };
@@ -54,6 +54,11 @@ export function ensureFits(kind: string): Promise<Record<string, Fit>> {
       if (first?.models) Object.assign(out, first.models);
       const parts = typeof first?.parts === 'number' ? first.parts : 1;
       for (let i = 2; i <= parts; i++) { const j = await get(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
+      // entries taken out of the library as non-parts keep their fits in fragment-params/<kind>.json
+      // (tools/model-index/nonparts_apply.py): a circuit saved with such a modelId gets the same live view as before.
+      // Missing file: none (not a failed read). Library rows come from the catalog shards, so these list nothing.
+      const frag = (await fetchJson(`${kind}.json`, 'fragment-params')).json;
+      if (frag?.models) for (const [id, f] of Object.entries(frag.models)) if (!(id in out)) out[id] = f as Fit;
       for (const f of Object.values(out)) {
         // a 2-pin shunt reference (LM4040: cathode, anode) fitted as the 3-pin TL431 symbol would leave our ref pin
         // floating; the 2-pin series symbol (out, gnd) on the same pins clamps the same way in the live view

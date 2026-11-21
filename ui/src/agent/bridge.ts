@@ -420,6 +420,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
         const [m, { placeAs }] = await Promise.all([modelById(part.type, part.p.modelId), import('../panels/library/fits')]);
         const at = m ? placeAs(m, f ?? undefined) : undefined;
         if (at && at.type === part.type && at.variant) part.variant = at.variant;
+        // an id the library no longer lists (a non-part, fragment-params): the fit's variant, as bspice's complete_part does
+        else if (!m && f && f.type === part.type && f.variant) part.variant = f.variant === 'vdmos' ? 'power' : f.variant;
       }
       // a vendor subcircuit gets its own pins and part number, as placing it from the library does: without them the box
       // was the default 4-pin "1 2 3 4" X, which Simulate wired to an 8-pin model and the equivalent's pins missed

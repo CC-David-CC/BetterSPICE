@@ -61,6 +61,9 @@ class ApplyUndo(unittest.TestCase):
         fr = r(os.path.join(self.cat, "fragments.json"))
         self.assertEqual([(x["id"], x.get("nonpart")) for x in fr], [("f0", None), ("h1", "helper")])
         self.assertNotIn("h1", r(os.path.join(self.cat, "datasheet-check.json"))["models"])
+        # what keeps a saved circuit's modelId working: the full fragments row (Catalog::find_id) and the fit by id
+        self.assertEqual((fr[1]["type"], fr[1]["file"], fr[1]["line"]), ("model", "acme/x.lib", 1))
+        self.assertEqual(r(os.path.join(self.cat, "fragment-params", "diode.json"))["models"], {"h1": {"t": "d"}})
         j = r(os.path.join(self.broken, "audit", "journal", "diode.json"))["entries"][0]
         self.assertEqual((j["op"], j["agent"], j["status"], j["params"], j["dscheck"]), ("fragment", "nonparts", {"s": "works"}, {"t": "d"}, {"o": "PASS"}))
         d = r(self.dec)
@@ -76,6 +79,7 @@ class ApplyUndo(unittest.TestCase):
         self.assertEqual(r(os.path.join(self.cat, "model-status", "diode.json"))["models"]["h1"], {"s": "works"})
         self.assertEqual(r(os.path.join(self.broken, "audit", "journal", "diode.json"))["entries"], [])
         self.assertFalse(os.path.exists(self.dec))
+        self.assertFalse(os.path.exists(os.path.join(self.cat, "fragment-params")))
 
 
     def test_second_apply_adds_to_the_first(self):

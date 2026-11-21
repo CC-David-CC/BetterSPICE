@@ -108,7 +108,12 @@ pub fn ic_pinout(pins: &[String]) -> String {
 pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) {
     let (Some(ty), Some(id)) = (part.get("type").and_then(|v| v.as_str()).map(String::from), part.pointer("/p/modelId").and_then(|v| v.as_str()).map(String::from)) else { return };
     let Some((entry, _)) = cat.find_id(&id) else { return };
-    let params = bs_models::pool::load_shards(&cat.dir.join("model-params"), &entry.kind);
+    let mut params = bs_models::pool::load_shards(&cat.dir.join("model-params"), &entry.kind);
+    if !params.contains_key(&entry.id) {
+        // an entry taken out of the library as a non-part keeps its fit in fragment-params/<kind>.json
+        // (tools/model-index/nonparts_apply.py): a circuit saved with its id gets the same values as before
+        params = bs_models::pool::load_shards(&cat.dir.join("fragment-params"), &entry.kind);
+    }
     let fit = params.get(&entry.id).filter(|f| f["class"] != "accurate-only" && f["type"].as_str().is_some_and(|t| !t.is_empty()) && f["params"].is_object());
     if let Some(f) = fit {
         let mut p = f["params"].clone();

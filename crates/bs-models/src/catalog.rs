@@ -86,6 +86,8 @@ pub struct Catalog {
     pub aliases: BTreeMap<String, String>,
     /// Entries the audit retired because they cannot be made to run (read on first use, see [`Catalog::retired_of`]).
     retired: std::sync::OnceLock<BTreeMap<String, Retired>>,
+    /// Entries kept out of the library but still runnable by id (`fragments.json`, read on first use, see [`Catalog::find_id`]).
+    fragments: std::sync::OnceLock<BTreeMap<String, Entry>>,
 }
 
 /// A catalog entry that was retired (`library/broken/catalog/<kind>.json`, or `retired.json` next to the catalog): it
@@ -165,6 +167,54 @@ fn load_retired(dir: &Path) -> BTreeMap<String, Retired> {
     out
 }
 
+/// `fragments.json` rows that name a file and a definition line (id, mpn, kind, source, file, line; `type`, `pins` and the
+/// rest when the row has them): entries kept out of the library lists. Missing or unreadable: none.
+fn load_fragments(dir: &Path) -> BTreeMap<String, Entry> {
+    #[derive(Deserialize)]
+    struct Row {
+        id: String,
+        mpn: String,
+        kind: String,
+        source: String,
+        file: String,
+        line: usize,
+        #[serde(default)]
+        pins: Vec<String>,
+        #[serde(default, rename = "type")]
+        ty: Option<String>,
+        #[serde(default)]
+        dialect: Option<String>,
+        #[serde(default)]
+        encrypted: bool,
+        #[serde(default)]
+        manufacturer: Option<String>,
+    }
+    let Ok(txt) = std::fs::read_to_string(dir.join("fragments.json")) else { return BTreeMap::new() };
+    let Ok(rows) = serde_json::from_str::<Vec<serde_json::Value>>(&txt) else { return BTreeMap::new() };
+    rows.into_iter()
+        .filter_map(|v| serde_json::from_value::<Row>(v).ok())
+        .map(|r| {
+            let e = Entry {
+                id: r.id.clone(),
+                mpn: r.mpn,
+                kind: r.kind,
+                manufacturer: r.manufacturer,
+                dialect: r.dialect.unwrap_or_default(),
+                encrypted: r.encrypted,
+                pins: r.pins,
+                file: r.file,
+                line: r.line,
+                description: String::new(),
+                source: r.source,
+                ty: r.ty.unwrap_or_default(),
+                replaced_by: None,
+                part: None,
+            };
+            (r.id, e)
+        })
+        .collect()
+}
+
 /// `aliases.json`: `{"aliases": {old: keeper}}` (or a flat map). Missing or unreadable: no aliases.
 fn load_aliases(dir: &Path) -> BTreeMap<String, String> {
     let Ok(txt) = std::fs::read_to_string(dir.join("aliases.json")) else { return BTreeMap::new() };
@@ -206,6 +256,7 @@ impl Catalog {
             files: c.files,
             aliases: load_aliases(dir),
             retired: Default::default(),
+            fragments: Default::default(),
         })
     }
 
@@ -216,16 +267,29 @@ impl Catalog {
 
     /// The entry with catalog id `id`, following `aliases.json` when the id was dropped as a duplicate. The bool is
     /// true when the entry was found through an alias (its `mpn` is then the definition name to use, not the part's).
+    ///
+    /// An id the library no longer lists because it is not a real part (a helper sub-model, a PDK cell, a generic block:
+    /// `fragments.json`, tools/model-index/nonparts_apply.py) is still found there, so a circuit saved with it by id
+    /// resolves to the same file and definition as before (docs/COMPATIBILITY.md); [`Catalog::entries`] does not list it.
     pub fn find_id(&self, id: &str) -> Option<(Entry, bool)> {
         let find = |want: &str| self.kinds().into_iter().find_map(|k| self.entries(&k).ok().and_then(|es| es.into_iter().find(|e| e.id == want)));
         if let Some(e) = find(id) {
             return Some((e, false));
         }
         let to = self.resolve_id(id);
-        if to == id {
-            return None;
+        if to != id {
+            if let Some(e) = find(&to) {
+                return Some((e, true));
+            }
         }
-        find(&to).map(|e| (e, true))
+        let frag = self.fragments.get_or_init(|| load_fragments(&self.dir));
+        if let Some(e) = frag.get(id) {
+            return Some((e.clone(), false));
+        }
+        if to != id {
+            return frag.get(&to).map(|e| (e.clone(), true));
+        }
+        None
     }
 
     /// The retired entry `id` stands for: itself, or the keeper of the duplicate it was dropped for (`aliases.json`),
@@ -479,6 +543,37 @@ mod tests {
         std::fs::remove_file(t.join("aliases.json")).unwrap();
         let c = Catalog::open(&t).unwrap();
         assert!(c.aliases.is_empty() && c.find_id("dup1").is_none() && c.find_id("keep1").is_some());
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn ids_taken_out_as_non_parts_still_resolve_but_are_not_listed() {
+        // NP1 (21 Nov): a helper sub-model taken out of the library (fragments.json) that a saved circuit names by
+        // modelId resolves to its file and line as before; a dropped duplicate of it too; the library lists stay without it
+        let t = std::env::temp_dir().join(format!("bs-frag-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join("categories.json"), r#"{"sources":{"raw":{"root":"library/raw"}},"files":{"diode":["models-diode.json"]}}"#).unwrap();
+        std::fs::write(t.join("models-diode.json"), r#"[{"id":"real","mpn":"1N4148","kind":"diode","file":"a.lib","line":1,"source":"raw","type":"model:D"}]"#).unwrap();
+        let frags = [
+            r#"{"id":"h1","mpn":"DX6262","kind":"diode","source":"raw","file":"nat/NATIONALSEMI.lib","line":4094,"pins":[],"type":"model:D","audit":true,"nonpart":"helper"}"#,
+            r#"{"id":"old","mpn":"BLK","kind":"other","source":"raw","file":"ti/x.lib","line":7,"pins":["1","2"],"parents":["X"],"reason":"building block"}"#,
+            r#"{"id":"bad","mpn":"NOFILE"}"#,
+        ];
+        std::fs::write(t.join("fragments.json"), format!("[{}]", frags.join(","))).unwrap();
+        std::fs::write(t.join("aliases.json"), r#"{"aliases":{"dupofh1":"h1"}}"#).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        let (e, via) = c.find_id("h1").unwrap();
+        assert_eq!((e.mpn.as_str(), e.file.as_str(), e.line, e.ty.as_str(), via), ("DX6262", "nat/NATIONALSEMI.lib", 4094, "model:D", false));
+        assert_eq!(c.path_of(&e), Some(c.roots["raw"].join("nat/NATIONALSEMI.lib")));
+        let (e, via) = c.find_id("dupofh1").unwrap();
+        assert_eq!((e.id.as_str(), via), ("h1", true));
+        // an index.py fragment row without `type` still resolves; a row without a file does not
+        let (e, _) = c.find_id("old").unwrap();
+        assert_eq!((e.mpn.as_str(), e.ty.as_str(), e.pins.len()), ("BLK", "", 2));
+        assert!(c.find_id("bad").is_none() && c.find_id("nowhere").is_none());
+        // listed entries win, and the library lists only them
+        assert_eq!(c.find_id("real").unwrap().0.mpn, "1N4148");
+        assert_eq!(c.entries("diode").unwrap().iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["real"]);
         let _ = std::fs::remove_dir_all(&t);
     }
 

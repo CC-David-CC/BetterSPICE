@@ -21,6 +21,8 @@ Usage:
     python -I tools/model-index/nonparts_apply.py dry   --list L.json [--out R.json]
     python -I tools/model-index/nonparts_apply.py apply --list L.json --backup DIR [--out R.json]
     python -I tools/model-index/nonparts_apply.py undo  (then `bspice models reshard` to recount status / params)
+    python -I tools/model-index/nonparts_apply.py lookup   rewrite fragments.json rows + fragment-params/ from the journal
+                                                           (after a rebuild whose audit_apply.py step rewrote fragments.json)
 
 L.json: {"entries": [{"id", "cls", "why", "parents": [...] (optional)}]}.
 """
@@ -99,6 +101,52 @@ def plan(lst, ents):
     return acc, skip
 
 
+LOOKUP = "fragment-params"
+
+
+def write_lookup(cat=CAT, broken=BROKEN):
+    """What keeps a circuit saved with a removed entry's `modelId` working, from every journal row of this tool:
+    fragments.json rows (id, mpn, kind, source, file, line, pins, type, dialect, encrypted, manufacturer: Catalog::find_id
+    in bs-models falls back to them, so Simulate finds the file and definition as before) and
+    <catalog>/fragment-params/<kind>.json (the live-view fits the reshard dropped from model-params, same record format;
+    the app and `bspice app add_part` read them when model-params has no record of the id). Neither is a library list.
+    Rerunnable: rows audit_apply.py wrote for the same ids are replaced, fits already in fragment-params are kept when a
+    journal row (written by audit_apply.py) carries none."""
+    rows = []
+    for p in sorted(glob.glob(os.path.join(broken, "audit", "journal", "*.json"))):
+        rows += [r for r in (load_json(p, {}) or {}).get("entries", []) if r.get("agent") == AGENT]
+    ids = {r["entry"]["id"] for r in rows}
+    fp = os.path.join(cat, "fragments.json")
+    fl = [x for x in load_json(fp, []) if x["id"] not in ids and x.get("nonpart") is None]
+    for r in sorted(rows, key=lambda r: r["entry"]["id"]):
+        e = r["entry"]
+        fl.append({"id": e["id"], "mpn": e["mpn"], "kind": e["kind"], "source": e["source"], "file": e["file"], "line": e["line"],
+                   "pins": e.get("pins", []), "type": e.get("type", ""), "dialect": e.get("dialect", ""), "encrypted": bool(e.get("encrypted")),
+                   "manufacturer": e.get("manufacturer"), "parents": r.get("parents") or ["(not a part)"], "reason": r.get("why", ""),
+                   "audit": True, "nonpart": r.get("nonpart") or "nonpart"})
+    save_json(fp, fl)
+    d = os.path.join(cat, LOOKUP)
+    old = {}
+    for q in glob.glob(os.path.join(d, "*.json")):
+        old.update((load_json(q, {}) or {}).get("models", {}))
+    by_kind = defaultdict(dict)
+    for r in rows:
+        i, k = r["entry"]["id"], r["entry"]["kind"]
+        f = r.get("params") or old.get(i)
+        if f:
+            by_kind[k][i] = f
+    for q in glob.glob(os.path.join(d, "*.json")):
+        if os.path.splitext(os.path.basename(q))[0] not in by_kind:
+            os.remove(q)
+    for k, m in by_kind.items():
+        save_json(os.path.join(d, f"{k}.json"), {"kind": k, "about": "live-view fits of catalog entries taken out of the library as "
+                                                 "non-parts (nonparts_apply.py); keyed by catalog id like model-params, not a library list",
+                                                 "models": dict(sorted(m.items()))})
+    if not by_kind and os.path.isdir(d) and not os.listdir(d):
+        os.rmdir(d)
+    return len(ids), sum(len(m) for m in by_kind.values())
+
+
 def apply(acc, backup, stamp, cat=CAT, broken=BROKEN, decision=DECISION):
     cats, ents = load_catalog(cat)
     want = {i: (c, w, p) for i, c, w, p in acc}
@@ -145,14 +193,10 @@ def apply(acc, backup, stamp, cat=CAT, broken=BROKEN, decision=DECISION):
         save_json(jp, doc)
     rows = [r for rs in journal.values() for r in rs]
     new_ids = {r["entry"]["id"] for r in rows}
-    fp = os.path.join(cat, "fragments.json")
-    bk(fp)
-    fl = [x for x in load_json(fp, []) if not (x.get("nonpart") is not None and x["id"] in new_ids)]  # a second apply adds to the first
-    for r in rows:
-        e = r["entry"]
-        fl.append({"id": e["id"], "mpn": e["mpn"], "kind": e["kind"], "source": e["source"], "file": e["file"], "line": e["line"],
-                   "pins": e.get("pins", []), "parents": r["parents"] or ["(not a part)"], "reason": r["why"], "audit": True, "nonpart": r["nonpart"]})
-    save_json(fp, fl)
+    bk(os.path.join(cat, "fragments.json"))
+    for k in journal:
+        bk(os.path.join(cat, LOOKUP, f"{k}.json"))
+    write_lookup(cat, broken)
     if ds:
         bk(dsp)
         gone = [i for i in ds.get("models", {}) if i in want]
@@ -214,6 +258,7 @@ def undo(cat=CAT, broken=BROKEN, decision=DECISION):
     fp = os.path.join(cat, "fragments.json")
     fl = load_json(fp, [])
     save_json(fp, [x for x in fl if x["id"] not in ids])  # also rows audit_apply.py wrote from zz-nonparts.json (no `nonpart` key)
+    write_lookup(cat, broken)  # no journal rows left: fragment-params goes
     # status / params records go back into the kind's first file; `bspice models reshard` then re-splits and recounts
     for sub, recs in (("model-status", st), ("model-params", pa)):
         by_kind = defaultdict(dict)
@@ -252,7 +297,7 @@ def undo(cat=CAT, broken=BROKEN, decision=DECISION):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["dry", "apply", "undo"])
+    ap.add_argument("cmd", choices=["dry", "apply", "undo", "lookup"])
     ap.add_argument("--list")
     ap.add_argument("--out")
     ap.add_argument("--backup")
@@ -260,6 +305,10 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if a.cmd == "undo":
         return undo()
+    if a.cmd == "lookup":
+        n, f = write_lookup()
+        print(f"fragments.json rows {n}, fragment-params fits {f}")
+        return
     lst = load_json(a.list)
     cats, ents = load_catalog()
     acc, skip = plan(lst, ents)
