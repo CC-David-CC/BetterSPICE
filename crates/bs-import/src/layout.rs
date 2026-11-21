@@ -1041,6 +1041,9 @@ struct Routed {
 
 const DIRS: [Gp; 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
+/// Pins above which a net is routed in a spatial snake rather than nearest pin first (see route_all).
+const BIG_NET: usize = 400;
+
 fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String, Vec<(usize, usize)>>, flag_nets: &BTreeSet<String>) -> Routed {
     let net_ids: BTreeMap<&String, usize> = nets.keys().enumerate().map(|(i, k)| (k, i)).collect();
     let gnd = net_ids.get(&"0".to_string()).copied();
@@ -1174,9 +1177,25 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
         tree.insert(pins[0].0);
         let mut left: Vec<(Gp, Gp)> = pins[1..].to_vec();
         let mut ok = true;
+        // a net with very many pins (a SPICE netlist with thousands of parts on one node): the nearest-pin order below
+        // re-sorts every pin against every drawn point for each pin, n cubed (20 000 pins took over 7 minutes); its pins
+        // are taken in a snake through the drawing instead (bands of 16 rows, left to right, then right to left), each
+        // joined to the nearest point of what is drawn by route_to as before. Nets up to BIG_NET pins are unchanged.
+        let big = left.len() > BIG_NET;
+        if big {
+            left.sort_by_key(|(q, _)| {
+                let band = q.1.div_euclid(16);
+                (band, if band % 2 == 0 { q.0 } else { -q.0 }, q.1)
+            });
+            left.reverse(); // popped from the end
+        }
         while !left.is_empty() {
-            left.sort_by_key(|(q, _)| drawn.iter().map(|d| (d.0 - q.0).abs() + (d.1 - q.1).abs()).min().unwrap_or(0));
-            let (q, d) = left.remove(0);
+            let (q, d) = if big {
+                left.pop().unwrap()
+            } else {
+                left.sort_by_key(|(q, _)| drawn.iter().map(|d| (d.0 - q.0).abs() + (d.1 - q.1).abs()).min().unwrap_or(0));
+                left.remove(0)
+            };
             if g.get(q).is_some_and(|c| c.node == Some(id) || c.wires.iter().any(|w| w.0 == id)) {
                 // already reached by an earlier wire of this net
                 drawn.push(q);
@@ -1188,7 +1207,9 @@ fn route_all(parts: &[(usize, Pl)], keys: &[Vec<String>], nets: &BTreeMap<String
                     if let Some(&e) = path.last() {
                         tree.insert(e);
                     }
-                    drawn.extend(path.iter().copied());
+                    if !big {
+                        drawn.extend(path.iter().copied());
+                    }
                     commit(&mut g, &path, id, &mut out.wires);
                     if !out.label_spot.contains_key(&key) && path.len() > 2 {
                         out.label_spot.insert(key.clone(), path[path.len() / 2]);

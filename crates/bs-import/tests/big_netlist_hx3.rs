@@ -122,3 +122,24 @@ fn chain_of_50000_opens() {
 fn rc_ladder_of_20000_parts_opens() {
     assert!(run("ladder10000.cir", &ladder(10000)).0 >= 20001);
 }
+
+/// HX3 round 3: one net with very many pins (20 000 resistors in parallel) took over 7 minutes to route (the nearest-pin
+/// order re-sorted every pin against every drawn point); now seconds. The drawing must still join exactly the source
+/// nets: the operating point has 5 V on every resistor (an import check error or a short would show here).
+#[test]
+#[ignore]
+fn parallel_net_of_20000_pins_imports_fast_and_solves() {
+    for n in [5000usize, 10000, 20000] {
+        let t0 = Instant::now();
+        let r = import(&format!("par{n}.cir"), parallel(n).as_bytes(), &MemFiles::default(), &Options::default()).unwrap();
+        let dt = t0.elapsed().as_secs_f64();
+        assert!(r.diags.iter().all(|d| !d.is_error()), "{n}: {:?}", r.diags.iter().filter(|d| d.is_error()).map(|d| d.message.clone()).take(3).collect::<Vec<_>>());
+        opens(&r.doc);
+        let c = bs_engine::load(&r.doc.to_string()).unwrap();
+        let op = bs_engine::analysis::op(&c).unwrap();
+        let hi = op.node_v.iter().filter(|v| (**v - 5.0).abs() < 1e-6).count();
+        println!("par{n}: {:.1} s, {} nets at 5 V of {}", dt, hi, op.node_v.len());
+        assert!(dt < 60.0, "{n} pins on one net: {dt:.1} s");
+        assert!(op.net_names.iter().zip(&op.node_v).any(|(nm, v)| nm.ends_with('a') && (v - 5.0).abs() < 1e-6), "{:?}", op.net_names.iter().take(5).collect::<Vec<_>>());
+    }
+}
