@@ -12,7 +12,7 @@ import { diags as liveDiags } from '@/state/sim';
 import { probeValue } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans, runCall } from './pool';
-import { parseEng } from '@/shell/format';
+import { parseEng, eng } from '@/shell/format';
 import { parseValue } from '@/editor/inline';
 import type { AnalysisResult, Params, Series } from './types';
 import { fftOf, fftUnit } from './synthetic';
@@ -202,10 +202,20 @@ function resample(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<numb
   return out;
 }
 
+/** "Use data from" past the middle of the run is cut to the middle: said with the result, so the spectrum is not taken for
+ *  the one of the data asked for (a 20 ms run with "Use data from" 1 s gave the spectrum of 10 to 20 ms without a word,
+ *  HX2-10). Null when nothing was cut. */
+export function fromCutNote(asked: number, used: number, stop: number): string | undefined {
+  if (!(asked > used * (1 + 1e-9))) return undefined;
+  const t = (v: number) => eng(v, 's').replace(/[⁠]/g, '');
+  return `"Use data from" ${t(asked)} is past the middle of the ${t(stop)} run: the spectrum is of ${t(used)} to ${t(stop)}.`;
+}
+
 export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: BscProbe[] = []): Promise<AnalysisResult> {
   const t0 = performance.now();
   // "Use data from" past the middle of the run would leave too little to transform: at most half the run is skipped
   const stop = num(tran.stop, 0.2), from = Math.min(num(p.from, 0.1), stop * 0.5);
+  const cut = fromCutNote(num(p.from, 0.1), from, stop);
   // nothing probed: nothing to transform (the view shows how to add a probe)
   if (!plotted(src, extra).length) return { kind: 'fft', waves: { t: new Float64Array(0), xUnit: 'Hz', xLog: true, series: [] }, elapsedMs: 0 };
   const r = await engineTran(src, stop, num(tran.maxStep, 1e-6), from, extra);
@@ -216,6 +226,6 @@ export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: Bsc
   const w = fftOf(r.t, s.values, p.window || 'hann', num(p.points, 65536));
   w.series[0].name = `|${s.name}|`;
   w.series[0].unit = fftUnit(s.unit);
-  const note = warningNote(r.diags);
+  const note = joinNotes(cut, warningNote(r.diags));
   return { kind: 'fft', waves: w, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }

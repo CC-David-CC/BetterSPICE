@@ -581,35 +581,61 @@ impl Live {
     }
 }
 
-static LIVE: Mutex<Option<Live>> = Mutex::new(None);
+/// One view of a run so far per caller: (the `params.runId` of its run, 0 for a caller with no id, the view). One shared
+/// view made two runs that both plot (two browser-mode tabs) re-arm it with their own signals at every look and draw the
+/// other run's points (HX2-9).
+static LIVE: Mutex<Vec<(u64, Live)>> = Mutex::new(Vec::new());
+/// The caller whose view an ngspice run feeds (ngspice runs one at a time): the last one armed.
+static LIVE_NG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Time the bs-engine runs spent answering looks (ns), all runs together: the live view's whole cost to a run.
 static LOOK_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-fn live_lock() -> std::sync::MutexGuard<'static, Option<Live>> {
+fn live_lock() -> std::sync::MutexGuard<'static, Vec<(u64, Live)>> {
     LIVE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Arm the view of the run so far for these signals (a change of names or width starts it afresh), or stop it.
-fn live_arm(names: Option<Vec<String>>, width: Option<f64>) {
+/// The view of caller `id` in the locked list.
+fn live_of(g: &mut [(u64, Live)], id: u64) -> Option<&mut Live> {
+    g.iter_mut().find(|l| l.0 == id).map(|l| &mut l.1)
+}
+
+/// Arm caller `id`'s view of its run so far for these signals (a change of names or width starts it afresh).
+fn live_arm(id: u64, names: Option<Vec<String>>, width: Option<f64>) {
     let Some(names) = names else { return };
     let want: Vec<String> = names.iter().map(|n| n.to_ascii_uppercase()).collect();
     let width = width.filter(|w| w.is_finite() && *w >= 0.0).unwrap_or(0.0);
     let mut g = live_lock();
-    if g.as_ref().is_none_or(|l| l.want != want || l.width != width) {
-        *g = Some(Live::new(want, width));
+    match g.iter_mut().find(|l| l.0 == id) {
+        Some(l) if l.1.want == want && l.1.width == width => {}
+        Some(l) => l.1 = Live::new(want, width),
+        None => g.push((id, Live::new(want, width))),
     }
     drop(g);
+    LIVE_NG.store(id, std::sync::atomic::Ordering::Relaxed);
     bs_ngspice::live::set(Some(Box::new(|p: &bs_ngspice::live::Point| {
-        if let Some(l) = live_lock().as_mut() {
+        let id = LIVE_NG.load(std::sync::atomic::Ordering::Relaxed);
+        if let Some(l) = live_of(&mut live_lock(), id) {
             l.from_ngspice(p);
         }
     })));
 }
 
-fn live_stop() {
-    bs_ngspice::live::set(None);
-    bs_engine::analysis::run_state::unlook();
-    *live_lock() = None;
+/// End caller `id`'s view (None: every view, as before).
+fn live_stop(id: Option<u64>) {
+    let mut g = live_lock();
+    match id {
+        Some(i) => {
+            g.retain(|l| l.0 != i);
+            bs_engine::analysis::run_state::unlook_of(i);
+        }
+        None => {
+            g.clear();
+            bs_engine::analysis::run_state::unlook();
+        }
+    }
+    if g.is_empty() {
+        bs_ngspice::live::set(None);
+    }
 }
 
 /// The run so far: asks a bs-engine run for its newest samples (waits up to `wait`) and returns the slices. `id`: the
@@ -622,19 +648,20 @@ fn live_now(wait: std::time::Duration, id: Option<u64>) -> Option<Value> {
     };
     if going {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
-        run_state::look_of(id.unwrap_or(0), Box::new(move |id, w| {
+        let me = id.unwrap_or(0);
+        run_state::look_of(me, Box::new(move |run, w| {
             let t0 = std::time::Instant::now();
-            if let Some(l) = live_lock().as_mut() {
-                l.from_engine(id, w);
+            if let Some(l) = live_of(&mut live_lock(), me) {
+                l.from_engine(run, w);
             }
             LOOK_NS.fetch_add(t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
             let _ = tx.send(());
         }));
         if rx.recv_timeout(wait).is_err() {
-            bs_engine::analysis::run_state::unlook();
+            run_state::unlook_of(me);
         }
     }
-    live_lock().as_ref().and_then(Live::picture)
+    live_of(&mut live_lock(), id.unwrap_or(0)).and_then(|l| l.picture())
 }
 
 /// The plot of the transient in flight. `names`: the signals to show (as the result names them: `V(OUT)`, `I(R1)`)
@@ -643,12 +670,12 @@ fn live_now(wait: std::time::Duration, id: Option<u64>) -> Option<Value> {
 /// the packed format (`t`, `series`, `engine`, `thinned`), or an empty reply while there is nothing yet.
 #[tauri::command]
 pub async fn simulate_live(names: Option<Vec<String>>, width: Option<f64>, stop: Option<bool>, id: Option<u64>) -> Result<tauri::ipc::Response, String> {
+    let id = id.filter(|&n| n != 0);
     if stop == Some(true) {
-        live_stop();
+        live_stop(id);
         return Ok(tauri::ipc::Response::new(Vec::new()));
     }
-    live_arm(names, width);
-    let id = id.filter(|&n| n != 0);
+    live_arm(id.unwrap_or(0), names, width);
     let v = tauri::async_runtime::spawn_blocking(move || live_now(std::time::Duration::from_millis(300), id)).await.map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(v.map(|v| pack(&v)).unwrap_or_default()))
 }
@@ -963,7 +990,7 @@ R1 vcc vee 10k
 
     /// Run `go` on a thread and look at the run so far every 50 ms while it goes: (the pictures, the final result).
     fn watch(names: &[&str], width: f64, go: impl FnOnce() -> Value + Send + 'static) -> (Vec<Value>, Value) {
-        live_arm(Some(names.iter().map(|s| s.to_string()).collect()), Some(width));
+        live_arm(0, Some(names.iter().map(|s| s.to_string()).collect()), Some(width));
         let h = std::thread::spawn(go);
         let mut pics = vec![];
         while !h.is_finished() {
@@ -975,8 +1002,41 @@ R1 vcc vee 10k
             }
         }
         let fin = h.join().unwrap();
-        live_stop();
+        live_stop(None);
         (pics, fin)
+    }
+
+    /// Two runs that both plot their run so far, with their own ids and signals (two browser-mode tabs): each view keeps
+    /// its own signals and run; one shared view re-armed with the other's signals at every look (HX2-9).
+    #[test]
+    fn two_runs_plot_their_own_run_so_far() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        live_arm(61, Some(vec!["V(OUT)".into()]), Some(0.0));
+        live_arm(62, Some(vec!["I(C1)".into()]), Some(0.0));
+        let go = |id: u64| std::thread::spawn(move || crate::commands::simulate_blocking(RC, "tran", &json!({"stop": 1.0, "maxStep": 1e-6, "runId": id}), None).unwrap());
+        let (a, b) = (go(61), go(62));
+        let (mut pa, mut pb) = (vec![], vec![]);
+        while !a.is_finished() || !b.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            if !a.is_finished() {
+                pa.extend(live_now(std::time::Duration::from_millis(300), Some(61)));
+            }
+            if !b.is_finished() {
+                pb.extend(live_now(std::time::Duration::from_millis(300), Some(62)));
+            }
+        }
+        a.join().unwrap();
+        b.join().unwrap();
+        live_stop(Some(61));
+        live_stop(Some(62));
+        let names = |p: &Value| p["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert!(pa.len() >= 2 && pb.len() >= 2, "looks answered while both ran: {} and {}", pa.len(), pb.len());
+        assert!(pa.iter().all(|p| names(p) == ["V(OUT)"]), "run 61 kept its own signal: {:?}", pa.iter().map(names).collect::<Vec<_>>());
+        assert!(pb.iter().all(|p| names(p) == ["I(C1)"]), "run 62 kept its own signal: {:?}", pb.iter().map(names).collect::<Vec<_>>());
+        // each view grows: its run, not restarted by the other's
+        let len = |p: &Value| p["t"].as_array().map(|t| t.len()).unwrap_or(0);
+        assert!(pa.windows(2).all(|w| len(&w[1]) >= len(&w[0])) && pb.windows(2).all(|w| len(&w[1]) >= len(&w[0])), "a view went back");
+        assert!(live_lock().is_empty(), "stopped views are gone");
     }
 
     #[test]
@@ -1115,7 +1175,7 @@ R1 vcc vee 10k
             let with = matches!(round % 4, 1 | 2);
             let (text, p, ps) = (text.clone(), p.clone(), path.to_string_lossy().to_string());
             if with {
-                live_arm(Some(names.iter().map(|s| s.to_string()).collect()), Some(stop / 2000.0));
+                live_arm(0, Some(names.iter().map(|s| s.to_string()).collect()), Some(stop / 2000.0));
             }
             // timed inside the run's thread (the looking thread sleeps a second between looks)
             let h = std::thread::spawn(move || {
@@ -1137,7 +1197,7 @@ R1 vcc vee 10k
                 }
             }
             let (_, n, secs) = h.join().unwrap();
-            live_stop();
+            live_stop(None);
             let spent = LOOK_NS.swap(0, std::sync::atomic::Ordering::Relaxed) as f64 * 1e-9;
             println!("LIVE cost: round {round} live={with} {secs:.3} s, {n} points, {looks} looks, {:.2} ms of the run's thread answering them ({:.4} %)", spent * 1e3, spent / secs * 100.0);
             times.push((with, secs));

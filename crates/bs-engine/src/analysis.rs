@@ -137,9 +137,9 @@ pub mod run_state {
     /// step) nobody answers and the request waits for the next single run, or for [`unlook`].
     pub type Look = Box<dyn FnOnce(u64, &crate::types::Waves) + Send>;
     static WANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    static LOOK: Mutex<Option<Look>> = Mutex::new(None);
-    /// The owner ([`owned`]) whose run a [`look_of`] asks for; 0: the only run going ([`look`]).
-    static LOOK_OWNER: AtomicU64 = AtomicU64::new(0);
+    /// The looks waiting to be answered, one per owner ([`owned`]; 0: the only run going, [`look`]). One slot made two
+    /// callers that look at once (two tabs plotting their runs) drop each other's request (HX2-9).
+    static LOOKS: Mutex<Vec<(u64, Look)>> = Mutex::new(Vec::new());
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     /// Ask the run in flight for a look (see [`Look`]); replaces a request nobody has answered yet.
     pub fn look(f: Look) {
@@ -148,14 +148,22 @@ pub mod run_state {
     /// [`look`] at the run of `owner`: it answers also while other runs go (the window's plot of its own run froze at
     /// "2.38 ms of 10 ms" while its bar went on to 90 %, as long as a second run went beside it, HX2-5).
     pub fn look_of(owner: u64, f: Look) {
-        LOOK_OWNER.store(owner, Ordering::Release);
-        *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+        let mut g = LOOKS.lock().unwrap_or_else(|e| e.into_inner());
+        g.retain(|l| l.0 != owner);
+        g.push((owner, f));
         WANT.store(true, Ordering::Release);
     }
-    /// Drop an unanswered [`look`].
+    /// Drop every unanswered look.
     pub fn unlook() {
+        let mut g = LOOKS.lock().unwrap_or_else(|e| e.into_inner());
+        g.clear();
         WANT.store(false, Ordering::Release);
-        LOOK.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+    /// Drop the unanswered look of `owner` only.
+    pub fn unlook_of(owner: u64) {
+        let mut g = LOOKS.lock().unwrap_or_else(|e| e.into_inner());
+        g.retain(|l| l.0 != owner);
+        WANT.store(!g.is_empty(), Ordering::Release);
     }
 
     #[doc(hidden)]
@@ -240,12 +248,14 @@ pub mod run_state {
         }
         #[cold]
         fn serve_now(&self, w: &crate::types::Waves) {
-            let owner = LOOK_OWNER.load(Ordering::Acquire);
-            if if owner != 0 { owner != self.owner } else { ACTIVE.load(Ordering::SeqCst) != 1 } {
-                return;
-            }
-            let f = LOOK.lock().unwrap_or_else(|e| e.into_inner()).take();
-            WANT.store(false, Ordering::Release);
+            // the look of this run's owner, else (the only run going) one asked with no owner
+            let f = {
+                let mut g = LOOKS.lock().unwrap_or_else(|e| e.into_inner());
+                let k = g.iter().position(|l| l.0 != 0 && l.0 == self.owner).or_else(|| if ACTIVE.load(Ordering::SeqCst) == 1 { g.iter().position(|l| l.0 == 0) } else { None });
+                let f = k.map(|k| g.remove(k).1);
+                WANT.store(!g.is_empty(), Ordering::Release);
+                f
+            };
             if let Some(f) = f {
                 f(self.id, w);
             }
@@ -268,7 +278,35 @@ pub mod run_state {
             assert!(rx.try_recv().is_err(), "another owner's run does not answer");
             a.serve(&w);
             assert_eq!(rx.try_recv().ok(), Some(a.id), "its own run answers, two runs going");
-            unlook();
+            // (only this test's look: the tests of this module run side by side)
+            unlook_of(41);
+            drop(a);
+            drop(b);
+        }
+        /// Two owners looking at once each get their own run's answer: one slot made the second look drop the first (HX2-9).
+        #[test]
+        fn two_owners_looking_at_once_each_get_an_answer() {
+            let a = owned(51, begin);
+            let b = owned(52, begin);
+            let (ta, ra) = std::sync::mpsc::channel();
+            let (tb, rb) = std::sync::mpsc::channel();
+            look_of(51, Box::new(move |id, _| {
+                let _ = ta.send(id);
+            }));
+            look_of(52, Box::new(move |id, _| {
+                let _ = tb.send(id);
+            }));
+            let w = crate::types::Waves::default();
+            a.serve(&w);
+            b.serve(&w);
+            assert_eq!(ra.try_recv().ok(), Some(a.id), "owner 51 answered by its run");
+            assert_eq!(rb.try_recv().ok(), Some(b.id), "owner 52 answered by its run");
+            // dropping one owner's look leaves the other's
+            look_of(51, Box::new(|_, _| {}));
+            look_of(52, Box::new(|_, _| {}));
+            unlook_of(51);
+            assert!(LOOKS.lock().unwrap().iter().all(|l| l.0 != 51) && LOOKS.lock().unwrap().iter().any(|l| l.0 == 52));
+            unlook_of(52);
             drop(a);
             drop(b);
         }

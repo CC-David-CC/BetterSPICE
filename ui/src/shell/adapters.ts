@@ -8,7 +8,7 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf, fftUnit } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft, stepPlan, chosen, analysisProgress, analysisCount, warningNote, joinNotes } from '@/panels/analysis/engineRun';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, chosen, analysisProgress, analysisCount, warningNote, joinNotes, fromCutNote } from '@/panels/analysis/engineRun';
 import { stepRuns, type StepRun } from '@/panels/analysis/stepRuns';
 import { plotted, requestNames, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
@@ -528,7 +528,9 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
   const r = await withProbes(await nativeAnalysis('tran', tran, d, probes, undefined, false), d, probes, {});
   if (r.kind !== 'tran') throw new Error('The transient for the FFT returned no waveform.');
   const stop = parseEng(tran.stop ?? ''), from0 = parseEng(p.from ?? '');
-  const from = Math.min(isFinite(from0) ? from0 : 0.1, (isFinite(stop) ? stop : Number(r.waves.t[r.waves.t.length - 1])) * 0.5);
+  const end = isFinite(stop) ? stop : Number(r.waves.t[r.waves.t.length - 1]);
+  const from = Math.min(isFinite(from0) ? from0 : 0.1, end * 0.5);
+  const cut = fromCutNote(isFinite(from0) ? from0 : 0.1, from, end);
   const s = p.signal?.trim() ? chosen(r.waves.series, p.signal)[0] : r.waves.series[0];
   if (!s) throw new Error(`No signal for ${probes[0].label} in the transient${r.missing?.length ? ` (missing: ${r.missing.join(', ')})` : ''}.`);
   const t = r.waves.t, i0 = Math.max(0, Array.prototype.findIndex.call(t, (x: number) => x + 1e-15 >= from));
@@ -536,7 +538,7 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
   const w = fftOf(Array.prototype.slice.call(t, i0), Array.prototype.slice.call(s.values, i0), p.window || 'hann', Math.max(16, parseEng(p.points ?? '') || 65536));
   w.series[0].name = `|${s.name}|`;
   w.series[0].unit = fftUnit(s.unit);
-  return { kind: 'fft', ngspice: true, waves: w, elapsedMs: performance.now() - t0 };
+  return { kind: 'fft', ngspice: true, waves: w, elapsedMs: performance.now() - t0, ...(cut ? { note: cut } : {}) };
 }
 
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
@@ -875,11 +877,13 @@ async function watchRun(d: Doc, probes: BscProbe[], p: Params, args: Record<stri
   liveResult.value = null;
   // the previous run's stop must not land after this arm (a start-up kick runs again at once)
   await liveStopping;
-  await D.simulateLive(names, stop / LIVE_SLICES);
+  // (this run's own view, also when the run ends after the window has started another, HX2-9)
+  const rid = D.uiRunId();
+  await D.simulateLive(names, stop / LIVE_SLICES, rid);
   let over = false, timer: ReturnType<typeof setTimeout> | null = null;
   const look = async () => {
     timer = null;
-    const pic = over ? null : await D.simulateLive();
+    const pic = over ? null : await D.simulateLive(undefined, undefined, rid);
     if (over) return;
     if (pic && pic.t.length > 1) {
       try {
@@ -895,7 +899,7 @@ async function watchRun(d: Doc, probes: BscProbe[], p: Params, args: Record<stri
     if (!over) timer = setTimeout(look, LIVE_EVERY);
   };
   timer = setTimeout(look, LIVE_EVERY);
-  return () => { over = true; if (timer) clearTimeout(timer); liveStopping = D.simulateLiveStop(); };
+  return () => { over = true; if (timer) clearTimeout(timer); liveStopping = D.simulateLiveStop(rid); };
 }
 
 /** A Float64Array as it is (a view of the native reply), anything else copied into one. */

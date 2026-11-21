@@ -100,16 +100,17 @@ async function simulateTransfer(args: Record<string, unknown>, typed = false): P
 /** The transient in flight so far (packed.rs simulate_live): `{ t, series: [{name, unit, values}], engine, thinned }` with
  *  Float64Array columns, or null while there is nothing yet (or in an older desktop build). `names` and `width` (the time
  *  slice of the thinning, s) arm it: call once with them before the run starts, then without them to look again. */
-export async function simulateLive(names?: string[], width?: number): Promise<{ t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; engine: string; thinned: boolean } | null> {
+export async function simulateLive(names?: string[], width?: number, id: number | null = uiRun): Promise<{ t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; engine: string; thinned: boolean } | null> {
   try {
     // (the window's run: its own, also while another run goes beside it, HX2-5)
-    const r = await call<unknown>('simulate_live', { ...(names ? { names, width } : {}), ...(uiRun ? { id: uiRun } : {}) });
+    const r = await call<unknown>('simulate_live', { ...(names ? { names, width } : {}), ...(id ? { id } : {}) });
     if (!(r instanceof ArrayBuffer) || r.byteLength < 8) return null;
     return (await import('./packed')).unpackResult(r, true);
   } catch { return null; }
 }
 /** End the view of the run in flight (packed.rs keeps nothing after it). */
-export const simulateLiveStop = () => call<unknown>('simulate_live', { stop: true }).catch(() => null);
+/** `id`: the run whose view ends (each run has its own view, HX2-9). */
+export const simulateLiveStop = (id: number | null = uiRun) => call<unknown>('simulate_live', { stop: true, ...(id ? { id } : {}) }).catch(() => null);
 /** A CSV written in pieces: the Save dialog and the first piece (`path`: a file in the temp folder instead of the dialog,
  *  for the exe QA scripts). Resolves the path, or null on cancel. */
 export const csvBegin = async (text: string, suggestedName: string, path?: string) =>
