@@ -50,7 +50,7 @@ export async function openPath(path: string): Promise<boolean> {
   }
   const already = C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase());
   if (already) { C.switchTab(already.id); return true; }
-  const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
+  const fresh = C.isFreshStart();
   const ok = fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
   if (ok) invoke('add_recent', { path }).catch(e => toast(`${path} opened, but the recent files list could not be updated: ${e}`));
   return ok;

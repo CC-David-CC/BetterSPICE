@@ -4,6 +4,7 @@
 import * as C from '../state/circuit';
 import * as D from '../agent/desktop';
 import { inlineAsk } from './inline';
+import { showToast } from '../state/ui';
 import { fsaAvailable, setLastSave } from '../web/support';
 
 const FILTERS = [{ name: 'BetterSPICE circuit', extensions: ['bsc', 'json'] }];
@@ -42,7 +43,7 @@ function load(text: string, path: string): boolean {
   // (a browser only knows the file's name: another file of that name, or the file as edited since, is not "already open")
   const already = /^([a-zA-Z]:|[\\/])/.test(path) ? C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase()) : undefined;
   if (already) { C.switchTab(already.id); return true; }
-  const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
+  const fresh = C.isFreshStart();
   return fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
 }
 
@@ -55,7 +56,11 @@ export async function openFile(): Promise<boolean> {
     if (isDesktop()) {
       const r = await D.openFile('Open circuit', FILTERS);
       if (!r) return false;
-      return load(r.text, r.path);
+      const ok = load(r.text, r.path);
+      // on the recent list only once it opened (HX4-6), and only a circuit's own file type: one opened by a typed name
+      // of another type would be refused when picked from the list
+      if (ok && /\.(bsc|json)$/i.test(r.path)) D.tauriInvoke<void>('add_recent', { path: r.path }).catch(e => showToast(`${r.path} opened, but the recent files list could not be updated: ${e}`));
+      return ok;
     }
     // the hosted web app in Chromium: the picker keeps the file, so Save writes back to it (web/files.ts)
     if (fsaAvailable()) return await (await import('../web/files')).openPicked(load);

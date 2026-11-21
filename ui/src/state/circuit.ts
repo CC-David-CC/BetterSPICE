@@ -467,6 +467,16 @@ function warnUnknownTypes(d: BscDoc) {
 
 /** New empty document. */
 // a new circuit's live view starts at rest (power-on: capacitors empty), so a first RC visibly charges (QL-06)
+/** The one tab is the start document nobody has used: untouched (no activity), or an empty, never-saved sheet (the
+ *  blank sheet the start-up leaves, which logs "Opened untitled"). File > Open and a file handed over from Explorer load
+ *  into it instead of opening beside it (HX4-7: a stray empty "untitled" tab stayed next to the opened circuit). */
+export function isFreshStart(): boolean {
+  const list = docs.peek();
+  if (list.length !== 1 || dirty.peek() || filePath.peek()) return false;
+  if (activity.peek().length === 0) return true;
+  const r = root.peek();
+  return !list[0].example && !r.parts.length && !r.wires.length && !r.labels.length && !(r.sheets?.length) && !(r.probes?.length);
+}
 export function newDoc() { openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, start: 'rest' }, parts: [], wires: [], labels: [], probes: [] }); }
 /** File > New: the open tab when it is an untouched empty untitled (New used to stack those up), else a new tab named
  *  "untitled", "untitled 2", ... (four tabs could all read "untitled"). Returns the tab id. */
