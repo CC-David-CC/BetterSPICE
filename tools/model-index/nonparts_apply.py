@@ -213,7 +213,7 @@ def undo(cat=CAT, broken=BROKEN, decision=DECISION):
         save_json(os.path.join(cat, f), arr + [e for e in es if e["id"] not in have])
     fp = os.path.join(cat, "fragments.json")
     fl = load_json(fp, [])
-    save_json(fp, [x for x in fl if not (x.get("nonpart") is not None and x["id"] in ids)])
+    save_json(fp, [x for x in fl if x["id"] not in ids])  # also rows audit_apply.py wrote from zz-nonparts.json (no `nonpart` key)
     # status / params records go back into the kind's first file; `bspice models reshard` then re-splits and recounts
     for sub, recs in (("model-status", st), ("model-params", pa)):
         by_kind = defaultdict(dict)
