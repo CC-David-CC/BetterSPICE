@@ -1672,9 +1672,10 @@ impl Session {
     /// The error for a tool that only exists in the app's window.
     fn app_only_err(&self, name: &str) -> hub::RpcError {
         let why = match &self.app_problem {
-            Some(p) => format!("the app could not be reached: {p}"),
-            None if self.headless_forced() => "this run is headless (--headless, --file or BSPICE_HEADLESS=1), so the window is not used".to_string(),
-            None => format!("none is running on 127.0.0.1:{}", self.port),
+            // each starts a sentence of the message (HX4-10: "...a browser tab). none is running ...")
+            Some(p) => format!("The app could not be reached: {p}"),
+            None if self.headless_forced() => "This run is headless (--headless, --file or BSPICE_HEADLESS=1), so the window is not used".to_string(),
+            None => format!("None is running on 127.0.0.1:{}", self.port),
         };
         hub::RpcError::new(E_APP_ONLY, format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab). {why}. Start the app and call it again."))
     }

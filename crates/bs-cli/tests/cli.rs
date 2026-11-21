@@ -625,7 +625,7 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     let t = m.tool_text("list_examples", json!({"limit": 1}));
     assert!(!t.contains("NOT in the BetterSPICE window"), "{t}");
     let t = m.tool_text("select", json!({"ids": ["R1"]}));
-    assert!(t.contains("none is running on 127.0.0.1:47994"), "{t}");
+    assert!(t.contains("a browser tab). None is running on 127.0.0.1:47994"), "{t}");
     drop(m);
     let _ = std::fs::remove_dir_all(&cfg_a);
     let _ = std::fs::remove_dir_all(&cfg_b);
