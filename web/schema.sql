@@ -18,3 +18,12 @@ CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, n INTEGER NOT NULL);
 INSERT OR IGNORE INTO meta (k, n) VALUES ('bytes', 0);
 -- the daily expiry deletes by age
 CREATE INDEX IF NOT EXISTS shares_created ON shares (created);
+-- The delete key of each link made since short links can be deleted: a SHA-256 (hex) of the random key the Worker gave the
+-- browser that made the link. Only that browser has the key. Links made before have no row here and cannot be deleted
+-- from the app. Apply this file before deploying the Worker that writes it (the Worker makes links without a key while
+-- the table is missing).
+CREATE TABLE IF NOT EXISTS share_keys (
+  id       TEXT PRIMARY KEY,     -- the link's id (shares.id)
+  key_hash TEXT NOT NULL,        -- SHA-256 of the delete key, 64 hex characters
+  created  INTEGER NOT NULL      -- unix seconds, for the expiry
+);

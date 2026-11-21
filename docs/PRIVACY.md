@@ -44,8 +44,14 @@ you paste it into an issue yourself, or open the issue page, where the text is f
   the circuit text, a random 8-character id and the creation time. To limit abuse, the Worker counts links per day against a
   one-way hash of your IP address mixed with a secret salt and the date; the address itself is not stored, and those counters
   are deleted after the day. A short link expires after one year and is then deleted. Anyone who has the link can open it, so
-  do not share a circuit you want private as a short link. There is no per-link delete button; ask in an issue if one must
-  go sooner.
+  do not share a circuit you want private as a short link.
+- **Deleting a short link.** Each new short link comes with its own random delete key. Only the browser that made the link
+  gets it: it is kept in that browser's local storage, and the Worker stores only a one-way hash of it. To delete a link,
+  open File > Share link in the same browser, open **Your short links**, and press **Delete** next to it. The circuit text and
+  the link are then removed from the database, and the link no longer opens. A copy Cloudflare cached at another location may
+  still open for up to a day. Clearing the site's data in your browser loses the keys: those links can then no longer be
+  deleted from the app and stay until they expire. Links made before deleting was possible (before version 1.0.0) have no
+  key: ask in an issue on GitHub if one of them must go sooner.
 - **Connect Claude** (Help menu, optional) pairs one browser tab with an AI assistant you choose. While paired, the assistant's
   tool calls pass through the project's Worker to your tab, and circuit data they read or write travels the same way. It
   starts only when you pair a tab and ends when you close the tab or unpair.

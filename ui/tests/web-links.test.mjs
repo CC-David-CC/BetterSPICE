@@ -24,10 +24,13 @@ test('a different version or commit is outdated, the same build is not', () => {
 });
 
 const res = (status, body, json = true) => new Response(json ? JSON.stringify(body) : body, { status });
-test('createShortLink posts the text and returns the id', async () => {
+test('createShortLink posts the text and returns the id (and the delete key when the server gives one)', async () => {
   let seen;
-  const id = await createShortLink('abcdefghijkl', async (u, i) => { seen = [u, i]; return res(201, { id: 'Ab3dEf9h' }); });
+  const { id, key } = await createShortLink('abcdefghijkl', async (u, i) => { seen = [u, i]; return res(201, { id: 'Ab3dEf9h' }); });
   assert.equal(id, 'Ab3dEf9h');
+  assert.equal(key, '', 'an older server gives no key');
+  assert.deepEqual(await createShortLink('abcdefghijkl', async () => res(201, { id: 'Ab3dEf9h', key: 'k'.repeat(32) })), { id: 'Ab3dEf9h', key: 'k'.repeat(32) });
+  assert.equal((await createShortLink('abcdefghijkl', async () => res(201, { id: 'Ab3dEf9h', key: '<script>' }))).key, '', 'an odd key is not kept');
   assert.equal(seen[0], '/api/s'); assert.equal(seen[1].method, 'POST'); assert.equal(seen[1].body, 'abcdefghijkl');
 });
 test('createShortLink reports the server message, a dead network and a odd answer', async () => {

@@ -8,7 +8,8 @@ import { saveDocJson } from '@/shell/adapters';
 import * as C from '@/state/circuit';
 import { saveUserFile } from '@/shell/files';
 import { IS_WEB_APP } from '@/web/mode';
-import { createShortLink, shortLinkUrl } from '@/web/shortLink';
+import { createShortLink, deleteShortLink, shortLinkUrl, ShortLinkError } from '@/web/shortLink';
+import { myLinks, rememberLink, forgetLink, type MyLink } from '@/web/myLinks';
 import { userModelParts } from '@/web/userModelCards';
 import './share.css';
 
@@ -33,6 +34,49 @@ export async function exportHtmlWithToast() {
 // web app: a short link per circuit text, made once (a reopened dialog or a changed address does not spend the daily cap again)
 const shortIds = new Map<string, string>();
 
+/** The web app's "Your short links": the links this browser made (web/myLinks.ts), each with Delete. `onGone(id)`: a link
+ *  was deleted (or was already gone from the service). */
+function MyLinks({ onGone }: { onGone: (id: string) => void }) {
+  const [list, setList] = useState<MyLink[]>(() => myLinks());
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<Record<string, string>>({});
+  // a link made while the dialog is open shows up at once
+  useEffect(() => { const t = setInterval(() => setList(l => { const n = myLinks(); return n.length !== l.length || n[0]?.id !== l[0]?.id ? n : l; }), 1000); return () => clearInterval(t); }, []);
+  if (!list.length) return null;
+  const del = async (l: MyLink) => {
+    setBusy(l.id); setAsking(null);
+    try {
+      const was = await deleteShortLink(l.id, l.key);
+      forgetLink(l.id);
+      setList(myLinks());
+      onGone(l.id);
+      showToast(was ? 'The short link is deleted. It no longer opens.' : 'This short link was already gone from the service.', 5000);
+    } catch (e) {
+      const msg = e instanceof ShortLinkError ? e.message : String(e);
+      setNote(n => ({ ...n, [l.id]: msg }));
+    } finally { setBusy(null); }
+  };
+  const date = (t: number) => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return (
+    <details class="share-mine" data-testid="my-links">
+      <summary>Your short links ({list.length})</summary>
+      <p class="muted">Links made in this browser. A deleted link stops opening for everyone who has it. Each link is kept for a year. Clearing this site's data in the browser forgets the list, and the links then stay until they expire.</p>
+      <ul>
+        {list.map(l => (
+          <li key={l.id} data-link={l.id}>
+            <span class="share-mine-t" title={shortLinkUrl(location.origin, l.id)}><b>{l.title || 'circuit'}</b> <span class="muted">{shortLinkUrl(location.origin, l.id).replace(/^https?:\/\//, '')} · {date(l.created)}</span></span>
+            {asking === l.id
+              ? <span class="share-mine-ask">Delete it for everyone? <button class="btn2 sm danger" data-testid="link-delete-yes" disabled={busy === l.id} onClick={() => { void del(l); }}>Delete</button><button class="btn2 sm" onClick={() => setAsking(null)}>Keep</button></span>
+              : <button class="btn2 sm" data-testid="link-delete" disabled={busy === l.id} onClick={() => setAsking(l.id)}>{busy === l.id ? 'Deleting…' : 'Delete'}</button>}
+            {note[l.id] && <p class="share-note bad">{note[l.id]}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ShareDialog() {
   const [info, setInfo] = useState<ShareInfo | null>(null);
   const [err, setErr] = useState('');
@@ -42,6 +86,8 @@ export function ShareDialog() {
   const [short, setShort] = useState<string | null>(null);
   const [shortErr, setShortErr] = useState('');
   const [useLong, setUseLong] = useState(false);
+  // web app: the short link shown here was deleted (Your short links)
+  const [gone, setGone] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const first = useRef(true);
@@ -59,7 +105,12 @@ export function ShareDialog() {
           if (first.current && (url || i.size !== 'toobig')) { first.current = false; copyText(url || link, field.current).then(ok => { if (live) setCopied(ok); }); }
         };
         if (known) done(shortLinkUrl(location.origin, known), i.link);
-        else createShortLink(i.payload).then(id => { shortIds.set(i.payload, id); done(shortLinkUrl(location.origin, id), i.link); })
+        else createShortLink(i.payload).then(({ id, key }) => {
+          shortIds.set(i.payload, id);
+          // its delete key, for "Your short links" (an older service gives none: that link cannot be deleted from here)
+          if (key) rememberLink({ id, key, title: i.doc.name || C.exportBase(i.doc), created: Date.now() });
+          done(shortLinkUrl(location.origin, id), i.link);
+        })
           .catch(e => { if (live) setShortErr((e as Error).message); done('', i.link); });
         return;
       }
@@ -94,7 +145,8 @@ export function ShareDialog() {
             ? <p>Anyone who opens the link sees this circuit running in the full app. {webShort ? 'A short link keeps a copy of the circuit on the BetterSPICE server so the link stays short. Anyone who has the link can open it.' : 'Nothing is uploaded: the circuit is inside the link.'}</p>
             : <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>}
           {waiting && <p class="muted">Making the short link…</p>}
-          {IS_WEB_APP && short === '' && <p class="share-note">The short link could not be made: {shortErr} This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
+          {IS_WEB_APP && short === '' && !gone && <p class="share-note">The short link could not be made: {shortErr} This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
+          {IS_WEB_APP && gone && <p class="share-note">The short link is deleted. This is the long link instead: the circuit is inside it and nothing is uploaded.</p>}
           {err && <p class="share-note bad">The link could not be made: {err}</p>}
           {canShow && info && <>
             <label for="share-link">Link</label>
@@ -114,7 +166,11 @@ export function ShareDialog() {
           {IS_WEB_APP && userModelParts(C.doc.peek().parts).length > 0 && <p class="share-note" data-share-user-models>{userModelParts(C.doc.peek().parts).length} part{userModelParts(C.doc.peek().parts).length === 1 ? '' : 's'} came from your own model files. Their parameter values are in the link, so whoever opens it can read them. The model files themselves are not in the link.</p>}
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           {webShort && <p class="muted">Prefer that nothing is uploaded? <button class="btn2 sm" onClick={() => { setUseLong(true); setCopied(null); }}>Use the long link</button></p>}
-          {IS_WEB_APP && useLong && <p class="muted"><button class="btn2 sm" onClick={() => { setUseLong(false); setCopied(null); }}>Use the short link</button></p>}
+          {IS_WEB_APP && <MyLinks onGone={id => {
+            for (const [p, v] of shortIds) if (v === id) shortIds.delete(p);
+            if (short && short.endsWith('/s/' + id)) { setShort(''); setGone(true); setCopied(null); }
+          }} />}
+          {IS_WEB_APP && useLong && !gone && <p class="muted"><button class="btn2 sm" onClick={() => { setUseLong(false); setCopied(null); }}>Use the short link</button></p>}
           {!IS_WEB_APP && <><label for="share-base">Viewer address</label>
           <div class="share-row">
             <input id="share-base" defaultValue={custom ? base : ''} placeholder={DEFAULT_VIEWER_URL} spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); setBaseUrl((e.currentTarget as HTMLInputElement).value); } }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (normalizeViewerUrl(v) !== (custom ? base : '')) setBaseUrl(v); }} />
