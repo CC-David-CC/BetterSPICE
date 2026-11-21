@@ -245,6 +245,8 @@ const ch4: Step[] = [
 /* ================================================================== 5 Live simulation and the inspector */
 const speedNear = (v: number) => Math.abs(Math.log(S.speed.value / v)) < 0.05;
 let step0 = 0;
+/** the timebase when the timebase step began: a timebase already at 10 or 100 ms/s finished the step before a key was pressed */
+let speed0 = 0;
 const ch5: Step[] = [
   { id: 'l-pause', title: 'Pause and run', enter: () => { freshLoop(); ensureProbes(); openPane('dock'); S.play(); },
     body: 'The circuit runs the moment it is complete and stays live while you edit it.',
@@ -254,10 +256,10 @@ const ch5: Step[] = [
     body: 'While it is paused you can move one time step at a time, and go back to zero.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }], anchor: { sel: 'button.run' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press {key:sim.step} a few times. {key:sim.reset} goes back to t = 0.', done: 'Each press moved the circuit on by one step.', check: () => S.time.value > step0, doIt: () => { void S.step(50); } } },
-  { id: 'l-timebase', title: 'Choose the timebase', enter: () => { ensureProbes(); scopeView(); S.play(); },
+  { id: 'l-timebase', title: 'Choose the timebase', enter: () => { ensureProbes(); scopeView(); S.play(); speed0 = S.speed.peek(); },
     body: 'The timebase is how much circuit time passes per real second. The scope always shows the last six real seconds, so a slower timebase shows a shorter stretch of circuit time.',
     targets: [{ sel: '.speedgrp[aria-label="Simulation speed"]', pad: 3, live: true }, { sel: 'section.scope', pad: 0 }], anchor: { sel: '.speedgrp[aria-label="Simulation speed"]' }, side: 'b', allow: { keys: true },
-    tryIt: { wait: 'Press {key:sim.speed100} for 10 ms per second, then {key:sim.speed10} for 100 ms per second.', done: 'The scope now spans a different stretch of circuit time. {key:sim.speed1000} is 1 ms per second, {key:sim.speed1} is real time.', check: () => speedNear(0.01) || speedNear(0.1), doIt: () => S.setSpeed(0.01) } },
+    tryIt: { wait: 'Press {key:sim.speed100} for 10 ms per second, then {key:sim.speed10} for 100 ms per second.', done: 'The scope now spans a different stretch of circuit time. {key:sim.speed1000} is 1 ms per second, {key:sim.speed1} is real time.', check: () => !speedNear(speed0) && (speedNear(0.01) || speedNear(0.1)), doIt: () => S.setSpeed(speed0 > 0 && speedNear(0.01) ? 0.1 : 0.01) } },
   { id: 'l-edit', title: 'Change a part while it runs', enter: () => { ensureProbes(); S.play(); openPane('side'); C.selection.value = []; },
     body: 'Click a part and its parameters are in the inspector, each with a slider. A change takes effect at once, with no restart, and is one step in the undo list.',
     targets: [canvas, { sel: '.insp-panel', pad: 0, live: true }], primary: 1, anchor: { sel: '.insp-panel' }, side: 'b',

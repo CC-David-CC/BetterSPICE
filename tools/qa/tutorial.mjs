@@ -429,7 +429,8 @@ async function scKeys() {
   r = await press('Control+1');
   for (const k of ['F6', 'F8', 'Shift+F7', 'Shift+F8']) { r = await press(k); ok(r.dlg.includes('Simulation setup'), `${k} opens the setup (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300); }
   r = await press('Control+Shift+K'); const vc1 = r.vc; r = await press('Control+Shift+K'); ok(vc1 !== r.vc, `Ctrl+Shift+K swaps the voltage colours (${vc1} / ${r.vc})`);
-  const dots = () => h.ev(() => document.querySelector('.speedgrp[aria-label="Current dot speed"] input[type=range]')?.value);
+  // the dot speed itself (the toolbar folds its slider below about 1700 px, so the slider is not always there to read)
+  const dots = () => h.ev(() => window.__bs.uiState().dots);
   const d0 = await dots(); await press(']'); const d1 = await dots(); await press('['); await press('['); const d2 = await dots(); ok(Number(d1) > Number(d0) && Number(d2) < Number(d1), `] speeds the dots up and [ slows them (${d0} ${d1} ${d2})`); await press(']');
   await h.click(26, 8); await sleep(200);
   const n = async () => (await h.doc()).parts.length;
