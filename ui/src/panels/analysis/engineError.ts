@@ -2,6 +2,12 @@
 // summary, the likely cause, what to try, and the log split into lines for the "Show full log" box.
 import { eng } from '@/shell/format';
 
+/** The Diag a failed run is worded by: its first error, not a warning listed before it (an open resistor pin's warning
+ *  was the message of an operating point that failed on a current source with no DC path, HX2-6). */
+export function leadDiag<T extends { severity?: string }>(ds: T[]): T | undefined {
+  return ds.find(d => /^error$/i.test(d.severity ?? '')) ?? ds[0];
+}
+
 export interface ErrorDiag { code?: string; message: string; fix?: string; parts?: string[]; time?: number | null; severity?: string }
 
 export interface EngineErrorSummary {

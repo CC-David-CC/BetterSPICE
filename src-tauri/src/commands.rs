@@ -72,10 +72,9 @@ pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Optio
             .map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?
     };
     let text = read_text_file(&path)?;
-    // (the dialog can open a file of another name by its typed name; read_text would refuse it from the recent list)
-    if own_file(&norm(&path), &READABLE, "reads").is_ok() {
-        crate::desktop::note_recent(&app, &path);
-    }
+    // not on the recent list yet: the window adds it (add_recent) once the circuit has opened. A file it cannot open
+    // (not JSON, another format version, damaged parts) used to go on the list and push real circuits off it (HX4-6)
+    let _ = &app;
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
@@ -287,6 +286,20 @@ pub(crate) fn simulate_input(json: Option<String>, doc: Option<Value>) -> Result
 
 /// One `simulate` run on the calling (worker) thread: ngspice for vendor models, else bs-engine.
 pub(crate) fn simulate_blocking(json: &str, analysis: &str, params: &Value, path: Option<&str>) -> Result<Value, Value> {
+    // `params.runId`: the caller's run (the window's Simulate): simulate_progress({id}) and simulate_cancel({id}) then
+    // read and stop only its bs-engine runs, not another tab's or an agent's run going at the same time (HX2-5)
+    match run_id(params) {
+        Some(id) => bs_engine::analysis::run_state::owned(id, || simulate_run(json, analysis, params, path)),
+        None => simulate_run(json, analysis, params, path),
+    }
+}
+
+/// `params.runId` (a non-zero integer), if given.
+pub(crate) fn run_id(params: &Value) -> Option<u64> {
+    params.get("runId").and_then(|v| v.as_u64()).filter(|&n| n != 0)
+}
+
+fn simulate_run(json: &str, analysis: &str, params: &Value, path: Option<&str>) -> Result<Value, Value> {
     // `params.runGroup`: the values of one parameter step, cancelled together (simulate_cancel_group)
     let group = params.get("runGroup").and_then(|v| v.as_u64());
     let file = path.map(std::path::Path::new);
@@ -333,18 +346,32 @@ pub(crate) fn worker_crashed(e: impl std::fmt::Display) -> Value {
 
 /// Progress of the run in flight: `{busy, queued, status, percent, elapsed_ms, engine}`, `engine` "ngspice"
 /// (accurate mode) or "bs-engine" (a plain circuit's transient / DC sweep). Polled by the UI's progress bar; cheap and
-/// safe while `simulate` runs on its worker thread.
+/// safe while `simulate` runs on its worker thread. `id`: the `params.runId` of the caller's run: its own bs-engine
+/// progress and wrap-up, never another run's going at the same time (HX2-5); without it, every run as before.
 #[tauri::command]
-pub fn simulate_progress() -> Value {
+pub fn simulate_progress(id: Option<u64>) -> Value {
     // a circuit with Cadence-encrypted vendor models runs in PSpice (bs_models::pspice): percent from its .csd
     if let Some((pct, ms)) = bs_cli::models_cmd::bs_models::pspice::progress() {
         return serde_json::json!({ "busy": true, "queued": 0, "status": "PSpice", "percent": pct, "elapsed_ms": ms, "engine": "pspice" });
     }
+    let id = id.filter(|&n| n != 0);
     // the simulator is done and the result is packed for the window (packed.rs): the last step, not a spinner
-    if let Some((label, ms)) = crate::packed::wrap_now() {
+    if let Some((label, ms)) = crate::packed::wrap_now(id) {
         return serde_json::json!({ "busy": true, "queued": 0, "status": "", "percent": 100.0, "elapsed_ms": ms, "engine": "", "wrap": label });
     }
+    if let Some((frac, ms)) = id.and_then(bs_engine::analysis::run_state::progress_of) {
+        return serde_json::json!({ "busy": true, "queued": 0, "status": "", "percent": frac * 100.0, "elapsed_ms": ms, "engine": "bs-engine" });
+    }
     let ng = bs_ngspice::progress();
+    // the caller's run is not a bs-engine run going: its answer is ngspice's (its run, or idle); the bs-engine runs of
+    // others are not its progress
+    if id.is_some() {
+        let mut v = serde_json::to_value(ng).unwrap_or(Value::Null);
+        if let Some(o) = v.as_object_mut() {
+            o.insert("engine".into(), Value::from("ngspice"));
+        }
+        return v;
+    }
     if !ng.busy {
         if let Some((frac, ms)) = bs_engine::analysis::run_state::progress() {
             return serde_json::json!({ "busy": true, "queued": 0, "status": "", "percent": frac * 100.0, "elapsed_ms": ms, "engine": "bs-engine" });
@@ -358,9 +385,19 @@ pub fn simulate_progress() -> Value {
 }
 
 /// Cancel the run in flight (ngspice, or a plain circuit's bs-engine transient / DC sweep); its `simulate` call then
-/// rejects with "Simulation cancelled.". Returns false when nothing was running.
+/// rejects with "Simulation cancelled.". Returns false when nothing was running. `id`: the `params.runId` of the
+/// caller's run: only its bs-engine runs stop (another tab's or an agent's run goes on, HX2-5); when it has none going
+/// (an ngspice or PSpice run, which run one at a time) those are cancelled as before.
 #[tauri::command]
-pub fn simulate_cancel() -> bool {
+pub fn simulate_cancel(id: Option<u64>) -> bool {
+    if let Some(id) = id.filter(|&n| n != 0) {
+        if bs_engine::analysis::run_state::cancel_of(id) {
+            return true;
+        }
+        let ng = bs_ngspice::cancel();
+        let ps = bs_cli::models_cmd::bs_models::pspice::cancel();
+        return ng || ps;
+    }
     let ng = bs_ngspice::cancel();
     let be = bs_engine::analysis::run_state::cancel();
     // PSpice: the process (and everything it started) is killed
@@ -540,8 +577,8 @@ mod simulate_tests {
           {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"out_1k","at":[8,0]}]}"#;
         let rt = tauri::async_runtime::block_on;
         // (idle checks are only meaningful when no other test runs ngspice at this moment)
-        if simulate_progress()["busy"] == json!(false) {
-            assert!(!simulate_cancel(), "nothing to cancel while idle");
+        if simulate_progress(None)["busy"] == json!(false) {
+            assert!(!simulate_cancel(None), "nothing to cancel while idle");
         }
         if bs_ngspice::find_library().is_some() {
             let r = rt(simulate(Some(vendor.into()), None, "tran".into(), Some(json!({"stop": "1m", "maxStep": "10u"})), Some(file.to_string_lossy().into()))).unwrap_or_else(|e| panic!("{e}"));
@@ -552,10 +589,10 @@ mod simulate_tests {
             assert!(names.iter().any(|n| n == "V(OUT_1K)") && names.iter().any(|n| n == "I(R2)") && names.iter().any(|n| n == "I(V1)"), "{names:?}");
             // other tests in this binary run ngspice in parallel (one shared ngspice): wait for idle, do not race them
             let t0 = std::time::Instant::now();
-            while simulate_progress()["busy"] == json!(true) && t0.elapsed() < std::time::Duration::from_secs(20) {
+            while simulate_progress(None)["busy"] == json!(true) && t0.elapsed() < std::time::Duration::from_secs(20) {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
-            assert_eq!(simulate_progress()["busy"], json!(false));
+            assert_eq!(simulate_progress(None)["busy"], json!(false));
         } else {
             eprintln!("ngspice not found: the vendor-model part of this test was skipped");
         }
@@ -570,7 +607,7 @@ mod simulate_tests {
         let h = std::thread::spawn(move || tauri::async_runtime::block_on(simulate(Some(rc.into()), None, "tran".into(), Some(json!({"stop": "2", "maxStep": "1u"})), None)));
         let t0 = std::time::Instant::now();
         let p = loop {
-            let p = simulate_progress();
+            let p = simulate_progress(None);
             if p["busy"] == json!(true) && p["percent"].as_f64().is_some_and(|x| x > 0.0) {
                 break p;
             }
@@ -578,11 +615,48 @@ mod simulate_tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         };
         assert_eq!(p["engine"], "bs-engine", "{p}");
-        assert!(simulate_cancel());
+        assert!(simulate_cancel(None));
         let e = h.join().unwrap().expect_err("cancelled");
         assert!(e[0]["message"].as_str().unwrap().contains("cancelled"), "{e}");
-        assert_eq!(simulate_progress()["busy"], json!(false));
+        assert_eq!(simulate_progress(None)["busy"], json!(false));
         assert!(rt(simulate(Some(rc.into()), None, "tran".into(), Some(json!({"stop": "100u", "maxStep": "1u"})), None)).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two runs at once with their own `runId` (the window and a second tab, HX2-5): each reads its own progress, Cancel with
+    /// an id stops only that run, and a call with no id still sees every run.
+    #[test]
+    fn simulate_runs_with_ids_keep_their_own_progress_and_cancel() {
+        let _one = super::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let rc = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vpulse","pins":[[0,0],[0,4]],"p":{"v1":0,"v2":1,"period":1e-5}},{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-9}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]],"labels":[]}"#;
+        let go = |id: u64, stop: &'static str| std::thread::spawn(move || tauri::async_runtime::block_on(simulate(Some(rc.into()), None, "tran".into(), Some(json!({"stop": stop, "maxStep": "1u", "runId": id})), None)));
+        let pct = |id: u64| simulate_progress(Some(id))["percent"].as_f64();
+        let wait = |what: &str, f: &dyn Fn() -> bool| {
+            let t0 = std::time::Instant::now();
+            while !f() {
+                assert!(t0.elapsed() < std::time::Duration::from_secs(30), "{what}");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let a = go(11, "3");
+        wait("run 11 has progress", &|| pct(11).is_some_and(|x| x > 2.0));
+        let b = go(22, "3");
+        wait("run 22 has progress", &|| pct(22).is_some_and(|x| x > 0.0));
+        // run 11 is well ahead: its own share, not the mean with the run that just began
+        let (pa, pb) = (pct(11).unwrap(), pct(22).unwrap());
+        assert!(pa > pb, "run 11 at {pa} %, run 22 at {pb} %");
+        assert_eq!(simulate_progress(Some(11))["engine"], "bs-engine");
+        // no id: every run, as before
+        assert_eq!(simulate_progress(None)["busy"], json!(true));
+        // Cancel of run 22 stops it only
+        assert!(simulate_cancel(Some(22)));
+        let e = b.join().unwrap().expect_err("22 cancelled");
+        assert!(e[0]["message"].as_str().unwrap().contains("cancelled"), "{e}");
+        assert_eq!(simulate_progress(Some(22))["busy"], json!(false), "22 is over");
+        let p1 = pct(11).expect("11 still running");
+        wait("run 11 moves on", &|| pct(11).is_none_or(|x| x > p1));
+        assert!(!simulate_cancel(Some(22)), "22 has nothing going");
+        assert!(a.join().unwrap().is_ok(), "run 11 finished");
+        assert_eq!(simulate_progress(None)["busy"], json!(false));
     }
 }

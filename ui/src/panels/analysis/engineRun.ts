@@ -7,6 +7,7 @@ import { signal } from '@preact/signals';
 import type { BscDoc, BscProbe } from '@/engine';
 import type { Frame } from '@/engine/types';
 import { wasmAvailable, loadWasmModule, toDiags, asDiag } from '@/engine/wasm';
+import { leadDiag } from './engineError';
 import { diags as liveDiags } from '@/state/sim';
 import { probeValue } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
@@ -61,7 +62,7 @@ async function rustOpFrame(src: BscDoc): Promise<(Frame & { netNames?: string[];
   try { [map, r] = await Promise.all([runCall('netMap', [json]), runCall('op', [json])]); }
   catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
-    const x = toDiags(e)[0]; throw new AnalysisError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e));
+    const x = leadDiag(toDiags(e)); throw new AnalysisError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e));
   }
   const at = new Map<string, number>((r.part_ids as string[]).map((id, i) => [id, i]));
   return {

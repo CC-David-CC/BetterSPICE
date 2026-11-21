@@ -18,6 +18,7 @@ import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state
 import { predictorOn } from '@/state/predictor';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
+import { leadDiag } from '@/panels/analysis/engineError';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
 import { probeColour, probeName } from '@/engine/probeName';
@@ -330,11 +331,12 @@ async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
   if (!desk && !wasmAvailable()) throw new Error('The loop-gain analysis needs the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);
   try {
-    return await runLoop(params, json, (call, args) => runCall(call, args), desk ? (k, args) => D.simulate(json, k, args) : null);
+    return await runLoop(params, json, (call, args) => runCall(call, args), desk ? (k, args) => D.simulate(json, k, withRunId(args)) : null);
   } catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
-    const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;
-    throw ds ? Object.assign(new Error(ds[0] ? `${ds[0].message}${ds[0].fix ? ' ' + ds[0].fix : ''}` : 'The engine failed.'), { diags: ds }) : e;
+    const ds: { message: string; fix?: string; severity?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string; severity?: string }[] }).diags : null;
+    const x = ds ? leadDiag(ds) : undefined;
+    throw ds ? Object.assign(new Error(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : 'The engine failed.'), { diags: ds }) : e;
   }
 }
 
@@ -344,10 +346,10 @@ async function noisePz(kind: 'noise' | 'pz', params: Params, d: Doc): Promise<An
   const desk = D.isDesktop();
   if (!desk && !wasmAvailable()) throw new Error('The noise and pole-zero analyses need the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);
-  const words = (ds: { message: string; fix?: string }[]) => ds[0] ? `${ds[0].message}${ds[0].fix ? ' ' + ds[0].fix : ''}` : 'The engine failed.';
+  const words = (ds: { message: string; fix?: string; severity?: string }[]) => { const x = leadDiag(ds); return x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : 'The engine failed.'; };
   try {
     return await runNoisePz(kind, params, d, json, (call, args) => runCall(call, args),
-      desk ? (k, args) => D.simulate(json, k, args) : null);
+      desk ? (k, args) => D.simulate(json, k, withRunId(args)) : null);
   } catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;
@@ -704,6 +706,12 @@ export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<Ana
   return null;
 }
 
+/** A native simulate call of the window's Simulate run carries the run's id: its progress and Cancel are its own (HX2-5). */
+function withRunId<T extends Record<string, unknown>>(args: T): T {
+  const id = D.uiRunId();
+  return id ? { ...args, runId: id } : args;
+}
+
 /** bs-engine's net map of the circuit (WASM netMap), null when the pkg is missing or fails. */
 // one net map per document object: a run asks for it several times (probes, desktop save list, cross-probes), and the
 // documents are never mutated in place (an edit makes a new one)
@@ -759,7 +767,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds = toDiags(e);
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'wasm-analysis'), ...ds.map(x => ({ ...x, source: 'wasm-analysis' }))];
-    throw new Error(ds[0]?.message ?? 'The engine could not run the sweep.');
+    throw new Error(leadDiag(ds)?.message ?? 'The engine could not run the sweep.');
   }
   if (typeof r === 'string') r = JSON.parse(r);
   // a successful run clears the previous run's errors
@@ -798,7 +806,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // the plot of the run so far (desktop simulate_live), armed before the run starts
   const watching = live && kind === 'tran' && probes.length ? await watchRun(d, probes, p, args, t0) : null;
   // typed: the long arrays are Float64Array views of the reply, not copies (a long run is gigabytes)
-  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); watching?.(); runPhase.value = { label: 'drawing the result' }; }
+  try { r = await D.simulate(JSON.stringify(d), kind, withRunId(args), undefined, { typed: true }); watching?.(); runPhase.value = { label: 'drawing the result' }; }
   catch (e) {
     watching?.();
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
@@ -813,7 +821,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     }
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds.map(x => ({ ...x, source: 'native' as const }))];
     // the Diags go with the error: the Analysis view words the failure from their part / time fields
-    throw Object.assign(new Error(ds[0]?.message ?? 'The native engine failed.'), { diags: ds });
+    throw Object.assign(new Error(leadDiag(ds)?.message ?? 'The native engine failed.'), { diags: ds });
   }
   // a successful run clears the previous run's errors and shows its warnings (ngspice's "timestep too small", a long
   // run that kept only the probed signals)

@@ -7,7 +7,7 @@
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
 //! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
 //!   accurate.rs, same result shape; worker thread; rejects with Diag[])
-//! - `simulate_progress()`, `simulate_cancel()`, `simulate_cancel_group({ group })` (the runs with that `params.runGroup`)
+//! - `simulate_progress({ id? })`, `simulate_cancel({ id? })` (`id`: the `params.runId` of one run: only its progress, only it stopped), `simulate_cancel_group({ group })` (the runs with that `params.runGroup`)
 //! - packed.rs: `simulate_live({ names?, width?, stop? })` (the transient in flight, thinned, for the plot),
 //!   `csv_begin({ text, suggestedName?, directory? })` + `csv_append({ path, text, last? })` (a big CSV in pieces)
 //! - `validate({ json }) -> Diag[]`

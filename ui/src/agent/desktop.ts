@@ -102,7 +102,8 @@ async function simulateTransfer(args: Record<string, unknown>, typed = false): P
  *  slice of the thinning, s) arm it: call once with them before the run starts, then without them to look again. */
 export async function simulateLive(names?: string[], width?: number): Promise<{ t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; engine: string; thinned: boolean } | null> {
   try {
-    const r = await call<unknown>('simulate_live', names ? { names, width } : {});
+    // (the window's run: its own, also while another run goes beside it, HX2-5)
+    const r = await call<unknown>('simulate_live', { ...(names ? { names, width } : {}), ...(uiRun ? { id: uiRun } : {}) });
     if (!(r instanceof ArrayBuffer) || r.byteLength < 8) return null;
     return (await import('./packed')).unpackResult(r, true);
   } catch { return null; }
@@ -126,9 +127,16 @@ export interface SimProgress { busy: boolean; queued: number; status: string; pe
 /** The points an ngspice transient has made, its signals, and from 3 % of the run on the whole run's points, result bytes and
  *  memory need at this rate, with the limit it stops at (E_MEMORY). */
 export interface SimMemory { points: number; signals: number; projected_points?: number; projected_bytes?: number; projected_need?: number; limit?: number; limit_from?: string }
-export const simulateProgress = () => call<SimProgress>('simulate_progress');
-/** Cancel the ngspice run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. */
-export const simulateCancel = () => call<boolean>('simulate_cancel');
+/** `id`: the `params.runId` of one run (the window's Simulate): its own progress, not another tab's or an agent's run
+ *  going at the same time (HX2-5). */
+export const simulateProgress = (id?: number | null) => call<SimProgress>('simulate_progress', id ? { id } : {});
+/** Cancel the run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. `id`: only that run. */
+export const simulateCancel = (id?: number | null) => call<boolean>('simulate_cancel', id ? { id } : {});
+/** The window's Simulate run in flight: its id goes with each simulate call it makes (`params.runId`), set by the Analysis
+ *  view while it runs (an agent's simulate through the bridge carries none). */
+let uiRun: number | null = null;
+export const setUiRun = (id: number | null) => { uiRun = id; };
+export const uiRunId = () => uiRun;
 /** Cancel only the runs started with this `runGroup` param (the other values of a parameter step when one has failed). */
 export const simulateCancelGroup = (group: number) => call<boolean>('simulate_cancel_group', { group });
 /**

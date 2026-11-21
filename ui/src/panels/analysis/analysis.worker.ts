@@ -21,7 +21,9 @@ scope.onmessage = async (e: MessageEvent<{ id: number; job: TranJob | CallJob }>
       scope.postMessage({ id, result: typeof r === 'string' ? JSON.parse(r) : r });
     } catch (err) {
       const diags = toDiags(err);
-      scope.postMessage({ id, error: diags[0] ? `${diags[0].message}` : String(err), diags });
+      // (the first error, not a warning listed before it, HX2-6)
+      const lead = diags.find(d => /^error$/i.test(String((d as { severity?: string }).severity ?? ''))) ?? diags[0];
+      scope.postMessage({ id, error: lead ? `${lead.message}` : String(err), diags });
     }
     return;
   }

@@ -191,16 +191,25 @@ static PENDING: Mutex<Option<HashMap<u64, Held>>> = Mutex::new(None);
 
 /// The wrap-up of the run in flight after the simulator is done: its result being packed for the window (the app's
 /// progress shows it as the last step instead of a spinner on a full bar). Cleared when the reply is ready.
-static WRAP: Mutex<Option<(&'static str, std::time::Instant)>> = Mutex::new(None);
+/// One entry per run being wrapped up: (its `params.runId` or 0, what it does, since when). One shared value made a
+/// second run in another tab read "Wrapping up" while it was still simulating (HX2-5).
+static WRAP: Mutex<Vec<(u64, &'static str, std::time::Instant)>> = Mutex::new(Vec::new());
 
-/// What the wrap-up is doing and for how long (ms), while it runs.
-pub fn wrap_now() -> Option<(&'static str, u64)> {
-    WRAP.lock().ok().and_then(|g| g.map(|(l, t)| (l, t.elapsed().as_millis() as u64)))
+/// What the wrap-up is doing and for how long (ms), while it runs: of the run `id`, or (None) of any run.
+pub fn wrap_now(id: Option<u64>) -> Option<(&'static str, u64)> {
+    let g = WRAP.lock().ok()?;
+    g.iter().find(|w| id.is_none_or(|i| w.0 == i)).map(|&(_, l, t)| (l, t.elapsed().as_millis() as u64))
 }
 
-fn wrap_set(label: Option<&'static str>) {
+/// Mark the run `id` (0: a run with no id, one shared entry as before) wrapping up with `label`, or done (None).
+fn wrap_set(id: u64, label: Option<&'static str>) {
     if let Ok(mut g) = WRAP.lock() {
-        *g = label.map(|l| (l, std::time::Instant::now()));
+        if let Some(k) = g.iter().position(|w| w.0 == id) {
+            g.remove(k);
+        }
+        if let Some(l) = label {
+            g.push((id, l, std::time::Instant::now()));
+        }
     }
 }
 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -400,11 +409,12 @@ pub async fn simulate_packed(
     let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, Value> {
         let scope = bs_cols::Scope::open();
         let v = crate::commands::simulate_blocking(&json, &analysis, &params, path.as_deref())?;
-        wrap_set(Some("packing the result"));
+        let id = crate::commands::run_id(&params).unwrap_or(0);
+        wrap_set(id, Some("packing the result"));
         let cols = scope.take();
         drop(scope);
         let out = pack_or_ticket(&v, cols);
-        wrap_set(None);
+        wrap_set(id, None);
         Ok(out)
     })
     .await
@@ -602,11 +612,17 @@ fn live_stop() {
     *live_lock() = None;
 }
 
-/// The run so far: asks a bs-engine run for its newest samples (waits up to `wait`) and returns the slices.
-fn live_now(wait: std::time::Duration) -> Option<Value> {
-    if !bs_ngspice::progress().busy && bs_engine::analysis::run_state::progress().is_some() {
+/// The run so far: asks a bs-engine run for its newest samples (waits up to `wait`) and returns the slices. `id`: the
+/// `params.runId` of the run to look at (it answers also while other runs go beside it, HX2-5); None: the only run going.
+fn live_now(wait: std::time::Duration, id: Option<u64>) -> Option<Value> {
+    use bs_engine::analysis::run_state;
+    let going = match id {
+        Some(i) => run_state::progress_of(i).is_some(),
+        None => !bs_ngspice::progress().busy && run_state::progress().is_some(),
+    };
+    if going {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
-        bs_engine::analysis::run_state::look(Box::new(move |id, w| {
+        run_state::look_of(id.unwrap_or(0), Box::new(move |id, w| {
             let t0 = std::time::Instant::now();
             if let Some(l) = live_lock().as_mut() {
                 l.from_engine(id, w);
@@ -626,13 +642,14 @@ fn live_now(wait: std::time::Duration) -> Option<Value> {
 /// the run starts, so an ngspice run is seen from its first point); `stop: true` ends it. Returns the run so far in
 /// the packed format (`t`, `series`, `engine`, `thinned`), or an empty reply while there is nothing yet.
 #[tauri::command]
-pub async fn simulate_live(names: Option<Vec<String>>, width: Option<f64>, stop: Option<bool>) -> Result<tauri::ipc::Response, String> {
+pub async fn simulate_live(names: Option<Vec<String>>, width: Option<f64>, stop: Option<bool>, id: Option<u64>) -> Result<tauri::ipc::Response, String> {
     if stop == Some(true) {
         live_stop();
         return Ok(tauri::ipc::Response::new(Vec::new()));
     }
     live_arm(names, width);
-    let v = tauri::async_runtime::spawn_blocking(|| live_now(std::time::Duration::from_millis(300))).await.map_err(|e| e.to_string())?;
+    let id = id.filter(|&n| n != 0);
+    let v = tauri::async_runtime::spawn_blocking(move || live_now(std::time::Duration::from_millis(300), id)).await.map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(v.map(|v| pack(&v)).unwrap_or_default()))
 }
 
@@ -951,7 +968,7 @@ R1 vcc vee 10k
         let mut pics = vec![];
         while !h.is_finished() {
             std::thread::sleep(std::time::Duration::from_millis(50));
-            if let Some(p) = live_now(std::time::Duration::from_millis(300)) {
+            if let Some(p) = live_now(std::time::Duration::from_millis(300), None) {
                 if !h.is_finished() {
                     pics.push(p);
                 }
@@ -984,7 +1001,7 @@ R1 vcc vee 10k
             grew = grew.max(n);
         }
         println!("LIVE engine: {} looks, the last with {grew} of {} points", pics.len(), t.len());
-        assert!(live_now(std::time::Duration::from_millis(10)).is_none(), "stopped: nothing kept");
+        assert!(live_now(std::time::Duration::from_millis(10), None).is_none(), "stopped: nothing kept");
     }
 
     /// Slices of `width` over the samples (t, v) up to `upto` (exclusive of the slice that holds it): first and last
@@ -1114,7 +1131,7 @@ R1 vcc vee 10k
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 if with && last.elapsed() >= std::time::Duration::from_millis(1000) {
                     last = std::time::Instant::now();
-                    if live_now(std::time::Duration::from_millis(300)).is_some() {
+                    if live_now(std::time::Duration::from_millis(300), None).is_some() {
                         looks += 1;
                     }
                 }

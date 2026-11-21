@@ -43,6 +43,56 @@ pub mod run_state {
     static FRACS: Mutex<(Vec<(u64, f64)>, usize)> = Mutex::new((Vec::new(), 0));
     static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
 
+    /// The runs of one caller (an owner id, [`owned`]): the app's window and a second tab or an agent run at the same
+    /// time, and each window's bar showed the mean of both (it fell from 43 % to 26 % when the other run began) and its
+    /// Cancel stopped the other run too (HX2-5). Bookkeeping only: the runs themselves are the same.
+    struct Owned {
+        owner: u64,
+        /// (run id, fraction) of the runs in flight
+        runs: Vec<(u64, f64)>,
+        /// runs of this burst that have finished (count as 1)
+        done: usize,
+        started: Instant,
+        cancelled: bool,
+    }
+    static OWNED: Mutex<Vec<Owned>> = Mutex::new(Vec::new());
+    thread_local! {
+        /// The owner of the runs begun on this thread ([`owned`]); 0: none (the shared progress and cancel only).
+        static OWNER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    }
+    /// Run `body` with the runs it begins on this thread belonging to `owner` (non-zero): [`progress_of`] and
+    /// [`cancel_of`] then see only them. The shared [`progress`] and [`cancel`] still count them as before.
+    pub fn owned<T>(owner: u64, body: impl FnOnce() -> T) -> T {
+        struct Back(u64);
+        impl Drop for Back {
+            fn drop(&mut self) {
+                OWNER.with(|o| o.set(self.0));
+            }
+        }
+        let _back = Back(OWNER.with(|o| o.replace(owner)));
+        body()
+    }
+    /// (fraction done 0..1, ms since its first run started) of `owner`'s runs (the mean over the runs it began since it was
+    /// idle, a finished one counting 1); None when it has none going.
+    pub fn progress_of(owner: u64) -> Option<(f64, u64)> {
+        let g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+        let o = g.iter().find(|o| o.owner == owner && !o.runs.is_empty())?;
+        let n = o.runs.len() + o.done;
+        let frac = (o.runs.iter().map(|r| r.1).sum::<f64>() + o.done as f64) / n as f64;
+        Some((frac.clamp(0.0, 1.0), o.started.elapsed().as_millis() as u64))
+    }
+    /// Ask `owner`'s runs to stop (and only them). False when it has none going.
+    pub fn cancel_of(owner: u64) -> bool {
+        let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+        match g.iter_mut().find(|o| o.owner == owner && !o.runs.is_empty()) {
+            Some(o) => {
+                o.cancelled = true;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// (fraction done 0..1, ms since the first run started) while a run is going; None when idle.
     pub fn progress() -> Option<(f64, u64)> {
         if ACTIVE.load(Ordering::SeqCst) == 0 {
@@ -88,9 +138,17 @@ pub mod run_state {
     pub type Look = Box<dyn FnOnce(u64, &crate::types::Waves) + Send>;
     static WANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     static LOOK: Mutex<Option<Look>> = Mutex::new(None);
+    /// The owner ([`owned`]) whose run a [`look_of`] asks for; 0: the only run going ([`look`]).
+    static LOOK_OWNER: AtomicU64 = AtomicU64::new(0);
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     /// Ask the run in flight for a look (see [`Look`]); replaces a request nobody has answered yet.
     pub fn look(f: Look) {
+        look_of(0, f)
+    }
+    /// [`look`] at the run of `owner`: it answers also while other runs go (the window's plot of its own run froze at
+    /// "2.38 ms of 10 ms" while its bar went on to 90 %, as long as a second run went beside it, HX2-5).
+    pub fn look_of(owner: u64, f: Look) {
+        LOOK_OWNER.store(owner, Ordering::Release);
         *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
         WANT.store(true, Ordering::Release);
     }
@@ -104,6 +162,7 @@ pub mod run_state {
     pub struct Run {
         epoch: u64,
         id: u64,
+        owner: u64,
     }
     impl Drop for Run {
         fn drop(&mut self) {
@@ -111,6 +170,15 @@ pub mod run_state {
                 let mut g = FRACS.lock().unwrap_or_else(|e| e.into_inner());
                 g.0.retain(|r| r.0 != self.id);
                 g.1 += 1;
+            }
+            if self.owner != 0 {
+                let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(o) = g.iter_mut().find(|o| o.owner == self.owner) {
+                    o.runs.retain(|r| r.0 != self.id);
+                    o.done += 1;
+                }
+                // an owner with nothing going is forgotten: its next run starts a new burst (and is not cancelled)
+                g.retain(|o| !o.runs.is_empty());
             }
             ACTIVE.fetch_sub(1, Ordering::SeqCst);
         }
@@ -125,7 +193,15 @@ pub mod run_state {
             }
         }
         FRACS.lock().unwrap_or_else(|e| e.into_inner()).0.push((id, 0.0));
-        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id }
+        let owner = OWNER.with(|o| o.get());
+        if owner != 0 {
+            let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+            match g.iter_mut().find(|o| o.owner == owner) {
+                Some(o) => o.runs.push((id, 0.0)),
+                None => g.push(Owned { owner, runs: vec![(id, 0.0)], done: 0, started: Instant::now(), cancelled: false }),
+            }
+        }
+        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id, owner }
     }
     impl Run {
         /// Report the progress; true when this run has been cancelled.
@@ -137,8 +213,18 @@ pub mod run_state {
                     r.1 = frac;
                 }
             }
+            let mut mine = false;
+            if self.owner != 0 {
+                let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(o) = g.iter_mut().find(|o| o.owner == self.owner) {
+                    if let Some(r) = o.runs.iter_mut().find(|r| r.0 == self.id) {
+                        r.1 = frac;
+                    }
+                    mine = o.cancelled;
+                }
+            }
             let stop = HOOK.with(|h| h.try_borrow_mut().ok().and_then(|mut h| h.as_mut().map(|f| f(frac))).unwrap_or(false));
-            stop || CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
+            stop || mine || CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
         }
         /// Answer a [`look`] (one relaxed load when nobody asks; called at the progress ticks of a transient).
         #[inline]
@@ -154,7 +240,8 @@ pub mod run_state {
         }
         #[cold]
         fn serve_now(&self, w: &crate::types::Waves) {
-            if ACTIVE.load(Ordering::SeqCst) != 1 {
+            let owner = LOOK_OWNER.load(Ordering::Acquire);
+            if if owner != 0 { owner != self.owner } else { ACTIVE.load(Ordering::SeqCst) != 1 } {
                 return;
             }
             let f = LOOK.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -162,6 +249,28 @@ pub mod run_state {
             if let Some(f) = f {
                 f(self.id, w);
             }
+        }
+    }
+    #[cfg(test)]
+    mod owner_look_tests {
+        use super::*;
+        /// A look asked for one owner's run is answered by that run while another owner's run goes beside it (HX2-5).
+        #[test]
+        fn look_of_is_answered_by_its_owners_run_only() {
+            let a = owned(41, begin);
+            let b = owned(42, begin);
+            let (tx, rx) = std::sync::mpsc::channel();
+            look_of(41, Box::new(move |id, _| {
+                let _ = tx.send(id);
+            }));
+            let w = crate::types::Waves::default();
+            b.serve(&w);
+            assert!(rx.try_recv().is_err(), "another owner's run does not answer");
+            a.serve(&w);
+            assert_eq!(rx.try_recv().ok(), Some(a.id), "its own run answers, two runs going");
+            unlook();
+            drop(a);
+            drop(b);
         }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {

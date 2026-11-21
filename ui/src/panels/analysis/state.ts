@@ -419,6 +419,10 @@ export async function runCurrentAnalysis() {
   analysisBusy.value = true;
   analysisError.value = null;
   const startedAt = Date.now();
+  // this run's id: the desktop app's progress and Cancel are of this run only, not of a run another tab (browser mode) or
+  // an agent has going at the same time (HX2-5)
+  const runId = 1 + Math.floor(Math.random() * 2 ** 48);
+  thisRun = runId; D.setUiRun(runId);
   runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, wrapMeasured: wrapGuess(wrapMemory.get(circuitKey()), setupSteps), ...(estimate ? { estimate } : {}), ...(NO_COUNT[kind] ? { noCount: NO_COUNT[kind] } : {}) };
   let polling = false;
   let sawPool = false;
@@ -437,7 +441,7 @@ export async function runCurrentAnalysis() {
     let next: RunStatus = { ...runStatus.peek()!, elapsedMs: Date.now() - startedAt };
     if (D.isDesktop()) {
       try {
-        const p = await D.simulateProgress();
+        const p = await D.simulateProgress(runId);
         // engine: "ngspice" (vendor models), "pspice" (Cadence-encrypted vendor models) or "bs-engine" (a plain
         // circuit's native transient / DC sweep)
         const eng = (p as { engine?: string }).engine;
@@ -552,6 +556,7 @@ export async function runCurrentAnalysis() {
     const ms = memSeen as D.SimMemory | null; // set in the poll's closure (TypeScript narrows it to null here)
     if (!finished && kind === 'tran' && gen === runGen && ms && ms.points > 2000 && memAt > 1) simSpeed.set(circuitKey(), (memAt * 1e6) / ms.points);
     // the plot of the run so far gives way to the result (set above) or to the error
+    if (thisRun === runId) { thisRun = null; D.setUiRun(null); }
     batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; runMemory.value = null; });
     if (runNotice.peek()) runNotice.value = null;
   }
@@ -560,10 +565,12 @@ export async function runCurrentAnalysis() {
 /** Stop the run in flight. ngspice (accurate-mode) runs stop at once; a bs-engine run cannot be interrupted and
  *  says so instead of ignoring the click. */
 export function cancelAnalysis() { return stopRun(false); }
+/** The id of the Simulate run in flight (its native calls carry it, `params.runId`). */
+let thisRun: number | null = null;
 async function stopRun(quiet: boolean) {
   if (!analysisBusy.peek()) return;
   if (D.isDesktop()) {
-    const ok = await D.simulateCancel().catch(() => false);
+    const ok = await D.simulateCancel(thisRun).catch(() => false);
     if (ok) { if (!quiet) showToast('Cancelling the simulation…', 3000); return; }
   }
   // analyses in the worker pool (WASM engine) stop by terminating their workers
