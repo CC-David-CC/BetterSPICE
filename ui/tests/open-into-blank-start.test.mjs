@@ -40,3 +40,19 @@ test('HX4-7: a sheet with something on it, or a saved file, keeps its tab', asyn
   assert.equal(await F.openFile(), true);
   assert.equal(C.docs.peek().length, 2);
 });
+
+// HX4-18: the same for a dropped file, an import and a share link (shell/adapters.ts openDoc with newTab)
+test('HX4-18: a circuit opened "in a new tab" over the blank start sheet replaces it', async () => {
+  const A = await vite.ssrLoadModule('/src/shell/adapters.ts');
+  while (C.docs.peek().length > 1) C.closeTab(C.docs.peek()[C.docs.peek().length - 1].id);
+  C.closeTab(C.activeDoc.peek()); // the blank sheet the start-up leaves
+  assert.equal(C.isFreshStart(), true);
+  assert.equal(A.openDoc(JSON.parse(doc('dropped')), 'dropped.bsc', { newTab: true }), true);
+  assert.deepEqual(C.docs.peek().map(t => t.title), ['dropped.bsc']);
+  // a second one goes beside it
+  assert.equal(A.openDoc(JSON.parse(doc('second')), 'second.bsc', { newTab: true }), true);
+  assert.equal(C.docs.peek().length, 2);
+});
+
+// shell/adapters.ts starts the live view's timers, which would keep node running after the tests
+after(() => { setTimeout(() => process.exit(process.exitCode ?? 0), 300); });

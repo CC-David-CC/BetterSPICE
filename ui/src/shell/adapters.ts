@@ -104,7 +104,9 @@ export function closeTab(id: number, force = false): boolean {
   return true;
 }
 export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boolean } = {}): boolean {
-  if (opts.newTab) return C.openTab(d, fileName ?? null) !== null;
+  // a new tab, except over the start document nobody has used: a dropped file, an import or a share link on a first
+  // visit left an empty "untitled" tab beside the circuit (HX4-18, as HX4-7 for File > Open)
+  if (opts.newTab && !C.isFreshStart()) return C.openTab(d, fileName ?? null) !== null;
   return C.openDoc(d, fileName ?? null);
 }
 /** File > New: reuses an untouched empty untitled tab, else opens "untitled 2", ... (state/circuit newTab). */

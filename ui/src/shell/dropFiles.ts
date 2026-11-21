@@ -3,7 +3,7 @@
 // (tauri.conf.json dragDropEnabled: false) so library drags onto the canvas keep working; a dropped file therefore
 // arrives without its path and opens as an unsaved copy.
 import { openDoc } from './adapters';
-import { logActivity, plainFileError, showToast } from '@/state/ui';
+import { logActivity, plainFileError, showToast, whileBusy } from '@/state/ui';
 import * as C from '@/state/circuit';
 
 const IMPORTS = /\.(kicad_sch|kicad_pro|schdoc|prjpcb|zip|epro2?|eprj2?|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
@@ -16,8 +16,12 @@ export async function openDroppedFiles(files: File[]) {
   for (const f of files) {
     try {
       if (/\.(bsc|json)$/i.test(f.name)) {
-        const j = C.parseDocJson(await f.text());
-        if (!openDoc(j, f.name, { newTab: true })) throw new Error('not a BetterSPICE circuit. See Diagnostics');
+        const text = await f.text();
+        const j = C.parseDocJson(text);
+        // a file of many megabytes takes seconds to open: a busy note with a spinner (HX4-16)
+        const open = () => openDoc(j, f.name, { newTab: true });
+        const ok = text.length >= 1_500_000 ? await whileBusy(`Opening ${f.name} (${(text.length / 1e6).toFixed(1)} MB)…`, open) : open();
+        if (!ok) throw new Error('not a BetterSPICE circuit. See Diagnostics');
         // a dropped file arrives without its folder, so a sheet kept in a file of its own cannot be found (D42)
         if (Array.isArray(j?.sheets) && j.sheets.some((x: { file?: unknown; doc?: unknown }) => x && x.file && !x.doc)) showToast(`${f.name} uses sheet files, which a drop cannot find. Open it with File > Open to keep them.`, 7000, { kind: 'warn' });
         logActivity('user', `Opened ${f.name} (dropped)`);
