@@ -122,8 +122,12 @@ function mcL(L: A, K: LedKit, d: A, N = 700) {
   return { s: out, lo: out[Math.floor(N * 0.00135)], hi: out[Math.ceil(N * 0.99865) - 1], med: out[N >> 1] };
 }
 
+/** LEDs in one string: a whole number from 1 to 50, as in the Simple view (1e9 typed hung the window: the Monte Carlo
+ *  draws a Vf for every LED of the string, HX3-6) */
+export const LED_MAX_STRING = 50;
+const ledCount = (n: number) => Math.min(LED_MAX_STRING, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
 export function ledSolve(a: A) {
-  const L: A = a.vsAuto ? { ...a, vsMin: a.vsNom * 0.9, vsMax: a.vsNom * 1.1 } : a;
+  const L: A = { ...(a.vsAuto ? { ...a, vsMin: a.vsNom * 0.9, vsMax: a.vsNom * 1.1 } : a), n: ledCount(a.n), nAsked: a.n };
   const K = ledKit(L);
   const Tt = K.tjAt(L.iT, 0, L.taNom);
   let rEx = (L.vsNom - L.n * K.vfL(L.iT, 0, Tt)) / L.iT;
@@ -193,6 +197,7 @@ export function ledChecks(r: A): Row[] {
 export interface W { t: string; bad?: boolean }
 export function ledWarn(r: A): W[] {
   const L = r.L, out: W[] = [], mx = r.mx, mn = r.mn;
+  if (L.nAsked > LED_MAX_STRING) out.push({ t: `At most ${LED_MAX_STRING} LEDs in one string: the results are for ${LED_MAX_STRING}.`, bad: true });
   if (L.vsNom < L.vsMin || L.vsNom > L.vsMax) out.push({ t: `Nominal supply ${eng(L.vsNom, 'V')} is outside the ${eng(L.vsMin, 'V')} to ${eng(L.vsMax, 'V')} range. Set min and max around it.`, bad: true });
   if (r.mx.T > L.tjMax) out.push({ t: `LED Tj ${degC(r.mx.T)} (Rth ${L.rth} °C/W × ${eng(r.mx.I * r.mx.vf, 'W')}) is above the ${L.tjMax} °C limit. Add copper under the LED or lower the current.`, bad: true });
   if (!r.d.ok) out.push({ t: `${L.n} LEDs need ${eng(L.n * L.vfTyp, 'V')}, the supply is ${eng(L.vsNom, 'V')}. Use fewer LEDs per string or a boost driver.`, bad: true });

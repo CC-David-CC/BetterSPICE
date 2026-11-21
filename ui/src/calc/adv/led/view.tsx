@@ -4,7 +4,7 @@ import type { AdvViewProps } from '../../types';
 import { AdvShell, Card, Group, F2, F3, Sub, Num, Tiles, Checks, Spec, Warn, Note, Table, Legend, Plot, Btn, Acts, HeadPills, StateWord, Pills, type Tile, type CheckRow, findInLibrary } from '../kit';
 import { eng, pct } from '../plot';
 import { VerifyTable } from '../pcbui';
-import { ledSolve, ledEg, colourPatch, LCOL, RPKO, RPKG, rangeA, degC, sharingL, nearest, ledMcPlaced, type LedResult } from './model';
+import { ledSolve, ledEg, colourPatch, LCOL, RPKO, RPKG, rangeA, degC, sharingL, nearest, ledMcPlaced, LED_MAX_STRING, type LedResult } from './model';
 import { ledOps, cornerOps, ledVerify } from './place';
 import '../parts.css';
 
@@ -154,7 +154,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
   const ci = Math.min(2, Math.max(0, a.corner ?? 1));
   const num = (label: string, k: string, unit: string, scale = 1, extra: object = {}) => <Num label={label} value={a[k]} unit={unit} scale={scale} onChange={x => set({ [k]: x })} {...extra} />;
   const rng = (label: string, k: string) => <Num label={label} value={L[k]} unit="V" onChange={x => set({ vsAuto: false, vsMin: L.vsMin, vsMax: L.vsMax, [k]: x })} />;
-  const cnt = (label: string, k: string) => <Num label={label} value={a[k]} unit="" onChange={x => set({ [k]: Math.max(1, Math.round(x)) })} />;
+  const cnt = (label: string, k: string, max: number) => <Num label={label} value={a[k]} unit="" max={max} title={`1 to ${max}`} onChange={x => set({ [k]: Math.max(1, Math.round(x)) })} />;
   const pills = (k: string, opts: [string, string][], small = true) => <Pills small={small} value={a[k]} options={opts} onChange={v => set({ [k]: v })} />;
 
   const gSup = <Group key="sup" title="Supply and target">
@@ -169,7 +169,7 @@ export default function View({ a, set, full, Head, ctx, place }: AdvViewProps) {
     <F2>{num('At test current', 'ift', 'mA', 1e-3)}{num('Vf tempco', 'tc', 'mV/°C', 1e-3)}{num('If abs. max', 'ifMax', 'mA', 1e-3)}{num('Tj max', 'tjMax', '°C')}{num('Rth j-a (board)', 'rth', '°C/W')}</F2>
   </Group>;
   const gArr = <Group key="arr" title="Strings" badge={`${r.str.m} × ${L.n}`} badgeState={r.str.m > 1 && sharingL(r) > 0.1 ? 'warn' : 'ok'}>
-    <F2>{cnt('LEDs per string', 'n')}{cnt('Strings in parallel', 'm')}</F2>
+    <F2>{cnt('LEDs per string', 'n', LED_MAX_STRING)}{cnt('Strings in parallel', 'm', 8)}</F2>
     <Sub>Ballast</Sub>{pills('ballast', [['each', res ? 'Resistor per string' : 'Driver per string'], ['shared', res ? 'Shared resistor' : 'Shared driver']])}
   </Group>;
   const gRes = <Group key="res" title="Resistor" badge={r.pRavg > r.allowed ? 'too small' : 'OK'} badgeState={r.pRavg > r.allowed ? 'bad' : 'ok'}>
