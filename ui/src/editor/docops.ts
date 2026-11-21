@@ -1471,6 +1471,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
     case 'label': {
+      // the same name already at that point (the label tool clicked twice there, a repeated op): a second flag would be
+      // drawn over the first and could not be told apart (one id for both); nothing changes
+      if (doc.labels.some(l => l.name === op.name && l.at[0] === op.at[0] && l.at[1] === op.at[1])) return { doc, summary: `Label ${op.name} is already at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'meta' };
       const nd = { ...doc, labels: [...doc.labels, { name: op.name, at: [op.at[0], op.at[1]] as Pt, ...(op.value ? { value: true } : {}), ...(op.dirHand && op.dir ? { dir: op.dir, dirHand: true } : {}) }] };
       settle(nd);
       return { doc: nd, summary: `Label ${op.name} at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'topology' };

@@ -110,3 +110,16 @@ test('HX1-8 no example has the same net label twice at one point', async () => {
   walkDir(root);
   assert.deepEqual(bad, []);
 });
+
+// HX1-9: the label tool clicked twice on one point (or a repeated label op) put a second identical label there: two flags
+// drawn over each other with one id, as found in three examples (HX1-8). The second one changes nothing now.
+test('HX1-9 a net label that is already at the point is not added again', async () => {
+  const { applyOp } = await load('/src/editor/docops.ts');
+  const d0 = { bsc: 1, name: 't', sim: {}, parts: [{ id: 'R1', type: 'res', pins: [[0, 0], [4, 0]], p: { r: 1000 } }], wires: [], labels: [], probes: [] };
+  const d1 = applyOp(d0, { op: 'label', name: 'OUT', at: [4, 0] }).doc;
+  const r2 = applyOp(d1, { op: 'label', name: 'OUT', at: [4, 0] });
+  assert.equal(r2.doc.labels.length, 1);
+  assert.equal(r2.doc, d1, 'no new document: no undo step');
+  assert.equal(applyOp(d1, { op: 'label', name: 'IN', at: [4, 0] }).doc.labels.length, 2, 'another name at the point is still added');
+  assert.equal(applyOp(d1, { op: 'label', name: 'OUT', at: [0, 0] }).doc.labels.length, 2, 'the same name elsewhere is still added');
+});
