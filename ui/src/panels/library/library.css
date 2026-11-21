@@ -8,6 +8,10 @@
 .lib .cat { gap: 10px; min-height: 36px; padding: 6px 12px 6px 14px; }
 .lib .cat .cl { color: var(--text); font-weight: 600; }
 .lib .cat em { font-size: 12px; font-weight: 400; }
+/* a narrow library column (the 1024 px window): the name never shrinks below its longest word and the count wraps onto a
+   second line, where "Passives" used to run under "12 groups · 71 models" (HX4-8) */
+.lib .cat .cl { flex: 0 1 auto; min-width: min-content; }
+.lib .cat em { flex: 0 1 auto; min-width: 0; white-space: normal; }
 .lib .cat .psym { color: var(--muted); }
 .lib .cat.open .car, .lib .cat.open .psym { color: var(--accent-text); }
 
