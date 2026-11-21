@@ -1331,6 +1331,19 @@ impl Engine {
             }
             let sig: Vec<f64> = self.devs.iter().flat_map(|d| d.save()).collect();
             if !sig.is_empty() && seen.contains(&sig) {
+                // the point is the solution of the states before this accept: put the devices back in them, so their
+                // pin currents, powers and the transient's start agree with the node voltages (HX4-9: a 555 astable
+                // reported out +0.709 A, dis +0.900 A and 13.2 W, the currents of the flipped state at the old voltages)
+                if let Some(prev) = seen.last() {
+                    let mut k = 0;
+                    for d in self.devs.iter_mut() {
+                        let n = d.save().len();
+                        if n > 0 && k + n <= prev.len() {
+                            d.restore(&prev[k..k + n]);
+                        }
+                        k += n;
+                    }
+                }
                 let ids: Vec<String> = who.iter().map(|&i| self.parts[i].id.clone()).collect();
                 if !self.diags.iter().any(|d| d.code == "W_DC_CYCLE") {
                     self.diags.push(
