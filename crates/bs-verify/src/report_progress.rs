@@ -33,6 +33,13 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 static SUB_DONE: AtomicUsize = AtomicUsize::new(0);
 static SUB_TOTAL: AtomicUsize = AtomicUsize::new(0);
 
+/// The run_state owner of the tracked report's engine runs (`tracked` runs the build under it): the step in flight reads
+/// only its own run's share. The process-wide share also counted any other run going at the same time (a Simulate in
+/// the window, an agent's run, a concurrent test), so a one-run step showed another run's progress (HX2-12). Ids from
+/// 2^62 up, apart from the window's runIds (under 2^48).
+static OWNER: AtomicU64 = AtomicU64::new(0);
+static NEXT_OWNER: AtomicU64 = AtomicU64::new(1 << 62);
+
 /// What each kind of step took in the last report this process built (seconds): the next report weighs its steps by it.
 static MEASURED: Mutex<Option<HashMap<&'static str, f64>>> = Mutex::new(None);
 /// The highest share shown in this report: the bar never goes back.
@@ -205,8 +212,10 @@ fn share(s: &Steps, done: usize, total: usize) -> f64 {
     let inner = if total > 0 {
         done.min(total) as f64 / total as f64
     } else {
-        // one run: the engine's own share of it (the bar does not wait on a step with no runs); a finished run waits for its step to end
-        bs_engine::analysis::run_state::progress().map(|(f, _)| f.min(0.99)).unwrap_or(0.0)
+        // one run: the engine's own share of it, of this report's own run only (the bar does not wait on a step with no
+        // runs); a finished run waits for its step to end
+        let owner = OWNER.load(Ordering::SeqCst);
+        if owner == 0 { 0.0 } else { bs_engine::analysis::run_state::progress_of(owner).map(|(f, _)| f.min(0.99)).unwrap_or(0.0) }
     };
     let cur = s.plan.get(s.at).map(w).unwrap_or(0.0);
     ((before + cur * inner) / sum).clamp(0.0, 1.0)
@@ -251,15 +260,21 @@ pub fn tracked<T>(f: impl FnOnce() -> T) -> T {
     begin();
     ACTIVE.with(|a| a.set(true));
     let _g = Guard;
-    f()
+    let owner = NEXT_OWNER.fetch_add(1, Ordering::SeqCst);
+    OWNER.store(owner, Ordering::SeqCst);
+    bs_engine::analysis::run_state::owned(owner, f)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The report state is process-wide: its tests take turns (the test harness runs functions side by side).
+    static ONE: Mutex<()> = Mutex::new(());
+
     #[test]
     fn steps_runs_and_cancel() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         tracked(|| {
             plan(vec!["Operating point", "Tolerance analysis", "Writing the report"]);
             stage("Operating point");
@@ -290,5 +305,38 @@ mod tests {
         // an untracked build (CLI, tests) leaves the shared state alone
         stage("Tolerance analysis");
         assert!(!snapshot().busy);
+    }
+
+    /// The step in flight counts its own engine run only: another run going in the process at the same time (a Simulate
+    /// in the window, a test on another thread) does not move the report's bar (HX2-12).
+    #[test]
+    fn a_one_run_step_reads_its_own_run_not_another() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        use bs_engine::analysis::run_state;
+        // another run, on another thread and with no owner, half done
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let (ready, started) = std::sync::mpsc::channel::<()>();
+        let other = std::thread::spawn(move || {
+            let r = run_state::begin();
+            r.tick(0.5);
+            ready.send(()).unwrap();
+            wait.recv().unwrap();
+            drop(r);
+        });
+        started.recv().unwrap();
+        tracked(|| {
+            plan(vec!["Transient", "Writing the report"]);
+            stage("Transient");
+            let a = snapshot();
+            assert_eq!(a.fraction, 0.0, "another run's share leaked into the report: {a:?}");
+            // the report's own run (on its thread, inside `tracked`) at 40 %: 10 units of 11 weigh the transient
+            let own = run_state::begin();
+            own.tick(0.4);
+            let b = snapshot();
+            assert!((b.fraction - 0.4 * 10.0 / 11.0).abs() < 1e-9, "{b:?}");
+            drop(own);
+        });
+        go.send(()).unwrap();
+        other.join().unwrap();
     }
 }
