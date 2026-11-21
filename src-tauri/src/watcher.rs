@@ -62,6 +62,7 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
     let tgt = target.clone();
     let app2 = app.clone();
     let last = Mutex::new((Instant::now(), String::new()));
+    let gone = std::sync::atomic::AtomicBool::new(false);
     // Watch the folder, not the file: editors and agents often write via rename, which drops file watches.
     let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         let ev = match res {
@@ -71,12 +72,28 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
                 return;
             }
         };
+        // a deleted (or renamed-away) file no longer canonicalises: compare its folder's canonical path and its name
+        let is_tgt = |p: &Path| canon(p) == tgt || p.parent().zip(p.file_name()).is_some_and(|(d, n)| canon(d).join(n) == tgt);
+        if !ev.paths.iter().any(|p| is_tgt(p)) {
+            return;
+        }
+        // HX4-15: the open file deleted or moved away said nothing; the window kept the circuit as if it were saved. An
+        // editor that saves by delete-and-rename writes it back at once, so look again after a moment
+        if matches!(ev.kind, notify::EventKind::Remove(_) | notify::EventKind::Modify(notify::event::ModifyKind::Name(notify::event::RenameMode::From))) {
+            std::thread::sleep(Duration::from_millis(700));
+            if tgt.exists() || current.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|a| a.path != tgt).unwrap_or(true) {
+                return;
+            }
+            if !gone.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                let _ = app2.emit("file://removed", serde_json::json!({ "path": crate::commands::plain_path(&tgt) }));
+            }
+            return;
+        }
         if !matches!(ev.kind, notify::EventKind::Modify(_) | notify::EventKind::Create(_)) {
             return;
         }
-        if !ev.paths.iter().any(|p| canon(p) == tgt) {
-            return;
-        }
+        // back on disk (written again by Save or another program): a later delete is told again
+        gone.store(false, std::sync::atomic::Ordering::SeqCst);
         // Writers may truncate then write: give them a moment, then read the final text. A writer that still holds
         // the file locked (an editor saving a large file) gets a few more tries before the change is given up on.
         std::thread::sleep(Duration::from_millis(60));

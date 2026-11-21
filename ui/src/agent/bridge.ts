@@ -995,6 +995,14 @@ async function startTauri() {
   emitFn = (event, data) => {
     invoke('agent_emit', { event, data }).catch(e => { if (!emitWarned) { emitWarned = true; console.warn(`agent bridge: events to AI agents are failing (${event}): ${e}`); } });
   };
+  // the open file was deleted or moved away on disk (watcher.rs `file://removed`, HX4-15): the circuit stays open, now
+  // unsaved, so closing asks first and Save writes it back to the same place
+  await listen<{ path: string }>('file://removed', ev => {
+    const open = C.filePath.peek();
+    if (!open || !D.eventIsForFile(ev.payload.path, open, open)) return;
+    C.markUnsaved();
+    try { U.showToast(`${open.split(/[\\/]/).pop()} was deleted or moved on disk. The circuit is still open here and is now unsaved: Save writes it back to ${open}, Save as puts it somewhere else.`, 12000, { kind: 'warn' }); } catch { /* ui.ts not loaded */ }
+  });
   await listen<AgentRequest>('agent://request', async ev => {
     const r = await handle(ev.payload);
     // A result the IPC cannot carry (a cyclic object, a BigInt) used to leave the agent waiting for its timeout:
