@@ -335,4 +335,12 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 /* a long open (HX4-16): a centred note whose spinner turns on the compositor while the page works */
 .busy-note { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid var(--rule); border-radius: var(--radius-surface, 6px); background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / 35%); font-size: 13px; pointer-events: none; }
 .busy-spin { width: 18px; height: 18px; flex: none; border: 2px solid var(--rule); border-top-color: var(--accent, #ff6a00); border-radius: 50%; animation: simspin 0.8s linear infinite; will-change: transform; }
+/* a phone-wide window (HX4-17): the editor does not fit, the notice offers the viewer */
+.phone-notice-open, .phone-notice-open body { overflow: hidden; }
+.phone-notice { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 70%); }
+.phone-card { max-width: 420px; width: 100%; padding: 20px; border: 1px solid var(--rule); border-radius: var(--radius-surface, 6px); background: var(--surface); color: var(--text); font-size: 15px; line-height: 1.45; }
+.phone-card h2 { margin: 0 0 10px; font-size: 18px; }
+.phone-card p { margin: 0 0 16px; color: var(--muted); }
+.phone-btns { display: flex; flex-direction: column; gap: 10px; }
+.phone-btns button { min-height: 44px; font-size: 15px; }
 

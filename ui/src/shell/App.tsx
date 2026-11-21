@@ -1,4 +1,5 @@
 // App frame: menu, toolbar, library, canvas, side, dock, status.
+import { PhoneNotice } from './PhoneNotice';
 import { Popouts } from '@/panels/scope/Dock';
 import { dockOut, analysisOut } from '@/panels/scope/popout';
 import { Resizer } from '@/shell/Resizer';
@@ -176,6 +177,7 @@ export function App() {
       {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
       {dialog.value === 'claude' && <Modal key="claude"><ClaudeConnect /></Modal>}
       <ReportProgress />
+      <PhoneNotice />
       <HeldKeysNotice />
       {busyNote.value && <div class="busy-note" role="status" aria-live="polite" data-busy><i class="busy-spin" aria-hidden="true" />{busyNote.value}</div>}
       {toasts.value.length > 0 && (
