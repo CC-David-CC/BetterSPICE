@@ -24,7 +24,18 @@ pub const W_NO_MODEL: &str = "W_NO_MODEL";
 pub const NPORT: &str = "nport";
 
 /// `equiv.type` of a package of several engine parts: `units` lists them, each `{type, variant?, p, pins}` with its own pin map.
+/// With `nodes` = k the package has k internal nodes of its own (a network of the vendor's elements, `bspice models equiv`
+/// network family): a unit pin `n + j` of an `n`-pin box is internal node j, and `n + k` is the circuit ground (node 0 inside
+/// the vendor model).
 pub const MULTI: &str = "multi";
+
+/// Internal nodes of a `multi` equivalent (`nodes`, 0 when absent; at most 1000).
+pub fn equiv_nodes(p: &Part) -> usize {
+    match equiv_json(p) {
+        Some(e) if e.get("type").and_then(|v| v.as_str()) == Some(MULTI) => e.get("nodes").and_then(|v| v.as_u64()).map(|k| k.min(1000) as usize).unwrap_or(0),
+        _ => 0,
+    }
+}
 
 /// The branches of a generic N-port equivalent: (pin a, pin b or None for circuit ground, siemens).
 pub fn nport_branches(p: &Part) -> Vec<(usize, Option<usize>, f64)> {
@@ -216,7 +227,7 @@ pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
     if e.get("type").and_then(|v| v.as_str()) == Some(NPORT) {
         return None;
     }
-    Some(unit_part(p, &e))
+    Some(unit_part(p, &e, None))
 }
 
 /// The `equiv` of a subckt as JSON: the one it declares (an object or its JSON text), else one built from its pin names.
@@ -228,8 +239,10 @@ fn equiv_json(p: &Part) -> Option<Value> {
     }
 }
 
-/// One engine part and its pin map from an equivalent object `{type, variant?, p, pins?}`.
-fn unit_part(p: &Part, e: &Value) -> Result<(Part, Vec<usize>), Diag> {
+/// One engine part and its pin map from an equivalent object `{type, variant?, p, pins?}`. `nodes` = the internal nodes of
+/// a `multi` package (None for a single equivalent): a pin index `n + j` is internal node j (its net is set when the box is
+/// set up, `Equiv::setup`; until then 0), `n + nodes` the circuit ground.
+fn unit_part(p: &Part, e: &Value, nodes: Option<usize>) -> Result<(Part, Vec<usize>), Diag> {
     let bad = |m: &str| {
         Diag::error(codes::E_PARAM, format!("{} (subckt) equiv {m}.", p.id), format!("Fix equiv of {}: {{\"type\": ..., \"p\": {{...}}, \"pins\": [subckt pin per equivalent pin]}}.", p.id))
             .with_parts([p.id.clone()])
@@ -242,15 +255,20 @@ fn unit_part(p: &Part, e: &Value) -> Result<(Part, Vec<usize>), Diag> {
         },
         None => (0..p.nets.len()).collect(),
     };
-    if let Some(&k) = map.iter().find(|&&k| k >= p.nets.len()) {
-        return Err(bad(&format!("pins refers to pin {k}, but the subckt has {} pins", p.nets.len())));
+    let top = p.nets.len() + nodes.map_or(0, |k| k + 1);
+    if let Some(&k) = map.iter().find(|&&k| k >= top) {
+        return Err(bad(&format!("pins refers to pin {k}, but the subckt has {} pins{}", p.nets.len(), match nodes {
+            Some(k) => format!(", {k} internal nodes and the ground (pin {})", p.nets.len() + k),
+            None => String::new(),
+        })));
     }
+    let n = p.nets.len();
     let inner = Part {
         id: p.id.clone(),
         kind: kind.to_string(),
         variant: e.get("variant").and_then(|v| v.as_str()).map(str::to_string),
-        pins: map.iter().map(|&k| p.pins[k]).collect(),
-        nets: map.iter().map(|&k| p.nets[k]).collect(),
+        pins: map.iter().map(|&k| if k < n { p.pins[k] } else { p.pins.first().copied().unwrap_or([0, 0]) }).collect(),
+        nets: map.iter().map(|&k| if k < n { p.nets[k] } else { 0 }).collect(),
         p: e.get("p").and_then(|v| v.as_object()).cloned().unwrap_or_default(),
     };
     // the inner part never goes through the circuit's structure check: a type the engine lacks, or a pin map of the
@@ -290,16 +308,17 @@ pub fn equiv_units(p: &Part) -> Option<Result<Vec<(Part, Vec<usize>)>, Diag>> {
         Some(NPORT) => None,
         Some(MULTI) => {
             let us = e.get("units").and_then(|v| v.as_array()).filter(|a| !a.is_empty())?;
+            let nodes = equiv_nodes(p);
             let mut out = Vec::with_capacity(us.len());
             for u in us {
-                match unit_part(p, u) {
+                match unit_part(p, u, Some(nodes)) {
                     Ok(x) => out.push(x),
                     Err(d) => return Some(Err(d)),
                 }
             }
             Some(Ok(out))
         }
-        _ => Some(unit_part(p, &e).map(|x| vec![x])),
+        _ => Some(unit_part(p, &e, None).map(|x| vec![x])),
     }
 }
 
@@ -442,14 +461,32 @@ impl Device for OpenPins {
 /// Behavioural equivalent behind pin maps: one engine part, or the units of a `multi` equivalent.
 pub struct Equiv {
     units: Vec<(Box<dyn Device>, Vec<usize>)>,
+    /// box pins, internal nodes of the package (`multi` with `nodes`)
+    npins: usize,
+    nodes: usize,
+    /// the part of each unit that touches an internal node (rebuilt on the internal nets in `setup`), and the nets it was
+    /// last built on
+    parts: Vec<Option<Part>>,
+    built: Vec<usize>,
 }
 
 impl Equiv {
     pub fn new(inner: Box<dyn Device>, map: Vec<usize>) -> Equiv {
-        Equiv { units: vec![(inner, map)] }
+        Equiv { units: vec![(inner, map)], npins: 0, nodes: 0, parts: vec![], built: vec![] }
     }
     pub fn multi(units: Vec<(Box<dyn Device>, Vec<usize>)>) -> Equiv {
-        Equiv { units }
+        Equiv { units, npins: 0, nodes: 0, parts: vec![], built: vec![] }
+    }
+    /// A package with `nodes` internal nodes of its own: each unit with the part it was built from (on net 0 for its internal
+    /// pins until `setup` numbers them).
+    pub fn network(units: Vec<(Box<dyn Device>, Vec<usize>, Part)>, npins: usize, nodes: usize) -> Equiv {
+        let mut us = Vec::with_capacity(units.len());
+        let mut parts = Vec::with_capacity(units.len());
+        for (d, map, part) in units {
+            parts.push(map.iter().any(|&k| k >= npins).then_some(part));
+            us.push((d, map));
+        }
+        Equiv { units: us, npins, nodes, parts, built: vec![] }
     }
     fn single(&self) -> bool {
         self.units.len() == 1
@@ -458,6 +495,27 @@ impl Equiv {
 
 impl Device for Equiv {
     fn setup(&mut self, s: &mut Setup) {
+        if self.nodes > 0 {
+            // the package's internal nodes, then each unit that touches one is built on them (once per numbering)
+            let base: Vec<usize> = (0..self.nodes).map(|k| s.internal(&format!("n{}", k + 1))).collect();
+            if base != self.built {
+                for (u, part) in self.units.iter_mut().zip(&self.parts) {
+                    let Some(part) = part else { continue };
+                    let mut q = part.clone();
+                    for (j, &pk) in u.1.iter().enumerate() {
+                        if pk >= self.npins {
+                            // past the internal nodes: the circuit ground
+                            q.nets[j] = base.get(pk - self.npins).copied().unwrap_or(0);
+                        }
+                    }
+                    // the same part built once already (on net 0): it builds again
+                    if let Ok(d) = crate::devices::build(&q) {
+                        u.0 = d;
+                    }
+                }
+                self.built = base;
+            }
+        }
         self.units.iter_mut().for_each(|u| u.0.setup(s))
     }
     fn load(&mut self, cx: &mut LoadCtx) {
@@ -491,8 +549,11 @@ impl Device for Equiv {
         for (inner, map) in &self.units {
             let mut buf = vec![0.0; map.len()];
             inner.pin_currents(x, st, &mut buf);
+            // internal nodes of a network package are not pins
             for (k, &pk) in map.iter().enumerate() {
-                out[pk] += buf[k];
+                if pk < out.len() {
+                    out[pk] += buf[k];
+                }
             }
         }
     }

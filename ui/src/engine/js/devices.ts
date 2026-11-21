@@ -8,6 +8,7 @@ import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal, otherWaveAt } from 
 import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
 import { engineValue } from '../format';
+import { DioModel, type DioT } from './dioModel';
 
 // the thermal voltage at 300.15 K, the Rust engine's num::VT (k / q x 300.15): 0.025852 (300 K) put every junction about 0.05 % off
 export const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -1065,6 +1066,24 @@ export class Junction {
     this.gi = i + 1e-12 * v; this.gg = g + 1e-12;
   }
 }
+/** The junction of a `diode` on the diode.rs model: dc() for the current, the breakdown limiting on NBV vt, vcrit from
+ *  the temperature-adjusted saturation currents */
+class ModelJunction extends Junction {
+  nvtb: number;
+  constructor(readonly md: DioModel, readonly T: DioT) {
+    super();
+    this.is = T.tsat + T.tsatsw; this.nvt = md.n * T.vt; this.nvtb = (md.nbv ?? md.n) * T.vt;
+    this.vcrit = T.tvcrit; this.tbv = T.tbv ?? Infinity; this.bv = md.bv ?? Infinity; this.ibv = md.ibv;
+  }
+  limitL(vnew: number): [number, boolean] {
+    if (isFinite(this.tbv) && vnew < Math.min(0, -this.tbv + 10 * this.nvtb)) {
+      const [vr, l] = pnjlimL(-(vnew + this.tbv), -(this.vd + this.tbv), this.nvtb, this.vcrit);
+      return [-(vr + this.tbv), l];
+    }
+    return pnjlimL(vnew, this.vd, this.nvt, this.vcrit);
+  }
+  igTo(v: number) { const [i, g] = this.md.dc(this.T, v, 1e-12); this.gi = i; this.gg = g; }
+}
 class Diode extends Dev {
   atLoad = true;
   spec: ParamSpec = { is: { def: 1e-14, gt: 0 }, n: { def: 1, gt: 0 }, rs: { def: 0, min: 0 }, bv: { def: Infinity, gt: 0 }, ibv: { def: 1e-3 }, cj0: { def: 0 }, tt: { def: 0 } };
@@ -1085,6 +1104,19 @@ class Diode extends Dev {
     this.gleak = this.part.type === 'diode' && Number(sp.ir) > 0 ? Number(sp.ir) : 0;
     this.j.set(is, this.p.n, this.p.bv, this.p.ibv);
     this.nInternal = this.p.rs > 0 ? 1 : 0;
+    this.md = null; this.T = null;
+    if (this.part.type === 'diode') {
+      // the whole ngspice level-1 diode of diode.rs (temperature, area, multiplier, ISR, IKF, sidewall, tunnelling)
+      this.md = DioModel.from(sp, is, this.p.n, this.p.rs);
+      this.T = this.md.tempUpdate(CONV.reltol);
+      const vd = this.j.vd;
+      this.j = new ModelJunction(this.md, this.T);
+      this.j.vd = vd;
+      this.rr = this.md.revrec(this.T);
+      this.nInternal = (this.md.rs !== 0 ? 1 : 0) + (this.rr ? 1 : 0);
+      this.qv = NaN;
+      return;
+    }
     // junction charge (semi/diode.rs, SPICE): depletion cjo, vj, m with the linear extension above fc vj, diffusion tt i(v)
     const num = (k: string[], d: number) => { for (const x of k) { const v = Number(sp[x]); if (sp[x] !== undefined && sp[x] !== null && isFinite(v)) return v; } return d; };
     this.cjo = Math.max(0, num(['cjo', 'cj0', 'cj'], 0)); this.vjn = Math.max(0.01, num(['vj', 'pb'], 1));
@@ -1095,12 +1127,22 @@ class Diode extends Dev {
   /** the junction capacitance and transit time (D49: without them a bridge's AC nodes, held only by the reverse-biased
    *  junctions, sat 38 to 41 % of their range away from the WASM engine's) */
   cjo = 0; vjn = 1; mj = 0.5; fcj = 0.5; tt = 0;
+  /** the diode.rs model of a `diode` and its temperature-adjusted values (null: the LED's own junction) */
+  md: DioModel | null = null; T: DioT | null = null;
+  /** soft reverse recovery (diode.rs, VP): the node QP after the anode' node, its TT charge state */
+  rr = false; qps = new JCapState();
+  qpN() { return this.internal[this.md && this.md.rs !== 0 ? 1 : 0]; }
+  /** the reverse-recovery current (1 - VP) / TT * (TT / VP cd - vqp / VP) at junction current cd */
+  irr(cd: number, vqp: number) { const T = this.T!, vp = this.md!.vp; return (1 - vp) / T.ttt * (T.ttt / vp * cd - vqp / vp); }
   qs = new JCapState();
+
   /** junction charge and capacitance at v */
   qc(v: number): [number, number] { this.qcTo(v); return [this.qq, this.qcap]; }
   /** qc() into qq, qcap */
   qq = 0; qcap = 0;
   qcTo(v: number) {
+    // with soft reverse recovery the diffusion charge is the QP node's
+    if (this.md && this.T) { if (this.rr) [this.qq, this.qcap] = this.md.charge(this.T, v, 0, 0); else { this.j.igTo(v); [this.qq, this.qcap] = this.md.charge(this.T, v, this.j.gi, this.j.gg); } return; }
     let q = 0, cap = 0;
     if (this.cjo > 0) {
       const { vjn: vj, mj: m, fcj: fc, cjo } = this;
@@ -1113,17 +1155,19 @@ class Diode extends Dev {
     if (this.tt > 0) { this.j.igTo(v); const i = this.j.gi, g = this.j.gg; q += this.tt * i; cap += this.tt * g; }
     this.qq = q; this.qcap = cap;
   }
-  hasQ() { return this.cjo > 0 || this.tt > 0; }
+  hasQ() { return this.md ? this.md.hasCharge() : this.cjo > 0 || this.tt > 0; }
   /** the charge at the last accepted voltage, computed once per voltage (the step's Newton iterations all need it) */
   qv = NaN; qp = 0; capLin = 0;
   qPrev() { if (!Object.is(this.qv, this.qs.v)) { this.qv = this.qs.v; this.qp = this.qc(this.qs.v)[0]; } return this.qp; }
   ja() { return this.nInternal ? this.internal[0] : this.n[0]; }
   stampA(c: Ctx) {
-    if (this.nInternal) stG(c, this.n[0], this.internal[0], 1 / this.p.rs);
+    if (this.nInternal) stG(c, this.n[0], this.internal[0], this.T ? this.T.gspr : 1 / this.p.rs);
   }
   /** the junction current (with the leakage and the charge current) and its conductance the last stamps linearised at
    *  this.j.vd (diode.rs load: cd, gd, which DIOconvTest reads) */
   cdL = 0; gdL = 0;
+  /** the QP voltage of the last stamps and the junction current's slope in it (diode.rs converged) */
+  vqpL = 0; gqL = 0;
   stampNL(c: Ctx) {
     this.j.igTo(this.j.vd);
     const i = this.j.gi, g = this.j.gg;
@@ -1146,6 +1190,32 @@ class Diode extends Dev {
       stI(c, this.ja(), this.n[1], iq - k * cap * this.j.vd);
       cd += iq; gd += k * cap;
     }
+    if (this.rr) {
+      // diode.rs load, ngspice 47 VP: vqp / VP + d(TT vqp)/dt = TT / VP cd(vd) at the node QP, and (1 - VP) / TT (TT / VP cd
+      // - vqp / VP) more junction current (cd, g: the junction's own current and conductance at this.j.vd)
+      const T = this.T!, vp = this.md!.vp, qp = this.qpN(), tt = T.ttt, fac = tt / vp, grr = 1 / vp, gain = (1 - vp) / tt;
+      // the DC point (the operating point's pseudo-transient included) has no charge on QP: vqp = TT cd exactly (diode.rs
+      // integrate in DC), else the steps of the pseudo-transient leave a QP current that the gain (1 - VP) / (TT VP) turns
+      // into junction current (a bridge's operating point moved with VP, and failed at 10 V reverse)
+      const kq = c.dc ? 0 : this.qps.k(c);
+      stG(c, qp, 0, grr + kq * tt);
+      if (!c.dc) stI(c, qp, 0, this.qps.hist(c, tt * this.qps.v));
+      // fac cd(vd) into QP, linearised at vd
+      stGm(c, 0, qp, this.ja(), this.n[1], fac * g);
+      stI(c, 0, qp, fac * (i - g * this.j.vd));
+      // the reverse-recovery current from anode' to the cathode; none at a DC point (there it is (1 - VP) / TT times the QP
+      // row's own residual: stamped, its gain (1 - VP) / (TT VP^2), 6e7 S at VP 0.1, kept a bridge's operating point from
+      // converging)
+      if (!c.dc) {
+        const g1 = gain * fac * g;
+        stG(c, this.ja(), this.n[1], g1);
+        stGm(c, this.ja(), this.n[1], qp, 0, -gain * grr);
+        stI(c, this.ja(), this.n[1], gain * fac * (i - g * this.j.vd));
+        const vqp = nv(c, qp);
+        cd += this.irr(i, vqp); gd += g1;
+        this.vqpL = vqp; this.gqL = -gain * grr;
+      } else { this.vqpL = nv(c, qp); this.gqL = 0; }
+    }
     this.cdL = cd; this.gdL = gd;
   }
   rust = true;
@@ -1162,7 +1232,9 @@ class Diode extends Dev {
    *  reltol of the stamped one, plus abstol */
   converged(c: Ctx) {
     const vd = nv(c, this.ja()) - nv(c, this.n[1]);
-    const cdhat = this.cdL + this.gdL * (vd - this.j.vd);
+    let cdhat = this.cdL + this.gdL * (vd - this.j.vd);
+    // the QP node moves the reverse-recovery current too (diode.rs converged)
+    if (this.rr) cdhat += this.gqL * (nv(c, this.qpN()) - this.vqpL);
     return Math.abs(cdhat - this.cdL) <= CONV.reltol * Math.max(Math.abs(cdhat), Math.abs(this.cdL)) + CONV.abstol;
   }
   accept(c: Ctx) {
@@ -1170,15 +1242,24 @@ class Diode extends Dev {
     const [i0] = this.j.ig(v);
     let i = this.gleak ? i0 - this.gleak * (1 - Math.exp(Math.min(0, v) / (3 * this.j.nvt))) : i0;
     if (this.hasQ()) { this.qs.accept(c, this.qc(v)[0], this.qPrev(), v); i += this.qs.i; }
+    if (this.rr) {
+      const vqp = nv(c, this.qpN()), tt = this.T!.ttt;
+      if (!c.dc) i += this.irr(i0, vqp);
+      if (c.dc) { this.qps.v = vqp; this.qps.i = 0; this.qps.q2 = tt * vqp; } else this.qps.accept(c, tt * vqp, tt * this.qps.v, vqp);
+    }
     this.pinI[0] = i; this.pinI[1] = -i;
   }
   lte(c: Ctx, o: LteRec) {
     if (!this.hasQ()) return;
     const v = nv(c, this.ja()) - nv(c, this.n[1]);
     this.qs.rec(c, o, this.qc(v)[0], this.qPrev());
+    if (this.rr) { const tt = this.T!.ttt; this.qps.rec(c, o, tt * nv(c, this.qpN()), tt * this.qps.v); }
   }
-  save() { return this.hasQ() ? [this.j.vd, this.qs.v, this.qs.i] : this.j.vd; }
-  restore(s: any) { if (typeof s === 'number') this.j.vd = s; else if (Array.isArray(s)) { this.j.vd = s[0]; this.qs.v = s[1]; this.qs.i = s[2]; } }
+  save() { return this.rr ? [this.j.vd, this.qs.v, this.qs.i, this.qps.v, this.qps.i, this.qps.q2] : this.hasQ() ? [this.j.vd, this.qs.v, this.qs.i] : this.j.vd; }
+  restore(s: any) {
+    if (typeof s === 'number') this.j.vd = s;
+    else if (Array.isArray(s)) { this.j.vd = s[0]; this.qs.v = s[1]; this.qs.i = s[2]; if (s.length >= 6) { this.qps.v = s[3]; this.qps.i = s[4]; this.qps.q2 = s[5]; } }
+  }
   nlDesc(c: Ctx) { return `anode ${nv(c, this.n[0]).toFixed(3)} V, cathode ${nv(c, this.n[1]).toFixed(3)} V`; }
 }
 /** LED IS, N, RS by colour when not set (about 1.9 / 2.0 / 2.2 / 3.2 V at 20 mA; Rust DiodeModel::from_part). */

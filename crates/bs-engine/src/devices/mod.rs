@@ -228,9 +228,17 @@ fn build_plain(p: &Part) -> Result<Box<dyn Device>, Diag> {
         // probes / labels placed as parts are measurement markers: no physics
         "probe" | "label" => Box::new(passive::Gnd),
         "subckt" => match subckt::equiv_units(p) {
-            Some(Ok(mut us)) if us.len() == 1 => {
+            Some(Ok(mut us)) if us.len() == 1 && subckt::equiv_nodes(p) == 0 => {
                 let (inner, map) = us.remove(0);
                 Box::new(subckt::Equiv::new(build(&inner)?, map))
+            }
+            // a network package with internal nodes of its own (`nodes`): the units are built again on them in setup
+            Some(Ok(us)) if subckt::equiv_nodes(p) > 0 => {
+                let mut units = Vec::with_capacity(us.len());
+                for (inner, map) in us {
+                    units.push((build(&inner)?, map, inner));
+                }
+                Box::new(subckt::Equiv::network(units, p.nets.len(), subckt::equiv_nodes(p)))
             }
             Some(Ok(us)) => {
                 let mut units = Vec::with_capacity(us.len());

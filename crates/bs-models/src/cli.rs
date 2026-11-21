@@ -36,10 +36,12 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
         run the bench on one model now (a worker process, as validate) and print the results. Kept in --cache
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models equiv [--kind K|all] [--family two|multi] [--ids FILE] [--mpn NAME] [--limit N] [--jobs 8] [--force]
-                      [--timeout 120] [--catalog DIR] [--out DIR]
+                      [--timeout 120] [--catalog DIR] [--out DIR] [--merge DIR]
         live-view equivalents of the two-terminal vendor subcircuits: measure each in ngspice (AC impedance sweep,
         DC I-V sweep) and fit one engine part (cap with ESR / ESL, ind with DCR / Cp / Rp, res, diode). Writes
         <out>/<kind>[-n].json (default <catalog>/model-equiv), _rejected.json and _stats.json. Resumable.
+        --family multi: the multi-pin parts (a network of diodes / R / C / L is translated element for element).
+        --merge DIR: put the results of a run in DIR (a staging --out) into <out>, replacing the same ids; runs nothing.
         --family multi: the subcircuits of 3 or more pins instead: power MOSFETs (an engine nmos / pmos fitted to
         Id(Vgs), Id(Vds), Ciss / Crss / Coss and the body diode), 1- and 2-input logic gates (engine not / and / or /
         nand / nor / xor, truth table checked), and a generic loading model for the rest (supply current, inputs)

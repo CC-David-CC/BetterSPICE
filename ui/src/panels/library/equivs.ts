@@ -13,7 +13,8 @@ export interface EquivUnit { type: string; variant?: string; p: Record<string, n
 
 /** One record of model-equiv/<kind>.json. `equiv.pins[k]` = the subcircuit pin that feeds pin k of the engine part. */
 export interface EquivRec {
-  equiv: { type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[] };
+  /** `nodes`: internal nodes of a `multi` network package (a unit pin n + k of an n-pin box is internal node k) */
+  equiv: { type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[]; nodes?: number };
   /** fit error: RMS of |ln(Zmodel / Zvendor)| over `band` for passives, worst relative current error for diodes */
   err?: number; max?: number; band?: [number, number];
   /** the sentence the live view shows ("capacitor 100 nF, ESR 30 mΩ, ..., impedance fit within 3 % (100 Hz to 5 MHz)") */
@@ -22,7 +23,7 @@ export interface EquivRec {
 
 /** What is stored on the part as `p.equiv`: the engine's equivalent plus the marks the live view reports it by. */
 export interface PartEquiv {
-  type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[];
+  type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[]; nodes?: number;
   approx: true; err?: number; how?: string;
 }
 
@@ -32,6 +33,7 @@ export function partEquiv(rec: EquivRec): PartEquiv {
   if (e.variant) out.variant = e.variant;
   if (e.pins) out.pins = [...e.pins];
   if (e.units) out.units = e.units.map((u) => ({ ...u, p: { ...u.p }, pins: [...u.pins] }));
+  if (typeof e.nodes === 'number' && e.nodes > 0) out.nodes = e.nodes;
   if (typeof rec.err === 'number') out.err = rec.err;
   if (rec.how) out.how = rec.how;
   return out;
@@ -68,7 +70,7 @@ export function equivOps(parts: EquivPart[], lookup: (modelId: string) => EquivR
  *  units), not the sentence or the error. */
 export function equivState(stored: unknown, rec: EquivRec | undefined): 'same' | 'changed' | 'gone' {
   if (!rec?.equiv?.type) return 'gone';
-  const key = (e: any) => JSON.stringify([e?.type, e?.variant ?? null, sortedP(e?.p), e?.pins ?? null, (e?.units ?? null)?.map?.((u: EquivUnit) => [u.type, u.variant ?? null, sortedP(u.p), u.pins])]);
+  const key = (e: any) => JSON.stringify([e?.type, e?.variant ?? null, sortedP(e?.p), e?.pins ?? null, (e?.units ?? null)?.map?.((u: EquivUnit) => [u.type, u.variant ?? null, sortedP(u.p), u.pins]), e?.nodes ?? 0]);
   return key(stored) === key(partEquiv(rec)) ? 'same' : 'changed';
 }
 const sortedP = (p: unknown) => Object.entries((p ?? {}) as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

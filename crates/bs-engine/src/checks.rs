@@ -157,13 +157,18 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "probe" | "label" => d.optional = (0..n).collect(),
         "subckt" => match crate::devices::subckt::equiv_units(part) {
             Some(Ok(units)) => {
+                // a network package's pin past its internal nodes is the circuit ground
+                let gnd_pin = n + crate::devices::subckt::equiv_nodes(part);
                 for (inner, map) in &units {
                     let di = dc_info(inner);
-                    let m = |k: usize| if k == GND { GND } else { map.get(k).copied().unwrap_or(GND) };
+                    let m = |k: usize| if k == GND { GND } else { map.get(k).copied().map(|x| if x == gnd_pin { GND } else { x }).unwrap_or(GND) };
                     d.groups.extend(di.groups.iter().map(|g| g.iter().map(|&k| m(k)).collect::<Vec<_>>()));
-                    d.vbranches.extend(di.vbranches.iter().map(|&(a, b)| (m(a), m(b))));
-                    d.ibranches.extend(di.ibranches.iter().map(|&(a, b)| (m(a), m(b))));
+                    // a branch to an internal node of a network package (index n and up) has no pin to report
+                    d.vbranches.extend(di.vbranches.iter().map(|&(a, b)| (m(a), m(b))).filter(|&(a, b)| (a == GND || a < n) && (b == GND || b < n)));
+                    d.ibranches.extend(di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).filter(|&(a, b)| (a == GND || a < n) && (b == GND || b < n)));
                 }
+                // groups that meet at an internal node of the package are one group (its pins reach each other through it)
+                merge_internal_groups(&mut d.groups, n);
                 d.optional = (0..n).filter(|k| !units.iter().any(|u| u.1.contains(k))).collect();
             }
             // open pins: 1 GΩ to the box's GND pin (else to ground) in the model; unconnected pins are normal
@@ -188,6 +193,35 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         gr.retain(|&p| p == GND || p < n);
     }
     d
+}
+
+/// Join the groups that share an internal node (an index `n` or above, a network package's own node) and drop those nodes.
+fn merge_internal_groups(groups: &mut Vec<Vec<usize>>, n: usize) {
+    if !groups.iter().flatten().any(|&k| k != GND && k >= n) {
+        return;
+    }
+    loop {
+        let mut joined = false;
+        'outer: for i in 0..groups.len() {
+            for j in i + 1..groups.len() {
+                if groups[i].iter().any(|&k| k != GND && k >= n && groups[j].contains(&k)) {
+                    let g = groups.remove(j);
+                    groups[i].extend(g);
+                    joined = true;
+                    break 'outer;
+                }
+            }
+        }
+        if !joined {
+            break;
+        }
+    }
+    for g in groups.iter_mut() {
+        g.retain(|&k| k == GND || k < n);
+        g.sort_unstable();
+        g.dedup();
+    }
+    groups.retain(|g| !g.is_empty());
 }
 
 /// Every check. Errors and warnings, ordered by severity of cause.

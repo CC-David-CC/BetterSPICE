@@ -1819,6 +1819,7 @@ pub fn measure_nport(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Resu
 
 mod comb;
 mod igbt;
+pub mod network;
 mod reg;
 mod seq;
 
@@ -1909,6 +1910,11 @@ pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
 pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<EquivOut, NgFail> {
     let mode = if job.mode == "multi" { classify(&job.mpn, names) } else { job.mode.as_str() };
     let mut why: Option<String> = None;
+    // a network of the engine's own primitives (dual diodes, bridges, diode and ESD arrays): the vendor's own network, checked
+    // against the vendor model in ngspice (`network.rs`)
+    if let Some(o) = network::try_network(job, rig, names, &mut why)? {
+        return Ok(o);
+    }
     if mode == "mos" {
         if let Some((nodes, d, g, s, thermal)) = mos_nodes(names) {
             rig.nodes = nodes;

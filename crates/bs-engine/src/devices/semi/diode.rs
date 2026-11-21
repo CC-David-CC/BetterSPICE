@@ -8,10 +8,11 @@
 //! (recombination with the generation factor), JTUN/JTUNSW/NTUN/XTITUN/KEG
 //! (tunnelling), CJO/VJ/M/FC, CJP/PHP/MJSW/FCS, TT (+TTT1/TTT2), TM1/TM2,
 //! TLEV 0/1/2, TLEVC 0/1, EG/GAP1/GAP2/XTI, CTA/CTP/TPB/TPHP, AREA, PJ,
-//! instance multiplier (`mult`), TNOM, instance TEMP/DTEMP.
+//! instance multiplier (`mult`), TNOM, instance TEMP/DTEMP, VP soft reverse
+//! recovery (ngspice 47: an internal node QP, see `Diode::load`).
 //! Not implemented (the model mapper keeps such cards approximate): LEVEL 3
-//! geometry (W/L, metal/poly caps), RSW (separate sidewall node), VP soft
-//! reverse recovery, self-heating (RTH0/CTH0).
+//! geometry (W/L, metal/poly caps), RSW (separate sidewall node), self-heating
+//! (RTH0/CTH0).
 
 use crate::math::CrMath as _;
 use super::{exp_c, Pr, BOLTZ, CHARGE, E, EPSMIN, KOQ, REFTEMP, ROOT2};
@@ -72,6 +73,8 @@ pub struct DiodeModel {
     pub ttt1: f64,
     pub ttt2: f64,
     pub tcv: f64,
+    /// Soft reverse recovery parameter VP (0 = off; ngspice runs it only with TT != 0).
+    pub vp: f64,
     /// Model TNOM (K), given flag.
     pub tnom: Option<f64>,
     /// Instance temperature (K), given flag.
@@ -148,7 +151,8 @@ impl DiodeModel {
             nbv: r.get(&["nbv", "nz"]),
             cj0: r.or(&["cjo", "cj0", "cj"], 0.0),
             vj: r.or(&["vj", "pb"], 1.0),
-            m: r.or(&["m", "mj"], 0.5),
+            // M = 1 is the pole of the depletion charge's 1 / (1 - M): a hair off it
+            m: Some(r.or(&["m", "mj"], 0.5)).map(|m| if m == 1.0 { 1.0 - 1e-9 } else { m }).unwrap(),
             fc: r.or(&["fc"], 0.5),
             tt: r.or(&["tt"], 0.0),
             jsw: r.get(&["jsw", "isw"]),
@@ -187,6 +191,7 @@ impl DiodeModel {
             ttt1: r.or(&["ttt1"], 0.0),
             ttt2: r.or(&["ttt2"], 0.0),
             tcv: r.or(&["tcv", "tbv1"], 0.0),
+            vp: r.or(&["vp"], 0.0),
             tnom: r.get(&["tnom", "tref"]).map(|t| t + super::CTOK),
             temp: r.get(&["temp"]).map(|t| t + super::CTOK),
             dtemp: r.or(&["dtemp"], 0.0),
@@ -252,6 +257,9 @@ impl DiodeModel {
         }
         if self.pj != 0.0 {
             add(&mut s, "PJ", self.pj);
+        }
+        if self.vp != 0.0 {
+            add(&mut s, "VP", self.vp);
         }
         let non_nom = self.tnom.is_some() || self.temp.is_some() || self.dtemp != 0.0;
         if non_nom {
@@ -658,6 +666,11 @@ impl DiodeModel {
     fn has_charge(&self) -> bool {
         self.cj0 != 0.0 || self.tt != 0.0 || self.cjp != 0.0
     }
+
+    /// Soft reverse recovery on (ngspice: VP given non-zero and the temperature-adjusted TT non-zero).
+    fn revrec(&self, t: &DioT) -> bool {
+        self.vp != 0.0 && t.ttt != 0.0
+    }
 }
 
 pub struct Diode {
@@ -669,6 +682,19 @@ pub struct Diode {
     gj: G2,
     gs: G2,
     st: usize,
+    /// soft reverse recovery (VP): the node QP, its charge state and the matrix handles of its row and of the junction
+    /// current it feeds back (`qp` 0 = off)
+    qp: usize,
+    st_qp: usize,
+    h_qq: usize,
+    h_qa: usize,
+    h_qk: usize,
+    h_aq: usize,
+    h_kq: usize,
+    jrr: G2,
+    /// the QP voltage of the last load and the junction current's slope in it (the convergence test)
+    vqp: f64,
+    gq: f64,
     // last load
     vd: f64,
     cd: f64,
@@ -687,7 +713,7 @@ impl Diode {
     }
     pub fn with_model(a: usize, k: usize, md: DiodeModel, led: bool) -> Diode {
         let t = md.temp_update(crate::num::conv_tol().0);
-        Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, vd: 0.0, cd: 0.0, gd: 0.0, led, kf: 0.0, af: 1.0 }
+        Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, qp: 0, st_qp: 0, h_qq: 0, h_qa: 0, h_qk: 0, h_aq: 0, h_kq: 0, jrr: G2::default(), vqp: 0.0, gq: 0.0, vd: 0.0, cd: 0.0, gd: 0.0, led, kf: 0.0, af: 1.0 }
     }
     /// The junction temperature in deg C (self-heating): the model's `temp`, with the temperature-adjusted values redone.
     pub(crate) fn set_temp_c(&mut self, tc: f64) {
@@ -701,7 +727,16 @@ impl Diode {
     }
     fn current(&self, x: &[f64]) -> f64 {
         let vd = x[self.ap] - x[self.k];
-        self.md.dc(&self.t, vd, 1e-12).0
+        let cd = self.md.dc(&self.t, vd, 1e-12).0;
+        if self.qp != 0 {
+            // the reverse-recovery current (1 - VP) / TT * (TT / VP cd - vqp / VP)
+            return cd + self.rr_gain() * (self.t.ttt / self.md.vp * cd - x[self.qp] / self.md.vp);
+        }
+        cd
+    }
+    /// ngspice DIOqpGain: (1 - VP) / TT
+    fn rr_gain(&self) -> f64 {
+        (1.0 - self.md.vp) / self.t.ttt
     }
     /// The breakdown knee depends on the solver reltol (DIOtemp uses CKTreltol).
     #[inline]
@@ -723,6 +758,17 @@ impl Device for Diode {
         }
         self.gj = G2::new(s, self.ap, self.k);
         self.st = s.state_charge();
+        self.qp = 0;
+        if self.md.revrec(&self.t) {
+            self.qp = s.internal("qp");
+            self.st_qp = s.state_charge();
+            self.h_qq = s.entry(self.qp, self.qp);
+            self.h_qa = s.entry(self.qp, self.ap);
+            self.h_qk = s.entry(self.qp, self.k);
+            self.h_aq = s.entry(self.ap, self.qp);
+            self.h_kq = s.entry(self.k, self.qp);
+            self.jrr = G2::new(s, self.ap, self.k);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.refresh();
@@ -746,17 +792,53 @@ impl Device for Diode {
             cx.noncon |= lim;
         }
         let (mut cd, mut gd) = self.md.dc(t, vd, cx.gmin);
+        let (cdj, gdj) = (cd, gd);
+        let mut rr = (0.0, 0.0);
         if self.md.has_charge() {
-            let (q, c) = self.md.charge(t, vd, cd, gd);
+            // with soft reverse recovery the diffusion charge is the QP node's, not the junction's
+            let (q, c) = if self.qp != 0 { self.md.charge(t, vd, 0.0, 0.0) } else { self.md.charge(t, vd, cd, gd) };
             let (cq, ag0) = cx.integrate(self.st, q);
             gd += ag0 * c;
             cd += cq;
         } else {
             cx.integrate(self.st, 0.0);
         }
+        if self.qp != 0 {
+            // ngspice 47 soft reverse recovery (dioload.c, VP): the node QP carries TT * cd in DC and follows it with the
+            // time constant VP TT,  vqp / VP + d(TT vqp)/dt = TT / VP * cd(vd),  and the junction carries
+            // (1 - VP) / TT * (TT / VP * cd - vqp / VP) more. Checked against ngspice 47 (AC at zero bias, a reverse
+            // recovery transient, the QP voltage it reports as D#QP).
+            let (tt, vp) = (t.ttt, self.md.vp);
+            let (fac, grr, gain) = (tt / vp, 1.0 / vp, self.rr_gain());
+            let vqp = cx.x[self.qp];
+            let (iq, ag0) = cx.integrate(self.st_qp, tt * vqp);
+            // QP row: f = grr vqp + iq - fac cd(vd), linearised
+            let f = grr * vqp + iq - fac * cdj;
+            let jq = grr + ag0 * tt;
+            cx.m[self.h_qq] += jq;
+            cx.m[self.h_qa] -= fac * gdj;
+            cx.m[self.h_qk] += fac * gdj;
+            cx.rhs[self.qp] -= f - jq * vqp + fac * gdj * vd;
+            // the junction's reverse-recovery current from ap to k; none at a DC point, where it is (1 - VP) / TT times the
+            // QP row's own residual (stamped, its slope (1 - VP) / (TT VP^2) in vqp, 6e7 S at VP 0.1, stiffens the solve
+            // for nothing)
+            let dc = cx.mode == crate::engine::Mode::Dc;
+            let irr = if dc { 0.0 } else { gain * (fac * cdj - grr * vqp) };
+            let (g1, g2) = if dc { (0.0, 0.0) } else { (gain * fac * gdj, -gain * grr) };
+            if !dc {
+                self.jrr.conductance(cx, g1);
+                cx.m[self.h_aq] += g2;
+                cx.m[self.h_kq] -= g2;
+                self.jrr.current(cx, irr - g1 * vd - g2 * vqp);
+            }
+            // (stamped here: the junction's own stamp below stays the junction's; the convergence test sees the sum)
+            rr = (irr, g1);
+            self.vqp = vqp;
+            self.gq = g2;
+        }
         self.vd = vd;
-        self.cd = cd;
-        self.gd = gd;
+        self.cd = cd + rr.0;
+        self.gd = gd + rr.1;
         if self.md.rs != 0.0 {
             self.gs.conductance(cx, self.t.gspr);
         }
@@ -777,7 +859,12 @@ impl Device for Diode {
     fn converged(&self, x: &[f64]) -> bool {
         // ngspice DIOconvTest
         let vd = x[self.ap] - x[self.k];
-        let cdhat = self.cd + self.gd * (vd - self.vd);
+        let mut cdhat = self.cd + self.gd * (vd - self.vd);
+        if self.qp != 0 {
+            // the QP node is a charge in volts (TT cd, 1e-7 V at 60 mA): a move within VNTOL of the node test still moves
+            // the reverse-recovery current by up to (1 - VP) / (TT VP) x 1 uV, so the current test takes it in
+            cdhat += self.gq * (x[self.qp] - self.vqp);
+        }
         let (rt, at) = crate::num::conv_tol();
         let tol = rt * cdhat.abs().max(self.cd.abs()) + at;
         (cdhat - self.cd).abs() <= tol
@@ -800,10 +887,11 @@ impl Device for Diode {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let md = DiodeModel::from_part(p, self.led);
-        if (md.rs != 0.0) != (self.md.rs != 0.0) {
+        let t = md.temp_update(crate::num::conv_tol().0);
+        if (md.rs != 0.0) != (self.md.rs != 0.0) || md.revrec(&t) != (self.qp != 0) {
             return Ok(false);
         }
-        self.t = md.temp_update(crate::num::conv_tol().0);
+        self.t = t;
         self.md = md;
         Ok(true)
     }

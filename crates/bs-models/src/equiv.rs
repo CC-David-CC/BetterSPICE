@@ -1598,7 +1598,27 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
         }
     }
     let mut done = load_previous(&out_dir);
-    let mut entries = match select_pins(&cat, &kinds, only.as_ref(), multi) {
+    // --merge <dir>: the results of a run made elsewhere (a staging folder) replace those of the same ids in --out; nothing runs
+    if let Some(m) = opt(&["merge"]) {
+        let from = load_previous(Path::new(&m));
+        if from.is_empty() {
+            eprintln!("bspice models equiv: no results in {m} to merge.");
+            return 1;
+        }
+        // a rejection there never replaces a record that is kept here
+        let keep: Vec<(String, EquivOut)> = from.into_iter().filter(|(id, o)| o.status == "fit" || !done.get(id).is_some_and(|d| d.status == "fit")).collect();
+        let n = keep.len();
+        done.extend(keep);
+        eprintln!("models equiv: merged {n} results from {m} into {}", out_dir.display());
+        return match write_outputs(&out_dir, &done) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("bspice models equiv: {e}");
+                1
+            }
+        };
+    }
+    let mut entries =match select_pins(&cat, &kinds, only.as_ref(), multi) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("bspice models equiv: {e}");

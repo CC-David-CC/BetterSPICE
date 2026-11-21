@@ -466,7 +466,9 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
             ge0("cj0"),
             ge0("cjo"),
             gt0("vj"),
-            range("m", 0.0, 0.999),
+            // any grading coefficient, as ngspice (varactor cards go to 12.6); M = 1 itself is moved off the pole of the
+            // depletion charge in the model (diode.rs from_pr)
+            ge0("m"),
             range("fc", 0.0, 0.999),
             ge0("tt"),
             gt0("ikf"),

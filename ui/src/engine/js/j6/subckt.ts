@@ -186,8 +186,17 @@ function equivJson(p: BscPart): Json | null {
 }
 export interface Unit { part: BscPart; map: number[] }
 type Diag0 = { code: string; message: string; fix: string; severity?: 'error' | 'warning' };
-/** subckt.rs unit_part: one engine part and its pin map from an equivalent {type, variant?, p, pins?} */
-function unitPart(p: BscPart, e: Json): Unit | Diag0 {
+/** subckt.rs equiv_nodes: the internal nodes of a multi equivalent (a network of the vendor's elements; unit pin n + j of
+ *  an n-pin box is internal node j, n + nodes the circuit ground), 0 when absent */
+export function equivNodes(p: BscPart): number {
+  const e = equivJson(p);
+  if (!e || e.type !== MULTI) return 0;
+  const k = e.nodes;
+  return typeof k === 'number' && Number.isInteger(k) && k > 0 ? Math.min(k, 1000) : 0;
+}
+/** subckt.rs unit_part: one engine part and its pin map from an equivalent {type, variant?, p, pins?}; `nodes` internal
+ *  nodes of a multi package (pin index n + j; n + nodes is the circuit ground), null for a single equivalent */
+function unitPart(p: BscPart, e: Json, nodes: number | null = null): Unit | Diag0 {
   const bad = (m: string): Diag0 => ({ code: 'E_PARAM', message: `${p.id} (subckt) equiv ${m}.`, fix: `Fix equiv of ${p.id}: {"type": ..., "p": {...}, "pins": [subckt pin per equivalent pin]}.`, severity: 'error' });
   const kind = typeof e.type === 'string' ? e.type : null;
   if (kind === null) return bad('has no type');
@@ -196,11 +205,12 @@ function unitPart(p: BscPart, e: Json): Unit | Diag0 {
     if (!e.pins.every((v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0)) return bad('pins must be a list of pin indices');
     map = e.pins.slice();
   } else map = p.pins.map((_, i) => i);
-  const over = map.find(k => k >= p.pins.length);
-  if (over !== undefined) return bad(`pins refers to pin ${over}, but the subckt has ${p.pins.length} pins`);
+  const top = p.pins.length + (nodes === null ? 0 : nodes + 1);
+  const over = map.find(k => k >= top);
+  if (over !== undefined) return bad(`pins refers to pin ${over}, but the subckt has ${p.pins.length} pins${nodes !== null ? `, ${nodes} internal nodes and the ground (pin ${p.pins.length + nodes})` : ''}`);
   if (kind === 'subckt') return bad('cannot be another subckt');
   if (!ctorOf(kind)) return bad(`has type ${kind}, which the engine does not support`);
-  const inner = { id: p.id, type: kind, pins: map.map(k => p.pins[k]), p: e.p !== null && typeof e.p === 'object' && !Array.isArray(e.p) ? { ...e.p } : {} } as BscPart;
+  const inner = { id: p.id, type: kind, pins: map.map(k => (k < p.pins.length ? p.pins[k] : p.pins[0] ?? [0, 0])), p: e.p !== null && typeof e.p === 'object' && !Array.isArray(e.p) ? { ...e.p } : {} } as BscPart;
   if (typeof e.variant === 'string') (inner as Json).variant = e.variant;
   return { part: inner, map };
 }
@@ -214,7 +224,8 @@ export function equivUnits(p: BscPart): Unit[] | Diag0 | null {
     const us = Array.isArray(e.units) && e.units.length ? e.units : null;
     if (!us) return null;
     const out: Unit[] = [];
-    for (const u of us) { const r = unitPart(p, u ?? {}); if ('code' in r) return r; out.push(r); }
+    const nodes = equivNodes(p);
+    for (const u of us) { const r = unitPart(p, u ?? {}, nodes); if ('code' in r) return r; out.push(r); }
     return out;
   }
   const r = unitPart(p, e);
@@ -311,6 +322,8 @@ class OpenPins extends Dev {
 class Equiv extends Dev {
   spec: ParamSpec = {};
   units: [Dev, number[]][] = [];
+  /** internal nodes of a network package (equiv nodes) */
+  nodes = 0;
   private sub: BscPart;
   private _internal: number[] = [];
   private _wired: number[] | null = null;
@@ -329,7 +342,8 @@ class Equiv extends Dev {
     def('events', () => { for (const [d] of self.units) if (d.events.length) { self._ev.push(...d.events); d.events.length = 0; } return self._ev; }, (v: string[]) => { self._ev = v; });
     def('pinI', () => {
       const out = self.n.map(() => 0);
-      for (const [d, map] of self.units) map.forEach((pk, k) => { out[pk] += d.pinI[k] ?? 0; });
+      // a network package's internal nodes (index n and up) are not pins
+      for (const [d, map] of self.units) map.forEach((pk, k) => { if (pk < out.length) out[pk] += d.pinI[k] ?? 0; });
       return out;
     }, () => {});
   }
@@ -342,9 +356,11 @@ class Equiv extends Dev {
     const errs: string[] = [];
     this.units = [];
     this.loadDiags = [];
+    this.nodes = equivNodes(this.sub);
     for (const u of us) {
       const C = ctorOf(u.part.type)!;
-      const d = new C(u.part, u.map.map(k => this.n[k]));
+      // an internal node of the package is numbered by the engine later (wire): node 0 until then
+      const d = new C(u.part, u.map.map(k => (k < this.n.length ? this.n[k] : 0)));
       errs.push(...d.init());
       this.loadDiags.push(...d.loadDiags);
       this.units.push([d, u.map]);
@@ -355,8 +371,12 @@ class Equiv extends Dev {
     this.part = { ...this.sub, type: d0.part.type, p: d0.part.p } as BscPart;
     this.p = d0.p;
     this.nl = this.units.some(([d]) => d.nl); this.iter = this.units.some(([d]) => d.iter); this.perStep = this.units.some(([d]) => d.perStep);
-    this.rust = d0.rust; this.atLoad = d0.atLoad; this.open = this.units.some(([d]) => d.open);
-    this.nInternal = this.units.reduce((s, [d]) => s + d.nInternal, 0);
+    // a package that mixes parts on the Rust interface (limitLoad / converged: a diode) with parts that iterate by update()
+    // (a POLY source, a resistor that does not iterate) runs on the Rust interface when any unit does: limitLoad and
+    // converged below then also hand the iterating units their update() (a diode array behind a series resistor had
+    // the resistor's flag, and its diodes were never limited: 1e287 V)
+    this.rust = this.units.some(([d]) => d.rust); this.atLoad = d0.atLoad; this.open = this.units.some(([d]) => d.open);
+    this.nInternal = this.nodes + this.units.reduce((s, [d]) => s + d.nInternal, 0);
     this.nBranch = this.units.reduce((s, [d]) => s + d.nBranch, 0);
     this._wired = null;
     if (this._br >= 0) this.wireBr();
@@ -373,16 +393,29 @@ class Equiv extends Dev {
   /** the internal nodes the engine numbered for the box, given to the units in order (once, before the first stamp) */
   private wire() {
     if (this._wired === this._internal) return;
-    let k = 0;
-    for (const [d] of this.units) { d.internal = this._internal.slice(k, k + d.nInternal); k += d.nInternal; }
+    // the package's own internal nodes first (subckt.rs Equiv::setup numbers them before its units' own)
+    const box = this._internal.slice(0, this.nodes), np = this.n.length;
+    let k = this.nodes;
+    for (const [d, map] of this.units) {
+      // past the internal nodes: the circuit ground (node 0, as built)
+      if (this.nodes > 0) map.forEach((pk, j) => { if (pk >= np) d.n[j] = box[pk - np] ?? 0; });
+      d.internal = this._internal.slice(k, k + d.nInternal); k += d.nInternal;
+    }
     this._wired = this._internal;
   }
   stampA(c: Ctx) { this.wire(); for (const [d] of this.units) d.stampA(c); }
   stampZ(c: Ctx) { this.wire(); for (const [d] of this.units) d.stampZ(c); }
   stampNL(c: Ctx) { this.wire(); for (const [d] of this.units) d.stampNL(c); }
   update(c: Ctx) { let m = 0; for (const [d] of this.units) m = Math.max(m, d.update(c)); return m; }
-  limitLoad(c: Ctx, pred: boolean) { this.wire(); let lim = false; for (const [d] of this.units) if (d.limitLoad(c, pred)) lim = true; return lim; }
-  converged(c: Ctx) { return this.units.every(([d]) => d.converged(c)); }
+  limitLoad(c: Ctx, pred: boolean) {
+    this.wire(); let lim = false;
+    for (const [d] of this.units) {
+      if (d.rust) { if (d.limitLoad(c, pred)) lim = true; }
+      else if (this.rust && (d.iter || d.nl) && d.update(c) > 0) lim = true;
+    }
+    return lim;
+  }
+  converged(c: Ctx) { return this.units.every(([d]) => (d.rust || !this.rust || !(d.iter || d.nl) ? d.converged(c) : d.update(c) === 0)); }
   moved(c: Ctx, xo: Float64Array) { let m = 0; for (const [d] of this.units) m = Math.max(m, d.moved(c, xo)); return m; }
   // every unit sees the step (no short circuit)
   accept(c: Ctx) { this.wire(); for (const [d] of this.units) d.accept(c); }
@@ -426,9 +459,20 @@ export function dcGroups(part: BscPart): number[][] | null {
   let g: number[][];
   if (us !== null && !('code' in us)) {
     g = [];
+    const gndPin = n + equivNodes(part);
     for (const u of us) {
-      const m = (k: number) => (k < 0 ? -1 : u.map[k] ?? -1);
+      const m = (k: number) => { const x = k < 0 ? -1 : u.map[k] ?? -1; return x === gndPin ? -1 : x; };
       for (const gr of groupsOf(u.part)) g.push(gr.map(m));
+    }
+    // checks.rs merge_internal_groups: groups that meet at an internal node of a network package are one group
+    if (g.some(gr => gr.some(k => k >= n))) {
+      for (let joined = true; joined;) {
+        joined = false;
+        outer: for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+          if (g[i].some(k => k >= n && g[j].includes(k))) { g[i].push(...g.splice(j, 1)[0]); joined = true; break outer; }
+        }
+      }
+      g = g.map(gr => [...new Set(gr.filter(k => k < n))].sort((a, b) => a - b)).filter(gr => gr.length > 0);
     }
   } else {
     const gp = groundPin(part);

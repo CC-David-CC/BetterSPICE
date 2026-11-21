@@ -8,7 +8,7 @@
 //!   folded, TNOM in °C, no temperature pre-scaling: the engine does DIOtemp / BJTtemp itself), so
 //!   the live view matches ngspice; the harness measures the deviation to prove it.
 //! - `approx`: the live model drops parameters that matter (listed in `note`): diode LEVEL 3
-//!   geometry, RSW, VP, RTH0, PSpice IBVL/NBVL; BJT PTF, Kull quasi-saturation, RTH0; MOS/JFET
+//!   geometry, RSW, RTH0, PSpice IBVL/NBVL; BJT PTF, Kull quasi-saturation, RTH0; MOS/JFET
 //!   terms. The harness records the measured deviation. Simulate still runs the vendor card in ngspice.
 //! - `accurate-only`: the model is not representable (MOS LEVEL 2/3/BSIM, BJT LEVEL != 1, LTspice
 //!   ideal diode, expression-valued parameters); only ngspice runs it.
@@ -210,6 +210,8 @@ fn canon_diode(k: &str) -> &str {
 const DIODE_LIVE: &[&str] = &[
     "is", "jsw", "tnom", "rs", "trs", "trs2", "n", "ns", "tt", "ttt1", "ttt2", "cjo", "vj", "m", "tm1", "tm2", "cjp", "php", "mjsw", "ikf", "ikr", "ikp", "nbv", "area", "pj", "tlev", "tlevc", "eg",
     "gap1", "gap2", "xti", "cta", "ctp", "tpb", "tphp", "jtun", "jtunsw", "ntun", "xtitun", "keg", "fc", "fcs", "bv", "ibv", "tcv", "isr", "nr",
+    // soft reverse recovery (ngspice 47, diode.rs since MD1)
+    "vp",
 ];
 
 fn map_diode(list: &[(String, f64)], m: &BTreeMap<String, f64>, kind: &str) -> Mapped {
@@ -234,21 +236,14 @@ fn map_diode(list: &[(String, f64)], m: &BTreeMap<String, f64>, kind: &str) -> M
             pass.p.remove(k);
         }
     }
-    // the live diode limits the grading coefficient to 0.999 (445 cards have M > 1, e.g. D02CZ3_9 M = 1.548):
-    // clamp it; DC is unchanged, the zero-bias junction capacitance curve is not
-    if let Some(mv) = pass.p.get("m").copied().filter(|v| *v > 0.999) {
-        pass.p.insert("m".into(), 0.999);
-        unsupported.push(format!("grading coefficient M = {mv} (clamped to 0.999)"));
-    }
+    // a grading coefficient above 1 (445 cards, e.g. D02CZ3_9 M = 1.548, varactors up to 12.6) runs as ngspice runs it (it
+    // does not limit M); the live diode took only up to 0.999 before MD1 and the card was clamped there
     if level == 3.0 {
         unsupported.push("LEVEL 3 geometry (W/L, metal/poly capacitances)".to_string());
     }
     let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
     if nz("rsw") {
         unsupported.push("RSW".into());
-    }
-    if nz("vp") {
-        unsupported.push("VP soft reverse recovery".into());
     }
     if nz("rth0") {
         unsupported.push("RTH0 self-heating".into());
@@ -475,8 +470,8 @@ mod tests {
         assert_eq!(m.class, "exact", "{m:?}");
         assert!(!m.params.contains_key("ikf"), "{m:?}");
         let m = mapc(".model D02 D(IS=1n CJO=100p M=1.548)", "zener");
-        assert_eq!(m.class, "approx", "{m:?}");
-        assert_eq!(m.params["m"], 0.999);
+        assert_eq!(m.class, "exact", "{m:?}");
+        assert_eq!(m.params["m"], 1.548);
     }
 
     #[test]
@@ -497,7 +492,8 @@ mod tests {
         assert_eq!(m.class, "approx");
         assert!(m.note.contains("IBVL") && m.note.contains("FOO"), "{}", m.note);
         let m = mapc(".model R D(IS=1n RSW=2 VP=1)", "diode");
-        assert!(m.class == "approx" && m.note.contains("RSW") && m.note.contains("VP"), "{m:?}");
+        // VP (soft reverse recovery) runs in the live diode since MD1: passed on, only RSW is approximate
+        assert!(m.class == "approx" && m.note.contains("RSW") && !m.note.contains("VP") && m.params["vp"] == 1.0, "{m:?}");
         let m = mapc(".model I D(Ron=1 Roff=1meg Vfwd=.6)", "diode");
         assert_eq!(m.class, "accurate-only");
         // TNOM passes through in °C (the engine scales like DIOtemp)
