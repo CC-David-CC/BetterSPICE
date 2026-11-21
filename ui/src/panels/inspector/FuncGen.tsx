@@ -86,13 +86,16 @@ function Num({ part, k, label, unit, def, scale = 1, main = false }: { part: Par
   );
 }
 
+/** A Levels choice as the generator names its amplitude: the current generator's is Ipp (amperes), not Vpp. */
+const levelsLabel = (label: string, current: boolean) => (current ? label.replace(/Vpp/g, 'Ipp') : label);
+
 /** The function generator's DC offset, always there (it was hidden until Levels was set to Custom): typing one switches
  *  Levels to Custom in the same undo step; From 0 and Centred stay as one-click presets that set it. Reset puts the
  *  part's own Levels back. */
 function OffsetField({ part, unit, mid, levels, slider }: { part: Part; unit: string; mid: number; levels: string; slider: boolean }) {
   const [editing, setEditing] = useState(false);
   const dfltLevels = String(CATALOG[part.type]?.params?.levels ?? 'from0');
-  const dfltName = FUNC_LEVELS.find(l => l.id === dfltLevels)?.label ?? dfltLevels;
+  const dfltName = levelsLabel(FUNC_LEVELS.find(l => l.id === dfltLevels)?.label ?? dfltLevels, part.type === 'ifunc');
   return (
     <div class="insp-field">
       <div class="insp-lc">
@@ -140,7 +143,7 @@ export function FuncGenFields({ part }: { part: Part }) {
       <SubHead title="Levels" aside={`${eng(lo, unit)} to ${eng(hi, unit)}`} />
       <Num part={part} k={ppKey} label="Amplitude (peak to peak)" unit={unit} def={current ? 2e-3 : 5} />
       <OffsetField part={part} unit={unit} mid={mid} levels={levels} slider={offsetSlider} />
-      <div class="insp-field">
+      <div class="insp-field wide-sel">
         <label class="insp-lab" for="fg-levels">Levels</label>
         <select id="fg-levels" class="input" value={levels} onChange={e => {
           const v = (e.currentTarget as HTMLSelectElement).value;
@@ -148,7 +151,7 @@ export function FuncGenFields({ part }: { part: Part }) {
           if (v === 'custom') C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: mid }, { op: 'set', id: part.id, key: 'levels', value: v }], 'user');
           else setParam(part.id, 'levels', v);
         }}>
-          {FUNC_LEVELS.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+          {FUNC_LEVELS.map(l => <option key={l.id} value={l.id}>{levelsLabel(l.label, current)}</option>)}
         </select>
       </div>
       {(wave === 'square' || wave === 'sawtooth') && <SubHead title="Edges" />}
@@ -197,7 +200,7 @@ function BatteryFields({ part }: { part: Part }) {
   const chemName = chems.find(c => c.id === chem)?.name ?? chem;
   return (
     <div class="fg">
-      <div class="insp-field">
+      <div class="insp-field wide">
         <label class="insp-lab" for="fg-chem">Chemistry</label>
         <select id="fg-chem" class="input" value={chem ?? ''} onChange={e => setParam(part.id, 'variant', (e.currentTarget as HTMLSelectElement).value)}>
           {!chem && <option value="" disabled>None (fixed voltage)</option>}

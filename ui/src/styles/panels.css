@@ -742,6 +742,8 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .fg-sum { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: -4px; }
 .insp-field.wide { grid-template-columns: minmax(0, 1fr) minmax(150px, 1.3fr); }
 .insp-field.wide-col { grid-template-columns: minmax(0, 1fr); }
+/* a short label and a long choice (the generator's "Centred on 0 (± Vpp/2)"): the choice takes the rest of the row */
+.insp-field.wide-sel { grid-template-columns: auto minmax(150px, 1fr); }
 .pwl-ta { width: 100%; resize: vertical; font: 500 12px 'JetBrains Mono', monospace; line-height: 1.5; padding: 6px 8px; }
 /* `.insp-field .input` pins inputs to 28 px; a text area in the Inspector takes its height from its rows instead */
 .insp-field textarea.input { height: auto; padding-top: 6px; padding-bottom: 6px; }
