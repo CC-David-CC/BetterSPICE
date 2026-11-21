@@ -250,11 +250,18 @@ pub fn margins(f: &[f64], db: &[f64], deg: &[f64]) -> Margins {
             m.f_gain_cross = Some(fc);
             m.phase_margin = Some(180.0 + ph[k - 1] + t * (ph[k] - ph[k - 1]));
         }
-        if m.f_phase_cross.is_none() && ph[k - 1] > -180.0 && ph[k] <= -180.0 {
-            let fp = lf(f[k - 1], f[k], ph[k - 1], ph[k], -180.0);
+        // the gain margin as margin() of MATLAB / python-control gives it: of every point where the phase passes -180 + 360 k,
+        // the one nearest 0 dB (the first downward -180 only, as before, read a conditionally stable loop's deep margin, HX2-11)
+        let (k0, k1) = (((ph[k - 1] + 180.0) / 360.0).floor(), ((ph[k] + 180.0) / 360.0).floor());
+        if k0 != k1 && db[k - 1] >= -250.0 && db[k] >= -250.0 {
+            let target = 360.0 * k0.max(k1) - 180.0;
+            let fp = lf(f[k - 1], f[k], ph[k - 1], ph[k], target);
             let t = (fp.log10() - f[k - 1].log10()) / (f[k].log10() - f[k - 1].log10());
-            m.f_phase_cross = Some(fp);
-            m.gain_margin = Some(-(db[k - 1] + t * (db[k] - db[k - 1])));
+            let gm = -(db[k - 1] + t * (db[k] - db[k - 1]));
+            if m.gain_margin.is_none_or(|g| gm.abs() < g.abs()) {
+                m.f_phase_cross = Some(fp);
+                m.gain_margin = Some(gm);
+            }
         }
     }
     let lvl = m.peak_db - 3.0;

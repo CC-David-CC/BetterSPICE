@@ -68,7 +68,7 @@ export const KINDS: KindInfo[] = [
   { kind: 'bw3db', label: '-3 dB frequency', data: 'ac', fields: ['signal', 'level'], help: 'First frequency where the gain is 3 dB below its first value (or below the reference gain in Level).' },
   { kind: 'ugf', label: 'Unity-gain frequency', data: 'ac', fields: ['signal'], help: 'First frequency where the gain falls through 0 dB.' },
   { kind: 'phase_margin', label: 'Phase margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: 180 degrees plus the phase at the unity-gain frequency.' },
-  { kind: 'gain_margin', label: 'Gain margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: minus the gain, in dB, where the phase reaches -180 degrees.' },
+  { kind: 'gain_margin', label: 'Gain margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: minus the gain, in dB, where the phase reaches -180 degrees (where it does so several times, the point nearest 0 dB, as MATLAB and python-control margin()).' },
 ];
 const KIND_DATA = new Map(KINDS.map(k => [k.kind, k.data]));
 
@@ -409,12 +409,30 @@ function acValue(m: MeasureDef, a: Extract<MData, { kind: 'ac' }>): number {
         if (!u) throw new Fail('The loop gain never crosses 0 dB downward in the sweep.');
         return 180 + interp(lf, adj, u[0]);
       }
-      const c = cross(lf, adj, -180, false, 1);
-      if (!c) throw new Fail('The loop phase never reaches -180 degrees in the sweep.');
-      return -interp(lf, mag, c[0]);
+      const g = gainMarginOf(lf, mag, adj);
+      if (g === null) throw new Fail('The loop phase never reaches -180 degrees in the sweep.');
+      return g;
     }
     default: throw new Fail(`Unknown measurement kind "${m.kind}".`);
   }
+}
+
+/** The gain margin as MATLAB and python-control margin() give it (one rule with the loop-gain view and the report, HX2-11):
+ *  of every point where the loop phase `adj` (degrees, unwrapped) passes -180 + 360 k in either direction, minus the gain
+ *  there, the one nearest 0 dB (on a tie the lowest frequency). Twin of `gain_margin_of` in crates/bs-engine/src/measure.rs. */
+export function gainMarginOf(lf: ArrayLike<number>, mag: ArrayLike<number>, adj: ArrayLike<number>): number | null {
+  const n = Math.min(lf.length, mag.length, adj.length);
+  let best: number | null = null;
+  for (let k = 1; k < n; k++) {
+    const a = adj[k - 1], b = adj[k];
+    if (!(isFinite(a) && isFinite(b) && isFinite(mag[k - 1]) && isFinite(mag[k])) || mag[k - 1] < -250 || mag[k] < -250) continue;
+    const k0 = Math.floor((a + 180) / 360), k1 = Math.floor((b + 180) / 360);
+    if (k0 === k1) continue;
+    const target = 360 * Math.max(k0, k1) - 180, t = b !== a ? (target - a) / (b - a) : 0;
+    const gm = -(mag[k - 1] + t * (mag[k] - mag[k - 1]));
+    if (best === null || Math.abs(gm) < Math.abs(best)) best = gm;
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------------------------------------------- expressions

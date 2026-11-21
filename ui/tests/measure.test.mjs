@@ -174,3 +174,25 @@ test('an operating point reads values by name', () => {
   assert.equal(r.pass, true); assert.equal(r.unit, 'V');
   near(val({ name: 'e', kind: 'efficiency', signal: 'V(OUT)*I(RL)', signal2: '5*0.1' }, op), 66, 1);
 });
+
+// HX2-11: the gain margin as margin() of MATLAB / python-control gives it (the -180 crossing nearest 0 dB), the same five loops
+// and values as gain_margin_as_margin_gives_it in crates/bs-engine/src/measure.rs (python-control 0.10.2).
+test('gain margin follows margin(): the -180 degree crossing nearest 0 dB', () => {
+  const cases = [
+    ['third order, unstable', 1000, [], [1e3, 1e3, 1e3], -41.9382],
+    ['third order, stable', 4, [], [1e3, 1e3, 1e3], 6.0206],
+    ['conditionally stable, the crossing below fc nearer 0 dB', 1e7, [1e2, 1e2], [1, 1, 1, 1e5, 1e5], -26.5256],
+    ['conditionally stable, the crossing above fc nearer 0 dB', 1e7, [1e2, 1e2], [1, 1, 1, 3e3, 3e3], 14.3489],
+    ['two crossings below fc', 1e7, [1e2, 1e2], [1, 1, 1, 1e6], -26.5592],
+    ['never reaches -180', 1000, [], [1e2, 1e6], null],
+  ];
+  const f = Array.from({ length: 11 * 200 + 1 }, (_, k) => 10 ** (-2 + k / 200));
+  const wrap = p => p - 360 * Math.ceil((p + 180) / 360) + 360;
+  for (const [name, K, zs, ps, want] of cases) {
+    const t = x => { let m = 20 * Math.log10(K), p = 0; for (const z of zs) { m += 10 * Math.log10(1 + (x / z) ** 2); p += Math.atan(x / z) * 180 / Math.PI; } for (const q of ps) { m -= 10 * Math.log10(1 + (x / q) ** 2); p -= Math.atan(x / q) * 180 / Math.PI; } return [m, p]; };
+    const d = { kind: 'ac', f, series: [{ name: 'V(T)', magDb: f.map(x => t(x)[0]), phaseDeg: f.map(x => wrap(t(x)[1])) }] };
+    const r = evalMeasure({ name: 'gm', kind: 'gain_margin', signal: 'V(T)' }, d);
+    if (want === null) assert.equal(r.value, null, name);
+    else near(r.value, want, 0.02, name);
+  }
+});

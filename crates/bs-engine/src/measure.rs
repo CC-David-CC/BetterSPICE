@@ -547,12 +547,38 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
                 let u = cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The loop gain never crosses 0 dB downward in the sweep.")?;
                 Ok(180.0 + interp(&lf, &adj, u).unwrap_or(f64::NAN))
             } else {
-                let c = cross_db(&lf, &adj, -180.0, false).ok_or("The loop phase never reaches -180 degrees in the sweep.")?;
-                Ok(-interp(&lf, &s.mag_db, c).unwrap_or(f64::NAN))
+                gain_margin_of(&lf, &s.mag_db, &adj).ok_or_else(|| "The loop phase never reaches -180 degrees in the sweep.".into())
             }
         }
         k => Err(format!("Unknown measurement kind \"{k}\".")),
     }
+}
+
+/// The gain margin as MATLAB and python-control margin() give it (one rule with the loop-gain view, bs-engine loopgain.rs, and
+/// the report, HX2-11): of every point where the loop phase `adj` (degrees, unwrapped) passes -180 + 360 k in either direction,
+/// minus the gain there, the one nearest 0 dB (the smallest |log gm|; on a tie the lowest frequency). It was the first
+/// downward crossing of -180 only, so a conditionally stable loop read the deep margin far below the crossover. `lf` is
+/// log10 f; `mag` in dB. Points where |T| is below -250 dB carry no phase that means anything and are left out.
+pub fn gain_margin_of(lf: &[f64], mag: &[f64], adj: &[f64]) -> Option<f64> {
+    let n = lf.len().min(mag.len()).min(adj.len());
+    let mut best: Option<f64> = None;
+    for k in 1..n {
+        let (a, b) = (adj[k - 1], adj[k]);
+        if !(a.is_finite() && b.is_finite() && mag[k - 1].is_finite() && mag[k].is_finite()) || mag[k - 1] < -250.0 || mag[k] < -250.0 {
+            continue;
+        }
+        let (k0, k1) = (((a + 180.0) / 360.0).floor(), ((b + 180.0) / 360.0).floor());
+        if k0 == k1 {
+            continue;
+        }
+        let target = 360.0 * k0.max(k1) - 180.0;
+        let t = if b != a { (target - a) / (b - a) } else { 0.0 };
+        let gm = -(mag[k - 1] + t * (mag[k] - mag[k - 1]));
+        if best.is_none_or(|g| gm.abs() < g.abs()) {
+            best = Some(gm);
+        }
+    }
+    best
 }
 
 /// x (here log10 f) where y first crosses `level` in the given direction, interpolated.
@@ -993,6 +1019,44 @@ mod tests {
         let pm1 = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a3)).value.unwrap();
         let pm2 = eval(&def("phase_margin", "V(T)"), &Data::Ac(&inv)).value.unwrap();
         assert!((pm1 - pm2).abs() < 1e-6, "{pm1} {pm2}");
+    }
+
+    /// The gain margin as margin() of MATLAB / python-control gives it, on the five loops of HX2-8 (values from python-control
+    /// 0.10.2, D:/BetterSPICE-temp/agents/hx2/repro/HX2-8.python-control.py): T = K (1 + j f / z).. / (1 + j f / p).., f in Hz.
+    #[test]
+    fn gain_margin_as_margin_gives_it() {
+        let cases: [(&str, f64, &[f64], &[f64], Option<f64>); 6] = [
+            ("third order, unstable", 1000.0, &[], &[1e3, 1e3, 1e3], Some(-41.9382)),
+            ("third order, stable", 4.0, &[], &[1e3, 1e3, 1e3], Some(6.0206)),
+            ("conditionally stable, the crossing below fc nearer 0 dB", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 1e5, 1e5], Some(-26.5256)),
+            ("conditionally stable, the crossing above fc nearer 0 dB", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 3e3, 3e3], Some(14.3489)),
+            ("two crossings below fc", 1e7, &[1e2, 1e2], &[1.0, 1.0, 1.0, 1e6], Some(-26.5592)),
+            ("never reaches -180", 1000.0, &[], &[1e2, 1e6], None),
+        ];
+        let ppd = 200;
+        let f: Vec<f64> = (0..=(11 * ppd)).map(|k| 10f64.cr_powf(-2.0 + k as f64 / ppd as f64)).collect();
+        for (name, k, zs, ps, want) in cases {
+            let t = |x: f64| -> (f64, f64) {
+                let (mut m, mut p) = (k.abs().cr_log10() * 20.0, 0.0);
+                for &z in zs {
+                    m += 10.0 * (1.0 + (x / z).cr_powi(2)).cr_log10();
+                    p += (x / z).cr_atan().to_degrees();
+                }
+                for &q in ps {
+                    m -= 10.0 * (1.0 + (x / q).cr_powi(2)).cr_log10();
+                    p -= (x / q).cr_atan().to_degrees();
+                }
+                (m, p)
+            };
+            // the phase as an AC result gives it: wrapped into (-180, 180]
+            let wrap = |p: f64| p - 360.0 * ((p + 180.0) / 360.0).ceil() + 360.0;
+            let a = AcResult { f: f.clone(), series: vec![AcSeries { name: "V(T)".into(), mag_db: f.iter().map(|&x| t(x).0).collect(), phase_deg: f.iter().map(|&x| wrap(t(x).1)).collect() }], diags: vec![] };
+            let gm = eval(&def("gain_margin", "V(T)"), &Data::Ac(&a)).value;
+            match want {
+                Some(w) => assert!(gm.is_some_and(|g| (g - w).abs() < 0.02), "{name}: {gm:?} dB, margin() {w} dB"),
+                None => assert!(gm.is_none(), "{name}: {gm:?}"),
+            }
+        }
     }
 
     /// A loop with an integrator (type II compensator) starts at -90 degrees and keeps falling: PI loop gain

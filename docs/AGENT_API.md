@@ -282,7 +282,7 @@ Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `ban
 | `gain`, `phase` | AC gain in dB or unwrapped phase in degrees at a frequency | `at` (Hz) |
 | `bw3db` | frequency where the gain falls 3 dB below the first point | `level` (reference in dB) |
 | `ugf` | frequency where the gain first crosses 0 dB downward | |
-| `phase_margin`, `gain_margin` | for a loop gain. 180 degrees plus the phase at `ugf`, and minus the gain where the phase reaches minus 180 degrees | |
+| `phase_margin`, `gain_margin` | for a loop gain. 180 degrees plus the phase at `ugf`, and minus the gain where the phase reaches minus 180 degrees (where it does so several times, the point nearest 0 dB, as MATLAB and python-control margin(); the loop-gain analysis and the report use the same rule) | |
 
 Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` and `"quoted series name"`. Time measurements need a transient, DC or operating-point result and AC kinds need an AC result. Otherwise `value` is null and `note` says why.
 

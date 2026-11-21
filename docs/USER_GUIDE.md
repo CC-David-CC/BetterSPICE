@@ -716,9 +716,11 @@ trip around the loop, and finds:
 - the **crossover**, where |T| falls through 1 (0 dB),
 - the **phase margin**, 180° plus the phase of T at the crossover (below 45° the step response rings, at 0° the loop
   oscillates),
-- the **gain margin**, how far |T| is below 0 dB where the phase reaches -180° (none when the phase never gets there),
+- the **gain margin**, how far |T| is below 0 dB where the phase reaches -180° (none when the phase never gets there; where it
+  gets there several times, the point nearest 0 dB, as MATLAB and python-control margin() give it; negative: the loop is
+  unstable at this gain),
 - the gain at the start of the sweep, and every crossing in a table (a conditionally stable loop crosses 0 dB several
-  times: the margins in the header are at the highest crossing).
+  times: the phase margin in the header is at the highest falling crossing).
 
 **Break point.** Say where the loop is opened. Press the pick button and click a wire of the loop, or type one of:
 
