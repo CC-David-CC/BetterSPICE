@@ -14,13 +14,26 @@
 //! - `source A unit`: a number with the unit letter `A` in a V / I source value (`I1 0 AOUT DC 1Adc`, Vishay NTC
 //!   macros). LTspice and PSpice ignore the letter, ngspice reads `1A` as 1e-18 and the macro's 1 A drive vanishes.
 //!   The letter is dropped (`DC 1`), except in HSPICE files.
+//! - `param A unit` / `expression A unit` (AT1, 21 Nov 2026): the same ampere letters on a `.param`, `.subckt ...
+//!   params:` or X-line parameter value (`Itm=17a`, `iClC=10A`, `I=50A`, `Ah=0.6Ah`) and on a number inside a `{...}`
+//!   expression or a B source's `V=` / `I=` expression (`max(-5A, min(5A, V(SS)))`, `{CLAMP*1A}`). ngspice reads them
+//!   as atto there too (its numparam and B-source parser, every compatibility mode), PSpice 23.1 reads `1A`, `1a`,
+//!   `1Amp`, `1Ah` as 1 in every one of these places (and in `.MODEL`, R values and source values).
+//!
+//! Ampere letters are `A`, `Adc`, `Aac`, `Amp`, `Amps`, `Ah` in any case. One exception keeps ngspice's atto: a lone
+//! lower-case `a` right after a plain number (no exponent) on a card that writes no unit letter on any other number,
+//! the engineering notation of model generators (`IS=991.093a N=980.509m ... BV=1T`, Vishay VGSOT 2025; `ISE=400.0a`
+//! beside `IS=1.750f`, CPH6003A). Read as amperes, VGSOT05 has IS = 991 A (1.4 mV at 1 A forward, 1 uV at 1 mA reverse,
+//! the datasheet 1.0-1.2 V and 6-8 V); read as atto it gives 0.942 V and 6.68 V. A card with units on its other
+//! numbers (`Vdrm=400v Ih=40ma ... Itm=17a`, ON Semi triacs) writes amperes in lower case: those are dropped.
 //! - `Diotec Vz offset`: Diotec zener macros (`params: Vznom=.. Iztest=.. Rzj=..`) set `Bv={Vznom*..}` with
 //!   `Rs={Rzj}`, so V(Iztest) = Vznom + Iztest*Rzj in every simulator (MM3Z3V3: 3.73 V instead of 3.3 V at 5 mA,
 //!   datasheet 3.1-3.5 V). The breakdown becomes `Bv={(Vznom-Iztest*Rzj)*..}`.
 
 use crate::deck::Deck;
 
-const CURRENT_KEYS: &[&str] = &["is", "isr", "ibv", "ibvl", "ikf", "ikr", "ise", "isc", "iss", "js", "jsw", "itf", "irb"];
+/// Current parameters of `.model` cards (`ik`: the SPICE2 name of IKF, a BJT alias in ngspice).
+const CURRENT_KEYS: &[&str] = &["is", "isr", "ibv", "ibvl", "ikf", "ik", "ikr", "ise", "isc", "iss", "js", "jsw", "itf", "irb"];
 
 /// Apply every rule to `deck` (dialect of the root file: "pspice", "ltspice", "hspice" or "generic").
 pub fn apply(deck: &mut Deck, dialect: &str) {
@@ -29,6 +42,14 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
         let low = deck.lines[i].trim_start().to_ascii_lowercase();
         if low.starts_with(".subckt") {
             in_diotec = has_key(&low, "vznom") && has_key(&low, "iztest") && has_key(&low, "rzj") && diotec_offset_small(&low);
+            if dialect != "hspice" {
+                if let Some((l, hit)) = amp_in_values(&deck.lines[i]) {
+                    deck.lines[i] = l;
+                    for h in hit {
+                        *deck.compat.entry(h.to_string()).or_insert(0) += 1;
+                    }
+                }
+            }
             continue;
         }
         if low.starts_with(".ends") {
@@ -63,6 +84,12 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
         } else if let Some(l) = paren_area(&line) {
             line = l;
             hit.push("D (area)");
+        }
+        if dialect != "hspice" {
+            if let Some((l, h)) = amp_in_values(&line) {
+                line = l;
+                hit.extend(h);
+            }
         }
         if !hit.is_empty() {
             deck.lines[i] = line;
@@ -177,9 +204,10 @@ fn ideal_roff(line: &str) -> Option<String> {
 }
 
 /// `KEY=<number>A` on a current parameter (no scale letter before the A): drop the A.
-/// `I1 0 n DC 1Adc` -> `I1 0 n DC 1`: the unit letter `A` right after the digits of a source value token (alone, or
-/// followed by `dc` / `mp` / `mps`) is dropped. Only tokens that are a plain number plus that suffix are touched.
+/// `I1 0 n DC 1Adc` -> `I1 0 n DC 1`: the ampere letters right after the digits of a source value token are dropped.
+/// Only tokens that are a plain number plus those letters are touched.
 fn source_amp_unit(line: &str) -> Option<String> {
+    let units = card_units(line);
     let mut changed = false;
     let mut out = String::with_capacity(line.len());
     let mut idx = 0;
@@ -191,7 +219,7 @@ fn source_amp_unit(line: &str) -> Option<String> {
             Some(p) => (&word[..=p], &word[p + 1..]),
             None => ("", word),
         };
-        let fixed = if idx > 3 { amp_suffix(val) } else { None };
+        let fixed = if idx > 3 { amp_suffix(val, units) } else { None };
         match fixed {
             Some(n) => {
                 changed = true;
@@ -205,9 +233,17 @@ fn source_amp_unit(line: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// `1A`, `0.5Adc`, `-2.5e-3Amp`: the number without the suffix; None for anything else (`1mA`, `1Ameg`, `a1`).
-fn amp_suffix(v: &str) -> Option<String> {
-    let b = v.as_bytes();
+/// `1A`, `0.5Adc`, `-2.5e-3Amp`: the number without the ampere letters; None for anything else (`1mA`, `1Ameg`, `a1`,
+/// and an engineering-notation atto, see [`keeps_atto`]).
+fn amp_suffix(v: &str, units: bool) -> Option<String> {
+    let (n, letters, exp) = num_then_letters(v)?;
+    (n + letters.len() == v.len() && is_amp(letters) && !keeps_atto(letters, exp, units)).then(|| v[..n].to_string())
+}
+
+/// A number at the start of `s` and the run of ASCII letters right after it: (length of the number, the letters, the
+/// number has an exponent). The exponent counts only when digits follow the `e` (`2e` is 2 and the letter `e`).
+fn num_then_letters(s: &str) -> Option<(usize, &str, bool)> {
+    let b = s.as_bytes();
     let mut j = 0;
     if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
         j += 1;
@@ -216,26 +252,92 @@ fn amp_suffix(v: &str) -> Option<String> {
     while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
         j += 1;
     }
-    if !b[ds..j].iter().any(|c| c.is_ascii_digit()) {
+    if !b[ds..j].iter().any(|c| c.is_ascii_digit()) || b[ds..j].iter().filter(|&&c| c == b'.').count() > 1 {
         return None;
     }
-    if j < b.len() && (b[j] == b'e' || b[j] == b'E') && j + 1 < b.len() && (b[j + 1].is_ascii_digit() || ((b[j + 1] == b'-' || b[j + 1] == b'+') && j + 2 < b.len() && b[j + 2].is_ascii_digit())) {
-        j += 2;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
+    let mut exp = false;
+    if j < b.len() && (b[j] == b'e' || b[j] == b'E') {
+        let mut k = j + 1;
+        if k < b.len() && (b[k] == b'+' || b[k] == b'-') {
+            k += 1;
+        }
+        let e0 = k;
+        while k < b.len() && b[k].is_ascii_digit() {
+            k += 1;
+        }
+        if k > e0 {
+            j = k;
+            exp = true;
         }
     }
-    if j >= b.len() || !(b[j] == b'a' || b[j] == b'A') {
-        return None;
+    let l0 = j;
+    while j < b.len() && b[j].is_ascii_alphabetic() {
+        j += 1;
     }
-    let rest = v[j + 1..].to_ascii_lowercase();
-    matches!(rest.as_str(), "" | "dc" | "mp" | "mps").then(|| v[..j].to_string())
+    Some((l0, &s[l0..j], exp))
 }
 
+/// The ampere unit after a number: `A`, `Adc`, `Aac`, `Amp`, `Amps`, `Ah` (any case).
+fn is_amp(letters: &str) -> bool {
+    matches!(letters.to_ascii_lowercase().as_str(), "a" | "adc" | "aac" | "amp" | "amps" | "ah")
+}
+
+/// A lone lower-case `a` after a plain number (no exponent) on a card without unit letters is the engineering notation
+/// of a model generator, meant as atto (`IS=991.093a N=980.509m`): kept for ngspice to read as 1e-18.
+fn keeps_atto(letters: &str, exp: bool, card_units: bool) -> bool {
+    letters == "a" && !exp && !card_units
+}
+
+/// Does the card write a unit letter on any of its numbers (`400v`, `40ma`, `35V`, `8.0NF`, `1.43PA`), letters that are
+/// not only a scale factor (`m`, `meg`, `a`, ...)? The card's first word (its name) is skipped.
+fn card_units(line: &str) -> bool {
+    const SCALES: &[&str] = &["t", "g", "k", "m", "u", "n", "p", "f", "a", "meg", "mil"];
+    let t = line.trim_start();
+    let body = &t[t.find(char::is_whitespace).unwrap_or(t.len())..];
+    number_tokens(body).iter().any(|&(s, n, l)| {
+        let letters = body[s + n..s + n + l].to_ascii_lowercase();
+        !letters.is_empty() && !SCALES.contains(&letters.as_str())
+    })
+}
+
+/// Standalone numbers in `s` (not part of a name such as `R1A` or `N_3`): (start, number length, letters length) for
+/// each number followed by letters only, up to a character that cannot be part of a name.
+fn number_tokens(s: &str) -> Vec<(usize, usize, usize)> {
+    let b = s.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'$' || c == b'#';
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        let starts = (b[i].is_ascii_digit() || (b[i] == b'.' && i + 1 < b.len() && b[i + 1].is_ascii_digit())) && (i == 0 || !ident(b[i - 1]));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let Some((n, letters, _)) = num_then_letters(&s[i..]) else {
+            i += 1;
+            continue;
+        };
+        let e = i + n + letters.len();
+        if e < b.len() && (b[e].is_ascii_digit() || b[e] == b'_' || b[e] == b'.') {
+            // `1a2`, `4k7`, `2.3.4`: not a number with letters; skip the whole word
+            i = e + 1;
+            while i < b.len() && ident(b[i]) {
+                i += 1;
+            }
+            continue;
+        }
+        out.push((i, n, letters.len()));
+        i = e.max(i + 1);
+    }
+    out
+}
+
+/// `.model` cards: the ampere letters on a current parameter's value (`IS=3.01789428908089E-04A`, `IK=9.78A`).
 fn amp_unit(line: &str) -> Option<String> {
+    let units = card_units(line);
     let low = line.to_ascii_lowercase();
     let b = low.as_bytes();
-    let mut cut: Vec<usize> = vec![];
+    let mut cut: Vec<(usize, usize)> = vec![];
     for key in CURRENT_KEYS {
         let mut from = 0;
         while let Some(off) = low[from..].find(key) {
@@ -255,35 +357,182 @@ fn amp_unit(line: &str) -> Option<String> {
             while j < b.len() && b[j] == b' ' {
                 j += 1;
             }
-            let start = j;
-            if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
-                j += 1;
-            }
-            while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
-                j += 1;
-            }
-            if j < b.len() && b[j] == b'e' && j + 1 < b.len() && (b[j + 1].is_ascii_digit() || b[j + 1] == b'-' || b[j + 1] == b'+') {
-                j += 2;
-                while j < b.len() && b[j].is_ascii_digit() {
-                    j += 1;
-                }
-            }
-            let digits = j > start && b[start..j].iter().any(|c| c.is_ascii_digit());
-            let ends = j + 1 >= b.len() || !(b[j + 1].is_ascii_alphanumeric() || b[j + 1] == b'_');
-            if digits && j < b.len() && b[j] == b'a' && ends {
-                cut.push(j);
+            let Some((n, letters, exp)) = num_then_letters(&line[j..]) else { continue };
+            let e = j + n + letters.len();
+            let ends = e >= b.len() || !(b[e].is_ascii_alphanumeric() || b[e] == b'_' || b[e] == b'.');
+            if n > 0 && ends && is_amp(letters) && !keeps_atto(letters, exp, units) {
+                cut.push((j + n, e));
             }
         }
     }
+    cut_ranges(line, cut)
+}
+
+/// `line` without the byte ranges `cut` (None when there are none).
+fn cut_ranges(line: &str, mut cut: Vec<(usize, usize)>) -> Option<String> {
     if cut.is_empty() {
         return None;
     }
     cut.sort_unstable();
+    cut.dedup();
     let mut out = line.to_string();
-    for &p in cut.iter().rev() {
-        out.remove(p);
+    for &(a, b) in cut.iter().rev() {
+        out.replace_range(a..b, "");
     }
     Some(out)
+}
+
+/// The ampere letters on the numbers of `{...}` expressions (any card) and of a B source's unbraced `V=` / `I=`
+/// expression (`expression A unit`), and on the parameter values of `.param`, `.subckt` and X cards (`param A unit`).
+/// Node names inside `V(...)` / `I(...)` are never touched. Returns the new card and the rules that changed it.
+fn amp_in_values(line: &str) -> Option<(String, Vec<&'static str>)> {
+    let units = card_units(line);
+    let t0 = line.len() - line.trim_start().len();
+    let low = line.to_ascii_lowercase();
+    let first = low[t0..].split_whitespace().next().unwrap_or("");
+    // PSpice digital primitives (`U1LOG LOGICEXP ... LOGIC: abar = {~1A}`, `CHANGED(1A,0)`): their braces hold node
+    // names, not numbers
+    if first.starts_with('u') {
+        return None;
+    }
+    let b = line.as_bytes();
+    // expression regions: inside the outermost braces; the text outside them
+    let mut regions: Vec<(usize, usize, &'static str)> = vec![];
+    let mut outside: Vec<(usize, usize)> = vec![];
+    let (mut depth, mut open, mut seg) = (0usize, 0usize, 0usize);
+    for (i, &c) in b.iter().enumerate() {
+        match c {
+            b'{' => {
+                if depth == 0 {
+                    open = i + 1;
+                    outside.push((seg, i));
+                }
+                depth += 1;
+            }
+            b'}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    regions.push((open, i, "expression A unit"));
+                    seg = i + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth == 0 {
+        outside.push((seg, b.len()));
+    }
+    if first.starts_with('b') {
+        // `B1 n1 n2 V=expr` / `I=expr` without braces: from the `=` to the end of the card
+        for &(s, e) in &outside {
+            let part = &low[s..e];
+            let at = [" v=", " i=", " v =", " i ="].iter().filter_map(|k| part.find(k).map(|p| p + k.len())).min();
+            if let Some(p) = at {
+                regions.push((s + p, e, "expression A unit"));
+                break;
+            }
+        }
+    }
+    if first == ".param" || first == ".params" || first == ".subckt" || first.starts_with('x') {
+        for &(s, e) in &outside {
+            let pb = &b[s..e];
+            let mut k = 0;
+            while let Some(off) = line[s + k..e].find('=') {
+                let eq = k + off;
+                let mut v = eq + 1;
+                while v < pb.len() && pb[v] == b' ' {
+                    v += 1;
+                }
+                let mut ve = v;
+                while ve < pb.len() && !pb[ve].is_ascii_whitespace() {
+                    ve += 1;
+                }
+                if ve > v {
+                    regions.push((s + v, s + ve, "param A unit"));
+                }
+                k = ve.max(eq + 1);
+            }
+        }
+    }
+    let mut cut: Vec<(usize, usize)> = vec![];
+    let mut rules: Vec<&'static str> = vec![];
+    for (s, e, rule) in regions {
+        let text = &line[s..e];
+        let probes = probe_spans(text);
+        for (ts, n, l) in number_tokens(text) {
+            if l == 0 || probes.iter().any(|&(a, z)| ts > a && ts < z) {
+                continue;
+            }
+            let letters = &text[ts + n..ts + n + l];
+            let exp = text[ts..ts + n].bytes().any(|c| c == b'e' || c == b'E');
+            if is_amp(letters) && !keeps_atto(letters, exp, units) {
+                cut.push((s + ts + n, s + ts + n + l));
+                if !rules.contains(&rule) {
+                    rules.push(rule);
+                }
+            }
+        }
+    }
+    cut_ranges(line, cut).map(|l| (l, rules))
+}
+
+/// Byte spans `(open paren, close paren)` of `V(...)` / `I(...)` probe arguments (also `Vd(`, `Ix(` and other short
+/// forms) in an expression: what is inside names nodes and devices.
+fn probe_spans(s: &str) -> Vec<(usize, usize)> {
+    let b = s.as_bytes();
+    let mut out = vec![];
+    for (i, &c) in b.iter().enumerate() {
+        if c != b'(' {
+            continue;
+        }
+        let mut w = i;
+        while w > 0 && (b[w - 1].is_ascii_alphanumeric() || b[w - 1] == b'_') {
+            w -= 1;
+        }
+        let name = s[w..i].to_ascii_lowercase();
+        let probe = !name.is_empty() && name.len() <= 3 && (name.starts_with('v') || name.starts_with('i')) && name.bytes().skip(1).all(|c| c.is_ascii_alphabetic()) && name != "if";
+        if !probe {
+            continue;
+        }
+        let mut d = 0;
+        let mut j = i;
+        while j < b.len() {
+            match b[j] {
+                b'(' => d += 1,
+                b')' => {
+                    d -= 1;
+                    if d == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            j += 1;
+        }
+        out.push((i, j));
+    }
+    out
+}
+
+/// A `.model` parameter value as the deck gives it to ngspice (the `A unit letter` rule on one value): the value
+/// without its ampere letters for a current parameter of a non-HSPICE file, None when it stays as written. `card_units`:
+/// [`values_have_units`] of the card's values. For readers of the raw card (the live view's parameter mapping) so
+/// they read the number ngspice runs.
+pub fn model_value(dialect: &str, key: &str, value: &str, card_units: bool) -> Option<String> {
+    if dialect == "hspice" || !CURRENT_KEYS.contains(&key.to_ascii_lowercase().as_str()) {
+        return None;
+    }
+    let (n, letters, exp) = num_then_letters(value.trim())?;
+    (n > 0 && n + letters.len() == value.trim().len() && is_amp(letters) && !keeps_atto(letters, exp, card_units)).then(|| value.trim()[..n].to_string())
+}
+
+/// Does any of these values carry a unit letter (`35V`, `40ma`), letters that are not only a scale factor?
+pub fn values_have_units<'a>(values: impl IntoIterator<Item = &'a str>) -> bool {
+    const SCALES: &[&str] = &["t", "g", "k", "m", "u", "n", "p", "f", "a", "meg", "mil"];
+    values.into_iter().any(|v| {
+        let v = v.trim();
+        num_then_letters(v).is_some_and(|(n, l, _)| n > 0 && n + l.len() == v.len() && !l.is_empty() && !SCALES.contains(&l.to_ascii_lowercase().as_str()))
+    })
 }
 
 /// `D1 A K MODEL (0.24404)` -> `D1 A K MODEL 0.24404` (D, Q, J instances).
@@ -401,6 +650,71 @@ mod tests {
         let mut d = deck(".model DX D(IS=1e-14 AREA=2)");
         apply(&mut d, "pspice");
         assert_eq!(d.lines[0], ".model DX D(IS=1e-14 AREA=2)");
+    }
+
+    /// AT1: every place PSpice reads `A` as the ampere unit (PSpice 23.1 runs: `1A`, `1a`, `1Amp`, `1Ah` read as 1 in
+    /// `.MODEL`, `.PARAM`, `{}` and source values) and ngspice-47 reads atto, in the catalog's own texts.
+    #[test]
+    fn amp_letters_in_params_and_expressions() {
+        let mut d = deck(concat!(
+            ".SUBCKT MAC12HCD MT2 gate MT1 PARAMS: Vdrm=400v Idrm=1u Ih=40ma dVdt=1000e6 Igt=18ma Vgt=0.85v Vtm=1.3v Itm=17a Ton=1.5u\n",
+            ".subckt MOV-07D A B  V1ma_nom=470V V1ma_max=517V iClC=10A Vclamp_max=775V C=105p\n",
+            "X_TAG2       N_3 BOUNDS PARAMS: VCMAX=1V ICMAX=1A VCMIN=-1V ICMIN=1A\n",
+            ".subckt 16340 Aneg Apos COC Ah=0.6Ah Rs=540m V0=4.2\n",
+            "G_SS_short         SS 0 VALUE { if (V(EN_OUTS) > 1.0,V(SS)/1G, max(-5A,  min(5A,V(SS))))    }\n",
+            "GDC_I1         VN IN VALUE {(1+TANH(2.2/0.4V*(V(VN,IN)-5.6V)))/2*{CLAMP*1A}}\n",
+            "E1 o 0 VALUE={V(1A)*2A + I(V1a)}\n",
+            "B1 0 CoC I=Ah*CF(I(Bemf)/Ah)\n",
+            "B2 a b I=1A*V(x)\n",
+            ".param Imax=1.5A Lab=12mA\n",
+            "U1LOG LOGICEXP(3,4) DPWR DGND 1A 1B 1GB 1Y0_O D0_GATE IO_AS00 MNTYMXDLY={MNTYMXDLY} LOGIC: abar = {~1A} 1Y1_O = {~(1A & bbar)}\n",
+            ".SUBCKT DI065 D G S PARAMS: rev=20250612ART\n",
+            ".MODEL SDT13305 NPN( BF=27.56 C2=10.9 NE=1.346 IK=9.78A IS=1.43PA BR=7.15 IKR=3.52A VA=28V VB=127V)\n",
+            "I_I2         N15076 0 DC 0Adc AC 0Aac\n",
+        ));
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], ".SUBCKT MAC12HCD MT2 gate MT1 PARAMS: Vdrm=400v Idrm=1u Ih=40ma dVdt=1000e6 Igt=18ma Vgt=0.85v Vtm=1.3v Itm=17 Ton=1.5u", "units on the card: 17a is 17 A");
+        assert_eq!(d.lines[1], ".subckt MOV-07D A B  V1ma_nom=470V V1ma_max=517V iClC=10 Vclamp_max=775V C=105p");
+        assert_eq!(d.lines[2], "X_TAG2       N_3 BOUNDS PARAMS: VCMAX=1V ICMAX=1 VCMIN=-1V ICMIN=1");
+        assert_eq!(d.lines[3], ".subckt 16340 Aneg Apos COC Ah=0.6 Rs=540m V0=4.2", "the key `Ah` stays, the value's Ah goes");
+        assert_eq!(d.lines[4], "G_SS_short         SS 0 VALUE { if (V(EN_OUTS) > 1.0,V(SS)/1G, max(-5,  min(5,V(SS))))    }");
+        assert_eq!(d.lines[5], "GDC_I1         VN IN VALUE {(1+TANH(2.2/0.4V*(V(VN,IN)-5.6V)))/2*{CLAMP*1}}");
+        assert_eq!(d.lines[6], "E1 o 0 VALUE={V(1A)*2 + I(V1a)}", "node names inside V() / I() stay");
+        assert_eq!(d.lines[7], "B1 0 CoC I=Ah*CF(I(Bemf)/Ah)");
+        assert_eq!(d.lines[8], "B2 a b I=1*V(x)");
+        assert_eq!(d.lines[9], ".param Imax=1.5 Lab=12mA");
+        assert_eq!(d.lines[10], "U1LOG LOGICEXP(3,4) DPWR DGND 1A 1B 1GB 1Y0_O D0_GATE IO_AS00 MNTYMXDLY={MNTYMXDLY} LOGIC: abar = {~1A} 1Y1_O = {~(1A & bbar)}", "digital node names");
+        assert_eq!(d.lines[11], ".SUBCKT DI065 D G S PARAMS: rev=20250612ART", "not ampere letters");
+        assert_eq!(d.lines[12], ".MODEL SDT13305 NPN( BF=27.56 C2=10.9 NE=1.346 IK=9.78 IS=1.43PA BR=7.15 IKR=3.52 VA=28V VB=127V)", "IK is IKF");
+        assert_eq!(d.lines[13], "I_I2         N15076 0 DC 0 AC 0");
+        assert_eq!(d.compat.get("param A unit"), Some(&5));
+        assert_eq!(d.compat.get("expression A unit"), Some(&4));
+        // HSPICE: `a` is atto there as in ngspice
+        let mut h = deck(".param ii=1a\nG1 a b VALUE={2*1A}\n.subckt X1 a b I=50A");
+        apply(&mut h, "hspice");
+        assert_eq!(h.lines, vec![".param ii=1a", "G1 a b VALUE={2*1A}", ".subckt X1 a b I=50A"]);
+    }
+
+    /// Engineering notation from a model generator: a lone lower-case `a` after a plain number on a card that writes no
+    /// unit letters is atto, as ngspice reads it. VGSOT05 (Vishay, Oct 2025) read as amperes has IS = 991 A: 1.4 mV at 1 A
+    /// forward and 1 uV at 1 mA reverse in ngspice, against the datasheet's 1.0-1.2 V and 6-8 V; as atto 0.942 V and 6.68 V.
+    #[test]
+    fn engineering_atto_is_kept() {
+        let card = ".model DF D IS=991.093a N=980.509m ISR=0 NR=1 IKF=98.9938m RS=1m BV=6.67797 NBV=285.066m IBVL=1.2596u NBVL=10.578 TBV1=1a TBV2=1a EG=1.11 XTI=3 CJ0=0";
+        let mut d = deck(&format!("{card}\n.model q npn IS=1.750f BF=114 IKF=1. ISE=400.0a NE=1.75 IKR=50m ISC=70f\n.model DU D(IS=5a BV=5V)\n.model DE D(IS=5e-3a)"));
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], card);
+        assert_eq!(d.lines[1], ".model q npn IS=1.750f BF=114 IKF=1. ISE=400.0a NE=1.75 IKR=50m ISC=70f");
+        assert_eq!(d.lines[2], ".model DU D(IS=5 BV=5V)", "a card with units (5V) writes amperes");
+        assert_eq!(d.lines[3], ".model DE D(IS=5e-3)", "an exponent and a letter: the unit");
+        // the raw-card reader of the live view gets the same numbers
+        assert_eq!(model_value("pspice", "IS", "991.093a", false), None);
+        assert_eq!(model_value("pspice", "IS", "991.093a", true).as_deref(), Some("991.093"));
+        assert_eq!(model_value("pspice", "IK", "9.78A", true).as_deref(), Some("9.78"));
+        assert_eq!(model_value("pspice", "IS", "3.01789428908089E-04A", false).as_deref(), Some("3.01789428908089E-04"));
+        assert_eq!(model_value("pspice", "BV", "35V", true), None);
+        assert_eq!(model_value("hspice", "IS", "5A", true), None);
+        assert!(values_have_units(["1.43PA", "27.56"]) && values_have_units(["35V"]) && !values_have_units(["980.509m", "991.093a", "1T", "0"]));
     }
 
     #[test]

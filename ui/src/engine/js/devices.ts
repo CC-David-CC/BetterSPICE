@@ -1335,12 +1335,18 @@ class Bjt extends Dev {
   be = new Junction(); bc = new Junction();
   cbe = new JCapState(); cbc = new JCapState();
   ivaf = 0; ivar = 0; iikf = 0; iikr = 0;
+  /** ISE / ISC in amperes: a value above 1e-4 is a multiplier of IS (SPICE2 C2 / C4; PSpice and ngspice-47 read it so),
+   *  as bjt.rs leak_be / leak_bc. The JS model took 10.9 (`C2=10.9`, SDT13305) as 10.9 A: 4.7 A collector current at
+   *  IB = 100 uA where WASM and ngspice give 1.24 mA (AT1). */
+  ise = 0; isc = 0;
   /** charges at the last accepted point (polarity frame) */
   qprev: [number, number] = [0, 0];
   setup() {
     this.pol = this.part.type === 'pnp' ? -1 : 1;
     const inv = (x: number) => (Number.isFinite(x) && x !== 0 && Math.abs(x) < 1e30 ? 1 / x : 0);
     this.ivaf = inv(this.p.vaf); this.ivar = inv(this.p.var); this.iikf = inv(this.p.ikf); this.iikr = inv(this.p.ikr);
+    this.ise = this.p.ise > 1e-4 ? this.p.ise * this.p.is : this.p.ise;
+    this.isc = this.p.isc > 1e-4 ? this.p.isc * this.p.is : this.p.isc;
     this.p.fc = Math.min(this.p.fc, 0.9999);
     this.be.set(this.p.is, this.p.nf, Infinity); this.bc.set(this.p.is, this.p.nr, Infinity);
     this.vcritB = VT * Math.log(VT / (Math.SQRT2 * this.p.is));
@@ -1358,10 +1364,10 @@ class Bjt extends Dev {
   op(vbe: number, vbc: number) {
     const p = this.p, gmin = 1e-12;
     const [cbe, gbe] = bjtDiode(vbe, p.is, p.nf * VT);
-    let [cben, gben] = p.ise > 0 ? bjtDiode(vbe, p.ise, p.ne * VT) : [0, 0];
+    let [cben, gben] = this.ise > 0 ? bjtDiode(vbe, this.ise, p.ne * VT) : [0, 0];
     gben += gmin; cben += gmin * vbe;
     const [cbc, gbc] = bjtDiode(vbc, p.is, p.nr * VT);
-    let [cbcn, gbcn] = p.isc > 0 ? bjtDiode(vbc, p.isc, p.nc * VT) : [0, 0];
+    let [cbcn, gbcn] = this.isc > 0 ? bjtDiode(vbc, this.isc, p.nc * VT) : [0, 0];
     gbcn += gmin; cbcn += gmin * vbc;
     const q1 = 1 / (1 - this.ivaf * vbc - this.ivar * vbe);
     let qb: number, dqbdve: number, dqbdvc: number;

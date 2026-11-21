@@ -68,6 +68,25 @@ test('parameter expressions and numbers', () => {
   assert.deepEqual(n.unresolved, ['re']);
 });
 
+// AT1: PSpice 23.1 reads `3.01789E-04A`, `1A`, `991.093a` without a scale (A is the ampere unit); ngspice reads `a` as atto.
+// The desktop hands the text to ngspice with the ampere letters dropped, except the engineering-notation atto of a card
+// with no unit letters (Vishay VGSOT05: IS = 991.093 A is no diode, 991.093 aA gives the datasheet's 0.94 V at 1 A).
+test('ampere unit letters and the engineering-notation atto', () => {
+  const r = P.parseModelFile([
+    '.MODEL DMOD D(IS=3.01789428908089E-04A,N=1.12506549677918,BV=35V, IBV=0.40837541124234A)',
+    '.model DF D IS=991.093a N=980.509m IKF=98.9938m BV=6.67797 TBV1=1a BV2=1T',
+    '.model DU D(IS=5a BV=5V)',
+  ].join('\n'));
+  const [a, b, c] = r.models.map((m) => P.numericParams(m.params, r.globals).values);
+  assert.equal(a.is, 3.01789428908089e-4);
+  assert.equal(a.ibv, 0.40837541124234);
+  assert.equal(a.bv, 35);
+  assert.equal(b.is, 991.093e-18);
+  assert.equal(b.tbv1, 1e-18);
+  assert.equal(b.n, 0.980509);
+  assert.equal(c.is, 5, 'a card with units (5V) writes amperes');
+});
+
 test('a name that is a self reference or a loop does not hang', () => {
   assert.equal(P.evalParam('{a}', { a: '{b}', b: '{a}' }), null);
 });

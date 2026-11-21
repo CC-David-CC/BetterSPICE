@@ -491,10 +491,16 @@ impl Worker {
                 _ => vec![],
             };
             // PSpice / HSPICE cards: `Lambda=1m2` is 1m there (and in ngspice), not LTspice's RKM 1.2m (convert::model_number_text)
+            // AT1: the ampere letters of a current parameter (`IK=9.78A`) as the deck hands them to ngspice (ngcompat), so the
+            // live parameters are the numbers Simulate runs, not atto (spice_num reads `a` as 1e-18)
+            let units = crate::ngcompat::values_have_units(params.iter().filter_map(|p| p.value.as_deref()));
             let params: Vec<crate::parse::Param> = params
                 .into_iter()
                 .map(|mut p| {
                     if let Some((t, false)) = p.value.as_deref().and_then(|v| crate::convert::model_number_text(&dialect, v)) {
+                        p.value = Some(t);
+                    }
+                    if let Some(t) = p.value.as_deref().and_then(|v| crate::ngcompat::model_value(&dialect, &p.key, v, units)) {
                         p.value = Some(t);
                     }
                     p

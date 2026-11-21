@@ -314,14 +314,26 @@ export function evalParam(text: string, globals: Record<string, string> = {}, de
   return v;
 }
 
-/** The numbers of a card's parameters: `values` where the text could be worked out, `unresolved` the keys it could not. */
+/** A plain number followed by one lower-case `a` (`991.093a`, no exponent): the engineering notation of model generators. */
+const ENG_ATTO = /^[+-]?(?:\d+\.?\d*|\.\d+)a$/;
+/** A number with letters that are a unit, not only a scale factor (`35V`, `40ma`, `1.43PA`). */
+const NUM_UNIT = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?([a-zA-Z]+)$/;
+const SCALE_ONLY = new Set(['t', 'g', 'k', 'm', 'u', 'n', 'p', 'f', 'a', 'meg', 'mil']);
+
+/** The numbers of a card's parameters: `values` where the text could be worked out, `unresolved` the keys it could not.
+ *  Letters after a number are a unit and ignored, as PSpice and LTspice read them (`IS=3E-4A` is 3e-4), except a lone
+ *  lower-case `a` after a plain number on a card that writes no unit on any number: that is atto (`IS=991.093a
+ *  N=980.509m`, Vishay VGSOT; IS = 991 A would be no diode at all), as the desktop app hands it to ngspice
+ *  (bs-models ngcompat, AT1). */
 export function numericParams(params: Record<string, string>, globals: Record<string, string> = {}): { values: Record<string, number>; unresolved: string[]; flags: string[] } {
   const values: Record<string, number> = {};
   const unresolved: string[] = [];
   const flags: string[] = [];
+  const units = Object.values(params).some((t) => { const m = NUM_UNIT.exec(t.trim()); return !!m && !SCALE_ONLY.has(m[1].toLowerCase()); });
   for (const k of Object.keys(params)) {
     const t = params[k];
     if (t === '') { flags.push(k); continue; }
+    if (!units && ENG_ATTO.test(t.trim())) { values[k] = Number((Number(t.trim().slice(0, -1)) * 1e-18).toPrecision(15)); continue; }
     const v = evalParam(t, globals);
     if (v === null) unresolved.push(k); else values[k] = v;
   }
