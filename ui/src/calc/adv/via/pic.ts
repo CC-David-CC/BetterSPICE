@@ -6,7 +6,11 @@ export function viPad(r: ViResult): string {
   const V = r.V, W = 360, H = 170, sc = Math.min(150 / V.padL, 150 / V.padW), x0 = 14, y0 = (H - V.padW * sc) / 2;
   let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect x="${x0}" y="${y0}" width="${V.padL * sc}" height="${V.padW * sc}" fill="#C9A15A" opacity=".85"/>`;
   const a = r.A0, pf = r.pitchFit(V.pitch), sx = x0 + (V.padL - (a.nx - 1) * pf) / 2 * sc, sy = y0 + (V.padW - (a.ny - 1) * pf) / 2 * sc;
-  for (let i = 0; i < a.nx; i++) for (let j = 0; j < a.ny; j++) { const cx = sx + i * pf * sc, cy = sy + j * pf * sc; s += `<circle cx="${cx}" cy="${cy}" r="${r.dd / 2 * sc}" fill="#D58A3A"/><circle cx="${cx}" cy="${cy}" r="${V.d / 2 * sc}" fill="${V.fill === 'cu' ? '#B87333' : V.fill === 'open' ? '#0D0D0D' : V.fill === 'cond' ? '#8a8a8a' : '#3a3a2a'}"/>`; }
+  // at most 24 vias a side are drawn, spread over the same span (the pad is 150 px wide: more are under 7 px apart, and a
+  // 1e9 mm pad drew until the page ran out of memory, HX3-7); the text below gives the real count
+  const DRAW = 24, dx = Math.min(a.nx, DRAW), dy = Math.min(a.ny, DRAW);
+  const stx = dx > 1 ? (a.nx - 1) * pf / (dx - 1) : 0, sty = dy > 1 ? (a.ny - 1) * pf / (dy - 1) : 0;
+  for (let i = 0; i < dx; i++) for (let j = 0; j < dy; j++) { const cx = sx + i * stx * sc, cy = sy + j * sty * sc; s += `<circle cx="${cx}" cy="${cy}" r="${r.dd / 2 * sc}" fill="#D58A3A"/><circle cx="${cx}" cy="${cy}" r="${V.d / 2 * sc}" fill="${V.fill === 'cu' ? '#B87333' : V.fill === 'open' ? '#0D0D0D' : V.fill === 'cond' ? '#8a8a8a' : '#3a3a2a'}"/>`; }
   const tx = x0 + V.padL * sc + 18, L: [string, string][] = [[`${mm(V.padL)} × ${mm(V.padW)} pad`, '#FF6B00'], [`${a.nx} × ${a.ny} vias at ${mm(V.pitch)}`, '#fff'], [FILL[V.fill].name, '#bbb'], [`${n3(r.o.th1, 3)} K/W per via`, '#bbb'], [`laminate between: ${n3(a.thFR, 3)} K/W`, '#888']];
   L.forEach(([t, c], i) => { s += `<text x="${tx}" y="${H / 2 - 40 + i * 22}" fill="${c}" font-size="14">${t}</text>`; });
   return s + '</svg>';
