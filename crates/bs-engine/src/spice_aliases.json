@@ -1,0 +1,6 @@
+{
+ "_about": "ngspice's names of independent-source parameters that a .bsc part may carry (a hand-written or converted file, an agent): read as the BetterSPICE key on load (bs-engine circuit.rs, ui editor/docops.ts normalizeDoc). PULSE(V1 V2 TD TR TF PW PER), SIN(VO VA FREQ TD THETA PHASE), SFFM(VO VA FC MDI FS), AM(VA OC FM FC TD). HX4-14.",
+ "vpulse": { "td": "delay", "tr": "rise", "tf": "fall", "pw": "width", "per": "period" },
+ "vsin": { "vo": "offset", "va": "amp", "td": "delay", "fc": "freq" },
+ "isin": { "vo": "offset", "va": "amp", "td": "delay", "fc": "freq" }
+}

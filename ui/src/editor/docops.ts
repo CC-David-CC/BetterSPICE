@@ -1,4 +1,5 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
+import { withSpiceNames } from '../engine/spiceNames';
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
 import { sheetPinAt, gndDomain, isGroundPower, isBusName } from '../engine/types';
 import type { PinDir } from '../engine/types';
@@ -161,6 +162,8 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
     if (ids.has(p.id)) throw new Error(`Part id ${p.id} is used twice.`);
     ids.add(p.id);
   });
+  // ngspice's source parameter names (pw, per, td, vo, ...) read as BetterSPICE's, as the engine does (HX4-14)
+  d.parts = d.parts.map(p => { const q = withSpiceNames(p.type, p.p); return q === p.p ? p : { ...p, p: q }; });
   registerDocSymbols(d);
   d.wires.forEach((w, i) => {
     if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`wires[${i}] must be [x1, y1, x2, y2] integers.`);

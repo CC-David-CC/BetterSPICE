@@ -184,6 +184,51 @@ pub fn pin_name(kind: &str, variant: Option<&str>, i: usize) -> String {
     }
 }
 
+/// ngspice's names of source parameters and the BetterSPICE key each means, by part type: PULSE(V1 V2 TD TR TF PW PER),
+/// SIN(VO VA FREQ TD THETA PHASE), SFFM(VO VA FC MDI FS), AM(VA OC FM FC TD). The same table is spice_aliases.json (the UI's
+/// normalizeDoc reads that one; tests/spice_names.rs and ui/tests/spice-names.test.mjs keep the three equal).
+pub const SPICE_ALIASES: &[(&str, &str, &str)] = &[
+    ("vpulse", "td", "delay"),
+    ("vpulse", "tr", "rise"),
+    ("vpulse", "tf", "fall"),
+    ("vpulse", "pw", "width"),
+    ("vpulse", "per", "period"),
+    ("vsin", "vo", "offset"),
+    ("vsin", "va", "amp"),
+    ("vsin", "td", "delay"),
+    ("vsin", "fc", "freq"),
+    ("isin", "vo", "offset"),
+    ("isin", "va", "amp"),
+    ("isin", "td", "delay"),
+    ("isin", "fc", "freq"),
+];
+
+/// The BetterSPICE key that ngspice's source parameter name `key` means on a part of type `kind`.
+pub fn spice_alias(kind: &str, key: &str) -> Option<&'static str> {
+    SPICE_ALIASES.iter().find(|(k, a, _)| *k == kind && *a == key).map(|(_, _, to)| *to)
+}
+
+/// A part's parameters with ngspice's source names read as BetterSPICE's (HX4-14: a `vpulse` with `pw` and `per` ran on
+/// the default width and period without a word). A key the part also sets under its own name stays as it is (the own
+/// name wins; `unknown_key_notes` says so).
+pub fn with_spice_names(kind: &str, p: &serde_json::Map<String, serde_json::Value>) -> Option<serde_json::Map<String, serde_json::Value>> {
+    if !p.keys().any(|k| spice_alias(kind, k).is_some_and(|to| !p.contains_key(to))) {
+        return None;
+    }
+    let mut out = serde_json::Map::new();
+    for (k, v) in p {
+        match spice_alias(kind, k) {
+            Some(to) if !p.contains_key(to) => {
+                out.insert(to.to_string(), v.clone());
+            }
+            _ => {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    Some(out)
+}
+
 /// The number at the start of `s` (lower case), ngspice's way: sign, digits, a point, digits, and an exponent only when
 /// digits follow the `e`. Returns (the number's text, has an exponent, the rest). None without a digit.
 fn number_prefix(s: &str) -> Option<(&str, bool, &str)> {
@@ -627,8 +672,22 @@ pub fn unknown_key_notes(part: &Part, out: &mut Vec<Diag>) {
     if part.p.is_empty() {
         return;
     }
+    // ngspice's name of a key the part also sets under its own name: the own name is used
+    for (k, to) in part.p.keys().filter_map(|k| spice_alias(&part.kind, k).map(|to| (k, to))) {
+        if part.p.contains_key(to) {
+            out.push(
+                Diag::warning(
+                    "W_PARAM_KEY",
+                    format!("{} has \"{k}\" (ngspice's name for \"{to}\") and \"{to}\": \"{to}\" is used, \"{k}\" is ignored.", part.id),
+                    format!("Delete {k} from {} (or set the value under {to}).", part.id),
+                )
+                .with_parts([part.id.clone()])
+                .with_at(part.pins.first().copied()),
+            );
+        }
+    }
     let specs = specs_of(part);
-    let odd = |k: &str| !k.starts_with('_') && !k.starts_with("calc_") && !NOT_MODEL_KEYS.contains(&k) && !specs.iter().any(|s| s.key == k);
+    let odd = |k: &str| !k.starts_with('_') && !k.starts_with("calc_") && !NOT_MODEL_KEYS.contains(&k) && !specs.iter().any(|s| s.key == k) && spice_alias(&part.kind, k).is_none();
     let cand: Vec<&String> = part.p.keys().filter(|k| odd(k)).collect();
     if cand.is_empty() {
         return;

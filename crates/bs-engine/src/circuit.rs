@@ -912,7 +912,8 @@ pub fn netlist(file: BscFile) -> Circuit {
             variant: p.variant.clone(),
             pins: p.pins.clone(),
             nets: pnets,
-            p: p.p.clone(),
+            // ngspice's source parameter names (`pw`, `per`, `td`, `vo`, ...) read as BetterSPICE's (HX4-14)
+            p: crate::params::with_spice_names(&p.kind, &p.p).unwrap_or_else(|| p.p.clone()),
         });
     }
     mark_iso_barriers(&mut parts);
