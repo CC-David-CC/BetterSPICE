@@ -344,7 +344,7 @@ export class JsEngine implements LiveEngine {
    *  from the live step growing tenfold to OP_DT, then at OP_DT until the solution stops moving, with every discrete state
    *  (comparator, 555, logic, PWM, fuse) held. Then as engine.rs op_from: every part takes the state that solution gives
    *  (no clock edges, no heating), and the point is solved again while a state changes, at most 20 rounds; a set of states
-   *  seen before is a cycle (an oscillator has no stable DC point): it stops there with the last states (W_DC_CYCLE).
+   *  seen before is a cycle (an oscillator has no stable DC point): it stops there, the parts back in the states that solution was solved with (W_DC_CYCLE).
    *  Gives false (and leaves the engine as built) when a step does not converge. */
   private operatingPoint(diags: Diag[] = []): boolean {
     const S = this.S;
@@ -366,6 +366,8 @@ export class JsEngine implements LiveEngine {
     const seen = [sig()];
     for (let round = 0; round < 20 && disc.length; round++) {
       const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
+      // the states this round's solution was solved with (engine.rs op_from keeps them as the last of `seen`)
+      const solvedWith = disc.map(d => d.save());
       const who: string[] = [];
       for (const d of disc) {
         d.changed = false;
@@ -381,6 +383,9 @@ export class JsEngine implements LiveEngine {
       // UVLO and reports a change, the next one none; its null save read as the same set at once gave W_DC_CYCLE, WASM none)
       const stateless = disc.every(d => { const s = d.save(); return s === null || s === undefined || (Array.isArray(s) && s.length === 0); });
       if (!stateless && seen.includes(now)) {
+        // as engine.rs op_from (HX4-9): the point is the solution of the states before this accept, so the parts go back to
+        // them; their pin currents and the transient's start then agree with the node voltages, and JS starts where WASM does
+        disc.forEach((d, k) => d.restore(solvedWith[k]));
         diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.`,
           'Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.', who, [], 'warning', 0));
         break;
