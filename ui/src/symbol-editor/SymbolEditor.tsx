@@ -8,7 +8,7 @@ import { SvgPen, CanvasPen, drawSymbol, userSymDef, auditSymbol, symLayout, grap
 import type { SymState } from '../editor/symbols/types';
 import { hotkeysEnabled } from '../editor/signals';
 import { latinKey } from '../editor/keymap';
-import { saveUserPart, saveUserSymbol, type UserPart } from '../editor/userlib';
+import { saveUserPart, saveUserSymbol, userParts, type UserPart } from '../editor/userlib';
 import { showToast } from '@/state/ui';
 import { saveUserFile, pickFile } from '../shell/files';
 import { registeredSymbols } from '../editor/symbols/usersym';
@@ -112,6 +112,10 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   /** the symbol as last saved (or opened): Esc / a click outside asks once before discarding anything newer */
   const saved = useRef<SymbolDoc>(init.sym);
   const closeArmed = useRef(-Infinity);
+  /** Save to My parts was pressed once over another symbol of the same id: the second press within 6 s replaces it */
+  const replaceArmed = useRef<{ id: string; t: number }>({ id: '', t: -Infinity });
+  /** the id of the My parts symbol this editor opened (saving it again replaces it without asking) */
+  const openedId = useRef(target.kind === 'bssym' && target.symbol ? target.symbol.id : '');
   /** Id as typed (null = show sym.id): slugging every keystroke ate a typed "-" and an emptied field */
   const [idText, setIdText] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('select');
@@ -402,7 +406,16 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
         return;
       }
       if (target.onSave && mode === 'target') { target.onSave(out); onClose(); return; }
+      // another symbol of My parts with this id (two new symbols both left at "new-symbol"): its file would be overwritten
+      // without a word, and parts placed with it would change shape; the second press replaces it, as the Part Wizard asks
+      const other = userParts.peek().some(u => u.source === 'user' && u.kind === 'symbol' && u.symbol === out.id) && out.id !== openedId.current;
+      if (other && !(replaceArmed.current.id === out.id && performance.now() - replaceArmed.current.t < 6000)) {
+        replaceArmed.current = { id: out.id, t: performance.now() };
+        setStatus(`My parts already has a symbol "${out.id}". Press Save to My parts again to replace it, or change the Id to keep both.`);
+        return;
+      }
       const it = await saveUserSymbol(out);
+      openedId.current = out.id;
       saved.current = sym;
       setStatus(`Saved ${it.file} to My parts`); savedToast(it);
       if (mode === 'target') onClose();
