@@ -88,7 +88,8 @@ await p.waitForSelector('[data-testid="crash-prompt"]', { timeout: 30000 }).catc
 const q = await p.evaluate(() => document.querySelector('[data-testid="crash-prompt"]')?.innerText ?? '');
 check(/did not close properly/.test(q) && /web crash test/.test(q), 'a tab that crashed: the next start asks', JSON.stringify(q.slice(0, 300)));
 await p.screenshot({ path: OUT + '/web-crash-prompt.png' });
-await p.click('[data-testid="crash-reopen"]').catch(() => {});
+// the answer: clicked as a user does (again if the first click came while the dialog was still being laid out)
+for (let i = 0; i < 5 && await p.evaluate(() => !!document.querySelector('[data-testid="crash-prompt"]')); i++) { await sleep(800); await p.click('[data-testid="crash-reopen"]').catch(() => {}); }
 await sleep(2500);
 check(await p.evaluate(() => !document.querySelector('[data-testid="crash-prompt"]')), 'the question closes');
 const tabsText = await p.evaluate(() => document.querySelector('.center-sch')?.innerText ?? document.body.innerText);

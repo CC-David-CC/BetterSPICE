@@ -27,6 +27,8 @@ const { browser, page, ev } = await connect();
 const prompt = () => ev(() => { const d = document.querySelector('[data-testid="crash-prompt"]'); return d ? d.innerText : null; });
 /** The prompt within `ms` of the real start (null: none came). */
 async function waitPrompt(ms) { for (let t = 0; t < ms; t += 250) { const p = await prompt(); if (p) return p; await sleep(250); } return null; }
+/** Answer as a user does: a click on the button, again while the start's splash screen still lies over the dialog. */
+async function answer(sel) { for (let i = 0; i < 8 && await prompt() !== null; i++) { await page.click(sel).catch(() => {}); await sleep(700); } }
 const tabTitles = () => ev(() => [...document.querySelectorAll('.doc-tabs [role="tab"], .doctabs [role="tab"], [data-doc-tab]')].map(e => e.textContent.trim()));
 // the test hooks (window.__bsState) exist only with ?e2e=1; session=1 keeps the start-up restore on (as a real start)
 async function hooks() {
@@ -59,10 +61,10 @@ if (phase === 1) {
 } else if (phase === 2) {
   const p = await waitPrompt(20000);
   check(!!p, 'after the kill the start asks', JSON.stringify((p ?? '').slice(0, 400)));
-  check(/did not close properly/.test(p ?? '') && /crash test|untitled/i.test(p ?? ''), 'the question names what happened and the circuit');
+  check(/did not close properly/.test(p ?? '') && /crash.test/i.test(p ?? ''), 'the question names what happened and the circuit');
   check(/Reopen/.test(p ?? '') && /Start fresh/.test(p ?? '') && /7 days/.test(p ?? ''), 'Reopen and Start fresh, and how long the copies are kept');
   await shot(page, 'prompt');
-  await page.click('[data-testid="crash-reopen"]');
+  await answer('[data-testid="crash-reopen"]');
   await sleep(3000);
   check(await prompt() === null, 'the question closes');
   await shot(page, 'reopened');
@@ -87,7 +89,7 @@ if (phase === 1) {
 } else {
   const p = await waitPrompt(20000);
   check(!!p, 'after the second kill the start asks again');
-  await page.click('[data-testid="crash-fresh"]');
+  await answer('[data-testid="crash-fresh"]');
   await sleep(3000);
   const toast = await ev(() => [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' | '));
   check(/Started fresh/.test(toast) && /7 days/.test(toast) && /Recover unsaved circuits/.test(toast), 'Start fresh says where the copies are', JSON.stringify(toast.slice(0, 300)));
