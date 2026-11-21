@@ -79,3 +79,18 @@ test('HX1-4 every example voltage probe sits on a net point', async () => {
   assert.ok(files.length >= 900, String(files.length));
   assert.deepEqual(bad, []);
 });
+
+// HX1-5: "Checked against datasheet" showed the part-check program's spec ids ("vth outside the sheet's limits", rows "vth",
+// "rds", "lvih") for 15 of the 22 kinds of spec in ui/public/catalog/datasheet-check.json, and ohms as "6.4 mohm".
+test('HX1-5 every datasheet-check spec has a name, ohms are written Ω', async () => {
+  const fs = await import('node:fs');
+  const ds = await load('/src/panels/library/dsCheckStore.ts');
+  const recs = JSON.parse(fs.readFileSync(path.join(here, '..', 'public', 'catalog', 'datasheet-check.json'), 'utf8')).models;
+  const ids = new Set(Object.values(recs).flatMap(r => r.s.map(s => s.i)));
+  assert.ok(ids.size >= 7, String(ids.size));
+  assert.deepEqual([...ids].filter(i => !ds.SPEC_LABEL[i]), []);
+  assert.equal(ds.fmtSI(0.0064, 'ohm'), '6.4 mΩ');
+  assert.equal(ds.fmtSI(0.000097, 'V'), '97 µV');
+  const c = { c: 1, d: '', o: 'FLAG', v: '', k: '', t: '', u: '', h: '', n: 0, s: [{ i: 'vth', r: 'FLAG', u: 'V', m: 0.59, lo: 1, hi: 2.5, p: 2 }] };
+  assert.equal(ds.checkSentence(c), "Gate threshold voltage outside the sheet's limits.");
+});

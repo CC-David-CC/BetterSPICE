@@ -44,14 +44,23 @@ export function checkOfPart(p: { p?: Record<string, unknown> }): Check | undefin
 /** "Checked against datasheet" filter: the model has a record. */
 export const isChecked = (m: { id?: string }) => !!checkOfId(m.id);
 
+/** The spec ids of the part-check program (stage4 / bench4 SPEC tables), as the user reads them. */
 export const SPEC_LABEL: Record<string, string> = {
   vos: 'Input offset voltage', iq: 'Supply current', gbw: 'Gain-bandwidth', sr: 'Slew rate',
   hfe: 'DC current gain (hFE)', vcesat: 'Vce(sat)', vbesat: 'Vbe(sat)',
+  vf: 'Forward voltage', ir: 'Reverse leakage current', vz: 'Zener voltage',
+  vth: 'Gate threshold voltage', rds: 'On-resistance RDS(on)', cvos: 'Input offset voltage',
+  lvih: 'Input high level (VIH)', lvil: 'Input low level (VIL)', lvoh: 'Output high level (VOH)', lvol: 'Output low level (VOL)',
+  ltpd: 'Propagation delay', ivce: 'Vce(sat)', ivth: 'Gate threshold voltage', lvf: 'Forward voltage',
+  octr: 'Current transfer ratio (CTR)', jidss: 'Drain current at VGS = 0 (IDSS)', jvgsoff: 'Gate cut-off voltage VGS(off)',
+  tigt: 'Gate trigger current', tvgt: 'Gate trigger voltage', vref: 'Reference voltage', ttrig: 'Trigger level',
 };
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
 /** 0.000097 V -> "97 µV". */
 export function fmtSI(v: number | undefined, unit: string): string {
   if (v == null) return '—';
+  // the records write ohms as "ohm" ("8 mohm" read as 8 megohm at a glance): the app's Ω
+  if (unit === 'ohm') unit = 'Ω';
   if (v === 0) return `0 ${unit}`.trim();
   const a = Math.abs(v);
   const [f, p] = PREFIX.find(([f]) => a >= f * 0.9995) ?? PREFIX[PREFIX.length - 1];
