@@ -1,13 +1,13 @@
 // The "Checked against datasheet" mark and its details (spec, datasheet value with its page, model value, verdict).
 // Shown only for a model that has a stored result (dsCheckStore.ts); otherwise nothing, or the quiet "not checked" line.
 import { useState } from 'preact/hooks';
-import { checkSentence, fmtSI, sheetText, SPEC_LABEL, OVERALL_TEXT, type Check } from './dsCheckStore';
+import { checkSentence, fmtSI, sheetText, SPEC_LABEL, overallText, type Check } from './dsCheckStore';
 
 const VERDICT_TEXT = { PASS: 'Pass', FLAG: 'Flag', NOTE: 'Note' } as const;
 
 /** Small mark for a list row or the inspector header. */
 export function CheckMark({ c }: { c: Check }) {
-  return <span class={'dsc dsc-' + c.o.toLowerCase()} data-dsc-mark={c.o} title={`${OVERALL_TEXT[c.o]}: ${checkSentence(c)}`}>{c.o === 'FLAG' ? '! datasheet' : '✓ datasheet'}</span>;
+  return <span class={'dsc dsc-' + c.o.toLowerCase()} data-dsc-mark={c.o} title={`${overallText(c)}: ${checkSentence(c)}`}>{c.o === 'FLAG' ? '! datasheet' : '✓ datasheet'}</span>;
 }
 
 /** The mark with a click for the details, or the quiet unchecked line (`quiet`) when there is no record. */
@@ -18,7 +18,7 @@ export function CheckPanel({ c, quiet }: { c: Check | undefined; quiet?: boolean
     <div class={'dsc-box dsc-' + c.o.toLowerCase()} data-dsc-box={c.o}>
       <button type="button" class="dsc-btn" aria-expanded={open} onClick={() => setOpen(!open)} title="Show what was checked">
         <span class="dsc-ic" aria-hidden="true">{c.o === 'FLAG' ? '!' : '✓'}</span>
-        <span class="dsc-t"><b>{OVERALL_TEXT[c.o]}</b><span class="dsc-s">{checkSentence(c)}</span></span>
+        <span class="dsc-t"><b>{overallText(c)}</b><span class="dsc-s">{checkSentence(c)}</span></span>
         <span class="dsc-chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && <CheckDetails c={c} />}

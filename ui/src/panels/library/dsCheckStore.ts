@@ -5,7 +5,8 @@ import { signal } from '@preact/signals';
 import { resolveModelIdNow } from './aliases';
 
 export interface CheckSpec { i: string; r: 'PASS' | 'FLAG' | 'NOTE'; q?: 1; lo?: number; ty?: number; hi?: number; u: string; m: number; p: number; w?: string; b?: Record<string, number> }
-export interface Check { c: 1; d: string; o: 'PASS' | 'FLAG' | 'PARTIAL'; v: string; k: string; t: string; u: string; h: string; s: CheckSpec[]; n: number }
+/** g: the series code when the sheet is the maker's series datasheet (it covers the part without printing its full ordering code). */
+export interface Check { c: 1; d: string; o: 'PASS' | 'FLAG' | 'PARTIAL'; v: string; k: string; t: string; u: string; h: string; s: CheckSpec[]; n: number; g?: string }
 
 const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 /** Records by catalog model id; null until the file is read. */
@@ -78,6 +79,11 @@ export function sheetText(s: CheckSpec): string {
   return parts.join(' · ');
 }
 export const OVERALL_TEXT: Record<Check['o'], string> = { PASS: 'Checked against datasheet', PARTIAL: 'Checked against datasheet', FLAG: 'Datasheet check: flagged' };
+/** The headline, saying plainly when the sheet is the series datasheet: "Checked against the series datasheet (IHLP-2525CZ-01)". */
+export function overallText(c: Check): string {
+  if (!c.g) return OVERALL_TEXT[c.o];
+  return c.o === 'FLAG' ? `Series datasheet check: flagged (${c.g})` : `Checked against the series datasheet (${c.g})`;
+}
 /** One sentence: what was checked and how it came out. */
 export function checkSentence(c: Check): string {
   const flagged = c.s.filter(s => s.r === 'FLAG');
@@ -90,7 +96,7 @@ export function checkForAgent(c: Check | undefined) {
   if (!c) return undefined;
   return {
     checkedAgainstDatasheet: true, result: c.o, date: c.d,
-    datasheet: { title: c.t, url: c.u, sha256: c.h, vendor: c.v },
+    datasheet: { title: c.t, url: c.u, sha256: c.h, vendor: c.v, ...(c.g ? { seriesDatasheet: c.g } : {}) },
     specs: c.s.map(s => ({ spec: s.i, label: SPEC_LABEL[s.i] ?? s.i, verdict: s.r, unsureReading: !!s.q, unit: s.u, datasheetMin: s.lo, datasheetTyp: s.ty, datasheetMax: s.hi, datasheetPage: s.p, model: s.m, row: s.w, bias: s.b })),
     specsNotCheckable: c.n,
   };

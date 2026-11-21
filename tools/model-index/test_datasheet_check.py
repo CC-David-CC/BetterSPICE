@@ -88,5 +88,31 @@ class Build(unittest.TestCase):
         self.assertEqual(st["via_alias"], 1)
 
 
+class SeriesSheet(unittest.TestCase):
+    """A part checked against the maker's series datasheet (part-check DS9 series gate, level S) carries the series code."""
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="bs-dsc-")
+        self.results = os.path.join(self.root, "results")
+        os.makedirs(os.path.join(self.results, "vishay"))
+        self.src = os.path.join(self.root, "datasheets", "pdf", "vishay", "P1")
+        os.makedirs(self.src)
+
+    def write(self, pre_gate, sha="ab" * 32):
+        with open(os.path.join(self.src, "source.json"), "w") as fh:
+            json.dump({"sha256": sha, "pre_gate": pre_gate, "series": {"code": "IHLP-2525CZ-01", "decoded": {"L": 0.47}}}, fh)
+        with open(os.path.join(self.results, "vishay", "P1.json"), "w") as fh:
+            json.dump(res("PASS", [spec("v", "PASS")], vendor="vishay"), fh)
+        return D.build(self.results, {"m1"})[0]["m1"]
+
+    def test_series_gate_part_gets_the_series_code(self):
+        self.assertEqual(self.write("S").get("g"), "IHLP-2525CZ-01")
+
+    def test_exact_number_sheet_has_no_series_code(self):
+        self.assertNotIn("g", self.write("A"))
+
+    def test_other_sheet_than_the_result_is_ignored(self):
+        self.assertNotIn("g", self.write("S", sha="cd" * 32))
+
+
 if __name__ == "__main__":
     unittest.main()

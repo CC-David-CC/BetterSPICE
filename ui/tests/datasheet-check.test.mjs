@@ -91,6 +91,16 @@ test('the sentence names the flagged specs, or counts the passing ones', () => {
   assert.match(S.checkSentence(rec('PARTIAL', [OK], 2)), /1 spec within the sheet, 2 could not be checked/);
 });
 
+test('a series datasheet is named as such in the mark and the agent record', () => {
+  const c = { ...rec('PASS', [OK]), g: 'IHLP-2525CZ-01' };
+  assert.equal(S.overallText(c), 'Checked against the series datasheet (IHLP-2525CZ-01)');
+  assert.equal(S.overallText({ ...c, o: 'FLAG' }), 'Series datasheet check: flagged (IHLP-2525CZ-01)');
+  assert.equal(S.overallText(rec('PASS', [OK])), 'Checked against datasheet');
+  assert.match(V.CheckMark({ c }).props.title, /^Checked against the series datasheet \(IHLP-2525CZ-01\): /);
+  assert.equal(S.checkForAgent(c).datasheet.seriesDatasheet, 'IHLP-2525CZ-01');
+  assert.equal(S.checkForAgent(rec('PASS', [OK])).datasheet.seriesDatasheet, undefined);
+});
+
 test('the agent record has plain keys', () => {
   const a = S.checkForAgent(rec('PASS', [OK]));
   assert.equal(a.checkedAgainstDatasheet, true);

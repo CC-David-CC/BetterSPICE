@@ -11,7 +11,12 @@ and NOT-CHECKABLE results produce no record, so the app never shows a mark witho
 Record (compact keys): { c: 1, d: date, o: PASS|PARTIAL|FLAG, v: vendor folder, k: kind, t: datasheet title, u: source URL,
   h: start of the sheet's sha256, s: [ { i: spec id, r: PASS|FLAG|NOTE, q: 1 when the reading is unsure, lo/ty/hi: sheet
   min/typ/max in SI units, u: SI unit, m: model value (SI), p: sheet page, w: the sheet row text, b: bias } ],
-  n: number of specs that could not be checked }. PARTIAL = every checked spec passed but some spec could not be checked."""
+  n: number of specs that could not be checked, g: the series code when the sheet is the maker's series datasheet }.
+PARTIAL = every checked spec passed but some spec could not be checked.
+g (series datasheet): parts with series ordering codes (IHLP inductors, NTC thermistors, varistors, TDK/EPCOS B-codes) may be
+checked against the maker's series datasheet that covers them without printing the full code (part-check DS9 series gate,
+level "S"). The level and the series code come from the part's source.json (<results>/../datasheets/pdf/<vendor>/<core>/)
+when its sha256 is the result's sheet; the app then says "Checked against the series datasheet (<series>)"."""
 import argparse
 import glob
 import json
@@ -71,6 +76,25 @@ def confirmed_flags(results_dir):
 
 
 CONFIRMED = set()
+SOURCES = None   # <results>/../datasheets/pdf: the part-check source.json files (series gate level and series code)
+
+
+def series_of(res, doc):
+    """The series code when the result's sheet passed the series gate (level S) and not the exact-number gate, else None."""
+    if not SOURCES:
+        return None
+    p = os.path.join(SOURCES, res.get("vendor", ""), res.get("core", ""), "source.json")
+    try:
+        with open(p, encoding="utf8") as fh:
+            src = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    ser = src.get("series") if isinstance(src.get("series"), dict) else {}
+    if src.get("pre_gate") != "S" or not ser.get("code"):
+        return None
+    if doc.get("sha256") and src.get("sha256") and doc["sha256"][:16] != src["sha256"][:16]:
+        return None   # the result was made from another sheet
+    return str(ser["code"])
 
 
 def record_of(res):
@@ -91,9 +115,13 @@ def record_of(res):
     flagged = any(x["r"] == "FLAG" for x in specs)
     overall = "FLAG" if flagged else ("PARTIAL" if unchecked else "PASS")
     doc = res.get("doc") or {}
-    return {"c": 1, "d": (res.get("when") or "")[:10], "o": overall, "v": res.get("vendor", ""), "k": res.get("kind", ""),
-            "t": title_of(doc, res.get("core", "")), "u": doc.get("url", ""), "h": (doc.get("sha256") or "")[:16],
-            "s": specs, "n": unchecked}
+    rec = {"c": 1, "d": (res.get("when") or "")[:10], "o": overall, "v": res.get("vendor", ""), "k": res.get("kind", ""),
+           "t": title_of(doc, res.get("core", "")), "u": doc.get("url", ""), "h": (doc.get("sha256") or "")[:16],
+           "s": specs, "n": unchecked}
+    g = series_of(res, doc)
+    if g:
+        rec["g"] = g
+    return rec
 
 
 def catalog_ids(cat):
@@ -127,8 +155,9 @@ def resolve(mid, ids, aliases):
 def build(results_dir, ids, aliases=None):
     """(records by model id, stats). Results with no catalog id, or whose id is not in the catalog, are counted and skipped."""
     out, st = {}, {"results": 0, "no_record": 0, "no_catalog_match": 0, "matched": 0, "duplicate_id": 0, "by_overall": {}}
-    global CONFIRMED
+    global CONFIRMED, SOURCES
     CONFIRMED = confirmed_flags(results_dir)
+    SOURCES = os.path.join(os.path.dirname(os.path.abspath(results_dir)), "datasheets", "pdf")
     for f in sorted(glob.glob(os.path.join(results_dir, "*", "*.json"))):
         with open(f, encoding="utf8") as fh:
             res = json.load(fh)
