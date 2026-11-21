@@ -1047,7 +1047,7 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
 **File → Import… (Ctrl+I)** reads:
 
 - KiCad 6–10: `.kicad_sch`, `.kicad_pro` or a `.zip` of the project.
-- EasyEDA Pro: `.epro`, `.epro2` or a local `.eprj`.
+- EasyEDA Pro: `.epro`, `.epro2` or a local project `.eprj` / `.eprj2`.
 - LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
   LTspice.

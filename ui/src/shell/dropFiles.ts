@@ -6,7 +6,7 @@ import { openDoc } from './adapters';
 import { logActivity, plainFileError, showToast } from '@/state/ui';
 import * as C from '@/state/circuit';
 
-const IMPORTS = /\.(kicad_sch|kicad_pro|schdoc|prjpcb|zip|epro2?|eprj|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
+const IMPORTS = /\.(kicad_sch|kicad_pro|schdoc|prjpcb|zip|epro2?|eprj2?|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
 
 export function acceptsFiles(e: DragEvent): boolean {
   return !!e.dataTransfer?.types.includes('Files');

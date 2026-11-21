@@ -8,7 +8,7 @@ import { pickFile } from '@/shell/files';
 import * as C from '@/state/circuit';
 import { isDesktop } from '@/agent/desktop';
 /** File types bs-import reads (same list as IMPORT_ACCEPT in @/import and bs_import::IMPORT_EXTS). */
-const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.schdoc,.prjpcb,.epro,.epro2,.eprj,.zip,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
+const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.schdoc,.prjpcb,.epro,.epro2,.eprj,.eprj2,.zip,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);

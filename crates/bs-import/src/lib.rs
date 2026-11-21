@@ -240,13 +240,13 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,
-        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .SchDoc, .PrjPcb, .zip, .epro, .epro2, .eprj, a Multisim .ms11 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
+        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .SchDoc, .PrjPcb, .zip, .epro, .epro2, .eprj, .eprj2, a Multisim .ms11 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
         "Export the schematic from KiCad 6+, EasyEDA Pro, LTspice or Multisim and import that file.",
     )])
 }
 
 /// Every file extension the importer reads (file dialogs, drop targets, path checks).
-pub const IMPORT_EXTS: [&str; 21] = ["kicad_sch", "kicad_pro", "asc", "schdoc", "prjpcb", "zip", "epro", "epro2", "eprj", "ms10", "ms11", "ms12", "ms13", "ms14", "cir", "net", "sp", "spi", "spice", "ckt", "cki"];
+pub const IMPORT_EXTS: [&str; 22] = ["kicad_sch", "kicad_pro", "asc", "schdoc", "prjpcb", "zip", "epro", "epro2", "eprj", "eprj2", "ms10", "ms11", "ms12", "ms13", "ms14", "cir", "net", "sp", "spi", "spice", "ckt", "cki"];
 
 /// File extensions read as SPICE netlists.
 pub const NETLIST_EXTS: [&str; 7] = ["cir", "net", "sp", "spi", "spice", "ckt", "cki"];

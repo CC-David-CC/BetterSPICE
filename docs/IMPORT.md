@@ -9,7 +9,7 @@ project references are carried over.
 |---|---|---|
 | KiCad 6, 7, 8, 9, 10 | `.kicad_sch` (root; sub-sheets are read from the same folder), `.kicad_pro`, or a `.zip` of the project folder | `kicad.rs` |
 | EasyEDA Pro V2 | `.epro` (zip: `project.json`, `SHEET/*/*.esch`, `SYMBOL/*.esym`) | `easyeda.rs` |
-| EasyEDA Pro local project | `.eprj` (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
+| EasyEDA Pro local project | `.eprj`, `.eprj2` (V3) (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
 | EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
 | LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16) | `ltspice.rs` |
 | Altium Designer | `.SchDoc` (binary or ASCII), `.PrjPcb` with its sheets next to it, or a `.zip` of the project folder | `altium.rs` + `cfb.rs` (compound-document reader, pure Rust) |
@@ -232,7 +232,7 @@ in the files (see the agent report for the table); two of them are in `tests/fix
 
 | Where | Call |
 |---|---|
-| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.SchDoc\|.PrjPcb\|.zip\|.epro\|.epro2\|.eprj\|.ms11 to .ms14\|.cir\|.net\|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
+| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.SchDoc\|.PrjPcb\|.zip\|.epro\|.epro2\|.eprj\|.eprj2\|.ms11 to .ms14\|.cir\|.net\|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
 | Desktop app | Tauri command `import_file({ path })` or `import_file({ name, bytes })`, with optional `options: { flat, addSupplies }`. It resolves to `{ doc, report, diags }` (`src-tauri/src/import.rs`). |
 | Browser / WASM | `importFile(bytes, name, optionsJson?)` from `crates/bs-wasm`. It returns `{ doc, report, diags }` and throws `ImportError` with `.diags`. For multi-sheet KiCad projects, pass a `.zip` of the folder. |
 | UI | `ui/src/import/index.ts`: `importFile(file \| {name, bytes, path?}, options?)` returns `{ doc, name, report, diags }`. It calls the Tauri command in the desktop app and WASM in a plain browser. File → Import (AG3) calls it. |
