@@ -335,6 +335,17 @@ fn bsc(parts: &[(&str, &str, &[&str], &str)]) -> String {
     format!(r#"{{"bsc":1,"name":"approximate check","parts":[{}],"wires":[],"labels":[{}]}}"#, ps.join(","), labels.join(","))
 }
 
+/// The fixture circuit for the vendor reference: everything but the block under test, whose place the vendor model's
+/// instance takes. The block is taken out of the circuit before the export: the export writes a behavioural block as
+/// real ngspice elements (B sources, R, C) under its comment line, so dropping only the comment left the block in the
+/// reference deck beside the vendor model, and the "reference" was partly the block itself (reg:ldo vs LM7805: I(VIN)
+/// 797 mA, the sum of both, instead of the LM7805's 508 mA) (HX4-19).
+fn reference_base(c: &bs_engine::Circuit, f: &Fixture) -> String {
+    let mut rest = c.clone();
+    rest.parts.retain(|p| p.id != f.block);
+    bs_engine::export::to_spice_ac(&rest, if f.analysis.starts_with(".ac") { Some(f.ac_source) } else { None })
+}
+
 pub fn run_fixture(lib: Option<&Path>, f: &Fixture) -> ApproxResult {
     let mut r = ApproxResult { name: f.name.into(), device: f.device.into(), note: f.note.into(), ..Default::default() };
     let loaded = match f.file {
@@ -371,12 +382,7 @@ pub fn run_fixture(lib: Option<&Path>, f: &Fixture) -> ApproxResult {
                         Err(e) => Err(e),
                         Ok(lines) => {
                             let model_text = crate::vendor::convert(&lines).join("\n");
-                            let base = bs_engine::export::to_spice_ac(&c, if f.analysis.starts_with(".ac") { Some(f.ac_source) } else { None });
-                            let base: String = base
-                                .lines()
-                                .filter(|l| !l.trim_start().starts_with(&format!("* {} ", f.block)))
-                                .map(|l| format!("{l}\n"))
-                                .collect();
+                            let base = reference_base(&c, f);
                             let deck = format!("{base}{instance}\n{model_text}\n{}\n.end\n", f.analysis);
                             ng_data(&deck).map(Some)
                         }
@@ -1317,6 +1323,38 @@ mod tests {
         assert!(l.iter().any(|x| x.starts_with("vref: approximate ±1.5 % (1 / 2 fixtures measured), the rest SKIP")), "{l:?}");
         assert!(l.iter().all(|x| !x.contains("0.00 %")), "{l:?}");
         assert_eq!(outcome(&rs[2]).0, "measured");
+    }
+
+    /// HX4-19: a vendor-model reference deck holds none of the block under test's own elements (they ran beside the
+    /// vendor model and made the reference partly the block itself).
+    #[test]
+    fn the_vendor_reference_deck_leaves_the_block_out() {
+        let mut n = 0;
+        for f in fixtures() {
+            if !matches!(f.reference, Reference::Vendor { .. }) {
+                continue;
+            }
+            let c = match f.file {
+                Some(rel) => match fixture_file(rel) {
+                    Ok(p) => bs_engine::load_path(&p).unwrap(),
+                    Err(_) => continue,
+                },
+                None => bs_engine::load(&bsc(f.parts)).unwrap(),
+            };
+            let base = reference_base(&c, &f);
+            let id = f.block.to_ascii_lowercase();
+            for l in base.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('*') && !l.starts_with('.')) {
+                let name = l.split_whitespace().next().unwrap().to_ascii_lowercase();
+                assert!(!name[1..].starts_with(&id), "{}: the reference deck still has {}'s element `{l}`", f.name, f.block);
+                assert!(!l.to_ascii_lowercase().contains(&format!("x{id}_")), "{}: the reference deck still uses {}'s inner node in `{l}`", f.name, f.block);
+            }
+            // the rest of the fixture is still there
+            for (pid, ..) in f.parts.iter().filter(|(pid, ..)| *pid != f.block) {
+                assert!(base.lines().any(|l| l.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case(pid))), "{}: {pid} is missing from\n{base}", f.name);
+            }
+            n += 1;
+        }
+        assert!(n >= 6, "only {n} vendor fixtures checked");
     }
 
     /// D20: a fixture file that is nowhere says where it looked instead of an OS error for a relative path.
