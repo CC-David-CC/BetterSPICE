@@ -456,7 +456,7 @@ function tolRun(doc, name, open, extra = {}, exe = EXE) {
   const msgs = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { jsonrpc: '2.0', method: 'notifications/initialized' },
     { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'open_circuit', arguments: { path: p } } },
     { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'tolerance', arguments: { analysis: a.base, mode: a.mode, runs: a.runs, seed: a.seed, measurements: flat(open.measurements), ...extra } } }];
-  const r = spawnSync(exe, ['mcp'], { input: msgs.map(m => JSON.stringify(m)).join('\n') + '\n', env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 170000, maxBuffer: 1 << 28 });
+  const r = spawnSync(exe, ['mcp'], { input: msgs.map(m => JSON.stringify(m)).join('\n') + '\n', env: { ...process.env, BSPICE_PORT: '1', BSPICE_HEADLESS: '1' }, encoding: 'utf8', timeout: 170000, maxBuffer: 1 << 28 });
   const line = r.stdout.split('\n').filter(Boolean).map(l => JSON.parse(l)).find(x => x.id === 3);
   assert.ok(line && !line.error && !line.result?.isError, name + ' ' + r.stdout.slice(-600));
   return JSON.parse(line.result.content[0].text);

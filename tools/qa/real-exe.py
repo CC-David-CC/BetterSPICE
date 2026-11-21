@@ -35,13 +35,14 @@ def main():
     rc = 1
     try:
         app.start()
-        print(f'real-exe: pid {app.pid}, debug port {app.port}, desktop {app.desk_name}, {app.version.get("Browser")}', flush=True)
+        print(f'real-exe: pid {app.pid}, debug port {app.port}, agent port {app.agent_port}, desktop {app.desk_name}, {app.version.get("Browser")}', flush=True)
         rc = 0
         if cmd:
             e = dict(os.environ)
             e['BS_CDP'] = app.cdp
             e['BS_SCRATCH'] = os.path.abspath(a.scratch)
             e['BS_PID'] = str(app.pid)
+            e['BS_AGENT_PORT'] = str(app.agent_port)   # the app's control API (never 1, the headless CLI's port)
             e['BS_T0'] = str(getattr(app, 't0_ms', 0) or '')
             e['BS_DESKTOP'] = app.desk_name
             try:

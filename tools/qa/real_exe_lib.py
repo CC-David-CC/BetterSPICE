@@ -98,6 +98,9 @@ class RealExe:
         self.exe = check_exe(exe, identifier)
         self.scratch = os.path.abspath(scratch)
         self.port = port or free_port()
+        self.agent_port = free_port()
+        while self.agent_port == self.port:
+            self.agent_port = free_port()
         self.extra_env = env or {}
         self.examples = examples
         self.seed = seed          # dir copied into APPDATA/BetterSPICE before the start (damaged settings tests)
@@ -119,7 +122,10 @@ class RealExe:
         e['TMP'] = home['TEMP']
         e['TMPDIR'] = home['TEMP']
         # USERPROFILE is NOT redirected: with it moved, WebView2 / Chrome never open their remote debugging port (bisected, CG)
-        e['BSPICE_PORT'] = '1'
+        # the app's control API gets a free port of its own, never 1: BSPICE_PORT=1 is how headless bspice runs (the CLI and
+        # node tests) say "no window"; an exe on port 1 took their requests ("refused the connection: Not authenticated",
+        # HX3 round 2). A caller's --env BSPICE_PORT=1 is moved the same way. The port is self.agent_port (BS_AGENT_PORT).
+        e['BSPICE_PORT'] = str(self.agent_port)
         # the agent token lives under the user profile, which is not redirected here: a scratch file instead
         e['BSPICE_AGENT_TOKEN'] = os.path.join(s, 'agent-token')
         e['BSPICE_PSPICE'] = 'off'
@@ -127,6 +133,9 @@ class RealExe:
         if self.examples:
             e['BSPICE_EXAMPLES'] = self.examples
         e.update(self.extra_env)
+        if e.get('BSPICE_PORT', '').strip() in ('', '1'):
+            e['BSPICE_PORT'] = str(self.agent_port)
+        self.agent_port = int(e['BSPICE_PORT']) if e['BSPICE_PORT'].isdigit() else self.agent_port
         self.paths = home
         return e
 
