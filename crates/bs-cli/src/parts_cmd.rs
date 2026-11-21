@@ -349,7 +349,9 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                     return ExitCode::from(2);
                 };
                 // SI suffixes like every other command (`if=10m`, `cj=4p`); a word (a LED colour) stays text
-                fields.insert(k.to_string(), crate::sim::parse_si(v).map(Value::from).unwrap_or_else(|| Value::from(v)));
+                // a resistor's, capacitor's or inductor's value reads RKM text (`r=4k7` is 4.7 k) as ngspice does (HX4-12)
+                let x = if matches!((kind.as_str(), k), ("res", "r") | ("cap", "c") | ("ind", "l")) { bs_engine::params::part_value(kind, k, v) } else { crate::sim::parse_si(v) };
+                fields.insert(k.to_string(), x.map(Value::from).unwrap_or_else(|| Value::from(v)));
             }
             match bs_parts::quick_model(kind, &fields) {
                 Ok(q) => { println!("{}", serde_json::to_string_pretty(&q).unwrap_or_default()); ExitCode::SUCCESS }

@@ -128,7 +128,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       </div>
     );
   }
-  if ((d.text && ut === undefined) || (typeof raw === 'string' && raw !== '' && !isFinite(engineValue(raw)))) {
+  if ((d.text && ut === undefined) || (typeof raw === 'string' && raw !== '' && !isFinite(engineValue(raw, part.type, d.key)))) {
     // a ground's name: suggest the isolated domains in use and the next free one
     const doms = part.type === 'gnd' && d.key === 'net' ? groundNames() : null;
     return (
@@ -145,7 +145,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
     );
   }
   // (text from a file or an agent, "10k", is shown as the engine reads it: that is the value simulated)
-  const v = typeof raw === 'number' ? raw : raw === '' ? NaN : engineValue(String(raw));
+  const v = typeof raw === 'number' ? raw : raw === '' ? NaN : engineValue(String(raw), part.type, d.key);
   const canSlide = isFinite(v) && !many;
   const check = (x: number) => paramRefusal(part, d.key, x);
   const slider = canSlide && sliderShown(part, d.key, !!d.main);

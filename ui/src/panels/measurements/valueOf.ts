@@ -11,7 +11,7 @@ export function valueOf(part: { type: string; variant?: string; p?: Record<strin
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
   // a value set as text in a file ("10k"), read as the engine reads it, or not set: the value the engine runs (the
   // Inspector's default), not the placing default of the palette (a capacitor without `c` runs 1 µF, not 10 µF)
-  const n = (k: string) => partNum(p.p[k] ?? PARAMS[p.type]?.find(d => d.key === k)?.def ?? CATALOG[p.type]?.params?.[k], NaN);
+  const n = (k: string) => partNum(p.p[k] ?? PARAMS[p.type]?.find(d => d.key === k)?.def ?? CATALOG[p.type]?.params?.[k], NaN, p.type, k);
   switch (p.type) {
     case 'res': return eng(n('r'), 'Ω');
     case 'cap': return eng(n('c'), 'F');

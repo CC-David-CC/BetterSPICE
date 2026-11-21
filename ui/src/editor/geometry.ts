@@ -2,7 +2,7 @@
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscLabel, BscPart, Pt } from '../engine/types';
 import { pkey, regKind } from '../engine/types';
-import { engv, partNum } from '../engine/format';
+import { engv, partNum, engineValue } from '../engine/format';
 import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
@@ -104,6 +104,13 @@ export function fuseValueKey(part: Pick<BscPart, 'variant'>): 't_open' | 'irated
   return part.variant === 'thermal' || part.variant === 'thermostat' ? 't_open' : part.variant ? 'irated' : 'itrip';
 }
 
+/** A resistor's, capacitor's or inductor's value written as text: the number the engine reads from it, else the text. */
+const rkmShown = (v: unknown, kind: string, key: string): number | string | undefined => {
+  if (typeof v !== 'string') return typeof v === 'number' ? v : undefined;
+  const x = engineValue(v, kind, key);
+  return isFinite(x) ? x : v;
+};
+
 export function valueText(part: BscPart): string {
   const p = part.p || {};
   const model = p.model ?? (part as any).model;
@@ -114,9 +121,10 @@ export function valueText(part: BscPart): string {
     return n ? `POLY(${n[1]})` : 'POLY';
   }
   switch (part.type) {
-    case 'res': return engv(p.r ?? 1000, 'Ω');
-    case 'cap': return engv(p.c ?? 1e-6, 'F');
-    case 'ind': return engv(p.l ?? 1e-3, 'H');
+    // a value written as text ("4k7") is shown as the engine reads it there (RKM on a resistor, capacitor or inductor)
+    case 'res': return engv(rkmShown(p.r, 'res', 'r') ?? 1000, 'Ω');
+    case 'cap': return engv(rkmShown(p.c, 'cap', 'c') ?? 1e-6, 'F');
+    case 'ind': return engv(rkmShown(p.l, 'ind', 'l') ?? 1e-3, 'H');
     case 'wireseg': return engv(p.len ?? 1, 'm') + ' · ' + (p.mm2 !== undefined ? Number(p.mm2) + ' mm²' : p.awg !== undefined ? 'AWG ' + p.awg : engv(p.d ?? 8e-4, 'm'));
     case 'pot': return potText(part);
     case 'xfmr': return '1:' + (p.ratio ?? 1);

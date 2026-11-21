@@ -7,6 +7,7 @@ import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal, otherWaveAt } from '../sourcewave';
 import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
+import { engineValue } from '../format';
 
 // the thermal voltage at 300.15 K, the Rust engine's num::VT (k / q x 300.15): 0.025852 (300 K) put every junction about 0.05 % off
 export const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
@@ -122,8 +123,12 @@ export abstract class Dev {
     for (const [k, s] of Object.entries(this.spec)) {
       let v = src[k] !== undefined ? src[k] : s.def;
       if (!s.str && typeof v === 'boolean') v = v ? 1 : 0;
+      // an emptied text field is no value (Part::has): the default, as the engine
+      if (!s.str && typeof v === 'string' && !v.trim()) v = s.def;
       if (!s.str && v !== undefined && v !== null && typeof v !== 'number' && !Array.isArray(v)) {
-        const f = Number(v);
+        // text reads as the engine reads it (params.rs part_value: "10k", "4k7" on a resistor), not as JS Number ("10k" was
+        // "not a number" here and ran the default)
+        const f = typeof v === 'string' ? engineValue(v, this.part.type, k) : Number(v);
         if (isNaN(f)) { errs.push(`${this.id}: ${k} = ${JSON.stringify(v)} is not a number.`); v = s.def; } else v = f;
       }
       if (typeof v === 'number') {

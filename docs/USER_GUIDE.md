@@ -183,7 +183,10 @@ included, alone or in a selection, and keeps its turn when copied.
   part; older versions open the file and simulate the part as usual.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector. A value written as text in
   a file (an agent's edit or a hand-written circuit: `"r": "4k7"`) is read the way the simulation reads it, the SPICE
-  way: `M` and `m` are milli, `meg` is mega, `4k7` reads as 4k, `2.2 k` as 2.2, and `10n` as 10 nF. The schematic label,
+  way: `M` and `m` are milli, `meg` is mega, `2.2 k` reads as 2.2, and `10n` as 10 nF. In the value of a resistor,
+  capacitor or inductor the scale letter may also be the decimal point, as on ngspice's R, C and L lines: `4k7` is 4.7 k,
+  `2R2` is 2.2, `4n7` is 4.7 n; in any other parameter `4k7` reads as 4 k, as ngspice reads it there. A value typed into the
+  inspector or on a label is different in one way: there `M` is mega (`1M` typed is 1 MΩ, `"1M"` in a file is 1 mΩ). The schematic label,
   the inspector and Measurements show the value that is simulated. Text that is not a number is shown as written. An
   edit through the agent or the command line stores a numeric parameter as a number (`10n` is saved as `1e-8`), and
   refuses text that is no number with a message that says how to write it.

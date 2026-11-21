@@ -7,7 +7,7 @@ import { stG, stI, nv, at, Edge, VT, JCapState, type Ctx, type LteRec } from '..
 import { pnjlimL } from '../solver';
 
 /** circuit.rs Part::num */
-export const num = (p: BscPart, k: string, d: number) => partNum(p.p?.[k], d);
+export const num = (p: BscPart, k: string, d: number) => partNum(p.p?.[k], d, p.type, k);
 /** circuit.rs Part::has: set and not an emptied text field */
 export const has = (p: BscPart, k: string) => { const v = p.p?.[k]; return v !== undefined && v !== null && (typeof v !== 'string' || v.trim() !== ''); };
 /** circuit.rs Part::str */

@@ -1177,7 +1177,7 @@ export function isNumericParam(type: string, key: string): boolean {
 }
 /** The value an op stores for parameter `key` of a `type` part (engine/paramtext.ts storedParam). */
 export function paramNumber(type: string, id: string, key: string, v: unknown): unknown {
-  return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key);
+  return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key, type);
 }
 const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'breakpoints', 'symbol', 'rot', 'mirror', 'at', 'bypass']);
 /** The op with engineering text for numeric parameters stored as numbers (set on a part, add, place_part's p). */

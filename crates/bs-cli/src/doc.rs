@@ -425,7 +425,8 @@ pub fn param_number(ty: &str, id: &str, key: &str, v: &Value) -> Result<Value, S
     if !numeric && (text || !spice_number_text(s)) {
         return Ok(v.clone());
     }
-    match bs_engine::params::parse_value(s).filter(|x| x.is_finite()) {
+    // the value of a resistor, capacitor or inductor reads RKM text ("4k7" is 4.7 k) as ngspice does (HX4-12)
+    match bs_engine::params::part_value(ty, key, s).filter(|x| x.is_finite()) {
         Some(x) => Ok(json!(x)),
         None => Err(format!("{id}.{key} is a number: \"{s}\" is not one. Write it as 10n, 100k, 4.7u, 2.2meg or 1e-9 (SPICE scale letters), or null to clear it.")),
     }

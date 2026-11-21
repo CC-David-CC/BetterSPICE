@@ -437,7 +437,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const stepOff = (name: string): string | null => {
     const m = / · ([^ .]+)\.(\S+) = (\S+)$/.exec(name);
     if (!m) return null;
-    const part = root.value.parts.find(p => p.id === m[1]), now = partNum(part?.p?.[m[2]], NaN); // (a text "10k" is 10000, as the engine reads it)
+    const part = root.value.parts.find(p => p.id === m[1]), now = partNum(part?.p?.[m[2]], NaN, part?.type, m[2]); // (a text "10k" is 10000, as the engine reads it)
     return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}). Set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
   };
   const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));

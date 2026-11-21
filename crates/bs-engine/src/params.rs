@@ -184,7 +184,76 @@ pub fn pin_name(kind: &str, variant: Option<&str>, i: usize) -> String {
     }
 }
 
-/// Parse "4.7k", "10u", "1meg", "2.2e-6" style values.
+/// The number at the start of `s` (lower case), ngspice's way: sign, digits, a point, digits, and an exponent only when
+/// digits follow the `e`. Returns (the number's text, has an exponent, the rest). None without a digit.
+fn number_prefix(s: &str) -> Option<(&str, bool, &str)> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        i += 1;
+    }
+    let d0 = i;
+    while i < b.len() && b[i].is_ascii_digit() {
+        i += 1;
+    }
+    let mut digits = i > d0;
+    if i < b.len() && b[i] == b'.' {
+        i += 1;
+        let f0 = i;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        digits |= i > f0;
+    }
+    if !digits {
+        return None;
+    }
+    let mut exp = false;
+    if i < b.len() && b[i] == b'e' {
+        let mut j = i + 1;
+        if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
+            j += 1;
+        }
+        let e0 = j;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j > e0 {
+            i = j;
+            exp = true;
+        }
+    }
+    Some((&s[..i], exp, &s[i..]))
+}
+
+/// A scale letter at the start of `rest` (lower case): its factor and its length in bytes. `meg` and `mil` first; `r` is a
+/// scale of 1 (only the RKM form uses it); `f` (femto) is no scale in a resistor value, as in ngspice.
+fn scale_of(rest: &str, resistor: bool, rkm: bool) -> Option<(f64, usize)> {
+    if rest.starts_with("meg") {
+        return Some((1e6, 3));
+    }
+    if rest.starts_with("mil") {
+        return Some((25.4e-6, 3));
+    }
+    let c = rest.chars().next()?;
+    let f = match c {
+        't' => 1e12,
+        'g' => 1e9,
+        'k' => 1e3,
+        'm' => 1e-3,
+        'u' | 'µ' => 1e-6,
+        'n' => 1e-9,
+        'p' => 1e-12,
+        'f' if !resistor => 1e-15,
+        'r' if rkm => 1.0,
+        _ => return None,
+    };
+    Some((f, c.len_utf8()))
+}
+
+/// Parse "4.7k", "10u", "1meg", "2.2e-6" style values the way ngspice reads a parameter: the number, then one scale letter
+/// in either case (`M` is milli, `meg` mega, `mil` a thousandth of an inch), the rest ignored ("10kOhm" is 10 k, "4k7" is
+/// 4 k, as ngspice reads it outside a resistor, capacitor or inductor value). None when there is no number.
 pub fn parse_value(s: &str) -> Option<f64> {
     let s = s.trim();
     if let Ok(v) = s.parse::<f64>() {
@@ -217,6 +286,53 @@ pub fn parse_value(s: &str) -> Option<f64> {
         }
     };
     Some(v * m)
+}
+
+/// The value of a resistor, capacitor or inductor as ngspice reads it on an R, C or L line, where the scale letter may also
+/// be the decimal point (RKM, IEC 60062): "4k7" is 4.7 k, "1.5k7" 1.57 k, "2R2" and "R5" 2.2 and 0.5, "1meg5" 1.5 meg, "4n7F"
+/// 4.7 n. `mil` takes no digits after it. In a resistor value `f` is no scale ("4F7" is 4), in a capacitor or inductor value
+/// it is femto. Checked against ngspice-47 (crates/bs-engine/tests/value_text.rs, ui/tests/value-text-table.json).
+pub fn parse_rkm(s: &str, resistor: bool) -> Option<f64> {
+    let s = s.trim();
+    if let Ok(v) = s.parse::<f64>() {
+        return Some(v);
+    }
+    let lower = s.to_lowercase();
+    // "R5", "-r5": the decimal point first
+    let (sign, body) = match lower.strip_prefix('-') {
+        Some(b) => ("-", b),
+        None => ("", lower.strip_prefix('+').unwrap_or(&lower)),
+    };
+    if let Some(after) = body.strip_prefix('r') {
+        let n = after.bytes().take_while(|c| c.is_ascii_digit()).count();
+        if n > 0 {
+            return format!("{sign}0.{}", &after[..n]).parse().ok();
+        }
+    }
+    let (num, exp, rest) = number_prefix(&lower)?;
+    // a letter (a scale or a unit) or nothing after the number: "1.2.3", "2..2" and "1-2" are no value (refused, never read
+    // as their first number)
+    if rest.chars().next().is_some_and(|c| !c.is_alphabetic()) {
+        return None;
+    }
+    let Some((f, len)) = scale_of(rest, resistor, true) else { return num.parse().ok() };
+    let after = &rest[len..];
+    let n = after.bytes().take_while(|c| c.is_ascii_digit()).count();
+    if exp || n == 0 || rest.starts_with("mil") {
+        return num.parse::<f64>().ok().map(|v| v * f);
+    }
+    let text = if num.contains('.') { format!("{num}{}", &after[..n]) } else { format!("{num}.{}", &after[..n]) };
+    text.parse::<f64>().ok().map(|v| v * f)
+}
+
+/// The number a part parameter's text means: the RKM rules for the value of a resistor, capacitor or inductor (`res` r,
+/// `cap` c, `ind` l, as ngspice's R, C and L lines), ngspice's general rules for every other key.
+pub fn part_value(kind: &str, key: &str, s: &str) -> Option<f64> {
+    match (kind, key) {
+        ("res", "r") => parse_rkm(s, true),
+        ("cap", "c") | ("ind", "l") => parse_rkm(s, false),
+        _ => parse_value(s),
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -569,7 +685,7 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
             serde_json::Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
             // an emptied field (an inspector "auto" default cleared) is no value: the model uses its default
             serde_json::Value::String(t) if t.trim().is_empty() => continue,
-            serde_json::Value::String(t) => parse_value(t),
+            serde_json::Value::String(t) => part_value(&part.kind, s.key, t),
             serde_json::Value::Null => continue,
             _ => None,
         };
