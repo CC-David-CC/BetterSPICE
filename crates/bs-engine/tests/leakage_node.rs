@@ -25,7 +25,7 @@ fn hold_node_behind_an_off_mosfet_gets_the_warning() {
     assert_eq!(w.len(), 1, "{:#?}", op.diags);
     assert!(w[0].message.contains("Net h"), "{}", w[0].message);
     assert!(w[0].parts.iter().any(|p| p == "M1") && w[0].parts.iter().any(|p| p == "C1"), "{:?}", w[0].parts);
-    assert!(w[0].fix.contains("leakage only") && w[0].fix.contains("1 GOhm"), "{}", w[0].fix);
+    assert!(w[0].fix.contains("leakage only") && w[0].fix.contains("1 GΩ"), "{}", w[0].fix);
     // the op before a transient says it too
     let t = analysis::tran(&c, 1e-6, 1e-7).unwrap();
     assert_eq!(leak(&t.diags).len(), 1, "{:#?}", t.diags);
