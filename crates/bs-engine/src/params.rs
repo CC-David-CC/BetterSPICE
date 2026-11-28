@@ -654,6 +654,11 @@ fn closest_key<'a>(key: &str, valid: &[&'a str]) -> Option<&'a str> {
         }
     }
     let lim = if k.len() <= 3 { 1 } else { 2 };
+    // the edit distance is at least the difference in length: a key more than `lim` characters longer or shorter than
+    // every valid key matches none, so it is not compared at all. A 1 MB key (an agent's or a fuzzer's mistake) was
+    // compared in full with every valid key, about 1.7 s per validation, and a tolerance run validates once per run
+    // (200 runs: 65 s, FZ5 / F2)
+    let kn = k.chars().count();
     let dist = |a: &str, b: &str| -> usize {
         let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
         let mut prev: Vec<usize> = (0..=b.len()).collect();
@@ -666,7 +671,7 @@ fn closest_key<'a>(key: &str, valid: &[&'a str]) -> Option<&'a str> {
         }
         prev[b.len()]
     };
-    valid.iter().map(|v| (dist(&k, &v.to_ascii_lowercase()), *v)).filter(|(d, _)| *d <= lim).min_by_key(|(d, _)| *d).map(|(_, v)| v)
+    valid.iter().filter(|v| kn.abs_diff(v.chars().count()) <= lim).map(|v| (dist(&k, &v.to_ascii_lowercase()), *v)).filter(|(d, _)| *d <= lim).min_by_key(|(d, _)| *d).map(|(_, v)| v)
 }
 
 /// A key the part carries that no model of it reads, when it looks like a mistyped key of the part (`temp` on an
