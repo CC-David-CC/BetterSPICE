@@ -143,7 +143,7 @@ const fastDiags = computed<Diag[]>(() => liveSimplified.value.list.map(x => ({
   message: `${x.id} (${hz(x.freq)}) is held at its average in the live view: Live quality Fast drops sine sources above ${hz(liveSimplified.value.above)} at this timebase so the view keeps up. Its waveform, and what it drives, are not shown as they are.`,
   fix: 'Set Live quality to Exact (next to the timebase), or lower the timebase. Simulate (F5) always runs the full circuit.',
 })));
-/** One note per kind and part set: a note about how a part ran (W_TRAP_GEAR "Gear where it rang", a converted model,
+/** One note per kind and part set: a note about how a part ran (W_TRAP_GEAR "Solver ringing damped", a converted model,
  *  a Gear re-run) comes from every run that saw it (Simulate, each live engine), each naming its own time, and they
  *  piled up as tags over the part. The newest stands. */
 function onePerNote(list: Diag[]): Diag[] {
