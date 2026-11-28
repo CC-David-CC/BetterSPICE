@@ -14,6 +14,7 @@ import { Dev, Edge, nv, fdStamp, type Ctx, type LteRec, type ParamSpec } from '.
 import type { DevCtor } from './index';
 import { num, pos, Cap2 } from '../j1/common';
 import { solCtx } from './common-b';
+import { DutyMeter } from '../dutyMeter';
 
 const COMP = 0, FB = 1, CS = 2, RTCT = 3, GND = 4, OUT = 5, VCC = 6, VREF = 7;
 /** Leak of the high-impedance inputs (FB, CS, RTCT) to GND, keeping an unconnected pin defined. */
@@ -101,6 +102,8 @@ class Uc384x extends Dev {
   run = false; q = false; dis = false;
   ed = new Lag(0, 0, -1, 1e-8);
   eo = new Edge(0, 2e-8);
+  /** OUT's duty and period, for the readouts */
+  duty = new DutyMeter();
   tAcc = 0; cycles = 0; built = false;
   xs: Float64Array | null = null;
   fdV: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -148,6 +151,8 @@ class Uc384x extends Dev {
     if (this.pp.ea_cout > 0) this.cout!.accept(cl, this.pp.ea_cout);
     const c = solCtx(cl, this.xs);
     if (this.decide(c)) this.changed = true;
+    // the output's duty and period for the readouts (nothing solved depends on it): ctrl_uc.rs accept
+    this.duty.watch(this.eo, !!c.dc);
     this.pins(c);
   }
   decide(c: Ctx): boolean {
@@ -211,7 +216,9 @@ class Uc384x extends Dev {
   }
   extra(): Record<string, number> | null {
     if (!this.ok) return null;
-    return { on: this.eo.target > 0.5 ? 1 : 0, run: this.run ? 1 : 0, comp: this.ro.comp, cs_th: this.ro.csTh, cycles: this.cycles };
+    const o: Record<string, number> = { on: this.eo.target > 0.5 ? 1 : 0, run: this.run ? 1 : 0, comp: this.ro.comp, cs_th: this.ro.csTh, cycles: this.cycles };
+    this.duty.put(this.tAcc, 'OUT', o);
+    return o;
   }
   save() {
     const b = (x: boolean) => (x ? 1 : 0);

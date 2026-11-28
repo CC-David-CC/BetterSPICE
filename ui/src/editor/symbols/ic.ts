@@ -18,8 +18,8 @@ function codeGlyph(pen: Pen, x: number, y: number) {
   pen.stroke('accent', 1.4);
 }
 
-/** Types that report a live duty per output (extra.<pin>_duty). */
-export const DUTY_TYPES = new Set(['ctrl', 'pwmgen', 'mcu']);
+/** Types that report a live duty per output (extra.<pin>_duty): the gate-drive models too, from 1.0.0 (ctrl.rs DutyMeter). */
+export const DUTY_TYPES = new Set(['ctrl', 'pwmgen', 'mcu', 'gatedrv', 'pwmctl', 'ledctl', 'hbridge', 'uc384x']);
 
 /** Colour of an MCU pin by its state: high red, low blue, floating grey, pwm orange (with its duty), analog green (with its volts). */
 export function mcuPinState(role: string | undefined, v: number, vdd: number, duty: number | undefined): { color: string; glow: number; state: string } | null {

@@ -131,6 +131,10 @@ class GateDrv extends Dev {
     const o: Record<string, number> = {};
     this.outs.forEach(([x], k) => { o[`out${k + 1}`] = x.e.value(this.tAcc); });
     o.uvlo_ok = +(this.uv && this.uvb);
+    // the duty and period of each output, under its symbol pin's name (OUT; HO on high_boot; HO and LO on half_bridge; OUT
+    // on the isolated driver, which runs on the high_boot roles): ctrl.rs readouts
+    const pins = this.outs.length === 2 ? ['HO', 'LO'] : this.outs[0][2] && !this.bar ? ['HO'] : ['OUT'];
+    this.outs.forEach(([x], k) => x.duty.put(this.tAcc, pins[k], o));
     return o;
   }
 }

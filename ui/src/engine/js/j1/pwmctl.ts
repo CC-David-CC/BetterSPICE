@@ -10,6 +10,7 @@ import type { BscPart } from '../../types';
 import { Dev, Edge, nv, stG, stI, at, fdStamp, JFdLim, type Ctx, type ParamSpec } from '../devices';
 import type { DevCtor } from './index';
 import { num } from './common';
+import { DutyMeter } from '../dutyMeter';
 
 const PWM_VARIANTS = ['vmode', 'cmode', 'hyst', 'cot', 'pfc_tm', 'llc', 'qr'];
 const LED_VARIANTS = ['buck_cc', 'boost_cc'];
@@ -35,6 +36,8 @@ function eaI(gm: number, go: number, vref: number, v: ArrayLike<number>, i: { [k
  *  smooth edge; pull-up rs, pull-down rk; the high level clamped to vclamp above the low rail */
 class Out {
   e: Edge;
+  /** its duty and period, for the readouts (ctrl.rs Out.duty) */
+  duty = new DutyMeter();
   constructor(public o: number, public h: number, public l: number, public pin: number, public hpin: number, public lpin: number, public rs: number, public rk: number, tr: number, public vclamp: number) { this.e = new Edge(0, tr); }
   gw(c: Ctx, t: number): [number, number] {
     const w = this.e.value(t), g = w / this.rs + (1 - w) / this.rk, span = nv(c, this.h) - nv(c, this.l);
@@ -54,9 +57,10 @@ class Out {
   /** to `on` after `delay` (nothing when already heading there) */
   set(t: number, on: boolean, delay: number, dc: boolean): boolean {
     const v = on ? 1 : 0;
-    if (dc) { const ch = this.e.target !== v || this.e.from !== v; const e = new Edge(v, this.e.tr); e.tr = this.e.tr; this.e = e; return ch; }
+    if (dc) { const ch = this.e.target !== v || this.e.from !== v; const e = new Edge(v, this.e.tr); e.tr = this.e.tr; this.e = e; this.duty.reset(on); return ch; }
     if (this.e.target === v) return false;
     this.e.goDelayed(t, delay, v);
+    this.duty.watch(this.e, false);
     return true;
   }
 }
@@ -306,6 +310,9 @@ class PwmCtl extends Dev {
   extra(): Record<string, number> | null {
     if (!this.ok) return null;
     const o: Record<string, number> = { on: +this.on, vref: this.vrefAt(this.tAcc), cycles: this.cycles };
+    // the gate's duty and period (and the synchronous HO / LO pair's), under the pin names (ctrl_pwm.rs readouts)
+    this.gate.duty.put(this.tAcc, 'GATE', o);
+    if (this.hs) { this.hs[0].duty.put(this.tAcc, 'HO', o); this.hs[1].duty.put(this.tAcc, 'LO', o); }
     return o;
   }
   // a topology edit must not restart the converter (soft start, cycle timing, gate level)

@@ -24,6 +24,7 @@
 use crate::devices::ext::common::*;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock};
+use super::DutyMeter;
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::math::CrMath as _;
@@ -271,6 +272,8 @@ pub struct Uc384x {
     eo: Edge,
     t_acc: f64,
     cycles: u64,
+    /// OUT's duty and period, for the readouts (ctrl.rs DutyMeter)
+    duty: DutyMeter,
 }
 
 impl Uc384x {
@@ -289,6 +292,7 @@ impl Uc384x {
             eo: Edge::new(0.0, pp.out_tr),
             t_acc: 0.0,
             cycles: 0,
+            duty: DutyMeter::default(),
         }))
     }
     fn v(&self, x: &[f64], k: usize) -> f64 {
@@ -344,70 +348,76 @@ impl Device for Uc384x {
         (!self.dis && vt > self.p.osc_hi) || (self.dis && vt < self.p.osc_lo) || (self.q && self.cs_trip(a.x)) || (self.dis && !self.q && !self.cs_trip(a.x))
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
-        let t = a.t;
-        self.t_acc = t;
-        let x = a.x;
-        let run = self.uv(x);
-        let mut ch = false;
-        if a.dc {
-            // the operating point is the start-up state: latch reset, oscillator charging, output low
-            ch = run != self.run || self.q || self.dis;
-            self.run = run;
-            self.q = false;
-            self.dis = false;
-            self.ed = Lag { from: 0.0, target: 0.0, t0: -1.0, tau: self.ed.tau };
-            self.eo = Edge { from: 0.0, target: 0.0, t0: -1.0, tr: self.eo.tr };
-            return ch;
-        }
-        if run != self.run {
-            self.run = run;
-            ch = true;
-            if !run {
+        // (the steps below in a closure, so every way out of them passes the output to the duty meter)
+        let ch = (|| -> bool {
+            let t = a.t;
+            self.t_acc = t;
+            let x = a.x;
+            let run = self.uv(x);
+            let mut ch = false;
+            if a.dc {
+                // the operating point is the start-up state: latch reset, oscillator charging, output low
+                ch = run != self.run || self.q || self.dis;
+                self.run = run;
                 self.q = false;
                 self.dis = false;
-                self.ed.go(t, 0.0, 0.0, self.p.osc_tau_off);
-                self.eo.go(t, 0.0);
+                self.ed = Lag { from: 0.0, target: 0.0, t0: -1.0, tau: self.ed.tau };
+                self.eo = Edge { from: 0.0, target: 0.0, t0: -1.0, tr: self.eo.tr };
                 return ch;
             }
-        }
-        if !self.run {
-            return ch;
-        }
-        let vt = self.v(x, RTCT);
-        if !self.dis && vt > self.p.osc_hi {
-            // discharge: the latch is set (unless the current comparator holds it reset), the output is held low
-            self.dis = true;
-            self.ed.go(t, self.p.osc_td, 1.0, self.p.osc_tau);
-            self.q = !self.cs_trip(x);
-            self.eo.go(t, 0.0);
-            ch = true;
-        } else if self.dis && vt < self.p.osc_lo {
-            // the oscillator pulse ends: a latch the current comparator released during it is set (below)
-            if !self.q && !self.cs_trip(x) {
+            if run != self.run {
+                self.run = run;
+                ch = true;
+                if !run {
+                    self.q = false;
+                    self.dis = false;
+                    self.ed.go(t, 0.0, 0.0, self.p.osc_tau_off);
+                    self.eo.go(t, 0.0);
+                    return ch;
+                }
+            }
+            if !self.run {
+                return ch;
+            }
+            let vt = self.v(x, RTCT);
+            if !self.dis && vt > self.p.osc_hi {
+                // discharge: the latch is set (unless the current comparator holds it reset), the output is held low
+                self.dis = true;
+                self.ed.go(t, self.p.osc_td, 1.0, self.p.osc_tau);
+                self.q = !self.cs_trip(x);
+                self.eo.go(t, 0.0);
+                ch = true;
+            } else if self.dis && vt < self.p.osc_lo {
+                // the oscillator pulse ends: a latch the current comparator released during it is set (below)
+                if !self.q && !self.cs_trip(x) {
+                    self.q = true;
+                }
+                self.dis = false;
+                self.ed.go(t, 0.0, 0.0, self.p.osc_tau_off);
+                if self.q {
+                    self.eo.go_delayed(t, self.p.td_on, 1.0);
+                    self.cycles += 1;
+                }
+                ch = true;
+            }
+            // the oscillator pulse (the discharge) sets the latch as long as the current comparator does not reset it (set = osc
+            // and not reset, reset wins: the vendor model's SRFLOP and the datasheet's latch). A comparator still tripped at the
+            // start of the pulse (an AC-coupled CS ramp at its peak) only delays the set; it used to skip the whole cycle
+            if self.dis && !self.q && !self.cs_trip(x) {
                 self.q = true;
+                ch = true;
             }
-            self.dis = false;
-            self.ed.go(t, 0.0, 0.0, self.p.osc_tau_off);
-            if self.q {
-                self.eo.go_delayed(t, self.p.td_on, 1.0);
-                self.cycles += 1;
+            if self.q && self.cs_trip(x) {
+                self.q = false;
+                if !self.dis {
+                    self.eo.go_delayed(t, self.p.tpd, 0.0);
+                }
+                ch = true;
             }
-            ch = true;
-        }
-        // the oscillator pulse (the discharge) sets the latch as long as the current comparator does not reset it (set = osc
-        // and not reset, reset wins: the vendor model's SRFLOP and the datasheet's latch). A comparator still tripped at the
-        // start of the pulse (an AC-coupled CS ramp at its peak) only delays the set; it used to skip the whole cycle
-        if self.dis && !self.q && !self.cs_trip(x) {
-            self.q = true;
-            ch = true;
-        }
-        if self.q && self.cs_trip(x) {
-            self.q = false;
-            if !self.dis {
-                self.eo.go_delayed(t, self.p.tpd, 0.0);
-            }
-            ch = true;
-        }
+            ch
+        })();
+        // the output's duty and period for the readouts (nothing solved depends on it)
+        self.duty.watch(&self.eo, a.dc);
         ch
     }
     fn has_breakpoints(&self) -> bool {
@@ -434,6 +444,7 @@ impl Device for Uc384x {
         out.push(("comp", self.v(x, COMP)));
         out.push(("cs_th", self.cs_th(x)));
         out.push(("cycles", self.cycles as f64));
+        self.duty.push(self.t_acc, ("OUT_duty", "OUT_period"), out);
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("out", self.eo.target > 0.5));

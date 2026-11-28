@@ -9,6 +9,7 @@ import { Dev, nv, stG, type Ctx, type ParamSpec } from '../devices';
 import type { DevCtor } from './index';
 import { num, Contact, CLed } from '../j1/common';
 import { hyst, supplyStamp, supplyI } from './bcommon';
+import { DutyMeter } from '../dutyMeter';
 
 const VARIANTS = ['pwm_dir', 'in1_in2'];
 const VM = 0, GND = 1;
@@ -20,6 +21,8 @@ class Hbridge extends Dev {
   nl = true; iter = true; perStep = true; rust = true;
   ok = true; legs: Leg[] = []; pwmDir = false; lv: [boolean, boolean] = [false, false]; uv = false;
   vth = 1.5; vmUvlo = 4; dt = 200e-9; ilim = 3.6; chopUntil = -1; tAcc = 0; iLoad = 0;
+  /** OUT1 / OUT2 driven high (the high side closed), for the readouts */
+  duty = [new DutyMeter(), new DutyMeter()];
   setup() {
     const p = this.part, v = p.variant ?? 'in1_in2', n = this.n;
     this.loadDiags = [];
@@ -60,6 +63,9 @@ class Hbridge extends Dev {
     const st = this.states(t);
     let ch = false;
     this.legs.forEach((leg, k) => {
+      // the output is driven high from the high side's closing (after the dead time) to its opening (ctrl.rs)
+      if (dc) this.duty[k].reset(st[k][0]);
+      else if (leg[1].closed() !== st[k][0]) this.duty[k].edge(st[k][0] ? t + this.dt : t, st[k][0]);
       for (const [c, on] of [[leg[1], st[k][0]], [leg[2], st[k][1]]] as [Contact, boolean][]) {
         if (dc) { if (c.closed() !== on) ch = true; c.setNow(on); }
         else if (c.closed() !== on) { c.go(on ? t + this.dt : t, on, 0); ch = true; }
@@ -124,7 +130,12 @@ class Hbridge extends Dev {
   snap() { return this.legs.map(l => [l[3].vd, l[4].vd]); }
   unsnap(s: any) { this.legs.forEach((l, k) => { [l[3].vd, l[4].vd] = s[k]; }); }
   /** the readout i_load: the current out of OUT1 into the load */
-  extra(): Record<string, number> | null { return this.ok ? { i_load: this.iLoad } : null; }
+  extra(): Record<string, number> | null {
+    if (!this.ok) return null;
+    const o: Record<string, number> = { i_load: this.iLoad };
+    this.duty[0].put(this.tAcc, 'OUT1', o); this.duty[1].put(this.tAcc, 'OUT2', o);
+    return o;
+  }
 }
 
 export const DEVICES: Record<string, DevCtor> = { hbridge: Hbridge };

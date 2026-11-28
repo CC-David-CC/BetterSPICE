@@ -199,11 +199,13 @@ pub struct Out {
     rs: f64,
     rk: f64,
     vclamp: f64,
+    /// its duty and period, for the readouts (DutyMeter)
+    pub duty: DutyMeter,
 }
 
 impl Out {
     pub fn new(nets: &[usize], pin: usize, hpin: usize, lpin: usize, rs: f64, rk: f64, tr: f64, vclamp: f64) -> Out {
-        Out { pin, hpin, lpin, drv: Drive::new(nets[pin], nets[hpin], nets[lpin]), e: Edge::new(0.0, tr), rs, rk, vclamp }
+        Out { pin, hpin, lpin, drv: Drive::new(nets[pin], nets[hpin], nets[lpin]), e: Edge::new(0.0, tr), rs, rk, vclamp, duty: DutyMeter::default() }
     }
     pub fn setup(&mut self, s: &mut Setup) {
         self.drv.setup(s);
@@ -237,13 +239,84 @@ impl Out {
         if dc {
             let ch = self.e.target != v || self.e.from != v;
             self.e = Edge { from: v, target: v, t0: -1.0, tr: self.e.tr };
+            self.duty.reset(on);
             return ch;
         }
         if self.e.target == v {
             return false;
         }
         self.e.go_delayed(t, delay, v);
+        self.duty.watch(&self.e, false);
         true
+    }
+}
+
+/// Duty cycle and period of a switching output, for the readouts only (V1, 1.0.0: the duty next to the period on every
+/// PWM output; it changes nothing the engine solves). Fed with the output's switching: an edge that turned on or off
+/// counts from the start of its transition (the 50 % point of a rise and of a fall of equal length lies the same time
+/// after it, so the high time at the 50 % level is fall start minus rise start). A full cycle (a rise, a fall, the next
+/// rise) gives the duty (high time / period) and the period; before the first one, and once the output has stood still
+/// for three periods, the duty is the present level (0 or 1) and the period 0. The same in the JS engine
+/// (ui/src/engine/js/dutyMeter.ts).
+#[derive(Clone, Debug)]
+pub struct DutyMeter {
+    on: bool,
+    rise: f64,
+    fall: f64,
+    duty: f64,
+    period: f64,
+}
+
+impl Default for DutyMeter {
+    fn default() -> Self {
+        DutyMeter { on: false, rise: f64::NAN, fall: f64::NAN, duty: f64::NAN, period: 0.0 }
+    }
+}
+
+impl DutyMeter {
+    /// The output switched to `on`, its transition starting at `t0`.
+    pub fn edge(&mut self, t0: f64, on: bool) {
+        if on == self.on {
+            return;
+        }
+        self.on = on;
+        if on {
+            if self.rise.is_finite() && self.fall.is_finite() && self.fall > self.rise && t0 > self.fall {
+                self.period = t0 - self.rise;
+                self.duty = (self.fall - self.rise) / self.period;
+            }
+            self.rise = t0;
+        } else {
+            self.fall = t0;
+        }
+    }
+    /// After an accepted step: the edge's target against the last level seen (an operating point starts over).
+    pub fn watch(&mut self, e: &Edge, dc: bool) {
+        let on = e.target > 0.5;
+        if dc {
+            self.reset(on);
+        } else if on != self.on {
+            self.edge(e.t0, on);
+        }
+    }
+    /// The operating point (or a restart): no cycle seen, the present level.
+    pub fn reset(&mut self, on: bool) {
+        *self = DutyMeter { on, ..DutyMeter::default() };
+    }
+    /// (duty 0-1, period s) at time t.
+    pub fn read(&self, t: f64) -> (f64, f64) {
+        let last = self.rise.max(self.fall);
+        if self.period > 0.0 && self.duty.is_finite() && t - last <= 3.0 * self.period {
+            (self.duty, self.period)
+        } else {
+            (self.on as u8 as f64, 0.0)
+        }
+    }
+    /// Push `<pin>_duty` and `<pin>_period` (the pin names of the symbol: the schematic prints the duty over that pin).
+    pub fn push(&self, t: f64, keys: (&'static str, &'static str), out: &mut Vec<(&'static str, f64)>) {
+        let (d, p) = self.read(t);
+        out.push((keys.0, d));
+        out.push((keys.1, p));
     }
 }
 
@@ -524,6 +597,18 @@ impl Device for GateDrv {
             out.push((N[k], o.0.e.value(self.t_acc)));
         }
         out.push(("uvlo_ok", (self.uv && self.uvb) as u8 as f64));
+        // the duty and period of each output, under its symbol pin's name (OUT; HO on high_boot; HO and LO on half_bridge;
+        // OUT on the isolated driver, which runs on the high_boot roles)
+        let keys: &[(&'static str, &'static str)] = if self.outs.len() == 2 {
+            &[("HO_duty", "HO_period"), ("LO_duty", "LO_period")]
+        } else if self.outs[0].2 && self.bar.is_none() {
+            &[("HO_duty", "HO_period")]
+        } else {
+            &[("OUT_duty", "OUT_period")]
+        };
+        for (o, k) in self.outs.iter().zip(keys) {
+            o.0.duty.push(self.t_acc, *k, out);
+        }
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         let names: &[&str] = if self.outs.len() == 2 { &["ho", "lo"] } else if self.outs[0].2 { &["ho"] } else { &["out"] };
@@ -555,6 +640,8 @@ pub struct Hbridge {
     ilim: f64,
     chop_until: f64,
     t_acc: f64,
+    /// OUT1 / OUT2 driven high (the high side closed), for the readouts
+    duty: [DutyMeter; 2],
 }
 
 const HB_VM: usize = 0;
@@ -583,6 +670,7 @@ impl Hbridge {
             ilim: p.num("ilim", 3.6),
             chop_until: -1.0,
             t_acc: 0.0,
+            duty: [DutyMeter::default(), DutyMeter::default()],
         }))
     }
     fn read(&self, x: &[f64]) -> ([bool; 2], bool) {
@@ -625,7 +713,13 @@ impl Hbridge {
         let st = self.states(t);
         let dt = self.dt;
         let mut ch = false;
-        for (leg, (on_h, on_l)) in self.legs.iter_mut().zip(st) {
+        for ((leg, (on_h, on_l)), m) in self.legs.iter_mut().zip(st).zip(self.duty.iter_mut()) {
+            // the output is driven high from the high side's closing (after the dead time) to its opening
+            if dc {
+                m.reset(on_h);
+            } else if leg.1.closed() != on_h {
+                m.edge(if on_h { t + dt } else { t }, on_h);
+            }
             for (c, on) in [(&mut leg.1, on_h), (&mut leg.2, on_l)] {
                 if dc {
                     ch |= c.closed() != on;
@@ -729,6 +823,8 @@ impl Device for Hbridge {
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         let l = &self.legs[0];
         out.push(("i_load", -(l.1.current(x) + l.3.current(x) + l.2.current(x) - l.4.current(x))));
+        self.duty[0].push(self.t_acc, ("OUT1_duty", "OUT1_period"), out);
+        self.duty[1].push(self.t_acc, ("OUT2_duty", "OUT2_period"), out);
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("in1", self.lv[0]));
@@ -860,3 +956,27 @@ impl Device for Supervisor {
 pub mod pwm;
 #[path = "ctrl_uc.rs"]
 pub mod uc;
+
+#[cfg(test)]
+mod duty_meter_tests {
+    use super::DutyMeter;
+
+    /// V1: a cycle counts at its closing rise; before the first one and after three still periods the level; the
+    /// operating point starts over (the same cases as ui/tests/duty-meter.test.mjs for the JS twin).
+    #[test]
+    fn the_duty_meter_reads_the_last_full_cycle() {
+        let mut m = DutyMeter::default();
+        m.reset(false);
+        assert_eq!(m.read(0.0), (0.0, 0.0));
+        m.edge(1e-6, true);
+        assert_eq!(m.read(1.5e-6), (1.0, 0.0));
+        m.edge(4e-6, false);
+        m.edge(11e-6, true);
+        let (d, p) = m.read(12e-6);
+        assert!((d - 0.3).abs() < 1e-12 && (p - 1e-5).abs() < 1e-18, "{d} {p}");
+        assert!((m.read(11e-6 + 2.9e-5).0 - 0.3).abs() < 1e-12);
+        assert_eq!(m.read(11e-6 + 3.1e-5), (1.0, 0.0));
+        m.reset(true);
+        assert_eq!(m.read(1.0), (1.0, 0.0));
+    }
+}

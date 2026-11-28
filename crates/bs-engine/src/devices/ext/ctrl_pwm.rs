@@ -537,6 +537,12 @@ impl Device for PwmCtl {
             out.push(("comp", self.v(x, self.comp)));
         }
         out.push(("cycles", self.cycles as f64));
+        // the gate's duty and period (and the synchronous HO / LO pair's), under the pin names
+        self.gate.duty.push(self.t_acc, ("GATE_duty", "GATE_period"), out);
+        if let Some((ho, lo)) = &self.hs {
+            ho.duty.push(self.t_acc, ("HO_duty", "HO_period"), out);
+            lo.duty.push(self.t_acc, ("LO_duty", "LO_period"), out);
+        }
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("gate", self.gate.high()));

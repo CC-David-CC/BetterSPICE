@@ -2,6 +2,7 @@
 // crates/bs-engine/src/devices/ext/common.rs (Npn, Drive, rating), ext/prot.rs (Clamp) and ext/ctrl.rs (Out, Pull, supply).
 import { nv, at, stG, stI, Edge, VT, sigmoid, softplus, type Ctx } from '../devices';
 import { pnjlimL } from '../solver';
+import { DutyMeter } from '../dutyMeter';
 import { eng, GMIN } from '../j1/common';
 
 /** a run-time warning of a part (JsEngine drains them through takeDiags) */
@@ -118,6 +119,8 @@ export function driveI(c: Ctx, o: number, h: number, l: number, g: number, w: nu
  *  rs, pull-down rk; the high level clamped to vclamp above the low rail. Pins are the part's pin indices, nodes its nets. */
 export class Out {
   e: Edge;
+  /** its duty and period, for the readouts (ctrl.rs Out.duty) */
+  duty = new DutyMeter();
   constructor(public o: number, public h: number, public l: number, public pin: number, public hpin: number, public lpin: number, public rs: number, public rk: number, tr: number, public vclamp: number) { this.e = new Edge(0, tr); }
   gw(c: Ctx, t: number): [number, number] {
     const w = this.e.value(t), g = w / this.rs + (1 - w) / this.rk, span = nv(c, this.h) - nv(c, this.l);
@@ -133,9 +136,10 @@ export class Out {
   /** to `on` after `delay` (nothing when already heading there), at once at the DC point */
   set(t: number, on: boolean, delay: number, dc: boolean): boolean {
     const v = on ? 1 : 0;
-    if (dc) { const ch = this.e.target !== v || this.e.from !== v; this.e = new Edge(v, this.e.tr); return ch; }
+    if (dc) { const ch = this.e.target !== v || this.e.from !== v; this.e = new Edge(v, this.e.tr); this.duty.reset(on); return ch; }
     if (this.e.target === v) return false;
     this.e.goDelayed(t, delay, v);
+    this.duty.watch(this.e, false);
     return true;
   }
 }
