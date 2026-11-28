@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The identity check: the engine of one commit gives bit-identical results to the engine of a reference commit.
 
-  python tools/test/identity.py --ref betterspice-v0.7.1 --list quick       [--new HEAD|WORKTREE] [--configs fma,nofma]
+  python tools/test/identity.py --ref betterspice-v0.9.0 --list quick       [--new HEAD|WORKTREE] [--configs fma,nofma]
   python tools/test/identity.py --list quick,long
 
 A list row is `kind <TAB> path <TAB> stop <TAB> max_step` (kind tran = Simulate path, live = live path with `max_step` chunks;
@@ -128,7 +128,7 @@ def run_list(exe, rows, nofma, work):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--ref', default=os.environ.get('BS_IDENTITY_REF', 'betterspice-v0.7.1'))
+    ap.add_argument('--ref', default=os.environ.get('BS_IDENTITY_REF', 'betterspice-v0.9.0'))
     ap.add_argument('--new', default='HEAD')
     ap.add_argument('--list', default='quick', help='quick | long | a .tsv path, comma separated lists run together')
     ap.add_argument('--configs', default='fma,nofma')
@@ -140,6 +140,21 @@ def main():
     lists = []
     for n in a.list.split(','):
         lists.append((n, read_list(os.path.join(HERE, 'identity', names[n]) if n in names else n)))
+    # a row whose circuit is not on disk: the harness reads the list in one process and panicked on it, so every row of that
+    # list and configuration read "no result" (161 rows in a checkout without projects/, T1). Such a row is taken out
+    # first: a skip when the file is in a git-ignored folder of this PC only (projects/), a failure for any other path
+    # (a stale list)
+    missing = []
+    for i, (ln, rows) in enumerate(lists):
+        gone = [k for k in rows if not os.path.isfile(os.path.join(REPO, k[1]))]
+        lists[i] = (ln, [k for k in rows if k not in gone])
+        missing += [(ln, k) for k in gone]
+    for ln, k in missing:
+        local = k[1].startswith('projects/')
+        for cfg in a.configs.split(','):
+            ident = f'{os.path.basename(ln).replace(".tsv", "")}:{cfg}:{k[0]}:{k[1]}'
+            print(json.dumps({'id': ident, 'ok': local, 'skip': local, 'ms': 0, 'msg': f'{k[1]} is not on this PC (projects/ is local only, git-ignored): skipped'
+                              if local else f'{k[1]} does not exist: the list names a circuit that is gone (update {os.path.basename(ln)})'}), flush=True)
     os.makedirs(a.work, exist_ok=True)
     t0 = time.time()
     with concurrent.futures.ThreadPoolExecutor(2) as ex:
@@ -171,6 +186,7 @@ def main():
                     ok, msg = True, f'intended change: {why[0]} ({msg})'
                 bad += not ok
                 print(json.dumps({'id': ident, 'ok': ok, 'skip': False, 'ms': round(n[key][1], 1), 'msg': msg}))
+    bad += sum(1 for _, k in missing if not k[1].startswith("projects/")) * len(a.configs.split(","))
     return 1 if bad else 0
 
 
