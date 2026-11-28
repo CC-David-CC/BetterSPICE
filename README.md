@@ -508,6 +508,18 @@ BetterSPICE is source-available under the [GNU Affero General Public License v3.
 
 The vendor model library is not part of this license: each model keeps its maker's terms.
 
+## How the code is organised
+
+One simulation engine in Rust (`crates/bs-engine`) runs in every place a circuit is solved: compiled to WebAssembly for
+the live view in the page (`crates/bs-wasm`), natively in the desktop app (`src-tauri`) and the `bspice` command line
+(`crates/bs-cli`), and beside ngspice for vendor models (`crates/bs-models`, `crates/bs-ngspice`). The UI in `ui/src` is
+Preact and TypeScript: the editor writes every change, by hand or by an AI agent, as the same document ops, and the live
+engine follows each edit in a Web Worker.
+
+[CODEBASE.md](CODEBASE.md) is the guide to the code: every folder and crate, six walk-throughs of real code paths (a wire
+drawn into the live view, a Simulate run, a vendor model into the library, an agent over MCP, an update, `bspice verify`),
+the data formats, the tests and the limits. Every folder with code has a README.md that names each of its files.
+
 ## Build from source
 
 ```powershell
