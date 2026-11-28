@@ -29,7 +29,9 @@ const akey = () => ev(p => { for (let i = 0; i < localStorage.length; i++) { con
 const crashPrompt = () => ev(() => !!document.querySelector('[data-testid="crash-prompt"]'));
 async function reopenIfAsked() {
   for (let t = 0; t < 20000 && !(await crashPrompt()); t += 250) await sleep(250);
-  for (let i = 0; i < 8 && await crashPrompt(); i++) { await page.click('[data-testid="crash-reopen"]').catch(() => {}); await sleep(700); }
+  const asked = await crashPrompt();
+  for (let i = 0; i < 8 && await crashPrompt(); i++) { await ev(() => document.querySelector('[data-testid="crash-reopen"]')?.click()); await sleep(700); }
+  console.log(`crash question: ${asked ? 'asked, answered Reopen' : 'not asked within 20 s'}${await crashPrompt() ? ', STILL OPEN' : ''}`);
 }
 const toasts = () => ev(() => [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' | '));
 const waitToast = async re => {
