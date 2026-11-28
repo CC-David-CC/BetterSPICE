@@ -149,6 +149,58 @@ export function docFiles() {
   ].filter(f => fs.existsSync(f));
 }
 
+/* ---------------------------------------------------------------- examples, website, What's new (V6) */
+
+// The text of an example a user reads: the Examples browser shows name and description (index.json carries the same two
+// strings, checked equal by tools/validate-examples), the canvas shows the notes (graphics text) and the sheet names, and
+// a vendor part's live-view stand-in reads out equiv.how. Not linted: part ids, net labels, probe labels (signal names
+// that scopes, verify sidecars and tests refer to), MCU code, and parts[].p.value (schematic value labels in the compact
+// form of a drawn schematic: 100k, 10µH, 2×22µF X5R).
+const EXAMPLE_TEXT = /^\.(name|description|graphics\[\]\.text|sheets\[\]\.(name|doc\.name|doc\.description|doc\.graphics\[\]\.text)|parts\[\]\.p\.equiv\.how)$/;
+export function exampleFiles() {
+  return walkFiles(path.join(root, 'examples'), p => p.endsWith('.bsc'), /^(_\w+|node_modules)$/).sort();
+}
+/** Every user-visible text field of the example circuits: { at: 'examples/<dir>/<slug>.bsc .graphics[2].text', kind: 'example', s }. */
+export function exampleTexts() {
+  const out = [];
+  for (const f of exampleFiles()) {
+    const r = rel(f);
+    (function walk(v, p) {
+      if (typeof v === 'string') { if (EXAMPLE_TEXT.test(p.replace(/\[\d+\]/g, '[]'))) out.push({ at: `${r} ${p}`, kind: 'example', s: v, line: '' }); }
+      else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}[${i}]`));
+      else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], `${p}.${k}`);
+    })(JSON.parse(fs.readFileSync(f, 'utf8')), '');
+  }
+  return out;
+}
+
+/** The website's source pages (the design mockup, not in git: the list is empty in a checkout without it). The online
+ *  manual under manual/ is generated from tools/manual/content (linted as `manual`) and left out. */
+export function websiteFiles() {
+  const site = path.join(root, 'ui-mockups', 'website-v4');
+  if (!fs.existsSync(site)) return [];
+  const top = fs.readdirSync(site).filter(f => f.endsWith('.html')).map(f => path.join(site, f));
+  const calc = walkFiles(path.join(site, 'calculators'), p => p.endsWith('.html'));
+  return [...top, ...calc, path.join(site, 'calc', 'index.html'), path.join(site, 'view', 'index.html')].filter(f => fs.existsSync(f));
+}
+
+/** The What's new entries (ui/src/shell/whatsnew.ts), title and text, as the dialog shows them. */
+export function whatsNewTexts() {
+  const f = path.join(root, 'ui', 'src', 'shell', 'whatsnew.ts');
+  const out = [];
+  const ast = parse(fs.readFileSync(f, 'utf8'), { sourceType: 'module', plugins: ['typescript'] });
+  (function walk(n) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'ObjectExpression') {
+      const prop = k => n.properties.find(p => p.key?.name === k && p.value?.type === 'StringLiteral');
+      const t = prop('title'), x = prop('text');
+      if (t && x) for (const p of [t, x]) out.push({ at: `${rel(f)}:${p.loc.start.line}`, kind: 'whatsnew', s: p.value.value, line: '' });
+    }
+    for (const k of Object.keys(n)) { if (k === 'loc') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); }
+  })(ast.program);
+  return out;
+}
+
 /** Text that reads as a sentence or a phrase a person reads (not an identifier, a CSS value, a path or a format). */
 export function looksProse(s) {
   const raw = String(s);

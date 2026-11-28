@@ -54,3 +54,32 @@ test('README, the user guide and the manual sources (PDF manual and in-app guide
   assert.ok(files.length > 25, `${files.length} files`);
   assert.deepEqual(docHits(files), []);
 });
+
+// V6 (1.0.0): the example circuits (name, description, canvas notes, sheet names, stand-in texts), the website's source
+// pages (the design mockup, not in git: skipped in a checkout without it) and What's new, each at zero hits, with
+// VOICE.md P3 (no semicolon in prose) on top of the lint. Allowed hits carry their reason in tools/voice/check.mjs.
+import { exampleTexts, websiteFiles, whatsNewTexts } from '../../tools/voice/texts.mjs';
+import { exampleHits, websiteHits, whatsNewHits } from '../../tools/voice/check.mjs';
+
+test('the example circuits: zero lint hits and no semicolon in their text', () => {
+  const t = exampleTexts();
+  assert.ok(t.length > 6000, `${t.length} texts`);
+  assert.ok(t.some(x => /\.graphics\[\d+\]\.text$/.test(x.at) && /^WHAT IT DOES/.test(x.s)), 'the canvas notes are read');
+  assert.ok(!t.some(x => /\.probes\[|\.labels\[|\.parts\[\d+\]\.(id|p\.code)/.test(x.at)), 'signal names, labels and code are left out');
+  assert.deepEqual(exampleHits(t), []);
+  // the check is not blind: a semicolon and a glued unit in a note are caught
+  assert.equal(exampleHits([{ at: 'examples/x/y.bsc .graphics[0].text', s: 'R1 halves 10V; R2 does not.' }]).length, 2);
+});
+
+test('the website source pages: zero lint hits and no semicolon in their prose', { skip: websiteFiles().length ? false : 'the design mockup is not in this checkout' }, () => {
+  const f = websiteFiles();
+  assert.ok(f.length >= 39, `${f.length} pages`);
+  assert.deepEqual(websiteHits(f), []);
+});
+
+test("What's new: zero lint hits and no semicolon", () => {
+  const t = whatsNewTexts();
+  assert.ok(t.length > 100, `${t.length} titles and texts`);
+  assert.deepEqual(whatsNewHits(t), []);
+  assert.equal(whatsNewHits([{ at: 'w:1', s: 'Honest estimates; robust runs' }]).length, 2);
+});
