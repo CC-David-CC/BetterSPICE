@@ -1275,7 +1275,7 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
             // zero-bias capacitance at 1 MHz
             if let Some(c) = zero_bias_c(rig) {
                 f.p.insert("cj0".into(), sig(c));
-                f.how += &format!("; CJ0 {}F at zero bias", eng(c));
+                f.how += &format!(", CJ0 {}F at zero bias", eng(c));
             }
             if f.err > MAX_I_ERR {
                 let mut o = EquivOut::rejected(job, "diode-no-fit", format!("the best diode is off by {:.0} % in current between 1 mA and 100 mA", f.err * 100.0));

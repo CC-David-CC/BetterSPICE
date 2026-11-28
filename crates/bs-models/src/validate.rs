@@ -1415,7 +1415,7 @@ impl Worker {
                 }
                 o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
                 if o.fit.is_none() {
-                    o.reason = format!("Runs. The {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
+                    o.reason = format!("Runs. The {} bench measurements were not enough for a live-view fit (pins {}).", cl.words(), pins.join(" "));
                 }
                 if di > 0 || pi > 0 {
                     // how it passed, for the status record (pinmap in the fit carries the pin order)

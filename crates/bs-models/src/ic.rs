@@ -2400,7 +2400,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         if o.status == "works" || o.status == "converted" {
             // only an operating point ran: no class behaviour shown, not a pass (mostly building blocks
             // filed under an IC kind)
-            o.reason = format!("Runs ({}, operating point only), but no pin roles for a {class:?} bench with {} pins ({}).", o.status, pins.len(), pins.join(" "));
+            o.reason = format!("Runs ({}, operating point only), but no pin roles for the {} bench with {} pins ({}).", o.status, class.words(), pins.len(), pins.join(" "));
             o.status = "broken".into();
         }
         return o;

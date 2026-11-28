@@ -2285,7 +2285,7 @@ pub fn try_network(job: &EquivJob, rig: &mut PinRig, names: &[String], why: &mut
         how += " (compared with the open pins on 1 MOhm: on 1 GOhm a node held only by its junctions floats)";
     }
     if !net.notes.is_empty() {
-        how += &format!("; {}", net.notes.join("; "));
+        how += &format!(". {}", net.notes.join(". "));
     }
     Ok(Some(EquivOut {
         id: job.id.clone(),

@@ -224,7 +224,7 @@ def main():
         b = cands[0]
         same = "same part number" if b["mpn"].lower() == e["mpn"].lower() else f"same part ({b['mpn']} = {e['mpn']})"
         maker = "" if not b.get("manufacturer") else (f", {b['manufacturer']}" if (b.get("manufacturer") or "").lower() == mfr else f", second source {b['manufacturer']}")
-        why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}; {same}{maker}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
+        why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}, {same}{maker}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
         table[e["id"]] = {"id": b["id"], "mpn": b["mpn"], "kind": b["kind"], "origin": origin(b), "reason": why}
         counts["replaced_" + s] += 1
     # mappings from the other agents (docs/replacements/*.json: digital.json from DIG, conv.json, bench.json, ...):
@@ -261,7 +261,7 @@ def main():
             if e["id"] not in table:
                 counts["replaced_" + s] += 1
             match = r.get("match") or "listed replacement"
-            why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}; {match} ({src.rsplit('.', 1)[0]}), {how}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
+            why = f"{'encrypted' if s == 'encrypted' else 'fails in ngspice'}, {match} ({src.rsplit('.', 1)[0]}), {how}, {'runs unmodified' if status[b['id']][0] == 'works' else 'runs after conversion'}"
             table[e["id"]] = {"id": b["id"], "mpn": b["mpn"], "kind": b["kind"], "origin": origin(b), "reason": why}
             ext[f"{src}: used ({how})"] += 1
     agg = Counter()

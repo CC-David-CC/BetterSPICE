@@ -297,6 +297,26 @@ impl Class {
     pub fn is_discrete(&self) -> bool {
         matches!(self, Class::Diode | Class::Bjt { .. } | Class::Mos { .. } | Class::Jfet { .. })
     }
+    /// The class in words, for the status notes the library shows ("the NPN transistor bench"), never the Rust
+    /// debug form ("Bjt { pnp: false }").
+    pub fn words(&self) -> &'static str {
+        match self {
+            Class::Diode => "diode",
+            Class::Bjt { pnp: false } => "NPN transistor",
+            Class::Bjt { pnp: true } => "PNP transistor",
+            Class::Mos { pch: false, vdmos: false } => "N-channel MOSFET",
+            Class::Mos { pch: true, vdmos: false } => "P-channel MOSFET",
+            Class::Mos { pch: false, vdmos: true } => "N-channel power MOSFET",
+            Class::Mos { pch: true, vdmos: true } => "P-channel power MOSFET",
+            Class::Jfet { pch: false } => "N-channel JFET",
+            Class::Jfet { pch: true } => "P-channel JFET",
+            Class::Opamp => "op-amp",
+            Class::Comparator => "comparator",
+            Class::Regulator => "regulator",
+            Class::Reference => "reference",
+            Class::Generic => "generic",
+        }
+    }
 }
 
 pub const RELTOL: f64 = 1e-6;
