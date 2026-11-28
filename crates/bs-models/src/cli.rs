@@ -653,22 +653,22 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
         }
     }
     println!("models smoke: {} models in {:.0} s", rs.len(), t0.elapsed().as_secs_f64());
-    println!("| kind | run | pass | check | run error | timeout | crash |
-|---|---|---|---|---|---|---|");
+    println!("| kind | run | pass | check | run error | timeout | crash | skipped |
+|---|---|---|---|---|---|---|---|");
     let mut tot: BTreeMap<String, usize> = BTreeMap::new();
     for (k, c) in &sum {
         let g = |n: &str| c.get(n).copied().unwrap_or(0);
         for (kk, v) in c {
             *tot.entry(kk.clone()).or_insert(0) += v;
         }
-        println!("| {k} | {} | {} | {} | {} | {} | {} |", c.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"));
+        println!("| {k} | {} | {} | {} | {} | {} | {} | {} |", c.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"), g("skip"));
     }
     let g = |n: &str| tot.get(n).copied().unwrap_or(0);
-    println!("| **all** | {} | {} | {} | {} | {} | {} |", tot.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"));
+    println!("| **all** | {} | {} | {} | {} | {} | {} | {} |", tot.values().sum::<usize>(), g("pass"), g("check"), g("run"), g("timeout"), g("crash"), g("skip"));
     for r in rs.iter().filter(|r| r.verdict != "pass") {
         println!("  {} {} [{} as {}] {} ({}): {}", r.verdict, r.mpn, r.kind, r.placed, r.id, r.source, crate::parse::shorten(&r.error, 220));
     }
-    if rs.iter().all(|r| r.verdict == "pass") {
+    if rs.iter().all(|r| r.verdict == "pass" || r.verdict == "skip") {
         0
     } else {
         1

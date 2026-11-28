@@ -574,7 +574,10 @@ def m01():
         bad.append(f'{len(tmo)} timed out ({tmo[0]["mpn"]})')
     if errs:
         bad.append(f'{len(errs)} validated models failed to run ({errs[0]["mpn"]}: {errs[0].get("error", "")[:80]})')
-    check('M01-sampled-vendor-sweep', not bad, f'{len(res)} models, week {y}{w:02d}: ' + ('; '.join(bad) or 'none crashed or timed out, every validated model ran'))
+    # switching regulators' transient models placed as an unpowered IC box are a named skip of the bench (smoke.rs skip_reason, F2)
+    skips = [x for x in res if x.get('verdict') == 'skip']
+    sk = f'; {len(skips)} skipped ({skips[0]["mpn"]}: switching regulator transient model, no DC operating point unpowered)' if skips else ''
+    check('M01-sampled-vendor-sweep', not bad, f'{len(res)} models, week {y}{w:02d}: ' + ('; '.join(bad) or 'none crashed or timed out, every validated model ran') + sk)
 
 
 @case('vendor', 'M04-own-lib-problems')

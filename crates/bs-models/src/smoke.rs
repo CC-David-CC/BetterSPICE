@@ -236,6 +236,23 @@ pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>
     (doc.to_string(), checks)
 }
 
+/// The stored verdict's reason of a switching regulator or controller (ic.rs, the regulator bench), and why the smoke
+/// bench does not run one placed as an IC box.
+const SWITCHER_REASON: &str = "Switching regulator or controller";
+pub const SWITCHER_SKIP: &str = "skipped: a switching regulator or controller's transient model has no DC operating point in the unpowered IC box (every pin through 1 MOhm, ngspice's gmin and source stepping fail as well); the regulator bench ran it powered";
+
+/// A sampled entry the smoke bench does not run, with the reason: a switching regulator or controller (its stored
+/// verdict says so) placed as an IC box. LM2854X_TRANS (edge-m01, F2): ngspice itself, on the exported deck of that box,
+/// found no operating point in 120 s (dynamic and true gmin stepping, source stepping and the transient op all failed),
+/// while the regulator bench ran it in 375 ms.
+/// Only the switching (transient) models: TI names them `..._TRANS` (the `_AVG` average models of the same parts run in
+/// the box, 8 of them in the week 202648 sample, and keep running).
+pub fn skip_reason(mpn: &str, placed: &str, status: Option<&Value>) -> Option<&'static str> {
+    let why = status.and_then(|v| v.get("reason")).and_then(|r| r.as_str()).unwrap_or("");
+    let transient = mpn.to_ascii_uppercase().contains("TRANS");
+    (placed == "subckt" && transient && why.starts_with(SWITCHER_REASON)).then_some(SWITCHER_SKIP)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Csa {
     InP,
@@ -318,6 +335,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
     let tmp = std::env::temp_dir().join(format!("bs-smoke-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
     let mut work: Vec<(Entry, String, String, PathBuf)> = vec![];
+    let mut skipped: Vec<SmokeResult> = vec![];
     // `only` is an id or a part number; with no exact name a plain part number finds the vendor models (partname.rs)
     let only = only.map(str::trim);
     let mut only_ids: Option<Vec<String>> = None;
@@ -353,7 +371,12 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
             let f = tmp.join(format!("{}.json", e.id));
             let _ = std::fs::write(&f, json!({ "doc": doc, "checks": checks }).to_string());
             let s = st(&e);
-            work.push((e, format!("{t}{}", v.map(|x| format!("/{x}")).unwrap_or_default()), s, f));
+            let placed = format!("{t}{}", v.map(|x| format!("/{x}")).unwrap_or_default());
+            if let Some(why) = skip_reason(&e.mpn, &placed, status.get(&e.id)) {
+                skipped.push(SmokeResult { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), source: crate::check::group_of(&e), placed, status: s, verdict: "skip".into(), error: why.into() });
+                continue;
+            }
+            work.push((e, placed, s, f));
         }
     }
     let next = AtomicUsize::new(0);
@@ -373,6 +396,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
     });
     let _ = std::fs::remove_dir_all(&tmp);
     let mut v = out.into_inner().unwrap();
+    v.extend(skipped);
     v.sort_by(|a, b| (&a.kind, &a.mpn).cmp(&(&b.kind, &b.mpn)));
     v
 }
@@ -452,6 +476,18 @@ mod tests {
         assert_eq!(checks, vec![("OUT".to_string(), 0.01, 5.1)]);
         let e = entry("INA241A1", &["IN+", "IN-", "VS", "OUT", "GND", "REF1", "REF2"]);
         assert_eq!(csa_roles(&e.pins), Some(vec![Csa::InP, Csa::InN, Csa::Vs, Csa::Out, Csa::Gnd, Csa::Ref, Csa::Ref]));
+    }
+
+    #[test]
+    fn a_switching_regulator_in_the_ic_box_is_a_named_skip() {
+        let sw = json!({"s": "converted", "reason": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so the DC bench cannot show it regulating; no live-view fit."});
+        assert_eq!(skip_reason("LM2854X_TRANS", "subckt", Some(&sw)), Some(SWITCHER_SKIP));
+        assert!(SWITCHER_SKIP.starts_with("skipped: ") && SWITCHER_SKIP.contains("no DC operating point"));
+        // the average model of a switcher, a fitted placement, a linear regulator or no stored reason still runs
+        assert_eq!(skip_reason("LM22674-ADJ_AVG", "subckt", Some(&sw)), None);
+        assert_eq!(skip_reason("LM2854X_TRANS", "reg", Some(&sw)), None);
+        assert_eq!(skip_reason("LM2854X_TRANS", "subckt", Some(&json!({"s": "works", "reason": "LDO: 5.0 V out"}))), None);
+        assert_eq!(skip_reason("LM2854X_TRANS", "subckt", None), None);
     }
 
     #[test]
