@@ -109,8 +109,8 @@ export function Shortcuts() {
         <div class="dlg-h"><h2>Keyboard shortcuts</h2>
           <label class="srch keys-q"><input placeholder="Filter: zoom, scope, ctrl+shift…" aria-label="Filter shortcuts" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
           {confirmAll
-            ? <span class="keys-confirm" role="alert">Put all {changed} changed keys back to their defaults?
-                <button class="btn2 sm pri" onClick={() => { resetAllBindings(); setConfirmAll(false); setPending(null); setNote(null); }}>Yes, reset all</button>
+            ? <span class="keys-confirm" role="alert">{changed === 1 ? 'Put the changed key back to its default?' : `Put all ${changed} changed keys back to their defaults?`}
+                <button class="btn2 sm pri" onClick={() => { resetAllBindings(); setConfirmAll(false); setPending(null); setNote(null); }}>Reset all keys</button>
                 <button class="btn2 sm" onClick={() => setConfirmAll(false)}>Cancel</button></span>
             : <button class="btn2 sm" disabled={!changed} title={changed ? `${changed} changed` : 'Every key is at its default'} onClick={() => setConfirmAll(true)}>Reset all to defaults</button>}
           <span class="x">Edit changes a key · Esc closes{hotkeyOf('palette') ? ` · ${hotkeyOf('palette').replace(/\+/g, ' ')} searches every command` : ''}</span></div>

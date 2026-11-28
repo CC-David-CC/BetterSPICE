@@ -849,7 +849,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
               const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
               const st = runStep(s, pct, runPhase.value);
               return <div class="an-empty" role="status" data-testid="run-empty"><b>{st.steps > 1 ? `Step ${st.step} of ${st.steps}: ` : ''}{st.label}</b>
-                <span class="dock-meta">{st.simulating && pct != null ? `${showPct(pct)} %${analysisCount.value ? ` · ${analysisCount.value.n} of ${analysisCount.value.of} ${analysisCount.value.what}s done` : ''}` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Working on it'}</span>
+                <span class="dock-meta">{st.simulating && pct != null ? `${showPct(pct)} %${analysisCount.value ? ` · ${analysisCount.value.n} of ${analysisCount.value.of} ${analysisCount.value.what}s done` : ''}` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Running'}</span>
                 <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()
