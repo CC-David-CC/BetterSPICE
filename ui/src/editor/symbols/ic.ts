@@ -172,15 +172,26 @@ export const icSymbol: SymDef = {
     // live duty readout next to PWM outputs (ctrl / pwmgen engines report extra.out<k>_duty)
     const ex = s.live?.extra;
     if (ex && s.type === 'mcu') mcuPinDots(pen, L, s, ex);
-    if (ex) {
-      L.spec.pins.forEach((p, k) => {
-        const d = ex[(p.key ?? p.name) + '_duty'];
-        if (typeof d === 'number' && isFinite(d)) {
-          const at = s.pins[k];
-          const e = L.ends[k], dir = Math.sign(at[0] - e[0]) || 1;
-          pen.text(Math.round(d * 100) + '%', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right', along: true });
-        }
-      });
-    }
+    for (const d of dutyLabels(s, L)) pen.text(d.text, d.x, d.y, { size: DUTY_SIZE, weight: 600, style: 'accent', align: d.dir > 0 ? 'left' : 'right', along: true });
   },
 };
+
+/** Size of the duty readouts' text (px, 600 weight). */
+export const DUTY_SIZE = 9;
+/** The live duty readouts a block prints over its output leads, in the symbol's own px: the text ("43%") starts at
+ *  (x, y), the middle of its line, and runs away from the body (dir +1 to the right). The drawing and the canvas tags
+ *  that keep clear of them (editor drawDiags / drawProbes) both read this. */
+export function dutyLabels(s: SymState, L: IcLayout | null = layoutFor(s)): { text: string; x: number; y: number; dir: number }[] {
+  const ex = s.live?.extra;
+  if (!ex || !L) return [];
+  const out: { text: string; x: number; y: number; dir: number }[] = [];
+  L.spec.pins.forEach((p, k) => {
+    const d = ex[(p.key ?? p.name) + '_duty'];
+    if (typeof d === 'number' && isFinite(d)) {
+      const at = s.pins[k];
+      const e = L.ends[k], dir = Math.sign(at[0] - e[0]) || 1;
+      out.push({ text: Math.round(d * 100) + '%', x: e[0] + dir * 3, y: at[1] - 9, dir });
+    }
+  });
+  return out;
+}

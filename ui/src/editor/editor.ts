@@ -23,6 +23,7 @@ import { defaultVariant } from './symbols/catalog';
 import { partAnchor } from './centring';
 import { drawnWireOp } from './wireJoin';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
+import { DUTY_TYPES, DUTY_SIZE, dutyLabels } from './symbols/ic';
 import { bypassOf, type BypassMode } from './bypass';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
@@ -1221,6 +1222,30 @@ export class Editor {
 
   }
 
+  /** Where the live duty readouts over IC output leads are drawn (symbols/ic.ts dutyLabels), in world px: the probe and
+   *  note tags keep off them (only parts that report a duty, from the frame the parts were last drawn with). */
+  dutyRects(geo: Geometry): Rect[] {
+    const out: Rect[] = [];
+    const ctx = this.ctx;
+    let font = false;
+    for (const g of geo.parts) {
+      if (!DUTY_TYPES.has(g.s.type) || !g.s.live?.extra) continue;
+      for (const d of dutyLabels(g.s)) {
+        if (!font) { ctx.save(); ctx.font = `600 ${DUTY_SIZE}px ${this.theme.font}`; font = true; }
+        const w = ctx.measureText(d.text).width + 2, h = DUTY_SIZE / 2 + 2;
+        const xs = [d.x, d.x + d.dir * w], ys = [d.y - h, d.y + h];
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const x of xs) for (const y of ys) {
+          const wx = g.m[0] * x + g.m[2] * y + g.m[4], wy = g.m[1] * x + g.m[3] * y + g.m[5];
+          x0 = Math.min(x0, wx); y0 = Math.min(y0, wy); x1 = Math.max(x1, wx); y1 = Math.max(y1, wy);
+        }
+        out.push([x0, y0, x1, y1]);
+      }
+    }
+    if (font) ctx.restore();
+    return out;
+  }
+
   probeHits: { r: Rect; id: string; label: string; tag?: { anchor: Pt } }[] = [];
   /** what each probe tag read in the last frame (the headless checks read it) */
   tagTexts = new Map<string, string>();
@@ -1232,7 +1257,8 @@ export class Editor {
     if (!doc.probes.length) return;
     // fixed obstacles come from a cached spatial hash; tags placed in this pass are few and checked directly
     const fixedObst = obstacles(geo === mainGeo ? mainGeo : geo);
-    const obst: Rect[] = [];
+    // the tags placed in this pass, and the live duty readouts over IC leads outside the part boxes
+    const obst: Rect[] = this.dutyRects(geo);
     const free = (r: Rect) => !fixedObst.hits(r) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     ctx.font = `600 10px ${T.font}`;
     // every tag carries its probe's value, always visible (not only on hover): a fixed-width box beside the name, so
@@ -1386,10 +1412,14 @@ export class Editor {
   drawDiags(diags: Diag[], geo: Geometry, now: number) {
     const ctx = this.ctx, T = this.theme, s = this.scale;
     this.diagHits = [];
-    // obstacles for code tags: part bodies, labels, net labels, earlier tags
+    // obstacles for code tags: part bodies (their box holds the duty readouts over the pins), labels, net labels, earlier
+    // tags, and what the layers drawn before put on top of the circuit: the probe tags with their values and rings, and
+    // the operating point values (a note on a motor covered its "rpm M1" tag, F1)
     const obst: Rect[] = [];
     const fixedObst = diags.length || C.highlights.peek() ? obstacles(geo) : null;
-    const free = (r: Rect) => !(fixedObst && fixedObst.hits(r)) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    const drawn: Rect[] = fixedObst ? [...this.probeHits.map(h => h.r), ...this.opDrawn.map(o => o.r), ...this.dutyRects(geo)] : [];
+    const meet = (o: Rect, r: Rect) => Math.max(0, Math.min(o[2], r[2]) - Math.max(o[0], r[0])) * Math.max(0, Math.min(o[3], r[3]) - Math.max(o[1], r[1]));
+    const free = (r: Rect) => !(fixedObst && fixedObst.hits(r)) && !drawn.some(o => meet(o, r) > 0) && !obst.some(o => meet(o, r) > 0);
     const tag = (u: Rect, code: string, col: string, dg: Diag | null) => {
       ctx.font = `700 9px ${T.font}`;
       const tw = Math.ceil(ctx.measureText(code).width) + 8, th = 13;
@@ -1398,8 +1428,18 @@ export class Editor {
         const d = 7 + k * 15;
         cands.push([u[0] - 6, u[1] - d - th], [u[2] + 6 - tw, u[1] - d - th], [u[0] - 6, u[3] + d], [u[2] + 6 + k * 10, u[1] - th / 2], [u[0] - 6 - tw - k * 10, u[1] - th / 2]);
       }
-      let pos = cands[0];
+      let pos: [number, number] | null = null;
       for (const c of cands) { if (free([c[0], c[1], c[0] + tw, c[1] + th])) { pos = c; break; } }
+      if (!pos) {
+        // nothing free: the spot that covers the least, a probe tag, value or other tag counting far more than a body
+        let best = Infinity;
+        for (const c of cands) {
+          const r: Rect = [c[0], c[1], c[0] + tw, c[1] + th];
+          const a = (fixedObst ? fixedObst.area(r) : 0) + 100 * [...drawn, ...obst].reduce((s, o) => s + meet(o, r), 0);
+          if (a < best) { best = a; pos = c; }
+        }
+      }
+      pos ??= cands[0];
       const r: Rect = [pos[0], pos[1], pos[0] + tw, pos[1] + th];
       obst.push(r);
       ctx.fillStyle = col; ctx.fillRect(r[0], r[1], tw, th);
