@@ -103,6 +103,12 @@ def big_board():
     p = os.environ.get('BS_BIG_BOARD', '') or rt.local_test_path('big_board')
     if not p or not os.path.exists(p):
         raise Skip('the 578-part board is not here (set BS_BIG_BOARD to its .bsc; it lives in the git-ignored projects folder) and needs BSPICE_MODELS')
+    # a board of this PC that does not load is no speed measure (the one in local-tests.txt has a floating gate, E_FLOATING_NET,
+    # in 0.9.0 as now): say so as a skip, as for a missing board
+    r = subprocess.run([BSPICE, 'validate', p], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL, env=dict(os.environ, BSPICE_PORT='1'))
+    if r.returncode != 0:
+        errs = [ln for ln in r.stdout.splitlines() if '"severity":"Error"' in ln]
+        raise Skip(f'the board {os.path.basename(p)} does not load ({len(errs)} error(s), first: {errs[0][:160] if errs else r.stdout[-160:]}): fix the board or point BS_BIG_BOARD at one that loads')
     return p
 
 
