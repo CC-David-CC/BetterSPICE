@@ -5,6 +5,7 @@ use crate::device::Device;
 use crate::diag::{codes, Diag};
 
 pub mod blocks;
+pub mod bsrc;
 pub mod curve;
 #[cfg(feature = "script")]
 pub mod ctrl;
@@ -195,6 +196,8 @@ fn build_plain(p: &Part) -> Result<Box<dyn Device>, Diag> {
         },
         "vcvs" => Box::new(sources::Vcvs::new(p)),
         "vccs" => Box::new(sources::VccsDev::new(p)),
+        // behavioural source (B, E / G VALUE, TABLE): vendor networks of `bspice models equiv` (devices/bsrc.rs)
+        "bsrc" => Box::new(bsrc::BSrc::new(p)?),
         "ccvs" => Box::new(sources::Ccvs::new(p)),
         "cccs" => Box::new(sources::Cccs::new(p)),
         "diode" => Box::new(semi::Diode::new(p, false)),

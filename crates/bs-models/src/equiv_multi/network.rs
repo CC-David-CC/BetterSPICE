@@ -195,6 +195,292 @@ enum El {
     Ctl { ty: &'static str, a: String, b: String, c: String, d: String, poly: Vec<f64> },
     /// current-controlled source: `cccs` / `ccvs`, the polynomial of the current through the source `vname`
     Cc { ty: &'static str, a: String, b: String, vname: String, poly: Vec<f64> },
+    /// behavioural source (bs-engine `bsrc`): `out` "i" / "v", the expression in the engine's grammar, where `v(k)` is
+    /// control node `ctl[k - 2]` and `i(s)` the current through the V source `senses[s]`
+    B { out: &'static str, a: String, b: String, expr: String, ctl: Vec<String>, senses: Vec<String> },
+    /// time-varying V source (`vsin`, `vpulse`, `vpwl`): the engine part and its parameters (`dc`: the DC value ngspice's
+    /// .op / .dc take, when the card gives one)
+    Wave { name: String, a: String, b: String, ty: &'static str, p: Map<String, Value> },
+    /// transistor (`npn`, `pnp`, `njf`, `pjf`) on its `.model` card
+    Semi { nodes: Vec<String>, model: String, inst: Vec<(String, f64)>, scope: Vec<String>, env: HashMap<String, f64> },
+    /// an engine part as it is (a transmission line)
+    Unit { ty: &'static str, p: Map<String, Value>, nodes: Vec<String> },
+}
+
+/// A `.func name(args) {body}` of the deck or a subcircuit.
+#[derive(Clone, Debug)]
+struct Func {
+    args: Vec<String>,
+    body: String,
+}
+
+/// `.func name(a, b) {body}` / `= {body}` / `body`.
+fn parse_func(l: &str) -> Option<(String, Func)> {
+    let rest = l.trim().get(5..)?.trim();
+    let open = rest.find('(')?;
+    let name = rest[..open].trim().to_ascii_lowercase();
+    let close = open + rest[open..].find(')')?;
+    let args: Vec<String> = rest[open + 1..close].split(',').map(|a| a.trim().to_ascii_lowercase()).filter(|a| !a.is_empty()).collect();
+    let mut body = rest[close + 1..].trim();
+    body = body.strip_prefix('=').unwrap_or(body).trim();
+    let body = strip_outer(body, '{', '}');
+    let body = strip_outer(body.trim(), '\'', '\'');
+    if name.is_empty() || body.trim().is_empty() {
+        return None;
+    }
+    Some((name, Func { args, body: body.trim().to_string() }))
+}
+
+/// `s` without one pair of `open` .. `close` around all of it.
+fn strip_outer(s: &str, open: char, close: char) -> &str {
+    let t = s.trim();
+    if t.starts_with(open) && t.ends_with(close) && t.len() >= 2 {
+        let inner = &t[open.len_utf8()..t.len() - close.len_utf8()];
+        if open == close {
+            return if inner.contains(open) { t } else { inner };
+        }
+        // the pair must enclose everything (`{a}*{b}` is two groups)
+        let mut d = 0i32;
+        for c in inner.chars() {
+            if c == open {
+                d += 1;
+            } else if c == close {
+                d -= 1;
+                if d < 0 {
+                    return t;
+                }
+            }
+        }
+        if d == 0 {
+            return inner;
+        }
+    }
+    t
+}
+
+/// The arguments of the call whose `(` is at byte `open` of `s`: (args, index of the closing `)`).
+fn call_args(s: &str, open: usize) -> Option<(Vec<String>, usize)> {
+    let b = s.as_bytes();
+    let mut d = 0i32;
+    let mut args = vec![];
+    let mut st = open + 1;
+    for (k, &c) in b.iter().enumerate().skip(open) {
+        match c {
+            b'(' => d += 1,
+            b')' => {
+                d -= 1;
+                if d == 0 {
+                    args.push(s[st..k].trim().to_string());
+                    return Some((args, k));
+                }
+            }
+            b',' if d == 1 => {
+                args.push(s[st..k].trim().to_string());
+                st = k + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Identifiers of an expression replaced by `f(name)` (None keeps the name); `v(...)` / `i(...)` references and numbers
+/// with their scale letters are copied as they are.
+fn map_idents(s: &str, f: &dyn Fn(&str) -> Option<String>) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        let prev_ok = i == 0 || !(c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '_' || c[i - 1] == '.');
+        if (ch.is_ascii_alphabetic() || ch == '_') && prev_ok {
+            let st = i;
+            while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_' || c[i] == '$') {
+                i += 1;
+            }
+            let id: String = c[st..i].iter().collect();
+            let low = id.to_ascii_lowercase();
+            let mut j = i;
+            while j < c.len() && c[j] == ' ' {
+                j += 1;
+            }
+            if (low == "v" || low == "i") && j < c.len() && c[j] == '(' {
+                let close = c[j..].iter().position(|&x| x == ')').map(|k| j + k).unwrap_or(c.len() - 1);
+                out.extend(&c[st..=close]);
+                i = close + 1;
+                continue;
+            }
+            match f(&low) {
+                Some(r) => out.push_str(&r),
+                None => out.push_str(&id),
+            }
+            continue;
+        }
+        if ch.is_ascii_digit() || (ch == '.' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
+            let st = i;
+            while i < c.len() {
+                let x = c[i];
+                let exp_sign = (x == '+' || x == '-') && matches!(c[i - 1], 'e' | 'E') && c[st..i - 1].iter().all(|y| y.is_ascii_digit() || *y == '.');
+                if x.is_ascii_alphanumeric() || x == '.' || exp_sign {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            out.extend(&c[st..i]);
+            continue;
+        }
+        out.push(ch);
+        i += 1;
+    }
+    out
+}
+
+/// The `.func` calls of `s` written out (their bodies with the arguments in place), nested calls too.
+fn inline_funcs(s: &str, funcs: &HashMap<String, Func>, depth: usize) -> Result<String, String> {
+    if funcs.is_empty() {
+        return Ok(s.to_string());
+    }
+    if depth > 12 {
+        return Err(".func calls nested more than 12 deep".into());
+    }
+    let b = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    let mut changed = false;
+    while i < b.len() {
+        let ch = b[i] as char;
+        let prev_ok = i == 0 || !((b[i - 1] as char).is_ascii_alphanumeric() || b[i - 1] == b'_' || b[i - 1] == b'.');
+        if (ch.is_ascii_alphabetic() || ch == '_') && prev_ok {
+            let st = i;
+            while i < b.len() && ((b[i] as char).is_ascii_alphanumeric() || b[i] == b'_') {
+                i += 1;
+            }
+            let name = s[st..i].to_ascii_lowercase();
+            let mut j = i;
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            if let (Some(f), true) = (funcs.get(&name), j < b.len() && b[j] == b'(') {
+                let (args, close) = call_args(s, j).ok_or_else(|| format!("an unclosed call of .func {name}"))?;
+                let args: Vec<String> = if args.len() == 1 && args[0].is_empty() { vec![] } else { args };
+                if args.len() != f.args.len() {
+                    return Err(format!(".func {name} called with {} arguments for its {}", args.len(), f.args.len()));
+                }
+                let body = map_idents(&f.body, &|id| f.args.iter().position(|a| a == id).map(|k| format!("({})", args[k])));
+                out.push('(');
+                out.push_str(&body);
+                out.push(')');
+                i = close + 1;
+                changed = true;
+                continue;
+            }
+            out.push_str(&s[st..i]);
+            continue;
+        }
+        out.push(ch);
+        i += 1;
+    }
+    if changed {
+        inline_funcs(&out, funcs, depth + 1)
+    } else {
+        Ok(out)
+    }
+}
+
+/// Does the expression read the circuit (a voltage, a current or the time)?
+fn reads_circuit(s: &str) -> bool {
+    let low = s.to_ascii_lowercase();
+    let b = low.as_bytes();
+    let word_at = |k: usize| k == 0 || !((b[k - 1] as char).is_ascii_alphanumeric() || b[k - 1] == b'_' || b[k - 1] == b'.');
+    (0..b.len()).any(|k| (b[k] == b'v' || b[k] == b'i') && word_at(k) && low[k + 1..].trim_start().starts_with('('))
+        || low.match_indices("time").any(|(k, _)| word_at(k) && !b.get(k + 4).is_some_and(|c| (*c as char).is_ascii_alphanumeric() || *c == b'_'))
+}
+
+/// `{...}` groups: a constant one becomes its number (numparam), one that reads the circuit its parenthesised text.
+fn braces(s: &str, env: &HashMap<String, f64>) -> Result<String, String> {
+    let Some(open) = s.find('{') else { return Ok(s.to_string()) };
+    let mut d = 0i32;
+    let mut close = None;
+    for (k, c) in s[open..].char_indices() {
+        match c {
+            '{' => d += 1,
+            '}' => {
+                d -= 1;
+                if d == 0 {
+                    close = Some(open + k);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let close = close.ok_or("an unclosed {")?;
+    let inner = braces(&s[open + 1..close], env)?;
+    let rep = if reads_circuit(&inner) {
+        format!("({inner})")
+    } else {
+        match crate::expr::eval_const(&inner, env) {
+            Ok(x) if x.is_finite() => format!("({})", spnum(x)),
+            _ => format!("({inner})"),
+        }
+    };
+    braces(&format!("{}{rep}{}", &s[..open], &s[close + 1..]), env)
+}
+
+/// A number token of a B-source expression with its scale letters (ngspice INPevaluate: T G MEG K MIL M U N P F A, the
+/// letters after the scale ignored; an `x` after a number is ignored too, as ngspice does in every mode).
+fn expr_number(t: &str) -> Option<f64> {
+    let low = t.to_ascii_lowercase();
+    // the mantissa and its exponent
+    let b = low.as_bytes();
+    let mut k = 0;
+    while k < b.len() && (b[k].is_ascii_digit() || b[k] == b'.') {
+        k += 1;
+    }
+    if k < b.len() && b[k] == b'e' {
+        let mut j = k + 1;
+        if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
+            j += 1;
+        }
+        if j < b.len() && b[j].is_ascii_digit() {
+            while j < b.len() && b[j].is_ascii_digit() {
+                j += 1;
+            }
+            k = j;
+        }
+    }
+    let x: f64 = low[..k].parse().ok()?;
+    let r = &low[k..];
+    if r.is_empty() {
+        return Some(x);
+    }
+    if r.starts_with('x') {
+        return Some(x);
+    }
+    if let Some(v) = crate::text::spice_num(&low) {
+        return Some(v);
+    }
+    // letters spice_num does not take (`0.4V`, `5.6Vdc`): the scale, then anything
+    let m = if r.starts_with("meg") {
+        1e6
+    } else if r.starts_with("mil") {
+        25.4e-6
+    } else {
+        match r.chars().next() {
+            Some('t') => 1e12,
+            Some('g') => 1e9,
+            Some('k') => 1e3,
+            Some('m') => 1e-3,
+            Some('u') => 1e-6,
+            Some('n') => 1e-9,
+            Some('p') => 1e-12,
+            Some('f') => 1e-15,
+            Some('a') => 1e-18,
+            _ => 1.0,
+        }
+    };
+    Some(x * m)
 }
 
 /// The circuit ground inside a model (node `0`, or `gnd` when no pin is called that).
@@ -204,6 +490,12 @@ struct Flat<'a> {
     lib: &'a Lib,
     els: Vec<El>,
     globals: Vec<String>,
+    /// the expressions of the scope's current sources (`G` VALUE, `B ... I=`), by full name: PSpice's `I(G1)` in another
+    /// expression is G1's current, which is its value
+    gexpr: HashMap<String, String>,
+    /// the deck runs in ngspice's LTspice / PSpice compatibility (`ngbehavior=ltpsa`, Simulate's mode): its B sources take
+    /// exp() above 14 as exp(14) (1 + x - 14) (measured on the dll), which the live part runs as `expl`
+    lt: bool,
 }
 
 /// Instance tokens after the nodes: (value tokens, key=value pairs).
@@ -355,7 +647,211 @@ impl Flat<'_> {
         Ok((c, d, poly))
     }
 
-    fn walk(&mut self, name: &str, map: &HashMap<String, String>, env: &HashMap<String, f64>, prefix: &str, scope: &[String], depth: usize) -> Result<(), String> {
+
+    /// `i(G1)` of a current source of the scope written as G1's own expression in parentheses (nested ones too).
+    fn current_refs(&self, s: &str, prefix: &str, depth: usize) -> Result<String, String> {
+        if depth > 8 {
+            return Err("currents of current sources nested more than 8 deep".into());
+        }
+        let low = s.to_ascii_lowercase();
+        let b = low.as_bytes();
+        let mut out = String::with_capacity(s.len());
+        let mut i = 0;
+        let mut changed = false;
+        while i < b.len() {
+            let word = i == 0 || !((b[i - 1] as char).is_ascii_alphanumeric() || b[i - 1] == b'_');
+            if word && b[i] == b'i' && low[i + 1..].trim_start().starts_with('(') {
+                let open = i + 1 + (low[i + 1..].len() - low[i + 1..].trim_start().len());
+                if let Some(close) = low[open..].find(')').map(|k| open + k) {
+                    let name = low[open + 1..close].trim();
+                    if let Some(e) = self.gexpr.get(&format!("{prefix}{name}")) {
+                        out.push('(');
+                        out.push_str(e);
+                        out.push(')');
+                        i = close + 1;
+                        changed = true;
+                        continue;
+                    }
+                }
+            }
+            let ch = s[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+        if changed {
+            self.current_refs(&out, prefix, depth + 1)
+        } else {
+            Ok(out)
+        }
+    }
+
+    /// A behavioural source element (bs-engine `bsrc`) of the expression `raw` between `a` and `b`.
+    #[allow(clippy::too_many_arguments)]
+    fn b_el(&self, out: &'static str, a: String, b: String, raw: &str, env: &HashMap<String, f64>, map: &HashMap<String, String>, prefix: &str, funcs: &HashMap<String, Func>) -> Result<El, String> {
+        let mut ctl = vec![];
+        let mut senses = vec![];
+        let expr = self.bexpr(raw, env, map, prefix, funcs, &mut ctl, &mut senses)?;
+        Ok(El::B { out, a, b, expr, ctl, senses })
+    }
+
+    /// A vendor expression in the grammar of bs-engine's `bsrc` (devices/bsrc.rs): `.func` calls written out, constant
+    /// `{}` groups evaluated (numparam), the dialect's functions mapped as the converter maps them for ngspice
+    /// (expr::rewrite_functions: IF, LIMIT, PWR, PWRS, TABLE, URAMP, STP, ...; PSpice `&` `|` `~` as `&&` `||` `!`),
+    /// parameters and `temp` as numbers, `v(node[, node])` on the control nodes `ctl` (pin k + 2 of the part), `i(Vname)`
+    /// on the V sources `senses`.
+    #[allow(clippy::too_many_arguments)]
+    fn bexpr(&self, raw: &str, env: &HashMap<String, f64>, map: &HashMap<String, String>, prefix: &str, funcs: &HashMap<String, Func>, ctl: &mut Vec<String>, senses: &mut Vec<String>) -> Result<String, String> {
+        let t = strip_outer(raw.trim(), '\'', '\'').to_string();
+        let t = strip_outer(&t, '"', '"').to_string();
+        let t = self.current_refs(&t, prefix, 0)?;
+        let t = inline_funcs(&t, funcs, 0)?;
+        let t = braces(&t, env)?;
+        let mut rules = vec![];
+        let mut bad = vec![];
+        let t = crate::expr::fix_booleans(&t, &mut rules);
+        let t = crate::expr::rewrite_functions(&t, &mut rules, &mut bad);
+        if !bad.is_empty() {
+            return Err(format!("the expression uses {}", bad.join(", ")));
+        }
+        let num = |x: f64| -> String {
+            if x < 0.0 || (x == 0.0 && x.is_sign_negative()) {
+                format!("({})", spnum(x))
+            } else {
+                spnum(x)
+            }
+        };
+        let c: Vec<char> = t.chars().collect();
+        let mut out = String::with_capacity(t.len() + 16);
+        let mut i = 0;
+        while i < c.len() {
+            let ch = c[i];
+            if ch.is_whitespace() {
+                i += 1;
+                continue;
+            }
+            if ch.is_ascii_digit() || (ch == '.' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
+                let st = i;
+                while i < c.len() {
+                    let x = c[i];
+                    let exp_sign = (x == '+' || x == '-') && matches!(c[i - 1], 'e' | 'E') && c[st..i - 1].iter().all(|y| y.is_ascii_digit() || *y == '.');
+                    if x.is_ascii_alphanumeric() || x == '.' || exp_sign {
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                }
+                let tok: String = c[st..i].iter().collect();
+                let x = expr_number(&tok).ok_or_else(|| format!("the number `{tok}`"))?;
+                out.push_str(&num(x));
+                continue;
+            }
+            if ch.is_ascii_alphabetic() || ch == '_' {
+                let st = i;
+                while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_' || c[i] == '$') {
+                    i += 1;
+                }
+                let low: String = c[st..i].iter().collect::<String>().to_ascii_lowercase();
+                let mut j = i;
+                while j < c.len() && c[j].is_whitespace() {
+                    j += 1;
+                }
+                if j < c.len() && c[j] == '(' {
+                    match low.as_str() {
+                        "v" | "i" => {
+                            let close = c[j..].iter().position(|&x| x == ')').map(|k| j + k).ok_or("an unclosed v( or i(")?;
+                            let inner: String = c[j + 1..close].iter().collect();
+                            let names: Vec<String> = inner.split(',').map(|s| s.trim().to_string()).collect();
+                            if low == "v" {
+                                if names.is_empty() || names.len() > 2 || names[0].is_empty() {
+                                    return Err(format!("v({inner}) does not read"));
+                                }
+                                let mut ks = vec![];
+                                for n in &names {
+                                    let node = self.node(n, map, prefix)?;
+                                    let k = match ctl.iter().position(|x| *x == node) {
+                                        Some(k) => k,
+                                        None => {
+                                            ctl.push(node);
+                                            ctl.len() - 1
+                                        }
+                                    };
+                                    ks.push((k + 2).to_string());
+                                }
+                                out.push_str(&format!("v({})", ks.join(",")));
+                            } else {
+                                if names.len() != 1 || names[0].is_empty() {
+                                    return Err(format!("i({inner}) does not read"));
+                                }
+                                let v = format!("{prefix}{}", names[0].to_ascii_lowercase());
+                                if !names[0].to_ascii_lowercase().starts_with('v') {
+                                    return Err(format!("the expression reads the current of `{}`, which is not a V source", names[0]));
+                                }
+                                let s = match senses.iter().position(|x| *x == v) {
+                                    Some(s) => s,
+                                    None => {
+                                        senses.push(v);
+                                        senses.len() - 1
+                                    }
+                                };
+                                out.push_str(&format!("i({s})"));
+                            }
+                            i = close + 1;
+                            continue;
+                        }
+                        "vm" | "vp" | "vr" | "vi" | "vdb" | "im" | "ip" | "ir" | "ii" | "idb" => return Err(format!("the expression uses {low}() (an AC quantity)")),
+                        "ddt" | "sdt" | "idt" | "delay" | "absdelay" | "idtmod" | "laplace" | "table_fcn" | "white" | "rand" | "random" | "unif" | "aunif" | "gauss" | "agauss" => return Err(format!("the expression uses {low}()")),
+                        "ternary_fcn" => out.push_str("if"),
+                        "exp" if self.lt => out.push_str("expl"),
+                        "log" => out.push_str("ln"),
+                        _ => out.push_str(&low),
+                    }
+                    continue;
+                }
+                match low.as_str() {
+                    "time" => out.push_str("time"),
+                    "temp" | "temper" => out.push_str(&num(env.get("temp").copied().unwrap_or(27.0))),
+                    "hertz" => return Err("the expression uses hertz (the AC frequency)".into()),
+                    _ => match env.get(&low) {
+                        Some(x) if x.is_finite() => out.push_str(&num(*x)),
+                        _ if low == "pi" => out.push_str(&spnum(std::f64::consts::PI)),
+                        _ => return Err(format!("unknown parameter `{low}`")),
+                    },
+                }
+                continue;
+            }
+            // PSpice / LTspice `=` as a comparison (`IF(a = b, ...)`)
+            if ch == '=' {
+                let prev = out.chars().last();
+                if c.get(i + 1) == Some(&'=') {
+                    out.push_str("==");
+                    i += 2;
+                } else if matches!(prev, Some('<' | '>' | '!')) {
+                    out.push('=');
+                    i += 1;
+                } else {
+                    out.push_str("==");
+                    i += 1;
+                }
+                continue;
+            }
+            if matches!(ch, '[' | ']' | '{' | '}' | '\'' | '"' | ';' | '@' | '#' | '%' | '~' | '&' | '|' | '$') {
+                if (ch == '&' || ch == '|') && c.get(i + 1) == Some(&ch) {
+                    out.push(ch);
+                    out.push(ch);
+                    i += 2;
+                    continue;
+                }
+                return Err(format!("the character `{ch}` in the expression"));
+            }
+            out.push(ch);
+            i += 1;
+        }
+        bs_engine::devices::bsrc::parse(&out).map_err(|m| format!("the expression `{}` does not read ({m})", shorten(&out)))?;
+        Ok(out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk(&mut self, name: &str, map: &HashMap<String, String>, env: &HashMap<String, f64>, prefix: &str, scope: &[String], depth: usize, funcs: &HashMap<String, Func>) -> Result<(), String> {
         if depth > 8 {
             return Err("subcircuits nested more than 8 deep".into());
         }
@@ -366,12 +862,39 @@ impl Flat<'_> {
         }
         let mut scope = scope.to_vec();
         scope.push(name.to_string());
+        // the subcircuit's own `.func`s, beside those of the scopes around it
+        let mut funcs = funcs.clone();
+        for l in sub.body.iter().filter(|l| l.to_ascii_lowercase().starts_with(".func")) {
+            let (n, f) = parse_func(l).ok_or_else(|| format!("the `.func` card `{}` does not read", shorten(l)))?;
+            funcs.insert(n, f);
+        }
+        let funcs = &funcs;
+        for l in &sub.body {
+            let toks = crate::deck::inst_tokens(l);
+            let Some(first) = toks.first() else { continue };
+            let c0 = first.chars().next().unwrap_or(' ').to_ascii_lowercase();
+            if toks.len() < 4 || !(c0 == 'g' || c0 == 'b') {
+                continue;
+            }
+            let rest = toks[3..].join(" ");
+            let low = rest.trim().to_ascii_lowercase();
+            let e = if c0 == 'b' {
+                low.strip_prefix("i=").or_else(|| low.strip_prefix("i =")).map(|e| rest.trim()[rest.trim().len() - e.len()..].to_string())
+            } else if low.starts_with("value") || low.starts_with('{') {
+                Some(rest.trim().trim_start_matches(|c: char| c.is_ascii_alphabetic()).trim_start_matches('=').trim().to_string())
+            } else {
+                None
+            };
+            if let Some(e) = e.filter(|e| !e.is_empty()) {
+                self.gexpr.insert(format!("{prefix}{}", first.to_ascii_lowercase()), e);
+            }
+        }
         for l in &sub.body {
             let toks = crate::deck::inst_tokens(l);
             let Some(first) = toks.first() else { continue };
             if first.starts_with('.') {
                 let d = first.to_ascii_lowercase();
-                if matches!(d.as_str(), ".param" | ".ic" | ".nodeset" | ".options" | ".option" | ".temp" | ".end") {
+                if matches!(d.as_str(), ".param" | ".ic" | ".nodeset" | ".options" | ".option" | ".temp" | ".end" | ".func") {
                     continue;
                 }
                 return Err(format!("the `{d}` card inside the subcircuit"));
@@ -410,7 +933,9 @@ impl Flat<'_> {
                 'r' | 'c' | 'l' => {
                     need(4)?;
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
-                    let x = self.rcl(letter, &toks[3..], &env, &scope)?;
+                    // a value written with the subcircuit's `.func`s (`rs 401 403 {rsm()}`)
+                    let vals: Result<Vec<String>, String> = toks[3..].iter().map(|t| if t.contains('(') { inline_funcs(t, funcs, 0) } else { Ok(t.clone()) }).collect();
+                    let x = self.rcl(letter, &vals?, &env, &scope)?;
                     self.els.push(match letter {
                         'r' => El::R { a, b, r: x },
                         'c' => El::C { a, b, c: x },
@@ -420,7 +945,7 @@ impl Flat<'_> {
                 'i' => {
                     need(4)?;
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
-                    let rest: Vec<String> = toks[3..].iter().filter(|t| !t.eq_ignore_ascii_case("dc")).cloned().collect();
+                    let rest: Vec<String> = toks[3..].iter().filter(|t| !t.eq_ignore_ascii_case("dc")).map(|t| t.strip_prefix("dc=").or_else(|| t.strip_prefix("DC=")).unwrap_or(t).to_string()).collect();
                     if rest.len() != 1 {
                         return Err(format!("a current source that is not DC `{}`", shorten(l)));
                     }
@@ -431,6 +956,13 @@ impl Flat<'_> {
                     need(3)?;
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
                     let rest: Vec<String> = toks[3..].to_vec();
+                    let name = format!("{prefix}{}", toks[0].to_ascii_lowercase());
+                    let low = rest.join(" ").to_ascii_lowercase();
+                    if ["pulse", "sin", "pwl", "exp", "sffm", "am"].iter().any(|k| low.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == *k)) {
+                        let (ty, p, _) = wave(&rest, &env).map_err(|m| format!("a time-varying source `{}` ({m})", shorten(l)))?;
+                        self.els.push(El::Wave { name, a, b, ty, p });
+                        continue;
+                    }
                     let mut v = 0.0;
                     let mut k = 0;
                     while k < rest.len() {
@@ -444,32 +976,62 @@ impl Flat<'_> {
                             k += 3;
                             continue;
                         }
-                        if t.contains('(') || t.starts_with("pulse") || t.starts_with("sin") || t.starts_with("pwl") || t.starts_with("exp") {
+                        if t.contains('(') {
                             return Err(format!("a time-varying source `{l}`"));
                         }
-                        v = eval(&rest[k], &env).map_err(|_| format!("source value `{}`", rest[k]))?;
+                        v = eval(rest[k].trim_start_matches("dc=").trim_start_matches("DC="), &env).map_err(|_| format!("source value `{}`", rest[k]))?;
                         k += 1;
                     }
-                    self.els.push(El::V { name: format!("{prefix}{}", toks[0].to_ascii_lowercase()), a, b, v });
+                    self.els.push(El::V { name, a, b, v });
                 }
                 'e' | 'g' => {
                     need(4)?;
                     let ty = if letter == 'e' { "vcvs" } else { "vccs" };
+                    let out = if letter == 'e' { "v" } else { "i" };
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
                     let rest = &toks[3..];
                     let r0 = rest[0].to_ascii_lowercase();
-                    let (c, d, poly) = if r0 == "value" || r0.starts_with("value=") || r0.starts_with('{') {
+                    if r0 == "value" || r0.starts_with("value=") || r0.starts_with('{') {
                         let txt = if r0 == "value" { rest.get(1..).map(|x| x.join(" ")).unwrap_or_default() } else { rest.join(" ") };
                         let txt = txt.trim_start_matches(|c: char| c.is_ascii_alphabetic()).trim_start_matches('=').trim().to_string();
                         let txt = if txt.is_empty() { rest.get(1..).map(|x| x.join(" ")).unwrap_or_default().trim_start_matches('=').trim().to_string() } else { txt };
-                        self.poly_expr(&txt, &env, map, prefix)?
-                    } else if r0.starts_with("poly") {
-                        if !(r0 == "poly(1)" || r0 == "poly" && rest.get(1).is_some_and(|t| t == "(1)" || t == "1")) {
-                            return Err(format!("a {} of more than one control", letter.to_ascii_uppercase()));
+                        match self.poly_expr(&txt, &env, map, prefix) {
+                            Ok((c, d, poly)) => self.els.push(El::Ctl { ty, a, b, c, d, poly }),
+                            Err(m) => {
+                                let el = self.b_el(out, a, b, &txt, &env, map, prefix, funcs).map_err(|m2| format!("{m}; as a behavioural source: {m2}"))?;
+                                self.els.push(el);
+                            }
                         }
-                        let k0 = if r0 == "poly(1)" { 1 } else { 2 };
-                        let n = rest.get(k0..k0 + 2).ok_or("POLY(1) without control nodes")?;
-                        let (c, d) = (self.node(&n[0], map, prefix)?, self.node(&n[1], map, prefix)?);
+                        continue;
+                    }
+                    if r0.starts_with("table") {
+                        // TABLE {expr} [=] (x1, y1) (x2, y2) ... : PSpice holds the end values (expr::table_expr)
+                        let txt = rest.join(" ");
+                        let after = txt.trim_start()[5..].trim_start();
+                        let (x, pts) = table_parts(after).ok_or_else(|| format!("the TABLE of `{}` does not read", shorten(l)))?;
+                        let e = format!("table({x}, {})", pts.join(", "));
+                        let el = self.b_el(out, a, b, &e, &env, map, prefix, funcs)?;
+                        self.els.push(el);
+                        continue;
+                    }
+                    if ["laplace", "freq", "chebyshev"].iter().any(|k| r0.starts_with(k)) {
+                        return Err(format!("the {} source `{}`", r0.split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_ascii_uppercase(), shorten(l)));
+                    }
+                    let (c, d, poly) = if r0.starts_with("poly") {
+                        let n = poly_dim(rest).ok_or_else(|| format!("the POLY of `{}` does not read", shorten(l)))?;
+                        let k0 = if r0.starts_with("poly(") { 1 } else { 2 };
+                        if n > 1 {
+                            // a polynomial of n control voltages: a behavioural source of the monomials (ngspice's order)
+                            let ns = rest.get(k0..k0 + 2 * n).ok_or("POLY without its control nodes")?;
+                            let vars: Vec<String> = (0..n).map(|j| format!("v({},{})", ns[2 * j], ns[2 * j + 1])).collect();
+                            let co: Result<Vec<f64>, String> = rest[k0 + 2 * n..].iter().map(|t| eval(t, &env).map_err(|_| format!("POLY coefficient `{t}`"))).collect();
+                            let e = poly_text_of(&vars, &co?);
+                            let el = self.b_el(out, a, b, &e, &env, map, prefix, funcs)?;
+                            self.els.push(el);
+                            continue;
+                        }
+                        let nn = rest.get(k0..k0 + 2).ok_or("POLY(1) without control nodes")?;
+                        let (c, d) = (self.node(&nn[0], map, prefix)?, self.node(&nn[1], map, prefix)?);
                         let co: Result<Vec<f64>, String> = rest[k0 + 2..].iter().map(|t| eval(t, &env).map_err(|_| format!("POLY coefficient `{t}`"))).collect();
                         (c, d, co?)
                     } else if rest.len() == 3 {
@@ -482,14 +1044,25 @@ impl Flat<'_> {
                     self.els.push(El::Ctl { ty, a, b, c, d, poly });
                 }
                 'f' | 'h' => {
-                    // F / H n+ n- Vname gain, or POLY(1) Vname p0 p1 ...
+                    // F / H n+ n- Vname gain, or POLY(n) V1 .. Vn p0 p1 ...
                     need(5)?;
                     let ty = if letter == 'f' { "cccs" } else { "ccvs" };
+                    let out = if letter == 'f' { "i" } else { "v" };
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
                     let rest = &toks[3..];
                     let r0 = rest[0].to_ascii_lowercase();
                     let (vname, poly) = if r0.starts_with("poly") {
-                        let k0 = if r0 == "poly(1)" { 1 } else if rest.get(1).is_some_and(|t| t == "(1)" || t == "1") { 2 } else { return Err(format!("a {} of more than one control", letter.to_ascii_uppercase())) };
+                        let n = poly_dim(rest).ok_or_else(|| format!("the POLY of `{}` does not read", shorten(l)))?;
+                        let k0 = if r0.starts_with("poly(") { 1 } else { 2 };
+                        if n > 1 {
+                            let vs = rest.get(k0..k0 + n).ok_or("POLY without its sources")?;
+                            let vars: Vec<String> = vs.iter().map(|v| format!("i({v})")).collect();
+                            let co: Result<Vec<f64>, String> = rest[k0 + n..].iter().map(|t| eval(t, &env).map_err(|_| format!("POLY coefficient `{t}`"))).collect();
+                            let e = poly_text_of(&vars, &co?);
+                            let el = self.b_el(out, a, b, &e, &env, map, prefix, funcs)?;
+                            self.els.push(el);
+                            continue;
+                        }
                         let v = rest.get(k0).ok_or("POLY(1) without its source")?;
                         let co: Result<Vec<f64>, String> = rest[k0 + 1..].iter().map(|t| eval(t, &env).map_err(|_| format!("POLY coefficient `{t}`"))).collect();
                         (v.clone(), co?)
@@ -501,20 +1074,117 @@ impl Flat<'_> {
                     self.els.push(El::Cc { ty, a, b, vname: format!("{prefix}{}", vname.to_ascii_lowercase()), poly });
                 }
                 'b' => {
-                    // B n+ n- I={expr} or V={expr}: a polynomial of one control voltage
+                    // B n+ n- I={expr} or V={expr}: a polynomial of one control voltage is a vccs / vcvs, anything else a bsrc
                     need(4)?;
                     let (a, b) = (self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?);
                     let rest = toks[3..].join(" ");
                     let low = rest.trim().to_ascii_lowercase();
-                    let (ty, expr) = if let Some(e) = low.strip_prefix("i=").or_else(|| low.strip_prefix("i =")) {
-                        ("vccs", e.to_string())
-                    } else if let Some(e) = low.strip_prefix("v=").or_else(|| low.strip_prefix("v =")) {
-                        ("vcvs", e.to_string())
+                    let strip = |p: &str| low.strip_prefix(p).map(|e| rest.trim()[rest.trim().len() - e.len()..].to_string());
+                    let (ty, out, expr) = if let Some(e) = strip("i=").or_else(|| strip("i =")) {
+                        ("vccs", "i", e)
+                    } else if let Some(e) = strip("v=").or_else(|| strip("v =")) {
+                        ("vcvs", "v", e)
                     } else {
-                        return Err(format!("the element `{}` (B cards have no live part here)", shorten(l)));
+                        return Err(format!("the element `{}` (a B card without I= or V=)", shorten(l)));
                     };
-                    let (c, d, poly) = self.poly_expr(&expr, &env, map, prefix).map_err(|m| format!("the element `{}` (B cards have no live part here: {m})", shorten(l)))?;
-                    self.els.push(El::Ctl { ty, a, b, c, d, poly });
+                    // tc1= / tc2= / dtemp= after the expression (LTspice): not translated
+                    match self.poly_expr(&expr, &env, map, prefix) {
+                        Ok((c, d, poly)) => self.els.push(El::Ctl { ty, a, b, c, d, poly }),
+                        Err(m) => {
+                            let el = self.b_el(out, a, b, &expr, &env, map, prefix, funcs).map_err(|m2| format!("the element `{}` ({m}; as a behavioural source: {m2})", shorten(l)))?;
+                            self.els.push(el);
+                        }
+                    }
+                }
+                'q' | 'j' => {
+                    // Q c b e [s] model [area], J d g s model [area]
+                    let nn = if letter == 'q' { 3 } else { 3 };
+                    need(nn + 2)?;
+                    let mut nodes: Vec<String> = vec![];
+                    for t in &toks[1..=nn] {
+                        nodes.push(self.node(t, map, prefix)?);
+                    }
+                    let (mut vals, kv) = split_inst(&toks[nn + 1..]);
+                    vals.retain(|v| !v.eq_ignore_ascii_case("off"));
+                    // a fourth node (the BJT substrate) when the next token is not a .model of the scope
+                    if letter == 'q' && vals.len() >= 2 && self.model_card(&vals[0].to_ascii_lowercase(), &scope).is_none() {
+                        return Err(format!("`{}` has a substrate node", shorten(l)));
+                    }
+                    let model = vals.first().ok_or("a transistor without a model")?.to_ascii_lowercase();
+                    let mut inst: Vec<(String, f64)> = vec![];
+                    if let Some(a) = vals.get(1) {
+                        inst.push(("area".into(), eval(a, &env).map_err(|_| format!("transistor area `{a}`"))?));
+                    }
+                    for (key, v) in kv {
+                        let x = eval(&v, &env).map_err(|_| format!("transistor {key}={v}"))?;
+                        match key.as_str() {
+                            "area" => inst.push(("area".into(), x)),
+                            "m" => inst.push(("mult".into(), x)),
+                            "temp" => inst.push(("temp".into(), x)),
+                            "ic" => {}
+                            _ => return Err(format!("transistor instance parameter `{key}`")),
+                        }
+                    }
+                    self.els.push(El::Semi { nodes, model, inst, scope: scope.clone(), env: env.clone() });
+                }
+                's' => {
+                    // S n+ n- nc+ nc- model: ngspice's SW, without hysteresis (VH = 0) a pure function of v(nc+, nc-)
+                    need(6)?;
+                    let n: Result<Vec<String>, String> = toks[1..5].iter().map(|t| self.node(t, map, prefix)).collect();
+                    let n = n?;
+                    let mname = toks[5].to_ascii_lowercase();
+                    let (mtype, params) = self.model_params(&mname, &scope, 0)?;
+                    if mtype != "SW" && mtype != "VSWITCH" {
+                        return Err(format!("switch model {mname} of type {mtype}"));
+                    }
+                    let nums = crate::map::numeric(&params, &env).map_err(|k| format!("switch model {mname}: {k} is not a constant"))?;
+                    if mtype == "VSWITCH" {
+                        // PSpice's VSWITCH: R moves from ROFF to RON log-cubically between VOFF and VON, which is
+                        // bs-engine's vswitch (passive.rs: log g on a smoothstep); defaults of the PSpice reference
+                        let g = |k: &str, d: f64| nums.get(k).copied().unwrap_or(d);
+                        let p = Map::from_iter([("ron".to_string(), json!(g("ron", 1.0))), ("roff".to_string(), json!(g("roff", 1e6))), ("von".to_string(), json!(g("von", 1.0))), ("voff".to_string(), json!(g("voff", 0.0)))]);
+                        if !(g("ron", 1.0) > 0.0 && g("roff", 1e6) > 0.0) || g("von", 1.0) == g("voff", 0.0) {
+                            return Err(format!("switch model {mname}: RON / ROFF / VON = VOFF"));
+                        }
+                        self.els.push(El::Unit { ty: "vswitch", p, nodes: n.clone() });
+                        continue;
+                    }
+                    let (vt, vh) = (nums.get("vt").copied().unwrap_or(0.0), nums.get("vh").copied().unwrap_or(0.0));
+                    let (ron, roff) = (nums.get("ron").copied().unwrap_or(1.0), nums.get("roff").copied().unwrap_or(1e12));
+                    if vh != 0.0 {
+                        return Err(format!("switch model {mname} has hysteresis (VH = {vh})"));
+                    }
+                    if !(ron > 0.0 && roff > 0.0) {
+                        return Err(format!("switch model {mname}: RON / ROFF"));
+                    }
+                    let e = format!("v({},{})/((v({},{}) > {}) ? {} : {})", toks[1], toks[2], toks[3], toks[4], spnum(vt), spnum(ron), spnum(roff));
+                    let _ = n;
+                    let el = self.b_el("i", self.node(&toks[1], map, prefix)?, self.node(&toks[2], map, prefix)?, &e, &env, map, prefix, funcs)?;
+                    self.els.push(el);
+                }
+                't' => {
+                    // T a+ a- b+ b- Z0= TD=: the lossless line (bs-engine tline, its references not tied: rref 0)
+                    need(5)?;
+                    let n: Result<Vec<String>, String> = toks[1..5].iter().map(|t| self.node(t, map, prefix)).collect();
+                    let (vals, kv) = split_inst(&toks[5..]);
+                    if !vals.is_empty() {
+                        return Err(format!("the line `{}` carries values without keys", shorten(l)));
+                    }
+                    let mut z0 = None;
+                    let mut td = None;
+                    for (k, v) in kv {
+                        let x = eval(&v, &env).map_err(|_| format!("line {k}={v}"))?;
+                        match k.as_str() {
+                            "z0" | "zo" => z0 = Some(x),
+                            "td" => td = Some(x),
+                            _ => return Err(format!("the line parameter `{k}` (a line given by F / NL)")),
+                        }
+                    }
+                    let (Some(z0), Some(td)) = (z0, td) else { return Err(format!("the line `{}` without Z0 and TD", shorten(l))) };
+                    if !(z0 > 0.0 && td > 0.0) {
+                        return Err(format!("the line `{}`: Z0 / TD", shorten(l)));
+                    }
+                    self.els.push(El::Unit { ty: "tline", p: Map::from_iter([("z0".to_string(), json!(z0)), ("td".to_string(), json!(td)), ("rref".to_string(), json!(0.0))]), nodes: n? });
                 }
                 'x' => {
                     // X name nodes... subname [params: k=v ...]
@@ -556,7 +1226,7 @@ impl Flat<'_> {
                         cenv.insert(k, x);
                     }
                     let cp = format!("{prefix}{iname}.");
-                    self.walk(&subname, &cmap, &cenv, &cp, &scope, depth + 1)?;
+                    self.walk(&subname, &cmap, &cenv, &cp, &scope, depth + 1, funcs)?;
                 }
                 _ => return Err(format!("the element `{}` ({} cards have no live part here)", shorten(l), letter.to_ascii_uppercase())),
             }
@@ -603,6 +1273,204 @@ fn shorten(s: &str) -> String {
     crate::parse::shorten(s, 70)
 }
 
+/// The LTspice ideal diode of a `.model D` card with Ron / Roff / Vfwd / Vrev / Rrev / Epsilon (LTspice help "Diode"; ngspice
+/// runs it as the XSPICE sidiode, the converter adds Roff = 1e12 = 1 / gmin when the card leaves it out): forward above Vfwd
+/// through Ron, off through Roff, reverse below -Vrev through Rrev, each section continuing the one before. None for a
+/// junction diode card (ngspice's sidiode, cfunc.mod: forward from v >= Vfwd, as its AC slope at a zero bias with
+/// Vfwd = 0 shows); Err for what is not translated (the quadratic corners of Epsilon / Revepsilon, current limits).
+fn ideal_diode(params: &[Param], env: &HashMap<String, f64>) -> Option<Result<String, String>> {
+    let keys = ["ron", "roff", "vfwd", "vrev", "rrev", "epsilon", "revepsilon", "ilimit", "revilimit"];
+    if !params.iter().any(|p| keys.contains(&p.key.as_str())) {
+        return None;
+    }
+    let nums = match crate::map::numeric(params, env) {
+        Ok(n) => n,
+        Err(k) => return Some(Err(format!("{k} is not a constant"))),
+    };
+    let g = |k: &str| nums.get(k).copied();
+    for k in ["epsilon", "revepsilon"] {
+        if g(k).is_some_and(|x| x != 0.0) {
+            return Some(Err(format!("an ideal diode with {} (quadratic corners)", k.to_ascii_uppercase())));
+        }
+    }
+    for k in ["ilimit", "revilimit"] {
+        if g(k).is_some_and(|x| x.is_finite()) {
+            return Some(Err(format!("an ideal diode with {}", k.to_ascii_uppercase())));
+        }
+    }
+    let ron = g("ron").unwrap_or(1.0);
+    let roff = g("roff").unwrap_or(1e12);
+    let vf = g("vfwd").unwrap_or(0.0);
+    let rrev = g("rrev").unwrap_or(ron);
+    if !(ron > 0.0 && roff > 0.0 && rrev > 0.0) {
+        return Some(Err("an ideal diode with Ron / Roff / Rrev of 0".into()));
+    }
+    let n = |x: f64| if x < 0.0 { format!("({})", spnum(x)) } else { spnum(x) };
+    let v = "v(2,3)";
+    let fwd = format!("({v}-{})/{}+{}/{}", n(vf), n(ron), n(vf), n(roff));
+    let off = format!("{v}/{}", n(roff));
+    let e = match g("vrev").filter(|x| x.is_finite()) {
+        Some(vr) => format!("({v}>={})?({fwd}):(({v}<{})?(({v}+{})/{}-{}/{}):({off}))", n(vf), n(-vr), n(vr), n(rrev), n(vr), n(roff)),
+        None => format!("({v}>={})?({fwd}):({off})", n(vf)),
+    };
+    Some(bs_engine::devices::bsrc::parse(&e).map(|_| e).map_err(|m| format!("the ideal diode's expression does not read ({m})")))
+}
+
+/// The number of controls of a `POLY(n)` (also `POLY (n)`), None when it does not read.
+fn poly_dim(rest: &[String]) -> Option<usize> {
+    let r0 = rest.first()?.to_ascii_lowercase();
+    let t = if r0 == "poly" { rest.get(1)?.to_ascii_lowercase() } else { r0.strip_prefix("poly")?.to_string() };
+    let n: usize = t.trim().trim_start_matches('(').trim_end_matches(')').trim().parse().ok()?;
+    (1..=8).contains(&n).then_some(n)
+}
+
+/// A POLY(n) as an expression of its controls `vars` (ngspice's order of the monomials, crate bs-engine poly.rs).
+fn poly_text_of(vars: &[String], coef: &[f64]) -> String {
+    let terms = bs_engine::devices::poly::terms(vars.len(), coef.len());
+    let mut parts = vec![];
+    for (c, e) in coef.iter().zip(&terms) {
+        if *c == 0.0 {
+            continue;
+        }
+        let mut t = format!("({})", spnum(*c));
+        for (k, &ek) in e.iter().enumerate() {
+            for _ in 0..ek {
+                t.push_str(&format!("*{}", vars[k]));
+            }
+        }
+        parts.push(t);
+    }
+    if parts.is_empty() {
+        "0".into()
+    } else {
+        parts.join("+")
+    }
+}
+
+/// A PSpice / LTspice `TABLE {expr} [=] (x1, y1) (x2, y2) ...` after the keyword: the input expression and the points
+/// (x1, y1, x2, y2, ... as text).
+fn table_parts(s: &str) -> Option<(String, Vec<String>)> {
+    let s = s.trim();
+    let (x, rest) = if s.starts_with('{') {
+        let mut d = 0i32;
+        let mut end = None;
+        for (k, c) in s.char_indices() {
+            match c {
+                '{' => d += 1,
+                '}' => {
+                    d -= 1;
+                    if d == 0 {
+                        end = Some(k);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let e = end?;
+        (s[..=e].to_string(), &s[e + 1..])
+    } else {
+        // an expression up to the first point `(`
+        let k = s.find('(')?;
+        (s[..k].to_string(), &s[k..])
+    };
+    let rest = rest.trim().trim_start_matches('=');
+    let pts: Vec<String> = rest.split(|c: char| c == '(' || c == ')' || c == ',' || c.is_whitespace()).map(|t| t.trim()).filter(|t| !t.is_empty()).map(|t| t.to_string()).collect();
+    if pts.len() < 2 || pts.len() % 2 != 0 {
+        return None;
+    }
+    Some((x, pts))
+}
+
+/// A time-varying V source after its nodes (`DC 0 PULSE(-0.68 0.02 51n ...)`, `SIN(0 1 1k)`, `PWL(0 0 1u 5)`): the engine
+/// part (`vpulse`, `vsin`, `vpwl`) with its parameters, and the text for ngspice.
+fn wave(rest: &[String], env: &HashMap<String, f64>) -> Result<(&'static str, Map<String, Value>, String), String> {
+    let text = rest.join(" ");
+    let low = text.to_ascii_lowercase();
+    let kw = ["pulse", "sin", "pwl", "exp"].into_iter().find(|k| low.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == *k)).ok_or("a SFFM or AM source")?;
+    let at = low.match_indices(kw).find(|(k, _)| *k == 0 || !low.as_bytes()[k - 1].is_ascii_alphanumeric()).map(|(k, _)| k).ok_or("no time function")?;
+    let args: Vec<String> = text[at + kw.len()..].split(|c: char| c == '(' || c == ')' || c == ',' || c.is_whitespace()).filter(|t| !t.is_empty()).map(|t| t.to_string()).collect();
+    // keyword options after the values (PWL r= / td=)
+    let mut nums: Vec<f64> = vec![];
+    let mut opts: Vec<(String, f64)> = vec![];
+    for a in &args {
+        match a.split_once('=') {
+            Some((k, v)) => opts.push((k.to_ascii_lowercase(), eval(v, env).map_err(|_| format!("`{a}`"))?)),
+            None => nums.push(eval(a, env).map_err(|_| format!("the value `{a}`"))?),
+        }
+    }
+    let n = |x: f64| json!(x);
+    let mut p = Map::new();
+    // the DC value ngspice's .op and .dc take (`DC 0 PULSE ...`); the transient starts from the time function
+    let pre: Vec<&str> = text[..at].split(|c: char| c.is_whitespace() || c == '=').filter(|t| !t.is_empty()).collect();
+    if let Some(k) = pre.iter().position(|t| t.eq_ignore_ascii_case("dc")) {
+        if let Some(v) = pre.get(k + 1) {
+            p.insert("dc".into(), n(eval(v, env).map_err(|_| format!("the DC value `{v}`"))?));
+        }
+    }
+    let ty = match kw {
+        "pulse" => {
+            // PULSE(v1 v2 td tr tf pw per): ngspice takes the analysis step for a missing or zero edge, which a live part
+            // does not have
+            if nums.len() < 5 || nums[3] <= 0.0 || nums[4] <= 0.0 {
+                return Err("a PULSE without its rise and fall times (ngspice takes the analysis step)".into());
+            }
+            for (k, key) in ["v1", "v2", "delay", "rise", "fall"].iter().enumerate() {
+                p.insert(key.to_string(), n(nums[k]));
+            }
+            p.insert("width".into(), n(nums.get(5).copied().unwrap_or(1e30)));
+            p.insert("period".into(), n(nums.get(6).copied().unwrap_or(1e30)));
+            "vpulse"
+        }
+        "sin" => {
+            // SIN(vo va freq td theta phase)
+            if nums.len() < 3 || nums[2] <= 0.0 {
+                return Err("a SIN without its frequency (ngspice takes 1 / the analysis stop time)".into());
+            }
+            p.insert("offset".into(), n(nums[0]));
+            p.insert("amp".into(), n(nums[1]));
+            p.insert("freq".into(), n(nums[2]));
+            p.insert("delay".into(), n(nums.get(3).copied().unwrap_or(0.0)));
+            p.insert("theta".into(), n(nums.get(4).copied().unwrap_or(0.0)));
+            p.insert("phase".into(), n(nums.get(5).copied().unwrap_or(0.0)));
+            "vsin"
+        }
+        "exp" => {
+            if nums.len() < 6 {
+                return Err("an EXP without all six values (ngspice takes the analysis step for the missing ones)".into());
+            }
+            p.insert("wave".into(), json!("exp"));
+            for (k, key) in ["v1", "v2", "td1", "tau1", "td2", "tau2"].iter().enumerate() {
+                p.insert(key.to_string(), n(nums[k]));
+            }
+            "vsin"
+        }
+        _ => {
+            if nums.len() < 2 || nums.len() % 2 != 0 {
+                return Err("a PWL of an odd number of values".into());
+            }
+            let pts: Vec<Value> = nums.chunks(2).map(|c| json!([c[0], c[1]])).collect();
+            if nums.chunks(2).collect::<Vec<_>>().windows(2).any(|w| w[1][0] < w[0][0]) {
+                return Err("a PWL whose times go back".into());
+            }
+            p.insert("points".into(), Value::Array(pts));
+            for (k, v) in opts {
+                match k.as_str() {
+                    "r" => {
+                        p.insert("r".into(), n(v));
+                    }
+                    "td" => {
+                        p.insert("td".into(), n(v));
+                    }
+                    _ => return Err(format!("the PWL option {k}=")),
+                }
+            }
+            "vpwl"
+        }
+    };
+    Ok((ty, p, text))
+}
+
 /// Union-find over node names.
 struct Uf(HashMap<String, String>);
 impl Uf {
@@ -632,12 +1500,18 @@ impl Uf {
 /// Translate the subcircuit `model` of `deck` (pins `pins`) into engine parts. Err names the first element that has no
 /// live part (or why the subcircuit is not a network of them).
 pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String> {
+    translate_in(deck, model, kind, true)
+}
+
+/// [`translate`] for a deck ngspice runs with (`lt`) or without its LTspice / PSpice compatibility (Mode::Ltpsa / Native):
+/// the B-source exp() of the two differ above 14.
+pub fn translate_in(deck: &Deck, model: &str, kind: &str, lt: bool) -> Result<Network, String> {
     let lib = read_deck(deck);
     let name = model.to_ascii_lowercase();
     let sub = lib.subs.get(&name).ok_or_else(|| format!("no .subckt {model} in the deck"))?;
     let pins: Vec<String> = sub.pins.iter().map(|p| p.to_ascii_lowercase()).collect();
     let globals: Vec<String> = lib.globals.iter().filter(|l| l.to_ascii_lowercase().starts_with(".global")).flat_map(|l| l.split_whitespace().skip(1).map(|s| s.to_ascii_lowercase()).collect::<Vec<_>>()).collect();
-    let mut f = Flat { lib: &lib, els: vec![], globals };
+    let mut f = Flat { lib: &lib, els: vec![], globals, gexpr: HashMap::new(), lt };
     let mut env = f.global_env();
     for p in &sub.params {
         if let Some(v) = &p.value {
@@ -647,19 +1521,35 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
         }
     }
     let map: HashMap<String, String> = pins.iter().map(|p| (p.clone(), format!("pin:{p}"))).collect();
-    f.walk(&name, &map, &env, "", &[], 0)?;
+    let mut funcs: HashMap<String, Func> = HashMap::new();
+    for l in lib.globals.iter().filter(|l| l.to_ascii_lowercase().starts_with(".func")) {
+        if let Some((n, fu)) = parse_func(l) {
+            funcs.insert(n, fu);
+        }
+    }
+    f.walk(&name, &map, &env, "", &[], 0, &funcs)?;
     if !f.els.iter().any(|e| matches!(e, El::D { .. })) {
         return Err("the subcircuit has no diode".into());
     }
     // the sources a current-controlled source senses: each becomes the sense branch (0 V) of its F / H, with the source's
     // own voltage after it on a node of its own
-    let sensed: HashSet<String> = f.els.iter().filter_map(|e| if let El::Cc { vname, .. } = e { Some(vname.clone()) } else { None }).collect();
-    let mut vsrc: HashMap<String, (String, String, f64)> = HashMap::new();
+    let mut sensed: HashSet<String> = f.els.iter().filter_map(|e| if let El::Cc { vname, .. } = e { Some(vname.clone()) } else { None }).collect();
     for e in &f.els {
-        if let El::V { name, a, b, v } = e {
-            if sensed.contains(name) {
-                vsrc.insert(name.clone(), (a.clone(), b.clone(), *v));
+        if let El::B { senses, .. } = e {
+            sensed.extend(senses.iter().cloned());
+        }
+    }
+    // each sensed source: its nodes and what it is (a DC value, or a time function: the engine part and its parameters)
+    let mut vsrc: HashMap<String, (String, String, &'static str, Map<String, Value>)> = HashMap::new();
+    for e in &f.els {
+        match e {
+            El::V { name, a, b, v } if sensed.contains(name) => {
+                vsrc.insert(name.clone(), (a.clone(), b.clone(), "vdc", Map::from_iter([("v".to_string(), json!(v))])));
             }
+            El::Wave { name, a, b, ty, p, .. } if sensed.contains(name) => {
+                vsrc.insert(name.clone(), (a.clone(), b.clone(), ty, p.clone()));
+            }
+            _ => {}
         }
     }
     if let Some(v) = sensed.iter().find(|v| !vsrc.contains_key(*v)) {
@@ -675,6 +1565,7 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
             El::V { name, a, b, v } if *v == 0.0 && !sensed.contains(name) => Some((a.clone(), b.clone())),
             El::R { a, b, r } if *r == 0.0 => Some((a.clone(), b.clone())),
             El::V { name, .. } if sensed.contains(name) => continue,
+            El::Wave { name, .. } if sensed.contains(name) => continue,
             _ => None,
         };
         match short {
@@ -714,7 +1605,7 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
     let mut cards: Vec<(String, String)> = vec![];
     // each sensed source: where the chain of its sense branches (one per F / H) ends so far, and its - node and voltage
     let mut chain: HashMap<String, String> = HashMap::new();
-    let mut tails: Vec<(String, String, String, f64)> = vec![];
+    let mut tails: Vec<(String, String, String, &'static str, Map<String, Value>)> = vec![];
     let mut count: HashMap<String, usize> = HashMap::new();
     for e in keep {
         let num = |x: f64| json!(x);
@@ -724,9 +1615,23 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
                 if mtype != "D" {
                     return Err(format!("diode {model} has a .model of type {mtype}"));
                 }
-                if crate::map::numeric(&params, &env).ok().and_then(|m| m.get("fc").copied()).is_some_and(|fc| fc >= 1.0) {
-                    return Err(format!("diode model {model} has FC >= 1 (an infinite junction capacitance in forward bias: the live diode has no operating point there)"));
+                // LTspice's ideal diode (Ron / Vfwd / Vrev ...; XSPICE sidiode in ngspice): its three straight sections as
+                // a behavioural source
+                if let Some(e) = ideal_diode(&params, &env) {
+                    let e = e.map_err(|m| format!("diode model {model}: {m}"))?;
+                    let (ia, ik) = (idx(&mut uf, &a), idx(&mut uf, &k));
+                    let p = Map::from_iter([("out".to_string(), json!("i")), ("expr".to_string(), json!(e)), ("ns".to_string(), json!(0))]);
+                    if ia != ik {
+                        net.units.push(NetUnit { ty: "bsrc", p, pins: vec![ia, ik, ia, ik] });
+                        net.dmodel.push(Some(model));
+                    }
+                    continue;
                 }
+                // FC >= 1 (BAS40-07, BAS40-07V, PSSI3120): ngspice-47 keeps it and its depletion capacitance is infinite from
+                // V = VJ on (AC response 0 there, the transient stops "timestep too small" when the junction reaches VJ);
+                // PSpice 23.1 gave no listing for the AC run within 45 s. The live diode takes Berkeley SPICE 3f5's limit,
+                // FC = 0.95 ("coefficient Fc too large, limited to .95"): ngspice's own numbers below 0.95 VJ, finite above
+                let fc_big = crate::map::numeric(&params, &env).ok().and_then(|m| m.get("fc").copied()).filter(|fc| *fc >= 1.0);
                 let m = crate::map::map_model("D", if kind == "led" { "led" } else { "diode" }, &params, &env);
                 if m.class == "accurate-only" || m.ty.is_empty() {
                     return Err(format!("diode model {model}: {}", m.note));
@@ -736,6 +1641,12 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
                 }
                 cards.push((model.clone(), m.note.clone()));
                 let mut p: Map<String, Value> = m.params.iter().map(|(k, v)| (k.clone(), num(*v))).collect();
+                if let Some(fc) = fc_big {
+                    p.insert("fc".into(), num(0.95));
+                    if !net.notes.iter().any(|n| n.starts_with(&format!("{model}: FC"))) {
+                        net.notes.push(format!("{model}: FC = {fc} runs as 0.95, Berkeley SPICE's limit (ngspice's junction capacitance is infinite from VJ on)"));
+                    }
+                }
                 // IS = 0 (Vishay's capacitance-only diodes `IS=0 BV=1T`): ngspice and the live diode take EPSMIN (1e-28 A) for
                 // it; the engine part's range wants it above 0, so it is written so
                 if p.get("is").and_then(|v| v.as_f64()) == Some(0.0) {
@@ -756,10 +1667,12 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
                 }
                 (if m.ty == "led" { "led" } else { "diode" }, p, vec![idx(&mut uf, &a), idx(&mut uf, &k)], Some(model))
             }
+            El::R { a, b, r } if r < 0.0 => {
+                let p = Map::from_iter([("out".to_string(), json!("i")), ("expr".to_string(), json!(format!("v(2,3)/({})", spnum(r)))), ("ns".to_string(), json!(0))]);
+                let (ia, ib) = (idx(&mut uf, &a), idx(&mut uf, &b));
+                ("bsrc", p, vec![ia, ib, ia, ib], None)
+            }
             El::R { a, b, r } => {
-                if r < 0.0 {
-                    return Err(format!("a negative resistance ({r} Ohm)"));
-                }
                 (("res"), Map::from_iter([("r".to_string(), num(r))]), vec![idx(&mut uf, &a), idx(&mut uf, &b)], None)
             }
             El::C { a, b, c } => {
@@ -793,11 +1706,66 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
                 }
                 (ty, p, nodes, None)
             }
+            El::B { out, a, b, expr, ctl, senses } => {
+                let mut nodes = vec![idx(&mut uf, &a), idx(&mut uf, &b)];
+                for n in &ctl {
+                    nodes.push(idx(&mut uf, n));
+                }
+                for vname in &senses {
+                    let (va, vb, vty, vp) = vsrc[vname].clone();
+                    let n = {
+                        let c = count.entry(vname.clone()).or_insert(0usize);
+                        *c += 1;
+                        *c
+                    };
+                    let from = chain.get(vname).cloned().unwrap_or(va);
+                    let to = format!("sense:{vname}:{n}");
+                    chain.insert(vname.clone(), to.clone());
+                    tails.retain(|t| t.0 != *vname);
+                    tails.push((vname.clone(), to.clone(), vb, vty, vp));
+                    nodes.push(idx(&mut uf, &from));
+                    nodes.push(idx(&mut uf, &to));
+                }
+                let p = Map::from_iter([("out".to_string(), json!(out)), ("expr".to_string(), json!(expr)), ("ns".to_string(), json!(senses.len()))]);
+                ("bsrc", p, nodes, None)
+            }
+            El::Wave { a, b, ty, p, .. } => (ty, p, vec![idx(&mut uf, &a), idx(&mut uf, &b)], None),
+            El::Unit { ty, p, nodes } => {
+                let n: Vec<usize> = nodes.iter().map(|x| idx(&mut uf, x)).collect();
+                (ty, p, n, None)
+            }
+            El::Semi { nodes, model, inst, scope, env } => {
+                let (mtype, params) = f.model_params(&model, &scope, 0)?;
+                if !matches!(mtype.as_str(), "NPN" | "PNP" | "NJF" | "PJF") {
+                    return Err(format!("transistor {model} has a .model of type {mtype}"));
+                }
+                let kind = mtype.to_ascii_lowercase();
+                let m = crate::map::map_model(&mtype, &kind, &params, &env);
+                if m.class == "accurate-only" || m.ty.is_empty() || m.variant.is_some() {
+                    return Err(format!("transistor model {model}: {}", if m.note.is_empty() { "no live part" } else { &m.note }));
+                }
+                if !m.note.is_empty() && m.class != "exact" && !cards.iter().any(|(n, _)| *n == model) {
+                    net.notes.push(format!("{model}: {}", m.note.trim_end_matches('.')));
+                }
+                cards.push((model.clone(), m.note.clone()));
+                let mut p: Map<String, Value> = m.params.iter().map(|(k, v)| (k.clone(), num(*v))).collect();
+                for (k, v) in inst {
+                    p.insert(k, num(v));
+                }
+                let ty: &'static str = match m.ty.as_str() {
+                    "npn" => "npn",
+                    "pnp" => "pnp",
+                    "njf" => "njf",
+                    _ => "pjf",
+                };
+                let n: Vec<usize> = nodes.iter().map(|x| idx(&mut uf, x)).collect();
+                (ty, p, n, Some(model))
+            }
             El::Cc { ty, a, b, vname, mut poly } => {
                 while poly.len() > 1 && *poly.last().unwrap() == 0.0 {
                     poly.pop();
                 }
-                let (va, vb, vv) = vsrc[&vname].clone();
+                let (va, vb, vty, vp) = vsrc[&vname].clone();
                 // the sense branch from where this source's chain ends so far to a node of its own
                 let n = {
                     let c = count.entry(vname.clone()).or_insert(0usize);
@@ -808,7 +1776,7 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
                 let to = format!("sense:{vname}:{n}");
                 chain.insert(vname.clone(), to.clone());
                 tails.retain(|t| t.0 != vname);
-                tails.push((vname.clone(), to.clone(), vb, vv));
+                tails.push((vname.clone(), to.clone(), vb, vty, vp));
                 let nodes = vec![idx(&mut uf, &a), idx(&mut uf, &b), idx(&mut uf, &from), idx(&mut uf, &to)];
                 let mut p = Map::new();
                 if poly.len() == 2 && poly[0] == 0.0 {
@@ -827,9 +1795,9 @@ pub fn translate(deck: &Deck, model: &str, kind: &str) -> Result<Network, String
         net.dmodel.push(dm);
     }
     // the end of each sense chain to the source's - node, with the source's own voltage
-    for (_, from, to, v) in tails {
+    for (_, from, to, ty, p) in tails {
         let (a, b) = (idx(&mut uf, &from), idx(&mut uf, &to));
-        net.units.push(NetUnit { ty: "vdc", p: Map::from_iter([("v".to_string(), json!(v))]), pins: vec![a, b] });
+        net.units.push(NetUnit { ty, p, pins: vec![a, b] });
         net.dmodel.push(None);
     }
     // the circuit ground is index n + nodes
@@ -940,7 +1908,7 @@ pub fn structure(net: &Network, names: &[String]) -> String {
     };
     let count = |t: &str| net.units.iter().filter(|u| u.ty == t).count();
     let mut extra = vec![];
-    for (t, w) in [("res", "R"), ("cap", "C"), ("ind", "L"), ("vdc", "V"), ("vccs", "G"), ("vcvs", "E")] {
+    for (t, w) in [("res", "R"), ("cap", "C"), ("ind", "L"), ("vdc", "V"), ("vccs", "G"), ("vcvs", "E"), ("bsrc", "B"), ("vpulse", "pulse V"), ("vsin", "sine V"), ("vpwl", "PWL V"), ("npn", "NPN"), ("pnp", "PNP"), ("njf", "JFET"), ("pjf", "JFET"), ("tline", "T")] {
         let c = count(t);
         if c > 0 {
             extra.push(format!("{c} {w}"));
@@ -998,6 +1966,52 @@ pub fn spice_subckt(net: &Network, name: &str) -> Vec<String> {
                     None => out.push(format!("{l}{j} {} {} {} {} {}", n[0], n[1], n[2], n[3], spnum(f(if l == 'e' { "gain" } else { "gm" }).unwrap_or(0.0)))),
                 }
             }
+            "bsrc" => {
+                let ns = f("ns").unwrap_or(0.0) as usize;
+                let base = n.len() - 2 * ns;
+                for k in 0..ns {
+                    out.push(format!("vs{j}_{k} {} {} dc 0", n[base + 2 * k], n[base + 2 * k + 1]));
+                }
+                let e = u.p.get("expr").and_then(|v| v.as_str()).unwrap_or("0");
+                let e = expr_nodes(e, &n, j).replace("expl(", "exp(");
+                let o = if u.p.get("out").and_then(|v| v.as_str()) == Some("v") { "v" } else { "i" };
+                out.push(format!("b{j} {} {} {o}={e}", n[0], n[1]));
+            }
+            "vpulse" | "vsin" | "vpwl" => {
+                let g = |k: &str, d: f64| f(k).unwrap_or(d);
+                let (fun, t0) = match u.ty {
+                    "vpulse" => (format!("pulse({} {} {} {} {} {} {})", spnum(g("v1", 0.0)), spnum(g("v2", 0.0)), spnum(g("delay", 0.0)), spnum(g("rise", 0.0)), spnum(g("fall", 0.0)), spnum(g("width", 1e30)), spnum(g("period", 1e30))), g("v1", 0.0)),
+                    "vsin" if u.p.get("wave").and_then(|v| v.as_str()) == Some("exp") => {
+                        (format!("exp({} {} {} {} {} {})", spnum(g("v1", 0.0)), spnum(g("v2", 0.0)), spnum(g("td1", 0.0)), spnum(g("tau1", 0.0)), spnum(g("td2", 0.0)), spnum(g("tau2", 0.0))), g("v1", 0.0))
+                    }
+                    "vsin" => (format!("sin({} {} {} {} {} {})", spnum(g("offset", 0.0)), spnum(g("amp", 0.0)), spnum(g("freq", 0.0)), spnum(g("delay", 0.0)), spnum(g("theta", 0.0)), spnum(g("phase", 0.0))), g("offset", 0.0)),
+                    _ => {
+                        let pts: Vec<String> = u.p.get("points").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|q| q.as_array()).flat_map(|q| q.iter().filter_map(|x| x.as_f64()).map(spnum).collect::<Vec<_>>()).collect()).unwrap_or_default();
+                        let mut t = format!("pwl({})", pts.join(" "));
+                        if let Some(r) = f("r") {
+                            t += &format!(" r={}", spnum(r));
+                        }
+                        if let Some(d) = f("td") {
+                            t += &format!(" td={}", spnum(d));
+                        }
+                        (t, 0.0)
+                    }
+                };
+                out.push(format!("v{j} {} {} dc {} {fun}", n[0], n[1], spnum(f("dc").unwrap_or(t0))));
+            }
+            "vswitch" => {
+                out.push(format!(".model sw{j} vswitch(ron={} roff={} von={} voff={})", spnum(f("ron").unwrap_or(1.0)), spnum(f("roff").unwrap_or(1e6)), spnum(f("von").unwrap_or(1.0)), spnum(f("voff").unwrap_or(0.0))));
+                out.push(format!("s{j} {} {} {} {} sw{j}", n[0], n[1], n[2], n[3]));
+            }
+            "tline" => out.push(format!("t{j} {} {} {} {} z0={} td={}", n[0], n[1], n[2], n[3], spnum(f("z0").unwrap_or(50.0)), spnum(f("td").unwrap_or(1e-9)))),
+            "npn" | "pnp" | "njf" | "pjf" => {
+                let inst = ["area", "mult", "temp"];
+                let mp: Vec<String> = u.p.iter().filter(|(k, _)| !inst.contains(&k.as_str())).filter_map(|(k, v)| v.as_f64().map(|x| format!("{k}={}", spnum(x)))).collect();
+                out.push(format!(".model mq{j} {}({})", u.ty, mp.join(" ")));
+                let ip: Vec<String> = inst.iter().filter_map(|k| f(k).map(|x| format!("{}={}", if *k == "mult" { "m" } else { k }, spnum(x)))).collect();
+                let l = if u.ty.ends_with("jf") { 'j' } else { 'q' };
+                out.push(format!("{l}{j} {} {} {} mq{j} {}", n[0], n[1], n[2], ip.join(" ")));
+            }
             "cccs" | "ccvs" => {
                 // the sense branch s+ -> s- is a 0 V source of its own
                 let l = if u.ty == "cccs" { 'f' } else { 'h' };
@@ -1011,6 +2025,33 @@ pub fn spice_subckt(net: &Network, name: &str) -> Vec<String> {
         }
     }
     out.push(".ends".into());
+    out
+}
+
+/// A `bsrc` expression for ngspice: `v(k)` on the node of the unit's pin k, `i(s)` on its sense source `vs<j>_<s>`.
+fn expr_nodes(e: &str, n: &[String], j: usize) -> String {
+    let c: Vec<char> = e.chars().collect();
+    let mut out = String::with_capacity(e.len() + 16);
+    let mut i = 0;
+    while i < c.len() {
+        let is_ref = (c[i] == 'v' || c[i] == 'i') && c.get(i + 1) == Some(&'(') && (i == 0 || !(c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '_'));
+        if is_ref {
+            if let Some(close) = c[i..].iter().position(|&x| x == ')').map(|k| i + k) {
+                let inner: String = c[i + 2..close].iter().collect();
+                let ks: Vec<usize> = inner.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+                if c[i] == 'v' {
+                    let names: Vec<String> = ks.iter().map(|&k| n.get(k).cloned().unwrap_or_else(|| "0".into())).collect();
+                    out.push_str(&format!("v({})", names.join(",")));
+                } else {
+                    out.push_str(&format!("i(vs{j}_{})", ks.first().copied().unwrap_or(0)));
+                }
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push(c[i]);
+        i += 1;
+    }
     out
 }
 
@@ -1054,6 +2095,18 @@ fn pairs(net: &Network) -> (Vec<(usize, usize)>, usize) {
     (out, all)
 }
 
+/// The pairs a bench can drive: a pin an ideal voltage output holds against the circuit ground (a B / E source
+/// `V(PF) = ...`, a laser's light output) cannot be the grounded pin of a pair (the bench would short the source, in the
+/// vendor model as well): the pair is driven from that pin instead, or left out when both are held.
+fn bench_pairs(net: &Network, prs: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    let gnd = net.npins + net.nodes;
+    let held = |k: usize| net.units.iter().any(|u| {
+        let v_out = matches!(u.ty, "vcvs" | "ccvs" | "vdc" | "vpulse" | "vsin" | "vpwl") || (u.ty == "bsrc" && u.p.get("out").and_then(|v| v.as_str()) == Some("v"));
+        v_out && ((u.pins[0] == k && u.pins[1] == gnd) || (u.pins[1] == k && u.pins[0] == gnd))
+    });
+    prs.into_iter().map(|(a, b)| if held(b) && !held(a) { (b, a) } else { (a, b) }).filter(|&(_, b)| !held(b)).collect()
+}
+
 /// Result of [`check`]: worst DC and AC deviations and how much was compared.
 #[derive(Clone, Debug, Default)]
 pub struct Checked {
@@ -1076,6 +2129,8 @@ pub fn check(rig: &mut PinRig, net: &Network, shunt: f64) -> Result<Checked, NgF
     let (prs, all) = pairs(net);
     let sub = spice_subckt(net, "md1_equiv_net");
     let mut out = Checked { pairs: prs.len(), all_pairs: all, vmax, ..Default::default() };
+    let prs = bench_pairs(net, prs);
+    out.pairs = prs.len();
     for (a, b) in prs {
         let mut src = sub.clone();
         let q: Vec<String> = (0..net.npins).map(|k| if k == b { "0".to_string() } else { format!("q{k}") }).collect();
@@ -1116,9 +2171,50 @@ pub fn check(rig: &mut PinRig, net: &Network, shunt: f64) -> Result<Checked, NgF
             let d = mag(&(y.0 - x.0, y.1 - x.1));
             out.ac = out.ac.max(d / (mag(x) + 1e-3 * imax + 1e-15));
         }
+        // a network with a time function (a ripple source, a B source of `time`): the transient too, 5 V on the pair
+        if let Some(stop) = time_span(net) {
+            let mut s = ac_src(false);
+            let k = s.len() - 6;
+            s[k] = "v1 s 0 dc 5".into();
+            let p = rig.run("network tran", &s, &format!(".tran {} {}", spnum(stop / 2000.0), spnum(stop)))?;
+            let mut names = vec![("i(vmp)".to_string(), "i(vmq)".to_string())];
+            names.extend((0..net.npins).filter(|&k| k != b).map(|k| (format!("v(p{k})"), format!("v(q{k})"))));
+            for (np, nq) in names {
+                let (Some(xp), Some(xq)) = (p.get(&np), p.get(&nq)) else { return Err(nofail("no pin vectors in the network transient")) };
+                let m = xp.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+                for (k, (x, y)) in xp.iter().zip(xq).enumerate() {
+                    let e = (y - x).abs() / (x.abs() + 1e-9 + 1e-3 * m);
+                    if e > out.dc {
+                        out.dc = e;
+                        out.worst = format!("pins {}-{}, {np} at {:.3e} s of a 5 V transient", a + 1, b + 1, p.x.get(k).copied().unwrap_or(0.0));
+                    }
+                }
+            }
+        }
     }
     rig.nodes = vec!["0".into(); net.npins];
     Ok(out)
+}
+
+/// The transient span of a network with a time function: five periods of its slowest source (a PWL: its last point and as
+/// long again), 20 us for a B source of `time`; None for a network without one.
+fn time_span(net: &Network) -> Option<f64> {
+    let mut span: Option<f64> = None;
+    for u in &net.units {
+        let f = |k: &str| u.p.get(k).and_then(|v| v.as_f64());
+        let t = match u.ty {
+            "vpulse" => f("period").filter(|p| *p < 1e20).map(|p| 5.0 * p + f("delay").unwrap_or(0.0)).or_else(|| Some(2.0 * (f("delay").unwrap_or(0.0) + f("rise").unwrap_or(0.0) + f("fall").unwrap_or(0.0) + f("width").filter(|w| *w < 1e20).unwrap_or(0.0)))),
+            "vsin" if u.p.get("wave").and_then(|v| v.as_str()) == Some("exp") => Some(2.0 * (f("td2").unwrap_or(0.0) + 3.0 * f("tau2").unwrap_or(0.0))),
+            "vsin" => f("freq").map(|fr| 5.0 / fr + f("delay").unwrap_or(0.0)),
+            "vpwl" => u.p.get("points").and_then(|v| v.as_array()).and_then(|a| a.last()).and_then(|q| q.get(0)).and_then(|t| t.as_f64()).map(|t| 2.0 * t + f("td").unwrap_or(0.0)),
+            "bsrc" if u.p.get("expr").and_then(|v| v.as_str()).is_some_and(|e| e.contains("time")) => Some(20e-6),
+            _ => None,
+        };
+        if let Some(t) = t.filter(|t| t.is_finite() && *t > 0.0) {
+            span = Some(span.map_or(t, |s: f64| s.max(t)));
+        }
+    }
+    span.map(|s| s.clamp(1e-6, 10e-3))
 }
 
 /// The network family: translate, check against the vendor model, and the record. Ok(None) with `why` when the subcircuit
@@ -1128,7 +2224,7 @@ pub fn try_network(job: &EquivJob, rig: &mut PinRig, names: &[String], why: &mut
     if job.mode == "nport" {
         return Ok(None);
     }
-    let net = match translate(rig.deck, &rig.model, &job.kind) {
+    let net = match translate_in(rig.deck, &rig.model, &job.kind, rig.mode == crate::ng::Mode::Ltpsa) {
         Ok(n) => n,
         Err(m) => {
             // the reason is worth a word on diode parts only (an op-amp is not expected to be a diode network)
@@ -1212,6 +2308,7 @@ pub fn engine_smoke(net: &Network, names: &[String]) -> Result<(), String> {
     let equiv = equiv_value(net);
     let pinout: Vec<String> = (0..net.npins).map(|k| format!("P{k}:l")).collect();
     let (prs, _) = pairs(net);
+    let prs = bench_pairs(net, prs);
     for &(a, b) in prs.iter().take(6) {
         for v in [2.0, -2.0] {
             // parts on grid points of their own, nets by label; pin b on ground
@@ -1293,9 +2390,11 @@ mod tests {
         assert_eq!(structure(&n, &["1".into(), "2".into(), "3".into()]), "2 diodes, common cathode (1 and 2 to 3)");
         // and the live engine runs it (an operating point in every pin pair at +-2 V)
         engine_smoke(&n, &["1".into(), "2".into(), "3".into()]).unwrap();
-        // FC >= 1 is refused: the live diode has no operating point in forward bias there
+        // FC >= 1 runs as Berkeley's 0.95 (ngspice's capacitance is infinite from VJ on), with a note
         let fc = deck(".subckt F 1 2 3\nD1 1 3 DF\nD2 2 3 DF\n.model DF D(IS=1n CJO=1p VJ=0.1 FC=1)\n.ends\n");
-        assert!(translate(&fc, "F", "diode").unwrap_err().contains("FC >= 1"));
+        let nf = translate(&fc, "F", "diode").unwrap();
+        assert_eq!(nf.units[0].p["fc"], json!(0.95));
+        assert!(nf.notes[0].contains("FC = 1 runs as 0.95"), "{:?}", nf.notes);
         // BAT54S series, BAT54A common anode
         let s = translate(&deck(&format!(".subckt S 1 2 3\nD1 1 3 DS\nD2 3 2 DS\n{MODEL}\n.ends\n")), "S", "diode").unwrap();
         assert_eq!(structure(&s, &["1".into(), "2".into(), "3".into()]), "2 diodes in series (1 to 3 to 2)");
@@ -1338,7 +2437,10 @@ mod tests {
         let nb = translate(&b, "B", "diode").unwrap();
         assert_eq!((nb.units[1].ty, nb.units[1].pins.clone(), nb.units[1].p["gm"].as_f64()), ("vccs", vec![2, 1, 0, 3], Some(1e-3)));
         let tube = deck(&format!(".subckt T a k\nD1 a x DS\nB1 x k i = ((uramp(v(x, k)))^1.5)/2133.33\n{MODEL}\n.ends\n"));
-        assert!(translate(&tube, "T", "diode").unwrap_err().contains("B cards"));
+        let nt = translate(&tube, "T", "diode").unwrap();
+        assert_eq!((nt.units[1].ty, nt.units[1].pins.clone()), ("bsrc", vec![2, 1, 2, 1]));
+        assert_eq!(nt.units[1].p["expr"], json!("((max(v(2,3),0e0))^1.5e0)/2.13333e3"));
+        engine_smoke(&nt, &["a".into(), "k".into()]).unwrap();
         // the ground inside the model is pin n + nodes; a current-controlled source senses its V source through a sense branch
         let gnd = deck(&format!(".subckt G 1 2 3\nD1 1 0 DS\nD2 2 x DS\nVS x 3 0\nF1 3 1 VS 2\n{MODEL}\n.ends\n"));
         let ng = translate(&gnd, "G", "diode").unwrap();
@@ -1347,5 +2449,47 @@ mod tests {
         // the sense branch runs from x (the diode's cathode) to a node of its own, and a 0 V source from there to pin 3
         let v = ng.units.iter().find(|u| u.ty == "vdc").unwrap();
         assert_eq!((f.pins[2], f.pins[3], v.pins[0], v.pins[1]), (ng.units[1].pins[1], v.pins[0], f.pins[3], 2));
+    }
+
+    /// V4: the behavioural elements MD1 left as N-ports translate to bs-engine parts, each written back for ngspice as the
+    /// vendor wrote it (the ngspice check runs the two side by side).
+    #[test]
+    fn behavioural_sources_funcs_tables_polys_waves_transistors_and_switches_translate() {
+        let d = deck(&format!(
+            ".func lin(x, k) {{k*x}}\n.subckt Z 1 2 3\n.param g0=2m\n.func sq(a) {{a*a}}\nD1 1 2 DS\n\
+             G1 2 3 VALUE={{ {{g0}}*tanh(lin(V(1,2), 3)) + sq(V(3)) }}\n\
+             E2 4 0 TABLE {{V(1)}} = (0,0) (1,2) (2,3)\nR4 4 0 1k\n\
+             G3 1 3 POLY(2) 1 2 3 0 0 1m 2m 0.5m\n\
+             VR 5 3 DC 0 PULSE -0.68 0.02 51NS 0.2US 0.2US 4.6US 5US\nF1 1 2 VR -1.25\nD5 5 2 DS\n\
+             Q1 1 2 3 QN 2\nS1 1 3 2 0 SMOD\n\
+             .model QN NPN(IS=1e-15 BF=150 VAF=50)\n.model SMOD SW(VT=1 RON=0.01 ROFF=1e6)\n{MODEL}\n.ends\n"
+        ));
+        let n = translate(&d, "Z", "diode").unwrap();
+        let by = |t: &str| n.units.iter().filter(|u| u.ty == t).collect::<Vec<_>>();
+        let b = by("bsrc");
+        assert_eq!(b.len(), 4, "{:?}", n.units);
+        // the .func calls written out and the {g0} group evaluated
+        assert_eq!(b[0].p["expr"], json!("((2e-3)*tanh(((3e0)*(v(2,3))))+((v(4))*(v(4))))"));
+        assert_eq!(b[0].pins, vec![1, 2, 0, 1, 2]);
+        // the TABLE holds its end values (PSpice), the POLY(2) is the monomials in ngspice's order
+        assert!(b[1].p["expr"].as_str().unwrap().starts_with("pwl(min(max((v(2)),0e0),2e0),"), "{}", b[1].p["expr"]);
+        assert_eq!(b[2].p["expr"], json!("(1e-3)*v(2,3)+(2e-3)*v(4,5)+(5e-4)*v(2,3)*v(2,3)"));
+        // the switch without hysteresis
+        assert_eq!(b[3].p["expr"], json!("v(2,3)/((v(4,5)>1e0)?1e-2:1e6)"));
+        // the sensed ripple source: the F's sense branch, then the pulse on its own node with its DC value
+        let w = by("vpulse");
+        assert_eq!((w.len(), w[0].p["v1"].as_f64(), w[0].p["dc"].as_f64(), w[0].p["period"].as_f64()), (1, Some(-0.68), Some(0.0), Some(5e-6)));
+        let q = by("npn");
+        assert_eq!((q.len(), q[0].pins.clone(), q[0].p["bf"].as_f64(), q[0].p["area"].as_f64()), (1, vec![0, 1, 2], Some(150.0), Some(2.0)));
+        // the ngspice text of the network carries every element as it reads
+        let sub = spice_subckt(&n, "x").join("\n");
+        for want in ["pulse(-6.8e-1 2e-2 5.1e-8 2e-7 2e-7 4.6e-6 5e-6)", "npn(", "dc 0e0"] {
+            assert!(sub.contains(want), "{want} in\n{sub}");
+        }
+        // what still has no live part is named
+        let lap = deck(&format!(".subckt L 1 2\nD1 1 2 DS\nE1 3 0 LAPLACE {{V(1)}} {{1/(1+s)}}\nR1 3 2 1k\n{MODEL}\n.ends\n"));
+        assert!(translate(&lap, "L", "diode").unwrap_err().contains("LAPLACE"));
+        let dd = deck(&format!(".subckt L 1 2\nD1 1 2 DS\nB1 1 2 I=ddt(V(1))*1n\n{MODEL}\n.ends\n"));
+        assert!(translate(&dd, "L", "diode").unwrap_err().contains("ddt"));
     }
 }

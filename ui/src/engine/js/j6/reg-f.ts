@@ -3,5 +3,6 @@ import type { Mod } from './index';
 import * as board from './board';
 import * as sensors from './sensors';
 import * as modules from './modules';
+import * as bsrc from './bsrc';
 
-export const MODS: Mod[] = [board, sensors, modules];
+export const MODS: Mod[] = [board, sensors, modules, bsrc];

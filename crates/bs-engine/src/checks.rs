@@ -87,6 +87,23 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             d.vbranches.push((0, 1));
         }
         "vccs" => d.ibranches.push((0, 1)),
+        // behavioural source: a voltage (out = v) or current (out = i) output; the control pins draw nothing; every sense
+        // pair at the end of the pins is a 0 V branch
+        "bsrc" => {
+            if part.str("out").is_some_and(|s| s.trim().eq_ignore_ascii_case("v")) {
+                d.groups.push(vec![0, 1]);
+                d.vbranches.push((0, 1));
+            } else {
+                d.ibranches.push((0, 1));
+            }
+            let ns = crate::devices::bsrc::senses_of(part).min(n.saturating_sub(2) / 2);
+            for k in 0..ns {
+                let (a, b) = (n - 2 * ns + 2 * k, n - 2 * ns + 2 * k + 1);
+                d.groups.push(vec![a, b]);
+                d.vbranches.push((a, b));
+            }
+            d.optional = (2..n - 2 * ns).collect();
+        }
         // the sense port is a 0 V branch (a short at DC); the output a voltage (ccvs) or current (cccs) source
         "ccvs" => {
             d.groups = g(&[&[0, 1], &[2, 3]]);
@@ -627,12 +644,28 @@ fn check_shorted_parts(c: &Circuit, out: &mut Vec<Diag>) {
     }
 }
 
+/// A pin's label, or the ground inside a network package's model ([`GND`] in a DcInfo branch).
+fn gnd_label(p: &crate::circuit::Part, k: usize) -> String {
+    if k == GND || k >= p.pins.len() {
+        format!("{} (the ground inside its model)", p.id)
+    } else {
+        p.pin_label(k)
+    }
+}
+
+/// A pin's grid point; the ground inside a model has none, so the part's first pin stands for it.
+fn pin_at(p: &crate::circuit::Part, k: usize) -> [i32; 2] {
+    p.pins.get(k).or(p.pins.first()).copied().unwrap_or([0, 0])
+}
+
 fn check_vsrc(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     // Edges: (net a, net b, part index)
     let mut edges = Vec::new();
     for (pi, p) in c.parts.iter().enumerate() {
         for &(a, b) in &infos[pi].vbranches {
-            let (na, nb) = (p.nets[a], p.nets[b]);
+            // a network package's unit on the circuit ground inside the model (GND)
+            let net_of = |k: usize| if k == GND { 0 } else { p.nets[k] };
+            let (na, nb) = (net_of(a), net_of(b));
             if na == nb {
                 if p.kind == "ind" || p.kind == "xfmr" {
                     continue; // shorted inductor: harmless
@@ -643,14 +676,14 @@ fn check_vsrc(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
                         format!(
                             "{} is shorted: {} and {} are both on net {}.",
                             p.id,
-                            p.pin_label(a),
-                            p.pin_label(b),
+                            gnd_label(p, a),
+                            gnd_label(p, b),
                             c.net_name(na)
                         ),
                         format!("Remove the wire across {} or move one of its pins.", p.id),
                     )
                     .with_parts([p.id.clone()])
-                    .with_at([p.pins[a], p.pins[b]]),
+                    .with_at([pin_at(p, a), pin_at(p, b)]),
                 );
                 continue;
             }
@@ -768,7 +801,8 @@ fn check_floating(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     let mut suppressed: BTreeSet<usize> = BTreeSet::new();
     for &(pi, a, b) in &isrcs {
         let p = &c.parts[pi];
-        let (na, nb) = (p.nets[a], p.nets[b]);
+        let net_of = |k: usize| if k == GND { 0 } else { p.nets[k] };
+        let (na, nb) = (net_of(a), net_of(b));
         let (ra, rb) = (find(&mut parent, na), find(&mut parent, nb));
         let open_a = net_pin_count(c, na) <= 1 && na != 0;
         let open_b = net_pin_count(c, nb) <= 1 && nb != 0;
@@ -781,20 +815,20 @@ fn check_floating(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
             } else {
                 a
             };
-            let nw = p.nets[which];
+            let nw = net_of(which);
             out.push(
                 Diag::error(
                     codes::E_ISRC_OPEN,
                     format!(
                         "{} has no DC path for its current: {} reaches only {}.",
                         p.id,
-                        p.pin_label(which),
+                        gnd_label(p, which),
                         if net_pin_count(c, nw) <= 1 { "nothing".to_string() } else { describe_open(c, nw, pi) }
                     ),
                     format!("Add a resistor from net {} to ground or across {}.", c.net_name(nw), p.id),
                 )
                 .with_parts([p.id.clone()])
-                .with_at([p.pins[a], p.pins[b]]),
+                .with_at([pin_at(p, a), pin_at(p, b)]),
             );
             suppressed.insert(find(&mut parent, na));
             suppressed.insert(find(&mut parent, nb));
