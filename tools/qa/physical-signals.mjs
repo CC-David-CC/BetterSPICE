@@ -3,15 +3,31 @@
 // file. Checks the numbers against the engine's own readout (Frame.extra) and the documented no-load speed, and takes
 // the screenshots: the motor with its RPM label, the scope, the Analysis view and the part menu.
 // Usage: cd ui && npx vite build --outDir <dist>, then node tools/qa/physical-signals.mjs --dist <dist> [--shots <dir>]
+//   real exe (V7): python tools/qa/real-exe.py --exe <exe> --identifier <id> --port <port> --scratch <dir> -- node tools/qa/physical-signals.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, serveDir, sleep, root, opt } from './lib.mjs';
 
 const DIST = opt('--dist', path.join(root, 'ui', 'dist'));
-const SHOTS = opt('--shots', path.join(root, 'target', 'qa', 'physical-signals'));
+const EXE = !!process.env.BS_CDP;
+const SHOTS = opt('--shots', EXE && process.env.BS_SCRATCH ? path.join(process.env.BS_SCRATCH, 'shots') : path.join(root, 'target', 'qa', 'physical-signals'));
 fs.mkdirSync(SHOTS, { recursive: true });
-const dist = await serveDir(DIST);
-const { browser, page, boot, ev, takeErrors } = await launch({ width: 1600, height: 1000 });
+// the web build (served from --dist) or the real desktop exe (BS_CDP, through tools/qa/real-exe.py)
+let browser, page, boot, ev, takeErrors, dist;
+if (EXE) {
+  const X = await import('./real-exe-lib.mjs');
+  const c = await X.connect();
+  ({ browser, page, ev } = c);
+  takeErrors = () => c.log.errors.splice(0).filter(e => !/requestfailed|ERR_CONNECTION_REFUSED|47800/.test(e));
+  boot = async () => {
+    await page.goto(page.url().split('?')[0] + '?e2e=1', { waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__bs && !!window.__bsState && !!window.__bsEditor, { timeout: 60000 });
+    await sleep(500);
+  };
+} else {
+  dist = await serveDir(DIST);
+  ({ browser, page, boot, ev, takeErrors } = await launch({ width: 1600, height: 1000 }));
+}
 const missing = new Set();
 page.on('response', r => { if (r.status() === 404) missing.add(r.url().replace(/^https?:\/\/[^/]+/, '')); });
 let pass = 0, fail = 0;
@@ -19,7 +35,7 @@ const check = (ok, what, extra = '') => { ok ? pass++ : fail++; console.log(`${o
 const shot = async (name, clip) => { const p = path.join(SHOTS, name + '.png'); await page.screenshot({ path: p, ...(clip ? { clip } : {}) }); return p; };
 
 try {
-  await boot('', dist.url);
+  await boot('', dist?.url);
   await ev(async () => { await window.__bs.openExamplePath('motors/motor-soft-start-rc-gate.bsc'); });
   await sleep(800);
   // 1. the probe op an agent or the part menu uses: kind q, part, readout key
@@ -130,6 +146,6 @@ try {
   check(false, 'script threw', String(e?.stack || e));
 }
 console.log(`\n${pass} pass, ${fail} fail; shots in ${SHOTS}`);
-await browser.close();
-dist.close?.();
+if (EXE) await browser.disconnect(); else await browser.close();
+dist?.close?.();
 process.exit(fail ? 1 : 0);

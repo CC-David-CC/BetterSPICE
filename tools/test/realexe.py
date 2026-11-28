@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the real-app scripts (tools/qa/*-exe.mjs and friends) through tools/qa/real-exe.py, in parallel apps.
 
-  python tools/test/realexe.py smoke|all [--jobs N] [--only name,name]
+  python tools/test/realexe.py smoke|all [--jobs N] [--only name,name] [--list realexe-v100.json]
 
 The harness exe (tools/test/harness.sh) is copied N times with the Tauri identifier and the debug port patched to other values of
 the SAME length, so the single-instance mutex differs and N apps run side by side (shown to work with 2 at once, A5 section 2 K).
@@ -81,8 +81,14 @@ def main():
     ap.add_argument('--jobs', type=int, default=3)
     ap.add_argument('--only', default='')
     ap.add_argument('--timeout', type=int, default=400)
+    # another list of scripts beside this folder (realexe-v100.json: the 1.0.0 scripts, their own tier entry)
+    ap.add_argument('--list', default='realexe-list.json')
+    # first patched-copy slot (copies slot0 + 1 .. slot0 + jobs). With a slot0 above 0 the serial scripts run one at a time
+    # on copy slot0 + 9 instead of the original exe, so this run can share the machine with realexe-all (slots 1 to 4 and
+    # the original): realexe-v100 runs in a lane of its own with --slot0 10
+    ap.add_argument('--slot0', type=int, default=0)
     a = ap.parse_args()
-    lst = json.load(open(os.path.join(HERE, 'realexe-list.json'), encoding='utf-8'))['scripts']
+    lst = json.load(open(os.path.join(HERE, a.list), encoding='utf-8'))['scripts']
     if a.which == 'smoke':
         lst = [x for x in lst if x.get('smoke')]
     only = [x for x in a.only.split(',') if x]
@@ -98,7 +104,7 @@ def main():
     ok = True
     if par:
         n = max(1, min(a.jobs, len(par)))
-        workers = [patched_copy(exe, k + 1) for k in range(n)]
+        workers = [patched_copy(exe, a.slot0 + k + 1) for k in range(n)]
         q = queue.Queue()
         for x in par:
             q.put(x)
@@ -113,8 +119,9 @@ def main():
                 res &= run_one(it, w[0], w[1], w[2], d, scratch_root, a.timeout)
         with concurrent.futures.ThreadPoolExecutor(n) as ex:
             ok &= all(f.result() for f in [ex.submit(work, w) for w in workers])
+    sexe, sid, sport = patched_copy(exe, a.slot0 + 9) if a.slot0 > 0 and ser else (exe, ID0, PORT0)
     for it in ser:
-        ok &= run_one(it, exe, ID0, PORT0, d, scratch_root, a.timeout)
+        ok &= run_one(it, sexe, sid, sport, d, scratch_root, a.timeout)
     return 0 if ok else 1
 
 

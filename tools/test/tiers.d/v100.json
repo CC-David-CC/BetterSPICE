@@ -1,0 +1,51 @@
+{
+ "entries": [
+  {
+   "id": "realexe-v100",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/realexe.py",
+    "all",
+    "--list",
+    "realexe-v100.json",
+    "--jobs",
+    "2",
+    "--slot0",
+    "10"
+   ],
+   "timeout_s": 900,
+   "lane": "realexe-v100",
+   "needs": [
+    "harness"
+   ],
+   "parse": "jsonl",
+   "p0": false,
+   "est_s": 90,
+   "doc": "V7: the 1.0.0 real-app scripts in the harness exe (tools/test/realexe-v100.json): v1-empty-run (Run, Simulate and the agent runs refuse an empty schematic and say why), physical-signals (V2: the rpm M1 quantity probe live, on the scope, in Simulate and Measurements), v1-probe-flicker and v1-live-kick (serial: suggested probes hold still frame by frame, the live start-up kick of a balanced ring oscillator). Own lane, in parallel with realexe-all: patched copies 11, 12 (parallel scripts) and 19 (serial ones), each script with its own timeout (150 to 240 s)."
+  },
+  {
+   "id": "v3-report-exe",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/qa/v3-report-exe-run.py",
+    "--exe",
+    "{harness_exe}",
+    "--scratch",
+    "{tmp}/v3-report",
+    "--timeout",
+    "240"
+   ],
+   "timeout_s": 600,
+   "lane": "v3-report",
+   "needs": [
+    "harness"
+   ],
+   "parse": "exit",
+   "p0": false,
+   "est_s": 30,
+   "doc": "V3 + V7: Help > Report a problem > Send in the real exe through the Tauri command send_report to the report Worker run locally (wrangler dev --local, web/report/wrangler.dev.jsonc, a simulated D1 in the scratch folder), checked through the owner API, then a dead address. The exe runs as a patched copy (slot 9) with its own identifier and port, in a lane of its own; the Worker start waits on its answer (at most 90 s), the script has 240 s. Skips with the reason when no wrangler 4 is in the npx cache (run offline with node, never downloaded) or the Worker does not answer."
+  }
+ ]
+}

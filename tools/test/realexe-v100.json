@@ -1,0 +1,23 @@
+{
+ "_doc": "The 1.0.0 real-app scripts (V7): run by the tier entry realexe-v100 (tools/test/tiers.d/v100.json) with tools/test/realexe.py all --list realexe-v100.json --slot0 10, in a lane of its own beside realexe-all (patched copies 11, 12 and 19, never the original exe). timeout_s: each script's own limit, far below the entry's, so a hang fails in minutes with the script's last line. serial: waits on real time (frame-by-frame probe sampling, the live start-up kick), run one at a time after the others.",
+ "scripts": [
+  {
+   "name": "v1-empty-run",
+   "timeout_s": 150
+  },
+  {
+   "name": "physical-signals",
+   "timeout_s": 180
+  },
+  {
+   "name": "v1-probe-flicker",
+   "serial": true,
+   "timeout_s": 150
+  },
+  {
+   "name": "v1-live-kick",
+   "serial": true,
+   "timeout_s": 240
+  }
+ ]
+}
