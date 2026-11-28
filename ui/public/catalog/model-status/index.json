@@ -1,15 +1,15 @@
 {
-  "generated": "2026-11-15T18:55:37Z",
+  "generated": "2026-11-28T14:38:13Z",
   "kinds": {
     "comparator": {
       "counts": {
         "broken": 8,
-        "class:approx": 454,
-        "converted": 48,
-        "fit": 454,
-        "sim:pspice": 8,
-        "total": 487,
-        "works": 431
+        "class:approx": 419,
+        "converted": 44,
+        "fit": 419,
+        "sim:pspice": 5,
+        "total": 448,
+        "works": 396
       },
       "files": [
         "comparator.json"
@@ -17,18 +17,18 @@
     },
     "diode": {
       "counts": {
-        "broken": 2,
-        "class:accurate-only": 24,
-        "class:approx": 1565,
-        "class:exact": 5078,
-        "converted": 513,
-        "engine:fail": 264,
-        "engine:pass": 4990,
-        "exact:fail": 198,
-        "exact:pass": 4880,
-        "fit": 1409,
-        "total": 8333,
-        "works": 7818
+        "broken": 5,
+        "class:accurate-only": 6,
+        "class:approx": 1435,
+        "class:exact": 4279,
+        "converted": 480,
+        "engine:fail": 239,
+        "engine:pass": 4180,
+        "exact:fail": 196,
+        "exact:pass": 4083,
+        "fit": 1295,
+        "total": 7248,
+        "works": 6763
       },
       "files": [
         "diode.json"
@@ -36,15 +36,15 @@
     },
     "jfet": {
       "counts": {
-        "class:accurate-only": 2,
-        "class:approx": 21,
-        "class:exact": 1292,
-        "converted": 7,
-        "engine:pass": 1292,
-        "exact:pass": 1292,
-        "fit": 21,
-        "total": 1320,
-        "works": 1313
+        "class:accurate-only": 1,
+        "class:approx": 20,
+        "class:exact": 1249,
+        "converted": 4,
+        "engine:pass": 1249,
+        "exact:pass": 1249,
+        "fit": 20,
+        "total": 1274,
+        "works": 1270
       },
       "files": [
         "jfet.json"
@@ -53,16 +53,16 @@
     "led": {
       "counts": {
         "class:accurate-only": 2,
-        "class:approx": 434,
-        "class:exact": 767,
+        "class:approx": 429,
+        "class:exact": 733,
         "converted": 4,
-        "engine:fail": 3,
-        "engine:pass": 776,
-        "exact:fail": 3,
-        "exact:pass": 764,
-        "fit": 422,
-        "total": 1383,
-        "works": 1379
+        "engine:fail": 1,
+        "engine:pass": 744,
+        "exact:fail": 1,
+        "exact:pass": 732,
+        "fit": 417,
+        "total": 1344,
+        "works": 1340
       },
       "files": [
         "led.json"
@@ -71,10 +71,10 @@
     "logic": {
       "counts": {
         "broken": 4,
-        "converted": 934,
-        "sim:pspice": 8,
-        "total": 3173,
-        "works": 2235
+        "converted": 929,
+        "sim:pspice": 3,
+        "total": 3119,
+        "works": 2186
       },
       "files": [
         "logic.json"
@@ -82,19 +82,19 @@
     },
     "nmos": {
       "counts": {
-        "broken": 15,
-        "class:accurate-only": 714,
-        "class:approx": 16364,
-        "class:exact": 2776,
-        "converted": 1718,
-        "engine:fail": 159,
-        "engine:pass": 2617,
-        "exact:fail": 159,
-        "exact:pass": 2617,
-        "fit": 16364,
-        "sim:pspice": 44,
-        "total": 19919,
-        "works": 18186
+        "broken": 7,
+        "class:accurate-only": 70,
+        "class:approx": 15948,
+        "class:exact": 2082,
+        "converted": 1585,
+        "engine:fail": 96,
+        "engine:pass": 1986,
+        "exact:fail": 96,
+        "exact:pass": 1986,
+        "fit": 15948,
+        "sim:pspice": 21,
+        "total": 18158,
+        "works": 16566
       },
       "files": [
         "nmos.json"
@@ -103,17 +103,17 @@
     "npn": {
       "counts": {
         "broken": 1,
-        "class:accurate-only": 8,
-        "class:approx": 2181,
-        "class:exact": 4898,
-        "converted": 35,
-        "engine:fail": 201,
-        "engine:pass": 5251,
+        "class:accurate-only": 6,
+        "class:approx": 1995,
+        "class:exact": 4380,
+        "converted": 30,
+        "engine:fail": 189,
+        "engine:pass": 4621,
         "exact:fail": 11,
-        "exact:pass": 4887,
-        "fit": 1628,
-        "total": 7336,
-        "works": 7300
+        "exact:pass": 4369,
+        "fit": 1566,
+        "total": 6618,
+        "works": 6587
       },
       "files": [
         "npn.json"
@@ -121,13 +121,13 @@
     },
     "opamp": {
       "counts": {
-        "broken": 28,
-        "class:approx": 5870,
-        "converted": 375,
-        "fit": 5870,
-        "sim:pspice": 16,
-        "total": 6278,
-        "works": 5875
+        "broken": 25,
+        "class:approx": 5492,
+        "converted": 352,
+        "fit": 5492,
+        "sim:pspice": 9,
+        "total": 5870,
+        "works": 5493
       },
       "files": [
         "opamp.json"
@@ -137,14 +137,11 @@
       "counts": {
         "broken": 2,
         "class:approx": 1,
-        "class:exact": 1,
-        "converted": 10632,
-        "engine:pass": 1,
-        "exact:pass": 1,
+        "converted": 9070,
         "fit": 1,
-        "sim:pspice": 2515,
-        "total": 95440,
-        "works": 84806
+        "sim:pspice": 2418,
+        "total": 92837,
+        "works": 83765
       },
       "files": [
         "other-1.json",
@@ -153,19 +150,18 @@
     },
     "pmos": {
       "counts": {
-        "broken": 7,
-        "class:accurate-only": 662,
-        "class:approx": 3205,
-        "class:exact": 663,
-        "converted": 226,
+        "class:accurate-only": 46,
+        "class:approx": 2994,
+        "class:exact": 451,
+        "converted": 175,
         "engine:fail": 8,
-        "engine:pass": 655,
+        "engine:pass": 443,
         "exact:fail": 8,
-        "exact:pass": 655,
-        "fit": 3205,
-        "sim:pspice": 10,
-        "total": 4540,
-        "works": 4307
+        "exact:pass": 443,
+        "fit": 2994,
+        "sim:pspice": 1,
+        "total": 3497,
+        "works": 3322
       },
       "files": [
         "pmos.json"
@@ -174,16 +170,16 @@
     "pnp": {
       "counts": {
         "class:accurate-only": 4,
-        "class:approx": 1262,
-        "class:exact": 3488,
-        "converted": 11,
-        "engine:fail": 167,
-        "engine:pass": 3663,
+        "class:approx": 1200,
+        "class:exact": 3160,
+        "converted": 10,
+        "engine:fail": 152,
+        "engine:pass": 3312,
         "exact:fail": 5,
-        "exact:pass": 3483,
-        "fit": 920,
-        "total": 4904,
-        "works": 4893
+        "exact:pass": 3155,
+        "fit": 896,
+        "total": 4505,
+        "works": 4495
       },
       "files": [
         "pnp.json"
@@ -191,12 +187,12 @@
     },
     "reference": {
       "counts": {
-        "class:approx": 275,
-        "converted": 42,
-        "fit": 275,
+        "class:approx": 268,
+        "converted": 41,
+        "fit": 268,
         "sim:pspice": 6,
-        "total": 332,
-        "works": 290
+        "total": 325,
+        "works": 284
       },
       "files": [
         "reference.json"
@@ -204,13 +200,14 @@
     },
     "regulator": {
       "counts": {
-        "broken": 19,
-        "class:approx": 591,
-        "converted": 449,
-        "fit": 591,
-        "sim:pspice": 474,
-        "total": 1992,
-        "works": 1524
+        "broken": 16,
+        "class:accurate-only": 7,
+        "class:approx": 578,
+        "converted": 444,
+        "fit": 578,
+        "sim:pspice": 472,
+        "total": 1968,
+        "works": 1508
       },
       "files": [
         "regulator.json"
@@ -219,16 +216,16 @@
     "schottky": {
       "counts": {
         "class:accurate-only": 8,
-        "class:approx": 423,
-        "class:exact": 2615,
+        "class:approx": 416,
+        "class:exact": 2611,
         "converted": 63,
         "engine:fail": 27,
-        "engine:pass": 2620,
-        "exact:fail": 19,
-        "exact:pass": 2596,
-        "fit": 393,
-        "total": 3439,
-        "works": 3376
+        "engine:pass": 2614,
+        "exact:fail": 21,
+        "exact:pass": 2590,
+        "fit": 386,
+        "total": 3389,
+        "works": 3326
       },
       "files": [
         "schottky.json"
@@ -237,9 +234,9 @@
     "timer": {
       "counts": {
         "broken": 2,
-        "converted": 12,
-        "total": 53,
-        "works": 39
+        "converted": 11,
+        "total": 48,
+        "works": 35
       },
       "files": [
         "timer.json"
@@ -248,18 +245,18 @@
     "zener": {
       "counts": {
         "broken": 1,
-        "class:accurate-only": 3,
-        "class:approx": 5177,
-        "class:exact": 3672,
-        "converted": 773,
-        "engine:fail": 179,
-        "engine:pass": 4252,
-        "exact:fail": 78,
-        "exact:pass": 3594,
-        "fit": 4446,
+        "class:accurate-only": 2,
+        "class:approx": 4872,
+        "class:exact": 3494,
+        "converted": 772,
+        "engine:fail": 159,
+        "engine:pass": 4071,
+        "exact:fail": 79,
+        "exact:pass": 3415,
+        "fit": 4143,
         "sim:pspice": 3,
-        "total": 10622,
-        "works": 9848
+        "total": 10136,
+        "works": 9363
       },
       "files": [
         "zener.json"

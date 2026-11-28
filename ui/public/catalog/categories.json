@@ -1,33 +1,33 @@
 {
- "generated": "2026-10-24T03:31:16Z",
- "total": 282469,
+ "generated": "2026-11-07T03:09:51Z",
+ "total": 160784,
  "kinds": {
-  "other": 145701,
-  "nmos": 28887,
-  "diode": 23465,
-  "npn": 19759,
-  "zener": 13834,
-  "pnp": 11597,
-  "opamp": 10200,
-  "pmos": 6106,
-  "logic": 5140,
-  "schottky": 5125,
-  "jfet": 4953,
-  "regulator": 4854,
-  "led": 1537,
-  "comparator": 678,
-  "reference": 531,
-  "timer": 102
+  "other": 92837,
+  "nmos": 18158,
+  "zener": 10136,
+  "diode": 7248,
+  "npn": 6618,
+  "opamp": 5870,
+  "pnp": 4505,
+  "pmos": 3497,
+  "schottky": 3389,
+  "logic": 3119,
+  "regulator": 1968,
+  "led": 1344,
+  "jfet": 1274,
+  "comparator": 448,
+  "reference": 325,
+  "timer": 48
  },
  "dialects": {
-  "pspice": 101851,
-  "generic": 95311,
-  "ltspice": 95241,
-  "hspice": 1018
+  "pspice": 101965,
+  "generic": 95653,
+  "ltspice": 95228,
+  "hspice": 1022
  },
  "sources": {
   "kicad": {
-   "count": 36468,
+   "count": 36471,
    "root": "sources/models/KiCad-Spice-Library/Models"
   },
   "va-models": {
@@ -35,11 +35,11 @@
    "root": "sources/models/VA-Models"
   },
   "raw": {
-   "count": 246881,
+   "count": 246841,
    "root": "library/raw"
   },
   "rawfix": {
-   "count": 1913,
+   "count": 2397,
    "root": "library/raw-fix"
   },
   "ltspice": {
@@ -47,76 +47,77 @@
    "root": "${LOCALAPPDATA}/LTspice/lib"
   }
  },
- "encrypted": 18339,
+ "encrypted": 2935,
  "manufacturers": {
-  "Murata": 72646,
-  "unknown": 41856,
+  "Murata": 72652,
+  "unknown": 41550,
   "Wurth Elektronik": 28302,
-  "Texas Instruments": 22463,
-  "Infineon": 15136,
-  "Analog Devices (Linear Technology)": 10850,
-  "Diodes Incorporated": 8528,
+  "Texas Instruments": 22479,
+  "Infineon": 15145,
+  "Analog Devices (Linear Technology)": 10608,
+  "Diodes Incorporated": 8921,
   "Rohm": 8240,
-  "ON Semiconductor": 7160,
-  "Philips": 6937,
-  "Vishay": 6747,
-  "NXP": 5813,
-  "Kemet": 5806,
-  "Analog Devices": 5055,
-  "Siemens": 4560,
-  "Motorola": 4396,
+  "ON Semiconductor": 7194,
+  "Vishay": 6771,
+  "Philips": 6648,
+  "NXP": 5820,
+  "Kemet": 5803,
+  "Analog Devices": 5063,
+  "Siemens": 4564,
+  "Motorola": 4392,
   "STMicroelectronics": 3567,
-  "Zetex": 2612,
-  "International Rectifier": 2536,
-  "Fairchild": 2523,
+  "Zetex": 2774,
+  "Fairchild": 2529,
+  "International Rectifier": 2524,
   "Texas Instruments (National)": 2104,
-  "Panjit": 1708,
+  "Panjit": 1716,
   "AVX": 1465,
+  "Harris": 1435,
   "SMC Diode Solutions": 1434,
-  "Central Semiconductor": 1347,
-  "Littelfuse": 1336,
-  "USSR": 1231,
+  "Littelfuse": 1355,
+  "Central Semiconductor": 1346,
+  "USSR": 1237,
   "Siliconix": 1221,
-  "Harris": 1201,
   "Diotec": 1107,
-  "Maxim": 772,
+  "Maxim": 771,
+  "Texas Instruments (Burr-Brown)": 730,
   "Wolfspeed": 718,
-  "NEC": 712,
-  "Texas Instruments (Burr-Brown)": 692,
+  "NEC": 710,
   "Osram": 683,
-  "Toshiba": 628,
+  "Toshiba": 631,
   "Kyocera AVX": 527,
-  "Apex": 471,
+  "Apex": 477,
   "TDK": 444,
   "Linear Systems": 435,
+  "Supertex": 428,
   "VMI": 417,
-  "Alpha & Omega": 396,
+  "Alpha & Omega": 398,
   "EPC": 391,
   "Lumileds": 369,
   "Fuji": 355,
-  "Elantec": 328,
+  "Elantec": 329,
   "Intersil": 288,
-  "RCA": 273,
   "IXYS": 252,
   "Coilcraft": 251,
+  "RCA": 250,
   "Cree": 236,
-  "Nexperia": 222,
+  "Nexperia": 226,
   "Torex": 184,
   "Advanced Linear Devices": 184,
   "Bourns": 180,
-  "Microchip": 171,
-  "Supertex": 153,
-  "Hitachi": 138,
+  "Microchip": 173,
+  "Hitachi": 139,
   "Agilent": 122,
   "Renesas": 119,
   "Skyworks": 117,
   "Semikron": 114,
+  "Unitrode": 104,
   "IntRec": 81,
   "Sharp": 72,
   "IHP": 68,
   "Ca041611": 65,
   "General Semiconductor": 63,
-  "Microsemi": 59,
+  "Microsemi": 60,
   "VishIH1907": 58,
   "Sanyo": 53,
   "HP": 53,
@@ -126,100 +127,99 @@
   "Germanium-Type": 46,
   "Japan": 44,
   "Ca112210": 44,
-  "Avago": 43,
   "Raytheon": 43,
-  "Unitrode": 42
+  "THAT Corporation": 42
  },
  "by_kind_dialect": {
   "comparator": {
-   "ltspice": 48,
-   "pspice": 568,
-   "generic": 254,
+   "ltspice": 44,
+   "pspice": 222,
+   "generic": 223,
    "hspice": 5
   },
   "diode": {
-   "generic": 10112,
-   "pspice": 7250,
-   "ltspice": 6260,
+   "generic": 10190,
+   "pspice": 7717,
+   "ltspice": 6265,
    "hspice": 16
   },
   "jfet": {
    "ltspice": 1913,
-   "generic": 2713,
+   "generic": 2715,
    "pspice": 344,
    "hspice": 1
   },
   "led": {
    "generic": 255,
-   "ltspice": 559,
+   "ltspice": 561,
    "pspice": 727
   },
   "logic": {
-   "pspice": 3886,
-   "generic": 616,
+   "pspice": 3895,
+   "generic": 625,
    "ltspice": 762,
    "hspice": 131
   },
   "nmos": {
-   "pspice": 13811,
-   "ltspice": 9063,
-   "generic": 6789,
-   "hspice": 321
+   "pspice": 14087,
+   "ltspice": 9061,
+   "generic": 6232,
+   "hspice": 304
   },
   "npn": {
-   "ltspice": 8236,
-   "pspice": 5150,
-   "generic": 6431,
+   "ltspice": 8239,
+   "pspice": 5331,
+   "generic": 6506,
    "hspice": 20
   },
   "opamp": {
-   "ltspice": 1184,
-   "generic": 4402,
-   "pspice": 5438,
+   "ltspice": 1094,
+   "generic": 4192,
+   "pspice": 4983,
    "hspice": 75
   },
   "other": {
-   "ltspice": 52341,
-   "pspice": 49193,
-   "generic": 50687,
+   "ltspice": 52401,
+   "pspice": 49611,
+   "generic": 51511,
    "hspice": 167
   },
   "pmos": {
-   "pspice": 2143,
-   "ltspice": 1818,
-   "generic": 2098,
-   "hspice": 265
+   "pspice": 2322,
+   "ltspice": 1819,
+   "generic": 2162,
+   "hspice": 286
   },
   "pnp": {
-   "pspice": 4011,
-   "ltspice": 4960,
-   "generic": 2646,
+   "pspice": 4167,
+   "ltspice": 4962,
+   "generic": 2676,
    "hspice": 8
   },
   "reference": {
-   "pspice": 332,
-   "generic": 176,
-   "ltspice": 66
+   "pspice": 323,
+   "generic": 175,
+   "ltspice": 77
   },
   "regulator": {
-   "pspice": 5026,
-   "generic": 245,
-   "ltspice": 815
+   "pspice": 3695,
+   "ltspice": 813,
+   "generic": 218
   },
   "schottky": {
-   "pspice": 546,
-   "generic": 2423,
+   "pspice": 598,
+   "generic": 2444,
    "ltspice": 2158
   },
   "timer": {
    "generic": 41,
    "ltspice": 26,
-   "pspice": 38
+   "pspice": 40
   },
   "zener": {
-   "pspice": 3388,
-   "ltspice": 5032,
-   "generic": 5423,
+   "pspice": 3903,
+   "ltspice": 5033,
+   "generic": 5488,
    "hspice": 9
   }
  },
@@ -240,8 +240,7 @@
    "models-logic.json"
   ],
   "nmos": [
-   "models-nmos-1.json",
-   "models-nmos-2.json"
+   "models-nmos.json"
   ],
   "npn": [
    "models-npn.json"
@@ -253,10 +252,7 @@
    "models-other-1.json",
    "models-other-2.json",
    "models-other-3.json",
-   "models-other-4.json",
-   "models-other-5.json",
-   "models-other-6.json",
-   "models-other-7.json"
+   "models-other-4.json"
   ],
   "pmos": [
    "models-pmos.json"
@@ -298,31 +294,84 @@
   "copies": "number of identical definitions across sources (only the best-ranked copy is listed)",
   "st": "validation status: w works, c converted, e encrypted, b broken, p Cadence-encrypted and runs in PSpice (bake.py)",
   "issue": "why the entry cannot be used as listed (bspice models check, bake.py)",
-  "replacedBy": "{id, mpn, kind, origin, reason}: the working entry of the same part that is placed instead (replace.py, bake.py)"
+  "replacedBy": "{id, mpn, kind, origin, reason}: the working entry of the same part that is placed instead (replace.py, bake.py)",
+  "part": "the distinct part number of an entry renamed by the model audit (mpn stays the definition name in the file)",
+  "audit": "{was, absent, why, agent, fix}: what the model audit changed on this entry (audit_apply.py; restore undoes it)"
  },
  "scan": {
-  "binary": 33463,
-  "deduped": 977341,
-  "enc_latin-1": 7217,
+  "binary": 42382,
+  "deduped": 977514,
+  "enc_latin-1": 7218,
   "enc_utf-16": 10,
   "enc_utf-16-le": 63,
-  "enc_utf-8": 122787,
+  "enc_utf-8": 123236,
   "enc_utf-8-sig": 84,
-  "files": 130161,
-  "fragments": 56840,
+  "files": 130611,
+  "fragments": 56854,
   "models_ignored": 30530,
   "skipped_size": 82
  },
- "fragments": 56840,
+ "fragments": 72413,
  "status_counts": {
-  "w": 215423,
-  "c": 46020,
+  "w": 143771,
+  "c": 14009,
   "e": 0,
-  "b": 2751,
-  "p": 18275,
+  "b": 66,
+  "p": 3084,
   "none": 0,
-  "issue": 1869,
-  "replaced": 2752
+  "issue": 527,
+  "replaced": 17
  },
- "retired": 10952
+ "audit": {
+  "applied": "2026-11-07T03:10:05Z",
+  "decisions": [
+   "comparator.json",
+   "diode.json",
+   "jfet.json",
+   "led.json",
+   "logic.json",
+   "nmos.json",
+   "npn.json",
+   "opamp.json",
+   "other.json",
+   "pmos.json",
+   "pnp.json",
+   "reference.json",
+   "regulator.json",
+   "schottky.json",
+   "timer.json",
+   "zener.json",
+   "zz-ba.json",
+   "zz-cc-nmos.json",
+   "zz-cc.json",
+   "zz-cf.json",
+   "zz-dg.json",
+   "zz-op-AL.json",
+   "zz-op-AM.json",
+   "zz-rekind.json",
+   "zz-residual.json",
+   "zz-residual2.json"
+  ],
+  "dropped": 110968,
+  "retired": 715,
+  "fragments": 15559,
+  "changed": 21227,
+  "fixed": 459,
+  "aliases": 110969,
+  "dedupe": {
+   "applied": "2026-11-20T00:28:58Z",
+   "dropped": 2794
+  },
+  "nonparts": {
+   "applied": "2026-11-21T04:06:31Z",
+   "removed": 6019,
+   "by_class": {
+    "generic-block": 2106,
+    "helper": 2271,
+    "pdk-process": 1626,
+    "test-fixture": 16
+   }
+  }
+ },
+ "retired": 3094
 }
