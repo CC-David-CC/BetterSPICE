@@ -181,6 +181,22 @@ pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>
             checks.push(("K".into(), 0.5, 11.9));
             vec![k, 0]
         }
+        "subckt" if csa_roles(&e.pins).is_some() => {
+            // a current-sense amplifier (IN+ IN- VS GND OUT [REF..]): the way its datasheet uses it, 12 V bus through a
+            // 10 mΩ shunt into a 12 Ω load (1 A, 10 mV across the shunt), 5 V supply, REF pins to ground. Unpowered in the
+            // IC box below (every pin through 1 MΩ) or as an op-amp follower, ngspice found no operating point for
+            // INA293A1 in 120 s (edge-m01, F2); here it settles at once (OUT 0.200 V = 20 V/V x 10 mV)
+            let roles = csa_roles(&e.pins).unwrap_or_default();
+            let (bus, load, vcc, out) = (new_net("BUS", &mut labels), new_net("LOAD", &mut labels), new_net("VCC", &mut labels), new_net("OUT", &mut labels));
+            vsrc(&mut parts, "V1", bus, 12.0);
+            res(&mut parts, "RSH", bus, load, 0.01);
+            res(&mut parts, "RL", load, 0, 12.0);
+            vsrc(&mut parts, "V2", vcc, 5.0);
+            res(&mut parts, "RO", out, 0, 100e3);
+            // the output follows the sense voltage (gains of 10 to 1000 V/V: 0.1 to 5 V, at the rail when clipped)
+            checks.push(("OUT".into(), 0.01, 5.1));
+            roles.iter().map(|r| match *r { Csa::InP => bus, Csa::InN => load, Csa::Vs => vcc, Csa::Out => out, Csa::Gnd | Csa::Ref => 0 }).collect()
+        }
         _ => {
             // IC box / timer: every pin to ground through 1 MΩ, the first pin also fed from 5 V through 10 kΩ
             let n = if t == "subckt" { e.pins.len() } else { device_pins(t, variant) };
@@ -218,6 +234,36 @@ pub fn bench(e: &Entry, t: &str, variant: Option<&str>, pinmap: Option<&[usize]>
     parts.push(json!({ "id": "GND", "type": "gnd", "pins": [pt(0)] }));
     let doc = json!({ "bsc": 1, "name": format!("smoke {}", e.mpn), "parts": parts, "wires": [], "labels": labels });
     (doc.to_string(), checks)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Csa {
+    InP,
+    InN,
+    Vs,
+    Gnd,
+    Out,
+    Ref,
+}
+
+/// The pin roles of a current-sense amplifier's subcircuit (IN+ IN- VS GND OUT and only REF pins besides: TI INA19x /
+/// 21x / 24x / 28x / 29x), or None for any other pin list. Filed under `other` (tools/model-index CURRENT_SENSE_NAME).
+fn csa_roles(pins: &[String]) -> Option<Vec<Csa>> {
+    let role = |p: &str| -> Option<Csa> {
+        let p = p.trim().to_ascii_lowercase();
+        Some(match p.as_str() {
+            "in+" | "inp" | "vin+" | "+in" | "vinp" => Csa::InP,
+            "in-" | "inn" | "inm" | "vin-" | "-in" | "vinn" => Csa::InN,
+            "vs" | "v+" | "vcc" | "vdd" | "vs+" => Csa::Vs,
+            "gnd" | "agnd" => Csa::Gnd,
+            "out" | "vout" | "vo" => Csa::Out,
+            _ if p.starts_with("ref") => Csa::Ref,
+            _ => return None,
+        })
+    };
+    let roles: Vec<Csa> = pins.iter().map(|p| role(p)).collect::<Option<_>>()?;
+    let one = |r: Csa| roles.iter().filter(|x| **x == r).count() == 1;
+    (one(Csa::InP) && one(Csa::InN) && one(Csa::Vs) && one(Csa::Gnd) && one(Csa::Out)).then_some(roles)
 }
 
 /// `models smoke-one <file.bsc.json> <checks.json>`: run one bench, print a JSON verdict.
@@ -382,4 +428,39 @@ pub fn summary(rs: &[SmokeResult]) -> BTreeMap<String, BTreeMap<String, usize>> 
         *m.entry(r.kind.clone()).or_default().entry(r.verdict.clone()).or_insert(0) += 1;
     }
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(mpn: &str, pins: &[&str]) -> Entry {
+        serde_json::from_value(json!({"id": "x", "mpn": mpn, "kind": "other", "pins": pins, "file": "ti-pspice/x.lib", "line": 1, "source": "raw", "type": "subckt"})).unwrap()
+    }
+
+    /// edge-m01 (F2): INA293A1 found no operating point as an op-amp follower or unpowered in the IC box; a
+    /// current-sense amplifier gets the datasheet's circuit, every pin on its role's net.
+    #[test]
+    fn a_current_sense_amplifier_gets_a_shunt_and_a_supply() {
+        let e = entry("INA293A1", &["IN+", "IN-", "VS", "GND", "OUT"]);
+        let (doc, checks) = bench(&e, "subckt", None, None, 15.0);
+        let d: Value = serde_json::from_str(&doc).unwrap();
+        let dut = d["parts"].as_array().unwrap().iter().find(|p| p["id"] == "DUT").unwrap();
+        let at = |name: &str| d["labels"].as_array().unwrap().iter().find(|l| l["name"] == name).map(|l| l["at"].clone()).unwrap();
+        assert_eq!(dut["pins"], json!([at("BUS"), at("LOAD"), at("VCC"), [0, 0], at("OUT")]));
+        assert!(d["parts"].as_array().unwrap().iter().any(|p| p["id"] == "RSH" && p["p"]["r"] == json!(0.01)));
+        assert_eq!(checks, vec![("OUT".to_string(), 0.01, 5.1)]);
+        let e = entry("INA241A1", &["IN+", "IN-", "VS", "OUT", "GND", "REF1", "REF2"]);
+        assert_eq!(csa_roles(&e.pins), Some(vec![Csa::InP, Csa::InN, Csa::Vs, Csa::Out, Csa::Gnd, Csa::Ref, Csa::Ref]));
+    }
+
+    #[test]
+    fn other_ic_boxes_keep_the_generic_bench() {
+        for pins in [&["1", "2", "3", "4", "5"][..], &["IN+", "IN-", "V+", "V-", "OUT"], &["VINN", "VINP", "INN", "INP", "SHP", "SHN", "VCC", "GND", "REF", "OUT"]] {
+            let e = entry("X", pins);
+            assert!(csa_roles(&e.pins).is_none(), "{pins:?}");
+            let (doc, _) = bench(&e, "subckt", None, None, 15.0);
+            assert!(doc.contains("RP0"), "{pins:?}");
+        }
+    }
 }

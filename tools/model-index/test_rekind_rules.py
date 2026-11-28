@@ -149,5 +149,35 @@ M1 d g s s PCH W=1u L=1u
         self.assertIn("transistor model", d[1])
 
 
+class CurrentSense(unittest.TestCase):
+    """Current-sense amplifiers (fixed-gain or resistor-set difference amplifiers for a shunt, datasheets of TI INA19x /
+    21x / 24x / 28x / 29x / 30x, ADI AD821x / AD841x, Maxim MAX43xx / MAX99xx, LT LT610x) have op-amp-like pin names, so
+    index.py filed many under opamp. The op-amp bench measured their fixed gain as the open-loop gain (INA293A1: 26.0 dB =
+    20 V/V, its A1 gain) and the smoke bench's follower did not converge (edge-m01, 28 Nov). They are `other` (F2)."""
+
+    def test_current_sense_amplifiers_are_not_opamps(self):
+        for n, pins in (("INA293A1", "IN+ IN- VS GND OUT"), ("INA199A1", "IN+ IN- V+ GND OUT REF"), ("INA210", "IN+ IN- V+ GND OUT REF"),
+                        ("INA241A1", "IN+ IN- VS OUT GND REF1 REF2"), ("INA281A1", "IN+ IN- VS GND OUT"), ("INA139", "IN+ IN- V+ GND OUT"),
+                        ("AD8418", "1 2 3 4 5 6 7"), ("MAX4372T", "1 2 3 4 5"), ("LT6105", "1 2 3 4 5 6")):
+            self.assertEqual(kind(n, pins), "other", n)
+
+    def test_opamps_and_instrumentation_amplifiers_keep_their_kind(self):
+        # INA2132 is a dual difference amplifier, AD8221 / INA128 instrumentation amplifiers, MAX9924 a VR sensor interface,
+        # MAX9921 a Hall sensor interface: none is a current-sense amplifier
+        for n in ("INA2132", "INA128", "INA333", "INA826", "OPA2333", "LT1028", "AD8221", "AD8411", "MAX4239", "MAX9921", "MAX9924", "LTC6090"):
+            self.assertIsNone(IX.CURRENT_SENSE_NAME.match(n), n)
+        self.assertEqual(kind("OPA2333", "IN+ IN- V+ V- OUT"), "opamp")
+        self.assertEqual(kind("INA2132", "1 2 3 4 5 8 9"), "opamp")
+
+    def test_in_place_move_of_a_catalog_entry(self):
+        e = {"id": "a2ff469ea82d872a", "mpn": "INA293A1", "kind": "opamp", "pins": ["IN+", "IN-", "VS", "GND", "OUT"], "type": "subckt", "line": 1, "description": ""}
+        d = RR.decide(e, None, None)
+        self.assertEqual(d[0], "other")
+        self.assertIn("current-sense amplifier", d[1])
+        self.assertTrue(RR.wanted(e))
+        self.assertFalse(RR.wanted({**e, "mpn": "OPA2333"}))
+        self.assertFalse(RR.wanted({**e, "kind": "comparator"}))
+
+
 if __name__ == "__main__":
     unittest.main()

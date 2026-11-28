@@ -312,6 +312,20 @@ ZENER_TVS_NAME = re.compile(
 # What the comment block above a definition says: the PSpice Model Editor's `*SRC=part;part;Diodes;Zener <=10V;...` and
 # `*SYM=HZEN` lines (KiCad and Micro-Cap libraries), or the words zener / TVS / transient voltage suppressor.
 ZENER_HINT = re.compile(r"SYM=HZEN\b|SRC=[^;\n]*;[^;\n]*;[^;\n]*;\s*Zener|\bzener\b|\bTVS\b|transient voltage suppress", re.I)
+# Current-sense amplifiers by part number (F2, 28 Nov): a difference amplifier with a fixed or resistor-set gain for the
+# voltage across a shunt, with op-amp-like pin names (IN+ IN- VS GND OUT), so the name and pin rules filed many under
+# opamp. The op-amp bench then measured the fixed gain as open-loop gain (INA293A1: 26.0 dB = 20 V/V, its A1 gain) and an
+# op-amp follower around one does not converge. Datasheet families: TI INA138/139, INA168-170, INA180-186, INA19x, INA20x,
+# INA210-216, INA225, INA240/241, INA250/253, INA270/271, INA28x, INA29x, INA301-303, INA310, INA381 (and the duals
+# INA2180/2181/2191/2290); ADI AD8205-8209, AD8210/8211/8217/8218, AD8410/8417/8418; LT LT610x, LTC610x, LT1787, LT1999;
+# Maxim MAX4069, MAX4080/4081, MAX4172/4173, MAX4372-4378, MAX9610/9611, MAX9634, MAX9918-9920, MAX9922/9923,
+# MAX9928/9929, MAX40056, MAX40080. Not INA2132 (a dual difference amplifier), MAX9921 (Hall) or MAX9924-9927 (VR sensor).
+CURRENT_SENSE_NAME = re.compile(
+    r"^(?:INA(?:13[89]|16[89]|170|18[0-6]|19\d|20\d|21[0-6]|225|24[01]|25[03]|27[01]|28[0-6]|29[0-7]|30[1-3]|310|381"
+    r"|218[01]|219[01]|2290)(?!\d)"
+    r"|AD8(?:20[5-9]|21[0178]|41[078])(?!\d)|LTC?610[0-8](?!\d)|LT1787(?!\d)|LT1999(?!\d)"
+    r"|MAX(?:4069|408[01]|417[23]|437[2-8]|961[01]|9634|99(?:1[89]|20|2[23]|2[89])|40056|40080)(?!\d))",
+    re.I)
 # A MOSFET by its pins: drain / gate / source (or d / g / s), and besides them only Kelvin / sense source, bulk and
 # thermal pins (Infineon OptiMOS / CoolMOS / CoolSiC: `drain gate source source_k Tj Tcase`). Those vendor models call
 # their level subcircuit with X cards, so no transistor is seen inside and they used to be filed as `other`.
@@ -469,6 +483,8 @@ def refine_kind(kind, name, pins, inner_kinds):
         # IGBT: collector, gate, emitter
         if ts >= {"c", "g", "e"}:
             return "other"
+    if kind == "opamp" and CURRENT_SENSE_NAME.match(name):
+        return "other"
     if kind in ("opamp", "comparator"):
         if ts & SWITCHER_PIN_NAMES:
             return "regulator"

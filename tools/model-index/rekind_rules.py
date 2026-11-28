@@ -8,6 +8,9 @@ index.py used to file three groups of parts under the wrong kind:
     ladders hold one leakage diode;
   - MOSFETs under `other`: Infineon OptiMOS / CoolMOS / CoolSiC and other vendor models whose level model is called with
     an X card (pins `drain gate source [source_k] [Tj Tcase]`), so no transistor is seen inside.
+Current-sense amplifiers (INA19x / 21x / 24x / 28x / 29x, AD821x, MAX43xx ...: index.py CURRENT_SENSE_NAME) filed under
+`opamp` by their op-amp-like pins go to `other` the same way (F2, 28 Nov: INA293A1 did not converge in the op-amp smoke
+bench's follower, and the op-amp bench had measured its fixed gain of 20 V/V as open-loop gain).
 index.py now has the rules (zener_evidence, capacitor_body, mosfet_pins). This script applies them to the current
 catalog without a full re-index, from each entry's source text:
 
@@ -180,6 +183,8 @@ def polarity(info, f, name, depth=3):
 def decide(e, f, info):
     """(new kind, why) for an entry, or None when it stays."""
     k, n, pins = e["kind"], e["mpn"], e.get("pins") or []
+    if k == "opamp" and IX.CURRENT_SENSE_NAME.match(n):
+        return "other", "current-sense amplifier family by part number (a fixed-gain shunt amplifier, not an op-amp)"
     if k == "diode" and e["type"].startswith("model:"):
         if IX.ZENER_TVS_NAME.match(n):
             return "zener", "zener / TVS family by part number"
@@ -218,6 +223,12 @@ def placed(e, ov, held):
         return True
     a = e.get("audit") or {}
     return "kind" in (a.get("was") or {})
+
+
+def wanted(e):
+    """An entry a rule here looks at: a diode, an `other` subcircuit with MOSFET pins, an op-amp of a current-sense family."""
+    return (e["kind"] == "diode" or (e["kind"] == "other" and e["type"] == "subckt" and IX.mosfet_pins(e.get("pins") or []))
+            or (e["kind"] == "opamp" and bool(IX.CURRENT_SENSE_NAME.match(e.get("mpn") or ""))))
 
 
 def all_entries(cat):
@@ -275,8 +286,7 @@ def run(cat, dry=False, list_path=None):
     held = set(load_json(HOLD, {}).get("hold", {}))
     files = Files()
     moves, rows = [], []
-    todo = [e for e in entries if not e.get("encrypted") and not placed(e, ov, held)
-            and ((e["kind"] == "diode") or (e["kind"] == "other" and e["type"] == "subckt" and IX.mosfet_pins(e.get("pins") or [])))]
+    todo = [e for e in entries if not e.get("encrypted") and not placed(e, ov, held) and wanted(e)]
     todo.sort(key=lambda e: (e["source"], e["file"]))
     for e in todo:
         info = files.get(e["source"], e["file"]) if e["type"] == "subckt" else None
@@ -299,7 +309,7 @@ def run(cat, dry=False, list_path=None):
         return rows
     ovj["about"] = ("Entries filed under another kind than index.py's rules give them. rekind.py: entries that run in ngspice but whose kind's "
                     "bench finished without finding that kind's behaviour are filed under other. rekind_rules.py (why starts with 'rule:'): "
-                    "zeners / TVS, capacitor models and MOSFETs the old rules missed. Applied by index.py.")
+                    "zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. Applied by index.py.")
     save_json(OVERRIDES, ovj, indent=1)
     RK.write_shards(cat, entries)
     print(f"live-view equivalents moved: {move_equivs(cat, moves)}")
