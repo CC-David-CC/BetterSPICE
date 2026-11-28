@@ -231,7 +231,7 @@ export function webExample(text: string, rules: Map<string, Source>): { text: st
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** notices.html: what the web build ships, with the licences and attributions that go with it. */
+/** notices.html: the third-party parts of the web build and their licences. */
 export function noticesPage(root: string, stats: WebStats, ledgerFile: string, version: string): string {
   const ledger = (readJson(ledgerFile).sources as Source[]).filter(s => s.status === 'allowed');
   const kept = new Map(stats.allowedSources.map(s => [s.source, s.models]));
@@ -257,10 +257,10 @@ ${(s.texts || []).map(t => `<details><summary>${esc(t.split('/').pop() || t)}</s
 </style></head><body><main>
 <a class="back" href="/">&larr; Back to BetterSPICE</a>
 <h1>Notices</h1>
-<p>BetterSPICE web app ${esc(version)}. This page lists what the web build ships that comes from somebody else, and the licence and attribution that go with it.</p>
+<p>BetterSPICE web app ${esc(version)}. This page lists the third-party parts of the web app and their licences.</p>
 
 <h2>The model library in the web app</h2>
-<p>The web app ships ${total} models from open sources only: a source is included only when its licence allows redistribution. Models from makers (Texas Instruments, Murata, Infineon and others) are not included, and no Cadence-encrypted model is included. The desktop app can use the full vendor library. The licence ledger that decides this is <code>library/licenses/sources.json</code> in the source repository.</p>
+<p>The web app has ${total} models, all from open sources. A source is included only when its licence allows redistribution. Models from makers (Texas Instruments, Murata, Infineon and others) are not included, and no Cadence-encrypted model is included. The desktop app can use the full vendor library. The licence ledger for this is <code>library/licenses/sources.json</code> in the source repository.</p>
 ${models}
 
 <h2>Fonts</h2>
@@ -279,7 +279,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
 
 <h2>Libraries</h2>
-<p>The page is built with Preact and @preact/signals (MIT) and the Tauri JavaScript API (Apache-2.0 OR MIT). The engine is Rust code compiled to WebAssembly; the Rust crates it uses are permissive (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode) or MPL-2.0, as listed in the project's licence audit. A complete third-party list with every copyright line is planned.</p>
+<p>The page is built with Preact and @preact/signals (MIT) and the Tauri JavaScript API (Apache-2.0 OR MIT). The engine is Rust code compiled to WebAssembly. The Rust crates it uses are permissive (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode) or MPL-2.0, as listed in the project's licence audit. A complete third-party list with every copyright line is planned.</p>
 </main></body></html>
 `;
 }

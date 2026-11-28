@@ -189,7 +189,7 @@ const REG: ParamDef[] = [
   P('en', 'Output noise', 'nV/√Hz', 0, { group: 'Noise', note: 'White output voltage noise density, used by the Noise analysis. 0: noiseless.' }),
   P('en_fc', 'Noise corner frequency', 'Hz', 0, { group: 'Noise' }),
   P('tss', 'Soft-start time', 's', 0, { group: 'Start-up', note: 'After the input comes up, the output target ramps from 0 over this time. 0: no soft start.' }),
-  P('ifold', 'Foldback current', 'A', 0, { group: 'Protection', unset: 'no foldback', note: 'The current limit falls from the limit above to this value as the output falls to 0 V. Empty: a constant limit.' }),
+  P('ifold', 'Foldback current', 'A', 0, { group: 'Protection', unset: 'no foldback', note: 'As the output falls, the current limit falls from the limit above and reaches this value at 0 V. Empty: a constant limit.' }),
   P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: kindIn('ldo', 'ref'), group: 'Stability', unset: 'ideal output', note: 'Turns on the regulator loop for the output capacitor: an error amplifier driving a pass device. With it set, the output capacitor and its ESR decide whether the output rings or oscillates, as the datasheet stable-ESR window says. Empty: the output is a plain source behind the output resistance.' }),
   P('rol', 'Open-loop output resistance', 'Ω', 100, { when: kindIn('ldo', 'ref'), group: 'Stability', note: 'The pass device resistance before the loop reduces it to the output resistance.' }),
   P('fp2', 'Second pole', 'Hz', 1e7, { when: (p: Part) => kindIn('ldo', 'ref')(p) && p.p?.fu !== undefined, group: 'Stability', note: 'The second pole of the loop. Default 10 times the unity-gain frequency.' }),
@@ -283,7 +283,7 @@ const FUSE: ParamDef[] = [
   P('t_open', 'Opening temperature', '°C', 98, { when: fuseHot }), P('t_close', 'Closing temperature', '°C', 83, { when: variantIs('thermostat') }), P('t_amb', 'Ambient temperature', '°C', 25, { when: fuseHot }),
   P('rth', 'Thermal resistance', '°C/W', 50, { when: variantIs('thermostat') }), P('tau_th', 'Thermal time constant', 's', 10, { when: variantIs('thermostat') }),
   P('k_body', 'Body share of the heat path', '', 0, { when: fuseBlows, min: 0, max: 0.95, note: 'Time-lag fuses: the slow body (end caps, glass) the element warms. 0 = one thermal node. Default 0.3 slow, 0 otherwise.' }),
-  P('tau_body', 'Body time constant', 's', 200, { when: fuseBlows }), P('ibreak', 'Breaking capacity', 'A', Infinity, { when: fuseBlows, unset: 'no check', note: 'Datasheet interrupting rating (35 A for a glass 5x20 at 250 VAC). Warns when the fault current at the blow is higher. Empty: no check.' }),
+  P('tau_body', 'Body time constant', 's', 200, { when: fuseBlows }), P('ibreak', 'Breaking capacity', 'A', Infinity, { when: fuseBlows, unset: 'no check', note: 'Datasheet interrupting rating (35 A for a glass 5x20 at 250 V AC). Warns when the fault current at the blow is higher. Empty: no check.' }),
   P('t_arc', 'Arcing time', 's', 0, { when: fuseBlows, note: 'Time the current takes to fall once the element melts (clearing I²t = melting + arcing). 0: 1 µs.' }),
   P('roff', 'Open resistance', 'Ω', 1e9), { key: 'blown', label: 'Starts blown', def: 0, options: YES_NO },
 ];

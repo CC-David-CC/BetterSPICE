@@ -87,7 +87,7 @@ const T: Record<string, Row[]> = {
   ldr: [
     ['lux', 'Illuminance', 'lx', 100, 'M', { min: 0.1, max: 1e5 }], ['r10', 'Resistance at 10 lx', 'Ω', 15e3], ['gamma', 'Gamma (slope)', '', 0.7],
     ['r_dark', 'Dark resistance', 'Ω', 1e6], ['t_rise', 'Response time (to light)', 's', 0.02], ['t_fall', 'Recovery time (to dark)', 's', 0.03],
-    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light, 10 mA → 1000 lx.' }],
+    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light: 10 mA gives 1000 lx.' }],
   ],
   ferrite: [['z100', 'Impedance at 100 MHz', 'Ω', 600, 'M'], ['dcr', 'DC resistance', 'Ω', 0.15], ['irated', 'Rated current', 'A', 0.5], ['f_srf', 'Self-resonant frequency', 'Hz', 1e9]],
   mov: [['v1ma', 'Varistor voltage (at 1 mA)', 'V', 470, 'M'], ['alpha', 'Nonlinearity exponent', '', 30, '', { min: 2, max: 100 }], ['c', 'Capacitance', 'F', 100e-12], ['e_max', 'Energy rating', 'J', 10], ['r_bulk', 'Bulk resistance', 'Ω', 1]],
@@ -96,7 +96,7 @@ const T: Record<string, Row[]> = {
   strain: [['strain', 'Strain (µε)', '', 0, 'M', { min: -2000, max: 2000 }], ['r0', 'Nominal resistance', 'Ω', 350], ['gf', 'Gauge factor', '', 2]],
   photodiode: [
     ['lux', 'Illuminance', 'lx', 100, 'M', { min: 0, max: 1e5 }], ['s_lux', 'Responsivity', 'A/lx', 5e-8], ['i_dark', 'Dark current', 'A', 2e-9], ['cj0', 'Junction capacitance', 'F', 70e-12],
-    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light, 10 mA → 1000 lx.' }],
+    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light: 10 mA gives 1000 lx.' }],
   ],
   lamp: [
     ['v_rated', 'Rated voltage', 'V', 12, 'M'], ['p_rated', 'Rated power', 'W', 5], ['tau', 'Filament time constant', 's', 0.05],
@@ -188,7 +188,7 @@ const T: Record<string, Row[]> = {
     ['psrr_db', 'Ripple rejection (PSRR)', 'dB', 'auto', '', { group: 'Rejection', note: 'The output follows a quick change of the input by this ratio (60 dB: 1 mV per volt) until the slow average of the input catches up. Empty: no rejection model, the output ignores the input.' }],
     ['en', 'Output noise', 'nV/√Hz', 0, '', { group: 'Noise', note: 'White output voltage noise density, used by the Noise analysis. 0: noiseless.' }], ['en_fc', 'Noise corner frequency', 'Hz', 0, '', { group: 'Noise', note: 'Where the 1/f noise equals the white noise. 0: no 1/f noise.' }],
     ['tss', 'Soft-start time', 's', 0, '', { group: 'Start-up', note: 'After the input comes up, the output target ramps from 0 over this time. 0: no soft start.' }],
-    ['ifold', 'Foldback current', 'A', 'auto', '', { group: 'Protection', note: 'The current limit falls from the limit above to this value as the output falls to 0 V. Empty: a constant limit.' }],
+    ['ifold', 'Foldback current', 'A', 'auto', '', { group: 'Protection', note: 'As the output falls, the current limit falls from the limit above and reaches this value at 0 V. Empty: a constant limit.' }],
     ['fu', 'Loop unity-gain frequency', 'Hz', 'auto', '', { group: 'Stability', note: 'Turns on the regulator loop for the output capacitor: an error amplifier driving a pass device. With it set, the output capacitor and its ESR decide whether the output rings or oscillates, as the datasheet stable-ESR window says. Empty: the output is a plain source behind the output resistance. Fixed-output variants only.' }],
     ['rol', 'Open-loop output resistance', 'Ω', 100, '', { group: 'Stability', note: 'The pass device resistance before the loop reduces it to the output resistance above.' }],
     ['fp2', 'Second pole', 'Hz', 'auto', '', { group: 'Stability', note: 'The second pole of the loop. Default 10 times the unity-gain frequency.' }],
@@ -259,7 +259,7 @@ const T: Record<string, Row[]> = {
   ws2812: [['i_led', 'LED current (per colour, full)', 'A', 12e-3, 'M'], ['idd', 'Quiescent current', 'A', 1e-3], ['t_th', 'Bit threshold (0 / 1)', 's', 0.6e-6], ['t_reset', 'Reset (latch) time', 's', 50e-6]],
   phototr: [
     ['lux', 'Illuminance', 'lx', 100, 'M', { min: 0, max: 1e5 }], ['s_lux', 'Base photocurrent per lux', 'A/lx', 1e-6], ['bf', 'Beta', '', 500], ['i_dark', 'Dark current', 'A', 1e-7], ['tr', 'Rise / fall time', 's', 15e-6],
-    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light, 10 mA → 1000 lx.' }],
+    ['link', 'Light from part', '', '', '', { text: true, note: 'Id of an LED in the circuit (e.g. D1): its current adds light: 10 mA gives 1000 lx.' }],
   ],
   irrx: [
     ['carrier', 'Carrier received', '', 0, 'bM', { note: 'Yes = an f0 carrier reaches the receiver (OUT goes low). Or link an IR LED, or drive it from code.' }], ['f0', 'Carrier frequency', 'Hz', 38e3],

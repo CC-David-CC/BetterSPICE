@@ -249,7 +249,7 @@ class McuRun extends Dev {
       if (v > 1 + 1e-9 && v <= 100 && !p.warned) {
         p.warned = true;
         const n = p.name, line = this.prog.threads[th].lines[pc] ?? 1;
-        this.warnOnce('E_SCRIPT', `${this.id} line ${line}: ${n} = ${fmtNum(v)} is above 1. A pwm duty goes from 0 to 1 (write ${n} = 0.5 or ${n} = 50%).`, `Scale the duty of ${n} to 0..1.`, t);
+        this.warnOnce('E_SCRIPT', `${this.id} line ${line}: ${n} = ${fmtNum(v)} is above 1. A pwm duty goes from 0 to 1 (write ${n} = 0.5 or ${n} = 50%).`, `Scale the duty of ${n} to a value from 0 to 1.`, t);
       }
       p.val = d;
       if (p.pwm) p.pwm.pend = d;

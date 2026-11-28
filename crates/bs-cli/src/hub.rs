@@ -526,7 +526,7 @@ impl Hub {
                         continue;
                     };
                     if let Err(e) = std::thread::Builder::new().name("bs-agent-conn".into()).spawn(move || h.connection(s, slot)) {
-                        eprintln!("BetterSPICE control API: cannot start a thread for a new connection ({e}); it was dropped");
+                        eprintln!("BetterSPICE control API: cannot start a thread for a new connection ({e}). It was dropped");
                     }
                 }
             })

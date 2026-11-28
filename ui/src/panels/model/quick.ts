@@ -15,7 +15,7 @@ export const QUICK: Record<QuickKind, QField[]> = {
     { key: 'vrrm', label: 'Breakdown voltage V_BR', unit: 'V', def: 1000, help: 'Maximum Ratings, "Peak Repetitive Reverse Voltage".' },
     { key: 'ir', label: 'Reverse current I_R', unit: 'A', def: 5e-6, help: 'Leakage at the rated reverse voltage.' },
     { key: 'cj', label: 'Junction capacitance C_J', unit: 'F', def: 15e-12, help: '"Typical Junction Capacitance", usually at 4 V.' },
-    { key: 'trr', label: 'Reverse recovery t_rr', unit: 's', def: 2e-6, help: '"Reverse Recovery Time"; 0 if not given.' },
+    { key: 'trr', label: 'Reverse recovery t_rr', unit: 's', def: 2e-6, help: '"Reverse Recovery Time". 0 if not given.' },
   ],
   zener: [
     { key: 'vz', label: 'Zener voltage V_Z', unit: 'V', def: 5.1, help: '"Zener Voltage" at the test current.' },
@@ -25,7 +25,7 @@ export const QUICK: Record<QuickKind, QField[]> = {
   led: [
     { key: 'vf', label: 'Forward voltage V_F', unit: 'V', def: 2.0, help: '"Forward Voltage" (typ).' },
     { key: 'vf_if', label: 'at forward current I_F', unit: 'A', def: 0.02, help: 'Usually 20 mA.' },
-    { key: 'rs', label: 'Series resistance', unit: 'Ω', def: 2, help: 'Slope of the I-V curve at high current; 2 Ω if unknown.' },
+    { key: 'rs', label: 'Series resistance', unit: 'Ω', def: 2, help: 'Slope of the I-V curve at high current. 2 Ω if unknown.' },
   ],
   bjt: [
     { key: 'hfe', label: 'Current gain h_FE', unit: '', def: 200, help: '"DC Current Gain" at the stated I_C.' },
@@ -39,19 +39,19 @@ export const QUICK: Record<QuickKind, QField[]> = {
     { key: 'rds_on', label: 'R_DS(on)', unit: 'Ω', def: 0.02, help: '"Static Drain-Source On-Resistance".' },
     { key: 'rds_vgs', label: 'at V_GS', unit: 'V', def: 10, help: 'The gate voltage R_DS(on) is quoted at.' },
     { key: 'id_max', label: 'I_D max', unit: 'A', def: 30, help: '"Continuous Drain Current" at 25 °C.' },
-    { key: 'ciss', label: 'Input capacitance C_iss', unit: 'F', def: 1.5e-9, help: '"Input Capacitance"; or Q_G / V_GS.' },
+    { key: 'ciss', label: 'Input capacitance C_iss', unit: 'F', def: 1.5e-9, help: '"Input Capacitance", or Q_G / V_GS.' },
     { key: 'vsd', label: 'Body diode V_SD', unit: 'V', def: 0.9, help: '"Diode Forward Voltage".' },
   ],
   opamp: [
     { key: 'gbw', label: 'Gain-bandwidth', unit: 'Hz', def: 1e6, help: '"Gain Bandwidth Product".' },
-    { key: 'slew', label: 'Slew rate', unit: 'V/s', def: 0.5e6, help: '"Slew Rate"; datasheets give V/µs: 0.5 V/µs = 500k.' },
+    { key: 'slew', label: 'Slew rate', unit: 'V/s', def: 0.5e6, help: '"Slew Rate". Datasheets give V/µs: 0.5 V/µs = 500k.' },
     { key: 'vos', label: 'Offset voltage', unit: 'V', def: 2e-3, help: '"Input Offset Voltage" (typ).' },
     { key: 'vout_swing_headroom', label: 'Output headroom to rails', unit: 'V', def: 1.5, help: 'Supply minus maximum output swing, 0 for rail-to-rail.' },
     { key: 'iq', label: 'Supply current', unit: 'A', def: 0.5e-3, help: '"Supply Current" per amplifier.' },
   ],
   comparator: [
     { key: 'tpd', label: 'Propagation delay', unit: 's', def: 1e-7, help: '"Propagation Delay" (typ), e.g. 1.3 µs for an LM393.' },
-    { key: 'hyst', label: 'Hysteresis', unit: 'V', def: 0, help: 'Built-in input hysteresis; 0 if not given.' },
+    { key: 'hyst', label: 'Hysteresis', unit: 'V', def: 0, help: 'Built-in input hysteresis. 0 if not given.' },
     { key: 'opendrain', label: 'Open-collector output', unit: '', def: 0, help: '1 for an open-collector / open-drain output (needs a pull-up), 0 for push-pull.' },
   ],
   relay: [
@@ -69,7 +69,7 @@ export const QUICK: Record<QuickKind, QField[]> = {
   capacitor: [
     { key: 'capacitance', label: 'Capacitance', unit: 'F', def: 10e-6, help: 'Nominal capacitance.' },
     { key: 'esr', label: 'ESR', unit: 'Ω', def: 0.01, help: '"ESR" at 100 kHz.' },
-    { key: 'esl', label: 'ESL', unit: 'H', def: 1e-9, help: '"ESL"; about 1 nH for small ceramics.' },
+    { key: 'esl', label: 'ESL', unit: 'H', def: 1e-9, help: '"ESL". About 1 nH for small ceramics.' },
   ],
   switch: [
     { key: 'ron', label: 'On resistance', unit: 'Ω', def: 0.01, help: 'Contact or channel resistance when closed.' },

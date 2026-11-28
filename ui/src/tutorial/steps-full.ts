@@ -298,7 +298,7 @@ const ch6: Step[] = [
 /* ================================================================== 7 Simulate and analysis */
 const ch7: Step[] = [
   { id: 'a-sim', title: 'Run an accurate transient', enter: () => { freshLoop(); ensureProbes(); viewMode.value = 'schematic'; },
-    body: '<b>Simulate</b> runs the circuit from zero for the time in <b>Simulate for</b>, with the step you set, and shows the result in the Analysis view. Use it when you want measured numbers, not just a live look.',
+    body: '<b>Simulate</b> runs the circuit from zero for the time in <b>Simulate for</b>, with the step you set, and shows the result in the Analysis view. Use it when you want measured numbers, not a live look.',
     targets: [{ sel: '.simgrp', pad: 3, live: true }], anchor: { sel: '.simbtn' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press {key:sim.simulate}.', done: 'The window split: the schematic on top and the Analysis view below, with the traces of your probes from 0 to the stop time.', check: () => analysisResult.value?.kind === 'tran', doIt: () => { analysisKind.value = 'tran'; void runCurrentAnalysis().then(() => { viewMode.value = 'split'; }); } } },
   { id: 'a-view', title: 'The Analysis view', enter: () => { ensureProbes(); if (viewMode.peek() === 'schematic') viewMode.value = 'split'; },

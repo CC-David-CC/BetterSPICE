@@ -75,7 +75,7 @@ export function Examples() {
           ))}
           {list.length === 0 && <div class="ex-none">No example matches “{exQuery.value}”.</div>}
         </div>
-        <div class="ex-f"><span>{q ? `${list.length} result${list.length === 1 ? '' : 's'} · ` : ''}↑ ↓ to browse · ← → category · Enter opens in a new tab · Shift Enter replaces</span><span>Every example is verified to converge</span></div>
+        <div class="ex-f"><span>{q ? `${list.length} result${list.length === 1 ? '' : 's'} · ` : ''}Up and Down to browse · Left and Right to change category · Enter opens in a new tab · Shift Enter replaces</span><span>Every example is verified to converge</span></div>
       </div>
     </div>
   );

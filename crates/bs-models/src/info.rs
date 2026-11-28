@@ -414,7 +414,7 @@ pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, S
             return Ok(json!({ "query": q, "matches": out.len(), "models": out, "matchedBy": ph.note, "alsoMatched": ph.json()["alsoMatched"] }));
         }
     }
-    Err(format!("No model `{q}` of a kind with key figures ({}) in the catalog at {}. The match is on the catalog id or the part number, any case; a plain part number also finds its vendor-named models.", figure_kinds.join(", "), cat.dir.display()))
+    Err(format!("No model `{q}` of a kind with key figures ({}) in the catalog at {}. The match is on the catalog id or the part number, in any case. A plain part number also finds its vendor-named models.", figure_kinds.join(", "), cat.dir.display()))
 }
 
 /// The datasheet-check record of a model (`datasheet-check.json` in the catalog, written by tools/model-index/datasheet_check.py),

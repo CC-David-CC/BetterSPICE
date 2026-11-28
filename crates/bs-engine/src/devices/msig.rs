@@ -274,7 +274,7 @@ pub fn check_range(p: &Part, key: &str, v: f64, lo: f64, hi: f64, out: &mut Vec<
     if !(v >= lo && v <= hi) {
         out.push(perr(
             p,
-            format!("{} {}: {} {} out of range {}..{}.", p.id, p.kind, key, fmt(v), fmt(lo), fmt(hi)),
+            format!("{} {}: {} {} out of range {} to {}.", p.id, p.kind, key, fmt(v), fmt(lo), fmt(hi)),
             format!("Set {} {} between {} and {}.", p.id, key, fmt(lo), fmt(hi)),
         ));
     }

@@ -12,7 +12,7 @@ export function isDesktop(): boolean {
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!isDesktop()) throw new Error(`"${cmd}" needs the BetterSPICE desktop app; this page runs in a plain browser.`);
+  if (!isDesktop()) throw new Error(`"${cmd}" needs the BetterSPICE desktop app. This page runs in a plain browser.`);
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<T>(cmd, args);
 }
@@ -226,7 +226,7 @@ export async function desktopUserLib(): Promise<{ where: string; list(): Promise
   const dir = await userPartsDir();
   const sep = dir.includes('\\') ? '\\' : '/';
   const safe = (file: string) => {
-    if (!/^[^\\/:*?"<>|]+\.(bspart|bssym)$/i.test(file)) throw new Error(`"${file}" is not a plain .bspart / .bssym file name; the parts folder holds only those.`);
+    if (!/^[^\\/:*?"<>|]+\.(bspart|bssym)$/i.test(file)) throw new Error(`"${file}" is not a plain .bspart / .bssym file name. The parts folder holds only those.`);
     return dir + sep + file;
   };
   return {

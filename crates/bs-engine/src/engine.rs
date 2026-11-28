@@ -1173,7 +1173,7 @@ impl Engine {
                     self.node_shunt = g0;
                     self.diags.push(Diag::warning(
                         "W_GMIN_SHUNT",
-                        format!("The operating point needed {} from every net to ground to converge (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
+                        format!("The operating point converged only with {} from every net to ground (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
                         "Give the open nets a real DC path (a resistor or a model for the ICs on them).",
                     ));
                 }
@@ -2061,7 +2061,7 @@ impl Engine {
             self.parts.iter().find(|q| matches!(q.kind.as_str(), "vcvs" | "vdc" | "vpulse" | "vsin" | "vpwl" | "vfunc" | "vsquare") && q.nets.iter().take(2).any(|&n| n == g && n != 0)).map(|q| (p.id.clone(), q.id.clone()))
         });
         let fix = match (gate_src, names.first()) {
-            (Some((m, src)), _) => format!("{src} drives the gate of {m} directly (ideal source): add a gate resistor (1-10 Ω) between them."),
+            (Some((m, src)), _) => format!("{src} drives the gate of {m} directly (ideal source): add a gate resistor (1 Ω to 10 Ω) between them."),
             (None, Some(n)) => format!("Check {n}: add a series resistance or slow its edges."),
             (None, None) => "Increase rise and fall times of the sources.".into(),
         };

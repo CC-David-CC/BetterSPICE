@@ -21,8 +21,8 @@ ${steps([
   'Press ' + k('Ctrl+N') + ' for a new circuit. Press ' + k('V') + ', click once, then press ' + k('G') + ' and click under it. Set the source to <code>3.3</code> V and wire its two pins.' + see('A 3.3 V source with a ground. This is the supply.'),
   'Click the library search box, type <code>microcontroller</code>, and click the tile <b>MCU · Generic</b>. Click the sheet to place it, then press ' + k('Esc') + '.' + see('A box named U1 with only <b>VDD</b> and <b>GND</b>. Wire VDD to the + of the source and GND to ground.'),
   'Select U1. In the inspector click the <b>Code</b> tab. Open the <b>Template…</b> list and pick <b>Blink</b>.' + see('The code box holds <code>pin LED out</code> and a <code>loop</code>. The chip now has a third pin, <b>LED</b>, on its right side.'),
-  'Place a resistor (' + k('R') + ', <code>330</code> Ω) and an LED (type <code>LED</code> in the library search and click the red LED), and wire <b>LED pin → R1 → LED anode → LED cathode → ground</b>. Press ' + k('P') + ' and click the wire at the LED pin.' + see('A probe tag <b>V LED pin</b> on the wire.'),
-  'Press ' + k('Ctrl+R') + ' if the simulation is paused.' + see('The pin goes between 0 V and 3.3 V every 500 ms on the scope, the LED lights and goes dark, and the current through it’s about 4 mA.'),
+  'Place a resistor (' + k('R') + ', <code>330</code> Ω) and an LED (type <code>LED</code> in the library search and click the red LED), and wire the LED pin to R1, R1 to the LED anode, and the LED cathode to ground. Press ' + k('P') + ' and click the wire at the LED pin.' + see('A probe tag <b>V LED pin</b> on the wire.'),
+  'Press ' + k('Ctrl+R') + ' if the simulation is paused.' + see('The pin goes between 0 V and 3.3 V every 500 ms on the scope, the LED lights and goes dark, and the current through it is about 4 mA.'),
 ])}
 ${fig('mcu-blink-run', 'The finished Blink circuit running: the LED pin on the scope, and the current through the LED below it. The example <b>MCU blink</b> in Digital control is the same circuit.')}
 ${ifsee('no LED pin on the chip,', 'the code does not declare one. Check that the first line is <code>pin LED out</code> and that the Code tab shows <i>No script errors</i>.')}
@@ -316,7 +316,7 @@ ${tbl(['Template', 'What it does'], [
   ['Two MCUs on UART', 'The sender. The receiver is in the comments, to paste into the second MCU.'],
   ['Two MCUs on CAN', 'Node A sends the button state. Node B’s code is in the comments.'],
 ])}
-<p>Seven circuits in <b>Examples › Digital control</b> run these programs with the parts around them:</p>
+<p>Seven circuits in <b>Examples > Digital control</b> run these programs with the parts around them:</p>
 ${tbl(['Example', 'Shows'], [
   ['MCU blink', 'The smallest program. R1 limits the LED current.'],
   ['MCU button to LED', 'A switch to ground with the internal pull-up. Delete <code>pullup</code> to see the floating warning.'],

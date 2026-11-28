@@ -562,7 +562,7 @@ impl Parser<'_> {
         // every nesting level goes through here: a pathological `((((...` must not overflow the stack
         self.depth += 1;
         if self.depth > MAX_NEST {
-            return Err("expression is nested too deeply".into());
+            return Err("expression has too many nested levels".into());
         }
         let r = self.unary_inner();
         self.depth -= 1;
@@ -871,7 +871,7 @@ impl SymParser<'_> {
     fn unary(&mut self) -> Result<SymRational, String> {
         self.depth += 1;
         if self.depth > MAX_NEST {
-            return Err("expression is nested too deeply".into());
+            return Err("expression has too many nested levels".into());
         }
         let r = match self.peek() {
             Some(Tok::Op('-')) => {

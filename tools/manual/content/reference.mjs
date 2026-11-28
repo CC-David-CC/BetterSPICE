@@ -4,7 +4,7 @@ import { tbl, k, note, bullets, steps, example, fields, code, ref, esc, fig, m }
 // ------------------------------------------------------------------ files and formats
 export const files = () => `
 <p>BetterSPICE keeps everything in plain JSON text files that you can read, diff and keep in version control. All three formats are UTF-8. A file saved by Notepad with a byte-order mark opens normally. UTF-16, binary files and files over 64 MB are refused with a message that says so. Keys BetterSPICE doesn’t know are kept when a file is saved, so other tools can store their own data.</p>
-${tbl(['Extension', 'What it’s', 'Opened by'], [
+${tbl(['Extension', 'What it is', 'Opened by'], [
   ['<code>.bsc</code>', 'A circuit', 'Double-click, ' + m('File', 'Open') + ', the command line, AI agents'],
   ['<code>.bspart</code>', 'A part: identity, datasheet values, pins, optional symbol and SPICE model', 'Double-click (adds to My parts), the Part Wizard, <code>bspice parts</code>'],
   ['<code>.bssym</code>', 'A schematic symbol', 'Double-click (adds to My parts), the symbol editor'],
@@ -14,7 +14,7 @@ ${tbl(['Extension', 'What it’s', 'Opened by'], [
 <h3>Saving</h3>
 ${bullets([
   'Save writes to a temporary file first and then replaces the old one, so a crash cannot leave a half-written circuit.',
-  'The desktop app watches the open file: if another program changes it, such as an AI agent, a text editor or git, the circuit reloads in place as one undo step, and the changed parts flash. Its own saves aren’t reloaded.',
+  'The desktop app watches the open file: if another program changes it (an AI agent, a text editor or git), the circuit reloads in place as one undo step, and the changed parts flash. Its own saves aren’t reloaded.',
   'Hierarchical sheets are stored inside the circuit file, or as separate files next to it.',
   'Custom symbols and part files a circuit uses are copied into it, so it opens on another computer.',
 ])}
@@ -37,13 +37,13 @@ ${tbl(['Key', 'Type', 'Meaning'], [
 ${tbl(['sim key', 'Meaning'], [
   ['<code>dt</code>', 'The live engine\'s maximum timestep in seconds.'],
   ['<code>speed</code>', 'The starting timebase: simulated seconds per real second.'],
-  ['<code>start</code>', '<code>"rest"</code>: the live simulation starts at 0 V with capacitors empty (power-on). Absent or <code>"op"</code>: it starts from the DC operating point. New circuits write <code>"rest"</code>. Simulate › Start at rest (power-on) toggles it. The live simulation only: Simulate doesn’t use it.'],
+  ['<code>start</code>', '<code>"rest"</code>: the live simulation starts at 0 V with capacitors empty (power-on). Absent or <code>"op"</code>: it starts from the DC operating point. New circuits write <code>"rest"</code>. Simulate > Start at rest (power-on) toggles it. The live simulation only: Simulate doesn’t use it.'],
   ['<code>vRange</code>', 'The voltage at which wire colours are full.'],
   ['<code>simulate</code>', '{stop, maxStep, method, uic, options}: the Transient setup, also used by <code>bspice tran</code>. <code>method</code> is trap, gear or be. <code>uic: true</code> always starts from 0 V. <code>options</code> is a string of ngspice <i>name=value</i> options (' + ref('accurate#Settings saved in the circuit') + ').'],
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],
 ])}
 <p>A part is <code>{id, type, variant, pins, p}</code>: the designator, the device type, the symbol variant, its pin points in the order the device lists them, and its parameters in SI units. A part can also have <code>sliders</code> (the inspector slider ranges), <code>symbol</code> and <code>symPins</code> for a custom symbol. Model references live in <code>p</code>: <code>model</code>, <code>lib</code>, <code>libSource</code>, <code>modelId</code>, <code>modelLine</code>, <code>pinmap</code>.</p>
-<p>A microcontroller (<code>mcu</code>) keeps its program in <code>p.code</code>, as text in the MCU language (${ref('mcu')}); its pins come from the <code>pin</code> and <code>bus</code> lines of that text, and the part\u2019s <code>pins</code> are laid out again when the code changes. The memory, flash and RTC chips and the USB-UART bridge are <code>chip</code> parts with the variants <code>eeprom</code>, <code>spi_flash</code>, <code>rtc</code> and <code>usb_uart</code>. The bridge keeps its settings in <code>p.baud</code>, <code>p.send</code>, <code>p.send_at</code>, <code>p.eol</code>, <code>p.dtr</code>, <code>p.rts</code> and <code>p.flow</code>. A battery keeps its chemistry in <code>variant</code> and its start in <code>soc</code>.</p>
+<p>A microcontroller (<code>mcu</code>) keeps its program in <code>p.code</code>, as text in the MCU language (${ref('mcu')}). Its pins come from the <code>pin</code> and <code>bus</code> lines of that text, and the part\u2019s <code>pins</code> are laid out again when the code changes. The memory, flash and RTC chips and the USB-UART bridge are <code>chip</code> parts with the variants <code>eeprom</code>, <code>spi_flash</code>, <code>rtc</code> and <code>usb_uart</code>. The bridge keeps its settings in <code>p.baud</code>, <code>p.send</code>, <code>p.send_at</code>, <code>p.eol</code>, <code>p.dtr</code>, <code>p.rts</code> and <code>p.flow</code>. A battery keeps its chemistry in <code>variant</code> and its start in <code>soc</code>.</p>
 ${tbl(['Part (type)', 'Pins', 'Keys in <code>p</code>'], [
   ['PWL source (<code>vpwl</code>)', '+, -', '<code>points</code> [[t, v], …] in s and V. <code>td</code>, the time offset in s (default 0). <code>r</code>, the repeat time in s, a time before the last point (absent: the points play once, 0: the whole list repeats). SPICE <code>PWL(…) r=… td=…</code>.'],
   ['Voltage-controlled sources (<code>vcvs</code>, <code>vccs</code>)', '+, -, c+, c-', '<code>gain</code> (V/V), <code>gm</code> (S).'],
@@ -69,7 +69,7 @@ ${code(`{
 }`)}
 <h4>How nets are formed</h4>
 ${bullets([
-  'Pins, wire ends, labels, flags and ports on the same grid point are one net. A point in the middle of a wire doesn’t connect, the editor splits the wire at a T.',
+  'Pins, wire ends, labels, flags and ports on the same grid point are one net. A point in the middle of a wire doesn’t connect. The editor splits the wire at a T.',
   'Labels, flags and ports with the same name join. Global labels and power flags join across sheets, labels and ports only within their sheet.',
   'Ground is every gnd part, a flag with style gnd or net GND, and a label named GND or 0.',
   'Net names come from labels and flags. Unnamed nets are named after their first point, like <code>N@12,4</code>. Inside sheets names get the sheet prefix, <code>S1/</code>.',

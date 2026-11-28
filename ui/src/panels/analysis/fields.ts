@@ -37,7 +37,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'stop', label: 'Stop time', unit: 's', def: '200m', help: 'How long the simulated capture lasts.' },
     { key: 'start', label: 'Start saving at', unit: 's', def: '0', help: 'Results before this time are computed but not kept, useful to skip start-up.' },
     { key: 'maxStep', label: 'Maximum timestep', unit: 's', def: '', ph: 'Auto', help: 'The solver never takes a step longer than this. Smaller is more accurate and slower. Empty or Auto picks it from the circuit.' },
-    { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], labels: { trap: 'Trapezoidal (accurate)', gear: 'Gear-2 (damps ringing)', be: 'Backward Euler (most robust)' }, help: 'Trapezoidal is the most accurate and the default. Gear-2 (second order) damps ringing in stiff circuits and allows a larger step, at some cost in accuracy. Backward Euler (first order) is the most robust and damps the most.' },
+    { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], labels: { trap: 'Trapezoidal (accurate)', gear: 'Gear-2 (damps ringing)', be: 'Backward Euler (most stable)' }, help: 'Trapezoidal is the most accurate and the default. Gear-2 (second order) damps ringing in stiff circuits and allows a larger step, at some cost in accuracy. Backward Euler (first order) is the most stable and damps the most.' },
     { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], labels: { no: 'No (DC operating point)', yes: 'Yes (ic values)' }, help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
   ],
   ac: [

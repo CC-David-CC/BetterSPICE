@@ -451,7 +451,7 @@ export class WasmEngine implements LiveEngine {
 
   sendText(id: string, text: string): Diag | null {
     if (!this.eng) return engDiag('The WASM engine is not loaded.');
-    if (typeof this.eng.sendText !== 'function') return engDiag('This WASM build cannot send Console text; rebuild it (scripts/build-wasm.sh).');
+    if (typeof this.eng.sendText !== 'function') return engDiag('This WASM build cannot send Console text. Rebuild it (scripts/build-wasm.sh).');
     try { this.eng.sendText(id, text); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
@@ -484,7 +484,7 @@ export class WasmEngine implements LiveEngine {
   }
   /** The MCU debugger (Live::debug, engine/mcuDebugCore.ts): a command for one MCU and its state. Throws EngineError. */
   debug(id: string, cmd: DbgCmd): DbgState {
-    if (!this.eng || typeof this.eng.debug !== 'function') throw new Error('This WASM build has no MCU debugger; rebuild it (scripts/build-wasm.sh).');
+    if (!this.eng || typeof this.eng.debug !== 'function') throw new Error('This WASM build has no MCU debugger. Rebuild it (scripts/build-wasm.sh).');
     const r = this.eng.debug(id, JSON.stringify(cmd)) as DbgState;
     // a resumed program may have changed a pin: the frame is refilled
     if (cmd.op !== 'state') { if (this.lazy) this.stale = true; else this.pull(); }
@@ -511,7 +511,7 @@ export function notExported(text: string): string[] {
  *  does not simulate are left out and listed in a comment at the top. Throws Diag[] (as an Error with .diags) on failure. */
 export async function exportSpiceNetlist(doc: BscDoc): Promise<{ text: string; left: string[] }> {
   const m = await loadWasmModule();
-  if (typeof m.exportSpice !== 'function') throw Object.assign(new Error('This WASM engine build has no exportSpice; rebuild ui/src/engine/wasm/pkg (scripts/ensure-wasm.mjs).'), { diags: [] });
+  if (typeof m.exportSpice !== 'function') throw Object.assign(new Error('This WASM engine build has no exportSpice. Rebuild ui/src/engine/wasm/pkg (scripts/ensure-wasm.mjs).'), { diags: [] });
   const left = new Map<string, string>();
   for (let round = 0; round < 8; round++) {
     const d = left.size ? { ...doc, parts: doc.parts.filter(p => !left.has(p.id)) } : doc;

@@ -83,7 +83,7 @@ export function Picker() {
           ))}
           {!flat.length && <div class="pr none"><div class="d">No calculator matches. Try "filter", "led", "via", "dB".</div></div>}
         </div>
-        <div class="calc-pfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>1</kbd>–<kbd>3</kbd> recent</span><span class="r">{hotkeyOf('tools.calc') ? `${hotkeyOf('tools.calc').replace(/\+/g, ' ')} anywhere in the app` : 'Tools › Calculators'}</span></div>
+        <div class="calc-pfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>1</kbd>–<kbd>3</kbd> recent</span><span class="r">{hotkeyOf('tools.calc') ? `${hotkeyOf('tools.calc').replace(/\+/g, ' ')} anywhere in the app` : 'Tools > Calculators'}</span></div>
       </div>
     </div>
   );

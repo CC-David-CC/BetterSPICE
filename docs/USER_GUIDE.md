@@ -5,7 +5,7 @@ app. When something is known to be broken, the guide says so.
 
 The BetterSPICE website is **https://bspicesim.com**: a simplified live demo that runs in the browser (**Try it**,
 https://bspicesim.com/try.html), the full manual online (https://bspicesim.com/manual/) and the design calculators.
-**Help → BetterSPICE website** opens it in your web browser, and **Help → About** links to it.
+**Help > BetterSPICE website** opens it in your web browser, and **Help > About** links to it.
 
 ## 1. The window
 
@@ -13,9 +13,9 @@ https://bspicesim.com/try.html), the full manual online (https://bspicesim.com/m
 |---|---|
 | Menu bar | The BetterSPICE wordmark, then File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
 | Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step* (empty means **Auto**, shown as "Auto 50 µs"), **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
-| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: families → sub-groups, each with its **Symbols** (tiles to place) and its **Models** (vendor models) |
+| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: families, then sub-groups, each with its **Symbols** (tiles to place) and its **Models** (vendor models) |
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current (see *Live look* in section 3). Hover a part for a V / I / P readout |
-| Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
+| Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab. A ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity, Modules (the pins of the modules on the sheet, Alt+8) |
 | Status bar | engine and its state (`Live MNA · WASM · running`, `native` in place of `WASM` for a circuit of 100 parts or more in the desktop app, `JS` for the fallback, then `· paused` or `· halted`, and `Live MNA · idle` on an empty sheet), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only). In a narrow window the optional readouts shrink and then hide, so the diagnostics count and the **F1** badge are never covered or cut |
@@ -28,11 +28,11 @@ on the welcome card.
 
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts, and there every key can be changed: **Edit** on a row, then press the new keys (**Esc** cancels, **Backspace** clears). A key another command already has asks before it moves, **Reset** puts one key back and **Reset all to defaults** all of them. Your keys are remembered, and the status bar, menus, tooltips and the tours show them. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
-and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Themes: **View → Theme** has Dark (the default), Graphite (dark gray, softer than Dark), Slate (a cool blue-gray between Graphite and Gray), Gray (light gray with no
-white, softer than Light) and Light; **Ctrl+Shift+L** moves to the next one. Each changes the window, the canvas, the
-scope and the plots, and every text colour stays at 4.5:1 or more. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
-In the desktop app, **File → Quit** closes BetterSPICE (tabs with unsaved changes ask Save, Don't save or Cancel first,
-as closing the window does), and **Help → Open log folder** opens the folder that holds the app's log file, for a bug
+and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Themes: **View > Theme** has Dark (the default), Graphite (dark gray, softer than Dark), Slate (a cool blue-gray between Graphite and Gray), Gray (light gray with no
+white, softer than Light) and Light. **Ctrl+Shift+L** moves to the next one. Each changes the window, the canvas, the
+scope and the plots, and every text colour stays at 4.5:1 or more. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over. Help > User manual (PDF) opens the PDF, and Help > What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
+In the desktop app, **File > Quit** closes BetterSPICE (tabs with unsaved changes ask Save, Don't save or Cancel first,
+as closing the window does), and **Help > Open log folder** opens the folder that holds the app's log file, for a bug
 report.
 
 **Keys another program takes.** A program can claim a key for the whole PC (a graphics driver's recording keys can take
@@ -41,10 +41,10 @@ after start-up the desktop app on Windows checks its keys: Keyboard shortcuts ma
 names the commands that cannot get their key (**Don't show again** turns it off for that set of keys), and a key you pick
 there is checked at once. Pick another key, or free it in the program that holds it.
 
-**The app in your browser.** **View → Open in browser** (or `betterspice.exe --browser`) runs the installed app in a
+**The app in your browser.** **View > Open in browser** (or `betterspice.exe --browser`) runs the installed app in a
 tab of your web browser at `http://127.0.0.1:47810/`, with everything the window has: ngspice and PSpice, the vendor
 library, your parts, native Open and Save, reports and agents. A second BetterSPICE process with no window does the
-work; it answers only on this computer and only to the page it served (with the key in
+work. It answers only on this computer and only to the page it served (with the key in
 `%APPDATA%\BetterSPICE\browser-token`), and it quits about 90 s after its last tab closed. The page keeps its own
 theme, keys and autosave copy. Keys the browser keeps (Ctrl+W, Ctrl+T, Ctrl+N) never reach the app, and updates install
 from the window.
@@ -53,7 +53,7 @@ from the window.
 on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
 back from their kept text, still marked unsaved. When unsaved circuits come back, a note says so: "Reopened 2 unsaved
 circuits from <time>. Save to keep them." With nothing to reopen the app starts with a blank sheet.
-**File → Reopen the last session on start** turns this off for a blank start every time.
+**File > Reopen the last session on start** turns this off for a blank start every time.
 
 ### Keyboard only and screen readers
 
@@ -74,12 +74,12 @@ What works today, and what does not (checked in the 0.9.0 app).
 
 ## 2. Drawing
 
-Every part turns with **Space** (**Edit → Rotate**, **Shift+Space** turns back) and mirrors, grounds, test points, connectors and power and rail flags
+Every part turns with **Space** (**Edit > Rotate**, **Shift+Space** turns back) and mirrors, grounds, test points, connectors and power and rail flags
 included, alone or in a selection, and keeps its turn when copied.
 
 - **Place a part**: press its key, move the mouse, click. The tool stays on: click again for another copy. While
   placing, the part's own key (or **Space**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
-  part (V, click, R gives a resistor). Picking another variant of the same part (Place → Transmission line → Coax after
+  part (V, click, R gives a resistor). Picking another variant of the same part (Place > Transmission line > Coax after
   Microstrip, or **G** while placing an isolated ground) switches to it.
   **Esc** returns to the select tool.
 
@@ -107,8 +107,8 @@ included, alone or in a selection, and keeps its turn when copied.
   with its own search, maker and source pills and a count such as "39 of 6,280". **Switch** and **Relay** are one tile
   each, with a pill for every kind (toggle, push, SPDT, and SPST, SPDT, latching) that you click or drag. The **Generic IC**
   tile is a box whose pins and title you edit in the Inspector, with **Assign model** and **Move pins**. Some families
-  load their many unsorted vendor models only when you open them, search or press **Show all**. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the A plain part number finds the vendor models listed under their vendor names: **1N5819** finds M_1N5819 and DI_1N5819HW, **TPS54331** finds TPS54331_TRANS, **2N3904** finds 2N3904_C, Q2N3904X and the others, and the models that run come first. A part with one model per output voltage (**LM1117**, **AMS1117**) lists them all for you to pick; the agent tools and `bspice models info|show|smoke` answer the same way, with the list and a message instead of a guess.
-  search first; ↑ ↓ and Enter place from the keyboard, and a value works too ("10k resistor", "100n cap"). The last
+  load their many unsorted vendor models only when you open them, search or press **Show all**. Search with **/**: it finds parts, variants, vendor models and examples. A plain part number finds the vendor models listed under their vendor names: **1N5819** finds M_1N5819 and DI_1N5819HW, **TPS54331** finds TPS54331_TRANS, **2N3904** finds 2N3904_C, Q2N3904X and the others, and the models that run come first. A part with one model per output voltage (**LM1117**, **AMS1117**) lists them all for you to pick. The agent tools and `bspice models info|show|smoke` answer the same way, with the list and a message instead of a guess.
+  ↑ ↓ and Enter place from the keyboard, and a value works too ("10k resistor", "100n cap"). The last
   placed parts are under **Recent**. A group marked *Behavioural*, *Pass-through* or *Placeholder* is modelled
   less exactly than the unmarked ones (its tooltip explains).
 - **Wires**: drag from a pin, or press **W** and click points. A wire that ends on another wire makes a junction.
@@ -120,8 +120,8 @@ included, alone or in a selection, and keeps its turn when copied.
   *Power flags and rails*, found by searching "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
   (*Power: +5V*, also in Ctrl+K), or press **Shift+G** for a plain flag, tick **Drives the net with a voltage** in the Inspector and give it a
   voltage (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
-  "V12" "+12V"; typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
-  source; two voltages on one name is an error naming both flags, and another source on the net is the usual
+  "V12" "+12V". Typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
+  source. Two voltages on one name is an error naming both flags, and another source on the net is the usual
   parallel-source error. A flag without a voltage only names the net, as before. A +5V and a -5V flag in one circuit
   are two sources (the sign is part of the source's name, `PWR_P5V` and `PWR_N5V`), so a split supply drawn with flags
   runs. The flag's voltage slider has the accent colour of every other Inspector slider.
@@ -155,10 +155,10 @@ included, alone or in a selection, and keeps its turn when copied.
   trip time fields, and trips later than the typical curve far above that current.
 - **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
   the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
-  inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main
-  ground. While placing a ground, **Tab** steps main ground → each isolated domain → a new one (ISO2, …); a ground's
+  inspector). Rename it in the inspector's **Ground name** to start another domain. Clear the name to make it the main
+  ground. While placing a ground, **Tab** steps main ground, each isolated domain, a new one (ISO2, …). A ground's
   right-click menu starts a new domain or renames one everywhere. The probe tool reads a net on an isolated side
-  against that side's own ground ("V OUT (ISO2)"); **Shift+click** reads it against the main ground. A wire or label
+  against that side's own ground ("V OUT (ISO2)"). **Shift+click** reads it against the main ground. A wire or label
   that joins a domain to the main ground is warning `W_ISO_TIED`, with **Show the tie** and **Make it the main ground**
   in Diagnostics.
 - **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle. A text note
@@ -169,23 +169,22 @@ included, alone or in a selection, and keeps its turn when copied.
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
 - **Bypass a part** (from 0.9.0): leave a part out of the simulation without deleting it, for a quick check with and
   without it (the snubber, the extra filter capacitor, the optional pull-up). Select one part or several, then
-  **Ctrl+Shift+D** (**Edit → Bypass part**), the part's right-click menu (**Bypass (open)**, **Bypass (short)**) or the
+  **Ctrl+Shift+D** (**Edit > Bypass part**), the part's right-click menu (**Bypass (open)**, **Bypass (short)**) or the
   Inspector's **Simulation** row: **In circuit**, **Bypassed: open**, **Bypassed: short**. *Open* is the part not
   fitted: the circuit is exactly the one with the part deleted, so a net only it held floats, and the diagnostic says
   why ("R5 is bypassed (open), so net X floats"). *Short* is a wire between its two pins, offered for two-pin parts
   only (a resistor, capacitor, inductor, diode, fuse, source). The part stays in the drawing, faint and hatched with
-  an OPEN or SHORT tag (also in exported images), a shorted one with a line across it; its value line ends in
-  "bypassed". It draws no power, gets no rating warnings and is not in the energy ledger; the Inspector, the
+  an OPEN or SHORT tag (also in exported images), a shorted one with a line across it. Its value line ends in
+  "bypassed". It draws no power, gets no rating warnings and is not in the energy ledger. The Inspector, the
   Measurements table, the hover card and its current probes say "bypassed" instead of a number. Simulate, the SPICE
   export (a comment in place of the part), the report, tolerance runs and `bspice verify` leave it out the same way. A
   parameter step of a bypassed part is refused (every run would be the same). **Ctrl+Shift+D** again, or **Put back in
-  the circuit**, ends it; each change is one undo step. The file keeps it as `"bypass": "open"` or `"short"` on the
-  part; older versions open the file and simulate the part as usual.
+  the circuit**, ends it. Each change is one undo step. The file keeps it as `"bypass": "open"` or `"short"` on the part. Older versions open the file and simulate the part as usual.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector. A value written as text in
   a file (an agent's edit or a hand-written circuit: `"r": "4k7"`) is read the way the simulation reads it, the SPICE
   way: `M` and `m` are milli, `meg` is mega, `2.2 k` reads as 2.2, and `10n` as 10 nF. In the value of a resistor,
   capacitor or inductor the scale letter may also be the decimal point, as on ngspice's R, C and L lines: `4k7` is 4.7 k,
-  `2R2` is 2.2, `4n7` is 4.7 n; in any other parameter `4k7` reads as 4 k, as ngspice reads it there. A value typed into the
+  `2R2` is 2.2, `4n7` is 4.7 n. In any other parameter `4k7` reads as 4 k, as ngspice reads it there. A value typed into the
   inspector or on a label is different in one way: there `M` is mega (`1M` typed is 1 MΩ, `"1M"` in a file is 1 mΩ). The schematic label,
   the inspector and Measurements show the value that is simulated. Text that is not a number is shown as written. An
   edit through the agent or the command line stores a numeric parameter as a number (`10n` is saved as `1e-8`), and
@@ -198,9 +197,9 @@ included, alone or in a selection, and keeps its turn when copied.
 - **Flip-flops, latches and displays**: besides the D flip-flop, the digital family has JK and T flip-flops, a gated D
   latch and a NOR SR latch (the Sequential logic tiles), and a four-digit multiplexed 7-segment display (`seg7x4`) whose
   digit commons light one digit at a time.
-- **Move pins**: select one part, then **Edit → Move pins…** (or the **Move pins…** button in the Inspector) opens its symbol
+- **Move pins**: select one part, then **Edit > Move pins…** (or the **Move pins…** button in the Inspector) opens its symbol
   in the symbol editor. Drag the pins to new grid points and save. An op-amp's + and − marks move with their pins.
-  **Edit → Use built-in symbol** goes back.
+  **Edit > Use built-in symbol** goes back.
 - **Live edits keep the state**: change a capacitor's value, an inductor's value, or a diode's capacitance while the
   circuit runs, and the capacitor keeps its voltage and the inductor keeps its current. Before 0.7.0 the node voltage
   jumped to a different value the moment the capacitance changed. Simulate always starts from the start of the run and
@@ -276,49 +275,49 @@ included, alone or in a selection, and keeps its turn when copied.
 - **Right-click a part**: Edit value…, Assign model…, Quick model… (not for resistors and capacitors), Copy, Duplicate,
   Rotate, Mirror, Delete, Bypass (open), Bypass (short) (two-pin parts) or Put back in the circuit, Add probe (or
   Remove probe), Create module from selection, Properties. On a pin of a part
-  with three or more pins it adds **Probe this pin's current** (the current into that pin, `I Q1 B`); on a point the pin
+  with three or more pins it adds **Probe this pin's current** (the current into that pin, `I Q1 B`). On a point the pin
   shares with another part (the base resistor's end), that part's menu offers **Probe the current into Q1 B**. Right-click a wire
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.
-- **Hierarchy**: select parts → **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
+- **Hierarchy**: select parts, then **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
   a sheet port.
 
 ## 3. Live simulation
 
-The circuit runs as you draw. **Ctrl+R** runs or pauses (the status bar says *running* or *paused*; Space rotates the selection, and when a button has the focus, Space presses that button instead), **.** steps one
+The circuit runs as you draw. **Ctrl+R** runs or pauses (the status bar says *running* or *paused*. Space rotates the selection, and when a button has the focus, Space presses that button instead), **.** steps one
 timestep, and **Ctrl+Shift+Backspace** resets to t = 0. **1 / 2 / 3 / 4** set the Timebase to 1 ms/s, 10 ms/s,
-100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart; parameter edits keep the circuit's
-state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an RC visibly charges; **Simulate →
+100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart. Parameter edits keep the circuit's
+state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an RC visibly charges. **Simulate >
 Start at rest (power-on)** switches a circuit between that and starting at its operating point (examples and older
 files start at the operating point). Each document tab keeps its own live state: back on a tab, it continues where it
 stopped.
 
 - **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
   1000 of the unit picked next to it (ps, ns, µs, ms, s), and a drag past either end rolls on into the next or the
-  previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
-  ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
+  previous unit (1000 ns, then 1.1 µs). Type a number in that unit, or a value with a unit
+  ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`). **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
 - **Live equals Simulate** (from 0.9.0): set the live timebase to Simulate's step and the live view gives the same
   numbers, to the last digit, on every step up to and including the stop time (the stop is the live run's last
   breakpoint, as in Simulate). Checked on all 1,000 examples.
 - **Heavy circuits** (100 parts or more) run the live view on the native engine in the desktop app, about 1.4x as
-  fast as WebAssembly on a 578-part board, with the same frames bit for bit; the status bar then says
+  fast as WebAssembly on a 578-part board, with the same frames bit for bit. The status bar then says
   `Live MNA · native`. Smaller circuits, the browser viewer and a board with the tolerance band on stay on
   WebAssembly.
 - **Energy view** follows the scope: with the run paused, move the scope's playhead back through the history and the
-  energy figures and colours show that moment; clear the playhead to go back to live.
-- **Tolerance band** (**View → Tolerance band**, or the scope menu under Display; off by default): each scope
+  energy figures and colours show that moment. Clear the playhead to go back to live.
+- **Tolerance band** (**View > Tolerance band**, or the scope menu under Display, off by default): each scope
   trace gets a shaded band, the range it takes with the parts at the ends of their tolerance (`p.tol`, resistors 1 %,
   capacitors 10 %, inductors 20 % by default). Extra live engines, one per corner and each in its own worker, follow
   every edit and the timebase, and never run ahead of the trace. Every corner runs when they fit (up to 8, or 16 with
-  **every corner**); otherwise the two extremes, and the label in the scope says which ("Band 4 of 4 corners"). The
+  **every corner**), otherwise the two extremes, and the label in the scope says which ("Band 4 of 4 corners"). The
   corners are the same as `bspice app tolerance --mode worst` picks, and the trace itself is unchanged. The band stays off,
   with its reason shown, with Balanced or Fast quality, while the MCU debugger is used, or when the machine has too
   few free workers or memory.
 - **Drawing**: the schematic is drawn again only when something on it changes (a value, the view, an edit), and
   the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.
-- **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
+- **Live look** (**View > Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
   was updated), and the look you pick here is kept. In **New**, wire colour is one absolute scale, so the same
   voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale yellow
   at 1 mV through lime to green at 48 V, then to blue at 100 V and deeper to 1 kV, so anything past the 50 V safety mark
@@ -332,7 +331,7 @@ stopped.
 - **Voltage legend** (New look): a slim bar in the bottom-right corner of the schematic shows the colour scale, +1 kV at
   the top, 0 V grey in the middle and -1 kV at the bottom, log in decades and labelled at 1 mV, 1 V, 48 V, 100 V and
   1 kV and their negatives. The wire, pin or net label under the pointer is marked on it with its value. It moves
-  left of the sheet overview when that is open, never takes a click, and **View → Voltage legend** hides it (kept for
+  left of the sheet overview when that is open, never takes a click, and **View > Voltage legend** hides it (kept for
   next time). Classic has no legend.
 - **Hover readouts**: hold the pointer over a wire, net label, power flag or pin for a small card with the live voltage
   there. Over a pin it also gives the current into that pin and the part's power, over a part its V, I and P. The
@@ -351,9 +350,8 @@ stopped.
     at its average. Each one is named in the banner, tagged *Averaged in live view* on the schematic and listed in
     Diagnostics.
   - While Balanced or Fast changes anything, the banner says **Reduced accuracy**, what is changed, and offers
-    **Back to Exact**. Switching circuits whose edges set the step (PWM) can still run slower than the timebase in Fast;
-    the banner then says so too.
-- **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. On a part with
+    **Back to Exact**. Switching circuits whose edges set the step (PWM) can still run slower than the timebase in Fast. The banner then says so too.
+- **Probes**: **P** then click a net (voltage) or a part (current), or select a part, then **Add to scope**. On a part with
   three or more pins, a click on a pin's lead (next to the pin, not on its end) probes the current into that pin. Probes
   appear in the Scope tab with their colour and live value.
 - **Probe names and colours**: a probe has a name of its own. Type it in the **Name** field of the Inspector, double-click
@@ -372,7 +370,7 @@ stopped.
   values: an output or labelled net, the switching node, an inductor current and the input rail. Hold the pointer over a
   chip to light its net on the schematic, click it to add that probe, or press **Add these N** to add them all in one undo
   step. It shows once per circuit. **Not now**, using a suggestion or adding probes any other way hides it for good, and
-  **View → Suggest probes for circuits without any** turns it off. A scope with probes is unchanged.
+  **View > Suggest probes for circuits without any** turns it off. A scope with probes is unchanged.
 - **Several scopes**: **+ Scope** in the dock header adds another scope below. Click a scope to make it the
   target (its name turns orange): new probes and *Add to scope* go there. Drag a trace name onto another scope to
   move it, click a name to hide it, and use the probe icon on a scope's header to add a probe straight to it.
@@ -391,7 +389,7 @@ stopped.
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, **Readout digits** and CSV export. Each scope's header has the **− Digits Auto +** control beside its
   trace values (see *Readout digits* in section 4: one setting for the scopes and the Analysis).
-- **Energy view** (**Alt+E**, the lightning bolt in the toolbar, View → Energy view): shows where the power of the running circuit
+- **Energy view** (**Alt+E**, the lightning bolt in the toolbar, View > Energy view): shows where the power of the running circuit
   comes from and where it goes. It is off when the app starts and replaces the current dots while it is on.
   - *Flow bands*: a band lies on every wire that carries power. Its width grows with the power on a log scale (the
     thinnest band is a thousandth of the widest) and its dashes move from the end the power comes from to the end it
@@ -425,8 +423,8 @@ stopped.
   - *Limits*: the power on a wire is relative to ground. Transformers and chokes show the power they take as stored
     change, because their stored energy is not modelled. In a circuit with module boxes the ledger covers the sheet on
     screen and counts each box by the power at its pins. With Energy off the canvas costs what it did before.
-- **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
-- **Fit Y**: with the run paused and the time axis zoomed in, the vertical axis fits the voltages and currents in view, as the Analysis plot does. The **Fit Y** button in the dock header and *Scale → Fit Y to the zoomed view when paused* in the scope menu turn it off, which keeps the axis of the whole record. The choice is remembered. While running the scale works as before.
+- **Layout**: drag any pane edge to resize it (double-click an edge to reset). View > Reset pane sizes.
+- **Fit Y**: with the run paused and the time axis zoomed in, the vertical axis fits the voltages and currents in view, as the Analysis plot does. The **Fit Y** button in the dock header and *Scale > Fit Y to the zoomed view when paused* in the scope menu turn it off, which keeps the axis of the whole record. The choice is remembered. While running the scale works as before.
 - **FFT (Alt+3)**: the live spectrum of the trace chosen in the scope menu. The bar over the plot sets the
   window (Hann, Hamming, Blackman, Blackman-Harris, flat top, rectangular), the averaging (linear, exponential or max
   hold, with a count), the level unit (dBV, dBm into a load you type, V rms, V peak) and a log or linear frequency axis.
@@ -438,7 +436,7 @@ stopped.
   averaging, **Space** freeze. The choices are remembered. The Analysis view's FFT (Shift+F8) still reads peak
   amplitude in its dBV.
 - **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button on the canvas. **Alt+6** lists
-  every problem with its code, a sentence naming the part and net, and the fix; click a row to highlight the parts.
+  every problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
   The canvas marks problems with a short tag in words ("Floating net", "ISO1 tied to GND"). Frequent problems have
   one-click fixes in the row: *Add ground*, *Add 1 GΩ to ground*, *Wire it*, *Delete*, *Show the tie*. A pin left open
   while you draw is counted only once the edits pause. The counts are red when there is an error and amber for
@@ -471,7 +469,7 @@ stopped.
   current. `W_LEAKAGE_NODE` says a net (or a group of nets) has under 100 pS of conductance to every other node at the
   operating point, for example a hold capacitor behind an off MOSFET or the middle of two back-to-back zeners: only
   leakage sets its voltage, so the value is not a result and another simulator may give another one. The fix is to add the
-  real leakage, such as 1 GOhm from the net to ground or the supply, if the value matters. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run, so
+  real leakage, such as 1 GΩ from the net to ground or the supply, if the value matters. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run, so
   a spike shorter than that does not count, and voltage and current are peaks. The live view shows a warning for 2.5 s
   after the last frame that went over, so a pulsed load does not flicker. Operating points, transients and
   `get_diags` report the same codes. The notes are not read by the simulation.
@@ -506,7 +504,7 @@ A transient starts exactly at the operating point, including circuits with JFETs
 | Transient | Shift+F5 | stop time, max step (empty or `auto` for Auto) |
 | AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
 | DC sweep | F8 | source, start, stop, step |
-| Operating point | F9 | table of node voltages and currents; **Show on schematic** writes them on the circuit |
+| Operating point | F9 | table of node voltages and currents. **Show on schematic** writes them on the circuit |
 | Parameter step | Shift+F7 | repeats another analysis (transient, AC sweep, DC sweep or operating point) for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part. **Step: Temperature** repeats it at each circuit temperature, **Corners** at each supply value and temperature, see [Temperature sweep and corners](#temperature-sweep-and-corners) |
 | FFT | Shift+F8 | spectrum of a probe |
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
@@ -514,9 +512,9 @@ A transient starts exactly at the operating point, including circuits with JFETs
 | Pole-zero | | output node, input source. Poles and zeros on the s-plane and in a table, see [Pole-zero analysis](#pole-zero-analysis) |
 | Loop gain | | break point, start / stop frequency, points per decade. Bode plot of the loop gain with the crossover, phase margin and gain margin, see [Loop gain](#loop-gain) |
 
-The analysis keys run the analysis with the setup saved in the circuit; the first time (no setup yet) they open the
+The analysis keys run the analysis with the setup saved in the circuit. The first time (no setup yet) they open the
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
-splits (the schematic is refitted when parts would be cut off); Split and Analysis stay as they are.
+splits (the schematic is refitted when parts would be cut off). Split and Analysis stay as they are.
 **F6** opens Simulation setup with one tab per analysis, an explanation for each field, and **Run**. In the
 Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. **Fit Y**, on by
 default, fits each pane's vertical axis to the zoomed part of the run and follows zoom and pan, with the scope's **Max**,
@@ -546,7 +544,7 @@ follow the zoom and keep their own digits.
 the like) are one small chip at the end of the plot's legend, such as "4 notes". Click it to read them in a panel
 (Close, Esc or a click outside closes it). Any note longer than one line opens this way, never over the traces.
 
-**Newton predictor** (**Simulate → Newton predictor**, also in Simulation setup, Transient tab; off by default) starts
+**Newton predictor** (**Simulate > Newton predictor**, also in Simulation setup, Transient tab, off by default) starts
 each time step's Newton solve from a point extrapolated from the last two steps. Measured on 92 circuits it is not
 faster on most of them (up to 1.55x on smooth analog circuits, 1.14x on a 578-part board) and changes results
 slightly (typically under 0.001 %, up to 6 % of a signal's swing near switching edges), so leave it off unless a long
@@ -556,13 +554,13 @@ verify always runs exact.
 
 **Plot drawing.** The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with
 100 traces, from the same minimum and maximum of each pixel column as before, so the picture is the same.
-**View → Plot drawing** picks **Automatic** (the default: the graphics card where it works), **Graphics card** or
+**View > Plot drawing** picks **Automatic** (the default: the graphics card where it works), **Graphics card** or
 **Processor**. Where the card is missing or fails, the processor draws the plot. A big run also needs about 40 % less
 memory on its way to the plot: its columns are sized up front, and the desktop app sends big pieces compressed when
 that is faster on the machine.
 
 **Operating point on the schematic.** After an operating point run (F9), tick **Show on schematic** above its table, or
-use **View → Operating point on the schematic**. Every net's DC voltage (ground left out) is written beside its net
+use **View > Operating point on the schematic**. Every net's DC voltage (ground left out) is written beside its net
 label or along one of its wires, and every two-pin part that carries DC current gets its current with a small arrow in
 the direction it flows through the part (a capacitor carries none, so it gets no label). The text is small and muted,
 the numbers are those of the table, and each one is placed clear of parts, labels, probe tags and the other values.
@@ -592,7 +590,7 @@ internal steps. If an Auto run fails in ngspice, Simulate repeats it at 2 µs in
 noise. After a transient that sat still, in a circuit with something that has gain and something that stores energy,
 BetterSPICE repeats the run with a 5 µV pulse on one input of the part with gain. If that run oscillates, the Analysis
 view offers it once per circuit: **Kick it**, **Always kick oscillators** (saved) or **Not now**. A run that already
-starts is never changed. **Simulate → Simulate with a start-up kick** asks for a kick directly, and **Simulate → Always
+starts is never changed. **Simulate > Simulate with a start-up kick** asks for a kick directly, and **Simulate > Always
 kick oscillators** is the saved setting. The live view is not kicked.
 
 **Threads.** The status bar says what may run in parallel: "Steps and tolerance 16 threads" is what parameter steps,
@@ -600,7 +598,7 @@ Monte Carlo runs and the analysis pool may use. After a run it also says what th
 (a transient goes step by step)" or "Last run 5 threads" for a parameter step. One transient uses one core, because each
 time step needs the one before it, but a big circuit (one whose device load takes more than about 9 µs a step)
 evaluates its parts on up to 4 threads and adds their contributions in the same order as one thread would, so the
-result is the same to the last bit. **Simulate → Threads** sets the number.
+result is the same to the last bit. **Simulate > Threads** sets the number.
 
 **One math library.** Every exp, log, power and sine of the engine comes from one correctly rounded math library, in
 the desktop app, the command line and the live view alike, so a circuit gives the same numbers on Windows, Linux and
@@ -608,7 +606,7 @@ macOS (from 0.5.0). On processors with AVX2 and FMA it takes a faster path that 
 
 **Integration method.** The Transient tab of the setup has an *Integration method*. *Trapezoidal* is the default and keeps
 the most detail. *Gear* is Gear-2, a variable-step second order method that damps ringing in stiff circuits. *Backward
-Euler* is first order and the most robust, and it damps real ringing too. The setup text says which is which. The choice
+Euler* is first order and the most stable, and it damps real ringing too. The setup text says which is which. The choice
 is saved in the circuit as `method`. The convergence doctor tries Gear-2 before backward Euler.
 
 **Trapezoidal ringing guard.** The trapezoidal rule does not damp a very fast mode (a junction capacitance across a
@@ -623,8 +621,7 @@ throughout set the method to Gear in Setup.
 of a step: the speed measured on this circuit's last Simulate run, else the live view's cost (the notice then says "Up to
 about", as a live step costs about three times a Simulate step). When the run would take more than 30 seconds, or hold more
 than 240 MB of data (every signal at every step), a notice in the Analysis view says so before anything runs: the time, the
-number of steps, the data size and what will be kept. **Run** starts it and keeps every signal at every step, gigabytes too;
-when that needs more memory than is free now, the notice says how much it needs and how much is free. **Keep less** keeps the
+number of steps, the data size and what will be kept. **Run** starts it and keeps every signal at every step, gigabytes too. When that needs more memory than is free now, the notice says how much it needs and how much is free. **Keep less** keeps the
 probes at every step and every other signal as the lowest and highest value of each short time slice (its tooltip gives the
 sizes). The Gear button (it names the new step) switches to Gear-2 with a maximum step four times larger and runs that, and
 **Cancel** runs nothing. It also states Gear's two drawbacks. A setup you ran is not asked about again in the session, and
@@ -667,9 +664,9 @@ button puts the whole Analysis view in its own window, and the main window shows
 The Noise tab finds the electrical noise at an **Output node** over a frequency sweep, the same analysis as ngspice's
 `.noise`. Every part with noise adds its sources at the operating point: resistors their thermal noise 4kT/R, diodes and
 BJTs shot noise 2qI and flicker noise KF·I^AF/f (their RS, RB, RC, RE add thermal noise), MOSFETs and JFETs channel noise
-4kT·(2/3)gm and flicker noise (MOSFET levels 1 to 3 follow ngspice's NLEV, default 2: KF·gm²/(f^AF·Cox·W·L); NLEV 0 and 1 and
+4kT·(2/3)gm and flicker noise (MOSFET levels 1 to 3 follow ngspice's NLEV, default 2: KF·gm²/(f^AF·Cox·W·L). NLEV 0 and 1 and
 GDSNOI are read too), the built-in op-amp the thermal noise of its 1 Ω pole node. Set **KF** and **AF** on a part (or in its
-model card) for flicker noise. Ideal sources, capacitors and inductors without resistance are noiseless; a behavioural block
+model card) for flicker noise. Ideal sources, capacitors and inductors without resistance are noiseless. A behavioural block
 with no noise model is named under the table. A circuit with vendor models runs in ngspice in the desktop app, so the noise
 sources inside the vendor subcircuits count.
 
@@ -679,7 +676,7 @@ The result shows:
   **Input source**, in V for a voltage source, A for a current source). Type a band in **Integrate from … to** and the totals,
   the table and the shading follow that band. The integration takes the density as a power law between two points, as
   ngspice does, so 1/f and white noise integrate exactly.
-- The **density** in V/√Hz on log-log axes: the total and each part's own curve; **Input-referred** switches the plot to
+- The **density** in V/√Hz on log-log axes: the total and each part's own curve. **Input-referred** switches the plot to
   the input. Below it, **Share of the noise power** stacks what each part adds at every frequency (the six largest, the rest
   as Other parts). Hover the plot for the values at a frequency.
 - A table of every part: its rms output noise over the band, its share of the noise power and its noise sources (thermal,
@@ -688,22 +685,21 @@ The result shows:
 Checked against ngspice-47 on a divider, an RC filter, a common-emitter BJT amplifier, an op-amp amplifier, MOSFET stages
 (levels 1 and 3, NLEV 0, 2 and 3, linear and saturated), a JFET stage and a diode: the densities agree to 0.005 % and the
 output totals to 0.003 %. ngspice's own *input-referred total* holds the gain of each interval's upper point over the whole
-interval, which reads up to 11 % high at 10 points per decade; BetterSPICE integrates the input-referred density itself and
+interval, which reads up to 11 % high at 10 points per decade. BetterSPICE integrates the input-referred density itself and
 agrees with ngspice run on a 2000-points-per-decade grid to 0.15 %.
 
 ### Pole-zero analysis
 
 The Pole-zero tab finds the poles and zeros of the transfer function from an **Input source** to an **Output node**
 (V(OUT)/V(V1) for a voltage source, V(OUT)/I(I1) for a current source) at the operating point, like ngspice's `.pz`. The
-result shows the roots on the s-plane (poles ×, zeros ○; **Log axes** spread roots decades apart, **Linear axes** show
-them as they are) and a table with each root in rad/s, its natural frequency in Hz, and Q and damping ζ for a complex pair.
+result shows the roots on the s-plane (poles ×, zeros ○) and a table with each root in rad/s, its natural frequency in Hz, and Q and damping ζ for a complex pair. **Log axes** spread roots decades apart and **Linear axes** show them as they are.
 A pole in the right half plane is flagged: the circuit is unstable. The summary gives the DC gain and the constant k in
 H(s) = k·Π(s − z)/Π(s − p).
 
 The roots come from the eigenvalues of the circuit's small-signal matrices, each refined and checked, and the result
 checks itself: the response rebuilt from the poles, zeros and k is compared with a direct AC solve, and the line under the
 table says how well they agree (round-off on a healthy result). ngspice's `.pz` searches for roots one at a time and often
-gives up ("iteration limit reached") on filters and amplifiers; where it finishes, BetterSPICE agrees with it to 10
+gives up ("iteration limit reached") on filters and amplifiers. Where it finishes, BetterSPICE agrees with it to 10
 significant figures. A transmission line has no finite set of poles and zeros and is refused. Pole-zero needs at most 600
 unknowns: run it on the stage that sets the response.
 
@@ -716,9 +712,7 @@ trip around the loop, and finds:
 - the **crossover**, where |T| falls through 1 (0 dB),
 - the **phase margin**, 180° plus the phase of T at the crossover (below 45° the step response rings, at 0° the loop
   oscillates),
-- the **gain margin**, how far |T| is below 0 dB where the phase reaches -180° (none when the phase never gets there; where it
-  gets there several times, the point nearest 0 dB, as MATLAB and python-control margin() give it; negative: the loop is
-  unstable at this gain),
+- the **gain margin**, how far |T| is below 0 dB where the phase reaches -180° (none when the phase never gets there, and where it gets there several times the point nearest 0 dB, as MATLAB and python-control margin() give it. A negative margin means the loop is unstable at this gain),
 - the gain at the start of the sweep, and every crossing in a table (a conditionally stable loop crosses 0 dB several
   times: the phase margin in the header is at the highest falling crossing).
 
@@ -808,7 +802,7 @@ What follows the circuit temperature:
 | Part | What changes |
 |---|---|
 | Diode, LED, zener, BJT, MOSFET, JFET, IGBT | the full SPICE temperature equations: saturation current with `xti` and `eg`, the thermal voltage, junction potentials, `tcv` of a zener, mobility, threshold. A silicon junction at a fixed current falls about 1.8 to 2 mV per °C. A part's own **Device temperature** stays, and its **Temperature offset** (`dtemp`) is added to the circuit temperature |
-| Resistor, capacitor, inductor | only with a temperature coefficient: value × (1 + `tc1` ΔT + `tc2` ΔT²) from `tnom` (27 °C); the winding resistance with `dcr_tc` |
+| Resistor, capacitor, inductor | only with a temperature coefficient: value × (1 + `tc1` ΔT + `tc2` ΔT²) from `tnom` (27 °C), and the winding resistance with `dcr_tc` |
 | Resistor noise | the thermal noise of every resistor, 4kTR, at the circuit temperature |
 | Op-amp, comparator | the offset drift `vos_tc` (µV/°C) from 25 °C |
 | Voltage reference, regulator | `tc` and `tc2` (ppm/°C) or the `vt_curve` from 25 °C |
@@ -874,7 +868,7 @@ Agents reach all of this with the `tolerance` and `measure` tools and the `named
 
 ## 5. Models
 
-Double-click a part (or right-click → **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
+Double-click a part (or right-click, then **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
 models that fit the part.
 
 - **Library**: about 200 k indexed vendor models plus the `.bspart` library, with search and filters for maker and
@@ -987,7 +981,7 @@ OptiMOS, CoolMOS and CoolSiC) are listed under **Transistors > MOSFET**.
 
 ## 6. Part Wizard and `.bspart`
 
-**Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132
+**Tools > Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132
 templates with 1,310 fields in all, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers and test
 conditions), *Pins and package*, *Thermal*, *Curves*, *Model and verify*, *Save*. It writes `<mpn>.bspart`. The browser
 downloads it, and the file can go in `parts/library/`. Progress is kept if you close the wizard. The format is
@@ -1041,21 +1035,21 @@ live model does not read them yet. The step says so.
 
 ## 7. Symbol editor and My parts
 
-**Tools → Symbol editor…** (Ctrl+Alt+B) opens the symbol editor: pin and graphics tools, an IC-box generator, auto-place
-from a pin list and a live audit. **Tools → My parts** (Ctrl+Alt+M) opens the user library, which is also a family in the
+**Tools > Symbol editor…** (Ctrl+Alt+B) opens the symbol editor: pin and graphics tools, an IC-box generator, auto-place
+from a pin list and a live audit. **Tools > My parts** (Ctrl+Alt+M) opens the user library, which is also a family in the
 library tree. From there you place a part, edit its symbol, remove it (two steps) or start a new symbol or part. The Part
 Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent can do the same with `create_symbol`,
 `create_part` and `place_part`. The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
 
 ## 8. Import KiCad, EasyEDA Pro, LTspice, Altium, Multisim and SPICE netlists
 
-**File → Import… (Ctrl+I)** reads:
+**File > Import… (Ctrl+I)** reads:
 
-- KiCad 6–10: `.kicad_sch`, `.kicad_pro` or a `.zip` of the project.
+- KiCad 6 to 10: `.kicad_sch`, `.kicad_pro` or a `.zip` of the project.
 - EasyEDA Pro: `.epro`, `.epro2` or a local project `.eprj` / `.eprj2`.
 - LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
-  LTspice; LTspice's standard symbols (resistor, capacitor, sources, diodes, transistors, op-amps ...) also work without
+  LTspice. LTspice's standard symbols (resistor, capacitor, sources, diodes, transistors, op-amps ...) also work without
   LTspice, in the web app too. Vendor and custom symbols need their `.asy` file next to the schematic.
 - Altium Designer: a `.SchDoc`, the project's `.PrjPcb` (with its sheets next to it) or a `.zip` of the project folder.
   Sheet symbols open their sheets, and nets join across sheets the way the project's net identifier scope says
@@ -1082,7 +1076,7 @@ anything is unpacked.
 
 Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
 nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
-source. LTspice hierarchical blocks and digital gates come in as boxes. Altium boards come in with every sheet; ICs without a
+source. LTspice hierarchical blocks and digital gates come in as boxes. Altium boards come in with every sheet. ICs without a
 model (MCUs, PHYs, USB hubs) are boxes with all their pins.
 Details: [IMPORT.md](IMPORT.md).
 
@@ -1104,7 +1098,7 @@ shows the classic mistake). From the command line `bspice tran` and `bspice ac` 
 
 ## 10. Logic analyzer and digital control
 
-**Alt+4** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic
+**Alt+4** opens the Logic tab: digital channels and buses with their states. Right-click a net, then **Add to logic
 analyzer…** adds a channel with a threshold. The engine checks that net against it on every step, so the channel
 catches every edge it computes, however long the scope's timebase is. Programmable `ctrl` blocks (Rhai code: `init`, `step`, ADC inputs,
 PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
@@ -1145,7 +1139,7 @@ or press the up and down arrows or Page Up and Page Down. The decoder lanes and 
   - **Manchester** reads a line with a transition in the middle of every bit: a rising one is a 1 in the IEEE 802.3
     convention, a falling one in the G. E. Thomas convention (pick which). It shows the bits on one lane and words of the
     length you set on another, and marks a missing mid-bit transition as a violation. The bit rate on Auto comes from
-    the shortest pulse (half a bit); set it when every bit alternates (then all pulses are a whole bit long). Try
+    the shortest pulse (half a bit). Set it when every bit alternates (then all pulses are a whole bit long). Try
     `manchester-encoder-xor`.
 - **Channels**: rename a channel, pick its colour or hide it. Tick several 1-bit channels and press *Group* to make a
   bus that reads as one number in hex, decimal, binary or ASCII (the format menu).
@@ -1222,7 +1216,7 @@ edits the same document you see, with the same operations as your own clicks.
 - Agents can also run analyses, tolerance analyses and named measurements, read waveforms, take screenshots, build reports, verify against
   ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
 - **Safe for several agents at once** (from 0.8.0). `bspice app --file` commands that edit a file hold a lock on it
-  from the open to the save (waiting up to 120 s for another run), so parallel runs on one file keep every edit. An MCP
+  for the whole edit (waiting up to 120 s for another run), so parallel runs on one file keep every edit. An MCP
   session remembers the file text it last read or wrote and refuses to save over a file another session changed,
   naming the cause and `open_circuit` as the way on. No command writes its output over the circuit it reads
   (`export-spice x.bsc -o x.bsc` is refused with `E_FILE`). An error message cuts a long argument to 1,000 characters.
@@ -1245,7 +1239,7 @@ edits the same document you see, with the same operations as your own clicks.
 - **.bsc** files are plain JSON ([ARCHITECTURE.md](ARCHITECTURE.md)). Use Ctrl+N new, Ctrl+O open, Ctrl+S save
   and Ctrl+Shift+S save as. The browser saves by download. The desktop app uses native dialogs, keeps recent
   files, and reloads a file in place when it changes on disk. A circuit dropped on the window opens as an unsaved
-  copy, because a dropped file brings no path: when it has sheet files, a notice says so and names **File → Open**,
+  copy, because a dropped file brings no path: when it has sheet files, a notice says so and names **File > Open**,
   which finds them.
 - **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
   window closes or reloads before you save, the next start reopens those circuits in their own tabs, marked
@@ -1253,7 +1247,7 @@ edits the same document you see, with the same operations as your own clicks.
   edits asks first.
 - **After a crash:** when BetterSPICE ended without closing (it crashed, it was stopped, the computer lost power, or the
   browser tab crashed), the next start asks first. **Reopen** brings back the circuits that were open, with their unsaved
-  edits. **Start fresh** opens a blank sheet and keeps the unsaved copies for 7 days: **File → Recover unsaved circuits**
+  edits. **Start fresh** opens a blank sheet and keeps the unsaved copies for 7 days: **File > Recover unsaved circuits**
   reopens them in that time. After a normal close nothing is asked.
 - **Export CSV** from the Analysis view writes every row of a long run in the desktop app, in pieces, so a result of
   millions of rows saves without filling memory (the desktop app asks where once). The browser viewer saves up to
@@ -1277,8 +1271,7 @@ edits the same document you see, with the same operations as your own clicks.
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
   with the scope, the sliders and the Inspector, and installs nothing. Links open on the BetterSPICE website
   (`https://bspicesim.com/view/#c=...`), and the dialog copies the link as soon as it opens ("Copied to the
-  clipboard", and **Copy link** copies it again). The dialog shows the link, its length and the viewer address it starts
-  with; an empty **Viewer address** field means the viewer on bspicesim.com. The examples make links of roughly 1,300 to 9,000 characters before the viewer address. A link
+  clipboard", and **Copy link** copies it again). The dialog shows the link, its length and the viewer address it starts with. An empty **Viewer address** field means the viewer on bspicesim.com. The examples make links of roughly 1,300 to 9,000 characters before the viewer address. A link
   over 2,000 characters is marked "long": some chat apps and forums cut those. A circuit that needs more than
   60,000 characters is "too big for a link", and the dialog offers the two other ways: Interactive HTML and the
   `.bsc` file.
@@ -1343,12 +1336,13 @@ same options as `sections`, `runMissing`, `theme`, `fftProbe` and `fftWindow`.
 **Notes.** The tolerance section needs parts with a tolerance. Resistors (1 percent), capacitors (10 percent) and inductors
 (20 percent) have one by default. Measurements without limits cannot fail, so a circuit with none gets no yield. The
 overstress verdict can only warn about parts that have a rating, so set ratings in the Inspector to get margins.
+
 ## 13. Verification
 
 Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources,
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
-runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
+verify run also puts the logic parts (gates, flip-flops, latches, counters) through ngspice, and compares an inductor's current with its
 parallel Rp and Cp included. The current result (0.9.0, 20 November 2026) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
 signals within tolerance (3,797 against ngspice, 1,095 against a closed form or a datasheet window), and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
 `bspice verify examples --all` compares the examples whose parts are exact-class point by point: 193 of the 715 examples of the 0.8.0 run (3,415 signals), not yet run again on the 1,000 of 0.9.0. Approximate-class blocks
@@ -1365,7 +1359,7 @@ checks in the real app with screenshot baselines, edge cases and fuzzers for the
 the update path, and the Rust and UI test suites. A skip is never counted as a pass. See
 [tools/test/README.md](../tools/test/README.md).
 
-**Robustness against ngspice and LTspice.** [ROBUSTNESS.md](ROBUSTNESS.md) counts how often each simulator reads a netlist and
+**Comparison with ngspice and LTspice.** The [comparison page](ROBUSTNESS.md) counts how often each simulator reads a netlist and
 runs it to the end. The same 1,061 analyses (271 verification circuits and 193 example circuits) went through BetterSPICE
 and ngspice 47 on 16 November 2026. BetterSPICE ran 1,060 to the end with its convergence rescue switched off
 (`bspice --rescue off`) and all 1,061 with it on. ngspice did not finish 8. LTspice 26.1.1 was not run again: its column
@@ -1382,24 +1376,23 @@ ideal). Pins: A+ / A− at one end, B+ / B− at the other (A− and B− are th
 shield or the return wire). A pair has A1, A2, B1, B2 and refA / refB.
 
 - **Type the geometry.** Select the line: the inspector shows *Cross section* (switch it any time), the length and
-  the dimensions of that cross section (trace width, dielectric height, copper thickness, εr, loss tangent; wire
-  diameter, height or spacing, insulation; coax inner / outer diameter). Values take SI suffixes: `3m` = 3 mm,
+  the dimensions of that cross section: for a trace the width, dielectric height, copper thickness, εr and loss tangent, for a wire the diameter, height or spacing and insulation, for coax the inner / outer diameter. Values take SI suffixes: `3m` = 3 mm,
   `35u` = 35 µm, `10mil`. *Copper weight* sets the thickness from oz, *Wire gauge* the diameter from AWG.
 - **See the impedance live.** Under the cross section a summary shows Z0, the delay and the loss (pair: Zdiff,
-  Zcm, delay); the *Computed* list below the fields adds εeff, velocity factor, delay per metre, L and C per metre,
+  Zcm, delay). The *Computed* list below the fields adds εeff, velocity factor, delay per metre, L and C per metre,
   the loop resistance and the loss at the loss-fit frequency, and warns when a dimension is outside a formula's
   range. Everything updates as you type, and the running simulation follows.
 - **Watch the reflections.** Terminate the far end with anything: an open end doubles the wave, a short inverts
-  it, a resistor reflects Γ = (ZL − Z0)/(ZL + Z0); the reflection reaches the source after the round trip. A
+  it, a resistor reflects Γ = (ZL − Z0)/(ZL + Z0). The reflection reaches the source after the round trip. A
   differential pair carries an even and an odd mode with their own impedance and speed: Zdiff = 2 Zodd,
   Zcm = Zeven / 2, and an unbalanced termination converts one mode into the other.
 - **Losses** come from the copper resistance (DC exact, skin effect fitted at *Loss fit frequency*) and the
-  dielectric loss tangent; *Sections* (0 = automatic) sets how finely the transient lumps them. AC analysis uses
+  dielectric loss tangent. *Sections* (0 = automatic) sets how finely the transient lumps them. AC analysis uses
   the exact frequency-dependent line (quarter-wave stubs, cable roll-off).
-- Examples: *Transmission lines* → unmatched loads, series and parallel termination, a PCB trace ringing into a
+- Examples: *Transmission lines*: unmatched loads, series and parallel termination, a PCB trace ringing into a
   CMOS input, 50 m of RG-58, an LVDS pair with right and wrong termination, a quarter-wave stub.
 - Command line: `bspice tline-calc microstrip w=3m h=1.6m er=4.5 len=0.1` prints the same numbers as JSON
-  (`--diff` for pairs; `bspice tline-calc board.bsc --part T1` for a part in a circuit).
+  (`--diff` for pairs, `bspice tline-calc board.bsc --part T1` for a part in a circuit).
 
 Formulas, parameters and the model: [DEVICES_EXT.md](DEVICES_EXT.md) section B16.
 
@@ -1455,10 +1448,10 @@ outside fonts, scripts or analytics.
 
 ## 16. Calculators
 
-**Tools → Calculators…** (**Ctrl+Shift+C**, from anywhere in the app) opens a picker with a search box. Type a word
+**Tools > Calculators…** (**Ctrl+Shift+C**, from anywhere in the app) opens a picker with a search box. Type a word
 ("filter", "led", "via", "dB") and press Enter to open that calculator. The last three you used are under *Recent*, and
 **1**, **2** and **3** open them from an empty box. With parts selected, the picker lists the calculators that fit them
-first, with their values already filled in. **Tools → Calculator window** opens the window with all calculators in a
+first, with their values already filled in. **Tools > Calculator window** opens the window with all calculators in a
 list on the left, a search box, and the overview of every calculator. A part's right-click menu has **Calculate…**, and
 Ctrl+K lists each one as "Calculator: name".
 

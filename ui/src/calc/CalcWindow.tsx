@@ -370,7 +370,7 @@ export function CalcWindow() {
             <div class="calc-lbl">Related</div>
             {related.map(d => <button key={d.id} class="calc-rel" onClick={() => openCalc(d.id)}><CalcIcon def={d} size={30} /><span>{d.title}</span></button>)}
             <button class="calc-rel" onClick={() => openCalc('all')}><CalcIcon calc size={30} /><span>See all calculators</span></button>
-            <p class="calc-note">Open with {hotkeyOf('tools.calc').replace(/\+/g, ' ') || 'the Tools menu'}, Tools › Calculators, Ctrl K then "calculator", or right-click a part › Calculate.</p>
+            <p class="calc-note">Open with {hotkeyOf('tools.calc').replace(/\+/g, ' ') || 'the Tools menu'}, Tools &gt; Calculators, Ctrl K then "calculator", or right-click a part &gt; Calculate.</p>
           </aside>
         </div>
       </div>

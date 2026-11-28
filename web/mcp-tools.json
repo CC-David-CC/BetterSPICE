@@ -180,7 +180,7 @@
  },
  {
   "name": "move",
-  "description": "Move elements by (dx, dy) grid units; attached wires follow. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
+  "description": "Move elements by (dx, dy) grid units. Attached wires follow. Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -396,7 +396,7 @@
     "fStart": {},
     "fStop": {},
     "maxMemory": {
-     "description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused); default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"
+     "description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"
     },
     "maxStep": {},
     "out": {
@@ -792,7 +792,7 @@
  },
  {
   "name": "place_part",
-  "description": "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`; `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor). Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part. In the browser app every part runs on its generic model; vendor SPICE models need the desktop app.",
+  "description": "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`, with `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor). Draw it the way an engineer would: library symbols, wires between neighbouring parts, no shorts, no wire through a part. In the browser app every part runs on its generic model; vendor SPICE models need the desktop app.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -909,7 +909,7 @@
  },
  {
   "name": "list_examples",
-  "description": "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`; page with `offset` / `limit`.",
+  "description": "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`, and page with `offset` / `limit`.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -980,12 +980,12 @@
  },
  {
   "name": "run_analysis",
-  "description": "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins); returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
+  "description": "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins). Returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
   "inputSchema": {
    "type": "object",
    "properties": {
     "all": {
-     "description": "true: return every signal of the run, not only the probed ones",
+     "description": "true: return every signal of the run, probed or not",
      "type": "boolean"
     },
     "analysis": {
@@ -1008,7 +1008,7 @@
     "fStop": {},
     "maxStep": {},
     "out": {
-     "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)",
+     "description": "ac: also plot this net. noise and pz: the output net, e.g. OUT or V(OUT,REF)",
      "type": "string"
     },
     "ptsPerDec": {},

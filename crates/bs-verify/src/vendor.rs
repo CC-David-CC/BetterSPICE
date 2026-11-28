@@ -102,7 +102,7 @@ fn card_name(l: &str) -> String {
 pub fn extract(text: &str, name: &str, file: &str) -> Result<Vec<String>, String> {
     let lines = logical_lines(text);
     if text.contains("LTspice Encrypted File") || text.contains("$CDNENCSTART") {
-        return Err(format!("{file} is encrypted; it cannot be converted (Simulate falls back to the live model)."));
+        return Err(format!("{file} is encrypted and cannot be converted. Simulate falls back to the live model."));
     }
     // index top-level definitions
     let mut defs: Vec<(String, Vec<String>)> = vec![];

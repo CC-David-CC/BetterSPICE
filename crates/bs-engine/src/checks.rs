@@ -1003,7 +1003,7 @@ pub fn leakage_diags(c: &Circuit, weak: &[(Vec<usize>, f64)], v: &[f64]) -> Vec<
                 if nets.len() == 1 { "its voltage is" } else { "their voltage is" }
             );
             let fix = format!(
-                "Its voltage is set by leakage only: add the real leakage (for example 1 GOhm from net {} to ground or to the supply) if the value matters.",
+                "Its voltage is set by leakage only: add the real leakage (for example 1 GΩ between net {} and ground or the supply) if the value matters.",
                 c.net_name(first)
             );
             let (mut parts, mut at) = (Vec::new(), Vec::new());

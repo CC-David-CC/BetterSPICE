@@ -11,7 +11,7 @@ const BROKEN = (() => { const f = path.join(root, 'library', 'broken', 'catalog'
 export const catalogue = () => `
 <p class="lead">The library holds ${fmt(CAT.total)} models. Every one was run before it was listed, and a model that cannot run in any engine isn’t in the app.</p>
 <h3>Where the models come from</h3>
-${tbl(['Source', 'What it’s', 'Models'], [
+${tbl(['Source', 'What it is', 'Models'], [
   ['Vendor downloads (<code>library/raw</code>)', 'Model files from manufacturers\' websites (TI, Analog Devices, Infineon, Vishay, Murata, Würth, Rohm, Nexperia, onsemi and many more) and curated community collections, each folder with a SOURCE.md naming where and when it came from.', fmt(CAT.sources?.raw?.count)],
   ['Vendor fixes (<code>library/raw-fix</code>)', 'Newer or corrected files fetched from vendor sites to replace models that didn’t run, with the URL, date, licence and checksum of every file.', fmt(CAT.sources?.rawfix?.count)],
   ['KiCad Spice Library', 'The KiCad community collection of vendor models.', fmt(CAT.sources?.kicad?.count)],

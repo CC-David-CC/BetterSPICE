@@ -115,7 +115,7 @@ export function CmcCurves({ part }: { part: Part }) {
             <tr><td>Common-mode fit error</td><td>{rep.cmFit.rmsDb.toFixed(2)} dB rms, {rep.cmFit.maxDb.toFixed(2)} dB worst</td></tr>
             {rep.dmFit && <tr><td>Differential fit error</td><td>{rep.dmFit.rmsDb.toFixed(2)} dB rms, {rep.dmFit.maxDb.toFixed(2)} dB worst</td></tr>}
             <tr><td>Network</td><td>{rep.zm.length} common-mode and {rep.zo.length} differential cell{rep.zo.length === 1 ? '' : 's'} ({rep.elements} elements, all positive: passive and stable)</td></tr>
-            {rep.li && <tr><td>L against current</td><td>L0 {eng(rep.li.l0, 'H')} → {eng(rep.li.ls, 'H')}, I0 {eng(rep.li.i0, 'A')}, knee {rep.li.n.toFixed(1)}; fit {rep.li.rmsPct.toFixed(1)} % rms</td></tr>}
+            {rep.li && <tr><td>L against current</td><td>L0 {eng(rep.li.l0, 'H')} to {eng(rep.li.ls, 'H')}, I0 {eng(rep.li.i0, 'A')}, knee {rep.li.n.toFixed(1)}, fit {rep.li.rmsPct.toFixed(1)} % rms</td></tr>}
           </tbody></table>
           {(rep.cmFit.minPhase || rep.dmFit?.minPhase) && <div class="insp-note">A magnitude-only table has no phase: it is rebuilt from the magnitude as a minimum-phase impedance (Bode’s gain-phase relation), which a passive choke without delay is. Rows with R and X give the phase directly and fit tighter.</div>}
           {(rep.cmFit.betweenDb ?? 0) > 6 && <div class="insp-note xf-err">Between your points the fitted curve leaves the straight line joining them by up to {rep.cmFit.betweenDb!.toFixed(0)} dB near {eng(rep.cmFit.betweenF ?? 0, 'Hz')}: a fit that is good at the points can swing between them. Add points there (about 8 per decade) before relying on the attenuation near it.</div>}

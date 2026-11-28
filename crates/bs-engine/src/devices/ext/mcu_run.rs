@@ -516,7 +516,7 @@ impl McuRun {
                     self.pins[i].warned = true;
                     let n = self.pins[i].name.clone();
                     let line = self.prog.threads[th].lines.get(pc).copied().unwrap_or(1);
-                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1. A pwm duty goes from 0 to 1 (write {n} = 0.5 or {n} = 50%).", self.id, fmt_num(v)), format!("Scale the duty of {n} to 0..1."), t);
+                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1. A pwm duty goes from 0 to 1 (write {n} = 0.5 or {n} = 50%).", self.id, fmt_num(v)), format!("Scale the duty of {n} to a value from 0 to 1."), t);
                 }
                 self.pins[i].val = d;
                 if let Some(pw) = self.pins[i].pwm.as_mut() {

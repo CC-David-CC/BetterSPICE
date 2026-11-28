@@ -71,7 +71,7 @@ export function installTestHooks() {
         { severity: 'error', code: 'E_FLOATING_NET', message: 'Net N4 (C1 pin 2, R3 pin 1) has no DC path to ground.', fix: 'Add a resistor to ground or connect C1.', parts: ['C1', 'R3'], at: [[26, 16]] },
         { severity: 'error', code: 'E_SCRIPT', message: "U3 line 4 col 18: variable 'erro' not found", fix: 'Fix the name in the U3 code tab.', parts: ['U3'], at: [] },
         { severity: 'warning', code: 'E_UNCONNECTED_PIN', message: 'LED1 pin 2 (cathode) touches nothing.', fix: 'Draw a wire from LED1 pin 2 or delete the part.', parts: ['LED1'], at: [[61, 9]] },
-        { severity: 'error', code: 'E_NEWTON', message: 'Newton did not converge at t = 1.23 ms, dt = 1 ns: D2 had the largest update (V_AK 0.71 V → 3.9 V), then Q1.', fix: 'Add series resistance to D2 or reduce the maximum step.', parts: ['D2'], at: [], time: 1.23e-3 },
+        { severity: 'error', code: 'E_NEWTON', message: 'Newton did not converge at t = 1.23 ms, dt = 1 ns: D2 had the largest update (V_AK 0.71 V to 3.9 V), then Q1.', fix: 'Add series resistance to D2 or reduce the maximum step.', parts: ['D2'], at: [], time: 1.23e-3 },
       ];
       dockExtra.value = 'diagnostics';
     },
@@ -84,7 +84,7 @@ export function installTestHooks() {
     },
     model: (id: string, tab: 'library' | 'quick' | 'advanced') => { selection.value = [id]; openModelDialog(id, tab); },
     importDemo: () => {
-      importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1→in, 2→gnd, 3→en, 5→out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
+      importReport.value = { file: 'power-board.kicad_sch', report: { parts: 14, matched: [{ ref: 'U1', model: 'AP2112K-3.3', pins: '1 = in, 2 = gnd, 3 = en, 5 = out' }, { ref: 'D1', model: '1N4007' }], unmatched: [{ ref: 'J1', reason: 'connector: no simulation model, kept as a net label' }], warnings: ['Hierarchical sheet "MCU" flattened into the root sheet.'] } };
       dialog.value = 'import';
     },
     crossProbe: () => { probeRequest.value = { kind: 'v', at: [57, 4], label: 'V(R3 top)', t: Date.now() }; },
@@ -162,6 +162,8 @@ export function installTestHooks() {
     A: AnalysisState, adapters: Adapters, readDigits,
     /** stand in for a run's progress report (the desktop engine sends one every 250 ms; a browser run of the pool may not) */
     runProgress: (f: number | null) => { analysisProgress.value = f; }, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
+    /** the live view's start-up kick (state/liveKick.ts): its phase and offer (tools/qa/v1-live-kick.mjs) */
+    liveKick: () => import('@/state/liveKick').then(m => ({ phase: m.liveKickPhase(), offer: m.liveKickOffer.peek(), kicks: m.liveKickCount() })),
     agent: (method: string, params: Record<string, unknown> = {}) => import('@/agent/bridge').then(b => b.callAsAgent(method, params as any, 'qa')),
     /** Part Wizard QA: a fresh part of a kind with its default pins, the dialog open at a step; fill; read the state */
     wizStart: async (kind: string, step = 1) => { const m = await import('@/panels/wizard/PartWizard'); const ok = await m.startTemplate(kind); if (ok) { patch({ step }); dialog.value = 'wizard'; } return ok; },

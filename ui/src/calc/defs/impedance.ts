@@ -277,7 +277,7 @@ const def: CalcDef = {
       { lhs: 'Z0', num: '60 ln(F / u + √(1 + (2 / u)²))', den: '√εeff' },
       { lhs: 'εeff', num: '(εr + 1) / 2 + (εr − 1) / 2 · (1 + 10 / u)^(−a b)' },
       { text: 'u = w / h, the copper thickness widens u a little (Δu). F is a fit in u' },
-      ...(k === 'emb' ? [{ text: 'cover: εeff → εr as 1 − e^(−1.55 h2 / h) (IPC-2141 form)' } as const] : []),
+      ...(k === 'emb' ? [{ text: 'cover: εeff goes to εr as 1 − e^(−1.55 h2 / h) (IPC-2141 form)' } as const] : []),
       ...(k === 'dmicro' ? [{ lhs: 'Zdiff', num: '2 Zodd (Kirschning-Jansen coupled microstrip)' } as const] : []),
       { text: 'delay = √εeff / c' },
     ] };

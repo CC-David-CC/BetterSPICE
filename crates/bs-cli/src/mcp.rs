@@ -52,7 +52,7 @@ pub fn tools() -> Vec<Value> {
         tool("add_wire", "Add a wire from a to b (grid points). In the app it joins only its two ends: a bent wire is routed around other nets' pins, never through them (`avoid: false` for the plain one-bend L, `via` 'hv' or 'vh').", json!({"a": pt_schema("start"), "b": pt_schema("end"), "via": {"type": "string", "enum": ["hv", "vh"]}, "avoid": {"type": "boolean"}}), &["a", "b"]),
         tool("set_param", "Set a part parameter (SI units), or `variant`, `id` (rename), `pins`.", json!({"id": {"type": "string"}, "key": {"type": "string"}, "value": {}}), &["id", "key", "value"]),
         tool("delete", "Delete elements by id.", json!({"ids": ids_schema()}), &["ids"]),
-        tool("move", "Move elements by (dx, dy) grid units; attached wires follow.", json!({"ids": ids_schema(), "dx": {"type": "integer"}, "dy": {"type": "integer"}}), &["ids"]),
+        tool("move", "Move elements by (dx, dy) grid units. Attached wires follow.", json!({"ids": ids_schema(), "dx": {"type": "integer"}, "dy": {"type": "integer"}}), &["ids"]),
         tool("select", "Select elements in the user's view (app only).", json!({"ids": ids_schema()}), &["ids"]),
         tool("view_focus", "Pan/zoom the user's view to parts (`ids`) or grid `points` (app only).", json!({"ids": ids_schema(), "points": {"type": "array", "items": pt_schema("point")}}), &[]),
         tool("view_set", "Set zoom (1 = 20 px per grid unit) and center (grid) of the user's view (app only).", json!({"zoom": {"type": "number"}, "center": pt_schema("center")}), &[]),
@@ -65,7 +65,7 @@ pub fn tools() -> Vec<Value> {
         tool(
             "simulate",
             "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused); default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
             &["analysis"],
         ),
         tool(
@@ -111,7 +111,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "place_part",
-            "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`; `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor).",
+            "Place a library / user / document part by part number or file name (`partRef`) at grid point `at`, with `rot` quarter turns (or 90/180/270), `mirror`, optional `id` and parameter overrides `p`. Its custom symbol and definition travel with the document. Needs the app (symbol geometry lives in the editor).",
             json!({"partRef": {"type": "string"}, "at": pt_schema("grid point"), "rot": {"type": "integer"}, "mirror": {"type": "boolean"}, "id": {"type": "string"}, "p": {"type": "object"}}),
             &["partRef"],
         ),
@@ -121,7 +121,7 @@ pub fn tools() -> Vec<Value> {
         tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
         tool(
             "list_examples",
-            "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`; page with `offset` / `limit`.",
+            "Example circuits (path, file, name, category, description). Filter with `query` (words in the name, category or description) and / or `category`, and page with `offset` / `limit`.",
             json!({"query": {"type": "string"}, "category": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1}}),
             &[],
         ),
@@ -134,14 +134,14 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "run_analysis",
-            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins); returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "all": {"type": "boolean", "description": "true: return every signal of the run, not only the probed ones"}}),
+            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins). Returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net. noise and pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "all": {"type": "boolean", "description": "true: return every signal of the run, probed or not"}}),
             &["analysis"],
         ),
         tool(
             "get_report",
             "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress and convergence), parts (schematic, part list with values, tolerances, models and ratings, operating point against ratings), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
-            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own); print is always on paper"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
+            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own). Printing always uses paper colours"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
             &[],
         ),
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
@@ -230,7 +230,7 @@ impl AppConn {
             return Err(ConnectFail::Problem(format!("{app} answers on 127.0.0.1:{port} but no window is connected to it (open or reload the BetterSPICE window)")));
         }
         if let Err(e) = c.call("subscribe", json!({"events": ["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "file.changed"]}), Duration::from_secs(3)) {
-            eprintln!("bspice mcp: event subscription failed ({}); get_events will stay empty", e.message);
+            eprintln!("bspice mcp: event subscription failed ({}). get_events will stay empty", e.message);
         }
         Ok(c)
     }
@@ -239,7 +239,7 @@ impl AppConn {
         if let MaybeTlsStream::Plain(s) = self.ws.get_mut() {
             // without the timeout a read blocks for good and the tool call never returns: say so
             if let Err(e) = s.set_read_timeout(d) {
-                eprintln!("bspice mcp: cannot set the read timeout on the app connection ({e}); calls may block");
+                eprintln!("bspice mcp: cannot set the read timeout on the app connection ({e}). Calls may block");
             }
         }
     }
@@ -2070,7 +2070,7 @@ pub fn env_port() -> u16 {
         Ok(s) => match s.trim().parse::<u16>() {
             Ok(p) if p > 0 => p,
             _ => {
-                eprintln!("bspice: BSPICE_PORT={s} is not a TCP port (1-65535); using {DEFAULT_PORT}");
+                eprintln!("bspice: BSPICE_PORT={s} is not a TCP port (1 to 65535). Using {DEFAULT_PORT}");
                 DEFAULT_PORT
             }
         },

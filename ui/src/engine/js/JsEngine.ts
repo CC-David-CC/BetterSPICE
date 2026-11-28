@@ -426,7 +426,7 @@ export class JsEngine implements LiveEngine {
             // there so every part's iteration state is the solution's
             this.x.set(good); set(g0, true); ok = this.dcSolve(OP_DT);
             if (ok) {
-              diags.push(diag('W_GMIN_SHUNT', `The operating point needed ${fmtSiemens(g0)} from every net to ground to converge (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.`,
+              diags.push(diag('W_GMIN_SHUNT', `The operating point converged only with ${fmtSiemens(g0)} from every net to ground (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.`,
                 'Give the open nets a real DC path (a resistor or a model for the ICs on them).', [], [], 'warning', 0));
               return true;
             }

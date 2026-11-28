@@ -1,0 +1,56 @@
+// V5 (1.0.0): the owner's word and pattern lint (tools/voice/lint.mjs, a copy of the ARS voice LINT.md rules) over every
+// piece of user-facing text: the UI strings of ui/src, the pages the build and the web worker generate, the Rust messages
+// (errors, diagnostics, CLI output, dialogs), README.md, docs/USER_GUIDE.md and the manual's sources (which also make the
+// in-app guide). The bar is zero hits. A hit that is not prose (a code sample, the MCU language's own syntax, a pin or
+// package name, a vendor title) is either taken out by the prose filter or listed in tools/voice/check.mjs with the reason.
+// The manual build (tools/manual/build.mjs) refuses to build with a hit in its sources.
+// Run: node --test ui/tests/voice-lint.test.mjs     See the hits: node tools/voice/check.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lintText, lintMarkdown, RULES } from '../../tools/voice/lint.mjs';
+import { uiTexts, pageTexts, rustTexts, docFiles } from '../../tools/voice/texts.mjs';
+import { codeHits, docHits } from '../../tools/voice/check.mjs';
+
+test('the lint knows its rules and finds what it should (guard against a blind lint)', () => {
+  assert.ok(RULES.length >= 70, `${RULES.length} rules`);
+  const ids = s => lintText(s).map(h => h.id);
+  assert.deepEqual(ids('A robust, seamless solver!'), ['LT2', 'LT15', 'LT22']);
+  assert.deepEqual(ids('It runs at 5V and 30%, from 0-5 V, at 85°C.'), ['LT90', 'LT91', 'LT92', 'LT95']);
+  assert.deepEqual(ids('Press File \u2192 Open \u2014 then wait.'), ['LT1', 'LT4']);
+  assert.deepEqual(ids('It is not only fast, ensuring results.'), ['LT70', 'LT80']);
+  assert.deepEqual(ids('From sensors to software to support, in summary.'), ['LT75', 'LT81']);
+  // not hits: units with a space, a != in code, a page in landscape, a quoted syntax example, a Foster fit, a test harness,
+  // a package name, a real range with figures, "letters and underscores"
+  assert.deepEqual(ids('5 V, 30 %, 85 \u00b0C, 1.2 V to 3.3 V, x != y, landscape page, print in landscape, "5V", Foster fit, the test harness, 5mm-LED, from 1 mV to 1 kV to 2 kV, letters and underscores'), []);
+  assert.deepEqual(lintMarkdown('ok\n<!-- lint: off -->\nA robust thing!\n<!-- lint: on -->\n`5V` and ```\n5V\n```'), []);
+  // the code-text filter: CSS and SVG attribute values are not prose, an aria-label is
+  assert.deepEqual(codeHits([{ at: 'x.tsx:1', kind: 'attr', attr: 'width', s: '100%' }, { at: 'x.tsx:2', kind: 'template', s: '.a { width: 50%; color: red; }' }]), []);
+  assert.equal(codeHits([{ at: 'x.tsx:3', kind: 'attr', attr: 'aria-label', s: 'A robust knob' }]).length, 1);
+});
+
+test('the UI strings of ui/src: zero lint hits', () => {
+  const t = uiTexts();
+  assert.ok(t.length > 50000, `${t.length} texts`);
+  assert.deepEqual(codeHits(t), []);
+});
+
+test('the pages the build and the web worker generate: zero lint hits', () => {
+  const t = pageTexts();
+  assert.ok(t.length > 200, `${t.length} texts`);
+  assert.ok(t.some(x => /third-party parts of the web app/.test(x.s)), 'the Notices page text is read');
+  assert.deepEqual(codeHits(t), []);
+});
+
+test('the Rust messages (errors, diagnostics, CLI output, dialogs): zero lint hits', () => {
+  const t = rustTexts();
+  assert.ok(t.length > 20000, `${t.length} literals`);
+  assert.ok(t.some(x => /Save before closing BetterSPICE/.test(x.s)), 'src-tauri is read');
+  assert.ok(!t.some(x => /C:\/a\.bsc\\ncancel/.test(x.s) || x.s === 'C:/nowhere/q.txt'), 'test modules are left out');
+  assert.deepEqual(codeHits(t), []);
+});
+
+test('README, the user guide and the manual sources (PDF manual and in-app guide): zero lint hits', () => {
+  const files = docFiles();
+  assert.ok(files.length > 25, `${files.length} files`);
+  assert.deepEqual(docHits(files), []);
+});

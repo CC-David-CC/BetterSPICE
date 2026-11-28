@@ -743,7 +743,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
         }
         if group == "NI_ELVIS" || fam.starts_with("ELVIS") || fam.starts_with("NI_MYDAQ") || k.template.trim().is_empty() {
             if !k.ports.is_empty() || !k.refdes.is_empty() {
-                c.skipped.push(Skipped { id: if k.refdes.is_empty() { fam.clone() } else { k.refdes.clone() }, symbol: format!("Multisim {}", if fam.is_empty() { "symbol" } else { &fam }), reason: if group == "NI_ELVIS" || fam.contains("ELVIS") || fam.contains("MYDAQ") { "an NI ELVIS / myDAQ hardware panel; it has no circuit model".into() } else { "it has no SPICE model in the file".into() } });
+                c.skipped.push(Skipped { id: if k.refdes.is_empty() { fam.clone() } else { k.refdes.clone() }, symbol: format!("Multisim {}", if fam.is_empty() { "symbol" } else { &fam }), reason: if group == "NI_ELVIS" || fam.contains("ELVIS") || fam.contains("MYDAQ") { "an NI ELVIS / myDAQ hardware panel, with no circuit model".into() } else { "it has no SPICE model in the file".into() } });
             }
             continue;
         }
@@ -830,7 +830,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
                 "LAMP" | "LAMPS" => {
                     if let Some(n) = two(&["1"], &["2"]) {
                         let (v, w) = lamp_rating(k.family());
-                        let mut p = mk(k, "lamp", &["a", "b"], n, format!("approximated: Multisim lamp {} as a lamp rated {v} V {w} W (BetterSPICE's filament warms up; Multisim's lamp is a fixed resistance)", k.family()));
+                        let mut p = mk(k, "lamp", &["a", "b"], n, format!("approximated: Multisim lamp {} as a lamp rated {v} V {w} W (BetterSPICE's filament warms up, Multisim's lamp is a fixed resistance)", k.family()));
                         p.p.insert("v_rated".into(), json!(v));
                         p.p.insert("p_rated".into(), json!(w));
                         p.confidence = 0.7;
@@ -868,7 +868,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
                 "VOLTMETER" => {
                     if let Some(n) = two(&["1"], &["2"]) {
                         let r = 10e6;
-                        let mut p = mk(k, "res", &["a", "b"], n.clone(), "approximated: Multisim voltmeter as its 10 MΩ input resistance; a voltage probe reads it");
+                        let mut p = mk(k, "res", &["a", "b"], n.clone(), "approximated: Multisim voltmeter as its 10 MΩ input resistance, read by a voltage probe");
                         p.p.insert("r".into(), json!(r));
                         p.confidence = 0.7;
                         p.value = "10MΩ".into();
@@ -879,7 +879,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
                 }
                 "AMMETER" => {
                     if let Some(n) = two(&["1"], &["2"]) {
-                        let mut p = mk(k, "vdc", &["+", "−"], n, "Multisim ammeter as an ideal ammeter (a 0 V source); its current is the source's current");
+                        let mut p = mk(k, "vdc", &["+", "−"], n, "Multisim ammeter as an ideal ammeter (a 0 V source), whose current is the source's current");
                         p.p.insert("v".into(), json!(0.0));
                         p.value = "0V (ammeter)".into();
                         p.hint = hint_of(k, &[&["1"], &["2"]]);
@@ -905,7 +905,7 @@ fn convert(file: &str, comps: &[Comp], inst: &HashMap<String, BTreeMap<String, S
                     let ports: Vec<&[&str]> = if ins == 1 { vec![&["A"], &["Y"]] } else { vec![&["A"], &["B"], &["Y"]] };
                     let names: &[&str] = if ins == 1 { &["in", "out"] } else { &["in1", "in2", "out"] };
                     if let Some(n) = port_list(k, &ports) {
-                        let mut p = mk(k, ty, names, n, format!("approximated: Multisim's ideal {} gate as a BetterSPICE {ty} gate (5 V logic, 10 ns delay, 50 Ω output); Multisim's digital simulation is not the same", k.family()));
+                        let mut p = mk(k, ty, names, n, format!("approximated: Multisim's ideal {} gate as a BetterSPICE {ty} gate (5 V logic, 10 ns delay, 50 Ω output). Multisim's digital simulation is not the same", k.family()));
                         p.confidence = 0.7;
                         p.p.insert("vdd".into(), json!(5.0));
                         p.value = k.family().to_string();
@@ -1150,7 +1150,7 @@ fn typed_from_template(k: &Comp, p: &mut NPart, file: &str) {
         }
     }
     p.confidence = p.confidence.max(0.9);
-    p.rule = format!("Multisim {} with its subcircuit model (Simulate runs it; the live view runs the generic {ty})", k.family());
+    p.rule = format!("Multisim {} with its subcircuit model (Simulate runs it, the live view runs the generic {ty})", k.family());
 }
 
 fn switch(k: &Comp) -> Option<NPart> {
@@ -1181,7 +1181,7 @@ fn switch(k: &Comp) -> Option<NPart> {
         1 => {
             let (a, b, closed) = contacts[0].clone();
             let n = vec![node(&a)?, node(&b)?];
-            let mut p = mk(k, "sw", &["com", "a"], n, format!("Multisim switch {} in its saved position ({}); key {}", k.family(), if closed { "closed" } else { "open" }, k.colls.get(2).and_then(|c| c.first()).cloned().unwrap_or_default()));
+            let mut p = mk(k, "sw", &["com", "a"], n, format!("Multisim switch {} in its saved position ({}), key {}", k.family(), if closed { "closed" } else { "open" }, k.colls.get(2).and_then(|c| c.first()).cloned().unwrap_or_default()));
             p.variant = Some("spst".into());
             p.p.insert("state".into(), json!(if closed { 1 } else { 0 }));
             p.p.insert("ron".into(), json!(ron.max(1e-6)));
@@ -1386,7 +1386,7 @@ fn instrument(c: &mut Circuit, k: &Comp, kind: &str, data: Option<&BTreeMap<Stri
             match get("NI_EWB_MEASUREMENT_MODE").unwrap_or(1.0) as i32 {
                 // A: in series, an ideal ammeter
                 0 if !open(&plus) && !open(&minus) => {
-                    let mut p = mk(k, "vdc", &["+", "−"], vec![plus.unwrap(), minus.unwrap()], "Multisim multimeter on amps: an ideal ammeter (a 0 V source) in its place; its current is the source's current");
+                    let mut p = mk(k, "vdc", &["+", "−"], vec![plus.unwrap(), minus.unwrap()], "Multisim multimeter on amps: an ideal ammeter (a 0 V source) in its place, whose current is the source's current");
                     p.symbol = "Multisim multimeter".into();
                     p.p.insert("v".into(), json!(0.0));
                     p.value = "0V (ammeter)".into();
@@ -1413,7 +1413,7 @@ fn instrument(c: &mut Circuit, k: &Comp, kind: &str, data: Option<&BTreeMap<Stri
             c.skipped.push(Skipped {
                 id: k.refdes.clone(),
                 symbol: format!("Multisim {kind}"),
-                reason: if connected.is_empty() { "an instrument with nothing connected (no part)".into() } else if series { format!("an instrument (no part). If it measured current in series, the circuit is open there: join its terminals ({}) with a wire", connected.iter().map(|(p, n)| format!("{p}: {n}")).collect::<Vec<_>>().join(", ")) } else { "an instrument (no part); add a probe where it measured".into() },
+                reason: if connected.is_empty() { "an instrument with nothing connected (no part)".into() } else if series { format!("an instrument (no part). If it measured current in series, the circuit is open there: join its terminals ({}) with a wire", connected.iter().map(|(p, n)| format!("{p}: {n}")).collect::<Vec<_>>().join(", ")) } else { "an instrument (no part). Add a probe where it measured".into() },
             });
             if series {
                 c.notes.push(Diag::warning(codes::W_NET, format!("{} ({kind}) may have measured current in series: without it, its nets are not joined.", k.refdes), "Wire its terminals together, or put an ammeter (a 0 V source) there.").part(&k.refdes));

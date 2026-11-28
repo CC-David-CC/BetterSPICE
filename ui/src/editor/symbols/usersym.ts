@@ -271,7 +271,7 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
     }
   });
   if (sym.labels?.ref && !isPair(sym.labels.ref.at)) errors.push(`labels.ref.at: expected [x, y], got ${JSON.stringify(sym.labels.ref.at)}`);
-  if (sym.variants !== undefined && (typeof sym.variants !== 'object' || Array.isArray(sym.variants))) errors.push('variants: expected an object of variant id → overrides');
+  if (sym.variants !== undefined && (typeof sym.variants !== 'object' || Array.isArray(sym.variants))) errors.push('variants: expected an object that maps variant ids to overrides');
   if (errors.length) return { errors, warnings };
   // layout: nothing painted outside the body box (except pin numbers and pin marks, which sit on the leads)
   const L = symLayout(sym);

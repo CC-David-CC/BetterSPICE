@@ -40,7 +40,7 @@ export function ClaudeConnect() {
             <p class="claude-ask"><b>Claude wants to control this circuit.</b></p>
             {s.mismatch && <p class="claude-warn" role="alert" data-claude-mismatch>This request comes from a different network or country than this tab. Deny it unless you know it is you.</p>}
             <p>The request comes from {s.from}. If you allow it, Claude can read and change the open circuit and your saved parts and symbols, and run simulations. Every change shows in the Activity panel as made by Claude, and you can undo it. You can disconnect at any time.</p>
-            <p class="muted">Press Deny if you did not just start this in Claude.</p>
+            <p class="muted">Press Deny if you did not start this in Claude.</p>
           </>}
           {s.phase === 'allowed' && <p>Allowed. Claude is finishing the connection.</p>}
           {s.phase === 'live' && <>

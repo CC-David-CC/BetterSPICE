@@ -458,7 +458,7 @@ function StepIdentity({ t }: { t: Template }) {
       <TextField label="Manufacturer" value={id.manufacturer} onInput={set('manufacturer')} ph="Diodes Incorporated" hint="Company name as printed on the datasheet cover." />
       <TextField label="Family" value={id.family} onInput={set('family')} ph="AP2112" hint="Series name shared by all voltage and package options." />
       <TextField label="Description" value={id.description} onInput={set('description')} ph="600 mA CMOS LDO, 3.3 V, SOT-23-5" hint="One line: what it is, the key ratings and the package. Library search finds it." />
-      <TextField label="Datasheet URL" value={id.datasheetUrl} onInput={set('datasheetUrl')} ph="https://…" hint="Link to the manufacturer PDF; stored in provenance so anyone can check the numbers."
+      <TextField label="Datasheet URL" value={id.datasheetUrl} onInput={set('datasheetUrl')} ph="https://…" hint="Link to the manufacturer PDF. It is stored in provenance so anyone can check the numbers."
         err={id.datasheetUrl.trim() && !/^(https?:\/\/|file:)/i.test(id.datasheetUrl.trim()) ? 'Start the link with https://' : undefined} />
       <label class="idrow">
         <span class="nm">Datasheet file</span>
@@ -859,7 +859,7 @@ export function PartWizard() {
         <div class="dlg-f wiz-f">
           {/* a disabled Next said nothing about why */}
           {!canNext ? (t && isGeneric(t)
-            ? <span>Choose what the part simulates as to go on. <button class="linkbtn" onClick={showDeviceBox}>Choose the device type</button></span>
+            ? <span>Choose what the part simulates as before you go on. <button class="linkbtn" onClick={showDeviceBox}>Choose the device type</button></span>
             : <span>Pick a part type above to start.</span>)
             : here ? <span class="badtxt">{here} problem{here > 1 ? 's' : ''} on this step (marked in red). You can go on and come back, and nothing is lost.</span>
               : <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span>}

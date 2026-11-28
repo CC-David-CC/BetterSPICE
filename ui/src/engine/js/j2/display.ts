@@ -352,7 +352,7 @@ class Display extends Dev {
       if (busy) {
         if (!l.lost) {
           l.lost = true;
-          this.diags.push({ code: 'W_TIMING', message: `${this.id} (HD44780) got a ${rs ? 'data write' : 'command'} while busy. The LCD ignores it (37 us per instruction, 1.52 ms for clear / home).`, fix: `Wait for the busy flag or delay longer between writes to ${this.id}.`, severity: 'warning', time: t });
+          this.diags.push({ code: 'W_TIMING', message: `${this.id} (HD44780) got a ${rs ? 'data write' : 'command'} while busy. The LCD ignores it (37 µs per instruction, 1.52 ms for clear / home).`, fix: `Wait for the busy flag or delay longer between writes to ${this.id}.`, severity: 'warning', time: t });
         }
       } else l.busyUntil = t + l.exec(rs, b);
     }

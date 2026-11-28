@@ -474,7 +474,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                     "microstrip" => {
                         let u = w / h;
                         if !(0.01..=100.0).contains(&u) {
-                            warn.push(format!("w/h = {:.3} is outside the Hammerstad-Jensen range 0.01..100", u));
+                            warn.push(format!("w/h = {:.3} is outside the Hammerstad-Jensen range 0.01 to 100", u));
                         }
                         let (z0, ee) = microstrip(w, h, t, er);
                         // strip (current on the side facing the plane) + ground plane (Pucel 1968)
@@ -599,7 +599,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                 let se = (s - dur * h).max(0.05 * s);
                 let (u, g) = (we / h, se / h);
                 if !(0.1..=10.0).contains(&u) || !(0.1..=10.0).contains(&g) {
-                    warn.push(format!("w/h = {:.3}, s/h = {:.3}: Kirschning-Jansen is fitted for 0.1..10", u, g));
+                    warn.push(format!("w/h = {:.3}, s/h = {:.3}: Kirschning-Jansen is fitted for 0.1 to 10", u, g));
                 }
                 let (z0e, z0o, eee, eeo) = kj_coupled(u, g, er);
                 let gpl = u / (u + 5.8 + 0.03 / u);

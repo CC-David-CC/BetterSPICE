@@ -44,7 +44,7 @@ ${btnT([
 ])}
 ${example('A red LED on 5 V', ['Open the LED resistor (type <code>led</code>): 5 V, red, 2.0 V at 20 mA, one LED, 10 mA, E24.', 'Press <b>SOLVE</b> on LED current and type Resistor <code>330</code>.'], 'Standard value 300 Ω (exact 305 Ω, neighbours 300 Ω and 330 Ω), 10.2 mA with it, Vf 1.95 V at that current, 31.1 mW in the resistor (rating at least 100 mW). With 330 Ω the current is 9.27 mA.')}
 <h3>Advanced: the LED driver</h3>
-${fig('calc-adv-led', 'The LED driver’s Advanced view in full screen: a red LED from 4.5 to 5.5 V over 0 to 60 °C, with the three corners, the operating points, the parts, the checks, the current against supply, the Monte Carlo, the strings, the derating and the light.')}
+${fig('calc-adv-led', 'The LED driver’s Advanced view in full screen: a red LED on a 4.5 V to 5.5 V supply and 0 °C to 60 °C ambient, with the three corners, the operating points, the parts, the checks, the current against supply, the Monte Carlo, the strings, the derating and the light.')}
 ${choiceT([['Driver', '<b>Resistor</b>, Current sink, CC regulator', 'Current sink: an op-amp holds a MOSFET’s source at Vref across a sense resistor, I = Vref / Rs. CC regulator: a constant-current regulator with its accuracy and headroom.']])}
 ${tabT([
   ['Design', 'The worst check.', 'Result, Operating points, Parts, Checks.'],

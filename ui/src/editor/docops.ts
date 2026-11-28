@@ -128,7 +128,7 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   d.labels = Array.isArray(raw.labels) ? raw.labels : [];
   d.probes = Array.isArray(raw.probes) ? raw.probes : [];
   for (const k of ['symbols', 'partDefs'] as const) {
-    if (raw[k] !== undefined && (typeof raw[k] !== 'object' || raw[k] === null || Array.isArray(raw[k]))) throw new Error(`"${k}" must be an object of id → definition.`);
+    if (raw[k] !== undefined && (typeof raw[k] !== 'object' || raw[k] === null || Array.isArray(raw[k]))) throw new Error(`"${k}" must be an object that maps ids to definitions.`);
   }
   for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports', 'buses', 'busEntries'] as const) {
     if (raw[k] !== undefined && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);

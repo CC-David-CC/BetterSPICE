@@ -330,7 +330,7 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
         };
         h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), badge));
         if r.approximate.is_some() {
-            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model; this is not a pass / fail comparison.</p>");
+            h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model. This is not a pass / fail comparison.</p>");
             h.push_str(&format!("<p class=\"sub\">APPROX figure: {}</p>", esc(&crate::approx_text(r))));
         }
         if !r.note.is_empty() {

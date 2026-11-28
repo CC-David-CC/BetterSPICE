@@ -213,8 +213,8 @@ function PotSplit({ part }: { part: Part }) {
   const { ra, rb } = potSplit(part);
   return (
     <div class="insp-read">
-      <div class="stat"><div class="stat-lab">A → wiper</div><div class="stat-fig">{eng(ra, 'Ω')}</div></div>
-      <div class="stat"><div class="stat-lab">Wiper → B</div><div class="stat-fig">{eng(rb, 'Ω')}</div></div>
+      <div class="stat"><div class="stat-lab">A to wiper</div><div class="stat-fig">{eng(ra, 'Ω')}</div></div>
+      <div class="stat"><div class="stat-lab">Wiper to B</div><div class="stat-fig">{eng(rb, 'Ω')}</div></div>
     </div>
   );
 }
@@ -314,7 +314,7 @@ export function Inspector() {
             {part.type === 'cmc' && !group && <CmcCurves part={part} />}
             {kindOf(part) && <PartRating parts={group ?? [part]} />}
             {BLOCK_TABLE_TYPES.has(part.type) && !group && <BlockTable part={part} />}
-            {defs.length === 0 && !BLOCK_TABLE_TYPES.has(part.type) && <div class="insp-note">No editable parameters here{nAll ? '; the part’s values are in All parameters' : ''}.</div>}
+            {defs.length === 0 && !BLOCK_TABLE_TYPES.has(part.type) && <div class="insp-note">No editable parameters here.{nAll ? ' The part’s values are in All parameters.' : ''}</div>}
           </div>
         </Section>
         {!group && part.type !== 'gnd' && (

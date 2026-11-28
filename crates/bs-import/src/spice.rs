@@ -1236,7 +1236,7 @@ fn map_elem(d: &Deck, e: &Elem, id: &str, sense: &Option<(Vec<String>, bool)>) -
                 let level = m.params.get("level").and_then(|x| d.value(x)).unwrap_or(1.0);
                 if level > 3.0 && kind != "VDMOS" {
                     part.confidence = 0.7;
-                    part.rule = format!("approximated: model {} is level {level} (BSIM class); the live view runs it as level 1, Simulate uses the card as written", m.name);
+                    part.rule = format!("approximated: model {} is level {level} (BSIM class). The live view runs it as level 1, Simulate uses the card as written", m.name);
                 } else {
                     part.rule = format!("SPICE M with model {}", m.name);
                 }
@@ -1480,7 +1480,7 @@ fn map_x(d: &Deck, e: &Elem, id: &str) -> Mapped {
         None => {
             part.p.insert("model".into(), json!(sname));
             part.confidence = 0.6;
-            part.rule = format!("approximated: subcircuit {sname} is not defined in the netlist; Simulate looks for it in the model libraries");
+            part.rule = format!("approximated: subcircuit {sname} is not defined in the netlist. Simulate looks for it in the model libraries");
         }
     }
     Mapped::Part(Box::new(part))
@@ -1588,7 +1588,7 @@ pub fn wrap(d: &Deck, es: &[&Elem], id: &str, why: &str) -> NPart {
     part.p.insert("model".into(), json!(sub));
     part.p.insert("modelText".into(), json!(text));
     part.confidence = 0.7;
-    part.rule = format!("approximated: {why}. It is drawn as a block that Simulate runs as written; the live view does not run it");
+    part.rule = format!("approximated: {why}. It is drawn as a block that Simulate runs as written. The live view does not run it");
     if !cur_outside.is_empty() {
         part.confidence = 0.5;
         part.rule.push_str(&format!(". It reads the current of {}, a source outside the block, which ngspice cannot see inside a subcircuit", cur_outside.join(", ")));
@@ -2003,7 +2003,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Circuit, Vec<
     }
     let d = parse(name, &text, files, true);
     if d.elems.is_empty() {
-        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it, not only models or a library.")]);
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} has no SPICE elements (R, C, L, V, I, D, Q, M, X ...)."), "Pick a SPICE netlist (.cir, .net, .sp) with the circuit in it. A file of models or a library alone has no circuit to import.")]);
     }
     Ok(to_circuit(&d, name, "spice"))
 }

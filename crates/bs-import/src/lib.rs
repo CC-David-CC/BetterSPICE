@@ -421,7 +421,7 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
         if let matcher::Outcome::Devices(ds) = &m.outcome {
             for d in ds {
                 if d.confidence < 0.75 && ir.syms[d.anchor].fields.contains_key("BS.Device") {
-                    diags.push(Diag::warning(diag::codes::W_APPROX, format!("{} ({}): {}.", d.id, ir.syms[d.anchor].lib_id, d.rule.trim_end_matches('.')), "Check the part against the source design; the import report says what was approximated.").part(&d.id));
+                    diags.push(Diag::warning(diag::codes::W_APPROX, format!("{} ({}): {}.", d.id, ir.syms[d.anchor].lib_id, d.rule.trim_end_matches('.')), "Check the part against the source design. The import report says what was approximated.").part(&d.id));
                 } else if d.confidence < 0.75 {
                     diags.push(Diag::warning(diag::codes::W_APPROX, format!("{} ({}): matched as {} with low confidence ({:.0} %): {}.", d.id, ir.syms[d.anchor].lib_id, d.ty, d.confidence * 100.0, d.rule), "Check its pins against the datasheet.").part(&d.id));
                 }

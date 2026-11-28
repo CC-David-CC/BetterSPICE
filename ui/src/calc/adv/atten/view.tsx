@@ -46,7 +46,7 @@ function notes(r: AttenResult) {
   const K = 10 ** (r.fw.att / 20), at10 = r.isoHi[r.LR.indexOf(10)] ?? r.isoHi[0];
   return <Spec rows={[
     { k: 'V(port 2) / V(port 1), matched', v: (Math.sqrt(r.z2 / r.z1) / K).toFixed(4) },
-    { k: 'Isolation', v: `load RL 10 dB → ${at10[1].toFixed(1)} dB at port 1` },
+    { k: 'Isolation', v: `load RL 10 dB gives ${at10[1].toFixed(1)} dB at port 1` },
     { k: 'Noise figure (matched, 290 K)', v: `${r.fw.att.toFixed(2)} dB (= loss)` },
     { k: 'Exact pad', v: r.ex.vals.map((v, i) => `${r.ex.names[i].split(' ')[0]} ${eng(v, 'Ω', 5)}`).join(' · ') },
   ]} />;
@@ -85,7 +85,7 @@ const plotIso = (r: AttenResult, full: boolean, w?: number, h = 190) => {
   const ideal = r.LR.map(x => [x, Math.min(x + 2 * r.fw.att, 60)] as [number, number]), at10 = r.isoHi[r.LR.indexOf(10)] ?? r.isoHi[0];
   return <><Legend items={[['#FF6B00', `load above ${eng(r.z2, 'Ω')}`], ['#3B82F6', `load below ${eng(r.z2, 'Ω')}`, true], ['#888', 'load RL + 2 × attenuation', true]]} />
     <Plot fill={full} o={{ w, h, series: [{ pts: ideal, c: '#888', dash: '3 3', w: 1.2 }, { pts: r.isoLo.map(p => [p[0], Math.min(p[1], 60)]), c: '#3B82F6', dash: '5 4', w: 1.6 }, { pts: r.isoHi.map(p => [p[0], Math.min(p[1], 60)]), c: '#FF6B00' }],
-      xl: 'return loss of the load (dB)', yl: 'return loss at port 1 (dB)', fx: v => v.toFixed(0), fy: v => v.toFixed(0), yr: [0, 62], xr: [0, 30], pts: [{ x: 10, y: Math.min(at10[1], 60), c: '#FF6B00', t: `load RL 10 dB (VSWR 1.92) → ${at10[1].toFixed(1)} dB` }] }} /></>;
+      xl: 'return loss of the load (dB)', yl: 'return loss at port 1 (dB)', fx: v => v.toFixed(0), fy: v => v.toFixed(0), yr: [0, 62], xr: [0, 30], pts: [{ x: 10, y: Math.min(at10[1], 60), c: '#FF6B00', t: `load RL 10 dB (VSWR 1.92) gives ${at10[1].toFixed(1)} dB` }] }} /></>;
 };
 const plotAcross = (r: AttenResult, full: boolean, w?: number, h = 190) => {
   if (!r.across.length) {

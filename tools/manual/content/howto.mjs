@@ -157,7 +157,7 @@ T('howto-sim', 'Start a circuit from rest or from the operating point', ['power-
   goal: 'Choose whether the live simulation shows the start-up, a capacitor charging from empty, or begins already settled.',
   before: 'An open circuit with a capacitor or an inductor in it.',
   steps: [
-    'Open the ' + m('Simulate') + ' menu and look at <b>Start at rest (power-on)</b>.' + see('A tick means the circuit starts at rest: 0 V everywhere, capacitors empty. A circuit made with File → New is ticked. Examples and older files aren\'t.'),
+    'Open the ' + m('Simulate') + ' menu and look at <b>Start at rest (power-on)</b>.' + see('A tick means the circuit starts at rest: 0 V everywhere, capacitors empty. A circuit made with File > New is ticked. Examples and older files aren\'t.'),
     'Choose it to change the tick.' + see('The simulation restarts at t = 0. At rest, a first RC charges on the scope. Unticked, the same circuit sits at its DC operating point from the first instant. A message says which one you got.'),
     'To start one part somewhere else, select the capacitor or inductor and click <b>All N parameters</b>. Type a value in <b>Initial voltage</b> (capacitor) or <b>Initial current</b> (inductor).' + see('The circuit starts with that value instead.'),
     'Press ' + k('Ctrl+Shift+Backspace') + ' any time to start again the same way.',

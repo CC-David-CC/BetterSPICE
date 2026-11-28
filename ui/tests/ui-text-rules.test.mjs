@@ -96,3 +96,33 @@ test('the semicolon and exclamation rules would catch the two known escapes (the
   assert.equal(jsx.type, 'JSXText');
   assert.ok(semi({ at: 'panels/x.tsx:1', kind: 'jsx', s: jsx.value }) && bang({ at: 'panels/x.tsx:1', kind: 'jsx', s: jsx.value }));
 });
+
+// V5 (1.0.0): the same punctuation rules over the pages the build and the web worker generate (ui/vite*.ts, web/*.js) and
+// over the Rust messages a person reads (tools/voice/texts.mjs reads them; the lexicon lint is ui/tests/voice-lint.test.mjs).
+// Semicolons: in the generated pages, and in the Rust messages of the app, the CLI, the importers, the engine's
+// diagnostics, the updater and the part builder. The verify reports (bs-verify), the model validate notes stored in the
+// catalog (bs-models) and ngspice's own text (bs-ngspice) keep theirs: they are lists of conditions, which the voice
+// rules allow there (VOICE.md P3). A SPICE comment line (an exported netlist's "* ...") is netlist text, not a message.
+const V = await import('../../tools/voice/texts.mjs');
+const { proseOf } = await import('../../tools/voice/lint.mjs');
+const pageT = V.pageTexts().filter(t => V.looksProse(t.s) && !/charset=|^\s*export |createElement\(/.test(t.s));
+const rustT = V.rustTexts().filter(t => V.looksProse(t.s));
+const SEMI_RUST = /^(src-tauri\/src|crates\/(bs-cli|bs-import|bs-engine|bs-update|bs-parts)\/src)\//;
+// not prose: a PowerShell line bs-patch runs, an HTTP content type
+const RUST_CODE = /\$_|\[Console\]::|ForEach-Object|charset=/;
+const semiIn = s => /[a-z0-9)\]]\s*;\s+[A-Za-z]/.test(proseOf(s).replace(/&\w+;|&#\d+;/g, ''));
+
+test('V5 no em dash, semicolon or exclamation mark in the prose of the generated pages', () => {
+  assert.ok(pageT.length > 150, `${pageT.length} page texts`);
+  const bad = pageT.filter(t => t.s.includes('\u2014') || semiIn(t.s) || /[a-z)\]]!(\s|$)/.test(proseOf(t.s))).map(t => `${t.at} ${t.s.replace(/\s+/g, ' ').slice(0, 100)}`);
+  assert.deepEqual(bad, []);
+});
+
+test('V5 no em dash or exclamation mark in any Rust message, and no semicolon in the app, CLI, import, engine, update and part messages', () => {
+  assert.ok(rustT.length > 3000, `${rustT.length} Rust messages`);
+  const bad = rustT.filter(t => !RUST_CODE.test(t.s) && (t.s.includes('\u2014') && /[A-Za-z]{2}/.test(t.s)
+    || /[a-z)\]]!(\s|$)/.test(t.s) && !/^crates\/bs-ngspice\/src\/crtquiet\.rs/.test(t.at) && !/PASS!/.test(t.s)
+    || SEMI_RUST.test(t.at) && !/^\s*\*/.test(t.s) && semiIn(t.s)))
+    .map(t => `${t.at} ${t.s.replace(/\s+/g, ' ').slice(0, 110)}`);
+  assert.deepEqual(bad, []);
+});

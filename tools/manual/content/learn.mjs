@@ -26,7 +26,7 @@ nix profile install .#betterspice-full`) + see('The BetterSPICE window. The stat
 ])}
 <p>The AppImage also runs on NixOS through <code>run-betterspice-nixos.sh</code> in the same folder (it uses <code>appimage-run</code>). If the window stays blank or the start stops with an <b>EGL_NOT_INITIALIZED</b> error, check that <code>hardware.graphics.enable = true</code> is set, then try <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> (BetterSPICE's default on Linux) or <code>=0</code> in front of the command.</p>
 <h3>Updates and patches</h3>
-<p>BetterSPICE keeps itself up to date from its private releases server. About two seconds after it starts it asks quietly whether there is a newer version, and an <b>Update</b> pill with the version number appears in the menu bar when there is. ${m('Help', 'Check for updates')} asks at once. To turn the check at the start off, clear <b>Check at every start</b> in that dialog.</p>
+<p>BetterSPICE keeps itself up to date from its private releases server. About two seconds after it starts it asks whether there is a newer version, and an <b>Update</b> pill with the version number appears in the menu bar when there is. ${m('Help', 'Check for updates')} asks at once. To turn the check at the start off, clear <b>Check at every start</b> in that dialog.</p>
 ${steps([
   'Click the pill.' + see('What changed, and how much there is to download. For a small change that is a patch: only the files that changed.'),
   'Click <b>Update</b>.' + see('The download and its check. You can keep working: the open app does not change until it starts again.'),
@@ -97,7 +97,7 @@ ${steps([
   'Click C1 and drag the slider under <b>Capacitance</b> to the right.' + see('V OUT shrinks and slides later while the circuit keeps running.'),
   'Press ' + k('Ctrl+Z') + '.' + see('C1 is back to 100 nF.'),
 ])}
-${note('A new circuit starts at rest.', 'A circuit made with File → New starts at 0 V with every capacitor empty, as if it had just been switched on. C1 charged while you closed the loop, before the probes were on. To watch it, press ' + k('Ctrl+Shift+Backspace') + ': the simulation restarts at t = 0, and V OUT climbs from 0 V and settles into the steady wave within about 0.5 ms of circuit time. To start from the settled DC state instead, turn off ' + m('Simulate', 'Start at rest (power-on)') + '. Examples and older files start from the DC operating point. ' + ref('live#Start at rest or from the operating point') + ' has the details.')}
+${note('A new circuit starts at rest.', 'A circuit made with File > New starts at 0 V with every capacitor empty, as if it had just been switched on. C1 charged while you closed the loop, before the probes were on. To watch it, press ' + k('Ctrl+Shift+Backspace') + ': the simulation restarts at t = 0, and V OUT climbs from 0 V and settles into the steady wave within about 0.5 ms of circuit time. To start from the settled DC state instead, turn off ' + m('Simulate', 'Start at rest (power-on)') + '. Examples and older files start from the DC operating point. ' + ref('live#Start at rest or from the operating point') + ' has the details.')}
 ${caution('The timebase is not time per division.', 'In BetterSPICE the timebase is how much circuit time passes per real second. The scope always shows the last 6 real seconds, so at 1 ms/s it spans 6 ms.')}
 ${recover([
   ['Grey wires, no dots, a red badge with <code>E_NO_GROUND</code>', 'Place a ground (' + k('G') + ') and wire it to the bottom of V1 and C1.'],
@@ -332,7 +332,7 @@ ${tbl(['You see', 'It means'], [
 
 // ------------------------------------------------------------------ the guided tours
 const tours = () => `
-<p class="lead">BetterSPICE teaches itself on a practice circuit. The <b>Quick intro</b> takes about two minutes; the <b>Full tour</b> goes through every part of the app, a chapter at a time. Both ask you to do the thing, with your own mouse and keys.</p>
+<p class="lead">BetterSPICE teaches itself on a practice circuit. The <b>Quick intro</b> takes about two minutes. The <b>Full tour</b> goes through every part of the app, a chapter at a time. Both ask you to do the thing, with your own mouse and keys.</p>
 <h3>Start a tour</h3>
 <p>The first time BetterSPICE opens on a computer, a welcome card offers both. It shows once. <b>Not now</b> closes it and says where the tours are. They are always under <b>Help</b>: <b>Quick intro</b> and <b>Full tour</b>. The command palette (${k('Ctrl+K')}) finds them too: type <code>tour</code>.</p>
 <h3>What a step looks like</h3>
@@ -354,7 +354,7 @@ ${bullets([
 <h3>The Quick intro</h3>
 <p>Eight steps: find parts in the library, place a resistor (${k('R')}), wire it in, close the loop, add a probe (${k('P')}), run it and read the scope (${k('Ctrl+R')}, ${k('1')} to ${k('4')}), change a value while it runs, and where to come back to.</p>
 <h3>The Full tour</h3>
-<p>Eleven chapters, listed when you start it. Pick any chapter; the list ticks the ones you finished and <b>Continue</b> takes you back to the step you left, even after you close the app.</p>
+<p>Eleven chapters, listed when you start it. Pick any chapter. The list ticks the ones you finished, and <b>Continue</b> takes you back to the step you left, even after you close the app.</p>
 ${tbl(['Chapter', 'Covers'], [
   ['1 The window', 'Menus, toolbar, library, sheet, inspector, dock, the command palette.'],
   ['2 Drawing and editing', 'Place, move, rotate, name nets, undo, copy and delete.'],

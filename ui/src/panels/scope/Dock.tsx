@@ -58,7 +58,7 @@ function ScopePicker({ scope, at, doc, onClose }: { scope: number; at: { x: numb
     const where = have ? Math.floor(Number(have.scope) || 0) : -1;
     return { on: !!have, label: have?.label ?? it.probe.label, hint: have && where !== scope ? `scope ${where + 1}` : '', title: have ? `Remove ${have.label} from the scope` : `Add ${it.probe.label} to scope ${scope + 1}` };
   };
-  return <TracePicker heading={`Scope ${scope + 1}: click to add, ✓ to remove`} label={`Add traces to scope ${scope + 1}`} at={at} doc={doc} row={row} onToggle={toggle} onClose={onClose} />;
+  return <TracePicker heading={`Scope ${scope + 1}: click to add, click a ticked one to remove`} label={`Add traces to scope ${scope + 1}`} at={at} doc={doc} row={row} onToggle={toggle} onClose={onClose} />;
 }
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }

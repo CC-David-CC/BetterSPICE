@@ -349,6 +349,17 @@ async function render(browser, html, file) {
   return JSON.parse(py(PAGES_PY, file));
 }
 
+// the owner's voice rules (V5): no manual and no guide is built from sources with a lint hit (tools/voice/check.mjs lists
+// them, and what is allowed and why). BS_GUIDE_CHECK only compares, so it does not need this.
+if (!process.env.BS_GUIDE_CHECK) {
+  const { manualHits } = await import('../voice/check.mjs');
+  const hits = manualHits();
+  if (hits.length) {
+    console.error(`manual: ${hits.length} voice lint hit(s) in tools/manual/content, fix them first (node tools/voice/check.mjs manual):\n  ` + hits.join('\n  '));
+    process.exit(1);
+  }
+  console.log('manual: voice lint clean');
+}
 // the in-app guide (ui/public/guide) comes from the same sources; BS_GUIDE_ONLY=1 writes only that (no Chrome, no PDF)
 function writeGuide() { const g = assemble(null, true); makeCrops(); return emitGuide(g, { PARTS, VERSION, DATE }); }
 if (process.env.BS_GUIDE_ONLY) { writeGuide(); process.exit(0); }

@@ -564,7 +564,7 @@ impl<'a> Reader<'a> {
         // harnesses are not followed
         let harness = self.docs[d].recs.iter().chain(self.docs[d].add.iter()).any(|r| (215..=218).contains(&r.kind));
         if harness && self.harness_warned.insert(d) {
-            self.ir.notes.push(Diag::warning(codes::W_NET, format!("{doc_file}: signal harnesses are drawn as lines only; the nets they carry between sheets are not joined."), "Join those nets with ports or net labels in the source design, or connect them by hand after import."));
+            self.ir.notes.push(Diag::warning(codes::W_NET, format!("{doc_file}: signal harnesses are drawn as lines only. The nets they carry between sheets are not joined."), "Join those nets with ports or net labels in the source design, or connect them by hand after import."));
         }
         // ports: the label goes on each end that touches the circuit (Altium connects either end)
         self.place_ports(si, ports);

@@ -276,7 +276,7 @@ fn main() -> ExitCode {
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
     }
     if let Some(o) = valueless_option(&cmd, &args) {
-        return usage_err(&format!("`{o}` needs a value (for example `{o} 10m`); without it the run would use the default"));
+        return usage_err(&format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default"));
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {

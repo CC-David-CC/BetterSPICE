@@ -86,7 +86,7 @@ fn reap(child: &mut Child, limit: Duration) {
             return;
         }
     }
-    eprintln!("models validate: worker {} did not exit after it was stopped; left behind", child.id());
+    eprintln!("models validate: worker {} did not exit after it was stopped and was left behind", child.id());
 }
 
 /// [`reap`]'s limit after a kill or a closed stdin.

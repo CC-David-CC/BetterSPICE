@@ -24,7 +24,7 @@ const look = (key, label) => {
 };
 const CARD_KEYS = [
   ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Shift+P', 'Meter probe (shows its value)'], ['Esc', 'Stop placing (once), then clear the selection']]],
-  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Space', 'Rotate (also while placing and while dragging a part; Shift turns the other way; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+Shift+D', 'Bypass part (or put it back)'], ['Ctrl+G', 'Make a sheet from the selection']]],
+  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Space', 'Rotate, also while placing or dragging a part, and with the part\'s own key. Shift turns it the other way'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+Shift+D', 'Bypass part (or put it back)'], ['Ctrl+G', 'Make a sheet from the selection']]],
   ['Run the live simulation', [['Ctrl+R', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
   ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
   ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+6', 'Diagnostics tab'], ['Ctrl+B', 'Hide library'], ['Ctrl+J', 'Hide dock'], ['Ctrl+F6', 'Next pane'], ['?', 'Every shortcut']]],
@@ -192,7 +192,7 @@ const G = [
   ['Simulate', 'The command (' + k('F5') + ') that runs a transient you can measure, with vendor models where there are any. Also the analyses.', 'accurate'],
   ['Split view', 'The schematic on top and the Analysis view below. A plain click edits, Alt+click adds a trace. ' + k('Ctrl+3') + '.', 'window#Views'],
   ['Standard value', 'A value from a preferred series, such as E12 for resistors. PageUp and PageDown step through them in a number field.', 'inspector#Typing numbers'],
-  ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits start this way. Examples start from the operating point. Simulate › Start at rest (power-on).', 'live#Start at rest or from the operating point'],
+  ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits start this way. Examples start from the operating point. Simulate > Start at rest (power-on).', 'live#Start at rest or from the operating point'],
   ['Status bar', 'The line at the bottom: the live engine and whether it’s running or paused, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
   ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators. A blank Subcircuit / IC can also be built by hand: double-click it and it becomes a sheet.', 'sheets#Editing a subcircuit'],
   ['Symbol', 'The drawing of a part on the schematic, with its pins. Stored in .bssym files.', 'symbols'],

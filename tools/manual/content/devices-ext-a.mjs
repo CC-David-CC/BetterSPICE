@@ -137,7 +137,7 @@ ${params([
   ['Dissipation constant', 'dissipation', 'W/K', 'NTC 2 mW/K (icl 12), PTC 5, RTD 2', '> 0', D, ''], ['Thermal time constant', 'tau', 's', 'NTC 10 (icl 60), PTC 20, RTD 3', '> 0', D, ''],
   ['Max power', 'pmax', 'W', 'NTC 0.2 (icl 2.5)', '> 0', D, 'Warns when exceeded.'], ['Ambient temperature', 't_amb', '°C', '25', '-273 to 10 000', L, ''],
 ])}
-${example('An NTC in a divider', ['Place a 3.3 V source, a 10 kΩ resistor and an NTC (10 kΩ, B 3950) to ground. Probe the middle.', 'Drag the NTC\'s ambient slider from 25 to 50 °C.'], 'The middle falls from 1.65 V to about 0.86 V as the NTC drops to about 3.6 kΩ.')}
+${example('An NTC in a divider', ['Place a 3.3 V source, a 10 kΩ resistor and an NTC (10 kΩ, B 3950) to ground. Probe the middle.', 'Drag the NTC\'s ambient slider from 25 to 50 °C.'], 'The NTC drops to about 3.6 kΩ and the middle falls from 1.65 V to about 0.86 V.')}
 <h3>Thermocouple</h3>
 ${facts('tcouple', 'TC', '+, -', 'K, J, T, E, N', 'approximate, NIST polynomials exact')}
 <p>The EMF E(t_hot) - E(t_cold) from the NIST ITS-90 reference polynomials for each type, behind the loop resistance. Type K gives about 41 µV/K near room temperature.</p>
