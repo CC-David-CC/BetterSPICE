@@ -56,7 +56,7 @@ ${fieldT([
   ['Accuracy target', '', 'UART 2 %, USB FS, <b>Ethernet</b>, BLE, RTC 20 ppm', 'Sets the target: 20 000, 2500, 100, 50 or 20 ppm.'],
   ['T min, T max', '°C', '−20, 70', ''],
 ])}
-<p><b>How it works it out.</b> f(CL) = fs (1 + Cm / (2 (C0 + CL))), the relation of the engine’s crystal part. gm<sub>crit</sub> = 4 (ESR + Rext) (2πf)² (C0 + CL)², margin ≥ 5 (ST AN2867). The negative resistance follows Vittoz, Degrauwe and Bitz (IEEE JSSC 1988) with C0 and the pin capacitance, and equals AN2867 at small gm. The start-up time is the growth from noise to full amplitude at the net negative resistance. The drive is I = 2πf Vpp Ctot / 2√2 at XIN and DL = ESR I² (AN2867). The budget adds tolerance, stability (for the fork its parabola, −0.034 ppm/K² typical), aging × (1 + log<sub>10</sub> years), and the worst load error over the capacitor and stray tolerances.</p>
+<p><b>How it is worked out.</b> f(CL) = fs (1 + Cm / (2 (C0 + CL))), the relation of the engine’s crystal part. gm<sub>crit</sub> = 4 (ESR + Rext) (2πf)² (C0 + CL)², margin ≥ 5 (ST AN2867). The negative resistance follows Vittoz, Degrauwe and Bitz (IEEE JSSC 1988) with C0 and the pin capacitance, and equals AN2867 at small gm. The start-up time is the growth from noise to full amplitude at the net negative resistance. The drive is I = 2πf Vpp Ctot / 2√2 at XIN and DL = ESR I² (AN2867). The budget adds tolerance, stability (for the fork its parabola, −0.034 ppm/K² typical), aging × (1 + log<sub>10</sub> years), and the worst load error over the capacitor and stray tolerances.</p>
 ${resT([
   ['C1 = C2', 'The series value and the exact one.'],
   ['CL with them', 'Against what the crystal wants.'],
@@ -137,7 +137,7 @@ ${fieldT([
   ['DCR, SRF, Rp at SRF', 'Ω, MHz, kΩ', '0.1, 30, 20', 'Group <i>Real inductor</i>. Rp sets the height of the peak at the SRF.'],
   ['Second capacitor', '', 'None, <b>Add a second value</b>', 'Group <i>Second capacitor and target</i>: C2 1 nF, ESR 150 mΩ, ESL 0.4 nH, Target |Z| 2 Ω.'],
 ])}
-<p><b>How it works it out.</b> A real capacitor is ESR + jω(ESL + mounting) + 1/(jωC<sub>eff</sub>), with C<sub>eff</sub> after the DC bias and n parts in parallel (ESL/n, ESR/n), SRF = 1 / 2π√(ESL C). A real inductor is (DCR + jωL) ∥ 1/(jωCp) ∥ Rp, Cp = 1 / (L (2π SRF)²). The apparent value is what a meter at f reads: C = −1/(ω Im Z), L = Im Z / ω. Two capacitors in parallel make an anti-resonance between their SRFs, where the larger one is already inductive.</p>
+<p><b>How it is worked out.</b> A real capacitor is ESR + jω(ESL + mounting) + 1/(jωC<sub>eff</sub>), with C<sub>eff</sub> after the DC bias and n parts in parallel (ESL/n, ESR/n), SRF = 1 / 2π√(ESL C). A real inductor is (DCR + jωL) ∥ 1/(jωCp) ∥ Rp, Cp = 1 / (L (2π SRF)²). The apparent value is what a meter at f reads: C = −1/(ω Im Z), L = Im Z / ω. Two capacitors in parallel make an anti-resonance between their SRFs, where the larger one is already inductive.</p>
 ${resT([
   ['Ideal XC or XL', 'At f.'],
   ['Real |Z|', 'With its phase.'],

@@ -589,7 +589,7 @@ export function ModelDialog() {
           {curTab === 'advanced' && <AdvancedTab part={part} />}
           {curTab === 'text' && <ModelTextTab part={part} />}
         </div>
-        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields. Every value here is the same one, so switching never loses anything.' : 'Basic fields stay in the inspector. Every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
+        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields of the same model, so switching loses nothing.' : 'Basic fields stay in the inspector. Every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
       </div>
     </div>
   );

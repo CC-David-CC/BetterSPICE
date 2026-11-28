@@ -89,7 +89,7 @@ ${fieldT([
   ['Cs initial state', '', '<b>0 V (muxed or reset)</b>, Last sample', 'A multiplexed or reset input starts each sample from 0 V.'],
   ['Load', 'kΩ', '1000', 'Group <i>Load resistor</i>, with Load = Resistor.'],
 ])}
-<p><b>How it works it out.</b> The series search tries every R2 of the series from a fortieth of the total to 1.2 times it with the two standard R1 around the exact value, keeps pairs within half a decade of the total, includes a resistor load (not the ADC), and lists the eight with the smallest error. Click a row to use the pair. The ratio is k = R2′ / (R1 + R2′), the source resistance Rth = R1 ∥ R2 ∥ RL, and 1 LSB = full scale / 2<sup>bits</sup>.</p>
+<p><b>How it is worked out.</b> The series search tries every R2 of the series from a fortieth of the total to 1.2 times it with the two standard R1 around the exact value, keeps pairs within half a decade of the total, includes a resistor load (not the ADC), and lists the eight with the smallest error. Click a row to use the pair. The ratio is k = R2′ / (R1 + R2′), the source resistance Rth = R1 ∥ R2 ∥ RL, and 1 LSB = full scale / 2<sup>bits</sup>.</p>
 ${bullets([
   '<b>Worst case</b>: two discrete resistors at all 2⁴ corners of their tolerance and TCR, a network with R2 at its ratio tolerance and tracking, at 25 °C, T min and T max. The output corners at Vin min, nominal and max add the leakage drop (Ileak × Rth) and the sampling error, and give the ADC codes.',
   '<b>Worst error</b> is the sum of the tolerance, tempco, leakage and sampling errors, each at its worst. It is not a root-sum-square.',

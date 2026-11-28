@@ -53,7 +53,7 @@ ${fieldT([
   ['Data rate, Layer depth, tan δ', 'Gb/s, mm', '25, 0.2, 0.02', 'Group <i>Signal</i>.'],
   ['Back-drill, Stub left, Line Z0', ', mm, Ω', 'No, 0.2, 50', ''],
 ])}
-<p><b>How it works it out.</b> The current per via uses the IPC-2152 fit on the barrel unrolled as an outer trace of width π(d + t), on the safe side (vias run cooler), and the vias needed is the current over that, rounded up. The trace match is the number of vias that carry what the entered trace carries at the same rise. The barrel impedance is 60/√εr ln(antipad / (d + 2t)), a coax in the antipad. The stub is the barrel below the signal layer (or what back-drilling leaves), with its notch at c / (4 l √εr) against the Nyquist frequency, half the data rate. The thermal array fits as many vias as the pitch allows in the pad, each a barrel and its fill, in parallel with the laminate between them. The minimum land is a + 2b + c: hole and tolerance, twice the ring, and the fab allowance.</p>
+<p><b>How it is worked out.</b> The current per via uses the IPC-2152 fit on the barrel unrolled as an outer trace of width π(d + t), on the safe side (vias run cooler), and the vias needed is the current over that, rounded up. The trace match is the number of vias that carry what the entered trace carries at the same rise. The barrel impedance is 60/√εr ln(antipad / (d + 2t)), a coax in the antipad. The stub is the barrel below the signal layer (or what back-drilling leaves), with its notch at c / (4 l √εr) against the Nyquist frequency, half the data rate. The thermal array fits as many vias as the pitch allows in the pad, each a barrel and its fill, in parallel with the laminate between them. The minimum land is a + 2b + c: hole and tolerance, twice the ring, and the fab allowance.</p>
 ${resT([
   ['Vias needed', 'With the current each (orange).'],
   ['Resistance, Drop', 'Of n vias at their temperature.'],
@@ -160,7 +160,7 @@ ${fieldT([
   ['Length, Frequency, Loss budget, Skew budget', 'mm, GHz, dB, ps', '150, 5, 3, 5', 'Group <i>Line</i>. Skew for pairs.'],
   ['Width ±, Height ±, εr ±, Copper ±, Mask ±', 'mm, %, , %, µm', '0.025, 10, 0.2, 15, 10', 'Group <i>Fab spread, 3 sigma</i>, badge the yield.'],
 ])}
-<p><b>How it works it out.</b> The engine’s own line formulas, the same code as the line parts: Hammerstad-Jensen microstrip, Wheeler stripline, a conductor-backed CPW by conformal mapping, Kirschning-Jansen and Cohn coupled lines. The calculator adds the mask or cover as a blend of the field’s air share (an estimate), the etch as the mean width, Djordjevic-Sarkar εr(f) and tan δ(f) from the pair at the reference frequency, Kirschning-Jansen dispersion of εeff, Hammerstad or Groiss roughness (saturating at 2 ×), and the loss 8.686 (α<sub>c</sub> rough + α<sub>d</sub>). The Monte Carlo draws 1500 boards with each ± entry as a 3σ limit, and the two lines of a pair etch together.</p>
+<p><b>How it is worked out.</b> The engine’s own line formulas, the same code as the line parts: Hammerstad-Jensen microstrip, Wheeler stripline, a conductor-backed CPW by conformal mapping, Kirschning-Jansen and Cohn coupled lines. The calculator adds the mask or cover as a blend of the field’s air share (an estimate), the etch as the mean width, Djordjevic-Sarkar εr(f) and tan δ(f) from the pair at the reference frequency, Kirschning-Jansen dispersion of εeff, Hammerstad or Groiss roughness (saturating at 2 ×), and the loss 8.686 (α<sub>c</sub> rough + α<sub>d</sub>). The Monte Carlo draws 1500 boards with each ± entry as a 3σ limit, and the two lines of a pair etch together.</p>
 ${resT([
   ['Z0 or Zdiff', 'Against the target, with Zodd and Zcm for a pair (orange).'],
   ['Width', 'mm and mil (orange in Width mode).'],
@@ -264,7 +264,7 @@ ${fieldT([
   ['Frequency', 'kHz', '100', 'Group <i>AC</i>.'],
   ['Fault current, Clearing time', 'A, ms', '150, 100', 'Group <i>Fault</i>.'],
 ])}
-<p><b>How it works it out.</b> The heat balance I²R′(Tc) = (Tc − Ts)/R′<sub>ins</sub> = hπD(Ts − Ta), with h from Churchill-Chu convection and radiation. A bundle derates the ampacity by the NEC 310.15(C)(1) factors (0.8 for 4 to 6 wires, 0.7 for 7 to 9, 0.5 for 10 to 20 and so on). The skin effect is the exact Bessel solution for a round wire, per strand for stranded wire. A fault uses IEC 60949, I²t = k²S², to the insulation’s short-circuit limit (160 °C for PVC, 250 °C for XLPE, 350 °C for silicone, 300 °C for PTFE), and to 1083 °C for melting. The fuse suggested is the first standard rating at or above the load / 0.75, and a fast fuse opens in 0.7 × rated² / fault² (the engine’s fuse). The minimum size is the smallest AWG and IEC 60228 size that meet the ampacity and the drop.</p>
+<p><b>How it is worked out.</b> The heat balance I²R′(Tc) = (Tc − Ts)/R′<sub>ins</sub> = hπD(Ts − Ta), with h from Churchill-Chu convection and radiation. A bundle derates the ampacity by the NEC 310.15(C)(1) factors (0.8 for 4 to 6 wires, 0.7 for 7 to 9, 0.5 for 10 to 20 and so on). The skin effect is the exact Bessel solution for a round wire, per strand for stranded wire. A fault uses IEC 60949, I²t = k²S², to the insulation’s short-circuit limit (160 °C for PVC, 250 °C for XLPE, 350 °C for silicone, 300 °C for PTFE), and to 1083 °C for melting. The fuse suggested is the first standard rating at or above the load / 0.75, and a fast fuse opens in 0.7 × rated² / fault² (the engine’s fuse). The minimum size is the smallest AWG and IEC 60228 size that meet the ampacity and the drop.</p>
 ${resT([
   ['Size', 'mm² and its AWG.'],
   ['Ampacity', 'With the bundle factor (orange).'],
@@ -285,7 +285,7 @@ ${checkT([
 ${msgT([
   ['Conductor at 161 °C at 6 A, rating 105 °C (PVC 105 °C, bundle ×0.8). Use 13 AWG or a higher insulation class.', 'Too hot.'],
   ['Drop 103.98 % over 10 m of wire, limit 5 %. 13 AWG (2.62 mm²) or 2.5 mm² meets it.', 'Over the drop.'],
-  ['At 300 A the insulation reaches its 160 °C limit after 0 s, before the 500 ms clearing time. A 8 A fast fuse opens in about 498 µs.', 'The fault damages the insulation.'],
+  ['At 300 A the insulation reaches its 160 °C limit after 0 s, before the 500 ms clearing time. The suggested 8 A fast fuse opens in about 498 µs.', 'The fault damages the insulation.'],
   ['Skin depth 29.6 µm at 5 MHz: Rac is 3.69× Rdc. Use litz with strands under 59.1 µm.', 'Rac over 1.2 × Rdc.'],
   ['Skin effect counted per strand only. The proximity effect between plain strands adds AC loss. Litz wire avoids it.', 'Stranded.'],
   ['Bundle of 4 loaded wires: NEC adjustment ×0.8. Temperature shown for one wire at 10 A in free air.', 'More than 3 in the bundle.'],

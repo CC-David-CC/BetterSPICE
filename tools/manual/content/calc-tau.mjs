@@ -55,7 +55,7 @@ ${fieldT([
   ['Supply, Diode drop, Zener, Clamp resistor', 'V, V, V, Ω', '12, 0.8, 24, 1000', 'Group <i>Drive and clamp</i>.'],
   ['Pick-up current, Release current, Release time max, Switch rating', '%, %, ms, V', '75, 10, 5, 40', 'Group <i>Target</i>.'],
 ])}
-<p><b>How it works it out.</b> The RC step is integrated (fourth-order Runge-Kutta, 2400 steps over 12 τ) with the capacitor’s C(v), its leakage and the source resistance, against the ideal 1 − e<sup>−t/τ</sup>. An X7R keeps 1 − f (V/Vr)<sup>1.25</sup> of its value (f is 0.95 for 0402, 0.9 for 0603, 0.8 for 0805, 0.65 for 1206), a smooth stand-in for vendor curves. Settling to N bits is |error| ≤ ½ LSB, ideally τ ln 2<sup>N+1</sup>. The energy lost in R is ½ C ΔV² for a linear C whatever R is. For a coil τ = L / (R + DCR), and at turn-off the clamp forces L di/dt = −(iR + Vc), so the switch sees the supply plus the clamp voltage. The τ range takes the corners of tolerance and temperature.</p>
+<p><b>How it is worked out.</b> The RC step is integrated (fourth-order Runge-Kutta, 2400 steps over 12 τ) with the capacitor’s C(v), its leakage and the source resistance, against the ideal 1 − e<sup>−t/τ</sup>. An X7R keeps 1 − f (V/Vr)<sup>1.25</sup> of its value (f is 0.95 for 0402, 0.9 for 0603, 0.8 for 0805, 0.65 for 1206), a smooth stand-in for vendor curves. Settling to N bits is |error| ≤ ½ LSB, ideally τ ln 2<sup>N+1</sup>. The energy lost in R is ½ C ΔV² for a linear C whatever R is. For a coil τ = L / (R + DCR), and at turn-off the clamp forces L di/dt = −(iR + Vc), so the switch sees the supply plus the clamp voltage. The τ range takes the corners of tolerance and temperature.</p>
 ${resT([
   ['τ = R C', '(R + source R) C.'],
   ['63.2 % real', 'When the real capacitor reaches 63.2 %, and how far from RC.'],
@@ -146,7 +146,7 @@ ${fieldT([
   ['Source R, Load R, Drive, BW target', 'Ω (kΩ for a tank), V pk, kHz', '50, 50, 1, 1500', 'Group <i>Source, load and range</i>.'],
   ['T min, T max', '°C', '−20, 70', ''],
 ])}
-<p><b>How it works it out.</b> The inductor is (R<sub>ac</sub> + jωL) in parallel with its self-capacitance Cp = 1 / (L (2π SRF)²), with R<sub>ac</sub> = X / Q at f0, growing as √f and never below the DCR. The capacitor is DF/(ωC) + jωESL + 1/(jωC). The stray sits across the tank. The resonance of the real tank is the peak (tank) or minimum (series) of |Z|, found numerically, and so are the −3 dB edges. Unloaded Q = X0 / (R<sub>L</sub> + R<sub>C</sub>), Rp = Q X0, loaded Q from Rp, the source and the load, insertion loss −20 log(1 − Q<sub>L</sub>/Q<sub>u</sub>) (Zverev).</p>
+<p><b>How it is worked out.</b> The inductor is (R<sub>ac</sub> + jωL) in parallel with its self-capacitance Cp = 1 / (L (2π SRF)²), with R<sub>ac</sub> = X / Q at f0, growing as √f and never below the DCR. The capacitor is DF/(ωC) + jωESL + 1/(jωC). The stray sits across the tank. The resonance of the real tank is the peak (tank) or minimum (series) of |Z|, found numerically, and so are the −3 dB edges. Unloaded Q = X0 / (R<sub>L</sub> + R<sub>C</sub>), Rp = Q X0, loaded Q from Rp, the source and the load, insertion loss −20 log(1 − Q<sub>L</sub>/Q<sub>u</sub>) (Zverev).</p>
 ${resT([
   ['Resonance', 'Of the real parts, and the ideal 1/2π√LC.'],
   ['Bandwidth', 'With its edges.'],

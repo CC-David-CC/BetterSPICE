@@ -74,7 +74,7 @@ ${fieldT([
   ['en, 1/f corner, in', 'nV/√Hz, Hz, fA/√Hz', '8, 100, 2', ''],
   ['Integrate, From, Monte Carlo distribution', '', '<b>Signal band (to fmax)</b> or Full bandwidth, 0.1 Hz, <b>Normal</b> or Uniform', 'Group <i>Noise band</i>.'],
 ])}
-<p><b>How it works it out.</b> The stage is solved as a circuit (nodal analysis): the source, Rs, R1, Rf with Cf, Cin on both inputs, the op-amp as a controlled source with two poles (the dominant one at GBW/Aol and a second set by the phase margin), Ro, Riso and the load. That gives the closed-loop gain, the loop gain with its crossover and phase margin (with and without the load capacitance), the −3 dB point, the peaking, and each noise source’s own transfer. The view draws a light pass first and the full one about 20 ms later (190 points, the step, the Riso search and the Monte Carlo), so the overshoot reads … for a moment.</p>
+<p><b>How it is worked out.</b> The stage is solved as a circuit (nodal analysis): the source, Rs, R1, Rf with Cf, Cin on both inputs, the op-amp as a controlled source with two poles (the dominant one at GBW/Aol and a second set by the phase margin), Ro, Riso and the load. That gives the closed-loop gain, the loop gain with its crossover and phase margin (with and without the load capacitance), the −3 dB point, the peaking, and each noise source’s own transfer. The view draws a light pass first and the full one about 20 ms later (190 points, the step, the Riso search and the Monte Carlo), so the overshoot reads … for a moment.</p>
 ${bullets_oa()}
 ${resT([
   ['Gain', 'Of the standard pair, and how far from the target.'],

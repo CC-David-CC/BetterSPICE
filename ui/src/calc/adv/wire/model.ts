@@ -102,7 +102,7 @@ export function wWarn(r: WResult): string[] {
   const W = r.W, out: string[] = [];
   if (r.Tc > r.ins.T) out.push(`Conductor at ${degC(r.Tc)} at ${eng(W.I, 'A')}, rating ${r.ins.T} °C (${r.ins.name}${r.fb < 1 ? `, bundle ×${r.fb}` : ''}). Use ${r.best !== null ? awgName(r.best) + ' AWG' : 'a larger size'} or a higher insulation class.`);
   if (r.drop / W.Vs > W.dropMax / 100) out.push(`Drop ${pct(r.drop / W.Vs, 2)} over ${eng(r.Lw, 'm')} of wire, limit ${W.dropMax} %. ${r.best !== null ? `${awgName(r.best)} AWG (${n3(r.bestA, 3)} mm²)${r.need ? ` or ${r.need} mm²` : ''} meets it.` : 'No AWG size in the table meets it.'}`);
-  if (r.tIns < W.tclear) out.push(`At ${eng(W.If, 'A')} the insulation reaches its ${r.ins.sc} °C limit after ${eng(r.tIns, 's')}, before the ${eng(W.tclear, 's')} clearing time. A ${r.fuse} A fast fuse opens in about ${eng(r.tFuse, 's')}.`);
+  if (r.tIns < W.tclear) out.push(`At ${eng(W.If, 'A')} the insulation reaches its ${r.ins.sc} °C limit after ${eng(r.tIns, 's')}, before the ${eng(W.tclear, 's')} clearing time. The suggested ${r.fuse} A fast fuse opens in about ${eng(r.tFuse, 's')}.`);
   if (r.rac > 1.2) out.push(`Skin depth ${um(skinDepth(W.f))} at ${eng(W.f, 'Hz')}: Rac is ${r.rac.toFixed(2)}× Rdc. Use litz with strands under ${um(2 * skinDepth(W.f))}.`);
   if (!r.g.solid) out.push('Skin effect counted per strand only. The proximity effect between plain strands adds AC loss. Litz wire avoids it.');
   if (W.nb > 3) out.push(`Bundle of ${W.nb} loaded wires: NEC adjustment ×${r.fb}. Temperature shown for one wire at ${eng(r.Ieq, 'A')} in free air.`);
