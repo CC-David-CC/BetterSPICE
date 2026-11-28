@@ -45,6 +45,17 @@ fn is_local_base(v: &str) -> bool {
     port_ok && matches!(host, "127.0.0.1" | "localhost" | "[::1]")
 }
 
+/// `is_local_base` for the other modules of the crate (the bug report's test address, bugreport.rs).
+pub(crate) fn is_local(v: &str) -> bool {
+    is_local_base(v)
+}
+
+/// An agent for one plain request with no token (the bug report): the platform's certificates, no proxy for a local test
+/// server, no redirects, an HTTP error status as an answer.
+pub(crate) fn plain_agent(url: &str, body_timeout: Duration) -> ureq::Agent {
+    agent(body_timeout.as_secs().max(1), url)
+}
+
 fn api_base() -> String {
     match std::env::var("BS_UPDATE_API") {
         Ok(v) if is_local_base(&v) => v.trim_end_matches('/').to_string(),

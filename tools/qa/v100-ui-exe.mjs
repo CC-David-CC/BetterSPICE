@@ -29,7 +29,7 @@ await ev(() => window.__bs.run('help.report'));
 await sleep(1500);
 await shot('2-report');
 const t2 = (await text()) + ' ' + await ev(() => [...document.querySelectorAll('textarea')].map(x => x.value).join(' '));
-check(/Copy diagnostics/i.test(t2), 'Report a problem shows Copy diagnostics');
+check(/Copy the report/i.test(t2) && /\bSend\b/.test(t2), 'Report a problem shows Copy the report and Send');
 check(/BetterSPICE\s+\d+\.\d+\.\d+/.test(t2) || /version/i.test(t2), 'the diagnostics text holds the version');
 await page.keyboard.press('Escape'); await sleep(500);
 

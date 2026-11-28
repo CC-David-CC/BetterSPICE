@@ -1,0 +1,35 @@
+{
+  // BetterSPICE bug reports (https://report.bspicesim.com): Help > Report a problem > Send, from the desktop app and the
+  // web app, to a D1 database the owner's PC pulls from (tools/report-receiver). Free plan. Deploy steps: docs/REPORTS.md.
+  "name": "bspice-reports",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  // made with `npx wrangler@4 d1 create bspice-reports`; put the id it prints here before the first deploy
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bspice-reports", "database_id": "REPLACE-WITH-THE-ID-FROM-d1-create" }
+  ],
+  // Secrets, never in this file:
+  //   npx wrangler@4 secret put IP_SALT --config web/report/wrangler.jsonc       (any long random text; reports are refused without it)
+  //   npx wrangler@4 secret put OWNER_TOKEN --config web/report/wrangler.jsonc   (the receiver's token, 32+ characters)
+  "vars": {
+    // the web app's page; the desktop app sends from its own process, with no Origin
+    "ALLOWED_ORIGINS": "https://app.bspicesim.com",
+    "MAX_REPORT_BYTES": "2600000",
+    "MAX_TOTAL_BYTES": "300000000",
+    "PER_IP_DAILY": "10",
+    "GLOBAL_DAILY": "300",
+    // reports the owner's PC never fetched are deleted after this many days
+    "EXPIRE_DAYS": "30"
+  },
+  // burst limits per address (approximate, per Cloudflare location; period 10 or 60 s). The Worker works without them.
+  "ratelimits": [
+    { "name": "RL_REPORT", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RL_OWNER", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "triggers": { "crons": ["41 3 * * *"] },
+  "routes": [
+    { "pattern": "report.bspicesim.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

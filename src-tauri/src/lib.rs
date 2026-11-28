@@ -32,6 +32,7 @@ macro_rules! log {
 
 mod accurate;
 mod agent_api;
+mod bugreport; // 1.0.0: Help > Report a problem > Send
 mod browser; // 0.8.2: the app in a web browser (betterspice --browser, View > Open in browser)
 mod commands;
 mod desktop;
@@ -255,6 +256,7 @@ pub fn run() {
             browser::browser_open,
             browser::open_website,
             browser::open_issue_page,
+            bugreport::send_report,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {

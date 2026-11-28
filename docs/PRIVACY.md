@@ -22,6 +22,7 @@ The only thing the desktop app sends by itself is the **update check**.
 - **Updates you install** are downloaded from the project's GitHub releases and checked against a signature before use.
 - **Help > BetterSPICE website** and **Help > Report a problem > Open the issue page** open your own web browser on the
   project's website or its GitHub issue page. Nothing is sent until you press Submit there.
+- **Help > Report a problem > Send** sends a bug report you wrote, only when you press Send (see Report a problem below).
 
 Everything else stays on your PC: circuits, settings, the model library, the log (`betterspice.log` in the settings
 folder; Help > Open log folder shows it). The agent and MCP interface listens on `127.0.0.1` only and needs a token that
@@ -29,10 +30,28 @@ stays on this PC.
 
 ## Report a problem
 
-Help > Report a problem shows the text it would copy: the version, system, engine and WebView versions, graphics and memory
-information, how many parts the open circuit has, and the last 200 lines of the log. **No circuit content is included**
-unless you tick "Add the open circuit's part list". You see all of it before anything is copied. BetterSPICE sends nothing:
-you paste it into an issue yourself, or open the issue page, where the text is filled in and you press Submit.
+Help > Report a problem lets you write what happened and send it to the developer. Nothing is sent when the dialog opens
+or when you tick a box: only the **Send** button sends, once, and the dialog shows everything it will send before you
+press it.
+
+- **Always in a sent report:** what you wrote in the box, the app version, the build (desktop app or web app), the system
+  name, and the diagnostics text shown in the dialog: engine and WebView versions, graphics and memory information, how
+  many parts the open circuit has, and (desktop app) the last 200 lines of the log, which you can untick.
+- **Only when you tick it (each box starts off):** the open circuit file (the whole `.bsc` text, shown in the dialog
+  under "Show the circuit file"), a picture of the schematic as you see it on screen (shown in the dialog), the part
+  list of the open circuit (names, kinds and values, no wires), and an address you type so the developer can answer.
+- **Where it goes.** To the BetterSPICE report service at `https://report.bspicesim.com`, a Cloudflare Worker that keeps
+  the report in a Cloudflare D1 database until the developer's PC fetches it (about a minute), then deletes it there. A
+  report that is never fetched is deleted after 30 days. Only the developer can read reports: reading needs a secret
+  token that stays on the developer's PC. The developer keeps the reports on their own PC to fix the problem, and does not
+  publish them or pass them on.
+- **What the request contains besides the report.** The desktop app sends it from its own process with the program name
+  and version (`BetterSPICE/1.0.0`); the web app sends it from the page. No cookie, account or identifier is sent. Like
+  any web server, the service sees your IP address: it is used only to count reports per day (at most 10 from one
+  address) through a one-way hash with a secret salt and the date, is never stored with the report, and the counters are
+  deleted the next day.
+- **Without sending anything.** **Copy the report** copies the same text to the clipboard, and **Open the issue page**
+  opens the project's GitHub issue page in your own browser with the text filled in, where you press Submit yourself.
 
 ## The web app (app.bspicesim.com)
 
@@ -57,6 +76,7 @@ you paste it into an issue yourself, or open the issue page, where the text is f
   starts only when you pair a tab and ends when you close the tab or unpair.
 - **Analytics.** The site uses **Cloudflare Web Analytics**, which counts page views and performance without cookies and
   without following people across sites. Cloudflare sees what any host sees (IP address, browser, page).
+- **Bug reports** you send with Help > Report a problem > Send go to `report.bspicesim.com`, as described above.
 - **Hosting.** Cloudflare serves the pages and processes the requests above.
 
 ## Websites and mirrors

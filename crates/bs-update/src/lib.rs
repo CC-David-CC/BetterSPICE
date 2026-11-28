@@ -9,6 +9,8 @@ pub mod version;
 #[cfg(feature = "net")]
 pub mod net;
 #[cfg(feature = "net")]
+pub mod bugreport;
+#[cfg(feature = "net")]
 pub mod schedule;
 
 /// `app` in a patch and in a release's app.json, and the tag prefix `betterspice-v`.

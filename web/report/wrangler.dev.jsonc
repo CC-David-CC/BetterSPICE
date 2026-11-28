@@ -1,0 +1,15 @@
+{
+  // Local test configuration (never deployed): local simulated D1, no routes, test-only secrets. From the repository root:
+  //   npx wrangler@4 d1 execute bspice-reports --local --file=web/report/schema.sql --config web/report/wrangler.dev.jsonc
+  //   npx wrangler@4 dev --local --config web/report/wrangler.dev.jsonc --port 8797
+  "name": "bspice-reports-dev",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "bspice-reports", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://app.bspicesim.com,http://localhost:4433,http://localhost:4443",
+    "MAX_REPORT_BYTES": "2600000", "MAX_TOTAL_BYTES": "300000000", "PER_IP_DAILY": "10", "GLOBAL_DAILY": "300", "EXPIRE_DAYS": "30",
+    "IP_SALT": "local-test-only",
+    "OWNER_TOKEN": "local-test-owner-token-0123456789abcdef"
+  }
+}
