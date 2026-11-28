@@ -283,7 +283,7 @@ pub fn on_screen(s: &WinState, monitors: &[(i32, i32, u32, u32)]) -> bool {
 pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     let Some(w) = app.get_webview_window("main") else { return };
     // test builds only (feature test-dialogs): BSPICE_TEST_SCALE gives the page a 125 % / 150 % display scale
-    crate::testdialog::scale_webview(&w);
+    crate::testscale::scale_webview(&w);
     let Some(s) = std::fs::read_to_string(win_path()).ok().and_then(|t| serde_json::from_str::<WinState>(&t).ok()) else { return };
     let mons: Vec<(i32, i32, u32, u32)> = w.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
     if !on_screen(&s, &mons) {

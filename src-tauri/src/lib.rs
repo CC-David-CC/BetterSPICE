@@ -43,6 +43,7 @@ mod models;
 mod packed;
 mod report;
 mod testdialog; // test builds only (feature test-dialogs): a queue file answers the native file dialogs
+mod testscale; // test builds only (feature test-dialogs): 125 % and 150 % display scaling of the WebView2
 mod update;
 mod watcher;
 #[cfg(test)]

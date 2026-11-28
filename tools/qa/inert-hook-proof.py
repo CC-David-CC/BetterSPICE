@@ -17,7 +17,11 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC = os.path.join(REPO, 'src-tauri', 'src', 'testdialog.rs')
 NAME = b'BSPICE_TEST_DIALOG_FILE'
 ALLOWED = {'tools/qa/harness-build.sh', 'src-tauri/Cargo.toml', 'src-tauri/src/testdialog.rs', 'tools/qa/inert-hook-proof.py', 'tools/qa/ui-suite.py', 'tools/qa/ui-suite/core.mjs',
-           'tools/test/tiers.d/wp3.json', 'tools/qa/ui-suite/f11-files.mjs', 'src-tauri/src/lib.rs', 'tools/test/harness.sh'}
+           'tools/test/tiers.d/wp3.json', 'tools/qa/ui-suite/f11-files.mjs', 'src-tauri/src/lib.rs', 'tools/test/harness.sh',
+           # V5's hooks (76a531582): the scaling hook's own module, a comment at its two call sites, and the real-exe tests that
+           # need a harness build: they name the feature in their help and skip messages, none builds with it (T1)
+           'src-tauri/src/testscale.rs', 'src-tauri/src/desktop.rs', 'tools/qa/close-box-exe.mjs', 'tools/qa/close-box-exe.py',
+           'tools/qa/dpi-scale-exe.mjs', 'tools/qa/dpi-scale-exe.py', 'tools/qa/update-local-exe.py', 'tools/test/tiers.d/v5.json'}
 
 
 def line(i, ok, msg, skip=False):
@@ -70,7 +74,8 @@ def main():
             ok &= line('inert:unit-test-' + ('with' if feat else 'without') + '-feature', False, str(e)[:200])
     users = []
     for dp, dn, fn in os.walk(REPO):
-        dn[:] = [d for d in dn if d not in ('.git', 'node_modules', 'target', 'vendor', 'projects', '.claude', 'library', 'dist', 'wasm', 'design-previews', 'review')]
+        # cargo target folders by any name (target-fix, target-edge: their fingerprints name the feature of a harness build)
+        dn[:] = [d for d in dn if d not in ('.git', 'node_modules', 'vendor', 'projects', '.claude', 'library', 'dist', 'wasm', 'design-previews', 'review') and not d.startswith('target')]
         for f in fn:
             if not f.endswith(('.sh', '.bat', '.ps1', '.py', '.yaml', '.yml', '.toml', '.json', '.mjs', '.rs', '.cmd')):
                 continue
