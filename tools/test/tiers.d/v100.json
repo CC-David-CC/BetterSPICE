@@ -44,7 +44,7 @@
    ],
    "parse": "exit",
    "p0": false,
-   "est_s": 30,
+   "est_s": 14,
    "doc": "V3 + V7: Help > Report a problem > Send in the real exe through the Tauri command send_report to the report Worker run locally (wrangler dev --local, web/report/wrangler.dev.jsonc, a simulated D1 in the scratch folder), checked through the owner API, then a dead address. The exe runs as a patched copy (slot 9) with its own identifier and port, in a lane of its own; the Worker start waits on its answer (at most 90 s), the script has 240 s. Skips with the reason when no wrangler 4 is in the npx cache (run offline with node, never downloaded) or the Worker does not answer."
   }
  ]

@@ -11,7 +11,7 @@
    "timeout_s": 300,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 20,
+   "est_s": 6,
    "needs": [
     "bspice"
    ],
@@ -31,7 +31,7 @@
    "timeout_s": 300,
    "lane": "edge-long",
    "parse": "jsonl",
-   "est_s": 140,
+   "est_s": 24,
    "needs": [
     "bspice"
    ],
@@ -51,7 +51,7 @@
    "timeout_s": 300,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 20,
+   "est_s": 11,
    "needs": [
     "bspice"
    ],
@@ -73,7 +73,7 @@
    "timeout_s": 120,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 5,
+   "est_s": 17,
    "needs": [
     "bspice"
    ],
@@ -135,7 +135,7 @@
    "timeout_s": 300,
    "lane": "edge-mcp",
    "parse": "jsonl",
-   "est_s": 45,
+   "est_s": 2,
    "needs": [
     "bspice"
    ],
@@ -181,7 +181,7 @@
    "timeout_s": 400,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 12,
+   "est_s": 6,
    "needs": [
     "bspice"
    ],
@@ -231,7 +231,7 @@
    "timeout_s": 1800,
    "lane": "cargo-app",
    "parse": "cargo",
-   "est_s": 20,
+   "est_s": 27,
    "doc": "U08: the update check and download against a mock GitHub on this PC: 401 / 403 / 404, garbage answer, 500 and offline, a wrong signature, token near expiry, redirect without token, resumed download, download that is not the release, cancel. Never the real GitHub (BS_UPDATE_API, local addresses only). Own lane and cargo target ({target}/app-tests), so it builds beside the cargo lane instead of after it: with U08 and U09 that lane took 960 s of the quick tier, U09 605 s of it building the app crate. Warm: U08 15 s, U09 1 s.",
    "env": {
     "CARGO_TARGET_DIR": "{target}/app-tests"
@@ -289,7 +289,7 @@
    "timeout_s": 600,
    "lane": "edge-long",
    "parse": "jsonl",
-   "est_s": 35,
+   "est_s": 12,
    "needs": [
     "bspice"
    ],
@@ -333,7 +333,7 @@
    "timeout_s": 1800,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 5,
+   "est_s": 93,
    "needs": [
     "bspice"
    ],
@@ -354,7 +354,7 @@
    "timeout_s": 900,
    "lane": "real-exe",
    "parse": "jsonl",
-   "est_s": 200,
+   "est_s": 79,
    "needs": [
     "harness"
    ],
@@ -375,7 +375,7 @@
    "timeout_s": 1800,
    "lane": "edge-mcp",
    "parse": "jsonl",
-   "est_s": 85,
+   "est_s": 454,
    "needs": [
     "bspice"
    ],
@@ -400,7 +400,7 @@
    "timeout_s": 3600,
    "lane": "edge",
    "parse": "jsonl",
-   "est_s": 90,
+   "est_s": 38,
    "needs": [
     "bspice"
    ],

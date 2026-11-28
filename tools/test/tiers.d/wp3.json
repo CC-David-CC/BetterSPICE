@@ -12,7 +12,7 @@
       "timeout_s": 120,
       "lane": "ui-static",
       "parse": "node",
-      "est_s": 10,
+      "est_s": 4,
       "doc": "B3-02 UI writing rules in the syntax tree of every ui/src file (JSX text, attribute text, JSON data) and B3-04 tour integrity. The D36 tests fail today on purpose: real semicolons in JSX text and a lone em dash placeholder."
     },
     {
@@ -27,7 +27,7 @@
       "timeout_s": 200,
       "lane": "ui-static",
       "parse": "jsonl",
-      "est_s": 25,
+      "est_s": 11,
       "doc": "Proof that the native-dialog test hook is inert in a release build: the object file built like a release holds no trace of it, the stub is a constant None, its unit tests pass with and without the feature, no script but the harness build turns the feature on."
     },
     {
@@ -56,7 +56,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 110,
+      "est_s": 82,
       "doc": "Real app, one start: B3-03 command registry lint, B3-10 command sweep (every command), B3-12 every default hotkey."
     },
     {
@@ -114,7 +114,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 60,
+      "est_s": 26,
       "doc": "Real app with the native-dialog test hook: B3-11 open and save, B3-28 file journeys, B3-29 import of 25 fixtures and 3 bad files, B3-30 exports. Skipped (not passed) when the harness exe was built without the hook (feature test-dialogs)."
     },
     {
@@ -144,7 +144,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 90,
+      "est_s": 23,
       "doc": "B3-12R the browser accelerator keys through the real Windows key path (real_keys.py); B3-34 accessibility (names, focus ring, keyboard, contrast on both themes)."
     },
     {
@@ -174,7 +174,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 120,
+      "est_s": 196,
       "doc": "B3-15 layout audit at 4 more sizes (1366x768, 1920x1080, 1280x720 at 150 percent, 2560x1440 at 200 percent); B3-21 Inspector for every built-in part type. B3-16 baselines at 1024x800 dark and both sizes light."
     },
     {
@@ -204,7 +204,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 60,
+      "est_s": 34,
       "doc": "B3-19 scope and dock tabs, B3-22 library, B3-23 Part Wizard templates, B3-24 all 17 calculators, B3-25 the Quick tour, B3-31 modules, B3-32 look and feel, B3-33 console, diagnostics, activity."
     }
   ]

@@ -15,7 +15,7 @@
     {
       "id": "wp1-bs-verify-unit", "tier": "quick",
       "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--lib"],
-      "timeout_s": 1200, "lane": "cargo", "needs": ["ngspice"], "parse": "cargo", "est_s": 60,
+      "timeout_s": 1200, "lane": "cargo", "needs": ["ngspice"], "parse": "cargo", "est_s": 119,
       "doc": "WP1: bs-verify unit tests: expect, referenceNetlist, noise, element-less nets (D25), thread cap and memory (D17), sidecar-less files (D18), unexported parts (D19), the --all cache."
     },
     {

@@ -8,7 +8,7 @@
    "lane": "compat",
    "needs": ["bspice"],
    "parse": "jsonl",
-   "est_s": 40,
+   "est_s": 21,
    "doc": "Stability in 1.x (docs/COMPATIBILITY.md): tests/compat holds circuits and parts saved by released versions 0.2.1 to 0.9.0; the current bspice must validate each one and reproduce its frozen operating point and transient summary."
   },
   {
@@ -18,7 +18,7 @@
    "timeout_s": 300,
    "lane": "compat",
    "parse": "node",
-   "est_s": 10,
+   "est_s": 2,
    "doc": "The app's own parse path (normalizeDoc) opens every file of tests/compat without an error."
   }
  ]

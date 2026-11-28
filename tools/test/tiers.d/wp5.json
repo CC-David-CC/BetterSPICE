@@ -27,7 +27,7 @@
    "timeout_s": 3600,
    "lane": "identity",
    "parse": "jsonl",
-   "est_s": 75,
+   "est_s": 100,
    "doc": "the two tline circuits at the long stop (68 s and 19 s), run beside the rest"
   },
   {
@@ -67,7 +67,7 @@
    ],
    "parse": "jsonl",
    "p0": false,
-   "est_s": 1200,
+   "est_s": 218,
    "doc": "performance tests P1 to P15, run alone after every other step"
   },
   {
@@ -107,7 +107,7 @@
     "harness"
    ],
    "parse": "jsonl",
-   "est_s": 1000,
+   "est_s": 1270,
    "doc": "every real-app script: the functional ones in 4 parallel apps, the time-sensitive ones serial afterwards"
   },
   {
@@ -147,7 +147,7 @@
    ],
    "parse": "node",
    "p0": false,
-   "est_s": 300,
+   "est_s": 188,
    "doc": "P03: the UI node tests under Linux (node 22) in the throwaway distro wp5lin"
   },
   {
@@ -165,7 +165,7 @@
    ],
    "parse": "cargo",
    "p0": false,
-   "est_s": 2400,
+   "est_s": 546,
    "doc": "P01: cargo test --profile quick under Linux in wp5lin (src-tauri crate excluded)"
   }
  ]

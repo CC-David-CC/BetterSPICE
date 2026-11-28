@@ -18,7 +18,7 @@
    ],
    "parse": "exit",
    "p0": false,
-   "est_s": 120,
+   "est_s": 45,
    "doc": "V5: the native Save / Don't save / Cancel box on close (test-dialogs hook BSPICE_TEST_MESSAGE_FILE): Quit and the close request ask with the circuit's name, Cancel keeps the app and the edit, Don't save ends it and the next start does not reopen the edit, Save with Save As cancelled calls the close off, Save with a path writes the file and ends the app."
   },
   {
@@ -39,7 +39,7 @@
    ],
    "parse": "exit",
    "p0": false,
-   "est_s": 300,
+   "est_s": 136,
    "doc": "V5: the real exe at 125 % and 150 % display scaling (test-dialogs hook BSPICE_TEST_SCALE, the WebView2 rasterization scale) on 1920x1080 and 2560x1440 work areas: devicePixelRatio and CSS size, the B3-15 layout audit on 12 scenes, canvases at device resolution, a click lands on R1."
   },
   {
@@ -64,7 +64,7 @@
    ],
    "parse": "exit",
    "p0": false,
-   "est_s": 600,
+   "est_s": 83,
    "doc": "V5: a real update cycle against a local test update server with a patch signed by a key made for the run (never the release key or token): download, install while running, Restart into the new version, a failed install leaves every file as before, an install cut off half way is put back at the next start, an untrusted signature offers nothing. Needs BS_HARNESS_NEXT (a harness exe built with HARNESS_VERSION=<next>) and BS_PATCH_BIN (bs-patch); skips without them. Set --from-version / --to-version to the workspace version and the next one."
   },
   {
@@ -81,7 +81,7 @@
    ],
    "parse": "exit",
    "p0": false,
-   "est_s": 600,
+   "est_s": 29,
    "doc": "V5: Linux smoke run in a throwaway WSL distro (scripts/release/test_linux_smoke.sh on an AppImage): bspice version, validate, op (2.5 V divider), an RC transient (1 - 1/e at RC), verify of three circuits, the app headless on Xvfb answering bspice app status; the WSL VM is shut down afterwards when nothing else runs. BS_LINUX_APPIMAGE, BS_LINUX_VERSION, BS_LINUX_ROOTFS name the inputs. Skips when they are not set."
   }
  ]

@@ -19,7 +19,7 @@
     "ngspice"
    ],
    "parse": "verify",
-   "est_s": 10,
+   "est_s": 18,
    "doc": "bspice verify on verification/circuits: engine against ngspice, 438 circuits (4,892 signals) at 0.8.0 beta"
   },
   {
@@ -39,7 +39,7 @@
     "ngspice"
    ],
    "parse": "verify",
-   "est_s": 15,
+   "est_s": 4,
    "doc": "bspice verify on verification/params: 74 parameter circuits (417 signals)"
   },
   {
@@ -56,7 +56,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 60,
+   "est_s": 93,
    "doc": "UI node tests without the heavy files (calc-*, h1-fuzz, examples-text) and without h1-modules"
   },
   {
@@ -89,7 +89,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 80,
+   "est_s": 23,
    "doc": "the heavy UI test files (calc-*, h1-fuzz, examples-text)"
   },
   {
@@ -107,7 +107,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 18,
    "doc": "h1-modules shard 1 of 6 (was one 171 s file)"
   },
   {
@@ -125,7 +125,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 20,
    "doc": "h1-modules shard 2 of 6 (was one 171 s file)"
   },
   {
@@ -143,7 +143,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 22,
    "doc": "h1-modules shard 3 of 6 (was one 171 s file)"
   },
   {
@@ -161,7 +161,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 14,
    "doc": "h1-modules shard 4 of 6 (was one 171 s file)"
   },
   {
@@ -179,7 +179,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 18,
    "doc": "h1-modules shard 5 of 6 (was one 171 s file)"
   },
   {
@@ -197,7 +197,7 @@
     "wasm"
    ],
    "parse": "node",
-   "est_s": 35,
+   "est_s": 21,
    "doc": "h1-modules shard 6 of 6 (was one 171 s file)"
   },
   {
