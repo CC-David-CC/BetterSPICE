@@ -12,7 +12,7 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.9.0">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: 0.9.0">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="3,797 of 3,797 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
@@ -56,7 +56,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **160,807** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.9.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and the AppImage. 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
+**Version 0.9.0**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and the AppImage. 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
 
 ## Live, from the first wire
 
