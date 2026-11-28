@@ -1,0 +1,63 @@
+{
+ "note": "vsquare at 5 % duty from -2 V to 2 V, 95 % duty with a 4 us rise and the fall unset (1 ns), and a 1 ms rise clamped to 45 % of the 1 ms period, delayed 0.2 ms",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsquare",
+   "keys": [
+    "vlo",
+    "vhi",
+    "duty",
+    "rise",
+    "fall",
+    "delay"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0032,
+   "maxStep": 2e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q1)",
+   "measure": "duty",
+   "level": 0,
+   "from": 1e-06,
+   "to": 0.0031,
+   "value": 0.05,
+   "formula": "duty at the 50 % level",
+   "rel": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 1e-06,
+   "to": 0.0031,
+   "value": 0.95,
+   "formula": "duty at the 50 % level",
+   "rel": 0.002
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "measure": "duty",
+   "level": 0.5,
+   "from": 0.0002,
+   "to": 0.0032,
+   "value": 0.5,
+   "formula": "rise clamped to 0.45 ms, duty still at the 50 % level",
+   "rel": 0.002
+  }
+ ]
+}

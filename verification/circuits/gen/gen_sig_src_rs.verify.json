@@ -1,0 +1,70 @@
+{
+ "note": "Series resistance rs of vdc (50 ohm), vsin (100 ohm), vpwl (10 ohm), vsquare (20 ohm) and vfunc (75 ohm), each into 1 k and an RC: op, transient, AC from the sine and the PWL",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vdc",
+   "keys": [
+    "rs"
+   ]
+  },
+  {
+   "type": "vsin",
+   "keys": [
+    "rs"
+   ]
+  },
+  {
+   "type": "vpwl",
+   "keys": [
+    "rs"
+   ]
+  },
+  {
+   "type": "vsquare",
+   "keys": [
+    "rs"
+   ]
+  },
+  {
+   "type": "vfunc",
+   "keys": [
+    "rs"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 2e-07
+  },
+  {
+   "type": "ac",
+   "source": "V2",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V3",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(R1N)",
+   "value": 4.761904761904762,
+   "formula": "v RL / (RL + rs) (the RC is open at DC)",
+   "abs": 1e-09
+  }
+ ]
+}

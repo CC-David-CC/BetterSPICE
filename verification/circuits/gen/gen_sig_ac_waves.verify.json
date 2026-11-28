@@ -1,0 +1,61 @@
+{
+ "note": "AC analysis swept from an SFFM (with rs 50 ohm), an AM and an EXP voltage source and an AM current source (with rp 2 k), each into 1 k and an RC; op and transient of the same (the source current I(V1), rs and rp)",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "wave",
+    "ac_mag",
+    "rs"
+   ]
+  },
+  {
+   "type": "isin",
+   "keys": [
+    "wave",
+    "ac_mag",
+    "rp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.001,
+   "maxStep": 1e-07
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V2",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V3",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "I4",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ]
+}

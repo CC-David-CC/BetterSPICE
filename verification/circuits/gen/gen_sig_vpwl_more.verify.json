@@ -1,0 +1,54 @@
+{
+ "note": "vpwl with td only, r = 0 (the whole list repeats), a vertical step (two points at one time), a list that starts after 0 (holds its first value), r past the last point (plays once), r at a step",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vpwl",
+   "keys": [
+    "points",
+    "td",
+    "r"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.001,
+   "maxStep": 2e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(W2)",
+   "measure": "at",
+   "at": 0.000425,
+   "value": 0.5,
+   "formula": "r = 0: the 0.1 ms list repeats, 25 us into a pass on the rising ramp",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(W4)",
+   "measure": "at",
+   "at": 3e-05,
+   "value": 1.0,
+   "formula": "first value held before the first point",
+   "abs": 1e-09
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(W1)",
+   "measure": "at",
+   "at": 0.0002,
+   "value": 1.0,
+   "formula": "td shifts the list: 50 us into the first ramp",
+   "abs": 1e-06
+  }
+ ]
+}

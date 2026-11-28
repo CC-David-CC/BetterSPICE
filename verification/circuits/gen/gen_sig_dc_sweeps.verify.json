@@ -1,0 +1,164 @@
+{
+ "note": "DC sweep of every source type (the swept value replaces the source's DC value, ngspice .dc): sine with offset and phase, pulse, PWL, function generator, square, vdc with rs, current sine with phase, current function generator, idc with rp, EXP",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vpulse",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vpwl",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vfunc",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vsquare",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vdc",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "isin",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "ifunc",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "idc",
+   "keys": [
+    "dc sweep"
+   ]
+  },
+  {
+   "type": "vsin",
+   "keys": [
+    "dc sweep"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "V2",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "V3",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "V4",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "V5",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "V6",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  },
+  {
+   "type": "dc",
+   "source": "I7",
+   "start": -0.002,
+   "stop": 0.002,
+   "step": 0.00025
+  },
+  {
+   "type": "dc",
+   "source": "I8",
+   "start": -0.002,
+   "stop": 0.002,
+   "step": 0.00025
+  },
+  {
+   "type": "dc",
+   "source": "I9",
+   "start": -0.002,
+   "stop": 0.002,
+   "step": 0.00025
+  },
+  {
+   "type": "dc",
+   "source": "V10",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "dc",
+   "nth": 0,
+   "signal": "V(DV1)",
+   "measure": "at",
+   "at": 1,
+   "value": 1.0,
+   "formula": "the swept source gives the sweep value",
+   "abs": 1e-09
+  },
+  {
+   "analysis": "dc",
+   "nth": 6,
+   "signal": "V(DI7)",
+   "measure": "at",
+   "at": 0.001,
+   "value": 1.0,
+   "formula": "1 mA into 1 k",
+   "abs": 1e-09
+  }
+ ]
+}

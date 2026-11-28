@@ -325,11 +325,11 @@ impl Wave {
         }
     }
 
-    /// Change the DC value (dc_sweep, set_param of v).
+    /// Change the DC value (dc_sweep): the source gives `v`, as ngspice's `.dc` replaces a source's DC value. A sine
+    /// used to keep `amp sin(phase)` on top of the swept offset (V7: a 1 V sine at phase 30 deg swept to 1 V gave 1.5 V).
     pub fn set_dc(&mut self, v: f64) {
         match self {
             Wave::Dc(x) => *x = v,
-            Wave::Sin { offset, .. } => *offset = v,
             _ => *self = Wave::Dc(v),
         }
     }

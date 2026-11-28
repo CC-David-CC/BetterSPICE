@@ -1,0 +1,307 @@
+{
+ "bsc": 1,
+ "name": "gen_sig_native_sffm_am",
+ "category": "Verification",
+ "description": "SFFM and EXP sources against ngspice's own SFFM() and EXP() functions (hand-written reference; the export writes SFFM and AM as B sources). SFFM with VO 0: ngspice-47 gives 0 at t = 0 instead of VO. AM is not compared with ngspice's AM(): ngspice-47 gives about VA at every time point (AM(1 0.7 1e3 2e4 1e-4): 1.000 V at 337.5 us where the formula gives -1.697 V); the export's B source and the closed forms in gen_sig_vsin_waves check it",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1.5,
+    "freq": 10000.0,
+    "wave": "sffm",
+    "offset": 0,
+    "mdi": 2,
+    "fs": 1000.0
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V3",
+   "type": "vsin",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 5,
+    "freq": 50,
+    "wave": "exp",
+    "v1": -1,
+    "v2": 2,
+    "td1": 0.0001,
+    "tau1": 0.0002,
+    "td2": 0.0008,
+    "tau2": 0.0001
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R3",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "I4",
+   "type": "isin",
+   "pins": [
+    [
+     52,
+     4
+    ],
+    [
+     52,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 0.001,
+    "freq": 5000.0,
+    "offset": 0,
+    "wave": "sffm",
+    "mdi": 4,
+    "fs": 500
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     52,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R4",
+   "type": "res",
+   "pins": [
+    [
+     62,
+     4
+    ],
+    [
+     66,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     68,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ],
+  [
+   52,
+   4,
+   52,
+   2
+  ],
+  [
+   52,
+   8,
+   52,
+   10
+  ],
+  [
+   62,
+   4,
+   60,
+   4
+  ],
+  [
+   66,
+   4,
+   68,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "S1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "S1",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "S3",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "S3",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "S4",
+   "at": [
+    52,
+    2
+   ]
+  },
+  {
+   "name": "S4",
+   "at": [
+    60,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

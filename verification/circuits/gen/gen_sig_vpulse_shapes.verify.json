@@ -1,0 +1,62 @@
+{
+ "note": "vpulse inverted (v1 > v2) with unequal edges, width 0 (a triangle), rise + width + fall = period (no low time), 1 % duty with 100 ns edges, a period longer than the run (one pulse) and a duty of 27 % set with the Duty field (width = duty period - (rise + fall) / 2)",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vpulse",
+   "keys": [
+    "v1",
+    "v2",
+    "delay",
+    "rise",
+    "fall",
+    "width",
+    "period",
+    "duty"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0004,
+   "maxStep": 2e-08
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(P6)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 1e-06,
+   "to": 0.00039,
+   "value": 0.27,
+   "formula": "(width + (rise + fall) / 2) / period",
+   "rel": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(P4)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 1e-05,
+   "to": 0.00039,
+   "value": 0.011,
+   "formula": "(width + (rise + fall) / 2) / period",
+   "rel": 0.005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(P5)",
+   "measure": "max",
+   "value": 4.0,
+   "formula": "v2 of the one pulse",
+   "abs": 1e-09
+  }
+ ]
+}

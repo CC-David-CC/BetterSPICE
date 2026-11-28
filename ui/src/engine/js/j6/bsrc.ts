@@ -141,6 +141,8 @@ class Parser {
     if (t.t !== 'id') throw new Error(`\`${JSON.stringify(t)}\` where an operand belongs`);
     const id = t.v;
     if (id === 'time') return { k: 'time' };
+    // the constants of ngspice-47's B source (checked on the dll: V=2*pi*e gives 17.0794684), as a name without `(`
+    if (this.peek()?.t !== '(' && (id === 'pi' || id === 'e')) return { k: 'num', v: id === 'pi' ? Math.PI : Math.E };
     const a = this.args(), n = a.length;
     const one = (f: F1): Node => { if (n !== 1) throw new Error(`${id}() takes one argument`); return { k: 'f1', f, a: a[0] }; };
     const two = (f: F2): Node => { if (n !== 2) throw new Error(`${id}() takes two arguments`); return { k: 'f2', f, a: a[0], b: a[1] }; };

@@ -1,0 +1,5132 @@
+[
+ {
+  "id": "gen_sig_vsin_delay",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "delay",
+     "phase",
+     "theta",
+     "offset",
+     "amp"
+    ]
+   }
+  ],
+  "note": "vsin before its delay holds offset + amp sin(phase) (ngspice SIN TD): phase 45 deg with a 0.2 ms delay, a negative amplitude with phase 400 deg and theta 2000 1/s after 0.1 ms, a 100 kHz sine delayed 33 us",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "amp": 2,
+     "freq": 5000,
+     "offset": 0.5,
+     "phase": 45,
+     "delay": 0.0002
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vsin",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "amp": -1.5,
+     "freq": 3000,
+     "offset": 0,
+     "phase": 400,
+     "delay": 0.0001,
+     "theta": 2000
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vsin",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 100000.0,
+     "offset": -0.2,
+     "phase": 0,
+     "delay": 3.3e-05
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.001,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "0.5 + 2*sin(pi/4)",
+    "tol": 1e-09,
+    "formula": "offset + amp sin(phase) before the delay"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A1)",
+    "measure": "at",
+    "at": 0.0001,
+    "value": "0.5 + 2*sin(pi/4)",
+    "tol": 1e-06,
+    "formula": "held before the delay"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "measure": "at",
+    "at": 0.00025,
+    "value": "-1.5*exp(-2000*1.5e-4)*sin(2*pi*3000*1.5e-4 + 400*pi/180)",
+    "tol": 0.0002,
+    "formula": "offset + amp exp(-theta (t - td)) sin(2 pi f (t - td) + phase)"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_isin_variants",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "isin",
+    "keys": [
+     "delay",
+     "phase",
+     "theta",
+     "rp",
+     "offset"
+    ]
+   }
+  ],
+  "note": "isin with a delay and phase 60 deg (held before the delay), with theta 1500 1/s, and with a 5 k parallel resistance, each into 1 k (|| 22 nF): op, transient, AC of the delayed and the rp source",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "isin",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "amp": 0.001,
+     "freq": 2000,
+     "offset": 0.0002,
+     "phase": 60,
+     "delay": 0.00015
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C1",
+    "type": "cap",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "c": 2.2e-08
+    }
+   },
+   {
+    "id": "I2",
+    "type": "isin",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "amp": 0.002,
+     "freq": 1000,
+     "offset": 0,
+     "theta": 1500
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I3",
+    "type": "isin",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "amp": 0.001,
+     "freq": 500,
+     "offset": 0.0005,
+     "rp": 5000
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C3",
+    "type": "cap",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.003,
+    "maxStep": 1e-06
+   },
+   {
+    "type": "ac",
+    "source": "I1",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "I3",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(N3)",
+    "value": "5e-4 * 1000*5000/6000",
+    "tol": 1e-09,
+    "formula": "offset (R || rp)"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_isin_waves",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "isin",
+    "keys": [
+     "wave",
+     "v1",
+     "v2",
+     "td1",
+     "tau1",
+     "td2",
+     "tau2",
+     "mdi",
+     "fs",
+     "oc",
+     "fm",
+     "delay"
+    ]
+   }
+  ],
+  "note": "Current EXP (rise from 0.1 ms, fall from 0.6 ms), SFFM (5 kHz carrier, index 3, 500 Hz signal, 0.1 mA offset) and AM (0.5 offset carrier, delayed 0.1 ms) sources into 1 k || 10 nF",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "isin",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": 0,
+     "v2": 0.002,
+     "td1": 0.0001,
+     "tau1": 0.0002,
+     "td2": 0.0006,
+     "tau2": 0.0001
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C1",
+    "type": "cap",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "I2",
+    "type": "isin",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "wave": "sffm",
+     "offset": 0.0001,
+     "amp": 0.001,
+     "freq": 5000,
+     "mdi": 3,
+     "fs": 500
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C2",
+    "type": "cap",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "I3",
+    "type": "isin",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "wave": "am",
+     "amp": 0.001,
+     "oc": 0.5,
+     "fm": 300,
+     "freq": 5000,
+     "delay": 0.0001
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C3",
+    "type": "cap",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.002,
+    "maxStep": 2e-07
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vsin_waves",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "wave",
+     "v1",
+     "v2",
+     "td1",
+     "tau1",
+     "td2",
+     "tau2",
+     "mdi",
+     "fs",
+     "oc",
+     "fm",
+     "delay"
+    ]
+   }
+  ],
+  "note": "EXP falling from 3 V towards -1 V (td1 0.2 ms, tau1 0.1 ms, back from 1 ms with 0.3 ms), EXP with td2 left out (td1 + 1 ms), SFFM with an offset and index 0.5, AM with oc 1.5 delayed 50 us",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": 3,
+     "v2": -1,
+     "td1": 0.0002,
+     "tau1": 0.0001,
+     "td2": 0.001,
+     "tau2": 0.0003
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vsin",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": 0.5,
+     "v2": 2,
+     "td1": 0.0003,
+     "tau1": 0.0002
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vsin",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "wave": "sffm",
+     "offset": 1,
+     "amp": 2,
+     "freq": 10000.0,
+     "mdi": 0.5,
+     "fs": 1000.0
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vsin",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "wave": "am",
+     "amp": 1,
+     "oc": 1.5,
+     "fm": 500,
+     "freq": 20000.0,
+     "delay": 5e-05
+    }
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV4",
+    "type": "cap",
+    "nets": [
+     "FV4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0025,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(A2)",
+    "measure": "at",
+    "at": 0.0015,
+    "value": "0.5 + 1.5*(1 - exp(-(1.5e-3 - 3e-4)/2e-4)) + (0.5 - 2)*(1 - exp(-(1.5e-3 - 1.3e-3)/1e-3))",
+    "tol": 0.0001,
+    "formula": "EXP with td2 = td1 + 1 ms and tau2 = 1 ms (DEVICES.md defaults): v1 + (v2 - v1)(1 - e^-(t-td1)/tau1) + (v1 - v2)(1 - e^-(t-td2)/tau2)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A4)",
+    "measure": "at",
+    "at": 0.00012,
+    "value": "(1.5 + sin(2*pi*500*7e-5))*sin(2*pi*2e4*7e-5)",
+    "tol": 0.0001,
+    "formula": "AM: va (oc + sin(2 pi fm (t - td))) sin(2 pi fc (t - td))"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A4)",
+    "measure": "at",
+    "at": 4e-05,
+    "value": "0",
+    "tol": 1e-09,
+    "formula": "AM: 0 before td"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(A3)",
+    "measure": "at",
+    "at": 0.00033,
+    "value": "1 + 2*sin(2*pi*1e4*3.3e-4 + 0.5*sin(2*pi*1e3*3.3e-4))",
+    "tol": 0.0002,
+    "formula": "SFFM: vo + va sin(2 pi fc t + mdi sin(2 pi fs t))"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_native_sffm_am",
+  "group": "signals",
+  "priority": "P1",
+  "reference": "netlist",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "wave"
+    ]
+   },
+   {
+    "type": "isin",
+    "keys": [
+     "wave"
+    ]
+   }
+  ],
+  "note": "SFFM and EXP sources against ngspice's own SFFM() and EXP() functions (hand-written reference; the export writes SFFM and AM as B sources). SFFM with VO 0: ngspice-47 gives 0 at t = 0 instead of VO. AM is not compared with ngspice's AM(): ngspice-47 gives about VA at every time point (AM(1 0.7 1e3 2e4 1e-4): 1.000 V at 337.5 us where the formula gives -1.697 V); the export's B source and the closed forms in gen_sig_vsin_waves check it",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "wave": "sffm",
+     "offset": 0,
+     "amp": 1.5,
+     "freq": 10000.0,
+     "mdi": 2,
+     "fs": 1000.0
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vsin",
+    "nets": [
+     "S3",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": -1,
+     "v2": 2,
+     "td1": 0.0001,
+     "tau1": 0.0002,
+     "td2": 0.0008,
+     "tau2": 0.0001
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "S3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I4",
+    "type": "isin",
+    "nets": [
+     "S4",
+     "0"
+    ],
+    "p": {
+     "wave": "sffm",
+     "offset": 0,
+     "amp": 0.001,
+     "freq": 5000.0,
+     "mdi": 4,
+     "fs": 500
+    }
+   },
+   {
+    "id": "R4",
+    "type": "res",
+    "nets": [
+     "S4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "referenceNetlist": [
+   "* hand-written reference: ngspice's own SFFM / AM / EXP source functions",
+   "V1 S1 0 SFFM(0 1.5 1e4 2 1e3)",
+   "R1 S1 0 1000",
+   "V3 S3 0 EXP(-1 2 1e-4 2e-4 8e-4 1e-4)",
+   "R3 S3 0 1000",
+   "I4 0 S4 SFFM(0 1e-3 5e3 4 500)",
+   "R4 S4 0 1000"
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.002,
+    "maxStep": 1e-07,
+    "signals": [
+     "V(S1)",
+     "V(S3)",
+     "V(S4)"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vpulse_shapes",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vpulse",
+    "keys": [
+     "v1",
+     "v2",
+     "delay",
+     "rise",
+     "fall",
+     "width",
+     "period",
+     "duty"
+    ]
+   }
+  ],
+  "note": "vpulse inverted (v1 > v2) with unequal edges, width 0 (a triangle), rise + width + fall = period (no low time), 1 % duty with 100 ns edges, a period longer than the run (one pulse) and a duty of 27 % set with the Duty field (width = duty period - (rise + fall) / 2)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpulse",
+    "nets": [
+     "P1",
+     "0"
+    ],
+    "p": {
+     "v1": 3,
+     "v2": -2,
+     "delay": 5e-05,
+     "rise": 2e-06,
+     "fall": 5e-06,
+     "width": 4e-05,
+     "period": 0.00012
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "P1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "P1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vpulse",
+    "nets": [
+     "P2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 0,
+     "rise": 3e-05,
+     "fall": 3e-05,
+     "width": 0,
+     "period": 0.0001
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "P2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "P2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vpulse",
+    "nets": [
+     "P3",
+     "0"
+    ],
+    "p": {
+     "v1": -1,
+     "v2": 1,
+     "delay": 1e-05,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 3e-05,
+     "period": 5e-05
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "P3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "P3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vpulse",
+    "nets": [
+     "P4",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1.3e-05,
+     "rise": 1e-07,
+     "fall": 1e-07,
+     "width": 1e-06,
+     "period": 0.0001
+    }
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "P4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "P4",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV4",
+    "type": "cap",
+    "nets": [
+     "FV4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vpulse",
+    "nets": [
+     "P5",
+     "0"
+    ],
+    "p": {
+     "v1": 0.2,
+     "v2": 4,
+     "delay": 0.0002,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.0001,
+     "period": 0.01
+    }
+   },
+   {
+    "id": "RLV5",
+    "type": "res",
+    "nets": [
+     "P5",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV5",
+    "type": "res",
+    "nets": [
+     "P5",
+     "FV5"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV5",
+    "type": "cap",
+    "nets": [
+     "FV5",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V6",
+    "type": "vpulse",
+    "nets": [
+     "P6",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0,
+     "rise": 2e-06,
+     "fall": 4e-06,
+     "width": 2.4e-05,
+     "period": 0.0001
+    }
+   },
+   {
+    "id": "RLV6",
+    "type": "res",
+    "nets": [
+     "P6",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV6",
+    "type": "res",
+    "nets": [
+     "P6",
+     "FV6"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV6",
+    "type": "cap",
+    "nets": [
+     "FV6",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0004,
+    "maxStep": 2e-08
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(P6)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 1e-06,
+    "to": 0.00039,
+    "value": "0.27",
+    "tol": "0.1%",
+    "formula": "(width + (rise + fall) / 2) / period"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(P4)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 1e-05,
+    "to": 0.00039,
+    "value": "(1e-6 + 1e-7) / 1e-4",
+    "tol": "0.5%",
+    "formula": "(width + (rise + fall) / 2) / period"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(P5)",
+    "measure": "max",
+    "value": "4",
+    "tol": 1e-09,
+    "formula": "v2 of the one pulse"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_ac_mag_phase",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "vpulse",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "isin",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "idc",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "vpwl",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "vfunc",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "vsquare",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "ifunc",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   },
+   {
+    "type": "vdc",
+    "keys": [
+     "ac_mag",
+     "ac_phase"
+    ]
+   }
+  ],
+  "note": "AC magnitude and phase (ac_mag, ac_phase) of every independent source type, each into 1 k and a 1 k / 100 nF low-pass: one AC analysis per source (ngspice AC mag phase)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "NV1",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000,
+     "ac_mag": 0.5,
+     "ac_phase": 30
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "NV1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "NV1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vpulse",
+    "nets": [
+     "NV2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "ac_mag": 2,
+     "ac_phase": -90
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "NV2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "NV2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "I3",
+    "type": "isin",
+    "nets": [
+     "NI3",
+     "0"
+    ],
+    "p": {
+     "amp": 0.001,
+     "freq": 1000,
+     "ac_mag": 0.002,
+     "ac_phase": 45
+    }
+   },
+   {
+    "id": "RLI3",
+    "type": "res",
+    "nets": [
+     "NI3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI3",
+    "type": "res",
+    "nets": [
+     "NI3",
+     "FI3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFI3",
+    "type": "cap",
+    "nets": [
+     "FI3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "I4",
+    "type": "idc",
+    "nets": [
+     "NI4",
+     "0"
+    ],
+    "p": {
+     "i": 0.001,
+     "ac_mag": 0.003,
+     "ac_phase": 180
+    }
+   },
+   {
+    "id": "RLI4",
+    "type": "res",
+    "nets": [
+     "NI4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI4",
+    "type": "res",
+    "nets": [
+     "NI4",
+     "FI4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFI4",
+    "type": "cap",
+    "nets": [
+     "FI4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vpwl",
+    "nets": [
+     "NV5",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1
+      ]
+     ],
+     "ac_mag": 1.5,
+     "ac_phase": 10
+    }
+   },
+   {
+    "id": "RLV5",
+    "type": "res",
+    "nets": [
+     "NV5",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV5",
+    "type": "res",
+    "nets": [
+     "NV5",
+     "FV5"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV5",
+    "type": "cap",
+    "nets": [
+     "FV5",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V6",
+    "type": "vfunc",
+    "nets": [
+     "NV6",
+     "0"
+    ],
+    "p": {
+     "wave": "square",
+     "ac_mag": 0.1,
+     "ac_phase": -170
+    },
+    "variant": "square"
+   },
+   {
+    "id": "RLV6",
+    "type": "res",
+    "nets": [
+     "NV6",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV6",
+    "type": "res",
+    "nets": [
+     "NV6",
+     "FV6"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV6",
+    "type": "cap",
+    "nets": [
+     "FV6",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V7",
+    "type": "vsquare",
+    "nets": [
+     "NV7",
+     "0"
+    ],
+    "p": {
+     "ac_phase": 90
+    }
+   },
+   {
+    "id": "RLV7",
+    "type": "res",
+    "nets": [
+     "NV7",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV7",
+    "type": "res",
+    "nets": [
+     "NV7",
+     "FV7"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV7",
+    "type": "cap",
+    "nets": [
+     "FV7",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "I8",
+    "type": "ifunc",
+    "nets": [
+     "NI8",
+     "0"
+    ],
+    "p": {
+     "wave": "sine",
+     "ac_mag": 0.0005
+    },
+    "variant": "sine"
+   },
+   {
+    "id": "RLI8",
+    "type": "res",
+    "nets": [
+     "NI8",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI8",
+    "type": "res",
+    "nets": [
+     "NI8",
+     "FI8"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFI8",
+    "type": "cap",
+    "nets": [
+     "FI8",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V9",
+    "type": "vdc",
+    "nets": [
+     "NV9",
+     "0"
+    ],
+    "p": {
+     "v": 2,
+     "rs": 50,
+     "ac_mag": 0.25,
+     "ac_phase": -45
+    }
+   },
+   {
+    "id": "RLV9",
+    "type": "res",
+    "nets": [
+     "NV9",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV9",
+    "type": "res",
+    "nets": [
+     "NV9",
+     "FV9"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV9",
+    "type": "cap",
+    "nets": [
+     "FV9",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V2",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "I3",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "I4",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V5",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V6",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V7",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "I8",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V9",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "nth": 0,
+    "signal": "V(NV1)",
+    "measure": "phase",
+    "at": 10,
+    "value": "30",
+    "tol": 1e-06,
+    "formula": "ac_phase of the swept source"
+   },
+   {
+    "analysis": "ac",
+    "nth": 0,
+    "signal": "V(NV1)",
+    "measure": "mag",
+    "at": 10,
+    "value": "0.5",
+    "tol": 1e-09,
+    "formula": "ac_mag of the swept source"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_ac_waves",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "wave",
+     "ac_mag",
+     "rs"
+    ]
+   },
+   {
+    "type": "isin",
+    "keys": [
+     "wave",
+     "ac_mag",
+     "rp"
+    ]
+   }
+  ],
+  "note": "AC analysis swept from an SFFM (with rs 50 ohm), an AM and an EXP voltage source and an AM current source (with rp 2 k), each into 1 k and an RC; op and transient of the same (the source current I(V1), rs and rp)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "wave": "sffm",
+     "offset": 0.5,
+     "amp": 1,
+     "freq": 10000.0,
+     "mdi": 2,
+     "fs": 1000.0,
+     "ac_mag": 0.5,
+     "ac_phase": 20,
+     "rs": 50
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "A1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vsin",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "wave": "am",
+     "amp": 1,
+     "oc": 0.7,
+     "fm": 1000.0,
+     "freq": 20000.0
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "A2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vsin",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": 0,
+     "v2": 1,
+     "ac_mag": 2
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "A3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   },
+   {
+    "id": "I4",
+    "type": "isin",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "wave": "am",
+     "amp": 0.001,
+     "oc": 1,
+     "fm": 400,
+     "freq": 8000.0,
+     "ac_phase": -30,
+     "rp": 2000
+    }
+   },
+   {
+    "id": "RLI4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI4",
+    "type": "res",
+    "nets": [
+     "A4",
+     "FI4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFI4",
+    "type": "cap",
+    "nets": [
+     "FI4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-07
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.001,
+    "maxStep": 1e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V2",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V3",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "I4",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vpwl_more",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vpwl",
+    "keys": [
+     "points",
+     "td",
+     "r"
+    ]
+   }
+  ],
+  "note": "vpwl with td only, r = 0 (the whole list repeats), a vertical step (two points at one time), a list that starts after 0 (holds its first value), r past the last point (plays once), r at a step",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vpwl",
+    "nets": [
+     "W1",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0001,
+       2
+      ],
+      [
+       0.0002,
+       2
+      ],
+      [
+       0.0003,
+       -1
+      ]
+     ],
+     "td": 0.00015
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "W1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "W1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vpwl",
+    "nets": [
+     "W2",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       5e-05,
+       1
+      ],
+      [
+       0.0001,
+       0
+      ]
+     ],
+     "r": 0
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "W2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "W2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vpwl",
+    "nets": [
+     "W3",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0001,
+       0
+      ],
+      [
+       0.0001,
+       3
+      ],
+      [
+       0.0002,
+       3
+      ],
+      [
+       0.00025,
+       1
+      ]
+     ]
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "W3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "W3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vpwl",
+    "nets": [
+     "W4",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       5e-05,
+       1
+      ],
+      [
+       0.00015,
+       -1
+      ],
+      [
+       0.0002,
+       0.5
+      ]
+     ]
+    }
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "W4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "W4",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV4",
+    "type": "cap",
+    "nets": [
+     "FV4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V6",
+    "type": "vpwl",
+    "nets": [
+     "W6",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0001,
+       1
+      ],
+      [
+       0.0003,
+       0
+      ]
+     ],
+     "r": 0.0005
+    }
+   },
+   {
+    "id": "RLV6",
+    "type": "res",
+    "nets": [
+     "W6",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV6",
+    "type": "res",
+    "nets": [
+     "W6",
+     "FV6"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV6",
+    "type": "cap",
+    "nets": [
+     "FV6",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V7",
+    "type": "vpwl",
+    "nets": [
+     "W7",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0001,
+       2
+      ],
+      [
+       0.0001,
+       -1
+      ],
+      [
+       0.0002,
+       0.5
+      ]
+     ],
+     "r": 0.0001,
+     "td": 3e-05
+    }
+   },
+   {
+    "id": "RLV7",
+    "type": "res",
+    "nets": [
+     "W7",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV7",
+    "type": "res",
+    "nets": [
+     "W7",
+     "FV7"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV7",
+    "type": "cap",
+    "nets": [
+     "FV7",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.001,
+    "maxStep": 2e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(W2)",
+    "measure": "at",
+    "at": 0.000425,
+    "value": "0.5",
+    "tol": 1e-06,
+    "formula": "r = 0: the 0.1 ms list repeats, 25 us into a pass on the rising ramp"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(W4)",
+    "measure": "at",
+    "at": 3e-05,
+    "value": "1",
+    "tol": 1e-09,
+    "formula": "first value held before the first point"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(W1)",
+    "measure": "at",
+    "at": 0.0002,
+    "value": "1",
+    "tol": 1e-06,
+    "formula": "td shifts the list: 50 us into the first ramp"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vfunc_modes",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vfunc",
+    "variant": [
+     "square",
+     "triangle",
+     "sawtooth",
+     "sine"
+    ],
+    "keys": [
+     "levels",
+     "offset",
+     "duty",
+     "rise",
+     "fall",
+     "phase",
+     "delay"
+    ]
+   },
+   {
+    "type": "ifunc",
+    "variant": [
+     "triangle",
+     "square",
+     "sine"
+    ],
+    "keys": [
+     "levels",
+     "offset",
+     "duty",
+     "rise",
+     "fall",
+     "phase",
+     "delay"
+    ]
+   }
+  ],
+  "note": "Function generator: square with custom levels (offset 1.2 V), duty 35 %, unequal edges, phase 90; triangle centred, symmetry 70 %, phase 200, delay 0.1 ms; sawtooth custom with a 20 us fall; sine centred delayed 0.12 ms; square at 5 % duty; current triangle, square and sine in from0 and custom levels",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vfunc",
+    "nets": [
+     "G1",
+     "0"
+    ],
+    "p": {
+     "wave": "square",
+     "levels": "custom",
+     "offset": 1.2,
+     "vpp": 2,
+     "freq": 5000,
+     "duty": 0.35,
+     "rise": 2e-06,
+     "fall": 6e-06,
+     "phase": 90
+    },
+    "variant": "square"
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "G1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "G1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vfunc",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "wave": "triangle",
+     "levels": "centred",
+     "vpp": 3,
+     "freq": 4000,
+     "duty": 0.7,
+     "phase": 200,
+     "delay": 0.0001
+    },
+    "variant": "triangle"
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "G2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vfunc",
+    "nets": [
+     "G3",
+     "0"
+    ],
+    "p": {
+     "wave": "sawtooth",
+     "levels": "custom",
+     "offset": -0.5,
+     "vpp": 1,
+     "freq": 3000,
+     "fall": 2e-05
+    },
+    "variant": "sawtooth"
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "G3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "G3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vfunc",
+    "nets": [
+     "G4",
+     "0"
+    ],
+    "p": {
+     "wave": "sine",
+     "levels": "centred",
+     "vpp": 2,
+     "freq": 2500,
+     "delay": 0.00012
+    },
+    "variant": "sine"
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "G4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "G4",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV4",
+    "type": "cap",
+    "nets": [
+     "FV4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vfunc",
+    "nets": [
+     "G5",
+     "0"
+    ],
+    "p": {
+     "wave": "square",
+     "levels": "from0",
+     "vpp": 3.3,
+     "freq": 10000.0,
+     "duty": 0.05,
+     "rise": 1e-07,
+     "fall": 1e-07
+    },
+    "variant": "square"
+   },
+   {
+    "id": "RLV5",
+    "type": "res",
+    "nets": [
+     "G5",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV5",
+    "type": "res",
+    "nets": [
+     "G5",
+     "FV5"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV5",
+    "type": "cap",
+    "nets": [
+     "FV5",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "I6",
+    "type": "ifunc",
+    "variant": "triangle",
+    "nets": [
+     "H6",
+     "0"
+    ],
+    "p": {
+     "wave": "triangle",
+     "levels": "from0",
+     "ipp": 0.001,
+     "freq": 2000,
+     "duty": 0.3,
+     "phase": 45,
+     "delay": 5e-05
+    }
+   },
+   {
+    "id": "R6",
+    "type": "res",
+    "nets": [
+     "H6",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I7",
+    "type": "ifunc",
+    "variant": "square",
+    "nets": [
+     "H7",
+     "0"
+    ],
+    "p": {
+     "wave": "square",
+     "levels": "custom",
+     "offset": 0.0005,
+     "ipp": 0.001,
+     "freq": 3000,
+     "duty": 0.6,
+     "rise": 1e-06,
+     "fall": 3e-06
+    }
+   },
+   {
+    "id": "R7",
+    "type": "res",
+    "nets": [
+     "H7",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "C7",
+    "type": "cap",
+    "nets": [
+     "H7",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "I8",
+    "type": "ifunc",
+    "variant": "sine",
+    "nets": [
+     "H8",
+     "0"
+    ],
+    "p": {
+     "wave": "sine",
+     "levels": "from0",
+     "ipp": 0.002,
+     "freq": 1500,
+     "phase": 270
+    }
+   },
+   {
+    "id": "R8",
+    "type": "res",
+    "nets": [
+     "H8",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0015,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(G1)",
+    "measure": "duty",
+    "level": 1.2,
+    "from": 1e-06,
+    "to": 0.0014,
+    "value": "0.35",
+    "tol": "0.2%",
+    "formula": "square duty at the 50 % level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G4)",
+    "measure": "at",
+    "at": 0.0001,
+    "value": "0",
+    "tol": 1e-09,
+    "formula": "a delayed sine holds its mid level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(G5)",
+    "measure": "duty",
+    "level": 1.65,
+    "from": 1e-06,
+    "to": 0.0014,
+    "value": "0.05",
+    "tol": "0.5%",
+    "formula": "square duty at the 50 % level"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vsquare_more",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsquare",
+    "keys": [
+     "vlo",
+     "vhi",
+     "duty",
+     "rise",
+     "fall",
+     "delay"
+    ]
+   }
+  ],
+  "note": "vsquare at 5 % duty from -2 V to 2 V, 95 % duty with a 4 us rise and the fall unset (1 ns), and a 1 ms rise clamped to 45 % of the 1 ms period, delayed 0.2 ms",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsquare",
+    "nets": [
+     "Q1",
+     "0"
+    ],
+    "p": {
+     "vlo": -2,
+     "vhi": 2,
+     "freq": 10000.0,
+     "duty": 0.05
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "Q1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "Q1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vsquare",
+    "nets": [
+     "Q2",
+     "0"
+    ],
+    "p": {
+     "vlo": 0,
+     "vhi": 5,
+     "freq": 5000.0,
+     "duty": 0.95,
+     "rise": 4e-06
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "Q2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "Q2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vsquare",
+    "nets": [
+     "Q3",
+     "0"
+    ],
+    "p": {
+     "vlo": 0,
+     "vhi": 1,
+     "freq": 1000.0,
+     "duty": 0.5,
+     "rise": 0.001,
+     "fall": 0.0001,
+     "delay": 0.0002
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "Q3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "Q3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0032,
+    "maxStep": 2e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Q1)",
+    "measure": "duty",
+    "level": 0,
+    "from": 1e-06,
+    "to": 0.0031,
+    "value": "0.05",
+    "tol": "0.5%",
+    "formula": "duty at the 50 % level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q2)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 1e-06,
+    "to": 0.0031,
+    "value": "0.95",
+    "tol": "0.2%",
+    "formula": "duty at the 50 % level"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Q3)",
+    "measure": "duty",
+    "level": 0.5,
+    "from": 0.0002,
+    "to": 0.0032,
+    "value": "0.5",
+    "tol": "0.2%",
+    "formula": "rise clamped to 0.45 ms, duty still at the 50 % level"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_dc_sweeps",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vpulse",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vpwl",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vfunc",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vsquare",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vdc",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "isin",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "ifunc",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "idc",
+    "keys": [
+     "dc sweep"
+    ]
+   },
+   {
+    "type": "vsin",
+    "keys": [
+     "dc sweep"
+    ]
+   }
+  ],
+  "note": "DC sweep of every source type (the swept value replaces the source's DC value, ngspice .dc): sine with offset and phase, pulse, PWL, function generator, square, vdc with rs, current sine with phase, current function generator, idc with rp, EXP",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "DV1",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000,
+     "offset": 0.3,
+     "phase": 30
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "DV1",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "DV1",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vpulse",
+    "nets": [
+     "DV2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "DV2",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "DV2",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vpwl",
+    "nets": [
+     "DV3",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       1
+      ],
+      [
+       0.001,
+       2
+      ]
+     ]
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "DV3",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "DV3",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vfunc",
+    "nets": [
+     "DV4",
+     "0"
+    ],
+    "p": {
+     "wave": "triangle"
+    },
+    "variant": "triangle"
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "DV4",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "DV4",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vsquare",
+    "nets": [
+     "DV5",
+     "0"
+    ],
+    "p": {
+     "vlo": 1,
+     "vhi": 3
+    }
+   },
+   {
+    "id": "RLV5",
+    "type": "res",
+    "nets": [
+     "DV5",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV5",
+    "type": "res",
+    "nets": [
+     "DV5",
+     "FV5"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V6",
+    "type": "vdc",
+    "nets": [
+     "DV6",
+     "0"
+    ],
+    "p": {
+     "v": 1,
+     "rs": 100
+    }
+   },
+   {
+    "id": "RLV6",
+    "type": "res",
+    "nets": [
+     "DV6",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV6",
+    "type": "res",
+    "nets": [
+     "DV6",
+     "FV6"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I7",
+    "type": "isin",
+    "nets": [
+     "DI7",
+     "0"
+    ],
+    "p": {
+     "amp": 0.001,
+     "freq": 1000,
+     "offset": 0.0001,
+     "phase": 45
+    }
+   },
+   {
+    "id": "RLI7",
+    "type": "res",
+    "nets": [
+     "DI7",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI7",
+    "type": "res",
+    "nets": [
+     "DI7",
+     "FI7"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I8",
+    "type": "ifunc",
+    "nets": [
+     "DI8",
+     "0"
+    ],
+    "p": {
+     "wave": "square"
+    },
+    "variant": "square"
+   },
+   {
+    "id": "RLI8",
+    "type": "res",
+    "nets": [
+     "DI8",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI8",
+    "type": "res",
+    "nets": [
+     "DI8",
+     "FI8"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "I9",
+    "type": "idc",
+    "nets": [
+     "DI9",
+     "0"
+    ],
+    "p": {
+     "i": 0.001,
+     "rp": 2000
+    }
+   },
+   {
+    "id": "RLI9",
+    "type": "res",
+    "nets": [
+     "DI9",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFI9",
+    "type": "res",
+    "nets": [
+     "DI9",
+     "FI9"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "V10",
+    "type": "vsin",
+    "nets": [
+     "DV10",
+     "0"
+    ],
+    "p": {
+     "wave": "exp",
+     "v1": 0.5,
+     "v2": 3
+    }
+   },
+   {
+    "id": "RLV10",
+    "type": "res",
+    "nets": [
+     "DV10",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV10",
+    "type": "res",
+    "nets": [
+     "DV10",
+     "FV10"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "dc",
+    "source": "V1",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "V2",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "V3",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "V4",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "V5",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "V6",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   },
+   {
+    "type": "dc",
+    "source": "I7",
+    "start": -0.002,
+    "stop": 0.002,
+    "step": 0.00025
+   },
+   {
+    "type": "dc",
+    "source": "I8",
+    "start": -0.002,
+    "stop": 0.002,
+    "step": 0.00025
+   },
+   {
+    "type": "dc",
+    "source": "I9",
+    "start": -0.002,
+    "stop": 0.002,
+    "step": 0.00025
+   },
+   {
+    "type": "dc",
+    "source": "V10",
+    "start": -2,
+    "stop": 2,
+    "step": 0.25
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "dc",
+    "nth": 0,
+    "signal": "V(DV1)",
+    "measure": "at",
+    "at": 1,
+    "value": "1",
+    "tol": 1e-09,
+    "formula": "the swept source gives the sweep value"
+   },
+   {
+    "analysis": "dc",
+    "nth": 6,
+    "signal": "V(DI7)",
+    "measure": "at",
+    "at": 0.001,
+    "value": "1",
+    "tol": 1e-09,
+    "formula": "1 mA into 1 k"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_noise_sources",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vsin",
+    "keys": [
+     "noise source"
+    ]
+   },
+   {
+    "type": "isin",
+    "keys": [
+     "noise source"
+    ]
+   },
+   {
+    "type": "vdc",
+    "keys": [
+     "noise source"
+    ]
+   },
+   {
+    "type": "vfunc",
+    "keys": [
+     "noise source"
+    ]
+   },
+   {
+    "type": "vpulse",
+    "keys": [
+     "noise source"
+    ]
+   }
+  ],
+  "note": "Noise analysis with a sine, a current sine, a vdc with rs (its thermal noise), a function generator and a pulse as the input source: output and input-referred noise against ngspice .noise",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN1",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "IN1",
+     "O1"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "C2",
+    "type": "cap",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-09
+    }
+   },
+   {
+    "id": "I3",
+    "type": "isin",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "amp": 0.0001,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "O3",
+     "0"
+    ],
+    "p": {
+     "r": 4700
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vdc",
+    "nets": [
+     "IN4",
+     "0"
+    ],
+    "p": {
+     "v": 1,
+     "rs": 1000
+    }
+   },
+   {
+    "id": "R4",
+    "type": "res",
+    "nets": [
+     "IN4",
+     "O4"
+    ],
+    "p": {
+     "r": 2200
+    }
+   },
+   {
+    "id": "R5",
+    "type": "res",
+    "nets": [
+     "O4",
+     "0"
+    ],
+    "p": {
+     "r": 3300
+    }
+   },
+   {
+    "id": "V6",
+    "type": "vfunc",
+    "variant": "sine",
+    "nets": [
+     "IN6",
+     "0"
+    ],
+    "p": {
+     "wave": "sine"
+    }
+   },
+   {
+    "id": "R6",
+    "type": "res",
+    "nets": [
+     "IN6",
+     "O6"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R7",
+    "type": "res",
+    "nets": [
+     "O6",
+     "0"
+    ],
+    "p": {
+     "r": 6800
+    }
+   },
+   {
+    "id": "V8",
+    "type": "vpulse",
+    "nets": [
+     "IN8",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1
+    }
+   },
+   {
+    "id": "R8",
+    "type": "res",
+    "nets": [
+     "IN8",
+     "O8"
+    ],
+    "p": {
+     "r": 470
+    }
+   },
+   {
+    "id": "C8",
+    "type": "cap",
+    "nets": [
+     "O8",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "noise",
+    "output": "V(O1)",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "noise",
+    "output": "V(O3)",
+    "source": "I3",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "noise",
+    "output": "V(O4)",
+    "source": "V4",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "noise",
+    "output": "V(O6)",
+    "source": "V6",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "noise",
+    "output": "V(O8)",
+    "source": "V8",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_ctrl_driven",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vcvs",
+    "keys": [
+     "gain",
+     "vmin",
+     "vmax"
+    ]
+   },
+   {
+    "type": "vccs",
+    "keys": [
+     "gm",
+     "imin",
+     "imax"
+    ]
+   },
+   {
+    "type": "ccvs",
+    "keys": [
+     "rt"
+    ]
+   },
+   {
+    "type": "cccs",
+    "keys": [
+     "gain"
+    ]
+   }
+  ],
+  "note": "E (gain -2) and a limited E (gain 3, -2 V to 1.5 V) on a 4 Vpp triangle, G (1 mS) and a limited G (-1 mA to 0.5 mA), H (500 ohm) sensing a pulse current, F (gain 2.5) sensing a sine current: op, transient, DC sweep of the triangle, AC from the sine",
+  "parts": [
+   {
+    "id": "VT",
+    "type": "vfunc",
+    "variant": "triangle",
+    "nets": [
+     "T",
+     "0"
+    ],
+    "p": {
+     "wave": "triangle",
+     "levels": "centred",
+     "vpp": 4,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "RT",
+    "type": "res",
+    "nets": [
+     "T",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "EO",
+     "0",
+     "T",
+     "0"
+    ],
+    "p": {
+     "gain": -2
+    }
+   },
+   {
+    "id": "RE1",
+    "type": "res",
+    "nets": [
+     "EO",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "E2",
+    "type": "vcvs",
+    "nets": [
+     "EL",
+     "0",
+     "T",
+     "0"
+    ],
+    "p": {
+     "gain": 3,
+     "vmin": -2,
+     "vmax": 1.5
+    }
+   },
+   {
+    "id": "RE2",
+    "type": "res",
+    "nets": [
+     "EL",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "GO",
+     "0",
+     "T",
+     "0"
+    ],
+    "p": {
+     "gm": 0.001
+    }
+   },
+   {
+    "id": "RG1",
+    "type": "res",
+    "nets": [
+     "GO",
+     "0"
+    ],
+    "p": {
+     "r": 2000
+    }
+   },
+   {
+    "id": "G2",
+    "type": "vccs",
+    "nets": [
+     "GL",
+     "0",
+     "T",
+     "0"
+    ],
+    "p": {
+     "gm": 0.002,
+     "imin": -0.001,
+     "imax": 0.0005
+    }
+   },
+   {
+    "id": "RG2",
+    "type": "res",
+    "nets": [
+     "GL",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "VP",
+    "type": "vpulse",
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2,
+     "delay": 0.0001,
+     "rise": 1e-05,
+     "fall": 2e-05,
+     "width": 0.0003,
+     "period": 0.001
+    }
+   },
+   {
+    "id": "RP",
+    "type": "res",
+    "nets": [
+     "P",
+     "PS"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "H1",
+    "type": "ccvs",
+    "nets": [
+     "HO",
+     "0",
+     "PS",
+     "0"
+    ],
+    "p": {
+     "rt": 500
+    }
+   },
+   {
+    "id": "RH1",
+    "type": "res",
+    "nets": [
+     "HO",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vsin",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1500,
+     "offset": 0.2
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "SS"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "F1",
+    "type": "cccs",
+    "nets": [
+     "FO",
+     "0",
+     "SS",
+     "0"
+    ],
+    "p": {
+     "gain": 2.5
+    }
+   },
+   {
+    "id": "RF1",
+    "type": "res",
+    "nets": [
+     "FO",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CF1",
+    "type": "cap",
+    "nets": [
+     "FO",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.003,
+    "maxStep": 5e-07
+   },
+   {
+    "type": "dc",
+    "source": "VT",
+    "start": -3,
+    "stop": 3,
+    "step": 0.1
+   },
+   {
+    "type": "ac",
+    "source": "VS",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_vswitch_driven",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vswitch",
+    "keys": [
+     "von",
+     "voff",
+     "ron",
+     "roff"
+    ]
+   }
+  ],
+  "note": "vswitch driven by a 1 kHz sine (on above 1 V, off below 0 V, 10 ohm / 1 Mohm) pulling a 1 k pull-up to 5 V, and an inverted one (on below 0.2 V, off above 0.8 V, 1 ohm / 100 k) driven by a pulse: op, transient, DC sweep of the sine",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vsin",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "amp": 1.5,
+     "freq": 1000,
+     "offset": 0.5
+    }
+   },
+   {
+    "id": "RC1",
+    "type": "res",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RU1",
+    "type": "res",
+    "nets": [
+     "VDD",
+     "S1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "S1",
+    "type": "vswitch",
+    "nets": [
+     "S1",
+     "0",
+     "C1",
+     "0"
+    ],
+    "p": {
+     "von": 1,
+     "voff": 0,
+     "ron": 10,
+     "roff": 1000000.0
+    }
+   },
+   {
+    "id": "VC2",
+    "type": "vpulse",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 0.0002,
+     "rise": 0.0002,
+     "fall": 0.0001,
+     "width": 0.0005,
+     "period": 0.0015
+    }
+   },
+   {
+    "id": "RU2",
+    "type": "res",
+    "nets": [
+     "VDD",
+     "S2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "S2",
+    "type": "vswitch",
+    "nets": [
+     "S2",
+     "0",
+     "C2",
+     "0"
+    ],
+    "p": {
+     "von": 0.2,
+     "voff": 0.8,
+     "ron": 1,
+     "roff": 100000.0
+    }
+   },
+   {
+    "id": "CS2",
+    "type": "cap",
+    "nets": [
+     "S2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.003,
+    "maxStep": 1e-06
+   },
+   {
+    "type": "dc",
+    "source": "VC",
+    "start": -1.5,
+    "stop": 2.5,
+    "step": 0.05
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_src_rs",
+  "group": "signals",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "vdc",
+    "keys": [
+     "rs"
+    ]
+   },
+   {
+    "type": "vsin",
+    "keys": [
+     "rs"
+    ]
+   },
+   {
+    "type": "vpwl",
+    "keys": [
+     "rs"
+    ]
+   },
+   {
+    "type": "vsquare",
+    "keys": [
+     "rs"
+    ]
+   },
+   {
+    "type": "vfunc",
+    "keys": [
+     "rs"
+    ]
+   }
+  ],
+  "note": "Series resistance rs of vdc (50 ohm), vsin (100 ohm), vpwl (10 ohm), vsquare (20 ohm) and vfunc (75 ohm), each into 1 k and an RC: op, transient, AC from the sine and the PWL",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "R1N",
+     "0"
+    ],
+    "p": {
+     "v": 5,
+     "rs": 50
+    }
+   },
+   {
+    "id": "RLV1",
+    "type": "res",
+    "nets": [
+     "R1N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV1",
+    "type": "res",
+    "nets": [
+     "R1N",
+     "FV1"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV1",
+    "type": "cap",
+    "nets": [
+     "FV1",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vsin",
+    "nets": [
+     "R2N",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000,
+     "rs": 100
+    }
+   },
+   {
+    "id": "RLV2",
+    "type": "res",
+    "nets": [
+     "R2N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV2",
+    "type": "res",
+    "nets": [
+     "R2N",
+     "FV2"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV2",
+    "type": "cap",
+    "nets": [
+     "FV2",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V3",
+    "type": "vpwl",
+    "nets": [
+     "R3N",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       2
+      ],
+      [
+       0.001,
+       2
+      ],
+      [
+       0.0015,
+       -1
+      ]
+     ],
+     "rs": 10
+    }
+   },
+   {
+    "id": "RLV3",
+    "type": "res",
+    "nets": [
+     "R3N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV3",
+    "type": "res",
+    "nets": [
+     "R3N",
+     "FV3"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV3",
+    "type": "cap",
+    "nets": [
+     "FV3",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V4",
+    "type": "vsquare",
+    "nets": [
+     "R4N",
+     "0"
+    ],
+    "p": {
+     "vlo": 0,
+     "vhi": 3,
+     "freq": 2000,
+     "duty": 0.4,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "rs": 20
+    }
+   },
+   {
+    "id": "RLV4",
+    "type": "res",
+    "nets": [
+     "R4N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV4",
+    "type": "res",
+    "nets": [
+     "R4N",
+     "FV4"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV4",
+    "type": "cap",
+    "nets": [
+     "FV4",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "V5",
+    "type": "vfunc",
+    "nets": [
+     "R5N",
+     "0"
+    ],
+    "p": {
+     "wave": "triangle",
+     "vpp": 2,
+     "freq": 1500,
+     "rs": 75
+    },
+    "variant": "triangle"
+   },
+   {
+    "id": "RLV5",
+    "type": "res",
+    "nets": [
+     "R5N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RFV5",
+    "type": "res",
+    "nets": [
+     "R5N",
+     "FV5"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CFV5",
+    "type": "cap",
+    "nets": [
+     "FV5",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.002,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V2",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   },
+   {
+    "type": "ac",
+    "source": "V3",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(R1N)",
+    "value": "5*1000/1050",
+    "tol": 1e-09,
+    "formula": "v RL / (RL + rs) (the RC is open at DC)"
+   }
+  ]
+ },
+ {
+  "id": "gen_sig_bsrc",
+  "group": "signals",
+  "priority": "P1",
+  "reference": "netlist",
+  "covers": [
+   {
+    "type": "bsrc",
+    "keys": [
+     "out",
+     "expr",
+     "ns"
+    ]
+   }
+  ],
+  "note": "Behavioural sources (bsrc, the B / E VALUE / G VALUE / TABLE part of vendor networks) against ngspice B sources: a multiplier plus a time function, a current law with if(), limit() and pwl(), a sensed current with abs(), tanh / exp / sqrt; op, transient, DC sweep and AC",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000,
+     "offset": 0
+    }
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vpulse",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "v1": 0.5,
+     "v2": 1.5,
+     "delay": 0.0002,
+     "rise": 0.0001,
+     "fall": 0.0001,
+     "width": 0.0005,
+     "period": 0.0012
+    }
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "B1",
+    "type": "bsrc",
+    "nets": [
+     "M",
+     "0",
+     "A",
+     "B"
+    ],
+    "offs": [
+     [
+      2,
+      -2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      -2,
+      -2
+     ],
+     [
+      -2,
+      2
+     ]
+    ],
+    "p": {
+     "out": "v",
+     "expr": "v(2)*v(3)+0.5*sin(2*pi*3000*time)"
+    }
+   },
+   {
+    "id": "RM",
+    "type": "res",
+    "nets": [
+     "M",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "B2",
+    "type": "bsrc",
+    "nets": [
+     "Q",
+     "0",
+     "A"
+    ],
+    "offs": [
+     [
+      2,
+      -2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      -2,
+      0
+     ]
+    ],
+    "p": {
+     "out": "i",
+     "expr": "if(v(2)>0, 1e-3*v(2), -2e-4*v(2)*v(2))"
+    }
+   },
+   {
+    "id": "RQ",
+    "type": "res",
+    "nets": [
+     "Q",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "CQ",
+    "type": "cap",
+    "nets": [
+     "Q",
+     "0"
+    ],
+    "p": {
+     "c": 1e-08
+    }
+   },
+   {
+    "id": "B3",
+    "type": "bsrc",
+    "nets": [
+     "L",
+     "0",
+     "A",
+     "B"
+    ],
+    "offs": [
+     [
+      2,
+      -2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      -2,
+      -2
+     ],
+     [
+      -2,
+      2
+     ]
+    ],
+    "p": {
+     "out": "v",
+     "expr": "limit(3*v(2,3)+1, -1, 1)+pwl(v(2), -1, 0, 0, 0.2, 1, 1)"
+    }
+   },
+   {
+    "id": "RL3",
+    "type": "res",
+    "nets": [
+     "L",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vsin",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "amp": 2,
+     "freq": 700,
+     "offset": 0.3
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "S",
+     "SS"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "B4",
+    "type": "bsrc",
+    "nets": [
+     "H",
+     "0",
+     "SS",
+     "0"
+    ],
+    "offs": [
+     [
+      2,
+      -2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      -2,
+      -2
+     ],
+     [
+      -2,
+      2
+     ]
+    ],
+    "p": {
+     "out": "v",
+     "ns": 1,
+     "expr": "500*i(0)+200*abs(i(0))"
+    }
+   },
+   {
+    "id": "RH",
+    "type": "res",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "B5",
+    "type": "bsrc",
+    "nets": [
+     "X",
+     "0",
+     "A",
+     "B"
+    ],
+    "offs": [
+     [
+      2,
+      -2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      -2,
+      -2
+     ],
+     [
+      -2,
+      2
+     ]
+    ],
+    "p": {
+     "out": "i",
+     "expr": "1e-3*(tanh(2*v(2))+0.1*exp(v(3)/5)+sqrt(abs(v(2))+1))"
+    }
+   },
+   {
+    "id": "RX",
+    "type": "res",
+    "nets": [
+     "X",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "referenceNetlist": [
+   "* hand-written reference: ngspice B sources with the expressions of the bsrc parts",
+   "VA A 0 DC 0 SIN(0 1 1000 0 0 0) AC 1",
+   "RA A 0 1000",
+   "VB B 0 DC 0.5 PULSE(0.5 1.5 2e-4 1e-4 1e-4 5e-4 1.2e-3)",
+   "RB B 0 1000",
+   "B1 M 0 V=v(A)*v(B)+0.5*sin(2*pi*3000*time)",
+   "RM M 0 1000",
+   "B2 Q 0 I=v(A)>0 ? 1e-3*v(A) : -2e-4*v(A)*v(A)",
+   "RQ Q 0 1000",
+   "CQ Q 0 1e-8",
+   "B3 L 0 V=limit(3*v(A,B)+1, -1, 1)+pwl(v(A), -1, 0, 0, 0.2, 1, 1)",
+   "RL3 L 0 1000",
+   "VS S 0 DC 0.3 SIN(0.3 2 700 0 0 0)",
+   "RS S SS 1000",
+   "VB4_SENSE SS 0 DC 0",
+   "B4 H 0 V=500*i(VB4_SENSE)+200*abs(i(VB4_SENSE))",
+   "RH H 0 1000",
+   "B5 X 0 I=1e-3*(tanh(2*v(A))+0.1*exp(v(B)/5)+sqrt(abs(v(A))+1))",
+   "RX X 0 1000"
+  ],
+  "analyses": [
+   {
+    "type": "op",
+    "signals": [
+     "V(A)",
+     "V(B)",
+     "V(M)",
+     "V(Q)",
+     "V(L)",
+     "V(S)",
+     "V(SS)",
+     "V(H)",
+     "V(X)"
+    ]
+   },
+   {
+    "type": "tran",
+    "stop": 0.003,
+    "maxStep": 1e-06,
+    "signals": [
+     "V(M)",
+     "V(Q)",
+     "V(L)",
+     "V(H)",
+     "V(X)"
+    ]
+   },
+   {
+    "type": "dc",
+    "source": "VA",
+    "start": -1.5,
+    "stop": 1.5,
+    "step": 0.05,
+    "signals": [
+     "V(M)",
+     "V(Q)",
+     "V(L)",
+     "V(X)"
+    ]
+   },
+   {
+    "type": "ac",
+    "source": "VA",
+    "fstart": 10,
+    "fstop": 1000000.0,
+    "ppd": 10,
+    "signals": [
+     "V(M)",
+     "V(Q)",
+     "V(L)",
+     "V(X)"
+    ]
+   }
+  ]
+ }
+]

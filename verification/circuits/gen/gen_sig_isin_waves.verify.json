@@ -1,0 +1,34 @@
+{
+ "note": "Current EXP (rise from 0.1 ms, fall from 0.6 ms), SFFM (5 kHz carrier, index 3, 500 Hz signal, 0.1 mA offset) and AM (0.5 offset carrier, delayed 0.1 ms) sources into 1 k || 10 nF",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "isin",
+   "keys": [
+    "wave",
+    "v1",
+    "v2",
+    "td1",
+    "tau1",
+    "td2",
+    "tau2",
+    "mdi",
+    "fs",
+    "oc",
+    "fm",
+    "delay"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 2e-07
+  }
+ ]
+}

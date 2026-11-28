@@ -1,0 +1,54 @@
+{
+ "note": "vsin before its delay holds offset + amp sin(phase) (ngspice SIN TD): phase 45 deg with a 0.2 ms delay, a negative amplitude with phase 400 deg and theta 2000 1/s after 0.1 ms, a 100 kHz sine delayed 33 us",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "delay",
+    "phase",
+    "theta",
+    "offset",
+    "amp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.001,
+   "maxStep": 1e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 1.9142135623730951,
+   "formula": "offset + amp sin(phase) before the delay",
+   "abs": 1e-09
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A1)",
+   "measure": "at",
+   "at": 0.0001,
+   "value": 1.9142135623730951,
+   "formula": "held before the delay",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A2)",
+   "measure": "at",
+   "at": 0.00025,
+   "value": 0.41627308498502236,
+   "formula": "offset + amp exp(-theta (t - td)) sin(2 pi f (t - td) + phase)",
+   "abs": 0.0002
+  }
+ ]
+}

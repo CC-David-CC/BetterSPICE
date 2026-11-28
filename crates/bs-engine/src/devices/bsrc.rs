@@ -12,7 +12,7 @@
 //! first): `c ? a : b` (right associative), `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* /`, unary `- + !`, `^` (also
 //! `**`; left associative and binding tighter than a unary minus: -2^2 = -4, 3^2^0.5 = 3, 2^-1 = 0.5). Operands are numbers
 //! (no scale letters), `v(k)` (the voltage of the part's pin k to ground), `v(j,k)` (= v(j) - v(k)), `i(k)` (the current of
-//! sense branch k, from s+ to s-) and `time` (the transient time, 0 at a DC point). Functions: abs sqrt exp ln log log10
+//! sense branch k, from s+ to s-), `time` (the transient time, 0 at a DC point) and the constants `pi` and `e`. Functions: abs sqrt exp ln log log10
 //! sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh floor ceil int nint sgn u uramp, expl (ngspice's exp in its
 //! LTspice compatibility, Simulate's mode: exp(14) (1 + x - 14) above 14, measured on the dll), min max pow pwr, limit,
 //! if(c, a, b), and pwl(x, x1, y1, x2, y2, ...) with number points.
@@ -358,6 +358,10 @@ impl P {
             Tok::Id(id) => {
                 if id == "time" {
                     return Ok(Node::Time);
+                }
+                // the constants of ngspice-47's B source (checked on the dll: V=2*pi*e gives 17.0794684), a name without `(`
+                if self.peek() != Some(&Tok::LP) && (id == "pi" || id == "e") {
+                    return Ok(Node::Num(if id == "pi" { std::f64::consts::PI } else { std::f64::consts::E }));
                 }
                 let a = self.args()?;
                 let n = a.len();

@@ -1,0 +1,33 @@
+{
+ "note": "vswitch driven by a 1 kHz sine (on above 1 V, off below 0 V, 10 ohm / 1 Mohm) pulling a 1 k pull-up to 5 V, and an inverted one (on below 0.2 V, off above 0.8 V, 1 ohm / 100 k) driven by a pulse: op, transient, DC sweep of the sine",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vswitch",
+   "keys": [
+    "von",
+    "voff",
+    "ron",
+    "roff"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": -1.5,
+   "stop": 2.5,
+   "step": 0.05
+  }
+ ]
+}

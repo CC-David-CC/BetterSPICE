@@ -516,13 +516,33 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
         "vsin" | "isin" if behavioural_wave(p).is_some() => {
-            // SFFM and AM as the SPICE formulas in a behavioural B source (ngspice's own SFFM starts from 0 at t = 0 and its AM
-            // does not follow its manual); `time` is the simulation time
+            // SFFM and AM as the SPICE formulas in a behavioural B source (ngspice-47's own SFFM gives 0 at t = 0 instead of
+            // VO, and its AM gives about VA at every time point: checked on the dll, verification/gen/p1_signals.json);
+            // `time` is the simulation time. The source's own element (0 V in series, 0 A in parallel) carries the AC drive
+            // and, for a voltage source, the branch current I(V<id>); `rs` / `rp` as for the other sources (V7: the B source
+            // alone had no AC, no I(V<id>) and lost rs / rp)
             let e = behavioural_wave(p).unwrap();
+            let ac = ac_spec(p, ac);
             if p.kind == "vsin" {
-                out.push_str(&format!("{} {} {} V='{}'\n", elem(id, 'B'), n(0), n(1), e));
+                let name = elem(id, 'V');
+                let mut top = n(0);
+                if p.num("rs", 0.0) > 0.0 {
+                    let mid = format!("{}_int", name);
+                    out.push_str(&format!("{}_RS {} {} {}\n", elem(id, 'R'), top, mid, num(p.num("rs", 0.0))));
+                    top = mid;
+                }
+                let b = format!("{}_b", name);
+                out.push_str(&format!("{} {} {} V='{}'\n", elem(id, 'B'), top, b, e));
+                out.push_str(&format!("{} {} {} DC 0{}\n", name, b, n(1), ac));
             } else {
                 out.push_str(&format!("{} {} {} I='{}'\n", elem(id, 'B'), n(1), n(0), e));
+                if !ac.is_empty() {
+                    out.push_str(&format!("{} {} {} DC 0{}\n", elem(id, 'I'), n(1), n(0), ac));
+                }
+                let rp = p.num("rp", 0.0);
+                if rp.is_finite() && rp > 0.0 {
+                    out.push_str(&format!("{}_RP {} {} {}\n", elem(id, 'R'), n(0), n(1), num(rp)));
+                }
             }
         }
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => {
@@ -1225,15 +1245,20 @@ fn behavioural_wave(p: &Part) -> Option<String> {
     }
 }
 
-fn source_spec(p: &Part, ac_on: bool) -> String {
-    use crate::devices::sources::Wave;
-    let ac = if !ac_on {
+/// ` AC mag phase` of the source an AC analysis sweeps (` AC 1` at the defaults), "" for every other source.
+fn ac_spec(p: &Part, ac_on: bool) -> String {
+    if !ac_on {
         String::new()
     } else if p.num("ac_mag", 1.0) == 1.0 && p.num("ac_phase", 0.0) == 0.0 {
         " AC 1".to_string()
     } else {
         format!(" AC {} {}", num(p.num("ac_mag", 1.0)), num(p.num("ac_phase", 0.0)))
-    };
+    }
+}
+
+fn source_spec(p: &Part, ac_on: bool) -> String {
+    use crate::devices::sources::Wave;
+    let ac = ac_spec(p, ac_on);
     let ac = ac.as_str();
     match Wave::from_part(p) {
         Wave::Dc(v) => format!("DC {}{}", num(v), ac),

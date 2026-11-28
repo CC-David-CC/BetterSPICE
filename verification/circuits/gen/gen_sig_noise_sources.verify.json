@@ -1,0 +1,82 @@
+{
+ "note": "Noise analysis with a sine, a current sine, a vdc with rs (its thermal noise), a function generator and a pulse as the input source: output and input-referred noise against ngspice .noise",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "noise source"
+   ]
+  },
+  {
+   "type": "isin",
+   "keys": [
+    "noise source"
+   ]
+  },
+  {
+   "type": "vdc",
+   "keys": [
+    "noise source"
+   ]
+  },
+  {
+   "type": "vfunc",
+   "keys": [
+    "noise source"
+   ]
+  },
+  {
+   "type": "vpulse",
+   "keys": [
+    "noise source"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "noise",
+   "output": "V(O1)",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "noise",
+   "output": "V(O3)",
+   "source": "I3",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "noise",
+   "output": "V(O4)",
+   "source": "V4",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "noise",
+   "output": "V(O6)",
+   "source": "V6",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "noise",
+   "output": "V(O8)",
+   "source": "V8",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ]
+}

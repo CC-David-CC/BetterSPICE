@@ -1,0 +1,7 @@
+* hand-written reference: ngspice's own SFFM / AM / EXP source functions
+V1 S1 0 SFFM(0 1.5 1e4 2 1e3)
+R1 S1 0 1000
+V3 S3 0 EXP(-1 2 1e-4 2e-4 8e-4 1e-4)
+R3 S3 0 1000
+I4 0 S4 SFFM(0 1e-3 5e3 4 500)
+R4 S4 0 1000

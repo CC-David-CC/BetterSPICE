@@ -1,0 +1,19 @@
+* hand-written reference: ngspice B sources with the expressions of the bsrc parts
+VA A 0 DC 0 SIN(0 1 1000 0 0 0) AC 1
+RA A 0 1000
+VB B 0 DC 0.5 PULSE(0.5 1.5 2e-4 1e-4 1e-4 5e-4 1.2e-3)
+RB B 0 1000
+B1 M 0 V=v(A)*v(B)+0.5*sin(2*pi*3000*time)
+RM M 0 1000
+B2 Q 0 I=v(A)>0 ? 1e-3*v(A) : -2e-4*v(A)*v(A)
+RQ Q 0 1000
+CQ Q 0 1e-8
+B3 L 0 V=limit(3*v(A,B)+1, -1, 1)+pwl(v(A), -1, 0, 0, 0.2, 1, 1)
+RL3 L 0 1000
+VS S 0 DC 0.3 SIN(0.3 2 700 0 0 0)
+RS S SS 1000
+VB4_SENSE SS 0 DC 0
+B4 H 0 V=500*i(VB4_SENSE)+200*abs(i(VB4_SENSE))
+RH H 0 1000
+B5 X 0 I=1e-3*(tanh(2*v(A))+0.1*exp(v(B)/5)+sqrt(abs(v(A))+1))
+RX X 0 1000

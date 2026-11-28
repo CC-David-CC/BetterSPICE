@@ -602,7 +602,12 @@ def build_spec(spec):
     placed = []
     for q in parts:
         t = q["type"]
-        v, row = part_row(t, q.get("variant"))
+        if t not in _pins() and q.get("offs"):
+            # a part type the editor has no symbol for (bsrc, the behavioural source of vendor networks): its pins are
+            # the spec's `offs`, and it has no catalog defaults
+            v, row = q.get("variant"), {"pins": q["offs"], "names": [str(k) for k in range(len(q["offs"]))], "params": {}}
+        else:
+            v, row = part_row(t, q.get("variant"))
         offs = q.get("offs") or row["pins"]
         if len(offs) != len(q["nets"]):
             raise ValueError(f"{spec['id']}: {q['id']} ({t}:{v}) has {len(offs)} pins {row['names']}, the spec gives {len(q['nets'])} nets")
@@ -621,7 +626,7 @@ def build_spec(spec):
             allpins.add((cx + o[0], cy + o[1]))
     for q, t, v, row, offs, cx, cy in placed:
         p = {}
-        if spec.get("catalogDefaults", True) and not q.get("noDefaults"):
+        if spec.get("catalogDefaults", True) and not q.get("noDefaults") and t in _pins():
             p.update(_pins()[t]["params"] or {})
             p.update(row.get("vparams") or {})
         for key, val in q.get("p", {}).items():

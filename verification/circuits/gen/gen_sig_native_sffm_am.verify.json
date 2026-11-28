@@ -1,0 +1,33 @@
+{
+ "note": "SFFM and EXP sources against ngspice's own SFFM() and EXP() functions (hand-written reference; the export writes SFFM and AM as B sources). SFFM with VO 0: ngspice-47 gives 0 at t = 0 instead of VO. AM is not compared with ngspice's AM(): ngspice-47 gives about VA at every time point (AM(1 0.7 1e3 2e4 1e-4): 1.000 V at 337.5 us where the formula gives -1.697 V); the export's B source and the closed forms in gen_sig_vsin_waves check it",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "wave"
+   ]
+  },
+  {
+   "type": "isin",
+   "keys": [
+    "wave"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(S1)",
+    "V(S3)",
+    "V(S4)"
+   ]
+  }
+ ],
+ "reference": "netlist",
+ "referenceNetlist": "gen_sig_native_sffm_am.ref.cir"
+}

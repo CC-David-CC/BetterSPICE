@@ -1,0 +1,85 @@
+{
+ "note": "Function generator: square with custom levels (offset 1.2 V), duty 35 %, unequal edges, phase 90; triangle centred, symmetry 70 %, phase 200, delay 0.1 ms; sawtooth custom with a 20 us fall; sine centred delayed 0.12 ms; square at 5 % duty; current triangle, square and sine in from0 and custom levels",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vfunc",
+   "variant": [
+    "square",
+    "triangle",
+    "sawtooth",
+    "sine"
+   ],
+   "keys": [
+    "levels",
+    "offset",
+    "duty",
+    "rise",
+    "fall",
+    "phase",
+    "delay"
+   ]
+  },
+  {
+   "type": "ifunc",
+   "variant": [
+    "triangle",
+    "square",
+    "sine"
+   ],
+   "keys": [
+    "levels",
+    "offset",
+    "duty",
+    "rise",
+    "fall",
+    "phase",
+    "delay"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0015,
+   "maxStep": 1e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(G1)",
+   "measure": "duty",
+   "level": 1.2,
+   "from": 1e-06,
+   "to": 0.0014,
+   "value": 0.35,
+   "formula": "square duty at the 50 % level",
+   "rel": 0.002
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G4)",
+   "measure": "at",
+   "at": 0.0001,
+   "value": 0.0,
+   "formula": "a delayed sine holds its mid level",
+   "abs": 1e-09
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G5)",
+   "measure": "duty",
+   "level": 1.65,
+   "from": 1e-06,
+   "to": 0.0014,
+   "value": 0.05,
+   "formula": "square duty at the 50 % level",
+   "rel": 0.005
+  }
+ ]
+}

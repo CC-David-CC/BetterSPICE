@@ -1,0 +1,160 @@
+{
+ "note": "AC magnitude and phase (ac_mag, ac_phase) of every independent source type, each into 1 k and a 1 k / 100 nF low-pass: one AC analysis per source (ngspice AC mag phase)",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "vpulse",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "isin",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "idc",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "vpwl",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "vfunc",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "vsquare",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "ifunc",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  },
+  {
+   "type": "vdc",
+   "keys": [
+    "ac_mag",
+    "ac_phase"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V2",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "I3",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "I4",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V5",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V6",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V7",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "I8",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "ac",
+   "source": "V9",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "ac",
+   "nth": 0,
+   "signal": "V(NV1)",
+   "measure": "phase",
+   "at": 10,
+   "value": 30.0,
+   "formula": "ac_phase of the swept source",
+   "abs": 1e-06
+  },
+  {
+   "analysis": "ac",
+   "nth": 0,
+   "signal": "V(NV1)",
+   "measure": "mag",
+   "at": 10,
+   "value": 0.5,
+   "formula": "ac_mag of the swept source",
+   "abs": 1e-09
+  }
+ ]
+}

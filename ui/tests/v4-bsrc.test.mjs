@@ -80,3 +80,11 @@ test('in a circuit: a tube law at Kirchhoff, a sensed current, a linear expressi
   const g = op(doc([['V1', 'vdc', { v: 1.7 }, ['C', '0']], ['B1', 'bsrc', { out: 'i', expr: '1e-3*v(2,3)' }, ['O', '0', 'C', '0']], ['RL', 'res', { r: 1000 }, ['O', '0']]]));
   assert.ok(Math.abs(g('O') + 1.7) < 1e-9, `${g('O')}`);
 });
+
+// V7 (1.0.0): ngspice-47's B source knows the constants pi and e (the dll prints 17.0794684 for `V=2*pi*e`); the parser
+// refused them ("`(` expected"), as bs-engine's did (tests/v7_signals.rs a_behavioural_source_reads_pi_and_e)
+test('pi and e are the constants of ngspice', () => {
+  assert.ok(Math.abs(val('2*pi*e') - 2 * Math.PI * Math.E) < 1e-12, String(val('2*pi*e')));
+  assert.ok(Math.abs(val('PI + E^2 + exp(1)') - (Math.PI + Math.E * Math.E + Math.E)) < 1e-12);
+  assert.ok(Math.abs(val('sin(pi/2)') - 1) < 1e-15);
+});

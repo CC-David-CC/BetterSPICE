@@ -1,0 +1,72 @@
+{
+ "note": "EXP falling from 3 V towards -1 V (td1 0.2 ms, tau1 0.1 ms, back from 1 ms with 0.3 ms), EXP with td2 left out (td1 + 1 ms), SFFM with an offset and index 0.5, AM with oc 1.5 delayed 50 us",
+ "priority": "P1",
+ "group": "signals",
+ "covers": [
+  {
+   "type": "vsin",
+   "keys": [
+    "wave",
+    "v1",
+    "v2",
+    "td1",
+    "tau1",
+    "td2",
+    "tau2",
+    "mdi",
+    "fs",
+    "oc",
+    "fm",
+    "delay"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0025,
+   "maxStep": 1e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A2)",
+   "measure": "at",
+   "at": 0.0015,
+   "value": 1.7243780013519732,
+   "formula": "EXP with td2 = td1 + 1 ms and tau2 = 1 ms (DEVICES.md defaults): v1 + (v2 - v1)(1 - e^-(t-td1)/tau1) + (v1 - v2)(1 - e^-(t-td2)/tau2)",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A4)",
+   "measure": "at",
+   "at": 0.00012,
+   "value": 1.0098992586188746,
+   "formula": "AM: va (oc + sin(2 pi fm (t - td))) sin(2 pi fc (t - td))",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A4)",
+   "measure": "at",
+   "at": 4e-05,
+   "value": 0.0,
+   "formula": "AM: 0 before td",
+   "abs": 1e-09
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A3)",
+   "measure": "at",
+   "at": 0.00033,
+   "value": 2.460221104453879,
+   "formula": "SFFM: vo + va sin(2 pi fc t + mdi sin(2 pi fs t))",
+   "abs": 0.0002
+  }
+ ]
+}
