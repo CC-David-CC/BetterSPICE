@@ -14,6 +14,13 @@ form or a datasheet window), and 74 of 74 part-parameter circuits. Re-run it wit
 cannot simulate (a microcontroller, a control script, a behavioural block) is **not comparable** and is counted apart: it is never counted as
 an ngspice pass and never as a failure. This proves the engine solves the equations the way ngspice does. It does not prove a model is right.
 
+Measured on 1.0.0 (29 November 2026, both simulators at the suite's reltol of 1e-6): operating points 1,098 values above
+1 mV or 1 µA, median 0 (603 identical to the last bit), 95 % within 1.3e-12 relative, largest 2.1 ppm. DC sweeps 852 signals, 95 %
+within 0.92 ppm, largest 25 ppm. AC 717 signals, magnitude 95 % within 6.3 µdB, largest 8.22 mdB, phase largest 0.044 degrees.
+Transients 839 signals that are not flat, median 2.0e-11 of the signal's range, 95 % within 327 ppm, largest 867 ppm. 85 signals with fast
+edges are compared by their charge between source corners (largest 270 ppm), and 19 known differences (ngspice wrong) are bounded in their
+sidecars. Computed from `bspice verify verification/circuits --json` by the same post-processing as the website's figures.
+
 **2. A library model against its datasheet (the datasheet program, running now).** Every one of the 160,784 catalog models has been run in
 a bench and gave values inside a sanity window for its kind: that is what the "works" label means (it simulates and is plausible), not that
 it matches the datasheet. The stored fits of a part come from the vendor model, not from the datasheet. A real datasheet comparison

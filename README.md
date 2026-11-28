@@ -199,6 +199,18 @@ When a run does not converge, the engine retries with other settings (a patient 
 | AC | Within 0.01 dB and 0.1 degrees |
 | DC sweep and operating point | Every point within the operating-point tolerance |
 
+How close the two simulators are, measured on 1.0.0 (29 November 2026) with both at the suite's reltol of 1e-6:
+
+| Analysis | Signals | Median | 95 % within | Largest |
+|---|---:|---:|---:|---:|
+| Operating point, relative | 1,098 | 0 (603 identical to the last bit) | 1.3 × 10⁻¹² | 2.1 ppm |
+| DC sweep, relative | 852 | 1.4 × 10⁻¹⁶ | 0.92 ppm | 25 ppm |
+| AC magnitude | 717 | 0 dB | 6.3 µdB | 8.22 mdB |
+| AC phase | 717 | 0° | 0.0000084° | 0.044° |
+| Transient, of the signal's range | 839 | 2.0 × 10⁻¹¹ | 327 ppm | 867 ppm |
+
+The transient row covers the signals that are not flat. 85 signals with fast edges are compared by their charge between source corners (median 0, largest 270 ppm of the largest window), and 19 signals where ngspice is wrong are bounded in their sidecars.
+
 The report does not hide the hard cases. A pass that needs more than the plain comparison is marked as such: ngspice run at a tighter tolerance because its own answer had not converged, error confined to fast edges, or a signal where ngspice is the one that is wrong, proved against an independent reference. The rules are in [docs/VERIFICATION.md](docs/VERIFICATION.md), and you can run the suite yourself:
 
 ```
