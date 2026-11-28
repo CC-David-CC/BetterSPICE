@@ -19,6 +19,9 @@ test('a server fragment becomes a sentence', () => {
     "This copy has no access to the private releases (update.json beside the app). A patch file installs without it (the update file on the project's site: HTTP 404).");
   assert.equal(U.sentence('server not reachable (timed out)'), 'Server not reachable (timed out).');
   assert.equal(U.sentence('The rate limit is used up.'), 'The rate limit is used up.');
+  // V5: a file name or path at the start keeps its spelling (the patch's "data/new-file.txt could not be replaced")
+  assert.equal(U.sentence('data/new-file.txt could not be replaced (test failure). Everything was put back.'), 'data/new-file.txt could not be replaced (test failure). Everything was put back.');
+  assert.equal(U.sentence('betterspice.exe: Access is denied'), 'betterspice.exe: Access is denied.');
   assert.equal(U.sentence(''), '');
 });
 

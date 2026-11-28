@@ -245,7 +245,10 @@ pub fn recover_at_start<R: Runtime>(app: &tauri::AppHandle<R>) {
         log!("BetterSPICE: updated from {} to {} ({} files)", a.from, a.version, a.changed);
     }
     if let Some(v) = &rec.rolled_back {
-        log!("BetterSPICE: a patch to {v} was cut off and was put back");
+        log!("BetterSPICE: a patch to {v} was cut off and was put back{}", if rec.start_again { " (this run is the new exe: the earlier version runs from the next start)" } else { "" });
+    }
+    if let Some(n) = &rec.not_put_back {
+        log!("BetterSPICE: a patch to {} was cut off and these files could not be put back yet: {}. The next start tries again", n.version, n.files.join(", "));
     }
     let _ = std::fs::remove_dir_all(downloads());
     if let Some(st) = app.try_state::<UpdateState>() {

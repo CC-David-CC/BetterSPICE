@@ -22,7 +22,8 @@ What it does:
                  folder is gone, a new check finds nothing newer, the Updates dialog names X as the version to go back to
       fail       the install fails half way (BS_PATCH_TEST_FAIL_AT=1): the app says why, every file is as before, still X
       cut        the app is killed half way through the install (BS_PATCH_TEST_EXIT_AT=1, the process ends with 99); the
-                 next start puts every file back, says so, and runs X
+                 next start puts every file back and says so (when that start is the new exe itself, it says to start
+                 again), and the start after runs X. cut0, cut1, ... cut it before that step instead
       untrusted  the same patch and latest.json, but the app is not given the run's key: no update is offered, nothing
                  is downloaded
 Prints PASS / FAIL lines (tools/qa/update-local-exe.mjs drives the window), ends with ALL PASS or "n FAILED"; exit code 1
@@ -223,29 +224,31 @@ def scenario(a, sc, work, old, srv, public, old_hashes, new_hashes):
         env['BSPICE_TEST_UPDATE_KEY'] = public
     if sc == 'fail':
         env['BS_PATCH_TEST_FAIL_AT'] = '1'
-    if sc == 'cut':
-        env['BS_PATCH_TEST_EXIT_AT'] = '1'
+    if sc.startswith('cut'):
+        # cut, cut0, cut1, ...: the process ends before step N of the install (default 1)
+        env['BS_PATCH_TEST_EXIT_AT'] = sc[3:] or '1'
     n0 = len(srv.seen)
     app = start(a, install, scratch, env)
     try:
         node(a, app, sc, '1', install, [])
-        if sc == 'cut':
+        if sc.startswith('cut'):
             # the install ends the process (exit 99) half way: wait for it, then start again without the cut
             for _ in range(60):
                 if not app.alive():
                     break
                 time.sleep(0.5)
-            check(not app.alive() and app.exit_code() == 99, 'cut: the process ended half way through the install', f'exit {app.exit_code()}')
-            check(os.path.isdir(os.path.join(install, '.bs-update')), 'cut: it left its journal for the next start')
+            check(not app.alive() and app.exit_code() == 99, f'{sc}: the process ended half way through the install', f'exit {app.exit_code()}')
+            check(os.path.isdir(os.path.join(install, '.bs-update')), f'{sc}: it left its journal for the next start')
     finally:
         app.stop()
-    if sc == 'cut':
+    if sc.startswith('cut'):
         env.pop('BS_PATCH_TEST_EXIT_AT')
-        app = start(a, install, scratch, env)
-        try:
-            node(a, app, sc, '2', install, [])
-        finally:
-            app.stop()
+        for phase in ('2', '3'):
+            app = start(a, install, scratch, env)
+            try:
+                node(a, app, sc, phase, install, [])
+            finally:
+                app.stop()
     got = tree_hashes(install)
     if sc == 'full':
         check(got == new_hashes, 'full: the install folder is now the new tree, file for file', json.dumps(sorted(set(got) ^ set(new_hashes))))

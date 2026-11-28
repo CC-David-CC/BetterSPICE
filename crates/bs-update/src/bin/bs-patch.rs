@@ -194,6 +194,14 @@ fn run_patch(file: &Path, args: &[String]) -> Result<(), String> {
     if let Some(v) = rec.rolled_back {
         println!("An earlier patch to {v} was cut off: its changes were put back.");
     }
+    if let Some(n) = rec.not_put_back {
+        return Err(format!(
+            "An earlier patch to {} was cut off, and these files could not be put back yet: {}. Close BetterSPICE and run this again, or install the full setup of {}.",
+            n.version,
+            n.files.join(", "),
+            n.from
+        ));
+    }
     let installed = installed_version(&root);
     let platform = patch::platform_of(&exe_in(&root));
     println!("Installed copy: {} (version {})", root.display(), installed.as_deref().unwrap_or("unknown"));

@@ -42,7 +42,7 @@ if (PHASE === '1') {
     ok(`${SC}: the dialog says what is offered`, (dlg ?? '').includes(TO) && /patch/i.test(dlg ?? ''), (dlg ?? '').slice(0, 200));
     await shot('dialog');
     await page.click('[data-testid="update-go"]');
-    if (SC === 'cut') {
+    if (SC.startsWith('cut')) {
       // the install ends the process half way (BS_PATCH_TEST_EXIT_AT): the page goes away
       await sleep(8000);
       await browser.disconnect().catch(() => {});
@@ -86,12 +86,22 @@ if (PHASE === '1') {
       }
     }
   }
+} else if (PHASE === '3') {
+  // cut, phase 3: started again after the roll back
+  await sleep(4000);
+  ok(`${SC}: started again it runs ${FROM}`, (await inv('app_info')).version === FROM);
+  const t3 = await toasts();
+  ok(`${SC}: and says nothing more about the cut-off update`, !/cut off/.test(t3), t3.slice(0, 160));
+  await shot('started-again');
 } else {
   // cut, phase 2: the start after the cut-off install
   const t = await waitFor(async () => { const s = await toasts(); return /was cut off/.test(s) ? s : null; }, 20000);
-  ok('cut: the next start says the update was cut off and the earlier version was put back', !!t && t.includes(TO), String(t).slice(0, 200));
-  ok('cut: it runs ' + FROM, (await inv('app_info')).version === FROM);
-  ok('cut: the old files are back and the new one is gone', fs.existsSync(path.join(INSTALL, 'data', 'old-only.txt')) && !fs.existsSync(path.join(INSTALL, 'data', 'new-file.txt')));
+  ok(`${SC}: the next start says the update was cut off and the earlier version was put back`, !!t && t.includes(TO) && !/could not/.test(t), String(t).slice(0, 200));
+  // the app that rolled back may be the new exe itself (the cut came after betterspice.exe was swapped): then it runs on as
+  // the new version until it is started again, and must say so; phase 3 starts it again
+  const v2 = (await inv('app_info')).version;
+  ok(`${SC}: it runs ${FROM}, or it is the new exe and says to start it again`, v2 === FROM || (v2 === TO && /start it again/.test(t ?? '')), `${v2}: ${String(t).slice(0, 120)}`);
+  ok(`${SC}: the old files are back and the new one is gone`, fs.existsSync(path.join(INSTALL, 'data', 'old-only.txt')) && !fs.existsSync(path.join(INSTALL, 'data', 'new-file.txt')));
   await shot('rolled-back');
 }
 await browser.disconnect().catch(() => {});

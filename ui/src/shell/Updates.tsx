@@ -10,7 +10,7 @@ import { isDesktop, tauriInvoke as invoke } from '@/agent/desktop';
 import { isBrowserMode } from '@/shell/browserMode';
 
 export interface UpdateInfo { version: string; date: string; commit: string; notes: string; prerelease: boolean; package: { asset: string; kind: string; size: number } | null }
-interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null } | null; previous?: string | null }
+interface Status { version: string; platform: string; how: string; root: string; access: boolean; repo: string; recovered?: { rolled_back?: string | null; finished?: { version: string; from: string; changed: number } | null; not_put_back?: { version: string; from: string; files: string[] } | null; start_again?: boolean } | null; previous?: string | null }
 interface CheckResult { ok: boolean; update: UpdateInfo | null; latest: string; error: string; warning: string; rate_limited?: boolean }
 interface PatchInfo { version: string; date: string; commit: string; notes: string; files: number; removed: number; size: number; refusal: string | null; same: boolean }
 type Step =
@@ -32,7 +32,9 @@ const mb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB
 export function sentence(t: string): string {
   const s = t.trim();
   if (!s) return s;
-  const c = s[0].toLocaleUpperCase() + s.slice(1);
+  // a text that starts with a file name or path ("data/notes.txt could not be replaced") keeps it as it is spelled (V5)
+  const first = s.split(/\s/)[0];
+  const c = /[\\/]|^[^\s.]+\.[A-Za-z0-9]{1,5}:?$/.test(first) ? s : s[0].toLocaleUpperCase() + s.slice(1);
   return /[.!?…]$/.test(c) ? c : c + '.';
 }
 const lines = (t: string) => t.split('\n').map(l => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
@@ -92,7 +94,10 @@ export async function startUpdates() {
     status.value = st;
     const r = st.recovered;
     if (r?.finished) showToast(`Updated to ${r.finished.version} (from ${r.finished.from})`, 8000);
-    if (r?.rolled_back) showToast(`An update to ${r.rolled_back} was cut off: the earlier version was put back`);
+    // start_again: the running app was the new exe itself, put back on disk while it runs (V5)
+    if (r?.rolled_back) showToast(r.start_again ? `An update to ${r.rolled_back} was cut off: the earlier version was put back. Close BetterSPICE and start it again to run it.` : `An update to ${r.rolled_back} was cut off: the earlier version was put back`, r.start_again ? 15000 : undefined);
+    // some files could not be put back yet (V5): the old ones are kept and the next start tries again
+    if (r?.not_put_back) showToast(`An update to ${r.not_put_back.version} was cut off, and ${r.not_put_back.files.length === 1 ? 'one file' : `${r.not_put_back.files.length} files`} could not be put back yet (${r.not_put_back.files.map(f => f.split(':')[0]).join(', ')}). Close BetterSPICE and start it again to finish. If this note comes back, install the full setup of ${r.not_put_back.from}.`, 15000, { kind: 'warn' });
     if (autoCheck.peek()) setTimeout(() => { void check(true); }, 2000);
   } catch (e) { console.warn('update status', e); }
 }

@@ -325,10 +325,28 @@ pub struct Applied {
 /// What the last patch left to say, once (the app tells the user after the restart).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct Recovered {
-    /// a patch was cut off half way and everything was put back
+    /// a patch was cut off half way and everything was put back: its version
     pub rolled_back: Option<String>,
     /// a patch finished since the last start
     pub finished: Option<Applied>,
+    /// a patch was cut off half way and some files could not be put back yet: the journal and the old files are kept, and
+    /// the next start (or bs-patch) tries again
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_put_back: Option<NotPutBack>,
+    /// the roll back put back a file that was in use (the running app itself): the earlier version runs once the app is
+    /// started again
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_again: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct NotPutBack {
+    /// the version the cut-off patch was going to
+    pub version: String,
+    /// the version it came from (its full setup sets the copy right in any case)
+    pub from: String,
+    /// "path: reason" for each file
+    pub files: Vec<String>,
 }
 
 fn write_journal(work: &Path, j: &Journal) -> Result<(), String> {
@@ -356,7 +374,26 @@ fn rename_retry(a: &Path, b: &Path) -> io::Result<()> {
     }
 }
 
-/// Undo a journal's steps, newest first. Safe at any point: a step that never ran finds its old file still in place.
+/// Take the patch's file `p` out of the way: deleted, or, when Windows refuses that (the running exe: the app that rolls a
+/// cut-off patch back at its start IS the new betterspice.exe), renamed aside into the working folder, which Windows allows
+/// for a running exe. The aside copy goes with the working folder at a later start.
+fn take_out(p: &Path, work: &Path, name: &str) -> io::Result<()> {
+    if fs::remove_file(p).is_ok() {
+        return Ok(());
+    }
+    let aside = work.join("aside");
+    fs::create_dir_all(&aside)?;
+    let mut to = aside.join(name);
+    let mut n = 0;
+    while to.exists() {
+        n += 1;
+        to = aside.join(format!("{name}.{n}"));
+    }
+    rename_retry(p, &to)
+}
+
+/// Undo a journal's steps, newest first. Safe at any point, and again after a partial run: a step that never ran, or was
+/// undone already, finds its old file in place (and no old copy in the working folder).
 fn roll_back(root: &Path, work: &Path, ops: &[Op]) -> Vec<String> {
     let mut problems = vec![];
     for op in ops.iter().rev() {
@@ -365,7 +402,7 @@ fn roll_back(root: &Path, work: &Path, ops: &[Op]) -> Vec<String> {
         if op.had_old {
             if old.exists() {
                 if p.exists() {
-                    if let Err(e) = fs::remove_file(&p) {
+                    if let Err(e) = take_out(&p, work, &op.old) {
                         problems.push(format!("{}: {e}", op.path));
                         continue;
                     }
@@ -375,7 +412,7 @@ fn roll_back(root: &Path, work: &Path, ops: &[Op]) -> Vec<String> {
                 }
             }
         } else if op.replace && p.exists() {
-            if let Err(e) = fs::remove_file(&p) {
+            if let Err(e) = take_out(&p, work, &format!("new{}", op.old)) {
                 problems.push(format!("{}: {e}", op.path));
             }
         }
@@ -446,11 +483,17 @@ fn recover_locked(root: &Path, work: &Path) -> Recovered {
     let mut out = Recovered::default();
     if let Some(j) = fs::read(work.join(JOURNAL)).ok().and_then(|b| serde_json::from_slice::<Journal>(&b).ok()) {
         if j.state != "done" {
+            let aside = |w: &Path| fs::read_dir(w.join("aside")).map(|d| d.count()).unwrap_or(0);
+            let before = aside(&work);
             let problems = roll_back(&root, &work, &j.ops);
             if problems.is_empty() {
                 out.rolled_back = Some(j.version);
+                // a file in use (the running exe itself) had to be moved aside: the old version runs from the next start on
+                out.start_again = aside(&work) > before;
             } else {
-                out.rolled_back = Some(format!("{} (some files could not be put back: {})", j.version, problems.join(", ")));
+                // never delete the old files while one is not back: the journal and old/ stay for the next start to retry
+                out.not_put_back = Some(NotPutBack { version: j.version, from: j.from, files: problems });
+                return out;
             }
         }
     }
@@ -465,6 +508,7 @@ fn recover_locked(root: &Path, work: &Path) -> Recovered {
 /// Delete the working folder, or as much of it as Windows lets go of (a running exe's old file stays until the next start).
 fn clean_work(work: &Path) {
     let _ = fs::remove_dir_all(work.join("stage"));
+    let _ = fs::remove_dir_all(work.join("aside"));
     let _ = fs::remove_file(work.join(JOURNAL));
     let _ = fs::remove_dir_all(work.join("old"));
     let _ = fs::remove_dir(work);
@@ -984,7 +1028,69 @@ mod tests {
         write_journal(&work, &Journal { state: "applying".into(), version: "0.2.1".into(), from: "0.2.0".into(), ops }).unwrap();
         let r = recover(&f.install);
         assert_eq!(r.rolled_back.as_deref(), Some("0.2.1"));
+        assert!(!r.start_again, "nothing was in use");
         assert_original(&f.install);
+    }
+
+    /// V5: the app rolls a cut-off patch back at its own start, and the app is the new betterspice.exe, running. Its file
+    /// cannot be deleted, only renamed; the old roll_back deleted it, failed, and then threw the old exe away with old/.
+    #[cfg(windows)]
+    #[test]
+    fn a_cut_off_patch_is_rolled_back_while_the_new_exe_runs() {
+        let f = fixture(None);
+        let root = long_path(&f.install).unwrap();
+        let work = root.join(WORK_DIR);
+        fs::create_dir_all(work.join("old")).unwrap();
+        fs::rename(root.join("betterspice.exe"), work.join("old/0")).unwrap();
+        // the new exe in place and running: a copy of ping.exe, which waits about 20 s
+        let ping = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:/Windows".into())).join("System32").join("PING.EXE");
+        fs::copy(&ping, root.join("betterspice.exe")).unwrap();
+        let mut child = std::process::Command::new(root.join("betterspice.exe")).args(["-n", "20", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(fs::remove_file(root.join("betterspice.exe")).is_err(), "a running exe cannot be deleted (the case under test)");
+        let ops = vec![
+            Op { path: "betterspice.exe".into(), old: "0".into(), had_old: true, replace: true },
+            Op { path: "examples/deep/added.bsc".into(), old: "1".into(), had_old: false, replace: true },
+        ];
+        write_journal(&work, &Journal { state: "applying".into(), version: "0.2.1".into(), from: "0.2.0".into(), ops }).unwrap();
+        let r = recover(&f.install);
+        let back = get(&f.install, "betterspice.exe");
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(r.not_put_back, None, "every file is back");
+        assert_eq!(r.rolled_back.as_deref(), Some("0.2.1"));
+        assert!(r.start_again, "the running exe was put back: the old version runs from the next start");
+        assert_eq!(back, "old exe", "the old exe is back in place");
+        // the new exe waited in the working folder while it ran; the next start clears it away
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(recover(&f.install), Recovered::default());
+        assert_original(&f.install);
+    }
+
+    /// A file that can neither be deleted nor renamed (held with no sharing): nothing is thrown away, the next start retries.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_cannot_be_put_back_keeps_the_journal_for_the_next_start() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = fixture(None);
+        let root = long_path(&f.install).unwrap();
+        let work = root.join(WORK_DIR);
+        fs::create_dir_all(work.join("old")).unwrap();
+        fs::rename(root.join("betterspice.exe"), work.join("old/0")).unwrap();
+        fs::write(root.join("betterspice.exe"), "new exe").unwrap();
+        let ops = vec![Op { path: "betterspice.exe".into(), old: "0".into(), had_old: true, replace: true }];
+        write_journal(&work, &Journal { state: "applying".into(), version: "0.2.1".into(), from: "0.2.0".into(), ops }).unwrap();
+        let lock = fs::OpenOptions::new().read(true).share_mode(0).open(root.join("betterspice.exe")).unwrap();
+        let r = recover(&f.install);
+        assert_eq!(r.rolled_back, None, "not said to be put back");
+        let n = r.not_put_back.expect("said not to be put back");
+        assert_eq!((n.version.as_str(), n.from.as_str(), n.files.len()), ("0.2.1", "0.2.0", 1), "{n:?}");
+        assert!(work.join("old/0").exists() && work.join(JOURNAL).exists(), "the old exe and the journal are kept");
+        drop(lock);
+        let r2 = recover(&f.install);
+        assert_eq!(r2.rolled_back.as_deref(), Some("0.2.1"), "the next start puts it back");
+        assert_eq!(get(&f.install, "betterspice.exe"), "old exe");
+        assert!(!work.exists());
     }
 
     #[cfg(windows)]
