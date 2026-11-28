@@ -94,10 +94,14 @@ installs by hand: **Help > Install patch file**.
 
 **Going back to the version you had.** An update cannot be undone from inside the app: a patch only goes forward. After an
 update the app installed, the Updates dialog says which version you had and offers **Go back to <version>**: it lists the steps
-and opens that release's page in your browser. Download its full setup (on Windows the setup for Windows, or the Full setup if
-you use its model library), close BetterSPICE and run it. When it says a newer version is installed, choose **Uninstall before
-installing** and leave **Delete the application data** unticked, so your settings stay. Then switch off the automatic check in
-the Updates dialog, or the next daily check offers the newer version again. Circuits saved with the newer version open in the
+and opens that release's page in your browser. On Windows, Debian and Arch the releases since 0.6.0 hold patches, not full
+setups, so going back takes two steps: install the 0.5.0 full setup from the
+[0.5.0 release page](https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v0.5.0) (on Windows the setup for Windows, or
+the Full setup if you use its model library), then run the patch of the version you want from its own release page, for example
+BetterSPICE-0.9.0-Windows-Patch.exe from the 0.9.0 page. Close BetterSPICE first. When the setup says a newer version is installed,
+choose **Uninstall before installing** and leave **Delete the application data** unticked, so your settings stay. On a Mac take that
+version's .dmg, with an AppImage that version's AppImage. Then switch off the automatic check in the Updates dialog, or the next
+daily check offers the newer version again. Circuits saved with the newer version open in the
 older one: anything it does not know is ignored there and kept in the file (docs/COMPATIBILITY.md). Every earlier release stays on
 the [releases page](https://github.com/arwidcool/BetterSPICE/releases).
 
