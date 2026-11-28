@@ -116,7 +116,7 @@ pub fn parse_recent(path: &Path) -> Vec<Recent> {
     match serde_json::from_str::<Vec<Recent>>(&text) {
         Ok(l) => l,
         Err(e) => {
-            log!("BetterSPICE: the recent files list {} is damaged ({e}); starting a new one, the old one is kept as recent.json.bad", path.display());
+            log!("BetterSPICE: the recent files list {} is damaged ({e}). Starting a new one. The old one is kept as recent.json.bad", path.display());
             let _ = std::fs::rename(path, path.with_extension("json.bad"));
             vec![]
         }
@@ -282,6 +282,8 @@ pub fn on_screen(s: &WinState, monitors: &[(i32, i32, u32, u32)]) -> bool {
 
 pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     let Some(w) = app.get_webview_window("main") else { return };
+    // test builds only (feature test-dialogs): BSPICE_TEST_SCALE gives the page a 125 % / 150 % display scale
+    crate::testdialog::scale_webview(&w);
     let Some(s) = std::fs::read_to_string(win_path()).ok().and_then(|t| serde_json::from_str::<WinState>(&t).ok()) else { return };
     let mons: Vec<(i32, i32, u32, u32)> = w.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
     if !on_screen(&s, &mons) {
@@ -292,7 +294,7 @@ pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
         .and_then(|_| w.set_position(tauri::PhysicalPosition::new(s.x, s.y)))
         .and_then(|_| if s.maximized { w.maximize() } else { Ok(()) });
     if let Err(e) = placed {
-        log!("BetterSPICE: cannot restore the window size and position ({e}); using the default placement");
+        log!("BetterSPICE: cannot restore the window size and position ({e}). Using the default placement");
     }
 }
 
@@ -335,7 +337,7 @@ fn discard_marker(dir: &std::path::Path) -> PathBuf {
 }
 pub fn mark_autosave_discarded(dir: &std::path::Path) {
     if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(discard_marker(dir), b"1")) {
-        log!("BetterSPICE: cannot note that unsaved changes were discarded ({e}); the next start offers them again");
+        log!("BetterSPICE: cannot note that unsaved changes were discarded ({e}). The next start offers them again");
     }
 }
 /// True once after "Don't save": the UI then clears its autosave copy instead of recovering it.
@@ -367,7 +369,7 @@ pub fn note_start_in(dir: &std::path::Path) -> bool {
     let p = running_marker(dir);
     let was = p.exists();
     if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&p, std::process::id().to_string())) {
-        log!("BetterSPICE: cannot note the start ({e}); a crash will not be noticed at the next start");
+        log!("BetterSPICE: cannot note the start ({e}). A crash will not be noticed at the next start");
     }
     was
 }
@@ -393,7 +395,7 @@ pub fn close_now<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, D
     *lock(&state.closing) = true;
     if let Some(w) = app.get_webview_window("main") {
         if let Err(e) = w.close() {
-            log!("BetterSPICE: closing the window failed ({e}); destroying it");
+            log!("BetterSPICE: closing the window failed ({e}). Destroying it");
             let _ = w.destroy();
         }
     }
@@ -486,13 +488,18 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
         *asking = true;
     }
     std::thread::spawn(move || {
-        let r = app
-            .dialog()
-            .message(format!("{what}\n\nSave before closing BetterSPICE?"))
-            .title("Unsaved changes")
-            .kind(MessageDialogKind::Warning)
-            .buttons(MessageDialogButtons::YesNoCancelCustom("Save".into(), "Don't save".into(), "Cancel".into()))
-            .blocking_show_with_result();
+        let message = format!("{what}\n\nSave before closing BetterSPICE?");
+        // test builds (feature test-dialogs) with BSPICE_TEST_MESSAGE_FILE set: a queue file presses the button
+        let r = match crate::testdialog::answer("Unsaved changes", &message, &["Save", "Don't save", "Cancel"]) {
+            Some(button) => MessageDialogResult::Custom(button),
+            None => app
+                .dialog()
+                .message(message)
+                .title("Unsaved changes")
+                .kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::YesNoCancelCustom("Save".into(), "Don't save".into(), "Cancel".into()))
+                .blocking_show_with_result(),
+        };
         let st = app.state::<DesktopState>();
         *lock(&st.asking) = false;
         match r {

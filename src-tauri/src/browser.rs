@@ -143,7 +143,7 @@ pub fn open_url(url: &str) {
     #[cfg(all(unix, not(target_os = "macos")))]
     let r = std::process::Command::new("xdg-open").arg(url).spawn();
     if let Err(e) = r {
-        log!("BetterSPICE browser mode: cannot open the browser ({e}); open {} yourself", url.split('?').next().unwrap_or(url));
+        log!("BetterSPICE browser mode: cannot open the browser ({e}). Open {} yourself", url.split('?').next().unwrap_or(url));
     }
 }
 

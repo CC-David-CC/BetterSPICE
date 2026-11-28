@@ -73,6 +73,11 @@ fn token_dirs() -> Vec<PathBuf> {
     v
 }
 
+/// The keys an update or a patch must carry a signature of: the release key (test builds may add one, see testdialog.rs).
+fn trusted_keys() -> String {
+    crate::testdialog::update_keys(sign::PUBLIC_KEY)
+}
+
 fn downloads() -> PathBuf {
     config_dir().join("updates")
 }
@@ -91,7 +96,7 @@ fn note_update(file: &Path, from: &str, to: &str) {
     let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let body = json!({ "from": from, "to": to, "at": at }).to_string();
     if let Err(e) = std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| std::fs::write(file, body)) {
-        log!("BetterSPICE: cannot note the update ({e}); the Updates dialog will not offer the way back to {from}");
+        log!("BetterSPICE: cannot note the update ({e}). The Updates dialog will not offer the way back to {from}");
     }
 }
 
@@ -200,21 +205,21 @@ pub fn apply_patch_cli(args: &[String]) -> i32 {
 }
 
 fn apply_here(file: &Path, from: &str) -> Result<patch::Applied, String> {
-    let m = patch::read(file, sign::PUBLIC_KEY)?;
+    let m = patch::read(file, &trusted_keys())?;
     if let Some(why) = patch::refusal(&m, &patch::platform_of(&exe()), from) {
         return Err(why);
     }
-    patch::apply(file, &root(), from, sign::PUBLIC_KEY, |_, _| {})
+    patch::apply(file, &root(), from, &trusted_keys(), |_, _| {})
 }
 
 /// A patch into an install this user can't write goes through pkexec, which asks for the password itself.
 fn apply_any(file: &Path, from: &str, on_progress: &mut impl FnMut(u64, u64)) -> Result<patch::Applied, String> {
     if !cfg!(unix) || is_writable(&root()) {
-        let m = patch::read(file, sign::PUBLIC_KEY)?;
+        let m = patch::read(file, &trusted_keys())?;
         if let Some(why) = patch::refusal(&m, &patch::platform_of(&exe()), from) {
             return Err(why);
         }
-        return patch::apply(file, &root(), from, sign::PUBLIC_KEY, on_progress);
+        return patch::apply(file, &root(), from, &trusted_keys(), on_progress);
     }
     let out = std::process::Command::new("pkexec").arg(exe()).arg("--apply-patch").arg(file).arg("--from").arg(from).output();
     match out {
@@ -240,7 +245,7 @@ pub fn recover_at_start<R: Runtime>(app: &tauri::AppHandle<R>) {
         log!("BetterSPICE: updated from {} to {} ({} files)", a.from, a.version, a.changed);
     }
     if let Some(v) = &rec.rolled_back {
-        log!("BetterSPICE: a patch to {v} was cut off; it was put back");
+        log!("BetterSPICE: a patch to {v} was cut off and was put back");
     }
     let _ = std::fs::remove_dir_all(downloads());
     if let Some(st) = app.try_state::<UpdateState>() {
@@ -285,7 +290,7 @@ pub async fn update_check<R: Runtime>(app: tauri::AppHandle<R>, quiet: Option<bo
     let quiet = quiet.unwrap_or(false);
     let r = tauri::async_runtime::spawn_blocking(move || {
         let now = bs_update::schedule::now_secs();
-        let ask = || net::check(&acc, &current, &plat, sign::PUBLIC_KEY);
+        let ask = || net::check(&acc, &current, &plat, &trusted_keys());
         if quiet { bs_update::schedule::quiet(&file, &current, now, ask) } else { bs_update::schedule::forced(&file, &current, now, ask) }
     })
     .await
@@ -374,7 +379,7 @@ fn autotest<R: Runtime>(h: &tauri::AppHandle<R>, rec: &patch::Recovered) {
         h.exit(0);
         return;
     }
-    let r = net::check(&net::access(&token_dirs()), &current, &platform(), sign::PUBLIC_KEY);
+    let r = net::check(&net::access(&token_dirs()), &current, &platform(), &trusted_keys());
     say(format!("check ok={} latest={} error={:?} warning={:?} update={:?}", r.ok, r.latest, r.error, r.warning, r.update.as_ref().map(|u| (u.version.clone(), u.package.as_ref().map(|p| (p.asset.clone(), p.kind.clone(), p.size))))));
     let Some(u) = r.update else {
         h.exit(1);
@@ -429,7 +434,7 @@ pub async fn patch_info<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> R
     let current = app.package_info().version.to_string();
     let plat = patch::platform_of(&exe());
     tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
-        let m = patch::read(Path::new(&path), sign::PUBLIC_KEY)?;
+        let m = patch::read(Path::new(&path), &trusted_keys())?;
         let same = !bs_update::version::newer(&m.version, &current);
         let refusal = patch::refusal(&m, &plat, &current);
         let size: u64 = m.files.iter().map(|f| f.size).sum();

@@ -31,6 +31,12 @@ flate2 = "1"
 bs-update = { path = "../crates/bs-update", features = ["net"] }
 tauri-plugin-single-instance = "2"
 
+# test builds only (feature test-dialogs): the WebView2 controller's rasterization scale, for the display scaling test
+# (testdialog.rs scale_webview). The same versions wry already builds, so nothing new is downloaded.
+[target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39", optional = true }
+windows-core = { version = "0.62", optional = true }
+
 [dev-dependencies]
 # Tauri's mock runtime: the commands are called from Rust tests without a window (src/tests.rs)
 tauri = { version = "2", features = ["test"] }
@@ -38,6 +44,7 @@ tauri = { version = "2", features = ["test"] }
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).
 custom-protocol = ["tauri/custom-protocol"]
-# Test builds only (the beta UI suite, tools/qa/ui-suite.mjs): an environment variable answers the native file dialogs. Never on in a release.
-test-dialogs = []
+# Test builds only (the beta UI suite, tools/qa/ui-suite.mjs): environment variables answer the native file dialogs and the
+# unsaved-changes box, add a test update key and set the display scale (src/testdialog.rs). Never on in a release.
+test-dialogs = ["dep:webview2-com", "dep:windows-core"]
 
