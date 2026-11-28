@@ -99,7 +99,8 @@ def wasm_bench(example, secs=2):
 
 
 def big_board():
-    p = os.environ.get('BS_BIG_BOARD', '')
+    # BS_BIG_BOARD, else the big_board line of local-tests.txt (this PC's files): P3q and P6 skipped on a PC that has it (T1)
+    p = os.environ.get('BS_BIG_BOARD', '') or rt.local_test_path('big_board')
     if not p or not os.path.exists(p):
         raise Skip('the 578-part board is not here (set BS_BIG_BOARD to its .bsc; it lives in the git-ignored projects folder) and needs BSPICE_MODELS')
     return p
