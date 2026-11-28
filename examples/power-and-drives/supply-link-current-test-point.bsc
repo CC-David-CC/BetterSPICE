@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Zero-ohm link in the supply: lift it to measure the board current",
   "category": "Power and drives",
-  "description": "A 12 V board has a zero-ohm link (a jumper pad pair) in series with its supply, with a test point on each side. With the link fitted the supply passes with only a milliohm of resistance; lifting it puts an ammeter in its place, so the board current is read without cutting a track. A 120 ohm load and a 100 uF reservoir capacitor stand for the board, and the sheet carries a mounting hole and two fiducials.",
+  "description": "A 12 V board has a zero-ohm link (a jumper pad pair) in series with its supply, with a test point on each side. With the link fitted the supply passes with only a milliohm of resistance. Lifting it puts an ammeter in its place, so the board current is read without cutting a track. A 120 Ω load and a 100 µF reservoir capacitor stand for the board, and the sheet carries a mounting hole and two fiducials.",
   "sim": {"dt":0.00002,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.00004}},
   "parts": [
     {"id":"V12S","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":12}},
@@ -41,7 +41,7 @@
     {"label":"VB","kind":"v","at":[24,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs\nnormally. Lifted, an ammeter can be put across its two pads, so the board current is read\nwithout cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and\nthe board net VB. TP1 and TP2 mark the two sides. C1 (100 uF) is the board reservoir\ncapacitor and RL (120 ohm) stands for the board. The current through JP1 is the board\ncurrent.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV\nacross the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90\nV, because 0.1 A across 1 ohm drops 0.1 V.","explain":true},
+    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs\nnormally. Lifted, an ammeter can be put across its two pads, so the board current is read\nwithout cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and\nthe board net VB. TP1 and TP2 mark the two sides. C1 (100 µF) is the board reservoir\ncapacitor and RL (120 Ω) stands for the board. The current through JP1 is the board\ncurrent.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV\nacross the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90\nV, because 0.1 A across 1 Ω drops 0.1 V.","explain":true},
     {"kind":"text","at":[15.4,11],"text":"JP1 is the zero-ohm link. Lift it\nand measure the current between\nTP1 and TP2.","explain":true}
   ]
 }

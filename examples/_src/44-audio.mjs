@@ -52,7 +52,7 @@ export default function (def0) {
   });
 
   def({ slug: 'tremolo-lfo-multiplier', category: cat, name: 'Tremolo: audio multiplied by a low-frequency oscillator',
-    description: 'Tremolo is amplitude modulation: an analog multiplier (AD633 style) multiplies the 1 kHz tone by a control voltage that swings between 1 V and 9 V at 8 Hz, so the output level rises and falls between 10 % and 90 % of the input eight times a second. The LFO would normally come from an oscillator; here it is a sine source riding on a DC level.',
+    description: 'Tremolo is amplitude modulation: an analog multiplier (AD633 style) multiplies the 1 kHz tone by a control voltage that swings between 1 V and 9 V at 8 Hz, so the output level rises and falls between 10 % and 90 % of the input eight times a second. The LFO would normally come from an oscillator. Here it is a sine source riding on a DC level.',
     sim: sim(0.13, 1.3e-2, 1e-5, 10) }, L => {
     L.vdc('VP', 3, 4, 15, 'VPOS'); L.vdc('VN', 9, 4, -15, 'VNEG');
     sine(L, 'VA', 15, 4, 'AUDIO', 1, 1000);
@@ -75,7 +75,7 @@ export default function (def0) {
   });
 
   def({ slug: 'speaker-crossover-lc-2way', category: cat, name: 'Two-way loudspeaker crossover (3 kHz, 12 dB/octave)',
-    description: 'A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 4.7 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.6 mH shunt) feeds the 8 Ω tweeter (Q = R / (ω0 L) = 0.707 for both: L = 1.414 R / ω0, C = 1 / (ω0² L)). At the crossover frequency both are 3 dB down and 90° from the input, so 180° from each other (a 12 dB/octave tweeter is usually wired in reverse); run the AC analysis to see the two responses cross.',
+    description: 'A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 4.7 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.6 mH shunt) feeds the 8 Ω tweeter (Q = R / (ω0 L) = 0.707 for both: L = 1.414 R / ω0, C = 1 / (ω0² L)). At the crossover frequency both are 3 dB down and 90° from the input, so 180° from each other (a 12 dB/octave tweeter is usually wired in reverse). Run the AC analysis to see the two responses cross.',
     ac: ['V1', 50, 50000], sim: sim(2e-3, 2e-4, 2e-6, 5) }, L => {
     L.two('V1', 'vsin', [3, 4], 'd', 4, { amp: 2, freq: 3000, offset: 0 }, undefined, ['IN', 'GND']);
     L.two('L1', 'ind', [20, 12], 'r', 6, { l: 0.6e-3 }, undefined, ['IN', 'WOOF']);
@@ -112,7 +112,7 @@ export default function (def0) {
   });
 
   def({ slug: 'diode-soft-limiter', category: cat, name: 'Diode limiter protecting an audio input',
-    description: 'Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.66 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.66 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.',
+    description: 'Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.66 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.66 V. The same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.',
     sim: sim(4e-3, 4e-4, 4e-6) }, L => {
     sine(L, 'VI', 3, 4, 'IN', 2, 1000);
     L.two('R1', 'res', [14, 12], 'r', 6, { r: 1000 }, undefined, ['IN', 'OUT']);

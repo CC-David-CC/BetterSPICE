@@ -30,7 +30,7 @@
     16.52
    ],
    "wrap": 24,
-   "text": "C1 smooths what is left. RL (30 ohm) is the load."
+   "text": "C1 smooths what is left. RL (30 Ω) is the load."
   }
  ],
  "bridge-rectifier-filtered": [
@@ -40,7 +40,7 @@
     7.11
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: turns the 17 V peak alternating source into about 15 V of steady DC to feed a load.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge. When AC1 is positive, current goes through D1 to the load and returns through D4 into AC2. When AC2 is positive, it goes through D2 and returns through D3 into AC1. Either way it passes through the load the same way: the negative half-cycles are flipped upside down. That charges the reservoir capacitor C1 twice per cycle, to the peak less two diode drops (17 V - 1.5 V). Between peaks, only C1 supplies the 330 ohm load, and its voltage sags a little before the next peak tops it up. A bigger capacitor sags less. Since the source has no ground of its own, D3 and D4 tie its negative side to ground.\n\nWATCH: V ac1 and V ac2 swing from -1 V to 16 V, each carrying the AC with a diode drop. V out sits at about 15 V (14.82 V to 15.21 V), with a sawtooth ripple of 0.4 V at 100 Hz. The diode current comes as brief pulses up to 0.63 A, only around each peak.\n\nTRY: change C1 to 220u. With less stored charge, V out sags further between peaks: 13.7 V to 15.3 V, a ripple of 1.6 V."
+   "text": "WHAT IT DOES: turns the 17 V peak alternating source into about 15 V of steady DC to feed a load.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge. When AC1 is positive, current goes through D1 to the load and returns through D4 into AC2. When AC2 is positive, it goes through D2 and returns through D3 into AC1. Either way it passes through the load the same way: the negative half-cycles are flipped upside down. That charges the reservoir capacitor C1 twice per cycle, to the peak less two diode drops (17 V - 1.5 V). Between peaks, only C1 supplies the 330 Ω load, and its voltage sags a little before the next peak tops it up. A bigger capacitor sags less. Since the source has no ground of its own, D3 and D4 tie its negative side to ground.\n\nWATCH: V ac1 and V ac2 swing from -1 V to 16 V, each carrying the AC with a diode drop. V out sits at about 15 V (14.82 V to 15.21 V), with a sawtooth ripple of 0.4 V at 100 Hz. The diode current comes as brief pulses up to 0.63 A, only around each peak.\n\nTRY: change C1 to 220u. With less stored charge, V out sags further between peaks: 13.7 V to 15.3 V, a ripple of 1.6 V."
   },
   {
    "at": [
@@ -74,7 +74,7 @@
     -11.53
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns the 230 V mains into about 14.5 V of DC. A transformer steps the voltage down, a bridge of diodes makes it one-way and a capacitor smooths it.\n\nHOW IT WORKS: T1 is a transformer. The mains side, 325 V peak, is stepped down to 17 V peak on the secondary, and the secondary is not connected to the mains, so the circuit is isolated. The four diodes form a bridge: on the half-cycle when A is positive current flows through D1, the load and C1 and back through D4; on the other half-cycle it flows through D2 and D3. The current always goes through the load the same way, so the output is made of positive humps at 100 Hz. C1 charges to the peak each time, less two diode drops of about 1.6 V in all, and holds the load in between.\n\nWATCH: V A swings between -1.1 V and 16.1 V. V out sits between 13.9 V and 15.2 V, an average of 14.55 V with a 1.2 V ripple at 100 Hz. I D1 is a tall, narrow pulse, up to 1.8 A, at each peak, while the load takes 145 mA all the time. I C1 swings between charging at 1.6 A and discharging at 0.15 A.\n\nTRY: change RL to 50. The load now takes 280 mA, twice as much. C1 empties faster between peaks, V out falls to 12.9 V to 15.1 V and the ripple grows to 2.2 V."
+   "text": "WHAT IT DOES: turns the 230 V mains into about 14.5 V of DC. A transformer steps the voltage down, a bridge of diodes makes it one-way and a capacitor smooths it.\n\nHOW IT WORKS: T1 is a transformer. The mains side, 325 V peak, is stepped down to 17 V peak on the secondary, and the secondary is not connected to the mains, so the circuit is isolated. The four diodes form a bridge: on the half-cycle when A is positive current flows through D1, the load and C1 and back through D4. On the other half-cycle it flows through D2 and D3. The current always goes through the load the same way, so the output is made of positive humps at 100 Hz. C1 charges to the peak each time, less two diode drops of about 1.6 V in all, and holds the load in between.\n\nWATCH: V A swings between -1.1 V and 16.1 V. V out sits between 13.9 V and 15.2 V, an average of 14.55 V with a 1.2 V ripple at 100 Hz. I D1 is a tall, narrow pulse, up to 1.8 A, at each peak, while the load takes 145 mA all the time. I C1 swings between charging at 1.6 A and discharging at 0.15 A.\n\nTRY: change RL to 50. The load now takes 280 mA, twice as much. C1 empties faster between peaks, V out falls to 12.9 V to 15.1 V and the ripple grows to 2.2 V."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     8.52
    ],
    "wrap": 24,
-   "text": "C1 smooths the output. RL is the 100 ohm load."
+   "text": "C1 smooths the output. RL is the 100 Ω load."
   }
  ],
  "center-tap-dual-rail-supply": [
@@ -108,7 +108,7 @@
     9.11
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes two DC supplies at once, +16 V and -16 V around a common ground, from one transformer. Audio amplifiers and op-amp circuits often need such a pair.\n\nHOW IT WORKS: T1 has a centre-tapped secondary: the tap is the ground connection and the two outer ends swing in opposite directions around it. When one end is positive, D1 passes it to the positive rail N and charges C1. When it is negative, D4 pulls the other end's voltage into the negative rail N_2 and charges C2. The other half of the winding does the same on the following half-cycle, with D2 and D3, so each rail is topped up twice per cycle, at 100 Hz. Each rail has its own capacitor and 470 ohm load, so the positive rail is about +16 V and the negative rail about -16 V.\n\nWATCH: V + is a steady 15.96 V (15.82 V to 16.11 V, ripple 0.3 V). V - is the mirror image, -15.96 V. The two rails are equal in size because each takes half the winding's output and each half is loaded the same.\n\nTRY: change R1 to 150. The positive rail now carries three times the current, so it sags and ripples more (15.4 V to 16.3 V, average 15.85 V), while the negative rail hardly changes."
+   "text": "WHAT IT DOES: makes two DC supplies at once, +16 V and -16 V around a common ground, from one transformer. Audio amplifiers and op-amp circuits often need such a pair.\n\nHOW IT WORKS: T1 has a centre-tapped secondary: the tap is the ground connection and the two outer ends swing in opposite directions around it. When one end is positive, D1 passes it to the positive rail N and charges C1. When it is negative, D4 pulls the other end's voltage into the negative rail N_2 and charges C2. The other half of the winding does the same on the following half-cycle, with D2 and D3, so each rail is topped up twice per cycle, at 100 Hz. Each rail has its own capacitor and 470 Ω load, so the positive rail is about +16 V and the negative rail about -16 V.\n\nWATCH: V + is a steady 15.96 V (15.82 V to 16.11 V, ripple 0.3 V). V - is the mirror image, -15.96 V. The two rails are equal in size because each takes half the winding's output and each half is loaded the same.\n\nTRY: change R1 to 150. The positive rail now carries three times the current, so it sags and ripples more (15.4 V to 16.3 V, average 15.85 V), while the negative rail hardly changes."
   },
   {
    "at": [
@@ -150,7 +150,7 @@
     -0.09
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: turns a 10 V peak, 10 kHz sine into about 37.6 V of DC, almost 4 times as much, using only diodes and capacitors. No transformer.\n\nHOW IT WORKS: each stage is a diode-capacitor pump. On the negative swing of the input, D1 charges C1 to about 10 V, minus a diode drop. On the positive swing, the input adds to C1's voltage, so the node above C1 reaches about 20 V and D2 passes charge to C2. After a few cycles C2 holds about 19 V. The next stages do the same to C2's voltage: C3 is charged from C2 while the input is low, and its top is lifted by the input and passes charge on to C4. Each stage adds about twice the peak input voltage to the total, minus its diode drops. The charge is delivered only a little at a time on every cycle, so the voltage climbs over several cycles until the diodes stop conducting.\n\nWATCH: V in is a 10 V peak sine. V stage 2 settles at about 18.8 V, and V out rises over the first few ms to 37.6 V, a total of 3.8 times the peak input: each stage adds 2 x 10 V less two diode drops.\n\nTRY: change RL to 100k, a much heavier load than the 1 meg. V out falls to 37.1 V, because each pulse has to deliver more charge to the load."
+   "text": "WHAT IT DOES: turns a 10 V peak, 10 kHz sine into about 37.6 V of DC, almost 4 times as much, using only diodes and capacitors. No transformer.\n\nHOW IT WORKS: each stage is a diode-capacitor pump. On the negative swing of the input, D1 charges C1 to about 10 V, minus a diode drop. On the positive swing, the input adds to C1's voltage, so the node above C1 reaches about 20 V and D2 passes charge to C2. After a few cycles C2 holds about 19 V. The next stages do the same to C2's voltage: C3 is charged from C2 while the input is low, and its top is lifted by the input and passes charge on to C4. Each stage adds about twice the peak input voltage to the total, minus its diode drops. The charge is delivered only a little at a time on every cycle, so the voltage climbs over several cycles until the diodes stop conducting.\n\nWATCH: V in is a 10 V peak sine. V stage 2 settles at about 18.8 V, and V out rises over the first few ms to 37.6 V, a total of 3.8 times the peak input: each stage adds 2 × 10 V less two diode drops.\n\nTRY: change RL to 100k, a much heavier load than the 1 meg. V out falls to 37.1 V, because each pulse has to deliver more charge to the load."
   },
   {
    "at": [
@@ -174,7 +174,7 @@
     14
    ],
    "wrap": 22,
-   "text": "RL (1 meg) is the load. It takes very little current, so the output stays close to four times the peak; a heavier load would pull it down."
+   "text": "RL (1 meg) is the load. It takes very little current, so the output stays close to four times the peak. A heavier load would pull it down."
   }
  ],
  "cockcroft-walton-x6": [
@@ -184,7 +184,7 @@
     -1.06
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a 5 V peak, 5 kHz sine into about 25 V of DC, five times as much, with six diodes and six capacitors in a ladder.\n\nHOW IT WORKS: the odd capacitors C1, C3 and C5 connect to the AC input and the even ones C2, C4 and C6 to ground. On the negative swing of the input, D1 charges C1 to nearly 5 V. On the positive swing, the input adds to it, so the node above C1 goes up to about 10 V and D2 passes charge to C2, which holds nearly 10 V. The next pair of diode and capacitors does the same to C2's voltage, and the voltage at the top of the ladder grows by about 10 V - the input's peak to peak - for every two diodes, less their drops. There is a lot of capacitance to charge, so the output climbs slowly: it needs many cycles. With no load, the final voltage would be 6 x 5 V = 30 V minus the diode drops."
+   "text": "WHAT IT DOES: turns a 5 V peak, 5 kHz sine into about 25 V of DC, five times as much, with six diodes and six capacitors in a ladder.\n\nHOW IT WORKS: the odd capacitors C1, C3 and C5 connect to the AC input and the even ones C2, C4 and C6 to ground. On the negative swing of the input, D1 charges C1 to nearly 5 V. On the positive swing, the input adds to it, so the node above C1 goes up to about 10 V and D2 passes charge to C2, which holds nearly 10 V. The next pair of diode and capacitors does the same to C2's voltage, and the voltage at the top of the ladder grows by about 10 V (the input's peak to peak) for every two diodes, less their drops. There is a lot of capacitance to charge, so the output climbs slowly: it needs many cycles. With no load, the final voltage would be 6 × 5 V = 30 V minus the diode drops."
   },
   {
    "at": [
@@ -226,7 +226,7 @@
     8.91
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: lifts a square wave that swings from -3 V to +3 V so that it sits between about +1.5 V and +7.5 V instead. It sets where the signal sits, not its size, and the level can be chosen with a bias battery.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When V in goes low (-3 V), the output side of C1 is pulled below the 2 V bias, D1 turns on and clamps OUT to the bias voltage minus about 0.5 V, and C1 charges to the difference: about 4.5 V. When V in goes high, +6 V higher, C1 keeps its charge, so OUT rises by the same 6 V, and D1 turns off. C1 only discharges slowly through the 100 kohm load, so the level holds. The result is the same square wave, with its bottom parked at the bias level, one diode drop lower.\n\nWATCH: V in swings between -3 V and +3 V. V out has the same 6 V swing, between 1.51 V and 7.56 V.\n\nTRY: set B1 to 0 V. The bottom of the wave now sits at ground, a little below it: V out runs from -0.12 V to 5.94 V."
+   "text": "WHAT IT DOES: lifts a square wave that swings from -3 V to +3 V so that it sits between about +1.5 V and +7.5 V instead. It sets where the signal sits, not its size, and the level can be chosen with a bias battery.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When V in goes low (-3 V), the output side of C1 is pulled below the 2 V bias, D1 turns on and clamps OUT to the bias voltage minus about 0.5 V, and C1 charges to the difference: about 4.5 V. When V in goes high, +6 V higher, C1 keeps its charge, so OUT rises by the same 6 V, and D1 turns off. C1 only discharges slowly through the 100 kΩ load, so the level holds. The result is the same square wave, with its bottom parked at the bias level, one diode drop lower.\n\nWATCH: V in swings between -3 V and +3 V. V out has the same 6 V swing, between 1.51 V and 7.56 V.\n\nTRY: set B1 to 0 V. The bottom of the wave now sits at ground, a little below it: V out runs from -0.12 V to 5.94 V."
   },
   {
    "at": [
@@ -320,7 +320,7 @@
     -11.39
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: moves an alternating signal up so that it never goes below about 0 V: the sine keeps its shape but its whole range changes from -5/+5 V to -0.6/+9.4 V.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When the input falls below 0 V, D1 turns on and charges C1 to the peak, about 4.4 V (5 V less a diode drop). It stops conducting as soon as the input rises, and C1 keeps its charge as a battery in series with the signal, so the output is the input plus that charge. The bottom of each swing is then stuck at the point where D1 conducts, one diode drop below ground. C1 only discharges slowly through the 100 kohm load, so the shift stays.\n\nWATCH: V in swings -5 V to +5 V. V out is the same sine with the same 10 V swing, shifted up to between -0.63 V and +9.38 V.\n\nTRY: change RL to 1k. The capacitor now discharges much faster between peaks, so the shift is not maintained: V out ranges from -0.83 V to 9.08 V."
+   "text": "WHAT IT DOES: moves an alternating signal up so that it never goes below about 0 V: the sine keeps its shape but its whole range changes from -5/+5 V to -0.6/+9.4 V.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When the input falls below 0 V, D1 turns on and charges C1 to the peak, about 4.4 V (5 V less a diode drop). It stops conducting as soon as the input rises, and C1 keeps its charge as a battery in series with the signal, so the output is the input plus that charge. The bottom of each swing is then stuck at the point where D1 conducts, one diode drop below ground. C1 only discharges slowly through the 100 kΩ load, so the shift stays.\n\nWATCH: V in swings -5 V to +5 V. V out is the same sine with the same 10 V swing, shifted up to between -0.63 V and +9.38 V.\n\nTRY: change RL to 1k. The capacitor now discharges much faster between peaks, so the shift is not maintained: V out ranges from -0.83 V to 9.08 V."
   },
   {
    "at": [
@@ -388,7 +388,7 @@
     8.91
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: draws a diode's current against its voltage by sweeping through it. This is the curve that explains most of what diodes do.\n\nHOW IT WORKS: V1 is a triangle wave that goes from -1 V to +1 V and back in 10 ms. R1 (10 ohm) limits the current. The current in the diode, I diode, is measured against its voltage, V diode, so use the XY view of V diode on X. A silicon diode's current grows exponentially with the voltage across it: almost nothing below about 0.4 V, then rapidly. The knee near 0.6 V is where the current starts to matter. In reverse, the diode blocks: only a few nanoamps flow. When the current gets large, R1 takes the extra voltage, and V diode rises more slowly than V in.\n\nWATCH: V in sweeps -1 V to 1 V. V diode follows it on the negative side, then stops around 0.74 V on the positive side (-1 V to 0.745 V). I diode is a few nA for negative voltages, 0.1 mA at 0.48 V, 1.2 mA at 0.59 V, and rises steeply to 25 mA at 0.745 V.\n\nTRY: change R1 to 100. The current at the top of the sweep is then only 3.6 mA instead of 25 mA, and V diode reaches only 0.64 V: the diode voltage changes slowly with the current."
+   "text": "WHAT IT DOES: draws a diode's current against its voltage by sweeping through it. This is the curve that explains most of what diodes do.\n\nHOW IT WORKS: V1 is a triangle wave that goes from -1 V to +1 V and back in 10 ms. R1 (10 Ω) limits the current. The current in the diode, I diode, is measured against its voltage, V diode, so use the XY view of V diode on X. A silicon diode's current grows exponentially with the voltage across it: almost nothing below about 0.4 V, then rapidly. The knee near 0.6 V is where the current starts to matter. In reverse, the diode blocks: only a few nanoamps flow. When the current gets large, R1 takes the extra voltage, and V diode rises more slowly than V in.\n\nWATCH: V in sweeps -1 V to 1 V. V diode follows it on the negative side, then stops around 0.74 V on the positive side (-1 V to 0.745 V). I diode is a few nA for negative voltages, 0.1 mA at 0.48 V, 1.2 mA at 0.59 V, and rises steeply to 25 mA at 0.745 V.\n\nTRY: change R1 to 100. The current at the top of the sweep is then only 3.6 mA instead of 25 mA, and V diode reaches only 0.64 V: the diode voltage changes slowly with the current."
   },
   {
    "at": [
@@ -482,7 +482,7 @@
     8.91
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows what happens in the instant a diode is switched from conducting to blocking, and why a Schottky diode is better in fast circuits.\n\nHOW IT WORKS: V1 swings between +5 V and -5 V. While it is at +5 V, current flows through each diode, about 8.6 mA through the rectifier D1 and 9.4 mA through the Schottky D2, limited by the 500 ohm resistors. In a normal silicon diode that conducts, a cloud of charge is stored in the junction. When V1 suddenly goes to -5 V, that charge cannot vanish at once. For a short time the diode keeps conducting, but now in the reverse direction, until the charge has been swept out. Its transit time tt is 200 ns, so it takes about that long. A Schottky diode has no such stored charge (it is a metal-to-silicon junction), so it stops almost at once.\n\nWATCH: at 1 us V1 falls. I rect goes from +8.6 mA to -11.4 mA and stays at about -11 mA until about 0.15 us after the edge, then drops to nothing. I schottky shows only a brief spike, of about 10 mA, which is below 0.2 mA 0.1 us later.\n\nTRY: set D1's tt to 2e-8, ten times smaller. The reverse current is already gone 0.1 us after the edge, instead of lasting to about 0.2 us."
+   "text": "WHAT IT DOES: shows what happens in the instant a diode is switched from conducting to blocking, and why a Schottky diode is better in fast circuits.\n\nHOW IT WORKS: V1 swings between +5 V and -5 V. While it is at +5 V, current flows through each diode, about 8.6 mA through the rectifier D1 and 9.4 mA through the Schottky D2, limited by the 500 Ω resistors. In a normal silicon diode that conducts, a cloud of charge is stored in the junction. When V1 suddenly goes to -5 V, that charge cannot vanish at once. For a short time the diode keeps conducting, but now in the reverse direction, until the charge has been swept out. Its transit time tt is 200 ns, so it takes about that long. A Schottky diode has no such stored charge (it is a metal-to-silicon junction), so it stops almost at once.\n\nWATCH: at 1 µs V1 falls. I rect goes from +8.6 mA to -11.4 mA and stays at about -11 mA until about 0.15 µs after the edge, then drops to nothing. I schottky shows only a brief spike, of about 10 mA, which is below 0.2 mA 0.1 µs later.\n\nTRY: set D1's tt to 2e-8, ten times smaller. The reverse current is already gone 0.1 µs after the edge, instead of lasting to about 0.2 µs."
   },
   {
    "at": [
@@ -490,7 +490,7 @@
     12.72
    ],
    "wrap": 21,
-   "text": "The ordinary rectifier D1 stores charge while it conducts, so it conducts in reverse for about 0.2 us after the switch."
+   "text": "The ordinary rectifier D1 stores charge while it conducts, so it conducts in reverse for about 0.2 µs after the switch."
   },
   {
    "at": [
@@ -508,7 +508,7 @@
     -12.63
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns the two halves of a centre-tapped secondary into about 15.5 V of DC, charging the capacitor twice per cycle so that it has half the ripple of a half-wave circuit.\n\nHOW IT WORKS: V1 and V2 are the two halves of the transformer's secondary, joined at the centre tap, which is grounded. When TOP is positive, D1 conducts and charges C1 from V1. Half a cycle later, TOP is negative, so the other end is positive, and D2 conducts and charges C1 from V2. So one diode or the other is delivering current at every peak, twice per cycle (100 Hz). The capacitor C1 only has to supply the 220 ohm load for half as long between charges.\n\nWATCH: V top swings +/-17 V. V out sits near 15.5 V, between 14.88 V and 16.14 V (1.3 V ripple at 100 Hz). I D1 and I D2 are tall pulses of up to 0.87 A, in turn, one every 10 ms.\n\nTRY: change C1 to 100u. It holds less charge, so V out sags much more between pulses: 11.6 V to 16.2 V."
+   "text": "WHAT IT DOES: turns the two halves of a centre-tapped secondary into about 15.5 V of DC, charging the capacitor twice per cycle so that it has half the ripple of a half-wave circuit.\n\nHOW IT WORKS: V1 and V2 are the two halves of the transformer's secondary, joined at the centre tap, which is grounded. When TOP is positive, D1 conducts and charges C1 from V1. Half a cycle later, TOP is negative, so the other end is positive, and D2 conducts and charges C1 from V2. So one diode or the other is delivering current at every peak, twice per cycle (100 Hz). The capacitor C1 only has to supply the 220 Ω load for half as long between charges.\n\nWATCH: V top swings +/-17 V. V out sits near 15.5 V, between 14.88 V and 16.14 V (1.3 V ripple at 100 Hz). I D1 and I D2 are tall pulses of up to 0.87 A, in turn, one every 10 ms.\n\nTRY: change C1 to 100u. It holds less charge, so V out sags much more between pulses: 11.6 V to 16.2 V."
   },
   {
    "at": [
@@ -532,7 +532,7 @@
     4.08
    ],
    "wrap": 14,
-   "text": "C1 smooths the output and RL (220 ohm) is the load."
+   "text": "C1 smooths the output and RL (220 Ω) is the load."
   }
  ],
  "half-wave-rectifier-filtered": [
@@ -542,7 +542,7 @@
     8.91
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: turns a 12 V peak, 50 Hz alternating voltage into a roughly steady 10 V, with one diode and one capacitor.\n\nHOW IT WORKS: D1 passes only the positive half of each cycle, and blocks the negative half. When the input rises above C1's voltage plus a diode drop, current flows through D1 and charges C1, to nearly the peak, 11.15 V. As the input falls away, D1 turns off, and C1 carries the 220 ohm load alone, so its voltage falls gradually. The next peak arrives 20 ms later and tops it up again. That is why the diode carries only brief pulses of current, while the load takes a constant current.\n\nWATCH: V in is a 12 V peak sine. V out jumps up to 11.15 V on each peak, and then falls along a gentle slope to 9.4 V: a sawtooth with 1.8 V of ripple at 50 Hz. I D1 is a narrow pulse of up to 0.95 A once per cycle.\n\nTRY: change RL to 100. The load takes twice the current, so C1 falls further between peaks: V out ranges from 7.75 V to 11.13 V, a ripple of 3.4 V."
+   "text": "WHAT IT DOES: turns a 12 V peak, 50 Hz alternating voltage into a roughly steady 10 V, with one diode and one capacitor.\n\nHOW IT WORKS: D1 passes only the positive half of each cycle, and blocks the negative half. When the input rises above C1's voltage plus a diode drop, current flows through D1 and charges C1, to nearly the peak, 11.15 V. As the input falls away, D1 turns off, and C1 carries the 220 Ω load alone, so its voltage falls gradually. The next peak arrives 20 ms later and tops it up again. That is why the diode carries only brief pulses of current, while the load takes a constant current.\n\nWATCH: V in is a 12 V peak sine. V out jumps up to 11.15 V on each peak, and then falls along a gentle slope to 9.4 V: a sawtooth with 1.8 V of ripple at 50 Hz. I D1 is a narrow pulse of up to 0.95 A once per cycle.\n\nTRY: change RL to 100. The load takes twice the current, so C1 falls further between peaks: V out ranges from 7.75 V to 11.13 V, a ripple of 3.4 V."
   },
   {
    "at": [
@@ -566,7 +566,7 @@
     18.52
    ],
    "wrap": 14,
-   "text": "RL (220 ohm) is the load. It drains the capacitor between peaks, so a smaller RL means more ripple."
+   "text": "RL (220 Ω) is the load. It drains the capacitor between peaks, so a smaller RL means more ripple."
   }
  ],
  "half-wave-rectifier": [
@@ -576,7 +576,7 @@
     0.11
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: turns a 15 V peak, 50 Hz sine into about 13 V of DC with a small ripple, with one diode, a capacitor and nothing else.\n\nHOW IT WORKS: D1 passes current only when the input is higher than the voltage on C1, so it conducts only for a short time around each positive peak, and tops up C1 to about 14.2 V. In the rest of the cycle D1 is reversed and C1 supplies the 1 kohm load by itself, so its voltage falls steadily, by about I x t / C = 13 mA x 20 ms / 100 uF = 2.6 V in the worst case. Then the next peak arrives and charges C1 back up. The longer the capacitor has to carry the load, and the less it can hold, the bigger the ripple.\n\nWATCH: V in is a 15 V peak sine. V out is a sawtooth between 11.9 V and 14.2 V, 50 Hz. I D1 is a short, tall pulse up to 0.25 A once per cycle: the diode is working only briefly, and the load takes 13 mA all the time.\n\nTRY: change C1 to 470u. The capacitor holds 4.7 times more charge, so the ripple falls from 2.3 V to 0.55 V (13.6 V to 14.2 V)."
+   "text": "WHAT IT DOES: turns a 15 V peak, 50 Hz sine into about 13 V of DC with a small ripple, with one diode, a capacitor and nothing else.\n\nHOW IT WORKS: D1 passes current only when the input is higher than the voltage on C1, so it conducts only for a short time around each positive peak, and tops up C1 to about 14.2 V. In the rest of the cycle D1 is reversed and C1 supplies the 1 kΩ load by itself, so its voltage falls steadily, by about I x t / C = 13 mA × 20 ms / 100 µF = 2.6 V in the worst case. Then the next peak arrives and charges C1 back up. The longer the capacitor has to carry the load, and the less it can hold, the bigger the ripple.\n\nWATCH: V in is a 15 V peak sine. V out is a sawtooth between 11.9 V and 14.2 V, 50 Hz. I D1 is a short, tall pulse up to 0.25 A once per cycle: the diode is working only briefly, and the load takes 13 mA all the time.\n\nTRY: change C1 to 470u. The capacitor holds 4.7 times more charge, so the ripple falls from 2.3 V to 0.55 V (13.6 V to 14.2 V)."
   },
   {
    "at": [
@@ -600,7 +600,7 @@
     5.52
    ],
    "wrap": 14,
-   "text": "RL (1 kohm) is the load. It draws current through the diode and, between peaks, from the capacitor, so its size decides how far the output sags."
+   "text": "RL (1 kΩ) is the load. It draws current through the diode and, between peaks, from the capacitor, so its size decides how far the output sags."
   }
  ],
  "led-colors-forward-voltage": [
@@ -610,7 +610,7 @@
     -4.11
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows how much voltage three LEDs of different colours need, and how that changes the current in them from the same supply and the same resistors.\n\nHOW IT WORKS: every LED conducts only when the voltage across it reaches its forward voltage, and then its voltage hardly changes whatever the current. This voltage depends on the colour: a red LED drops about 1.9 V, a green about 2.2 V and a blue about 3.1 V, because higher-energy light needs a bigger jump for the charge. The resistor in series takes the rest of the 5 V supply, so its current is (5 V - V LED) / 220 ohm. The red LED leaves the biggest voltage for the resistor and so gets the most current, and blue the least.\n\nWATCH: V red is 1.86 V, V green is 2.18 V and V blue is 3.10 V. The currents are 14.3 mA, 12.8 mA and 8.6 mA. The blue LED has the lowest current because it takes more of the 5 V.\n\nTRY: change RB to 100. The blue LED now carries 18.3 mA, more than the red one at 14.3 mA, and its voltage rises only a little, to 3.17 V."
+   "text": "WHAT IT DOES: shows how much voltage three LEDs of different colours need, and how that changes the current in them from the same supply and the same resistors.\n\nHOW IT WORKS: every LED conducts only when the voltage across it reaches its forward voltage, and then its voltage hardly changes whatever the current. This voltage depends on the colour: a red LED drops about 1.9 V, a green about 2.2 V and a blue about 3.1 V, because higher-energy light needs a bigger jump for the charge. The resistor in series takes the rest of the 5 V supply, so its current is (5 V - V LED) / 220 Ω. The red LED leaves the biggest voltage for the resistor and so gets the most current, and blue the least.\n\nWATCH: V red is 1.86 V, V green is 2.18 V and V blue is 3.10 V. The currents are 14.3 mA, 12.8 mA and 8.6 mA. The blue LED has the lowest current because it takes more of the 5 V.\n\nTRY: change RB to 100. The blue LED now carries 18.3 mA, more than the red one at 14.3 mA, and its voltage rises only a little, to 3.17 V."
   },
   {
    "at": [
@@ -644,7 +644,7 @@
     8.91
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: measures the envelope, the height of the peaks, of a fast signal: it follows how a 10 kHz signal's amplitude changes, ignoring the 10 kHz wiggle itself.\n\nHOW IT WORKS: V1 and V2 add up to a 10 kHz carrier whose amplitude is itself changing with a 500 Hz sine, from 0 V to 4 V. D1 conducts whenever IN is higher than C1's voltage, and charges C1 to the peak, less a diode drop. Between peaks, D1 turns off and C1 slowly discharges through R1 (100 kohm), with a time constant of R1 x C1 = 10 ms, much longer than the 0.1 ms carrier period, so C1 loses little between peaks. It is also slow compared with the 2 ms swing of the envelope, so V peak mostly holds near the highest peaks and only sags a little when they are smaller.\n\nWATCH: V in is a 10 kHz wave whose peaks swing between 0 V and about 4 V. V peak rises to 3.4 V on the highest peaks and sags to about 2.9 V when they are smaller, with a small ripple at the carrier rate.\n\nTRY: change R1 to 10k. The time constant is now 1 ms, so C1 follows the envelope better but also sags more between peaks: V peak ranges from 0.9 V to 3.4 V."
+   "text": "WHAT IT DOES: measures the envelope, the height of the peaks, of a fast signal: it follows how a 10 kHz signal's amplitude changes, ignoring the 10 kHz wiggle itself.\n\nHOW IT WORKS: V1 and V2 add up to a 10 kHz carrier whose amplitude is itself changing with a 500 Hz sine, from 0 V to 4 V. D1 conducts whenever IN is higher than C1's voltage, and charges C1 to the peak, less a diode drop. Between peaks, D1 turns off and C1 slowly discharges through R1 (100 kΩ), with a time constant of R1 × C1 = 10 ms, much longer than the 0.1 ms carrier period, so C1 loses little between peaks. It is also slow compared with the 2 ms swing of the envelope, so V peak mostly holds near the highest peaks and only sags a little when they are smaller.\n\nWATCH: V in is a 10 kHz wave whose peaks swing between 0 V and about 4 V. V peak rises to 3.4 V on the highest peaks and sags to about 2.9 V when they are smaller, with a small ripple at the carrier rate.\n\nTRY: change R1 to 10k. The time constant is now 1 ms, so C1 follows the envelope better but also sags more between peaks: V peak ranges from 0.9 V to 3.4 V."
   },
   {
    "at": [
@@ -712,7 +712,7 @@
     9.11
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: shows side by side how the size of the reservoir capacitor sets the ripple on a rectifier's output: three identical circuits with 100 uF, 470 uF and 2200 uF.\n\nHOW IT WORKS: each circuit is a half-wave rectifier: its diode charges the capacitor on the positive peaks, 12 V, and between peaks the capacitor alone supplies the 220 ohm load, so its voltage falls. The load takes about 50 mA, so in the 20 ms between peaks it removes a charge of Q = I x t = 1 mC, and the voltage falls by Q / C. A smaller capacitor falls much further. The ripple is therefore inversely proportional to the capacitance, until the fall is so large that it follows the exponential decay of the RC time constant instead.\n\nWATCH: the three outputs all peak near 11.1 V. V 100uF falls to 5.3 V, a ripple of 5.8 V. V 470uF falls to 9.4 V, a ripple of 1.8 V. V 2.2mF falls only to 10.7 V, a ripple of 0.4 V. The ripple falls in proportion as the capacitance rises.\n\nTRY: change RC to 110, doubling the load on the big capacitor. The charge it loses per cycle doubles and its ripple becomes 0.8 V (10.3 V to 11.1 V)."
+   "text": "WHAT IT DOES: shows side by side how the size of the reservoir capacitor sets the ripple on a rectifier's output: three identical circuits with 100 µF, 470 µF and 2200 µF.\n\nHOW IT WORKS: each circuit is a half-wave rectifier: its diode charges the capacitor on the positive peaks, 12 V, and between peaks the capacitor alone supplies the 220 Ω load, so its voltage falls. The load takes about 50 mA, so in the 20 ms between peaks it removes a charge of Q = I x t = 1 mC, and the voltage falls by Q / C. A smaller capacitor falls much further. The ripple is therefore inversely proportional to the capacitance, until the fall is so large that it follows the exponential decay of the RC time constant instead.\n\nWATCH: the three outputs all peak near 11.1 V. V 100 µF falls to 5.3 V, a ripple of 5.8 V. V 470 µF falls to 9.4 V, a ripple of 1.8 V. V 2.2mF falls only to 10.7 V, a ripple of 0.4 V. The ripple falls in proportion as the capacitance rises.\n\nTRY: change RC to 110, doubling the load on the big capacitor. The charge it loses per cycle doubles and its ripple becomes 0.8 V (10.3 V to 11.1 V)."
   },
   {
    "at": [
@@ -720,7 +720,7 @@
     15
    ],
    "wrap": 14,
-   "text": "100 uF stores the least charge, so the load drains it furthest between peaks: the largest ripple."
+   "text": "100 µF stores the least charge, so the load drains it furthest between peaks: the largest ripple."
   },
   {
    "at": [
@@ -728,7 +728,7 @@
     25
    ],
    "wrap": 26,
-   "text": "470 uF stores more charge, so the ripple is smaller than with 100 uF and larger than with 2200 uF."
+   "text": "470 µF stores more charge, so the ripple is smaller than with 100 µF and larger than with 2200 µF."
   },
   {
    "at": [
@@ -736,7 +736,7 @@
     28.5
    ],
    "wrap": 14,
-   "text": "2200 uF stores the most charge, so the load barely drains it between peaks: the smallest ripple."
+   "text": "2200 µF stores the most charge, so the load barely drains it between peaks: the smallest ripple."
   }
  ],
  "schottky-vs-silicon-drop": [
@@ -746,7 +746,7 @@
     -5.05
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: compares the voltage that three diodes drop when the same current flows through them: a Schottky diode wastes much less than a silicon one.\n\nHOW IT WORKS: each branch is a 470 ohm resistor and a diode from the 5 V supply to ground, so each carries about 9 mA. The current is set mostly by the resistor, because the diode's voltage is nearly constant once it conducts. A silicon diode junction needs about 0.7 V before it conducts, set by the physics of the p-n junction. A Schottky diode is a metal-to-semiconductor junction, with a lower barrier, so it conducts at about 0.3 V. Less voltage lost means less power wasted as heat and more voltage left for the load, which is why Schottky diodes are used in low-voltage rectifiers and in power OR-ing.\n\nWATCH: V rectifier (a 1N4007) is 0.72 V, V signal (a 1N4148) is 0.69 V and V schottky is 0.29 V.\n\nTRY: change all three resistors, RA, RB and RC, to 47. Ten times the current raises each drop: 0.84 V, 0.84 V and 0.36 V. The diode's voltage rises only a little, while the current is ten times higher."
+   "text": "WHAT IT DOES: compares the voltage that three diodes drop when the same current flows through them: a Schottky diode wastes much less than a silicon one.\n\nHOW IT WORKS: each branch is a 470 Ω resistor and a diode from the 5 V supply to ground, so each carries about 9 mA. The current is set mostly by the resistor, because the diode's voltage is nearly constant once it conducts. A silicon diode junction needs about 0.7 V before it conducts, set by the physics of the p-n junction. A Schottky diode is a metal-to-semiconductor junction, with a lower barrier, so it conducts at about 0.3 V. Less voltage lost means less power wasted as heat and more voltage left for the load, which is why Schottky diodes are used in low-voltage rectifiers and in power OR-ing.\n\nWATCH: V rectifier (a 1N4007) is 0.72 V, V signal (a 1N4148) is 0.69 V and V schottky is 0.29 V.\n\nTRY: change all three resistors, RA, RB and RC, to 47. Ten times the current raises each drop: 0.84 V, 0.84 V and 0.36 V. The diode's voltage rises only a little, while the current is ten times higher."
   },
   {
    "at": [
@@ -780,7 +780,7 @@
     -12.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a 10 V peak sine into about 18.3 V of DC, nearly double the peak, with two diodes and two capacitors.\n\nHOW IT WORKS: there are two steps. First, C1 and D1 form a clamp. When the input goes negative, D1 turns on and charges C1 to nearly 10 V. When the input goes positive, C1 keeps its charge and the input adds to it, so CLAMP swings between about -0.8 V and +19 V: the same sine, shifted up by one peak. Second, D2 and C2 form a peak detector: D2 charges C2 to the highest voltage CLAMP reaches, less a diode drop. So C2 ends up holding about 2 x 10 V less two diode drops. Because C2 and C1 need to fill, the output climbs over several cycles.\n\nWATCH: V clamp swings between -0.80 V and +19.1 V. V out starts at 0 V and climbs to 18.3 V in a few ms, with only 0.2 V of ripple.\n\nTRY: change RL to 1k, a load ten times heavier. C2 drains much more between peaks, and V out falls to between 15.5 V and 16.9 V."
+   "text": "WHAT IT DOES: turns a 10 V peak sine into about 18.3 V of DC, nearly double the peak, with two diodes and two capacitors.\n\nHOW IT WORKS: there are two steps. First, C1 and D1 form a clamp. When the input goes negative, D1 turns on and charges C1 to nearly 10 V. When the input goes positive, C1 keeps its charge and the input adds to it, so CLAMP swings between about -0.8 V and +19 V: the same sine, shifted up by one peak. Second, D2 and C2 form a peak detector: D2 charges C2 to the highest voltage CLAMP reaches, less a diode drop. So C2 ends up holding about 2 × 10 V less two diode drops. Because C2 and C1 need to fill, the output climbs over several cycles.\n\nWATCH: V clamp swings between -0.80 V and +19.1 V. V out starts at 0 V and climbs to 18.3 V in a few ms, with only 0.2 V of ripple.\n\nTRY: change RL to 1k, a load ten times heavier. C2 drains much more between peaks, and V out falls to between 15.5 V and 16.9 V."
   },
   {
    "at": [
@@ -796,7 +796,7 @@
     10.86
    ],
    "wrap": 24,
-   "text": "D2 and C2 detect the peak of the shifted wave, giving twice the input peak."
+   "text": "D2 and C2 detect the peak of the shifted wave, which is twice the input peak."
   },
   {
    "at": [
@@ -814,7 +814,7 @@
     7.36
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: limits a signal to about +/-6.2 V with two back-to-back Zener diodes, so a 12 V peak sine turns into a trapezoid.\n\nHOW IT WORKS: a Zener diode conducts like an ordinary diode in the forward direction (about 0.7 V) and, in reverse, conducts once the voltage reaches its breakdown voltage, here 5.1 V, and holds it there. Z1 and Z2 are connected back to back, in series, so whichever way the signal pushes, one is forward and one is in breakdown. For a positive signal, Z1 is in breakdown (5.1 V) and Z2 is forward (0.7 V and more), so OUT can go up to about 6.2 V and no further. For a negative signal, the roles swap. R1 takes the rest of the voltage: at the peak, (12 - 6.2) V across 1 kohm. Below the limit, neither Zener conducts and OUT follows the input.\n\nWATCH: V in is a 12 V peak, 1 kHz sine. V out follows it up to +6.23 V and down to -6.23 V, and is flat at those levels for the rest of each peak.\n\nTRY: change V1's amplitude to 5. The signal is now under the limit, so nothing clips and V out is a plain sine of 4.5 V peak (the divider R1 and RL takes a little)."
+   "text": "WHAT IT DOES: limits a signal to about +/-6.2 V with two back-to-back Zener diodes, so a 12 V peak sine turns into a trapezoid.\n\nHOW IT WORKS: a Zener diode conducts like an ordinary diode in the forward direction (about 0.7 V) and, in reverse, conducts once the voltage reaches its breakdown voltage, here 5.1 V, and holds it there. Z1 and Z2 are connected back to back, in series, so whichever way the signal pushes, one is forward and one is in breakdown. For a positive signal, Z1 is in breakdown (5.1 V) and Z2 is forward (0.7 V and more), so OUT can go up to about 6.2 V and no further. For a negative signal, the roles swap. R1 takes the rest of the voltage: at the peak, (12 − 6.2) V across 1 kΩ. Below the limit, neither Zener conducts and OUT follows the input.\n\nWATCH: V in is a 12 V peak, 1 kHz sine. V out follows it up to +6.23 V and down to -6.23 V, and is flat at those levels for the rest of each peak.\n\nTRY: change V1's amplitude to 5. The signal is now under the limit, so nothing clips and V out is a plain sine of 4.5 V peak (the divider R1 and RL takes a little)."
   },
   {
    "at": [
@@ -848,7 +848,7 @@
     8.91
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: draws the current-against-voltage curve of a 5.1 V Zener diode, showing both its ordinary forward knee and its reverse breakdown.\n\nHOW IT WORKS: V1 sweeps from -10 V to +10 V and back in 10 ms, through R1 (100 ohm), which limits the current. In the forward direction, the Zener acts like an ordinary diode and conducts above about 0.7 V. In reverse it blocks, almost no current flows, until the voltage across it reaches the breakdown voltage, about 5.1 V. There, the current suddenly grows and the voltage stays almost fixed, the property that makes a Zener useful as a voltage reference. R1 takes the extra voltage. Use the XY view with V zener on X to see the curve.\n\nWATCH: V in sweeps -10 V to +10 V. V zener goes down to -5.5 V and then stays there while I zener reaches -45 mA; at the positive end it stops at +1.8 V with +82 mA. Between about -5 V and +0.6 V the current is almost zero.\n\nTRY: change R1 to 1k. Currents are ten times smaller (-4.9 mA and +8.9 mA) and the breakdown voltage is a little lower, -5.14 V, because less current needs less voltage."
+   "text": "WHAT IT DOES: draws the current-against-voltage curve of a 5.1 V Zener diode, showing both its ordinary forward knee and its reverse breakdown.\n\nHOW IT WORKS: V1 sweeps from -10 V to +10 V and back in 10 ms, through R1 (100 Ω), which limits the current. In the forward direction, the Zener acts like an ordinary diode and conducts above about 0.7 V. In reverse it blocks, almost no current flows, until the voltage across it reaches the breakdown voltage, about 5.1 V. There, the current suddenly grows and the voltage stays almost fixed, the property that makes a Zener useful as a voltage reference. R1 takes the extra voltage. Use the XY view with V zener on X to see the curve.\n\nWATCH: V in sweeps -10 V to +10 V. V zener goes down to -5.5 V and then stays there while I zener reaches -45 mA. At the positive end it stops at +1.8 V with +82 mA. Between about -5 V and +0.6 V the current is almost zero.\n\nTRY: change R1 to 1k. Currents are ten times smaller (-4.9 mA and +8.9 mA) and the breakdown voltage is a little lower, -5.14 V, because less current needs less voltage."
   },
   {
    "at": [
@@ -916,7 +916,7 @@
     0.06
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: makes a steady 5.25 V from a 12 V supply that has 2 V peak to peak of ripple on it, using one resistor and one Zener diode.\n\nHOW IT WORKS: R1 feeds current from the supply to VOUT. The Zener D1, connected backwards, is in breakdown and holds VOUT near 5.1 V (here 5.25 V), however much current flows through it. R1's current is the difference between the supply and VOUT, divided by 220 ohm, about 31 mA, and it splits between the load RL (11 mA) and the Zener (the other 20 mA). When the supply rises by a volt, the extra current down R1, 4.5 mA, goes through the Zener, because the Zener's voltage hardly changes, so VOUT hardly changes, and nor does the load current. In the same way, a fall in the supply takes current away from the Zener and not from the load.\n\nWATCH: V in has a ripple of 2 V peak to peak (11 V to 13 V). V out has only 61 mV of ripple (5.219 V to 5.280 V). I zener swings between 15.2 mA and 23.9 mA, taking up the ripple, while I load stays at about 11.2 mA.\n\nTRY: change RL to 100. The load wants more than R1 can supply above the Zener's current (52 mA vs 31 mA), the Zener stops conducting and V out collapses to 3.4 V to 4.1 V, following the ripple."
+   "text": "WHAT IT DOES: makes a steady 5.25 V from a 12 V supply that has 2 V peak to peak of ripple on it, using one resistor and one Zener diode.\n\nHOW IT WORKS: R1 feeds current from the supply to VOUT. The Zener D1, connected backwards, is in breakdown and holds VOUT near 5.1 V (here 5.25 V), however much current flows through it. R1's current is the difference between the supply and VOUT, divided by 220 Ω, about 31 mA, and it splits between the load RL (11 mA) and the Zener (the other 20 mA). When the supply rises by a volt, the extra current down R1, 4.5 mA, goes through the Zener, because the Zener's voltage hardly changes, so VOUT hardly changes, and nor does the load current. In the same way, a fall in the supply takes current away from the Zener and not from the load.\n\nWATCH: V in has a ripple of 2 V peak to peak (11 V to 13 V). V out has only 61 mV of ripple (5.219 V to 5.280 V). I zener swings between 15.2 mA and 23.9 mA, taking up the ripple, while I load stays at about 11.2 mA.\n\nTRY: change RL to 100. The load wants more than R1 can supply above the Zener's current (52 mA vs 31 mA), the Zener stops conducting and V out collapses to 3.4 V to 4.1 V, following the ripple."
   },
   {
    "at": [
@@ -950,7 +950,7 @@
     6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 uF capacitor and a 15 ohm load with two different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies the load in between. The RMS current is much larger than the average. The power in the ESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple rating limits.\n\nWATCH: The RMS capacitor current is 2.19 A with 0.1 ohm of ESR and 2.28 A with 0.03 ohm, for a mean output of about 0.87 A. The ESR dissipates 0.48 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 uF and the pulses get narrower and the RMS current higher. A capacitor must be chosen for ripple current, not only for capacitance."
+   "text": "WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 µF capacitor and a 15 Ω load with two different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies the load in between. The RMS current is much larger than the average. The power in the ESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple rating limits.\n\nWATCH: The RMS capacitor current is 2.19 A with 0.1 Ω of ESR and 2.28 A with 0.03 Ω, for a mean output of about 0.87 A. The ESR dissipates 0.48 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 µF and the pulses get narrower and the RMS current higher. A capacitor must be chosen for its ripple current rating as well as its capacitance."
   }
  ],
  "crd-led-constant-current-supply-sweep": [
@@ -970,7 +970,7 @@
     26
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp in one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node. The lower diode goes to ground and the upper one to the 5 V rail, so when the signal tries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current through R1 (1 kohm) into the supply or ground. R1 limits that current. C1 (1 nF) is a small filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and 5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is clamped, at -0.68 V."
+   "text": "WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp in one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node. The lower diode goes to ground and the upper one to the 5 V rail, so when the signal tries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current through R1 (1 kΩ) into the supply or ground. R1 limits that current. C1 (1 nF) is a small filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and 5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is clamped, at -0.68 V."
   },
   {
    "at": [
@@ -988,7 +988,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: powers a load from the higher of two supplies and switches over without a break when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD. The diode from the higher supply conducts, the other is reverse biased and blocks. USB is 5 V until 10 ms and then drops to 0 V; BATT stays at 4.2 V. C1 (10 uF) holds the load while the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD = 3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758 V."
+   "text": "WHAT IT DOES: powers a load from the higher of two supplies and switches over without a break when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD. The diode from the higher supply conducts, the other is reverse biased and blocks. USB is 5 V until 10 ms and then drops to 0 V. BATT stays at 4.2 V. C1 (10 µF) holds the load while the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD = 3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758 V."
   },
   {
    "at": [
@@ -1032,7 +1032,7 @@
     20
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: makes a 5.1 V reference that hardly moves when the input voltage changes from 8 V to 30 V, by feeding the zener with a constant current.\n\nHOW IT WORKS: V1 rises from 8 V to 30 V in 20 ms. X1 is a current-regulating diode (5 mA). It passes about 5 mA whatever the voltage across it is, once that voltage is above its knee of a few volts. The zener DZ takes what the load RL (2 kohm, 2.5 mA at 5.1 V) does not. With a plain resistor the current would change by a factor of 5 over this range and so would the zener voltage.\n\nWATCH: at 8.1 V the reference REF is 5.082 V, and at 29.9 V it is 5.095 V: only 13 mV more over a 22 V change in the input. The current of X1 changes from 4.6 mA to 5.12 mA and the zener current from 2.06 mA to 2.58 mA.\n\nTRY: set RL r to 1000. The load now takes almost all of the 5 mA, the zener current falls to 0.1 mA and REF is 4.97 V and drifts with the input. Set X1 ip to 0.01. The zener current is larger and REF rises to 5.16 V."
+   "text": "WHAT IT DOES: makes a 5.1 V reference that hardly moves when the input voltage changes from 8 V to 30 V, by feeding the zener with a constant current.\n\nHOW IT WORKS: V1 rises from 8 V to 30 V in 20 ms. X1 is a current-regulating diode (5 mA). It passes about 5 mA whatever the voltage across it is, once that voltage is above its knee of a few volts. The zener DZ takes what the load RL (2 kΩ, 2.5 mA at 5.1 V) does not. With a plain resistor the current would change by a factor of 5 over this range and so would the zener voltage.\n\nWATCH: at 8.1 V the reference REF is 5.082 V, and at 29.9 V it is 5.095 V: only 13 mV more over a 22 V change in the input. The current of X1 changes from 4.6 mA to 5.12 mA and the zener current from 2.06 mA to 2.58 mA.\n\nTRY: set RL r to 1000. The load now takes almost all of the 5 mA, the zener current falls to 0.1 mA and REF is 4.97 V and drifts with the input. Set X1 ip to 0.01. The zener current is larger and REF rises to 5.16 V."
   },
   {
    "at": [
@@ -1050,7 +1050,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns the AC of a center-tapped transformer into DC, using both half-cycles, with one three-pin diode package instead of two separate diodes.\n\nHOW IT WORKS: a 6-0-6 V transformer has a secondary with a tap in the middle (ground here). VA and VB are its two halves, each 6 V RMS (8.485 V peak) and opposite in phase, with 5 ohm of winding resistance each (RWA, RWB). D1 is a dual Schottky diode with a common cathode, like the BAT54C: its two anodes go to the two outer ends and the cathode is the output. At any moment one end is positive and its diode conducts into C1 and the load RL, while the other diode is reversed. A Schottky diode drops only 0.3 to 0.5 V, which matters at these low voltages.\n\nWATCH: OUT is 6.61 V on average between 6.38 V and 6.84 V, so 0.45 V of ripple, at 100 Hz. The load takes 66 mA. Each diode carries 33 mA on average, in peaks of 0.27 A. The peaks are short, because the diode conducts only while the end is above C1.\n\nTRY: set C1 c to 100e-6. The ripple grows to 3.3 V, OUT between 4.20 V and 7.55 V. Set D1 kind to signal, a silicon diode such as the BAV70: the output falls to 6.26 V, 0.35 V lower."
+   "text": "WHAT IT DOES: turns the AC of a center-tapped transformer into DC, using both half-cycles, with one three-pin diode package instead of two separate diodes.\n\nHOW IT WORKS: a 6-0-6 V transformer has a secondary with a tap in the middle (ground here). VA and VB are its two halves, each 6 V RMS (8.485 V peak) and opposite in phase, with 5 Ω of winding resistance each (RWA, RWB). D1 is a dual Schottky diode with a common cathode, like the BAT54C: its two anodes go to the two outer ends and the cathode is the output. At any moment one end is positive and its diode conducts into C1 and the load RL, while the other diode is reversed. A Schottky diode drops only 0.3 to 0.5 V, which matters at these low voltages.\n\nWATCH: OUT is 6.61 V on average between 6.38 V and 6.84 V, so 0.45 V of ripple, at 100 Hz. The load takes 66 mA. Each diode carries 33 mA on average, in peaks of 0.27 A. The peaks are short, because the diode conducts only while the end is above C1.\n\nTRY: set C1 c to 100e-6. The ripple grows to 3.3 V, OUT between 4.20 V and 7.55 V. Set D1 kind to signal, a silicon diode such as the BAV70: the output falls to 6.26 V, 0.35 V lower."
   },
   {
    "at": [
@@ -1082,7 +1082,7 @@
     14
    ],
    "wrap": 14,
-   "text": "RL is the load, 100 ohm."
+   "text": "RL is the load, 100 Ω."
   }
  ],
  "relay-coil-flyback-diode-vs-resistor-vs-zener-release-time": [
@@ -1092,7 +1092,7 @@
     27
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows what a relay coil does when the transistor switches it off, and compares three ways of protecting the transistor, with the price each one has in release time.\n\nHOW IT WORKS: a coil keeps its current, so when the MOSFET opens the voltage at SW rises until something carries the current. In column A a 1N4007 carries it back to the supply at once, so SW only reaches 12.8 V, but the coil current then decays slowly through the diode drop and the coil's own 100 ohm. In column B a 220 ohm resistor in series with the diode adds a voltage drop that speeds the decay. In column C a 27 V zener in series with the diode makes the coil current fall linearly, faster still. VG switches on at 0.1 ms and off at 6 ms.\n\nWATCH: the coil current is 119.6 mA before the turn-off. SW A peaks at 12.86 V and I coil A takes 1.87 ms to fall to 10 percent. SW B peaks at 39.0 V with a release time of 0.68 ms. SW C peaks at 40.6 V with 0.32 ms. The IRLZ44N is rated for 55 V, so both stay inside it.\n\nTRY: set RB to 100. The spike in column B drops to 24.8 V and the release time grows to 1.04 ms."
+   "text": "WHAT IT DOES: shows what a relay coil does when the transistor switches it off, and compares three ways of protecting the transistor, with the price each one has in release time.\n\nHOW IT WORKS: a coil keeps its current, so when the MOSFET opens the voltage at SW rises until something carries the current. In column A a 1N4007 carries it back to the supply at once, so SW only reaches 12.8 V, but the coil current then decays slowly through the diode drop and the coil's own 100 Ω. In column B a 220 Ω resistor in series with the diode adds a voltage drop that speeds the decay. In column C a 27 V zener in series with the diode makes the coil current fall linearly, faster still. VG switches on at 0.1 ms and off at 6 ms.\n\nWATCH: the coil current is 119.6 mA before the turn-off. SW A peaks at 12.86 V and I coil A takes 1.87 ms to fall to 10 percent. SW B peaks at 39.0 V with a release time of 0.68 ms. SW C peaks at 40.6 V with 0.32 ms. The IRLZ44N is rated for 55 V, so both stay inside it.\n\nTRY: set RB to 100. The spike in column B drops to 24.8 V and the release time grows to 1.04 ms."
   },
   {
    "at": [
@@ -1108,7 +1108,7 @@
     18
    ],
    "wrap": 20,
-   "text": "B: diode and 220 ohm."
+   "text": "B: diode and 220 Ω."
   },
   {
    "at": [
@@ -1126,7 +1126,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects 12 V vehicle electronics from load dump, the surge that appears when a charged battery is disconnected while the alternator is delivering current. The unprotected copy shows what the electronics would see.\n\nHOW IT WORKS: VA and VB are the battery rail, 13.8 V, with a surge to 60 V from 5 ms to 15 ms. RSA and RSB (2 ohm) stand for the source resistance of the alternator and wiring. RL (100 ohm) is the electronics. TV is a TVS diode with a standoff of 24 V and a breakdown of 26.7 V. It does nothing below that, but above it conducts hard and holds the rail, with a dynamic resistance of about 0.8 ohm.\n\nWATCH: before the surge LOAD A is 13.53 V, the 13.8 V divided with the load, and the TVS leaks nothing. During the surge LOAD B rises to 58.8 V while LOAD A is held to 36.2 V and I tvs carries 11.5 A. The part dissipates about 420 W, which a 600 W TVS can take for 10 ms.\n\nTRY: set RSA and RSB to 1. The source can deliver more, so the TVS carries 18.1 A and the clamp voltage rises to 41.5 V."
+   "text": "WHAT IT DOES: protects 12 V vehicle electronics from load dump, the surge that appears when a charged battery is disconnected while the alternator is delivering current. The unprotected copy shows what the electronics would see.\n\nHOW IT WORKS: VA and VB are the battery rail, 13.8 V, with a surge to 60 V from 5 ms to 15 ms. RSA and RSB (2 Ω) stand for the source resistance of the alternator and wiring. RL (100 Ω) is the electronics. TV is a TVS diode with a standoff of 24 V and a breakdown of 26.7 V. It does nothing below that, but above it conducts hard and holds the rail, with a dynamic resistance of about 0.8 Ω.\n\nWATCH: before the surge LOAD A is 13.53 V, the 13.8 V divided with the load, and the TVS leaks nothing. During the surge LOAD B rises to 58.8 V while LOAD A is held to 36.2 V and I tvs carries 11.5 A. The part dissipates about 420 W, which a 600 W TVS can take for 10 ms.\n\nTRY: set RSA and RSB to 1. The source can deliver more, so the TVS carries 18.1 A and the clamp voltage rises to 41.5 V."
   },
   {
    "at": [
@@ -1152,7 +1152,7 @@
     38
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows why power supplies with big reservoir capacitors need an inrush limiter. An empty capacitor is a short circuit for the first millisecond.\n\nHOW IT WORKS: VA and VB are a 17 V RMS transformer secondary, 24 V peak at 50 Hz, with 0.2 ohm of winding resistance, switched on at the voltage peak. The bridge BR charges the 2200 uF capacitor, which starts empty. In the top circuit NT is a 5 ohm NTC thermistor in series with the transformer. In the bottom circuit JP is a plain link. A cold NTC has 5 ohm and limits the first peak. Its self-heating, with a thermal time constant of 60 s, then lowers its resistance during operation, which is slow and does not show in this 40 ms run.\n\nWATCH: I jumper peaks at 85.9 A, limited only by the 0.2 ohm winding and the diodes. I ntc peaks at 4.17 A. The price is time: DC B is at 18.3 V after 1 ms, but DC A takes about 40 ms to reach 15 V, because the 5 ohm slows the charging. Once running, the NTC carries pulses of 1.2 A.\n\nTRY: set NT r25 to 10. The first current peak falls to 2.14 A and the capacitor charges more slowly still."
+   "text": "WHAT IT DOES: shows why power supplies with big reservoir capacitors need an inrush limiter. An empty capacitor is a short circuit for the first millisecond.\n\nHOW IT WORKS: VA and VB are a 17 V RMS transformer secondary, 24 V peak at 50 Hz, with 0.2 Ω of winding resistance, switched on at the voltage peak. The bridge BR charges the 2200 µF capacitor, which starts empty. In the top circuit NT is a 5 Ω NTC thermistor in series with the transformer. In the bottom circuit JP is a plain link. A cold NTC has 5 Ω and limits the first peak. Its self-heating, with a thermal time constant of 60 s, then lowers its resistance during operation, which is slow and does not show in this 40 ms run.\n\nWATCH: I jumper peaks at 85.9 A, limited only by the 0.2 Ω winding and the diodes. I ntc peaks at 4.17 A. The price is time: DC B is at 18.3 V after 1 ms, but DC A takes about 40 ms to reach 15 V, because the 5 Ω slows the charging. Once running, the NTC carries pulses of 1.2 A.\n\nTRY: set NT r25 to 10. The first current peak falls to 2.14 A and the capacitor charges more slowly still."
   },
   {
    "at": [

@@ -8,7 +8,7 @@ export default function (def) {
   const MP = (S, id, col, row, d, g, s, p = PM) => S.p(id, 'pmos', col, row, 'r', [d, g, s], p, 'power');
 
   def({ slug: 'spwm-full-bridge-inverter', category: cat, name: 'Sine-PWM full-bridge inverter with LC output filter',
-    description: 'Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs\' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail. The two MOSFETs of a leg share one gate, so their thresholds (6.5 V, adding up to more than the rail) leave a gap where both are off; with ordinary 3 V thresholds both conducted for about 30 ns at every edge and the supply peaked at 42 A for a 2.9 W load.',
+    description: 'Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs\' averages differ by 9.6 V peak at 1 kHz. The two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail. The two MOSFETs of a leg share one gate, so their thresholds (6.5 V, adding up to more than the rail) leave a gap where both are off. With ordinary 3 V thresholds both conducted for about 30 ns at every edge and the supply peaked at 42 A for a 2.9 W load.',
     sim: { dt: 2e-8, speed: 4e-4, vRange: 14, simulate: { stop: 4e-3, maxStep: 4e-8 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 12, 0, 0.5);
@@ -49,7 +49,7 @@ export default function (def) {
   });
 
   def({ slug: 'push-pull-inverter-12v-to-120v', category: cat, name: 'Push-pull inverter: 12 V DC to a 120 V-class AC square wave',
-    description: 'Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load; a modified-sine inverter works on the same principle.',
+    description: 'Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load. A modified-sine inverter works on the same principle.',
     sim: SIM(2e-5, 0.05, 150, 5e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 1 / 60;
@@ -63,7 +63,7 @@ export default function (def) {
   });
 
   def({ slug: 'triac-lamp-dimmer', category: cat, name: 'Triac phase-control lamp dimmer',
-    description: 'On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V rated, 30.3 V on C1 in the simulation) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.',
+    description: 'On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V rated, 30.3 V on C1 in the simulation) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle. A smaller resistor triggers earlier and the lamp is brighter.',
     sim: SIM(2e-5, 0.1, 190, 8e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'LINE', 0, { amp: 170, freq: 60 }, 0, 0.5);
@@ -76,7 +76,7 @@ export default function (def) {
   });
 
   def({ slug: 'scr-half-wave-phase-control', category: cat, name: 'SCR half-wave phase control',
-    description: 'The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle; lower R1 to fire earlier. The negative half cycle is blocked.',
+    description: 'The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle. Lower R1 to fire earlier. The negative half cycle is blocked.',
     sim: SIM(2e-5, 0.1, 190, 8e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'LINE', 0, { amp: 170, freq: 60 }, 0, 0.5);
@@ -89,7 +89,7 @@ export default function (def) {
   });
 
   def({ slug: 'high-side-pmos-switch-level-shifter', category: cat, name: 'High-side P-MOSFET load switch driven from 3.3 V logic',
-    description: 'A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.',
+    description: 'A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on. R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.',
     sim: SIM(1e-6, 2e-3, 14, 2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 12, 0, 0.5);
@@ -104,7 +104,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-gate-resistor-switching-speed', category: cat, name: 'Gate resistor and switching speed (Miller plateau)',
-    description: 'The same MOSFET switching a 12 Ω load from 12 V with a 10 Ω (top) and a 220 Ω (bottom) gate resistor. The gate voltage stalls on the Miller plateau while the drain falls; the large resistor stretches the transition from tens of nanoseconds to hundreds, reducing dV/dt and EMI at the price of switching loss.',
+    description: 'The same MOSFET switching a 12 Ω load from 12 V with a 10 Ω (top) and a 220 Ω (bottom) gate resistor. The gate voltage stalls on the Miller plateau while the drain falls. The large resistor stretches the transition from tens of nanoseconds to hundreds, reducing dV/dt and EMI at the price of switching loss.',
     sim: { dt: 1e-9, speed: 2e-7, vRange: 14, simulate: { stop: 1.2e-6, maxStep: 2e-9 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 12, 0, 1.2);

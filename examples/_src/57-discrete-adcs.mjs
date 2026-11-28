@@ -24,7 +24,7 @@ const c4040 = (clk, rst) => [null, 'B5', 'B4', 'B6', 'B3', 'B2', 'B1', 0, 'B0', 
 export default function (def) {
   // ---------------------------------------------------------------------------------------------------- SAR
   def({ slug: 'sar-adc-4bit-flip-flops-and-gates', category: cat, name: '4-bit SAR ADC built from D flip-flops, gates, an R-2R DAC and a comparator',
-    description: 'No controller chip: a four-stage shift register passes a single 1 down the line (the sequencer) and four more flip-flops hold the trial bits. In each clock the bit under test is kept if the comparator says the input is above the DAC voltage and cleared otherwise, and the next bit is set; four clocks give four bits. The R-2R ladder makes the trial voltage. Inputs of 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V give codes 9, 2, 15, 7, 12 and 5.',
+    description: 'No controller chip: a four-stage shift register passes a single 1 down the line (the sequencer) and four more flip-flops hold the trial bits. In each clock the bit under test is kept if the comparator says the input is above the DAC voltage and cleared otherwise, and the next bit is set. Four clocks give four bits. The R-2R ladder makes the trial voltage. Inputs of 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V give codes 9, 2, 15, 7, 12 and 5.',
     sim: { dt: 5e-7, speed: 4e-4, vRange: 5, simulate: { stop: 4.8e-3, maxStep: 1e-6 } } }, c => {
     const S = hsch(c, { ...OPT, gap: 9, labels: ['VCC', 'CLK', 'START', 'NSTART', 'CMP', 'S3', 'S2', 'S1', 'S0', 'B0', 'B1', 'B2', 'B3', 'VIN'], fit: ['Trial bits'] }, { 'Sequencer': [/^SQ\d/, 'IS'], 'Trial bits': [/^[AHO]\d$/, /^BF\d/], 'DAC and comparator': [/^R[LST]\d?$/, 'U1'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SUP(S, 0, 1.4);
@@ -48,7 +48,7 @@ export default function (def) {
   });
 
   def({ slug: 'sar-adc-8bit-controller-and-r2r-dac', category: cat, name: '8-bit SAR ADC: logic controller, discrete R-2R DAC and comparator',
-    description: 'An 8-bit successive-approximation converter at 5 V full scale (19.5 mV per code): a clocked logic controller tries bit 7 first, the discrete R-2R ladder (100 k / 200 k) turns the trial code into a voltage, a comparator tells whether the input is above it, and the controller keeps or drops the bit; eight comparisons per conversion. The input steps 1.30, 3.72, 0.40 and 4.99 V and the result register shows codes 66, 190, 20 and 255.',
+    description: 'An 8-bit successive-approximation converter at 5 V full scale (19.5 mV per code): a clocked logic controller tries bit 7 first, the discrete R-2R ladder (100 k / 200 k) turns the trial code into a voltage, a comparator tells whether the input is above it, and the controller keeps or drops the bit. Eight comparisons per conversion. The input steps 1.30, 3.72, 0.40 and 4.99 V and the result register shows codes 66, 190, 20 and 255.',
     sim: { dt: 2e-7, speed: 1.6e-4, vRange: 5, simulate: { stop: 8e-4, maxStep: 5e-7 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CMP', 'R0', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', ...B8] });
     SUP(S, 0, 0); S.V('VIN', 'vpwl', 'VIN', 0, { points: stairs([1.3, 3.72, 0.4, 4.99], 2e-4) }, 0, 1.4);
@@ -138,7 +138,7 @@ fn step(s, t, ain) {
 
   // ---------------------------------------------------------------------------------------------------- slope / counting
   def({ slug: 'single-slope-adc-integrator-ramp-counter', category: cat, name: 'Single-slope ADC: op-amp integrator ramp, comparator and counter',
-    description: 'A -1 V reference into 10 kΩ and 100 nF makes a linear ramp of exactly 1 V per millisecond; a comparator stops the clock gate when the ramp passes the input, so a CD4040 counter running at 20 kHz holds 20 counts per volt. The ramp and the counter restart every 6 ms. Inputs of 1.30, 3.70, 0.40 and 4.90 V give counts of 26, 74, 8 and 98, each within one count. Accuracy depends on R, C and the clock, which dual-slope converters cancel.',
+    description: 'A -1 V reference into 10 kΩ and 100 nF makes a linear ramp of exactly 1 V per millisecond. A comparator stops the clock gate when the ramp passes the input, so a CD4040 counter running at 20 kHz holds 20 counts per volt. The ramp and the counter restart every 6 ms. Inputs of 1.30, 3.70, 0.40 and 4.90 V give counts of 26, 74, 8 and 98, each within one count. Accuracy depends on R, C and the clock, which dual-slope converters cancel.',
     sim: { dt: 1e-6, speed: 1.2e-3, vRange: 6, simulate: { stop: 2.4e-2, maxStep: 2e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'CLR', ...B8] });
     SUP(S, 0, 0); S.DC('VR', 'VR', -1, 0, 1.4); SQ(S, 'VCLK', 'CLK', 2e4, 0, 2.8);
@@ -155,7 +155,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'charge-balance-voltage-to-frequency-converter', category: cat, name: 'Charge-balancing voltage-to-frequency converter (integrator, comparator and one-shot)',
-    description: 'The input current Vin / 100 k charges an op-amp integrator; each time its output falls through zero a comparator fires a 74HC123 one-shot that pulls a fixed charge out of the integrator through a switch from -5 V. In balance Iin = f × Iref × tw, so the output frequency is exactly proportional to Vin: 9.5 kHz per volt with the 21 µs pulse of this one-shot (1, 2 and 3 V give 9.5, 19.0 and 28.6 kHz), a converter whose accuracy comes from the pulse width and reference alone. Counting the pulses gives an ADC.',
+    description: 'The input current Vin / 100 k charges an op-amp integrator. Each time its output falls through zero a comparator fires a 74HC123 one-shot that pulls a fixed charge out of the integrator through a switch from -5 V. In balance Iin = f × Iref × tw, so the output frequency is exactly proportional to Vin: 9.5 kHz per volt with the 21 µs pulse of this one-shot (1, 2 and 3 V give 9.5, 19.0 and 28.6 kHz), a converter whose accuracy comes from the pulse width and reference alone. Counting the pulses gives an ADC.',
     sim: { dt: 2e-7, speed: 1e-3, vRange: 6, simulate: { stop: 1.5e-2, maxStep: 5e-7 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'TRIG', 'QM', 'VN5'] });
     SUP(S, 0, 0); S.V('VN', 'vdc', 0, 'VN5', { v: 5 }, 0, 1.4);
@@ -192,7 +192,7 @@ fn step(s, t, ain) {
 
   // ---------------------------------------------------------------------------------------------------- sigma-delta
   def({ slug: 'sigma-delta-adc-counter-decimator', category: cat, name: 'First-order sigma-delta ADC with a counter as the decimation filter',
-    description: 'An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output; the whole converter is one integrator, one comparator, one flip-flop and a counter.',
+    description: 'An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output. The whole converter is one integrator, one comparator, one flip-flop and a counter.',
     sim: { dt: 2e-7, speed: 2.4e-3, vRange: 5, simulate: { stop: 1.2e-2, maxStep: 5e-7 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'NCLK', 'RST', 'BIT', 'BITN', 'CKG', ...B8] });
     SUP(S, 0, 0); S.DC('VM', 'VMID', 2.5, 0, 1.4); SQ(S, 'VCLK', 'CLK', 256e3, 0, 2.8);

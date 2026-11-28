@@ -44,7 +44,7 @@ export default function (def) {
   });
 
   def({ slug: 'tline-terminations', category: cat, name: 'Series and parallel termination',
-    description: 'A 10 Ω driver sends a 3.3 V, 0.5 ns edge down a 50 Ω, 3 ns line into a 5 pF input. Unterminated (top) the input overshoots to about 5.7 V (2 × 3.3 × 50 / 60 = 5.5 V plus the 5 pF) and rings; series-terminated (middle: RS1 = 49 Ω is the 10 Ω driver plus a 39 Ω resistor) the half-amplitude wave doubles at the open end to a clean 3.3 V; parallel-terminated (50 Ω at the load, bottom) the edge arrives clean at once but the driver supplies DC current and the level is only 2.75 V.',
+    description: 'A 10 Ω driver sends a 3.3 V, 0.5 ns edge down a 50 Ω, 3 ns line into a 5 pF input. Unterminated (top) the input overshoots to about 5.7 V (2 × 3.3 × 50 / 60 = 5.5 V plus the 5 pF) and rings. Series-terminated (middle: RS1 = 49 Ω is the 10 Ω driver plus a 39 Ω resistor) the half-amplitude wave doubles at the open end to a clean 3.3 V. Parallel-terminated (50 Ω at the load, bottom) the edge arrives clean at once but the driver supplies DC current and the level is only 2.75 V.',
     sim: { ...FAST, vRange: 5, simulate: { stop: 4e-8, maxStep: 2e-11 } } }, c => {
     const src = { v1: 0, v2: 3.3, delay: 1e-9, rise: 5e-10, fall: 5e-10, width: 1.5e-8, period: 3e-8 };
     const line = { z0: 50, td: 3e-9, len: 0.5 };
@@ -85,7 +85,7 @@ export default function (def) {
   });
 
   def({ slug: 'long-coax-cable', category: cat, name: 'Long cable: 50 m of RG-58 coax',
-    description: '50 m of RG-58 (0.81 mm core, 2.95 mm PE dielectric: Z0 ≈ 52 Ω, velocity factor 0.67, 250 ns delay). A 5 V, 2 ns edge through 50 Ω: matched at the far end (top) the step arrives 250 ns later, smaller and rounded by the skin-effect loss; open (bottom) it doubles and comes back after 500 ns. The DC level at the end is exact (conductor resistance).',
+    description: '50 m of RG-58 (0.81 mm core, 2.95 mm PE dielectric: Z0 ≈ 52 Ω, velocity factor 0.67, 250 ns delay). A 5 V, 2 ns edge through 50 Ω: matched at the far end (top) the step arrives 250 ns later, smaller and rounded by the skin-effect loss. Open (bottom) it doubles and comes back after 500 ns. The DC level at the end is exact (conductor resistance).',
     sim: { dt: 1e-9, speed: 2e-7, vRange: 6, simulate: { stop: 1.2e-6, maxStep: 1e-9 } } }, c => {
     const src = { v1: 0, v2: 5, delay: 1e-8, rise: 2e-9, fall: 2e-9, width: 1e-6, period: 2e-6 };
     [['MATCHED', 52], ['OPEN', null]].forEach(([nm, rl], k) => {

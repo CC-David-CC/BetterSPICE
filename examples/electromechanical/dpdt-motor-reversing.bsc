@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "DPDT relay reversing a DC motor",
   "category": "Electromechanical",
-  "description": "The two poles of K1 swap the motor leads between +12 V and ground. Every 0.4 s Q1 energises the coil and the motor runs the other way: watch the motor current jump to a large negative value (plug braking, back-EMF adds to the supply) and the speed reverse through zero. D1 clamps the coil at turn-off; RS + CS absorb the motor inductance current while the contacts travel (delete them to see a 170 V spike).",
+  "description": "The two poles of K1 swap the motor leads between +12 V and ground. Every 0.4 s Q1 energises the coil and the motor runs the other way: watch the motor current jump to a large negative value (plug braking, back-EMF adds to the supply) and the speed reverse through zero. D1 clamps the coil at turn-off. RS + CS absorb the motor inductance current while the contacts travel (delete them to see a 170 V spike).",
   "sim": {"dt":0.00002,"speed":0.1,"vRange":12,"simulate":{"stop":1.2,"maxStep":0.0001}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,12],[2,16]],"p":{"v":12}},

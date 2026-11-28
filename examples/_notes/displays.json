@@ -6,7 +6,7 @@
     13.91
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: lights one LED at a time along a row of eight, moving it one place every millisecond, using one data wire and one clock instead of eight wires.\n\nHOW IT WORKS: U1 is a 74HC595, a shift register: a row of eight memory bits where each rising edge of the clock makes every bit pass its value to the next place and takes a new bit from the SER pin into the first. VSER sends a single high pulse, so only one bit is 1, and as the clock ticks that lone 1 travels from the first place toward the eighth. A second stage inside the chip, the output latch, copies the eight bits to the pins QA to QH on its own clock RCLK. Here RCLK is joined to the shift clock, so the latch captures the register at the same instant it shifts and the pins show it one tick late. Each pin drives one LED of the bar through a 470 ohm resistor. The pulse repeats every 8 ms, so the light walks the length of the bar and starts again."
+   "text": "WHAT IT DOES: lights one LED at a time along a row of eight, moving it one place every millisecond, using one data wire and one clock instead of eight wires.\n\nHOW IT WORKS: U1 is a 74HC595, a shift register: a row of eight memory bits where each rising edge of the clock makes every bit pass its value to the next place and takes a new bit from the SER pin into the first. VSER sends a single high pulse, so only one bit is 1, and as the clock ticks that lone 1 travels from the first place toward the eighth. A second stage inside the chip, the output latch, copies the eight bits to the pins QA to QH on its own clock RCLK. Here RCLK is joined to the shift clock, so the latch captures the register at the same instant it shifts and the pins show it one tick late. Each pin drives one LED of the bar through a 470 Ω resistor. The pulse repeats every 8 ms, so the light walks the length of the bar and starts again."
   },
   {
    "at": [
@@ -38,7 +38,7 @@
     1.4
    ],
    "wrap": 22,
-   "text": "One 470 ohm resistor per LED sets its current to about 6 mA."
+   "text": "One 470 Ω resistor per LED sets its current to about 6 mA."
   }
  ],
  "charlieplexing-3-pins-6-leds": [
@@ -48,7 +48,7 @@
     26.96
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: lights six LEDs, one at a time, with only three controller lines. Direct wiring would take six.\n\nHOW IT WORKS: each pair of lines, L0-L1, L0-L2 and L1-L2, has two LEDs between them, pointing in opposite directions (D01 and D10, and so on). An LED lights only when the line at its anode is high and the line at its cathode is low. At each step, U1 makes one line high and one line low, and tells the tri-state gate T of the third line to let go of it (high impedance), so that line floats and neither pulls current in nor out. Only the one LED that points from the high line to the low line then conducts. Each LED has its own 330 ohm resistor. U1 goes through all six LEDs at 6 kHz, 167 us each, so each is on one sixth of the time and the eye sees them all lit."
+   "text": "WHAT IT DOES: lights six LEDs, one at a time, with only three controller lines. Direct wiring would take six.\n\nHOW IT WORKS: each pair of lines, L0-L1, L0-L2 and L1-L2, has two LEDs between them, pointing in opposite directions (D01 and D10, and so on). An LED lights only when the line at its anode is high and the line at its cathode is low. At each step, U1 makes one line high and one line low, and tells the tri-state gate T of the third line to let go of it (high impedance), so that line floats and neither pulls current in nor out. Only the one LED that points from the high line to the low line then conducts. Each LED has its own 330 Ω resistor. U1 goes through all six LEDs at 6 kHz, 167 µs each, so each is on one sixth of the time and the eye sees them all lit."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     1.04
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed key in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and each key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k) hold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 us each, and after each it looks at the rows. K12 is held down, so while CL2 is high a path runs from CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1 stays low. U1 knows which column it was driving and which row went high, and works out the key number as 4 x row + column = 4 x 1 + 2 = 6. It outputs that on Q0 to Q3 as binary 0110, which lights the LEDs on Q1 and Q2."
+   "text": "WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed key in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and each key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k) hold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 µs each, and after each it looks at the rows. K12 is held down, so while CL2 is high a path runs from CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1 stays low. U1 knows which column it was driving and which row went high, and works out the key number as 4 x row + column = 4 × 1 + 2 = 6. It outputs that on Q0 to Q3 as binary 0110, which lights the LEDs on Q1 and Q2."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     1.04
    ],
    "wrap": 90,
-   "text": "WATCH: CL0 to CL3 take turns going high. RW1 pulses only along with CL2. Q1 and Q2 sit high at 4.6 V (8 mA in their LEDs) while Q0 and Q3 stay at 0 V.\n\nTRY: set K12 to open and K31 to closed (row 3, column 1). The number is 4 x 3 + 1 = 13, binary 1101, so Q0, Q2 and Q3 light and Q1 goes out."
+   "text": "WATCH: CL0 to CL3 take turns going high. RW1 pulses only along with CL2. Q1 and Q2 sit high at 4.6 V (8 mA in their LEDs) while Q0 and Q3 stay at 0 V.\n\nTRY: set K12 to open and K31 to closed (row 3, column 1). The number is 4 × 3 + 1 = 13, binary 1101, so Q0, Q2 and Q3 light and Q1 goes out."
   },
   {
    "at": [
@@ -122,7 +122,7 @@
     7.84
    ],
    "wrap": 16,
-   "text": "The four code LEDs, with 330 ohm resistors, show the key number in binary."
+   "text": "The four code LEDs, with 330 Ω resistors, show the key number in binary."
   }
  ],
  "led-bar-graph-level-meter": [
@@ -132,7 +132,7 @@
     0.82
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows the size of VIN as a bar of up to eight LEDs: the higher VIN, the more are lit.\n\nHOW IT WORKS: nine equal 1 k resistors divide the 5 V supply into eight reference voltages 0.556 V apart, from 0.556 V to 4.44 V. Each of eight comparators (outputs go high when the + input is above the - input) compares VIN with one reference and, when VIN is higher, lights an LED through 330 ohm. As VIN rises it passes the references one by one, so the LEDs come on from the bottom up, and the number lit shows how many steps VIN has climbed."
+   "text": "WHAT IT DOES: shows the size of VIN as a bar of up to eight LEDs: the higher VIN, the more are lit.\n\nHOW IT WORKS: nine equal 1 k resistors divide the 5 V supply into eight reference voltages 0.556 V apart, from 0.556 V to 4.44 V. Each of eight comparators (outputs go high when the + input is above the - input) compares VIN with one reference and, when VIN is higher, lights an LED through 330 Ω. As VIN rises it passes the references one by one, so the LEDs come on from the bottom up, and the number lit shows how many steps VIN has climbed."
   },
   {
    "at": [
@@ -174,7 +174,7 @@
     11.06
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: draws a heart on an 8 x 8 grid of 64 LEDs using sixteen wires instead of 64.\n\nHOW IT WORKS: the LEDs sit at the crossings of eight row lines and eight column lines. An LED lights when its row is high and its column is low. U1 raises one row at a time, 125 us each, from R1 to R8. While a row is high, it pulls low the columns CX1 to CX8 of the pixels in that row which should be lit. The heart is stored as eight numbers in U1's program, one per row. A 330 ohm resistor on each column, RC1 to RC8, sets the pixel current. The whole picture is redrawn every millisecond, 1000 times a second. Each pixel is lit only an eighth of the time, but persistence of vision, the eye's habit of holding an image for a moment, blends the eight rows into one steady picture.\n\nWATCH: R1 to R8 are a one-hot scan: only one is high at any time, each for 125 us. A column is low only while one of its lit pixels is being drawn. The top row has the two bumps of the heart and the bottom row is blank. A lit pixel carries 8.6 mA for its 125 us.\n\nTRY: change RC1 to 1k. The pixels in column 1 fall from 8.6 mA to 2.9 mA, so the left edge of the picture looks dim and the rest is unchanged."
+   "text": "WHAT IT DOES: draws a heart on an 8 × 8 grid of 64 LEDs using sixteen wires instead of 64.\n\nHOW IT WORKS: the LEDs sit at the crossings of eight row lines and eight column lines. An LED lights when its row is high and its column is low. U1 raises one row at a time, 125 µs each, from R1 to R8. While a row is high, it pulls low the columns CX1 to CX8 of the pixels in that row which should be lit. The heart is stored as eight numbers in U1's program, one per row. A 330 Ω resistor on each column, RC1 to RC8, sets the pixel current. The whole picture is redrawn every millisecond, 1000 times a second. Each pixel is lit only an eighth of the time, but persistence of vision, the eye's habit of holding an image for a moment, blends the eight rows into one steady picture.\n\nWATCH: R1 to R8 are a one-hot scan: only one is high at any time, each for 125 µs. A column is low only while one of its lit pixels is being drawn. The top row has the two bumps of the heart and the bottom row is blank. A lit pixel carries 8.6 mA for its 125 µs.\n\nTRY: change RC1 to 1k. The pixels in column 1 fall from 8.6 mA to 2.9 mA, so the left edge of the picture looks dim and the rest is unchanged."
   },
   {
    "at": [
@@ -242,7 +242,7 @@
     10.86
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: shows the number 1234 on a four-digit seven-segment display with twelve pins instead of thirty-two.\n\nHOW IT WORKS: every digit is made of seven segments, a to g, and the four digits share the same seven segment lines Sa to Sg. Each digit has its own select line D1 to D4 connected to its common cathode. A segment lights only when its line is high and its digit's select line is low. U1 steps through the digits: it puts the segments for the digit 1 on the shared lines, pulls D1 low and waits 250 us, then puts the pattern for 2 on the same lines and pulls D2 low, and so on. After D4 it starts again, so the whole display refreshes 1000 times a second. Each digit is lit a quarter of the time, but the eye cannot follow so fast and sees all four digits lit. The resistors R0 to R7 limit each segment line's current.\n\nWATCH: D1 to D4 each go low for 250 us in turn, a staircase, and are high otherwise. Sb is high in every step, because b is part of 1, 2, 3 and 4. Sa is high only in steps 2 and 3 (the digits 2 and 3 use it). A lit segment carries 8.8 mA.\n\nTRY: change R0 to 1k. Segment a falls from 8.8 mA to 3.0 mA in digits 2 and 3 at once, because the four digits share R0."
+   "text": "WHAT IT DOES: shows the number 1234 on a four-digit seven-segment display with twelve pins instead of thirty-two.\n\nHOW IT WORKS: every digit is made of seven segments, a to g, and the four digits share the same seven segment lines Sa to Sg. Each digit has its own select line D1 to D4 connected to its common cathode. A segment lights only when its line is high and its digit's select line is low. U1 steps through the digits: it puts the segments for the digit 1 on the shared lines, pulls D1 low and waits 250 µs, then puts the pattern for 2 on the same lines and pulls D2 low, and so on. After D4 it starts again, so the whole display refreshes 1000 times a second. Each digit is lit a quarter of the time, but the eye cannot follow so fast and sees all four digits lit. The resistors R0 to R7 limit each segment line's current.\n\nWATCH: D1 to D4 each go low for 250 µs in turn, a staircase, and are high otherwise. Sb is high in every step, because b is part of 1, 2, 3 and 4. Sa is high only in steps 2 and 3 (the digits 2 and 3 use it). A lit segment carries 8.8 mA.\n\nTRY: change R0 to 1k. Segment a falls from 8.8 mA to 3.0 mA in digits 2 and 3 at once, because the four digits share R0."
   },
   {
    "at": [
@@ -276,7 +276,7 @@
     25.91
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step every 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of the 100 Hz clock its count goes up by one, and its outputs QA to QD show the count in binary. It would count on up to 15, so U2, a NAND gate (output low only when both inputs are high), watches QA and QD. They are both high only at 9 (binary 1001), and U2 then pulls NLOAD low. At the next clock edge the counter loads its data inputs, which are all 0, instead of counting, so after 9 it returns to 0. U3, a CD4511, decodes the binary count into the seven segment lines, high for the segments that make that digit. A 330 ohm resistor on each line limits the current, and U4 is a common-cathode display, so a segment lights when its line is high."
+   "text": "WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step every 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of the 100 Hz clock its count goes up by one, and its outputs QA to QD show the count in binary. It would count on up to 15, so U2, a NAND gate (output low only when both inputs are high), watches QA and QD. They are both high only at 9 (binary 1001), and U2 then pulls NLOAD low. At the next clock edge the counter loads its data inputs, which are all 0, instead of counting, so after 9 it returns to 0. U3, a CD4511, decodes the binary count into the seven segment lines, high for the segments that make that digit. A 330 Ω resistor on each line limits the current, and U4 is a common-cathode display, so a segment lights when its line is high."
   },
   {
    "at": [
@@ -308,7 +308,7 @@
     11.58
    ],
    "wrap": 19,
-   "text": "The display. RA to RG, 330 ohm, limit the segment currents."
+   "text": "The display. RA to RG, 330 Ω, limit the segment currents."
   }
  ],
  "ws2812-chain-ctrl": [
@@ -318,7 +318,7 @@
     3.17
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sets the colour of three addressable LEDs, red, green and blue, through one data wire from the controller.\n\nHOW IT WORKS: each WS2812 is an LED with a small chip. The data has no separate clock. Every bit is a pulse in a fixed 1.25 us slot, and its length is the value: 0.375 us high is a 0 and 0.875 us high is a 1. A chip takes the first 24 bits it sees (8 each for green, red and blue, in that order) as its own colour. It then re-creates every bit that follows, with fresh timing, on its DOUT pin, which feeds the next LED, so the signal does not degrade down a long chain. U1 sends 72 bits: the first 24 are for LED 1 (red), the next 24 for LED 2 (green) and the last 24 for LED 3 (blue). Afterwards the line stays low for 75 us. Anything over 50 us low is the reset signal, which makes the three LEDs show their colours.\n\nWATCH: DIN1 carries all 72 pulses, with short ones for 0 bits and long ones for 1 bits. DIN2 carries 48, because W1 used the first 24 and passed on the rest, and DIN3 carries 24. After the last pulse each line stays low for the reset gap, and the sheet shows the first 60 us of it."
+   "text": "WHAT IT DOES: sets the colour of three addressable LEDs, red, green and blue, through one data wire from the controller.\n\nHOW IT WORKS: each WS2812 is an LED with a small chip. The data has no separate clock. Every bit is a pulse in a fixed 1.25 µs slot, and its length is the value: 0.375 µs high is a 0 and 0.875 µs high is a 1. A chip takes the first 24 bits it sees (8 each for green, red and blue, in that order) as its own colour. It then re-creates every bit that follows, with fresh timing, on its DOUT pin, which feeds the next LED, so the signal does not degrade down a long chain. U1 sends 72 bits: the first 24 are for LED 1 (red), the next 24 for LED 2 (green) and the last 24 for LED 3 (blue). Afterwards the line stays low for 75 µs. Anything over 50 µs low is the reset signal, which makes the three LEDs show their colours.\n\nWATCH: DIN1 carries all 72 pulses, with short ones for 0 bits and long ones for 1 bits. DIN2 carries 48, because W1 used the first 24 and passed on the rest, and DIN3 carries 24. After the last pulse each line stays low for the reset gap, and the sheet shows the first 60 µs of it."
   },
   {
    "at": [
@@ -370,7 +370,7 @@
     -2.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: starts up an SPI OLED and writes the text SPI OK on it. The same two extra lines, RES and DC, are on almost every SPI display module.\n\nHOW IT WORKS: U1 pulls RES low for 100 us and releases it to reset the controller. With DC low it sends five command bytes: charge pump 0x8D 0x14, horizontal addressing 0x20 0x00 and display on 0xAF. Then it raises DC and sends the 5 by 7 font columns of the text as display data. SCK runs at 4 MHz. CS is pulled up by R1 so the display stays deselected while U1 starts. MISO has nothing to read and is grounded.\n\nWATCH: RES is low from 0 to 100 us. The command bytes go out at 200 us and DC rises at 210 us. The 36 data bytes end at 283 us. The supply current of the display rises from 0.40 mA to 0.99 mA when the display turns on and starts drawing the lit pixels.\n\nTRY: select U1, open its code and change 0xAF to 0xAE. That command turns the display off, so its supply current stays at 0.40 mA."
+   "text": "WHAT IT DOES: starts up an SPI OLED and writes the text SPI OK on it. The same two extra lines, RES and DC, are on almost every SPI display module.\n\nHOW IT WORKS: U1 pulls RES low for 100 µs and releases it to reset the controller. With DC low it sends five command bytes: charge pump 0x8D 0x14, horizontal addressing 0x20 0x00 and display on 0xAF. Then it raises DC and sends the 5 by 7 font columns of the text as display data. SCK runs at 4 MHz. CS is pulled up by R1 so the display stays deselected while U1 starts. MISO has nothing to read and is grounded.\n\nWATCH: RES is low from 0 to 100 µs. The command bytes go out at 200 µs and DC rises at 210 µs. The 36 data bytes end at 283 µs. The supply current of the display rises from 0.40 mA to 0.99 mA when the display turns on and starts drawing the lit pixels.\n\nTRY: select U1, open its code and change 0xAF to 0xAE. That command turns the display off, so its supply current stays at 0.40 mA."
   },
   {
    "at": [
@@ -396,7 +396,7 @@
     -12.0
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sets the colour of three addressable LEDs from a controller that only swings 3.3 V, and shows what the strip draws from its 5 V supply.\n\nHOW IT WORKS: DATA carries one frame at 1.25 us per bit, green then red then blue for each LED. A 0 is 0.4 us high and a 1 is 0.8 us high. U1 is a level shifter that powers its input side from 3.3 V and its output side from 5 V, so DIN1 swings 5 V. R1 damps the line. W1 keeps the first 24 bits and passes the rest on to W2, which keeps the next 24 and passes the last 24 on to W3. CB holds the 5 V rail while the LED currents change. RT keeps the last output defined.\n\nWATCH: DATA peaks at 3.3 V and DIN1 at 5.0 V. DIN2 carries 48 edges, 24 bits, after W1 has taken its share, and DIN3 carries the last 24 bits. The supply current of each LED is 1 mA idle and then 16.8 mA for W1, orange, 10.0 mA for W2, white at a quarter brightness, and 13.1 mA for W3, purple. W1 steps at 31.2 us, W2 at 61.2 us and W3 at 91.2 us. The 5 V rail supplies 40 mA in all.\n\nTRY: select W1 and set i_led to 0.02. The LED current at full brightness is 20 mA instead of 12 mA and W1 now draws 27.3 mA with the same colour."
+   "text": "WHAT IT DOES: sets the colour of three addressable LEDs from a controller that only swings 3.3 V, and shows what the strip draws from its 5 V supply.\n\nHOW IT WORKS: DATA carries one frame at 1.25 µs per bit, green then red then blue for each LED. A 0 is 0.4 µs high and a 1 is 0.8 µs high. U1 is a level shifter that powers its input side from 3.3 V and its output side from 5 V, so DIN1 swings 5 V. R1 damps the line. W1 keeps the first 24 bits and passes the rest on to W2, which keeps the next 24 and passes the last 24 on to W3. CB holds the 5 V rail while the LED currents change. RT keeps the last output defined.\n\nWATCH: DATA peaks at 3.3 V and DIN1 at 5.0 V. DIN2 carries 48 edges, 24 bits, after W1 has taken its share, and DIN3 carries the last 24 bits. The supply current of each LED is 1 mA idle and then 16.8 mA for W1, orange, 10.0 mA for W2, white at a quarter brightness, and 13.1 mA for W3, purple. W1 steps at 31.2 µs, W2 at 61.2 µs and W3 at 91.2 µs. The 5 V rail supplies 40 mA in all.\n\nTRY: select W1 and set i_led to 0.02. The LED current at full brightness is 20 mA instead of 12 mA and W1 now draws 27.3 mA with the same colour."
   },
   {
    "at": [
@@ -438,7 +438,7 @@
     -11.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: drives one addressable status LED straight from a 3.3 V controller pin, with no level shifter, by lowering the LED supply a little.\n\nHOW IT WORKS: the WS2812 reads a data high only if it is above 0.7 times its own supply. On 5 V that is 3.5 V, more than the pin gives. D1 drops the supply to about 4.3 V, and 0.7 times 4.3 V is 3.0 V, which 3.3 V clears. The frame is 24 bits, green then red then blue. R1 damps the data line and CB holds the LED supply. The first frame is red, the second frame 90 us later is blue.\n\nWATCH: DATA peaks at 3.3 V. VLED is 4.36 V while the LED is idle at 1 mA and 4.24 V with the LED lit at 13 mA, so D1 drops 0.64 V and then 0.76 V. The LED current steps from 1 mA to 13 mA at 31.2 us. The second frame starts at 92 us and the DIN trace has 96 edges, 48 bits, in all.\n\nTRY: select W1 and set i_led to 0.02. The full brightness current rises to 20 mA, so the lit LED draws 21 mA and VLED falls from 4.24 V to 4.21 V."
+   "text": "WHAT IT DOES: drives one addressable status LED straight from a 3.3 V controller pin, with no level shifter, by lowering the LED supply a little.\n\nHOW IT WORKS: the WS2812 reads a data high only if it is above 0.7 times its own supply. On 5 V that is 3.5 V, more than the pin gives. D1 drops the supply to about 4.3 V, and 0.7 times 4.3 V is 3.0 V, which 3.3 V clears. The frame is 24 bits, green then red then blue. R1 damps the data line and CB holds the LED supply. The first frame is red, the second frame 90 µs later is blue.\n\nWATCH: DATA peaks at 3.3 V. VLED is 4.36 V while the LED is idle at 1 mA and 4.24 V with the LED lit at 13 mA, so D1 drops 0.64 V and then 0.76 V. The LED current steps from 1 mA to 13 mA at 31.2 µs. The second frame starts at 92 µs and the DIN trace has 96 edges, 48 bits, in all.\n\nTRY: select W1 and set i_led to 0.02. The full brightness current rises to 20 mA, so the lit LED draws 21 mA and VLED falls from 4.24 V to 4.21 V."
   },
   {
    "at": [
@@ -472,7 +472,7 @@
     -9.3
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows a four digit number that counts up on a display that has only 12 connections, by lighting one digit at a time and doing it so fast that all four seem lit.\n\nHOW IT WORKS: the segment pins of all four digits are joined, so U1 puts the pattern of one digit on the eight segment lines and then switches on that digit alone. U2 is a ULN2003 that sinks the cathode current of the digit and RN limits each segment. Every millisecond U1 moves to the next digit, so each digit is lit one quarter of the time, at 250 Hz. The number n starts at 1234 and goes up by 1 every 100 ms. The decimal point is lit with the second digit, so the display reads 12.34.\n\nWATCH: D1 is high from 1 ms to 2 ms and then every 4 ms, D2 from 2 ms to 3 ms. SDP is high only while D2 is on. While the display shows 1234, segment a is needed by the digits 2 and 3 only, so SA is high from 2 ms to 4 ms and low for D1 and D4. A lit segment takes 3.69 mA through its 330 ohm resistor.\n\nTRY: select RN and set r to 100. A lit segment now takes 9.7 mA and the display is brighter, at the price of more current from the pins of U1."
+   "text": "WHAT IT DOES: shows a four digit number that counts up on a display that has only 12 connections, by lighting one digit at a time and doing it so fast that all four seem lit.\n\nHOW IT WORKS: the segment pins of all four digits are joined, so U1 puts the pattern of one digit on the eight segment lines and then switches on that digit alone. U2 is a ULN2003 that sinks the cathode current of the digit and RN limits each segment. Every millisecond U1 moves to the next digit, so each digit is lit one quarter of the time, at 250 Hz. The number n starts at 1234 and goes up by 1 every 100 ms. The decimal point is lit with the second digit, so the display reads 12.34.\n\nWATCH: D1 is high from 1 ms to 2 ms and then every 4 ms, D2 from 2 ms to 3 ms. SDP is high only while D2 is on. While the display shows 1234, segment a is needed by the digits 2 and 3 only, so SA is high from 2 ms to 4 ms and low for D1 and D4. A lit segment takes 3.69 mA through its 330 Ω resistor.\n\nTRY: select RN and set r to 100. A lit segment now takes 9.7 mA and the display is brighter, at the price of more current from the pins of U1."
   },
   {
    "at": [
@@ -582,7 +582,7 @@
     -12.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows an arrow that flips between pointing right and pointing left on an 8 by 8 matrix whose rows are cathodes, using a driver chip to sink the row current.\n\nHOW IT WORKS: in M1 current flows from a column through the LED into a row. U1 sets a column high where the pixel of the active row is lit, through the 330 ohm network RN. The active row is the one whose R line is high, because U2 then pulls that row to ground. One row is active for 1 ms and the picture is redrawn every 8 ms. All eight pixels of a row can be on together, and U2 takes that current instead of the pin of U1. The frame changes every 150 ms. U2 and M1 are wired so that R1 is the bottom row.\n\nWATCH: R1 is high from 1 ms to 2 ms and then every 8 ms, R4 from 4 ms to 5 ms. During R4 the row takes 12.5 mA through U2 and during R5 14.1 mA, which is the sum of the pixels of that row. With no pixel on the row current is only 0.75 mA, the supply current of U2.\n\nTRY: select RN and set r to 1000. The pixels are dimmer and the R4 row current falls from 12.5 mA to 5.3 mA."
+   "text": "WHAT IT DOES: shows an arrow that flips between pointing right and pointing left on an 8 by 8 matrix whose rows are cathodes, using a driver chip to sink the row current.\n\nHOW IT WORKS: in M1 current flows from a column through the LED into a row. U1 sets a column high where the pixel of the active row is lit, through the 330 Ω network RN. The active row is the one whose R line is high, because U2 then pulls that row to ground. One row is active for 1 ms and the picture is redrawn every 8 ms. All eight pixels of a row can be on together, and U2 takes that current instead of the pin of U1. The frame changes every 150 ms. U2 and M1 are wired so that R1 is the bottom row.\n\nWATCH: R1 is high from 1 ms to 2 ms and then every 8 ms, R4 from 4 ms to 5 ms. During R4 the row takes 12.5 mA through U2 and during R5 14.1 mA, which is the sum of the pixels of that row. With no pixel on the row current is only 0.75 mA, the supply current of U2.\n\nTRY: select RN and set r to 1000. The pixels are dimmer and the R4 row current falls from 12.5 mA to 5.3 mA."
   },
   {
    "at": [

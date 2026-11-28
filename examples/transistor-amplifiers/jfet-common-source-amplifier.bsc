@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "JFET common-source amplifier (self-bias)",
   "category": "Transistor amplifiers",
-  "description": "The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
+  "description": "The 1 MΩ gate resistor holds the gate at 0 V. The source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":16,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":15}},

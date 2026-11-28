@@ -25,7 +25,7 @@ export default function (def) {
   });
 
   def({ slug: 'peak-to-peak-detector-two-opamp-peaks', category: cat, name: 'Peak-to-peak detector: positive and negative precision peak holds and a subtractor',
-    description: 'Two precision peak detectors (a diode in each op-amp loop, a hold capacitor and a follower), one for the positive and one for the negative peaks, feed a difference amplifier: the output is Vpp whatever the DC level of the signal. The input is a 1 kHz sine of 1 V amplitude riding on 0.3 V of DC; the peaks are +1.3 V and -0.7 V and the output reads 2.02 V (each held peak is within 10 mV of the true one: the diode loops overshoot slightly).',
+    description: 'Two precision peak detectors (a diode in each op-amp loop, a hold capacitor and a follower), one for the positive and one for the negative peaks, feed a difference amplifier: the output is Vpp whatever the DC level of the signal. The input is a 1 kHz sine of 1 V amplitude riding on 0.3 V of DC. The peaks are +1.3 V and -0.7 V and the output reads 2.02 V (each held peak is within 10 mV of the true one: the diode loops overshoot slightly).',
     sim: SIM(2e-6, 0.008, 3, 0.0008) }, c => {
 const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 1000, offset: 0.3 }, 8, 18);
@@ -53,7 +53,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'capacitance-multiplier-miller-opamp', category: cat, name: 'Capacitance multiplier: a 1 nF capacitor behaves like 101 nF',
-    description: 'A 1 nF capacitor is connected between the input and the output of an inverting amplifier of gain -100; the Miller effect makes the input see 1 nF × (1 + 100) = 101 nF. With the 10 kΩ source and the amplifier\'s 10 kΩ input resistor the step response has a time constant of 5 kΩ × 101 nF = 0.505 ms, instead of the 5 µs of the same RC with the plain 1 nF capacitor drawn underneath for comparison.',
+    description: 'A 1 nF capacitor is connected between the input and the output of an inverting amplifier of gain -100. The Miller effect makes the input see 1 nF × (1 + 100) = 101 nF. With the 10 kΩ source and the amplifier\'s 10 kΩ input resistor the step response has a time constant of 5 kΩ × 101 nF = 0.505 ms, instead of the 5 µs of the same RC with the plain 1 nF capacitor drawn underneath for comparison.',
     sim: SIM(2e-7, 3e-3, 0.2, 0.0004) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 0], [1e-4, 0], [1.001e-4, 0.1], [1, 0.1]] }, 8, 18);
@@ -65,7 +65,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'schmitt-trigger-noninverting-comparator-thresholds', category: cat, name: 'Non-inverting Schmitt trigger with comparator: thresholds from two resistors',
-    description: 'Resistor R1 (10 k) connects the input to the non-inverting pin and R2 (100 k) feeds the 0 / 5 V output back to it, while the inverting pin is held at 2.5 V. The output switches up when Vin reaches 2.5 × (1 + R1/R2) = 2.75 V and down when it falls to 2.5 × (1 + R1/R2) - 5 V × R1/R2 = 2.25 V: a 0.5 V hysteresis band. A 100 Hz triangle crosses both thresholds and the edges occur at exactly these values.',
+    description: 'Resistor R1 (10 k) connects the input to the non-inverting pin and R2 (100 k) feeds the 0 / 5 V output back to it, while the inverting pin is held at 2.5 V. The output switches up when Vin reaches 2.5 × (1 + R1/R2) = 2.75 V and down when it falls to 2.5 × (1 + R1/R2) − 5 V × R1/R2 = 2.25 V: a 0.5 V hysteresis band. A 100 Hz triangle crosses both thresholds and the edges occur at exactly these values.',
     sim: SIM(1e-6, 0.02, 6, 0.002) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.V('V1', 'vfunc', 'IN', 0, { wave: 'triangle', freq: 100, vpp: 5, levels: 'from0' }, 0, 0); S.DC('VC', 'VCC', 5, 0, 1.4); S.DC('VR', 'REF', 2.5, 0, 2.8);
@@ -76,7 +76,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'gyrator-lc-band-pass-filter', category: cat, name: 'Band-pass filter with a gyrator instead of an inductor',
-    description: 'The gyrator (a follower, 100 Ω, 1 MΩ and 10 nF) makes node A behave like a 1 H inductor in series with 100 Ω; with a 1 µF capacitor in parallel and a 10 kΩ source it forms a parallel-resonant band-pass at about 160 Hz with no real coil. The AC analysis follows the exact transfer function of this network within a fraction of a dB.',
+    description: 'The gyrator (a follower, 100 Ω, 1 MΩ and 10 nF) makes node A behave like a 1 H inductor in series with 100 Ω. With a 1 µF capacitor in parallel and a 10 kΩ source it forms a parallel-resonant band-pass at about 160 Hz with no real coil. The AC analysis follows the exact transfer function of this network within a fraction of a dB.',
     ac: ['V1', 10, 5000], sim: SIM(2e-5, 0.1, 1, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 160 }, 0, 0); S.R('RS', 'SRC', 'A', 10000, 1.4, -0.4); S.C('CT', 'A', 0, 1e-6, 2.6, 1.6, 'v');
@@ -87,7 +87,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 't-network-inverting-amplifier-gain-1000', category: cat, name: 'Gain of -1000 with modest resistors: T-network feedback',
-    description: 'An inverting amplifier of gain -1000 normally needs a 10 MΩ feedback resistor. A T network (100 k, 100 k and a 1 kΩ leg to ground) gives the same effective feedback resistance, 100 k + 100 k + (100 k × 100 k) / 1 k = 10.2 MΩ, so the gain is -10.2 MΩ / 10 kΩ = -1020 with resistors no larger than 100 kΩ; a 1 mV, 100 Hz input gives 1.02 V.',
+    description: 'An inverting amplifier of gain -1000 normally needs a 10 MΩ feedback resistor. A T network (100 k, 100 k and a 1 kΩ leg to ground) gives the same effective feedback resistance, 100 k + 100 k + (100 k × 100 k) / 1 k = 10.2 MΩ, so the gain is -10.2 MΩ / 10 kΩ = -1020 with resistors no larger than 100 kΩ. A 1 mV, 100 Hz input gives 1.02 V.',
     sim: SIM(2e-5, 0.03, 1.5, 0.003) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 1e-3, freq: 100 }, 0, 0); S.R('R1', 'IN', 'N', 10000, 1.4, 0);
@@ -118,7 +118,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'programmable-gain-instrumentation-amplifier', category: cat, name: 'Instrumentation amplifier with switch-selected gain (11, 21, 51, 101)',
-    description: 'The gain of a three-op-amp instrumentation amplifier is 1 + 2R / RG, so one resistor sets it. Four resistors (5 k, 2.5 k, 1 k, 500 Ω) are switched in turn between the two input op-amps, giving 11, 21, 51 and 101 while a 10 mV, 1 kHz differential signal rides on 2.5 V of common mode; the output grows from 110 mV to 1.01 V and the common mode never appears at the output.',
+    description: 'The gain of a three-op-amp instrumentation amplifier is 1 + 2R / RG, so one resistor sets it. Four resistors (5 k, 2.5 k, 1 k, 500 Ω) are switched in turn between the two input op-amps for gains of 11, 21, 51 and 101 while a 10 mV, 1 kHz differential signal rides on 2.5 V of common mode. The output grows from 110 mV to 1.01 V and the common mode never appears at the output.',
     sim: SIM(4e-6, 0.012, 1.5, 0.001) }, c => {
 const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['INP', 'CM', 'C1', 'C2', 'C3', 'C4'] });
     S.DC('VCM', 'CM', 2.5, 8, 42); S.V('VD', 'vsin', 'INP', 'CM', { amp: 0.01, freq: 1000 }, 14, 42);

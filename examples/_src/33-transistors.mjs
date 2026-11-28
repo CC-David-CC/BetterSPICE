@@ -83,7 +83,7 @@ export default function (def) {
   });
 
   def({ slug: 'darlington-emitter-follower', category: cat, name: 'Darlington emitter follower',
-    description: 'Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200; simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.',
+    description: 'Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200, simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.',
     ac: ['V1', 10, 1e8], sim: SIM(2e-6, 4e-3, 12) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -112,7 +112,7 @@ export default function (def) {
   });
 
   def({ slug: 'widlar-current-source', category: cat, name: 'Widlar current source',
-    description: 'The emitter resistor RE (1 kΩ) in the mirror output transistor lets a 1 mA reference produce only about 65 µA: V_T·ln(Iref/Iout) = Iout·RE. While the supply sweeps 5-15 V the reference current changes by 3:1 but the output current only by about ±20%.',
+    description: 'The emitter resistor RE (1 kΩ) in the mirror output transistor lets a 1 mA reference produce only about 65 µA: V_T·ln(Iref/Iout) = Iout·RE. While the supply sweeps 5 V to 15 V the reference current changes by 3:1 but the output current only by about ±20 %.',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 100, vpp: 10, levels: 'custom', offset: 10 }, 0, 0);
@@ -152,7 +152,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-current-mirror', category: cat, name: 'MOSFET current mirror',
-    description: 'M1 is diode-connected and M2 shares its V_GS, so a 1 mA reference is copied to the output (to within the channel-length modulation) while the output terminal sweeps 2-14 V. The small ramp in the output current is the λ·V_DS term.',
+    description: 'M1 is diode-connected and M2 shares its V_GS, so a 1 mA reference is copied to the output (to within the channel-length modulation) while the output terminal sweeps 2 V to 14 V. The small ramp in the output current is the λ·V_DS term.',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 15, 0, 0);
@@ -165,7 +165,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-referenced-current-source', category: cat, name: 'LED-referenced constant-current source',
-    description: 'A red LED holds the base at about 1.7 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).',
+    description: 'A red LED holds the base at about 1.7 V. V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 100, vpp: 10, levels: 'custom', offset: 10 }, 0, 0);
@@ -178,7 +178,7 @@ export default function (def) {
   });
 
   def({ slug: 'class-b-push-pull-crossover', category: cat, name: 'Class B push-pull stage: crossover distortion',
-    description: 'A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches; the class AB circuit removes them.',
+    description: 'A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches. The class AB circuit removes them.',
     sim: SIM(2e-6, 4e-3, 4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VP', 'VCC', 12, 0, -0.2); S.V('VN', 'vdc', 0, 'VEE', { v: 12 }, 0, 0.9);
@@ -189,7 +189,7 @@ export default function (def) {
   });
 
   def({ slug: 'class-ab-vbe-multiplier', category: cat, name: 'Class AB output stage with V_BE multiplier bias',
-    description: 'Q3 with R3/R4 (1 kΩ each) forms a 1.3 V bias source between the bases of the output pair, which stops them from switching off and removes the crossover notch. The 3 V sine into 100 Ω is reproduced smoothly; the emitter resistors share current and stabilise the idle current.',
+    description: 'Q3 with R3/R4 (1 kΩ each) forms a 1.3 V bias source between the bases of the output pair, which stops them from switching off and removes the crossover notch. The 3 V sine into 100 Ω is reproduced smoothly. The emitter resistors share current and stabilise the idle current.',
     sim: SIM(2e-6, 4e-3, 4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VP', 'VCC', 12, 0, -0.2); S.V('VN', 'vdc', 0, 'VEE', { v: 12 }, 0, 0.9);
@@ -205,7 +205,7 @@ export default function (def) {
   });
 
   def({ slug: 'class-a-inductor-load-amplifier', category: cat, name: 'Class A amplifier with choke load',
-    description: 'A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input; the theoretical limit is 2 VCC), which a resistor load cannot do.',
+    description: 'A 100 mH choke feeds the collector of a single transistor biased at about 20 mA. The choke carries the DC and, since its current cannot change instantly, lets the collector swing above the 12 V rail as well as below it (here from 8 V to nearly 14 V for a 50 mV input, the theoretical limit is 2 VCC), which a resistor load cannot do.',
     sim: SIM(2e-6, 4e-3, 26) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -250,7 +250,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-source-follower', category: cat, name: 'MOSFET common-drain (source follower)',
-    description: 'The source follows the gate one V_GS below (about 1.5-2 V) with a gain just under 1 and a very high input resistance. Here a 100 kΩ source drives a 4.7 kΩ load through the follower without loss.',
+    description: 'The source follows the gate one V_GS below (about 1.5 V to 2 V) with a gain just under 1 and a very high input resistance. Here a 100 kΩ source drives a 4.7 kΩ load through the follower without loss.',
     ac: ['V1', 10, 1e9], sim: SIM(2e-6, 4e-3, 12) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -282,7 +282,7 @@ export default function (def) {
   });
 
   def({ slug: 'cmos-inverter-transfer-curve', category: cat, name: 'CMOS inverter: transfer curve and shoot-through current',
-    description: 'A slow 0-5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through); outside the transition the current is zero.',
+    description: 'A slow 0 V to 5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through). Outside the transition the current is zero.',
     sim: SIM(2e-6, 0.01, 6, 1e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VDD', 'VDD', 5, 0, 0);
@@ -305,7 +305,7 @@ export default function (def) {
   });
 
   def({ slug: 'jfet-common-source-amplifier', category: cat, name: 'JFET common-source amplifier (self-bias)',
-    description: 'The 1 MΩ gate resistor holds the gate at 0 V; the source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.',
+    description: 'The 1 MΩ gate resistor holds the gate at 0 V. The source resistor makes V_GS negative by the drain-current drop (self-bias). With the source bypassed the gain is gm·RD, here about 10: 0.1 V in, about 1 V out inverted, with very high input resistance.',
     ac: ['V1', 10, 1e8], sim: SIM(2e-6, 4e-3, 16) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 15, 0, 1);
@@ -332,7 +332,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-schmitt-trigger', category: cat, name: 'Emitter-coupled Schmitt trigger',
-    description: 'Two transistors share RE; the divider from Q1\'s collector sets Q2\'s base. As the input triangle rises Q1 takes over and the output (Q2 collector) snaps high at an input of 5.4 V; on the way down it snaps back low at 3.6 V, so the two thresholds differ by about 1.8 V.',
+    description: 'Two transistors share RE. The divider from Q1\'s collector sets Q2\'s base. As the input triangle rises Q1 takes over and the output (Q2 collector) snaps high at an input of 5.4 V. On the way down it snaps back low at 3.6 V, so the two thresholds differ by about 1.8 V.',
     sim: SIM(2e-6, 4e-3, 13) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -363,7 +363,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-voltage-controlled-resistor', category: cat, name: 'MOSFET as a voltage-controlled resistor',
-    description: 'For small drain-source signals the transistor works in the triode region as a resistor controlled by the gate: Rds ≈ 1/(kp·(Vgs − Vt)). A 20 Hz gate ramp (3-8 V) slides it from about 500 Ω to 100 Ω, so the 5 kHz, 0.1 V tone through the 1 kΩ divider changes amplitude.',
+    description: 'For small drain-source signals the transistor works in the triode region as a resistor controlled by the gate: Rds ≈ 1/(kp·(Vgs − Vt)). A 20 Hz gate ramp (3 V to 8 V) slides it from about 500 Ω to 100 Ω, so the 5 kHz, 0.1 V tone through the 1 kΩ divider changes amplitude.',
     sim: SIM(1e-5, 0.05, 0.3, 5e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 0.1, freq: 5000 }, 0, 0);

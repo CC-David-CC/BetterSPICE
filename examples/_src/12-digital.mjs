@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Digital and mixed';
 
   def({ slug: 'binary-counter-leds', category: cat, name: '4-bit binary counter with LEDs',
-    description: 'A 4 Hz clock drives the 4-bit counter; each output lights an LED through 330 Ω. Q0 toggles on every clock, Q1 on every second, and so on: the LEDs count 0 to 15 in binary every 4 seconds.',
+    description: 'A 4 Hz clock drives the 4-bit counter. Each output lights an LED through 330 Ω. Q0 toggles on every clock, Q1 on every second, and so on: the LEDs count 0 to 15 in binary every 4 seconds.',
     sim: { dt: 1e-4, speed: 1, vRange: 5, simulate: { stop: 4, maxStep: 1e-3 } } }, c => {
     c.sym('U1', 'counter4', [12, 10], 'r', { vdd: 5 }); // clk (9,10), q0..q3 at x=15
     const q = [0, 1, 2, 3].map(k => c.pin('U1', 'q' + k));
@@ -47,7 +47,7 @@ export default function (def) {
   });
 
   def({ slug: 'r2r-dac-staircase', category: cat, name: 'R-2R ladder DAC driven by a counter',
-    description: 'The counter outputs (0 or 5 V) drive a 10 k / 20 k R-2R ladder; each bit contributes half the weight of the one above, so the buffered output steps up in 16 equal steps of 5/16 V and then wraps: a 4-bit staircase.',
+    description: 'The counter outputs (0 or 5 V) drive a 10 k / 20 k R-2R ladder. Each bit contributes half the weight of the one above, so the buffered output steps up in 16 equal steps of 5/16 V and then wraps: a 4-bit staircase.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.04, maxStep: 2e-6 } } }, c => {
     c.sym('U1', 'counter4', [12, 10], 'mx', { vdd: 5 }); // q3 on top (15,7) ... q0 at the bottom (15,13)
     vert(c, 'V1', 'vpulse', 4, 10, 20, CLK(1000));
@@ -89,7 +89,7 @@ export default function (def) {
   });
 
   def({ slug: 'nand-sr-latch', category: cat, name: 'SR latch from two NAND gates',
-    description: 'Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high. R̄ is low at t = 0 only (VR starts low and steps up after 1 µs), which resets the latch so that Q and QN start at 0 V and 5 V instead of both sitting at 2.5 V until the first pulse; then S̄ pulses at 10 and 60 ms and R̄ at 48 and 98 ms.',
+    description: 'Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it. Between the pulses the latch holds its state with both inputs high. R̄ is low at t = 0 only (VR starts low and steps up after 1 µs), which resets the latch so that Q and QN start at 0 V and 5 V instead of both sitting at 2.5 V until the first pulse. Then S̄ pulses at 10 and 60 ms and R̄ at 48 and 98 ms.',
     sim: { dt: 1e-6, speed: 2e-2, vRange: 5, simulate: { stop: 0.1, maxStep: 2e-6 } } }, c => {
     c.sym('U1', 'nand', [12, 6], 'r', { vdd: 5, tpd: 1e-6 });  // in1 (9,5) in2 (9,7) out (15,6)
     c.sym('U2', 'nand', [12, 14], 'mx', { vdd: 5, tpd: 1e-6 }); // in1 (9,15) in2 (9,13) out (15,14)

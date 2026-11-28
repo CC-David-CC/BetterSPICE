@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Zener reference with BJT pass transistor",
   "category": "Linear regulators",
-  "description": "DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA; the base takes only 0.6 mA of it); only the 100 mA load current bypasses it.",
+  "description": "DZ holds Q1’s base at 5.6 V. The emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA, the base takes only 0.6 mA of it). Only the 100 mA load current bypasses it.",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":13,"simulate":{"stop":0.1,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":100,"offset":12}},
@@ -30,9 +30,9 @@
     {"label":"I zener","kind":"i","part":"DZ"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: makes about 4.9 V for a 100 mA load from a 12 V\nsupply with 1 V of ripple, with a zener diode and one\ntransistor.\n\nHOW IT WORKS: R1 pushes about 9 mA from IN into the zener DZ,\nwhich breaks down and holds BASE near 5.7 V. Q1 is an emitter\nfollower: its emitter (OUT) stays one Vbe (0.78 V) below BASE.\nThe zener could never supply 100 mA, and it does not have to:\nQ1's base takes only 0.6 mA (the load current divided by Q1's\ngain of about 150) and the rest of the 9 mA flows through DZ.\nThere is no feedback: just a stiff reference and a transistor\nthat multiplies the load current it can supply by 150.\n\nWATCH: V base stays at 5.67 to 5.71 V and V out at 4.89 to\n4.93 V: 2 V of ripple on IN becomes 37 mV at OUT. I zener\nswings 7 to 10 mA.\n\nTRY: set RL to 10 ohm (0.48 A): Q1's base takes 2.9 mA, OUT\nfalls by 70 mV to 4.84 V.","explain":true},
-    {"kind":"text","at":[9.5,9],"text":"R1 (680 ohm) feeds the\nzener DZ (5.6 V),\nabout 9 mA. DZ holds\nQ1's base.","explain":true},
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: makes about 4.9 V for a 100 mA load from a 12 V\nsupply with 1 V of ripple, with a zener diode and one\ntransistor.\n\nHOW IT WORKS: R1 pushes about 9 mA from IN into the zener DZ,\nwhich breaks down and holds BASE near 5.7 V. Q1 is an emitter\nfollower: its emitter (OUT) stays one Vbe (0.78 V) below BASE.\nThe zener could never supply 100 mA, and it does not have to:\nQ1's base takes only 0.6 mA (the load current divided by Q1's\ngain of about 150) and the rest of the 9 mA flows through DZ.\nThere is no feedback: just a stiff reference and a transistor\nthat multiplies the load current it can supply by 150.\n\nWATCH: V base stays at 5.67 to 5.71 V and V out at 4.89 to\n4.93 V: 2 V of ripple on IN becomes 37 mV at OUT. I zener\nswings 7 to 10 mA.\n\nTRY: set RL to 10 Ω (0.48 A): Q1's base takes 2.9 mA, OUT\nfalls by 70 mV to 4.84 V.","explain":true},
+    {"kind":"text","at":[9.5,9],"text":"R1 (680 Ω) feeds the\nzener DZ (5.6 V),\nabout 9 mA. DZ holds\nQ1's base.","explain":true},
     {"kind":"text","at":[15,3],"text":"Q1 passes the load\ncurrent. OUT is one Vbe\nbelow its base.","explain":true},
-    {"kind":"text","at":[24.5,9.5],"text":"C1 smooths OUT. RL (50\nohm) is the load.","explain":true}
+    {"kind":"text","at":[24.5,9.5],"text":"C1 smooths OUT. RL (50 Ω)\nis the load.","explain":true}
   ]
 }

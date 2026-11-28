@@ -42,7 +42,7 @@ export default function (def0) {
   });
 
   def({ slug: 'hlk-pm01-mains-supply-fuse-mov', category: 'Power management', name: 'Mains to 5 V with an HLK-PM01 module, a fuse and a varistor',
-    description: 'A 230 V, 50 Hz mains input (325 V peak) feeds an HLK-PM01 AC-DC module through a fast fuse. A varistor across the line clamps surges: at 60 ms a 1.5 kV spike with 20 ohm of line impedance is cut to about 655 V by the MOV, which carries a peak of 42 A and absorbs 1.4 J of its 20 J rating, and the fuse survives. The module gives a stiff 4.98 V with a 10 ohm load.',
+    description: 'A 230 V, 50 Hz mains input (325 V peak) feeds an HLK-PM01 AC-DC module through a fast fuse. A varistor across the line clamps surges: at 60 ms a 1.5 kV spike with 20 Ω of line impedance is cut to about 655 V by the MOV, which carries a peak of 42 A and absorbs 1.4 J of its 20 J rating, and the fuse survives. The module gives a stiff 4.98 V with a 10 Ω load.',
     tags: ['psu_module', 'acdc', 'mov', 'fuse', 'mains'],
     sim: sim(0.1, 0.01, 2e-6, 400) }, L => {
     L.vsn('VM', 10, 4, 'AC1', { amp: 325, freq: 50 });

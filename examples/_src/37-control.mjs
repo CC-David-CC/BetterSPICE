@@ -18,7 +18,7 @@ export default function (def0) {
   const cat = 'Control systems';
 
   def({ slug: 'pid-temperature-controller', category: cat, name: 'PID temperature controller with a thermal model',
-    description: 'A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V; the integral term removes the error left by the proportional part.',
+    description: 'A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V. The integral term removes the error left by the proportional part.',
     sim: sim(100e-3, 1e-2) }, L => {
     L.vpl('VS', 3, 4, 'SP', [[0, 1], [40e-3, 1], [40.001e-3, 2], [100e-3, 2]]);
     pid(L, 'U1', [26, 18], { kp: 4, ki: 400 }, ['T', 'SP', 'U']);
@@ -49,7 +49,7 @@ export default function (def0) {
   });
 
   def({ slug: 'cruise-control-pid-disturbance', category: cat, name: 'Cruise control with a hill disturbance',
-    description: 'The vehicle is a first-order lag: throttle drive and the hill force both act on the speed node through 1 kΩ, drag leaks through 2 kΩ. The PI controller holds the 1.2 V speed setpoint; when the hill starts at 100 ms the speed dips and the integrator raises the throttle until the speed is back on target.',
+    description: 'The vehicle is a first-order lag: throttle drive and the hill force both act on the speed node through 1 kΩ, drag leaks through 2 kΩ. The PI controller holds the 1.2 V speed setpoint. When the hill starts at 100 ms the speed dips and the integrator raises the throttle until the speed is back on target.',
     sim: sim(220e-3, 2e-2, 5e-5) }, L => {
     L.vdc('VS', 3, 4, 1.2, 'SP'); L.vpl('VH', 9, 4, 'HILL', [[0, 0], [100e-3, 0], [100.001e-3, -1], [220e-3, -1]]);
     pid(L, 'U1', [26, 18], { kp: 3, ki: 300, fs: 1000 }, ['V', 'SP', 'U']);

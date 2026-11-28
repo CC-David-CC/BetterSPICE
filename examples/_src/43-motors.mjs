@@ -11,7 +11,7 @@ export default function (def0) {
   const cat = 'Motors';
 
   def({ slug: 'discrete-mosfet-h-bridge-motor', category: cat, name: 'Discrete MOSFET H-bridge for a DC motor',
-    description: 'Two CMOS half-bridges (a PMOS above an NMOS, gates tied) drive the motor between OUTA and OUTB. A = 0, B = 1 puts the supply across the motor one way, A = 1, B = 0 the other way, and A = B shorts both motor terminals to the same rail for braking. The sequence is brake, forward, brake, reverse; the motor current changes sign with the direction.',
+    description: 'Two CMOS half-bridges (a PMOS above an NMOS, gates tied) drive the motor between OUTA and OUTB. A = 0, B = 1 puts the supply across the motor one way, A = 1, B = 0 the other way, and A = B shorts both motor terminals to the same rail for braking. The sequence is brake, forward, brake, reverse. The motor current changes sign with the direction.',
     sim: sim(150e-3, 1.5e-2) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     L.vpl('VA', 9, 4, 'A', pwl([[0, 1], [10e-3, 0], [70e-3, 1], [150e-3, 1]]));
@@ -63,7 +63,7 @@ fn step(s, t, ain) {
 
   const half = [[1, 0, 1, 0], [0, 0, 1, 0], [0, 1, 1, 0], [0, 1, 0, 0], [0, 1, 0, 1], [0, 0, 0, 1], [1, 0, 0, 1], [1, 0, 0, 0]];
   def({ slug: 'stepper-half-step-drive', category: cat, name: 'Bipolar stepper in half-step mode',
-    description: 'Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting), giving eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.',
+    description: 'Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting). That makes eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.',
     sim: sim(160e-3, 1.6e-2, 2e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12'); L.supply(9, 4);
     L.sym('U1', 'ctrl', [22, 24], 'r', { inputs: 1, outputs: 4, fs: 10000, vhi: 5, vref: 5, code: stepCode(half, 0.01) }, undefined, ['GND', 'AIN1', 'AIN2', 'BIN1', 'BIN2', 'GND']);
@@ -81,7 +81,7 @@ fn step(s, t, ain) {
   dout(1, k < 12);
 }`;
   def({ slug: 'stepper-driver-step-dir-a4988', category: cat, name: 'Stepper driver module (A4988 style) with STEP and DIR',
-    description: 'A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at 0.707 A: in full-step mode each winding holds 70.7 % of the 1 A limit, as in the A4988 datasheet) show the rotation direction as the phase order of the two windings.',
+    description: 'A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses. The coil currents (chopped at 0.707 A: in full-step mode each winding holds 70.7 % of the 1 A limit, as in the A4988 datasheet) show the rotation direction as the phase order of the two windings.',
     sim: sim(120e-3, 1.2e-2, 1e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12'); L.supply(9, 4);
     L.sym('U1', 'ctrl', [22, 24], 'r', { inputs: 1, outputs: 2, fs: 20000, vhi: 5, vref: 5, code: stepPulse }, undefined, ['GND', 'STEP', 'DIR', 'GND']);
@@ -106,7 +106,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'vibration-motor-pulse-driver', category: cat, name: 'Vibration motor driven in pulses',
-    description: 'A coin vibration motor (an off-centre weight on a small DC motor) is switched by a logic-level NMOS with a flyback diode. The controller pulses it 60 ms on, 140 ms off for a haptic buzz pattern; each turn-on shows the inrush peak of the motor current before it falls to the running value as the rotor speeds up.',
+    description: 'A coin vibration motor (an off-centre weight on a small DC motor) is switched by a logic-level NMOS with a flyback diode. The controller pulses it 60 ms on, 140 ms off for a haptic buzz pattern. Each turn-on shows the inrush peak of the motor current before it falls to the running value as the rotor speeds up.',
     sim: sim(0.4, 4e-2, 5e-5) }, L => {
     L.vdc('V3', 3, 4, 3.3, 'V3');
     L.two('VE', 'vpulse', [9, 4], 'd', 4, { v1: 0, v2: 3.3, delay: 20e-3, width: 60e-3, period: 200e-3, rise: 1e-6, fall: 1e-6 }, undefined, ['EN', 'GND']);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Rising-edge detector: an AND, an inverter and an RC delay",
   "category": "Digital and mixed",
-  "description": "A rising edge detector makes a short pulse each time its input goes high. The input goes straight to an AND gate and also through an RC delay and an inverter, so for the short time while the delayed copy has not caught up both AND inputs are high. The pulse width is set by the RC, here 10 kΩ and 2.2 nF, and is about 15 µs; the falling edge makes no pulse.",
+  "description": "A rising edge detector makes a short pulse each time its input goes high. The input goes straight to an AND gate and also through an RC delay and an inverter, so for the short time while the delayed copy has not caught up both AND inputs are high. The pulse width is set by the RC, here 10 kΩ and 2.2 nF, and is about 15 µs. The falling edge makes no pulse.",
   "sim": {"dt":2e-7,"speed":0.0002,"vRange":5,"simulate":{"stop":0.0012,"maxStep":4e-7}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[10,12],[10,16]],"p":{"vlo":0,"vhi":5,"freq":2000}},
@@ -35,8 +35,8 @@
     {"label":"PULSE","kind":"v","at":[46,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,-2.9],"text":"WHAT IT DOES: makes a short pulse each time the input A goes high. A circuit like this\nturns a level into an event, for example to clock a counter once per press.\n\nHOW IT WORKS: A goes straight to the AND gate U2 and also through R1 and C1, a delay with\na time constant of 22 us, and through the inverter U1. When A rises, the delayed copy AD\nhas not caught up, so ND is still high and both AND inputs are high. Once AD passes half\nthe supply, ND falls and the pulse ends. At the falling edge A drops first, so there is no\npulse. The pulse width is R1 x C1 x ln 2.\n\nWATCH: A is a 2 kHz square wave. PULSE rises at each rising edge of A, at 0, 500 us, 1000\nus, and ends 15.3 us later, which is 22 us x 0.69. There is no pulse at the falling edges\nof A.\n\nTRY: select C1 and set c to 4.4e-9. The pulses become 30.5 us wide.","explain":true},
-    {"kind":"text","at":[11.4,21],"text":"R1 and C1 delay A by about 15 us.","explain":true},
+    {"kind":"text","at":[9,-2.9],"text":"WHAT IT DOES: makes a short pulse each time the input A goes high. A circuit like this\nturns a level into an event, for example to clock a counter once per press.\n\nHOW IT WORKS: A goes straight to the AND gate U2 and also through R1 and C1, a delay with\na time constant of 22 µs, and through the inverter U1. When A rises, the delayed copy AD\nhas not caught up, so ND is still high and both AND inputs are high. Once AD passes half\nthe supply, ND falls and the pulse ends. At the falling edge A drops first, so there is no\npulse. The pulse width is R1 × C1 x ln 2.\n\nWATCH: A is a 2 kHz square wave. PULSE rises at each rising edge of A, at 0, 500 µs, 1000\nµs, and ends 15.3 µs later, which is 22 µs × 0.69. There is no pulse at the falling edges\nof A.\n\nTRY: select C1 and set c to 4.4e-9. The pulses become 30.5 µs wide.","explain":true},
+    {"kind":"text","at":[11.4,21],"text":"R1 and C1 delay A by about 15 µs.","explain":true},
     {"kind":"text","at":[36.6,18],"text":"U2: A AND NOT(delayed A) is high\nonly just after a rising edge.","explain":true}
   ]
 }

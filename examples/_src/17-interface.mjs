@@ -10,7 +10,7 @@ export default function (def) {
   const cat = 'Interface';
 
   def({ slug: 'rs485-link', category: cat, name: 'RS-485 half-duplex link',
-    description: 'U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX about 0.11 µs later (measured at the 50 % points; a 3.3 V transceiver is specified at tens of ns).',
+    description: 'U1 drives the bus (DE high) with a 500 kbit/s test pattern. U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX about 0.11 µs later (measured at the 50 % points, a 3.3 V transceiver is specified at tens of ns).',
     sim: { dt: 1e-9, speed: 2e-6, vRange: 5, simulate: { stop: 2e-5, maxStep: 5e-9 } } }, c => {
     c.sym('U1', 'rs485', [10, 10], 'r', { vod: 2, tpd: 5e-8 });  // ro (7,7) nre (7,9) de (7,11) di (7,13) gnd (10,17) a (13,9) b (13,11) vcc (10,3)
     c.sym('U2', 'rs485', [30, 10], 'ml', { vod: 2, tpd: 5e-8 }); // ro (33,7) nre (33,9) de (33,11) di (33,13) gnd (30,17) a (27,9) b (27,11) vcc (30,3)
@@ -40,7 +40,7 @@ export default function (def) {
   });
 
   def({ slug: 'can-bus-link', category: cat, name: 'CAN bus between two transceivers',
-    description: 'U1 sends a bit pattern on TXD. Recessive bits leave CANH and CANL both at 2.5 V; a dominant bit (TXD low) pushes CANH up and CANL down, about 1.1 V apart across the two 120 Ω terminations (the transceiver’s 25 Ω drivers into 60 Ω). Both receivers see it: RX1 echoes the node’s own bits (how CAN arbitration works) and RX2 copies them at the other end.',
+    description: 'U1 sends a bit pattern on TXD. Recessive bits leave CANH and CANL both at 2.5 V. A dominant bit (TXD low) pushes CANH up and CANL down, about 1.1 V apart across the two 120 Ω terminations (the transceiver’s 25 Ω drivers into 60 Ω). Both receivers see it: RX1 echoes the node’s own bits (how CAN arbitration works) and RX2 copies them at the other end.',
     sim: { dt: 1e-9, speed: 5e-6, vRange: 5, simulate: { stop: 2e-5, maxStep: 5e-9 } } }, c => {
     c.sym('U1', 'can', [12, 10], 'r', { v_dom: 2, tpd: 1e-7 }, '5v');  // txd (8,8) rxd (8,10) s (8,12) vref (16,8) canl (16,10) canh (16,12) vcc (12,4) gnd (12,16)
     c.sym('U2', 'can', [32, 10], 'ml', { v_dom: 2, tpd: 1e-7 }, '5v'); // txd (36,8) rxd (36,10) s (36,12) vref (28,8) canl (28,10) canh (28,12) vcc (32,4) gnd (32,16)

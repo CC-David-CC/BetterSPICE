@@ -28,7 +28,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[3,20],"text":"WHAT IT DOES: heats with a ceramic PTC element that regulates its own temperature,\nwithout a thermostat.\n\nHOW IT WORKS: the MOSFET Q1 switches the heater H1 when its gate goes high at 0.5 s. F1\nis a 2 A slow fuse in the supply. A PTC element has a low resistance when cold. Its\nresistance first falls a little as it warms and rises steeply above its switching\ntemperature of 80 degrees. This limits the current, until the power it makes equals the\npower it loses.\n\nWATCH: at 0.5 s the cold element draws 0.48 A. The current peaks at 0.76 A at about 1.3\ns, then falls to 0.24 A (2.9 W) after 2.5 s and stays there. In this example the thermal\ntime constant is 2 s, a real element needs minutes.\n\nTRY: set H1 t_amb to -20 and the final current is 0.42 A (5.0 W), the element must make\nmore heat in the cold. Set it to 60 and it is 0.12 A (1.4 W).","explain":true},
-    {"kind":"text","at":[24,3],"text":"H1: PTC heater, 25 ohm\ncold, switching at 80\ndegrees.","explain":true},
+    {"kind":"text","at":[24,3],"text":"H1: PTC heater, 25 Ω cold,\nswitching at 80 degrees.","explain":true},
     {"kind":"text","at":[24,12],"text":"Q1 switches the heater on\nat 0.5 s.","explain":true},
     {"kind":"text","at":[10,1],"text":"F1: 2 A slow fuse.","explain":true}
   ]

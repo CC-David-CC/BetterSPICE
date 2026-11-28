@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "TL431 adjustable shunt regulator",
   "category": "Linear regulators",
-  "description": "The TL431 sinks whatever current keeps its REF pin at 2.495 V; with R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).",
+  "description": "The TL431 sinks whatever current keeps its REF pin at 2.495 V. With R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":13,"simulate":{"stop":0.1,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":100,"offset":12}},
@@ -30,8 +30,8 @@
     {"label":"I shunt","kind":"i","part":"U1"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, with\nonly one active part, a shunt regulator, and a resistor.\n\nHOW IT WORKS: R1 (330 ohm) connects IN to OUT, so it supplies the load and the\nregulator together. U1 (TL431) is a shunt: it sinks current from OUT to ground,\nexactly as much as it takes to keep its REF pin at 2.495 V. R2 and R3 (10k each) halve\nOUT for REF, so OUT must be 2 x 2.495 = 5 V. If OUT rises, REF rises, U1 sinks more,\nmore current crosses R1, R1 drops more and OUT falls back. If OUT falls, U1 sinks less\nand OUT rises. When IN ripples, the current in R1 changes by up to 6 mA but all of the\nchange goes into U1: the load keeps its 5 mA.\n\nWATCH: V out stays at 4.991 V. I R1 swings 18 mA to 24 mA with IN, I shunt swings 13\nmA to 19 mA, and the load takes 5 mA throughout.\n\nTRY: set RL to 220 ohm: the load wants 23 mA but R1 only supplies 18 mA at the bottom\nof the ripple, U1 runs dry and OUT sags to 4.37 V.","explain":true},
-    {"kind":"text","at":[3,4],"text":"R1 (330 ohm) drops\nthe difference\nbetween IN and OUT.","explain":true},
+    {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, with\nonly one active part, a shunt regulator, and a resistor.\n\nHOW IT WORKS: R1 (330 Ω) connects IN to OUT, so it supplies the load and the regulator\ntogether. U1 (TL431) is a shunt: it sinks current from OUT to ground, exactly as much\nas it takes to keep its REF pin at 2.495 V. R2 and R3 (10k each) halve OUT for REF, so\nOUT must be 2 × 2.495 = 5 V. If OUT rises, REF rises, U1 sinks more, more current\ncrosses R1, R1 drops more and OUT falls back. If OUT falls, U1 sinks less and OUT\nrises. When IN ripples, the current in R1 changes by up to 6 mA but all of the change\ngoes into U1: the load keeps its 5 mA.\n\nWATCH: V out stays at 4.991 V. I R1 swings 18 mA to 24 mA with IN, I shunt swings 13\nmA to 19 mA, and the load takes 5 mA throughout.\n\nTRY: set RL to 220 Ω: the load wants 23 mA but R1 only supplies 18 mA at the bottom of\nthe ripple, U1 runs dry and OUT sags to 4.37 V.","explain":true},
+    {"kind":"text","at":[3,4],"text":"R1 (330 Ω) drops the\ndifference between\nIN and OUT.","explain":true},
     {"kind":"text","at":[8,7],"text":"U1 sinks the current\nthat keeps REF at 2.495\nV. R2 = R3 (10k) make\nREF half of OUT.","explain":true},
     {"kind":"text","at":[7,11],"text":"About 21 mA flows in R1: 5 mA to\nRL (1k), 0.25 mA to R2 and R3 and\nthe other 16 mA is shunted by U1.","explain":true}
   ]

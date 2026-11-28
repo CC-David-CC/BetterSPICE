@@ -54,7 +54,7 @@
     5.96
    ],
    "wrap": 24,
-   "text": "The 555 compares CT with 4 V and 8 V. Below 4 V it makes OUT high; above 8 V it makes OUT low and pulls DIS to ground."
+   "text": "The 555 compares CT with 4 V and 8 V. Below 4 V it makes OUT high. Above 8 V it makes OUT low and pulls DIS to ground."
   }
  ],
  "cd4060-rc-oscillator-divider": [
@@ -64,7 +64,7 @@
     0.91
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: makes a clock from one resistor and one capacitor, then divides it by 16, 32, 64 and 128 to give slower square waves. No crystal is needed.\n\nHOW IT WORKS: U1 contains two inverters in a row, each turning a high input into a low output and the reverse. PHO is the output of the first and PHOB of the second. RT connects PHOB back to the RCN node and CT connects PHO to it, and RS joins RCN to the first inverter's input. Say the first inverter has just flipped. CT passes that step across, so RCN is thrown about 5 V past the switching point (it swings from -2 V to 7 V), and RT then pulls it back toward the new level. When RCN crosses half the supply again, the inverters flip back and the cycle repeats. Each half takes about RT x CT, so the period is about 2.2 x RT x CT. The counter in U1 flips each output once for every two flips of the one before.\n\nWATCH: Oscillator (PHO) is a 5 V square wave at about 19.5 kHz. Q4 is 1.22 kHz, and Q5, Q6, Q7 show 609, 304 and 152 Hz, each half the one before.\n\nTRY: make CT 4.4n. Everything halves: PHO runs at 9.9 kHz and Q4 at 617 Hz, because the frequency goes as 1/(RT x CT)."
+   "text": "WHAT IT DOES: makes a clock from one resistor and one capacitor, then divides it by 16, 32, 64 and 128 to give slower square waves. No crystal is needed.\n\nHOW IT WORKS: U1 contains two inverters in a row, each turning a high input into a low output and the reverse. PHO is the output of the first and PHOB of the second. RT connects PHOB back to the RCN node and CT connects PHO to it, and RS joins RCN to the first inverter's input. Say the first inverter has just flipped. CT passes that step across, so RCN is thrown about 5 V past the switching point (it swings from -2 V to 7 V), and RT then pulls it back toward the new level. When RCN crosses half the supply again, the inverters flip back and the cycle repeats. Each half takes about RT × CT, so the period is about 2.2 × RT × CT. The counter in U1 flips each output once for every two flips of the one before.\n\nWATCH: Oscillator (PHO) is a 5 V square wave at about 19.5 kHz. Q4 is 1.22 kHz, and Q5, Q6, Q7 show 609, 304 and 152 Hz, each half the one before.\n\nTRY: make CT 4.4n. Everything halves: PHO runs at 9.9 kHz and Q4 at 617 Hz, because the frequency goes as 1/(RT × CT)."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     -11.82
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a 4 MHz square-wave clock, CLK, whose frequency is fixed by a quartz crystal. The frequency stays at 4 MHz even if the other parts change.\n\nHOW IT WORKS: Q1 is an amplifier: a small change at its base (XIN) gives a bigger, upside-down change at its collector (XOUT). Feeding XOUT back to XIN makes the circuit oscillate if the signal comes round in step with itself and bigger. Y1 is a slice of quartz that passes signal only at its resonance, 4 MHz. Together with C1 and C2 it turns the signal over once more at that frequency, and no other, so after Q1's own inversion the signal arrives back in step and grows. The swing starts from tiny noise (here Y1 is given a small kick to save waiting) and stops growing when Q1 can no longer amplify it. RB runs from collector to base and only sets Q1's DC level so it is partly on. C3 passes the swing on and blocks DC. R1 and R2 hold U1's input at 2.5 V, the middle of the swing, so U1 switches once per half cycle and gives a clean 0 to 5 V square wave.\n\nWATCH: XOUT (collector) swells from nothing to about 3.4 V peak to peak over 50 us, at 4.00 MHz (250 ns a cycle). CLK is a full 0 to 5 V square wave at 4.00 MHz.\n\nTRY: raise C2 to 100p. XOUT only reaches about 1.7 V peak to peak after 50 us, but CLK is still 4.00 MHz: the capacitors set how hard the crystal is driven, not the frequency."
+   "text": "WHAT IT DOES: makes a 4 MHz square-wave clock, CLK, whose frequency is fixed by a quartz crystal. The frequency stays at 4 MHz even if the other parts change.\n\nHOW IT WORKS: Q1 is an amplifier: a small change at its base (XIN) gives a bigger, upside-down change at its collector (XOUT). Feeding XOUT back to XIN makes the circuit oscillate if the signal comes round in step with itself and bigger. Y1 is a slice of quartz that passes signal only at its resonance, 4 MHz. Together with C1 and C2 it turns the signal over once more at that frequency, and no other, so after Q1's own inversion the signal arrives back in step and grows. The swing starts from tiny noise (here Y1 is given a small kick to save waiting) and stops growing when Q1 can no longer amplify it. RB runs from collector to base and only sets Q1's DC level so it is partly on. C3 passes the swing on and blocks DC. R1 and R2 hold U1's input at 2.5 V, the middle of the swing, so U1 switches once per half cycle and gives a clean 0 to 5 V square wave.\n\nWATCH: XOUT (collector) swells from nothing to about 3.4 V peak to peak over 50 µs, at 4.00 MHz (250 ns a cycle). CLK is a full 0 to 5 V square wave at 4.00 MHz.\n\nTRY: raise C2 to 100p. XOUT only reaches about 1.7 V peak to peak after 50 µs, but CLK is still 4.00 MHz: the capacitors set how hard the crystal is driven, not the frequency."
   },
   {
    "at": [
@@ -132,7 +132,7 @@
     0.91
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: turns an 8 MHz clock from an oscillator module into two slower clocks, 4 MHz and 2 MHz.\n\nHOW IT WORKS: X1 is a ready-made oscillator: with power on its EN pin it puts an 8 MHz square wave on OUT, starting 10 us after power-up. U1 holds two flip-flops. A flip-flop copies its D input to its Q output at each rising edge of its clock input and holds it between edges. D is wired to the flip-flop's own inverted output nQ, so each rising edge makes Q flip to the opposite of what it was. A signal that flips on every rising edge needs two clock cycles to repeat, so it runs at half the frequency. The first flip-flop is clocked by X1 and makes Q1 at 4 MHz. Q1 clocks the second flip-flop, which halves it again to Q2 at 2 MHz.\n\nWATCH: nothing happens until 10 us. Then the 8 MHz probe shows a square wave, Q1 is 4 MHz and Q2 is 2 MHz. Each output changes only on a rising edge of the one before it.\n\nTRY: set X1's frequency to 4 MHz. Q1 becomes 2 MHz and Q2 1 MHz."
+   "text": "WHAT IT DOES: turns an 8 MHz clock from an oscillator module into two slower clocks, 4 MHz and 2 MHz.\n\nHOW IT WORKS: X1 is a ready-made oscillator: with power on its EN pin it puts an 8 MHz square wave on OUT, starting 10 µs after power-up. U1 holds two flip-flops. A flip-flop copies its D input to its Q output at each rising edge of its clock input and holds it between edges. D is wired to the flip-flop's own inverted output nQ, so each rising edge makes Q flip to the opposite of what it was. A signal that flips on every rising edge needs two clock cycles to repeat, so it runs at half the frequency. The first flip-flop is clocked by X1 and makes Q1 at 4 MHz. Q1 clocks the second flip-flop, which halves it again to Q2 at 2 MHz.\n\nWATCH: nothing happens until 10 µs. Then the 8 MHz probe shows a square wave, Q1 is 4 MHz and Q2 is 2 MHz. Each output changes only on a rising edge of the one before it.\n\nTRY: set X1's frequency to 4 MHz. Q1 becomes 2 MHz and Q2 1 MHz."
   },
   {
    "at": [
@@ -140,7 +140,7 @@
     13.66
    ],
    "wrap": 36,
-   "text": "X1 is an oscillator module. It starts 10 us after power-up and drives the clock of the first flip-flop."
+   "text": "X1 is an oscillator module. It starts 10 µs after power-up and drives the clock of the first flip-flop."
   },
   {
    "at": [
@@ -158,7 +158,7 @@
     8
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: runs three Pierce oscillators with the same 4 MHz crystal (16 pF load) and different load capacitors.\n\nHOW IT WORKS: The crystal sees C1 and C2 in series, plus about 3 pF of stray capacitance, so 27 pF gives 16 pF. The frequency is measured from the zero crossings of the collector in the last 60 us.\n\nWATCH: With 27 pF the frequency is 3 999 973 Hz, -6.7 ppm from the crystal. With 10 pF it is 4 000 295 Hz, +74 ppm. With 100 pF it is 3 999 438 Hz, -141 ppm.\n\nTRY: Compute C1 and C2 from the load capacitance in the datasheet, C = 2 (CL - Cstray). The crystal drive level and the gain of the amplifier must also be checked."
+   "text": "WHAT IT DOES: runs three Pierce oscillators with the same 4 MHz crystal (16 pF load) and different load capacitors.\n\nHOW IT WORKS: The crystal sees C1 and C2 in series, plus about 3 pF of stray capacitance, so 27 pF gives 16 pF. The frequency is measured from the zero crossings of the collector in the last 60 µs.\n\nWATCH: With 27 pF the frequency is 3 999 973 Hz, -6.7 ppm from the crystal. With 10 pF it is 4 000 295 Hz, +74 ppm. With 100 pF it is 3 999 438 Hz, -141 ppm.\n\nTRY: Compute C1 and C2 from the load capacitance in the datasheet, C = 2 (CL - Cstray). The crystal drive level and the gain of the amplifier must also be checked."
   }
  ],
  "555-astable-duty-below-50-percent-steering-diode": [

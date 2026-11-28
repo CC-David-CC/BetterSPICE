@@ -34,7 +34,7 @@ export default function (def0) {
   });
 
   def({ slug: 'led-chaser-555-cd4017', category: cat, name: 'LED chaser: 555 clock and CD4017 decade counter',
-    description: 'A 555 astable makes a 7 Hz clock and the CD4017 decade counter moves a single high output along Q0 to Q9, so ten LEDs light one after another and the light "chases" round the row. Wire Q6 to the RESET pin to shorten the sequence to six LEDs; the same chip with a sine-ish mapping gives Knight-Rider sweeps.',
+    description: 'A 555 astable makes a 7 Hz clock and the CD4017 decade counter moves a single high output along Q0 to Q9, so ten LEDs light one after another and the light "chases" round the row. Wire Q6 to the RESET pin to shorten the sequence to six LEDs. The same chip with a sine-ish mapping gives Knight-Rider sweeps.',
     sim: sim(1.6, 0.16, 2e-4) }, L => {
     L.vdc('V9', 3, 4, 9, 'VCC');
     astable(L, 'A', [34, 24], 'CLK', { r1: 1000, r2: 100000, c: 1e-6 });
@@ -74,7 +74,7 @@ export default function (def0) {
   });
 
   def({ slug: 'water-level-alarm-darlington', category: cat, name: 'Water level alarm with a Darlington transistor',
-    description: 'Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn "darlington" variant is only a symbol); the pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.',
+    description: 'Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn "darlington" variant is only a symbol). The pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.',
     sim: sim(30e-3, 3e-3, 1e-5, 5) }, L => {
     L.vdc('V5', 3, 4, 5, 'V5');
     L.vpl('VW', 9, 4, 'WET', [[0, 0], [5e-3, 0], [5.001e-3, 5], [20e-3, 5], [20.001e-3, 0], [30e-3, 0]]);
@@ -105,7 +105,7 @@ export default function (def0) {
   });
 
   def({ slug: 'burglar-alarm-scr-latch', category: cat, name: 'Burglar alarm with an SCR latch',
-    description: 'The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren; the SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.',
+    description: 'The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren. The SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.',
     sim: sim(30e-3, 3e-3, 1e-5, 9) }, L => {
     L.vdc('V9', 3, 4, 9, 'V9');
     L.vpl('VL', 9, 4, 'LOOPV', [[0, 5], [5e-3, 5], [5.001e-3, 0], [7e-3, 0], [7.001e-3, 5], [30e-3, 5]]);
@@ -131,7 +131,7 @@ export default function (def0) {
   });
 
   def({ slug: 'ultrasonic-tone-generator-555', category: cat, name: 'Ultrasonic tone generator (mosquito and pest repeller style)',
-    description: 'A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers; here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.',
+    description: 'A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers. Here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.',
     sim: { dt: 2e-7, speed: 5e-5, vRange: 9, simulate: { stop: 0.5e-3, maxStep: 5e-7 } } }, L => {
     L.vdc('V9', 3, 4, 9, 'VCC');
     astable(L, 'A', [34, 22], 'OUT', { r1: 1000, r2: 3300, c: 10e-9 });

@@ -6,7 +6,7 @@
     -5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows why a battery's voltage sags when a heavy load switches on: the cell has a small resistance inside, and the load current flows through it.\n\nHOW IT WORKS: B1 is a 3.7 V cell with 50 mohm in series inside the case. R1 (10 ohm) is the standing load: 0.37 A flows, 0.37 A x 0.05 ohm = 18 mV is lost inside the cell, and the terminal reads 3.682 V. Every 50 ms VP closes S1 for 20 ms, which adds R2 (1 ohm) in parallel with R1. The total load falls to 0.91 ohm and the cell must supply 3.84 A. The same 50 mohm now drops 0.19 V inside the cell, so the terminal falls to 3.508 V. The cell's real voltage has not changed: you cannot reach it from outside, only through its own resistance. The drop is I x R, so it is proportional to the load current. It is why a phone cuts out when its radio transmits while the battery is old or cold.\n\nWATCH: V terminal is 3.682 V, drops to 3.508 V (0.174 V lower) for 20 ms every 50 ms, starting at 10 ms. I battery goes from 0.37 A to 3.84 A during each pulse.\n\nTRY: set B1 r to 0.2 ohm, like an old cell. The terminal reads 3.627 V at rest and sags to 3.035 V in the pulses, a 0.59 V drop."
+   "text": "WHAT IT DOES: shows why a battery's voltage sags when a heavy load switches on: the cell has a small resistance inside, and the load current flows through it.\n\nHOW IT WORKS: B1 is a 3.7 V cell with 50 mΩ in series inside the case. R1 (10 Ω) is the standing load: 0.37 A flows, 0.37 A × 0.05 Ω = 18 mV is lost inside the cell, and the terminal reads 3.682 V. Every 50 ms VP closes S1 for 20 ms, which adds R2 (1 Ω) in parallel with R1. The total load falls to 0.91 Ω and the cell must supply 3.84 A. The same 50 mΩ now drops 0.19 V inside the cell, so the terminal falls to 3.508 V. The cell's real voltage has not changed: you cannot reach it from outside, only through its own resistance. The drop is I × R, so it is proportional to the load current. It is why a phone cuts out when its radio transmits while the battery is old or cold.\n\nWATCH: V terminal is 3.682 V, drops to 3.508 V (0.174 V lower) for 20 ms every 50 ms, starting at 10 ms. I battery goes from 0.37 A to 3.84 A during each pulse.\n\nTRY: set B1 r to 0.2 Ω, like an old cell. The terminal reads 3.627 V at rest and sags to 3.035 V in the pulses, a 0.59 V drop."
   },
   {
    "at": [
@@ -14,7 +14,7 @@
     15
    ],
    "wrap": 24,
-   "text": "B1 is the cell: an ideal 3.7 V source with 50 mohm in series, both inside the one part."
+   "text": "B1 is the cell: an ideal 3.7 V source with 50 mΩ in series, both inside the one part."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     15
    ],
    "wrap": 26,
-   "text": "R1 (10 ohm) is the load that is always on: 0.37 A."
+   "text": "R1 (10 Ω) is the load that is always on: 0.37 A."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     11.5
    ],
    "wrap": 24,
-   "text": "VP closes S1 for 20 ms in every 50 ms, adding R2 (1 ohm) in parallel with R1."
+   "text": "VP closes S1 for 20 ms in every 50 ms, adding R2 (1 Ω) in parallel with R1."
   }
  ],
  "diode-or-power-path": [
@@ -40,7 +40,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: feeds a 3.3 V regulator from whichever source is higher, USB or a battery, so the 3.3 V rail keeps running when the USB cable is pulled out.\n\nHOW IT WORKS: D1 and D2 are Schottky diodes (low-drop diodes), and each one only passes current from its source toward VSYS, never back. With USB present (5 V) D1 conducts and VSYS is 4.77 V (0.23 V lost across D1). The battery is 3.9 V, lower than VSYS, so D2 is reverse biased and the battery gives nothing: only 30 uA of leakage flows. U1, an LDO (low-dropout regulator), turns VSYS into a steady 3.3 V and RL takes 0.1 A. At 20 ms USB disappears. VSYS starts to fall, and when it reaches the battery's level D2 begins to conduct. VSYS settles at 3.66 V (battery 3.9 V, less the 8 mV in its 0.08 ohm and 0.23 V in D2), still above 3.3 V plus U1's 0.25 V dropout, so U1 does not notice. C1 supplies the load for the first fraction of a millisecond. At 40 ms USB returns and D1 takes over again.\n\nWATCH: V sys is 4.77 V on USB and 3.66 V on the battery; the 3.3 V rail stays between 3.294 V and 3.296 V throughout. I battery is 0.1 A while USB is out and about 0 otherwise.\n\nTRY: set B1 v to 3.6 V (a half-empty cell). VSYS falls to 3.36 V and the 3.3 V rail to 3.1 V: the diode and U1 need about 0.5 V of headroom."
+   "text": "WHAT IT DOES: feeds a 3.3 V regulator from whichever source is higher, USB or a battery, so the 3.3 V rail keeps running when the USB cable is pulled out.\n\nHOW IT WORKS: D1 and D2 are Schottky diodes (low-drop diodes), and each one only passes current from its source toward VSYS, never back. With USB present (5 V) D1 conducts and VSYS is 4.77 V (0.23 V lost across D1). The battery is 3.9 V, lower than VSYS, so D2 is reverse biased and the battery gives nothing: only 30 µA of leakage flows. U1, an LDO (low-dropout regulator), turns VSYS into a steady 3.3 V and RL takes 0.1 A. At 20 ms USB disappears. VSYS starts to fall, and when it reaches the battery's level D2 begins to conduct. VSYS settles at 3.66 V (battery 3.9 V, less the 8 mV in its 0.08 Ω and 0.23 V in D2), still above 3.3 V plus U1's 0.25 V dropout, so U1 does not notice. C1 supplies the load for the first fraction of a millisecond. At 40 ms USB returns and D1 takes over again.\n\nWATCH: V sys is 4.77 V on USB and 3.66 V on the battery. The 3.3 V rail stays between 3.294 V and 3.296 V throughout. I battery is 0.1 A while USB is out and about 0 otherwise.\n\nTRY: set B1 v to 3.6 V (a half-empty cell). VSYS falls to 3.36 V and the 3.3 V rail to 3.1 V: the diode and U1 need about 0.5 V of headroom."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     7.5
    ],
    "wrap": 24,
-   "text": "B1 is the battery, 3.9 V with 80 mohm inside. D2 only lets it through once USB is gone."
+   "text": "B1 is the battery, 3.9 V with 80 mΩ inside. D2 only lets it through once USB is gone."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     17
    ],
    "wrap": 26,
-   "text": "C1 (10 uF) holds VSYS up during the swap. D1 and D2 make the OR: the higher source wins."
+   "text": "C1 (10 µF) holds VSYS up during the swap. D1 and D2 make the OR: the higher source wins."
   },
   {
    "at": [
@@ -72,7 +72,7 @@
     17
    ],
    "wrap": 28,
-   "text": "U1 is the 3.3 V LDO. C2 (10 uF) and RL (33 ohm, 0.1 A) are the load."
+   "text": "U1 is the 3.3 V LDO. C2 (10 µF) and RL (33 Ω, 0.1 A) are the load."
   }
  ],
  "li-ion-discharge-curve": [
@@ -82,7 +82,7 @@
     4
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows how the voltage of a Li-ion cell falls as it gives up its charge: a long gentle slope, then a steep drop at the end.\n\nHOW IT WORKS: B1 is a Li-ion cell model with 1 mAh of capacity (tiny, so that it empties in under two minutes of simulated time). It keeps count of the charge it has supplied. Its open-circuit voltage is a curve that depends on the remaining charge: 4.2 V full, a long plateau around 3.7 V, then a knee where it falls quickly below 3.4 V as the cell empties. RL (100 ohm) takes the current, 42 mA at the start, and the 0.2 ohm inside the cell takes a small part of the voltage: at the start the terminal reads 4.19 V, not 4.2 V. As charge leaves, the cell's own voltage moves down along the curve, and the load current (which is just V/100 ohm) falls with it. The curve is the cell's chemistry; the I x R step is the cell's resistance.\n\nWATCH: V cell goes from 4.19 V to 4.05 V at 10 s, 3.87 V at 30 s, 3.76 V at 50 s and 3.52 V at 80 s, where the run ends: the knee comes after that. Extending the run to 100 s shows 3.32 V at 88 s and 2.99 V at 100 s. I load falls from 42 mA to 35 mA.\n\nTRY: set RL to 200 ohm so that the current halves. The cell lasts twice as long: V cell is still 3.82 V at 80 s."
+   "text": "WHAT IT DOES: shows how the voltage of a Li-ion cell falls as it gives up its charge: a long gentle slope, then a steep drop at the end.\n\nHOW IT WORKS: B1 is a Li-ion cell model with 1 mAh of capacity (tiny, so that it empties in under two minutes of simulated time). It keeps count of the charge it has supplied. Its open-circuit voltage is a curve that depends on the remaining charge: 4.2 V full, a long plateau around 3.7 V, then a knee where it falls quickly below 3.4 V as the cell empties. RL (100 Ω) takes the current, 42 mA at the start, and the 0.2 Ω inside the cell takes a small part of the voltage: at the start the terminal reads 4.19 V, not 4.2 V. As charge leaves, the cell's own voltage moves down along the curve, and the load current (which is just V/100 Ω) falls with it. The curve is the cell's chemistry. The I × R step is the cell's resistance.\n\nWATCH: V cell goes from 4.19 V to 4.05 V at 10 s, 3.87 V at 30 s, 3.76 V at 50 s and 3.52 V at 80 s, where the run ends: the knee comes after that. Extending the run to 100 s shows 3.32 V at 88 s and 2.99 V at 100 s. I load falls from 42 mA to 35 mA.\n\nTRY: set RL to 200 Ω so that the current halves. The cell lasts twice as long: V cell is still 3.82 V at 80 s."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     18.5
    ],
    "wrap": 26,
-   "text": "B1 is the cell: the model follows the open-circuit curve of a Li-ion cell and subtracts the drop across its 0.2 ohm."
+   "text": "B1 is the cell: the model follows the open-circuit curve of a Li-ion cell and subtracts the drop across its 0.2 Ω."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     15.5
    ],
    "wrap": 24,
-   "text": "RL (100 ohm) is a constant resistive load, 42 mA when the cell is full."
+   "text": "RL (100 Ω) is a constant resistive load, 42 mA when the cell is full."
   }
  ],
  "linear-cccv-charger": [
@@ -108,7 +108,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a Li-ion cell from 5 V in the way these cells need: a constant current while the cell is low, then a constant voltage of 4.2 V as it fills, so the current tapers off.\n\nHOW IT WORKS: U1 is a linear regulator set to 4.2 V with a current limit of 0.5 A. RS (0.1 ohm) is a sense resistor: the charge current is the voltage across it divided by 0.1 ohm. B1 is the cell, 0.15 ohm inside, here at 3.6 V. The regulator would like to put 4.2 V on the cell, but 4.2 V - 3.6 V across the 0.27 ohm in the path (U1, RS and the cell) would be 2.2 A, so U1 hits its 0.5 A limit and holds the current there, letting its output fall to 3.73 V: this is constant current (CC). As the cell charges its voltage rises, and when the cell reaches about 4.07 V the regulator output gets up to 4.2 V: now U1 holds the voltage and the current is whatever (4.2 V - cell voltage)/0.27 ohm lets through, which falls as the cell fills: constant voltage (CV). When the cell is full the current is zero. The extra voltage is lost as heat in U1: this is a linear charger, with the cost of the heat.\n\nWATCH: With the cell at 3.6 V I charge is 0.500 A and V charger is 3.73 V. Raise the cell voltage (B1 v) to 3.9 V: still 0.500 A. At 4.1 V: V charger is 4.19 V and the current has dropped to 0.37 A; at 4.19 V: 36 mA.\n\nTRY: set B1 v to 4.1 V and then to 4.19 V to see the taper: 0.37 A, then 0.036 A. The charger voltage stays at about 4.2 V."
+   "text": "WHAT IT DOES: charges a Li-ion cell from 5 V in the way these cells need: a constant current while the cell is low, then a constant voltage of 4.2 V as it fills, so the current tapers off.\n\nHOW IT WORKS: U1 is a linear regulator set to 4.2 V with a current limit of 0.5 A. RS (0.1 Ω) is a sense resistor: the charge current is the voltage across it divided by 0.1 Ω. B1 is the cell, 0.15 Ω inside, here at 3.6 V. The regulator would like to put 4.2 V on the cell, but 4.2 V - 3.6 V across the 0.27 Ω in the path (U1, RS and the cell) would be 2.2 A, so U1 hits its 0.5 A limit and holds the current there, letting its output fall to 3.73 V: this is constant current (CC). As the cell charges its voltage rises, and when the cell reaches about 4.07 V the regulator output gets up to 4.2 V: now U1 holds the voltage and the current is whatever (4.2 V - cell voltage)/0.27 Ω lets through, which falls as the cell fills: constant voltage (CV). When the cell is full the current is zero. The extra voltage is lost as heat in U1: this is a linear charger, with the cost of the heat.\n\nWATCH: With the cell at 3.6 V I charge is 0.500 A and V charger is 3.73 V. Raise the cell voltage (B1 v) to 3.9 V: still 0.500 A. At 4.1 V: V charger is 4.19 V and the current has dropped to 0.37 A. At 4.19 V: 36 mA.\n\nTRY: set B1 v to 4.1 V and then to 4.19 V to see the taper: 0.37 A, then 0.036 A. The charger voltage stays at about 4.2 V."
   },
   {
    "at": [
@@ -124,7 +124,7 @@
     6
    ],
    "wrap": 26,
-   "text": "RS (0.1 ohm) lets you read the charge current: 0.5 A is 50 mV across it."
+   "text": "RS (0.1 Ω) lets you read the charge current: 0.5 A is 50 mV across it."
   },
   {
    "at": [
@@ -132,7 +132,7 @@
     13
    ],
    "wrap": 24,
-   "text": "B1 is the cell (3.6 V and 0.15 ohm inside). Its voltage is what you change to move along the charge."
+   "text": "B1 is the cell (3.6 V and 0.15 Ω inside). Its voltage is what you change to move along the charge."
   }
  ],
  "lm317-nimh-constant-current-charger": [
@@ -142,7 +142,7 @@
     2.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a 2-cell NiMH pack at a steady 100 mA, whatever the pack voltage is, with just a regulator, a resistor and a diode.\n\nHOW IT WORKS: The LM317 always keeps 1.25 V between its OUT and ADJ pins. R1 (12.5 ohm) is connected from OUT to ADJ, so the voltage across R1 is 1.25 V and the current through it is 1.25 V/12.5 ohm = 100 mA, set by the regulator and not by what is connected after it. That current continues from the ADJ node through D1 into the pack. If the pack voltage rises, U1 raises its output by the same amount to keep the current at 100 mA, until it runs out of input voltage. D1 stops the pack from discharging into U1 if the supply is switched off. The pack is a small model (0.05 mAh) so that it charges in about a second.\n\nWATCH: I charge is 99.8 mA the whole run, while V pack climbs from 2.46 V to 2.82 V in 1.4 s. V in stays at 9 V.\n\nTRY: set R1 to 6.25 ohm. The current doubles to 199 mA: I = 1.25 V/R1. At V1 = 5 V the charger runs out of headroom near the end and the current drops (to 96 mA at 1.3 s)."
+   "text": "WHAT IT DOES: charges a 2-cell NiMH pack at a steady 100 mA, whatever the pack voltage is, with just a regulator, a resistor and a diode.\n\nHOW IT WORKS: The LM317 always keeps 1.25 V between its OUT and ADJ pins. R1 (12.5 Ω) is connected from OUT to ADJ, so the voltage across R1 is 1.25 V and the current through it is 1.25 V/12.5 Ω = 100 mA, set by the regulator and not by what is connected after it. That current continues from the ADJ node through D1 into the pack. If the pack voltage rises, U1 raises its output by the same amount to keep the current at 100 mA, until it runs out of input voltage. D1 stops the pack from discharging into U1 if the supply is switched off. The pack is a small model (0.05 mAh) so that it charges in about a second.\n\nWATCH: I charge is 99.8 mA the whole run, while V pack climbs from 2.46 V to 2.82 V in 1.4 s. V in stays at 9 V.\n\nTRY: set R1 to 6.25 Ω. The current doubles to 199 mA: I = 1.25 V/R1. At V1 = 5 V the charger runs out of headroom near the end and the current drops (to 96 mA at 1.3 s)."
   },
   {
    "at": [
@@ -158,7 +158,7 @@
     4.5
    ],
    "wrap": 30,
-   "text": "R1 (12.5 ohm) sets the current: the LM317 holds 1.25 V across it, so 100 mA."
+   "text": "R1 (12.5 Ω) sets the current: the LM317 holds 1.25 V across it, so 100 mA."
   },
   {
    "at": [
@@ -174,7 +174,7 @@
     20
    ],
    "wrap": 22,
-   "text": "B1 is a 2-cell NiMH pack. Its voltage rises as it charges; the current does not change."
+   "text": "B1 is a 2-cell NiMH pack. Its voltage rises as it charges. The current does not change."
   }
  ],
  "low-battery-monitor": [
@@ -184,7 +184,7 @@
     -7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: lights a warning LED when a battery falls below about 3.6 V, using a comparator that checks a divided-down copy of the battery voltage against a fixed reference.\n\nHOW IT WORKS: R1 (20 kohm) and R2 (10 kohm) divide the battery voltage by 3: SENSE = VBAT/3. VR is a 1.2 V reference that does not change as the battery runs down. The comparator output goes high when SENSE falls below 1.2 V, which means VBAT below 1.2 V x 3 = 3.6 V. When the output is high it drives R3 (1 kohm) and the red LED D1 to ground: the LED lights. While the battery is higher the output is low and the LED is dark. The comparator has 20 mV of hysteresis so that it does not flicker at the threshold, so the LED lights at 5.25 s, when VBAT is 3.57 V. V1 imitates a cell that slowly discharges from 4.2 V to 3.0 V in 10 s.\n\nWATCH: V battery falls from 4.2 V to 3.0 V. V sense falls from 1.4 V to 1.0 V and crosses the 1.2 V reference at 5.0 s. I LED is 0 until 5.25 s, then jumps to 1.7 mA and stays at 1.3 to 1.8 mA to the end.\n\nTRY: set R2 to 12 kohm. The divider becomes 12/32 and the threshold falls to 3.2 V: the LED now turns on at 8.56 s instead of 5.25 s."
+   "text": "WHAT IT DOES: lights a warning LED when a battery falls below about 3.6 V, using a comparator that checks a divided-down copy of the battery voltage against a fixed reference.\n\nHOW IT WORKS: R1 (20 kΩ) and R2 (10 kΩ) divide the battery voltage by 3: SENSE = VBAT/3. VR is a 1.2 V reference that does not change as the battery runs down. The comparator output goes high when SENSE falls below 1.2 V, which means VBAT below 1.2 V × 3 = 3.6 V. When the output is high it drives R3 (1 kΩ) and the red LED D1 to ground: the LED lights. While the battery is higher the output is low and the LED is dark. The comparator has 20 mV of hysteresis so that it does not flicker at the threshold, so the LED lights at 5.25 s, when VBAT is 3.57 V. V1 imitates a cell that slowly discharges from 4.2 V to 3.0 V in 10 s.\n\nWATCH: V battery falls from 4.2 V to 3.0 V. V sense falls from 1.4 V to 1.0 V and crosses the 1.2 V reference at 5.0 s. I LED is 0 until 5.25 s, then jumps to 1.7 mA and stays at 1.3 to 1.8 mA to the end.\n\nTRY: set R2 to 12 kΩ. The divider becomes 12/32 and the threshold falls to 3.2 V: the LED now turns on at 8.56 s instead of 5.25 s."
   },
   {
    "at": [
@@ -216,7 +216,7 @@
     11.5
    ],
    "wrap": 26,
-   "text": "R3 (1 kohm) limits the LED current to about 1.7 mA."
+   "text": "R3 (1 kΩ) limits the LED current to about 1.7 mA."
   }
  ],
  "powerbank-boost": [
@@ -226,7 +226,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns the 3.7 V of a Li-ion cell into 5 V for a USB load, and shows what that costs: the cell has to supply more current than the load takes.\n\nHOW IT WORKS: U1 is a boost converter, shown as a behavioural block: a circuit that stores energy in an inductor and releases it at a higher voltage, which would need an inductor, a switch and a diode (see the boost examples). Power is conserved, not current. The load RL (5 ohm) takes 4.95 V x 0.99 A = 4.9 W. The converter is 92 % efficient, so it takes 4.9 W/0.92 = 5.3 W from the cell, and at 3.63 V that is 1.47 A: more than the 0.99 A the load takes, because the voltage is lower (and a little of the power is lost). The cell's 50 mohm drops 3.7 V to 3.63 V under load. C1 (22 uF, with 10 mohm of series resistance) smooths the output.\n\nWATCH: V cell is 3.63 V, V USB 4.95 V. I load is 0.99 A and I cell 1.47 A, about 1.5 times as much.\n\nTRY: set U1 eff to 0.8. The cell now has to supply 1.70 A for the same 0.99 A out: a poor converter costs battery life."
+   "text": "WHAT IT DOES: turns the 3.7 V of a Li-ion cell into 5 V for a USB load, and shows what that costs: the cell has to supply more current than the load takes.\n\nHOW IT WORKS: U1 is a boost converter, shown as a behavioural block: a circuit that stores energy in an inductor and releases it at a higher voltage, which would need an inductor, a switch and a diode (see the boost examples). Power is conserved, not current. The load RL (5 Ω) takes 4.95 V × 0.99 A = 4.9 W. The converter is 92 % efficient, so it takes 4.9 W/0.92 = 5.3 W from the cell, and at 3.63 V that is 1.47 A: more than the 0.99 A the load takes, because the voltage is lower (and a little of the power is lost). The cell's 50 mΩ drops 3.7 V to 3.63 V under load. C1 (22 µF, with 10 mΩ of series resistance) smooths the output.\n\nWATCH: V cell is 3.63 V, V USB 4.95 V. I load is 0.99 A and I cell 1.47 A, about 1.5 times as much.\n\nTRY: set U1 eff to 0.8. The cell now has to supply 1.70 A for the same 0.99 A out: a poor converter costs battery life."
   },
   {
    "at": [
@@ -234,7 +234,7 @@
     9.5
    ],
    "wrap": 22,
-   "text": "B1 is the Li-ion cell: 3.7 V with 50 mohm inside."
+   "text": "B1 is the Li-ion cell: 3.7 V with 50 mΩ inside."
   },
   {
    "at": [
@@ -250,7 +250,7 @@
     13
    ],
    "wrap": 24,
-   "text": "C1 smooths the output. RL (5 ohm) is the USB load, 1 A."
+   "text": "C1 smooths the output. RL (5 Ω) is the USB load, 1 A."
   }
  ],
  "solar-blocking-diode": [
@@ -260,7 +260,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a 12.6 V battery from a solar panel during the day, and stops the battery from discharging back into the panel at night.\n\nHOW IT WORKS: The panel is modelled as a 20 V source behind 15 ohm (RPV) whose voltage follows a day: 0 V until 2 s, rising to 20 V at 5 s and back to 0 at 8 s. D1 is a diode, a one-way valve for current. Early in the day the panel is below the battery voltage and D1 is reverse biased, so nothing flows (a 30 uA leak). When the panel reaches about 12.9 V (the battery's 12.6 V plus the 0.3 V that the diode needs to conduct), at 3.9 s, D1 conducts and the battery charges. The current is what 15 ohm lets through: (20 V - 12.9 V)/15 ohm = 0.47 A at noon. After 6.1 s the panel falls below 12.9 V and charging stops. At night the panel is 0 V: without D1 the battery would discharge through the 15 ohm resistor at 0.84 A, while with D1 only 30 uA leaks.\n\nWATCH: V panel follows a hump up to 12.9 V (it is held there by the charging battery); V battery stays near 12.6 V. I charge is 0 until 3.9 s, peaks at 0.47 A at 5 s and ends at 6.1 s.\n\nTRY: set RPV to 5 ohm, a stiffer panel. The charge current peaks at 1.40 A and the charge window is the same, 3.9 s to 6.1 s."
+   "text": "WHAT IT DOES: charges a 12.6 V battery from a solar panel during the day, and stops the battery from discharging back into the panel at night.\n\nHOW IT WORKS: The panel is modelled as a 20 V source behind 15 Ω (RPV) whose voltage follows a day: 0 V until 2 s, rising to 20 V at 5 s and back to 0 at 8 s. D1 is a diode, a one-way valve for current. Early in the day the panel is below the battery voltage and D1 is reverse biased, so nothing flows (a 30 µA leak). When the panel reaches about 12.9 V (the battery's 12.6 V plus the 0.3 V that the diode needs to conduct), at 3.9 s, D1 conducts and the battery charges. The current is what 15 Ω lets through: (20 V - 12.9 V)/15 Ω = 0.47 A at noon. After 6.1 s the panel falls below 12.9 V and charging stops. At night the panel is 0 V: without D1 the battery would discharge through the 15 Ω resistor at 0.84 A, while with D1 only 30 µA leaks.\n\nWATCH: V panel follows a hump up to 12.9 V (it is held there by the charging battery). V battery stays near 12.6 V. I charge is 0 until 3.9 s, peaks at 0.47 A at 5 s and ends at 6.1 s.\n\nTRY: set RPV to 5 Ω, a stiffer panel. The charge current peaks at 1.40 A and the charge window is the same, 3.9 s to 6.1 s."
   },
   {
    "at": [
@@ -268,7 +268,7 @@
     10
    ],
    "wrap": 20,
-   "text": "VPV is the sun: 0 V at night, 20 V at noon. RPV (15 ohm) is the panel's internal resistance."
+   "text": "VPV is the sun: 0 V at night, 20 V at noon. RPV (15 Ω) is the panel's internal resistance."
   },
   {
    "at": [
@@ -284,7 +284,7 @@
     15.5
    ],
    "wrap": 22,
-   "text": "B1 is a 12.6 V battery with 50 mohm inside."
+   "text": "B1 is a 12.6 V battery with 50 mΩ inside."
   }
  ],
  "solar-cell-iv-power-curve": [
@@ -294,7 +294,7 @@
     -4.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: draws the characteristic curve of a solar panel: how its voltage falls as you take more current, and where the output power is greatest.\n\nHOW IT WORKS: A solar cell is a source of current: light makes a current of about 1 A (Isc), and the panel's voltage is whatever its own junction makes of that current. IL is an electronic load that draws a ramp of current from 0 to 0.99 A over 0.2 s, so each instant is one point of the curve. With almost no current the voltage is the open-circuit voltage, 21.5 V. As the load takes more current, the voltage falls slowly at first (19.2 V at 0.79 A), then quickly near the short-circuit current of 1 A, where the junction can no longer supply more (14.6 V at 0.97 A). Power is V x I, so it rises as the current rises, then falls when the voltage collapses: the maximum power point is at 17.9 V and 0.90 A, which is 16.2 W.\n\nWATCH: V panel starts at 21.5 V and ends below 15 V; I panel (its sign is flipped by the way it is measured) rises linearly to 0.99 A. Multiply V by I along the sweep: the product peaks at 16.2 W at 0.18 s.\n\nTRY: set PV g (irradiance, W/m2) to 500. Half the light gives half the current: the maximum power is 7.5 W at 17.2 V and 0.44 A, and the open-circuit voltage only falls from 21.5 V to 20.7 V."
+   "text": "WHAT IT DOES: draws the characteristic curve of a solar panel: how its voltage falls as you take more current, and where the output power is greatest.\n\nHOW IT WORKS: A solar cell is a source of current: light makes a current of about 1 A (Isc), and the panel's voltage is whatever its own junction makes of that current. IL is an electronic load that draws a ramp of current from 0 to 0.99 A over 0.2 s, so each instant is one point of the curve. With almost no current the voltage is the open-circuit voltage, 21.5 V. As the load takes more current, the voltage falls slowly at first (19.2 V at 0.79 A), then quickly near the short-circuit current of 1 A, where the junction can no longer supply more (14.6 V at 0.97 A). Power is V × I, so it rises as the current rises, then falls when the voltage collapses: the maximum power point is at 17.9 V and 0.90 A, which is 16.2 W.\n\nWATCH: V panel starts at 21.5 V and ends below 15 V. I panel (its sign is flipped by the way it is measured) rises linearly to 0.99 A. Multiply V by I along the sweep: the product peaks at 16.2 W at 0.18 s.\n\nTRY: set PV g (irradiance, W/m2) to 500. Half the light gives half the current: the maximum power is 7.5 W at 17.2 V and 0.44 A, and the open-circuit voltage only falls from 21.5 V to 20.7 V."
   },
   {
    "at": [
@@ -320,7 +320,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: keeps a 100 ohm load powered for a while after the 5 V supply disappears, using a supercapacitor as a small reserve.\n\nHOW IT WORKS: While the rail is present, D1 passes it to the load, and D3 with RC (10 ohm) charges the supercapacitor CS from the rail (here it starts at 5 V, so it is already charged). D2 connects the capacitor to the load in the other direction. The load sits at 4.81 V, the rail minus a diode drop, with D1 and D2 sharing the current. At 40 ms the rail drops to 0 V. D1 blocks, so the load is not pulled to 0 V, and D2 now feeds the load from CS, which has 1 F stored. D3 blocks too, so CS cannot drain into the dead rail through RC: the only drain is the load's 48 mA, and 48 mA / 1 F = 48 mV per second. The load voltage steps from 4.81 V to 4.79 V and then slides down very slowly.\n\nWATCH: V rail falls from 5 V to 0 at 40 ms. V load goes from 4.81 V to 4.79 V and then falls only 5 mV, to 4.78 V at 149 ms. V supercap falls from 5.0 V to 4.99 V. I D1 stops; I D2 is 48 mA.\n\nTRY: set CS to 0.1 F. The same 48 mA now takes 0.48 V per second off the capacitor, ten times faster: the load falls from 4.78 V at 41 ms to 4.73 V at 149 ms."
+   "text": "WHAT IT DOES: keeps a 100 Ω load powered for a while after the 5 V supply disappears, using a supercapacitor as a small reserve.\n\nHOW IT WORKS: While the rail is present, D1 passes it to the load, and D3 with RC (10 Ω) charges the supercapacitor CS from the rail (here it starts at 5 V, so it is already charged). D2 connects the capacitor to the load in the other direction. The load sits at 4.81 V, the rail minus a diode drop, with D1 and D2 sharing the current. At 40 ms the rail drops to 0 V. D1 blocks, so the load is not pulled to 0 V, and D2 now feeds the load from CS, which has 1 F stored. D3 blocks too, so CS cannot drain into the dead rail through RC: the only drain is the load's 48 mA, and 48 mA / 1 F = 48 mV per second. The load voltage steps from 4.81 V to 4.79 V and then slides down very slowly.\n\nWATCH: V rail falls from 5 V to 0 at 40 ms. V load goes from 4.81 V to 4.79 V and then falls only 5 mV, to 4.78 V at 149 ms. V supercap falls from 5.0 V to 4.99 V. I D1 stops. I D2 is 48 mA.\n\nTRY: set CS to 0.1 F. The same 48 mA now takes 0.48 V per second off the capacitor, ten times faster: the load falls from 4.78 V at 41 ms to 4.73 V at 149 ms."
   },
   {
    "at": [
@@ -328,7 +328,7 @@
     4.5
    ],
    "wrap": 26,
-   "text": "D1 passes the rail to the load, and blocks when the rail dies. RL (100 ohm) is the load."
+   "text": "D1 passes the rail to the load, and blocks when the rail dies. RL (100 Ω) is the load."
   },
   {
    "at": [
@@ -336,7 +336,7 @@
     22
    ],
    "wrap": 24,
-   "text": "RC (10 ohm) and D3 charge the capacitor from the rail. D3 stops the capacitor from discharging back into a dead rail."
+   "text": "RC (10 Ω) and D3 charge the capacitor from the rail. D3 stops the capacitor from discharging back into a dead rail."
   },
   {
    "at": [
@@ -354,7 +354,7 @@
     6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a Li-ion cell from 5 V with the standard recipe: a constant current of 1 A until the cell is nearly full, then a constant voltage of 4.2 V while the current tapers, then a signal that it is done.\n\nHOW IT WORKS: U1 is a linear charger chip. RP (1.2 kohm) on its PROG pin sets the current: 1200/1.2 kohm = 1 A. The cell starts nearly empty; U1 forces 1 A into it (constant current, CC) and lets its own output voltage rise to whatever the cell needs. As the cell fills its voltage rises: 3.62 V at the start, 4.04 V at 0.2 s. At 0.26 s the cell reaches about 4.15 V, close to the 4.2 V limit, and U1 stops raising the voltage and holds it at 4.2 V (constant voltage, CV). From here the cell takes less and less current as it fills: 0.54 A at 0.3 s, 0.18 A at 0.36 s. When the current has fallen below 10 % of the programmed 1 A, at 0.39 s, U1 releases its CHRG output (open drain, low while charging): RC and LC (red LED) are on while charging and off when done. The cell here is a tiny 0.1 mAh model so that this takes half a second.\n\nWATCH: I bat is 1.0 A until 0.26 s, then falls to 0.1 A at 0.39 s and 0 after that. V bat rises from 3.62 V to 4.18 V. V chrg is 0.15 V (LED on) until 0.395 s and then 3.9 V (LED off). V stdby stays at 0 V: nothing is connected to that pin.\n\nTRY: set RP to 2.4 kohm. The charge current halves to 0.5 A (1200/2400)."
+   "text": "WHAT IT DOES: charges a Li-ion cell from 5 V with the standard recipe: a constant current of 1 A until the cell is nearly full, then a constant voltage of 4.2 V while the current tapers, then a signal that it is done.\n\nHOW IT WORKS: U1 is a linear charger chip. RP (1.2 kΩ) on its PROG pin sets the current: 1200/1.2 kΩ = 1 A. The cell starts nearly empty. U1 forces 1 A into it (constant current, CC) and lets its own output voltage rise to whatever the cell needs. As the cell fills its voltage rises: 3.62 V at the start, 4.04 V at 0.2 s. At 0.26 s the cell reaches about 4.15 V, close to the 4.2 V limit, and U1 stops raising the voltage and holds it at 4.2 V (constant voltage, CV). From here the cell takes less and less current as it fills: 0.54 A at 0.3 s, 0.18 A at 0.36 s. When the current has fallen below 10 % of the programmed 1 A, at 0.39 s, U1 releases its CHRG output (open drain, low while charging): RC and LC (red LED) are on while charging and off when done. The cell here is a tiny 0.1 mAh model so that this takes half a second.\n\nWATCH: I bat is 1.0 A until 0.26 s, then falls to 0.1 A at 0.39 s and 0 after that. V bat rises from 3.62 V to 4.18 V. V chrg is 0.15 V (LED on) until 0.395 s and then 3.9 V (LED off). V stdby stays at 0 V: nothing is connected to that pin.\n\nTRY: set RP to 2.4 kΩ. The charge current halves to 0.5 A (1200/2400)."
   },
   {
    "at": [
@@ -362,7 +362,7 @@
     19.5
    ],
    "wrap": 26,
-   "text": "V1 is the 5 V supply (USB). RT (10 kohm) is a temperature sensing resistor on the TEMP pin."
+   "text": "V1 is the 5 V supply (USB). RT (10 kΩ) is a temperature sensing resistor on the TEMP pin."
   },
   {
    "at": [
@@ -370,7 +370,7 @@
     26.5
    ],
    "wrap": 28,
-   "text": "RP (1.2 kohm) sets the charge current: 1200/RP = 1 A."
+   "text": "RP (1.2 kΩ) sets the charge current: 1200/RP = 1 A."
   },
   {
    "at": [
@@ -378,7 +378,7 @@
     20
    ],
    "wrap": 22,
-   "text": "B1 is the Li-ion cell: 10 % charged at the start, 150 mohm inside."
+   "text": "B1 is the Li-ion cell: 10 % charged at the start, 150 mΩ inside."
   },
   {
    "at": [
@@ -396,7 +396,7 @@
     2
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges two Li-ion cells in series, one nearly full and one half full, so that both end at the same voltage: when a cell is full, a Zener takes the charge current around it.\n\nHOW IT WORKS: V1 (8.6 V behind R1, 20 ohm) pushes current through both cells in series, so the same current goes through each. Cell 1 is 95 % full and cell 2 is 50 % full. Each cell has a Zener in parallel (Z1, Z2, 4.1 V). A Zener does nothing below its voltage and conducts above it. Cell 1 starts at 4.14 V, above 4.1 V, so Z1 conducts at once and takes 9.5 mA of the 33 mA, then 22 mA at 0.5 s: cell 1 receives almost nothing. Cell 2 is at 3.8 V, so Z2 is off and the whole current charges it: 33 mA falling to 25 mA at 0.5 s. As cell 2 rises it nears the Zener voltage and Z2 starts to conduct too, from about 1 s. After 3 s both cells are at 4.165 V, both Zeners carry 13.5 mA and the cells are balanced. The price is that the Zeners keep burning 13.5 mA, 56 mW each, once the cells are full: there is no switch-off.\n\nWATCH: V mid (cell 2) rises from 3.80 V to 4.165 V while V top rises from 7.94 V to 8.33 V. I cell1 falls from 23 mA to 0. I cell2 starts at 33 mA and falls to 0 at 3 s. I charge falls from 33 mA to 13.5 mA.\n\nTRY: set both Zener bv to 3.9 V. The cells stop at 4.02 V each and the supply current rises to 28 mA, all in the Zeners: the Zener value is the full-charge voltage."
+   "text": "WHAT IT DOES: charges two Li-ion cells in series, one nearly full and one half full, so that both end at the same voltage: when a cell is full, a Zener takes the charge current around it.\n\nHOW IT WORKS: V1 (8.6 V behind R1, 20 Ω) pushes current through both cells in series, so the same current goes through each. Cell 1 is 95 % full and cell 2 is 50 % full. Each cell has a Zener in parallel (Z1, Z2, 4.1 V). A Zener does nothing below its voltage and conducts above it. Cell 1 starts at 4.14 V, above 4.1 V, so Z1 conducts at once and takes 9.5 mA of the 33 mA, then 22 mA at 0.5 s: cell 1 receives almost nothing. Cell 2 is at 3.8 V, so Z2 is off and the whole current charges it: 33 mA falling to 25 mA at 0.5 s. As cell 2 rises it nears the Zener voltage and Z2 starts to conduct too, from about 1 s. After 3 s both cells are at 4.165 V, both Zeners carry 13.5 mA and the cells are balanced. The price is that the Zeners keep burning 13.5 mA, 56 mW each, once the cells are full: there is no switch-off.\n\nWATCH: V mid (cell 2) rises from 3.80 V to 4.165 V while V top rises from 7.94 V to 8.33 V. I cell1 falls from 23 mA to 0. I cell2 starts at 33 mA and falls to 0 at 3 s. I charge falls from 33 mA to 13.5 mA.\n\nTRY: set both Zener bv to 3.9 V. The cells stop at 4.02 V each and the supply current rises to 28 mA, all in the Zeners: the Zener value is the full-charge voltage."
   },
   {
    "at": [
@@ -404,7 +404,7 @@
     12
    ],
    "wrap": 22,
-   "text": "V1 and R1 (20 ohm) are the charger: 8.6 V behind 20 ohm, so a limited current."
+   "text": "V1 and R1 (20 Ω) are the charger: 8.6 V behind 20 Ω, so a limited current."
   },
   {
    "at": [
@@ -430,7 +430,7 @@
     31
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: discharges two small Li-ion cells into a 10 ohm load, one of them with a low-voltage cut-off.\n\nHOW IT WORKS: Each cell starts at 30 percent charge. A comparator watches the cell of the protected circuit against 3.25 V with 100 mV of hysteresis. It opens a switch when the cell falls to 3.20 V and would close it again at 3.30 V. The cell voltage recovers when the load goes, and the hysteresis keeps the switch open.\n\nWATCH: Both cells are at 3.60 V at 1 s. The protected cell is cut off at 5.13 s at 3.20 V and rests at 3.23 V. The unprotected cell goes on to 2.96 V at the end of its curve and stays there.\n\nTRY: Remove the hysteresis and the switch chatters as the voltage recovers. Real protectors also include an over-current and an over-charge function."
+   "text": "WHAT IT DOES: discharges two small Li-ion cells into a 10 Ω load, one of them with a low-voltage cut-off.\n\nHOW IT WORKS: Each cell starts at 30 percent charge. A comparator watches the cell of the protected circuit against 3.25 V with 100 mV of hysteresis. It opens a switch when the cell falls to 3.20 V and would close it again at 3.30 V. The cell voltage recovers when the load goes, and the hysteresis keeps the switch open.\n\nWATCH: Both cells are at 3.60 V at 1 s. The protected cell is cut off at 5.13 s at 3.20 V and rests at 3.23 V. The unprotected cell goes on to 2.96 V at the end of its curve and stays there.\n\nTRY: Remove the hysteresis and the switch chatters as the voltage recovers. Real protectors also include an over-current and an over-charge function."
   }
  ],
  "dw01a-liion-protection-short-circuit": [
@@ -440,7 +440,7 @@
     36
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a single Li-ion cell from a short circuit on its load with the usual DW01A protection IC and two N-channel switches.\n\nHOW IT WORKS: B1 is the cell (3.7 V, 50 mohm). U1 watches the cell voltage at its VCC pin (R1 and C1 filter it) and, through R2, the voltage across the two switches at CS. Q1 is driven by OD and cuts the discharge, Q2 is driven by OC and cuts the charge. PM is the negative terminal of the pack. RL (10 ohm) is the load. S1, closed by VF from 30 ms, shorts the pack. When CS stays above 0.15 V for 10 ms the IC takes OD low and Q1 opens.\n\nWATCH: before the short BP is 3.674 V, the load draws 0.366 A and CSN is 14 mV. At 30 ms the short draws up to 19 A (16.5 A once it settles), BP sags to 2.87 V and CSN rises to 1.24 V. OD falls at 40.0 ms and the current drops to zero. PM then sits at 3.69 V, so the whole cell voltage is across the open Q1.\n\nTRY: set U1 t_ocp to 0.02. The switch opens at 50 ms. Set U1 v_sc to 1.0. CSN at 1.24 V now counts as a hard short and OD falls at once. Set U1 v_sc to 2 and v_ocp to 1.5. The IC does not react and the cell keeps delivering 16.5 A."
+   "text": "WHAT IT DOES: protects a single Li-ion cell from a short circuit on its load with the usual DW01A protection IC and two N-channel switches.\n\nHOW IT WORKS: B1 is the cell (3.7 V, 50 mΩ). U1 watches the cell voltage at its VCC pin (R1 and C1 filter it) and, through R2, the voltage across the two switches at CS. Q1 is driven by OD and cuts the discharge, Q2 is driven by OC and cuts the charge. PM is the negative terminal of the pack. RL (10 Ω) is the load. S1, closed by VF from 30 ms, shorts the pack. When CS stays above 0.15 V for 10 ms the IC takes OD low and Q1 opens.\n\nWATCH: before the short BP is 3.674 V, the load draws 0.366 A and CSN is 14 mV. At 30 ms the short draws up to 19 A (16.5 A once it settles), BP sags to 2.87 V and CSN rises to 1.24 V. OD falls at 40.0 ms and the current drops to zero. PM then sits at 3.69 V, so the whole cell voltage is across the open Q1.\n\nTRY: set U1 t_ocp to 0.02. The switch opens at 50 ms. Set U1 v_sc to 1.0. CSN at 1.24 V now counts as a hard short and OD falls at once. Set U1 v_sc to 2 and v_ocp to 1.5. The IC does not react and the cell keeps delivering 16.5 A."
   },
   {
    "at": [
@@ -474,7 +474,7 @@
     36
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows the overcharge protection of a DW01A. A charger that puts out too much voltage is cut off by the charge switch before the cell is damaged.\n\nHOW IT WORKS: B1 is a Li-ion cell that is already 90 percent full. It is a small model of 0.3 mAh so that its voltage moves within the run. The wrong charger is VC, which rises from 4.0 V to 4.7 V in 0.4 s, in series with RS (0.5 ohm) and with no current limit or voltage stop. As the charge current rises the cell terminal BP passes the 4.25 V overcharge level of U1. After the 80 ms delay of the IC, OC goes low and the charge switch Q2 opens. Q1 stays on. PM is the negative terminal of the pack.\n\nWATCH: the charge current reaches 0.51 A at 0.3 s. BP crosses 4.25 V at 295.5 ms and OC falls at 375.6 ms. After that the current is 0.5 nA, BP is back at 4.198 V, which is the cell itself, and PM is at -0.50 V: the charger voltage now falls across the open Q2.\n\nTRY: set U1 t_oc to 0.02. The cut-off comes at 315.5 ms. Set U1 v_oc to 4.4. The cell is no longer protected: BP rises to 4.34 V and the charge current stays at 0.69 A."
+   "text": "WHAT IT DOES: shows the overcharge protection of a DW01A. A charger that puts out too much voltage is cut off by the charge switch before the cell is damaged.\n\nHOW IT WORKS: B1 is a Li-ion cell that is already 90 percent full. It is a small model of 0.3 mAh so that its voltage moves within the run. The wrong charger is VC, which rises from 4.0 V to 4.7 V in 0.4 s, in series with RS (0.5 Ω) and with no current limit or voltage stop. As the charge current rises the cell terminal BP passes the 4.25 V overcharge level of U1. After the 80 ms delay of the IC, OC goes low and the charge switch Q2 opens. Q1 stays on. PM is the negative terminal of the pack.\n\nWATCH: the charge current reaches 0.51 A at 0.3 s. BP crosses 4.25 V at 295.5 ms and OC falls at 375.6 ms. After that the current is 0.5 nA, BP is back at 4.198 V, which is the cell itself, and PM is at -0.50 V: the charger voltage now falls across the open Q2.\n\nTRY: set U1 t_oc to 0.02. The cut-off comes at 315.5 ms. Set U1 v_oc to 4.4. The cell is no longer protected: BP rises to 4.34 V and the charge current stays at 0.69 A."
   },
   {
    "at": [
@@ -508,7 +508,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a single Li-ion cell from 5 V in three stages, pre-charge, constant current and constant voltage, and stops by itself.\n\nHOW IT WORKS: U1 (the cccv variant of the charge controller) pulls the gate of the P-channel switch Q1 down as far as is needed. It compares the voltage across RS (0.1 ohm) with its current setting and the cell voltage BAT with 4.2 V, and follows whichever asks for less current. Below 3.3 V the setting is only 50 mA, the pre-charge for a deeply discharged cell. Above it the setting is 0.5 A, which is 50 mV across RS, called constant current. At 4.2 V the voltage rules, called constant voltage, and the current falls. Below 50 mA U1 turns Q1 off by raising GATE to the input voltage. The cell B1 is a small model of 0.3 mAh, so the whole cycle takes about 3.4 s.\n\nWATCH: the cell starts empty, at 3.006 V, and gets 48.7 mA until BAT passes 3.3 V at 1.20 s. The current is 0.4986 A from 1.3 s to 3.15 s, and BAT reaches 4.19 V at 3.14 s. Q1 drops 1.44 V at 1.3 s, so it dissipates 0.72 W, the price of a linear charger, and 0.77 V at 3.14 s. The current falls to 0.078 A at 3.30 s and passes 50 mA at 3.338 s, where GATE jumps to 5 V and the current is zero.\n\nTRY: set U1 precharge to 0.1. The pre-charge current is 98.8 mA and BAT passes 3.3 V at 0.61 s instead of 1.20 s. Set U1 ichg to 0.25. The constant current is 0.249 A."
+   "text": "WHAT IT DOES: charges a single Li-ion cell from 5 V in three stages, pre-charge, constant current and constant voltage, and stops by itself.\n\nHOW IT WORKS: U1 (the cccv variant of the charge controller) pulls the gate of the P-channel switch Q1 down as far as is needed. It compares the voltage across RS (0.1 Ω) with its current setting and the cell voltage BAT with 4.2 V, and follows whichever asks for less current. Below 3.3 V the setting is only 50 mA, the pre-charge for a deeply discharged cell. Above it the setting is 0.5 A, which is 50 mV across RS, called constant current. At 4.2 V the voltage rules, called constant voltage, and the current falls. Below 50 mA U1 turns Q1 off by raising GATE to the input voltage. The cell B1 is a small model of 0.3 mAh, so the whole cycle takes about 3.4 s.\n\nWATCH: the cell starts empty, at 3.006 V, and gets 48.7 mA until BAT passes 3.3 V at 1.20 s. The current is 0.4986 A from 1.3 s to 3.15 s, and BAT reaches 4.19 V at 3.14 s. Q1 drops 1.44 V at 1.3 s, so it dissipates 0.72 W, the price of a linear charger, and 0.77 V at 3.14 s. The current falls to 0.078 A at 3.30 s and passes 50 mA at 3.338 s, where GATE jumps to 5 V and the current is zero.\n\nTRY: set U1 precharge to 0.1. The pre-charge current is 98.8 mA and BAT passes 3.3 V at 0.61 s instead of 1.20 s. Set U1 ichg to 0.25. The constant current is 0.249 A."
   },
   {
    "at": [
@@ -542,7 +542,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: keeps a 12 V lead-acid battery charged and ready from a 15 V supply. It limits the current at first and then holds the battery at its float voltage for as long as it is connected.\n\nHOW IT WORKS: U1 (the float variant of the charge controller) drives the gate of the P-channel switch Q1 so that the voltage across the sense resistor RS (0.1 ohm) does not pass 0.1 V, which is 1 A, and the battery voltage BAT does not pass 13.0 V. Unlike the Li-ion variant it has no termination, so it never switches off. B1 is a battery of six cells that is scaled down to 0.5 mAh, so it fills in under a second, and it has 0.5 ohm of internal resistance.\n\nWATCH: at the start BAT is 12.4 V and the current is 0.9986 A. BAT reaches 12.99 V at 0.71 s and the current falls below 0.95 A at 0.76 s. It then settles at 12.999 V with 0.16 A. That trickle is the float voltage minus the full voltage of the battery model (12.92 V) divided by the 0.5 ohm.\n\nTRY: set U1 ichg to 0.5. The constant current phase now lasts until 2.2 s. Set U1 vfloat to 12.9. This is below the full voltage of the battery, so the current falls to 0.4 mA and BAT is held at 12.899 V."
+   "text": "WHAT IT DOES: keeps a 12 V lead-acid battery charged and ready from a 15 V supply. It limits the current at first and then holds the battery at its float voltage for as long as it is connected.\n\nHOW IT WORKS: U1 (the float variant of the charge controller) drives the gate of the P-channel switch Q1 so that the voltage across the sense resistor RS (0.1 Ω) does not pass 0.1 V, which is 1 A, and the battery voltage BAT does not pass 13.0 V. Unlike the Li-ion variant it has no termination, so it never switches off. B1 is a battery of six cells that is scaled down to 0.5 mAh, so it fills in under a second, and it has 0.5 Ω of internal resistance.\n\nWATCH: at the start BAT is 12.4 V and the current is 0.9986 A. BAT reaches 12.99 V at 0.71 s and the current falls below 0.95 A at 0.76 s. It then settles at 12.999 V with 0.16 A. That trickle is the float voltage minus the full voltage of the battery model (12.92 V) divided by the 0.5 Ω.\n\nTRY: set U1 ichg to 0.5. The constant current phase now lasts until 2.2 s. Set U1 vfloat to 12.9. This is below the full voltage of the battery, so the current falls to 0.4 mA and BAT is held at 12.899 V."
   },
   {
    "at": [
@@ -576,7 +576,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a 12 V lead-acid battery from a solar panel and keeps it at its float voltage, without any switching converter.\n\nHOW IT WORKS: PV is a 36 cell panel with 21.6 V open circuit and 0.6 A short circuit at 1000 W/m2. It is set to 600 W/m2, so it can give only about 0.35 A. D1 stops the battery from discharging into the panel at night. The float variant of the charge controller U1 pulls the gate of Q1 down to limit the current to 0.4 A (40 mV across RS) and the battery voltage BAT to 13.0 V. B1 is a six cell battery scaled down to 0.5 mAh, with 0.5 ohm of internal resistance.\n\nWATCH: at 600 W/m2 the panel is the limit: the current is 0.346 A, GATE is at 0.2 V so Q1 is fully on, and BAT rises from 12.06 V to 12.99 V at 3.40 s. Then U1 takes over: GATE rises to 17.5 V, the panel voltage PVP climbs to 19.95 V and the current settles at 0.184 A.\n\nTRY: set PV g to 1000. The controller is now the limit, the current is 0.3987 A until BAT reaches 12.99 V at 2.87 s and the float current is 0.182 A. Set U1 ichg to 0.2 with g at 600. The controller limit is below the panel current and the charge current is 0.2 A."
+   "text": "WHAT IT DOES: charges a 12 V lead-acid battery from a solar panel and keeps it at its float voltage, without any switching converter.\n\nHOW IT WORKS: PV is a 36 cell panel with 21.6 V open circuit and 0.6 A short circuit at 1000 W/m2. It is set to 600 W/m2, so it can give only about 0.35 A. D1 stops the battery from discharging into the panel at night. The float variant of the charge controller U1 pulls the gate of Q1 down to limit the current to 0.4 A (40 mV across RS) and the battery voltage BAT to 13.0 V. B1 is a six cell battery scaled down to 0.5 mAh, with 0.5 Ω of internal resistance.\n\nWATCH: at 600 W/m2 the panel is the limit: the current is 0.346 A, GATE is at 0.2 V so Q1 is fully on, and BAT rises from 12.06 V to 12.99 V at 3.40 s. Then U1 takes over: GATE rises to 17.5 V, the panel voltage PVP climbs to 19.95 V and the current settles at 0.184 A.\n\nTRY: set PV g to 1000. The controller is now the limit, the current is 0.3987 A until BAT reaches 12.99 V at 2.87 s and the float current is 0.182 A. Set U1 ichg to 0.2 with g at 600. The controller limit is below the panel current and the charge current is 0.2 A."
   },
   {
    "at": [
@@ -610,7 +610,7 @@
     36
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows the over-discharge protection of a DW01A. The load is disconnected when the cell is nearly empty and reconnected when a charger revives the cell.\n\nHOW IT WORKS: B1 is a small Li-ion cell model (0.3 mAh, 15 percent full) that runs the 10 ohm load RL through the DW01A switches Q1 and Q2. The over-discharge threshold v_od of U1 is set to 3.0 V because the cell model is empty at 3.0 V. After 40 ms below it OD goes low and Q1 opens. With the load disconnected the cell rests at 2.995 V. At 1 s VS closes S1 and connects a 5 V charger with 1 ohm (RC). Its current can flow through the body diode of Q1, the cell voltage rises past 3.1 V, the release level, and OD goes high again.\n\nWATCH: the load current falls from 0.345 A as the cell empties. BP passes 3.0 V at 459.1 ms and OD falls at 499.1 ms. The load current is then zero and PM is at 2.995 V, the cell voltage across the open Q1. When the charger is connected at 1.0 s the cell takes up to 1.33 A and OD is high again at 1.0005 s. The load is back, with 0.326 A at first. B1 shows a rating warning while it rests under 3.0 V, which is what the cut-off is for.\n\nTRY: set U1 t_od to 0.2. The cut-off comes at 659 ms instead of 499 ms. Set U1 v_od to 3.2. The cut-off comes sooner, at 341 ms, and the release needs 3.3 V, so it comes at 1.011 s."
+   "text": "WHAT IT DOES: shows the over-discharge protection of a DW01A. The load is disconnected when the cell is nearly empty and reconnected when a charger revives the cell.\n\nHOW IT WORKS: B1 is a small Li-ion cell model (0.3 mAh, 15 percent full) that runs the 10 Ω load RL through the DW01A switches Q1 and Q2. The over-discharge threshold v_od of U1 is set to 3.0 V because the cell model is empty at 3.0 V. After 40 ms below it OD goes low and Q1 opens. With the load disconnected the cell rests at 2.995 V. At 1 s VS closes S1 and connects a 5 V charger with 1 Ω (RC). Its current can flow through the body diode of Q1, the cell voltage rises past 3.1 V, the release level, and OD goes high again.\n\nWATCH: the load current falls from 0.345 A as the cell empties. BP passes 3.0 V at 459.1 ms and OD falls at 499.1 ms. The load current is then zero and PM is at 2.995 V, the cell voltage across the open Q1. When the charger is connected at 1.0 s the cell takes up to 1.33 A and OD is high again at 1.0005 s. The load is back, with 0.326 A at first. B1 shows a rating warning while it rests under 3.0 V, which is what the cut-off is for.\n\nTRY: set U1 t_od to 0.2. The cut-off comes at 659 ms instead of 499 ms. Set U1 v_od to 3.2. The cut-off comes sooner, at 341 ms, and the release needs 3.3 V, so it comes at 1.011 s."
   },
   {
    "at": [
@@ -644,7 +644,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a single Li-ion cell from a 5 V USB port with a small charger IC and lights an LED while the charge is running.\n\nHOW IT WORKS: the MCP73831 U1 is a linear charger. RP (2 kohm) on PROG sets the fast charge current to 1000 / 2 kohm = 500 mA. The charge is constant current to 4.2 V and then constant voltage while the current falls. When it is below 10 percent of the set current (50 mA) the charge stops. STAT pulls its LED low during the charge. D1 and RD1 are that LED. CIN and CB are the 4.7 uF capacitors the chip needs. B1 is a small cell model of 0.3 mAh so the cycle fits in 3 s.\n\nWATCH: the current is not 500 mA at the start. The small package may dissipate only about 0.4 W, so the chip folds the current back to 0.306 A at 3.65 V and the current rises to 0.474 A at 4.13 V as the cell voltage rises and the loss falls. BAT reaches 4.19 V at 2.23 s and the current falls through 50 mA at 2.47 s. STAT is 0.15 V during the charge and then rises to 3.9 V.\n\nTRY: set U1 rth to 100. The package now has less thermal resistance and the current is 0.4998 A from the start. Set RP to 4000. The current is 0.25 A."
+   "text": "WHAT IT DOES: charges a single Li-ion cell from a 5 V USB port with a small charger IC and lights an LED while the charge is running.\n\nHOW IT WORKS: the MCP73831 U1 is a linear charger. RP (2 kΩ) on PROG sets the fast charge current to 1000 / 2 kΩ = 500 mA. The charge is constant current to 4.2 V and then constant voltage while the current falls. When it is below 10 percent of the set current (50 mA) the charge stops. STAT pulls its LED low during the charge. D1 and RD1 are that LED. CIN and CB are the 4.7 µF capacitors the chip needs. B1 is a small cell model of 0.3 mAh so the cycle fits in 3 s.\n\nWATCH: the current is not 500 mA at the start. The small package may dissipate only about 0.4 W, so the chip folds the current back to 0.306 A at 3.65 V and the current rises to 0.474 A at 4.13 V as the cell voltage rises and the loss falls. BAT reaches 4.19 V at 2.23 s and the current falls through 50 mA at 2.47 s. STAT is 0.15 V during the charge and then rises to 3.9 V.\n\nTRY: set U1 rth to 100. The package now has less thermal resistance and the current is 0.4998 A from the start. Set RP to 4000. The current is 0.25 A."
   },
   {
    "at": [
@@ -670,7 +670,7 @@
     34
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a 12 V lead-acid battery with a constant current of 125 mA directly from the mains, without a mains transformer.\n\nHOW IT WORKS: VM is the 230 V mains. The bridge rectifier B1 and C1 (47 uF) make the bus voltage BUS of about 310 V. U1 is an off-line switcher IC of the VIPer22A type (the flyback variant of the part: its supply pin VDD is regulated at 10 V). Its feedback pin FB is tied to the source pin, so the IC works at its current limit and passes half of its 0.25 A limit, 125 mA, from D to S. D2 and L1 smooth it into the battery B2 (six cells, scaled down to 0.5 mAh). The model of the IC is averaged: its input current equals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the current into the battery is 125 mA all the time. BUS is between 300 V and 323 V. SW is at 12.50 V and the battery is at 12.24 V to 12.25 V, rising a little as it charges.\n\nTRY: set U1 ilim to 0.5. The charge current doubles to 250 mA and the battery is at 12.32 V. Set B2 soc to 0.9. The battery starts at 12.78 V and the current is the same."
+   "text": "WHAT IT DOES: charges a 12 V lead-acid battery with a constant current of 125 mA directly from the mains, without a mains transformer.\n\nHOW IT WORKS: VM is the 230 V mains. The bridge rectifier B1 and C1 (47 µF) make the bus voltage BUS of about 310 V. U1 is an off-line switcher IC of the VIPer22A type (the flyback variant of the part: its supply pin VDD is regulated at 10 V). Its feedback pin FB is tied to the source pin, so the IC works at its current limit and passes half of its 0.25 A limit, 125 mA, from D to S. D2 and L1 smooth it into the battery B2 (six cells, scaled down to 0.5 mAh). The model of the IC is averaged: its input current equals its output current, so the efficiency of a real switcher is not shown.\n\nWATCH: the current into the battery is 125 mA all the time. BUS is between 300 V and 323 V. SW is at 12.50 V and the battery is at 12.24 V to 12.25 V, rising a little as it charges.\n\nTRY: set U1 ilim to 0.5. The charge current doubles to 250 mA and the battery is at 12.32 V. Set B2 soc to 0.9. The battery starts at 12.78 V and the current is the same."
   },
   {
    "at": [
@@ -696,7 +696,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: charges a Li-ion cell at 1 A, but only while it is not too cold and not too hot.\n\nHOW IT WORKS: the charger U1 sets the current from the resistor on PROG, 1200 V divided by 1.2 kohm is 1 A. R1 and the NTC thermistor NT (10 kohm at 25 degrees) make a divider on the TEMP pin. The charger runs only while TEMP is between 45 and 80 percent of the supply, which is between 2.25 V and 4.0 V here. CHRG pulls the red lamp D3 low while charging, STDBY pulls the green lamp D4 low when the charge is done.\n\nWATCH: at 25 degrees TEMP is 3.28 V, BAT is 3.86 V and the cell takes 1.0 A. CHRG is 0.3 V and the red lamp is on.\n\nTRY: set NT t_amb to 50 and TEMP is 2.04 V, the charge stops and the current is 0. Set it to 5 degrees and TEMP is 4.17 V, the charge stops again. Between 10 and 45 degrees it runs."
+   "text": "WHAT IT DOES: charges a Li-ion cell at 1 A, but only while it is not too cold and not too hot.\n\nHOW IT WORKS: the charger U1 sets the current from the resistor on PROG, 1200 V divided by 1.2 kΩ is 1 A. R1 and the NTC thermistor NT (10 kΩ at 25 degrees) make a divider on the TEMP pin. The charger runs only while TEMP is between 45 and 80 percent of the supply, which is between 2.25 V and 4.0 V here. CHRG pulls the red lamp D3 low while charging, STDBY pulls the green lamp D4 low when the charge is done.\n\nWATCH: at 25 degrees TEMP is 3.28 V, BAT is 3.86 V and the cell takes 1.0 A. CHRG is 0.3 V and the red lamp is on.\n\nTRY: set NT t_amb to 50 and TEMP is 2.04 V, the charge stops and the current is 0. Set it to 5 degrees and TEMP is 4.17 V, the charge stops again. Between 10 and 45 degrees it runs."
   },
   {
    "at": [
@@ -704,7 +704,7 @@
     14
    ],
    "wrap": 18,
-   "text": "R1 and NT divide the supply. NT is a 10 kohm NTC."
+   "text": "R1 and NT divide the supply. NT is a 10 kΩ NTC."
   },
   {
    "at": [
@@ -730,7 +730,7 @@
     28
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: discharges a battery at a fixed current and records its voltage, which is how battery capacity is measured. The area under the current is the capacity, and the shape of the curve shows the health of the cell.\n\nHOW IT WORKS: U1 compares the voltage across the shunt RS with the reference VREF of 0.25 V and drives the gate of Q1 until they are equal, so the current is 0.25 V / 0.5 ohm = 0.5 A. The cell here is a 2 mAh model so that the test is short. A real tester uses the same circuit with a 2 Ah cell and hours of time. U1 needs its own supply.\n\nWATCH: I load is 0.4999 A from start to end. BAT falls slowly from 4.06 V, is 3.39 V at 12 s, then falls fast and is 3.09 V at 13 s, where the test stops. 0.5 A for 13 s is 6.5 coulomb, 1.8 mAh of the 1.9 mAh the cell holds.\n\nTRY: set VR to 0.5 V. The current is 1.0 A and the knee comes at 6.6 s, where BAT passes the 3.0 V cut-off of the cell."
+   "text": "WHAT IT DOES: discharges a battery at a fixed current and records its voltage, which is how battery capacity is measured. The area under the current is the capacity, and the shape of the curve shows the health of the cell.\n\nHOW IT WORKS: U1 compares the voltage across the shunt RS with the reference VREF of 0.25 V and drives the gate of Q1 until they are equal, so the current is 0.25 V / 0.5 Ω = 0.5 A. The cell here is a 2 mAh model so that the test is short. A real tester uses the same circuit with a 2 Ah cell and hours of time. U1 needs its own supply.\n\nWATCH: I load is 0.4999 A from start to end. BAT falls slowly from 4.06 V, is 3.39 V at 12 s, then falls fast and is 3.09 V at 13 s, where the test stops. 0.5 A for 13 s is 6.5 coulomb, 1.8 mAh of the 1.9 mAh the cell holds.\n\nTRY: set VR to 0.5 V. The current is 1.0 A and the knee comes at 6.6 s, where BAT passes the 3.0 V cut-off of the cell."
   },
   {
    "at": [
@@ -746,7 +746,7 @@
     19.5
    ],
    "wrap": 22,
-   "text": "RS is the 0.5 ohm shunt."
+   "text": "RS is the 0.5 Ω shunt."
   },
   {
    "at": [
@@ -754,7 +754,7 @@
     10.5
    ],
    "wrap": 20,
-   "text": "VR sets the current, 0.25 V over 0.5 ohm."
+   "text": "VR sets the current, 0.25 V over 0.5 Ω."
   },
   {
    "at": [
@@ -772,7 +772,7 @@
     19
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows what happens when a wireless sensor powered from a coin cell sends a radio packet. The cell can deliver the energy but not at that current.\n\nHOW IT WORKS: B1 is the cell with its 15 ohm internal resistance. S1 and RLD are the radio, 100 ohm for 1 ms every 100 ms, which is 29 mA at 2.9 V. The voltage at the cell terminal is VBAT. C1 holds the charge for the burst and the cell tops it up through its 15 ohm afterwards.\n\nWATCH: with the 220 uF capacitor VBAT is 3.00 V between pulses and falls only to 2.88 V at the end of the pulse at 11 ms. It recovers to 2.95 V at 14 ms and to 3.00 V before the next pulse.\n\nTRY: set C1 to 1 uF. VBAT now falls to 2.61 V during the pulse, a sag of 0.39 V."
+   "text": "WHAT IT DOES: shows what happens when a wireless sensor powered from a coin cell sends a radio packet. The cell can deliver the energy but not at that current.\n\nHOW IT WORKS: B1 is the cell with its 15 Ω internal resistance. S1 and RLD are the radio, 100 Ω for 1 ms every 100 ms, which is 29 mA at 2.9 V. The voltage at the cell terminal is VBAT. C1 holds the charge for the burst and the cell tops it up through its 15 Ω afterwards.\n\nWATCH: with the 220 µF capacitor VBAT is 3.00 V between pulses and falls only to 2.88 V at the end of the pulse at 11 ms. It recovers to 2.95 V at 14 ms and to 3.00 V before the next pulse.\n\nTRY: set C1 to 1 µF. VBAT now falls to 2.61 V during the pulse, a sag of 0.39 V."
   },
   {
    "at": [
@@ -846,7 +846,7 @@
     15.5
    ],
    "wrap": 20,
-   "text": "RS is the 0.1 ohm sense resistor."
+   "text": "RS is the 0.1 Ω sense resistor."
   },
   {
    "at": [
@@ -898,7 +898,7 @@
     27
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: lets a microcontroller measure its battery without draining it. Sleeping devices spend most of their life at a few microamps, so even a 1 Mohm divider would be a large load.\n\nHOW IT WORKS: Q1 connects the cell to the divider R1 and R2 only when VG pulls the gate low. Then the node ADC is half of the cell voltage, for the ADC input of the microcontroller. CA filters noise and lets the ADC sample. Between the pulses Q1 is off and R2 holds ADC at 0 V.\n\nWATCH: ADC is 0 V and the cell current is picoamps between pulses. The pulse starts at 20 ms. At its end at 22 ms ADC is 2.035 V and the cell supplies 4.33 uA. Averaged over 100 ms that is 0.087 uA.\n\nTRY: set VG v1 to 0 so that the gate is always low. The divider is always connected and the cell supplies 4.33 uA all the time, 50 times more."
+   "text": "WHAT IT DOES: lets a microcontroller measure its battery without draining it. Sleeping devices spend most of their life at a few microamps, so even a 1 MΩ divider would be a large load.\n\nHOW IT WORKS: Q1 connects the cell to the divider R1 and R2 only when VG pulls the gate low. Then the node ADC is half of the cell voltage, for the ADC input of the microcontroller. CA filters noise and lets the ADC sample. Between the pulses Q1 is off and R2 holds ADC at 0 V.\n\nWATCH: ADC is 0 V and the cell current is picoamps between pulses. The pulse starts at 20 ms. At its end at 22 ms ADC is 2.035 V and the cell supplies 4.33 µA. Averaged over 100 ms that is 0.087 µA.\n\nTRY: set VG v1 to 0 so that the gate is always low. The divider is always connected and the cell supplies 4.33 µA all the time, 50 times more."
   },
   {
    "at": [

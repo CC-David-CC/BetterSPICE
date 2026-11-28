@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Battery internal resistance under pulsed load",
   "category": "Batteries and charging",
-  "description": "A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load; every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.",
+  "description": "A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load. Every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.",
   "sim": {"dt":0.00001,"speed":0.05,"vRange":4,"simulate":{"stop":0.2,"maxStep":0.00002}},
   "parts": [
     {"id":"B1","type":"battery","pins":[[2,6],[2,10]],"p":{"v":3.7,"r":0.05,"capacity_ah":2}},
@@ -27,9 +27,9 @@
     {"label":"I battery","kind":"i","part":"B1"}
   ],
   "graphics": [
-    {"kind":"text","at":[16.5,-5],"text":"WHAT IT DOES: shows why a battery's voltage sags when a heavy load switches on: the cell\nhas a small resistance inside, and the load current flows through it.\n\nHOW IT WORKS: B1 is a 3.7 V cell with 50 mohm in series inside the case. R1 (10 ohm) is\nthe standing load: 0.37 A flows, 0.37 A x 0.05 ohm = 18 mV is lost inside the cell, and\nthe terminal reads 3.682 V. Every 50 ms VP closes S1 for 20 ms, which adds R2 (1 ohm) in\nparallel with R1. The total load falls to 0.91 ohm and the cell must supply 3.84 A. The\nsame 50 mohm now drops 0.19 V inside the cell, so the terminal falls to 3.508 V. The\ncell's real voltage has not changed: you cannot reach it from outside, only through its\nown resistance. The drop is I x R, so it is proportional to the load current. It is why\na phone cuts out when its radio transmits while the battery is old or cold.\n\nWATCH: V terminal is 3.682 V, drops to 3.508 V (0.174 V lower) for 20 ms every 50 ms,\nstarting at 10 ms. I battery goes from 0.37 A to 3.84 A during each pulse.\n\nTRY: set B1 r to 0.2 ohm, like an old cell. The terminal reads 3.627 V at rest and sags\nto 3.035 V in the pulses, a 0.59 V drop.","explain":true},
-    {"kind":"text","at":[6.5,17],"text":"B1 is the cell: an ideal\n3.7 V source with 50\nmohm in series, both\ninside the one part.","explain":true},
-    {"kind":"text","at":[13,15],"text":"R1 (10 ohm) is the load\nthat is always on: 0.37 A.","explain":true},
-    {"kind":"text","at":[19.5,11.5],"text":"VP closes S1 for 20 ms\nin every 50 ms, adding\nR2 (1 ohm) in parallel\nwith R1.","explain":true}
+    {"kind":"text","at":[16.5,-5],"text":"WHAT IT DOES: shows why a battery's voltage sags when a heavy load switches on: the cell\nhas a small resistance inside, and the load current flows through it.\n\nHOW IT WORKS: B1 is a 3.7 V cell with 50 mΩ in series inside the case. R1 (10 Ω) is the\nstanding load: 0.37 A flows, 0.37 A × 0.05 Ω = 18 mV is lost inside the cell, and the\nterminal reads 3.682 V. Every 50 ms VP closes S1 for 20 ms, which adds R2 (1 Ω) in\nparallel with R1. The total load falls to 0.91 Ω and the cell must supply 3.84 A. The\nsame 50 mΩ now drops 0.19 V inside the cell, so the terminal falls to 3.508 V. The\ncell's real voltage has not changed: you cannot reach it from outside, only through its\nown resistance. The drop is I × R, so it is proportional to the load current. It is why\na phone cuts out when its radio transmits while the battery is old or cold.\n\nWATCH: V terminal is 3.682 V, drops to 3.508 V (0.174 V lower) for 20 ms every 50 ms,\nstarting at 10 ms. I battery goes from 0.37 A to 3.84 A during each pulse.\n\nTRY: set B1 r to 0.2 Ω, like an old cell. The terminal reads 3.627 V at rest and sags to\n3.035 V in the pulses, a 0.59 V drop.","explain":true},
+    {"kind":"text","at":[6.5,17],"text":"B1 is the cell: an ideal\n3.7 V source with 50 mΩ\nin series, both inside\nthe one part.","explain":true},
+    {"kind":"text","at":[13,15],"text":"R1 (10 Ω) is the load that\nis always on: 0.37 A.","explain":true},
+    {"kind":"text","at":[19.5,11.5],"text":"VP closes S1 for 20 ms\nin every 50 ms, adding\nR2 (1 Ω) in parallel\nwith R1.","explain":true}
   ]
 }

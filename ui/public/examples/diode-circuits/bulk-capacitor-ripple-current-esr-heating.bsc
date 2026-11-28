@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bulk capacitor ripple current: the ESR turns it into heat",
   "category": "Diode circuits",
-  "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 ohm of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 ohm of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.",
+  "description": "A bridge rectifier charges a 2200 µF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 Ω of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 Ω of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.",
   "sim": {"dt":0.00005,"speed":0.02,"vRange":25,"simulate":{"stop":0.2,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,28],[10,32]],"p":{"amp":18,"freq":50}},
@@ -47,6 +47,6 @@
     {"label":"I cap esr 0p03","kind":"i","part":"CB2"}
   ],
   "graphics": [
-    {"kind":"text","at":[47,6],"text":"WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 uF capacitor and a 15 ohm load with\ntwo different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies\nthe load in between. The RMS current is much larger than the average. The power in the\nESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple\nrating limits.\n\nWATCH: The RMS capacitor current is 2.19 A with 0.1 ohm of ESR and 2.28 A with 0.03 ohm,\nfor a mean output of about 0.87 A. The ESR dissipates 0.48 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 uF and the pulses get narrower and the RMS current\nhigher. A capacitor must be chosen for ripple current, not only for capacitance.","explain":true}
+    {"kind":"text","at":[47,6],"text":"WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 µF capacitor and a 15 Ω load with\ntwo different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies\nthe load in between. The RMS current is much larger than the average. The power in the\nESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple\nrating limits.\n\nWATCH: The RMS capacitor current is 2.19 A with 0.1 Ω of ESR and 2.28 A with 0.03 Ω, for\na mean output of about 0.87 A. The ESR dissipates 0.48 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 µF and the pulses get narrower and the RMS current\nhigher. A capacitor must be chosen for its ripple current rating as well as its\ncapacitance.","explain":true}
   ]
 }

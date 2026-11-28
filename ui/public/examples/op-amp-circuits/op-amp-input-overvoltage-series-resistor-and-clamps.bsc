@@ -48,6 +48,6 @@
     {"label":"V source","kind":"v","at":[10,38]}
   ],
   "graphics": [
-    {"kind":"text","at":[49,8],"text":"WHAT IT DOES: applies a 24 V fault from 10 ms to 30 ms to the input of a 5 V op-amp\nfollower with clamp diodes, with 10 ohm and 1 k in series.\n\nHOW IT WORKS: The source normally gives 2.5 V. The Schottky diodes to the 5 V supply and\nto ground are the clamps. The source is ideal, so the series resistor sets the current\nin the diode.\n\nWATCH: The input is held at 5.37 V with 10 ohm and 5.18 V with 1 k. The diode current is\n1.863 A with 10 ohm and 18.8 mA with 1 k.\n\nTRY: Use a 100 k source resistance and the clamp current falls further. Check the\nsupply, because the clamp current flows into it and can raise it.","explain":true}
+    {"kind":"text","at":[49,8],"text":"WHAT IT DOES: applies a 24 V fault from 10 ms to 30 ms to the input of a 5 V op-amp\nfollower with clamp diodes, with 10 Ω and 1 k in series.\n\nHOW IT WORKS: The source normally gives 2.5 V. The Schottky diodes to the 5 V supply and\nto ground are the clamps. The source is ideal, so the series resistor sets the current\nin the diode.\n\nWATCH: The input is held at 5.37 V with 10 Ω and 5.18 V with 1 k. The diode current is\n1.863 A with 10 Ω and 18.8 mA with 1 k.\n\nTRY: Use a 100 k source resistance and the clamp current falls further. Check the\nsupply, because the clamp current flows into it and can raise it.","explain":true}
   ]
 }

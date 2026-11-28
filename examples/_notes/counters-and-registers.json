@@ -46,7 +46,7 @@
     37
    ],
    "wrap": 40,
-   "text": "Each LED shows one bit of the count through a 330 ohm resistor, which limits its current."
+   "text": "Each LED shows one bit of the count through a 330 Ω resistor, which limits its current."
   }
  ],
  "clock-divider-chain-74hc74": [
@@ -72,7 +72,7 @@
     29
    ],
    "wrap": 36,
-   "text": "WATCH: over the 5 ms run Q1 rises 40 times (8 kHz), Q3 10 times (2 kHz) and Q4 5 times (1 kHz). The levels are 0 V and about 4.6 V because each output drives an LED through 330 ohm. The first two LEDs flicker too fast to see; D4 changes a thousand times a second.\n\nTRY: set VC's freq to 8000. Every output halves again: Q4 drops to 500 Hz."
+   "text": "WATCH: over the 5 ms run Q1 rises 40 times (8 kHz), Q3 10 times (2 kHz) and Q4 5 times (1 kHz). The levels are 0 V and about 4.6 V because each output drives an LED through 330 Ω. The first two LEDs flicker too fast to see. D4 changes a thousand times a second.\n\nTRY: set VC's freq to 8000. Every output halves again: Q4 drops to 500 Hz."
   },
   {
    "at": [
@@ -88,7 +88,7 @@
     31.5
    ],
    "wrap": 28,
-   "text": "One LED per stage through a 330 ohm resistor. Q1 is 8 kHz, Q2 4 kHz, Q3 2 kHz, Q4 1 kHz."
+   "text": "One LED per stage through a 330 Ω resistor. Q1 is 8 kHz, Q2 4 kHz, Q3 2 kHz, Q4 1 kHz."
   }
  ],
  "counter-4040-divider-chain": [
@@ -98,7 +98,7 @@
     11
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: divides a 4 kHz clock by 2, 4, 8 and so on up to 4096, one output per division. Q1 runs at 2 kHz, Q2 at 1 kHz, Q3 at 500 Hz, down to Q8 at 15.6 Hz. LEDs D3 to D8 sit on Q3 to Q8 so the slower ones are slow enough to follow by eye.\n\nHOW IT WORKS: inside the CD4040 are 12 flip-flops in a chain, each one flipping its output whenever its input falls from high to low. The first is driven by CLK. Each later one is driven by the output of the one before. A flip-flop that flips on every falling edge falls once for every two falls at its input, so every stage runs at half the speed of the stage before: 4 kHz, 2 kHz, 1 kHz, 500 Hz. Eight clock pulses make Q3 go through one cycle. Taken together Q12 to Q1 spell a binary number that goes up by one for every clock pulse. RST (reset) is tied low, so nothing ever clears the count.\n\nWATCH: in the 64 ms run Q1 rises 128 times, Q2 64, Q3 32, Q4 16, Q5 8 and Q6 4, each half the one before. Q1 and Q2 swing the full 0 to 5 V. The outputs that drive an LED only reach 3.1 to 3.8 V, because a CD4000-series output is weak and the LED with its 330 ohm resistor loads it down. Q9 to Q12 are not connected and move too slowly to change in this run.\n\nTRY: set VC's freq to 2000. Every output halves: Q3 drops to 250 Hz and Q4 to 125 Hz."
+   "text": "WHAT IT DOES: divides a 4 kHz clock by 2, 4, 8 and so on up to 4096, one output per division. Q1 runs at 2 kHz, Q2 at 1 kHz, Q3 at 500 Hz, down to Q8 at 15.6 Hz. LEDs D3 to D8 sit on Q3 to Q8 so the slower ones are slow enough to follow by eye.\n\nHOW IT WORKS: inside the CD4040 are 12 flip-flops in a chain, each one flipping its output whenever its input falls from high to low. The first is driven by CLK. Each later one is driven by the output of the one before. A flip-flop that flips on every falling edge falls once for every two falls at its input, so every stage runs at half the speed of the stage before: 4 kHz, 2 kHz, 1 kHz, 500 Hz. Eight clock pulses make Q3 go through one cycle. Taken together Q12 to Q1 spell a binary number that goes up by one for every clock pulse. RST (reset) is tied low, so nothing ever clears the count.\n\nWATCH: in the 64 ms run Q1 rises 128 times, Q2 64, Q3 32, Q4 16, Q5 8 and Q6 4, each half the one before. Q1 and Q2 swing the full 0 to 5 V. The outputs that drive an LED only reach 3.1 to 3.8 V, because a CD4000-series output is weak and the LED with its 330 Ω resistor loads it down. Q9 to Q12 are not connected and move too slowly to change in this run.\n\nTRY: set VC's freq to 2000. Every output halves: Q3 drops to 250 Hz and Q4 to 125 Hz."
   },
   {
    "at": [
@@ -106,7 +106,7 @@
     41.5
    ],
    "wrap": 56,
-   "text": "Each LED has a 330 ohm resistor to limit its current. D3 on Q3 flickers at 500 Hz, too fast to see; D7 and D8 at 31 and 16 Hz are the slowest."
+   "text": "Each LED has a 330 Ω resistor to limit its current. D3 on Q3 flickers at 500 Hz, too fast to see. D7 and D8 at 31 and 16 Hz are the slowest."
   }
  ],
  "digital-pwm-generator-counter": [
@@ -124,7 +124,7 @@
     17.4
    ],
    "wrap": 60,
-   "text": "HOW IT WORKS: counter UC counts 0, 1 ... 15 and wraps to 0, over and over. Two detectors watch the count. ZR is a NOR4 that outputs 1 only when all four count bits are 0, which is count 0. The four XNOR gates E0 to E3 each output 1 when a count bit equals the matching bit of the number N, which is wired as 0101 (5) with VCC and ground ties. When all four match, the AND gate EQ raises HIT. SR1 and SR2 are a latch made of two NOR gates that remembers which came last. At count 0, ZERO goes high and sets PWM high. It stays high through counts 1, 2, 3 and 4. At count 5 every XNOR agrees, HIT goes high and PWM drops low. It stays low through counts 6 to 15 until the counter wraps to 0 and the cycle repeats.\n\nWATCH: at 0.19 ms the count is 4 and PWM is 4.6 V (the LED loads it from 5 V); at 0.31 ms the count is 5, HIT is 5 V and PWM falls to 0 V, and it stays low to 0.5 ms and beyond. PWM is high for 312 us out of every 1000 us. ZERO, HIT and PWM each rise 5 times in the 5 ms run.\n\nTRY: set VC's freq to 8000. The cycle takes twice as long, so PWM falls to 500 Hz, but the duty is still 5 of 16."
+   "text": "HOW IT WORKS: counter UC counts 0, 1 ... 15 and wraps to 0, over and over. Two detectors watch the count. ZR is a NOR4 that outputs 1 only when all four count bits are 0, which is count 0. The four XNOR gates E0 to E3 each output 1 when a count bit equals the matching bit of the number N, which is wired as 0101 (5) with VCC and ground ties. When all four match, the AND gate EQ raises HIT. SR1 and SR2 are a latch made of two NOR gates that remembers which came last. At count 0, ZERO goes high and sets PWM high. It stays high through counts 1, 2, 3 and 4. At count 5 every XNOR agrees, HIT goes high and PWM drops low. It stays low through counts 6 to 15 until the counter wraps to 0 and the cycle repeats.\n\nWATCH: at 0.19 ms the count is 4 and PWM is 4.6 V (the LED loads it from 5 V). At 0.31 ms the count is 5, HIT is 5 V and PWM falls to 0 V, and it stays low to 0.5 ms and beyond. PWM is high for 312 µs out of every 1000 µs. ZERO, HIT and PWM each rise 5 times in the 5 ms run.\n\nTRY: set VC's freq to 8000. The cycle takes twice as long, so PWM falls to 500 Hz, but the duty is still 5 of 16."
   },
   {
    "at": [
@@ -166,7 +166,7 @@
     -1.1
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: two counters share the job. The units counter counts every clock pulse, 0 to 9, and each time it wraps from 9 back to 0 it sends one pulse, TCK, to the tens counter. The tens counter does not see the clock at all, only TCK, so it adds one only once per ten clock pulses, and it counts 0 to 5 and restarts. Each counter's four bits (U3 to U0, T3 to T0) go to a decoder box that turns the 4-bit number into the seven segment signals of one digit. Follow it through: at 8.3 ms the units are 1001 (9) and the tens 0000, so the display reads 09. The next clock wraps the units to 0000, TCK rises, and the tens become 0001: 10 at 9.3 ms. At 58.3 ms the units are 9 and the tens 0101 (5): 59. The next clock wraps the units, TCK rises and the tens try to go to 6; the tens counter notices and clears itself at once, so the display reads 00 at 59.3 ms and the round begins again."
+   "text": "HOW IT WORKS: two counters share the job. The units counter counts every clock pulse, 0 to 9, and each time it wraps from 9 back to 0 it sends one pulse, TCK, to the tens counter. The tens counter does not see the clock at all, only TCK, so it adds one only once per ten clock pulses, and it counts 0 to 5 and restarts. Each counter's four bits (U3 to U0, T3 to T0) go to a decoder box that turns the 4-bit number into the seven segment signals of one digit. Follow it through: at 8.3 ms the units are 1001 (9) and the tens 0000, so the display reads 09. The next clock wraps the units to 0000, TCK rises, and the tens become 0001: 10 at 9.3 ms. At 58.3 ms the units are 9 and the tens 0101 (5): 59. The next clock wraps the units, TCK rises and the tens try to go to 6. The tens counter notices and clears itself at once, so the display reads 00 at 59.3 ms and the round begins again."
   },
   {
    "at": [
@@ -215,7 +215,7 @@
    ],
    "sheet": "Units counter",
    "wrap": 72,
-   "text": "WHAT IT DOES: counts the 1 kHz clock from 0 to 9, gives the count on U3 to U0, and sends a pulse TCK once every ten clocks.\n\nHOW IT WORKS: UU is a 74HC161 binary counter and would carry on to 15. NU = NAND(U3,U0) is low only when U3 and U0 are both 1, and the first count where that is true is 9 (1001). That low goes to nLOAD, so on the next clock UU loads its inputs, which are all grounded, instead of adding one: 0000. So the count goes 0 to 9 and restarts. IT inverts U3, which is high for counts 8 and 9 and drops back to 0 as the count wraps. So TCK is high for counts 0 to 7, low for 8 and 9 and rises at the wrap, which is the edge that clocks the tens counter once every ten clocks.\n\nWATCH: U3 is high from 7 ms to 9 ms in each 10 ms; TCK rises as it falls."
+   "text": "WHAT IT DOES: counts the 1 kHz clock from 0 to 9, gives the count on U3 to U0, and sends a pulse TCK once every ten clocks.\n\nHOW IT WORKS: UU is a 74HC161 binary counter and would carry on to 15. NU = NAND(U3,U0) is low only when U3 and U0 are both 1, and the first count where that is true is 9 (1001). That low goes to nLOAD, so on the next clock UU loads its inputs, which are all grounded, instead of adding one: 0000. So the count goes 0 to 9 and restarts. IT inverts U3, which is high for counts 8 and 9 and drops back to 0 as the count wraps. So TCK is high for counts 0 to 7, low for 8 and 9 and rises at the wrap, which is the edge that clocks the tens counter once every ten clocks.\n\nWATCH: U3 is high from 7 ms to 9 ms in each 10 ms. TCK rises as it falls."
   },
   {
    "at": [
@@ -269,7 +269,7 @@
    ],
    "sheet": "Units display",
    "wrap": 50,
-   "text": "HOW IT WORKS: DU (CD4511) is a decoder: for each BCD number on U3 to U0 it raises the right combination of its segment outputs a to g. Each of those drives one resistor (330 ohm) that limits the current in one segment of SU, a display whose seven segments all share one grounded pin (common cathode), so a high output lights its segment. For count 9 (1001), outputs a, b, c, f and g are high and d and e are low (3.2 V and 0 V at 8.3 ms); for 0, a to f are high and only g is low."
+   "text": "HOW IT WORKS: DU (CD4511) is a decoder: for each BCD number on U3 to U0 it raises the right combination of its segment outputs a to g. Each of those drives one resistor (330 Ω) that limits the current in one segment of SU, a display whose seven segments all share one grounded pin (common cathode), so a high output lights its segment. For count 9 (1001), outputs a, b, c, f and g are high and d and e are low (3.2 V and 0 V at 8.3 ms). For 0, a to f are high and only g is low."
   },
   {
    "at": [
@@ -287,7 +287,7 @@
    ],
    "sheet": "Tens display",
    "wrap": 50,
-   "text": "HOW IT WORKS: DT (CD4511) is a decoder: for each BCD number on T3 to T0 it raises the right combination of its segment outputs a to g. Each of those drives one 330 ohm resistor that limits the current in one segment of ST, a display whose seven segments share one grounded pin (common cathode), so a high output lights its segment. The tens only ever show 0 to 5."
+   "text": "HOW IT WORKS: DT (CD4511) is a decoder: for each BCD number on T3 to T0 it raises the right combination of its segment outputs a to g. Each of those drives one 330 Ω resistor that limits the current in one segment of ST, a display whose seven segments share one grounded pin (common cathode), so a high output lights its segment. The tens only ever show 0 to 5."
   },
   {
    "at": [
@@ -296,7 +296,7 @@
    ],
    "sheet": "Units display",
    "wrap": 44,
-   "text": "Each 330 ohm resistor sets the current of one segment: about 3.2 V minus the LED drop over 330 ohm."
+   "text": "Each 330 Ω resistor sets the current of one segment: about 3.2 V minus the LED drop over 330 Ω."
   },
   {
    "at": [
@@ -314,7 +314,7 @@
    ],
    "sheet": "Tens display",
    "wrap": 44,
-   "text": "Each 330 ohm resistor sets the current of one segment: about 3.2 V minus the LED drop over 330 ohm."
+   "text": "Each 330 Ω resistor sets the current of one segment: about 3.2 V minus the LED drop over 330 Ω."
   },
   {
    "at": [
@@ -333,7 +333,7 @@
     10
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: divides the 1 kHz clock by 10, giving one RCO pulse per ten clocks (100 Hz). The LEDs show the count, which runs 6, 7 ... 15 and then jumps back to 6, so it has ten states instead of sixteen.\n\nHOW IT WORKS: the 74HC161 counts up in binary and raises RCO (ripple carry out) when it reaches 15 (1111). N1 inverts RCO and feeds nLOAD. A low on nLOAD makes the next clock edge copy inputs A to D into the counter instead of adding one. A to D are tied to 0110 (6). So when the count is 15, RCO goes high, N1's output goes low, and the next clock edge loads 6 rather than rolling over to 0. The counter then climbs 6, 7 ... 15 again: 10 states. Change the tie-offs and the ratio becomes 16 minus the preset."
+   "text": "WHAT IT DOES: divides the 1 kHz clock by 10: one RCO pulse per ten clocks (100 Hz). The LEDs show the count, which runs 6, 7 ... 15 and then jumps back to 6, so it has ten states instead of sixteen.\n\nHOW IT WORKS: the 74HC161 counts up in binary and raises RCO (ripple carry out) when it reaches 15 (1111). N1 inverts RCO and feeds nLOAD. A low on nLOAD makes the next clock edge copy inputs A to D into the counter instead of adding one. A to D are tied to 0110 (6). So when the count is 15, RCO goes high, N1's output goes low, and the next clock edge loads 6 rather than rolling over to 0. The counter then climbs 6, 7 ... 15 again: 10 states. Change the tie-offs and the ratio becomes 16 minus the preset."
   },
   {
    "at": [
@@ -341,7 +341,7 @@
     26.8
    ],
    "wrap": 36,
-   "text": "WATCH: at 7.3 ms the count is 8 (only Q3 high) and at 11.3 ms it is 12. At 14.3 ms it is 15: all four Q outputs are high, RCO is 4.7 V and N1's output is 0 V. At 15.3 ms the count is 0110 (6) and RCO is back to 0 V. Only the first pass starts at 0 after power-up, so the first RCO is at 14.3 ms; after that it comes every 10 ms (24.3 ms).\n\nTRY: set VC's freq to 2000. The ratio is still 10, so RCO now pulses every 5 ms: 200 Hz."
+   "text": "WATCH: at 7.3 ms the count is 8 (only Q3 high) and at 11.3 ms it is 12. At 14.3 ms it is 15: all four Q outputs are high, RCO is 4.7 V and N1's output is 0 V. At 15.3 ms the count is 0110 (6) and RCO is back to 0 V. Only the first pass starts at 0 after power-up, so the first RCO is at 14.3 ms. After that it comes every 10 ms (24.3 ms).\n\nTRY: set VC's freq to 2000. The ratio is still 10, so RCO now pulses every 5 ms: 200 Hz."
   },
   {
    "at": [
@@ -365,7 +365,7 @@
     42
    ],
    "wrap": 50,
-   "text": "D0 to D3 show the count; the white LED DR shows the RCO pulse, once per ten clocks."
+   "text": "D0 to D3 show the count. The white LED DR shows the RCO pulse, once per ten clocks."
   }
  ],
  "frequency-counter-gated": [
@@ -391,7 +391,7 @@
     9
    ],
    "wrap": 90,
-   "text": "WATCH: at 1.5 ms G falls and R4 goes to 4.7 V; it stays high even after U1 is cleared at 4.2 ms, and every later window gives the same result, 8. A signal edge that arrives just as G rises or falls can add or drop one count, which is why every counter of this kind is uncertain by one count.\n\nTRY: set VSIG's freq to 5000. Exactly 5 pulses fit in the window, and after the first window R3 and R1 go high (0101)."
+   "text": "WATCH: at 1.5 ms G falls and R4 goes to 4.7 V. It stays high even after U1 is cleared at 4.2 ms, and every later window gives the same result, 8. A signal edge that arrives just as G rises or falls can add or drop one count, which is why every counter of this kind is uncertain by one count.\n\nTRY: set VSIG's freq to 5000. Exactly 5 pulses fit in the window, and after the first window R3 and R1 go high (0101)."
   },
   {
    "at": [
@@ -415,7 +415,7 @@
     43.5
    ],
    "wrap": 36,
-   "text": "R1 to R4 drive the LEDs through 330 ohm resistors: the binary count of the last window."
+   "text": "R1 to R4 drive the LEDs through 330 Ω resistors: the binary count of the last window."
   }
  ],
  "gray-code-counter-3bit": [
@@ -441,7 +441,7 @@
     3.2
    ],
    "wrap": 48,
-   "text": "WATCH: after the first edge at 0 ms the state is 001; at 0.3, 1.3, 2.3 and 3.3 ms it is 001, 011, 010, 110, and at 7.3 ms it is 000. After each edge exactly one LED changes.\n\nTRY: set VC's freq to 500. The sequence is the same but each state lasts 2 ms: at 1.3 ms it is still 001 and at 2.3 ms it is 011."
+   "text": "WATCH: after the first edge at 0 ms the state is 001. At 0.3, 1.3, 2.3 and 3.3 ms it is 001, 011, 010, 110, and at 7.3 ms it is 000. After each edge exactly one LED changes.\n\nTRY: set VC's freq to 500. The sequence is the same but each state lasts 2 ms: at 1.3 ms it is still 001 and at 2.3 ms it is 011."
   },
   {
    "at": [
@@ -473,7 +473,7 @@
     40
    ],
    "wrap": 26,
-   "text": "Each LED shows one state bit through 330 ohm."
+   "text": "Each LED shows one state bit through 330 Ω."
   }
  ],
  "johnson-counter-4stage": [
@@ -517,7 +517,7 @@
     26.5
    ],
    "wrap": 75,
-   "text": "WHAT IT DOES: makes eight LEDs, D0 to D7, light one at a time in a ring, a chaser. Four flip-flops and eight AND gates do it, and only one LED is ever on.\n\nHOW IT WORKS: the Flip-flops sheet is a Johnson counter: a 4-bit shift register whose last output, inverted, is fed back to the first, so it steps through eight states, 0000, 0001, 0011, 0111, 1111, 1110, 1100, 1000 (Q3 Q2 Q1 Q0), and repeats. In every state there is one run of 1s next to one run of 0s, so looking at just two neighbouring bits is enough to tell which state it is. Each of the eight AND gates in the two Decoder sheets watches one such pair, taking a bit or its inverse N, and is high in exactly one state. Take the state 0111. Only S3 = Q2 AND N3 sees two 1s (Q2=1 and Q3=0), so only S3 goes high and only D3 lights. S2 = Q1 AND N2 fails because N2=0, and S4 = Q0 AND Q3 fails because Q3=0.\n\nWATCH: at 0.3 ms S1 is high (state 0001), at 1.3 ms S2, then S3 at 2.3 ms and on to S7 at 6.3 ms; at 7.3 ms S0 is high (0000) and at 8.3 ms S1 again. One output is high at a time, 4.6 V because its LED loads it.\n\nTRY: set VC's freq to 2000. The chaser makes a lap in 4 ms instead of 8 ms."
+   "text": "WHAT IT DOES: makes eight LEDs, D0 to D7, light one at a time in a ring, a chaser. Four flip-flops and eight AND gates do it, and only one LED is ever on.\n\nHOW IT WORKS: the Flip-flops sheet is a Johnson counter: a 4-bit shift register whose last output, inverted, is fed back to the first, so it steps through eight states, 0000, 0001, 0011, 0111, 1111, 1110, 1100, 1000 (Q3 Q2 Q1 Q0), and repeats. In every state there is one run of 1s next to one run of 0s, so looking at just two neighbouring bits is enough to tell which state it is. Each of the eight AND gates in the two Decoder sheets watches one such pair, taking a bit or its inverse N, and is high in exactly one state. Take the state 0111. Only S3 = Q2 AND N3 sees two 1s (Q2=1 and Q3=0), so only S3 goes high and only D3 lights. S2 = Q1 AND N2 fails because N2=0, and S4 = Q0 AND Q3 fails because Q3=0.\n\nWATCH: at 0.3 ms S1 is high (state 0001), at 1.3 ms S2, then S3 at 2.3 ms and on to S7 at 6.3 ms. At 7.3 ms S0 is high (0000) and at 8.3 ms S1 again. One output is high at a time, 4.6 V because its LED loads it.\n\nTRY: set VC's freq to 2000. The chaser makes a lap in 4 ms instead of 8 ms."
   },
   {
    "at": [
@@ -577,7 +577,7 @@
    ],
    "sheet": "Decoder 0 to 3",
    "wrap": 50,
-   "text": "WHAT IT DOES: lights D0 to D3 in the first four Johnson states (0000, 0001, 0011, 0111).\n\nHOW IT WORKS: each gate is a 2-input AND, high only when both inputs are high. G0 = N0 AND N3 is true only when Q0 and Q3 are both 0, which is state 0000. G1 = Q0 AND N1 is 0001, G2 = Q1 AND N2 is 0011 and G3 = Q2 AND N3 is 0111. Take state 0011 (Q1=1, Q0=1): G2 sees Q1=1 and N2=1 (since Q2=0), so S2 goes high and current flows through RD2 and D2. G1 has Q0=1 but N1=0, G0 has N0=0 and G3 has Q2=0, so they stay low. The 330 ohm resistors RD0 to RD3 limit the LED currents."
+   "text": "WHAT IT DOES: lights D0 to D3 in the first four Johnson states (0000, 0001, 0011, 0111).\n\nHOW IT WORKS: each gate is a 2-input AND, high only when both inputs are high. G0 = N0 AND N3 is true only when Q0 and Q3 are both 0, which is state 0000. G1 = Q0 AND N1 is 0001, G2 = Q1 AND N2 is 0011 and G3 = Q2 AND N3 is 0111. Take state 0011 (Q1=1, Q0=1): G2 sees Q1=1 and N2=1 (since Q2=0), so S2 goes high and current flows through RD2 and D2. G1 has Q0=1 but N1=0, G0 has N0=0 and G3 has Q2=0, so they stay low. The 330 Ω resistors RD0 to RD3 limit the LED currents."
   },
   {
    "at": [
@@ -716,7 +716,7 @@
     34
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a single 1 around four flip-flops, so the four outputs light one after another: 0001, 0010, 0100, 1000 and back (Q3 Q2 Q1 Q0). It is also self-starting: from all zeros, or from a corrupted pattern, it falls into this sequence by itself.\n\nHOW IT WORKS: F0 to F3 are a shift register, so on each rising edge every bit moves one place along, from Q0 toward Q3. What enters F0 is decided by G1, a NOR3 that gives 1 only when Q0, Q1 and Q2 are all 0. While the 1 sits in Q0, Q1 or Q2, G1 gives 0, so a 0 goes into F0 and the 1 simply moves on. Once the 1 has reached Q3 (state 1000), Q0, Q1 and Q2 are all 0, so G1 gives 1: the next edge pushes the old 1 out of Q3 and a new 1 into F0, and the 1 goes round again. Feeding F0 straight from Q3 would do the same, but from 0000 it would stay at 0000 forever; here G1 sees three zeros and gives 1 at once, so the first edge makes 0001. A bad state like 0101 also cleans itself up: G1 gives 0, the state shifts to 1010, G1 still gives 0, and the next shift gives 0100, a legal state (worked out by hand, not run)."
+   "text": "WHAT IT DOES: passes a single 1 around four flip-flops, so the four outputs light one after another: 0001, 0010, 0100, 1000 and back (Q3 Q2 Q1 Q0). It is also self-starting: from all zeros, or from a corrupted pattern, it falls into this sequence by itself.\n\nHOW IT WORKS: F0 to F3 are a shift register, so on each rising edge every bit moves one place along, from Q0 toward Q3. What enters F0 is decided by G1, a NOR3 that gives 1 only when Q0, Q1 and Q2 are all 0. While the 1 sits in Q0, Q1 or Q2, G1 gives 0, so a 0 goes into F0 and the 1 moves on. Once the 1 has reached Q3 (state 1000), Q0, Q1 and Q2 are all 0, so G1 gives 1: the next edge pushes the old 1 out of Q3 and a new 1 into F0, and the 1 goes round again. Feeding F0 straight from Q3 would do the same, but from 0000 it would stay at 0000 forever. Here G1 sees three zeros and gives 1 at once, so the first edge makes 0001. A bad state like 0101 also cleans itself up: G1 gives 0, the state shifts to 1010, G1 still gives 0, and the next shift gives 0100, a legal state (worked out by hand, not run)."
   },
   {
    "at": [
@@ -800,7 +800,7 @@
     34
    ],
    "wrap": 90,
-   "text": "WATCH: at 0.3 ms the count is 0001 (Q3 Q2 Q1 Q0), at 6.3 ms 0111, at 7.3 ms 1000 and at 14.3 ms 1111; at 15.3 ms it wraps to 0000. The first edge at 0 ms takes it from 0000 to 0001.\n\nTRY: set VC's freq to 2000. It counts twice as fast and wraps after 8 ms instead of 16 ms."
+   "text": "WATCH: at 0.3 ms the count is 0001 (Q3 Q2 Q1 Q0), at 6.3 ms 0111, at 7.3 ms 1000 and at 14.3 ms 1111. At 15.3 ms it wraps to 0000. The first edge at 0 ms takes it from 0000 to 0001.\n\nTRY: set VC's freq to 2000. It counts twice as fast and wraps after 8 ms instead of 16 ms."
   },
   {
    "at": [
@@ -860,7 +860,7 @@
     12.5
    ],
    "wrap": 76,
-   "text": "WHAT IT DOES: turns a stream of bits arriving on one wire (SER) into eight parallel outputs Q0 to Q7. Here a bar of three lit LEDs marches along the row of eight.\n\nHOW IT WORKS: at every rising edge of CLK (1 kHz) every stage of the 74HC164 copies the one before it: Q0 takes the level on the input, Q1 takes what Q0 had, Q2 takes what Q1 had, and so on, so the bits move one place down the row each millisecond. The input is A AND B; B is tied to 5 V, so A (SER) alone decides what goes in, and nCLR is tied high so nothing is cleared. SER is high for 3 ms out of every 12 ms, from 1.2 ms to 4.2 ms, so the clock edges at 2, 3 and 4 ms each find it high and push in three 1s in a row. Follow it: at 2.5 ms only Q0 is high; at 3.5 ms Q0 and Q1; at 4.5 ms Q0, Q1 and Q2, and SER has already gone low, so zeros follow the three 1s in. From then on the bar of three just moves: 5.5 ms Q1 to Q3, 6.5 ms Q2 to Q4, and so on until 11.5 ms, when only Q7 is high. At 12.5 ms every output is low, and the next pulse enters at 14 ms.\n\nWATCH: the lit bar is three LEDs wide and steps one LED to the right every ms. Q levels are about 4.6 V when high because each output drives an LED through 330 ohm."
+   "text": "WHAT IT DOES: turns a stream of bits arriving on one wire (SER) into eight parallel outputs Q0 to Q7. Here a bar of three lit LEDs marches along the row of eight.\n\nHOW IT WORKS: at every rising edge of CLK (1 kHz) every stage of the 74HC164 copies the one before it: Q0 takes the level on the input, Q1 takes what Q0 had, Q2 takes what Q1 had, and so on, so the bits move one place down the row each millisecond. The input is A AND B. B is tied to 5 V, so A (SER) alone decides what goes in, and nCLR is tied high so nothing is cleared. SER is high for 3 ms out of every 12 ms, from 1.2 ms to 4.2 ms, so the clock edges at 2, 3 and 4 ms each find it high and push in three 1s in a row. Follow it: at 2.5 ms only Q0 is high. At 3.5 ms Q0 and Q1. At 4.5 ms Q0, Q1 and Q2, and SER has already gone low, so zeros follow the three 1s in. From then on the bar of three just moves: 5.5 ms Q1 to Q3, 6.5 ms Q2 to Q4, and so on until 11.5 ms, when only Q7 is high. At 12.5 ms every output is low, and the next pulse enters at 14 ms.\n\nWATCH: the lit bar is three LEDs wide and steps one LED to the right every ms. Q levels are about 4.6 V when high because each output drives an LED through 330 Ω."
   },
   {
    "at": [
@@ -920,7 +920,7 @@
     30.8
    ],
    "wrap": 36,
-   "text": "WATCH: all outputs stay at 0 V until 8.9 ms even though bits are shifting in from 0 ms. At 9.5 ms Q3 and Q7 are high, and every later RCLK pulse brings the same picture.\n\nTRY: set VR's delay to 0.0049. The first strobe comes at 4.9 ms and at 5.5 ms only Q3 is high; from 12.9 ms on Q3 and Q7 are lit."
+   "text": "WATCH: all outputs stay at 0 V until 8.9 ms even though bits are shifting in from 0 ms. At 9.5 ms Q3 and Q7 are high, and every later RCLK pulse brings the same picture.\n\nTRY: set VR's delay to 0.0049. The first strobe comes at 4.9 ms and at 5.5 ms only Q3 is high. From 12.9 ms on Q3 and Q7 are lit."
   },
   {
    "at": [
@@ -938,7 +938,7 @@
     6
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: delays a digital signal by exactly 8 clock periods. A pulse that enters at IN comes out unchanged at OUT 8 ms later (the clock is 1 kHz). Digital delay like this is used to line up signals in time or to make echoes.\n\nHOW IT WORKS: the 74HC164 is a chain of eight flip-flops, and each rising clock edge moves every bit one place along the chain. A bit that enters the first stage at one edge is in the second stage after the next edge, and so on; it reaches the last stage, QH, seven edges after it entered, and is visible at OUT from then until the next edge. IN is only looked at at the clock edges, so what is delayed is its value at each edge, and the delay is set by the clock, not by any component. Follow the first pulse: IN is high from 2.41 ms to 3.4 ms, so the edge at 3.0 ms captures a 1. The edges at 4, 5 ... 10 ms move it along, and from 10.0 ms to 11.0 ms OUT is high.\n\nWATCH: IN is high at 2.5 ms and 5.5 ms; OUT is high at 10.5 ms and 13.5 ms: the same two pulses, 8 ms later and with the same 3 ms gap. The LED D1 follows OUT."
+   "text": "WHAT IT DOES: delays a digital signal by exactly 8 clock periods. A pulse that enters at IN comes out unchanged at OUT 8 ms later (the clock is 1 kHz). Digital delay like this is used to line up signals in time or to make echoes.\n\nHOW IT WORKS: the 74HC164 is a chain of eight flip-flops, and each rising clock edge moves every bit one place along the chain. A bit that enters the first stage at one edge is in the second stage after the next edge, and so on. It reaches the last stage, QH, seven edges after it entered, and is visible at OUT from then until the next edge. IN is only looked at at the clock edges, so what is delayed is its value at each edge, and the delay is set by the clock, not by any component. Follow the first pulse: IN is high from 2.41 ms to 3.4 ms, so the edge at 3.0 ms captures a 1. The edges at 4, 5 ... 10 ms move it along, and from 10.0 ms to 11.0 ms OUT is high.\n\nWATCH: IN is high at 2.5 ms and 5.5 ms. OUT is high at 10.5 ms and 13.5 ms: the same two pulses, 8 ms later and with the same 3 ms gap. The LED D1 follows OUT."
   },
   {
    "at": [
@@ -972,7 +972,7 @@
     -0.9
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: on each rising edge every flip-flop copies its D input, and the gates decide what D should be. F0 has its own QN wired to D, so Q0 flips on every clock. D1 = Q1 XOR Q0 (X1): if Q0 is 0, D1 equals Q1 and nothing changes; if Q0 is 1, D1 is the opposite of Q1 and Q1 flips. D2 = Q2 XOR (Q1 AND Q0) (A1, X2): Q2 flips only when both lower bits are 1. That is the rule of counting in binary: a bit changes when all the bits below it are 1. Take the count 011 (Q2=0, Q1=1, Q0=1). D0 is 0, D1 = 1 xor 1 = 0 and D2 = 0 xor (1 and 1) = 1, so the next edge gives 100, with all three bits changing together."
+   "text": "HOW IT WORKS: on each rising edge every flip-flop copies its D input, and the gates decide what D should be. F0 has its own QN wired to D, so Q0 flips on every clock. D1 = Q1 XOR Q0 (X1): if Q0 is 0, D1 equals Q1 and nothing changes. If Q0 is 1, D1 is the opposite of Q1 and Q1 flips. D2 = Q2 XOR (Q1 AND Q0) (A1, X2): Q2 flips only when both lower bits are 1. That is the rule of counting in binary: a bit changes when all the bits below it are 1. Take the count 011 (Q2=0, Q1=1, Q0=1). D0 is 0, D1 = 1 xor 1 = 0 and D2 = 0 xor (1 and 1) = 1, so the next edge gives 100, with all three bits changing together."
   },
   {
    "at": [
@@ -980,7 +980,7 @@
     -0.9
    ],
    "wrap": 60,
-   "text": "WATCH: at 0.3 ms the count is 001, at 1.3 ms 010, at 2.3 ms 011 and at 3.3 ms 100; at 6.3 ms it is 111 and at 7.3 ms it wraps to 000. Compare the ripple counter, where 011 to 100 takes three flip-flop delays.\n\nTRY: set VC's freq to 2000. The counting is twice as fast: the count wraps every 4 ms."
+   "text": "WATCH: at 0.3 ms the count is 001, at 1.3 ms 010, at 2.3 ms 011 and at 3.3 ms 100. At 6.3 ms it is 111 and at 7.3 ms it wraps to 000. Compare the ripple counter, where 011 to 100 takes three flip-flop delays.\n\nTRY: set VC's freq to 2000. The counting is twice as fast: the count wraps every 4 ms."
   },
   {
    "at": [
@@ -1014,7 +1014,7 @@
     33.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: counts clock pulses up in binary when DOWN is low and down when DOWN is high, on three LEDs. DOWN switches every 8 clocks, so the run shows a full count up and then a full count down.\n\nHOW IT WORKS: all three flip-flops share the clock. A bit flips on the next edge if it is told to, and the rule is: counting up, a bit flips when all lower bits are 1; counting down, when all lower bits are 0. XA = Q0 xor DOWN and XB = Q1 xor DOWN turn both rules into one: XA is 1 when counting up and Q0 is 1, or counting down and Q0 is 0. Q0 flips every clock. X1 makes D1 = Q1 xor XA, so Q1 flips when XA is 1. AA = XA and XB, and X2 makes D2 = Q2 xor AA, so Q2 flips when both lower bits are in the flip condition. Take count 100 going down (DOWN=1): Q0=0 gives XA=1, Q1=0 gives XB=1, so AA=1: D2 flips Q2 to 0, D1 flips Q1 to 1 and Q0 flips to 1: 011. Counting up from 011 (DOWN=0) the same gates give XA=1, XB=1, AA=1 and the next state is 100."
+   "text": "WHAT IT DOES: counts clock pulses up in binary when DOWN is low and down when DOWN is high, on three LEDs. DOWN switches every 8 clocks, so the run shows a full count up and then a full count down.\n\nHOW IT WORKS: all three flip-flops share the clock. A bit flips on the next edge if it is told to, and the rule is: counting up, a bit flips when all lower bits are 1. Counting down, when all lower bits are 0. XA = Q0 xor DOWN and XB = Q1 xor DOWN turn both rules into one: XA is 1 when counting up and Q0 is 1, or counting down and Q0 is 0. Q0 flips every clock. X1 makes D1 = Q1 xor XA, so Q1 flips when XA is 1. AA = XA and XB, and X2 makes D2 = Q2 xor AA, so Q2 flips when both lower bits are in the flip condition. Take count 100 going down (DOWN=1): Q0=0 gives XA=1, Q1=0 gives XB=1, so AA=1: D2 flips Q2 to 0, D1 flips Q1 to 1 and Q0 flips to 1: 011. Counting up from 011 (DOWN=0) the same gates give XA=1, XB=1, AA=1 and the next state is 100."
   },
   {
    "at": [
@@ -1116,7 +1116,7 @@
     -9.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: counts 0 to 3 on the rising clock edges while ENABLE is high and holds its count while ENABLE is low.\n\nHOW IT WORKS: both flip-flops see the same 10 kHz clock, so all outputs change together. U1 has T = EN, so it toggles when EN is high. U2 has T = EN AND Q1, so it toggles when EN is high and Q1 is already high. With EN low both T inputs are low and a toggle flip-flop holds.\n\nWATCH: EN rises at 0.22 ms. Q1 toggles at 0.3, 0.4, 0.5 ms and so on, and Q2 toggles every second clock, at 0.4 ms, 0.6 ms and 0.8 ms. EN falls at 0.92 ms and the count 11 (Q1 and Q2 high) holds until EN returns at 1.42 ms. At the next clock, 1.5 ms, both fall and the count wraps to 00.\n\nTRY: select VC and set freq to 20000. Q1 then toggles every 50 us while EN is high, from 0.25 ms."
+   "text": "WHAT IT DOES: counts 0 to 3 on the rising clock edges while ENABLE is high and holds its count while ENABLE is low.\n\nHOW IT WORKS: both flip-flops see the same 10 kHz clock, so all outputs change together. U1 has T = EN, so it toggles when EN is high. U2 has T = EN AND Q1, so it toggles when EN is high and Q1 is already high. With EN low both T inputs are low and a toggle flip-flop holds.\n\nWATCH: EN rises at 0.22 ms. Q1 toggles at 0.3, 0.4, 0.5 ms and so on, and Q2 toggles every second clock, at 0.4 ms, 0.6 ms and 0.8 ms. EN falls at 0.92 ms and the count 11 (Q1 and Q2 high) holds until EN returns at 1.42 ms. At the next clock, 1.5 ms, both fall and the count wraps to 00.\n\nTRY: select VC and set freq to 20000. Q1 then toggles every 50 µs while EN is high, from 0.25 ms."
   },
   {
    "at": [

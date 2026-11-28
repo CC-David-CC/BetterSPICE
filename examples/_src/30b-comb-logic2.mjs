@@ -87,7 +87,7 @@ export default function (def0) {
   });
 
   def({ slug: 'bcd-to-7segment-4511', category: cat, name: 'BCD counter to 7-segment display (4511)',
-    description: 'A 4-bit counter feeds a CD4511 BCD-to-seven-segment decoder that drives a common-cathode display through 330 Ω resistors. The digit counts 0 to 9; for counts 10 to 15 the 4511 blanks the display.',
+    description: 'A 4-bit counter feeds a CD4511 BCD-to-seven-segment decoder that drives a common-cathode display through 330 Ω resistors. The digit counts 0 to 9. For counts 10 to 15 the 4511 blanks the display.',
     sim: { dt: 5e-6, speed: 2e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, L => {
     L.vsq('VCLK', 3, 4, 'CLK', 1000);
     L.supply(9, 4);
@@ -103,7 +103,7 @@ export default function (def0) {
   });
 
   def({ slug: 'parity-generator-checker', category: cat, name: 'Even parity generator and checker',
-    description: 'An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the first half of the run (the 125 Hz square wave VERR starts high, as every vsquare source does; D0 D1 D2 also start at 111 and count down): the checker flags every word while ERR is high.',
+    description: 'An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the first half of the run (the 125 Hz square wave VERR starts high, as every vsquare source does, D0 D1 D2 also start at 111 and count down): the checker flags every word while ERR is high.',
     sim: ms(16) }, L => {
     sweep(L, ['D0', 'D1', 'D2', 'ERR'], F, 3, 4, 6);
     L.gate('X1', 'xor2', [24, 14], ['D0', 'D1', 'X1']);
@@ -134,7 +134,7 @@ export default function (def0) {
   };
 
   def({ slug: 'binary-to-gray', category: cat, name: 'Binary to Gray code converter',
-    description: 'Each Gray bit is the XOR of two neighbouring binary bits (G3 = B3, G2 = B3 xor B2, ...). A counter runs through binary 0..15 and the LEDs show how only one Gray bit changes from one count to the next.',
+    description: 'Each Gray bit is the XOR of two neighbouring binary bits (G3 = B3, G2 = B3 xor B2, ...). A counter runs through binary 0 to 15 and the LEDs show how only one Gray bit changes from one count to the next.',
     sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, L => {
     L.vsq('VCLK', 3, 4, 'CLK', F);
     L.sym('UC', 'counter4', [14, 18], 'r', {}, undefined, ['CLK', 'B0', 'B1', 'B2', 'B3']);
@@ -144,7 +144,7 @@ export default function (def0) {
   });
 
   def({ slug: 'gray-to-binary', category: cat, name: 'Gray code to binary converter',
-    description: 'A counter and a binary-to-Gray stage generate Gray code; the converter on the right undoes it with a chain of XORs: R3 = G3, R2 = R3 xor G2, R1 = R2 xor G1, R0 = R1 xor G0. The recovered binary word R follows the original counter.',
+    description: 'A counter and a binary-to-Gray stage generate Gray code. The converter on the right undoes it with a chain of XORs: R3 = G3, R2 = R3 xor G2, R1 = R2 xor G1, R0 = R1 xor G0. The recovered binary word R follows the original counter.',
     sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, L => {
     L.vsq('VCLK', 3, 4, 'CLK', F);
     L.sym('UC', 'counter4', [14, 18], 'r', {}, undefined, ['CLK', 'B0', 'B1', 'B2', 'B3']);
@@ -156,7 +156,7 @@ export default function (def0) {
   });
 
   def0({ slug: 'alu-slice-1bit', category: cat, name: '1-bit ALU slice (AND, OR, XOR, ADD)',
-    description: 'One arithmetic-logic slice: AND, OR, XOR and a full adder all see A and B, and a 4-to-1 selector driven by S1 S0 passes one result to F (00 AND, 01 OR, 10 XOR, 11 ADD with carry-in). Five inputs sweep all 32 combinations; COUT only matters in ADD mode.',
+    description: 'One arithmetic-logic slice: AND, OR, XOR and a full adder all see A and B, and a 4-to-1 selector driven by S1 S0 passes one result to F (00 AND, 01 OR, 10 XOR, 11 ADD with carry-in). Five inputs sweep all 32 combinations. COUT only matters in ADD mode.',
     sim: ms(32, 2000) }, c => {
     // the four operations and the adder on one sheet, the selector with its output LED on another
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Logic and adder': ['GA', 'GO', 'GX', /^F/, 'DC', 'RDC'], 'Selector': ['N0', 'N1', /^M\d/, 'OF', 'DF', 'RDF'] });

@@ -63,9 +63,9 @@
     {"label":"B0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,42.36],"text":"WHAT IT DOES: keeps the\ncode B7..B0 equal to VIN\nas it moves.\n\nHOW IT WORKS: U1 says\nwhether VIN is above\nVDAC. Every 2 us U2 adds\n1 to the code if so,\notherwise subtracts 1.\nThe ladder turns the\ncode into VDAC, so VDAC\nchases VIN.\n\nWATCH: VDAC stays within\n32 mV of the sine.\n\nTRY: set VIN freq to 2\nkHz. VDAC lags by up to\n1.85 V.","explain":true},
+    {"kind":"text","at":[4,42.36],"text":"WHAT IT DOES: keeps the\ncode B7..B0 equal to VIN\nas it moves.\n\nHOW IT WORKS: U1 says\nwhether VIN is above\nVDAC. Every 2 µs U2 adds\n1 to the code if so,\notherwise subtracts 1.\nThe ladder turns the\ncode into VDAC, so VDAC\nchases VIN.\n\nWATCH: VDAC stays within\n32 mV of the sine.\n\nTRY: set VIN freq to 2\nkHz. VDAC lags by up to\n1.85 V.","explain":true},
     {"kind":"text","at":[14.92,42.36],"text":"U2 is an up/down counter on a 500 kHz clock. It\ncounts up when CMP is high and down when low, one\nstep per clock. One step is one LSB, the smallest\nstep of the 8-bit code: 19.5 mV.","explain":true},
     {"kind":"text","at":[34.09,42.36],"text":"The R-2R ladder (RL0 to RL7 200k, RS1 to RS7 100k, RT\n200k) turns the code into VDAC: each bit counts half as\nmuch as the one above.","explain":true},
-    {"kind":"text","at":[55.24000000000001,42.36],"text":"U1 compares VIN with VDAC: CMP is high when\nVIN is higher, so U2 counts up. One step per\n2 us limits tracking to 9.8 V/ms.","explain":true}
+    {"kind":"text","at":[55.24000000000001,42.36],"text":"U1 compares VIN with VDAC: CMP is high when\nVIN is higher, so U2 counts up. One step per\n2 µs limits tracking to 9.8 V/ms.","explain":true}
   ]
 }

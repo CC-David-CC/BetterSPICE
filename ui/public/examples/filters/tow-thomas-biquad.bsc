@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Tow-Thomas biquad band-pass, Q = 10",
   "category": "Filters",
-  "description": "A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles; the low-pass node follows 90° behind.",
+  "description": "A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles. The low-pass node follows 90° behind.",
   "sim": {"dt":0.000002,"speed":0.0025,"vRange":4,"simulate":{"stop":0.03,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,22],[8,26]],"p":{"amp":0.2,"freq":1000}},
@@ -42,8 +42,8 @@
   ],
   "graphics": [
     {"kind":"text","at":[6.4,1],"text":"WHAT IT DOES: a band-pass filter\nthat picks out a narrow band about\n100 Hz wide around 1 kHz and\namplifies it: V1 (0.2 V at 1 kHz)\ncomes out at BP as 2.0 V, ten times\nlarger and upside down, and again at\nLP, 90 degrees behind V1.","explain":true},
-    {"kind":"text","at":[16.8,1],"text":"HOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round\nthe ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half\nturn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a\nsignal arrives back in step with itself and builds up, like a swing pushed in time; at\nother frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out\non every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz.","explain":true},
-    {"kind":"text","at":[41.8,1],"text":"WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles; BP is\nupside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB\nwith -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side; LP falls\n40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kohm. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to\n1.0 V and the band widens to 906 Hz to 1105 Hz.","explain":true},
+    {"kind":"text","at":[16.8,1],"text":"HOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round\nthe ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half\nturn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a\nsignal arrives back in step with itself and builds up, like a swing pushed in time. At\nother frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out\non every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz.","explain":true},
+    {"kind":"text","at":[41.8,1],"text":"WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles. BP is\nupside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB\nwith -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side. LP falls\n40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kΩ. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to 1.0\nV and the band widens to 906 Hz to 1105 Hz.","explain":true},
     {"kind":"text","at":[6.5,17.5],"text":"V1 drives the ring at 1\nkHz. R1 feeds it to the\nfirst integrator.","explain":true},
     {"kind":"text","at":[28,9],"text":"U1, R1, C1 and RQ are an\nintegrator: its output is the\nrunning total of its input,\nupside down. For a sine that is\na quarter-cycle turn and a size\nof 1/(2*pi*f*R*C) times the\ninput's: exactly 1 at 1 kHz. RQ\nacross C1 is a leak that limits\nthe build-up and sets Q.","explain":true},
     {"kind":"text","at":[28,27],"text":"The first integrator is\nU1. Its output is BP.","explain":true},

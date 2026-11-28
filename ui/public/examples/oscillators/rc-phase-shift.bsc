@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "RC phase-shift oscillator",
   "category": "Oscillators",
-  "description": "Three RC high-pass sections shift the phase by 180° at f = 1/(2πRC√6) ≈ 650 Hz (the simulated op-amp, with its own phase lag and clipped output, oscillates at about 617 Hz) and attenuate by 29; the inverting amplifier (gain −33) adds the other 180° and makes up the loss. The output grows until the op-amp limits it.",
+  "description": "Three RC high-pass sections shift the phase by 180° at f = 1/(2πRC√6) ≈ 650 Hz (the simulated op-amp, with its own phase lag and clipped output, oscillates at about 617 Hz) and attenuate by 29. The inverting amplifier (gain −33) adds the other 180° and makes up the loss. The output grows until the op-amp limits it.",
   "sim": {"dt":5e-7,"speed":0.002,"vRange":15,"simulate":{"stop":0.05,"maxStep":0.000001}},
   "parts": [
     {"id":"C1","type":"cap","pins":[[6,5],[10,5]],"p":{"c":1e-8,"ic":0.1}},

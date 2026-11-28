@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "555 monostable, 110 ms pulse",
   "category": "Oscillators",
-  "description": "A short low pulse from V2 on TRIG sets the output high and releases DIS; C1 charges through R1 until THR reaches 2/3 V_CC after t = 1.1·R1·C1 ≈ 110 ms, then the output returns low and C1 is dumped. Triggers arrive every 300 ms.",
+  "description": "A short low pulse from V2 on TRIG sets the output high and releases DIS. C1 charges through R1 until THR reaches 2/3 V_CC after t = 1.1·R1·C1 ≈ 110 ms, then the output returns low and C1 is dumped. Triggers arrive every 300 ms.",
   "sim": {"dt":0.00001,"speed":0.2,"vRange":9,"simulate":{"stop":1,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":9}},
@@ -34,8 +34,8 @@
     {"label":"V out","kind":"v","at":[20,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[1.05,-9.66],"text":"WHAT IT DOES: when triggered, makes one clean pulse of fixed length, here 110 ms, whatever\nthe length of the trigger. Used for delays and debouncing.\n\nHOW IT WORKS: in this mode the 555 sits waiting with OUT low and C1 held discharged. A\nshort low pulse on TRIG, below 1/3 of the 9 V supply, sets OUT high and lets go of C1. C1\nnow charges from the supply through R1. The 555 watches C1, and when it reaches 2/3 of the\nsupply (6 V) it ends the pulse: OUT goes low and C1 is discharged again, ready for the\nnext trigger. The charging time is 1.1 x R1 x C1 = 1.1 x 10k x 10u = 110 ms. It does not\ndepend on the trigger, only on R1 and C1.\n\nWATCH: V trig is high at 9 V and drops to 0 V for 1 ms every 300 ms. At each trigger V out\njumps to 7.2 V and stays there for 110 ms. V C1 ramps from 0 to 6 V in that time and then\nfalls back to 0 V.\n\nTRY: change R1 to 20k. C1 takes twice as long to reach 6 V and the pulse becomes 220 ms\nlong.","explain":true},
-    {"kind":"text","at":[8.95,3.86],"text":"R1 charges C1.\nThe pulse\nlasts until C1\nreaches 6 V:\n1.1 x R1 x C1.","explain":true},
+    {"kind":"text","at":[1.05,-9.66],"text":"WHAT IT DOES: when triggered, makes one clean pulse of fixed length, here 110 ms, whatever\nthe length of the trigger. Used for delays and debouncing.\n\nHOW IT WORKS: in this mode the 555 sits waiting with OUT low and C1 held discharged. A\nshort low pulse on TRIG, below 1/3 of the 9 V supply, sets OUT high and lets go of C1. C1\nnow charges from the supply through R1. The 555 watches C1, and when it reaches 2/3 of the\nsupply (6 V) it ends the pulse: OUT goes low and C1 is discharged again, ready for the\nnext trigger. The charging time is 1.1 × R1 × C1 = 1.1 × 10k x 10u = 110 ms. It does not\ndepend on the trigger, only on R1 and C1.\n\nWATCH: V trig is high at 9 V and drops to 0 V for 1 ms every 300 ms. At each trigger V out\njumps to 7.2 V and stays there for 110 ms. V C1 ramps from 0 to 6 V in that time and then\nfalls back to 0 V.\n\nTRY: change R1 to 20k. C1 takes twice as long to reach 6 V and the pulse becomes 220 ms\nlong.","explain":true},
+    {"kind":"text","at":[8.95,3.86],"text":"R1 charges C1.\nThe pulse\nlasts until C1\nreaches 6 V:\n1.1 × R1 × C1.","explain":true},
     {"kind":"text","at":[27.37,11.8],"text":"V2 sends the\nshort low\ntrigger pulse.","explain":true},
     {"kind":"text","at":[27.4,8.82],"text":"The LED lights for the\nlength of the pulse.","explain":true}
   ]

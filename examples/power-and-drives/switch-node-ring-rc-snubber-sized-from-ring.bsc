@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Switch node ringing: an RC snubber sized from the measured ring",
   "category": "Power and drives",
-  "description": "A 12 V step arrives through 1 uH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 ohm and the snubber capacitor should be about five times the node capacitance. The right snubber (68 ohm, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 us. A snubber resistor that is far too small or too large leaves most of the ring.",
+  "description": "A 12 V step arrives through 1 µH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 Ω and the snubber capacitor should be about five times the node capacitance. The right snubber (68 Ω, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 µs. A snubber resistor that is far too small or too large leaves most of the ring.",
   "sim": {"dt":2e-9,"speed":3e-7,"vRange":26,"simulate":{"stop":0.000003,"maxStep":4e-9}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[10,28],[10,32]],"p":{"v1":0,"v2":12,"delay":2e-7,"rise":2e-9,"fall":2e-9,"width":0.001,"period":0.002}},
@@ -50,6 +50,6 @@
     {"label":"V r1k","kind":"v","at":[36,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[47,6],"text":"WHAT IT DOES: damps the ringing of a switch node with an RC snubber whose values come\nfrom the ring itself.\n\nHOW IT WORKS: The 1 uH of wiring and the 200 pF of the node ring at 11.2 MHz. The\ncharacteristic impedance is sqrt(L / C) = 71 ohm. The snubber resistor should be about\nthat value and the snubber capacitor three to five times the node capacitance. The four\ncircuits are the bare node and snubbers of 5 ohm, 68 ohm and 1 k, all with 1 nF.\n\nWATCH: The bare node peaks at 23.9 V and still rings by 23 V peak to peak between 0.8\nand 1.5 us. With 68 ohm the peak is 16.0 V and the ring is gone. With 5 ohm the peak is\n22.0 V and the ring is 6.9 V. With 1 k the peak is 22.7 V and the ring is 4.7 V.\n\nTRY: Make the snubber capacitor 100 pF. It is too small to take the energy of the ring\nand the damping is poor. Make it 10 nF and the snubber dissipates more power on every\nedge.","explain":true}
+    {"kind":"text","at":[47,6],"text":"WHAT IT DOES: damps the ringing of a switch node with an RC snubber whose values come\nfrom the ring itself.\n\nHOW IT WORKS: The 1 µH of wiring and the 200 pF of the node ring at 11.2 MHz. The\ncharacteristic impedance is sqrt(L / C) = 71 Ω. The snubber resistor should be about\nthat value and the snubber capacitor three to five times the node capacitance. The four\ncircuits are the bare node and snubbers of 5 Ω, 68 Ω and 1 k, all with 1 nF.\n\nWATCH: The bare node peaks at 23.9 V and still rings by 23 V peak to peak between 0.8\nand 1.5 µs. With 68 Ω the peak is 16.0 V and the ring is gone. With 5 Ω the peak is 22.0\nV and the ring is 6.9 V. With 1 k the peak is 22.7 V and the ring is 4.7 V.\n\nTRY: Make the snubber capacitor 100 pF. It is too small to take the energy of the ring\nand the damping is poor. Make it 10 nF and the snubber dissipates more power on every\nedge.","explain":true}
   ]
 }

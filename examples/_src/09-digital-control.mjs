@@ -94,7 +94,7 @@ export default function (def) {
   });
 
   def({ slug: 'adc-led-dimmer', category: cat, name: 'ADC-feedback LED current dimmer',
-    description: 'U1 measures the LED current on RS (10 Ω) and integrates the error into a DAC voltage on M1’s gate, so the current tracks a 2-second dimming ramp from 0 to 20 mA and back. The three LEDs fade together; the MOSFET absorbs the spare voltage.',
+    description: 'U1 measures the LED current on RS (10 Ω) and integrates the error into a DAC voltage on M1’s gate, so the current tracks a 2-second dimming ramp from 0 to 20 mA and back. The three LEDs fade together. The MOSFET absorbs the spare voltage.',
     sim: { dt: 1e-5, speed: 0.5, vRange: 12, simulate: { stop: 4, maxStep: 1e-4 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [14, 2]);
@@ -266,7 +266,7 @@ export default function (def) {
   });
 
   def({ slug: 'sigma-delta-modulator', category: cat, name: 'First-order sigma-delta modulator',
-    description: 'U1 accumulates the difference between the input and its own 1-bit output and outputs 1 whenever the sum is positive. The bit density follows the input sine; R1-C1 (and R2-C2) average the bit stream back into an analog copy.',
+    description: 'U1 accumulates the difference between the input and its own 1-bit output and outputs 1 whenever the sum is positive. The bit density follows the input sine. R1-C1 (and R2-C2) average the bit stream back into an analog copy.',
     sim: { dt: 2e-7, speed: 5e-3, vRange: 3.3, simulate: { stop: 0.02, maxStep: 5e-7 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 4, 12, { amp: 1.2, freq: 200, offset: 1.65 });
     c.wire([2, 4], [4, 4]); c.label('AIN', [4, 4]);
@@ -302,7 +302,7 @@ export default function (def) {
   });
 
   def({ slug: 'analog-pwm-loop', category: cat, name: 'Analog voltage-mode buck: op-amp error amp + PWM modulator',
-    description: 'The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover); U2 compares that control voltage with a 0..3 V sawtooth to make the 100 kHz PWM; E1 drives the high-side switch. VOUT regulates at 5 V.',
+    description: 'The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover). U2 compares that control voltage with a 0 to 3 V sawtooth to make the 100 kHz PWM. E1 drives the high-side switch. VOUT regulates at 5 V.',
     sim: { dt: 5e-8, speed: 2e-4, vRange: 12, simulate: { stop: 0.02, maxStep: 5e-8 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 4, 16, { v: 12 });
     c.wire([2, 4], [12, 4]);

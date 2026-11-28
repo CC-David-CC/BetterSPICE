@@ -29,8 +29,8 @@
     {"label":"BP","kind":"v","at":[31,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"WHAT IT DOES: matches a 50 ohm source to a 200 ohm balanced folded dipole with a 1:4\nbalun.\n\nHOW IT WORKS: the 1:4 balun is a transformer with a turns ratio of 2: it divides the\nload impedance seen by the source by 4 and doubles the voltage. The 200 ohm dipole looks\nlike 50 ohm at the input, which matches the 50 ohm source RS. RB (1 Mohm) gives the\nfloating feed a DC path to ground.\n\nWATCH: V(A) is 6.03 dB below the source, which is exactly half (a matched divider). BP,\nthe dipole voltage, is -0.01 dB, that is the full 1.0 V of source amplitude, twice V(A).\nThe response is flat from 400 to 470 MHz because the model is an ideal transformer.\n\nTRY: set ANT r_rad to 50 ohm (a mismatch): the source now sees 12.5 ohm, V(A) falls to\n14 dB below the source and BP to 8 dB below.","explain":true},
-    {"kind":"text","at":[12,3],"text":"The source V1 and RS (50 ohm) stand\nfor the transmitter and its coax.","explain":true},
+    {"kind":"text","at":[6,31],"text":"WHAT IT DOES: matches a 50 Ω source to a 200 Ω balanced folded dipole with a 1:4 balun.\n\nHOW IT WORKS: the 1:4 balun is a transformer with a turns ratio of 2: it divides the\nload impedance seen by the source by 4 and doubles the voltage. The 200 Ω dipole looks\nlike 50 Ω at the input, which matches the 50 Ω source RS. RB (1 MΩ) gives the floating\nfeed a DC path to ground.\n\nWATCH: V(A) is 6.03 dB below the source, which is exactly half (a matched divider). BP,\nthe dipole voltage, is -0.01 dB, that is the full 1.0 V of source amplitude, twice V(A).\nThe response is flat from 400 to 470 MHz because the model is an ideal transformer.\n\nTRY: set ANT r_rad to 50 Ω (a mismatch): the source now sees 12.5 Ω, V(A) falls to 14 dB\nbelow the source and BP to 8 dB below.","explain":true},
+    {"kind":"text","at":[12,3],"text":"The source V1 and RS (50 Ω) stand\nfor the transmitter and its coax.","explain":true},
     {"kind":"text","at":[20,22],"text":"Balun T1: 1:4 impedance ratio,\nbalanced output.","explain":true}
   ]
 }

@@ -47,9 +47,9 @@
   ],
   "graphics": [
     {"kind":"text","at":[52.4,10],"text":"WHAT IT DOES: a one-shot: each\nrising edge on the trigger input B\nmakes the output Q go high for a\nfixed time, about 1 ms here, and\nthen drop again. The length is set\nby R1 and C1, not by how long the\ntrigger lasts.","explain":true},
-    {"kind":"text","at":[52.4,16],"text":"HOW IT WORKS: R1 and C1 are the\ntimer. Before a trigger C1 is held\ndischarged and Q is low. A rising\nedge on B starts the pulse: Q goes\nhigh and C1 is released, so R1\ncharges it from VCC with a time\nconstant R1 x C1 = 22 k x 100 nF =\n2.2 ms. The chip watches the RX\nnode, and when it has charged to\nabout 1.9 V (a bit under 40 % of the\nsupply) it ends the pulse: Q falls,\nnQ rises, and C1 is discharged\nagain, ready for the next trigger.\nReaching that level takes about 0.45\nx R1 x C1 = 0.99 ms. Making R1 or C1\nlarger takes longer.","explain":true},
+    {"kind":"text","at":[52.4,16],"text":"HOW IT WORKS: R1 and C1 are the\ntimer. Before a trigger C1 is held\ndischarged and Q is low. A rising\nedge on B starts the pulse: Q goes\nhigh and C1 is released, so R1\ncharges it from VCC with a time\nconstant R1 × C1 = 22 k x 100 nF =\n2.2 ms. The chip watches the RX\nnode, and when it has charged to\nabout 1.9 V (a bit under 40 % of the\nsupply) it ends the pulse: Q falls,\nnQ rises, and C1 is discharged\nagain, ready for the next trigger.\nReaching that level takes about 0.45\n× R1 × C1 = 0.99 ms. Making R1 or C1\nlarger takes longer.","explain":true},
     {"kind":"text","at":[52.4,28.5],"text":"WATCH: TRIG pulses for 0.1 ms at 1\nms, 5 ms and 9 ms, but Q stays high\nfor 0.988 ms each time. RX drops to\n0.13 V at the trigger, then rises\nthrough 1.0 V at 1.5 ms and 1.7 V at\n1.9 ms, and Q falls at 2.0 ms.\n\nTRY: set C1 to 200 nF. The pulse\nbecomes 1.98 ms: twice as long. A\nwider trigger (VT width 0.3 ms)\nchanges nothing: Q is still 0.988\nms.","explain":true},
-    {"kind":"text","at":[44,10],"text":"R1 charges C1 from VCC; C1\nsits between RX and the\nchip's CEXT pin.","explain":true},
-    {"kind":"text","at":[20,36],"text":"U1 (74HC123): B is the trigger; Q is\nhigh during the pulse, nQ is the\nopposite. RD1 and D1 show Q.","explain":true}
+    {"kind":"text","at":[44,10],"text":"R1 charges C1 from VCC. C1\nsits between RX and the\nchip's CEXT pin.","explain":true},
+    {"kind":"text","at":[20,36],"text":"U1 (74HC123): B is the trigger. Q is\nhigh during the pulse, nQ is the\nopposite. RD1 and D1 show Q.","explain":true}
   ]
 }

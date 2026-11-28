@@ -32,7 +32,7 @@ export default function (def0) {
   });
 
   def({ slug: 'cmos-nand-gate', category: cat, name: 'CMOS NAND gate (4 transistors)',
-    description: 'Two parallel PMOS transistors pull the output up when either input is low; two series NMOS transistors pull it down only when both inputs are high. A and B step through all four combinations and OUT follows the NAND truth table at full rail-to-rail levels.',
+    description: 'Two parallel PMOS transistors pull the output up when either input is low. Two series NMOS transistors pull it down only when both inputs are high. A and B step through all four combinations and OUT follows the NAND truth table at full rail-to-rail levels.',
     sim: ms(4) }, L => {
     sweep(L, ['A', 'B'], F, 3, 4, 6); L.supply(15, 4);
     pm(L, 'PA', 28, 16, 'A', 'Y', 'VCC'); pm(L, 'PB', 40, 16, 'B', 'Y', 'VCC');
@@ -52,7 +52,7 @@ export default function (def0) {
   });
 
   def({ slug: 'cmos-transmission-gate', category: cat, name: 'CMOS transmission gate',
-    description: 'An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms; an inverter makes the complementary gate drive.',
+    description: 'An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms. An inverter makes the complementary gate drive.',
     sim: { dt: 1e-5, speed: 5e-4, vRange: 5, simulate: { stop: 5e-3, maxStep: 2e-5 } } }, L => {
     L.vsn('VIN', 3, 4, 'IN', { amp: 2.3, freq: 1000, offset: 2.5 }); L.vsq('VE', 9, 4, 'EN', 200); L.supply(15, 4);
     L.gate('GI', 'inv', [22, 22], ['EN', 'NEN']);
@@ -84,7 +84,7 @@ export default function (def0) {
   });
 
   def({ slug: 'ttl-nand-gate-discrete', category: cat, name: 'TTL NAND gate (7400 style) from discrete parts',
-    description: 'Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.6 V (5 V minus three junction drops). The output swing here is 0.02 V / 3.64 V with only the LED as load; a datasheet 7400 specifies 0.2 V / 3.4 V typical at its rated load. The run uses the backward-Euler (Gear) method: with the trapezoidal rule the stiff output stage rang down to -1.5 V on the edges (W_TRAP_RINGING), which a real totem pole, clamped by the saturated pull-down transistor, cannot do.',
+    description: 'Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low. If either input is low OUT is about 3.6 V (5 V minus three junction drops). The output swing here is 0.02 V / 3.64 V with only the LED as load. A datasheet 7400 specifies 0.2 V / 3.4 V typical at its rated load. The run uses the backward-Euler (Gear) method: with the trapezoidal rule the stiff output stage rang down to -1.5 V on the edges (W_TRAP_RINGING), which a real totem pole, clamped by the saturated pull-down transistor, cannot do.',
     sim: (m => (m.simulate.method = 'gear', m))(ms(4)) }, L => {
     sweep(L, ['A', 'B'], F, 3, 4, 6); L.supply(15, 4);
     L.two('R1', 'res', [34, 12], 'd', 4, { r: 4000 }, undefined, ['VCC', 'P']);
@@ -156,7 +156,7 @@ export default function (def0) {
   });
 
   def({ slug: 'mosfet-level-shifter-3v3-5v', category: cat, name: 'Bidirectional MOSFET level shifter (3.3 V / 5 V)',
-    description: 'A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low; pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.',
+    description: 'A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low. Pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.',
     sim: { dt: 2e-6, speed: 2e-4, vRange: 5, simulate: { stop: 2e-3, maxStep: 4e-6 } } }, L => {
     L.vsq('VA', 3, 4, 'DRV', 1000, { vhi: 3.3 }); L.vdc('V33', 9, 4, 3.3, 'V33'); L.vdc('V5', 15, 4, 5, 'V5');
     L.two('RD', 'res', [24, 14], 'r', 4, { r: 100 }, undefined, ['DRV', 'LV']);
@@ -181,7 +181,7 @@ export default function (def0) {
   });
 
   def({ slug: 'cmos-ring-oscillator', category: cat, name: 'CMOS ring oscillator (3 inverters)',
-    description: 'An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the heart of on-chip clocks and VCOs.',
+    description: 'An odd number of inverters in a loop cannot settle and oscillates at a frequency set by the total propagation delay: the delay of each stage here comes from the transistors charging a 100 pF load. Ring oscillators are used to measure process speed and as the core of on-chip clocks and VCOs.',
     sim: { dt: 2e-9, speed: 2e-7, vRange: 5, simulate: { stop: 1.5e-6, maxStep: 4e-9 } } }, L => {
     L.supply(3, 4);
     const kp = { ...N, kp: 1e-3 }, kq = { ...PM, kp: 1e-3 };

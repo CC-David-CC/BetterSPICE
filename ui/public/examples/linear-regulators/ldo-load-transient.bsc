@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LDO load-transient response",
   "category": "Linear regulators",
-  "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model's 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant; this model only shows the load regulation.",
+  "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model's 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant. This model only shows the load regulation.",
   "sim": {"dt":1e-7,"speed":0.00004,"vRange":4,"simulate":{"stop":0.0004,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},
@@ -28,9 +28,9 @@
     {"label":"I load","kind":"i","part":"IL"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,-5.3],"text":"WHAT IT DOES: shows how a 3.3 V regulator copes when its load suddenly jumps from 20\nmA to 500 mA and back.\n\nHOW IT WORKS: U1 holds OUT at 3.3 V by adjusting how hard it conducts from the 5 V\ninput. IL alternates between 500 mA and 20 mA every 100 us, switching in 0.2 us. At\neach upward step C2 (10 uF) delivers the first of the extra current, about 74 mA at\nthe start and fading within 2 us, while U1 takes over. The regulator in this model\nhas a small output resistance (about 20 mohm), so at 0.5 A OUT sits 10 mV lower than\nat 20 mA.\n\nWATCH: V out is 3.300 V at 20 mA and 3.290 V at 500 mA. The 10 mV step is complete\nwithin the 0.2 us edge and does not recover during the 100 us.\n\nTRY: set C2 to 10n: V out still drops to 3.290 V. In this model the dip comes from\nU1's own output resistance, so C2 changes only the first 0.1 us.","explain":true},
+    {"kind":"text","at":[8,-5.3],"text":"WHAT IT DOES: shows how a 3.3 V regulator copes when its load suddenly jumps from 20\nmA to 500 mA and back.\n\nHOW IT WORKS: U1 holds OUT at 3.3 V by adjusting how hard it conducts from the 5 V\ninput. IL alternates between 500 mA and 20 mA every 100 µs, switching in 0.2 µs. At\neach upward step C2 (10 µF) delivers the first of the extra current, about 74 mA at\nthe start and fading within 2 µs, while U1 takes over. The regulator in this model\nhas a small output resistance (about 20 mΩ), so at 0.5 A OUT sits 10 mV lower than\nat 20 mA.\n\nWATCH: V out is 3.300 V at 20 mA and 3.290 V at 500 mA. The 10 mV step is complete\nwithin the 0.2 µs edge and does not recover during the 100 µs.\n\nTRY: set C2 to 10n: V out still drops to 3.290 V. In this model the dip comes from\nU1's own output resistance, so C2 changes only the first 0.1 µs.","explain":true},
     {"kind":"text","at":[12.5,7.6],"text":"U1 is a 3.3 V LDO (0.3 V dropout, 1 A limit) fed from 5\nV.","explain":true},
-    {"kind":"text","at":[22,18],"text":"IL is the load: a current\nsource switching between\n500 mA and 20 mA every 100\nus.","explain":true},
-    {"kind":"text","at":[6,26],"text":"C1 (4.7 uF) steadies U1's input. C2 (10 uF, 0.1 ohm ESR)\nsupplies the first microseconds of each load step.","explain":true}
+    {"kind":"text","at":[22,18],"text":"IL is the load: a current\nsource switching between\n500 mA and 20 mA every 100\nµs.","explain":true},
+    {"kind":"text","at":[6,26],"text":"C1 (4.7 µF) steadies U1's input. C2 (10 µF, 0.1 Ω ESR)\nsupplies the first microseconds of each load step.","explain":true}
   ]
 }

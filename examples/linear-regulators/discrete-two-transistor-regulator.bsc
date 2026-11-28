@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Two-transistor series regulator with zener reference",
   "category": "Linear regulators",
-  "description": "Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1's base current; Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15-20 V swept input, with the 220 Ω load.",
+  "description": "Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1's base current. Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15 V to 20 V swept input, with the 220 Ω load.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":22,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,19],[8,23]],"p":{"wave":"triangle","freq":50,"vpp":5,"levels":"custom","offset":17.5}},
@@ -41,9 +41,9 @@
     {"label":"V sample","kind":"v","at":[12,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[32,8],"text":"WHAT IT DOES: turns a 15 to 20 V supply into a steady 11.7 V for a\n220 ohm load (53 mA), with two transistors, a zener diode and a\nfew resistors.\n\nHOW IT WORKS: Q1 is the pass transistor, between IN and OUT. R1\n(2.2k) feeds its base from IN, so left alone Q1 would turn fully\non and OUT would rise toward IN. Q2 is the brake. R3 and R4 (1k\neach) give Q2's base half of OUT (SAMPLE), and Z1, fed from OUT\nthrough R2, holds Q2's emitter near 5.2 V. Q2 starts conducting\nwhen SAMPLE is one Vbe above that, 5.85 V, which means OUT = 11.7\nV. If OUT is too high, SAMPLE is above 5.85 V, Q2 conducts harder\nand takes away current that R1 was sending to Q1's base, so Q1\nturns down and OUT falls. If OUT is too low, Q2 turns off, all of\nR1's current goes into Q1's base and OUT rises.\n\nWATCH: V out moves only from 11.63 V to 11.78 V while V in sweeps\n15 V to 20 V, and V sample stays at 5.81 to 5.89 V. Q2's current\nrises from 0.5 mA to 2.6 mA as IN rises: it takes the surplus that\nQ1 does not need.\n\nTRY: set R4 to 2k: SAMPLE is now two thirds of OUT, so Q2 reacts\nat a lower OUT and OUT falls to 8.8 V.","explain":true},
+    {"kind":"text","at":[32,8],"text":"WHAT IT DOES: turns a 15 to 20 V supply into a steady 11.7 V for a\n220 Ω load (53 mA), with two transistors, a zener diode and a few\nresistors.\n\nHOW IT WORKS: Q1 is the pass transistor, between IN and OUT. R1\n(2.2k) feeds its base from IN, so left alone Q1 would turn fully\non and OUT would rise toward IN. Q2 is the brake. R3 and R4 (1k\neach) give Q2's base half of OUT (SAMPLE), and Z1, fed from OUT\nthrough R2, holds Q2's emitter near 5.2 V. Q2 starts conducting\nwhen SAMPLE is one Vbe above that, 5.85 V, which means OUT = 11.7\nV. If OUT is too high, SAMPLE is above 5.85 V, Q2 conducts harder\nand takes away current that R1 was sending to Q1's base, so Q1\nturns down and OUT falls. If OUT is too low, Q2 turns off, all of\nR1's current goes into Q1's base and OUT rises.\n\nWATCH: V out moves only from 11.63 V to 11.78 V while V in sweeps\n15 V to 20 V, and V sample stays at 5.81 to 5.89 V. Q2's current\nrises from 0.5 mA to 2.6 mA as IN rises: it takes the surplus that\nQ1 does not need.\n\nTRY: set R4 to 2k: SAMPLE is now two thirds of OUT, so Q2 reacts\nat a lower OUT and OUT falls to 8.8 V.","explain":true},
     {"kind":"text","at":[8,5.2],"text":"Q1 is the pass transistor: it carries the whole load\ncurrent. R1 feeds its base from IN.","explain":true},
     {"kind":"text","at":[11.6,25.5],"text":"Q2 compares SAMPLE\nwith Z1 (5.1 V\nzener) plus one\nVbe, and steals\nbase current from\nQ1. R2 (1k) keeps\nZ1 biased.","explain":true},
-    {"kind":"text","at":[21,15],"text":"R3 and R4 (1k each) halve\nOUT to make SAMPLE. C1 (10\nuF) smooths OUT.","explain":true}
+    {"kind":"text","at":[21,15],"text":"R3 and R4 (1k each) halve\nOUT to make SAMPLE. C1 (10\nµF) smooths OUT.","explain":true}
   ]
 }

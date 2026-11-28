@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Burglar alarm with an SCR latch",
   "category": "Hobby circuits",
-  "description": "The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren; the SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.",
+  "description": "The loop wire shorts the SCR gate to ground while it is intact. Cutting (or briefly breaking) it lets the gate resistor pull current into the gate, the SCR fires and its anode current runs the siren. The SCR then stays on even after the loop is restored, because a thyristor only turns off when its current is interrupted. Here the loop is broken for 2 ms at 5 ms and the alarm keeps sounding.",
   "sim": {"dt":0.00001,"speed":0.003,"vRange":9,"simulate":{"stop":0.03,"maxStep":0.000025}},
   "parts": [
     {"id":"V9","type":"vdc","pins":[[12,6],[12,10]],"p":{"v":9}},

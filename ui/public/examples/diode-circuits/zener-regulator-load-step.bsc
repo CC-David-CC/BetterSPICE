@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Zener regulator with load step",
   "category": "Diode circuits",
-  "description": "A 12 V supply through 330 Ω feeds a 5.1 V Zener; a switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.",
+  "description": "A 12 V supply through 330 Ω feeds a 5.1 V Zener. A switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.",
   "sim": {"dt":0.000005,"speed":0.0016666666666666668,"vRange":14,"simulate":{"stop":0.02,"maxStep":0.00001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,11],[8,15]],"p":{"v":12}},

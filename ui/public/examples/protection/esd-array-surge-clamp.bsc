@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "ESD protection array on a data line",
   "category": "Protection",
-  "description": "A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8-12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.",
+  "description": "A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8 V to 12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.",
   "sim": {"dt":1e-9,"speed":1e-7,"vRange":20,"simulate":{"stop":4e-7,"maxStep":2e-9}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[10,16],[10,20]],"p":{"v1":0,"v2":1500,"delay":5e-8,"rise":2e-9,"fall":6e-8,"width":3e-8,"period":0.001}},
@@ -27,8 +27,8 @@
     {"label":"I esd","kind":"i","part":"U1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[20.5,8],"text":"WHAT IT DOES: protects an I/O pin from a 1.5 kV electrostatic discharge, an up-to-4.5 A\nspark of 100 ns that would destroy it, while a 3.3 V signal on the neighbouring pin goes\non working.\n\nHOW IT WORKS: V1 stands for the spark: a 1.5 kV pulse behind R1 (330 ohm), which is what\nlimits the current to 4.5 A. The ESD array U1 is a set of diodes from each pin to\nground. A diode like this does nothing at 3.3 V (its breakdown is 6.5 V) but conducts as\nsoon as the pin tries to go above it, so the pin is held where the array's resistance\nand the current put it: 9 V at the start of the pulse and 11.5 V at 4.5 A. Without the\narray, nothing would draw current from the pin and it would rise to the full 1.5 kV.\nWhen the pulse ends the array stops conducting. The second channel is connected to V2\n(3.3 V) and sees no change.\n\nWATCH: V pulse jumps from 0 to 1500 V at 50 ns; V pin goes to 11.46 V and no higher\nwhile I esd carries 4.5 A, then both return to 0 by about 150 ns.\n\nTRY: set R1 to 1000 ohm. The same pulse now drives only 1.5 A and the pin settles at 8.1\nV: the clamp voltage depends on the current it has to carry.","explain":true},
-    {"kind":"text","at":[12.5,11.5],"text":"R1 (330 ohm) stands for the\nresistance of the discharge:\nit sets the current: (1500 V\n- 11.5 V)/330 ohm = 4.5 A.","explain":true},
-    {"kind":"text","at":[19,22],"text":"U1 is a 2-channel ESD\narray. The first pin is\nthe one hit by the spark;\nthe second carries a 3.3 V\nsignal from V2,\nunaffected.","explain":true}
+    {"kind":"text","at":[20.5,8],"text":"WHAT IT DOES: protects an I/O pin from a 1.5 kV electrostatic discharge, an up-to-4.5 A\nspark of 100 ns that would destroy it, while a 3.3 V signal on the neighbouring pin goes\non working.\n\nHOW IT WORKS: V1 stands for the spark: a 1.5 kV pulse behind R1 (330 Ω), which is what\nlimits the current to 4.5 A. The ESD array U1 is a set of diodes from each pin to\nground. A diode like this does nothing at 3.3 V (its breakdown is 6.5 V) but conducts as\nsoon as the pin tries to go above it, so the pin is held where the array's resistance\nand the current put it: 9 V at the start of the pulse and 11.5 V at 4.5 A. Without the\narray, nothing would draw current from the pin and it would rise to the full 1.5 kV.\nWhen the pulse ends the array stops conducting. The second channel is connected to V2\n(3.3 V) and sees no change.\n\nWATCH: V pulse jumps from 0 to 1500 V at 50 ns. V pin goes to 11.46 V and no higher\nwhile I esd carries 4.5 A, then both return to 0 by about 150 ns.\n\nTRY: set R1 to 1000 Ω. The same pulse now drives only 1.5 A and the pin settles at 8.1\nV: the clamp voltage depends on the current it has to carry.","explain":true},
+    {"kind":"text","at":[12.5,11.5],"text":"R1 (330 Ω) stands for the\nresistance of the discharge:\nit sets the current: (1500 V\n- 11.5 V)/330 Ω = 4.5 A.","explain":true},
+    {"kind":"text","at":[19,22],"text":"U1 is a 2-channel ESD\narray. The first pin is\nthe one hit by the spark.\nThe second carries a 3.3 V\nsignal from V2,\nunaffected.","explain":true}
   ]
 }

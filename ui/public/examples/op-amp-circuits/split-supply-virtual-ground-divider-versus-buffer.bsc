@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Virtual ground from a single supply: a resistor divider sags under load, an op-amp buffer holds",
   "category": "Op-amp circuits",
-  "description": "Three ways to make a 6 V mid-rail from 12 V for a load that takes about 10 mA from it. Two 1 k resistors give a source resistance of 500 ohm, so the load moves the mid-rail by nearly 3 V. An op-amp follower holds 6 V within a few millivolts. The follower with 10 uF on its output and the bare follower differ only in how large the glitch is when the load switches on.",
+  "description": "Three ways to make a 6 V mid-rail from 12 V for a load that takes about 10 mA from it. Two 1 k resistors give a source resistance of 500 Ω, so the load moves the mid-rail by nearly 3 V. An op-amp follower holds 6 V within a few millivolts. The follower with 10 µF on its output and the bare follower differ only in how large the glitch is when the load switches on.",
   "sim": {"dt":0.000002,"speed":0.0004,"vRange":13,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":12}},
@@ -66,6 +66,6 @@
     {"label":"V buffer bare","kind":"v","at":[45,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: makes a 6 V mid-rail from a 12 V supply with a divider and with two op-amp\nfollowers, and loads it with 10 mA at 2 ms.\n\nHOW IT WORKS: The divider is two 1 k resistors, so its source resistance is 500 ohm. The\nfollowers each have their own 10 k divider. One has 10 uF on its output and one has\nnothing.\n\nWATCH: Before the load all three are at 6.000 V. With the load the divider sags to 3.273\nV and both followers hold 6.00 V. At the instant of the load step the follower with 10\nuF dips by 8.8 mV and the bare one by 230 mV.\n\nTRY: Put a larger capacitor on the output of the follower and compare the dip at the\nload step.","explain":true}
+    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: makes a 6 V mid-rail from a 12 V supply with a divider and with two op-amp\nfollowers, and loads it with 10 mA at 2 ms.\n\nHOW IT WORKS: The divider is two 1 k resistors, so its source resistance is 500 Ω. The\nfollowers each have their own 10 k divider. One has 10 µF on its output and one has\nnothing.\n\nWATCH: Before the load all three are at 6.000 V. With the load the divider sags to 3.273\nV and both followers hold 6.00 V. At the instant of the load step the follower with 10\nµF dips by 8.8 mV and the bare one by 230 mV.\n\nTRY: Put a larger capacitor on the output of the follower and compare the dip at the\nload step.","explain":true}
   ]
 }

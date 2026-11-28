@@ -27,9 +27,9 @@
     {"label":"LOAD","kind":"v","at":[16,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: removes one frequency, for instance an interfering signal or a harmonic,\nfrom a 50 ohm RF line with nothing but a piece of line. On a circuit board it is a\nlength of copper trace.\n\nHOW IT WORKS: an open-ended line of length L has an input impedance of -j Z0 / tan(beta\nL). At a quarter wavelength tan goes to infinity and the input impedance to zero, so the\nstub shorts the line. The wavelength is 0.66 x 300 / 900 MHz = 0.22 m, a quarter of it\nis 55 mm. At a three quarter wavelength it is a short circuit again, at 2.7 GHz.\n\nWATCH: in the AC plot LOAD is -6.05 dB at 100 MHz and -75.6 dB at 900 MHz. It is -15.6\ndB at 800 MHz, -15.5 dB at 1.0 GHz, -6.4 dB at 1.5 GHz and -46.5 dB at 2.7 GHz.\n\nTRY: set T1 len to 0.0275. The stub is a quarter wave at 1.8 GHz and the notch moves up\nto there.","explain":true},
-    {"kind":"text","at":[6,10.5],"text":"V1 and RS are a 50 ohm\nsource.","explain":true},
+    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: removes one frequency, for instance an interfering signal or a harmonic,\nfrom a 50 Ω RF line with nothing but a piece of line. On a circuit board it is a length\nof copper trace.\n\nHOW IT WORKS: an open-ended line of length L has an input impedance of -j Z0 / tan(beta\nL). At a quarter wavelength tan goes to infinity and the input impedance to zero, so the\nstub shorts the line. The wavelength is 0.66 × 300 / 900 MHz = 0.22 m, a quarter of it\nis 55 mm. At a three quarter wavelength it is a short circuit again, at 2.7 GHz.\n\nWATCH: in the AC plot LOAD is -6.05 dB at 100 MHz and -75.6 dB at 900 MHz. It is -15.6\ndB at 800 MHz, -15.5 dB at 1.0 GHz, -6.4 dB at 1.5 GHz and -46.5 dB at 2.7 GHz.\n\nTRY: set T1 len to 0.0275. The stub is a quarter wave at 1.8 GHz and the notch moves up\nto there.","explain":true},
+    {"kind":"text","at":[6,10.5],"text":"V1 and RS are a 50 Ω\nsource.","explain":true},
     {"kind":"text","at":[15,13.5],"text":"T1 is the open stub, 55\nmm.","explain":true},
-    {"kind":"text","at":[21,11],"text":"RL is the 50 ohm\nload.","explain":true}
+    {"kind":"text","at":[21,11],"text":"RL is the 50 Ω load.","explain":true}
   ]
 }

@@ -44,6 +44,6 @@
     {"kind":"text","at":[2.65,2.81],"text":"CT charges along the\nupper path: R1, the top\nof RV1 and D1. It\ndischarges along the\nlower path: D2, the\nbottom of RV1 and the\n555's DIS pin to\nground. The diodes stop\neach current taking the\nother path.","explain":true},
     {"kind":"text","at":[6.95,17.46],"text":"CT is the timer's stopwatch.\nIt swings between 4 V and 8 V,\nthe 555's two trip points, and\nits value together with the\npot sets the cycle time.","explain":true},
     {"kind":"text","at":[29.4,11.72],"text":"RG passes OUT to\nM1's gate. M1 is the\nswitch: while OUT is\nhigh, the LEDs and\nRLED are connected\nto ground. RLED sets\n28 mA.","explain":true},
-    {"kind":"text","at":[19.3,5.96],"text":"The 555 compares CT with\n4 V and 8 V. Below 4 V\nit makes OUT high; above\n8 V it makes OUT low and\npulls DIS to ground.","explain":true}
+    {"kind":"text","at":[19.3,5.96],"text":"The 555 compares CT with\n4 V and 8 V. Below 4 V\nit makes OUT high. Above\n8 V it makes OUT low and\npulls DIS to ground.","explain":true}
   ]
 }

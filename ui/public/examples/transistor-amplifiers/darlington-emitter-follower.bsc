@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Darlington emitter follower",
   "category": "Transistor amplifiers",
-  "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200; simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
+  "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200, simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":100000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":12}},
@@ -45,10 +45,10 @@
     {"label":"V out","kind":"v","at":[48,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[25.55,6.91],"text":"WHAT IT DOES: lets a weak signal source, with 100 kohm of output resistance, drive a 1\nkohm load without losing most of the signal: it buffers it.\n\nHOW IT WORKS: an emitter follower copies its base voltage to the emitter, less one V_BE,\nwith a gain just under 1, and it needs only a small base current to do so. Here two\ntransistors are connected in cascade: Q1's emitter drives the base of Q2, so the current\ngain is multiplied: beta1 x beta2, tens of thousands. The base of Q1 only takes about 0.1\nuA, when the load current at Q2's emitter is 2 to 7 mA. The price is two base-emitter\ndrops (about 1.3 V). R1 and R2 (470 k each) bias the base at half the supply and, being so\nlarge, they and RS decide the input resistance, which is why the signal is only reduced to\n0.68 of its size in the divider RS with the bias network. COUT blocks DC and passes the\nsignal on to the 1 kohm load.","explain":true},
-    {"kind":"text","at":[7.05,33.16],"text":"WATCH: V in comes from V1 (2 V peak) through RS (100 kohm). V base is a 1.4 V\npeak signal. V mid and V emitter follow one and two V_BE drops lower. V out is\n1.37 V peak: it follows the base almost one for one. I Q1 base is about 0.1 uA.\n\nTRY: change RS to 10k. The source is 10 times stronger, so less is lost in the\ndivider: V out is now 1.86 V peak.","explain":true},
+    {"kind":"text","at":[25.55,6.91],"text":"WHAT IT DOES: lets a weak signal source, with 100 kΩ of output resistance, drive a 1 kΩ\nload without losing most of the signal: it buffers it.\n\nHOW IT WORKS: an emitter follower copies its base voltage to the emitter, less one V_BE,\nwith a gain just under 1, and it needs only a small base current to do so. Here two\ntransistors are connected in cascade: Q1's emitter drives the base of Q2, so the current\ngain is multiplied: beta1 x beta2, tens of thousands. The base of Q1 only takes about 0.1\nµA, when the load current at Q2's emitter is 2 to 7 mA. The price is two base-emitter\ndrops (about 1.3 V). R1 and R2 (470 k each) bias the base at half the supply and, being so\nlarge, they and RS decide the input resistance, which is why the signal is only reduced to\n0.68 of its size in the divider RS with the bias network. COUT blocks DC and passes the\nsignal on to the 1 kΩ load.","explain":true},
+    {"kind":"text","at":[7.05,33.16],"text":"WATCH: V in comes from V1 (2 V peak) through RS (100 kΩ). V base is a 1.4 V peak\nsignal. V mid and V emitter follow one and two V_BE drops lower. V out is 1.37 V\npeak: it follows the base almost one for one. I Q1 base is about 0.1 µA.\n\nTRY: change RS to 10k. The source is 10 times stronger, so less is lost in the\ndivider: V out is now 1.86 V peak.","explain":true},
     {"kind":"text","at":[9.14,20.42],"text":"RS is the weak\nsource's\nresistance. R1\nand R2 bias\nthe base and\nset the input\nresistance.","explain":true},
     {"kind":"text","at":[25.12,20.14],"text":"Q1 drives Q2:\ntwo followers\nin cascade\ngive a current\ngain of beta\nsquared.","explain":true},
-    {"kind":"text","at":[30.92,23.45],"text":"RE sets the DC current.\nCOUT passes the output\nto the 1 kohm load.","explain":true}
+    {"kind":"text","at":[30.92,23.45],"text":"RE sets the DC current.\nCOUT passes the output\nto the 1 kΩ load.","explain":true}
   ]
 }

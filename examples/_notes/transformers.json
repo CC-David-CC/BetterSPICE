@@ -6,7 +6,7 @@
     6
    ],
    "wrap": 82,
-   "text": "WHAT IT DOES: a flyback converter that turns 24 V into 12.4 V at 0.5 A and, from an extra winding on the same transformer, also makes a second supply of about 22 V to power a controller (RC) once the converter is running.\n\nHOW IT WORKS: M1 is on for 4 us of every 10 us. The 24 V input is across the 24-turn primary, so its current climbs 0.4 A per us from zero to 1.6 A and stores energy in the core. When M1 opens, that energy has to leave through the other windings, and each turn of the core carries about 1 V: the 12-turn secondary delivers 12.4 V through D1 into C1 and the load, and the 20-turn bias winding, on the same core, delivers about 21 V through D2 into C2. That is V bias, and it feeds the 1 kohm controller (22 mA) without any extra converter. VG runs at a fixed duty here, so nothing regulates the output: V out is whatever the energy per cycle gives into 24 ohm."
+   "text": "WHAT IT DOES: a flyback converter that turns 24 V into 12.4 V at 0.5 A and, from an extra winding on the same transformer, also makes a second supply of about 22 V to power a controller (RC) once the converter is running.\n\nHOW IT WORKS: M1 is on for 4 µs of every 10 µs. The 24 V input is across the 24-turn primary, so its current climbs 0.4 A per us from zero to 1.6 A and stores energy in the core. When M1 opens, that energy has to leave through the other windings, and each turn of the core carries about 1 V: the 12-turn secondary delivers 12.4 V through D1 into C1 and the load, and the 20-turn bias winding, on the same core, delivers about 21 V through D2 into C2. That is V bias, and it feeds the 1 kΩ controller (22 mA) without any extra converter. VG runs at a fixed duty here, so nothing regulates the output: V out is whatever the energy per cycle gives into 24 Ω."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     32
    ],
    "wrap": 40,
-   "text": "VG gives M1 40 % duty (4 us of 10 us), with no feedback. T1: 24 turns on the primary, 12 on the 12 V secondary and 20 on the bias winding."
+   "text": "VG gives M1 40 % duty (4 µs of 10 µs), with no feedback. T1: 24 turns on the primary, 12 on the 12 V secondary and 20 on the bias winding."
   },
   {
    "at": [
@@ -38,7 +38,7 @@
     22
    ],
    "wrap": 20,
-   "text": "D1 and C1 (47 uF) make the 12 V output. RL (24 ohm) draws 0.5 A: 6 W."
+   "text": "D1 and C1 (47 µF) make the 12 V output. RL (24 Ω) draws 0.5 A: 6 W."
   },
   {
    "at": [
@@ -46,7 +46,7 @@
     36
    ],
    "wrap": 54,
-   "text": "The bias winding (20 turns) feeds D2 and C2 (10 uF): V bias. RC (1k) stands for the controller: 22 mA at 22 V. R5 (22k) is the start-up path from the 24 V input for a controller that must be powered before the converter runs.",
+   "text": "The bias winding (20 turns) feeds D2 and C2 (10 µF): V bias. RC (1k) stands for the controller: 22 mA at 22 V. R5 (22k) is the start-up path from the 24 V input for a controller that must be powered before the converter runs.",
    "replace": "The bias winding (20 turns, dot on ground)"
   }
  ],
@@ -57,7 +57,7 @@
     -4.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a flyback supply that turns 24 V into 12.1 V at 1 A (12 W) with a transformer you can edit: T1's inspector shows the flux swing and how far it is from saturation.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us) the 24 V supply is across the 20-turn primary (35 uH), so its current ramps up 0.69 A per us to 2.8 A, and the core stores 0.5 x 35 uH x 2.8 A squared = 137 uJ as magnetic field. The secondary is wound so that its diode end is negative then, so D1 blocks and C1 alone feeds the load. When M1 opens the field has to go somewhere: the secondary (10 turns, half the primary) pushes current through D1, 5.9 A at first, twice the primary's, falling to zero in about 3.5 us into C1 and the 12 ohm load. The drain is pushed up to the supply plus the output reflected through the 2:1 turns ratio, 24 V + 2 x 12.7 V = 49 V, and the leakage inductance adds a spike to 73 V that D2, R2 and C2 absorb. 137 uJ x 100 kHz = 13.7 W goes through the core; the load takes 12.2 W. Nothing is regulated: the duty sets the power, and Vout settles where the load takes it."
+   "text": "WHAT IT DOES: a flyback supply that turns 24 V into 12.1 V at 1 A (12 W) with a transformer you can edit: T1's inspector shows the flux swing and how far it is from saturation.\n\nHOW IT WORKS: while M1 is on (4 µs of every 10 µs) the 24 V supply is across the 20-turn primary (35 µH), so its current ramps up 0.69 A per us to 2.8 A, and the core stores 0.5 × 35 µH × 2.8 A squared = 137 µJ as magnetic field. The secondary is wound so that its diode end is negative then, so D1 blocks and C1 alone feeds the load. When M1 opens the field has to go somewhere: the secondary (10 turns, half the primary) pushes current through D1, 5.9 A at first, twice the primary's, falling to zero in about 3.5 µs into C1 and the 12 Ω load. The drain is pushed up to the supply plus the output reflected through the 2:1 turns ratio, 24 V + 2 × 12.7 V = 49 V, and the leakage inductance adds a spike to 73 V that D2, R2 and C2 absorb. 137 µJ × 100 kHz = 13.7 W goes through the core. The load takes 12.2 W. Nothing is regulated: the duty sets the power, and Vout settles where the load takes it."
   },
   {
    "at": [
@@ -65,7 +65,7 @@
     -1.5
    ],
    "wrap": 60,
-   "text": "WATCH: I primary ramps to 2.8 A and drops to zero at turn-off; I secondary jumps to 5.9 A and falls back in about 3.5 us, then stays at zero until the next cycle (the current never carries over). V out is 12.1 V with 0.3 V of ripple, steady from about 0.4 ms. V drain is 0 V on, 49 V off with ringing.\n\nTRY: set VG width to 6 us (60 %). The peak primary current goes to 4.1 A, V out rises to 17.6 V and the flux swing grows from 0.14 T to 0.21 T, closer to the 0.32 T limit. With 3 us, V out falls to 9.0 V."
+   "text": "WATCH: I primary ramps to 2.8 A and drops to zero at turn-off. I secondary jumps to 5.9 A and falls back in about 3.5 µs, then stays at zero until the next cycle (the current never carries over). V out is 12.1 V with 0.3 V of ripple, steady from about 0.4 ms. V drain is 0 V on, 49 V off with ringing.\n\nTRY: set VG width to 6 µs (60 %). The peak primary current goes to 4.1 A, V out rises to 17.6 V and the flux swing grows from 0.14 T to 0.21 T, closer to the 0.32 T limit. With 3 µs, V out falls to 9.0 V."
   },
   {
    "at": [
@@ -73,7 +73,7 @@
     19.9
    ],
    "wrap": 24,
-   "text": "T1: 20 turns primary (35 uH), 10 turns secondary. A flyback transformer is really a coupled inductor: it stores energy while M1 is on and gives it up when M1 is off."
+   "text": "T1: 20 turns primary (35 µH), 10 turns secondary. A flyback transformer is really a coupled inductor: it stores energy while M1 is on and gives it up when M1 is off."
   },
   {
    "at": [
@@ -89,7 +89,7 @@
     18.5
    ],
    "wrap": 28,
-   "text": "R3 (22 ohm) and C3 (1 nF) damp the ringing across D1."
+   "text": "R3 (22 Ω) and C3 (1 nF) damp the ringing across D1."
   },
   {
    "at": [
@@ -97,7 +97,7 @@
     26
    ],
    "wrap": 34,
-   "text": "C1 (22 uF) and RL (12 ohm): 1 A at 12 V. The reflected voltage is (12 V + diode drop) x 2 = 25 V. The flux swing is 96 uVs / (20 turns x 35 mm2) = 0.14 T against the core's 0.32 T."
+   "text": "C1 (22 µF) and RL (12 Ω): 1 A at 12 V. The reflected voltage is (12 V + diode drop) × 2 = 25 V. The flux swing is 96 uVs / (20 turns × 35 mm2) = 0.14 T against the core's 0.32 T."
   },
   {
    "at": [
@@ -116,7 +116,7 @@
     31.7
    ],
    "wrap": 58,
-   "text": "WHAT IT DOES: one flyback transformer makes three separate supplies at once, +12.2 V, -12.3 V and +4.8 V, from a single 24 V input, with one switch and one core.\n\nHOW IT WORKS: M1 is on for 4 us of every 10 us, so the 24-turn primary builds up current (to 3.4 A) and stores energy in the core as magnetic field; all the secondary diodes are blocked. When M1 opens, the field collapses and induces the same voltage on every turn of every winding, about 1 V per turn (24 V / 24 turns). Each secondary delivers in proportion to its turns: 12 turns give 12 V, 5 turns give 5 V. Where the dot is (the end of a winding that goes up and down with the primary's dot) decides the polarity: the +12 V and +5 V windings have their diodes on the end that goes positive; the -12 V winding is connected the other way round, with its diode on the dot and the other end on ground, so its output node goes below ground. The energy of one cycle is shared out between the three outputs according to their loads."
+   "text": "WHAT IT DOES: one flyback transformer makes three separate supplies at once, +12.2 V, -12.3 V and +4.8 V, from a single 24 V input, with one switch and one core.\n\nHOW IT WORKS: M1 is on for 4 µs of every 10 µs, so the 24-turn primary builds up current (to 3.4 A) and stores energy in the core as magnetic field. All the secondary diodes are blocked. When M1 opens, the field collapses and induces the same voltage on every turn of every winding, about 1 V per turn (24 V / 24 turns). Each secondary delivers in proportion to its turns: 12 turns give 12 V, 5 turns give 5 V. Where the dot is (the end of a winding that goes up and down with the primary's dot) decides the polarity: the +12 V and +5 V windings have their diodes on the end that goes positive. The -12 V winding is connected the other way round, with its diode on the dot and the other end on ground, so its output node goes below ground. The energy of one cycle is shared out between the three outputs according to their loads."
   },
   {
    "at": [
@@ -124,7 +124,7 @@
     8
    ],
    "wrap": 78,
-   "text": "WATCH: V drain is 0 V on and about 50 V off (24 V + the reflected output), with a spike to 79 V. I primary ramps to 3.4 A. The three outputs settle in about 1.5 ms: V +12 is 12.2 V, V -12 is -12.3 V and V +5 is 4.8 V, close to the 12 V, 12 V and 5 V that the turns give; with open loop the exact values depend on the loads.\n\nTRY: change R1 from 24 ohm to 12 ohm (1 A instead of 0.5 A on the +12 V rail). The other rails sag too, because the three outputs share the same stored energy: +12 V falls to 10.4 V, -12 V to -10.7 V and +5 V to 4.1 V (cross-regulation: no feedback holds them apart)."
+   "text": "WATCH: V drain is 0 V on and about 50 V off (24 V + the reflected output), with a spike to 79 V. I primary ramps to 3.4 A. The three outputs settle in about 1.5 ms: V +12 is 12.2 V, V -12 is -12.3 V and V +5 is 4.8 V, close to the 12 V, 12 V and 5 V that the turns give. With open loop the exact values depend on the loads.\n\nTRY: change R1 from 24 Ω to 12 Ω (1 A instead of 0.5 A on the +12 V rail). The other rails sag too, because the three outputs share the same stored energy: +12 V falls to 10.4 V, -12 V to -10.7 V and +5 V to 4.1 V (cross-regulation: no feedback holds them apart)."
   },
   {
    "at": [
@@ -156,7 +156,7 @@
     16
    ],
    "wrap": 22,
-   "text": "+12 V: 12 turns, D1, C1 and R1 (24 ohm): 0.51 A."
+   "text": "+12 V: 12 turns, D1, C1 and R1 (24 Ω): 0.51 A."
   },
   {
    "at": [
@@ -164,7 +164,7 @@
     22
    ],
    "wrap": 28,
-   "text": "-12 V: 12 turns, but the diode D2 sits on the dot and the other end on ground, so N12_2 is negative. R2 is 40 ohm: 0.31 A."
+   "text": "-12 V: 12 turns, but the diode D2 sits on the dot and the other end on ground, so N12_2 is negative. R2 is 40 Ω: 0.31 A."
   },
   {
    "at": [
@@ -172,7 +172,7 @@
     37.5
    ],
    "wrap": 34,
-   "text": "+5 V: 5 turns, D3, C3 (100 uF) and R3 (5 ohm): 0.95 A. With no feedback, uneven loads move the three rails against each other.",
+   "text": "+5 V: 5 turns, D3, C3 (100 µF) and R3 (5 Ω): 0.95 A. With no feedback, uneven loads move the three rails against each other.",
    "replace": "Four windings on one core: 24 turns primary"
   }
  ],
@@ -183,7 +183,7 @@
     29.8
    ],
    "wrap": 50,
-   "text": "WHAT IT DOES: a forward converter, 48 V to 11.1 V: power reaches the output while M1 is on (a flyback waits until it is off).\n\nHOW IT WORKS: M1 is on for 4 us of every 10 us. T1 has a 20-turn primary, a 20-turn reset winding and a 12-turn secondary. The primary sees 48 V, so the secondary shows 0.6 x 48 V = 28.8 V: D1 conducts and L1, with 28.8 V minus Vout across it, ramps up from 1.3 A to 2.7 A into C1 and the load. When M1 opens, D1 stops, D2 keeps L1's current flowing, and the transformer's own magnetising current goes back to the supply through the reset winding and D3. Vout = 0.4 x 28.8 V = 11.5 V ideal, 11.1 V measured."
+   "text": "WHAT IT DOES: a forward converter, 48 V to 11.1 V: power reaches the output while M1 is on (a flyback waits until it is off).\n\nHOW IT WORKS: M1 is on for 4 µs of every 10 µs. T1 has a 20-turn primary, a 20-turn reset winding and a 12-turn secondary. The primary sees 48 V, so the secondary shows 0.6 × 48 V = 28.8 V: D1 conducts and L1, with 28.8 V minus Vout across it, ramps up from 1.3 A to 2.7 A into C1 and the load. When M1 opens, D1 stops, D2 keeps L1's current flowing, and the transformer's own magnetising current goes back to the supply through the reset winding and D3. Vout = 0.4 × 28.8 V = 11.5 V ideal, 11.1 V measured."
   },
   {
    "at": [
@@ -191,7 +191,7 @@
     7.2
    ],
    "wrap": 47,
-   "text": "WATCH: V drain is 0 V while M1 is on, 96 V for about 3 us after it opens (spikes to 107 V), then 48 V. I reset is a 90 mA pulse back to zero in 3 us. I L1 runs 1.3 A to 2.7 A and V out settles at 11.1 V after about 1 ms.\n\nTRY: set VG width to 5.5 us (55 %). The reset is too short, the core saturates and V drain spikes to 462 V and I primary to 30 A."
+   "text": "WATCH: V drain is 0 V while M1 is on, 96 V for about 3 µs after it opens (spikes to 107 V), then 48 V. I reset is a 90 mA pulse back to zero in 3 µs. I L1 runs 1.3 A to 2.7 A and V out settles at 11.1 V after about 1 ms.\n\nTRY: set VG width to 5.5 µs (55 %). The reset is too short, the core saturates and V drain spikes to 462 V and I primary to 30 A."
   },
   {
    "at": [
@@ -199,7 +199,7 @@
     10.8
    ],
    "wrap": 30,
-   "text": "Reset: the core's field was built by 48 V x 4 us. D3 and the 20-turn reset winding return the 96 mA to the input in about 3 us, drain at 2 x 48 V. Needs duty below 50 %.",
+   "text": "Reset: the core's field was built by 48 V × 4 µs. D3 and the 20-turn reset winding return the 96 mA to the input in about 3 µs, drain at 2 × 48 V. Needs duty below 50 %.",
    "replace": "The reset winding (dot on ground"
   },
   {
@@ -224,7 +224,7 @@
     16.6
    ],
    "wrap": 18,
-   "text": "C1 smooths. RL (5.5 ohm) draws 2 A."
+   "text": "C1 smooths. RL (5.5 Ω) draws 2 A."
   }
  ],
  "forward-tapped-secondary-output-select": [
@@ -242,7 +242,7 @@
     13
    ],
    "wrap": 36,
-   "text": "HOW IT WORKS: while M1 is on (4 us of every 10 us), the primary has 20 turns across 48 V, so every turn of the core carries 48 V / 20 = 2.4 V. The secondary is one winding of 3 + 4 + 6 turns with its ground end at the bottom; the jumper that is closed (J12, J9 or J5) joins the tap 13, 10 or 6 turns above ground to D1, so D1 passes a pulse of 31 V, 24 V or 14 V to L1. L1 and C1 average the pulses over the 40 % duty: 0.4 x 2.4 V = 0.96 V per turn, so 13 turns give 12.5 V, 10 turns 9.6 V and 6 turns 5.8 V, less about 0.5 V of diode and winding drops. When M1 opens, D3 and the reset winding return the transformer's magnetising current to the supply, and D2 keeps L1's current flowing."
+   "text": "HOW IT WORKS: while M1 is on (4 µs of every 10 µs), the primary has 20 turns across 48 V, so every turn of the core carries 48 V / 20 = 2.4 V. The secondary is one winding of 3 + 4 + 6 turns with its ground end at the bottom. The jumper that is closed (J12, J9 or J5) joins the tap 13, 10 or 6 turns above ground to D1, so D1 passes a pulse of 31 V, 24 V or 14 V to L1. L1 and C1 average the pulses over the 40 % duty: 0.4 × 2.4 V = 0.96 V per turn, so 13 turns give 12.5 V, 10 turns 9.6 V and 6 turns 5.8 V, less about 0.5 V of diode and winding drops. When M1 opens, D3 and the reset winding return the transformer's magnetising current to the supply, and D2 keeps L1's current flowing."
   },
   {
    "at": [
@@ -250,7 +250,7 @@
     28.4
    ],
    "wrap": 36,
-   "text": "WATCH: with J12 closed V x is a pulse train up to 31 V (with spikes) and V out settles at 12.0 V after about 1 ms; I L1 runs 1.4 A to 3.0 A. V drain is 0 V on, 96 V off.\n\nTRY: open J12 (set it to 1e9) and close J9 (set it to 1e-3). V out settles at 9.2 V. With J5 instead, 5.4 V."
+   "text": "WATCH: with J12 closed V x is a pulse train up to 31 V (with spikes) and V out settles at 12.0 V after about 1 ms. I L1 runs 1.4 A to 3.0 A. V drain is 0 V on, 96 V off.\n\nTRY: open J12 (set it to 1e9) and close J9 (set it to 1e-3). V out settles at 9.2 V. With J5 instead, 5.4 V."
   },
   {
    "at": [
@@ -266,7 +266,7 @@
     32.3
    ],
    "wrap": 24,
-   "text": "J12, J9 and J5 are 1 mohm closed, 1 Gohm open: only J12 is closed, so the 13-turn tap feeds D1."
+   "text": "J12, J9 and J5 are 1 mΩ closed, 1 GΩ open: only J12 is closed, so the 13-turn tap feeds D1."
   },
   {
    "at": [
@@ -282,7 +282,7 @@
     10.4
    ],
    "wrap": 26,
-   "text": "D3 returns the magnetising energy to the input; D4, R2 and C2 clamp the leakage spike.",
+   "text": "D3 returns the magnetising energy to the input. D4, R2 and C2 clamp the leakage spike.",
    "replace": "The secondary is one winding with taps"
   }
  ],
@@ -293,7 +293,7 @@
     6.4
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: a full-bridge converter: 48 V in, 15.6 V out, through a transformer driven in both directions by four switches.\n\nHOW IT WORKS: M1 and M4 are on for 4 us: bridge A is at 48 V, bridge B at 0 V, so +48 V is across the 24-turn primary (C2 blocks DC). Each secondary half has 10 turns, so it shows 20 V and D1 puts 20 V on L1. After a 1 us pause, M2 and M3 are on for 4 us: the primary sees -48 V, the other half is positive, D2 conducts and L1 gets another 20 V pulse. L1 sees 20 V for 8 us of every 10: Vout = 20 V x 0.8 = 16 V ideal, 15.6 V measured."
+   "text": "WHAT IT DOES: a full-bridge converter: 48 V in, 15.6 V out, through a transformer driven in both directions by four switches.\n\nHOW IT WORKS: M1 and M4 are on for 4 µs: bridge A is at 48 V, bridge B at 0 V, so +48 V is across the 24-turn primary (C2 blocks DC). Each secondary half has 10 turns, so it shows 20 V and D1 puts 20 V on L1. After a 1 µs pause, M2 and M3 are on for 4 µs: the primary sees -48 V, the other half is positive, D2 conducts and L1 gets another 20 V pulse. L1 sees 20 V for 8 µs of every 10: Vout = 20 V × 0.8 = 16 V ideal, 15.6 V measured."
   },
   {
    "at": [
@@ -301,7 +301,7 @@
     20.4
    ],
    "wrap": 36,
-   "text": "WATCH: V bridge A and V bridge B are square waves in opposite phase with a 1 us gap. I primary swings -1.4 A to +1.4 A and I L1 runs 1.8 A to 2.1 A. V out overshoots to 17.9 V at 0.5 ms, then settles at 15.6 V.\n\nTRY: set the width of VG1 to VG4 to 4.4 us: V out rises to 17.3 V (ideal 17.6 V)."
+   "text": "WATCH: V bridge A and V bridge B are square waves in opposite phase with a 1 µs gap. I primary swings -1.4 A to +1.4 A and I L1 runs 1.8 A to 2.1 A. V out overshoots to 17.9 V at 0.5 ms, then settles at 15.6 V.\n\nTRY: set the width of VG1 to VG4 to 4.4 µs: V out rises to 17.3 V (ideal 17.6 V)."
   },
   {
    "at": [
@@ -309,7 +309,7 @@
     16.3
    ],
    "wrap": 26,
-   "text": "The four switches form a bridge: M1 and M4 are on together for 4 us (+48 V across the primary), then M2 and M3 for 4 us (-48 V). VG1 to VG4 are the gate drives, each floating on its own source."
+   "text": "The four switches form a bridge: M1 and M4 are on together for 4 µs (+48 V across the primary), then M2 and M3 for 4 µs (-48 V). VG1 to VG4 are the gate drives, each floating on its own source."
   },
   {
    "at": [
@@ -317,7 +317,7 @@
     19.2
    ],
    "wrap": 24,
-   "text": "C2 (2.2 uF) blocks any DC from the primary, so the core swings equally both ways: 192 uVs / (24 turns x 50 mm2) = 0.16 T."
+   "text": "C2 (2.2 µF) blocks any DC from the primary, so the core swings equally both ways: 192 uVs / (24 turns × 50 mm2) = 0.16 T."
   },
   {
    "at": [
@@ -325,7 +325,7 @@
     27.6
    ],
    "wrap": 30,
-   "text": "D1 and D2 each rectify one half of the secondary, which has its centre tap on ground. R3/C5 and R4/C6 (22 ohm, 1 nF) damp the ringing."
+   "text": "D1 and D2 each rectify one half of the secondary, which has its centre tap on ground. R3/C5 and R4/C6 (22 Ω, 1 nF) damp the ringing."
   },
   {
    "at": [
@@ -333,7 +333,7 @@
     19
    ],
    "wrap": 22,
-   "text": "L1 and C1 average the pulses: RL (8 ohm) draws 15.6 V / 8 = 1.96 A."
+   "text": "L1 and C1 average the pulses: RL (8 Ω) draws 15.6 V / 8 = 1.96 A."
   },
   {
    "at": [
@@ -352,7 +352,7 @@
     31.2
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: a half-bridge converter, 48 V to 9.2 V: a transformer-isolated supply in which two switches take turns driving the primary with +24 V and -24 V, and a centre-tapped secondary rectifies both halves.\n\nHOW IT WORKS: CA and CB split the 48 V into two halves, so the point between them sits at 24 V. M1 is on for 4 us: SW is at 48 V and the primary, between SW (through the blocking capacitor C3) and the 24 V midpoint, sees +24 V. The 12 + 12 turn secondary shows 12 V on each half; D1 conducts and puts 12 V on L1. After a 1 us pause, M2 is on for 4 us: SW is at 0 V, the primary sees -24 V, the other half of the secondary is positive and D2 conducts: L1 gets another 12 V pulse. L1 sees 12 V for 8 us of every 10 us, so Vout = 12 V x 0.8 = 9.6 V ideal, 9.2 V measured. Because the core is driven both ways, it swings +-0.08 T (the volt-seconds per half cycle are 24 V x 4 us = 96 uVs)."
+   "text": "WHAT IT DOES: a half-bridge converter, 48 V to 9.2 V: a transformer-isolated supply in which two switches take turns driving the primary with +24 V and -24 V, and a centre-tapped secondary rectifies both halves.\n\nHOW IT WORKS: CA and CB split the 48 V into two halves, so the point between them sits at 24 V. M1 is on for 4 µs: SW is at 48 V and the primary, between SW (through the blocking capacitor C3) and the 24 V midpoint, sees +24 V. The 12 + 12 turn secondary shows 12 V on each half. D1 conducts and puts 12 V on L1. After a 1 µs pause, M2 is on for 4 µs: SW is at 0 V, the primary sees -24 V, the other half of the secondary is positive and D2 conducts: L1 gets another 12 V pulse. L1 sees 12 V for 8 µs of every 10 µs, so Vout = 12 V × 0.8 = 9.6 V ideal, 9.2 V measured. Because the core is driven both ways, it swings ±0.08 T (the volt-seconds per half cycle are 24 V × 4 µs = 96 uVs)."
   },
   {
    "at": [
@@ -360,7 +360,7 @@
     31.2
    ],
    "wrap": 78,
-   "text": "WATCH: V sw is a 0 V to 48 V square wave and V primary follows it, with a 1 us gap at each edge. I primary swings between -1.4 A and +1.4 A and I L1 between 1.8 A and 2.1 A. V out overshoots to 9.3 V at 1.2 ms and settles at 9.2 V by 3 ms.\n\nTRY: set the width of VGH and VGL to 2.5 us. V out falls to 5.7 V (ideal 12 V x 0.5 = 6 V)."
+   "text": "WATCH: V sw is a 0 V to 48 V square wave and V primary follows it, with a 1 µs gap at each edge. I primary swings between -1.4 A and +1.4 A and I L1 between 1.8 A and 2.1 A. V out overshoots to 9.3 V at 1.2 ms and settles at 9.2 V by 3 ms.\n\nTRY: set the width of VGH and VGL to 2.5 µs. V out falls to 5.7 V (ideal 12 V × 0.5 = 6 V)."
   },
   {
    "at": [
@@ -368,7 +368,7 @@
     24.4
    ],
    "wrap": 30,
-   "text": "CA and CB (100 uF) split the 48 V into two 24 V halves, so the midpoint stays at 24 V. RA and RB (1 Mohm) hold it there."
+   "text": "CA and CB (100 µF) split the 48 V into two 24 V halves, so the midpoint stays at 24 V. RA and RB (1 MΩ) hold it there."
   },
   {
    "at": [
@@ -376,7 +376,7 @@
     23
    ],
    "wrap": 34,
-   "text": "M1 and M2 each conduct 4 us in every 10 us, taking turns. VGH floats on SW. C3 (1 uF) blocks DC so the primary sees +24 V and -24 V."
+   "text": "M1 and M2 each conduct 4 µs in every 10 µs, taking turns. VGH floats on SW. C3 (1 µF) blocks DC so the primary sees +24 V and -24 V."
   },
   {
    "at": [
@@ -393,7 +393,7 @@
     24.4
    ],
    "wrap": 22,
-   "text": "L1 and C1 average the pulses: RL (4.7 ohm) draws 2 A."
+   "text": "L1 and C1 average the pulses: RL (4.7 Ω) draws 2 A."
   }
  ],
  "push-pull-center-tapped-transformer": [
@@ -403,7 +403,7 @@
     6.5
    ],
    "wrap": 42,
-   "text": "WHAT IT DOES: a push-pull converter, 24 V to 38.6 V: two switches take turns pulling the ends of a centre-tapped primary to ground, so a single supply drives the core in both directions.\n\nHOW IT WORKS: the primary centre is tied to 24 V (10 + 10 turns). While M1 is on, drain A is at 0 V and 24 V is across its half; the other half shares the core, so drain B is pushed up to 48 V (2 x 24 V), which is why each drain must stand twice the supply. The secondary is 20 + 20 turns with its centre on ground, so each half shows 48 V: D1 conducts and puts 48 V on L1. After a 1 us gap, M2 does the same with the other half and D2 gives L1 another pulse. L1 sees 48 V for 8 us of every 10: Vout = 48 V x 0.8 = 38.4 V ideal, 38.6 V measured."
+   "text": "WHAT IT DOES: a push-pull converter, 24 V to 38.6 V: two switches take turns pulling the ends of a centre-tapped primary to ground, so a single supply drives the core in both directions.\n\nHOW IT WORKS: the primary centre is tied to 24 V (10 + 10 turns). While M1 is on, drain A is at 0 V and 24 V is across its half. The other half shares the core, so drain B is pushed up to 48 V (2 × 24 V), which is why each drain must stand twice the supply. The secondary is 20 + 20 turns with its centre on ground, so each half shows 48 V: D1 conducts and puts 48 V on L1. After a 1 µs gap, M2 does the same with the other half and D2 gives L1 another pulse. L1 sees 48 V for 8 µs of every 10: Vout = 48 V × 0.8 = 38.4 V ideal, 38.6 V measured."
   },
   {
    "at": [
@@ -411,7 +411,7 @@
     21.9
    ],
    "wrap": 36,
-   "text": "WATCH: V drain A and V drain B alternate between 0 V and 48 V, with spikes to 58 V from leakage, and both sit at 24 V in the 1 us gaps. V out is 38.6 V (42 V at 0.5 ms, then it comes down) and I L1 runs from 0.81 A to 1.19 A.\n\nTRY: set VGA and VGB width to 2.5 us (25 %). V out falls to 24.7 V (ideal 48 V x 0.5 = 24 V)."
+   "text": "WATCH: V drain A and V drain B alternate between 0 V and 48 V, with spikes to 58 V from leakage, and both sit at 24 V in the 1 µs gaps. V out is 38.6 V (42 V at 0.5 ms, then it comes down) and I L1 runs from 0.81 A to 1.19 A.\n\nTRY: set VGA and VGB width to 2.5 µs (25 %). V out falls to 24.7 V (ideal 48 V × 0.5 = 24 V)."
   },
   {
    "at": [
@@ -419,7 +419,7 @@
     27
    ],
    "wrap": 24,
-   "text": "M1 and M2 each pull one end of the primary to ground for 4 us of every 10 us, taking turns. The primary centre is on 24 V."
+   "text": "M1 and M2 each pull one end of the primary to ground for 4 µs of every 10 µs, taking turns. The primary centre is on 24 V."
   },
   {
    "at": [
@@ -427,7 +427,7 @@
     12
    ],
    "wrap": 18,
-   "text": "R1/C2 and R2/C5 (33 ohm, 2.2 nF) damp the ringing on the drains."
+   "text": "R1/C2 and R2/C5 (33 Ω, 2.2 nF) damp the ringing on the drains."
   },
   {
    "at": [
@@ -435,7 +435,7 @@
     22
    ],
    "wrap": 28,
-   "text": "10 + 10 turns primary, 20 + 20 turns secondary: 48 V per half. Each drain reaches 2 x 24 V = 48 V plus the leakage spike."
+   "text": "10 + 10 turns primary, 20 + 20 turns secondary: 48 V per half. Each drain reaches 2 × 24 V = 48 V plus the leakage spike."
   },
   {
    "at": [
@@ -443,7 +443,7 @@
     16
    ],
    "wrap": 20,
-   "text": "L1 and C1 average the pulses: 38.6 V into RL (38 ohm), 1 A."
+   "text": "L1 and C1 average the pulses: 38.6 V into RL (38 Ω), 1 A."
   },
   {
    "at": [
@@ -470,7 +470,7 @@
     9.1
    ],
    "wrap": 36,
-   "text": "HOW IT WORKS: M1 and M2 take turns pulling the ends of the 10 + 10 turn primary to ground, 4 us each, so the core is driven both ways. The secondary is four 5-turn sections with the centre on ground. While a switch conducts, every turn carries 24 V / 10 = 2.4 V, so the winding ends, 10 turns from the centre, show 24 V, and the taps, 5 turns from the centre, show 12 V. D1 and D2 pass the ends to L1, C1 and the 15 ohm load, and D3 and D4 pass the taps to L2, C4 and the 9 ohm load. Each output averages its pulses over 0.8 of the time: 24 V x 0.8 = 19.2 V and 12 V x 0.8 = 9.6 V ideal, 18.8 V and 9.2 V measured."
+   "text": "HOW IT WORKS: M1 and M2 take turns pulling the ends of the 10 + 10 turn primary to ground, 4 µs each, so the core is driven both ways. The secondary is four 5-turn sections with the centre on ground. While a switch conducts, every turn carries 24 V / 10 = 2.4 V, so the winding ends, 10 turns from the centre, show 24 V, and the taps, 5 turns from the centre, show 12 V. D1 and D2 pass the ends to L1, C1 and the 15 Ω load, and D3 and D4 pass the taps to L2, C4 and the 9 Ω load. Each output averages its pulses over 0.8 of the time: 24 V × 0.8 = 19.2 V and 12 V × 0.8 = 9.6 V ideal, 18.8 V and 9.2 V measured."
   },
   {
    "at": [
@@ -478,7 +478,7 @@
     23.1
    ],
    "wrap": 36,
-   "text": "WATCH: V drain A swings 0 V to 48 V (spikes to 53 V). The two rectified nodes are pulse trains: 35 V and 24 V high. V out 18 V is 18.8 V and V out 9 V is 9.2 V after about 1 ms, with I L1 at 1.26 A and I L2 at 1.03 A.\n\nTRY: set RL2 to 4.5 ohm (twice the load on the 9 V output). V out 9 V drops only to 9.1 V and V out 18 V to 18.8 V: both outputs follow the same volts per turn."
+   "text": "WATCH: V drain A swings 0 V to 48 V (spikes to 53 V). The two rectified nodes are pulse trains: 35 V and 24 V high. V out 18 V is 18.8 V and V out 9 V is 9.2 V after about 1 ms, with I L1 at 1.26 A and I L2 at 1.03 A.\n\nTRY: set RL2 to 4.5 Ω (twice the load on the 9 V output). V out 9 V drops only to 9.1 V and V out 18 V to 18.8 V: both outputs follow the same volts per turn."
   },
   {
    "at": [
@@ -486,7 +486,7 @@
     15.6
    ],
    "wrap": 34,
-   "text": "M1 and M2 pull the primary ends to ground in turn, 4 us of 10 us each."
+   "text": "M1 and M2 pull the primary ends to ground in turn, 4 µs of 10 µs each."
   },
   {
    "at": [
@@ -494,7 +494,7 @@
     13
    ],
    "wrap": 18,
-   "text": "R1/C2 and R2/C5 (33 ohm, 2.2 nF) damp the drain ringing."
+   "text": "R1/C2 and R2/C5 (33 Ω, 2.2 nF) damp the drain ringing."
   },
   {
    "at": [
@@ -502,7 +502,7 @@
     14.5
    ],
    "wrap": 24,
-   "text": "High output: the winding ends (+-24 V) through D1 and D2 and L1 (100 uH): 19.2 V ideal, into 15 ohm."
+   "text": "High output: the winding ends (±24 V) through D1 and D2 and L1 (100 µH): 19.2 V ideal, into 15 Ω."
   },
   {
    "at": [
@@ -510,7 +510,7 @@
     20
    ],
    "wrap": 24,
-   "text": "Low output: the taps (+-12 V) through D3 and D4 and L2 (47 uH): 9.6 V ideal, into 9 ohm."
+   "text": "Low output: the taps (±12 V) through D3 and D4 and L2 (47 µH): 9.6 V ideal, into 9 Ω."
   },
   {
    "at": [
@@ -529,7 +529,7 @@
     9.5
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: a boost converter, 12 V to 27.6 V, whose inductor is one winding with a tap in the middle: it gets more voltage from the same duty than a plain boost, which would make only 20 V at 40 %.\n\nHOW IT WORKS: M1 pulls the tap to ground for 4 us of every 10 us, with the 12 V input on the bottom end. Only the lower 10 turns carry current: 12 V across them ramps the input current up from 1.1 A to 4.4 A. The upper half is on the same core, so its 10 turns also show 12 V, and the top end (D1's anode) goes 12 V below ground: D1 is blocked. When M1 opens, the whole winding discharges into the output through D1, and all 20 turns carry Vout - Vin. As a transformer it multiplies that by 2, which is why Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28 V."
+   "text": "WHAT IT DOES: a boost converter, 12 V to 27.6 V, whose inductor is one winding with a tap in the middle: it gets more voltage from the same duty than a plain boost, which would make only 20 V at 40 %.\n\nHOW IT WORKS: M1 pulls the tap to ground for 4 µs of every 10 µs, with the 12 V input on the bottom end. Only the lower 10 turns carry current: 12 V across them ramps the input current up from 1.1 A to 4.4 A. The upper half is on the same core, so its 10 turns also show 12 V, and the top end (D1's anode) goes 12 V below ground: D1 is blocked. When M1 opens, the whole winding discharges into the output through D1, and all 20 turns carry Vout - Vin. As a transformer it multiplies that by 2, which is why Vout = 12 V × (1 + 0.4 × 2 / 0.6) = 28 V."
   },
   {
    "at": [
@@ -537,7 +537,7 @@
     25.5
    ],
    "wrap": 62,
-   "text": "WATCH: V tap is 0 V while M1 is on and 20 V after it opens (not 28 V: the other half of the winding carries the rest). V anode is -12 V, then 28 V. I input ramps 1.1 A to 4.4 A, I diode starts at 2.2 A and falls to 1.2 A. V out settles at 27.6 V after about 3 ms.\n\nTRY: set VG width to 3 us (30 %). V out falls to 22.0 V (12 V x (1 + 0.3 x 2 / 0.7) = 22.3 V)."
+   "text": "WATCH: V tap is 0 V while M1 is on and 20 V after it opens (not 28 V: the other half of the winding carries the rest). V anode is -12 V, then 28 V. I input ramps 1.1 A to 4.4 A, I diode starts at 2.2 A and falls to 1.2 A. V out settles at 27.6 V after about 3 ms.\n\nTRY: set VG width to 3 µs (30 %). V out falls to 22.0 V (12 V × (1 + 0.3 × 2 / 0.7) = 22.3 V)."
   },
   {
    "at": [
@@ -545,7 +545,7 @@
     30.5
    ],
    "wrap": 34,
-   "text": "M1 pulls the tap to ground for 40 % of the time. R1 (10 ohm) and C2 (2.2 nF) damp ringing on the tap."
+   "text": "M1 pulls the tap to ground for 40 % of the time. R1 (10 Ω) and C2 (2.2 nF) damp ringing on the tap."
   },
   {
    "at": [
@@ -561,7 +561,7 @@
     27.3
    ],
    "wrap": 24,
-   "text": "C1 holds the output. RL (28 ohm) draws 27.6 V / 28 = 1 A."
+   "text": "C1 holds the output. RL (28 Ω) draws 27.6 V / 28 = 1 A."
   },
   {
    "at": [

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "CMOS inverter: transfer curve and shoot-through current",
   "category": "Transistor amplifiers",
-  "description": "A slow 0-5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through); outside the transition the current is zero.",
+  "description": "A slow 0 V to 5 V triangle on the input of a complementary pair. The output flips near VDD/2 and the supply current has a sharp spike there, where both transistors conduct (shoot-through). Outside the transition the current is zero.",
   "sim": {"dt":0.000002,"speed":0.001,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.000004}},
   "parts": [
     {"id":"VDD","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},

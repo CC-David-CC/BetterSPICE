@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "NTC thermal shutdown with relay",
   "category": "Electromechanical",
-  "description": "RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V; the comparator trips when V sense rises above the 6 V reference, which happens when the thermistor itself reaches 49.9 °C (hand: 3600 Ω = 10 kΩ · exp(3950 · (1/T − 1/298.15)) gives 323.1 K); the model's self-heating (about 10 mW, +5 K) puts that at an ambient t_amb of 45 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 44 °C and the relay pulls in again (0.2 V hysteresis on V sense: 5.9 V).",
+  "description": "RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V. The comparator trips when V sense rises above the 6 V reference, which happens when the thermistor itself reaches 49.9 °C (hand: 3600 Ω = 10 kΩ · exp(3950 · (1/T − 1/298.15)) gives 323.1 K). The model's self-heating (about 10 mW, +5 K) puts that at an ambient t_amb of 45 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 44 °C and the relay pulls in again (0.2 V hysteresis on V sense: 5.9 V).",
   "sim": {"dt":0.00001,"speed":0.05,"vRange":12,"simulate":{"stop":0.05,"maxStep":0.00005}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,11],[2,15]],"p":{"v":12}},
@@ -47,9 +47,9 @@
   "graphics": [
     {"kind":"text","at":[41.7,1],"text":"WHAT IT DOES: cuts power to a heater when it\ngets too hot. An NTC thermistor (a resistor\nwhose resistance falls as it warms) is the\nthermometer and a relay is the switch.\n\nHOW IT WORKS: RT1 and RB1 divide 12 V, and\nas RT1 warms its resistance drops, so more\nof the 12 V lands on RB1 and SENSE rises. R2\nand R3 halve 12 V into a fixed reference,\nVREF, of 6 V. Comparator U1 compares the\ntwo: with SENSE below 6 V its output is\nhigh, and above 6 V it is low. High output\npushes current through RB into Q1, which\npulls the relay coil to ground, so K1 closes\nand the heater runs. When SENSE passes 6 V,\nthe output falls, Q1 and the coil turn off,\nK1 opens and the heater is cut. U1's 0.2 V\nof hysteresis means SENSE has to fall a\nlittle below where it tripped before the\nrelay comes back, so the relay does not\nchatter at the trip point.","explain":true},
     {"kind":"text","at":[41.7,17.3],"text":"WATCH: with t_amb at 60 C, SENSE is 7.56 V,\nabove VREF, so the comparator output is 0 V,\nand the coil and heater currents are zero.\nAt 40 C, SENSE is 5.43 V, the output is 12\nV, I coil is 30 mA and I heater is 0.5 A.\n\nTRY: drag RT1's t_amb. The relay opens above\nabout 45 C and closes below it. RT1 warms\nitself a little with its own current, so it\ntrips at a slightly lower ambient than the\ndivider alone suggests.","explain":true},
-    {"kind":"text","at":[10.3,4.2],"text":"RT1 is the\nthermometer: 10\nkohm at 25 C, and\nit falls as it\nwarms.","explain":true},
+    {"kind":"text","at":[10.3,4.2],"text":"RT1 is the\nthermometer: 10 kΩ\nat 25 C, and it\nfalls as it warms.","explain":true},
     {"kind":"text","at":[-4,13],"text":"R2 and R3 split\n12 V to give a\nsteady 6 V\nreference to\ncompare against.","explain":true},
     {"kind":"text","at":[16.5,15.5],"text":"Q1 lets the coil current\nflow, because U1 cannot\nsupply 30 mA. D1 gives the\ncoil's current a loop at\nturn-off.","explain":true},
-    {"kind":"text","at":[34.5,6],"text":"K1 closes to power\nthe heater RH (24\nohm, 0.5 A).","explain":true}
+    {"kind":"text","at":[34.5,6],"text":"K1 closes to power\nthe heater RH (24\nΩ, 0.5 A).","explain":true}
   ]
 }

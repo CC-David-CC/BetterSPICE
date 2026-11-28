@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Ultrasonic tone generator (mosquito and pest repeller style)",
   "category": "Hobby circuits",
-  "description": "A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers; here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.",
+  "description": "A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers. Here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.",
   "sim": {"dt":2e-7,"speed":0.00005,"vRange":9,"simulate":{"stop":0.0005,"maxStep":5e-7}},
   "parts": [
     {"id":"V9","type":"vdc","pins":[[10,10],[10,14]],"p":{"v":9}},
@@ -42,7 +42,7 @@
     {"label":"SP","kind":"v","at":[52,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[37,23],"text":"WHAT IT DOES: makes a square wave at 18.7 kHz, above what most adults can hear, and drives\na speaker with it. Pest repellers use a tone like this.\n\nHOW IT WORKS: a 555 oscillator with very small timing parts, so that it runs fast. CA (10\nnF) charges through R1A and R2A (4.3k in all) up to two thirds of the supply and\ndischarges through R2A (3.3k) down to one third. Each cycle takes only 53 us. CO (100 nF)\npasses the edges of OUT as pulses of current into the speaker through RS (47 ohm), so the\npulses come 18700 times a second.\n\nWATCH: OUT runs at 18.7 kHz: a period of 53 us, high for 30 us and low for 23 us (56 %).\nThe speaker current peaks at about 0.08 A each way.\n\nTRY: change CA to 100n. The frequency falls to 1.88 kHz, which you can hear. Run the\nsimulation for 5 ms to see several cycles.","explain":true},
+    {"kind":"text","at":[37,23],"text":"WHAT IT DOES: makes a square wave at 18.7 kHz, above what most adults can hear, and drives\na speaker with it. Pest repellers use a tone like this.\n\nHOW IT WORKS: a 555 oscillator with very small timing parts, so that it runs fast. CA (10\nnF) charges through R1A and R2A (4.3k in all) up to two thirds of the supply and\ndischarges through R2A (3.3k) down to one third. Each cycle takes only 53 µs. CO (100 nF)\npasses the edges of OUT as pulses of current into the speaker through RS (47 Ω), so the\npulses come 18700 times a second.\n\nWATCH: OUT runs at 18.7 kHz: a period of 53 µs, high for 30 µs and low for 23 µs (56 %).\nThe speaker current peaks at about 0.08 A each way.\n\nTRY: change CA to 100n. The frequency falls to 1.88 kHz, which you can hear. Run the\nsimulation for 5 ms to see several cycles.","explain":true},
     {"kind":"text","at":[6.5,22.4],"text":"R1A, R2A and CA are small, so CA\ncharges and discharges in\nmicroseconds. That is what sets\nthe 18.7 kHz.","explain":true},
     {"kind":"text","at":[38,16.2],"text":"CO passes each edge of OUT as a pulse of\ncurrent through RS into the speaker LS.","explain":true}
   ]

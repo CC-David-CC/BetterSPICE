@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Class B push-pull stage: crossover distortion",
   "category": "Transistor amplifiers",
-  "description": "A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches; the class AB circuit removes them.",
+  "description": "A complementary emitter-follower pair with no bias: neither transistor conducts while |Vin| < 0.65 V, leaving a dead zone around each zero crossing. A 3 V sine into 100 Ω comes out with flat notches. The class AB circuit removes them.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":4,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"VP","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
@@ -36,6 +36,6 @@
   "graphics": [
     {"kind":"text","at":[-16.97,7.91],"text":"WHAT IT DOES: shows why a push-pull output stage with no bias gives a distorted wave: a\nflat gap, called crossover distortion, each time the signal passes through zero.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are emitter followers with their bases joined to the\ninput and their emitters to the output. Q1 can only conduct when the input is more than\nabout 0.65 V above the output, and Q2 only when it is more than about 0.65 V below. When\nthe input is between -0.65 V and +0.65 V, neither is on, and the load voltage stays at\nzero until the signal gets far enough away to turn one on. Then the output follows the\ninput, less 0.65 V. The result is a dead zone, a flat notch, where the sine crosses zero.\nClass AB circuits avoid it by biasing the two transistors slightly on at rest.\n\nWATCH: V in is a 3 V peak sine. V out is a sine with the part between -0.65 V and +0.65 V\nmissing: it is 0.00005 V when V in is 0.42 V, and it only reaches +/-2.25 V at the peaks,\n0.75 V less than the input.\n\nTRY: set V1's amp to 1. The notch is now a large part of the wave: a 1 V peak input gives\nonly about 0.3 V peak at the output. Compare class-ab-push-pull, which has no notch.","explain":true},
     {"kind":"text","at":[16.2,14.64],"text":"Q1 handles the\npositive half and Q2\nthe negative half.\nWith no bias, each\nneeds 0.65 V before\nit starts to conduct.","explain":true},
-    {"kind":"text","at":[20.4,20.52],"text":"RL is the 100\nohm load. The\ntwo\ntransistors\ntake turns\ndriving it,\nand neither\nconducts while\nthe input is\ntoo small to\nturn either\non, which\nmakes the flat\ngap.","explain":true}
+    {"kind":"text","at":[20.4,20.52],"text":"RL is the 100\nΩ load. The\ntwo\ntransistors\ntake turns\ndriving it,\nand neither\nconducts while\nthe input is\ntoo small to\nturn either\non, which\nmakes the flat\ngap.","explain":true}
   ]
 }

@@ -6,7 +6,7 @@
     22
    ],
    "wrap": 85,
-   "text": "WHAT IT DOES: counts clock pulses in binary and shows the count on four LEDs, so you read the number from which LEDs are lit. D0 (red) is worth 1, D1 (yellow) 2, D2 (green) 4 and D3 (blue) 8.\n\nHOW IT WORKS: V1 makes a 4 Hz clock. Each time it rises, the counter U1 adds one to its count and shows it on Q0 to Q3 as four outputs that are either 0 V or about 5 V. A high output pushes current through its 330 ohm resistor and its LED to ground, so the LED lights; a low output leaves it dark. Each bit flips half as often as the one below it: Q0 on every clock edge, Q1 on every second, Q2 every fourth, Q3 every eighth.\nExample: the first edge, at 0 s, makes the count 1, so only Q0 is high. At 0.25 s the count becomes 2: Q0 falls and Q1 rises, so the red LED goes dark and the yellow one lights. At 0.5 s the count is 3 and both are lit. The ninth edge, at 2.0 s, gives 9 (1001): Q3 and Q0 are high.\n\nWATCH: one pass of 16 counts takes 4 s, and the count wraps from 15 back to 0 at 3.75 s. A high Q0 reads 4.58 V and D0 carries 8 mA (the LED keeps about 1.9 V of it, 330 ohm takes the rest).\n\nTRY: set V1's period to 0.5 s and its width to 0.25 s. The count now advances half as fast: at 2.05 s it is 5 (Q2 and Q0 high), not 9."
+   "text": "WHAT IT DOES: counts clock pulses in binary and shows the count on four LEDs, so you read the number from which LEDs are lit. D0 (red) is worth 1, D1 (yellow) 2, D2 (green) 4 and D3 (blue) 8.\n\nHOW IT WORKS: V1 makes a 4 Hz clock. Each time it rises, the counter U1 adds one to its count and shows it on Q0 to Q3 as four outputs that are either 0 V or about 5 V. A high output pushes current through its 330 Ω resistor and its LED to ground, so the LED lights. A low output leaves it dark. Each bit flips half as often as the one below it: Q0 on every clock edge, Q1 on every second, Q2 every fourth, Q3 every eighth.\nExample: the first edge, at 0 s, makes the count 1, so only Q0 is high. At 0.25 s the count becomes 2: Q0 falls and Q1 rises, so the red LED goes dark and the yellow one lights. At 0.5 s the count is 3 and both are lit. The ninth edge, at 2.0 s, gives 9 (1001): Q3 and Q0 are high.\n\nWATCH: one pass of 16 counts takes 4 s, and the count wraps from 15 back to 0 at 3.75 s. A high Q0 reads 4.58 V and D0 carries 8 mA (the LED keeps about 1.9 V of it, 330 Ω takes the rest).\n\nTRY: set V1's period to 0.5 s and its width to 0.25 s. The count now advances half as fast: at 2.05 s it is 5 (Q2 and Q0 high), not 9."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     10
    ],
    "wrap": 28,
-   "text": "Each LED has its own 330 ohm resistor, which limits the current to about 8 mA."
+   "text": "Each LED has its own 330 Ω resistor, which limits the current to about 8 mA."
   }
  ],
  "cd4017-led-chaser": [
@@ -40,7 +40,7 @@
     3
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: makes a single lit LED hop along a row of ten, one step for every clock pulse, and start again after the tenth: a chaser, or running light.\n\nHOW IT WORKS: the CD4017 has ten outputs, Q0 to Q9, and exactly one of them is high at any time. A rising edge on its CLK pin moves the high to the next output. VCLK is a 100 Hz clock whose first rising edge is at 5 ms, so Q0 is high until then, Q1 from 5 ms, Q2 from 15 ms, and so on. An output that is high pushes current through its LED and the shared resistor R1 to ground, and that LED lights. All the other outputs are low, so their LEDs are dark. Because only one LED is ever on, one 680 ohm resistor serves all ten: the current through R1 is 6 mA whichever LED is lit. Q9 is high from 85 ms, and the next edge, at 95 ms, wraps the high back to Q0. CLK_INH (clock inhibit) and RST (reset) are tied to ground, so the counter is never blocked and never reset. VCLK is the clock source and VCC the 9 V supply for the chip and the LEDs."
+   "text": "WHAT IT DOES: makes a single lit LED hop along a row of ten, one step for every clock pulse, and start again after the tenth: a chaser, or running light.\n\nHOW IT WORKS: the CD4017 has ten outputs, Q0 to Q9, and exactly one of them is high at any time. A rising edge on its CLK pin moves the high to the next output. VCLK is a 100 Hz clock whose first rising edge is at 5 ms, so Q0 is high until then, Q1 from 5 ms, Q2 from 15 ms, and so on. An output that is high pushes current through its LED and the shared resistor R1 to ground, and that LED lights. All the other outputs are low, so their LEDs are dark. Because only one LED is ever on, one 680 Ω resistor serves all ten: the current through R1 is 6 mA whichever LED is lit. Q9 is high from 85 ms, and the next edge, at 95 ms, wraps the high back to Q0. CLK_INH (clock inhibit) and RST (reset) are tied to ground, so the counter is never blocked and never reset. VCLK is the clock source and VCC the 9 V supply for the chip and the LEDs."
   },
   {
    "at": [
@@ -48,7 +48,7 @@
     16.14
    ],
    "wrap": 70,
-   "text": "WATCH: Q1 is 5.95 V from 5 to 15 ms; at 17 ms the high has moved on to Q2, at 27 ms to Q3. Q9 is high from 85 to 95 ms and Q0 again at 97 ms. The LED current, I LED Q0, is 6 mA only while Q0 is high. CO (carry out) stays at 9 V for counts 0 to 4 and falls to 0 V at 45 ms when Q5 goes high; it rises again when the count wraps.\n\nTRY: set VCLK's period to 20 ms (width 10 ms). The chase runs at half speed: Q1 stays high from 5 to 25 ms, and at 27 ms it is already off."
+   "text": "WATCH: Q1 is 5.95 V from 5 to 15 ms. At 17 ms the high has moved on to Q2, at 27 ms to Q3. Q9 is high from 85 to 95 ms and Q0 again at 97 ms. The LED current, I LED Q0, is 6 mA only while Q0 is high. CO (carry out) stays at 9 V for counts 0 to 4 and falls to 0 V at 45 ms when Q5 goes high. It rises again when the count wraps.\n\nTRY: set VCLK's period to 20 ms (width 10 ms). The chase runs at half speed: Q1 stays high from 5 to 25 ms, and at 27 ms it is already off."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     0.5
    ],
    "wrap": 34,
-   "text": "U1 is the CD4017 decade counter. The ten LEDs are placed in the order of its pins, not the counting order, so on the sheet the lit LED jumps around; D0 to D9 follow the count."
+   "text": "U1 is the CD4017 decade counter. The ten LEDs are placed in the order of its pins, not the counting order, so on the sheet the lit LED jumps around. D0 to D9 follow the count."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     26
    ],
    "wrap": 36,
-   "text": "R1 is shared. Only one LED is lit, so only 6 mA ever flows: about 4.1 V across 680 ohm."
+   "text": "R1 is shared. Only one LED is lit, so only 6 mA ever flows: about 4.1 V across 680 Ω."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     -8.3
    ],
    "wrap": 80,
-   "text": "HOW IT WORKS: VT is a 5 kHz triangle wave that rises and falls between 0.3 V and 4.7 V. The comparator U1 compares the 50 Hz control sine with it. Whenever the control is above the triangle, PWM is high (5 V); whenever it is below, PWM is low. When the control is high, it stays above the triangle for most of each 0.2 ms cycle, so the pulses are wide. When the control is low the pulses are narrow. The fraction of the time PWM is high is (control-0.3)/4.4. R1 and C1 form a low-pass filter (time constant 1.55 ms): the 5 kHz pulses are smoothed to their average, which is the slow sine again.\nExample: at 5 ms the control is at its peak, 4.3 V, and PWM is high 87% of each cycle; at 10 ms it is 2.5 V and PWM is high 50%; at 15 ms it is at its trough, 0.7 V, and PWM is high 13%."
+   "text": "HOW IT WORKS: VT is a 5 kHz triangle wave that rises and falls between 0.3 V and 4.7 V. The comparator U1 compares the 50 Hz control sine with it. Whenever the control is above the triangle, PWM is high (5 V). Whenever it is below, PWM is low. When the control is high, it stays above the triangle for most of each 0.2 ms cycle, so the pulses are wide. When the control is low the pulses are narrow. The fraction of the time PWM is high is (control-0.3)/4.4. R1 and C1 form a low-pass filter (time constant 1.55 ms): the 5 kHz pulses are smoothed to their average, which is the slow sine again.\nExample: at 5 ms the control is at its peak, 4.3 V, and PWM is high 87 % of each cycle. At 10 ms it is 2.5 V and PWM is high 50 %. At 15 ms it is at its trough, 0.7 V, and PWM is high 13 %."
   },
   {
    "at": [
@@ -132,7 +132,7 @@
     19
    ],
    "wrap": 85,
-   "text": "WHAT IT DOES: halves the frequency of a clock, twice: a 10 kHz clock in gives 5 kHz at DIV2 and 2.5 kHz at DIV4.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output Q at each rising clock edge, and holds it until the next. Here each flip-flop's inverted output NQ is wired back to its own D input. So at every rising edge D holds the opposite of what Q is now, and Q flips: high, low, high, low, one flip per clock edge. One full cycle of Q takes two clock edges, so Q runs at half the clock frequency. U2 does the same on DIV2 instead of CLK, so DIV4 runs at half of DIV2.\nExample: the clock edge at 0.1 ms finds U1 with Q high and NQ low, so D is low and Q falls: DIV2 is 0 V at 0.12 ms. The edge at 0.2 ms finds D high, so DIV2 rises again. U2 sees only these DIV2 rising edges (at 0 and 0.2 ms), so DIV4 falls at 0.2 ms and rises at 0.4 ms.\n\nWATCH: DIV2 is high from 0 to 0.1 ms, low 0.1 to 0.2 ms: a 0.2 ms period. DIV4 is high from 0 to 0.2 ms and low from 0.2 to 0.4 ms: a 0.4 ms period. Each output changes just after its clock edge, not before.\n\nTRY: set V1's period to 50 us (width 25 us), a 20 kHz clock. DIV2 becomes 10 kHz (0 V at 75 us, 5 V at 125 us) and DIV4 5 kHz (5 V at 75 us, 0 V at 125 us)."
+   "text": "WHAT IT DOES: halves the frequency of a clock, twice: a 10 kHz clock in gives 5 kHz at DIV2 and 2.5 kHz at DIV4.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output Q at each rising clock edge, and holds it until the next. Here each flip-flop's inverted output NQ is wired back to its own D input. So at every rising edge D holds the opposite of what Q is now, and Q flips: high, low, high, low, one flip per clock edge. One full cycle of Q takes two clock edges, so Q runs at half the clock frequency. U2 does the same on DIV2 instead of CLK, so DIV4 runs at half of DIV2.\nExample: the clock edge at 0.1 ms finds U1 with Q high and NQ low, so D is low and Q falls: DIV2 is 0 V at 0.12 ms. The edge at 0.2 ms finds D high, so DIV2 rises again. U2 sees only these DIV2 rising edges (at 0 and 0.2 ms), so DIV4 falls at 0.2 ms and rises at 0.4 ms.\n\nWATCH: DIV2 is high from 0 to 0.1 ms, low 0.1 to 0.2 ms: a 0.2 ms period. DIV4 is high from 0 to 0.2 ms and low from 0.2 to 0.4 ms: a 0.4 ms period. Each output changes just after its clock edge, not before.\n\nTRY: set V1's period to 50 µs (width 25 µs), a 20 kHz clock. DIV2 becomes 10 kHz (0 V at 75 µs, 5 V at 125 µs) and DIV4 5 kHz (5 V at 75 µs, 0 V at 125 µs)."
   },
   {
    "at": [
@@ -158,7 +158,7 @@
     3
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar, from the pulse source VS) makes Q high, a short low pulse on RN (reset bar, from VR) makes Q low, and while both inputs are high the latch simply keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1; any 0 on an input forces the output to 1. The two gates feed each other: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high each gate acts as an inverter of the other one, so the pair can rest in two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in whichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q must be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN returns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the latch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN rises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until the next set pulse at 60 ms. RN starts low, so the latch begins reset (Q = 0, QN = 5 V) and the first pulse is the set at 10 ms. The set pulses come at 10 and 60 ms, the reset pulses at 48 and 98 ms."
+   "text": "WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar, from the pulse source VS) makes Q high, a short low pulse on RN (reset bar, from VR) makes Q low, and while both inputs are high the latch keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1. Any 0 on an input forces the output to 1. The two gates feed each other: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high each gate acts as an inverter of the other one, so the pair can rest in two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in whichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q must be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN returns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the latch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN rises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until the next set pulse at 60 ms. RN starts low, so the latch begins reset (Q = 0, QN = 5 V) and the first pulse is the set at 10 ms. The set pulses come at 10 and 60 ms, the reset pulses at 48 and 98 ms."
   },
   {
    "at": [
@@ -200,7 +200,7 @@
     -6.7
    ],
    "wrap": 72,
-   "text": "HOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V or 5 V. They feed a ladder of 20 kohm and 10 kohm resistors with the property that, seen from each rung looking toward the end, the resistance is always 20 kohm. Every time the signal passes a rung the ladder splits it in half, so Q3 reaches the output with weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is therefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to its - input), so it copies the ladder voltage without drawing current from the ladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V x (1/4 + 1/16) = 1.5625 V."
+   "text": "HOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V or 5 V. They feed a ladder of 20 kΩ and 10 kΩ resistors with the property that, seen from each rung looking toward the end, the resistance is always 20 kΩ. Every time the signal passes a rung the ladder splits it in half, so Q3 reaches the output with weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is therefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to its - input), so it copies the ladder voltage without drawing current from the ladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V × (1/4 + 1/16) = 1.5625 V."
   },
   {
    "at": [
@@ -208,7 +208,7 @@
     -6.7
    ],
    "wrap": 72,
-   "text": "WATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each millisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count 8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the staircase repeats.\n\nTRY: change RT from 20 kohm to 10 kohm. The ladder is no longer closed by the right resistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234 V instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step from 7 to 8 is 0.44 V, much bigger than the 0.3 V average."
+   "text": "WATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each millisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count 8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the staircase repeats.\n\nTRY: change RT from 20 kΩ to 10 kΩ. The ladder is no longer closed by the right resistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234 V instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step from 7 to 8 is 0.44 V, much bigger than the 0.3 V average."
   },
   {
    "at": [
@@ -224,7 +224,7 @@
     5
    ],
    "wrap": 16,
-   "text": "U1 counts; Q3 (MSB) to Q0 (LSB) are the number."
+   "text": "U1 counts. Q3 (MSB) to Q0 (LSB) are the number."
   },
   {
    "at": [
@@ -250,7 +250,7 @@
     -10.9
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: cleans up a mechanical switch. When contacts close or open they bounce, making and breaking many times in a few milliseconds, and a logic input would count each bounce as a press. This circuit turns that burst into one clean edge."
+   "text": "WHAT IT DOES: cleans up a mechanical switch. When contacts close or open they bounce: they make and break many times in a few milliseconds, and a logic input would count each bounce as a press. This circuit turns that burst into one clean edge."
   },
   {
    "at": [
@@ -300,7 +300,7 @@
     19
    ],
    "wrap": 85,
-   "text": "WHAT IT DOES: makes a short pulse at every edge, rising and falling, of a square wave. Since there are two edges per cycle, EDGES pulses at twice the input frequency (2 kHz for a 1 kHz input): a frequency doubler. V1 supplies the 1 kHz square wave.\n\nHOW IT WORKS: an XOR (exclusive-OR) gate outputs high only when its two inputs are different. Its inputs are IN and DELAYED, which is IN after passing through R1 and C1. C1 must charge through R1 (10 kohm, 1 nF, time constant 10 us), so DELAYED follows IN with a lag: it needs about 0.69 x 10 us = 7 us to cross the gate's 2.5 V threshold. For almost the whole cycle IN and DELAYED agree and EDGES is low. Just after IN changes, IN has already switched but DELAYED has not, so for those 7 us they differ and EDGES is high.\nExample: at t=0 IN rises to 5 V while DELAYED is still near 0 V, so EDGES goes to 5 V (at 3 us DELAYED is 1.3 V, still low). At 7 us DELAYED crosses 2.5 V, the inputs now agree and EDGES falls. At 0.5 ms IN falls, DELAYED is still at 4.9 V, so EDGES goes high again until DELAYED has fallen to 2.5 V, at 0.507 ms.\n\nWATCH: EDGES is a 7 us pulse at 0, 0.5, 1.0, 1.5 ms and so on: two per 1 ms input cycle, 2 kHz. DELAYED is a rounded copy of IN.\n\nTRY: change C1 from 1 nF to 4.7 nF. The delay becomes 0.69 x 47 us = 33 us, and the pulses widen to 33 us: they start at 0 and 0.5 ms and end at 0.033 and 0.533 ms."
+   "text": "WHAT IT DOES: makes a short pulse at every edge, rising and falling, of a square wave. Since there are two edges per cycle, EDGES pulses at twice the input frequency (2 kHz for a 1 kHz input): a frequency doubler. V1 supplies the 1 kHz square wave.\n\nHOW IT WORKS: an XOR (exclusive-OR) gate outputs high only when its two inputs are different. Its inputs are IN and DELAYED, which is IN after passing through R1 and C1. C1 must charge through R1 (10 kΩ, 1 nF, time constant 10 µs), so DELAYED follows IN with a lag: it needs about 0.69 × 10 µs = 7 µs to cross the gate's 2.5 V threshold. For almost the whole cycle IN and DELAYED agree and EDGES is low. Just after IN changes, IN has already switched but DELAYED has not, so for those 7 µs they differ and EDGES is high.\nExample: at t=0 IN rises to 5 V while DELAYED is still near 0 V, so EDGES goes to 5 V (at 3 µs DELAYED is 1.3 V, still low). At 7 µs DELAYED crosses 2.5 V, the inputs now agree and EDGES falls. At 0.5 ms IN falls, DELAYED is still at 4.9 V, so EDGES goes high again until DELAYED has fallen to 2.5 V, at 0.507 ms.\n\nWATCH: EDGES is a 7 µs pulse at 0, 0.5, 1.0, 1.5 ms and so on: two per 1 ms input cycle, 2 kHz. DELAYED is a rounded copy of IN.\n\nTRY: change C1 from 1 nF to 4.7 nF. The delay becomes 0.69 × 47 µs = 33 µs, and the pulses widen to 33 µs: they start at 0 and 0.5 ms and end at 0.033 and 0.533 ms."
   },
   {
    "at": [
@@ -308,7 +308,7 @@
     12.5
    ],
    "wrap": 19,
-   "text": "R1 and C1 delay a copy of IN by about 7 us."
+   "text": "R1 and C1 delay a copy of IN by about 7 µs."
   },
   {
    "at": [
@@ -356,7 +356,7 @@
     -7.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: lets a 10 kHz clock through only while ENABLE is high and counts the pulses that get through. Stopping a clock to idle logic is the simplest way to save power in a digital design.\n\nHOW IT WORKS: the AND gate U1 copies CLK to GCLK while EN is high and holds GCLK low otherwise. The toggle flip-flop U2 has T tied high, so it flips on every rising edge of GCLK and Q runs at half the rate of the pulses that passed. EN changes only while CLK is low, so no pulse is cut short.\n\nWATCH: EN is high from 0.17 to 0.67 ms. GCLK has five pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and Q toggles on each, so it ends the burst high. The second burst (EN from 1.17 to 1.47 ms) lets three pulses through, at 1.2, 1.3 and 1.4 ms, and Q ends low.\n\nTRY: set VC to 20000 Hz. EN now rises while the clock is high, and GCLK starts with a runt pulse only 4.5 us wide at 0.17 ms. This is why a real design changes the enable only while the clock is low."
+   "text": "WHAT IT DOES: lets a 10 kHz clock through only while ENABLE is high and counts the pulses that get through. Stopping a clock to idle logic is the simplest way to save power in a digital design.\n\nHOW IT WORKS: the AND gate U1 copies CLK to GCLK while EN is high and holds GCLK low otherwise. The toggle flip-flop U2 has T tied high, so it flips on every rising edge of GCLK and Q runs at half the rate of the pulses that passed. EN changes only while CLK is low, so no pulse is cut short.\n\nWATCH: EN is high from 0.17 to 0.67 ms. GCLK has five pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and Q toggles on each, so it ends the burst high. The second burst (EN from 1.17 to 1.47 ms) lets three pulses through, at 1.2, 1.3 and 1.4 ms, and Q ends low.\n\nTRY: set VC to 20000 Hz. EN now rises while the clock is high, and GCLK starts with a runt pulse only 4.5 µs wide at 0.17 ms. This is why a real design changes the enable only while the clock is low."
   },
   {
    "at": [
@@ -408,7 +408,7 @@
     -10.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows what a long scope ground lead does to a fast edge. The probe tip reading overshoots and rings, although the signal itself is a clean step.\n\nHOW IT WORKS: the source is a 5 V edge with a 2 ns rise through 50 ohm. CP (15 pF) is the probe tip capacitance, RP its 10 megohm input and W1 the 20 cm AWG 24 ground lead. The wire part gives the lead its resistance and its inductance, a few tenths of a microhenry, which resonates with CP.\n\nWATCH: after the edge at 51 ns the tip reading crosses 5 V at 57.4, 70.2 and 82.9 ns, a ring period of 12.7 ns or 78 MHz. TIP peaks at 5.76 V and dips to -0.76 V when the 5 V edge falls.\n\nTRY: select W1 and set len to 0.05 (5 cm). The inductance drops and the overshoot falls to 0.47 V (TIP peaks at 5.47 V)."
+   "text": "WHAT IT DOES: shows what a long scope ground lead does to a fast edge. The probe tip reading overshoots and rings, although the signal itself is a clean step.\n\nHOW IT WORKS: the source is a 5 V edge with a 2 ns rise through 50 Ω. CP (15 pF) is the probe tip capacitance, RP its 10 megohm input and W1 the 20 cm AWG 24 ground lead. The wire part gives the lead its resistance and its inductance, a few tenths of a microhenry, which resonates with CP.\n\nWATCH: after the edge at 51 ns the tip reading crosses 5 V at 57.4, 70.2 and 82.9 ns, a ring period of 12.7 ns or 78 MHz. TIP peaks at 5.76 V and dips to -0.76 V when the 5 V edge falls.\n\nTRY: select W1 and set len to 0.05 (5 cm). The inductance drops and the overshoot falls to 0.47 V (TIP peaks at 5.47 V)."
   },
   {
    "at": [
@@ -426,7 +426,7 @@
     -2.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a short pulse each time the input A goes high. A circuit like this turns a level into an event, for example to clock a counter once per press.\n\nHOW IT WORKS: A goes straight to the AND gate U2 and also through R1 and C1, a delay with a time constant of 22 us, and through the inverter U1. When A rises, the delayed copy AD has not caught up, so ND is still high and both AND inputs are high. Once AD passes half the supply, ND falls and the pulse ends. At the falling edge A drops first, so there is no pulse. The pulse width is R1 x C1 x ln 2.\n\nWATCH: A is a 2 kHz square wave. PULSE rises at each rising edge of A, at 0, 500 us, 1000 us, and ends 15.3 us later, which is 22 us x 0.69. There is no pulse at the falling edges of A.\n\nTRY: select C1 and set c to 4.4e-9. The pulses become 30.5 us wide."
+   "text": "WHAT IT DOES: makes a short pulse each time the input A goes high. A circuit like this turns a level into an event, for example to clock a counter once per press.\n\nHOW IT WORKS: A goes straight to the AND gate U2 and also through R1 and C1, a delay with a time constant of 22 µs, and through the inverter U1. When A rises, the delayed copy AD has not caught up, so ND is still high and both AND inputs are high. Once AD passes half the supply, ND falls and the pulse ends. At the falling edge A drops first, so there is no pulse. The pulse width is R1 × C1 x ln 2.\n\nWATCH: A is a 2 kHz square wave. PULSE rises at each rising edge of A, at 0, 500 µs, 1000 µs, and ends 15.3 µs later, which is 22 µs × 0.69. There is no pulse at the falling edges of A.\n\nTRY: select C1 and set c to 4.4e-9. The pulses become 30.5 µs wide."
   },
   {
    "at": [
@@ -434,7 +434,7 @@
     21
    ],
    "wrap": 34,
-   "text": "R1 and C1 delay A by about 15 us."
+   "text": "R1 and C1 delay A by about 15 µs."
   },
   {
    "at": [
@@ -452,7 +452,7 @@
     -8.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows why a clock gate needs a latch. Two gates are fed by the same 10 kHz clock and the same ENABLE, and only one of them stays clean.\n\nHOW IT WORKS: U1 is a plain AND of CLK and EN. EN is allowed to change at any time, here at 0.12 ms and 0.62 ms, both while CLK is high. U2 is a D latch that is open only while CLK is low, because its enable is the inverted clock NCLK. It holds EN while CLK is high, so ENL can only change while CLK is low. U3 ANDs CLK with ENL.\n\nWATCH: with the plain AND, RAW rises at 0.121 ms when EN rises in the middle of a clock pulse, and gives a 29 us runt pulse instead of waiting. At 0.62 ms it cuts the last pulse short to 21 us. GCLK has five full 50 us pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and nothing else.\n\nTRY: select VE and change its points so that EN rises at 0.17 ms and falls at 0.67 ms, while CLK is low. RAW is then clean as well and equal to GCLK."
+   "text": "WHAT IT DOES: shows why a clock gate needs a latch. Two gates are fed by the same 10 kHz clock and the same ENABLE, and only one of them stays clean.\n\nHOW IT WORKS: U1 is a plain AND of CLK and EN. EN is allowed to change at any time, here at 0.12 ms and 0.62 ms, both while CLK is high. U2 is a D latch that is open only while CLK is low, because its enable is the inverted clock NCLK. It holds EN while CLK is high, so ENL can only change while CLK is low. U3 ANDs CLK with ENL.\n\nWATCH: with the plain AND, RAW rises at 0.121 ms when EN rises in the middle of a clock pulse, and gives a 29 µs runt pulse instead of waiting. At 0.62 ms it cuts the last pulse short to 21 µs. GCLK has five full 50 µs pulses, at 0.2, 0.3, 0.4, 0.5 and 0.6 ms, and nothing else.\n\nTRY: select VE and change its points so that EN rises at 0.17 ms and falls at 0.67 ms, while CLK is low. RAW is then clean as well and equal to GCLK."
   },
   {
    "at": [

@@ -6,7 +6,7 @@ const OPT = { W: 13, H: 12, gap: 6 };
 
 export default function (def) {
   def({ slug: 'buck-regulator-line-and-load-step', category: cat, name: 'Discrete buck regulator: response to a line step and a load step',
-    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; the load step is back within 50 mV after about 1.25 ms, while the line step also undershoots to 4.92 V and needs about 3 ms to settle within 20 mV. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
+    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V. The load step is back within 50 mV after about 1.25 ms, while the line step also undershoots to 4.92 V and needs about 3 ms to settle within 20 mV. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
     sim: conv(0.012, 18, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.V('V1', 'vpwl', 'VIN', 0, { points: [[0, 12], [4e-3, 12], [4.02e-3, 15], [1, 15]] }, 8, 22);
@@ -51,7 +51,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-undervoltage-lockout-comparator', category: cat, name: 'Discrete buck with an undervoltage-lockout comparator',
-    description: 'A divider and a comparator with 0.3 V of hysteresis watch the input: below about 8 V the comparator holds the error-amplifier output at ground through a switch, the duty is zero and the output stays off even though the reference is already ramping. The input rises from 0 to 12 V over 6 ms; the regulator starts only after 8 V is reached (at about 4 ms) and then the output rises to 5.0 V.',
+    description: 'A divider and a comparator with 0.3 V of hysteresis watch the input: below about 8 V the comparator holds the error-amplifier output at ground through a switch, the duty is zero and the output stays off even though the reference is already ramping. The input rises from 0 to 12 V over 6 ms. The regulator starts only after 8 V is reached (at about 4 ms) and then the output rises to 5.0 V.',
     sim: conv(0.014, 14, 2e-7, 7e-4) }, c => {
     const S = sch(c, { ...OPT, labels: ['VIN', 'GATE', 'VCC', 'UV'] });
     S.V('V1', 'vpwl', 'VIN', 0, { points: [[0, 0], [6e-3, 12], [1, 12]] }, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
@@ -69,7 +69,7 @@ export default function (def) {
 
   // peak current mode flyback: clock sets the NOR latch, the sense comparator resets it
   def({ slug: 'flyback-peak-current-mode-sr-latch', category: cat, name: 'Discrete peak current-mode flyback: clock, NOR latch, sense resistor and comparators',
-    description: 'Each 100 kHz clock pulse sets a NOR latch and turns the N-channel switch on; the primary current ramps up through a 0.2 Ω sense resistor until its voltage reaches a threshold set by the error amplifier (COMP / 10) and a comparator resets the latch. The energy per cycle is therefore controlled directly, the loop needs only an integrator, and the line variation is rejected at once. 24 V to 5.0 V into 10 Ω (RCD clamp on the primary).',
+    description: 'Each 100 kHz clock pulse sets a NOR latch and turns the N-channel switch on. The primary current ramps up through a 0.2 Ω sense resistor until its voltage reaches a threshold set by the error amplifier (COMP / 10) and a comparator resets the latch. The energy per cycle is therefore controlled directly, the loop needs only an integrator, and the line variation is rejected at once. 24 V to 5.0 V into 10 Ω (RCD clamp on the primary).',
     sim: conv(0.012, 60, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC'] });
     S.DC('V1', 'VIN', 24, 8, 25); S.DC('V5', 'VCC', 5, 8, 38);
@@ -85,7 +85,7 @@ export default function (def) {
   });
 
   def({ slug: 'interleaved-two-phase-boost-nmos', category: cat, name: 'Two-phase interleaved boost from discrete parts',
-    description: 'Two boost legs (47 µH, logic-level N-channel switch and Schottky diode each) share the 100 µF output capacitor and one voltage-mode loop; their sawtooth waves are 180 degrees apart, so the input current ripple and the output ripple are smaller than with a single phase and each leg handles only half of the 1 A load current. 5 V to 12 V into 12 Ω.',
+    description: 'Two boost legs (47 µH, logic-level N-channel switch and Schottky diode each) share the 100 µF output capacitor and one voltage-mode loop. Their sawtooth waves are 180 degrees apart, so the input current ripple and the output ripple are smaller than with a single phase and each leg handles only half of the 1 A load current. 5 V to 12 V into 12 Ω.',
     sim: { dt: 4e-7, speed: 5e-4, vRange: 16, simulate: { stop: 0.012, maxStep: 4e-7 } } }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'GATE2', 'VCC'] });
     S.DC('V1', 'VIN', 5, 8, 27); S.DC('V5', 'VCC', 5, 8, 40);

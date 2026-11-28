@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LDO stability: a ceramic output capacitor with no ESR rings, a little ESR calms it",
   "category": "Linear regulators",
-  "description": "A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.",
+  "description": "A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 Ω of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.",
   "sim": {"dt":5e-8,"speed":0.00003,"vRange":5,"simulate":{"stop":0.0003,"maxStep":1e-7}},
   "parts": [
     {"id":"VI","type":"vdc","pins":[[11,20],[11,24]],"p":{"v":5}},
@@ -69,6 +69,6 @@
     {"label":"V gate1","kind":"v","at":[14,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: builds a low-dropout regulator from an error amplifier and a P-MOSFET and\nchanges the ESR of the output capacitor.\n\nHOW IT WORKS: The error amplifier has 1 MHz gain-bandwidth and 100 ohm output\nresistance. The pass transistor is a P-MOSFET with 1 nF on its gate. With a 1 uF output\ncapacitor the output pole is at a few kHz, so the loop needs the zero of the capacitor\nESR. The load steps from 33 ohm to 9 ohm at 100 us.\n\nWATCH: With 5 milliohm ESR the output swings between 2.15 V and 4.67 V after the step\nand does not settle. With 1 ohm ESR it stays at 3.300 V.\n\nTRY: Try 0.1 ohm to find the lowest ESR that is still stable. Datasheets of LDO\nregulators give a minimum and a maximum ESR for this reason.","explain":true}
+    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: builds a low-dropout regulator from an error amplifier and a P-MOSFET and\nchanges the ESR of the output capacitor.\n\nHOW IT WORKS: The error amplifier has 1 MHz gain-bandwidth and 100 Ω output resistance.\nThe pass transistor is a P-MOSFET with 1 nF on its gate. With a 1 µF output capacitor\nthe output pole is at a few kHz, so the loop needs the zero of the capacitor ESR. The\nload steps from 33 Ω to 9 Ω at 100 µs.\n\nWATCH: With 5 milliohm ESR the output swings between 2.15 V and 4.67 V after the step\nand does not settle. With 1 Ω ESR it stays at 3.300 V.\n\nTRY: Try 0.1 Ω to find the lowest ESR that is still stable. Datasheets of LDO regulators\ngive a minimum and a maximum ESR for this reason.","explain":true}
   ]
 }

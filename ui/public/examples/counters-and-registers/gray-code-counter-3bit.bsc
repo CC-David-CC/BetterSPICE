@@ -65,10 +65,10 @@
   "graphics": [
     {"kind":"text","at":[4.1,3.2],"text":"WHAT IT DOES: counts 0 to 7 in Gray code: 000, 001, 011,\n010, 110, 111, 101, 100 and back. Every step changes exactly\none bit. A normal binary count sometimes changes several\nbits at once (011 to 100 changes all three), and since real\nbits never change at exactly the same moment, a decoder or\nshaft encoder can briefly read a false value in between. In\nGray code there is no in-between value.","explain":true},
     {"kind":"text","at":[20.7,3.2],"text":"HOW IT WORKS: F0, F1 and F2 are three flip-flops on one clock. Their outputs Q0, Q1 and Q2\nare the state. On each rising edge every flip-flop copies its D input, and the gates work\nout those D inputs from the present state: D0 = XNOR(Q1,Q2) from X0, D1 = Q0 AND NOT Q2,\nOR Q1 AND NOT Q0 (A1, A2, O1), D2 = Q1 AND NOT Q0, OR Q2 AND Q0 (A2, A3, O2). N2 and N0\nsupply the inverted Q2 and Q0. Take the state 001 (Q0=1). X0 sees Q1=0 and Q2=0, which are\nequal, so D0 is 1. A1 sees Q0=1 and NOT Q2=1, so D1 is 1. A2 and A3 are both 0, so D2 is\n0. The next edge produces 011: only Q1 changed. From 011 the same gates give D0=0, D1=1,\nD2=0, so the next state is 010 and only Q0 changed.","explain":true},
-    {"kind":"text","at":[45.2,3.2],"text":"WATCH: after the first edge at 0 ms the state is\n001; at 0.3, 1.3, 2.3 and 3.3 ms it is 001, 011,\n010, 110, and at 7.3 ms it is 000. After each\nedge exactly one LED changes.\n\nTRY: set VC's freq to 500. The sequence is the\nsame but each state lasts 2 ms: at 1.3 ms it is\nstill 001 and at 2.3 ms it is 011.","explain":true},
+    {"kind":"text","at":[45.2,3.2],"text":"WATCH: after the first edge at 0 ms the state is\n001. At 0.3, 1.3, 2.3 and 3.3 ms it is 001, 011,\n010, 110, and at 7.3 ms it is 000. After each\nedge exactly one LED changes.\n\nTRY: set VC's freq to 500. The sequence is the\nsame but each state lasts 2 ms: at 1.3 ms it is\nstill 001 and at 2.3 ms it is 011.","explain":true},
     {"kind":"text","at":[13,13.4],"text":"X0 (XNOR) gives D0: it is 1 when Q1 and\nQ2 are equal.","explain":true},
     {"kind":"text","at":[45,47],"text":"F0 to F2 hold the state Q0 to Q2.\nOnly their D inputs differ: all\nthree share the clock.","explain":true},
     {"kind":"text","at":[23,47],"text":"A1 to A3 and O1, O2: the\nAND-OR terms for D1 and D2.","explain":true},
-    {"kind":"text","at":[58,46.5],"text":"Each LED shows one state\nbit through 330 ohm.","explain":true}
+    {"kind":"text","at":[58,46.5],"text":"Each LED shows one state\nbit through 330 Ω.","explain":true}
   ]
 }

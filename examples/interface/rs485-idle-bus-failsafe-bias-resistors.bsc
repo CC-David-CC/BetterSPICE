@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "RS-485 idle bus: without bias resistors the receiver output is undefined",
   "category": "Interface",
-  "description": "When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 us of idle here, enough to look like data. Bias resistors, 680 ohm to 5 V on A and to ground on B, with the 120 ohm termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.",
+  "description": "When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 µs of idle here, enough to look like data. Bias resistors, 680 Ω to 5 V on A and to ground on B, with the 120 Ω termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.",
   "sim": {"dt":1e-7,"speed":0.00008,"vRange":6,"simulate":{"stop":0.0008,"maxStep":2e-7}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[8,45],[8,49]],"p":{"v":5}},
@@ -75,6 +75,6 @@
     {"label":"V rx biased","kind":"v","at":[60,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[72,7],"text":"WHAT IT DOES: compares an idle RS-485 bus with and without failsafe bias resistors,\nfollowed by a data burst.\n\nHOW IT WORKS: The 120 ohm termination makes the differential voltage zero when all\ndrivers are off. In the lower circuit 680 ohm from A to 5 V and from B to ground make a\ndivider with the termination. The interference is 0.16 V at 200 kHz. The receiver has 50\nmV of hysteresis. The burst is a 2 V pulse from 100 us to 200 us and the opposite from\n200 us to 300 us.\n\nWATCH: During the first 100 us the unbiased bus is at zero average with a 0.161 V swing\nand the receiver gives 40 edges. The biased bus is at 0.365 V average (0.216 V to 0.514\nV) and gives no edge. The biased receiver follows the burst with 2 edges.\n\nTRY: Remove one bias resistor and the idle voltage falls. Use bias values that keep the\nidle voltage above the receiver threshold with the noise at its worst.","explain":true}
+    {"kind":"text","at":[72,7],"text":"WHAT IT DOES: compares an idle RS-485 bus with and without failsafe bias resistors,\nfollowed by a data burst.\n\nHOW IT WORKS: The 120 Ω termination makes the differential voltage zero when all drivers\nare off. In the lower circuit 680 Ω from A to 5 V and from B to ground make a divider\nwith the termination. The interference is 0.16 V at 200 kHz. The receiver has 50 mV of\nhysteresis. The burst is a 2 V pulse from 100 µs to 200 µs and the opposite from 200 µs\nto 300 µs.\n\nWATCH: During the first 100 µs the unbiased bus is at zero average with a 0.161 V swing\nand the receiver gives 40 edges. The biased bus is at 0.365 V average (0.216 V to 0.514\nV) and gives no edge. The biased receiver follows the burst with 2 edges.\n\nTRY: Remove one bias resistor and the idle voltage falls. Use bias values that keep the\nidle voltage above the receiver threshold with the noise at its worst.","explain":true}
   ]
 }

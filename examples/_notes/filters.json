@@ -6,7 +6,7 @@
     -13
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: removes a slow 10 Hz drift (V2, 1 V) from a 1 kHz signal (V1, 0.3 V) that rides on it, so OUT is the 1 kHz signal on its own, centred on 0 V. V1 and V2 are in series, so IN carries both. This is what you do to a sensor or audio signal whose baseline wanders.\n\nHOW IT WORKS: U1 is a follower: its output is wired to its - input, so OUT copies the + input exactly. C1 and C2 carry IN to the + input and R2 ties that input to ground. A capacitor resists slow signals and passes fast ones (1/(2*pi*f*C)). At 1 kHz C1 and C2 are small (1.6 kohm each), much less than R2, so the + input equals IN and OUT follows it. At 10 Hz they are 160 kohm each, so almost nothing reaches the + input; R2 holds it at 0 V and OUT stays near 0. R1 sharpens the knee: it feeds a copy of OUT back to the junction of C1 and C2, which near the corner lifts the junction and lets the signal in a little more easily, so the gain reaches full size right at 100 Hz. Below the corner the gain falls twice as fast as a single RC (40 dB per tenfold drop). The R2/R1 ratio of 2 sets Q=0.71 (Q is how much bump there is at the corner): the flattest passband with no bump."
+   "text": "WHAT IT DOES: removes a slow 10 Hz drift (V2, 1 V) from a 1 kHz signal (V1, 0.3 V) that rides on it, so OUT is the 1 kHz signal on its own, centred on 0 V. V1 and V2 are in series, so IN carries both. This is what you do to a sensor or audio signal whose baseline wanders.\n\nHOW IT WORKS: U1 is a follower: its output is wired to its - input, so OUT copies the + input exactly. C1 and C2 carry IN to the + input and R2 ties that input to ground. A capacitor resists slow signals and passes fast ones (1/(2*pi*f*C)). At 1 kHz C1 and C2 are small (1.6 kΩ each), much less than R2, so the + input equals IN and OUT follows it. At 10 Hz they are 160 kΩ each, so almost nothing reaches the + input. R2 holds it at 0 V and OUT stays near 0. R1 sharpens the knee: it feeds a copy of OUT back to the junction of C1 and C2, which near the corner lifts the junction and lets the signal in a little more easily, so the gain reaches full size right at 100 Hz. Below the corner the gain falls twice as fast as a single RC (40 dB per tenfold drop). The R2/R1 ratio of 2 sets Q=0.71 (Q is how much bump there is at the corner): the flattest passband with no bump."
   },
   {
    "at": [
@@ -14,7 +14,7 @@
     -7.5
    ],
    "wrap": 90,
-   "text": "WATCH: V out is the 1 kHz sine at 0.2999 V peak (V1 was 0.3 V) and the 1 V drift is cut to 9.5 mV (-40 dB). In the AC sweep the gain is -3 dB at 100 Hz, -21 dB at 30 Hz and -40 dB at 10 Hz.\n\nTRY: change R2 to 90 kohm. The lift grows (Q=1.4), so the gain now peaks at +3.6 dB near 56 Hz instead of staying flat, and the 10 Hz drift on OUT rises from 9.5 mV to 41 mV: a bigger bump at the corner is paid for with less rejection just below it."
+   "text": "WATCH: V out is the 1 kHz sine at 0.2999 V peak (V1 was 0.3 V) and the 1 V drift is cut to 9.5 mV (-40 dB). In the AC sweep the gain is -3 dB at 100 Hz, -21 dB at 30 Hz and -40 dB at 10 Hz.\n\nTRY: change R2 to 90 kΩ. The lift grows (Q=1.4), so the gain now peaks at +3.6 dB near 56 Hz instead of staying flat, and the 10 Hz drift on OUT rises from 9.5 mV to 41 mV: a bigger bump at the corner is paid for with less rejection just below it."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     7.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: removes 60 Hz mains hum (V2, 0.5 V) from a 1 kHz signal (V1, 0.5 V) that it is mixed with, so only the signal is left: the hum drops to 0.5 mV (60 dB down) while the signal comes through at 0.497 V. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: the signal takes two routes to the + input of U1 and they cancel each other at one frequency. The route through RA and RB, with CA to ground, is a low-pass: a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises, so fast signals are drained away and only slow ones arrive. The route through CC and CD, with RC to ground, is a high-pass: the capacitors sit in the signal path, so slow signals are blocked and only fast ones arrive. At very low and very high frequencies one route delivers everything and the signal passes through, which is why the notch is in the middle. At 60 Hz both routes deliver the same amount but exactly opposite in sign, so they add up to nothing; that needs CA=2C, RC with its return resistance equal to R/2 and f=1/(2*pi*R*C)=60 Hz. U1 is a follower (its output goes to its - input) so OUT copies the notch without a load disturbing it. RF1 and RF2 (10 ohm and 90 ohm) give back 0.9 of OUT to the bottom of both shunt legs, CA and RC, instead of ground. Off the notch that lifts the ends of the legs along with OUT, so the legs take less signal and less is lost around the notch, which makes it narrow: Q = 1/(4 x (1 - 0.9)) = 2.5, with -3 dB points at 49 Hz and 73 Hz."
+   "text": "WHAT IT DOES: removes 60 Hz mains hum (V2, 0.5 V) from a 1 kHz signal (V1, 0.5 V) that it is mixed with, so only the signal is left: the hum drops to 0.5 mV (60 dB down) while the signal comes through at 0.497 V. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: the signal takes two routes to the + input of U1 and they cancel each other at one frequency. The route through RA and RB, with CA to ground, is a low-pass: a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises, so fast signals are drained away and only slow ones arrive. The route through CC and CD, with RC to ground, is a high-pass: the capacitors sit in the signal path, so slow signals are blocked and only fast ones arrive. At very low and very high frequencies one route delivers everything and the signal passes through, which is why the notch is in the middle. At 60 Hz both routes deliver the same amount but exactly opposite in sign, so they add up to nothing. That needs CA=2C, RC with its return resistance equal to R/2 and f=1/(2*pi*R*C)=60 Hz. U1 is a follower (its output goes to its - input) so OUT copies the notch without a load disturbing it. RF1 and RF2 (10 Ω and 90 Ω) give back 0.9 of OUT to the bottom of both shunt legs, CA and RC, instead of ground. Off the notch that lifts the ends of the legs along with OUT, so the legs take less signal and less is lost around the notch, which makes it narrow: Q = 1/(4 × (1 − 0.9)) = 2.5, with -3 dB points at 49 Hz and 73 Hz."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     22
    ],
    "wrap": 90,
-   "text": "WATCH: V out is the 1 kHz signal at 0.497 V with only 0.5 mV of the 60 Hz hum. In the AC sweep the notch is 57 dB deep at 60 Hz, and it is narrow: 50 Hz is down only 3.4 dB, 40 Hz 0.9 dB and 80 Hz 1.7 dB.\n\nTRY: remove the feedback: set RF1 to 1 Gohm and RF2 to 1 ohm so the bottoms of CA and RC are at ground, and set RC to 1325.5 ohm to keep that leg at R/2. The notch widens a lot: 50 Hz is down 20.8 dB instead of 3.4 dB, 120 Hz is down 9.1 dB instead of 0.3 dB, and the -3 dB points move out to 14 Hz and 254 Hz."
+   "text": "WATCH: V out is the 1 kHz signal at 0.497 V with only 0.5 mV of the 60 Hz hum. In the AC sweep the notch is 57 dB deep at 60 Hz, and it is narrow: 50 Hz is down only 3.4 dB, 40 Hz 0.9 dB and 80 Hz 1.7 dB.\n\nTRY: remove the feedback: set RF1 to 1 GΩ and RF2 to 1 Ω so the bottoms of CA and RC are at ground, and set RC to 1325.5 Ω to keep that leg at R/2. The notch widens a lot: 50 Hz is down 20.8 dB instead of 3.4 dB, 120 Hz is down 9.1 dB instead of 0.3 dB, and the -3 dB points move out to 14 Hz and 254 Hz."
   },
   {
    "at": [
@@ -114,7 +114,7 @@
     21
    ],
    "wrap": 90,
-   "text": "WATCH: V out is a sine of 1.0 V peak, as large as V in, but late: at 1 kHz it lags by 90 degrees, 0.25 ms. In the AC sweep the gain is 0 dB at every frequency while the phase moves from -11 degrees at 100 Hz to -90 degrees at 1 kHz and -169 degrees at 10 kHz.\n\nTRY: change R3 to 20 kohm. The corner fc falls to 500 Hz, so at 1 kHz the lag is -2*atan(2)=127 degrees instead of 90, and the amplitude is still 1.0 V."
+   "text": "WATCH: V out is a sine of 1.0 V peak, as large as V in, but late: at 1 kHz it lags by 90 degrees, 0.25 ms. In the AC sweep the gain is 0 dB at every frequency while the phase moves from -11 degrees at 100 Hz to -90 degrees at 1 kHz and -169 degrees at 10 kHz.\n\nTRY: change R3 to 20 kΩ. The corner fc falls to 500 Hz, so at 1 kHz the lag is -2*atan(2)=127 degrees instead of 90, and the amplitude is still 1.0 V."
   },
   {
    "at": [
@@ -140,7 +140,7 @@
     -6
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a low-pass filter for a 200 Hz square wave (V1, 1 V bottom to top) that keeps everything up to 1 kHz within 0.5 dB of full size and then cuts steeply, 60 dB for every tenfold rise in frequency (-31 dB at 3 kHz, -63 dB at 10 kHz). The price of such a steep knee is a small ripple in the passband and some overshoot on each edge.\n\nHOW IT WORKS: two filters in a row. First a Sallen-Key stage: U1 is a follower (its output is wired to its - input, so it copies the + input), R1 and R2 carry IN to the + input, C2 drains the fast part to ground, and C1 feeds a copy of U1's output back to the junction of R1 and R2. That feedback is strong here (Q=1.71; Q is the size of the bump at the corner, 0.707 would be flat), so the stage alone gives a +5 dB peak at 1 kHz. Then a plain RC low-pass, R3 and C3, whose own corner at 626 Hz makes it 5.5 dB weaker at 1 kHz. The +5 dB peak and the -5.5 dB loss nearly cancel, so the total stays flat to 1 kHz, while beyond it the stage falls 40 dB per tenfold rise and the RC adds another 20 dB: 60 dB in all, steeper than any one stage could be. U1's output is low impedance, so R3 and C3 do not disturb the Sallen-Key stage."
+   "text": "WHAT IT DOES: a low-pass filter for a 200 Hz square wave (V1, 1 V bottom to top) that keeps everything up to 1 kHz within 0.5 dB of full size and then cuts steeply, 60 dB for every tenfold rise in frequency (-31 dB at 3 kHz, -63 dB at 10 kHz). The price of such a steep knee is a small ripple in the passband and some overshoot on each edge.\n\nHOW IT WORKS: two filters in a row. First a Sallen-Key stage: U1 is a follower (its output is wired to its - input, so it copies the + input), R1 and R2 carry IN to the + input, C2 drains the fast part to ground, and C1 feeds a copy of U1's output back to the junction of R1 and R2. That feedback is strong here (Q=1.71, Q is the size of the bump at the corner, 0.707 would be flat), so the stage alone gives a +5 dB peak at 1 kHz. Then a plain RC low-pass, R3 and C3, whose own corner at 626 Hz makes it 5.5 dB weaker at 1 kHz. The +5 dB peak and the -5.5 dB loss nearly cancel, so the total stays flat to 1 kHz, while beyond it the stage falls 40 dB per tenfold rise and the RC adds another 20 dB: 60 dB in all, steeper than any one stage could be. U1's output is low impedance, so R3 and C3 do not disturb the Sallen-Key stage."
   },
   {
    "at": [
@@ -148,7 +148,7 @@
     -1
    ],
    "wrap": 90,
-   "text": "WATCH: V sk, the output of the first stage, goes 0.88 V past the middle on a 0.5 V square wave (a big overshoot) while V out peaks at only 0.59 V: R3 and C3 smooth the stage's spikes. V out takes 0.34 ms from 10 % to 90 % of the step. In the AC sweep V sk peaks at +5 dB at 1 kHz and V out is -0.5 dB there.\n\nTRY: change R3 to 1 mohm, which removes the RC pole. OUT is then the stage on its own: the gain peaks at +5 dB at 1 kHz, falls only 40 dB per tenfold (-38.8 dB at 10 kHz), and OUT peaks at 0.88 V on the square wave."
+   "text": "WATCH: V sk, the output of the first stage, goes 0.88 V past the middle on a 0.5 V square wave (a big overshoot) while V out peaks at only 0.59 V: R3 and C3 smooth the stage's spikes. V out takes 0.34 ms from 10 % to 90 % of the step. In the AC sweep V sk peaks at +5 dB at 1 kHz and V out is -0.5 dB there.\n\nTRY: change R3 to 1 mΩ, which removes the RC pole. OUT is then the stage on its own: the gain peaks at +5 dB at 1 kHz, falls only 40 dB per tenfold (-38.8 dB at 10 kHz), and OUT peaks at 0.88 V on the square wave."
   },
   {
    "at": [
@@ -182,7 +182,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows how much a common-mode choke lowers high-frequency noise, by comparing two identical circuits side by side, one with the choke (L1, a Bourns SRF4530A-220Y modelled from its datasheet curves) and one with a plain wire. Common-mode noise is the same unwanted voltage on both wires of a cable, and a choke is a coil made to block it. V1 (1 V, 5 MHz, with the 50 ohm source resistance RN) is the noise; each branch ends in 4.7 nF of cable capacitance and 25 ohm, the two 50 ohm inputs of a standard noise-measuring network in parallel.\n\nHOW IT WORKS: noise on both wires has the same direction, so both windings of L1 carry it the same way and their magnetic fields add, which makes L1 look like a large coil in the path. A coil's resistance to AC rises with frequency (2*pi*f*L), so it holds back fast noise and lets slow signals through. The capacitor and the load then drain whatever got through. In the plain-wire branch only RN against the capacitor holds the noise back, 50 ohm against 6.8 ohm at 5 MHz. The choke adds its own impedance in series: 148 ohm at 1 MHz, about 650 ohm at 5 MHz and 4.3 kohm at 56 MHz. It stops rising there because the capacitance between the turns starts to carry the current (the winding resonates with itself), and it falls again above 56 MHz. The model follows that curve, which is why the plateau is not the straight line an ideal coil would give."
+   "text": "WHAT IT DOES: shows how much a common-mode choke lowers high-frequency noise, by comparing two identical circuits side by side, one with the choke (L1, a Bourns SRF4530A-220Y modelled from its datasheet curves) and one with a plain wire. Common-mode noise is the same unwanted voltage on both wires of a cable, and a choke is a coil made to block it. V1 (1 V, 5 MHz, with the 50 Ω source resistance RN) is the noise. Each branch ends in 4.7 nF of cable capacitance and 25 Ω, the two 50 Ω inputs of a standard noise-measuring network in parallel.\n\nHOW IT WORKS: noise on both wires has the same direction, so both windings of L1 carry it the same way and their magnetic fields add, which makes L1 look like a large coil in the path. A coil's resistance to AC rises with frequency (2*pi*f*L), so it holds back fast noise and lets slow signals through. The capacitor and the load then drain whatever got through. In the plain-wire branch only RN against the capacitor holds the noise back, 50 Ω against 6.8 Ω at 5 MHz. The choke adds its own impedance in series: 148 Ω at 1 MHz, about 650 Ω at 5 MHz and 4.3 kΩ at 56 MHz. It stops rising there because the capacitance between the turns starts to carry the current (the winding resonates with itself), and it falls again above 56 MHz. The model follows that curve, which is why the plateau is not the straight line an ideal coil would give."
   },
   {
    "at": [
@@ -190,7 +190,7 @@
     21.5
    ],
    "wrap": 90,
-   "text": "WATCH: with V1 at 5 MHz V out (no choke) is a 127 mV sine and V out (choke) only 2.6 mV, 34 dB lower. In the AC sweep the filtering (choke over no choke) is -1.5 dB at 100 kHz, -11 dB at 1 MHz, -34 dB at 5 MHz, -45 dB at 10 MHz and about -71 dB from 56 MHz up.\n\nTRY: change V1's frequency to 1 MHz. The choke is only 148 ohm there, so V out (choke) is 82 mV against 284 mV without a choke, just 11 dB less. A choke does most of its work at the higher frequencies."
+   "text": "WATCH: with V1 at 5 MHz V out (no choke) is a 127 mV sine and V out (choke) only 2.6 mV, 34 dB lower. In the AC sweep the filtering (choke over no choke) is -1.5 dB at 100 kHz, -11 dB at 1 MHz, -34 dB at 5 MHz, -45 dB at 10 MHz and about -71 dB from 56 MHz up.\n\nTRY: change V1's frequency to 1 MHz. The choke is only 148 Ω there, so V out (choke) is 82 mV against 284 mV without a choke, just 11 dB less. A choke does most of its work at the higher frequencies."
   },
   {
    "at": [
@@ -198,7 +198,7 @@
     16
    ],
    "wrap": 30,
-   "text": "RN is the 50 ohm resistance of the noise source V1. The noise is the same on both windings of L1, so they add and L1 acts as a large coil."
+   "text": "RN is the 50 Ω resistance of the noise source V1. The noise is the same on both windings of L1, so they add and L1 acts as a large coil."
   },
   {
    "at": [
@@ -214,7 +214,7 @@
     26.5
    ],
    "wrap": 34,
-   "text": "CA and RA are the load in the choke branch. CA drains fast noise that gets past L1; RA is the measuring network."
+   "text": "CA and RA are the load in the choke branch. CA drains fast noise that gets past L1. RA is the measuring network."
   },
   {
    "at": [
@@ -231,7 +231,7 @@
    ],
    "wrap": 60,
    "replace": "Both windings of L1 carry the ",
-   "text": "The choke's curves were read from the Bourns datasheet graph, so they are approximate (a few percent in frequency, 5 to 10 % in impedance). The AC sweep compares V out (choke) with V out (no choke); the live run uses a 5 MHz sine."
+   "text": "The choke's curves were read from the Bourns datasheet graph, so they are approximate (a few percent in frequency, 5 to 10 % in impedance). The AC sweep compares V out (choke) with V out (no choke). The live run uses a 5 MHz sine."
   }
  ],
  "fm-de-emphasis-network": [
@@ -241,7 +241,7 @@
     6
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: lowers the treble of a received FM radio signal by a known amount. FM hiss is worst at high pitches, so the station boosts the treble before sending it (pre-emphasis) and the receiver cuts it back by the same amount (de-emphasis), which flattens the music and cuts the hiss with it. V1, V2 and V3 (1, 5 and 15 kHz, 0.5 V each) are in series and stand for a low, a middle and a high tone.\n\nHOW IT WORKS: the output is taken across C1, so R1 and C1 are a voltage divider. C1's resistance to AC falls as the frequency rises (1/(2*pi*f*C)): 159 kohm at 1 kHz, 32 kohm at 5 kHz and 11 kohm at 15 kHz, against R1's fixed 75 kohm. So C1 keeps most of the 1 kHz tone and drains more and more of each higher tone to ground. The corner fc=1/(2*pi*R1*C1)=2.1 kHz is where C1 and R1 are equal in size and OUT drops to 70 % (-3 dB). R1*C1=75 us is the broadcast standard time constant."
+   "text": "WHAT IT DOES: lowers the treble of a received FM radio signal by a known amount. FM hiss is worst at high pitches, so the station boosts the treble before sending it (pre-emphasis) and the receiver cuts it back by the same amount (de-emphasis), which flattens the music and cuts the hiss with it. V1, V2 and V3 (1, 5 and 15 kHz, 0.5 V each) are in series and stand for a low, a middle and a high tone.\n\nHOW IT WORKS: the output is taken across C1, so R1 and C1 are a voltage divider. C1's resistance to AC falls as the frequency rises (1/(2*pi*f*C)): 159 kΩ at 1 kHz, 32 kΩ at 5 kHz and 11 kΩ at 15 kHz, against R1's fixed 75 kΩ. So C1 keeps most of the 1 kHz tone and drains more and more of each higher tone to ground. The corner fc=1/(2*pi*R1*C1)=2.1 kHz is where C1 and R1 are equal in size and OUT drops to 70 % (-3 dB). R1*C1=75 µs is the broadcast standard time constant."
   },
   {
    "at": [
@@ -249,7 +249,7 @@
     18
    ],
    "wrap": 62,
-   "text": "WATCH: OUT carries 0.45 V of the 1 kHz tone (-0.9 dB), 0.20 V of the 5 kHz tone (-8.2 dB) and 0.07 V of the 15 kHz tone (-17 dB), all from 0.5 V on IN. Above the corner each doubling of frequency halves OUT.\n\nTRY: change C1 to 667 pF. The time constant is now 50 us (the European standard) and the corner rises to 3.2 kHz, so less treble is cut: the tones come out at 0.48 V, 0.27 V and 0.10 V."
+   "text": "WATCH: OUT carries 0.45 V of the 1 kHz tone (-0.9 dB), 0.20 V of the 5 kHz tone (-8.2 dB) and 0.07 V of the 15 kHz tone (-17 dB), all from 0.5 V on IN. Above the corner each doubling of frequency halves OUT.\n\nTRY: change C1 to 667 pF. The time constant is now 50 µs (the European standard) and the corner rises to 3.2 kHz, so less treble is cut: the tones come out at 0.48 V, 0.27 V and 0.10 V."
   },
   {
    "at": [
@@ -267,7 +267,7 @@
     8
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: passes a 500 kHz signal (V1, 1 V) and blocks a 5 MHz one (V2, 0.5 V) that is mixed with it, between a 50 ohm source and a 50 ohm load such as a radio or cable would give. The cutoff is at 1 MHz, and above it the filter falls steeply, 60 dB per tenfold rise in frequency, using only coils and capacitors, which waste almost no power in what they pass.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor, in that order (a pi filter). A capacitor's resistance to AC falls as frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L), so C1 and C3 shunt fast signals to ground and L2 resists them in the signal path. At 500 kHz C1 and C3 are 100 ohm each and L2 only 50 ohm, so the signal passes on to RL. At 5 MHz C1 and C3 are only 10 ohm, much less than RS and RL, so they drain nearly all the signal to ground, and L2 is 500 ohm, ten times RL, so it chokes off what is left. Three stages each cut by a further 20 dB per decade. Butterworth is the choice of values (C1=C3=3.18 nF, L2=15.9 uH) that makes the passband as flat as possible."
+   "text": "WHAT IT DOES: passes a 500 kHz signal (V1, 1 V) and blocks a 5 MHz one (V2, 0.5 V) that is mixed with it, between a 50 Ω source and a 50 Ω load such as a radio or cable would give. The cutoff is at 1 MHz, and above it the filter falls steeply, 60 dB per tenfold rise in frequency, using only coils and capacitors, which waste almost no power in what they pass.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor, in that order (a pi filter). A capacitor's resistance to AC falls as frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L), so C1 and C3 shunt fast signals to ground and L2 resists them in the signal path. At 500 kHz C1 and C3 are 100 Ω each and L2 only 50 Ω, so the signal passes on to RL. At 5 MHz C1 and C3 are only 10 Ω, much less than RS and RL, so they drain nearly all the signal to ground, and L2 is 500 Ω, ten times RL, so it chokes off what is left. Three stages each cut by a further 20 dB per decade. Butterworth is the choice of values (C1=C3=3.18 nF, L2=15.9 µH) that makes the passband as flat as possible."
   },
   {
    "at": [
@@ -275,7 +275,7 @@
     21.5
    ],
    "wrap": 64,
-   "text": "WATCH: with RS and RL both 50 ohm, only half of the source reaches the load even where the filter does nothing, which is the -6 dB in the sweep. OUT shows the 500 kHz tone at 0.50 V (-6 dB), and the 5 MHz tone at only 1.9 mV (-48 dB). At the 1 MHz corner the gain is -9 dB.\n\nTRY: halve C1, C3 and L2 (1.59 nF and 7.96 uH). The reactances double in size at a given frequency, so the corner moves up to 2 MHz and the 5 MHz tone on OUT rises from 1.9 mV to 16 mV (-30 dB), while 500 kHz is still 0.50 V."
+   "text": "WATCH: with RS and RL both 50 Ω, only half of the source reaches the load even where the filter does nothing, which is the -6 dB in the sweep. OUT shows the 500 kHz tone at 0.50 V (-6 dB), and the 5 MHz tone at only 1.9 mV (-48 dB). At the 1 MHz corner the gain is -9 dB.\n\nTRY: halve C1, C3 and L2 (1.59 nF and 7.96 µH). The reactances double in size at a given frequency, so the corner moves up to 2 MHz and the 5 MHz tone on OUT rises from 1.9 mV to 16 mV (-30 dB), while 500 kHz is still 0.50 V."
   },
   {
    "at": [
@@ -283,7 +283,7 @@
     11
    ],
    "wrap": 38,
-   "text": "V1 and V2 in series are the input. RS is the 50 ohm source resistance and RL the 50 ohm load: they split the signal in half, and the filter's values are chosen with them in mind."
+   "text": "V1 and V2 in series are the input. RS is the 50 Ω source resistance and RL the 50 Ω load: they split the signal in half, and the filter's values are chosen with them in mind."
   },
   {
    "at": [
@@ -309,7 +309,7 @@
     8
    ],
    "wrap": 66,
-   "text": "WHAT IT DOES: passes a 700 kHz signal (V1, 1 V) and wipes out a 3 MHz one (V2, 0.5 V) that is mixed with it, between a 50 ohm source and a 50 ohm load. The passband ends at 1 MHz and the response then drops much faster than a filter of the same size could do if it were perfectly flat: the 3 MHz tone ends up 67 dB down.\n\nHOW IT WORKS: a capacitor's resistance to AC falls as the frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L). Here three capacitors (C1, C3, C5) shunt the signal to ground and two coils (L2, L4) sit in the signal path, alternating down the line, so each section blocks fast signals again and the cuts multiply: five sections give a fall of 100 dB per tenfold rise in frequency. A Butterworth filter would keep the passband perfectly flat. A Chebyshev filter lets the gain wobble by a small fixed amount (here 0.5 dB, between -6.0 and -6.5 dB) across the passband and in return makes the cutoff much sharper. The wobble happens because the capacitors and coils resonate with each other at several frequencies inside the passband, and the values are chosen so those resonances just make an even ripple."
+   "text": "WHAT IT DOES: passes a 700 kHz signal (V1, 1 V) and wipes out a 3 MHz one (V2, 0.5 V) that is mixed with it, between a 50 Ω source and a 50 Ω load. The passband ends at 1 MHz and the response then drops much faster than a filter of the same size could do if it were perfectly flat: the 3 MHz tone ends up 67 dB down.\n\nHOW IT WORKS: a capacitor's resistance to AC falls as the frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L). Here three capacitors (C1, C3, C5) shunt the signal to ground and two coils (L2, L4) sit in the signal path, alternating down the line, so each section blocks fast signals again and the cuts multiply: five sections give a fall of 100 dB per tenfold rise in frequency. A Butterworth filter would keep the passband perfectly flat. A Chebyshev filter lets the gain wobble by a small fixed amount (here 0.5 dB, between -6.0 and -6.5 dB) across the passband and in return makes the cutoff much sharper. The wobble happens because the capacitors and coils resonate with each other at several frequencies inside the passband, and the values are chosen so those resonances just make an even ripple."
   },
   {
    "at": [
@@ -317,7 +317,7 @@
     22.5
    ],
    "wrap": 66,
-   "text": "WATCH: OUT shows the 700 kHz tone at 0.49 V (-6.3 dB; the 50 ohm source and load already cost 6 dB) and the 3 MHz tone at 4.5 mV. In the AC sweep the gain stays within -6.0 to -6.5 dB up to 1 MHz, is -24 dB by 1.3 MHz and -67 dB at 3 MHz.\n\nTRY: halve all five parts (C1 and C5 2.71 nF, C3 4.04 nF, L2 and L4 4.89 uH). The reactances double in size at any frequency, so the whole response moves up in frequency by two: the edge is at 2 MHz and the 3 MHz tone rises from 4.5 mV to 18 mV (-33 dB)."
+   "text": "WATCH: OUT shows the 700 kHz tone at 0.49 V (-6.3 dB, the 50 Ω source and load already cost 6 dB) and the 3 MHz tone at 4.5 mV. In the AC sweep the gain stays within -6.0 to -6.5 dB up to 1 MHz, is -24 dB by 1.3 MHz and -67 dB at 3 MHz.\n\nTRY: halve all five parts (C1 and C5 2.71 nF, C3 4.04 nF, L2 and L4 4.89 µH). The reactances double in size at any frequency, so the whole response moves up in frequency by two: the edge is at 2 MHz and the 3 MHz tone rises from 4.5 mV to 18 mV (-33 dB)."
   },
   {
    "at": [
@@ -325,7 +325,7 @@
     11
    ],
    "wrap": 38,
-   "text": "V1 and V2 in series are the input. RS is the 50 ohm source resistance and RL the 50 ohm load: they split the signal in half, and the filter's values are chosen with them in mind."
+   "text": "V1 and V2 in series are the input. RS is the 50 Ω source resistance and RL the 50 Ω load: they split the signal in half, and the filter's values are chosen with them in mind."
   },
   {
    "at": [
@@ -351,7 +351,7 @@
     8
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: lets a narrow slice of frequencies around 1 MHz through and rejects everything else. V1 (1 MHz) stands for the wanted radio signal and V2 (300 kHz) for an unwanted one, both 1 V and in series. This is what the intermediate-frequency stage of a radio does so that only one station gets through.\n\nHOW IT WORKS: a coil in parallel with a capacitor is a tuned tank. The coil's resistance to AC rises with frequency (2*pi*f*L) and the capacitor's falls (1/(2*pi*f*C)). Below 1 MHz the coil is the easy path and it shorts the signal to ground; above 1 MHz the capacitor does. Only at the resonant frequency 1/(2*pi*sqrt(L*C))=1 MHz do they pass the same current back and forth between each other and take almost none from the source, so the signal stays up. L1 and C1 are one tank, L2 and C2 another. One tank passes a wide band; two filter twice and their rejections multiply. CC is a small capacitor that hands the signal from the first tank to the second, and its size sets how tightly they are coupled, and so how wide the passband is. With 100 pF the pair resonates at two nearby frequencies, 999 kHz and 964 kHz, so the passband has two humps with a shallow 4.6 dB dip between them, about 45 kHz wide in all."
+   "text": "WHAT IT DOES: lets a narrow slice of frequencies around 1 MHz through and rejects everything else. V1 (1 MHz) stands for the wanted radio signal and V2 (300 kHz) for an unwanted one, both 1 V and in series. This is what the intermediate-frequency stage of a radio does so that only one station gets through.\n\nHOW IT WORKS: a coil in parallel with a capacitor is a tuned tank. The coil's resistance to AC rises with frequency (2*pi*f*L) and the capacitor's falls (1/(2*pi*f*C)). Below 1 MHz the coil is the easy path and it shorts the signal to ground. Above 1 MHz the capacitor does. Only at the resonant frequency 1/(2*pi*sqrt(L*C))=1 MHz do they pass the same current back and forth between each other and take almost none from the source, so the signal stays up. L1 and C1 are one tank, L2 and C2 another. One tank passes a wide band. Two filter twice and their rejections multiply. CC is a small capacitor that hands the signal from the first tank to the second, and its size sets how tightly they are coupled, and so how wide the passband is. With 100 pF the pair resonates at two nearby frequencies, 999 kHz and 964 kHz, so the passband has two humps with a shallow 4.6 dB dip between them, about 45 kHz wide in all."
   },
   {
    "at": [
@@ -359,7 +359,7 @@
     24
    ],
    "wrap": 64,
-   "text": "WATCH: V out is the 1 MHz signal at 0.49 V (RS and RL, 5 kohm each, halve it, which is the -6 dB at the top of the sweep) and the 300 kHz signal only 29 uV, 96 dB down. At 3 MHz the sweep reads -74 dB.\n\nTRY: change CC to 20 pF. With looser coupling the two humps merge into one narrow peak at 996 kHz that is only 11 kHz wide at -3 dB instead of 45 kHz, and the 1 MHz tone drops to 0.39 V. A bigger CC (1 nF) pulls the humps apart to 748 kHz and 1.00 MHz."
+   "text": "WATCH: V out is the 1 MHz signal at 0.49 V (RS and RL, 5 kΩ each, halve it, which is the -6 dB at the top of the sweep) and the 300 kHz signal only 29 µV, 96 dB down. At 3 MHz the sweep reads -74 dB.\n\nTRY: change CC to 20 pF. With looser coupling the two humps merge into one narrow peak at 996 kHz that is only 11 kHz wide at -3 dB instead of 45 kHz, and the 1 MHz tone drops to 0.39 V. A bigger CC (1 nF) pulls the humps apart to 748 kHz and 1.00 MHz."
   },
   {
    "at": [
@@ -367,7 +367,7 @@
     11
    ],
    "wrap": 38,
-   "text": "V1 and V2 in series are the input. RS and RL, 5 kohm each, are the source and the load. They halve the signal."
+   "text": "V1 and V2 in series are the input. RS and RL, 5 kΩ each, are the source and the load. They halve the signal."
   },
   {
    "at": [
@@ -393,7 +393,7 @@
     8
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: passes a 5 MHz signal (V1, 1 V) and blocks a 100 kHz one (V2, 0.5 V) mixed with it, between a 50 ohm source and a 50 ohm load. It is the low-pass LC filter turned inside out, with its corner at 1 MHz and a steep fall, 60 dB per tenfold drop in frequency, below it.\n\nHOW IT WORKS: the roles are swapped. A capacitor's resistance to AC falls as the frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L). C2 is in the signal path, so it passes fast signals and resists slow ones. L1 and L3 go to ground, so they are almost a short for slow signals and a high resistance for fast ones. At 5 MHz C2 is only 20 ohm, so the signal passes, and L1 and L3 are 250 ohm each, so they take little. At 100 kHz C2 is 1 kohm, 20 times the source and load, so it blocks the signal, and L1 and L3 are only 5 ohm, so they short to ground what trickles through. The three parts together fall 60 dB per tenfold drop; Butterworth is the choice of values (L1=L3=7.96 uH, C2=1.59 nF) that makes the passband flattest."
+   "text": "WHAT IT DOES: passes a 5 MHz signal (V1, 1 V) and blocks a 100 kHz one (V2, 0.5 V) mixed with it, between a 50 Ω source and a 50 Ω load. It is the low-pass LC filter turned inside out, with its corner at 1 MHz and a steep fall, 60 dB per tenfold drop in frequency, below it.\n\nHOW IT WORKS: the roles are swapped. A capacitor's resistance to AC falls as the frequency rises (1/(2*pi*f*C)) and a coil's rises (2*pi*f*L). C2 is in the signal path, so it passes fast signals and resists slow ones. L1 and L3 go to ground, so they are almost a short for slow signals and a high resistance for fast ones. At 5 MHz C2 is only 20 Ω, so the signal passes, and L1 and L3 are 250 Ω each, so they take little. At 100 kHz C2 is 1 kΩ, 20 times the source and load, so it blocks the signal, and L1 and L3 are only 5 Ω, so they short to ground what trickles through. The three parts together fall 60 dB per tenfold drop. Butterworth is the choice of values (L1=L3=7.96 µH, C2=1.59 nF) that makes the passband flattest."
   },
   {
    "at": [
@@ -401,7 +401,7 @@
     21.5
    ],
    "wrap": 64,
-   "text": "WATCH: with RS and RL both 50 ohm only half of the source reaches the load even where the filter does nothing, which is the -6 dB in the sweep. OUT shows the 5 MHz tone at 0.50 V (-6 dB) and the 100 kHz tone at only 0.23 mV (-66 dB). At the 1 MHz corner the gain is -9 dB.\n\nTRY: double L1, L3 and C2 (15.9 uH, 3.18 nF). Their reactances double at a given frequency, so the corner moves down to 500 kHz. 100 kHz is closer to the passband and now reaches OUT at 2.0 mV (-48 dB) instead of 0.23 mV, while 5 MHz is still 0.50 V."
+   "text": "WATCH: with RS and RL both 50 Ω only half of the source reaches the load even where the filter does nothing, which is the -6 dB in the sweep. OUT shows the 5 MHz tone at 0.50 V (-6 dB) and the 100 kHz tone at only 0.23 mV (-66 dB). At the 1 MHz corner the gain is -9 dB.\n\nTRY: double L1, L3 and C2 (15.9 µH, 3.18 nF). Their reactances double at a given frequency, so the corner moves down to 500 kHz. 100 kHz is closer to the passband and now reaches OUT at 2.0 mV (-48 dB) instead of 0.23 mV, while 5 MHz is still 0.50 V."
   },
   {
    "at": [
@@ -409,7 +409,7 @@
     11
    ],
    "wrap": 38,
-   "text": "V1 and V2 in series are the input. RS is the 50 ohm source resistance and RL the 50 ohm load: they split the signal in half, and the filter's values are chosen with them in mind."
+   "text": "V1 and V2 in series are the input. RS is the 50 Ω source resistance and RL the 50 Ω load: they split the signal in half, and the filter's values are chosen with them in mind."
   },
   {
    "at": [
@@ -435,7 +435,7 @@
     8
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: cleans a 12 V supply rail that has 20 kHz switching ripple on it, so the load RL (24 ohm, drawing 0.5 A) gets a steady voltage. V1 is the 12 V rail and V2 is the ripple (1 V peak to peak), added in series: that is RAW.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor (a pi filter). A coil resists changes in current, so its resistance to AC rises with frequency (2*pi*f*L), and a capacitor's falls (1/(2*pi*f*C)). L1 is in series with the load and C2 sits across it, so L1 and C2 form a voltage divider that is very uneven for fast ripple and not at all for steady voltage. At 20 kHz L1 is 12.6 ohm and C2 only 0.08 ohm (plus its 0.1 ohm internal resistance), so C2 takes about 1/100 of the ripple. At 0 Hz (the 12 V itself) L1 is just 0.05 ohm of wire and C2 is open, so the 12 V goes straight through, minus a drop of 0.02 V. C1 on the input side takes the sharp current pulses of a real supply; RS (0.3 ohm) stands for that supply's own resistance, so C1 has something to work against."
+   "text": "WHAT IT DOES: cleans a 12 V supply rail that has 20 kHz switching ripple on it, so the load RL (24 Ω, drawing 0.5 A) gets a steady voltage. V1 is the 12 V rail and V2 is the ripple (1 V peak to peak), added in series: that is RAW.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor (a pi filter). A coil resists changes in current, so its resistance to AC rises with frequency (2*pi*f*L), and a capacitor's falls (1/(2*pi*f*C)). L1 is in series with the load and C2 sits across it, so L1 and C2 form a voltage divider that is very uneven for fast ripple and not at all for steady voltage. At 20 kHz L1 is 12.6 Ω and C2 only 0.08 Ω (plus its 0.1 Ω internal resistance), so C2 takes about 1/100 of the ripple. At 0 Hz (the 12 V itself) L1 is just 0.05 Ω of wire and C2 is open, so the 12 V goes straight through, minus a drop of 0.02 V. C1 on the input side takes the sharp current pulses of a real supply. RS (0.3 Ω) stands for that supply's own resistance, so C1 has something to work against."
   },
   {
    "at": [
@@ -443,7 +443,7 @@
     21.5
    ],
    "wrap": 64,
-   "text": "WATCH: V raw swings between 11.7 V and 12.0 V; V filtered sits at 11.83 V with only 10 mV peak to peak (-40 dB at 20 kHz). The sweep also shows a bump of +3 dB at 1.4 kHz: that is where L1 and the capacitors resonate, and ripple at that frequency would be made a little worse, not better.\n\nTRY: change V2's frequency to 1365 Hz. The ripple now sits on the resonance, and V filtered swings from 11.1 V to 12.5 V: 1.4 times the 1 V peak to peak that went in."
+   "text": "WATCH: V raw swings between 11.7 V and 12.0 V. V filtered sits at 11.83 V with only 10 mV peak to peak (-40 dB at 20 kHz). The sweep also shows a bump of +3 dB at 1.4 kHz: that is where L1 and the capacitors resonate, and ripple at that frequency would be made a little worse, not better.\n\nTRY: change V2's frequency to 1365 Hz. The ripple now sits on the resonance, and V filtered swings from 11.1 V to 12.5 V: 1.4 times the 1 V peak to peak that went in."
   },
   {
    "at": [
@@ -451,7 +451,7 @@
     12.5
    ],
    "wrap": 28,
-   "text": "RD (4 ohm) is in parallel with L1, a second path around the coil. It damps the resonance: the peak is 3.1 dB with it and 6.1 dB without it."
+   "text": "RD (4 Ω) is in parallel with L1, a second path around the coil. It damps the resonance: the peak is 3.1 dB with it and 6.1 dB without it."
   },
   {
    "at": [
@@ -469,7 +469,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: blocks one unwanted frequency, a 1 MHz interferer (V2, 1 V), while a 100 kHz signal (V1, 1 V) goes on through. V1 and V2 are in series, so IN carries both. It does the same job as the series wave trap but by a different method: that one drains the interferer to ground, this one stops it passing on.\n\nHOW IT WORKS: L1 and C1 in parallel sit in the signal path, between R1 and OUT. A coil's resistance to AC rises with frequency (2*pi*f*L) and a capacitor's falls (1/(2*pi*f*C)). At 1/(2*pi*sqrt(L*C))=1 MHz the current the coil carries and the current the capacitor carries are equal and opposite, so they pass the same current back and forth between each other and the pair takes almost none from the source: it looks like a very high resistance, and the signal cannot get through to RL. At 100 kHz the coil is only 6.3 ohm (the capacitor is 630 ohm), so the signal flows through the coil with little loss. R1 (100 ohm) is the source resistance and RL (1 kohm) the load.\n\nWATCH: V out is the 100 kHz tone at 0.91 V (-0.8 dB: R1 and RL divide it, 1000/1100) and the 1 MHz tone only about 1.5 mV, near 56 dB down. In the AC sweep the gain sits at -0.8 dB everywhere except for a notch at 1.0 MHz, about 54 kHz wide at -3 dB.\n\nTRY: change C1 to 3.2 nF. The tank now blocks 0.89 MHz, so at 1 MHz it is no longer a high resistance: V2 reaches OUT at 0.89 V, almost unchecked, while the 100 kHz tone is still 0.91 V. A tank only blocks at its own frequency."
+   "text": "WHAT IT DOES: blocks one unwanted frequency, a 1 MHz interferer (V2, 1 V), while a 100 kHz signal (V1, 1 V) goes on through. V1 and V2 are in series, so IN carries both. It does the same job as the series wave trap but by a different method: that one drains the interferer to ground, this one stops it passing on.\n\nHOW IT WORKS: L1 and C1 in parallel sit in the signal path, between R1 and OUT. A coil's resistance to AC rises with frequency (2*pi*f*L) and a capacitor's falls (1/(2*pi*f*C)). At 1/(2*pi*sqrt(L*C))=1 MHz the current the coil carries and the current the capacitor carries are equal and opposite, so they pass the same current back and forth between each other and the pair takes almost none from the source: it looks like a very high resistance, and the signal cannot get through to RL. At 100 kHz the coil is only 6.3 Ω (the capacitor is 630 Ω), so the signal flows through the coil with little loss. R1 (100 Ω) is the source resistance and RL (1 kΩ) the load.\n\nWATCH: V out is the 100 kHz tone at 0.91 V (-0.8 dB: R1 and RL divide it, 1000/1100) and the 1 MHz tone only about 1.5 mV, near 56 dB down. In the AC sweep the gain sits at -0.8 dB everywhere except for a notch at 1.0 MHz, about 54 kHz wide at -3 dB.\n\nTRY: change C1 to 3.2 nF. The tank now blocks 0.89 MHz, so at 1 MHz it is no longer a high resistance: V2 reaches OUT at 0.89 V, almost unchecked, while the 100 kHz tone is still 0.91 V. A tank only blocks at its own frequency."
   },
   {
    "at": [
@@ -477,7 +477,7 @@
     11.5
    ],
    "wrap": 36,
-   "text": "L1 and C1 in parallel are the trap. At 1 MHz their currents cancel and the pair resists the signal; at other frequencies one of them passes it."
+   "text": "L1 and C1 in parallel are the trap. At 1 MHz their currents cancel and the pair resists the signal. At other frequencies one of them passes it."
   },
   {
    "at": [
@@ -495,7 +495,7 @@
     8
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: removes one unwanted frequency, a 1 MHz interferer (V2, 1 V), and lets a 100 kHz signal (V1, 1 V) through. V1 and V2 are in series, so IN carries both. This is the classic wave trap at the input of a radio.\n\nHOW IT WORKS: L1 and C1 are in series, from OUT to ground, and a coil and a capacitor act opposite ways: the coil's resistance to AC rises with frequency (2*pi*f*L) and the capacitor's falls (1/(2*pi*f*C)). At one frequency, 1/(2*pi*sqrt(L*C))=1 MHz, each is 63 ohm and they cancel exactly, so the pair becomes an almost perfect short to ground. R1 and that short form a voltage divider, so anything at 1 MHz is drained to ground and almost nothing reaches OUT. At any other frequency one of the two parts dominates and the pair is not a short. At 100 kHz the capacitor alone is 630 ohm, comparable to R1 (1 kohm), so the signal is only cut a little. RL (100 kohm) hardly loads it."
+   "text": "WHAT IT DOES: removes one unwanted frequency, a 1 MHz interferer (V2, 1 V), and lets a 100 kHz signal (V1, 1 V) through. V1 and V2 are in series, so IN carries both. This is the classic wave trap at the input of a radio.\n\nHOW IT WORKS: L1 and C1 are in series, from OUT to ground, and a coil and a capacitor act opposite ways: the coil's resistance to AC rises with frequency (2*pi*f*L) and the capacitor's falls (1/(2*pi*f*C)). At one frequency, 1/(2*pi*sqrt(L*C))=1 MHz, each is 63 Ω and they cancel exactly, so the pair becomes an almost perfect short to ground. R1 and that short form a voltage divider, so anything at 1 MHz is drained to ground and almost nothing reaches OUT. At any other frequency one of the two parts dominates and the pair is not a short. At 100 kHz the capacitor alone is 630 Ω, comparable to R1 (1 kΩ), so the signal is only cut a little. RL (100 kΩ) hardly loads it."
   },
   {
    "at": [
@@ -503,7 +503,7 @@
     21
    ],
    "wrap": 62,
-   "text": "WATCH: V out holds the 100 kHz tone at 0.53 V (-5.6 dB: the 630 ohm of C1 still draws some) and only 0.065 mV of the 1 MHz one, 84 dB down from 1 V. In the AC sweep the gain has a very narrow notch at 1.0 MHz and is only -37 dB at 900 kHz and 1.1 MHz.\n\nTRY: change C1 to 3.2 nF. The trap now resonates at 0.89 MHz, not at 1 MHz, so at 1 MHz it is no longer a short: V2 on OUT rises from 0.065 mV to 13 mV (-38 dB) and the 100 kHz tone falls to 0.44 V. A trap only works at its own frequency."
+   "text": "WATCH: V out holds the 100 kHz tone at 0.53 V (-5.6 dB: the 630 Ω of C1 still draws some) and only 0.065 mV of the 1 MHz one, 84 dB down from 1 V. In the AC sweep the gain has a very narrow notch at 1.0 MHz and is only -37 dB at 900 kHz and 1.1 MHz.\n\nTRY: change C1 to 3.2 nF. The trap now resonates at 0.89 MHz, not at 1 MHz, so at 1 MHz it is no longer a short: V2 on OUT rises from 0.065 mV to 13 mV (-38 dB) and the 100 kHz tone falls to 0.44 V. A trap only works at its own frequency."
   },
   {
    "at": [
@@ -511,7 +511,7 @@
     11
    ],
    "wrap": 38,
-   "text": "V1 is the wanted 100 kHz signal and V2 the 1 MHz interferer; in series, IN carries both. R1 is the resistor the trap pulls against."
+   "text": "V1 is the wanted 100 kHz signal and V2 the 1 MHz interferer. In series, IN carries both. R1 is the resistor the trap pulls against."
   },
   {
    "at": [
@@ -529,7 +529,7 @@
     -11.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: picks the 1 kHz sine out of a 1 kHz square wave (V1, 1 V peak to peak) and throws the rest away, so a clean sine of 1.30 V peak comes out, upside down. A square wave is a 1 kHz sine plus weaker sines at 3, 5, 7 kHz and so on; the filter lets only the 1 kHz one through.\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. That means any current that reaches the - input through C1 must leave again through R3 to OUT, so the stage inverts, and the gain depends on what gets through C1 and R1. The capacitors decide that, because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. At low frequency C1 and C2 look like open circuits, nothing reaches the - input, and OUT stays at 0 V. At high frequency they look like wires: C1 ties the node between R1 and C1 to the 0 V input and C2 ties that same node to OUT, which forces OUT to 0 V as well. Only around 1 kHz, where each capacitor is 16 kohm, can signal get through, and the network of R1, R2, C1, C2 and R3 gives a narrow peak there. The gain at the peak is R3/(2*R1)=2 and Q=pi*f0*R3*C=5, which means a bandwidth of f0/Q=200 Hz."
+   "text": "WHAT IT DOES: picks the 1 kHz sine out of a 1 kHz square wave (V1, 1 V peak to peak) and throws the rest away, so a clean sine of 1.30 V peak comes out, upside down. A square wave is a 1 kHz sine plus weaker sines at 3, 5, 7 kHz and so on. The filter lets only the 1 kHz one through.\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. That means any current that reaches the - input through C1 must leave again through R3 to OUT, so the stage inverts, and the gain depends on what gets through C1 and R1. The capacitors decide that, because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. At low frequency C1 and C2 look like open circuits, nothing reaches the - input, and OUT stays at 0 V. At high frequency they look like wires: C1 ties the node between R1 and C1 to the 0 V input and C2 ties that same node to OUT, which forces OUT to 0 V as well. Only around 1 kHz, where each capacitor is 16 kΩ, can signal get through, and the network of R1, R2, C1, C2 and R3 gives a narrow peak there. The gain at the peak is R3/(2*R1)=2 and Q=pi*f0*R3*C=5, which means a bandwidth of f0/Q=200 Hz."
   },
   {
    "at": [
@@ -537,7 +537,7 @@
     -5.5
    ],
    "wrap": 90,
-   "text": "WATCH: V out is a smooth sine of 1.30 V peak, upside down against V in. The square wave's 1 kHz part is 0.64 V, doubled by the gain; its 3 kHz part comes out at only 37 mV. In the AC sweep the peak is +6.2 dB (a gain of 2) at 995 Hz, -3 dB points are at 902 Hz and 1099 Hz, and 3 kHz is 16 dB down.\n\nTRY: change R1 to 78 kohm. The gain falls to R3/(2*R1)=1 and V out drops to 0.65 V, while the centre and width of the peak hardly move (-3 dB at 892 Hz and 1089 Hz). Or set C1 and C2 to 20 nF: the peak moves down to 499 Hz and V out at 1 kHz falls to 0.17 V."
+   "text": "WATCH: V out is a smooth sine of 1.30 V peak, upside down against V in. The square wave's 1 kHz part is 0.64 V, doubled by the gain. Its 3 kHz part comes out at only 37 mV. In the AC sweep the peak is +6.2 dB (a gain of 2) at 995 Hz, -3 dB points are at 902 Hz and 1099 Hz, and 3 kHz is 16 dB down.\n\nTRY: change R1 to 78 kΩ. The gain falls to R3/(2*R1)=1 and V out drops to 0.65 V, while the centre and width of the peak hardly move (-3 dB at 892 Hz and 1089 Hz). Or set C1 and C2 to 20 nF: the peak moves down to 499 Hz and V out at 1 kHz falls to 0.17 V."
   },
   {
    "at": [
@@ -579,7 +579,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a 3 kHz signal (V1, 0.5 V) and removes a 100 Hz hum (V2, 0.5 V) in series with it, with a corner at 1 kHz and a steep fall below it (40 dB for each tenfold drop in frequency). It also turns the signal upside down (gain -1).\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. Any current that reaches the - input must then leave through R1 to OUT, so the stage inverts. The capacitors decide how much current arrives. A capacitor's resistance to AC (1/(2*pi*f*C)) rises as the frequency falls. C1 and C3 are in series in the input path, and at 100 Hz each is 160 kohm, so almost no current reaches the - input and OUT stays near 0 V. At 3 kHz each is 5.3 kohm, much less than R1 and R2, so the signal goes through. Past the corner the gain is set by two capacitors: C1 (the input) against C2 (which feeds OUT back to the node between C1 and C3), so gain=-C1/C2=-1. R2 to ground and R1 in the feedback fix where the corner falls, 1 kHz, and Q=0.71 (Q is the size of the bump at the corner; this value has none).\n\nWATCH: V out holds the 3 kHz tone at 0.497 V, upside down against V in, and only 5 mV of the 100 Hz hum, 40 dB down from 0.5 V. In the AC sweep the gain is -3 dB at 1.0 kHz, -21 dB at 300 Hz and -40 dB at 100 Hz.\n\nTRY: change C1, C2 and C3 to 20 nF. Every capacitor is twice as resistive at a given frequency, so the corner halves to 500 Hz and the hum has less to be removed from: it rises from 5 mV to 20 mV (-28 dB), while the 3 kHz tone still passes at 0.50 V."
+   "text": "WHAT IT DOES: passes a 3 kHz signal (V1, 0.5 V) and removes a 100 Hz hum (V2, 0.5 V) in series with it, with a corner at 1 kHz and a steep fall below it (40 dB for each tenfold drop in frequency). It also turns the signal upside down (gain -1).\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. Any current that reaches the - input must then leave through R1 to OUT, so the stage inverts. The capacitors decide how much current arrives. A capacitor's resistance to AC (1/(2*pi*f*C)) rises as the frequency falls. C1 and C3 are in series in the input path, and at 100 Hz each is 160 kΩ, so almost no current reaches the - input and OUT stays near 0 V. At 3 kHz each is 5.3 kΩ, much less than R1 and R2, so the signal goes through. Past the corner the gain is set by two capacitors: C1 (the input) against C2 (which feeds OUT back to the node between C1 and C3), so gain=-C1/C2=-1. R2 to ground and R1 in the feedback fix where the corner falls, 1 kHz, and Q=0.71 (Q is the size of the bump at the corner, this value has none).\n\nWATCH: V out holds the 3 kHz tone at 0.497 V, upside down against V in, and only 5 mV of the 100 Hz hum, 40 dB down from 0.5 V. In the AC sweep the gain is -3 dB at 1.0 kHz, -21 dB at 300 Hz and -40 dB at 100 Hz.\n\nTRY: change C1, C2 and C3 to 20 nF. Every capacitor is twice as resistive at a given frequency, so the corner halves to 500 Hz and the hum has less to be removed from: it rises from 5 mV to 20 mV (-28 dB), while the 3 kHz tone still passes at 0.50 V."
   },
   {
    "at": [
@@ -629,7 +629,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a 300 Hz signal (V1, 1 V) and removes the 10 kHz noise (V2, 0.3 V) in series with it, with a corner at 1 kHz and a steep fall above it (40 dB for each tenfold rise in frequency). It also turns the signal upside down (gain -1).\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. Current from IN reaches that point through R1 and R3, so it has to leave through the feedback paths, R2 and C1, to OUT. This makes the stage invert, and at low frequency its gain is -R2/R1=-1. The capacitors bring the filtering, because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. C2 goes to ground from the node between R1 and R3, so it drains more and more of the signal away before it reaches R3. C1 sits across the op-amp, from the - input to OUT, and its resistance falls as the frequency rises, so the feedback gets stronger and the stage's gain falls. Two capacitors give a fall of 40 dB per tenfold rise, twice as steep as a single RC. The ratio of C1 to C2 (0.22) sets Q=0.71 (Q is the size of the bump at the corner; this value has none)."
+   "text": "WHAT IT DOES: passes a 300 Hz signal (V1, 1 V) and removes the 10 kHz noise (V2, 0.3 V) in series with it, with a corner at 1 kHz and a steep fall above it (40 dB for each tenfold rise in frequency). It also turns the signal upside down (gain -1).\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its - input is at 0 V too. Current from IN reaches that point through R1 and R3, so it has to leave through the feedback paths, R2 and C1, to OUT. This makes the stage invert, and at low frequency its gain is -R2/R1=-1. The capacitors bring the filtering, because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. C2 goes to ground from the node between R1 and R3, so it drains more and more of the signal away before it reaches R3. C1 sits across the op-amp, from the - input to OUT, and its resistance falls as the frequency rises, so the feedback gets stronger and the stage's gain falls. Two capacitors give a fall of 40 dB per tenfold rise, twice as steep as a single RC. The ratio of C1 to C2 (0.22) sets Q=0.71 (Q is the size of the bump at the corner, this value has none)."
   },
   {
    "at": [
@@ -687,7 +687,7 @@
     -15.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: blocks the steady (DC) part of the input and passes only the changes. A 0 to 5 V square wave goes in; spikes centred on 0 V come out.\n\nHOW IT WORKS: a capacitor cannot change its voltage instantly. When V1 jumps up by 5 V, C1 still holds its old voltage, so the whole jump appears across R1 and OUT jumps by 5 V too. Then the current through R1 charges C1 to the new level, so less and less is left across R1: OUT decays with a time constant R1*C1=1 ms. A falling edge does the same thing downwards. If the input stays steady, C1 ends up fully charged, no current flows, and nothing is left on OUT: that is how DC is blocked. For a sine the same idea reads as C1 being a large resistance at low frequency (reactance 1/(2*pi*f*C)) and a small one at high frequency, so lows drop across C1 and highs pass. The corner fc=1/(2*pi*R1*C1)=159 Hz is where the two are equal.\n\nWATCH: V out jumps to about +4.6 V on each rising edge and -4.6 V on each falling edge, then decays toward 0 V; its average is 0 V while V in averages 2.5 V. In the AC sweep the gain is -3 dB at 159 Hz and -24 dB at 10 Hz.\n\nTRY: change C1 to 10 uF. The time constant becomes 10 ms, longer than the 2.5 ms half period, so C1 hardly discharges between edges and OUT is nearly the square wave itself, moved down by its 2.5 V average: it steps between about +2.8 V and -2.8 V and only droops a little in between."
+   "text": "WHAT IT DOES: blocks the steady (DC) part of the input and passes only the changes. A 0 to 5 V square wave goes in. Spikes centred on 0 V come out.\n\nHOW IT WORKS: a capacitor cannot change its voltage instantly. When V1 jumps up by 5 V, C1 still holds its old voltage, so the whole jump appears across R1 and OUT jumps by 5 V too. Then the current through R1 charges C1 to the new level, so less and less is left across R1: OUT decays with a time constant R1*C1=1 ms. A falling edge does the same thing downwards. If the input stays steady, C1 ends up fully charged, no current flows, and nothing is left on OUT: that is how DC is blocked. For a sine the same idea reads as C1 being a large resistance at low frequency (reactance 1/(2*pi*f*C)) and a small one at high frequency, so lows drop across C1 and highs pass. The corner fc=1/(2*pi*R1*C1)=159 Hz is where the two are equal.\n\nWATCH: V out jumps to about +4.6 V on each rising edge and -4.6 V on each falling edge, then decays toward 0 V. Its average is 0 V while V in averages 2.5 V. In the AC sweep the gain is -3 dB at 159 Hz and -24 dB at 10 Hz.\n\nTRY: change C1 to 10 µF. The time constant becomes 10 ms, longer than the 2.5 ms half period, so C1 hardly discharges between edges and OUT is nearly the square wave itself, moved down by its 2.5 V average: it steps between about +2.8 V and -2.8 V and only droops a little in between."
   },
   {
    "at": [
@@ -723,7 +723,7 @@
     -14
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: lets a slow 200 Hz sine through and squashes a fast 20 kHz sine, so OUT is a clean copy of the slow signal. V1 (the wanted signal) and V2 (the unwanted fast one, 0.3 V) are in series, so IN carries the two added together.\n\nHOW IT WORKS: a capacitor passes more current the faster the voltage across it changes, so to an alternating signal it acts like a resistor that gets smaller as the frequency rises (its reactance, 1/(2*pi*f*C)). R1 and C1 form a voltage divider with C1 as the lower half. At 200 Hz C1 looks like 8 kohm, far bigger than R1 (1 kohm), so C1 keeps almost the whole signal and OUT follows IN. At 20 kHz C1 looks like only 80 ohm, so it drains the signal to ground through R1 and almost none reaches OUT. The corner fc=1/(2*pi*R1*C1)=1.6 kHz is where C1's reactance equals R1: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 200 Hz sine of 0.99 V peak (IN is 1 V) with a faint 24 mV ripple at 20 kHz, down from 0.3 V. In the AC sweep the gain is flat up to a few hundred Hz, -3 dB at 1.6 kHz, -16 dB at 10 kHz and -36 dB at 100 kHz: it falls 20 dB for every tenfold rise in frequency.\n\nTRY: change C1 to 10 nF. Its reactance at 20 kHz becomes 800 ohm, close to R1, so the 20 kHz ripple on OUT grows from 24 mV to 190 mV (fc moves up to 16 kHz)."
+   "text": "WHAT IT DOES: lets a slow 200 Hz sine through and squashes a fast 20 kHz sine, so OUT is a clean copy of the slow signal. V1 (the wanted signal) and V2 (the unwanted fast one, 0.3 V) are in series, so IN carries the two added together.\n\nHOW IT WORKS: a capacitor passes more current the faster the voltage across it changes, so to an alternating signal it acts like a resistor that gets smaller as the frequency rises (its reactance, 1/(2*pi*f*C)). R1 and C1 form a voltage divider with C1 as the lower half. At 200 Hz C1 looks like 8 kΩ, far bigger than R1 (1 kΩ), so C1 keeps almost the whole signal and OUT follows IN. At 20 kHz C1 looks like only 80 Ω, so it drains the signal to ground through R1 and almost none reaches OUT. The corner fc=1/(2*pi*R1*C1)=1.6 kHz is where C1's reactance equals R1: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 200 Hz sine of 0.99 V peak (IN is 1 V) with a faint 24 mV ripple at 20 kHz, down from 0.3 V. In the AC sweep the gain is flat up to a few hundred Hz, -3 dB at 1.6 kHz, -16 dB at 10 kHz and -36 dB at 100 kHz: it falls 20 dB for every tenfold rise in frequency.\n\nTRY: change C1 to 10 nF. Its reactance at 20 kHz becomes 800 Ω, close to R1, so the 20 kHz ripple on OUT grows from 24 mV to 190 mV (fc moves up to 16 kHz)."
   },
   {
    "at": [
@@ -731,7 +731,7 @@
     3.5
    ],
    "wrap": 26,
-   "text": "C1 does the filtering: its resistance to AC falls as the frequency rises, so fast signals leak away through it. R1 gives C1 something to pull against; without R1, C1 would just short the source."
+   "text": "C1 does the filtering: its resistance to AC falls as the frequency rises, so fast signals leak away through it. R1 gives C1 something to pull against. Without R1, C1 would just short the source."
   }
  ],
  "rl-high-pass": [
@@ -741,7 +741,7 @@
     -5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a 100 kHz signal and removes a 1 kHz one. V1 (1 kHz, 1 V) and V2 (100 kHz, 0.5 V) are in series, so IN carries both, and OUT keeps mostly the fast one.\n\nHOW IT WORKS: an inductor fights any change in its current, harder the faster the change, so to an alternating signal it acts like a resistor that grows with frequency (reactance 2*pi*f*L). R1 is in series and L1 goes to ground, so OUT sits across L1 in a voltage divider. At 1 kHz L1 is only 100 ohm against R1 (1 kohm), so L1 is nearly a short to ground and holds OUT low. At 100 kHz L1 is 10 kohm, ten times R1, so L1 takes nearly all of IN and OUT follows it. The corner fc=R1/(2*pi*L1)=10 kHz is where L1 and R1 are equal: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 100 kHz sine of 0.50 V peak (nearly all of V2) with just 0.10 V of 1 kHz left from V1's 1.0 V. The AC sweep reads -20 dB at 1 kHz, -3 dB at 10 kHz and 0 dB at 100 kHz.\n\nTRY: change L1 to 1.59 mH. The corner moves up to 100 kHz, where L1 is 1 kohm, equal to R1, so OUT shows the 100 kHz sine at 0.35 V (-3 dB) and the 1 kHz part falls to 11 mV."
+   "text": "WHAT IT DOES: passes a 100 kHz signal and removes a 1 kHz one. V1 (1 kHz, 1 V) and V2 (100 kHz, 0.5 V) are in series, so IN carries both, and OUT keeps mostly the fast one.\n\nHOW IT WORKS: an inductor fights any change in its current, harder the faster the change, so to an alternating signal it acts like a resistor that grows with frequency (reactance 2*pi*f*L). R1 is in series and L1 goes to ground, so OUT sits across L1 in a voltage divider. At 1 kHz L1 is only 100 Ω against R1 (1 kΩ), so L1 is nearly a short to ground and holds OUT low. At 100 kHz L1 is 10 kΩ, ten times R1, so L1 takes nearly all of IN and OUT follows it. The corner fc=R1/(2*pi*L1)=10 kHz is where L1 and R1 are equal: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 100 kHz sine of 0.50 V peak (nearly all of V2) with just 0.10 V of 1 kHz left from V1's 1.0 V. The AC sweep reads -20 dB at 1 kHz, -3 dB at 10 kHz and 0 dB at 100 kHz.\n\nTRY: change L1 to 1.59 mH. The corner moves up to 100 kHz, where L1 is 1 kΩ, equal to R1, so OUT shows the 100 kHz sine at 0.35 V (-3 dB) and the 1 kHz part falls to 11 mV."
   },
   {
    "at": [
@@ -759,7 +759,7 @@
     -5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a 1 kHz signal and removes the 100 kHz hash riding on it. V1 (1 kHz, 1 V) and V2 (100 kHz, 0.5 V) are in series, so IN carries the sum.\n\nHOW IT WORKS: an inductor fights any change in its current by building a voltage across itself, and the faster the current tries to change the harder it fights. To an alternating signal it acts like a resistor that grows with frequency (reactance 2*pi*f*L). L1 sits in series and R1 is the load. At 1 kHz L1 is only 100 ohm, small next to R1 (1 kohm), so nearly the whole input reaches OUT. At 100 kHz L1 is 10 kohm, ten times R1, so L1 takes nearly all the voltage and only about a tenth is left over R1. The corner fc=R1/(2*pi*L1)=10 kHz is where L1 and R1 are equal: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 1 kHz sine of 1.0 V peak with only a 50 mV ripple at 100 kHz (the 0.5 V hash cut to a tenth). In the AC sweep the gain is -3 dB at 10 kHz and -20 dB at 100 kHz.\n\nTRY: change R1 to 300 ohm. The corner moves down to R1/(2*pi*L1)=3 kHz and the 100 kHz hash drops to 15 mV, but the 1 kHz signal falls to 0.95 V because L1 now takes a bigger share of the divider."
+   "text": "WHAT IT DOES: passes a 1 kHz signal and removes the 100 kHz hash riding on it. V1 (1 kHz, 1 V) and V2 (100 kHz, 0.5 V) are in series, so IN carries the sum.\n\nHOW IT WORKS: an inductor fights any change in its current by building a voltage across itself, and the faster the current tries to change the harder it fights. To an alternating signal it acts like a resistor that grows with frequency (reactance 2*pi*f*L). L1 sits in series and R1 is the load. At 1 kHz L1 is only 100 Ω, small next to R1 (1 kΩ), so nearly the whole input reaches OUT. At 100 kHz L1 is 10 kΩ, ten times R1, so L1 takes nearly all the voltage and only about a tenth is left over R1. The corner fc=R1/(2*pi*L1)=10 kHz is where L1 and R1 are equal: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 1 kHz sine of 1.0 V peak with only a 50 mV ripple at 100 kHz (the 0.5 V hash cut to a tenth). In the AC sweep the gain is -3 dB at 10 kHz and -20 dB at 100 kHz.\n\nTRY: change R1 to 300 Ω. The corner moves down to R1/(2*pi*L1)=3 kHz and the 100 kHz hash drops to 15 mV, but the 1 kHz signal falls to 0.95 V because L1 now takes a bigger share of the divider."
   },
   {
    "at": [
@@ -777,7 +777,7 @@
     -14
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: passes a narrow band of frequencies around 10 kHz and rejects what is far below or above. V1 (10 kHz) and V2 (1 kHz), 0.5 V each, are in series; only V1 gets through to R1.\n\nHOW IT WORKS: L1 and C1 are in series with R1, so the same current flows through all three. An inductor resists AC more as the frequency rises (2*pi*f*L) and a capacitor resists it less (1/(2*pi*f*C)), and their effects on the current are opposite, so they cancel. At one frequency, fo=1/(2*pi*sqrt(L*C))=10 kHz, they cancel exactly. Then only R1 limits the current, a lot of current flows, and nearly all the input appears across R1. Below 10 kHz C1's large reactance blocks the current; above it L1's does. Either way R1 gets little current and so little voltage. The sharpness of the band is Q=sqrt(L/C)/R1=1.\n\nWATCH: V out is a 10 kHz sine at the full 0.50 V while the 1 kHz part is only 0.05 V (-20 dB). In the AC sweep the gain peaks at 0 dB at 10 kHz and is -3 dB at 6.2 kHz and 16 kHz, and it falls away on both sides.\n\nTRY: change R1 to 63 ohm. Now the 630 ohm reactance of L1 and C1 outweighs R1 ten times more strongly just off resonance (Q=10), so the 1 kHz part falls to 5 mV (-40 dB) and the passband narrows to 9.6 kHz to 10.5 kHz."
+   "text": "WHAT IT DOES: passes a narrow band of frequencies around 10 kHz and rejects what is far below or above. V1 (10 kHz) and V2 (1 kHz), 0.5 V each, are in series. Only V1 gets through to R1.\n\nHOW IT WORKS: L1 and C1 are in series with R1, so the same current flows through all three. An inductor resists AC more as the frequency rises (2*pi*f*L) and a capacitor resists it less (1/(2*pi*f*C)), and their effects on the current are opposite, so they cancel. At one frequency, fo=1/(2*pi*sqrt(L*C))=10 kHz, they cancel exactly. Then only R1 limits the current, a lot of current flows, and nearly all the input appears across R1. Below 10 kHz C1's large reactance blocks the current. Above it L1's does. Either way R1 gets little current and so little voltage. The sharpness of the band is Q=sqrt(L/C)/R1=1.\n\nWATCH: V out is a 10 kHz sine at the full 0.50 V while the 1 kHz part is only 0.05 V (-20 dB). In the AC sweep the gain peaks at 0 dB at 10 kHz and is -3 dB at 6.2 kHz and 16 kHz, and it falls away on both sides.\n\nTRY: change R1 to 63 Ω. Now the 630 Ω reactance of L1 and C1 outweighs R1 ten times more strongly just off resonance (Q=10), so the 1 kHz part falls to 5 mV (-40 dB) and the passband narrows to 9.6 kHz to 10.5 kHz."
   },
   {
    "at": [
@@ -795,7 +795,7 @@
     -5.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: smooths a 200 Hz square wave (V1, 1 V from bottom to top) so its edges become gentle ramps but keep their shape: OUT climbs to the top and stops there with almost no overshoot (4 mV on a 1 V step). It is a low-pass filter with its -3 dB point at 1 kHz, tuned for clean-looking pulses rather than for the sharpest cutoff.\n\nHOW IT WORKS: UK is a follower (its output is wired to its - input, so OUT copies the + input). Ka and Kb carry IN to the + input and Kc2 drains the fast part to ground; Kc1 feeds a copy of OUT back to the junction of Ka and Kb to lift the response just below the corner. Kc1 is only 1.33 times Kc2, so the lift is small (Q=0.577; Q is the size of the bump at the corner, and 0.707 would be flat). Why that suits a square wave: it is a 200 Hz sine plus weaker sines at 600, 1000, 1400 Hz and so on, and its sharp edge exists only because they line up at one instant. A Bessel filter delays every frequency below its corner by nearly the same time (about 0.2 ms here), so they still line up and the edge comes out with the same shape, only later and slower. A filter with a sharper knee delays frequencies near its corner by different amounts, so the edge is rebuilt wrongly and rings."
+   "text": "WHAT IT DOES: smooths a 200 Hz square wave (V1, 1 V from bottom to top) so its edges become gentle ramps but keep their shape: OUT climbs to the top and stops there with almost no overshoot (4 mV on a 1 V step). It is a low-pass filter with its -3 dB point at 1 kHz, tuned for clean-looking pulses rather than for the sharpest cutoff.\n\nHOW IT WORKS: UK is a follower (its output is wired to its - input, so OUT copies the + input). Ka and Kb carry IN to the + input and Kc2 drains the fast part to ground. Kc1 feeds a copy of OUT back to the junction of Ka and Kb to lift the response just below the corner. Kc1 is only 1.33 times Kc2, so the lift is small (Q=0.577, Q is the size of the bump at the corner, and 0.707 would be flat). Why that suits a square wave: it is a 200 Hz sine plus weaker sines at 600, 1000, 1400 Hz and so on, and its sharp edge exists only because they line up at one instant. A Bessel filter delays every frequency below its corner by nearly the same time (about 0.2 ms here), so they still line up and the edge comes out with the same shape, only later and slower. A filter with a sharper knee delays frequencies near its corner by different amounts, so the edge is rebuilt wrongly and rings."
   },
   {
    "at": [
@@ -837,7 +837,7 @@
     -3.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a low-pass filter with a very steep cutoff. The gain is flat up to about 1 kHz and then falls 80 dB for every tenfold rise in frequency, so the 300 Hz signal (V1, 1 V) passes untouched while the 10 kHz hum (V2, 0.3 V) is cut by 80 dB, to about 30 uV. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: two Sallen-Key stages in a row, UK first and then UM. Each stage is a follower (its output is wired to its - input, so it copies its + input) with two resistors and two capacitors; the capacitors drain fast signals to ground and feed some of the output back, so one stage falls 40 dB per tenfold rise, and the two stages together fall 40+40=80 dB. The stages are different on purpose. How sharply a stage turns at its corner is its Q (Q is the size of the bump at the corner), and it is set by the ratio of its feedback capacitor to its grounded capacitor: 1.17 in stage 1 (Q=0.541) and 6.83 in stage 2 (Q=1.307). Stage 1 sags early: at 1 kHz it is already down 5.3 dB. Stage 2 has a bump there that makes up for it, so together the two stay flat up to 1 kHz and then fall steeply. Each stage output is low impedance, so stage 2 does not load stage 1."
+   "text": "WHAT IT DOES: a low-pass filter with a very steep cutoff. The gain is flat up to about 1 kHz and then falls 80 dB for every tenfold rise in frequency, so the 300 Hz signal (V1, 1 V) passes untouched while the 10 kHz hum (V2, 0.3 V) is cut by 80 dB, to about 30 µV. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: two Sallen-Key stages in a row, UK first and then UM. Each stage is a follower (its output is wired to its - input, so it copies its + input) with two resistors and two capacitors. The capacitors drain fast signals to ground and feed some of the output back, so one stage falls 40 dB per tenfold rise, and the two stages together fall 40+40=80 dB. The stages are different on purpose. How sharply a stage turns at its corner is its Q (Q is the size of the bump at the corner), and it is set by the ratio of its feedback capacitor to its grounded capacitor: 1.17 in stage 1 (Q=0.541) and 6.83 in stage 2 (Q=1.307). Stage 1 sags early: at 1 kHz it is already down 5.3 dB. Stage 2 has a bump there that makes up for it, so together the two stay flat up to 1 kHz and then fall steeply. Each stage output is low impedance, so stage 2 does not load stage 1."
   },
   {
    "at": [
@@ -845,7 +845,7 @@
     0
    ],
    "wrap": 90,
-   "text": "WATCH: V mid, the output of stage 1, has the 300 Hz signal at 0.94 V (0.6 dB down) and 3 mV of the hum; V out has the full 1.0 V of signal and no visible hum. In the AC sweep V out is flat to 0.0 dB at 300 Hz, -0.2 dB at 700 Hz, -3 dB at 1 kHz, -12 dB at 1.4 kHz, -38 dB at 3 kHz and -80 dB at 10 kHz, against -20 dB at 3 kHz and -40 dB at 10 kHz for stage 1 alone.\n\nTRY: change Mc1 to 17.2 nF and Mc2 to 14.7 nF, which makes stage 2 the same as stage 1 (Q=0.541). Both stages now sag early and the sags add up: at 1 kHz the gain is -10.7 dB instead of -3 dB and the 300 Hz signal on V out drops from 1.0 V to 0.88 V, while the fall of 80 dB per tenfold is unchanged."
+   "text": "WATCH: V mid, the output of stage 1, has the 300 Hz signal at 0.94 V (0.6 dB down) and 3 mV of the hum. V out has the full 1.0 V of signal and no visible hum. In the AC sweep V out is flat to 0.0 dB at 300 Hz, -0.2 dB at 700 Hz, -3 dB at 1 kHz, -12 dB at 1.4 kHz, -38 dB at 3 kHz and -80 dB at 10 kHz, against -20 dB at 3 kHz and -40 dB at 10 kHz for stage 1 alone.\n\nTRY: change Mc1 to 17.2 nF and Mc2 to 14.7 nF, which makes stage 2 the same as stage 1 (Q=0.541). Both stages now sag early and the sags add up: at 1 kHz the gain is -10.7 dB instead of -3 dB and the 300 Hz signal on V out drops from 1.0 V to 0.88 V, while the fall of 80 dB per tenfold is unchanged."
   },
   {
    "at": [
@@ -879,7 +879,7 @@
     -4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a low-pass filter that keeps signals up to 1 kHz within 1 dB of full size and then cuts quickly: the gain is down 18 dB at 3 kHz and 39 dB at 10 kHz. It gets this sharper knee by allowing a small bump in the passband, and the price shows on a 200 Hz square wave (V1, 1 V bottom to top): OUT overshoots each edge by 146 mV and rings.\n\nHOW IT WORKS: UK is a follower: its output is wired to its - input, so OUT copies the + input. Ka and Kb carry IN to the + input and Kc2 drains the fast part of the signal to ground. Kc1 feeds a copy of OUT back to the junction of Ka and Kb, and near the corner that copy lifts the junction. In this circuit Kc1 is 3.7 times Kc2, a large lift (Q=0.957; Q is the size of the bump at the corner, and 0.707 would be flat). The lift keeps the gain up close to the corner, and even raises it 1 dB at about 700 Hz, so the fall afterwards starts later and is steeper. The overshoot has the same cause: some frequencies near the corner are boosted and delayed, so when the edge is rebuilt from its parts it goes past the final level and swings back."
+   "text": "WHAT IT DOES: a low-pass filter that keeps signals up to 1 kHz within 1 dB of full size and then cuts quickly: the gain is down 18 dB at 3 kHz and 39 dB at 10 kHz. It gets this sharper knee by allowing a small bump in the passband, and the price shows on a 200 Hz square wave (V1, 1 V bottom to top): OUT overshoots each edge by 146 mV and rings.\n\nHOW IT WORKS: UK is a follower: its output is wired to its - input, so OUT copies the + input. Ka and Kb carry IN to the + input and Kc2 drains the fast part of the signal to ground. Kc1 feeds a copy of OUT back to the junction of Ka and Kb, and near the corner that copy lifts the junction. In this circuit Kc1 is 3.7 times Kc2, a large lift (Q=0.957, Q is the size of the bump at the corner, and 0.707 would be flat). The lift keeps the gain up close to the corner, and even raises it 1 dB at about 700 Hz, so the fall afterwards starts later and is steeper. The overshoot has the same cause: some frequencies near the corner are boosted and delayed, so when the edge is rebuilt from its parts it goes past the final level and swings back."
   },
   {
    "at": [
@@ -929,7 +929,7 @@
     23
    ],
    "wrap": 62,
-   "text": "WATCH: V out holds the 5 kHz tone at 0.4995 V peak and only 10 mV of the 100 Hz hum, 100 times smaller than the 1 V that went in (-40 dB). In the AC sweep the gain is -3 dB at 1.0 kHz, -21 dB at 300 Hz and -40 dB at 100 Hz.\n\nTRY: change R2 to 90 kohm. The lift grows, so the gain peaks at +3.6 dB near 560 Hz instead of staying flat, the knee gets looser, and the 100 Hz hum on OUT rises from 10 mV to 41 mV."
+   "text": "WATCH: V out holds the 5 kHz tone at 0.4995 V peak and only 10 mV of the 100 Hz hum, 100 times smaller than the 1 V that went in (-40 dB). In the AC sweep the gain is -3 dB at 1.0 kHz, -21 dB at 300 Hz and -40 dB at 100 Hz.\n\nTRY: change R2 to 90 kΩ. The lift grows, so the gain peaks at +3.6 dB near 560 Hz instead of staying flat, the knee gets looser, and the 100 Hz hum on OUT rises from 10 mV to 41 mV."
   },
   {
    "at": [
@@ -963,7 +963,7 @@
     -14.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: keeps the 300 Hz signal (V1, 1 V) and removes the 10 kHz hum (V2, 0.3 V) added on top of it, with a much sharper cutoff than a single resistor and capacitor can give: the gain is flat up to about 300 Hz, then falls 40 dB for every tenfold rise in frequency. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: U1 is a follower: its output is wired to its - input, so OUT copies the + input exactly, and U1 supplies the current so nothing downstream loads the filter. R1 and R2 carry IN to the + input and C2 ties that input to ground. At low frequency the capacitors have a huge resistance (1/(2*pi*f*C)), so no current flows in R1 and R2, the + input equals IN and so does OUT. At high frequency C2 becomes a short to ground, the + input is pulled to 0 V and OUT follows it, which alone would be a plain RC roll-off. C1 is what makes it sharper: it feeds a copy of OUT back to the junction of R1 and R2. Near the corner that copy lifts the junction, so R2 keeps getting a full-size signal and the gain stays flat close to 1 kHz instead of sagging early. Above the corner there is not enough signal left to lift anything and the gain falls twice as fast as a single RC. The ratio C1/C2=2 sets how big the lift is; it gives Q=0.71 (Q is the amount of bump at the corner), the largest value that makes no bump at all."
+   "text": "WHAT IT DOES: keeps the 300 Hz signal (V1, 1 V) and removes the 10 kHz hum (V2, 0.3 V) added on top of it, with a much sharper cutoff than a single resistor and capacitor can give: the gain is flat up to about 300 Hz, then falls 40 dB for every tenfold rise in frequency. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: U1 is a follower: its output is wired to its - input, so OUT copies the + input exactly, and U1 supplies the current so nothing downstream loads the filter. R1 and R2 carry IN to the + input and C2 ties that input to ground. At low frequency the capacitors have a huge resistance (1/(2*pi*f*C)), so no current flows in R1 and R2, the + input equals IN and so does OUT. At high frequency C2 becomes a short to ground, the + input is pulled to 0 V and OUT follows it, which alone would be a plain RC roll-off. C1 is what makes it sharper: it feeds a copy of OUT back to the junction of R1 and R2. Near the corner that copy lifts the junction, so R2 keeps getting a full-size signal and the gain stays flat close to 1 kHz instead of sagging early. Above the corner there is not enough signal left to lift anything and the gain falls twice as fast as a single RC. The ratio C1/C2=2 sets how big the lift is. It gives Q=0.71 (Q is the amount of bump at the corner), the largest value that makes no bump at all."
   },
   {
    "at": [
@@ -1013,7 +1013,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: shows why an oscilloscope 10x probe has an adjustment screw, and what the display looks like when it is set wrongly. The same 10 V, 500 Hz square wave (V1) drives three probes that differ only in C1 (5 pF, 13.3 pF, 30 pF). Each probe is meant to show exactly one tenth of the signal, so a correct one displays a clean 1 V square wave.\n\nHOW IT WORKS: each probe has two dividers working at once. R1 (9 Mohm) and the scope's own input resistance R2 (1 Mohm) divide the signal by ten, but only for slow or steady signals. The scope input also has capacitance, C2=120 pF, and a capacitor passes a fast edge much more easily than a resistor does, so at the instant of an edge the capacitors take over and the divider is C1 against C2: C1/(C1+C2). Only if that is also 1/10, which needs C1=13.3 pF, does the edge jump straight to the right level and stay there. Too small a C1 (5 pF) makes the edge jump to only 0.4 V; then the resistors slowly pull the voltage up to 1.0 V with a time constant of 0.11 ms, so the corners are rounded. Too big a C1 (30 pF) makes the edge jump to 2.0 V; then the resistors pull it down to 1.0 V in the same way, leaving a spike."
+   "text": "WHAT IT DOES: shows why an oscilloscope 10x probe has an adjustment screw, and what the display looks like when it is set wrongly. The same 10 V, 500 Hz square wave (V1) drives three probes that differ only in C1 (5 pF, 13.3 pF, 30 pF). Each probe is meant to show exactly one tenth of the signal, so a correct one displays a clean 1 V square wave.\n\nHOW IT WORKS: each probe has two dividers working at once. R1 (9 MΩ) and the scope's own input resistance R2 (1 MΩ) divide the signal by ten, but only for slow or steady signals. The scope input also has capacitance, C2=120 pF, and a capacitor passes a fast edge much more easily than a resistor does, so at the instant of an edge the capacitors take over and the divider is C1 against C2: C1/(C1+C2). Only if that is also 1/10, which needs C1=13.3 pF, does the edge jump straight to the right level and stay there. Too small a C1 (5 pF) makes the edge jump to only 0.4 V. Then the resistors slowly pull the voltage up to 1.0 V with a time constant of 0.11 ms, so the corners are rounded. Too big a C1 (30 pF) makes the edge jump to 2.0 V. Then the resistors pull it down to 1.0 V in the same way, leaving a spike."
   },
   {
    "at": [
@@ -1063,7 +1063,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: splits one audio signal between two loudspeakers so that the woofer (RW, 8 ohm) gets only bass and the tweeter (RT, 8 ohm) gets only treble, each below and above 2 kHz, the point where they cross. V1 (500 Hz) and V2 (8 kHz), 1 V each, are a bass and a treble tone in series at IN.\n\nHOW IT WORKS: the same signal feeds two filters. A coil's resistance to AC rises with frequency (2*pi*f*L) and a capacitor's falls (1/(2*pi*f*C)). On the woofer side LW is in series with the signal and CW sits across the woofer: at 500 Hz LW is only 2.8 ohm and CW is 45 ohm, so the tone passes; at 8 kHz LW is 45 ohm and CW only 2.8 ohm, so LW holds the signal back and CW drains what is left, and almost nothing reaches the woofer. The tweeter side is the mirror image: CT is in series and blocks slow signals (45 ohm at 500 Hz, 2.8 ohm at 8 kHz) and LT across the tweeter shorts them. Two reactive parts in each branch make the roll-off 40 dB per tenfold change, twice as steep as one part. Both branches are 3 dB down at 2 kHz, so the speakers together give out the same sound power there. At 2 kHz the woofer's signal lags the input by 90 degrees and the tweeter's leads it by 90 degrees, 180 degrees apart, so a real 2nd-order crossover wires one driver in reverse."
+   "text": "WHAT IT DOES: splits one audio signal between two loudspeakers so that the woofer (RW, 8 Ω) gets only bass and the tweeter (RT, 8 Ω) gets only treble, each below and above 2 kHz, the point where they cross. V1 (500 Hz) and V2 (8 kHz), 1 V each, are a bass and a treble tone in series at IN.\n\nHOW IT WORKS: the same signal feeds two filters. A coil's resistance to AC rises with frequency (2*pi*f*L) and a capacitor's falls (1/(2*pi*f*C)). On the woofer side LW is in series with the signal and CW sits across the woofer: at 500 Hz LW is only 2.8 Ω and CW is 45 Ω, so the tone passes. At 8 kHz LW is 45 Ω and CW only 2.8 Ω, so LW holds the signal back and CW drains what is left, and almost nothing reaches the woofer. The tweeter side is the mirror image: CT is in series and blocks slow signals (45 Ω at 500 Hz, 2.8 Ω at 8 kHz) and LT across the tweeter shorts them. Two reactive parts in each branch make the roll-off 40 dB per tenfold change, twice as steep as one part. Both branches are 3 dB down at 2 kHz, so the speakers together give out the same sound power there. At 2 kHz the woofer's signal lags the input by 90 degrees and the tweeter's leads it by 90 degrees, 180 degrees apart, so a real 2nd-order crossover wires one driver in reverse."
   },
   {
    "at": [
@@ -1071,7 +1071,7 @@
     20
    ],
    "wrap": 90,
-   "text": "WATCH: RW gets 0.998 V of the 500 Hz tone and 62 mV of the 8 kHz tone (24 dB down); RT gets 0.998 V of 8 kHz and 62 mV of 500 Hz. In the sweep the two curves cross at 2 kHz, each at -3 dB, one rising and one falling.\n\nTRY: change LW and LT to 1.8 mH. The crossover falls to about 1.4 kHz and, because the damping changes (Q falls from 0.71 to 0.5), each driver is 6 dB down there instead of 3 dB: the woofer is now -3.5 dB at 1 kHz and -9.5 dB at 2 kHz, the 8 kHz tone at the woofer falls to 30 mV and the 500 Hz tone at the tweeter rises to 0.11 V."
+   "text": "WATCH: RW gets 0.998 V of the 500 Hz tone and 62 mV of the 8 kHz tone (24 dB down). RT gets 0.998 V of 8 kHz and 62 mV of 500 Hz. In the sweep the two curves cross at 2 kHz, each at -3 dB, one rising and one falling.\n\nTRY: change LW and LT to 1.8 mH. The crossover falls to about 1.4 kHz and, because the damping changes (Q falls from 0.71 to 0.5), each driver is 6 dB down there instead of 3 dB: the woofer is now -3.5 dB at 1 kHz and -9.5 dB at 2 kHz, the 8 kHz tone at the woofer falls to 30 mV and the 500 Hz tone at the tweeter rises to 0.11 V."
   },
   {
    "at": [
@@ -1113,7 +1113,7 @@
     0
    ],
    "wrap": 72,
-   "text": "HOW IT WORKS: the three stages form a ring. U1 makes HP, U2 integrates it into BP (a quarter-cycle turn), U3 integrates that into LP (another quarter turn), and LP returns to U1, which flips it (a half turn). The turns add up to one full turn at exactly 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RA and RB return 1/30 of BP to U1, which takes energy out of the ring and sets Q=1/(3*RB/(RA+RB))=10."
+   "text": "HOW IT WORKS: the three stages form a ring. U1 makes HP, U2 integrates it into BP (a quarter-cycle turn), U3 integrates that into LP (another quarter turn), and LP returns to U1, which flips it (a half turn). The turns add up to one full turn at exactly 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time. At other frequencies it arrives out of step. RA and RB return 1/30 of BP to U1, which takes energy out of the ring and sets Q=1/(3*RB/(RA+RB))=10."
   },
   {
    "at": [
@@ -1121,7 +1121,7 @@
     0
    ],
    "wrap": 90,
-   "text": "WATCH: at 1 kHz HP, BP and LP each show a 1.0 V sine, built up over several cycles. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz; LP falls 40 dB per tenfold above the peak; HP is the reverse. The phases against V in are the quarter turns: HP -90, BP 0, LP +90 degrees.\n\nTRY: change RA to 9 kohm. Q falls to 3.3, the outputs at 1 kHz fall to 0.33 V, and BP widens to 862 Hz to 1161 Hz."
+   "text": "WATCH: at 1 kHz HP, BP and LP each show a 1.0 V sine, built up over several cycles. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz. LP falls 40 dB per tenfold above the peak. HP is the reverse. The phases against V in are the quarter turns: HP -90, BP 0, LP +90 degrees.\n\nTRY: change RA to 9 kΩ. Q falls to 3.3, the outputs at 1 kHz fall to 0.33 V, and BP widens to 862 Hz to 1161 Hz."
   },
   {
    "at": [
@@ -1137,7 +1137,7 @@
     21.5
    ],
    "wrap": 38,
-   "text": "U2, R3 and C1 are an integrator: its output is the running total of its input, upside down. For a sine that is a quarter-cycle turn, and a size of 1/(2*pi*f*R*C) times the input's: exactly 1 at 1 kHz (15.9 kohm, 10 nF), bigger below and smaller above."
+   "text": "U2, R3 and C1 are an integrator: its output is the running total of its input, upside down. For a sine that is a quarter-cycle turn, and a size of 1/(2*pi*f*R*C) times the input's: exactly 1 at 1 kHz (15.9 kΩ, 10 nF), bigger below and smaller above."
   },
   {
    "at": [
@@ -1163,7 +1163,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: smooths a slow 100 Hz square wave (V1, 0 to 1 V) with a low-pass filter that has no resistor in it. The \"resistor\" is a capacitor, C1, that two switches carry back and forth, and the filter's speed is set by the clock rate instead of by a resistor value. This trick lets chips make filters without large resistors, and move the corner by changing the clock.\n\nHOW IT WORKS: S1 and S2 are switches closed one after the other by CK1 and CK2, two 10 kHz clocks that are never on together. While S1 is closed, C1 charges to the input voltage. Then S1 opens and S2 closes, which connects C1 across C2, and the two share their charge until they are at the same voltage. Each clock cycle therefore moves a small packet of charge from IN toward OUT, and the packet is bigger the larger the difference between IN and OUT. A flow of charge in proportion to a voltage difference is just what a resistor does, and the average works out to R=1/(fclk*C1)=1/(10 kHz*10 nF)=10 kohm. With C2=100 nF that is an RC low-pass with a time constant of R*C2=1 ms, corner 1/(2*pi*R*C2)=160 Hz. Each cycle C2 takes C1/(C1+C2)=1/11 of the gap between IN and OUT, about 9 %, so V out climbs toward the top in small steps."
+   "text": "WHAT IT DOES: smooths a slow 100 Hz square wave (V1, 0 to 1 V) with a low-pass filter that has no resistor in it. The \"resistor\" is a capacitor, C1, that two switches carry back and forth, and the filter's speed is set by the clock rate instead of by a resistor value. This trick lets chips make filters without large resistors, and move the corner by changing the clock.\n\nHOW IT WORKS: S1 and S2 are switches closed one after the other by CK1 and CK2, two 10 kHz clocks that are never on together. While S1 is closed, C1 charges to the input voltage. Then S1 opens and S2 closes, which connects C1 across C2, and the two share their charge until they are at the same voltage. Each clock cycle therefore moves a small packet of charge from IN toward OUT, and the packet is bigger the larger the difference between IN and OUT. A flow of charge in proportion to a voltage difference is just what a resistor does, and the average works out to R=1/(fclk*C1)=1/(10 kHz*10 nF)=10 kΩ. With C2=100 nF that is an RC low-pass with a time constant of R*C2=1 ms, corner 1/(2*pi*R*C2)=160 Hz. Each cycle C2 takes C1/(C1+C2)=1/11 of the gap between IN and OUT, about 9 %, so V out climbs toward the top in small steps."
   },
   {
    "at": [
@@ -1171,7 +1171,7 @@
     20
    ],
    "wrap": 90,
-   "text": "WATCH: V x, the voltage on C1, jumps to 1 V and back down to V out on every cycle, while V out climbs smoothly after each rising edge of V in: 0.62 V after 1 ms, 0.94 V after 3 ms, and 2.3 ms from 10 % to 90 %, the same as an RC with R=10 kohm and C=100 nF. The first clock cycle moves V out by 0.09 V.\n\nTRY: double the clock rate to 20 kHz (set the period of CK1 and CK2 to 50 us, widths 22.5 us, delay of CK2 25 us). The charge packets arrive twice as often, so R halves to 5 kohm and the time constant to 0.5 ms: V out reaches 0.85 V after 1 ms and the 10 % to 90 % rise takes 1.15 ms. Nothing in the circuit but the clock changed."
+   "text": "WATCH: V x, the voltage on C1, jumps to 1 V and back down to V out on every cycle, while V out climbs smoothly after each rising edge of V in: 0.62 V after 1 ms, 0.94 V after 3 ms, and 2.3 ms from 10 % to 90 %, the same as an RC with R=10 kΩ and C=100 nF. The first clock cycle moves V out by 0.09 V.\n\nTRY: double the clock rate to 20 kHz (set the period of CK1 and CK2 to 50 µs, widths 22.5 µs, delay of CK2 25 µs). The charge packets arrive twice as often, so R halves to 5 kΩ and the time constant to 0.5 ms: V out reaches 0.85 V after 1 ms and the 10 % to 90 % rise takes 1.15 ms. Nothing in the circuit but the clock changed."
   },
   {
    "at": [
@@ -1213,7 +1213,7 @@
     1
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round the ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half turn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out on every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz."
+   "text": "HOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round the ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half turn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time. At other frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out on every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz."
   },
   {
    "at": [
@@ -1221,7 +1221,7 @@
     1
    ],
    "wrap": 90,
-   "text": "WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles; BP is upside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side; LP falls 40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kohm. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to 1.0 V and the band widens to 906 Hz to 1105 Hz."
+   "text": "WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles. BP is upside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side. LP falls 40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kΩ. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to 1.0 V and the band widens to 906 Hz to 1105 Hz."
   },
   {
    "at": [
@@ -1279,7 +1279,7 @@
     -7
    ],
    "wrap": 90,
-   "text": "WATCH: V out is the 1 kHz tone at 0.196 V (-0.2 dB) with only 0.5 mV of the 50 Hz hum. The notch is wide at the top: in the AC sweep 20 Hz and 100 Hz are down 7 and 9 dB and only 50 Hz is cancelled completely.\n\nTRY: change R1 and R2 to 8.33 kohm and R3 to 4.17 kohm. The balance condition now holds at 60 Hz, so the notch moves there and the 50 Hz hum is no longer removed: it comes through at 92 mV (-21 dB), while the 1 kHz tone is 0.195 V."
+   "text": "WATCH: V out is the 1 kHz tone at 0.196 V (-0.2 dB) with only 0.5 mV of the 50 Hz hum. The notch is wide at the top: in the AC sweep 20 Hz and 100 Hz are down 7 and 9 dB and only 50 Hz is cancelled completely.\n\nTRY: change R1 and R2 to 8.33 kΩ and R3 to 4.17 kΩ. The balance condition now holds at 60 Hz, so the notch moves there and the 50 Hz hum is no longer removed: it comes through at 92 mV (-21 dB), while the 1 kHz tone is 0.195 V."
   },
   {
    "at": [
@@ -1295,7 +1295,7 @@
     12
    ],
    "wrap": 28,
-   "text": "The upper route (R1, R2, C3) lets slow signals through; the lower route (C1, C2, R3) lets fast signals through. At 50 Hz their outputs are opposite and cancel."
+   "text": "The upper route (R1, R2, C3) lets slow signals through. The lower route (C1, C2, R3) lets fast signals through. At 50 Hz their outputs are opposite and cancel."
   },
   {
    "at": [
@@ -1321,7 +1321,7 @@
     8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: lets a band of frequencies around 1 kHz through at exactly one third of the input size and in step with the input, and cuts lower and higher tones much more. It is the frequency-picking part of a Wien-bridge oscillator. V1, V2 and V3 (100 Hz, 1 kHz, 10 kHz, 0.5 V each) are three test tones, in series, so IN carries all three.\n\nHOW IT WORKS: R1 with C1 in series, and R2 with C2 in parallel to ground, form a voltage divider. Both halves change with frequency because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. At low frequency C1 is huge, so the series half blocks the signal. At high frequency C2 is tiny, so the shunt half shorts OUT to ground. In between both are moderate. At f=1/(2*pi*R*C)=1 kHz each capacitor has the same resistance as its resistor, 10 kohm. The series half is then 10 kohm of resistance plus 10 kohm of capacitor, and the shunt half is those two in parallel; its size is half the series half's and it leans the same way (the two have the same phase), so OUT is exactly 1/3 of IN and in step with it. Below 1 kHz OUT runs ahead of IN (+73 degrees at 100 Hz) and above it falls behind (-73 degrees at 10 kHz), so only at 1 kHz is the phase zero."
+   "text": "WHAT IT DOES: lets a band of frequencies around 1 kHz through at exactly one third of the input size and in step with the input, and cuts lower and higher tones much more. It is the frequency-picking part of a Wien-bridge oscillator. V1, V2 and V3 (100 Hz, 1 kHz, 10 kHz, 0.5 V each) are three test tones, in series, so IN carries all three.\n\nHOW IT WORKS: R1 with C1 in series, and R2 with C2 in parallel to ground, form a voltage divider. Both halves change with frequency because a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. At low frequency C1 is huge, so the series half blocks the signal. At high frequency C2 is tiny, so the shunt half shorts OUT to ground. In between both are moderate. At f=1/(2*pi*R*C)=1 kHz each capacitor has the same resistance as its resistor, 10 kΩ. The series half is then 10 kΩ of resistance plus 10 kΩ of capacitor, and the shunt half is those two in parallel. Its size is half the series half's and it leans the same way (the two have the same phase), so OUT is exactly 1/3 of IN and in step with it. Below 1 kHz OUT runs ahead of IN (+73 degrees at 100 Hz) and above it falls behind (-73 degrees at 10 kHz), so only at 1 kHz is the phase zero."
   },
   {
    "at": [
@@ -1329,7 +1329,7 @@
     19.5
    ],
    "wrap": 90,
-   "text": "WATCH: OUT carries the 1 kHz tone at 0.167 V (1/3 of 0.5 V) and the 100 Hz and 10 kHz tones at 0.049 V and 0.048 V, 20 dB down. The AC sweep peaks at -9.5 dB (a third) at 1 kHz with zero phase.\n\nTRY: change R1 and R2 to 20 kohm. The peak moves down to 500 Hz (still exactly a third there), so the 1 kHz tone falls to 0.149 V, and the 100 Hz tone rises to 89 mV because it is now closer to the peak."
+   "text": "WATCH: OUT carries the 1 kHz tone at 0.167 V (1/3 of 0.5 V) and the 100 Hz and 10 kHz tones at 0.049 V and 0.048 V, 20 dB down. The AC sweep peaks at -9.5 dB (a third) at 1 kHz with zero phase.\n\nTRY: change R1 and R2 to 20 kΩ. The peak moves down to 500 Hz (still exactly a third there), so the 1 kHz tone falls to 0.149 V, and the 100 Hz tone rises to 89 mV because it is now closer to the peak."
   },
   {
    "at": [
@@ -1393,7 +1393,7 @@
     23
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows how a ferrite bead and a feed-through capacitor attenuate high-frequency noise on a supply line, from 10 kHz to 1 GHz.\n\nHOW IT WORKS: V1 with RS (50 ohm) is a noisy source and RL (50 ohm) the load. FB1 (600 ohm at 100 MHz) adds a series impedance, and C3 puts 100 nF to ground at the midpoint of its through path. Together they form a low-pass filter.\n\nWATCH: at 10 kHz the output is -6.1 dB (RS and RL divide by two). The corner is at about 60 kHz. At 1 MHz the output is -30.0 dB, at 10 MHz -54.1 dB, at 100 MHz -90.5 dB and at 1 GHz -115.6 dB. Node B (before C3) is -58.8 dB at 100 MHz, so the through path of the feed-through capacitor adds more than 30 dB.\n\nTRY: set C3 c to 10n. The corner moves up by ten times and the 1 MHz attenuation falls to -11.3 dB."
+   "text": "WHAT IT DOES: shows how a ferrite bead and a feed-through capacitor attenuate high-frequency noise on a supply line, from 10 kHz to 1 GHz.\n\nHOW IT WORKS: V1 with RS (50 Ω) is a noisy source and RL (50 Ω) the load. FB1 (600 Ω at 100 MHz) adds a series impedance, and C3 puts 100 nF to ground at the midpoint of its through path. Together they form a low-pass filter.\n\nWATCH: at 10 kHz the output is -6.1 dB (RS and RL divide by two). The corner is at about 60 kHz. At 1 MHz the output is -30.0 dB, at 10 MHz -54.1 dB, at 100 MHz -90.5 dB and at 1 GHz -115.6 dB. Node B (before C3) is -58.8 dB at 100 MHz, so the through path of the feed-through capacitor adds more than 30 dB.\n\nTRY: set C3 c to 10n. The corner moves up by ten times and the 1 MHz attenuation falls to -11.3 dB."
   },
   {
    "at": [
@@ -1411,7 +1411,7 @@
     25
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: filters a signal with a second-order low-pass filter whose cutoff frequency is tuned with one control, without changing the shape of the response.\n\nHOW IT WORKS: U1 is a unity gain amplifier. C1 (20 nF) goes from the middle node N1 to the output and C2 (10 nF) from the amplifier input N2 to ground. The two equal resistors of a Sallen-Key filter are the two gangs of the dual potentiometer P1, each used as a variable resistor of 20 kohm x pos: the wiper and the b end of each gang are joined. A single turn of the control changes both together. With the capacitor ratio of 2 the filter has Q = 0.707, the Butterworth response. The cutoff is 1 / (2 pi R sqrt(C1 C2)).\n\nWATCH: at pos = 0.5, 10 kohm for each gang, the AC sweep shows -0.17 dB at 500 Hz, -2.2 dB at 1 kHz and -3 dB at 1.10 kHz. The response is -10.6 dB at 2 kHz and -26 dB at 5 kHz, which is 12 dB per octave.\n\nTRY: set P1 pos to 0.25. The resistors are 5 kohm and the -3 dB point is at 2.19 kHz. Set P1 pos to 1. The resistors are 20 kohm and the -3 dB point is at 0.55 kHz."
+   "text": "WHAT IT DOES: filters a signal with a second-order low-pass filter whose cutoff frequency is tuned with one control, without changing the shape of the response.\n\nHOW IT WORKS: U1 is a unity gain amplifier. C1 (20 nF) goes from the middle node N1 to the output and C2 (10 nF) from the amplifier input N2 to ground. The two equal resistors of a Sallen-Key filter are the two gangs of the dual potentiometer P1, each used as a variable resistor of 20 kΩ × pos: the wiper and the b end of each gang are joined. A single turn of the control changes both together. With the capacitor ratio of 2 the filter has Q = 0.707, the Butterworth response. The cutoff is 1 / (2 pi R sqrt(C1 C2)).\n\nWATCH: at pos = 0.5, 10 kΩ for each gang, the AC sweep shows -0.17 dB at 500 Hz, -2.2 dB at 1 kHz and -3 dB at 1.10 kHz. The response is -10.6 dB at 2 kHz and -26 dB at 5 kHz, which is 12 dB per octave.\n\nTRY: set P1 pos to 0.25. The resistors are 5 kΩ and the -3 dB point is at 2.19 kHz. Set P1 pos to 1. The resistors are 20 kΩ and the -3 dB point is at 0.55 kHz."
   },
   {
    "at": [
@@ -1437,7 +1437,7 @@
     20
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: filters a signal with a ceramic resonator so that only a narrow band around 455 kHz passes, as in the intermediate frequency stage of an AM radio.\n\nHOW IT WORKS: V1 and R1 (1 kohm) drive the resonator X1, which has a motional resistance of 30 ohm and a series resonance at 455 kHz (its freq setting is a little higher, 472 kHz, because that is the frequency with its shunt capacitance). R2 (1 kohm) is the load. At the series resonance the resonator is only 30 ohm, so the signal passes with the loss of the divider. At other frequencies the resonator is much larger and the signal is blocked. The AC sweep goes from 440 kHz to 480 kHz.\n\nWATCH: the peak is -6.2 dB at 455.5 kHz. The -3 dB band is 453.4 kHz to 457.6 kHz, 4.2 kHz wide. At 445 kHz the output is -15.5 dB, and at 475 kHz it is -41.7 dB, 35 dB below the peak.\n\nTRY: set X1 rm to 100. The motional resistance is higher, the peak falls to -6.4 dB and the band widens to 5.3 kHz."
+   "text": "WHAT IT DOES: filters a signal with a ceramic resonator so that only a narrow band around 455 kHz passes, as in the intermediate frequency stage of an AM radio.\n\nHOW IT WORKS: V1 and R1 (1 kΩ) drive the resonator X1, which has a motional resistance of 30 Ω and a series resonance at 455 kHz (its freq setting is a little higher, 472 kHz, because that is the frequency with its shunt capacitance). R2 (1 kΩ) is the load. At the series resonance the resonator is only 30 Ω, so the signal passes with the loss of the divider. At other frequencies the resonator is much larger and the signal is blocked. The AC sweep goes from 440 kHz to 480 kHz.\n\nWATCH: the peak is -6.2 dB at 455.5 kHz. The -3 dB band is 453.4 kHz to 457.6 kHz, 4.2 kHz wide. At 445 kHz the output is -15.5 dB, and at 475 kHz it is -41.7 dB, 35 dB below the peak.\n\nTRY: set X1 rm to 100. The motional resistance is higher, the peak falls to -6.4 dB and the band widens to 5.3 kHz."
   },
   {
    "at": [
@@ -1455,7 +1455,7 @@
     24
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: makes a very large inductor, 10 H, out of two transconductance stages and a capacitor, and uses it in a narrow band-pass filter around 159 Hz. A real 10 H coil is heavy, expensive and picks up hum. A gyrator is the standard way to get such an inductance on a chip or a small board.\n\nHOW IT WORKS: a gyrator turns a capacitor into an inductor. G1 and G2 are voltage-controlled current sources of gm = 0.1 mS, crossed: G1 draws from P1 a current gm x V(P2), and G2 puts into P2 a current gm x V(P1), with C2 (100 nF) on P2. Then P2 is the integral of P1, and the current drawn from P1 is the integral of the voltage, which is what an inductor does: L = C2 / gm^2 = 10 H. RO (10 Mohm) is the leakage of the transconductance stages. The inductor and C1 (100 nF) make a parallel resonant circuit at 1 / (2 pi sqrt(10 H x 100 nF)) = 159.2 Hz, fed through RS (100 kohm), so Q = RS x sqrt(C1 / L) = 10.\n\nWATCH: the AC sweep (20 Hz to 2 kHz) peaks at 158.9 Hz with -0.09 dB, and the 3 dB band is 151.7 to 166.4 Hz. An octave away, at 79.6 Hz and 318 Hz, P1 is 23.5 dB down. In the transient, the 159 Hz tone builds up in P1 over a time of 2 x RS x C1 = 20 ms: 0.55 V at 10 ms, 0.89 V at 40 ms, 0.98 V at 90 ms.\n\nTRY: set both gm to 0.0002. L becomes 2.5 H and the peak moves to 317 Hz. Set RS r to 10000. Q falls to 1 and the 3 dB band widens to 99 to 255 Hz."
+   "text": "WHAT IT DOES: makes a very large inductor, 10 H, out of two transconductance stages and a capacitor, and uses it in a narrow band-pass filter around 159 Hz. A real 10 H coil is heavy, expensive and picks up hum. A gyrator is the standard way to get such an inductance on a chip or a small board.\n\nHOW IT WORKS: a gyrator turns a capacitor into an inductor. G1 and G2 are voltage-controlled current sources of gm = 0.1 mS, crossed: G1 draws from P1 a current gm x V(P2), and G2 puts into P2 a current gm x V(P1), with C2 (100 nF) on P2. Then P2 is the integral of P1, and the current drawn from P1 is the integral of the voltage, which is what an inductor does: L = C2 / gm^2 = 10 H. RO (10 MΩ) is the leakage of the transconductance stages. The inductor and C1 (100 nF) make a parallel resonant circuit at 1 / (2 pi sqrt(10 H × 100 nF)) = 159.2 Hz, fed through RS (100 kΩ), so Q = RS x sqrt(C1 / L) = 10.\n\nWATCH: the AC sweep (20 Hz to 2 kHz) peaks at 158.9 Hz with -0.09 dB, and the 3 dB band is 151.7 to 166.4 Hz. An octave away, at 79.6 Hz and 318 Hz, P1 is 23.5 dB down. In the transient, the 159 Hz tone builds up in P1 over a time of 2 × RS × C1 = 20 ms: 0.55 V at 10 ms, 0.89 V at 40 ms, 0.98 V at 90 ms.\n\nTRY: set both gm to 0.0002. L becomes 2.5 H and the peak moves to 317 Hz. Set RS r to 10000. Q falls to 1 and the 3 dB band widens to 99 to 255 Hz."
   },
   {
    "at": [
@@ -1659,7 +1659,7 @@
     20
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: cleans up the output of a 10 MHz transmitter or oscillator. It passes the wanted signal and removes the harmonics, which would otherwise be radiated.\n\nHOW IT WORKS: a ladder of three shunt capacitors and two series inductors between a 50 ohm source and a 50 ohm load. The element values come from the Butterworth table for five elements, 0.618, 1.618, 2.000, 1.618 and 0.618, scaled to 50 ohm and 10 MHz: C = g / (2 pi f R) and L = g x R / (2 pi f). That gives 197 pF, 1.29 uH and 637 pF, rounded here to 200 pF, 1.3 uH and 620 pF.\n\nWATCH: the passband is flat at -6.02 dB, the loss of the two 50 ohm terminations in series. At 10 MHz the response is 2.8 dB lower, the 3 dB point is at 10.09 MHz, and at 20 MHz it is 36.2 dB down, 30.2 dB below the passband level.\n\nTRY: set L2 and L4 to 1.5u. The corner moves down to 9.26 MHz."
+   "text": "WHAT IT DOES: cleans up the output of a 10 MHz transmitter or oscillator. It passes the wanted signal and removes the harmonics, which would otherwise be radiated.\n\nHOW IT WORKS: a ladder of three shunt capacitors and two series inductors between a 50 Ω source and a 50 Ω load. The element values come from the Butterworth table for five elements, 0.618, 1.618, 2.000, 1.618 and 0.618, scaled to 50 Ω and 10 MHz: C = g / (2 pi f R) and L = g x R / (2 pi f). That gives 197 pF, 1.29 µH and 637 pF, rounded here to 200 pF, 1.3 µH and 620 pF.\n\nWATCH: the passband is flat at -6.02 dB, the loss of the two 50 Ω terminations in series. At 10 MHz the response is 2.8 dB lower, the 3 dB point is at 10.09 MHz, and at 20 MHz it is 36.2 dB down, 30.2 dB below the passband level.\n\nTRY: set L2 and L4 to 1.5u. The corner moves down to 9.26 MHz."
   },
   {
    "at": [
@@ -1677,7 +1677,7 @@
     16
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns the phase of a signal by exactly 180 degrees at one frequency, using only three resistors and three capacitors. It is the feedback network of the classic phase-shift oscillator.\n\nHOW IT WORKS: each section C and R is a high-pass filter that leads in phase, at most by 90 degrees. Three of them in a row lead by up to 270 degrees, so 180 degrees is reached at a certain frequency. For equal sections that is f = 1 / (2 pi x sqrt(6) x R x C) = 650 Hz, where the loaded network divides the signal by 29. An inverting amplifier with a gain above 29 restores the loss and the loop oscillates.\n\nWATCH: the sweep gives a phase of 180.0 degrees at 650 Hz with -29.24 dB of gain. N1 is -10.3 dB and N2 is -20.8 dB at that frequency. In the 650 Hz transient run OUT has a peak of 34.5 mV for the 1 V input, 1 / 29. The phase is 47 degrees at 10 kHz where the loss is only 2.2 dB.\n\nTRY: set R1, R2 and R3 to 20k. The 180 degree point moves to 325 Hz with the same -29.24 dB."
+   "text": "WHAT IT DOES: turns the phase of a signal by exactly 180 degrees at one frequency, using only three resistors and three capacitors. It is the feedback network of the classic phase-shift oscillator.\n\nHOW IT WORKS: each section C and R is a high-pass filter that leads in phase, at most by 90 degrees. Three of them in a row lead by up to 270 degrees, so 180 degrees is reached at a certain frequency. For equal sections that is f = 1 / (2 pi x sqrt(6) × R × C) = 650 Hz, where the loaded network divides the signal by 29. An inverting amplifier with a gain above 29 restores the loss and the loop oscillates.\n\nWATCH: the sweep gives a phase of 180.0 degrees at 650 Hz with -29.24 dB of gain. N1 is -10.3 dB and N2 is -20.8 dB at that frequency. In the 650 Hz transient run OUT has a peak of 34.5 mV for the 1 V input, 1 / 29. The phase is 47 degrees at 10 kHz where the loss is only 2.2 dB.\n\nTRY: set R1, R2 and R3 to 20k. The 180 degree point moves to 325 Hz with the same -29.24 dB."
   },
   {
    "at": [

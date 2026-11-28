@@ -10,7 +10,7 @@ export default function (def) {
   const T555 = (S, id, col, row, nets) => S.p(id, 'timer555', col, row, 'r', nets, {});
 
   def({ slug: 'colpitts-oscillator-bjt', category: cat, name: 'Colpitts oscillator (common-base BJT, 1 MHz)',
-    description: 'The tank L1 (10 µH) with the series pair C1 = C2 = 5.1 nF resonates at 1 MHz; the C1/C2 divider feeds part of the collector swing back to the emitter of a common-base stage. The turn-on step of the supply starts it, the amplitude grows over a few tens of cycles and is limited by the transistor.',
+    description: 'The tank L1 (10 µH) with the series pair C1 = C2 = 5.1 nF resonates at 1 MHz. The C1/C2 divider feeds part of the collector swing back to the emitter of a common-base stage. The turn-on step of the supply starts it, the amplitude grows over a few tens of cycles and is limited by the transistor.',
     sim: SIM(5e-9, 6e-5, 22, 1e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     kick(S, 9, 0, 1);
@@ -24,8 +24,8 @@ export default function (def) {
     S.v('V collector', 'CN').v('V emitter', 'X').v('V out', 'OUT');
   });
 
-  def({ slug: 'hartley-oscillator-bjt', category: cat, name: 'Hartley oscillator (tapped inductor, ~1 MHz)',
-    description: 'The tank is two 5 µH inductors in series with a 2.53 nF capacitor across them; the tap joins the supply, so collector and base are driven in antiphase and the common-emitter stage supplies the extra 180°. The supply step starts it and the swing settles at several volts around 1 MHz.',
+  def({ slug: 'hartley-oscillator-bjt', category: cat, name: 'Hartley oscillator (tapped inductor, about 1 MHz)',
+    description: 'The tank is two 5 µH inductors in series with a 2.53 nF capacitor across them. The tap joins the supply, so collector and base are driven in antiphase and the common-emitter stage supplies the extra 180°. The supply step starts it and the swing settles at several volts around 1 MHz.',
     sim: SIM(5e-9, 6e-5, 22, 1e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     kick(S, 9, 0, 1);
@@ -38,7 +38,7 @@ export default function (def) {
     S.v('V collector', 'CN').v('V feedback', 'BN').v('V base', 'B');
   });
 
-  def({ slug: 'clapp-oscillator-bjt', category: cat, name: 'Clapp oscillator (series-tuned Colpitts, ~3.5 MHz)',
+  def({ slug: 'clapp-oscillator-bjt', category: cat, name: 'Clapp oscillator (series-tuned Colpitts, about 3.5 MHz)',
     description: 'A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3.5 MHz with L = 25 µH: C3 alone would give 3.2 MHz, and C1 and C2 in series add a little) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.',
     sim: SIM(2e-9, 2e-5, 22, 4e-6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
@@ -68,7 +68,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-monostable-multivibrator', category: cat, name: 'Transistor monostable (one-shot)',
-    description: 'Q2 normally conducts through its 100 kΩ base resistor; a positive-going trigger (VT steps 0 to 5 V, through RT) turns Q1 on, its collector falls and C2 pulls Q2\'s base negative, and C2 holds Q2 off until it recharges (the trigger must end before the pulse does, here 150 ms against 76 ms): one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured; the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).',
+    description: 'Q2 normally conducts through its 100 kΩ base resistor. A positive-going trigger (VT steps 0 to 5 V, through RT) turns Q1 on, its collector falls and C2 pulls Q2\'s base negative, and C2 holds Q2 off until it recharges (the trigger must end before the pulse does, here 150 ms against 76 ms): one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured, the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).',
     sim: SIM(1e-4, 0.4, 6, 0.05) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);
@@ -115,7 +115,7 @@ export default function (def) {
   });
 
   def({ slug: '555-low-duty-astable', category: cat, name: '555 astable with diode: duty cycle below 50 %',
-    description: 'A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time about 9.5 µs (0.69·R_A·C is 6.9 µs, but the diode drop lowers the charging target to about 4.4 V, so ln 2 becomes ln 2.56), low time 0.69·R_B·C ≈ 69 µs (71 µs measured), giving about 12 % duty at 12.4 kHz, impossible with the plain astable.',
+    description: 'A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time about 9.5 µs (0.69·R_A·C is 6.9 µs, but the diode drop lowers the charging target to about 4.4 V, so ln 2 becomes ln 2.56), low time 0.69·R_B·C ≈ 69 µs (71 µs measured): about 12 % duty at 12.4 kHz, impossible with the plain astable.',
     sim: SIM(2e-7, 5e-4, 6, 5e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.5);
@@ -153,7 +153,7 @@ export default function (def) {
   });
 
   def({ slug: '555-sawtooth-oscillator', category: cat, name: '555 sawtooth generator (constant-current charge)',
-    description: 'A PNP current source (about 1 mA) charges CC linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz; the simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).',
+    description: 'A PNP current source (about 1 mA) charges CC linearly instead of through a resistor. The 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz. The simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).',
     sim: SIM(5e-7, 2e-3, 13, 2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 12, 0, 0.5);
@@ -167,7 +167,7 @@ export default function (def) {
   });
 
   def({ slug: 'triangle-square-function-generator', category: cat, name: 'Op-amp triangle and square wave generator',
-    description: 'A Schmitt-trigger op-amp (output ±15 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±5 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz (1.57 kHz in the simulation). An ideal circuit sits exactly at 0 V and never starts, so C1 begins with 0.5 V of charge; a real one starts from noise.',
+    description: 'A Schmitt-trigger op-amp (output ±15 V) drives an integrator. The integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±5 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz (1.57 kHz in the simulation). An ideal circuit sits exactly at 0 V and never starts, so C1 begins with 0.5 V of charge. A real one starts from noise.',
     sim: SIM(1e-6, 4e-3, 16, 5e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     A(S, 'U1', 1.5, 0.5, ['P', 0, 'SQ']);
@@ -179,7 +179,7 @@ export default function (def) {
   });
 
   def({ slug: 'diac-relaxation-oscillator', category: cat, name: 'Diac relaxation oscillator',
-    description: 'C1 charges through R1 (470 kΩ) from 50 V until it reaches the diac breakover voltage (32 V); the diac then conducts, dumps the charge into the 100 Ω load as a sharp pulse, and turns off again when C1 is down to about 26 V. This is the trigger circuit of a lamp dimmer.',
+    description: 'C1 charges through R1 (470 kΩ) from 50 V until it reaches the diac breakover voltage (32 V). The diac then conducts, dumps the charge into the 100 Ω load as a sharp pulse, and turns off again when C1 is down to about 26 V. This is the trigger circuit of a lamp dimmer.',
     sim: SIM(1e-6, 6e-2, 60, 6e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 50, 0, 0.5);
@@ -191,7 +191,7 @@ export default function (def) {
   });
 
   def({ slug: 'neon-lamp-relaxation-oscillator', category: cat, name: 'Gas-discharge tube relaxation oscillator',
-    description: 'A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms); the gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 250 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82.7)/(150 − 104.9)) = 4.0 ms per cycle). Raise C for a slower flash.',
+    description: 'A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms). The gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 250 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82.7)/(150 − 104.9)) = 4.0 ms per cycle). Raise C for a slower flash.',
     sim: SIM(2e-6, 5e-2, 160, 5e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 150, 0, 0.5);
@@ -203,7 +203,7 @@ export default function (def) {
   });
 
   def({ slug: 'vco-block-voltage-to-frequency', category: cat, name: 'Voltage-controlled oscillator: control sweep',
-    description: 'A behavioural VCO (f0 = 1 kHz, 1 kHz per volt) driven by a 0-4 V ramp: the output frequency climbs from 1 kHz to 5 kHz over the sweep, so the pulses crowd together as the control voltage rises. The basic block of every PLL and frequency synthesiser.',
+    description: 'A behavioural VCO (f0 = 1 kHz, 1 kHz per volt) driven by a 0 V to 4 V ramp: the output frequency climbs from 1 kHz to 5 kHz over the sweep, so the pulses crowd together as the control voltage rises. The basic block of every PLL and frequency synthesiser.',
     sim: SIM(1e-6, 0.02, 6, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'CT', 0, { wave: 'sawtooth', freq: 50, vpp: 4, levels: 'from0' }, 0, 0.5);
@@ -212,7 +212,7 @@ export default function (def) {
   });
 
   def({ slug: 'joule-thief', category: cat, name: 'Joule thief (blocking oscillator, boosts 1.2 V to light an LED)',
-    description: 'A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks; the collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.',
+    description: 'A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks. The collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.',
     sim: SIM(5e-7, 2e-3, 6, 2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VB', 1.2, 0, 0.5);

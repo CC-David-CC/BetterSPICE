@@ -9,7 +9,7 @@ export default function (def0) {
   const cat = 'PLL and clocking';
 
   def({ slug: 'pll-xor-phase-detector', category: cat, name: 'PLL with an XOR phase detector',
-    description: 'A phase-locked loop in its simplest form: an XOR gate compares the 10 kHz reference with the VCO output and its average (an RC loop filter) steers the VCO. The VCO free-runs at 8 kHz plus 1 kHz per volt of control; the loop pulls it to exactly 10 kHz by settling at a control voltage of 2 V, with the VCO a fixed phase behind the reference.',
+    description: 'A phase-locked loop in its simplest form: an XOR gate compares the 10 kHz reference with the VCO output and its average (an RC loop filter) steers the VCO. The VCO free-runs at 8 kHz plus 1 kHz per volt of control. The loop pulls it to exactly 10 kHz by settling at a control voltage of 2 V, with the VCO a fixed phase behind the reference.',
     sim: sim(40e-3, 4e-3, 2e-6) }, L => {
     L.vsq('VR', 3, 4, 'REF', 10000);
     L.gate('X1', 'xor2', [24, 16], ['REF', 'VOUT', 'PD']);
@@ -33,7 +33,7 @@ export default function (def0) {
   });
 
   def({ slug: 'phase-detector-xor-vs-pfd', category: cat, name: 'Phase detectors compared: XOR and PFD',
-    description: 'The same two 10 kHz signals, SIG lagging REF by 60 degrees, go into an XOR gate and into a phase-frequency detector. The XOR output is high for a third of each cycle (average 1.67 V = 60/180 of 5 V); the PFD produces UP pulses 60/360 of each cycle (average 0.83 V) and, unlike the XOR, would also tell the loop which signal is faster when the frequencies differ.',
+    description: 'The same two 10 kHz signals, SIG lagging REF by 60 degrees, go into an XOR gate and into a phase-frequency detector. The XOR output is high for a third of each cycle (average 1.67 V = 60/180 of 5 V). The PFD produces UP pulses 60/360 of each cycle (average 0.83 V) and, unlike the XOR, would also tell the loop which signal is faster when the frequencies differ.',
     sim: sim(3e-3, 5e-4, 1e-6) }, L => {
     L.two('VR', 'vfunc', [3, 4], 'd', 4, { wave: 'square', freq: 10000, vpp: 5, levels: 'from0', phase: 0 }, undefined, ['REF', 'GND']);
     L.two('VS', 'vfunc', [9, 4], 'd', 4, { wave: 'square', freq: 10000, vpp: 5, levels: 'from0', phase: -60 }, undefined, ['SIG', 'GND']);

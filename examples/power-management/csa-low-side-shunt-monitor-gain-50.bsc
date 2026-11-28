@@ -36,6 +36,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[8,34],"text":"WHAT IT DOES: measures the current of a 12 V load with a 10 milliohm shunt and a\ncurrent-sense amplifier, and outputs 0.5 V per ampere.\n\nHOW IT WORKS: the shunt RS drops 10 mV per ampere. U1 (INA180 style, gain 50) amplifies\nthe voltage between its IN+ and IN- inputs to OUT, referenced to ground, and runs from\nits own 5 V supply. The inputs can sit at the 12 V of the supply line, above the part's\nown supply. CO (10 nF) filters the output.\n\nWATCH: the load current is 1.997 A, the shunt drops 19.97 mV, LOAD = 11.98 V and OUT =\n0.993 V.\n\nTRY: set U1 gain to 100: OUT = 1.987 V.","explain":true},
-    {"kind":"text","at":[16,31],"text":"Shunt RS in the supply line; U1 reads\nacross it.","explain":true}
+    {"kind":"text","at":[16,31],"text":"Shunt RS in the supply line. U1 reads\nacross it.","explain":true}
   ]
 }

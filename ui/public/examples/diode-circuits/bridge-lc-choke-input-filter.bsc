@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Full-wave rectifier with LC (choke-input) filter",
   "category": "Diode circuits",
-  "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter; here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.",
+  "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter. Here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.",
   "sim": {"dt":0.0001,"speed":0.02,"vRange":16,"simulate":{"stop":0.25,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":20,"freq":50}},
@@ -35,6 +35,6 @@
     {"kind":"text","at":[-15.86,7.11],"text":"WHAT IT DOES: turns an alternating voltage into a smooth DC voltage (about 10.5\nV) using four diodes, a coil and a capacitor. The coil keeps the diodes' current\nsmooth.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge: whichever way the 50 Hz\nsource is pushing, they steer current the same way into RECT, so the voltage at\nRECT is the AC with the negative half-cycles flipped upward: two humps per\ncycle, 100 Hz. L1 is a coil, and a coil resists any change in its current, so it\nlets only the average of those humps through to C1 while the capacitor smooths\nwhat is left. Because the current in L1 never stops, the diodes conduct for\nalmost the whole cycle, instead of in short pulses like a capacitor-only filter.\nThe output is close to the average of the humps, which is 0.64 of the peak, less\ndiode drops and the coil's resistance.\n\nWATCH: V rect is a series of rounded humps from about 0 V up to 18 V and just\nbelow 0 V, at 100 Hz, averaging 10.9 V. V out is almost flat at 10.5 V with 1 V\nof ripple (10.05 V to 11.06 V). The diode current is a wide, smooth 0.49 A peak,\nnot a spike.\n\nTRY: change L1 to 10m. The coil is now too small to keep the current flowing, V\nout rises to an average of 14.1 V, but its ripple grows to 4.9 V peak to peak.","explain":true},
     {"kind":"text","at":[9.1,26.11],"text":"The four-diode bridge:\ncurrent always flows\nthe same way into\nRECT.","explain":true},
     {"kind":"text","at":[21.2,10],"text":"L1 resists changes of\ncurrent. It lets the\naverage of the humps\nthrough and keeps the\ndiode current smooth.","explain":true},
-    {"kind":"text","at":[18.9,16.52],"text":"C1 smooths what is left.\nRL (30 ohm) is the load.","explain":true}
+    {"kind":"text","at":[18.9,16.52],"text":"C1 smooths what is left.\nRL (30 Ω) is the load.","explain":true}
   ]
 }

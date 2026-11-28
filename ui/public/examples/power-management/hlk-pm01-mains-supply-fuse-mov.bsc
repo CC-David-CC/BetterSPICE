@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Mains to 5 V with an HLK-PM01 module, a fuse and a varistor",
   "category": "Power management",
-  "description": "A 230 V, 50 Hz mains input (325 V peak) feeds an HLK-PM01 AC-DC module through a fast fuse. A varistor across the line clamps surges: at 60 ms a 1.5 kV spike with 20 ohm of line impedance is cut to about 655 V by the MOV, which carries a peak of 42 A and absorbs 1.4 J of its 20 J rating, and the fuse survives. The module gives a stiff 4.98 V with a 10 ohm load.",
+  "description": "A 230 V, 50 Hz mains input (325 V peak) feeds an HLK-PM01 AC-DC module through a fast fuse. A varistor across the line clamps surges: at 60 ms a 1.5 kV spike with 20 Ω of line impedance is cut to about 655 V by the MOV, which carries a peak of 42 A and absorbs 1.4 J of its 20 J rating, and the fuse survives. The module gives a stiff 4.98 V with a 10 Ω load.",
   "sim": {"dt":0.000002,"speed":0.01,"vRange":400,"simulate":{"stop":0.1,"maxStep":0.0000049999999999999996}},
   "parts": [
     {"id":"VM","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":325,"freq":50}},
@@ -39,8 +39,8 @@
     {"label":"VO","kind":"v","at":[46,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,32],"text":"WHAT IT DOES: powers a 5 V circuit from 230 V mains with a sealed AC-DC module, and\nshows how a fuse and a varistor protect the input against a surge.\n\nHOW IT WORKS: VM is the 325 V peak, 50 Hz mains. VSG adds a 1.5 kV, 50 us spike at 60 ms\nand RLN (20 ohm) is the impedance of the supply line. F1 is a 1 A fast fuse. Z1 is a\nvaristor (430 V at 1 mA): it conducts hard above about 450 V and clamps the spike. U1 is\nthe HLK-PM01 module, which rectifies and regulates to 5 V.\n\nWATCH: in normal operation the output VO is 4.975 V and the line current is 12 mA rms.\nDuring the spike the line rises to 661 V and LF to 655 V, the varistor carries a peak of\n42 A and absorbs 1.4 J, well under its 20 J rating, and the fuse survives.\n\nTRY: set RLN to 5 ohm. The spike now drives a much larger current, the fuse opens and LF\nstays at about 0 V after the spike.","explain":true},
-    {"kind":"text","at":[7,26.5],"text":"RLN is the line impedance; F1 is the\nfast input fuse.","explain":true},
+    {"kind":"text","at":[7,32],"text":"WHAT IT DOES: powers a 5 V circuit from 230 V mains with a sealed AC-DC module, and\nshows how a fuse and a varistor protect the input against a surge.\n\nHOW IT WORKS: VM is the 325 V peak, 50 Hz mains. VSG adds a 1.5 kV, 50 µs spike at 60 ms\nand RLN (20 Ω) is the impedance of the supply line. F1 is a 1 A fast fuse. Z1 is a\nvaristor (430 V at 1 mA): it conducts hard above about 450 V and clamps the spike. U1 is\nthe HLK-PM01 module, which rectifies and regulates to 5 V.\n\nWATCH: in normal operation the output VO is 4.975 V and the line current is 12 mA rms.\nDuring the spike the line rises to 661 V and LF to 655 V, the varistor carries a peak of\n42 A and absorbs 1.4 J, well under its 20 J rating, and the fuse survives.\n\nTRY: set RLN to 5 Ω. The spike now drives a much larger current, the fuse opens and LF\nstays at about 0 V after the spike.","explain":true},
+    {"kind":"text","at":[7,26.5],"text":"RLN is the line impedance. F1 is the\nfast input fuse.","explain":true},
     {"kind":"text","at":[40,26.5],"text":"Z1 across the line clamps the\nsurge.","explain":true}
   ]
 }

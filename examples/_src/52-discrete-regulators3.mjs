@@ -7,7 +7,7 @@ const CC = 680e-9;
 
 export default function (def) {
   def({ slug: 'inverting-buck-boost-pmos-regulator', category: cat, name: 'Discrete inverting buck-boost regulator, 12 V to -5 V',
-    description: 'A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens, giving -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground; the op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.',
+    description: 'A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens. The output is -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground. The op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.DC('V1', 'VIN', 12, 8, 22);
@@ -37,7 +37,7 @@ export default function (def) {
   });
 
   def({ slug: 'sepic-nmos-voltage-mode-regulator', category: cat, name: 'Discrete SEPIC regulator, 9 V to 5 V',
-    description: 'A SEPIC can step a voltage up or down without inverting it: the coupling capacitor passes energy to L2 while the switch is on and to the output through the diode while it is off, so the output holds 5 V from a 9 V supply (and would from 3 V or 15 V too). Op-amp, sawtooth and comparator close the loop; 5.0 V into 5 Ω.',
+    description: 'A SEPIC can step a voltage up or down without inverting it: the coupling capacitor passes energy to L2 while the switch is on and to the output through the diode while it is off, so the output holds 5 V from a 9 V supply (and would from 3 V or 15 V too). Op-amp, sawtooth and comparator close the loop. 5.0 V into 5 Ω.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VCC', 'VMIN'] });
     S.DC('V1', 'VIN', 9, 8, 26); S.DC('V5', 'VCC', 5, 8, 36); S.DC('VM', 'VMIN', 0.3, 14, 36);
@@ -54,7 +54,7 @@ export default function (def) {
   });
 
   def({ slug: 'zeta-pmos-voltage-mode-regulator', category: cat, name: 'Discrete Zeta regulator, 12 V to 5 V',
-    description: 'The Zeta converter is the buck-boost with a high-side switch and a non-inverting output: while the P-channel switch is on, L1 charges and L2 carries current to the output through the coupling capacitor; when it opens the diode clamps the right plate to ground and both inductors freewheel. The loop is the same discrete op-amp / sawtooth / comparator; 5.0 V into 5 Ω from 12 V.',
+    description: 'The Zeta converter is the buck-boost with a high-side switch and a non-inverting output: while the P-channel switch is on, L1 charges and L2 carries current to the output through the coupling capacitor. When it opens the diode clamps the right plate to ground and both inductors freewheel. The loop is the same discrete op-amp / sawtooth / comparator. 5.0 V into 5 Ω from 12 V.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.DC('V1', 'VIN', 12, 8, 22);
@@ -71,7 +71,7 @@ export default function (def) {
 
   // ---------------------------------------------------------------------------------------------- isolated
   def({ slug: 'flyback-nmos-voltage-mode-regulator', category: cat, name: 'Discrete flyback regulator with RCD clamp, 24 V to 5 V',
-    description: 'The transformer stores energy while the N-channel switch is on and delivers it to the secondary through D1 when it turns off. The leakage spike is caught by the RCD clamp, and a discrete op-amp / sawtooth / comparator loop (feedback taken straight from the output; a real isolated flyback adds a TL431 and an optocoupler here) holds 5.0 V into 10 Ω.',
+    description: 'The transformer stores energy while the N-channel switch is on and delivers it to the secondary through D1 when it turns off. The leakage spike is caught by the RCD clamp, and a discrete op-amp / sawtooth / comparator loop (feedback taken straight from the output, a real isolated flyback adds a TL431 and an optocoupler here) holds 5.0 V into 10 Ω.',
     sim: conv(0.012, 60, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VDR'] });
     S.DC('V1', 'VIN', 24, 8, 25); S.DC('VD', 'VDR', 10, 8, 36);
@@ -86,7 +86,7 @@ export default function (def) {
   });
 
   def({ slug: 'forward-converter-voltage-mode-regulator', category: cat, name: 'Discrete forward regulator with reset winding, 48 V to 5 V',
-    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω: V out overshoots to 10.1 V at 1 ms, is within 1 % of 5 V after about 6 ms and holds 5.00 V (4.99 to 5.01) from about 8 ms, which is why the run is 12 ms.',
+    description: 'During the on-time the transformer passes power straight to the output LC filter through D1. The tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω: V out overshoots to 10.1 V at 1 ms, is within 1 % of 5 V after about 6 ms and holds 5.00 V (4.99 to 5.01) from about 8 ms, which is why the run is 12 ms.',
     sim: conv(0.012, 110, 4e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VDR', 'RS'] });
     S.DC('V1', 'VIN', 48, 8, 25); S.DC('VD', 'VDR', 10, 8, 35);
@@ -110,7 +110,7 @@ export default function (def) {
     G(S, 'GA', 'and2', col + 4.6, row + 2, ['Q', 'PWMD', 'XA']); G(S, 'GB', 'and2', col + 4.6, row + 3.4, ['QN', 'PWMD', 'XB']);
   };
   def({ slug: 'push-pull-voltage-mode-regulator', category: cat, name: 'Discrete push-pull regulator: sawtooth, toggle flip-flop and AND steering',
-    description: 'A comparator makes one PWM pulse per sawtooth period (200 kHz); a D flip-flop wired as a toggle alternates the pulses between the two N-channel switches through AND gates fed from a delayed copy of the PWM, so each switch runs at 100 kHz with at most 50 % duty and they never overlap. The centre-tapped 12 V primary and a bridge on the secondary give 5.0 V into 10 Ω.',
+    description: 'A comparator makes one PWM pulse per sawtooth period (200 kHz). A D flip-flop wired as a toggle alternates the pulses between the two N-channel switches through AND gates fed from a delayed copy of the PWM, so each switch runs at 100 kHz with at most 50 % duty and they never overlap. The centre-tapped 12 V primary and a bridge on the secondary give 5.0 V into 10 Ω.',
     sim: conv(0.0035, 40, 4e-7, 1.5e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'XA', 'XB'] });
     S.DC('V1', 'VCT', 12, 10, 20); S.DC('V5', 'VCC', 5, 10, 34);
@@ -128,7 +128,7 @@ export default function (def) {
   });
 
   def({ slug: 'half-bridge-voltage-mode-regulator', category: cat, name: 'Discrete half-bridge regulator with floating gate drives, 24 V to 5 V',
-    description: 'Two capacitors split the 24 V input into a 12 V midpoint; the high- and low-side N-channel switches alternately connect one end of the primary (through a DC-blocking capacitor) to the rails, so the transformer sees ±12 V. The PWM comparator, toggle flip-flop and AND gates steer the pulses, floating 10 V sources drive the gates, and the loop holds 5.0 V into 10 Ω.',
+    description: 'Two capacitors split the 24 V input into a 12 V midpoint. The high- and low-side N-channel switches alternately connect one end of the primary (through a DC-blocking capacitor) to the rails, so the transformer sees ±12 V. The PWM comparator, toggle flip-flop and AND gates steer the pulses, floating 10 V sources drive the gates, and the loop holds 5.0 V into 10 Ω.',
     sim: conv(0.0035, 40, 4e-7, 1.5e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'XA', 'XB'] });
     S.DC('V1', 'VIN', 24, 6, 14); S.DC('V5', 'VCC', 5, 6, 40);

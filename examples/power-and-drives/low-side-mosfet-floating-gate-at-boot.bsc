@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot",
   "category": "Power and drives",
-  "description": "A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.",
+  "description": "A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 Ω lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.",
   "sim": {"dt":0.000002,"speed":0.0016,"vRange":14,"simulate":{"stop":0.016,"maxStep":0.000004,"method":"gear"}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
@@ -59,6 +59,6 @@
     {"label":"I lamp floating","kind":"i","part":"RL2"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,45],"text":"WHAT IT DOES: switches a 24 ohm lamp from 12 V with a logic-level MOSFET, twice, to show\nwhat a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V\nsits on the gate. The upper circuit has a 100 ohm gate resistor and a 10 k pull-down,\nwhich forms a divider with the pull-up. The lower circuit has the gate resistor only.\nThe firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25\npA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates\nare driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V.\nThe pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits\nthe current into the gate capacitance.","explain":true}
+    {"kind":"text","at":[8,45],"text":"WHAT IT DOES: switches a 24 Ω lamp from 12 V with a logic-level MOSFET, twice, to show\nwhat a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V\nsits on the gate. The upper circuit has a 100 Ω gate resistor and a 10 k pull-down,\nwhich forms a divider with the pull-up. The lower circuit has the gate resistor only.\nThe firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25\npA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates\nare driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V.\nThe pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits\nthe current into the gate capacitance.","explain":true}
   ]
 }

@@ -32,8 +32,8 @@
     {"label":"OUT","kind":"v","at":[28,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: turns the illuminance into a frequency that a microcontroller can count,\n35 Hz for every lux.\n\nHOW IT WORKS: the phototransistor U1 gives 1 uA per lux and charges the capacitor C1 (10\nnF) with that current, so CAP rises linearly. The Schmitt-trigger buffer U2 switches\nwhen CAP reaches its upper threshold. Its output turns on Q1, which discharges C1, and\nthen the cycle starts again. A higher light level charges C1 faster, so the frequency is\nproportional to the light.\n\nWATCH: at 100 lux OUT has a frequency of 3.5 kHz. CAP rises between 0 and 2.9 V.\n\nTRY: set U1 lux to 200 and the frequency doubles to 7.0 kHz. Set lux to 50 and it falls\nto 1.7 kHz. Set C1 to 20 nF and the frequency halves.","explain":true},
-    {"kind":"text","at":[20,5],"text":"U1 charges C1 with 1 uA per\nlux. Q1 discharges it when\nU2 switches.","explain":true},
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: turns the illuminance into a frequency that a microcontroller can count,\n35 Hz for every lux.\n\nHOW IT WORKS: the phototransistor U1 gives 1 µA per lux and charges the capacitor C1 (10\nnF) with that current, so CAP rises linearly. The Schmitt-trigger buffer U2 switches\nwhen CAP reaches its upper threshold. Its output turns on Q1, which discharges C1, and\nthen the cycle starts again. A higher light level charges C1 faster, so the frequency is\nproportional to the light.\n\nWATCH: at 100 lux OUT has a frequency of 3.5 kHz. CAP rises between 0 and 2.9 V.\n\nTRY: set U1 lux to 200 and the frequency doubles to 7.0 kHz. Set lux to 50 and it falls\nto 1.7 kHz. Set C1 to 20 nF and the frequency halves.","explain":true},
+    {"kind":"text","at":[20,5],"text":"U1 charges C1 with 1 µA per\nlux. Q1 discharges it when\nU2 switches.","explain":true},
     {"kind":"text","at":[34,17],"text":"Output pulses.","explain":true}
   ]
 }

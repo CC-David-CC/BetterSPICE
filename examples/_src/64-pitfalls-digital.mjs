@@ -7,7 +7,7 @@ const NSB = { ...NS, bodyDiode: 1 };
 
 export default function (def) {
   def({ slug: 'i2c-pull-up-resistor-window-rise-time-and-low-level', category: 'Interface', name: 'I2C pull-up resistors: rise time against bus capacitance and the low level',
-    description: 'The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 ohm on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 us that no I2C mode accepts. The window between a maximum and a minimum value is narrow.',
+    description: 'The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 Ω on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 µs that no I2C mode accepts. The window between a maximum and a minimum value is narrow.',
     sim: SIM(5e-9, 3e-5, 4, 3e-6) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V33', 'VCC', 3.3, 0, 0);
@@ -82,7 +82,7 @@ export default function (def) {
   });
 
   def({ slug: 'rs485-idle-bus-failsafe-bias-resistors', category: 'Interface', name: 'RS-485 idle bus: without bias resistors the receiver output is undefined',
-    description: 'When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 us of idle here, enough to look like data. Bias resistors, 680 ohm to 5 V on A and to ground on B, with the 120 ohm termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.',
+    description: 'When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 µs of idle here, enough to look like data. Bias resistors, 680 Ω to 5 V on A and to ground on B, with the 120 Ω termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.',
     sim: SIM(1e-7, 8e-4, 6, 8e-5) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC', 'LA1', 'LB1', 'LA2', 'LB2'], srcRow: true });
     S.DC('V5', 'VCC', 5, 0, 0);

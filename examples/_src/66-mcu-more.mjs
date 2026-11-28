@@ -74,7 +74,7 @@ function decoders(c, list) {
 
 export default function (def) {
   def({ slug: 'mcu-dac-sine', category: cat, name: 'MCU makes a 500 Hz sine with its DAC',
-    description: 'A 20 kHz timer interrupt (every 50 us) steps a two-term recurrence that gives the next sample of a sine, and the 12-bit DAC puts it out: a 500 Hz staircase of 40 steps per period. R1 and C1 (2.2 kHz) smooth the steps into a clean sine on OUT.',
+    description: 'A 20 kHz timer interrupt (every 50 µs) steps a two-term recurrence that gives the next sample of a sine, and the 12-bit DAC puts it out: a 500 Hz staircase of 40 steps per period. R1 and C1 (2.2 kHz) smooth the steps into a clean sine on OUT.',
     sim: { dt: 2e-6, speed: 0.01, vRange: 3.3, simulate: { stop: 0.02, maxStep: 5e-6 } } }, c => {
     supply(c);
     const e = mcu(c, 'U1', [16, 10], [
@@ -164,7 +164,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-ntc-thermostat', category: cat, name: 'MCU thermostat: NTC sensor, relay and fan with hysteresis',
-    description: 'R1 and the 10 kohm NTC TH1 make a voltage that falls as the temperature rises. U1 reads it ten times a second, turns it into degrees with a straight-line table, and switches the relay K1 (and with it the 12 V fan) on above 30 C and off below 27 C. TH1 is at 32 C, so the fan runs.',
+    description: 'R1 and the 10 kΩ NTC TH1 make a voltage that falls as the temperature rises. U1 reads it ten times a second, turns it into degrees with a straight-line table, and switches the relay K1 (and with it the 12 V fan) on above 30 C and off below 27 C. TH1 is at 32 C, so the fan runs.',
     sim: { dt: 1e-5, speed: 0.5, vRange: 12, simulate: { stop: 0.5, maxStep: 1e-4 } } }, c => {
     supply(c);
     down(c, 'V2', 'vdc', [8, 2], 'V12', 0, { v: 12 });
@@ -383,7 +383,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-touch-rc-timing', category: cat, name: 'MCU touch sensor by RC timing',
-    description: 'Every 1 ms U1 empties the pad, then charges it through R1 (1 Mohm) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 us, a finger (C2, 20 pF more) makes it 36 us, so above 24 us the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.',
+    description: 'Every 1 ms U1 empties the pad, then charges it through R1 (1 MΩ) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 µs, a finger (C2, 20 pF more) makes it 36 µs, so above 24 µs the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.',
     sim: { dt: 1e-7, speed: 0.002, vRange: 3.3, simulate: { stop: 0.025, maxStep: 1e-6 } } }, c => {
     supply(c);
     mcu(c, 'U1', [30, 14], [

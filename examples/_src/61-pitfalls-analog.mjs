@@ -8,7 +8,7 @@ const A3 = (S, id, col, row, nets, p = OPA) => S.p(id, 'opamp', col, row, 'r', n
 
 export default function (def) {
   def({ slug: 'opamp-capacitive-load-isolation-resistor', category: cat, name: 'Op-amp driving 10 nF: the bare follower rings, an isolation resistor alone does not fix it, dual feedback does',
-    description: 'A voltage follower with 1 MHz gain-bandwidth and 50 ohm output resistance drives 10 nF of cable capacitance. The output resistance and the load form a pole at 318 kHz inside the loop bandwidth, so a 1 V step overshoots by 38 percent. A 100 ohm isolation resistor alone with the feedback on the load side makes it worse, 58 percent. The isolation resistor with dual feedback, 1 k from the load and 10 nF from the amplifier output, takes the high-frequency feedback before the load pole and brings the overshoot down to 6 percent.',
+    description: 'A voltage follower with 1 MHz gain-bandwidth and 50 Ω output resistance drives 10 nF of cable capacitance. The output resistance and the load form a pole at 318 kHz inside the loop bandwidth, so a 1 V step overshoots by 38 percent. A 100 Ω isolation resistor alone with the feedback on the load side makes it worse, 58 percent. The isolation resistor with dual feedback, 1 k from the load and 10 nF from the amplifier output, takes the high-frequency feedback before the load pole and brings the overshoot down to 6 percent.',
     sim: SIM(2e-8, 6e-5, 1.6, 5e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: 0, v2: 1, delay: 5e-6, rise: 1e-8, fall: 1e-8, width: 1, period: 2 }, 0, 0);
@@ -22,7 +22,7 @@ export default function (def) {
   });
 
   def({ slug: 'adc-driver-rc-filter-charge-kickback', category: 'Data converters', name: 'ADC input driver: the RC filter that feeds the sampling capacitor',
-    description: 'A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 46 mV low.',
+    description: 'A SAR converter samples through a 100 Ω switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 Ω and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 µs time constant is too slow for the window and the sample is 46 mV low.',
     sim: SIM(2e-9, 1.2e-5, 3, 1.2e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.DC('VIN', 'IN', 2.5, 0, 0);
@@ -70,7 +70,7 @@ export default function (def) {
   });
 
   def({ slug: 'photodiode-tia-feedback-capacitor-peaking', category: 'Sensors', name: 'Photodiode amplifier: the feedback capacitor decides between ringing and speed',
-    description: 'A photodiode with 100 pF of junction capacitance feeds a transimpedance amplifier with a 100 k feedback resistor and a 1 MHz op-amp. With no feedback capacitor the input capacitance adds a zero to the noise gain and a current step overshoots by 82 percent. A 12 pF capacitor, about sqrt(Cin / (2 pi Rf GBW)), gives 16 percent overshoot and a 2.2 us rise. A 100 pF capacitor removes the overshoot and makes the rise ten times slower, 21.6 us.',
+    description: 'A photodiode with 100 pF of junction capacitance feeds a transimpedance amplifier with a 100 k feedback resistor and a 1 MHz op-amp. With no feedback capacitor the input capacitance adds a zero to the noise gain and a current step overshoots by 82 percent. A 12 pF capacitor, about sqrt(Cin / (2 pi Rf GBW)), gives 16 percent overshoot and a 2.2 µs rise. A 100 pF capacitor removes the overshoot and makes the rise ten times slower, 21.6 µs.',
     sim: SIM(1e-8, 6e-5, 3, 6e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     for (const [k, row, cf] of [[1, -2, 0], [2, 2.6, 12e-12], [3, 7.2, 100e-12]]) {

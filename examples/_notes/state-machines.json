@@ -6,7 +6,7 @@
     11
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: a keypad lock with three keys. It opens only when the keys are pressed in the order K2, K1, K3, and any wrong key sends it back to the start. The yellow lamp (PROGRESS) says \"so far so good\"; the green lamp (UNLOCK) stands for the solenoid that frees the lock.\n\nHOW IT WORKS: U1 is a state machine: it remembers how far through the code you are by being in one of four states, start, s1, s2 and open. Each key press is an input, and only the right key moves it forward. In start only K2 counts: it moves to s1 and PROGRESS goes high. In s1 only K1 is right: it moves to s2, while K2 or K3 drops back to start. In s2 only K3 is right: it moves to open, while K1 or K2 drops back to start. In open, UNLOCK is high for 4 ms and the machine then returns to start by itself, so the lock re-arms. Each state must last 0.1 ms before it looks at the next key, so one short key pulse cannot be counted twice.\nWrong try: K2 at 3 ms moves start to s1 and PROGRESS rises to 4.6 V. K3 at 8 ms is not what s1 wants, so U1 falls back to start and PROGRESS falls to 0 V. UNLOCK never rises."
+   "text": "WHAT IT DOES: a keypad lock with three keys. It opens only when the keys are pressed in the order K2, K1, K3, and any wrong key sends it back to the start. The yellow lamp (PROGRESS) says \"so far so good\". The green lamp (UNLOCK) stands for the solenoid that frees the lock.\n\nHOW IT WORKS: U1 is a state machine: it remembers how far through the code you are by being in one of four states, start, s1, s2 and open. Each key press is an input, and only the right key moves it forward. In start only K2 counts: it moves to s1 and PROGRESS goes high. In s1 only K1 is right: it moves to s2, while K2 or K3 drops back to start. In s2 only K3 is right: it moves to open, while K1 or K2 drops back to start. In open, UNLOCK is high for 4 ms and the machine then returns to start by itself, so the lock re-arms. Each state must last 0.1 ms before it looks at the next key, so one short key pulse cannot be counted twice.\nWrong try: K2 at 3 ms moves start to s1 and PROGRESS rises to 4.6 V. K3 at 8 ms is not what s1 wants, so U1 falls back to start and PROGRESS falls to 0 V. UNLOCK never rises."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     25
    ],
    "wrap": 40,
-   "text": "U1 is the state machine. Its inputs are the three keys; out0 is PROGRESS (high in s1 and s2) and out1 is UNLOCK (high in open)."
+   "text": "U1 is the state machine. Its inputs are the three keys. out0 is PROGRESS (high in s1 and s2) and out1 is UNLOCK (high in open)."
   },
   {
    "at": [
@@ -38,7 +38,7 @@
     10.5
    ],
    "wrap": 32,
-   "text": "Each 330 ohm resistor limits the current of its lamp."
+   "text": "Each 330 Ω resistor limits the current of its lamp."
   }
  ],
  "elevator-door-controller": [
@@ -48,7 +48,7 @@
     27.5
    ],
    "wrap": 86,
-   "text": "WHAT IT DOES: controls the motor of a lift door. Pressing OPEN opens the door, it waits, and then closes by itself. If something breaks the light curtain (SENSOR) while the door is closing, the door turns round and opens again, so it cannot shut on a person.\n\nHOW IT WORKS: U1 has four states and each one decides which motor winding is driven: closed (both outputs low), opening (MOTOR_OPEN high), open (both low: the door just waits) and closing (MOTOR_CLOSE high). A state ends in one of two ways: an input, or a timer. Closed waits for OPEN. Opening ends after 3 ms, open after 4 ms and closing after 3 ms. The one special rule: while in closing, a high SENSOR sends the machine straight back to opening. SENSOR is not looked at in any other state.\nWalk-through: OPEN pulses at 2 ms, so the machine leaves closed for opening and MOTOR_OPEN rises to 4.6 V until 5 ms. Open lasts to 9 ms. Closing starts at 9 ms and MOTOR_CLOSE rises. At 11.5 ms SENSOR goes high: MOTOR_CLOSE falls and MOTOR_OPEN comes back at once, so the door reverses. It opens until 14.5 ms, waits to 18.5 ms, closes from 18.5 to 21.5 ms and is closed again.\n\nWATCH: the two motor outputs are never high together; between the two there is always a state (open or closed) with both low."
+   "text": "WHAT IT DOES: controls the motor of a lift door. Pressing OPEN opens the door, it waits, and then closes by itself. If something breaks the light curtain (SENSOR) while the door is closing, the door turns round and opens again, so it cannot shut on a person.\n\nHOW IT WORKS: U1 has four states and each one decides which motor winding is driven: closed (both outputs low), opening (MOTOR_OPEN high), open (both low: the door just waits) and closing (MOTOR_CLOSE high). A state ends in one of two ways: an input, or a timer. Closed waits for OPEN. Opening ends after 3 ms, open after 4 ms and closing after 3 ms. The one special rule: while in closing, a high SENSOR sends the machine straight back to opening. SENSOR is not looked at in any other state.\nWalk-through: OPEN pulses at 2 ms, so the machine leaves closed for opening and MOTOR_OPEN rises to 4.6 V until 5 ms. Open lasts to 9 ms. Closing starts at 9 ms and MOTOR_CLOSE rises. At 11.5 ms SENSOR goes high: MOTOR_CLOSE falls and MOTOR_OPEN comes back at once, so the door reverses. It opens until 14.5 ms, waits to 18.5 ms, closes from 18.5 to 21.5 ms and is closed again.\n\nWATCH: the two motor outputs are never high together. Between the two there is always a state (open or closed) with both low."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     10
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: lights one LED at a time and sweeps the light along a row of six LEDs and back again, like the scanner on the car in a 1980s TV series.\n\nHOW IT WORKS: U1 is a state machine with ten states, s0 to s9, one per step of the sweep. Each state turns on exactly one output: s0 lights L0, s1 L1 and so on up to s5, which lights L5. Then the light returns: s6 lights L4, s7 L3, s8 L2, s9 L1, and s9 goes back to s0. That is why there are ten states for six LEDs: the two end LEDs appear once and the four middle ones twice, so the light does not stop at the ends. U1's own 1 kHz clock moves it on one state per tick, so every LED stays lit for 1 ms and a whole sweep takes 10 ms. The machine uses no input; its in0 pin is tied to ground.\n\nWATCH: L0 is high from 0 to 1 ms; at the 1 ms tick it falls and L1 rises. At 5.2 ms L5 is high; at 6.2 ms it is L4 on the way back; at 9.2 ms L1; at 10.2 ms L0 again.\n\nTRY: set U1's clk to 2000. Every step takes 0.5 ms, L5 is lit at 2.6 ms and L0 comes back at 5.1 ms: the sweep takes 5 ms."
+   "text": "WHAT IT DOES: lights one LED at a time and sweeps the light along a row of six LEDs and back again, like the scanner on the car in a 1980s TV series.\n\nHOW IT WORKS: U1 is a state machine with ten states, s0 to s9, one per step of the sweep. Each state turns on exactly one output: s0 lights L0, s1 L1 and so on up to s5, which lights L5. Then the light returns: s6 lights L4, s7 L3, s8 L2, s9 L1, and s9 goes back to s0. That is why there are ten states for six LEDs: the two end LEDs appear once and the four middle ones twice, so the light does not stop at the ends. U1's own 1 kHz clock moves it on one state per tick, so every LED stays lit for 1 ms and a whole sweep takes 10 ms. The machine uses no input. Its in0 pin is tied to ground.\n\nWATCH: L0 is high from 0 to 1 ms. At the 1 ms tick it falls and L1 rises. At 5.2 ms L5 is high. At 6.2 ms it is L4 on the way back. At 9.2 ms L1. At 10.2 ms L0 again.\n\nTRY: set U1's clk to 2000. Every step takes 0.5 ms, L5 is lit at 2.6 ms and L0 comes back at 5.1 ms: the sweep takes 5 ms."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     26.5
    ],
    "wrap": 36,
-   "text": "Each output drives its LED through 330 ohm: L0 lights D1 at the top, L5 lights D6 at the bottom."
+   "text": "Each output drives its LED through 330 Ω: L0 lights D1 at the top, L5 lights D6 at the bottom."
   }
  ],
  "led-dice-fsm": [
@@ -124,7 +124,7 @@
     27.5
    ],
    "wrap": 36,
-   "text": "Seven LEDs in the pattern of a die, each from one output through 330 ohm."
+   "text": "Seven LEDs in the pattern of a die, each from one output through 330 Ω."
   }
  ],
  "pedestrian-crossing-controller": [
@@ -192,7 +192,7 @@
     8
    ],
    "wrap": 32,
-   "text": "VD is the bit stream. A 5 V level is a 1 and 0 V is a 0; each bit lasts 1 ms."
+   "text": "VD is the bit stream. A 5 V level is a 1 and 0 V is a 0. Each bit lasts 1 ms."
   },
   {
    "at": [
@@ -200,7 +200,7 @@
     19.5
    ],
    "wrap": 30,
-   "text": "DET drives the green LED D1 through 330 ohm."
+   "text": "DET drives the green LED D1 through 330 Ω."
   }
  ],
  "traffic-light-counter-gates": [
@@ -210,7 +210,7 @@
     33
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: runs a three-lamp traffic light from a two-bit counter and three gates. There is no state-machine block: the counter remembers where in the cycle the light is, and the gates turn that number into lamps.\n\nHOW IT WORKS: UC counts the clock pulses and its outputs Q1 and Q0 give the count 0, 1, 2, 3 and back to 0. Green is on when Q1 is 0, which is counts 0 and 1: NG simply inverts Q1. Yellow is on when Q1 is 1 and Q0 is 0, which is count 2: NQ inverts Q0 and AY ANDs the result with Q1. Red is on when Q1 and Q0 are both 1, which is count 3: AR ANDs them. Exactly one lamp is on at each count.\nTake count 2 (Q1=1, Q0=0). NG sees 1 and outputs 0, so green is off. NQ turns Q0=0 into 1, so AY sees 1 and 1 and goes high: yellow is on. AR sees 1 and 0, so red is off. On the next clock Q0 rises: NQ now outputs 0 and yellow goes off, while AR sees 1 and 1 and red goes on."
+   "text": "WHAT IT DOES: runs a three-lamp traffic light from a two-bit counter and three gates. There is no state-machine block: the counter remembers where in the cycle the light is, and the gates turn that number into lamps.\n\nHOW IT WORKS: UC counts the clock pulses and its outputs Q1 and Q0 give the count 0, 1, 2, 3 and back to 0. Green is on when Q1 is 0, which is counts 0 and 1: NG inverts Q1. Yellow is on when Q1 is 1 and Q0 is 0, which is count 2: NQ inverts Q0 and AY ANDs the result with Q1. Red is on when Q1 and Q0 are both 1, which is count 3: AR ANDs them. Exactly one lamp is on at each count.\nTake count 2 (Q1=1, Q0=0). NG sees 1 and outputs 0, so green is off. NQ turns Q0=0 into 1, so AY sees 1 and 1 and goes high: yellow is on. AR sees 1 and 0, so red is off. On the next clock Q0 rises: NQ now outputs 0 and yellow goes off, while AR sees 1 and 1 and red goes on."
   },
   {
    "at": [
@@ -276,7 +276,7 @@
     8.5
    ],
    "wrap": 40,
-   "text": "U1 is the state machine: in0 is COIN, in1 is PUSH; out0 is LOCKED, out1 is UNLOCKED."
+   "text": "U1 is the state machine: in0 is COIN, in1 is PUSH. out0 is LOCKED, out1 is UNLOCKED."
   }
  ],
  "two-way-traffic-light": [
@@ -286,7 +286,7 @@
     6
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: runs the signals at a crossing of two roads. North-south (NS) and east-west (EW) get green in turn, with a pause when both are red.\n\nHOW IT WORKS: U1 goes round six states in a fixed loop and takes no input: each state simply ends when its time is up. NS green 5 ms, NS yellow 1.5 ms, all red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms, and then NS green again. Every state sets all six lamps: while NS has green, EW is red; while EW has green, NS is red. The all-red states let cars still in the junction clear before the other road is let in, and no state has both greens on, so the two roads are never green together. A full cycle takes 15 ms.\nWalk-through: at 2.5 ms NSG and EWR are high. At 5.5 ms NSY and EWR. At 7 ms both reds, NSR and EWR. At 10 ms NSR and EWG. At 13 ms NSR and EWY. At 14.5 ms both reds again, and from 15 ms NSG returns.\n\nTRY: lengthen the nsg to nsy delay from 5 ms to 8 ms. NSG now stays high until 8 ms, NSY follows (8.5 ms), EWG starts at 11 ms and the cycle is 18 ms long."
+   "text": "WHAT IT DOES: runs the signals at a crossing of two roads. North-south (NS) and east-west (EW) get green in turn, with a pause when both are red.\n\nHOW IT WORKS: U1 goes round six states in a fixed loop and takes no input: each state ends when its time is up. NS green 5 ms, NS yellow 1.5 ms, all red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms, and then NS green again. Every state sets all six lamps: while NS has green, EW is red. While EW has green, NS is red. The all-red states let cars still in the junction clear before the other road is let in, and no state has both greens on, so the two roads are never green together. A full cycle takes 15 ms.\nWalk-through: at 2.5 ms NSG and EWR are high. At 5.5 ms NSY and EWR. At 7 ms both reds, NSR and EWR. At 10 ms NSR and EWG. At 13 ms NSR and EWY. At 14.5 ms both reds again, and from 15 ms NSG returns.\n\nTRY: lengthen the nsg to nsy delay from 5 ms to 8 ms. NSG now stays high until 8 ms, NSY follows (8.5 ms), EWG starts at 11 ms and the cycle is 18 ms long."
   },
   {
    "at": [
@@ -304,7 +304,7 @@
     27.5
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: the control of a snack machine. A snack costs 15 cents. It takes nickels (5 cents) and dimes (10 cents), counts the money, dispenses at 15 cents, and gives a nickel back in change when a dime takes the total to 20.\n\nHOW IT WORKS: the credit so far is the state. s0 is 0 cents, s5 is 5 and s10 is 10. Each coin moves the machine up the ladder. A nickel takes s0 to s5, s5 to s10 and s10 to dis (15 cents). A dime takes s0 to s10, s5 to dis (5+10) and s10 to disc (10+10 = 20 cents). dis switches DISPENSE on; disc switches DISPENSE and CHANGE on. Both go back to s0 after 2 ms. CREDIT is on in s5 and s10 to show that money is waiting. Each state must last 0.1 ms before it accepts another coin, so a single coin pulse is never counted twice.\nWalk-through: a nickel at 2 ms gives s5 and CREDIT rises. A nickel at 5 ms gives s10. A nickel at 8 ms makes 15 cents: DISPENSE rises, CREDIT falls, and at 10 ms the machine is back to s0. A dime at 12 ms gives s10 (CREDIT). A dime at 16 ms makes 20: DISPENSE and CHANGE are both high from 16 to 18 ms. A nickel at 22 ms starts a new credit."
+   "text": "WHAT IT DOES: the control of a snack machine. A snack costs 15 cents. It takes nickels (5 cents) and dimes (10 cents), counts the money, dispenses at 15 cents, and gives a nickel back in change when a dime takes the total to 20.\n\nHOW IT WORKS: the credit so far is the state. s0 is 0 cents, s5 is 5 and s10 is 10. Each coin moves the machine up the ladder. A nickel takes s0 to s5, s5 to s10 and s10 to dis (15 cents). A dime takes s0 to s10, s5 to dis (5+10) and s10 to disc (10+10 = 20 cents). dis switches DISPENSE on. Disc switches DISPENSE and CHANGE on. Both go back to s0 after 2 ms. CREDIT is on in s5 and s10 to show that money is waiting. Each state must last 0.1 ms before it accepts another coin, so a single coin pulse is never counted twice.\nWalk-through: a nickel at 2 ms gives s5 and CREDIT rises. A nickel at 5 ms gives s10. A nickel at 8 ms makes 15 cents: DISPENSE rises, CREDIT falls, and at 10 ms the machine is back to s0. A dime at 12 ms gives s10 (CREDIT). A dime at 16 ms makes 20: DISPENSE and CHANGE are both high from 16 to 18 ms. A nickel at 22 ms starts a new credit."
   },
   {
    "at": [

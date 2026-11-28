@@ -4,7 +4,7 @@ export default function (def) {
   const cat = 'Basics';
 
   def({ slug: 'voltage-divider', category: cat, name: 'Voltage divider with load',
-    description: 'R1 and R2 halve 10 V; the 10 kΩ load RL pulls VOUT down to 3.3 V. Change RL or make R1 and R2 smaller to see how a stiff divider holds its voltage.',
+    description: 'R1 and R2 halve 10 V. The 10 kΩ load RL pulls VOUT down to 3.3 V. Change RL or make R1 and R2 smaller to see how a stiff divider holds its voltage.',
     sim: { dt: 1e-5, speed: 1e-3, vRange: 10, simulate: { stop: 1e-3, maxStep: 1e-5 } } }, c => {
     c.wire([4, 2], [10, 2]); c.wire([4, 14], [16, 14]);
     vert(c, 'V1', 'vdc', 4, 2, 14, { v: 10 });
@@ -32,7 +32,7 @@ export default function (def) {
   });
 
   def({ slug: 'rl-step', category: cat, name: 'RL current rise',
-    description: 'A 10 V step drives L1 through R1; the current rises to V/R = 100 mA with τ = L/R = 1 ms, and the inductor voltage swings negative when the source switches off.',
+    description: 'A 10 V step drives L1 through R1. The current rises to V/R = 100 mA with τ = L/R = 1 ms, and the inductor voltage swings negative when the source switches off.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 10, simulate: { stop: 0.02, maxStep: 1e-5 } } }, c => {
     c.wire([4, 10], [16, 10]);
     vert(c, 'V1', 'vpulse', 4, 2, 10, { v1: 0, v2: 10, width: 5e-3, period: 1e-2, rise: 1e-6, fall: 1e-6 });
@@ -45,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'rlc-series-resonance', category: cat, name: 'RLC series resonance',
-    description: 'A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input; detune V1 to see it collapse.',
+    description: 'A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input. Detune V1 to see it collapse.',
     sim: { dt: 2e-7, speed: 1e-4, vRange: 12, simulate: { stop: 5e-3, maxStep: 1e-6 } } }, c => {
     c.wire([4, 10], [24, 10]);
     vert(c, 'V1', 'vsin', 4, 2, 10, { amp: 1, freq: 5033 });
@@ -60,7 +60,7 @@ export default function (def) {
   });
 
   def({ slug: 'lc-tank', category: cat, name: 'LC tank ringing',
-    description: 'C1 starts charged to 5 V (ic) and trades its energy with L1 at f = 1/(2π√LC) ≈ 5 kHz; R1, the coil resistance, makes the ringing decay. Raise R1 to damp it faster.',
+    description: 'C1 starts charged to 5 V (ic) and trades its energy with L1 at f = 1/(2π√LC) ≈ 5 kHz. R1, the coil resistance, makes the ringing decay. Raise R1 to damp it faster.',
     sim: { dt: 2e-7, speed: 2e-4, vRange: 5, simulate: { stop: 5e-3, maxStep: 1e-6 } } }, c => {
     c.wire([6, 10], [18, 10]);
     c.wire([6, 2], [18, 2]);
@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'potentiometer-dimmer', category: cat, name: 'Potentiometer as adjustable divider',
-    description: 'The wiper of P1 picks any voltage between 0 and 9 V; there is no transistor: the LED is fed through R1 straight from the wiper (pos 0 is the 9 V end, pos 1 the ground end; at the default pos 0.7 the wiper is 2.1 V and the LED gets 0.3 mA). Change P1 pos from 0 to 1 and watch the LED current.',
+    description: 'The wiper of P1 picks any voltage between 0 and 9 V. There is no transistor: the LED is fed through R1 straight from the wiper (pos 0 is the 9 V end, pos 1 the ground end, at the default pos 0.7 the wiper is 2.1 V and the LED gets 0.3 mA). Change P1 pos from 0 to 1 and watch the LED current.',
     sim: { dt: 1e-5, speed: 1e-3, vRange: 9 } }, c => {
     c.wire([4, 12], [18, 12]);
     vert(c, 'V1', 'vdc', 4, 2, 12, { v: 9 });

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Pedestrian crossing controller",
   "category": "State machines",
-  "description": "Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green; the machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.",
+  "description": "Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green. The machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.",
   "sim": {"dt":0.00002,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.00004}},
   "parts": [
     {"id":"VR","type":"vpwl","pins":[[11,8],[11,12]],"p":{"points":[[0,0],[0.005,0],[0.005002,5],[0.0055,5],[0.005502,0],[0.018,0],[0.018001999999999997,5],[0.0185,5],[0.018501999999999998,0],[0.03,0]]}},

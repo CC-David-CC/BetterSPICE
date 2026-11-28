@@ -50,7 +50,7 @@ export default function (def) {
   });
 
   def({ slug: 'r2r-current-mode-dac-4bit-opamp', category: cat, name: '4-bit current-mode R-2R DAC with switches and a summing op-amp',
-    description: 'The ladder is fed by a 3.2 V reference and its 2R legs are switched between ground and the virtual ground of an op-amp (both at 0 V), so the ladder voltages never move and no settling or glitch comes from the ladder itself. The leg currents are Vref/2R, /4R, /8R, /16R; the op-amp turns the sum into Vout = -3.2 V x code / 16: a 0.2 V step per count.',
+    description: 'The ladder is fed by a 3.2 V reference and its 2R legs are switched between ground and the virtual ground of an op-amp (both at 0 V), so the ladder voltages never move and no settling or glitch comes from the ladder itself. The leg currents are Vref/2R, /4R, /8R, /16R. The op-amp turns the sum into Vout = -3.2 V x code / 16: a 0.2 V step per count.',
     sim: { dt: 5e-6, speed: 8e-4, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK', 'VREF', 'Q0', 'Q1', 'Q2', 'Q3'], fit: true }, { 'R-2R ladder': ['RT', /^RL\d/, /^RS\d/, 'RTM'], 'Leg switches': [/^S[AB]\d/] });
     SQ(S, 'VCLK', 'CLK', 1000, 0, 0); SUP(S, 0, 1.4); S.DC('VR', 'VREF', 3.2, 0, 2.8);
@@ -71,7 +71,7 @@ export default function (def) {
   });
 
   def({ slug: 'resistor-string-dac-3bit-decoder', category: cat, name: '3-bit resistor-string DAC with a decoder-selected switch tree',
-    description: 'Eight equal resistors divide 5 V into eight steps and exactly one of eight analog switches connects the selected tap to the output; a 74HC138 decoder turns the 3-bit counter into the one-hot control. A string DAC is monotonic by construction (a higher code can never give a lower voltage) and needs only matched resistors; a follower buffers the tap. Output 0, 0.625, ... 4.375 V.',
+    description: 'Eight equal resistors divide 5 V into eight steps and exactly one of eight analog switches connects the selected tap to the output. A 74HC138 decoder turns the 3-bit counter into the one-hot control. A string DAC is monotonic by construction (a higher code can never give a lower voltage) and needs only matched resistors. A follower buffers the tap. Output 0, 0.625, ... 4.375 V.',
     sim: { dt: 5e-6, speed: 6e-4, vRange: 5, simulate: { stop: 8e-3, maxStep: 1e-5 } } }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK', 'VREF'], grid: { 'Resistor string': 4, 'Switch tree': 4 } }, { 'Resistor string': [/^RS\d/], 'Switch tree': [/^S\d/] });
     SQ(S, 'VCLK', 'CLK', 1000, 0, 0); SUP(S, 0, 1.4);
@@ -86,7 +86,7 @@ export default function (def) {
   });
 
   def({ slug: 'pwm-dac-second-order-filter-ripple', category: cat, name: 'PWM DAC: first-order RC against a second-order Sallen-Key filter',
-    description: 'A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner (C3 = C2 / 2 = 11.25 nF) takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.',
+    description: 'A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it. A unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner (C3 = C2 / 2 = 11.25 nF) takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.',
     ac: ['VP', 100, 1e5], sim: { dt: 2e-6, speed: 4e-4, vRange: 5, simulate: { stop: 5e-3, maxStep: 4e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['PWM'] });
     S.V('VP', 'vpulse', 'PWM', 0, { v1: 0, v2: 5, delay: 0, width: 15e-6, period: 50e-6, rise: 2e-8, fall: 2e-8 }, 0, 0);
@@ -114,7 +114,7 @@ export default function (def) {
   });
 
   def({ slug: 'r2r-dac-8bit-msb-resistor-mismatch', category: cat, name: '8-bit R-2R DAC with a 0.5 % error in the MSB resistor (DNL at mid-scale)',
-    description: 'The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there (the 0.5 % alone would give -0.64 LSB; the CD4040 outputs have about 500 Ω each, which adds to the 2R legs but not to the ladder and accounts for the other -0.2 LSB), while the other steps stay within 0.1 LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.',
+    description: 'The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there (the 0.5 % alone would give -0.64 LSB, the CD4040 outputs have about 500 Ω each, which adds to the 2R legs but not to the ladder and accounts for the other -0.2 LSB), while the other steps stay within 0.1 LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.',
     sim: SIM8 }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'] });
     SQ(S, 'VCLK', 'CLK', 1e5, 0, 0); SUP(S, 0, 1.4);

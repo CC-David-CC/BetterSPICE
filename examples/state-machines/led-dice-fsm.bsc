@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Electronic dice",
   "category": "State machines",
-  "description": "Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow; release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.",
+  "description": "Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow. Release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.",
   "sim": {"dt":0.00002,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.00004}},
   "parts": [
     {"id":"VR","type":"vpwl","pins":[[13,10],[13,14]],"p":{"points":[[0,0],[0.002,0],[0.002002,5],[0.00637,5],[0.006372,0],[0.014,0],[0.014002,5],[0.02213,5],[0.022132,0],[0.03,0]]}},
@@ -64,6 +64,6 @@
   "graphics": [
     {"kind":"text","at":[41,10],"text":"WHAT IT DOES: an electronic die. While ROLL is held the\ndisplay runs through the faces 1 to 6 far too fast to follow.\nWhen you let go it stops, showing whichever face it was on.\n\nHOW IT WORKS: U1 has six states, f1 to f6, one for each face,\nand each state switches on the LEDs of that face: TL, TR / ML,\nC, MR / BL, BR, laid out like the spots of a die. f1 lights\nonly C. f2 lights TL and BR. f3 lights TL, C and BR. f4 lights\nthe four corners. f5 lights the corners and C. f6 lights both\nside columns (TL, ML, BL, TR, MR, BR). The only rule is: while\nROLL is high, move to the next face at every tick of U1's 5\nkHz clock (every 0.2 ms), f6 going round to f1. While ROLL is\nlow the machine stays where it is. The face you get depends on\nexactly when the button is released against the clock, and\nnobody can time that to 0.2 ms.\nIn the run, ROLL is high from 2 to 6.37 ms: that is about 22\nticks, so U1 goes round the six faces a few times and stops on\nf4 (TL, TR, BL and BR high, C low). The second roll, 14 to\n22.1 ms, stops on f2 (TL and BR).\n\nTRY: end the first roll at 6.0 ms instead of 6.37 ms. U1 stops\none face earlier, on f3: TL, C and BR high.","explain":true},
     {"kind":"text","at":[2,10],"text":"VR is the ROLL button: a 5 V\npulse while the button is\nheld.","explain":true},
-    {"kind":"text","at":[41,27.5],"text":"Seven LEDs in the pattern of a die,\neach from one output through 330\nohm.","explain":true}
+    {"kind":"text","at":[41,27.5],"text":"Seven LEDs in the pattern of a die,\neach from one output through 330 Ω.","explain":true}
   ]
 }

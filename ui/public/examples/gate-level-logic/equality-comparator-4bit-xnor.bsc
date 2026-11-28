@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "4-bit equality comparator: four XNOR gates and an AND",
   "category": "Gate-level logic",
-  "description": "Each XNOR gate says whether one pair of bits matches; the AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.",
+  "description": "Each XNOR gate says whether one pair of bits matches. The AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.016,"maxStep":0.00001}},
   "parts": [
     {"id":"VCLK","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":5,"freq":1000}},

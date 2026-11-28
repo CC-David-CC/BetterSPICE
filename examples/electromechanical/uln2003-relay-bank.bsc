@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Relay bank driven by a ULN2003 Darlington array",
   "category": "Electromechanical",
-  "description": "A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency; each lamp lights while its relay is on.",
+  "description": "A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency. Each lamp lights while its relay is on.",
   "sim": {"dt":0.00005,"speed":0.02,"vRange":12,"simulate":{"stop":0.2,"maxStep":0.000125}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[19,9],[19,13]],"p":{"v":12}},

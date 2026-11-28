@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "7-segment decade counter (74HC161 + 4511)",
   "category": "Displays",
-  "description": "A 100 Hz clock steps the 74HC161; the NAND loads 0 when the count reaches 9 (QA and QD high), so it counts 0–9. The CD4511 decodes the BCD code into segments a–g and drives the common-cathode display through 330 Ω resistors. Watch QA–QD count in the logic analyzer and the display digit change every 10 ms.",
+  "description": "A 100 Hz clock steps the 74HC161. The NAND loads 0 when the count reaches 9 (QA and QD high), so it counts 0–9. The CD4511 decodes the BCD code into segments a–g and drives the common-cathode display through 330 Ω resistors. Watch QA–QD count in the logic analyzer and the display digit change every 10 ms.",
   "sim": {"dt":0.000001,"speed":0.02,"vRange":5,"simulate":{"stop":0.12,"maxStep":0.00002}},
   "parts": [
     {"id":"U1","type":"logic","variant":"161","pins":[[5,8],[5,10],[5,12],[5,14],[5,16],[5,18],[5,20],[10,28],[5,22],[5,24],[15,12],[15,14],[15,16],[15,18],[15,20],[10,4]],"p":{"family":"hc"}},
@@ -81,10 +81,10 @@
     {"label":"Clock","kind":"v","at":[63,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[24.69,28.91],"text":"WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step\nevery 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of\nthe 100 Hz clock its count goes up by one, and its outputs QA to QD\nshow the count in binary. It would count on up to 15, so U2, a NAND\ngate (output low only when both inputs are high), watches QA and QD.\nThey are both high only at 9 (binary 1001), and U2 then pulls NLOAD\nlow. At the next clock edge the counter loads its data inputs, which\nare all 0, instead of counting, so after 9 it returns to 0. U3, a\nCD4511, decodes the binary count into the seven segment lines, high\nfor the segments that make that digit. A 330 ohm resistor on each line\nlimits the current, and U4 is a common-cathode display, so a segment\nlights when its line is high.","explain":true},
+    {"kind":"text","at":[24.69,28.91],"text":"WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step\nevery 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of\nthe 100 Hz clock its count goes up by one, and its outputs QA to QD\nshow the count in binary. It would count on up to 15, so U2, a NAND\ngate (output low only when both inputs are high), watches QA and QD.\nThey are both high only at 9 (binary 1001), and U2 then pulls NLOAD\nlow. At the next clock edge the counter loads its data inputs, which\nare all 0, instead of counting, so after 9 it returns to 0. U3, a\nCD4511, decodes the binary count into the seven segment lines, high\nfor the segments that make that digit. A 330 Ω resistor on each line\nlimits the current, and U4 is a common-cathode display, so a segment\nlights when its line is high.","explain":true},
     {"kind":"text","at":[57.64,25.91],"text":"WATCH: QA toggles every 10 ms (50 Hz), QB\nevery 20 ms, QC every 40 ms and QD every 80\nms. Segment a is high for every digit except\n1, 4 and 6 (the 4511 draws a 6 without its\ntop bar). Each lit segment carries about 3.7\nmA.\n\nTRY: change the clock VCLK to a 5 ms period\n(width 2.5 ms, delay 2.5 ms). The counting\nruns twice as fast: QA toggles at 100 Hz and\nthe digit changes every 5 ms.","explain":true},
     {"kind":"text","at":[6.3,35.36],"text":"U1 counts. U2 notices 9 and\nloads 0 on the next clock,\nso the count wraps.","explain":true},
     {"kind":"text","at":[18.54,24.86],"text":"U3 decodes the binary\ncount into the segments\nof a digit.","explain":true},
-    {"kind":"text","at":[64.3,11.58],"text":"The display. RA to\nRG, 330 ohm, limit\nthe segment\ncurrents.","explain":true}
+    {"kind":"text","at":[64.3,11.58],"text":"The display. RA to\nRG, 330 Ω, limit\nthe segment\ncurrents.","explain":true}
   ]
 }

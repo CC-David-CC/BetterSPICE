@@ -22,7 +22,7 @@ export default function (def0) {
   });
 
   def({ slug: 'gated-d-latch', category: cat, name: 'Gated D latch from NAND gates',
-    description: 'While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.',
+    description: 'While EN is high the latch is transparent and Q follows D. When EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.',
     sim: sim(6e-3, 5e-4) }, L => {
     L.vsq('VD', 3, 4, 'D', 1700); L.vsq('VE', 9, 4, 'EN', 500, { duty: 0.3 });
     L.gate('NI', 'inv', [22, 12], ['D', 'ND']);
@@ -151,7 +151,7 @@ export default function (def0) {
   });
 
   def({ slug: 'octal-latch-74hc573', category: cat, name: 'Octal transparent latch 74HC573',
-    description: 'While LE is high the 74HC573 is transparent and Q1..Q4 follow the fast counter on D1..D4; when LE falls the outputs freeze. The outputs therefore update in bursts during each LE pulse and stay constant in between.',
+    description: 'While LE is high the 74HC573 is transparent and Q1..Q4 follow the fast counter on D1..D4. When LE falls the outputs freeze. The outputs therefore update in bursts during each LE pulse and stay constant in between.',
     sim: sim(6e-3, 5e-4, 4e-6) }, L => {
     L.vsq('VL', 3, 4, 'LE', 1000, { duty: 0.3 }); L.vsq('VF', 9, 4, 'FAST', 8300);
     L.supply(15, 4);
@@ -194,7 +194,7 @@ export default function (def0) {
   });
 
   def({ slug: 'ripple-counter-decode-glitch', category: cat, name: 'Ripple counter decode glitches',
-    description: 'In a ripple counter the bits change one after another, so the counter passes through wrong intermediate states and a decoder on its outputs glitches. The decode of count 0 (all outputs low) spikes at the 1 to 2 transition of the ripple counter (DEC_RIPPLE), because Q0 falls before Q1 rises; the same decode on a synchronous counter (DEC_SYNC) stays clean.',
+    description: 'In a ripple counter the bits change one after another, so the counter passes through wrong intermediate states and a decoder on its outputs glitches. The decode of count 0 (all outputs low) spikes at the 1 to 2 transition of the ripple counter (DEC_RIPPLE), because Q0 falls before Q1 rises. The same decode on a synchronous counter (DEC_SYNC) stays clean.',
     sim: sim(1.6e-4, 2e-6, 2e-8) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 62500);
     // ripple: each stage clocked by QN of the previous one, 100 ns delay per stage

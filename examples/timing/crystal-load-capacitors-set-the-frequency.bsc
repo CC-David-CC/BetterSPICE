@@ -70,6 +70,6 @@
     {"label":"V osc 100p","kind":"v","at":[26,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[41,8],"text":"WHAT IT DOES: runs three Pierce oscillators with the same 4 MHz crystal (16 pF load) and\ndifferent load capacitors.\n\nHOW IT WORKS: The crystal sees C1 and C2 in series, plus about 3 pF of stray\ncapacitance, so 27 pF gives 16 pF. The frequency is measured from the zero crossings of\nthe collector in the last 60 us.\n\nWATCH: With 27 pF the frequency is 3 999 973 Hz, -6.7 ppm from the crystal. With 10 pF\nit is 4 000 295 Hz, +74 ppm. With 100 pF it is 3 999 438 Hz, -141 ppm.\n\nTRY: Compute C1 and C2 from the load capacitance in the datasheet, C = 2 (CL - Cstray).\nThe crystal drive level and the gain of the amplifier must also be checked.","explain":true}
+    {"kind":"text","at":[41,8],"text":"WHAT IT DOES: runs three Pierce oscillators with the same 4 MHz crystal (16 pF load) and\ndifferent load capacitors.\n\nHOW IT WORKS: The crystal sees C1 and C2 in series, plus about 3 pF of stray\ncapacitance, so 27 pF gives 16 pF. The frequency is measured from the zero crossings of\nthe collector in the last 60 µs.\n\nWATCH: With 27 pF the frequency is 3 999 973 Hz, -6.7 ppm from the crystal. With 10 pF\nit is 4 000 295 Hz, +74 ppm. With 100 pF it is 3 999 438 Hz, -141 ppm.\n\nTRY: Compute C1 and C2 from the load capacitance in the datasheet, C = 2 (CL - Cstray).\nThe crystal drive level and the gain of the amplifier must also be checked.","explain":true}
   ]
 }

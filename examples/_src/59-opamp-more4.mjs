@@ -6,7 +6,7 @@ const A = (S, id, col, row, nets, p = OP) => S.p(id, 'opamp', col, row, 'r', net
 
 export default function (def) {
   def({ slug: 'bootstrapped-zener-reference-10v-opamp', category: cat, name: 'Precision 10 V reference: bootstrapped zener and a gain-1.6 op-amp',
-    description: 'A 6.2 V zener is biased from the amplifier\'s own, stable, 10 V output instead of the raw supply, so its current (3.8 mA) hardly changes when the supply moves; the op-amp multiplies the zener voltage by 1 + 6.1k / 10k = 1.61 to make 10 V. The op-amp runs from the same supply (output limited to 0 V and up) and a start-up resistor takes the loop away from its dead state at 0 V. The supply is swept from 12 V to 18 V and the output (9.997 V) moves by only 1.5 mV, 0.015 %.',
+    description: 'A 6.2 V zener is biased from the amplifier\'s own, stable, 10 V output instead of the raw supply, so its current (3.8 mA) hardly changes when the supply moves. The op-amp multiplies the zener voltage by 1 + 6.1k / 10k = 1.61 to make 10 V. The op-amp runs from the same supply (output limited to 0 V and up) and a start-up resistor takes the loop away from its dead state at 0 V. The supply is swept from 12 V to 18 V and the output (9.997 V) moves by only 1.5 mV, 0.015 %.',
     sim: SIM(1e-5, 6e-3, 14, 0.0006) }, c => {
     const S = sch(c, { W: 13, H: 12, names: ['ZN'] });
     S.V('V1', 'vpwl', 'VS', 0, { points: [[0, 15], [1e-3, 15], [1.5e-3, 12], [3e-3, 12], [4.5e-3, 18], [1, 18]] }, 0, 0);
@@ -29,7 +29,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-current-sink-opamp-npn', category: cat, name: 'LED driver: op-amp and NPN current sink set by a control voltage',
-    description: 'The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED\'s forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 ohm) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V; from 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).',
+    description: 'The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED\'s forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 Ω) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V. From 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).',
     sim: SIM(1e-5, 0.009, 6, 0.0009) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpwl', 'CTL', 0, { points: [[0, 0.5], [3e-3, 0.5], [3.0001e-3, 1], [6e-3, 1], [6.0001e-3, 2], [1, 2]] }, 0, 0); S.DC('VS', 'VS', 9, 0, 1.6);

@@ -9,7 +9,7 @@ export default function (def0) {
   const cat = 'Sensors';
 
   def({ slug: 'pir-night-light-ldr', category: cat, name: 'Motion-activated night light with a PIR module and a photoresistor',
-    description: 'A PIR module raises its output to 3.3 V when it sees movement. An AND gate lets the signal through only when a photoresistor divider says it is dark, and a power MOSFET switches a 12 V, 5 W lamp. In the dark with motion the lamp draws 0.42 A; in daylight the gate blocks the PIR and the lamp stays off.',
+    description: 'A PIR module raises its output to 3.3 V when it sees movement. An AND gate lets the signal through only when a photoresistor divider says it is dark, and a power MOSFET switches a 12 V, 5 W lamp. In the dark with motion the lamp draws 0.42 A. In daylight the gate blocks the PIR and the lamp stays off.',
     tags: ['pir', 'ldr', 'lamp', 'night light'],
     sim: sim(0.3, 0.03, 1e-4, 12) }, L => {
     L.supply(3, 4); L.vdc('V12', 9, 4, 12, 'V12');

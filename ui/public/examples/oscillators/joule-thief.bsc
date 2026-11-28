@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Joule thief (blocking oscillator, boosts 1.2 V to light an LED)",
   "category": "Oscillators",
-  "description": "A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks; the collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.",
+  "description": "A single transistor and a two-winding transformer. The winding in the base circuit feeds back to switch the transistor on until the core saturates or the current peaks. The collapsing field then kicks the collector above the battery voltage, lighting a white LED from only 1.2 V in pulses every 0.3 ms or so.",
   "sim": {"dt":5e-7,"speed":0.0002,"vRange":6,"simulate":{"stop":0.002,"maxStep":0.000001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":1.2}},

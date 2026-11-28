@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Sample and hold",
   "category": "Data converters",
-  "description": "A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time; the output holds in between with a small droop.",
+  "description": "A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time. The output holds in between with a small droop.",
   "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"VI","type":"vsin","pins":[[15,14],[15,18]],"p":{"amp":2,"freq":500,"offset":2.5}},
@@ -27,7 +27,7 @@
     {"label":"OUT","kind":"v","at":[29,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,-0.3],"text":"WHAT IT DOES: freezes a moving voltage so that it can be measured. A sample-and-hold\nfollows its input while a control signal is high and then holds the last value while it\nis low. An ADC needs a steady voltage for the time it takes to convert, and the sine\nhere keeps moving, so the output becomes a staircase the ADC could digitise at leisure.\n\nHOW IT WORKS: VS is a 5 kHz sample pulse, high 20 % of each 200 us (40 us). While it is\nhigh, U1 passes VIN straight through, so OUT follows the sine. When VS falls, U1 stops\nfollowing and keeps the voltage that VIN had at that moment. OUT stays there until the\nnext pulse, when it jumps to the new value of VIN. Inside a real one a switch charges a\ncapacitor, which is the next example.\n\nWATCH: OUT follows VIN during each 40 us pulse and is flat for the other 160 us. Held\nvalues include 4.31 V, 3.46 V and 2.25 V, each sagging only 15 mV before the next sample\n(the droop).\n\nTRY: set U1 droop to 5000. The held value now sags 0.77 V in the 160 us instead of 15\nmV, like a hold capacitor that leaks.","explain":true},
+    {"kind":"text","at":[9,-0.3],"text":"WHAT IT DOES: freezes a moving voltage so that it can be measured. A sample-and-hold\nfollows its input while a control signal is high and then holds the last value while it\nis low. An ADC needs a steady voltage for the time it takes to convert, and the sine\nhere keeps moving, so the output becomes a staircase the ADC could digitise at leisure.\n\nHOW IT WORKS: VS is a 5 kHz sample pulse, high 20 % of each 200 µs (40 µs). While it is\nhigh, U1 passes VIN straight through, so OUT follows the sine. When VS falls, U1 stops\nfollowing and keeps the voltage that VIN had at that moment. OUT stays there until the\nnext pulse, when it jumps to the new value of VIN. Inside a real one a switch charges a\ncapacitor, which is the next example.\n\nWATCH: OUT follows VIN during each 40 µs pulse and is flat for the other 160 µs. Held\nvalues include 4.31 V, 3.46 V and 2.25 V, each sagging only 15 mV before the next sample\n(the droop).\n\nTRY: set U1 droop to 5000. The held value now sags 0.77 V in the 160 µs instead of 15\nmV, like a hold capacitor that leaks.","explain":true},
     {"kind":"text","at":[31.5,14.2],"text":"U1 is the sample-and-hold\nblock. Its ctrl pin is the\nswitch: high means follow in,\nlow means hold the last value\non out.","explain":true}
   ]
 }

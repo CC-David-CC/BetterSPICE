@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "CMOS transmission gate",
   "category": "Logic families",
-  "description": "An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms; an inverter makes the complementary gate drive.",
+  "description": "An NMOS and a PMOS in parallel form an analog switch that passes the full 0 to 5 V range: the NMOS passes low voltages well and the PMOS high ones. EN switches the 1 kHz sine through to the load every 2.5 ms. An inverter makes the complementary gate drive.",
   "sim": {"dt":0.00001,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.00002}},
   "parts": [
     {"id":"VIN","type":"vsin","pins":[[9,14],[9,18]],"p":{"amp":2.3,"freq":1000,"offset":2.5}},

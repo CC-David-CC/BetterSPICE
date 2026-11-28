@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Cockcroft-Walton multiplier, six stages",
   "category": "Diode circuits",
-  "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that; the 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
+  "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that. The 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
   "sim": {"dt":0.000002,"speed":0.002,"vRange":36,"simulate":{"stop":0.02,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":5,"freq":5000}},
@@ -46,7 +46,7 @@
     {"label":"V out","kind":"v","at":[56,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[4.15,-1.06],"text":"WHAT IT DOES: turns a 5 V peak, 5 kHz sine into about 25 V of DC, five times as much, with\nsix diodes and six capacitors in a ladder.\n\nHOW IT WORKS: the odd capacitors C1, C3 and C5 connect to the AC input and the even ones\nC2, C4 and C6 to ground. On the negative swing of the input, D1 charges C1 to nearly 5 V.\nOn the positive swing, the input adds to it, so the node above C1 goes up to about 10 V\nand D2 passes charge to C2, which holds nearly 10 V. The next pair of diode and capacitors\ndoes the same to C2's voltage, and the voltage at the top of the ladder grows by about 10\nV - the input's peak to peak - for every two diodes, less their drops. There is a lot of\ncapacitance to charge, so the output climbs slowly: it needs many cycles. With no load,\nthe final voltage would be 6 x 5 V = 30 V minus the diode drops.","explain":true},
+    {"kind":"text","at":[4.15,-1.06],"text":"WHAT IT DOES: turns a 5 V peak, 5 kHz sine into about 25 V of DC, five times as much, with\nsix diodes and six capacitors in a ladder.\n\nHOW IT WORKS: the odd capacitors C1, C3 and C5 connect to the AC input and the even ones\nC2, C4 and C6 to ground. On the negative swing of the input, D1 charges C1 to nearly 5 V.\nOn the positive swing, the input adds to it, so the node above C1 goes up to about 10 V\nand D2 passes charge to C2, which holds nearly 10 V. The next pair of diode and capacitors\ndoes the same to C2's voltage, and the voltage at the top of the ladder grows by about 10\nV (the input's peak to peak) for every two diodes, less their drops. There is a lot of\ncapacitance to charge, so the output climbs slowly: it needs many cycles. With no load,\nthe final voltage would be 6 × 5 V = 30 V minus the diode drops.","explain":true},
     {"kind":"text","at":[29.17,-1.06],"text":"WATCH: V drive is a 5 V peak sine. V N2 (after 2 diodes) settles near 8 V, V N4 near 16 V,\nand V out is still rising to 24.7 V at the end of the 20 ms run, climbing one stage after\nanother.\n\nTRY: change RL to 10k, a load a hundred times heavier. V out at the end of the run is 24.9\nV instead of 25.1 V: the six stages deliver the extra current with only a small loss.","explain":true},
     {"kind":"text","at":[14.45,27.86],"text":"The first pair of stages: C1\nis lifted by the AC and D2\npasses charge up to C2.","explain":true},
     {"kind":"text","at":[30.18,27.86],"text":"The second pair repeats on\ntop of C2's voltage.","explain":true},

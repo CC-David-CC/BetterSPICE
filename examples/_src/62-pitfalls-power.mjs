@@ -6,7 +6,7 @@ const SCH = { is: 3e-5, n: 1.1, rs: 0.03, bv: 40, cj0: 1e-10 };
 
 export default function (def) {
   def({ slug: 'reverse-polarity-pmos-orientation-and-diode-loss', category: 'Protection', name: 'Reverse-polarity protection: diode loss, P-MOSFET, and the P-MOSFET fitted backwards',
-    description: 'A 12 V battery feeds a 4 ohm load (3 A) and is connected the wrong way round at 20 ms. A series Schottky diode blocks it but costs its forward drop times 3 A all the time. A P-MOSFET with its gate at ground and its drain on the battery blocks it with almost no loss: its body diode is reverse biased. The same P-MOSFET fitted the other way round (source on the battery) works in the forward direction but its body diode conducts the wrong way and puts the reverse battery across the load.',
+    description: 'A 12 V battery feeds a 4 Ω load (3 A) and is connected the wrong way round at 20 ms. A series Schottky diode blocks it but costs its forward drop times 3 A all the time. A P-MOSFET with its gate at ground and its drain on the battery blocks it with almost no loss: its body diode is reverse biased. The same P-MOSFET fitted the other way round (source on the battery) works in the forward direction but its body diode conducts the wrong way and puts the reverse battery across the load.',
     sim: SIM(5e-5, 0.04, 20, 0.004) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VB', 'vpwl', 'BAT', 0, { points: [[0, 0], [1e-3, 12], [20e-3, 12], [20.1e-3, -12], [1, -12]] }, 0, 0);
@@ -19,7 +19,7 @@ export default function (def) {
   });
 
   def({ slug: 'usb-vbus-hot-plug-overshoot-ceramic-damping', category: 'Protection', name: 'USB VBUS hot plug: cable inductance rings a ceramic capacitor to almost twice the supply',
-    description: 'Plugging a powered USB cable into a board is a step from 5 V through the cable inductance (1.5 uH, 50 milliohm) into the input capacitor. With 22 uF of ceramic the LC rings at about 27 kHz and the board sees 8.5 V, above the absolute maximum of most 5 V parts. A TVS diode clamps the peak at 7.9 V and has to take 4 A to do it. Adding a 100 uF electrolytic with 0.5 ohm of ESR in parallel damps the ring to a 6.3 V peak with no part that can fail.',
+    description: 'Plugging a powered USB cable into a board is a step from 5 V through the cable inductance (1.5 µH, 50 milliohm) into the input capacitor. With 22 µF of ceramic the LC rings at about 27 kHz and the board sees 8.5 V, above the absolute maximum of most 5 V parts. A TVS diode clamps the peak at 7.9 V and has to take 4 A to do it. Adding a 100 µF electrolytic with 0.5 Ω of ESR in parallel damps the ring to a 6.3 V peak with no part that can fail.',
     sim: SIM(2e-7, 4e-4, 12, 4e-5) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VU', 'vpulse', 'VCABLE', 0, { v1: 0, v2: 5, delay: 2e-5, rise: 5e-7, fall: 5e-7, width: 1, period: 2 }, 0, 0);
@@ -34,7 +34,7 @@ export default function (def) {
   });
 
   def({ slug: 'tvs-standoff-voltage-versus-supply-tolerance', category: 'Protection', name: 'TVS standoff voltage: a 12 V part on a 14.4 V rail conducts all the time',
-    description: 'A vehicle rail is 14.4 V when the alternator charges, and a 40 V surge arrives at 20 ms. A TVS with 12 V standoff has its breakdown near 13.3 V, so at 14.4 V it already conducts about an ampere through the 0.5 ohm source resistance: it heats and drags the rail down. A TVS with 16 V standoff leaves the rail alone and clamps the surge a little higher. The standoff voltage must be above the highest normal voltage including tolerance.',
+    description: 'A vehicle rail is 14.4 V when the alternator charges, and a 40 V surge arrives at 20 ms. A TVS with 12 V standoff has its breakdown near 13.3 V, so at 14.4 V it already conducts about an ampere through the 0.5 Ω source resistance: it heats and drags the rail down. A TVS with 16 V standoff leaves the rail alone and clamps the surge a little higher. The standoff voltage must be above the highest normal voltage including tolerance.',
     sim: SIM(1e-5, 0.06, 45, 0.006) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VS', 'vpwl', 'SRC', 0, { points: [[0, 0], [2e-3, 14.4], [20e-3, 14.4], [20.01e-3, 40], [30e-3, 40], [30.01e-3, 14.4], [1, 14.4]] }, 0, 0);
@@ -48,7 +48,7 @@ export default function (def) {
   });
 
   def({ slug: 'hot-swap-current-limit-sense-resistor-transistor', category: 'Protection', name: 'Hot-swap switch: soft start and a transistor current limit across a sense resistor',
-    description: 'An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.',
+    description: 'An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 µF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 Ω short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.',
     sim: SIM(1e-5, 0.25, 14, 0.02) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VG'] });
     S.DC('V12', 'VIN', 12, 0, 0); S.DC('VG', 'VG', 20, 0, 1.8);
@@ -65,7 +65,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-output-capacitor-esr-stability', category: 'Linear regulators', name: 'LDO stability: a ceramic output capacitor with no ESR rings, a little ESR calms it',
-    description: 'A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.',
+    description: 'A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 Ω of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.',
     sim: SIM(5e-8, 3e-4, 5, 3e-5) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VIN'] });
     S.DC('VI', 'VIN', 5, 0, 0); S.DC('VR', 'REF', 1.25, 0, 1.8);
@@ -83,7 +83,7 @@ export default function (def) {
   });
 
   def({ slug: 'linear-regulator-heat-dropper-resistor-sizing', category: 'Linear regulators', name: 'Linear regulator heat: a series dropper shares the dissipation, a too-big one drops out',
-    description: 'A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and 0.9 W of the 2.1 W of heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.',
+    description: 'A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 Ω resistor ahead of it takes 3 V of the drop and 0.9 W of the 2.1 W of heat. The same idea with 22 Ω works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.',
     sim: SIM(2e-5, 0.04, 14, 0.004) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'zener-shunt-regulator-worst-case-sizing', category: 'Linear regulators', name: 'Zener shunt regulator: size the resistor for the low line, rate the zener for the high line',
-    description: 'A 5.1 V zener fed from a supply of 10 to 16 V must hold the output while the load takes 20 mA. A resistor chosen at the typical 12 V (270 ohm) cannot supply 20 mA plus the zener knee current at 10 V and the output falls out of regulation. A resistor chosen at the lowest line (180 ohm) keeps 5.1 V, but at 16 V and no load the zener has to take all of 60 mA, so the zener power is 0.3 W and must be rated for that, not for the typical current.',
+    description: 'A 5.1 V zener fed from a supply of 10 to 16 V must hold the output while the load takes 20 mA. A resistor chosen at the typical 12 V (270 Ω) cannot supply 20 mA plus the zener knee current at 10 V and the output falls out of regulation. A resistor chosen at the lowest line (180 Ω) keeps 5.1 V, but at 16 V and no load the zener has to take all of 60 mA, so the zener power is 0.3 W and must be rated for that, not for the typical current.',
     sim: SIM(2e-5, 0.1, 17, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VS', 'vpwl', 'SRC', 0, { points: [[0, 10], [40e-3, 10], [50e-3, 16], [100e-3, 16], [1, 16]] }, 0, 0);
@@ -114,7 +114,7 @@ export default function (def) {
   });
 
   def({ slug: 'decoupling-parallel-capacitors-anti-resonance', category: 'Power management', name: 'Decoupling capacitors in parallel: different values create an impedance peak',
-    description: 'The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 ohm source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not simply improve the high end: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.',
+    description: 'The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 Ω source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not improve the high end in every case: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.',
     ac: ['V1', 1e5, 1e9], sim: SIM(1e-9, 1e-6, 2, 1e-7) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 1e6 }, 0, 0);
@@ -128,7 +128,7 @@ export default function (def) {
   });
 
   def({ slug: 'bulk-capacitor-ripple-current-esr-heating', category: 'Diode circuits', name: 'Bulk capacitor ripple current: the ESR turns it into heat',
-    description: 'A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 ohm of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 ohm of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.',
+    description: 'A bridge rectifier charges a 2200 µF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 Ω of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 Ω of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.',
     sim: SIM(5e-5, 0.2, 25, 0.02) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'AC', 'ACN', { amp: 18, freq: 50 }, 0, 0); S.R('RW', 'ACN', 0, 0.001, 1.0, 1.6);
@@ -143,7 +143,7 @@ export default function (def) {
   });
 
   def({ slug: 'liion-undervoltage-cutoff-versus-unprotected', category: 'Batteries and charging', name: 'Li-ion over-discharge: a cut-off switch stops at 3.2 V, the unprotected cell runs on',
-    description: 'Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator with a 3.25 V threshold and 100 mV of hysteresis, so it opens a switch when the cell falls to 3.2 V and would close it again only at 3.3 V, which the recovery of the cell voltage after the load goes does not reach. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.2 V, rests at 3.23 V and keeps its remaining charge.',
+    description: 'Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 Ω load. One has a comparator with a 3.25 V threshold and 100 mV of hysteresis, so it opens a switch when the cell falls to 3.2 V and would close it again only at 3.3 V, which the recovery of the cell voltage after the load goes does not reach. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.2 V, rests at 3.23 V and keeps its remaining charge.',
     sim: SIM(1e-2, 30, 4.5, 3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V5'] });
     S.DC('V5', 'V5', 5, 0, 0); S.DC('VT', 'TH', 3.25, 0, 1.8);

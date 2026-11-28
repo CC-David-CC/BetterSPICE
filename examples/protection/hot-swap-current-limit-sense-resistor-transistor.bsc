@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Hot-swap switch: soft start and a transistor current limit across a sense resistor",
   "category": "Protection",
-  "description": "An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.",
+  "description": "An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 µF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 Ω short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":14,"simulate":{"stop":0.25,"maxStep":0.00002}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
@@ -54,6 +54,6 @@
     {"label":"I rail","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[40,7],"text":"WHAT IT DOES: connects a 470 uF, 24 ohm load to a 12 V rail through an N-MOSFET with\nsoft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 uF capacitor ramp the gate of the MOSFET. The\ntransistor takes its gate drive from a separate 20 V supply. A 0.1 ohm sense resistor in\nthe source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls\nthe gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V\non it. The 0.1 ohm short pulls the output to 0.67 V and the rail current is held at 6.73\nA.\n\nTRY: Make the sense resistor 0.2 ohm and the limit halves. Remember that the transistor\ncarries 10.7 V at this current, 72 W, so it can only do it for a short time.","explain":true}
+    {"kind":"text","at":[40,7],"text":"WHAT IT DOES: connects a 470 µF, 24 Ω load to a 12 V rail through an N-MOSFET with soft\nstart and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 µF capacitor ramp the gate of the MOSFET. The\ntransistor takes its gate drive from a separate 20 V supply. A 0.1 Ω sense resistor in\nthe source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls\nthe gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V\non it. The 0.1 Ω short pulls the output to 0.67 V and the rail current is held at 6.73\nA.\n\nTRY: Make the sense resistor 0.2 Ω and the limit halves. Remember that the transistor\ncarries 10.7 V at this current, 72 W, so it can only do it for a short time.","explain":true}
   ]
 }

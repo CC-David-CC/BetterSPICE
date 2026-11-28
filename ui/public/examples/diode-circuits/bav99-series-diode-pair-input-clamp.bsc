@@ -31,7 +31,7 @@
     {"label":"ADC","kind":"v","at":[20,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,26],"text":"WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp\nin one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node.\nThe lower diode goes to ground and the upper one to the 5 V rail, so when the signal\ntries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current\nthrough R1 (1 kohm) into the supply or ground. R1 limits that current. C1 (1 nF) is a\nsmall filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and\n5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is\nclamped, at -0.68 V.","explain":true},
+    {"kind":"text","at":[8,26],"text":"WHAT IT DOES: protects an ADC input from signals outside 0 to 5 V with a two-diode clamp\nin one package.\n\nHOW IT WORKS: D1 (BAV99) contains two diodes in series. Its mid point is the ADC node.\nThe lower diode goes to ground and the upper one to the 5 V rail, so when the signal\ntries to go below -0.7 V or above 5.7 V a diode conducts and leads the excess current\nthrough R1 (1 kΩ) into the supply or ground. R1 limits that current. C1 (1 nF) is a\nsmall filter.\n\nWATCH: the source SRC is a 12 V amplitude sine at 1 kHz. ADC stays between -0.755 V and\n5.728 V.\n\nTRY: set VI amp to 3: the positive half passes up to 3.0 V and only the negative half is\nclamped, at -0.68 V.","explain":true},
     {"kind":"text","at":[8,24.2],"text":"Clamp D1: ground, signal, 5 V rail.","explain":true}
   ]
 }

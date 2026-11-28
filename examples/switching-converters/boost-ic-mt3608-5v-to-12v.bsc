@@ -46,7 +46,7 @@
     {"label":"FB","kind":"v","at":[31,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,29],"text":"WHAT IT DOES: boosts 5 V to 12 V for a 120 mA load with an MT3608-class boost converter\nIC.\n\nHOW IT WORKS: the IC switches the lower end of L1 to ground at 1.2 MHz. While the switch\nis on the inductor current rises; when it turns off the current flows through D1 into\nCO. The controller sets the duty cycle until FB is at 0.6 V, so OUT = 0.6 V x (1 + 191k\n/ 10k) = 12.1 V. The soft start (0.3 ms) avoids an input surge.\n\nWATCH: OUT averages 12.05 V with about 40 mV of ripple and FB = 0.600 V. The inductor\ncurrent averages 0.309 A, between 0.167 A and 0.442 A, which matches 12 V x 0.12 A / 5 V\n/ 0.9.\n\nTRY: set R1 to 100k: OUT = 0.6 x (1 + 10) = 6.60 V.","explain":true},
-    {"kind":"text","at":[2,24],"text":"L1 stores the energy; D1 is a Schottky\nrectifier.","explain":true}
+    {"kind":"text","at":[2,29],"text":"WHAT IT DOES: boosts 5 V to 12 V for a 120 mA load with an MT3608-class boost converter\nIC.\n\nHOW IT WORKS: the IC switches the lower end of L1 to ground at 1.2 MHz. While the switch\nis on the inductor current rises. When it turns off the current flows through D1 into\nCO. The controller sets the duty cycle until FB is at 0.6 V, so OUT = 0.6 V × (1 + 191k\n/ 10k) = 12.1 V. The soft start (0.3 ms) avoids an input surge.\n\nWATCH: OUT averages 12.05 V with about 40 mV of ripple and FB = 0.600 V. The inductor\ncurrent averages 0.309 A, between 0.167 A and 0.442 A, which matches 12 V × 0.12 A / 5 V\n/ 0.9.\n\nTRY: set R1 to 100k: OUT = 0.6 × (1 + 10) = 6.60 V.","explain":true},
+    {"kind":"text","at":[2,24],"text":"L1 stores the energy. D1 is a Schottky\nrectifier.","explain":true}
   ]
 }

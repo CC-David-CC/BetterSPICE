@@ -7,7 +7,7 @@ const ramp = (pts) => ({ points: pts });
 
 export default function (def) {
   def({ slug: 'high-side-current-sense-opamp-mosfet', category: cat, name: 'High-side current sense with op-amp and MOSFET',
-    description: 'A 0.1 Ω shunt sits in the 12 V supply line of the load. The op-amp forces the same voltage across a 100 Ω resistor; the P-MOSFET passes that small current (I·0.1/100) to ground into 4.7 kΩ, so Vout = I × 0.1 × 4.7k/100 = 4.7 V per ampere, referenced to ground even though the shunt is at 12 V. A second load switches in at 5 ms.',
+    description: 'A 0.1 Ω shunt sits in the 12 V supply line of the load. The op-amp forces the same voltage across a 100 Ω resistor. The P-MOSFET passes that small current (I·0.1/100) to ground into 4.7 kΩ, so Vout = I × 0.1 × 4.7k/100 = 4.7 V per ampere, referenced to ground even though the shunt is at 12 V. A second load switches in at 5 ms.',
     sim: SIM(2e-6, 0.01, 8, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.DC('V1', 'VCC', 12, 0, 0);
@@ -24,7 +24,7 @@ export default function (def) {
     S.note('Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro / Rg: 2.35 V then 6.96 V, ground referenced.');
   });
 
-  def({ slug: '4-20ma-current-loop-transmitter', category: cat, name: '4-20 mA current-loop transmitter (0-5 V in)',
+  def({ slug: '4-20ma-current-loop-transmitter', category: cat, name: '4-20 mA current-loop transmitter (0 V to 5 V in)',
     description: 'An op-amp and a MOSFET make a current sink with a 100 Ω sense resistor: the op-amp forces V(SENSE) = 0.4 V + 0.32 × Vin, so the loop current is 4 mA at 0 V in and 20 mA at 5 V in, whatever the 24 V loop sees (here 250 Ω of receiver). Vin steps through 0, 2.5 and 5 V.',
     sim: SIM(2e-6, 0.012, 2.2, 0.001) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
@@ -42,8 +42,8 @@ export default function (def) {
     S.note('Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the loop.');
   });
 
-  def({ slug: '4-20ma-receiver-with-fault-detect', category: cat, name: '4-20 mA receiver: 0-5 V output and broken-loop alarm',
-    description: 'The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA. The ideal op-amp has no rail clamp, so below 4 mA the output goes negative (−1.25 V at 0 mA).',
+  def({ slug: '4-20ma-receiver-with-fault-detect', category: cat, name: '4-20 mA receiver: 0 V to 5 V output and broken-loop alarm',
+    description: 'The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0 V to 5 V corresponds to 4-20 mA. A comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA. The ideal op-amp has no rail clamp, so below 4 mA the output goes negative (−1.25 V at 0 mA).',
     sim: SIM(1e-5, 0.02, 6, 0.002) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC'] });
     S.V('IL', 'ifunc', 'SENSE', 0, { wave: 'triangle', freq: 100, ipp: 22e-3, levels: 'from0' }, 8, 18);
@@ -112,7 +112,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'opamp-class-ab-output-booster', category: cat, name: 'Op-amp with complementary emitter-follower booster',
-    description: 'A complementary NPN/PNP pair inside the feedback loop lets an op-amp drive an 8 Ω load with 125 mA peaks. The pair alone would have a ±0.6 V dead zone (crossover distortion); with the loop closed around it the op-amp jumps across the dead zone and the 1 V, 1 kHz output stays a clean sine with gain 2.',
+    description: 'A complementary NPN/PNP pair inside the feedback loop lets an op-amp drive an 8 Ω load with 125 mA peaks. The pair alone would have a ±0.6 V dead zone (crossover distortion). With the loop closed around it the op-amp jumps across the dead zone and the 1 V, 1 kHz output stays a clean sine with gain 2.',
     sim: SIM(2e-6, 0.004, 1.5, 0.0004) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     S.DC('VP', 'VCC', 12, 34, 4); S.V('VN', 'vdc', 0, 'VEE', { v: 12 }, 34, 27, 'V');
@@ -128,7 +128,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'comparator-pwm-modulator', category: cat, name: 'Comparator PWM modulator: triangle versus control voltage',
-    description: 'A 10 kHz triangle (0-5 V) is compared with a DC control voltage: the output is high while the control is above the triangle, so its duty equals Vc / 5 V. The control steps 1 V, 2.5 V, 4 V for 20 %, 50 % and 80 % duty; this is the modulator inside every PWM controller.',
+    description: 'A 10 kHz triangle (0 V to 5 V) is compared with a DC control voltage: the output is high while the control is above the triangle, so its duty equals Vc / 5 V. The control steps 1 V, 2.5 V, 4 V for 20 %, 50 % and 80 % duty. This is the modulator inside every PWM controller.',
     sim: SIM(5e-7, 0.009, 5.5, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.V('VT', 'vfunc', 'TRI', 0, { wave: 'triangle', freq: 10000, vpp: 5, levels: 'from0' }, 0, 0);
@@ -141,7 +141,7 @@ const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
   });
 
   def({ slug: 'bipolar-to-unipolar-level-shifter', category: cat, name: 'Bipolar to unipolar level shifter for an ADC input',
-    description: 'An ADC that accepts 0-5 V cannot take a ±5 V signal. Two 10 kΩ resistors average the signal with a 5 V reference, giving (Vin + 5 V) / 2, and a follower buffers it: the ±5 V, 100 Hz sine becomes a 0-5 V sine centred on 2.5 V, with no output ever below ground.',
+    description: 'An ADC that accepts 0 V to 5 V cannot take a ±5 V signal. Two 10 kΩ resistors average the signal with a 5 V reference to (Vin + 5 V) / 2, and a follower buffers it: the ±5 V, 100 Hz sine becomes a 0 V to 5 V sine centred on 2.5 V, with no output ever below ground.',
     sim: SIM(1e-5, 0.02, 6, 0.002) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 5, freq: 100 }, 0, 0);

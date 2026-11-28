@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "RGB LED colour mixing with PWM",
   "category": "Displays",
-  "description": "Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour; I R / I G / I B show each die’s current pulses.",
+  "description": "Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour. I R / I G / I B show each die’s current pulses.",
   "sim": {"dt":0.000001,"speed":0.002,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000005}},
   "parts": [
     {"id":"VR","type":"vpulse","pins":[[4,8],[4,12]],"p":{"v1":0,"v2":5,"rise":1e-7,"fall":1e-7,"width":0.0008,"period":0.001}},

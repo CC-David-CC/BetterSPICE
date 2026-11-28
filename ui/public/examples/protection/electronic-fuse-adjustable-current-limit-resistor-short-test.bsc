@@ -37,10 +37,10 @@
     {"label":"I load","kind":"i","part":"U1","pin":1}
   ],
   "graphics": [
-    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: protects a supply rail against a short circuit. Unlike a fuse it recovers\nwithout being replaced, and unlike a plain switch it limits the current instead of\npassing it.\n\nHOW IT WORKS: U1 is a switch with a current limiter. The resistor RIL on the ILIM pin\nsets the limit to 100000 / RIL = 2.5 A. When the load wants more, the switch behaves as\na current source and its voltage rises, so it heats. After a fault time of about 1 ms\nthe thermal protection turns it off.\n\nWATCH: before 20 ms VOUT is 11.97 V and the load draws 0.998 A. After the short starts,\nI(V1) is 2.5 A and VOUT 2.3 V. At 21.9 ms the output turns off and both fall to zero.\n\nTRY: set RIL to 20000 ohm. The limit doubles to 5 A, VOUT during the short is 4.6 V, and\nthe output still turns off.","explain":true},
+    {"kind":"text","at":[3,21],"text":"WHAT IT DOES: protects a supply rail against a short circuit. Unlike a fuse it recovers\nwithout being replaced, and unlike a plain switch it limits the current instead of\npassing it.\n\nHOW IT WORKS: U1 is a switch with a current limiter. The resistor RIL on the ILIM pin\nsets the limit to 100000 / RIL = 2.5 A. When the load wants more, the switch behaves as\na current source and its voltage rises, so it heats. After a fault time of about 1 ms\nthe thermal protection turns it off.\n\nWATCH: before 20 ms VOUT is 11.97 V and the load draws 0.998 A. After the short starts,\nI(V1) is 2.5 A and VOUT 2.3 V. At 21.9 ms the output turns off and both fall to zero.\n\nTRY: set RIL to 20000 Ω. The limit doubles to 5 A, VOUT during the short is 4.6 V, and\nthe output still turns off.","explain":true},
     {"kind":"text","at":[6,13.2],"text":"V1 is the 12 V\nsupply.","explain":true},
     {"kind":"text","at":[17.5,17],"text":"RIL sets the current\nlimit.","explain":true},
-    {"kind":"text","at":[27,16.5],"text":"RL is the 12 ohm\nload.","explain":true},
+    {"kind":"text","at":[27,16.5],"text":"RL is the 12 Ω load.","explain":true},
     {"kind":"text","at":[36,17],"text":"S1 and RF are a short\ncircuit added at 20 ms.","explain":true}
   ]
 }

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Discrete buck with an undervoltage-lockout comparator",
   "category": "Discrete switching regulators",
-  "description": "A divider and a comparator with 0.3 V of hysteresis watch the input: below about 8 V the comparator holds the error-amplifier output at ground through a switch, the duty is zero and the output stays off even though the reference is already ramping. The input rises from 0 to 12 V over 6 ms; the regulator starts only after 8 V is reached (at about 4 ms) and then the output rises to 5.0 V.",
+  "description": "A divider and a comparator with 0.3 V of hysteresis watch the input: below about 8 V the comparator holds the error-amplifier output at ground through a switch, the duty is zero and the output stays off even though the reference is already ramping. The input rises from 0 to 12 V over 6 ms. The regulator starts only after 8 V is reached (at about 4 ms) and then the output rises to 5.0 V.",
   "sim": {"dt":2e-7,"speed":0.0007,"vRange":14,"simulate":{"stop":0.014,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[10,19],[10,23]],"p":{"points":[[0,0],[0.006,12],[1,12]]}},

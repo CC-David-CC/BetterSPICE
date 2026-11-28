@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "RLC series resonance",
   "category": "Basics",
-  "description": "A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input; detune V1 to see it collapse.",
+  "description": "A 1 V sine at 5.03 kHz drives a series RLC tuned to f0 = 1/(2π√LC) = 5.03 kHz. At resonance the capacitor voltage is Q = √(L/C)/R ≈ 10 times the input. Detune V1 to see it collapse.",
   "sim": {"dt":2e-7,"speed":0.0001,"vRange":12,"simulate":{"stop":0.005,"maxStep":0.000001}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[4,4],[4,8]],"p":{"amp":1,"freq":5033}},
@@ -25,9 +25,9 @@
     {"label":"I loop","kind":"i","part":"R1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,-14.3],"text":"WHAT IT DOES: shows that a coil and a capacitor in series, driven at just the right\nfrequency (resonance), build a voltage across the capacitor about ten times larger than\nthe source that drives them.\n\nHOW IT WORKS: a coil resists current more the faster the signal changes. A capacitor\nresists current less the faster the signal changes. At one frequency, 5.03 kHz, the two\noppose the current by the same amount but in opposite ways, so they cancel each other\nout and only R1 (33 ohm) is left to limit the current: 1 V / 33 ohm = 30 mA. That\ncurrent also flows through C1. At 5 kHz C1 opposes current by 316 ohm, so the voltage\nacross C1 is 30 mA x 316 ohm = 9.6 V, ten times the 1 V source. The source only supplies\nthe energy lost in R1; the rest is swapped between L1 and C1. It takes some cycles to\nbuild up, since each swing adds to the last.\n\nWATCH: V C1 starts small and grows over the first few milliseconds until its peaks reach\nabout 9.6 V, 9.6 times V in. The loop current settles at 30 mA peak.\n\nTRY: change V1's frequency to 4000. Away from resonance L1 and C1 no longer cancel, the\ncurrent drops to 7 mA and V C1 peaks at only 2.6 V. Or change R1 to 100: more\nresistance, so V C1 peaks at 3.2 V.","explain":true},
-    {"kind":"text","at":[4,12.5],"text":"R1 (33 ohm) is the only part\nthat uses up energy, so at\nresonance it alone sets the\ncurrent: 1 V / 33 ohm = 30 mA.\nA smaller R1 gives a bigger\nvoltage across C1.","explain":true},
-    {"kind":"text","at":[11,4.5],"text":"At 5.03 kHz L1 and C1\neach oppose the current\nby 316 ohm, in opposite\nways, so they cancel.","explain":true},
-    {"kind":"text","at":[27,4],"text":"C1 is where the voltage builds\nup: 30 mA through 316 ohm is\n9.6 V.","explain":true}
+    {"kind":"text","at":[4,-14.3],"text":"WHAT IT DOES: shows that a coil and a capacitor in series, driven at just the right\nfrequency (resonance), build a voltage across the capacitor about ten times larger than\nthe source that drives them.\n\nHOW IT WORKS: a coil resists current more the faster the signal changes. A capacitor\nresists current less the faster the signal changes. At one frequency, 5.03 kHz, the two\noppose the current by the same amount but in opposite ways, so they cancel each other\nout and only R1 (33 Ω) is left to limit the current: 1 V / 33 Ω = 30 mA. That current\nalso flows through C1. At 5 kHz C1 opposes current by 316 Ω, so the voltage across C1 is\n30 mA × 316 Ω = 9.6 V, ten times the 1 V source. The source only supplies the energy\nlost in R1. The rest is swapped between L1 and C1. It takes some cycles to build up,\nsince each swing adds to the last.\n\nWATCH: V C1 starts small and grows over the first few milliseconds until its peaks reach\nabout 9.6 V, 9.6 times V in. The loop current settles at 30 mA peak.\n\nTRY: change V1's frequency to 4000. Away from resonance L1 and C1 no longer cancel, the\ncurrent drops to 7 mA and V C1 peaks at only 2.6 V. Or change R1 to 100: more\nresistance, so V C1 peaks at 3.2 V.","explain":true},
+    {"kind":"text","at":[4,12.5],"text":"R1 (33 Ω) is the only part\nthat uses up energy, so at\nresonance it alone sets the\ncurrent: 1 V / 33 Ω = 30 mA. A\nsmaller R1 gives a bigger\nvoltage across C1.","explain":true},
+    {"kind":"text","at":[11,4.5],"text":"At 5.03 kHz L1 and C1\neach oppose the current\nby 316 Ω, in opposite\nways, so they cancel.","explain":true},
+    {"kind":"text","at":[27,4],"text":"C1 is where the voltage builds\nup: 30 mA through 316 Ω is 9.6\nV.","explain":true}
   ]
 }

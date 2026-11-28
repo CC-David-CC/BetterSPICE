@@ -6,7 +6,7 @@ export default function (def) {
   const cat = 'Filters';
 
   def({ slug: 'rc-low-pass', category: cat, name: 'RC low-pass, 1.6 kHz',
-    description: 'R1 = 1 kΩ and C1 = 100 nF give fc = 1/(2πRC) ≈ 1.6 kHz. The input mixes 200 Hz and 20 kHz; the output keeps the slow sine and strips most of the fast one.',
+    description: 'R1 = 1 kΩ and C1 = 100 nF give fc = 1/(2πRC) ≈ 1.6 kHz. The input mixes 200 Hz and 20 kHz. The output keeps the slow sine and strips most of the fast one.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 2, simulate: { stop: 0.02, maxStep: 2e-6 } } }, c => {
     c.wire([4, 12], [20, 12]);
     c.add('V1', 'vsin', [[4, 2], [4, 6]], { amp: 1, freq: 200 });
@@ -34,7 +34,7 @@ export default function (def) {
   });
 
   def({ slug: 'rlc-band-pass', category: cat, name: 'Passive RLC band-pass, 10 kHz',
-    description: 'Series L1 and C1 resonate at 10 kHz and pass that frequency to R1; 1 kHz and 100 kHz components are attenuated. Q = √(L/C)/R ≈ 1.',
+    description: 'Series L1 and C1 resonate at 10 kHz and pass that frequency to R1. 1 kHz and 100 kHz components are attenuated. Q = √(L/C)/R ≈ 1.',
     sim: { dt: 1e-7, speed: 1e-4, vRange: 2, simulate: { stop: 3e-3, maxStep: 2e-7 } } }, c => {
     c.wire([4, 14], [24, 14]);
     c.add('V1', 'vsin', [[4, 2], [4, 6]], { amp: 0.5, freq: 10000 });

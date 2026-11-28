@@ -49,7 +49,7 @@ export default function (def) {
   });
 
   // ---- 7th-order Butterworth low-pass
-  def({ slug: 'butterworth-lc-low-pass-7th-order-100mhz-50-ohm', category: 'RF', name: "Seventh-order Butterworth LC low-pass filter for 100 MHz in a 50 ohm system",
+  def({ slug: 'butterworth-lc-low-pass-7th-order-100mhz-50-ohm', category: 'RF', name: "Seventh-order Butterworth LC low-pass filter for 100 MHz in a 50 Ω system",
     description: "A ladder of four capacitors (15, 56, 56, 15 pF) and three inductors (100, 160, 100 nH) between a 50 Ω source and a 50 Ω load forms a seventh-order Butterworth low-pass filter with its -3 dB point at 100 MHz. The passband is flat within 0.2 dB up to 80 MHz, and the response falls by 10.6 dB at 120 MHz, 42 dB at 200 MHz and 67 dB at 300 MHz below the passband. The 6.02 dB level at the load is the divider of the two 50 Ω resistors.",
     tags: ['butterworth', 'lc filter', 'low-pass', '50 ohm', 'harmonic filter'],
     sim: sim(1e-7, 1e-8, 1e-10, 2, { ac: { source: 'V1', fStart: 1e6, fStop: 1e9, ppd: 40 } }) }, c => {
@@ -69,7 +69,7 @@ export default function (def) {
   });
 
   // ---- pi matching network
-  def({ slug: 'pi-matching-network-10-to-50-ohm-13-56-mhz', category: 'RF', name: "Pi matching network that matches a 10 ohm amplifier output to a 50 ohm load at 13.56 MHz",
+  def({ slug: 'pi-matching-network-10-to-50-ohm-13-56-mhz', category: 'RF', name: "Pi matching network that matches a 10 Ω amplifier output to a 50 Ω load at 13.56 MHz",
     description: "A power amplifier stage with an optimum load of 10 Ω must drive a 50 Ω antenna at 13.56 MHz. A pi network of 2.4 nF, 159 nH and 1.17 nF, designed for a loaded Q of 5, transforms the 50 Ω down to 10 Ω. At 13.56 MHz the source delivers all of its available power, which shows as +0.97 dB at the load above the divider level. The network is a low-pass filter too: the second harmonic at 27.12 MHz is 25 dB down and the third at 40.68 MHz 37 dB.",
     tags: ['pi network', 'impedance matching', '13.56 mhz', 'power amplifier'],
     sim: sim(1e-6, 1e-7, 2e-10, 2, { ac: { source: 'V1', fStart: 1e6, fStop: 100e6, ppd: 60 } }) }, c => {

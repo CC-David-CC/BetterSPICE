@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Three-stage RC ladder low-pass",
   "category": "Filters",
-  "description": "Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone; compare with the single RC low-pass.",
+  "description": "Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone. Compare with the single RC low-pass.",
   "sim": {"dt":0.000001,"speed":0.0016666666666666668,"vRange":2,"simulate":{"stop":0.02,"maxStep":0.000002},"ac":{"source":"V1","fStart":1,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":1,"freq":200}},

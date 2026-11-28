@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "MCU touch sensor by RC timing",
   "category": "Digital control",
-  "description": "Every 1 ms U1 empties the pad, then charges it through R1 (1 Mohm) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 us, a finger (C2, 20 pF more) makes it 36 us, so above 24 us the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.",
+  "description": "Every 1 ms U1 empties the pad, then charges it through R1 (1 MΩ) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 µs, a finger (C2, 20 pF more) makes it 36 µs, so above 24 µs the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.",
   "sim": {"dt":1e-7,"speed":0.002,"vRange":3.3,"simulate":{"stop":0.025,"maxStep":0.000001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
@@ -43,8 +43,8 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[0,-8.8],"text":"WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a\nmetal pad by timing how long it takes to charge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 us to empty the pad, notes the time and\nsets CHG high. The pad then charges through R1 (1 Mohm) towards 3.3 V with the time\nconstant R x C. PAD is an input and reads high when the pad passes 0.7 x 3.3 V = 2.31 V,\nwhich takes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that\ninstant and works out dt. The bare pad, C1 = 10 pF, takes 1.2 x 1 Mohm x 10 pF = 12 us. A\nfinger (C2, 20 pF, connected by S1) makes it 30 pF and 36 us. Above 24 us, midway, U1\ncounts a touch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5\nto 7.5 ms of every 10 ms.","explain":true},
-    {"kind":"text","at":[0,23],"text":"WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V\nafter 12.0 us untouched, 36.0 us touched. V LED goes high at 3.2 ms, the first measurement\nafter the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and\n\"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 us, below\n24, and the LED stays off. Lower the 24us in the code to 15us and it works again.","explain":true},
+    {"kind":"text","at":[0,-8.8],"text":"WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a\nmetal pad by timing how long it takes to charge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 µs to empty the pad, notes the time and\nsets CHG high. The pad then charges through R1 (1 MΩ) towards 3.3 V with the time constant\nR × C. PAD is an input and reads high when the pad passes 0.7 × 3.3 V = 2.31 V, which\ntakes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that instant\nand works out dt. The bare pad, C1 = 10 pF, takes 1.2 × 1 MΩ × 10 pF = 12 µs. A finger\n(C2, 20 pF, connected by S1) makes it 30 pF and 36 µs. Above 24 µs, midway, U1 counts a\ntouch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5 to 7.5 ms\nof every 10 ms.","explain":true},
+    {"kind":"text","at":[0,23],"text":"WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V\nafter 12.0 µs untouched, 36.0 µs touched. V LED goes high at 3.2 ms, the first measurement\nafter the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and\n\"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 µs, below\n24, and the LED stays off. Lower the 24 µs in the code to 15 µs and it works again.","explain":true},
     {"kind":"text","at":[3,12.5],"text":"R1 charges the\npad C1.","explain":true},
     {"kind":"text","at":[15,19.5],"text":"S1 and C2 are the\nfinger.","explain":true}
   ]

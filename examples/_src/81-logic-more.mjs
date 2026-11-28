@@ -11,7 +11,7 @@ export default function (def0) {
   const def = withLay(def0);
 
   def({ slug: 'rising-edge-pulse-and-not', category: 'Digital and mixed', name: 'Rising-edge detector: an AND, an inverter and an RC delay',
-    description: 'A rising edge detector makes a short pulse each time its input goes high. The input goes straight to an AND gate and also through an RC delay and an inverter, so for the short time while the delayed copy has not caught up both AND inputs are high. The pulse width is set by the RC, here 10 kΩ and 2.2 nF, and is about 15 µs; the falling edge makes no pulse.',
+    description: 'A rising edge detector makes a short pulse each time its input goes high. The input goes straight to an AND gate and also through an RC delay and an inverter, so for the short time while the delayed copy has not caught up both AND inputs are high. The pulse width is set by the RC, here 10 kΩ and 2.2 nF, and is about 15 µs. The falling edge makes no pulse.',
     sim: { dt: 2e-7, speed: 2e-4, vRange: 5, simulate: { stop: 1.2e-3, maxStep: 4e-7 } } }, L => {
     L.vsq('VA', 3, 4, 'A', 2000);
     L.two('R1', 'res', [20, 12], 'r', 4, { r: 10000 }, undefined, ['A', 'AD']);

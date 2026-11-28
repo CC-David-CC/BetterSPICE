@@ -6,7 +6,7 @@
     0.4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a 10 kHz clock into a 20 kHz clock using one gate and a delay. It is a cheap frequency doubler.\n\nHOW IT WORKS: B1 makes a copy of CLK that arrives 25 us late (CLKD). An XOR gate is high only while its two inputs differ. Right after every edge of CLK, rising or falling, the delayed copy has not caught up yet, so the two inputs differ for exactly the delay, 25 us. OUT2X therefore pulses high for 25 us after every edge. A 10 kHz clock has two edges in each 100 us period, so there are two pulses per period: 20 kHz. The delay is a quarter of the period, which makes each pulse half of the 50 us spacing: 50 % duty.\n\nWATCH: CLKD is CLK shifted 25 us later. OUT2X runs at 20 kHz, high for 25 us and low for 25 us.\n\nTRY: change B1's tpd to 10u. OUT2X is still 20 kHz, but each pulse is only 10 us wide (20 % duty). The delay sets the pulse width, and it has to stay shorter than half the clock period, so this doubler only works over a narrow range of frequencies."
+   "text": "WHAT IT DOES: turns a 10 kHz clock into a 20 kHz clock using one gate and a delay. It is a cheap frequency doubler.\n\nHOW IT WORKS: B1 makes a copy of CLK that arrives 25 µs late (CLKD). An XOR gate is high only while its two inputs differ. Right after every edge of CLK, rising or falling, the delayed copy has not caught up yet, so the two inputs differ for exactly the delay, 25 µs. OUT2X therefore pulses high for 25 µs after every edge. A 10 kHz clock has two edges in each 100 µs period, so there are two pulses per period: 20 kHz. The delay is a quarter of the period, which makes each pulse half of the 50 µs spacing: 50 % duty.\n\nWATCH: CLKD is CLK shifted 25 µs later. OUT2X runs at 20 kHz, high for 25 µs and low for 25 µs.\n\nTRY: change B1's tpd to 10u. OUT2X is still 20 kHz, but each pulse is only 10 µs wide (20 % duty). The delay sets the pulse width, and it has to stay shorter than half the clock period, so this doubler only works over a narrow range of frequencies."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     19.6
    ],
    "wrap": 30,
-   "text": "B1 is a delay: its output CLKD is CLK, 25 us later."
+   "text": "B1 is a delay: its output CLKD is CLK, 25 µs later."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     21.4
    ],
    "wrap": 36,
-   "text": "X1 is high only when CLK and CLKD differ, which is the 25 us after each edge."
+   "text": "X1 is high only when CLK and CLKD differ, which is the 25 µs after each edge."
   }
  ],
  "duty-cycle-restorer-divide-by-2": [
@@ -40,7 +40,7 @@
     -0.6
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a lopsided clock (20 kHz, high for only 20 % of each cycle) into a clean 10 kHz clock that is high exactly half of the time. Wherever a circuit needs a true 50 % clock, a divide-by-two can supply it.\n\nHOW IT WORKS: F0 is a D flip-flop whose inverted output is wired back to its D input, so on each rising edge of CLK it flips to the opposite state. It is a toggle flip-flop. It only looks at rising edges, and CLK has exactly one per period however long it stays high. So Q changes state once per CLK period: it stays high for one whole CLK period (50 us), then low for the next. That is half the frequency, and exactly 50 % duty, whatever the duty of CLK was.\n\nWATCH: CLK is high for 10 us out of every 50 us. Q is high for 50 us and low for 50 us (10 kHz).\n\nTRY: change VC's duty to 0.8, so CLK is high 80 % of the time. Q is still 10 kHz and still 50 %."
+   "text": "WHAT IT DOES: turns a lopsided clock (20 kHz, high for only 20 % of each cycle) into a clean 10 kHz clock that is high exactly half of the time. Wherever a circuit needs a true 50 % clock, a divide-by-two can supply it.\n\nHOW IT WORKS: F0 is a D flip-flop whose inverted output is wired back to its D input, so on each rising edge of CLK it flips to the opposite state. It is a toggle flip-flop. It only looks at rising edges, and CLK has exactly one per period however long it stays high. So Q changes state once per CLK period: it stays high for one whole CLK period (50 µs), then low for the next. That is half the frequency, and exactly 50 % duty, whatever the duty of CLK was.\n\nWATCH: CLK is high for 10 µs out of every 50 µs. Q is high for 50 µs and low for 50 µs (10 kHz).\n\nTRY: change VC's duty to 0.8, so CLK is high 80 % of the time. Q is still 10 kHz and still 50 %."
   },
   {
    "at": [
@@ -66,7 +66,7 @@
     24.4
    ],
    "wrap": 48,
-   "text": "WHAT IT DOES: makes a short pulse each time a signal changes. RISE pulses on rising edges, FALL on falling edges and BOTH on every edge.\n\nHOW IT WORKS: B1 makes a copy of IN that is 1 us late, so for 1 us after any edge IN and the copy disagree. After a rising edge IN is high while the copy is still low: A1 (AND of IN and the inverted copy from N1) is high only then. After a falling edge IN is low while the copy is still high: A2 (AND of inverted IN from N2 and the copy) is high only then. XOR gate X1 is high whenever the two differ, which covers both kinds of edge. The pulse width is the delay.\n\nWATCH: IN is a 5 kHz square wave, high for 80 us of every 200 us. RISE pulses at 0 us and 200 us, FALL at 80 us and 280 us, and BOTH at all of them. Each pulse is 1 us wide.\n\nTRY: change B1's tpd to 5u. The pulses become 5 us wide."
+   "text": "WHAT IT DOES: makes a short pulse each time a signal changes. RISE pulses on rising edges, FALL on falling edges and BOTH on every edge.\n\nHOW IT WORKS: B1 makes a copy of IN that is 1 µs late, so for 1 µs after any edge IN and the copy disagree. After a rising edge IN is high while the copy is still low: A1 (AND of IN and the inverted copy from N1) is high only then. After a falling edge IN is low while the copy is still high: A2 (AND of inverted IN from N2 and the copy) is high only then. XOR gate X1 is high whenever the two differ, which covers both kinds of edge. The pulse width is the delay.\n\nWATCH: IN is a 5 kHz square wave, high for 80 µs of every 200 µs. RISE pulses at 0 µs and 200 µs, FALL at 80 µs and 280 µs, and BOTH at all of them. Each pulse is 1 µs wide.\n\nTRY: change B1's tpd to 5u. The pulses become 5 µs wide."
   },
   {
    "at": [
@@ -82,7 +82,7 @@
     19.2
    ],
    "wrap": 30,
-   "text": "B1 delays a copy of IN by 1 us. That delay sets how wide the pulses are."
+   "text": "B1 delays a copy of IN by 1 µs. That delay sets how wide the pulses are."
   },
   {
    "at": [
@@ -116,7 +116,7 @@
     8
    ],
    "wrap": 46,
-   "text": "WHAT IT DOES: makes two clocks, PHI1 and PHI2, that are never high at the same time, with a short gap between them. Switched-capacitor and dynamic logic circuits need this, so that two switches never close together.\n\nHOW IT WORKS: N0 inverts the 20 kHz clock. A NOR gate is high only when both its inputs are low. G1 gets inverted CLK and PHI2 (delayed by B2), so PHI1 can be high only while CLK is high and PHI2 has been low for the delay. G2 gets CLK and PHI1 (delayed by B1), so PHI2 can be high only while CLK is low and PHI1 has been low for the delay. When CLK rises, G2 forces PHI2 low at once. G1 cannot raise PHI1 until B2 passes the news of PHI2 falling, 0.5 us later. When CLK falls it works the same the other way. Each phase waits for the other to be seen low before it rises, which leaves a dead time equal to the delay."
+   "text": "WHAT IT DOES: makes two clocks, PHI1 and PHI2, that are never high at the same time, with a short gap between them. Switched-capacitor and dynamic logic circuits need this, so that two switches never close together.\n\nHOW IT WORKS: N0 inverts the 20 kHz clock. A NOR gate is high only when both its inputs are low. G1 gets inverted CLK and PHI2 (delayed by B2), so PHI1 can be high only while CLK is high and PHI2 has been low for the delay. G2 gets CLK and PHI1 (delayed by B1), so PHI2 can be high only while CLK is low and PHI1 has been low for the delay. When CLK rises, G2 forces PHI2 low at once. G1 cannot raise PHI1 until B2 passes the news of PHI2 falling, 0.5 µs later. When CLK falls it works the same the other way. Each phase waits for the other to be seen low before it rises, which leaves a dead time equal to the delay."
   },
   {
    "at": [
@@ -124,7 +124,7 @@
     23.6
    ],
    "wrap": 46,
-   "text": "WATCH: CLK rises at 0. PHI2 falls at 0.01 us and PHI1 rises at 0.52 us. CLK falls at 25 us. PHI1 falls at 25.02 us and PHI2 rises at 25.53 us. PHI1 and PHI2 are never high together.\n\nTRY: change both B1 and B2 to tpd = 1u. The gap between the phases doubles to 1.0 us."
+   "text": "WATCH: CLK rises at 0. PHI2 falls at 0.01 µs and PHI1 rises at 0.52 µs. CLK falls at 25 µs. PHI1 falls at 25.02 µs and PHI2 rises at 25.53 µs. PHI1 and PHI2 are never high together.\n\nTRY: change both B1 and B2 to tpd = 1u. The gap between the phases doubles to 1.0 µs."
   },
   {
    "at": [
@@ -166,7 +166,7 @@
     14.5
    ],
    "wrap": 78,
-   "text": "WHAT IT DOES: compares two ways of measuring the phase difference between two signals. REF and SIG are 10 kHz squares and SIG lags REF by 60 degrees, a sixth of a cycle. An XOR gate and a phase-frequency detector (PFD) each turn that gap into pulses, and an RC filter averages them into a voltage.\n\nHOW IT WORKS: the XOR output is high whenever REF and SIG differ: the 60 degrees after each of REF's two edges, a third of every cycle. R1 and C1 average that to 5 V x 1/3 = 1.67 V. The PFD is a small state machine: a rising edge on REF raises UP and the next one on SIG clears it, so UP is high for a sixth of the cycle and averages 0.83 V. Whether SIG lags or leads, the XOR pulses are the same width, so it cannot say which is ahead. The PFD can: when the frequencies differ it makes UP pulses or DN pulses depending on which signal is faster.\n\nWATCH: XOR is high a third of each cycle and XAVG climbs toward 1.67 V (1.5 V by 3 ms). UP is high a sixth of each cycle and UAVG heads for 0.83 V.\n\nTRY: change VS's phase from -60 to 60, so SIG leads REF. XAVG still settles at 1.67 V, but UAVG goes to 4.17 V (run 12 ms to let the filters settle). Or set VS to 11 kHz or 9 kHz: XAVG is about 2.3 V either way, but UAVG is 0.01 V at 11 kHz and 2.6 V at 9 kHz."
+   "text": "WHAT IT DOES: compares two ways of measuring the phase difference between two signals. REF and SIG are 10 kHz squares and SIG lags REF by 60 degrees, a sixth of a cycle. An XOR gate and a phase-frequency detector (PFD) each turn that gap into pulses, and an RC filter averages them into a voltage.\n\nHOW IT WORKS: the XOR output is high whenever REF and SIG differ: the 60 degrees after each of REF's two edges, a third of every cycle. R1 and C1 average that to 5 V × 1/3 = 1.67 V. The PFD is a small state machine: a rising edge on REF raises UP and the next one on SIG clears it, so UP is high for a sixth of the cycle and averages 0.83 V. Whether SIG lags or leads, the XOR pulses are the same width, so it cannot say which is ahead. The PFD can: when the frequencies differ it makes UP pulses or DN pulses depending on which signal is faster.\n\nWATCH: XOR is high a third of each cycle and XAVG climbs toward 1.67 V (1.5 V by 3 ms). UP is high a sixth of each cycle and UAVG heads for 0.83 V.\n\nTRY: change VS's phase from -60 to 60, so SIG leads REF. XAVG still settles at 1.67 V, but UAVG goes to 4.17 V (run 12 ms to let the filters settle). Or set VS to 11 kHz or 9 kHz: XAVG is about 2.3 V either way, but UAVG is 0.01 V at 11 kHz and 2.6 V at 9 kHz."
   },
   {
    "at": [
@@ -250,7 +250,7 @@
     -1.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a phase-locked loop (PLL) in its simplest form. It makes the oscillator U1 run at exactly the same frequency as the 10 kHz reference REF, even though U1 starts out at a different frequency.\n\nHOW IT WORKS: U1 is a VCO (voltage-controlled oscillator): 8 kHz plus 1 kHz per volt on CTRL. The XOR gate X1 compares REF with VOUT and is high while they differ. R1 and C1 average its pulses into CTRL, so the longer the XOR is high, the higher CTRL. This closes a loop. If the VCO is too slow, VOUT slips further behind REF, the XOR is high for longer, CTRL rises and the VCO speeds up. If it is too fast, the reverse. The loop rests when the VCO is at exactly 10 kHz, which needs CTRL = 2 V. The XOR must then average 2 V, so it is high 40 % of the time: VOUT lags REF by 72 degrees.\n\nWATCH: CTRL starts at 4 V, so the VCO starts at 12 kHz. CTRL falls and rings and has settled at 2.00 V by about 8 ms, with 0.06 V of ripple. VOUT is then 10.000 kHz, 20 us (72 degrees) behind REF.\n\nTRY: change U1's f0 to 7000. The loop still locks at 10 kHz, but now CTRL settles at 3.0 V and the lag grows to 108 degrees. Change R1 to 3k instead: it settles in 4.9 ms instead of 8.4 ms, but the ripple on CTRL grows from 0.06 V to 0.2 V."
+   "text": "WHAT IT DOES: a phase-locked loop (PLL) in its simplest form. It makes the oscillator U1 run at exactly the same frequency as the 10 kHz reference REF, even though U1 starts out at a different frequency.\n\nHOW IT WORKS: U1 is a VCO (voltage-controlled oscillator): 8 kHz plus 1 kHz per volt on CTRL. The XOR gate X1 compares REF with VOUT and is high while they differ. R1 and C1 average its pulses into CTRL, so the longer the XOR is high, the higher CTRL. This closes a loop. If the VCO is too slow, VOUT slips further behind REF, the XOR is high for longer, CTRL rises and the VCO speeds up. If it is too fast, the reverse. The loop rests when the VCO is at exactly 10 kHz, which needs CTRL = 2 V. The XOR must then average 2 V, so it is high 40 % of the time: VOUT lags REF by 72 degrees.\n\nWATCH: CTRL starts at 4 V, so the VCO starts at 12 kHz. CTRL falls and rings and has settled at 2.00 V by about 8 ms, with 0.06 V of ripple. VOUT is then 10.000 kHz, 20 µs (72 degrees) behind REF.\n\nTRY: change U1's f0 to 7000. The loop still locks at 10 kHz, but now CTRL settles at 3.0 V and the lag grows to 108 degrees. Change R1 to 3k instead: it settles in 4.9 ms instead of 8.4 ms, but the ripple on CTRL grows from 0.06 V to 0.2 V."
   },
   {
    "at": [
@@ -292,7 +292,7 @@
     0.1
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes two 10 kHz clocks, I and Q, from one 40 kHz clock, exactly a quarter of a cycle (90 degrees) apart. Quadrature clocks drive mixers and image-reject receivers.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output on each rising clock edge. F0's D input is the inverted output of F1, and F1's D input is the output I of F0. Follow I and Q through the clock edges: (0,0) becomes (1,0), then (1,1), then (0,1), then back to (0,0). The inversion is the twist that keeps the ring from sticking. Four clock edges make one full pattern, so I and Q run at 40 kHz / 4 = 10 kHz. Q always copies what I was one clock period earlier, and one clock period (25 us) is a quarter of the 100 us cycle.\n\nWATCH: I rises at 0 us, Q at 25 us, I falls at 50 us and Q at 75 us. Both are 10 kHz, high half of the time.\n\nTRY: change VC to 80 kHz. I and Q run at 20 kHz and Q now follows I by 12.5 us, which is still a quarter of a cycle."
+   "text": "WHAT IT DOES: makes two 10 kHz clocks, I and Q, from one 40 kHz clock, exactly a quarter of a cycle (90 degrees) apart. Quadrature clocks drive mixers and image-reject receivers.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output on each rising clock edge. F0's D input is the inverted output of F1, and F1's D input is the output I of F0. Follow I and Q through the clock edges: (0,0) becomes (1,0), then (1,1), then (0,1), then back to (0,0). The inversion is the twist that keeps the ring from sticking. Four clock edges make one full pattern, so I and Q run at 40 kHz / 4 = 10 kHz. Q always copies what I was one clock period earlier, and one clock period (25 µs) is a quarter of the 100 µs cycle.\n\nWATCH: I rises at 0 µs, Q at 25 µs, I falls at 50 µs and Q at 75 µs. Both are 10 kHz, high half of the time.\n\nTRY: change VC to 80 kHz. I and Q run at 20 kHz and Q now follows I by 12.5 µs, which is still a quarter of a cycle."
   },
   {
    "at": [
@@ -326,7 +326,7 @@
     -13.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a 40 kHz clock that is locked to a 5 kHz reference, the way a clock synthesiser makes a fast clock from a slow, accurate one.\n\nHOW IT WORKS: U4 divides the VCO output by 8. The phase-frequency detector U1 compares that with REF and pulses UP when the VCO is behind and DN when it is ahead. U2 is an op-amp loop filter. It integrates UP minus DN, and R2B with CB gives the loop a lead so it settles without ringing for long. CTRL steers the VCO U3, which runs at 30 kHz plus 10 kHz per volt. At lock the divided VCO matches REF in frequency and phase, and the detector has nothing left to correct.\n\nWATCH: CTRL overshoots to 3.45 V at 1.4 ms, rings and settles within 20 mV of 1.000 V after 21.6 ms. At 2 ms to 4 ms UP gives seven pulses up to 11.1 us wide. From 50 ms to 60 ms there are no UP or DN pulses at all, the VCO runs at 40.000 kHz and REF at 5.000 kHz.\n\nTRY: select U4 and set n to 10. The loop now needs 50 kHz, CTRL settles at 2.000 V and the VCO runs at 50.00 kHz."
+   "text": "WHAT IT DOES: makes a 40 kHz clock that is locked to a 5 kHz reference, the way a clock synthesiser makes a fast clock from a slow, accurate one.\n\nHOW IT WORKS: U4 divides the VCO output by 8. The phase-frequency detector U1 compares that with REF and pulses UP when the VCO is behind and DN when it is ahead. U2 is an op-amp loop filter. It integrates UP minus DN, and R2B with CB gives the loop a lead so it settles without ringing for long. CTRL steers the VCO U3, which runs at 30 kHz plus 10 kHz per volt. At lock the divided VCO matches REF in frequency and phase, and the detector has nothing left to correct.\n\nWATCH: CTRL overshoots to 3.45 V at 1.4 ms, rings and settles within 20 mV of 1.000 V after 21.6 ms. At 2 ms to 4 ms UP gives seven pulses up to 11.1 µs wide. From 50 ms to 60 ms there are no UP or DN pulses at all, the VCO runs at 40.000 kHz and REF at 5.000 kHz.\n\nTRY: select U4 and set n to 10. The loop now needs 50 kHz, CTRL settles at 2.000 V and the VCO runs at 50.00 kHz."
   },
   {
    "at": [

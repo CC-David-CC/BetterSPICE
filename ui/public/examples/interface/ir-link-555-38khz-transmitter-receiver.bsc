@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "IR link: a 555 keys an IR LED at 38 kHz and the receiver module answers",
   "category": "Interface",
-  "description": "The transmitter is a 555 astable at 38 kHz (10 kΩ, 14 kΩ and 1 nF) whose RESET pin is the data input: the carrier only runs while DATA is high. An NPN transistor drives the IR LED with a 100 ohm resistor. The receiver module is linked to that LED, so its output goes low whenever enough 38 kHz light arrives, and the short bursts of the data line come out inverted.",
+  "description": "The transmitter is a 555 astable at 38 kHz (10 kΩ, 14 kΩ and 1 nF) whose RESET pin is the data input: the carrier only runs while DATA is high. An NPN transistor drives the IR LED with a 100 Ω resistor. The receiver module is linked to that LED, so its output goes low whenever enough 38 kHz light arrives, and the short bursts of the data line come out inverted.",
   "sim": {"dt":2e-7,"speed":0.0003,"vRange":5,"simulate":{"stop":0.003,"maxStep":5e-7}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[4,14],[4,18]],"p":{"v":5}},

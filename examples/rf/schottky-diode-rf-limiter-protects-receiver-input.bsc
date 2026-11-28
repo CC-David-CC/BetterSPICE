@@ -27,8 +27,8 @@
     {"label":"LNA","kind":"v","at":[18,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: protects a sensitive receiver from a nearby transmitter or static, with\ntwo diodes. The receiver sees at most a few hundred millivolts.\n\nHOW IT WORKS: each Schottky diode starts to conduct at 0.3 to 0.4 V and shorts the peaks\nof its half cycle, D1 the positive ones and D2 the negative ones. RS is the 50 ohm\nsource and RL the 50 ohm input of the receiver. A small signal does not reach the\ndiodes, so it passes unchanged. A strong signal is clipped, with some harmonics.\n\nWATCH: SRC is the open source voltage, 5 V peak. LNA is clipped at +0.45 V and -0.45 V,\n0.90 V peak to peak.\n\nTRY: set V1 amp to 0.2 and LNA is a clean 0.1 V peak. Set it to 1 and LNA is 0.35 V\npeak, so the limiting has already started.","explain":true},
-    {"kind":"text","at":[3,14.5],"text":"V1 and RS are a strong\n50 ohm source.","explain":true},
+    {"kind":"text","at":[3,19],"text":"WHAT IT DOES: protects a sensitive receiver from a nearby transmitter or static, with\ntwo diodes. The receiver sees at most a few hundred millivolts.\n\nHOW IT WORKS: each Schottky diode starts to conduct at 0.3 to 0.4 V and shorts the peaks\nof its half cycle, D1 the positive ones and D2 the negative ones. RS is the 50 Ω source\nand RL the 50 Ω input of the receiver. A small signal does not reach the diodes, so it\npasses unchanged. A strong signal is clipped, with some harmonics.\n\nWATCH: SRC is the open source voltage, 5 V peak. LNA is clipped at +0.45 V and -0.45 V,\n0.90 V peak to peak.\n\nTRY: set V1 amp to 0.2 and LNA is a clean 0.1 V peak. Set it to 1 and LNA is 0.35 V\npeak, so the limiting has already started.","explain":true},
+    {"kind":"text","at":[3,14.5],"text":"V1 and RS are a strong\n50 Ω source.","explain":true},
     {"kind":"text","at":[9,16],"text":"D1 and D2 clip both\nhalf cycles.","explain":true},
     {"kind":"text","at":[21,9.5],"text":"RL is the receiver\ninput.","explain":true}
   ]

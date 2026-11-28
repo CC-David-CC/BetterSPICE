@@ -6,7 +6,7 @@
     8
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects an electronics module from a load dump: when the battery is suddenly disconnected from the running alternator, the supply line jumps to about 80 V for 200 ms.\n\nHOW IT WORKS: Normally the line is 12 V and the module (RL, 100 ohm) draws 0.115 A; RS (4 ohm) is the source resistance of the wiring and the alternator, and it drops 0.46 V, so the module sees 11.5 V. The TVS diode D1 is a diode that blocks until its voltage reaches about 38 V and then conducts hard, so at 12 V it passes only picoamps. At 50 ms the source jumps to 80 V. Without D1, RL and RS would just divide it and the module would see 77 V. With D1 the rail cannot rise above the point where D1 conducts: D1 takes a heavy current, RS drops the rest of the 80 V (9.99 A x 4 ohm = 40 V), and the module stays at 40 V. D1 takes 9.6 A, 380 W, for the 200 ms of the dump.\n\nWATCH: V source steps from 12 V to 80 V at 50 ms, V module only to 40.0 V; I tvs is 0 until the dump, then 9.6 A. As the source falls back (0.25 s to 0.4 s) D1 stops conducting once the line is below about 38 V.\n\nTRY: set RS to 0.5 ohm, a stiffer supply. D1 now has to pass 65.8 A (about 3 kW) and the module sees 46.9 V: the clamp is less effective and much more energy goes into the diode."
+   "text": "WHAT IT DOES: protects an electronics module from a load dump: when the battery is suddenly disconnected from the running alternator, the supply line jumps to about 80 V for 200 ms.\n\nHOW IT WORKS: Normally the line is 12 V and the module (RL, 100 Ω) draws 0.115 A. RS (4 Ω) is the source resistance of the wiring and the alternator, and it drops 0.46 V, so the module sees 11.5 V. The TVS diode D1 is a diode that blocks until its voltage reaches about 38 V and then conducts hard, so at 12 V it passes only picoamps. At 50 ms the source jumps to 80 V. Without D1, RL and RS would just divide it and the module would see 77 V. With D1 the rail cannot rise above the point where D1 conducts: D1 takes a heavy current, RS drops the rest of the 80 V (9.99 A × 4 Ω = 40 V), and the module stays at 40 V. D1 takes 9.6 A, 380 W, for the 200 ms of the dump.\n\nWATCH: V source steps from 12 V to 80 V at 50 ms, V module only to 40.0 V. I tvs is 0 until the dump, then 9.6 A. As the source falls back (0.25 s to 0.4 s) D1 stops conducting once the line is below about 38 V.\n\nTRY: set RS to 0.5 Ω, a stiffer supply. D1 now has to pass 65.8 A (about 3 kW) and the module sees 46.9 V: the clamp is less effective and much more energy goes into the diode."
   },
   {
    "at": [
@@ -14,7 +14,7 @@
     23
    ],
    "wrap": 28,
-   "text": "D1 is a TVS, a diode meant to take surges. Below 38 V it does nothing; above that it conducts and holds the line near 40 V."
+   "text": "D1 is a TVS, a diode meant to take surges. Below 38 V it does nothing. Above that it conducts and holds the line near 40 V."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     11
    ],
    "wrap": 20,
-   "text": "RS (4 ohm) is the wiring and alternator resistance. It limits the current and drops the part of the 80 V that D1 will not accept."
+   "text": "RS (4 Ω) is the wiring and alternator resistance. It limits the current and drops the part of the 80 V that D1 will not accept."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     27.5
    ],
    "wrap": 28,
-   "text": "RL (100 ohm) is the module being protected: 0.12 A normally, 0.40 A at the clamp voltage."
+   "text": "RL (100 Ω) is the module being protected: 0.12 A normally, 0.40 A at the clamp voltage."
   }
  ],
  "efuse-current-limit-and-shutdown": [
@@ -40,7 +40,7 @@
     9.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: powers a 10 ohm load from 12 V through an electronic fuse that limits the current to 2 A, then switches itself off if a short lasts too long.\n\nHOW IT WORKS: U1 is a switch (30 mohm) that passes the supply to OUT and measures the current through it. RIL sets the limit: 100000/50 kohm = 2 A. Normally the load takes 1.2 A and OUT is 11.96 V. At 6 ms VF closes SW and puts RF (1 ohm) across the output, a short that would pull 13 A. U1 cannot allow that, so it stops OUT from supplying more than 2 A: it lets the output voltage collapse to 1.84 V, where the load takes 0.18 A and the short 1.82 A. The 10 V the switch now holds across itself at 2 A is 20 W, which would heat it quickly, so a timer starts: after 1 ms (at 7.17 ms) U1 turns off completely and OUT falls to 0. It stays off even when the short is removed at 14 ms, until the enable is cycled; unlike a fuse nothing needs replacing.\n\nWATCH: V out is 11.96 V, falls to 1.84 V at 6 ms, then to 0 V at 7.17 ms. I fault rises from 0 to 1.82 A and I load drops from 1.2 A to 0.18 A, and then both are 0.\n\nTRY: set RIL to 25 kohm. The limit doubles to 4 A: the fault takes 3.63 A and the load 0.37 A while the fault lasts."
+   "text": "WHAT IT DOES: powers a 10 Ω load from 12 V through an electronic fuse that limits the current to 2 A, then switches itself off if a short lasts too long.\n\nHOW IT WORKS: U1 is a switch (30 mΩ) that passes the supply to OUT and measures the current through it. RIL sets the limit: 100000/50 kΩ = 2 A. Normally the load takes 1.2 A and OUT is 11.96 V. At 6 ms VF closes SW and puts RF (1 Ω) across the output, a short that would pull 13 A. U1 cannot allow that, so it stops OUT from supplying more than 2 A: it lets the output voltage collapse to 1.84 V, where the load takes 0.18 A and the short 1.82 A. The 10 V the switch now holds across itself at 2 A is 20 W, which would heat it quickly, so a timer starts: after 1 ms (at 7.17 ms) U1 turns off completely and OUT falls to 0. It stays off even when the short is removed at 14 ms, until the enable is cycled. Unlike a fuse nothing needs replacing.\n\nWATCH: V out is 11.96 V, falls to 1.84 V at 6 ms, then to 0 V at 7.17 ms. I fault rises from 0 to 1.82 A and I load drops from 1.2 A to 0.18 A, and then both are 0.\n\nTRY: set RIL to 25 kΩ. The limit doubles to 4 A: the fault takes 3.63 A and the load 0.37 A while the fault lasts."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     32
    ],
    "wrap": 26,
-   "text": "RIL (50 kohm) sets the current limit: 2 A. Smaller means a higher limit."
+   "text": "RIL (50 kΩ) sets the current limit: 2 A. Smaller means a higher limit."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     7
    ],
    "wrap": 26,
-   "text": "RL (10 ohm) is the load, 1.2 A. VF closes SW at 6 ms to add RF (1 ohm), the fault."
+   "text": "RL (10 Ω) is the load, 1.2 A. VF closes SW at 6 ms to add RF (1 Ω), the fault."
   }
  ],
  "esd-array-surge-clamp": [
@@ -74,7 +74,7 @@
     8
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects an I/O pin from a 1.5 kV electrostatic discharge, an up-to-4.5 A spark of 100 ns that would destroy it, while a 3.3 V signal on the neighbouring pin goes on working.\n\nHOW IT WORKS: V1 stands for the spark: a 1.5 kV pulse behind R1 (330 ohm), which is what limits the current to 4.5 A. The ESD array U1 is a set of diodes from each pin to ground. A diode like this does nothing at 3.3 V (its breakdown is 6.5 V) but conducts as soon as the pin tries to go above it, so the pin is held where the array's resistance and the current put it: 9 V at the start of the pulse and 11.5 V at 4.5 A. Without the array, nothing would draw current from the pin and it would rise to the full 1.5 kV. When the pulse ends the array stops conducting. The second channel is connected to V2 (3.3 V) and sees no change.\n\nWATCH: V pulse jumps from 0 to 1500 V at 50 ns; V pin goes to 11.46 V and no higher while I esd carries 4.5 A, then both return to 0 by about 150 ns.\n\nTRY: set R1 to 1000 ohm. The same pulse now drives only 1.5 A and the pin settles at 8.1 V: the clamp voltage depends on the current it has to carry."
+   "text": "WHAT IT DOES: protects an I/O pin from a 1.5 kV electrostatic discharge, an up-to-4.5 A spark of 100 ns that would destroy it, while a 3.3 V signal on the neighbouring pin goes on working.\n\nHOW IT WORKS: V1 stands for the spark: a 1.5 kV pulse behind R1 (330 Ω), which is what limits the current to 4.5 A. The ESD array U1 is a set of diodes from each pin to ground. A diode like this does nothing at 3.3 V (its breakdown is 6.5 V) but conducts as soon as the pin tries to go above it, so the pin is held where the array's resistance and the current put it: 9 V at the start of the pulse and 11.5 V at 4.5 A. Without the array, nothing would draw current from the pin and it would rise to the full 1.5 kV. When the pulse ends the array stops conducting. The second channel is connected to V2 (3.3 V) and sees no change.\n\nWATCH: V pulse jumps from 0 to 1500 V at 50 ns. V pin goes to 11.46 V and no higher while I esd carries 4.5 A, then both return to 0 by about 150 ns.\n\nTRY: set R1 to 1000 Ω. The same pulse now drives only 1.5 A and the pin settles at 8.1 V: the clamp voltage depends on the current it has to carry."
   },
   {
    "at": [
@@ -82,7 +82,7 @@
     11.5
    ],
    "wrap": 28,
-   "text": "R1 (330 ohm) stands for the resistance of the discharge: it sets the current: (1500 V - 11.5 V)/330 ohm = 4.5 A."
+   "text": "R1 (330 Ω) stands for the resistance of the discharge: it sets the current: (1500 V - 11.5 V)/330 Ω = 4.5 A."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     22
    ],
    "wrap": 26,
-   "text": "U1 is a 2-channel ESD array. The first pin is the one hit by the spark; the second carries a 3.3 V signal from V2, unaffected."
+   "text": "U1 is a 2-channel ESD array. The first pin is the one hit by the spark. The second carries a 3.3 V signal from V2, unaffected."
   }
  ],
  "fuse-blow-on-short": [
@@ -100,7 +100,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows a fast fuse protecting a 24 ohm load from a short circuit: it carries normal current forever, but opens within about 3 ms of a short.\n\nHOW IT WORKS: F1 is a 1 A fuse: a thin wire that heats as current flows through it. At 0.49 A the heat is carried away as fast as it is made and the fuse stays cool. At 20 ms VS1 closes S1 and shorts the load. Nothing is left to limit the current but the 0.5 ohm of RS, so it jumps to 18.3 A, 37 times more than before, and the heat in the wire rises with the square of the current. As the wire heats its resistance climbs, so the current falls to 13.2 A, but it is still far too much: after 2.7 ms the wire has absorbed its melting energy (0.7 A squared seconds, the rating of the part) and melts. The current drops to 0 at 22.7 ms and cannot come back, because the element is gone: that is why a fuse protects the supply and wiring behind it. Click F1 to replace it.\n\nWATCH: I fuse is 0.49 A, jumps to 18.3 A at 20 ms, sags to 13.2 A and then falls to 0 at 22.7 ms. V load goes from 11.7 V to 0.18 V during the short and 0 V after.\n\nTRY: set F1 irated to 2 A. The short now takes 7.25 ms to blow the fuse (it opens at 27.3 ms) and lets 2.8 A squared seconds through, four times more energy than the 1 A fuse."
+   "text": "WHAT IT DOES: shows a fast fuse protecting a 24 Ω load from a short circuit: it carries normal current forever, but opens within about 3 ms of a short.\n\nHOW IT WORKS: F1 is a 1 A fuse: a thin wire that heats as current flows through it. At 0.49 A the heat is carried away as fast as it is made and the fuse stays cool. At 20 ms VS1 closes S1 and shorts the load. Nothing is left to limit the current but the 0.5 Ω of RS, so it jumps to 18.3 A, 37 times more than before, and the heat in the wire rises with the square of the current. As the wire heats its resistance climbs, so the current falls to 13.2 A, but it is still far too much: after 2.7 ms the wire has absorbed its melting energy (0.7 A squared seconds, the rating of the part) and melts. The current drops to 0 at 22.7 ms and cannot come back, because the element is gone: that is why a fuse protects the supply and wiring behind it. Click F1 to replace it.\n\nWATCH: I fuse is 0.49 A, jumps to 18.3 A at 20 ms, sags to 13.2 A and then falls to 0 at 22.7 ms. V load goes from 11.7 V to 0.18 V during the short and 0 V after.\n\nTRY: set F1 irated to 2 A. The short now takes 7.25 ms to blow the fuse (it opens at 27.3 ms) and lets 2.8 A squared seconds through, four times more energy than the 1 A fuse."
   },
   {
    "at": [
@@ -108,7 +108,7 @@
     3.5
    ],
    "wrap": 24,
-   "text": "RS (0.5 ohm) is the resistance of the supply. In a short it is almost all that limits the current."
+   "text": "RS (0.5 Ω) is the resistance of the supply. In a short it is almost all that limits the current."
   },
   {
    "at": [
@@ -124,7 +124,7 @@
     16.5
    ],
    "wrap": 24,
-   "text": "VS1 closes S1 at 20 ms. S1 is the short circuit across RL, the 24 ohm load."
+   "text": "VS1 closes S1 at 20 ms. S1 is the short circuit across RL, the 24 Ω load."
   }
  ],
  "inductive-kickback-clamp-comparison": [
@@ -134,7 +134,7 @@
     8
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: compares three ways of switching off a coil: no clamp, a diode, and a diode with a Zener. They show the trade between how high the voltage spike goes and how fast the current dies.\n\nHOW IT WORKS: Each coil is 10 mH with 20 ohm of wire, driven from 12 V by a MOSFET switch: on from 0.5 ms to 2 ms, giving 0.57 A. A coil resists any change of current, so when the MOSFET turns off at 2 ms the current has to go somewhere, and the coil raises the voltage at the drain until it finds a path. On the left (no clamp) the only path is the small capacitance of the circuit: the drain shoots to 8000 V, which the real MOSFET would not survive, and the energy is gone in 1.3 microseconds. In the middle a diode carries the current back to the supply: the drain stays 0.95 V above 12 V (12.9 V), but only the coil's own resistance uses the energy up, so the current takes 0.94 ms to fall to 0.05 A. On the right the diode has a 24 V Zener in series, which only conducts above 24 V: the drain goes to 38.7 V and the coil, with a larger voltage across it, empties in 0.16 ms.\n\nWATCH: V drain bare: 8005 V spike. V drain diode: 12.9 V. V drain zener: 38.9 V. The three coil currents start at 0.57 A and fall below 0.05 A after 1.3 microseconds, 0.94 ms and 0.16 ms.\n\nTRY: set the Zener ZC bv to 12 V. The spike falls to 26.9 V, but the current now takes 0.27 ms to die; at 40 V the spike is 54.9 V."
+   "text": "WHAT IT DOES: compares three ways of switching off a coil: no clamp, a diode, and a diode with a Zener. They show the trade between how high the voltage spike goes and how fast the current dies.\n\nHOW IT WORKS: Each coil is 10 mH with 20 Ω of wire, driven from 12 V by a MOSFET switch: on from 0.5 ms to 2 ms. The current reaches 0.57 A. A coil resists any change of current, so when the MOSFET turns off at 2 ms the current has to go somewhere, and the coil raises the voltage at the drain until it finds a path. On the left (no clamp) the only path is the small capacitance of the circuit: the drain shoots to 8000 V, which the real MOSFET would not survive, and the energy is gone in 1.3 microseconds. In the middle a diode carries the current back to the supply: the drain stays 0.95 V above 12 V (12.9 V), but only the coil's own resistance uses the energy up, so the current takes 0.94 ms to fall to 0.05 A. On the right the diode has a 24 V Zener in series, which only conducts above 24 V: the drain goes to 38.7 V and the coil, with a larger voltage across it, empties in 0.16 ms.\n\nWATCH: V drain bare: 8005 V spike. V drain diode: 12.9 V. V drain zener: 38.9 V. The three coil currents start at 0.57 A and fall below 0.05 A after 1.3 microseconds, 0.94 ms and 0.16 ms.\n\nTRY: set the Zener ZC bv to 12 V. The spike falls to 26.9 V, but the current now takes 0.27 ms to die. At 40 V the spike is 54.9 V."
   },
   {
    "at": [
@@ -142,7 +142,7 @@
     16
    ],
    "wrap": 18,
-   "text": "A: no clamp. The drain spikes to 8 kV and dumps the energy in 1.3 us."
+   "text": "A: no clamp. The drain spikes to 8 kV and dumps the energy in 1.3 µs."
   },
   {
    "at": [
@@ -176,7 +176,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: connects a 12 V supply to a 1000 uF capacitor and a 24 ohm load without the huge current surge that an empty capacitor would take, by turning the series P-MOSFET on slowly.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit, so M1 must not turn fully on at once. At 1 ms the supply jumps to 12 V. C1 passes that step to the gate, so the gate rises to 12 V along with the source and M1's gate-source voltage V_SG is 0: M1 is off. Then R1 pulls the gate down slowly, with a time constant of R1 x C1 = 22 ms, so V_SG grows as 12 V x (1 - e^(-t/22 ms)). M1 starts to conduct when V_SG reaches 2 V (at about 5 ms) and C2 charges at a current that M1 allows, rising as V_SG rises: OUT passes 1 V at 9 ms, 6 V at 12.7 ms and 11 V at 15 ms. The peak charging current is 2.5 A. When C2 is full M1 is fully on (12 V of V_SG) and only the 0.5 A of the load flows.\n\nWATCH: V gate jumps to 12 V at 1 ms and drifts down; V out stays at 0 V until about 5 ms, then rises to 11.8 V by 20 ms. I load cap peaks at 2.5 A at about 14 ms and returns to 0.\n\nTRY: set R1 to 22 kohm so the gate falls ten times faster. The output reaches 11 V at 4 ms instead of 15 ms, but the charging current peaks at 8.4 A."
+   "text": "WHAT IT DOES: connects a 12 V supply to a 1000 µF capacitor and a 24 Ω load without the huge current surge that an empty capacitor would take, by turning the series P-MOSFET on slowly.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit, so M1 must not turn fully on at once. At 1 ms the supply jumps to 12 V. C1 passes that step to the gate, so the gate rises to 12 V along with the source and M1's gate-source voltage V_SG is 0: M1 is off. Then R1 pulls the gate down slowly, with a time constant of R1 × C1 = 22 ms, so V_SG grows as 12 V × (1 - e^(-t/22 ms)). M1 starts to conduct when V_SG reaches 2 V (at about 5 ms) and C2 charges at a current that M1 allows, rising as V_SG rises: OUT passes 1 V at 9 ms, 6 V at 12.7 ms and 11 V at 15 ms. The peak charging current is 2.5 A. When C2 is full M1 is fully on (12 V of V_SG) and only the 0.5 A of the load flows.\n\nWATCH: V gate jumps to 12 V at 1 ms and drifts down. V out stays at 0 V until about 5 ms, then rises to 11.8 V by 20 ms. I load cap peaks at 2.5 A at about 14 ms and returns to 0.\n\nTRY: set R1 to 22 kΩ so the gate falls ten times faster. The output reaches 11 V at 4 ms instead of 15 ms, but the charging current peaks at 8.4 A."
   },
   {
    "at": [
@@ -184,7 +184,7 @@
     8
    ],
    "wrap": 26,
-   "text": "C1 and R1 are the soft start. C1 carries the supply step to the gate, so M1 starts off; R1 then lets the gate fall slowly."
+   "text": "C1 and R1 are the soft start. C1 carries the supply step to the gate, so M1 starts off. R1 then lets the gate fall slowly."
   },
   {
    "at": [
@@ -200,7 +200,7 @@
     25
    ],
    "wrap": 26,
-   "text": "C2 (1000 uF) is the load capacitor whose charging current is limited. RL (24 ohm) draws 0.5 A once it is charged."
+   "text": "C2 (1000 µF) is the load capacitor whose charging current is limited. RL (24 Ω) draws 0.5 A once it is charged."
   }
  ],
  "mov-mains-surge": [
@@ -210,7 +210,7 @@
     3
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a load on the 230 V mains from a 2 kV lightning-type surge, using a varistor that conducts only when the voltage is too high.\n\nHOW IT WORKS: The mains supply (VAC, 325 V peak) feeds the load RL through 10 ohm of line impedance RLINE. The MOV RV1 is a varistor: a resistor whose value collapses as the voltage across it goes up. At 325 V it takes only 0.1 mA, as if it were not there. At 5 ms the surge VS adds 2000 V, and the line reaches 2325 V. RV1 starts to conduct and takes a large current (160 A at the peak); that current flows through RLINE and drops almost the whole surge there ((2325 V - 721 V)/10 ohm = 160 A), so the load sees 721 V instead of 2300 V. After about 0.2 ms the surge is over, the MOV stops conducting again and the mains carries on. The MOV is absorbing energy each time, and it wears.\n\nWATCH: V line peaks at 2325 V; V load peaks at 721 V; I MOV is 0.1 mA before the surge, 160 A at the peak, and nearly 0 again after 5.3 ms.\n\nTRY: set RLINE to 1 ohm, a stiffer supply. The MOV now has to take 1094 A and the load sees 1230 V: a varistor clamps well only when something limits its current."
+   "text": "WHAT IT DOES: protects a load on the 230 V mains from a 2 kV lightning-type surge, using a varistor that conducts only when the voltage is too high.\n\nHOW IT WORKS: The mains supply (VAC, 325 V peak) feeds the load RL through 10 Ω of line impedance RLINE. The MOV RV1 is a varistor: a resistor whose value collapses as the voltage across it goes up. At 325 V it takes only 0.1 mA, as if it were not there. At 5 ms the surge VS adds 2000 V, and the line reaches 2325 V. RV1 starts to conduct and takes a large current (160 A at the peak). That current flows through RLINE and drops almost the whole surge there ((2325 V - 721 V)/10 Ω = 160 A), so the load sees 721 V instead of 2300 V. After about 0.2 ms the surge is over, the MOV stops conducting again and the mains carries on. The MOV is absorbing energy each time, and it wears.\n\nWATCH: V line peaks at 2325 V. V load peaks at 721 V. I MOV is 0.1 mA before the surge, 160 A at the peak, and nearly 0 again after 5.3 ms.\n\nTRY: set RLINE to 1 Ω, a stiffer supply. The MOV now has to take 1094 A and the load sees 1230 V: a varistor clamps well only when something limits its current."
   },
   {
    "at": [
@@ -218,7 +218,7 @@
     0
    ],
    "wrap": 24,
-   "text": "VS is the surge, VAC the 325 V peak mains. RLINE (10 ohm) is the impedance of the supply that drops the surge."
+   "text": "VS is the surge, VAC the 325 V peak mains. RLINE (10 Ω) is the impedance of the supply that drops the surge."
   },
   {
    "at": [
@@ -234,7 +234,7 @@
     7.5
    ],
    "wrap": 18,
-   "text": "RL (1 kohm) is the load: 0.3 A at the mains peak."
+   "text": "RL (1 kΩ) is the load: 0.3 A at the mains peak."
   }
  ],
  "ntc-inrush-current-limiter": [
@@ -244,7 +244,7 @@
     7.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows how a thermistor in series limits the current surge when a 170 V supply is connected to a big capacitor, compared with a plain wire.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit when voltage is applied, so the only things that limit the current are the resistances in the path. The top branch has RT, a 10 ohm NTC (negative temperature coefficient) thermistor: when the 170 V bus switches on at 1 ms, the first current is 170 V/10 ohm = 17 A and C1 charges slowly, over several milliseconds. The bottom branch has only 0.1 ohm of wire, so C2 takes 1531 A for a few microseconds and charges in 0.3 ms. The NTC is a resistor whose value falls as it heats up: with 1.6 A through it, it warms, and its resistance falls from 10 ohm to 7.3 ohm after 30 ms and 4.3 ohm after 1 s, which means it wastes less power once the capacitor is charged and the surge is over.\n\nWATCH: I wire peaks at 1531 A and is over in 0.3 ms; I ntc peaks at 17 A and decays over about 10 ms. V with NTC settles at 158 V (the NTC drops 11.7 V at 30 ms), V without at 170 V.\n\nTRY: set RT r25 to 5 ohm. The peak current doubles to 34 A."
+   "text": "WHAT IT DOES: shows how a thermistor in series limits the current surge when a 170 V supply is connected to a big capacitor, compared with a plain wire.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit when voltage is applied, so the only things that limit the current are the resistances in the path. The top branch has RT, a 10 Ω NTC (negative temperature coefficient) thermistor: when the 170 V bus switches on at 1 ms, the first current is 170 V/10 Ω = 17 A and C1 charges slowly, over several milliseconds. The bottom branch has only 0.1 Ω of wire, so C2 takes 1531 A for a few microseconds and charges in 0.3 ms. The NTC is a resistor whose value falls as it heats up: with 1.6 A through it, it warms, and its resistance falls from 10 Ω to 7.3 Ω after 30 ms and 4.3 Ω after 1 s, which means it wastes less power once the capacitor is charged and the surge is over.\n\nWATCH: I wire peaks at 1531 A and is over in 0.3 ms. I ntc peaks at 17 A and decays over about 10 ms. V with NTC settles at 158 V (the NTC drops 11.7 V at 30 ms), V without at 170 V.\n\nTRY: set RT r25 to 5 Ω. The peak current doubles to 34 A."
   },
   {
    "at": [
@@ -252,7 +252,7 @@
     4
    ],
    "wrap": 26,
-   "text": "RT (10 ohm NTC) limits the first current to 17 A and cools off the surge. It warms with use and its resistance falls."
+   "text": "RT (10 Ω NTC) limits the first current to 17 A and cools off the surge. It warms with use and its resistance falls."
   },
   {
    "at": [
@@ -260,7 +260,7 @@
     21.5
    ],
    "wrap": 22,
-   "text": "C1 (470 uF) and RL1 (100 ohm): the load behind the NTC."
+   "text": "C1 (470 µF) and RL1 (100 Ω): the load behind the NTC."
   },
   {
    "at": [
@@ -268,7 +268,7 @@
     28
    ],
    "wrap": 20,
-   "text": "RW (0.1 ohm) is only wire: no limit at all."
+   "text": "RW (0.1 Ω) is only wire: no limit at all."
   },
   {
    "at": [
@@ -276,7 +276,7 @@
     32
    ],
    "wrap": 22,
-   "text": "C2 (470 uF) and RL2: the same load on the bare branch."
+   "text": "C2 (470 µF) and RL2: the same load on the bare branch."
   }
  ],
  "overvoltage-disconnect-pmos": [
@@ -286,7 +286,7 @@
     9.5
    ],
    "wrap": 66,
-   "text": "WHAT IT DOES: connects a load to its input as long as the input is below about 16 V, and disconnects it when the input goes higher, so a 5 V to 25 V sweep never reaches the load above the limit.\n\nHOW IT WORKS: M1 is a P-MOSFET switch between IN and OUT. It conducts when its gate is lower than its source (IN) by 2 V or more. R1 pulls the gate to ground, so normally V_SG equals IN and M1 is fully on: OUT follows IN, 5.015 V at 5.05 V. The Zener Z1 sets the base of Q2 at 15 V through R2, and R3 (1 kohm) limits Q2's base current to 9 mA at 25 V. Q2 is a PNP whose emitter is at IN, so it stays off until IN is more than 0.7 V above its base, that is above about 15.7 V. Then Q2 conducts and connects the gate to IN: V_SG falls to 0 and M1 turns off. The load is cut off at an input of about 15.9 V going up, and reconnected at about 15.5 V going down; between those points OUT is 0 V.\n\nWATCH: V in is a triangle from 5 V to 25 V every 100 ms. V out follows it to about 15.9 V at 27 ms, drops to 0 V while V gate follows V in, and returns at 74 ms.\n\nTRY: set Z1 bv to 10 V. The cut-off moves down to 10.8 V in, with reconnection at 10.5 V."
+   "text": "WHAT IT DOES: connects a load to its input as long as the input is below about 16 V, and disconnects it when the input goes higher, so a 5 V to 25 V sweep never reaches the load above the limit.\n\nHOW IT WORKS: M1 is a P-MOSFET switch between IN and OUT. It conducts when its gate is lower than its source (IN) by 2 V or more. R1 pulls the gate to ground, so normally V_SG equals IN and M1 is fully on: OUT follows IN, 5.015 V at 5.05 V. The Zener Z1 sets the base of Q2 at 15 V through R2, and R3 (1 kΩ) limits Q2's base current to 9 mA at 25 V. Q2 is a PNP whose emitter is at IN, so it stays off until IN is more than 0.7 V above its base, that is above about 15.7 V. Then Q2 conducts and connects the gate to IN: V_SG falls to 0 and M1 turns off. The load is cut off at an input of about 15.9 V going up, and reconnected at about 15.5 V going down. Between those points OUT is 0 V.\n\nWATCH: V in is a triangle from 5 V to 25 V every 100 ms. V out follows it to about 15.9 V at 27 ms, drops to 0 V while V gate follows V in, and returns at 74 ms.\n\nTRY: set Z1 bv to 10 V. The cut-off moves down to 10.8 V in, with reconnection at 10.5 V."
   },
   {
    "at": [
@@ -294,7 +294,7 @@
     13.5
    ],
    "wrap": 24,
-   "text": "Z1 (15 V) and R2 (1 kohm) set the trip point. Q2 starts to conduct when IN is 0.7 V above Z1's 15 V."
+   "text": "Z1 (15 V) and R2 (1 kΩ) set the trip point. Q2 starts to conduct when IN is 0.7 V above Z1's 15 V."
   },
   {
    "at": [
@@ -302,7 +302,7 @@
     28
    ],
    "wrap": 26,
-   "text": "M1 passes IN to OUT. Q2 shorts its gate to the source to turn it off; R1 (100 kohm) otherwise holds the gate low."
+   "text": "M1 passes IN to OUT. Q2 shorts its gate to the source to turn it off. R1 (100 kΩ) otherwise holds the gate low."
   },
   {
    "at": [
@@ -310,7 +310,7 @@
     38
    ],
    "wrap": 22,
-   "text": "RL (100 ohm) and C1 (10 uF) are the load behind the switch."
+   "text": "RL (100 Ω) and C1 (10 µF) are the load behind the switch."
   }
  ],
  "reverse-polarity-nmos": [
@@ -320,7 +320,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a circuit from a battery connected the wrong way round, with almost no voltage lost when it is connected the right way.\n\nHOW IT WORKS: M1 is an N-MOSFET in the ground return of the load RL. When the battery is correct, RG gives the gate the battery voltage while the source is at 0 V: V_GS is 12 V, so M1 is fully on and its on resistance is under 10 mohm: the load current 0.5 A drops only 4.2 mV, where a series diode would drop 0.6 V. When the battery is reversed (10 to 20 ms) VBAT goes to -12 V: the load, which has to return to 0 V through M1, finds the gate and the source at the same voltage (V_GS = 0), so M1 is off, and the body diode in M1 (the diode built into every MOSFET) points the other way and blocks too: no current flows (0.3 nA) and the load node LOADN sits at -12 V. DZ limits the gate voltage so that a spike cannot break the oxide of the gate.\n\nWATCH: Battery and V load are the same rail: +12 V, then -12 V from 10 to 20 ms. V gate follows it. I load is 0.5 A, then about 0 while the battery is reversed. LOADN, the load's low end, is 4.2 mV above ground when on and at -12 V when reversed.\n\nTRY: set M1 kp to 0.114, a transistor 100 times weaker. The drop across it rises from 4 mV to 0.41 V at 0.48 A: the lower the transistor's resistance, the smaller the loss."
+   "text": "WHAT IT DOES: protects a circuit from a battery connected the wrong way round, with almost no voltage lost when it is connected the right way.\n\nHOW IT WORKS: M1 is an N-MOSFET in the ground return of the load RL. When the battery is correct, RG gives the gate the battery voltage while the source is at 0 V: V_GS is 12 V, so M1 is fully on and its on resistance is under 10 mΩ: the load current 0.5 A drops only 4.2 mV, where a series diode would drop 0.6 V. When the battery is reversed (10 to 20 ms) VBAT goes to -12 V: the load, which has to return to 0 V through M1, finds the gate and the source at the same voltage (V_GS = 0), so M1 is off, and the body diode in M1 (the diode built into every MOSFET) points the other way and blocks too: no current flows (0.3 nA) and the load node LOADN sits at -12 V. DZ limits the gate voltage so that a spike cannot break the oxide of the gate.\n\nWATCH: Battery and V load are the same rail: +12 V, then -12 V from 10 to 20 ms. V gate follows it. I load is 0.5 A, then about 0 while the battery is reversed. LOADN, the load's low end, is 4.2 mV above ground when on and at -12 V when reversed.\n\nTRY: set M1 kp to 0.114, a transistor 100 times weaker. The drop across it rises from 4 mV to 0.41 V at 0.48 A: the lower the transistor's resistance, the smaller the loss."
   },
   {
    "at": [
@@ -328,7 +328,7 @@
     -2.5
    ],
    "wrap": 24,
-   "text": "RL (24 ohm) is the load. Its low end, LOADN, returns to ground through M1."
+   "text": "RL (24 Ω) is the load. Its low end, LOADN, returns to ground through M1."
   },
   {
    "at": [
@@ -336,7 +336,7 @@
     12.5
    ],
    "wrap": 26,
-   "text": "RG (10 kohm) gives the gate the battery voltage. DZ keeps a spike from hurting the gate."
+   "text": "RG (10 kΩ) gives the gate the battery voltage. DZ keeps a spike from hurting the gate."
   },
   {
    "at": [
@@ -354,7 +354,7 @@
     1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 5 V load from an overvoltage by deliberately short-circuiting the supply, which blows the fuse, after the voltage has risen too far.\n\nHOW IT WORKS: A thyristor (SCR) is a switch that, once its gate is triggered, stays on until the current stops. The supply rises slowly from 5 V to 8 V between 5 and 40 ms, as a failed regulator might. The load RL (10 ohm) sees 4.88 V. Zener DZ blocks until the rail is above 5.6 V, then it conducts a small current, and RG2 turns that into the gate voltage of SCR1. At 22.6 ms the rail is 6.34 V and the gate has reached the 0.7 V that SCR1 needs: it turns on and connects the rail to ground. The rail collapses to 2.3 V, so the load sees only 6.35 V at most and then less. The supply now pushes 16 A through RS and F1, and F1 melts at 34.3 ms: the supply is now disconnected for good.\n\nWATCH: V rail rises from 4.9 V to 6.35 V, falls to 2.3 V at 22.6 ms and to 0 V at 34 ms. I SCR jumps to 16 A when it fires; I fuse follows it and falls to 0 at 34.3 ms.\n\nTRY: set DZ bv to 6.8 V. The SCR fires later, at 36.9 ms, with the rail at 7.55 V, and the fuse opens at 45.6 ms: the Zener value decides how much overvoltage the load must take."
+   "text": "WHAT IT DOES: protects a 5 V load from an overvoltage by deliberately short-circuiting the supply, which blows the fuse, after the voltage has risen too far.\n\nHOW IT WORKS: A thyristor (SCR) is a switch that, once its gate is triggered, stays on until the current stops. The supply rises slowly from 5 V to 8 V between 5 and 40 ms, as a failed regulator might. The load RL (10 Ω) sees 4.88 V. Zener DZ blocks until the rail is above 5.6 V, then it conducts a small current, and RG2 turns that into the gate voltage of SCR1. At 22.6 ms the rail is 6.34 V and the gate has reached the 0.7 V that SCR1 needs: it turns on and connects the rail to ground. The rail collapses to 2.3 V, so the load sees only 6.35 V at most and then less. The supply now pushes 16 A through RS and F1, and F1 melts at 34.3 ms: the supply is now disconnected for good.\n\nWATCH: V rail rises from 4.9 V to 6.35 V, falls to 2.3 V at 22.6 ms and to 0 V at 34 ms. I SCR jumps to 16 A when it fires. I fuse follows it and falls to 0 at 34.3 ms.\n\nTRY: set DZ bv to 6.8 V. The SCR fires later, at 36.9 ms, with the rail at 7.55 V, and the fuse opens at 45.6 ms: the Zener value decides how much overvoltage the load must take."
   },
   {
    "at": [
@@ -362,7 +362,7 @@
     4
    ],
    "wrap": 20,
-   "text": "RS (0.2 ohm) is the supply resistance and F1 (2 A fast fuse) the safety: it blows when the SCR shorts the rail."
+   "text": "RS (0.2 Ω) is the supply resistance and F1 (2 A fast fuse) the safety: it blows when the SCR shorts the rail."
   },
   {
    "at": [
@@ -370,7 +370,7 @@
     13
    ],
    "wrap": 22,
-   "text": "DZ (5.6 V) and RG2 (100 ohm) detect the overvoltage and make the gate voltage."
+   "text": "DZ (5.6 V) and RG2 (100 Ω) detect the overvoltage and make the gate voltage."
   },
   {
    "at": [
@@ -378,7 +378,7 @@
     15
    ],
    "wrap": 24,
-   "text": "SCR1 is the crowbar. Once on it stays on; RL (10 ohm) is the 5 V load."
+   "text": "SCR1 is the crowbar. Once on it stays on. RL (10 Ω) is the 5 V load."
   }
  ],
  "three-stage-surge-protection": [
@@ -388,7 +388,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 24 V line from a 4 kV, 1.2/50 us surge in three stages, so that what reaches the protected node stays below 48 V.\n\nHOW IT WORKS: Before the surge the supply gives 24 V and the 100 ohm load draws 0.2 A, so the line sits at 20 V (RS, 20 ohm, drops 4 V). At 10 us the surge starts to rise. The gas discharge tube (GDT) G1 is the first stage: it is an open circuit until the voltage across it is high enough to ionise the gas in it. It doesn't conduct until the line has risen to 419 V (10.8 us); then it becomes a short circuit and takes up to 166 A, and the line falls to about 50 to 100 V. The inductor L1 (10 uH) is the second stage: it resists a fast change of current, so the part of the spike that G1 lets through is delayed and weakened before it reaches the third stage. The TVS D1 is the third stage: it clamps the protected node at about 40 to 48 V while it takes up to 50 A. After the surge the GDT stops conducting.\n\nWATCH: V line peaks at 419 V and then drops to under 100 V; V protected goes up to 48.3 V; V source reaches 4 kV. I G1 peaks at 166 A and I D1 at 50 A.\n\nTRY: set L1 to 0.1 uH. Without enough inductance the TVS takes 195 A and the protected node reaches 92 V. With 10 uH, 50 A and 48 V."
+   "text": "WHAT IT DOES: protects a 24 V line from a 4 kV, 1.2/50 µs surge in three stages, so that what reaches the protected node stays below 48 V.\n\nHOW IT WORKS: Before the surge the supply gives 24 V and the 100 Ω load draws 0.2 A, so the line sits at 20 V (RS, 20 Ω, drops 4 V). At 10 µs the surge starts to rise. The gas discharge tube (GDT) G1 is the first stage: it is an open circuit until the voltage across it is high enough to ionise the gas in it. It doesn't conduct until the line has risen to 419 V (10.8 µs). Then it becomes a short circuit and takes up to 166 A, and the line falls to about 50 to 100 V. The inductor L1 (10 µH) is the second stage: it resists a fast change of current, so the part of the spike that G1 lets through is delayed and weakened before it reaches the third stage. The TVS D1 is the third stage: it clamps the protected node at about 40 to 48 V while it takes up to 50 A. After the surge the GDT stops conducting.\n\nWATCH: V line peaks at 419 V and then drops to under 100 V. V protected goes up to 48.3 V. V source reaches 4 kV. I G1 peaks at 166 A and I D1 at 50 A.\n\nTRY: set L1 to 0.1 µH. Without enough inductance the TVS takes 195 A and the protected node reaches 92 V. With 10 µH, 50 A and 48 V."
   },
   {
    "at": [
@@ -396,7 +396,7 @@
     3.5
    ],
    "wrap": 24,
-   "text": "RS (20 ohm) is the source resistance of the line. VS is the surge on top of the 24 V of V0."
+   "text": "RS (20 Ω) is the source resistance of the line. VS is the surge on top of the 24 V of V0."
   },
   {
    "at": [
@@ -412,7 +412,7 @@
     21.5
    ],
    "wrap": 20,
-   "text": "D1 (33 V TVS) is the fine clamp. RL (100 ohm) is the load."
+   "text": "D1 (33 V TVS) is the fine clamp. RL (100 Ω) is the load."
   }
  ],
  "tvs-surge-clamp": [
@@ -422,7 +422,7 @@
     3
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 24 V load from a 500 V, 8/20 us surge using a TVS diode that conducts only when the voltage rises too high.\n\nHOW IT WORKS: The 24 V supply (VDC) feeds the 24 ohm load RL through 2 ohm of wiring, so before the surge the load has 22.15 V (0.92 A flows). The TVS D1 is a Zener-like diode that blocks up to about 27 V and conducts strongly above that, so at 24 V it only leaks picoamps. At 20 us the surge VS adds up to 500 V on the line (524 V in all). The load voltage cannot go above the point where D1 starts to conduct, so D1 takes a huge current (238 A at the peak), the 2 ohm of wiring drops almost the entire surge ((524 V - 44 V)/2 ohm = 240 A), and the load sees at most 44.2 V. The surge decays within 100 us, D1 stops conducting and the load goes back to 22.15 V. Without D1 (you can delete it) the load would see about 500 V.\n\nWATCH: V line peaks at 524 V at 28 us; V load rises to 44.2 V and drops back to 22.15 V by 110 us; I tvs peaks at 238 A.\n\nTRY: set D1 bv to 40 V. The clamp moves up: V load peaks at 56.7 V."
+   "text": "WHAT IT DOES: protects a 24 V load from a 500 V, 8/20 µs surge using a TVS diode that conducts only when the voltage rises too high.\n\nHOW IT WORKS: The 24 V supply (VDC) feeds the 24 Ω load RL through 2 Ω of wiring, so before the surge the load has 22.15 V (0.92 A flows). The TVS D1 is a Zener-like diode that blocks up to about 27 V and conducts strongly above that, so at 24 V it only leaks picoamps. At 20 µs the surge VS adds up to 500 V on the line (524 V in all). The load voltage cannot go above the point where D1 starts to conduct, so D1 takes a huge current (238 A at the peak), the 2 Ω of wiring drops almost the entire surge ((524 V - 44 V)/2 Ω = 240 A), and the load sees at most 44.2 V. The surge decays within 100 µs, D1 stops conducting and the load goes back to 22.15 V. Without D1 (you can delete it) the load would see about 500 V.\n\nWATCH: V line peaks at 524 V at 28 µs. V load rises to 44.2 V and drops back to 22.15 V by 110 µs. I tvs peaks at 238 A.\n\nTRY: set D1 bv to 40 V. The clamp moves up: V load peaks at 56.7 V."
   },
   {
    "at": [
@@ -430,7 +430,7 @@
     -0.5
    ],
    "wrap": 22,
-   "text": "VS is the surge and VDC the 24 V line. RW (2 ohm) is the wiring: it takes the rest of the surge."
+   "text": "VS is the surge and VDC the 24 V line. RW (2 Ω) is the wiring: it takes the rest of the surge."
   },
   {
    "at": [
@@ -446,7 +446,7 @@
     8.5
    ],
    "wrap": 18,
-   "text": "RL (24 ohm) is the load protected."
+   "text": "RL (24 Ω) is the load protected."
   }
  ],
  "uvlo-comparator-load-disconnect": [
@@ -456,7 +456,7 @@
     10
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: disconnects a load when the battery voltage is too low, and reconnects it only after the battery has recovered a little, so it does not switch on and off at the threshold.\n\nHOW IT WORKS: R1 and R2 halve the input voltage: SENSE is IN/2. A comparator compares SENSE with a 4.5 V reference (VR) and drives the switch S1: S1 closes when SENSE is above 4.5 V, which is when IN is above 9 V. Here is the hysteresis: the output of the comparator is also connected through RH (220 kohm) back to SENSE. When the output goes high, it pushes SENSE up a little (by 0.27 V), so IN has to fall further before the comparator changes its mind. The load turns on at IN = 9.2 V going up (at 27 ms) and off at IN = 8.8 V going down (at 77 ms). Without RH, noise near 9 V would make the load chatter on and off.\n\nWATCH: V in is a triangle from 6 V to 12 V every 100 ms. V sense is half of it with a 0.27 V jump when the comparator flips. V load is 0 until 27 ms (9.2 V in), follows V in until 77 ms (8.8 V in), then is 0 again.\n\nTRY: set RH to 100 kohm. The gap widens: the load turns on at 9.45 V and off at 8.6 V. With 1 Mohm the gap is only 0.08 V (9.04 V and 8.96 V)."
+   "text": "WHAT IT DOES: disconnects a load when the battery voltage is too low, and reconnects it only after the battery has recovered a little, so it does not switch on and off at the threshold.\n\nHOW IT WORKS: R1 and R2 halve the input voltage: SENSE is IN/2. A comparator compares SENSE with a 4.5 V reference (VR) and drives the switch S1: S1 closes when SENSE is above 4.5 V, which is when IN is above 9 V. Here is the hysteresis: the output of the comparator is also connected through RH (220 kΩ) back to SENSE. When the output goes high, it pushes SENSE up a little (by 0.27 V), so IN has to fall further before the comparator changes its mind. The load turns on at IN = 9.2 V going up (at 27 ms) and off at IN = 8.8 V going down (at 77 ms). Without RH, noise near 9 V would make the load chatter on and off.\n\nWATCH: V in is a triangle from 6 V to 12 V every 100 ms. V sense is half of it with a 0.27 V jump when the comparator flips. V load is 0 until 27 ms (9.2 V in), follows V in until 77 ms (8.8 V in), then is 0 again.\n\nTRY: set RH to 100 kΩ. The gap widens: the load turns on at 9.45 V and off at 8.6 V. With 1 MΩ the gap is only 0.08 V (9.04 V and 8.96 V)."
   },
   {
    "at": [
@@ -464,7 +464,7 @@
     12
    ],
    "wrap": 22,
-   "text": "R1 and R2 (10 kohm each) halve IN into SENSE. RH (220 kohm) feeds the comparator output back: this is the hysteresis."
+   "text": "R1 and R2 (10 kΩ each) halve IN into SENSE. RH (220 kΩ) feeds the comparator output back: this is the hysteresis."
   },
   {
    "at": [
@@ -472,7 +472,7 @@
     24.5
    ],
    "wrap": 26,
-   "text": "S1 is the load switch: closed when the comparator output is high. RL (47 ohm) is the load."
+   "text": "S1 is the load switch: closed when the comparator output is high. RL (47 Ω) is the load."
   },
   {
    "at": [
@@ -500,7 +500,7 @@
     32
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage the board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 uH and 50 milliohm of cable into a 22 uF ceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second circuit adds a 6.4 V TVS, the third a 100 uF electrolytic with 0.5 ohm ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS takes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7 uF and the ring frequency rises and the energy falls. Always damp the LC rather than only clamping it."
+   "text": "WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage the board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 µH and 50 milliohm of cable into a 22 µF ceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second circuit adds a 6.4 V TVS, the third a 100 µF electrolytic with 0.5 Ω ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS takes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7 µF and the ring frequency rises and the energy falls. Always damp the LC rather than only clamping it."
   }
  ],
  "tvs-standoff-voltage-versus-supply-tolerance": [
@@ -510,7 +510,7 @@
     6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: puts two TVS diodes on a vehicle rail that is 14.4 V while charging, with a 40 V surge from 20 ms to 30 ms.\n\nHOW IT WORKS: The first TVS has a 12 V standoff and breaks down at 13.3 V. The second has a 16 V standoff and breaks down at 17.8 V. The rail has 0.5 ohm of source resistance.\n\nWATCH: At 14.4 V the first TVS takes 1.03 A and pulls the rail down to 13.82 V. The second takes nothing and the rail is 14.33 V. In the surge the rails are clamped at 23.5 V and 26.3 V, and the TVS currents are 32.8 A and 27.2 A.\n\nTRY: Change the source resistance to 0.1 ohm. The 12 V part then takes several amperes at 14.4 V. Check the standoff against the highest voltage in normal operation."
+   "text": "WHAT IT DOES: puts two TVS diodes on a vehicle rail that is 14.4 V while charging, with a 40 V surge from 20 ms to 30 ms.\n\nHOW IT WORKS: The first TVS has a 12 V standoff and breaks down at 13.3 V. The second has a 16 V standoff and breaks down at 17.8 V. The rail has 0.5 Ω of source resistance.\n\nWATCH: At 14.4 V the first TVS takes 1.03 A and pulls the rail down to 13.82 V. The second takes nothing and the rail is 14.33 V. In the surge the rails are clamped at 23.5 V and 26.3 V, and the TVS currents are 32.8 A and 27.2 A.\n\nTRY: Change the source resistance to 0.1 Ω. The 12 V part then takes several amperes at 14.4 V. Check the standoff against the highest voltage in normal operation."
   }
  ],
  "hot-swap-current-limit-sense-resistor-transistor": [
@@ -520,7 +520,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: connects a 470 uF, 24 ohm load to a 12 V rail through an N-MOSFET with soft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 uF capacitor ramp the gate of the MOSFET. The transistor takes its gate drive from a separate 20 V supply. A 0.1 ohm sense resistor in the source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls the gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V on it. The 0.1 ohm short pulls the output to 0.67 V and the rail current is held at 6.73 A.\n\nTRY: Make the sense resistor 0.2 ohm and the limit halves. Remember that the transistor carries 10.7 V at this current, 72 W, so it can only do it for a short time."
+   "text": "WHAT IT DOES: connects a 470 µF, 24 Ω load to a 12 V rail through an N-MOSFET with soft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 µF capacitor ramp the gate of the MOSFET. The transistor takes its gate drive from a separate 20 V supply. A 0.1 Ω sense resistor in the source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls the gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V on it. The 0.1 Ω short pulls the output to 0.67 V and the rail current is held at 6.73 A.\n\nTRY: Make the sense resistor 0.2 Ω and the limit halves. Remember that the transistor carries 10.7 V at this current, 72 W, so it can only do it for a short time."
   }
  ],
  "ptc-resettable-overcurrent-limiter": [
@@ -548,7 +548,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows an ESD array clamping a fast transient on a USB data line.\n\nHOW IT WORKS: U1 holds steering diodes from each data line to VBUS and to ground, and a TVS between VBUS and ground. A positive spike on D+ turns on the diode to VBUS and is held near the rail plus a diode drop. VT is a 15 V, 100 ns spike at 0.5 us behind RS (100 ohm), the way a static discharge reaches the connector.\n\nWATCH: while SRC = 15 V, DP = 5.786 V, so the data pin of the controller only sees 5.8 V. After the spike DP returns to 0 V.\n\nTRY: set VB v to 3.3 (a lower VBUS rail): the clamp moves down and DP = 4.09 V."
+   "text": "WHAT IT DOES: shows an ESD array clamping a fast transient on a USB data line.\n\nHOW IT WORKS: U1 holds steering diodes between each data line and VBUS and between each data line and ground, and a TVS between VBUS and ground. A positive spike on D+ turns on the diode to VBUS and is held near the rail plus a diode drop. VT is a 15 V, 100 ns spike at 0.5 µs behind RS (100 Ω), the way a static discharge reaches the connector.\n\nWATCH: while SRC = 15 V, DP = 5.786 V, so the data pin of the controller only sees 5.8 V. After the spike DP returns to 0 V.\n\nTRY: set VB v to 3.3 (a lower VBUS rail): the clamp moves down and DP = 4.09 V."
   },
   {
    "at": [
@@ -566,7 +566,7 @@
     31
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 12 V load. The switch opens by itself when the current passes 5 A and stays open until power is cycled.\n\nHOW IT WORKS: Q1 is an N-channel switch in the ground return of the load RL (12 ohm, 1 A) and RS (20 mohm) is the shunt below it. The overcurrent block U1 reads the shunt voltage at CS. When CS stays above 0.1 V, which is 5 A, for 50 us, its output goes low and pulls the gate of Q1 low. Latch is set, so the output stays low for the rest of the run. S1 and VF make a fault: from 20 ms S1 connects a 2 ohm path across the load.\n\nWATCH: normally the shunt carries 0.997 A, CS is 20 mV and LOAD sits at 37 mV. At the fault the current rises to 6.85 A, CS to 137 mV, and about 50 us later GATE falls to 0 V. After that the shunt current is zero and LOAD is at 12 V.\n\nTRY: set U1 vth to 0.2. The threshold is now 10 A, the 6.85 A fault never trips and the current stays at 6.85 A. Set U1 latch to 0 and tretry to 0.005. The fuse tries to switch on every 5 ms and trips again each time, because the fault is still there."
+   "text": "WHAT IT DOES: protects a 12 V load. The switch opens by itself when the current passes 5 A and stays open until power is cycled.\n\nHOW IT WORKS: Q1 is an N-channel switch in the ground return of the load RL (12 Ω, 1 A) and RS (20 mΩ) is the shunt below it. The overcurrent block U1 reads the shunt voltage at CS. When CS stays above 0.1 V, which is 5 A, for 50 µs, its output goes low and pulls the gate of Q1 low. Latch is set, so the output stays low for the rest of the run. S1 and VF make a fault: from 20 ms S1 connects a 2 Ω path across the load.\n\nWATCH: normally the shunt carries 0.997 A, CS is 20 mV and LOAD sits at 37 mV. At the fault the current rises to 6.85 A, CS to 137 mV, and about 50 µs later GATE falls to 0 V. After that the shunt current is zero and LOAD is at 12 V.\n\nTRY: set U1 vth to 0.2. The threshold is now 10 A, the 6.85 A fault never trips and the current stays at 6.85 A. Set U1 latch to 0 and tretry to 0.005. The fuse tries to switch on every 5 ms and trips again each time, because the fault is still there."
   },
   {
    "at": [
@@ -574,7 +574,7 @@
     9
    ],
    "wrap": 24,
-   "text": "VF closes S1 at 20 ms and puts 2 ohm across the load."
+   "text": "VF closes S1 at 20 ms and puts 2 Ω across the load."
   },
   {
    "at": [
@@ -590,7 +590,7 @@
     22
    ],
    "wrap": 24,
-   "text": "U1 opens Q1 when CS stays over 0.1 V for 50 us."
+   "text": "U1 opens Q1 when CS stays over 0.1 V for 50 µs."
   }
  ],
  "usb-port-short-circuit-hiccup-ocp": [
@@ -600,7 +600,7 @@
     31
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 5 V USB port against a short circuit and restores it by itself when the short is gone.\n\nHOW IT WORKS: the 10 ohm device draws 0.5 A through the N-channel switch Q1 and the 50 mohm shunt RS. The overcurrent block U1 trips when CS is above 0.1 V, which is 2 A, for 20 us. It is not latched: 5 ms after a trip it switches Q1 on again and checks. S1 shorts the device from 15 ms to 42 ms. CL (10 uF) stands for the capacitor of the device.\n\nWATCH: before the short the shunt carries 0.497 A. The short starts at 15 ms. The first trip is at 15.07 ms and then a retry every 5 ms (20.07, 25.09, 30.11 ms and so on), each a pulse of about 20 us that peaks at 27 A. The mean current between 20 ms and 40 ms is only 77 mA. The short ends at 42 ms and the retry at 45.2 ms finds a normal load, so the port stays on.\n\nTRY: set U1 tretry to 0.01. The pulses come every 10 ms and the mean current falls to 38 mA. Set U1 latch to 1. After the short the port stays off, as a latching fuse does."
+   "text": "WHAT IT DOES: protects a 5 V USB port against a short circuit and restores it by itself when the short is gone.\n\nHOW IT WORKS: the 10 Ω device draws 0.5 A through the N-channel switch Q1 and the 50 mΩ shunt RS. The overcurrent block U1 trips when CS is above 0.1 V, which is 2 A, for 20 µs. It is not latched: 5 ms after a trip it switches Q1 on again and checks. S1 shorts the device from 15 ms to 42 ms. CL (10 µF) stands for the capacitor of the device.\n\nWATCH: before the short the shunt carries 0.497 A. The short starts at 15 ms. The first trip is at 15.07 ms and then a retry every 5 ms (20.07, 25.09, 30.11 ms and so on), each a pulse of about 20 µs that peaks at 27 A. The mean current between 20 ms and 40 ms is only 77 mA. The short ends at 42 ms and the retry at 45.2 ms finds a normal load, so the port stays on.\n\nTRY: set U1 tretry to 0.01. The pulses come every 10 ms and the mean current falls to 38 mA. Set U1 latch to 1. After the short the port stays off, as a latching fuse does."
   },
   {
    "at": [
@@ -616,7 +616,7 @@
     24
    ],
    "wrap": 34,
-   "text": "RS is 50 mohm, so 2 A makes the 0.1 V trip level."
+   "text": "RS is 50 mΩ, so 2 A makes the 0.1 V trip level."
   }
  ],
  "lamp-inrush-tolerant-overcurrent-trip-csa": [
@@ -626,7 +626,7 @@
     31
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 12 V lamp circuit against a short circuit without tripping on the large current that a cold filament draws when it is switched on.\n\nHOW IT WORKS: V12 comes up at 1 ms. The cold filament of LP has a low resistance, so the lamp current starts at 20 A and falls to 1.75 A as it heats. RS (10 mohm) in the high side lead is the shunt. U1 is a current-sense amplifier with a gain of 50, so IOUT is 0.5 V for each ampere (it clips at 4.97 V from its 5 V supply). The overcurrent block U2 trips at 2.0 V, which is 4 A, but only after the current has stayed above it for 25 ms. Its output then goes to 12 V and turns the P-channel switch Q1 off for good. S1 and VF short the lamp from 200 ms.\n\nWATCH: IOUT is above 2.0 V from 0.2 ms to 20.2 ms. That is 20 ms, shorter than 25 ms, so the lamp starts and settles at 1.75 A (IOUT 0.87 V). At 200 ms the short drives IOUT to 4.97 V and GATE rises to 12 V at 225.05 ms. The lamp current is zero after that.\n\nTRY: set U2 tdelay to 0.01. The inrush is now too long and the circuit opens at 10 ms, so the lamp never lights. Set U2 vth to 1.5, which is 3 A. The inrush stays above 3 A for more than 25 ms and the circuit opens at 25 ms."
+   "text": "WHAT IT DOES: protects a 12 V lamp circuit against a short circuit without tripping on the large current that a cold filament draws when it is switched on.\n\nHOW IT WORKS: V12 comes up at 1 ms. The cold filament of LP has a low resistance, so the lamp current starts at 20 A and falls to 1.75 A as it heats. RS (10 mΩ) in the high side lead is the shunt. U1 is a current-sense amplifier with a gain of 50, so IOUT is 0.5 V for each ampere (it clips at 4.97 V from its 5 V supply). The overcurrent block U2 trips at 2.0 V, which is 4 A, but only after the current has stayed above it for 25 ms. Its output then goes to 12 V and turns the P-channel switch Q1 off for good. S1 and VF short the lamp from 200 ms.\n\nWATCH: IOUT is above 2.0 V from 0.2 ms to 20.2 ms. That is 20 ms, shorter than 25 ms, so the lamp starts and settles at 1.75 A (IOUT 0.87 V). At 200 ms the short drives IOUT to 4.97 V and GATE rises to 12 V at 225.05 ms. The lamp current is zero after that.\n\nTRY: set U2 tdelay to 0.01. The inrush is now too long and the circuit opens at 10 ms, so the lamp never lights. Set U2 vth to 1.5, which is 3 A. The inrush stays above 3 A for more than 25 ms and the circuit opens at 25 ms."
   },
   {
    "at": [
@@ -660,7 +660,7 @@
     14
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a 24 V industrial input and its load against a voltage spike on the supply line.\n\nHOW IT WORKS: the source VS is 24 V with a spike of 150 V and 200 us at 1 ms. RS (2 ohm) is the impedance of the line. The fast fuse F1 protects the wiring. The varistor MV1 (47 V at 1 mA) conducts hard above about 60 V and clamps the rail. CL (10 uF) and RL (24 ohm) are the input capacitor and the load.\n\nWATCH: at 1 ms the rail RAIL jumps to 91 V, not 150 V. The varistor carries 25 A at the peak, the fuse sees 60 A for a moment and survives. At rest the rail is 22 V because of the 2 ohm of line.\n\nTRY: set MV1 v1ma to 5000 so that the varistor does nothing. The rail now reaches 138 V and a regulator rated 60 V would be destroyed."
+   "text": "WHAT IT DOES: protects a 24 V industrial input and its load against a voltage spike on the supply line.\n\nHOW IT WORKS: the source VS is 24 V with a spike of 150 V and 200 µs at 1 ms. RS (2 Ω) is the impedance of the line. The fast fuse F1 protects the wiring. The varistor MV1 (47 V at 1 mA) conducts hard above about 60 V and clamps the rail. CL (10 µF) and RL (24 Ω) are the input capacitor and the load.\n\nWATCH: at 1 ms the rail RAIL jumps to 91 V, not 150 V. The varistor carries 25 A at the peak, the fuse sees 60 A for a moment and survives. At rest the rail is 22 V because of the 2 Ω of line.\n\nTRY: set MV1 v1ma to 5000 so that the varistor does nothing. The rail now reaches 138 V and a regulator rated 60 V would be destroyed."
   },
   {
    "at": [
@@ -694,7 +694,7 @@
     32
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a USB host port and its cable against a short circuit and tells the user about it with a lamp.\n\nHOW IT WORKS: the polymer fuse F1 (0.5 A hold, 1 A trip) is in series with VBUS. CB (100 uF) and RL (12 ohm, 0.42 A) are the device. At 10 ms the switch S1 shorts VBUS to ground. The short current heats F1 and its resistance rises by several decades, which limits the current. The comparator U1 compares VBUS with the 4.0 V of R1 and R2 and lights the lamp when VBUS falls below it.\n\nWATCH: before the short VBUS is 4.90 V and the current is 0.41 A. At 10 ms the current peaks at 17 A and VBUS falls to 0.9 V. The current is 12 A at 20 ms, 0.4 A at 50 ms and 55 mA at 0.5 s. FAULT is 4.9 V from the short on. F1 resets when the short is removed and cools down.\n\nTRY: set S1 ron to 2 ohm, a partial short. The current stays at 2.5 A, VBUS at 4.2 V and the fault lamp stays off during this 0.5 s run."
+   "text": "WHAT IT DOES: protects a USB host port and its cable against a short circuit and tells the user about it with a lamp.\n\nHOW IT WORKS: the polymer fuse F1 (0.5 A hold, 1 A trip) is in series with VBUS. CB (100 µF) and RL (12 Ω, 0.42 A) are the device. At 10 ms the switch S1 shorts VBUS to ground. The short current heats F1 and its resistance rises by several decades, which limits the current. The comparator U1 compares VBUS with the 4.0 V of R1 and R2 and lights the lamp when VBUS falls below it.\n\nWATCH: before the short VBUS is 4.90 V and the current is 0.41 A. At 10 ms the current peaks at 17 A and VBUS falls to 0.9 V. The current is 12 A at 20 ms, 0.4 A at 50 ms and 55 mA at 0.5 s. FAULT is 4.9 V from the short on. F1 resets when the short is removed and cools down.\n\nTRY: set S1 ron to 2 Ω, a partial short. The current stays at 2.5 A, VBUS at 4.2 V and the fault lamp stays off during this 0.5 s run."
   },
   {
    "at": [
@@ -736,7 +736,7 @@
     22
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a telephone line card against a lightning surge in three stages.\n\nHOW IT WORKS: the surge source VS (1000 V, 1.2 us rise, 50 us decay) with RS (40 ohm) hits the tip wire. The gas discharge tube G1 is the primary protector. It has three electrodes, tip, ring and earth. The polymer fuses F1 and F2 (8 ohm each) decouple the line card from the primary stage. The TVS array T1 is the secondary protector at the card. RL (600 ohm) is the line termination and RR is the return to earth.\n\nWATCH: at 1 us LINE is 158 V and the card CARD is held at 9 V by the TVS, the polyfuses pass 15 A. At 1.5 us LINE reaches 208 V, G1 fires and carries 22 A, LINE falls to 26 V and CARD to 6.8 V. The tube conducts until the surge ends at about 150 us.\n\nTRY: set G1 v_spark to 400. The tube no longer fires, the TVS and the polyfuses carry the whole surge and LINE stays at 205 V. Set F1 and F2 r_min to 0.15 and rmax to 0.3. LINE stays at 16 V: with such a low resistance the TVS clamps first and the tube never fires."
+   "text": "WHAT IT DOES: protects a telephone line card against a lightning surge in three stages.\n\nHOW IT WORKS: the surge source VS (1000 V, 1.2 µs rise, 50 µs decay) with RS (40 Ω) hits the tip wire. The gas discharge tube G1 is the primary protector. It has three electrodes, tip, ring and earth. The polymer fuses F1 and F2 (8 Ω each) decouple the line card from the primary stage. The TVS array T1 is the secondary protector at the card. RL (600 Ω) is the line termination and RR is the return to earth.\n\nWATCH: at 1 µs LINE is 158 V and the card CARD is held at 9 V by the TVS, the polyfuses pass 15 A. At 1.5 µs LINE reaches 208 V, G1 fires and carries 22 A, LINE falls to 26 V and CARD to 6.8 V. The tube conducts until the surge ends at about 150 µs.\n\nTRY: set G1 v_spark to 400. The tube no longer fires, the TVS and the polyfuses carry the whole surge and LINE stays at 205 V. Set F1 and F2 r_min to 0.15 and rmax to 0.3. LINE stays at 16 V: with such a low resistance the TVS clamps first and the tube never fires."
   },
   {
    "at": [
@@ -744,7 +744,7 @@
     2
    ],
    "wrap": 24,
-   "text": "VS: 1000 V surge, 1.2 us rise. RS is the source impedance."
+   "text": "VS: 1000 V surge, 1.2 µs rise. RS is the source impedance."
   },
   {
    "at": [
@@ -760,7 +760,7 @@
     6
    ],
    "wrap": 26,
-   "text": "F1 and F2: polymer fuses, 8 ohm."
+   "text": "F1 and F2: polymer fuses, 8 Ω."
   },
   {
    "at": [
@@ -778,7 +778,7 @@
     26
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects the receiver of a USB data pair against a discharge and keeps common-mode noise from the cable away from it.\n\nHOW IT WORKS: VP and VN make the differential data signal, 0.6 V at 10 Mbit/s, on top of the common-mode noise VC (1 V at 20 MHz). The ESD array U1 clamps D+ and D- to ground and to VBUS. The common-mode choke L1 (10 uH per winding) is a large impedance for the common-mode noise and almost nothing for the differential data. RL1 and RL2 (45 ohm) are the receiver terminations. At 2 ns the source VE with RE (330 ohm) sends an 8 kV discharge into D+.\n\nWATCH: with the discharge off, the noise at RXP and RXN is 60 mV, the data are 0.2 V on each line (DATA is 0.4 V). The discharge makes DP jump to 6.0 V, the array clamps it. RXP gets 3.3 V and RXN -2.7 V for 60 ns.\n\nTRY: set L1 l to 1u. The noise at the receiver rises to 0.25 V, the choke is smaller. Set VC amp to 0 and only the data are left."
+   "text": "WHAT IT DOES: protects the receiver of a USB data pair against a discharge and keeps common-mode noise from the cable away from it.\n\nHOW IT WORKS: VP and VN make the differential data signal, 0.6 V at 10 Mbit/s, on top of the common-mode noise VC (1 V at 20 MHz). The ESD array U1 clamps D+ and D- to ground and to VBUS. The common-mode choke L1 (10 µH per winding) is a large impedance for the common-mode noise and almost nothing for the differential data. RL1 and RL2 (45 Ω) are the receiver terminations. At 2 ns the source VE with RE (330 Ω) sends an 8 kV discharge into D+.\n\nWATCH: with the discharge off, the noise at RXP and RXN is 60 mV, the data are 0.2 V on each line (DATA is 0.4 V). The discharge makes DP jump to 6.0 V, the array clamps it. RXP gets 3.3 V and RXN -2.7 V for 60 ns.\n\nTRY: set L1 l to 1u. The noise at the receiver rises to 0.25 V, the choke is smaller. Set VC amp to 0 and only the data are left."
   },
   {
    "at": [
@@ -810,7 +810,7 @@
     12
    ],
    "wrap": 22,
-   "text": "RL1 and RL2 are the 45 ohm terminations."
+   "text": "RL1 and RL2 are the 45 Ω terminations."
   }
  ],
  "mains-emi-filter-x2-cmc-y-capacitor-conducted-noise": [
@@ -820,7 +820,7 @@
     18
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: keeps 150 kHz noise on the mains from reaching an AC-DC module, a simple EMI filter.\n\nHOW IT WORKS: VM is the 230 V, 50 Hz mains and VG adds 10 V of 150 kHz noise from other equipment through RN (20 ohm). F1 is the 1 A fuse. CX (100 nF) shunts the noise across the line. The common-mode choke L1 (10 mH) has 1 percent leakage inductance, 100 uH, which acts as a series inductor for differential noise. CY (470 nF) shunts the rest. The module U1 is an IRM-05-5 class 5 V, 5 W supply.\n\nWATCH: the noise is 4.9 V peak at the fuse FUSED and 0.06 V across the module input (the probe MODULE), 38 dB less. The mains is untouched and OUT is 4.98 V.\n\nTRY: set VM amp to 0 to see the noise alone. Set L1 k to 0.999, the leakage falls to 10 uH and the noise across the module rises to 1.1 V. Set CY to 47 nF and it rises to 0.66 V."
+   "text": "WHAT IT DOES: keeps 150 kHz noise on the mains from reaching an AC-DC module, a simple EMI filter.\n\nHOW IT WORKS: VM is the 230 V, 50 Hz mains and VG adds 10 V of 150 kHz noise from other equipment through RN (20 Ω). F1 is the 1 A fuse. CX (100 nF) shunts the noise across the line. The common-mode choke L1 (10 mH) has 1 percent leakage inductance, 100 µH, which acts as a series inductor for differential noise. CY (470 nF) shunts the rest. The module U1 is an IRM-05-5 class 5 V, 5 W supply.\n\nWATCH: the noise is 4.9 V peak at the fuse FUSED and 0.06 V across the module input (the probe MODULE), 38 dB less. The mains is untouched and OUT is 4.98 V.\n\nTRY: set VM amp to 0 to see the noise alone. Set L1 k to 0.999, the leakage falls to 10 µH and the noise across the module rises to 1.1 V. Set CY to 47 nF and it rises to 0.66 V."
   },
   {
    "at": [
@@ -862,7 +862,7 @@
     22
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: keeps a spike from the gate driver from punching through the thin gate oxide of a power MOSFET. Ringing from long gate wires and the Miller effect cause such spikes.\n\nHOW IT WORKS: RG limits the current into the gate and the zener DZ conducts when the gate goes above 15 V. RGS pulls the gate to ground when the driver is off or disconnected, so the load cannot switch on by itself. Q1 turns on the 12 ohm load when the gate reaches 10 V.\n\nWATCH: the driver DRV jumps to 28 V at 1 ms for 4 us. GATE peaks at 16.2 V while the zener takes 0.54 A. After the edge GATE settles at 9.98 V and DRAIN falls from 12 V to 7 mV.\n\nTRY: set DZ bv to 100 so that the zener no longer conducts. The gate now peaks at 27.9 V, far above its 20 V rating."
+   "text": "WHAT IT DOES: keeps a spike from the gate driver from punching through the thin gate oxide of a power MOSFET. Ringing from long gate wires and the Miller effect cause such spikes.\n\nHOW IT WORKS: RG limits the current into the gate and the zener DZ conducts when the gate goes above 15 V. RGS pulls the gate to ground when the driver is off or disconnected, so the load cannot switch on by itself. Q1 turns on the 12 Ω load when the gate reaches 10 V.\n\nWATCH: the driver DRV jumps to 28 V at 1 ms for 4 µs. GATE peaks at 16.2 V while the zener takes 0.54 A. After the edge GATE settles at 9.98 V and DRAIN falls from 12 V to 7 mV.\n\nTRY: set DZ bv to 100 so that the zener no longer conducts. The gate now peaks at 27.9 V, far above its 20 V rating."
   },
   {
    "at": [
@@ -904,7 +904,7 @@
     29
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects the input of an op-amp against signals far larger than its supply, such as cable pickup, a wrong connection or a sensor fault.\n\nHOW IT WORKS: when the input goes above the supply D1 conducts to VP5, and below ground D2 conducts to ground. A Schottky diode starts to conduct at about 0.3 V, before the op-amp's own protection diodes, so they carry the current. RS limits the diode current to (20 V - 5 V) / 10 kohm = 1.5 mA.\n\nWATCH: VIN ramps from -20 V to +20 V and back in 20 ms. IN stays between -0.32 V and 5.31 V, with D1 carrying 1.1 to 1.5 mA at the positive peak. OUT stays between 0 and 5 V.\n\nTRY: set RS to 1000 ohm. The clamp current rises to 10.7 to 14.6 mA and IN reaches 5.37 V."
+   "text": "WHAT IT DOES: protects the input of an op-amp against signals far larger than its supply, such as cable pickup, a wrong connection or a sensor fault.\n\nHOW IT WORKS: when the input goes above the supply D1 conducts to VP5, and below ground D2 conducts to ground. A Schottky diode starts to conduct at about 0.3 V, before the op-amp's own protection diodes, so they carry the current. RS limits the diode current to (20 V - 5 V) / 10 kΩ = 1.5 mA.\n\nWATCH: VIN ramps from -20 V to +20 V and back in 20 ms. IN stays between -0.32 V and 5.31 V, with D1 carrying 1.1 to 1.5 mA at the positive peak. OUT stays between 0 and 5 V.\n\nTRY: set RS to 1000 Ω. The clamp current rises to 10.7 to 14.6 mA and IN reaches 5.37 V."
   },
   {
    "at": [
@@ -954,7 +954,7 @@
     21
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a supply rail against a short circuit. Unlike a fuse it recovers without being replaced, and unlike a plain switch it limits the current instead of passing it.\n\nHOW IT WORKS: U1 is a switch with a current limiter. The resistor RIL on the ILIM pin sets the limit to 100000 / RIL = 2.5 A. When the load wants more, the switch behaves as a current source and its voltage rises, so it heats. After a fault time of about 1 ms the thermal protection turns it off.\n\nWATCH: before 20 ms VOUT is 11.97 V and the load draws 0.998 A. After the short starts, I(V1) is 2.5 A and VOUT 2.3 V. At 21.9 ms the output turns off and both fall to zero.\n\nTRY: set RIL to 20000 ohm. The limit doubles to 5 A, VOUT during the short is 4.6 V, and the output still turns off."
+   "text": "WHAT IT DOES: protects a supply rail against a short circuit. Unlike a fuse it recovers without being replaced, and unlike a plain switch it limits the current instead of passing it.\n\nHOW IT WORKS: U1 is a switch with a current limiter. The resistor RIL on the ILIM pin sets the limit to 100000 / RIL = 2.5 A. When the load wants more, the switch behaves as a current source and its voltage rises, so it heats. After a fault time of about 1 ms the thermal protection turns it off.\n\nWATCH: before 20 ms VOUT is 11.97 V and the load draws 0.998 A. After the short starts, I(V1) is 2.5 A and VOUT 2.3 V. At 21.9 ms the output turns off and both fall to zero.\n\nTRY: set RIL to 20000 Ω. The limit doubles to 5 A, VOUT during the short is 4.6 V, and the output still turns off."
   },
   {
    "at": [
@@ -978,7 +978,7 @@
     16.5
    ],
    "wrap": 20,
-   "text": "RL is the 12 ohm load."
+   "text": "RL is the 12 Ω load."
   },
   {
    "at": [
@@ -996,7 +996,7 @@
     19
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: takes any DC supply, with the plus on either terminal, and always delivers the right polarity to the circuit. This avoids damage when someone uses the wrong power adapter.\n\nHOW IT WORKS: whichever terminal of the jack is positive, two of the four diodes of the bridge BR conduct and the other two block. The price is two diode drops, here 1.77 V, which a single series diode would halve. C1 keeps the output up between the two states.\n\nWATCH: JP is +11.1 V and JM is -0.9 V up to 20 ms, then they swap. VOUT is 10.23 V before and after. The supply current reverses from 85 mA one way to 85 mA the other way.\n\nTRY: set C1 to 1 uF. VOUT now falls to 6.4 V while the polarity changes, because nothing holds it up for those microseconds."
+   "text": "WHAT IT DOES: takes any DC supply, with the plus on either terminal, and always delivers the right polarity to the circuit. This avoids damage when someone uses the wrong power adapter.\n\nHOW IT WORKS: whichever terminal of the jack is positive, two of the four diodes of the bridge BR conduct and the other two block. The price is two diode drops, here 1.77 V, which a single series diode would halve. C1 keeps the output up between the two states.\n\nWATCH: JP is +11.1 V and JM is -0.9 V up to 20 ms, then they swap. VOUT is 10.23 V before and after. The supply current reverses from 85 mA one way to 85 mA the other way.\n\nTRY: set C1 to 1 µF. VOUT now falls to 6.4 V while the polarity changes, because nothing holds it up for those microseconds."
   },
   {
    "at": [
@@ -1038,7 +1038,7 @@
     16
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: lets a 3.3 V microcontroller read a 24 V signal from a sensor or a switch and survive a surge on the cable.\n\nHOW IT WORKS: R1 and R2 divide the field voltage by 11. At 24 V the pin sees 2.18 V, above the 2 V needed for a logic high and below the 3.3 V supply. The zener DZ only conducts above 3.6 V and R1 limits its current. C1 with R1 filters spikes shorter than a few microseconds.\n\nWATCH: FIELD steps to 24 V at 1 ms and the pin PIN goes to 2.18 V. At 3 ms FIELD jumps to 60 V for 100 us and PIN reaches 3.56 V, with 0.95 mA in the zener.\n\nTRY: set DZ bv to 100 and the same 60 V surge puts 5.45 V on the pin, above the supply of the microcontroller."
+   "text": "WHAT IT DOES: lets a 3.3 V microcontroller read a 24 V signal from a sensor or a switch and survive a surge on the cable.\n\nHOW IT WORKS: R1 and R2 divide the field voltage by 11. At 24 V the pin sees 2.18 V, above the 2 V needed for a logic high and below the 3.3 V supply. The zener DZ only conducts above 3.6 V and R1 limits its current. C1 with R1 filters spikes shorter than a few microseconds.\n\nWATCH: FIELD steps to 24 V at 1 ms and the pin PIN goes to 2.18 V. At 3 ms FIELD jumps to 60 V for 100 µs and PIN reaches 3.56 V, with 0.95 mA in the zener.\n\nTRY: set DZ bv to 100 and the same 60 V surge puts 5.45 V on the pin, above the supply of the microcontroller."
   },
   {
    "at": [
@@ -1080,7 +1080,7 @@
     28
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: protects a circuit from a battery that is connected the wrong way round, and loses much less voltage and power than a diode does.\n\nHOW IT WORKS: the ideal-diode switch U1 turns a MOSFET on when the input is higher than the output and off when it is lower, so it behaves as a diode with a resistance of 30 milliohm instead of a 0.3 V threshold. D1 is a normal Schottky diode for comparison and drops its threshold plus its resistance times the current. CO and C2 are the output capacitors.\n\nWATCH: VIN is 12 V until 20 ms, then -12 V. VIDEAL is 11.968 V and VSCH 11.640 V before that. After the polarity reverses both outputs are 0 V, within 5 mV.\n\nTRY: set RL and R2 to 3 ohm. The load current is 4 A and the outputs are 11.881 V for the ideal diode and 11.517 V for the Schottky."
+   "text": "WHAT IT DOES: protects a circuit from a battery that is connected the wrong way round, and loses much less voltage and power than a diode does.\n\nHOW IT WORKS: the ideal-diode switch U1 turns a MOSFET on when the input is higher than the output and off when it is lower, so it behaves as a diode with a resistance of 30 milliohm instead of a 0.3 V threshold. D1 is a normal Schottky diode for comparison and drops its threshold plus its resistance times the current. CO and C2 are the output capacitors.\n\nWATCH: VIN is 12 V until 20 ms, then -12 V. VIDEAL is 11.968 V and VSCH 11.640 V before that. After the polarity reverses both outputs are 0 V, within 5 mV.\n\nTRY: set RL and R2 to 3 Ω. The load current is 4 A and the outputs are 11.881 V for the ideal diode and 11.517 V for the Schottky."
   },
   {
    "at": [

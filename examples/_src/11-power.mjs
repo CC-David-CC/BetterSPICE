@@ -45,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'totem-pole-gate-driver', category: cat, name: 'Totem-pole gate driver vs resistor drive',
-    description: 'Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor (1 kΩ × 1.5 nF gives a 1.5 µs time constant) and its drain takes about 1 µs to fall; for M2 the Q1/Q2 emitter followers (TIP31 / TIP32 class: a 2N3904 / 2N3906 is rated 200 mA) supply 0.3 A of gate current and the drain falls in about 0.1 µs.',
+    description: 'Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor (1 kΩ × 1.5 nF gives a 1.5 µs time constant) and its drain takes about 1 µs to fall. For M2 the Q1/Q2 emitter followers (TIP31 / TIP32 class: a 2N3904 / 2N3906 is rated 200 mA) supply 0.3 A of gate current and the drain falls in about 0.1 µs.',
     sim: { dt: 2e-8, speed: 2e-5, vRange: 12, simulate: { stop: 2e-4, maxStep: 2e-8 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [30, 2]);
@@ -75,7 +75,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-load-flyback', category: cat, name: 'Relay coil: flyback diode vs diode + zener',
-    description: 'Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.9 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.',
+    description: 'Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.9 V but lets its current decay slowly (τ = L/R = 1 ms). Adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 40, simulate: { stop: 0.02, maxStep: 2e-6 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 20, { v: 12 });
     c.wire([2, 2], [22, 2]);
@@ -104,7 +104,7 @@ export default function (def) {
   });
 
   def({ slug: 'electronic-load', category: cat, name: 'Op-amp electronic load (constant-current sink)',
-    description: 'U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA); the 12 V source with 1 Ω internal resistance sags accordingly.',
+    description: 'U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA). The 12 V source with 1 Ω internal resistance sags accordingly.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 12, simulate: { stop: 0.04, maxStep: 2e-6 } } }, c => {
     vert(c, 'VS', 'vdc', 2, 2, 20, { v: 12 });
     horz(c, 'RINT', 'res', 2, 2, 10, { r: 1 });

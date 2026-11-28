@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Diode-OR power path: USB or battery",
   "category": "Batteries and charging",
-  "description": "D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing; when USB disappears at 20 ms the battery (3.9 V) takes over seamlessly and the 3.3 V rail never drops.",
+  "description": "D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing. When USB disappears at 20 ms the battery (3.9 V) takes over without a gap and the 3.3 V rail never drops.",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":5.5,"simulate":{"stop":0.06,"maxStep":0.00002}},
   "parts": [
     {"id":"VUSB","type":"vpwl","pins":[[2,7],[2,11]],"p":{"points":[[0,5],[0.02,5],[0.0201,0],[0.04,0],[0.0401,5],[0.06,5]]}},
@@ -34,10 +34,10 @@
     {"label":"I battery","kind":"i","part":"B1"}
   ],
   "graphics": [
-    {"kind":"text","at":[34,1],"text":"WHAT IT DOES: feeds a 3.3 V regulator from whichever source is higher, USB or a battery,\nso the 3.3 V rail keeps running when the USB cable is pulled out.\n\nHOW IT WORKS: D1 and D2 are Schottky diodes (low-drop diodes), and each one only passes\ncurrent from its source toward VSYS, never back. With USB present (5 V) D1 conducts and\nVSYS is 4.77 V (0.23 V lost across D1). The battery is 3.9 V, lower than VSYS, so D2 is\nreverse biased and the battery gives nothing: only 30 uA of leakage flows. U1, an LDO\n(low-dropout regulator), turns VSYS into a steady 3.3 V and RL takes 0.1 A. At 20 ms USB\ndisappears. VSYS starts to fall, and when it reaches the battery's level D2 begins to\nconduct. VSYS settles at 3.66 V (battery 3.9 V, less the 8 mV in its 0.08 ohm and 0.23 V\nin D2), still above 3.3 V plus U1's 0.25 V dropout, so U1 does not notice. C1 supplies\nthe load for the first fraction of a millisecond. At 40 ms USB returns and D1 takes over\nagain.\n\nWATCH: V sys is 4.77 V on USB and 3.66 V on the battery; the 3.3 V rail stays between\n3.294 V and 3.296 V throughout. I battery is 0.1 A while USB is out and about 0\notherwise.\n\nTRY: set B1 v to 3.6 V (a half-empty cell). VSYS falls to 3.36 V and the 3.3 V rail to\n3.1 V: the diode and U1 need about 0.5 V of headroom.","explain":true},
+    {"kind":"text","at":[34,1],"text":"WHAT IT DOES: feeds a 3.3 V regulator from whichever source is higher, USB or a battery,\nso the 3.3 V rail keeps running when the USB cable is pulled out.\n\nHOW IT WORKS: D1 and D2 are Schottky diodes (low-drop diodes), and each one only passes\ncurrent from its source toward VSYS, never back. With USB present (5 V) D1 conducts and\nVSYS is 4.77 V (0.23 V lost across D1). The battery is 3.9 V, lower than VSYS, so D2 is\nreverse biased and the battery gives nothing: only 30 µA of leakage flows. U1, an LDO\n(low-dropout regulator), turns VSYS into a steady 3.3 V and RL takes 0.1 A. At 20 ms USB\ndisappears. VSYS starts to fall, and when it reaches the battery's level D2 begins to\nconduct. VSYS settles at 3.66 V (battery 3.9 V, less the 8 mV in its 0.08 Ω and 0.23 V\nin D2), still above 3.3 V plus U1's 0.25 V dropout, so U1 does not notice. C1 supplies\nthe load for the first fraction of a millisecond. At 40 ms USB returns and D1 takes over\nagain.\n\nWATCH: V sys is 4.77 V on USB and 3.66 V on the battery. The 3.3 V rail stays between\n3.294 V and 3.296 V throughout. I battery is 0.1 A while USB is out and about 0\notherwise.\n\nTRY: set B1 v to 3.6 V (a half-empty cell). VSYS falls to 3.36 V and the 3.3 V rail to\n3.1 V: the diode and U1 need about 0.5 V of headroom.","explain":true},
     {"kind":"text","at":[2.5,17],"text":"VUSB is the 5 V from\nthe cable. It\ndisappears at 20 ms\nand comes back at 40\nms.","explain":true},
-    {"kind":"text","at":[6.5,7.5],"text":"B1 is the battery, 3.9 V\nwith 80 mohm inside. D2\nonly lets it through\nonce USB is gone.","explain":true},
-    {"kind":"text","at":[14,17],"text":"C1 (10 uF) holds VSYS up\nduring the swap. D1 and D2\nmake the OR: the higher\nsource wins.","explain":true},
-    {"kind":"text","at":[21.5,17],"text":"U1 is the 3.3 V LDO. C2 (10\nuF) and RL (33 ohm, 0.1 A)\nare the load.","explain":true}
+    {"kind":"text","at":[6.5,7.5],"text":"B1 is the battery, 3.9 V\nwith 80 mΩ inside. D2\nonly lets it through\nonce USB is gone.","explain":true},
+    {"kind":"text","at":[14,17],"text":"C1 (10 µF) holds VSYS up\nduring the swap. D1 and D2\nmake the OR: the higher\nsource wins.","explain":true},
+    {"kind":"text","at":[21.5,17],"text":"U1 is the 3.3 V LDO. C2 (10\nµF) and RL (33 Ω, 0.1 A) are\nthe load.","explain":true}
   ]
 }

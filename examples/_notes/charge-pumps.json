@@ -6,7 +6,7 @@
     -13.26
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns the +5 V supply into a -5 V supply, so a circuit that needs a negative rail can run from one positive source and no inductor.\n\nHOW IT WORKS: U1 stands for a charge-pump inverter chip (ICL7660 style). Inside such a chip, switches connect a small capacitor across the 5 V input until it holds 5 V, then flip it over so its positive end touches ground and its negative end becomes the output, which is now 5 V below ground. Repeating this at 10 kHz tops up CO again and again. The chip is not a perfect source: it behaves as an ideal -5 V supply with a 50 ohm resistor in series, because the capacitor can only deliver charge in small packets. So V out = -5 V minus the load current times 50 ohm.\n\nWATCH: V in stays at 5 V. V out sits at -4.76 V: RL draws 4.76 mA, and 4.76 mA across 50 ohm costs 0.24 V.\n\nTRY: change RL to 100 ohm. The load now forms a divider with the 50 ohm and V out falls to -3.33 V."
+   "text": "WHAT IT DOES: turns the +5 V supply into a -5 V supply, so a circuit that needs a negative rail can run from one positive source and no inductor.\n\nHOW IT WORKS: U1 stands for a charge-pump inverter chip (ICL7660 style). Inside such a chip, switches connect a small capacitor across the 5 V input until it holds 5 V, then flip it over so its positive end touches ground and its negative end becomes the output, which is now 5 V below ground. Repeating this at 10 kHz tops up CO again and again. The chip is not a perfect source: it behaves as an ideal -5 V supply with a 50 Ω resistor in series, because the capacitor can only deliver charge in small packets. So V out = -5 V minus the load current times 50 Ω.\n\nWATCH: V in stays at 5 V. V out sits at -4.76 V: RL draws 4.76 mA, and 4.76 mA across 50 Ω costs 0.24 V.\n\nTRY: change RL to 100 Ω. The load now forms a divider with the 50 Ω and V out falls to -3.33 V."
   },
   {
    "at": [
@@ -14,7 +14,7 @@
     4.26
    ],
    "wrap": 15,
-   "text": "U1 is the pump. It is modelled as a block that gives -Vin through 50 ohm, so it sags as the load takes more current."
+   "text": "U1 is the pump. It is modelled as a block that gives -Vin through 50 Ω, so it sags as the load takes more current."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     3.92
    ],
    "wrap": 22,
-   "text": "CO holds the output steady between the charge packets. RL is the load: the more current it draws, the bigger the drop across the 50 ohm inside U1."
+   "text": "CO holds the output steady between the charge packets. RL is the load: the more current it draws, the bigger the drop across the 50 Ω inside U1."
   }
  ],
  "dickson-4-stage": [
@@ -32,7 +32,7 @@
     -12.4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns 5 V into about 24 V using only diodes, capacitors and two clock signals. There is no inductor or transformer.\n\nHOW IT WORKS: PHI1 and PHI2 are square waves from 0 to 5 V at 100 kHz, one high while the other is low. Each of the four nodes in the diode chain is connected to one of them through a capacitor, and a capacitor passes a step on to the node it feeds. When a node's clock rises, the node jumps up 5 V. Its diode to the next node now conducts forward, because the next node is on the opposite clock and has just dropped, and charge flows on up the chain. Half a cycle later the roles swap. The diodes only let charge move toward the output, so the average voltage climbs by about 5 V minus a diode drop (0.3 V for these Schottky diodes) at every stage. Four stages add about 4 x 4.7 V to the 5 V input.\n\nWATCH: the nodes step up from left to right, each swinging 5 V: 4.7 to 9.9 V, V stage 2 from 9.4 to 14.7 V, then 14.2 to 19.5 V and 18.9 to 24.3 V. V out sits near 24.0 V with a few tenths of a volt of ripple.\n\nTRY: set RL to 10k, a load ten times heavier. V out sags from 24.0 V to 23.2 V, because each stage must now carry more charge per cycle."
+   "text": "WHAT IT DOES: turns 5 V into about 24 V using only diodes, capacitors and two clock signals. There is no inductor or transformer.\n\nHOW IT WORKS: PHI1 and PHI2 are square waves from 0 to 5 V at 100 kHz, one high while the other is low. Each of the four nodes in the diode chain is connected to one of them through a capacitor, and a capacitor passes a step on to the node it feeds. When a node's clock rises, the node jumps up 5 V. Its diode to the next node now conducts forward, because the next node is on the opposite clock and has just dropped, and charge flows on up the chain. Half a cycle later the roles swap. The diodes only let charge move toward the output, so the average voltage climbs by about 5 V minus a diode drop (0.3 V for these Schottky diodes) at every stage. Four stages add about 4 × 4.7 V to the 5 V input.\n\nWATCH: the nodes step up from left to right, each swinging 5 V: 4.7 to 9.9 V, V stage 2 from 9.4 to 14.7 V, then 14.2 to 19.5 V and 18.9 to 24.3 V. V out sits near 24.0 V with a few tenths of a volt of ripple.\n\nTRY: set RL to 10k, a load ten times heavier. V out sags from 24.0 V to 23.2 V, because each stage must now carry more charge per cycle."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     17.46
    ],
    "wrap": 30,
-   "text": "V2 and V3 make the two opposite clocks. PHI1 drives C1 and C3 and PHI2 drives C2 and C4; each pump capacitor couples its clock step into its node."
+   "text": "V2 and V3 make the two opposite clocks. PHI1 drives C1 and C3 and PHI2 drives C2 and C4. Each pump capacitor couples its clock step into its node."
   }
  ],
  "diode-doubler-pump": [
@@ -66,7 +66,7 @@
     -12.54
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes about 9.5 V from a 5 V rail and a 5 V logic clock, a higher voltage than either source has.\n\nHOW IT WORKS: C1 is a flying capacitor, one whose end is moved around. While the clock is low, D1 charges C1 from the 5 V rail to about 4.7 V (5 V minus the diode drop). When the clock rises by 5 V, C1's clock end goes up 5 V and a capacitor keeps its voltage, so the other end, the FLYING node, jumps to about 9.8 V, above the supply. D1 is now blocked, because its cathode is higher than its anode, and D2 conducts and delivers charge into CO. When the clock falls, D2 blocks, so CO keeps feeding the load while D1 tops C1 up again.\n\nWATCH: V flying switches between 4.7 V and 9.8 V once per clock period. V out stays at 9.54 V with only a few millivolts of ripple. I D2 flows in short pulses of up to 170 mA just after each clock rise, and is nearly zero the rest of the time.\n\nTRY: change RL to 100 ohm, ten times the load. V out falls to 8.74 V and V flying no longer comes down as far (about 4.0 V), because C1 cannot recharge fully."
+   "text": "WHAT IT DOES: makes about 9.5 V from a 5 V rail and a 5 V logic clock, a higher voltage than either source has.\n\nHOW IT WORKS: C1 is a flying capacitor, one whose end is moved around. While the clock is low, D1 charges C1 from the 5 V rail to about 4.7 V (5 V minus the diode drop). When the clock rises by 5 V, C1's clock end goes up 5 V and a capacitor keeps its voltage, so the other end, the FLYING node, jumps to about 9.8 V, above the supply. D1 is now blocked, because its cathode is higher than its anode, and D2 conducts and delivers charge into CO. When the clock falls, D2 blocks, so CO keeps feeding the load while D1 tops C1 up again.\n\nWATCH: V flying switches between 4.7 V and 9.8 V once per clock period. V out stays at 9.54 V with only a few millivolts of ripple. I D2 flows in short pulses of up to 170 mA just after each clock rise, and is nearly zero the rest of the time.\n\nTRY: change RL to 100 Ω, ten times the load. V out falls to 8.74 V and V flying no longer comes down as far (about 4.0 V), because C1 cannot recharge fully."
   },
   {
    "at": [
@@ -108,7 +108,7 @@
     -0.29
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: makes about -9.7 V from a 10 V square wave that never goes below 0 V: a negative voltage from a positive-only drive.\n\nHOW IT WORKS: C1 passes the square wave to node X. While V drive is high, D1 conducts and holds X at about +0.2 V, so C1 charges to about 9.8 V with its drive side positive. When V drive drops 10 V, C1 keeps its charge, so X drops with it to about -9.8 V, below ground. Now D2 conducts, because X is below VNEG, and carries that negative charge into CO, so VNEG goes to X plus one diode drop. When V drive rises again, X climbs, D2 blocks, and CO keeps the negative output while the load uses it. Each cycle moves a little more charge onto CO until the load takes as much as arrives.\n\nWATCH: V drive switches 0 to 10 V. V X swings between +0.2 V and -9.8 V, clamped at the top by D1. V out sits near -9.65 V with about 10 mV ripple.\n\nTRY: set RL to 470 ohm, ten times the load. V out falls only a little, to about -9.4 V, but the ripple grows to about 0.12 V."
+   "text": "WHAT IT DOES: makes about -9.7 V from a 10 V square wave that never goes below 0 V: a negative voltage from a positive-only drive.\n\nHOW IT WORKS: C1 passes the square wave to node X. While V drive is high, D1 conducts and holds X at about +0.2 V, so C1 charges to about 9.8 V with its drive side positive. When V drive drops 10 V, C1 keeps its charge, so X drops with it to about -9.8 V, below ground. Now D2 conducts, because X is below VNEG, and carries that negative charge into CO, so VNEG goes to X plus one diode drop. When V drive rises again, X climbs, D2 blocks, and CO keeps the negative output while the load uses it. Each cycle moves a little more charge onto CO until the load takes as much as arrives.\n\nWATCH: V drive switches 0 to 10 V. V X swings between +0.2 V and -9.8 V, clamped at the top by D1. V out sits near -9.65 V with about 10 mV ripple.\n\nTRY: set RL to 470 Ω, ten times the load. V out falls only a little, to about -9.4 V, but the ripple grows to about 0.12 V."
   },
   {
    "at": [
@@ -142,7 +142,7 @@
     -13.6
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a steady 6.25 V rail from a 5 V supply, by doubling it with a charge pump to about 9.5 V and then trimming that with a zener diode.\n\nHOW IT WORKS: the pump is a doubler. While the clock is low, D1 charges the flying capacitor C1 from 5 V. When the clock rises, C1 lifts its other end 5 V higher and D2 pushes charge into C2, giving a PUMP rail near 9.5 V with a little clock-rate ripple. R1 and the zener D3 then act as a shunt regulator. A zener conducts backward once it reaches its breakdown voltage and then holds its voltage nearly fixed whatever the current. R1 passes about 14.7 mA from PUMP. The load takes about 6.3 mA, and the zener soaks up the other 8.4 mA, so the voltage at VREG is pinned at the zener's value. Ripple on PUMP only changes how much current the zener passes, not the voltage across it.\n\nWATCH: V pump is about 9.48 V with roughly 10 mV of ripple. V reg is flat at 6.25 V. I zener is about 8.4 mA.\n\nTRY: set RL to 200 ohm. The load now wants 31 mA, more than R1 can pass above the zener's current, so the zener stops conducting and V reg falls to 4.5 V, a plain divider of R1 and RL."
+   "text": "WHAT IT DOES: makes a steady 6.25 V rail from a 5 V supply, by doubling it with a charge pump to about 9.5 V and then trimming that with a zener diode.\n\nHOW IT WORKS: the pump is a doubler. While the clock is low, D1 charges the flying capacitor C1 from 5 V. When the clock rises, C1 lifts its other end 5 V higher and D2 pushes charge into C2. That makes a PUMP rail near 9.5 V with a little clock-rate ripple. R1 and the zener D3 then act as a shunt regulator. A zener conducts backward once it reaches its breakdown voltage and then holds its voltage nearly fixed whatever the current. R1 passes about 14.7 mA from PUMP. The load takes about 6.3 mA, and the zener soaks up the other 8.4 mA, so the voltage at VREG is pinned at the zener's value. Ripple on PUMP only changes how much current the zener passes, not the voltage across it.\n\nWATCH: V pump is about 9.48 V with roughly 10 mV of ripple. V reg is flat at 6.25 V. I zener is about 8.4 mA.\n\nTRY: set RL to 200 Ω. The load now wants 31 mA, more than R1 can pass above the zener's current, so the zener stops conducting and V reg falls to 4.5 V, a plain divider of R1 and RL."
   },
   {
    "at": [
@@ -184,7 +184,7 @@
     40
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows how much a charge pump can deliver depends on how often it moves charge. Two identical doublers run at different clock frequencies into the same 1 kohm load.\n\nHOW IT WORKS: when the clock VC is low, D1 charges CP to 5 V less a diode drop. When the clock rises, the other end of CP moves up by 5 V, so the pump node reaches about 10 V and D2 passes charge on to the output capacitor CO and the load. Every cycle moves a limited amount of charge, about C x 5 V, so a load that takes more than that makes the output sag. The sag equals the load current divided by f x C, here 100 ohm at 100 kHz and 400 ohm at 25 kHz, and the two diodes add some more.\n\nWATCH: OUT A settles at 8.77 V with 0.64 V peak to peak ripple, OUT B at 6.86 V with 1.99 V of ripple. Taking them from 10 V, the pumps behave like 140 ohm and 458 ohm resistors in series with the output. PUMP A swings between 4.11 V and 9.69 V.\n\nTRY: set CPB and COB to 400n. B now settles at 8.78 V with 0.64 V of ripple, the same as A, because f x C is the same."
+   "text": "WHAT IT DOES: shows how much a charge pump can deliver depends on how often it moves charge. Two identical doublers run at different clock frequencies into the same 1 kΩ load.\n\nHOW IT WORKS: when the clock VC is low, D1 charges CP to 5 V less a diode drop. When the clock rises, the other end of CP moves up by 5 V, so the pump node reaches about 10 V and D2 passes charge on to the output capacitor CO and the load. Every cycle moves a limited amount of charge, about C × 5 V, so a load that takes more than that makes the output sag. The sag equals the load current divided by f x C, here 100 Ω at 100 kHz and 400 Ω at 25 kHz, and the two diodes add some more.\n\nWATCH: OUT A settles at 8.77 V with 0.64 V peak to peak ripple, OUT B at 6.86 V with 1.99 V of ripple. Taking them from 10 V, the pumps behave like 140 Ω and 458 Ω resistors in series with the output. PUMP A swings between 4.11 V and 9.69 V.\n\nTRY: set CPB and COB to 400n. B now settles at 8.78 V with 0.64 V of ripple, the same as A, because f x C is the same."
   },
   {
    "at": [
@@ -210,7 +210,7 @@
     26
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: lifts a 5 V supply to nearly three times its value, 13.9 V, with only diodes and capacitors, no inductor. This is how many chips make their own gate drive or bias voltage from a low supply.\n\nHOW IT WORKS: this is a Dickson pump with two stages. The two clocks VC1 and VC2 are 5 V square waves in antiphase. When VC1 is low, D1 charges C1 from the supply. When VC1 rises, node A goes up by 5 V and D2 passes its charge to C2, which VC2 has just brought low. When VC2 rises, node B goes up another 5 V and D3 delivers charge to CO and the load. Each stage adds one clock swing minus one diode drop to the supply.\n\nWATCH: NODE A swings between 4.55 V and 9.82 V, NODE B between 9.11 V and 14.38 V and OUT is 13.90 V with 0.20 V of ripple. An ideal pump would give 5 V + 2 x 5 V = 15 V, and the three Schottky diodes take the remaining 1.1 V.\n\nTRY: set VC1 and VC2 v2 to 3.3. The pump now only adds 2 x 3.3 V, and OUT falls to 10.6 V."
+   "text": "WHAT IT DOES: lifts a 5 V supply to nearly three times its value, 13.9 V, with only diodes and capacitors, no inductor. This is how many chips make their own gate drive or bias voltage from a low supply.\n\nHOW IT WORKS: this is a Dickson pump with two stages. The two clocks VC1 and VC2 are 5 V square waves in antiphase. When VC1 is low, D1 charges C1 from the supply. When VC1 rises, node A goes up by 5 V and D2 passes its charge to C2, which VC2 has just brought low. When VC2 rises, node B goes up another 5 V and D3 delivers charge to CO and the load. Each stage adds one clock swing minus one diode drop to the supply.\n\nWATCH: NODE A swings between 4.55 V and 9.82 V, NODE B between 9.11 V and 14.38 V and OUT is 13.90 V with 0.20 V of ripple. An ideal pump would give 5 V + 2 × 5 V = 15 V, and the three Schottky diodes take the remaining 1.1 V.\n\nTRY: set VC1 and VC2 v2 to 3.3. The pump now only adds 2 × 3.3 V, and OUT falls to 10.6 V."
   },
   {
    "at": [

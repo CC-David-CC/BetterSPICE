@@ -19,7 +19,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-soft-start-inrush-limiter', category: cat, name: 'P-MOSFET soft-start (slow gate turn-on)',
-    description: 'A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over ~20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.',
+    description: 'A 12 V supply steps on at 1 ms. The gate of the series P-MOSFET follows the source through C1 and is then pulled down through R1, so V_SG rises over about 20 ms: the transistor turns on gradually and the 1000 µF load capacitor charges at a limited current instead of a surge.',
     sim: SIM(2e-5, 0.1, 14, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpulse', 'VIN', 0, { v1: 0, v2: 12, delay: 1e-3, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }, 0, 0.5);
@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'overvoltage-disconnect-pmos', category: cat, name: 'Overvoltage disconnect (zener-triggered P-MOSFET switch)',
-    description: 'R2 and a 15 V Zener hold a reference at 15 V, which the base of Q2 follows through R3 (1 kΩ); when the input exceeds 15.9 V (15 V + 0.7 V + the 9 mA of base current in R3) the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off, taking about 9 mA of base current at 25 V (R3 limits it; without R3 the junction carried 1.8 A). The input ramps 5-25 V and back: the load sees the input until 15.9 V, then is cut off, and is reconnected at 15.5 V on the way down.',
+    description: 'R2 and a 15 V Zener hold a reference at 15 V, which the base of Q2 follows through R3 (1 kΩ). When the input exceeds 15.9 V (15 V + 0.7 V + the 9 mA of base current in R3) the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off, taking about 9 mA of base current at 25 V (R3 limits it, without R3 the junction carried 1.8 A). The input ramps 5 V to 25 V and back: the load sees the input until 15.9 V, then is cut off, and is reconnected at 15.5 V on the way down.',
     sim: SIM(5e-5, 0.1, 27, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 10, vpp: 20, levels: 'custom', offset: 15 }, 0, 0.5);
@@ -60,7 +60,7 @@ export default function (def) {
   });
 
   def({ slug: 'esd-array-surge-clamp', category: cat, name: 'ESD protection array on a data line',
-    description: 'A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8-12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.',
+    description: 'A 1.5 kV, 100 ns ESD-like pulse (330 Ω source, about 4.5 A) reaches an I/O pin protected by a 2-channel ESD array (5 V working voltage). The steering diodes and TVS clamp the pin at about 8 V to 12 V while the 3.3 V signal on the other channel is undisturbed in normal operation.',
     sim: SIM(1e-9, 4e-7, 20, 1e-7) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpulse', 'PUL', 0, { v1: 0, v2: 1500, delay: 5e-8, rise: 2e-9, fall: 6e-8, width: 3e-8, period: 1e-3 }, 0, 0.5);
@@ -71,7 +71,7 @@ export default function (def) {
   });
 
   def({ slug: 'uvlo-comparator-load-disconnect', category: cat, name: 'Undervoltage lockout with hysteresis (load disconnect)',
-    description: 'A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.',
+    description: 'A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6 V to 12 V and back.',
     sim: SIM(5e-5, 0.1, 14, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 10, vpp: 6, levels: 'custom', offset: 9 }, 0, 0.5);
@@ -85,7 +85,7 @@ export default function (def) {
   });
 
   def({ slug: 'three-stage-surge-protection', category: cat, name: 'Coordinated three-stage surge protection (GDT, inductor, TVS)',
-    description: 'A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube (90 V DC spark-over; on this fast surge the line reaches about 420 V before it conducts, like the impulse spark-over of a real tube) shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.',
+    description: 'A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube (90 V DC spark-over, on this fast surge the line reaches about 420 V before it conducts, like the impulse spark-over of a real tube) shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.',
     sim: SIM(2e-8, 1.2e-4, 60, 1e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V0', 'DC', 24, 0, 1.0);
@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-kickback-clamp-comparison', category: cat, name: 'Inductive kickback: bare, diode-clamped, and zener-clamped',
-    description: 'Three identical 10 mH / 20 Ω coils switched by the same pulse. With no clamp the drain spikes to kilovolts (in reality limited by transistor avalanche, off the scale here); a plain diode limits the spike to 0.7 V but slows the current decay; a diode with a 24 V Zener in series releases the coil much faster at the price of a flyback pulse of about 39 V.',
+    description: 'Three identical 10 mH / 20 Ω coils switched by the same pulse. With no clamp the drain spikes to kilovolts (in reality limited by transistor avalanche, off the scale here). A plain diode limits the spike to 0.7 V but slows the current decay. A diode with a 24 V Zener in series releases the coil much faster at the price of a flyback pulse of about 39 V.',
     sim: SIM(2e-6, 4e-3, 80, 4e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 12, 0, 1.2);
@@ -116,7 +116,7 @@ export default function (def) {
   });
 
   def({ slug: 'automotive-load-dump-clamp', category: cat, name: 'Automotive load-dump transient and TVS',
-    description: 'A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and holds for 200 ms behind 4 Ω of source resistance (the top of the 0.5 to 4 Ω range of the ISO 7637-2 / ISO 16750-2 load-dump pulse). The 33 V standoff TVS (SM8S33A-class: 36.7 to 40.6 V breakdown, 53.3 V clamp at 124 A) clamps the module supply at about 40 V (breakdown plus the 0.12 Ω dynamic resistance, about 9.6 A, 380 W for 200 ms, inside the derated pulse rating of the part) so downstream 60 V-rated converters survive; the 100 Ω load is the quiescent module. At the low-impedance end of the range (0.5 Ω) the TVS would carry about 70 A for 200 ms, roughly a hundred times its 6.6 kW, 1 ms pulse energy, and a central suppressor would be used instead.',
+    description: 'A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and holds for 200 ms behind 4 Ω of source resistance (the top of the 0.5 to 4 Ω range of the ISO 7637-2 / ISO 16750-2 load-dump pulse). The 33 V standoff TVS (SM8S33A-class: 36.7 to 40.6 V breakdown, 53.3 V clamp at 124 A) clamps the module supply at about 40 V (breakdown plus the 0.12 Ω dynamic resistance, about 9.6 A, 380 W for 200 ms, inside the derated pulse rating of the part) so downstream 60 V-rated converters survive. The 100 Ω load is the quiescent module. At the low-impedance end of the range (0.5 Ω) the TVS would carry about 70 A for 200 ms, roughly a hundred times its 6.6 kW, 1 ms pulse energy, and a central suppressor would be used instead.',
     sim: SIM(1e-5, 0.4, 100, 4e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 12], [0.05, 12], [0.0501, 80], [0.25, 80], [0.4, 12]] }, 0, 0.5);
@@ -164,7 +164,7 @@ export default function (def) {
   });
 
   def({ slug: 'li-ion-discharge-curve', category: cat, name: 'Li-ion cell discharge curve under constant load',
-    description: 'A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry\'s open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V, reached at 88 s; the 100 s run ends at 2.99 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.',
+    description: 'A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry\'s open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V, reached at 88 s, the 100 s run ends at 2.99 V) minus the I·R drop. The state of charge is integrated from the current. Simulated time is compressed for viewing.',
     sim: SIM(0.05, 100, 4.5, 7.5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.p('B1', 'battery', 1.2, 0.5, 'v', ['BAT', 0], { capacity_ah: 1e-3, soc: 1, r: 0.2 }, 'liion');

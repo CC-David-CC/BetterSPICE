@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-hd44780-lcd-4bit-hello', category: 'Displays', name: 'Microcontroller shows text on a character LCD over a 4-bit bus',
-    description: 'A microcontroller runs the HD44780 start-up sequence (three 0x3 nibbles, then 0x2 to switch to the 4-bit bus, function set, display on, entry mode and clear) and then writes HELLO on the first line. Each byte goes out as two nibbles on D4 to D7, with RS choosing command or character and a pulse on E latching every nibble. RW is grounded because the program never reads, the contrast pin is grounded for full contrast and the backlight has a 150 ohm resistor.',
+    description: 'A microcontroller runs the HD44780 start-up sequence (three 0x3 nibbles, then 0x2 to switch to the 4-bit bus, function set, display on, entry mode and clear) and then writes HELLO on the first line. Each byte goes out as two nibbles on D4 to D7, with RS choosing command or character and a pulse on E latching every nibble. RW is grounded because the program never reads, the contrast pin is grounded for full contrast and the backlight has a 150 Ω resistor.',
     tags: ['lcd', 'hd44780', 'display', 'mcu', '4-bit'],
     sim: { dt: 2e-6, speed: 3e-3, vRange: 5, simulate: { stop: 0.014, maxStep: 2e-6 } } }, c => {
     const H = h2(c);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Gated D latch from NAND gates",
   "category": "Latches and flip-flops",
-  "description": "While EN is high the latch is transparent and Q follows D; when EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
+  "description": "While EN is high the latch is transparent and Q follows D. When EN goes low it holds the last value, however D wiggles. Four NAND gates and an inverter: the first pair steers D into the cross-coupled output pair.",
   "sim": {"dt":0.000002,"speed":0.0005,"vRange":5,"simulate":{"stop":0.006,"maxStep":0.000004}},
   "parts": [
     {"id":"VD","type":"vsquare","pins":[[4,16],[4,20]],"p":{"vlo":0,"vhi":5,"freq":1700}},
@@ -43,7 +43,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[4,26.36],"text":"WHAT IT DOES: a one-bit memory with a gate. While EN is\nhigh, Q follows D. When EN goes low, Q freezes at the\nvalue D had at that moment and ignores D from then on.\n\nHOW IT WORKS: N3 and N4 are cross-coupled NAND gates: each\none's output feeds the other's input, so the pair can rest\nin either of two states and stay there. A NAND output is\nlow only when both inputs are high. N1 and N2 steer D into\nthat pair. With EN low both of them output 1, which leaves\nN3 and N4 alone, so Q and QN hold. With EN high, N1\noutputs the opposite of D and N2 outputs D. If D=1, N1\ngoes low, which forces Q high, and QN then goes low. If\nD=0, N2 goes low, which forces QN high and Q low.","explain":true},
-    {"kind":"text","at":[26.14,26.36],"text":"WATCH: D rises at 0.588 ms and Q follows it up, since EN\nis high until 0.6 ms. Once EN falls Q stays at 4.6 V while\nD drops at 0.88 ms, rises at 1.18 ms and so on. Q only\ndrops at 2.06 ms, after EN has risen again at 2.0 ms and D\nhas fallen. QN is always the opposite of Q.\n\nTRY: set VE duty to 0.9, so EN is almost always high. Q\nnow mostly just copies D: its pulses are D's 294 us\npulses.","explain":true},
+    {"kind":"text","at":[26.14,26.36],"text":"WATCH: D rises at 0.588 ms and Q follows it up, since EN\nis high until 0.6 ms. Once EN falls Q stays at 4.6 V while\nD drops at 0.88 ms, rises at 1.18 ms and so on. Q only\ndrops at 2.06 ms, after EN has risen again at 2.0 ms and D\nhas fallen. QN is always the opposite of Q.\n\nTRY: set VE duty to 0.9, so EN is almost always high. Q\nnow mostly just copies D: its pulses are D's 294 µs\npulses.","explain":true},
     {"kind":"text","at":[48.28,26.36],"text":"NI makes the opposite of D for\nN2.","explain":true},
     {"kind":"text","at":[4,38.72],"text":"N1 and N2 pass D (and its opposite) only while EN\nis high. N3 and N4 are the memory: each holds the\nother.","explain":true}
   ]

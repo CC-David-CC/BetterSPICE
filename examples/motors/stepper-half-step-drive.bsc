@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bipolar stepper in half-step mode",
   "category": "Motors",
-  "description": "Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting), giving eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.",
+  "description": "Half-stepping inserts a state in which only one coil is energised (the other H-bridge is switched off, coasting). That makes eight states per electrical cycle and 0.9° per step with smoother motion and less resonance. The winding currents are three-level waves (+, 0, −) shifted by two states.",
   "sim": {"dt":0.00002,"speed":0.016,"vRange":12,"simulate":{"stop":0.16,"maxStep":0.00005}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[9,16],[9,20]],"p":{"v":12}},
@@ -42,7 +42,7 @@
     {"label":"BIN2","kind":"v","at":[21,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,-1],"text":"WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many\npositions per turn as full-step drive, by adding a state in which only one winding is\non.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings\ncarry current and the rotor sits between their poles; in the four between, one winding\nis off (both its bridge inputs low) and the rotor lines up with the other alone.\nAlternating them moves the rotor half the distance each time: one electrical cycle takes\neight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current\nalternates between 1.9 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only\n0.25 A instead of 0.86 A.","explain":true},
+    {"kind":"text","at":[9,-1],"text":"WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many\npositions per turn as full-step drive, by adding a state in which only one winding is\non.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings\ncarry current and the rotor sits between their poles. In the four between, one winding\nis off (both its bridge inputs low) and the rotor lines up with the other alone.\nAlternating them moves the rotor half the distance each time: one electrical cycle takes\neight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current\nalternates between 1.9 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only\n0.25 A instead of 0.86 A.","explain":true},
     {"kind":"text","at":[9,11.6],"text":"U1 steps through eight states, 10 ms each: the full-step\nstates plus four in which only one coil is on.","explain":true},
     {"kind":"text","at":[18,15],"text":"U2 has two H-bridges, one per\ncoil. In the half-states one\nbridge has both inputs low and\nlets go of its coil.","explain":true},
     {"kind":"text","at":[35,17],"text":"M1 sees three-level\ncurrents (+0.9 A, 0, -0.9\nA), half a step per state,\n80 ms per electrical\ncycle.","explain":true}

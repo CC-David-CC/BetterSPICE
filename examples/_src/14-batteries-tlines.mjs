@@ -19,7 +19,7 @@ export default function (def) {
   let cat = 'Batteries and charging';
 
   def({ slug: 'battery-internal-resistance', category: cat, name: 'Battery internal resistance under pulsed load',
-    description: 'A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load; every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.',
+    description: 'A Li-ion cell (3.7 V, 50 mΩ internal resistance) feeds a 10 Ω standby load. Every 50 ms a 1 Ω load is added for 20 ms. The terminal voltage drops by I·R ≈ 0.2 V during the pulses: the drop you see when a phone transmits.',
     sim: { dt: 1e-5, speed: 0.05, vRange: 4, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     vert(c, 'B1', 'battery', 2, 2, 14, { v: 3.7, r: 0.05, capacity_ah: 2 });
     c.wire([2, 2], [14, 2]);
@@ -38,7 +38,7 @@ export default function (def) {
   });
 
   def({ slug: 'linear-cccv-charger', category: cat, name: 'Linear CC/CV charger for a Li-ion cell',
-    description: 'A current-limited 4.2 V regulator is the simplest CC/CV charger: while the cell is low the 0.5 A limit sets the current (CC); as the cell voltage approaches 4.2 V the current tapers (CV). The cell is shown as a 3.6 V battery with 0.15 Ω internal resistance; raise its voltage to see the taper.',
+    description: 'A current-limited 4.2 V regulator is the simplest CC/CV charger: while the cell is low the 0.5 A limit sets the current (CC). As the cell voltage approaches 4.2 V the current tapers (CV). The cell is shown as a 3.6 V battery with 0.15 Ω internal resistance. Raise its voltage to see the taper.',
     sim: { dt: 1e-5, speed: 0.05, vRange: 5.5, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'VUSB', 'vdc', 2, 2, 12, { v: 5 });
     c.wire([2, 2], [6, 2]);
@@ -55,7 +55,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-or-power-path', category: cat, name: 'Diode-OR power path: USB or battery',
-    description: 'D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing; when USB disappears at 20 ms the battery (3.9 V) takes over seamlessly and the 3.3 V rail never drops.',
+    description: 'D1 and D2 pass whichever source is higher to the 3.3 V LDO. When USB (5 V) is present the battery supplies nothing. When USB disappears at 20 ms the battery (3.9 V) takes over without a gap and the 3.3 V rail never drops.',
     sim: { dt: 1e-5, speed: 0.02, vRange: 5.5, simulate: { stop: 0.06, maxStep: 2e-5 } } }, c => {
     vert(c, 'VUSB', 'vpwl', 2, 2, 16, { points: [[0, 5], [0.02, 5], [0.0201, 0], [0.04, 0], [0.0401, 5], [0.06, 5]] });
     vert(c, 'B1', 'battery', 6, 8, 16, { v: 3.9, r: 0.08, capacity_ah: 2 });
@@ -92,7 +92,7 @@ export default function (def) {
   });
 
   def({ slug: 'low-battery-monitor', category: cat, name: 'Low-battery monitor with a comparator',
-    description: 'R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V; above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.',
+    description: 'R1/R2 divide the battery voltage by 3. The comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V. Above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.',
     sim: { dt: 1e-4, speed: 1, vRange: 4.5, simulate: { stop: 10, maxStep: 1e-3 } } }, c => {
     vert(c, 'V1', 'vpwl', 2, 2, 18, { points: [[0, 4.2], [10, 3.0]] });
     c.wire([2, 2], [17, 2]);
@@ -117,7 +117,7 @@ export default function (def) {
   });
 
   def({ slug: 'powerbank-boost', category: cat, name: 'Power bank: Li-ion cell to 5 V with a boost block',
-    description: 'A behavioural boost module (92 % efficient) makes 5 V for a 1 A USB load from a 3.7 V cell. The cell supplies P_out / (η·V_cell) ≈ 1.5 A, so the cell current is 50 % higher than the load current; watch both.',
+    description: 'A behavioural boost module (92 % efficient) makes 5 V for a 1 A USB load from a 3.7 V cell. The cell supplies P_out / (η·V_cell) ≈ 1.5 A, so the cell current is 50 % higher than the load current. Watch both.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 5.5, simulate: { stop: 0.01, maxStep: 2e-6 } } }, c => {
     vert(c, 'B1', 'battery', 2, 2, 12, { v: 3.7, r: 0.05, capacity_ah: 5 });
     c.wire([2, 2], [6, 2]);
@@ -167,7 +167,7 @@ export default function (def) {
     sim: TL_SIM }, c => lineCircuit(c, 0, 'short'));
 
   def({ slug: 'tline-series-termination', category: cat, name: 'Series termination of a fast driver',
-    description: 'A driver with 10 Ω output resistance drives an unterminated 50 Ω line into a 5 pF input. Without termination (R1 = 0.1 Ω, edit it) the far end rings far above 3.3 V; with R1 = 39 Ω the source looks like 49 Ω, the half-amplitude wave doubles at the open end to exactly 3.3 V and nothing rings.',
+    description: 'A driver with 10 Ω output resistance drives an unterminated 50 Ω line into a 5 pF input. Without termination (R1 = 0.1 Ω, edit it) the far end rings far above 3.3 V. With R1 = 39 Ω the source looks like 49 Ω, the half-amplitude wave doubles at the open end to exactly 3.3 V and nothing rings.',
     sim: TL_SIM }, c => {
     vert(c, 'V1', 'vpulse', 2, 4, 12, { v1: 0, v2: 3.3, delay: 1e-9, rise: 3e-10, fall: 3e-10, width: 1.5e-8, period: 4e-8 });
     c.wire([2, 4], [4, 4]);

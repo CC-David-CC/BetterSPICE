@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bidirectional MOSFET level shifter (3.3 V / 5 V)",
   "category": "Logic families",
-  "description": "A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low; pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.",
+  "description": "A single small N-channel MOSFET (BSS138 style) with its gate at 3.3 V and a pull-up on each side translates logic levels in both directions. Pulled low on the 3.3 V side the MOSFET conducts and pulls the 5 V side low. Pulled low on the 5 V side the body diode and channel pull the 3.3 V side low. Here the 3.3 V side is driven and the 5 V side follows.",
   "sim": {"dt":0.000002,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000004}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[14,10],[14,14]],"p":{"vlo":0,"vhi":3.3,"freq":1000}},
@@ -43,8 +43,8 @@
   "graphics": [
     {"kind":"text","at":[11.9,3.7],"text":"WHAT IT DOES: connects a 3.3 V logic signal to a 5 V one\nwith a single small MOSFET and two pull-up resistors. In\nthis run the 3.3 V side is driven and the 5 V side follows,\nwith the same shape but bigger.","explain":true},
     {"kind":"text","at":[55.2,8],"text":"HOW IT WORKS: Q1's gate is tied to\n3.3 V (V33). Its source is the 3.3 V\nline LV and its drain is the 5 V\nline HV. R1 pulls LV up to 3.3 V and\nR2 pulls HV up to 5 V. When DRV is\nhigh, LV sits at 3.3 V, so Q1's gate\nand source are at the same voltage\nand it is off: R2 holds HV high.\nWhen DRV goes low it pulls LV down\nto about 0.08 V. The gate is now 3.2\nV above the source, well over the\n1.3 V it needs, so Q1 turns on and\nconnects HV to LV, pulling HV down\ntoo. The same part works the other\nway round: if the 5 V side pulls HV\nlow, Q1's body diode lets LV follow,\nLV falls, and then the channel turns\non and pulls LV the rest of the way.\nExample: at 0.75 ms DRV is 0 V, LV\nis 0.081 V and HV is 0.086 V. At\n0.25 ms DRV is 3.3 V, LV is 3.3 V\nand HV is 4.545 V.","explain":true},
-    {"kind":"text","at":[55.2,24.8],"text":"WATCH: LV swings between 0.08 V and\n3.3 V and HV between 0.09 V and 4.55\nV, in step. HV tops out below 5 V\nbecause RH (100 kohm) to ground\nmakes a divider with R2 (10 kohm): 5\nV x 100/110.\n\nTRY: set VA vhi and V33 to 1.8 V, to\nshift from 1.8 V instead. HV still\nswings between 0.09 V and 4.55 V.\nWith R2 at 1 kohm HV reaches 4.95 V\nhigh but the low is 0.53 V, because\nQ1's on-resistance now works against\na pull-up ten times stiffer.","explain":true},
-    {"kind":"text","at":[16,16],"text":"VA drives the 3.3 V side\nthrough RD (100 ohm). V33\nand V5 are the two\nsupplies.","explain":true},
+    {"kind":"text","at":[55.2,24.8],"text":"WATCH: LV swings between 0.08 V and\n3.3 V and HV between 0.09 V and 4.55\nV, in step. HV tops out below 5 V\nbecause RH (100 kΩ) to ground makes\na divider with R2 (10 kΩ): 5 V ×\n100/110.\n\nTRY: set VA vhi and V33 to 1.8 V, to\nshift from 1.8 V instead. HV still\nswings between 0.09 V and 4.55 V.\nWith R2 at 1 kΩ HV reaches 4.95 V\nhigh but the low is 0.53 V, because\nQ1's on-resistance now works against\na pull-up ten times stiffer.","explain":true},
+    {"kind":"text","at":[16,16],"text":"VA drives the 3.3 V side\nthrough RD (100 Ω). V33\nand V5 are the two\nsupplies.","explain":true},
     {"kind":"text","at":[34,13],"text":"R1 pulls LV up to\n3.3 V.","explain":true},
     {"kind":"text","at":[47,28],"text":"Q1: gate on 3.3 V. LV low\nturns it on, which pulls HV\nlow. R2 pulls HV up to 5 V.","explain":true}
   ]

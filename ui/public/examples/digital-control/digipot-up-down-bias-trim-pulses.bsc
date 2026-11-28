@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Digital potentiometer stepped up by pulses: ten clicks raise the wiper ten steps",
   "category": "Digital control",
-  "description": "An up/down digital potentiometer of the X9C103 kind has 100 steps of 100 ohm in a 10 kΩ track. Each falling edge on the increment pin moves the wiper one step in the direction set by U/D while chip select is low. The track is tied across the 5 V supply, so the wiper voltage is a staircase of about 49 mV per pulse: ten pulses starting from the middle of the track (2.46 V) raise it to 2.95 V.",
+  "description": "An up/down digital potentiometer of the X9C103 kind has 100 steps of 100 Ω in a 10 kΩ track. Each falling edge on the increment pin moves the wiper one step in the direction set by U/D while chip select is low. The track is tied across the 5 V supply, so the wiper voltage is a staircase of about 49 mV per pulse: ten pulses starting from the middle of the track (2.46 V) raise it to 2.95 V.",
   "sim": {"dt":0.00002,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00004}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[10,8],[10,12]],"p":{"v":5}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "2-bit magnitude comparator",
   "category": "Combinational logic",
-  "description": "Gates compare A1A0 with B1B0 and light one of three LEDs: A > B, A = B or A < B. Equality uses XNOR gates; A > B is decided at the most significant bit first and only looked at the next bit when the top bits are equal. All 16 input pairs run in turn.",
+  "description": "Gates compare A1A0 with B1B0 and light one of three LEDs: A > B, A = B or A < B. Equality uses XNOR gates. A > B is decided at the most significant bit first and only looked at the next bit when the top bits are equal. All 16 input pairs run in turn.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
   "parts": [
     {"id":"VA0","type":"vsquare","pins":[[-8,22],[-8,26]],"p":{"vlo":0,"vhi":5,"freq":1000}},

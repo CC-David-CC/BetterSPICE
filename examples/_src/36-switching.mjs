@@ -24,7 +24,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-discontinuous-mode', category: cat, name: 'Boost converter in discontinuous mode (light load)',
-    description: 'With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 20 V once settled, 20.9 V from the discontinuous-mode formula; the 0.8 ms run shows it still rising, at 17 V) because energy per cycle is fixed and has nowhere else to go.',
+    description: 'With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V to 20 V once settled, 20.9 V from the discontinuous-mode formula, the 0.8 ms run shows it still rising, at 17 V) because energy per cycle is fixed and has nowhere else to go.',
     sim: CONV(22, 8e-4, 8e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 5, 0, 0.5);
@@ -37,7 +37,7 @@ export default function (def) {
   });
 
   def({ slug: 'forward-converter-single-switch', category: cat, name: 'Single-switch forward converter with reset winding',
-    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain plateau to twice Vin (96 V; leakage-inductance spikes still reach about 166 V once settled; the start-up in the 1 ms run is worse). Vout = D · n · Vin = 0.45 × 0.5 × 48 = 10.8 V ideal, 10.4 V measured once settled (the 1 ms run is still ringing around it).',
+    description: 'During the on-time the transformer passes power straight to the output LC filter through D1. The tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain plateau to twice Vin (96 V, leakage-inductance spikes still reach about 166 V once settled, the start-up in the 1 ms run is worse). Vout = D · n · Vin = 0.45 × 0.5 × 48 = 10.8 V ideal, 10.4 V measured once settled (the 1 ms run is still ringing around it).',
     sim: CONV(100, 1e-3, 1e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 48, 0, 0.5);
@@ -69,7 +69,7 @@ export default function (def) {
   });
 
   def({ slug: 'push-pull-converter', category: cat, name: 'Push-pull converter',
-    description: 'The primary centre tap sits on 12 V; M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.',
+    description: 'The primary centre tap sits on 12 V. M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.',
     sim: CONV(60, 6e-4, 6e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 2e-5;
@@ -87,7 +87,7 @@ export default function (def) {
   });
 
   def({ slug: 'half-bridge-converter', category: cat, name: 'Half-bridge converter with centre-tapped secondary',
-    description: 'Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to 24 V × 0.5 × 2 × 0.4 (duty of each switch) = 9.6 V ideal, 9.4 V measured.',
+    description: 'Two 470 µF capacitors split the 48 V input. M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave. The LC filter averages it to 24 V × 0.5 × 2 × 0.4 (duty of each switch) = 9.6 V ideal, 9.4 V measured.',
     sim: CONV(60, 1.2e-3, 1.2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 2e-5;
@@ -105,7 +105,7 @@ export default function (def) {
   });
 
   def({ slug: 'phase-shift-full-bridge', category: cat, name: 'Phase-shifted full-bridge converter',
-    description: 'Both legs switch at 50 % duty; the right leg lags the left by 54°, and power flows only while diagonal switches overlap, so the phase shift is the control variable. The primary voltage (PA − PB) is a quasi-square wave with zero intervals; a rectifier and LC filter on the secondary give about 9 V.',
+    description: 'Both legs switch at 50 % duty. The right leg lags the left by 54°, and power flows only while diagonal switches overlap, so the phase shift is the control variable. The primary voltage (PA − PB) is a quasi-square wave with zero intervals. A rectifier and LC filter on the secondary give about 9 V.',
     sim: CONV(60, 1.2e-3, 1.2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 2e-5, ph = 0.15 * T;
@@ -139,7 +139,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-switch-node-ringing-snubber', category: cat, name: 'Switch-node ringing and RC snubber',
-    description: 'A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode\'s capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it; open SN1 (click the switch) and the node rings violently to more than 40 V.',
+    description: 'A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode\'s capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it. Open SN1 (click the switch) and the node rings violently to more than 40 V.',
     sim: { dt: 5e-10, speed: 1e-7, vRange: 25, simulate: { stop: 2.2e-6, maxStep: 1e-9 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);
@@ -173,7 +173,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-driver-buck-constant-current', category: cat, name: 'Buck constant-current LED driver',
-    description: 'A fixed-frequency (300 kHz) peak-current LED-driver controller turns S1 on at every clock edge and off when the voltage across the 0.4 Ω sense resistor reaches 0.2 V (0.5 A peak), so the string of three LEDs carries an average current of about 0.40 A at 24 V in (0.38 A at 20 V, 0.39 A at 28 V as simulated). The inductor current is a triangle from the peak down to a valley of 0.28 to 0.33 A, which depends on the input voltage; the controller is not hysteretic.',
+    description: 'A fixed-frequency (300 kHz) peak-current LED-driver controller turns S1 on at every clock edge and off when the voltage across the 0.4 Ω sense resistor reaches 0.2 V (0.5 A peak), so the string of three LEDs carries an average current of about 0.40 A at 24 V in (0.38 A at 20 V, 0.39 A at 28 V as simulated). The inductor current is a triangle from the peak down to a valley of 0.28 to 0.33 A, which depends on the input voltage. The controller is not hysteretic.',
     sim: { dt: 1e-7, speed: 1e-4, vRange: 30, simulate: { stop: 1.5e-3, maxStep: 1e-7 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 1000, vpp: 8, levels: 'custom', offset: 24 }, 0, 0.5);
@@ -203,9 +203,9 @@ export default function (def) {
     S.v('V out', 'OUT').v('V sw', 'SW').v('V gate', 'GATE').i('I L1', 'L1');
   });
   ctlBuck('buck-hysteretic-control', 'Hysteretic (bang-bang) buck converter, 12 V to 5 V',
-    'The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.',
+    'The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate. The controller soft-starts itself (ss_time, 1 ms). Its SS and RT pins are not used.',
     'hyst', { vref: 0.8, fsw: 1e5 }, null);
   ctlBuck('buck-constant-on-time', 'Constant on-time (COT) buck converter, 12 V to 5 V',
-    'Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.',
+    'Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw). The off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle. The controller soft-starts itself (ss_time, 1 ms). Its SS and RT pins are not used.',
     'cot', { vref: 0.8, ton: 3.5e-6, fsw: 1e5 }, null);
 }

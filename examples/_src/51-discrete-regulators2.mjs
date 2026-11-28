@@ -6,7 +6,7 @@ const LED = { color: 'white', rs: 0.5 };
 
 export default function (def) {
   def({ slug: 'buck-synchronous-complementary-switches', category: cat, name: 'Synchronous buck from a complementary P/N MOSFET pair',
-    description: 'P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The thresholds (6.5 V, adding up to more than the 12 V rail) leave a gap where both are off; with 3 V thresholds both conducted for about 30 ns at every edge (23 A peaks). The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.',
+    description: 'P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The thresholds (6.5 V, adding up to more than the 12 V rail) leave a gap where both are off. With 3 V thresholds both conducted for about 30 ns at every edge (23 A peaks). The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.DC('V1', 'VIN', 12, 8, 22);
@@ -35,7 +35,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-nmos-synchronous-dead-time-gates', category: cat, name: 'Synchronous buck with N-channel switches and gate-made dead time',
-    description: 'Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.',
+    description: 'Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer. AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['PWM', 'HX', 'LX', 'VCC'] });
     S.DC('V1', 'VIN', 12, 8, 13); S.DC('V5', 'VCC', 5, 8, 30);
@@ -50,7 +50,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-cot-monostable-regulator', category: cat, name: 'Constant on-time buck: comparator and 74HC123 one-shot',
-    description: 'When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again. While the inductor current never reaches zero the frequency is set by the on-time and the voltage ratio, Vout / (Vin × ton) = 5 / (12 × 2.1 µs) = 198 kHz, whatever the load (200 kHz at 1 A, 204 kHz at 2 A as simulated); only in discontinuous mode does it follow the load (93 kHz at 0.1 A, 50 Ω), and below about 50 mA (RL above 100 Ω) the output is no longer held at 5 V. 12 V to 5 V.',
+    description: 'When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable. Its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again. While the inductor current never reaches zero the frequency is set by the on-time and the voltage ratio, Vout / (Vin × ton) = 5 / (12 × 2.1 µs) = 198 kHz, whatever the load (200 kHz at 1 A, 204 kHz at 2 A as simulated). Only in discontinuous mode does it follow the load (93 kHz at 0.1 A, 50 Ω), and below about 50 mA (RL above 100 Ω) the output is no longer held at 5 V. 12 V to 5 V.',
     sim: conv(0.004, 14, 1e-7, 2e-4) }, c => {
     const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE', 'VCC', 'QM'] });
     S.DC('V1', 'VIN', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
@@ -109,7 +109,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-pulse-skipping-fixed-peak-current', category: cat, name: 'Pulse-skipping boost: fixed peak current, one comparator decides each cycle',
-    description: 'Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate); the cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.',
+    description: 'Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate). The cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.',
     sim: conv(0.008, 16, 2e-7, 4e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC', 'SET'] });
     S.DC('V1', 'VIN', 5, 8, 26); S.DC('V5', 'VCC', 5, 8, 38);
@@ -132,7 +132,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-peak-current-mode-sr-latch', category: cat, name: 'Peak current-mode boost: clock, SR latch (two NOR gates) and comparators',
-    description: 'Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on; a comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω; the loop needs only the integrator.',
+    description: 'Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on. A comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω. The loop needs only the integrator.',
     sim: conv(0.012, 11, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC'] });
     S.DC('V1', 'VIN', 6, 8, 26); S.DC('V5', 'VCC', 5, 8, 38);

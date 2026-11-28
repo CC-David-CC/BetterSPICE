@@ -105,7 +105,7 @@ export default function (def0) {
   });
 
   def({ slug: 'solenoid-low-side-switch-flyback', category: 'Electromechanical', name: 'Pull solenoid on a low-side MOSFET with a flyback diode',
-    description: 'A 12 V pull solenoid (24 ohm coil) is switched to ground by an N-channel MOSFET driven from 5 V logic. The current rises fast to 0.35 A in the first millisecond, then more slowly while the plunger travels in, because the coil inductance rises as the plunger enters, and settles at its final 0.5 A. When the gate turns off, the flyback diode across the coil carries the current and clamps the drain at about one diode drop above the supply.',
+    description: 'A 12 V pull solenoid (24 Ω coil) is switched to ground by an N-channel MOSFET driven from 5 V logic. The current rises fast to 0.35 A in the first millisecond, then more slowly while the plunger travels in, because the coil inductance rises as the plunger enters, and settles at its final 0.5 A. When the gate turns off, the flyback diode across the coil carries the current and clamps the drain at about one diode drop above the supply.',
     sim: sim(0.15, 0.015, 5e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     L.vpu('VG', 9, 4, 'G', { v1: 0, v2: 5, delay: 5e-3, width: 70e-3, period: 0.5, rise: 1e-6, fall: 1e-6 });
@@ -117,7 +117,7 @@ export default function (def0) {
   });
 
   def({ slug: 'solenoid-valve-peak-and-hold', category: 'Electromechanical', name: 'Valve solenoid with peak and hold drive from an AND and an OR gate',
-    description: 'A valve solenoid needs the full voltage only to pull the plunger in; afterwards a fraction of the current holds it and the rest is heat. The command goes through an AND gate with an OR gate behind it: for the first 30 ms the OR passes a steady high from the peak timer, afterwards it passes a 1 kHz, 40 percent PWM wave. The coil current is 0.5 A for the pull-in and about 0.18 A average during the hold, a little above the 0.15 A drop-out current of the coil.',
+    description: 'A valve solenoid needs the full voltage only to pull the plunger in. Afterwards a fraction of the current holds it and the rest is heat. The command goes through an AND gate with an OR gate behind it: for the first 30 ms the OR passes a steady high from the peak timer, afterwards it passes a 1 kHz, 40 percent PWM wave. The coil current is 0.5 A for the pull-in and about 0.18 A average during the hold, a little above the 0.15 A drop-out current of the coil.',
     sim: sim(0.15, 0.015, 5e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     L.vpl('VC', 9, 4, 'CMD', [[0, 0], [5e-3, 0], [5.001e-3, 5], [0.12, 5], [0.12001, 0], [0.15, 0]]);
@@ -189,7 +189,7 @@ export default function (def0) {
 
 
   def0({ slug: 'ir-link-555-38khz-transmitter-receiver', category: 'Interface', name: 'IR link: a 555 keys an IR LED at 38 kHz and the receiver module answers',
-    description: 'The transmitter is a 555 astable at 38 kHz (10 kΩ, 14 kΩ and 1 nF) whose RESET pin is the data input: the carrier only runs while DATA is high. An NPN transistor drives the IR LED with a 100 ohm resistor. The receiver module is linked to that LED, so its output goes low whenever enough 38 kHz light arrives, and the short bursts of the data line come out inverted.',
+    description: 'The transmitter is a 555 astable at 38 kHz (10 kΩ, 14 kΩ and 1 nF) whose RESET pin is the data input: the carrier only runs while DATA is high. An NPN transistor drives the IR LED with a 100 Ω resistor. The receiver module is linked to that LED, so its output goes low whenever enough 38 kHz light arrives, and the short bursts of the data line come out inverted.',
     sim: { dt: 2e-7, speed: 3e-4, vRange: 5, simulate: { stop: 3e-3, maxStep: 5e-7 } } }, c => {
     const H = h2(c);
     H.rail('V5', 4, 14);
@@ -232,7 +232,7 @@ export default function (def0) {
   });
 
   def({ slug: 'touch-lamp-ttp223-npn-driver', category: 'Interface', name: 'Touch lamp: a TTP223 drives a 12 V lamp through an NPN transistor',
-    description: 'The TTP223 can only drive a few milliamps, so a 12 V, 6 W lamp (0.5 A) needs a transistor. Q drives the base of an NPN through a 220 ohm resistor: with the pad touched Q is high, the transistor saturates and the lamp lights. The sheet is drawn with the pad touched.',
+    description: 'The TTP223 can only drive a few milliamps, so a 12 V, 6 W lamp (0.5 A) needs a transistor. Q drives the base of an NPN through a 220 Ω resistor: with the pad touched Q is high, the transistor saturates and the lamp lights. The sheet is drawn with the pad touched.',
     sim: sim(0.3, 0.03, 2e-4, 12) }, L => {
     L.vdc('V3', 3, 4, 3.3, 'VCC'); L.vdc('V12', 9, 4, 12, 'V12');
     L.sym('U1', 'touch', [30, 16], 'r', { touch: 1 }, undefined, ['Q', 'GND', 'PAD', 'GND', 'VCC', 'GND']);
@@ -247,7 +247,7 @@ export default function (def0) {
   });
 
   def({ slug: 'touch-high-side-pmos-active-low', category: 'Interface', name: 'Touch-controlled load switch: active-low TTP223 output turns on a PMOS',
-    description: 'With AHLB tied to the supply the TTP223 output is active low: Q is high while nobody touches the pad and falls when it is touched. That is exactly what a P-channel MOSFET in the high side of the supply wants, so Q drives its gate directly from the same 5 V rail. With the pad touched the PMOS is on and a 100 ohm load gets the full 5 V (4.997 V); without a touch the gate sits at 5 V and the load sees nothing.',
+    description: 'With AHLB tied to the supply the TTP223 output is active low: Q is high while nobody touches the pad and falls when it is touched. That is exactly what a P-channel MOSFET in the high side of the supply wants, so Q drives its gate directly from the same 5 V rail. With the pad touched the PMOS is on and a 100 Ω load gets the full 5 V (4.997 V). Without a touch the gate sits at 5 V and the load sees nothing.',
     sim: sim(0.15, 0.015, 1e-4, 5) }, L => {
     L.vdc('V5', 3, 4, 5, 'VCC');
     L.sym('U1', 'touch', [30, 16], 'r', { touch: 1 }, undefined, ['Q', 'GND', 'PAD', 'VCC', 'VCC', 'GND']);

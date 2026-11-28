@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Polarity-guard diode bridge",
   "category": "Diode circuits",
-  "description": "A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms; the load always sees the positive voltage, two diode drops below the input.",
+  "description": "A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms. The load always sees the positive voltage, two diode drops below the input.",
   "sim": {"dt":0.000005,"speed":0.0033333333333333335,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.00001}},
   "parts": [
     {"id":"V1","type":"vsquare","pins":[[10,15],[10,19]],"p":{"vlo":-9,"vhi":9,"freq":50}},

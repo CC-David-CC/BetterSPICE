@@ -68,8 +68,9 @@ probes.push({ label: 'I L1', kind: 'i', part: 'L1', scope: 1 });
 probes.push({ label: 'V SW', kind: 'v', at: [12, 6], scope: 2 });
 probes.push({ label: 'V COMP', kind: 'v', at: [47, 24], scope: 2 });
 
-T([-18, -7], 'TPS54202 buck: 12 V → 5 V, 2 A, 500 kHz. Turn P_ADJ while it runs and watch Vout, the ripple and the inductor current follow.', 0.75, '#a783e3', true);
-T([-18, -5], 'Select P_ADJ, drag its position slider in the inspector. Vout = 0.596 V × (1 + R_TOP / (R_MIN + R_P_ADJ)); range about 1.6 V to 7.9 V. Also try R_LOAD, L1, C_OUT and its ESR.', 0.5);
+T([-18, -7], 'TPS54202 buck: 12 V to 5 V, 2 A, 500 kHz. Turn P_ADJ while it runs and watch Vout, the ripple and the inductor current
+follow.', 0.75, '#a783e3', true);
+T([-18, -5], 'Select P_ADJ, drag its position slider in the inspector. Vout = 0.596 V × (1 + R_TOP / (R_MIN + R_P_ADJ)). Range about 1.6 V to 7.9 V. Also try R_LOAD, L1, C_OUT and its ESR.', 0.5);
 T([36, 1], [
   'What the scopes show',
   '• Scope 1, V out: the DC level set by the divider, and the',

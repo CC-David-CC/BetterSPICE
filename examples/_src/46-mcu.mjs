@@ -44,7 +44,7 @@ const LED = { color: 'red' };
 
 export default function (def) {
   def({ slug: 'mcu-blink', category: cat, name: 'MCU blink (MCU language)',
-    description: 'The smallest program: LED toggles every 500 ms. The pin LED is declared in the code (pin LED out) and appears on the chip; R1 limits the LED current to about 4 mA. Open the Code tab of U1 to edit it.',
+    description: 'The smallest program: LED toggles every 500 ms. The pin LED is declared in the code (pin LED out) and appears on the chip. R1 limits the LED current to about 4 mA. Open the Code tab of U1 to edit it.',
     sim: { dt: 1e-4, speed: 1, vRange: 3.3, simulate: { stop: 2, maxStep: 1e-3 } } }, c => {
     supply(c);
     mcu(c, 'U1', [16, 10], [
@@ -62,7 +62,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-button-led', category: cat, name: 'MCU button to LED with the internal pull-up',
-    description: 'SW1 pulls BTN to ground; the internal pull-up (pin BTN in pullup) holds it high otherwise, so the input never floats. Press SW1 in the live view: the LED follows within 10 ms. Delete "pullup" from the code to see the floating-input warning.',
+    description: 'SW1 pulls BTN to ground. The internal pull-up (pin BTN in pullup) holds it high otherwise, so the input never floats. Press SW1 in the live view: the LED follows within 10 ms. Delete "pullup" from the code to see the floating-input warning.',
     sim: { dt: 1e-4, speed: 1, vRange: 3.3, simulate: { stop: 0.1, maxStep: 1e-3 } } }, c => {
     supply(c);
     mcu(c, 'U1', [16, 10], [
@@ -86,7 +86,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-pot-pwm-fan', category: cat, name: 'MCU pot to PWM fan speed',
-    description: 'The ADC reads the pot wiper (0 to 3.3 V) and sets the duty of a 25 kHz PWM: FAN = POT / 3.3V. M1 switches the 12 V fan, D1 catches the motor current at turn-off. Turn RV1 and watch the duty and the fan current follow.',
+    description: 'The ADC reads the pot wiper (0 to 3.3 V) and sets the duty of a 25 kHz PWM: FAN = POT / 3.3 V. M1 switches the 12 V fan, D1 catches the motor current at turn-off. Turn RV1 and watch the duty and the fan current follow.',
     sim: { dt: 1e-6, speed: 0.02, vRange: 12, simulate: { stop: 0.1, maxStep: 4e-6 } } }, c => {
     supply(c);
     down(c, 'V2', 'vdc', [40, 2], 'V12', 0, { v: 12 });
@@ -115,7 +115,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-uart-two-mcus', category: cat, name: 'Two MCUs over UART',
-    description: 'U1 reads its pot and sends one byte (0 to 255) at 9600 baud every 20 ms; U2 receives it (when U gets) and sets its LED brightness with a 1 kHz PWM, printing each new value to the Console. TX of each chip goes to RX of the other; the lines idle high.',
+    description: 'U1 reads its pot and sends one byte (0 to 255) at 9600 baud every 20 ms. U2 receives it (when U gets) and sets its LED brightness with a 1 kHz PWM, printing each new value to the Console. TX of each chip goes to RX of the other. The lines idle high.',
     sim: { dt: 2e-6, speed: 0.05, vRange: 3.3, simulate: { stop: 0.1, maxStep: 1e-5 } } }, c => {
     supply(c);
     c.add('RV1', 'pot', [[2, 20], [6, 20], [4, 18]], { r: 10000, pos: 0.5 });
@@ -173,7 +173,7 @@ export default function (def) {
   });
 
   def({ slug: 'mcu-can-two-nodes', category: cat, name: 'Two MCUs on a CAN bus',
-    description: 'U1 sends a standard frame (id 0x100: button state and a counter) every 10 ms through transceiver X1; U2 receives it through X2 (when CAN gets), acknowledges it in the ACK slot and lights its LED while SW1 is pressed. RT1 and RT2 are the 120 Ω bus terminations.',
+    description: 'U1 sends a standard frame (id 0x100: button state and a counter) every 10 ms through transceiver X1. U2 receives it through X2 (when CAN gets), acknowledges it in the ACK slot and lights its LED while SW1 is pressed. RT1 and RT2 are the 120 Ω bus terminations.',
     sim: { dt: 2e-7, speed: 2e-3, vRange: 3.3, simulate: { stop: 0.03, maxStep: 5e-7 } } }, c => {
     supply(c);
     const u1 = mcu(c, 'U1', [16, 14], [

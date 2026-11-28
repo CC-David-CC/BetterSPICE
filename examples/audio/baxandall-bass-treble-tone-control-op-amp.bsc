@@ -35,8 +35,8 @@
   ],
   "graphics": [
     {"kind":"text","at":[3,28],"text":"WHAT IT DOES: lets you raise or lower the bass and the treble of an audio signal with\ntwo knobs. With both pots in the middle the signal passes at unity gain, turned upside\ndown.\n\nHOW IT WORKS: U1 is an inverting amplifier and both pot wipers go to its summing node,\nso a wiper moved toward the input arm raises the gain and toward the feedback arm lowers\nit. C1 and C2 short each half of the bass pot P1 above about 150 Hz, so only low\nfrequencies are changed. C3 and C4 let only high frequencies through the treble pot P2.\n\nWATCH: with both pots at 0.5 the AC plot of VOUT is a flat line at 0 dB from 20 Hz to 20\nkHz.\n\nTRY: set P1 pos to 0 and the response rises to +20.1 dB at 20 Hz and +15.3 dB at 100 Hz.\nSet P1 pos to 1 and it falls to -20.1 dB at 20 Hz. Set P2 pos to 0 for +9.5 dB at 10 kHz\nand P2 pos to 1 for -9.4 dB at 10 kHz.","explain":true},
-    {"kind":"text","at":[13,2.5],"text":"P1 is the bass pot, 100\nkohm, with 22 nF across\neach half.","explain":true},
-    {"kind":"text","at":[20,22.5],"text":"P2 is the treble pot, 100\nkohm, in series with 4.7\nnF and 1.5 kohm on each\nside.","explain":true},
+    {"kind":"text","at":[13,2.5],"text":"P1 is the bass pot, 100\nkΩ, with 22 nF across\neach half.","explain":true},
+    {"kind":"text","at":[20,22.5],"text":"P2 is the treble pot, 100\nkΩ, in series with 4.7 nF\nand 1.5 kΩ on each side.","explain":true},
     {"kind":"text","at":[33,22],"text":"U1 inverts, so VOUT is\nVIN upside down.","explain":true}
   ]
 }

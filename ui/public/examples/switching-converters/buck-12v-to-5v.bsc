@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Buck converter, 12 V to 5 V, 1 A",
   "category": "Switching converters",
-  "description": "M1 chops 12 V at 100 kHz with 43.5 % duty; L1 and C1 average it to 5 V. Watch the triangle inductor current (about 0.6 A peak-to-peak around 1 A) and the diode carrying it while M1 is off.",
+  "description": "M1 chops 12 V at 100 kHz with 43.5 % duty. L1 and C1 average it to 5 V. Watch the triangle inductor current (about 0.6 A peak-to-peak around 1 A) and the diode carrying it while M1 is off.",
   "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.01,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,5],[2,9]],"p":{"v":12}},
@@ -31,10 +31,10 @@
     {"label":"I D1","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-16],"text":"WHAT IT DOES: turns 12 V into about 5 V at 1 A by switching, which wastes far\nless power than dropping the 7 V across a resistor or linear regulator.\n\nHOW IT WORKS: M1 is a fast switch, on for 4.35 us of every 10 us (43.5 % of\nthe time). While it is on, SW sits at 12 V. While it is off, SW sits just\nbelow 0 V. L1 and C1 smooth that square wave down to its average: 43.5 % of 12\nV is 5.2 V, and the voltage lost in the parts leaves 5.04 V at the output.\n\nWATCH: V SW is a square wave while V out stays nearly flat. I L1 is a triangle\naround 1 A, 0.65 A peak to peak. I D1 flows only while M1 is off.\n\nTRY: widen VG1's pulse to 6 us. V out rises to about 7 V.","explain":true},
+    {"kind":"text","at":[2,-16],"text":"WHAT IT DOES: turns 12 V into about 5 V at 1 A by switching, which wastes far\nless power than dropping the 7 V across a resistor or linear regulator.\n\nHOW IT WORKS: M1 is a fast switch, on for 4.35 µs of every 10 µs (43.5 % of\nthe time). While it is on, SW sits at 12 V. While it is off, SW sits just\nbelow 0 V. L1 and C1 smooth that square wave down to its average: 43.5 % of 12\nV is 5.2 V, and the voltage lost in the parts leaves 5.04 V at the output.\n\nWATCH: V SW is a square wave while V out stays nearly flat. I L1 is a triangle\naround 1 A, 0.65 A peak to peak. I D1 flows only while M1 is off.\n\nTRY: widen VG1's pulse to 6 µs. V out rises to about 7 V.","explain":true},
     {"kind":"text","at":[14,-6],"text":"VG1 turns M1 on and off at 100 kHz. It\nconnects between the gate and SW, not\nground, because M1's source moves with SW.","explain":true},
     {"kind":"text","at":[16,-2],"text":"L1 resists changes in current and C1\nresists changes in voltage, so together\nthey smooth the square wave.","explain":true},
     {"kind":"text","at":[15.5,6],"text":"When M1 turns off, L1\nkeeps its current\nflowing. D1 gives it a\npath from ground.","explain":true},
-    {"kind":"text","at":[28,6],"text":"RL is the load: 5 V\n/ 5 ohm = 1 A.","explain":true}
+    {"kind":"text","at":[28,6],"text":"RL is the load: 5 V\n/ 5 Ω = 1 A.","explain":true}
   ]
 }

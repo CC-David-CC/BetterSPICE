@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Digital PID block holding a motor’s speed",
   "category": "Mixed-signal",
-  "description": "No code: the PID block samples TACH (speed / 4) and the setpoint at 1 kHz and sets the PWM modulator’s duty (0–5 V = 0–100 %). The motor is modelled electrically (RA, LA, back-EMF E1; E2 + RM-CM give the 0.1 s mechanical time constant; SPEED volts = rad/s ÷ 100). The setpoint steps from 400 to 800 rad/s at 0.5 s and back at 1 s; watch SPEED climb from standstill and follow each step within about 0.3 s while the PID output (duty) settles.",
+  "description": "No code: the PID block samples TACH (speed / 4) and the setpoint at 1 kHz and sets the PWM modulator’s duty (0 V to 5 V = 0–100 %). The motor is modelled electrically (RA, LA, back-EMF E1, E2 + RM-CM give the 0.1 s mechanical time constant, SPEED volts = rad/s ÷ 100). The setpoint steps from 400 to 800 rad/s at 0.5 s and back at 1 s. Watch SPEED climb from standstill and follow each step within about 0.3 s while the PID output (duty) settles.",
   "sim": {"dt":0.00001,"speed":0.2,"vRange":12,"simulate":{"stop":1.5,"maxStep":0.00005}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,10],[2,14]],"p":{"v":12}},

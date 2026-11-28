@@ -5,7 +5,7 @@ export default function (def) {
   const cat = 'Diode circuits';
 
   def({ slug: 'half-wave-rectifier', category: cat, name: 'Half-wave rectifier with reservoir cap',
-    description: 'D1 conducts only on the positive peaks and tops up C1; between peaks RL drains it, giving a 50 Hz sawtooth ripple of about I/(f·C) ≈ 2.7 V. Watch the short, tall diode current pulses.',
+    description: 'D1 conducts only on the positive peaks and tops up C1. Between peaks RL drains it. The result is a 50 Hz sawtooth ripple of about I/(f·C) ≈ 2.7 V. Watch the short, tall diode current pulses.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 15, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     c.wire([4, 10], [20, 10]);
     vert(c, 'V1', 'vsin', 4, 2, 10, { amp: 15, freq: 50 });
@@ -41,7 +41,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-rectifier-transformer', category: cat, name: 'Mains transformer, bridge and reservoir cap',
-    description: '230 V mains through T1 (17 V peak secondary) into a four-diode bridge. Two diodes drop about 1.6 V; C1 holds VOUT near 15 V with 100 Hz ripple under the 100 Ω load. The load sits inside the bridge drawing so no wires cross.',
+    description: '230 V mains through T1 (17 V peak secondary) into a four-diode bridge. Two diodes drop about 1.6 V. C1 holds VOUT near 15 V with 100 Hz ripple under the 100 Ω load. The load sits inside the bridge drawing so no wires cross.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 20, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 4, 8, { amp: 325, freq: 50 }, { lead: false });
     c.add('T1', 'xfmr', [[6, 4], [6, 8], [10, 4], [10, 8]], { lp: 10, ratio: 0.052, k: 0.999 });
@@ -92,7 +92,7 @@ export default function (def) {
   });
 
   def({ slug: 'zener-shunt-regulator', category: cat, name: 'Zener shunt regulator',
-    description: 'A 12 V supply with 2 Vpp ripple feeds a 5.1 V zener through R1. The zener current swings while VOUT barely moves; raise the load (smaller RL) until the zener drops out of regulation.',
+    description: 'A 12 V supply with 2 Vpp ripple feeds a 5.1 V zener through R1. The zener current swings while VOUT barely moves. Raise the load (smaller RL) until the zener drops out of regulation.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 13, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     c.wire([4, 10], [20, 10]);
     vert(c, 'V1', 'vsin', 4, 2, 10, { amp: 1, freq: 100, offset: 12 });
@@ -107,7 +107,7 @@ export default function (def) {
   });
 
   def({ slug: 'voltage-doubler', category: cat, name: 'Half-wave voltage doubler',
-    description: 'C1 and D1 clamp the input so it swings from 0 to 20 V; D2 peak-detects that into C2. VOUT climbs over a few cycles to about 2 × 10 V minus two diode drops.',
+    description: 'C1 and D1 clamp the input so it swings from 0 to 20 V. D2 peak-detects that into C2. VOUT climbs over a few cycles to about 2 × 10 V minus two diode drops.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 20, simulate: { stop: 0.02, maxStep: 2e-6 } } }, c => {
     c.wire([4, 10], [26, 10]);
     vert(c, 'V1', 'vsin', 4, 2, 10, { amp: 10, freq: 1000 });
@@ -124,7 +124,7 @@ export default function (def) {
   });
 
   def({ slug: 'cockcroft-walton-x4', category: cat, name: 'Cockcroft-Walton multiplier, ×4',
-    description: 'Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops (37.6 V measured). Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.',
+    description: 'Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops (37.6 V measured). Each stage adds 2 × V peak. Watch the stage voltages ramp up one after another.',
     sim: { dt: 2e-7, speed: 2e-3, vRange: 40, simulate: { stop: 0.02, maxStep: 5e-7 } } }, c => {
     c.add('V1', 'vsin', [[2, 2], [2, 6]], { amp: 10, freq: 10000 });
     c.wire([2, 6], [2, 10], [6, 10]);

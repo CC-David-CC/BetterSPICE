@@ -76,7 +76,7 @@ export default function (def) {
 
   // ---- 0-10 V to 4-20 mA converter
   def({ slug: 'voltage-to-current-converter-0-10v-to-4-20ma-loop', category: 'Sensors', name: "0 to 10 V to 4 to 20 mA converter with an op-amp and a MOSFET",
-    description: "An op-amp forces the voltage across a 250 Ω sense resistor to follow 1 V + 0.4 x VIN. Resistors of 10 kΩ, 20 kΩ and 10 kΩ scale the input and mix in a 5 V reference for the 1 V offset. The MOSFET passes whatever current that needs, so the loop carries 4.00 mA at 0 V in and 20.00 mA at 10 V in, whatever the load, until the 24 V supply runs out. The current stays at 20.00 mA up to a 900 Ω load and drops to 19.2 mA with 1 kΩ.",
+    description: "An op-amp forces the voltage across a 250 Ω sense resistor to follow 1 V + 0.4 × VIN. Resistors of 10 kΩ, 20 kΩ and 10 kΩ scale the input and mix in a 5 V reference for the 1 V offset. The MOSFET passes whatever current that needs, so the loop carries 4.00 mA at 0 V in and 20.00 mA at 10 V in, whatever the load, until the 24 V supply runs out. The current stays at 20.00 mA up to a 900 Ω load and drops to 19.2 mA with 1 kΩ.",
     tags: ['4-20 ma', 'current loop', 'voltage to current', 'op-amp', 'mosfet'],
     sim: sim(0.06, 0.006, 1e-4, 6, {}) }, c => {
     const H = hand(c);

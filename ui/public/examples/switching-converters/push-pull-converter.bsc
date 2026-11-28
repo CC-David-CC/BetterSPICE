@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Push-pull converter",
   "category": "Switching converters",
-  "description": "The primary centre tap sits on 12 V; M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.",
+  "description": "The primary centre tap sits on 12 V. M1 and M2 alternately pull each end to ground (40 % duty each, 50 kHz here per transistor), so the core is driven in both directions. A diode bridge and LC filter rectify the secondary. Dead time between the switches avoids the saturation of the core.",
   "sim": {"dt":5e-8,"speed":0.00006,"vRange":60,"simulate":{"stop":0.0006,"maxStep":1e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[21,14],[21,18]],"p":{"v":12}},
@@ -50,10 +50,10 @@
     {"label":"V out","kind":"v","at":[62,4]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,34],"text":"WHAT IT DOES: a push-pull converter: turns 12 V into 13.7 V through a transformer that\nis driven in one direction, then the other.\n\nHOW IT WORKS: the primary's centre tap is tied to 12 V. M1 and M2 take turns pulling one\nend to ground, each 8 us of every 20 us, with 2 us when both are off. While M1 is on, A\nis at 0 V and 12 V is across half the primary. The other half shares the core, so end B\nis pushed up to 24 V (2 x 12 V), and the secondary, 0.75 of the full primary, delivers\n18 V to the bridge D1 to D4. The bridge makes 18 V pulses of one polarity, and L1 and C1\naverage them. M2 does the same the other way round. In the gaps both drains sit at 12 V,\nthe transformer voltage is zero, and L1's current falls through the bridge. Pulses last\n16 us of 20 us: Vout = 18 V x 0.8 = 14.4 V ideal, 13.7 V measured.","explain":true},
-    {"kind":"text","at":[40,34],"text":"WATCH: V drain A and V drain B alternate between 0 V and 24\nV and both sit at 12 V in the gaps. V out settles at 13.7 V\nafter about 1 ms (13.4 V at the end of the default run). I\nL1 runs from 1.06 A to 1.67 A.\n\nTRY: set VGA and VGB width to 5 us (25 %). V out falls to\n8.45 V (18 V x 10 / 20 = 9 V ideal).","explain":true},
-    {"kind":"text","at":[40,22],"text":"The centre tap sits on 12 V. M1\nand M2 each pull one end to\nground, so the core is driven both\nways. RN and CN (33 ohm, 1 nF)\nabsorb the spike when a drain is\nreleased.","explain":true},
-    {"kind":"text","at":[2,28],"text":"VGA and VGB switch each transistor\non for 8 us of every 20 us (40 %,\n50 kHz). The 2 us gap between them\nstops both pulling at once.","explain":true},
-    {"kind":"text","at":[58,12],"text":"D1 to D4 form a bridge\nrectifier. L1 and C1 smooth it\nfor RL (10 ohm): 1.4 A.","explain":true}
+    {"kind":"text","at":[2,34],"text":"WHAT IT DOES: a push-pull converter: turns 12 V into 13.7 V through a transformer that\nis driven in one direction, then the other.\n\nHOW IT WORKS: the primary's centre tap is tied to 12 V. M1 and M2 take turns pulling one\nend to ground, each 8 µs of every 20 µs, with 2 µs when both are off. While M1 is on, A\nis at 0 V and 12 V is across half the primary. The other half shares the core, so end B\nis pushed up to 24 V (2 × 12 V), and the secondary, 0.75 of the full primary, delivers\n18 V to the bridge D1 to D4. The bridge makes 18 V pulses of one polarity, and L1 and C1\naverage them. M2 does the same the other way round. In the gaps both drains sit at 12 V,\nthe transformer voltage is zero, and L1's current falls through the bridge. Pulses last\n16 µs of 20 µs: Vout = 18 V × 0.8 = 14.4 V ideal, 13.7 V measured.","explain":true},
+    {"kind":"text","at":[40,34],"text":"WATCH: V drain A and V drain B alternate between 0 V and 24\nV and both sit at 12 V in the gaps. V out settles at 13.7 V\nafter about 1 ms (13.4 V at the end of the default run). I\nL1 runs from 1.06 A to 1.67 A.\n\nTRY: set VGA and VGB width to 5 µs (25 %). V out falls to\n8.45 V (18 V × 10 / 20 = 9 V ideal).","explain":true},
+    {"kind":"text","at":[40,22],"text":"The centre tap sits on 12 V. M1\nand M2 each pull one end to\nground, so the core is driven both\nways. RN and CN (33 Ω, 1 nF)\nabsorb the spike when a drain is\nreleased.","explain":true},
+    {"kind":"text","at":[2,28],"text":"VGA and VGB switch each transistor\non for 8 µs of every 20 µs (40 %,\n50 kHz). The 2 µs gap between them\nstops both pulling at once.","explain":true},
+    {"kind":"text","at":[58,12],"text":"D1 to D4 form a bridge\nrectifier. L1 and C1 smooth it\nfor RL (10 Ω): 1.4 A.","explain":true}
   ]
 }

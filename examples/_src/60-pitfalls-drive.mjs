@@ -4,7 +4,7 @@ import { sch, SIM, NML, NM, PM, D4148, D4007, D5819, zen } from './_ex.mjs';
 // Every circuit shows the right way and, next to it, the usual mistake with its measured effect.
 export default function (def) {
   def({ slug: 'low-side-mosfet-floating-gate-at-boot', category: 'Power and drives', name: 'Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot',
-    description: 'A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.',
+    description: 'A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 Ω lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.',
     sim: (m => (m.simulate.method = 'gear', m))(SIM(2e-6, 0.016, 14, 0.0016)) }, c => { // gear: the trapezoidal rule alternated by 0.47 V on the gate node after the lamps went off (W_TRAP_RINGING)
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('V33', 'VCC', 3.3, 0, 1.6);
@@ -43,7 +43,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-load-without-clamp-avalanche-energy', category: 'Power and drives', name: 'Solenoid switched with and without a clamp: the unclamped MOSFET avalanches',
-    description: 'A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
+    description: 'A 24 V solenoid (0.2 H, 40 Ω) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
     sim: SIM(2e-6, 0.03, 70, 0.003) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V24'] });
     S.DC('V24', 'V24', 24, 0, 0);
@@ -56,7 +56,7 @@ export default function (def) {
   });
 
   def({ slug: 'switch-node-ring-rc-snubber-sized-from-ring', category: 'Power and drives', name: 'Switch node ringing: an RC snubber sized from the measured ring',
-    description: 'A 12 V step arrives through 1 uH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 ohm and the snubber capacitor should be about five times the node capacitance. The right snubber (68 ohm, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 us. A snubber resistor that is far too small or too large leaves most of the ring.',
+    description: 'A 12 V step arrives through 1 µH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 Ω and the snubber capacitor should be about five times the node capacitance. The right snubber (68 Ω, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 µs. A snubber resistor that is far too small or too large leaves most of the ring.',
     sim: SIM(2e-9, 3e-6, 26, 3e-7) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpulse', 'VS', 0, { v1: 0, v2: 12, delay: 2e-7, rise: 2e-9, fall: 2e-9, width: 1e-3, period: 2e-3 }, 0, 0);
@@ -70,7 +70,7 @@ export default function (def) {
   });
 
   def({ slug: 'bootstrap-capacitor-droop-on-long-on-time', category: 'Power and drives', name: 'High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time',
-    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
+    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 µA out of the capacitor. With 1 µF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 µs are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
     sim: (m => (m.simulate.method = 'gear', m))(SIM(2e-8, 5e-3, 40, 5e-4)) }, c => { // gear: numerical oscillation of the trapezoidal rule on the bootstrap node (W_TRAP_RINGING)
     const S = sch(c, { W: 13, H: 12, labels: ['V12', 'VBUS'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('VB', 'VBUS', 24, 0, 1.8);

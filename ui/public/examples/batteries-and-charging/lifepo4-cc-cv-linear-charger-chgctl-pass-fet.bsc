@@ -35,7 +35,7 @@
     {"kind":"text","at":[6.5,8.2],"text":"V1 is the 5 V\ninput.","explain":true},
     {"kind":"text","at":[14,20.5],"text":"U1 is the charge\ncontroller.","explain":true},
     {"kind":"text","at":[19,4],"text":"Q1 is the pass switch.","explain":true},
-    {"kind":"text","at":[22,15.5],"text":"RS is the 0.1 ohm\nsense resistor.","explain":true},
+    {"kind":"text","at":[22,15.5],"text":"RS is the 0.1 Ω\nsense resistor.","explain":true},
     {"kind":"text","at":[33.5,17],"text":"B1 is the\nLiFePO4 cell.","explain":true}
   ]
 }

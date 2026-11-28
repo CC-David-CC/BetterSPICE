@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Solar cell I-V curve",
   "category": "Sensors",
-  "description": "A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee; MPPT converters track it.",
+  "description": "A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee. MPPT converters track it.",
   "sim": {"dt":0.00002,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00005}},
   "parts": [
     {"id":"VT","type":"vpwl","pins":[[14,12],[14,16]],"p":{"points":[[0,0],[0.01,0.65]]}},

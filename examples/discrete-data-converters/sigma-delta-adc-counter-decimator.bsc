@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "First-order sigma-delta ADC with a counter as the decimation filter",
   "category": "Discrete data converters",
-  "description": "An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output; the whole converter is one integrator, one comparator, one flip-flop and a counter.",
+  "description": "An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output. The whole converter is one integrator, one comparator, one flip-flop and a counter.",
   "sim": {"dt":2e-7,"speed":0.0024,"vRange":5,"simulate":{"stop":0.012,"maxStep":5e-7}},
   "parts": [
     {"id":"VDD5","type":"vdc","pins":[[8,39],[8,43]],"p":{"v":5}},
@@ -73,8 +73,8 @@
     {"label":"B0","kind":"v","at":[57,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[-8,6],"text":"WHAT IT DOES: converts VIN (0 to 5 V) into a\nnumber by making a fast 1-bit stream (a\nsigma-delta modulator) and counting it: each\nms the 8-bit result is 256 x VIN/5.\n\nHOW IT WORKS: integrator U1 (adds up current\ninto a slow voltage INT) gets a current from\nVIN through R1 and one from the 1-bit feedback\nBIT through R2. At each 256 kHz clock tick\ncomparator U2 checks INT and flip-flop FF\nstores the answer as BIT: INT above 2.5 V\nmakes BIT 5 V, pushing INT down; below, BIT is\n0 V and INT rises. So the currents cancel and\nBIT is low for VIN/5 of the time. Counter U3\ncounts the low ticks for 256 ticks, then VRS\nclears it.\n\nWATCH: BIT is high 71 %, 45 % and 18 % of the\ntime at 1, 2.5 and 4 V.\n\nTRY: hold VIN at 2 V: the count settles at\n102.","explain":true},
-    {"kind":"text","at":[9.4,9.4],"text":"R1 turns VIN into a current into U1\nand C1; R2 does the same for the\nfeedback bit BIT. U1 is an\nintegrator around VM (2.5 V), so INT\nrises when BIT is low and falls when\nBIT is high.","explain":true},
+    {"kind":"text","at":[-8,6],"text":"WHAT IT DOES: converts VIN (0 to 5 V) into a\nnumber by making a fast 1-bit stream (a\nsigma-delta modulator) and counting it: each\nms the 8-bit result is 256 × VIN/5.\n\nHOW IT WORKS: integrator U1 (adds up current\ninto a slow voltage INT) gets a current from\nVIN through R1 and one from the 1-bit feedback\nBIT through R2. At each 256 kHz clock tick\ncomparator U2 checks INT and flip-flop FF\nstores the answer as BIT: INT above 2.5 V\nmakes BIT 5 V, pushing INT down. Below, BIT is\n0 V and INT rises. So the currents cancel and\nBIT is low for VIN/5 of the time. Counter U3\ncounts the low ticks for 256 ticks, then VRS\nclears it.\n\nWATCH: BIT is high 71 %, 45 % and 18 % of the\ntime at 1, 2.5 and 4 V.\n\nTRY: hold VIN at 2 V: the count settles at\n102.","explain":true},
+    {"kind":"text","at":[9.4,9.4],"text":"R1 turns VIN into a current into U1\nand C1. R2 does the same for the\nfeedback bit BIT. U1 is an\nintegrator around VM (2.5 V), so INT\nrises when BIT is low and falls when\nBIT is high.","explain":true},
     {"kind":"text","at":[26.5,38.5],"text":"U2 asks every clock tick whether INT is\nabove 2.5 V, and FF holds the answer for the\nnext tick as BIT. That is a 1-bit converter\nrunning at 256 kHz.","explain":true},
     {"kind":"text","at":[31.75,18.25],"text":"NK and AG pass the clock to U3 only when BIT\nis low, so U3 counts the zeros. NK inverts\nthe clock so the gating does not glitch. VRS\nclears U3 every 1 ms.","explain":true}
   ]

@@ -57,7 +57,7 @@ export default function (def0) {
   });
 
   def({ slug: 'igbt-low-side-solenoid-driver', category: 'Power management', name: 'IGBT low-side switch for a 24 V solenoid',
-    description: 'An IGBT switches a 24 V solenoid (48 Ω, 0.5 A) from a 15 V gate drive. A freewheel diode across the solenoid carries the current when the IGBT turns off. With the gate high the IGBT saturates at 0.92 V across it and the solenoid receives 23.1 V and 0.48 A; a 100 Hz, 50 percent duty drive repeats the pulse.',
+    description: 'An IGBT switches a 24 V solenoid (48 Ω, 0.5 A) from a 15 V gate drive. A freewheel diode across the solenoid carries the current when the IGBT turns off. With the gate high the IGBT saturates at 0.92 V across it and the solenoid receives 23.1 V and 0.48 A. A 100 Hz, 50 percent duty drive repeats the pulse.',
     tags: ['igbt', 'solenoid', 'low side'],
     sim: sim(20e-3, 2e-3, 1e-5, 24) }, L => {
     L.vdc('V24', 3, 4, 24, 'V24');

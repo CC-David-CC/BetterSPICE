@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Passive RLC band-pass, 10 kHz",
   "category": "Filters",
-  "description": "Series L1 and C1 resonate at 10 kHz and pass that frequency to R1; 1 kHz and 100 kHz components are attenuated. Q = √(L/C)/R ≈ 1.",
+  "description": "Series L1 and C1 resonate at 10 kHz and pass that frequency to R1. 1 kHz and 100 kHz components are attenuated. Q = √(L/C)/R ≈ 1.",
   "sim": {"dt":1e-7,"speed":0.0001,"vRange":2,"simulate":{"stop":0.003,"maxStep":2e-7},"ac":{"source":"V1","fStart":10,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[4,2],[4,6]],"p":{"amp":0.5,"freq":10000}},
@@ -25,7 +25,7 @@
     {"label":"V out","kind":"v","at":[24,2]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,-14],"text":"WHAT IT DOES: passes a narrow band of frequencies around 10 kHz and rejects what is far\nbelow or above. V1 (10 kHz) and V2 (1 kHz), 0.5 V each, are in series; only V1 gets\nthrough to R1.\n\nHOW IT WORKS: L1 and C1 are in series with R1, so the same current flows through all\nthree. An inductor resists AC more as the frequency rises (2*pi*f*L) and a capacitor\nresists it less (1/(2*pi*f*C)), and their effects on the current are opposite, so they\ncancel. At one frequency, fo=1/(2*pi*sqrt(L*C))=10 kHz, they cancel exactly. Then only R1\nlimits the current, a lot of current flows, and nearly all the input appears across R1.\nBelow 10 kHz C1's large reactance blocks the current; above it L1's does. Either way R1\ngets little current and so little voltage. The sharpness of the band is Q=sqrt(L/C)/R1=1.\n\nWATCH: V out is a 10 kHz sine at the full 0.50 V while the 1 kHz part is only 0.05 V (-20\ndB). In the AC sweep the gain peaks at 0 dB at 10 kHz and is -3 dB at 6.2 kHz and 16 kHz,\nand it falls away on both sides.\n\nTRY: change R1 to 63 ohm. Now the 630 ohm reactance of L1 and C1 outweighs R1 ten times\nmore strongly just off resonance (Q=10), so the 1 kHz part falls to 5 mV (-40 dB) and the\npassband narrows to 9.6 kHz to 10.5 kHz.","explain":true},
+    {"kind":"text","at":[4,-14],"text":"WHAT IT DOES: passes a narrow band of frequencies around 10 kHz and rejects what is far\nbelow or above. V1 (10 kHz) and V2 (1 kHz), 0.5 V each, are in series. Only V1 gets\nthrough to R1.\n\nHOW IT WORKS: L1 and C1 are in series with R1, so the same current flows through all\nthree. An inductor resists AC more as the frequency rises (2*pi*f*L) and a capacitor\nresists it less (1/(2*pi*f*C)), and their effects on the current are opposite, so they\ncancel. At one frequency, fo=1/(2*pi*sqrt(L*C))=10 kHz, they cancel exactly. Then only R1\nlimits the current, a lot of current flows, and nearly all the input appears across R1.\nBelow 10 kHz C1's large reactance blocks the current. Above it L1's does. Either way R1\ngets little current and so little voltage. The sharpness of the band is Q=sqrt(L/C)/R1=1.\n\nWATCH: V out is a 10 kHz sine at the full 0.50 V while the 1 kHz part is only 0.05 V (-20\ndB). In the AC sweep the gain peaks at 0 dB at 10 kHz and is -3 dB at 6.2 kHz and 16 kHz,\nand it falls away on both sides.\n\nTRY: change R1 to 63 Ω. Now the 630 Ω reactance of L1 and C1 outweighs R1 ten times more\nstrongly just off resonance (Q=10), so the 1 kHz part falls to 5 mV (-40 dB) and the\npassband narrows to 9.6 kHz to 10.5 kHz.","explain":true},
     {"kind":"text","at":[6,7],"text":"L1 and C1 are the tuned\npair: their opposite effects\ncancel at 10 kHz, leaving a\nclear path to R1.","explain":true}
   ]
 }

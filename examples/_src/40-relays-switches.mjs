@@ -27,7 +27,7 @@ export default function (def0) {
   });
 
   def({ slug: 'two-relay-interlock', category: cat, name: 'Two-relay electrical interlock (forward / reverse)',
-    description: 'Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released; then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.',
+    description: 'Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released. Then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.',
     sim: sim(100e-3, 1e-2) }, L => {
     L.vpl('VF', 3, 4, 'FWD', pulses([[5e-3, 40e-3]], 100e-3));
     L.vpl('VR', 9, 4, 'REV', pulses([[20e-3, 70e-3]], 100e-3));
@@ -40,7 +40,7 @@ export default function (def0) {
   });
 
   def({ slug: 'relay-timer-555-monostable', category: cat, name: 'Timed relay with a 555 monostable',
-    description: 'A 555 in monostable mode turns a 1 ms active-low trigger pulse into a 30 ms output pulse (1.1 × 27 kΩ × 1 µF) that holds a relay in; the relay contact switches the lamp for exactly that time. A diode across the coil absorbs the turn-off spike. The same circuit with a bigger capacitor gives timers of minutes.',
+    description: 'A 555 in monostable mode turns a 1 ms active-low trigger pulse into a 30 ms output pulse (1.1 × 27 kΩ × 1 µF) that holds a relay in. The relay contact switches the lamp for exactly that time. A diode across the coil absorbs the turn-off spike. The same circuit with a bigger capacitor gives timers of minutes.',
     sim: sim(100e-3, 1e-2) }, L => {
     L.vdc('V9', 3, 4, 9, 'VCC');
     L.vpl('VT', 9, 4, 'TRIGIN', [[0, 9], [10e-3, 9], [10.001e-3, 0], [11e-3, 0], [11.001e-3, 9], [100e-3, 9]]);
@@ -104,7 +104,7 @@ export default function (def0) {
   });
 
   def({ slug: 'uln2003-relay-bank', category: cat, name: 'Relay bank driven by a ULN2003 Darlington array',
-    description: 'A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency; each lamp lights while its relay is on.',
+    description: 'A ULN2003 has seven open-collector Darlington outputs with built-in flyback diodes (the COM pin goes to the relay supply), so seven logic signals can switch seven 12 V relays directly. Three relays are shown, driven by three square waves of different frequency. Each lamp lights while its relay is on.',
     sim: sim(200e-3, 2e-2, 5e-5) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     L.vsq('V1', 9, 4, 'IN1', 20, { vhi: 5 }); L.vsq('V2', 15, 4, 'IN2', 10, { vhi: 5 }); L.vsq('V3', 21, 4, 'IN3', 5, { vhi: 5 });

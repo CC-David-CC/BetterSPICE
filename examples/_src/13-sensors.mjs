@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Sensors';
 
   def({ slug: 'wheatstone-strain-gauge', category: cat, name: 'Wheatstone bridge strain gauge with amplifier',
-    description: 'Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified by the difference amplifier (RF / RA = 100, but 95 in practice because the 500 Ω output resistance of the bridge adds to the 10 kΩ input resistors) to about 0.24 V. Edit RG to see the output follow the strain; equal resistors give 0 V.',
+    description: 'Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified by the difference amplifier (RF / RA = 100, but 95 in practice because the 500 Ω output resistance of the bridge adds to the 10 kΩ input resistors) to about 0.24 V. Edit RG to see the output follow the strain. Equal resistors give 0 V.',
     sim: { dt: 1e-5, speed: 1e-2, vRange: 5 } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 18, { v: 5 });
     c.wire([2, 2], [12, 2]); c.wire([2, 18], [12, 18]);
@@ -32,7 +32,7 @@ export default function (def) {
   });
 
   def({ slug: 'ntc-thermostat', category: cat, name: 'NTC thermistor thermostat with hysteresis',
-    description: 'RNTC (10 kΩ at 25 °C, about 3.6 kΩ at 50 °C, top) and R1 (bottom) divide the supply. When the sensor warms up its resistance falls, V sense rises past 2.6 V and the comparator turns the fan LED on; it only turns off again below 2.4 V. VT’s slow ramp of the divider supply stands in for the temperature sweep; edit RNTC to see the same effect.',
+    description: 'RNTC (10 kΩ at 25 °C, about 3.6 kΩ at 50 °C, top) and R1 (bottom) divide the supply. When the sensor warms up its resistance falls, V sense rises past 2.6 V and the comparator turns the fan LED on. It only turns off again below 2.4 V. VT’s slow ramp of the divider supply stands in for the temperature sweep. Edit RNTC to see the same effect.',
     sim: { dt: 1e-4, speed: 1, vRange: 5, simulate: { stop: 10, maxStep: 1e-3 } } }, c => {
     vert(c, 'VT', 'vpwl', 2, 6, 18, { points: [[0, 3.5], [5, 6.5], [10, 3.5]] });
     c.wire([2, 6], [8, 6]);
@@ -75,7 +75,7 @@ export default function (def) {
   });
 
   def({ slug: 'thermocouple-amplifier', category: cat, name: 'Thermocouple amplifier (type K, ×101)',
-    description: 'A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V; CF rolls the gain off above 16 Hz so the hum is suppressed.',
+    description: 'A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V. CF rolls the gain off above 16 Hz so the hum is suppressed.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 1, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     c.add('VTC', 'vdc', [[4, 6], [4, 10]], { v: 4.1e-3 });
     c.add('VN', 'vsin', [[4, 10], [4, 14]], { amp: 0.2e-3, freq: 50 });
@@ -96,7 +96,7 @@ export default function (def) {
   });
 
   def({ slug: 'low-side-current-sense', category: cat, name: 'Low-side current sense amplifier',
-    description: 'The load current returns through the 0.1 Ω shunt RS; the non-inverting amplifier (gain 21) turns 0.1 V per amp into 2.1 V per amp. The load switches between 0.5 A and 1.5 A, so V out steps between about 1 V and 3.2 V.',
+    description: 'The load current returns through the 0.1 Ω shunt RS. The non-inverting amplifier (gain 21) turns 0.1 V per amp into 2.1 V per amp. The load switches between 0.5 A and 1.5 A, so V out steps between about 1 V and 3.2 V.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 12, simulate: { stop: 0.02, maxStep: 2e-6 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 18, { v: 12 });
     c.wire([2, 2], [12, 2]);
@@ -124,7 +124,7 @@ export default function (def) {
   });
 
   def({ slug: 'rtd-pt100', category: cat, name: 'PT100 RTD with current excitation',
-    description: 'A 1 mA current source excites the PT100 (138.5 Ω at 100 °C), giving 138.5 mV. The amplifier computes 26·V_RTD − 25·V_OFS; VOFS = 104 mV cancels the 100 Ω a PT100 has at 0 °C, leaving 10 mV/°C, so V out ≈ 1.0 V at 100 °C.',
+    description: 'A 1 mA current source excites the PT100 (138.5 Ω at 100 °C). It gives 138.5 mV. The amplifier computes 26·V_RTD − 25·V_OFS. VOFS = 104 mV cancels the 100 Ω a PT100 has at 0 °C, leaving 10 mV/°C, so V out ≈ 1.0 V at 100 °C.',
     sim: { dt: 1e-5, speed: 1e-2, vRange: 2 } }, c => {
     c.add('I1', 'idc', [[4, 2], [4, 6]], { i: 1e-3 });
     c.wire([4, 6], [4, 14]);
@@ -147,7 +147,7 @@ export default function (def) {
   });
 
   def({ slug: 'bss138-level-shifter', category: cat, name: 'BSS138 bidirectional 3.3 V ↔ 5 V level shifter',
-    description: 'The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low; M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.',
+    description: 'The I²C-style shifter: M2 (an open-drain output on the 3.3 V side) pulls LV low. M1’s source follows, V_GS rises above threshold and the channel pulls HV low too. When M2 releases, both pull-ups take their sides high. The 3.3 V signal appears on the 5 V side with full 5 V swing.',
     sim: { dt: 1e-8, speed: 2e-5, vRange: 5, simulate: { stop: 1e-4, maxStep: 2e-8 } } }, c => {
     c.add('V33', 'vdc', [[2, 2], [2, 6]], { v: 3.3 });
     c.wire([2, 6], [2, 8]); c.gnd([2, 8]);

@@ -5,7 +5,7 @@ export default function (def) {
   const cat = 'Linear regulators';
 
   def({ slug: 'zener-bjt-pass', category: cat, name: 'Zener reference with BJT pass transistor',
-    description: 'DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA; the base takes only 0.6 mA of it); only the 100 mA load current bypasses it.',
+    description: 'DZ holds Q1’s base at 5.6 V. The emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA, the base takes only 0.6 mA of it). Only the 100 mA load current bypasses it.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 13, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 2, 14, { amp: 1, freq: 100, offset: 12 });
     c.wire([2, 2], [14, 2]);
@@ -52,7 +52,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-ripple-and-dropout', category: cat, name: 'LDO block: ripple rejection and dropout',
-    description: 'An AP2112-style 3.3 V LDO (V_DO 250 mV, PSRR 65 dB) is fed 4.5 V ± 1 V. While V in stays above 3.55 V the output is flat; on the dips it drops out and follows V in − 0.25 V. Raise the offset of V1 to 5 V and the dips disappear.',
+    description: 'An AP2112-style 3.3 V LDO (V_DO 250 mV, PSRR 65 dB) is fed 4.5 V ± 1 V. While V in stays above 3.55 V the output is flat. On the dips it drops out and follows V in − 0.25 V. Raise the offset of V1 to 5 V and the dips disappear.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 6, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 2, 12, { amp: 1, freq: 100, offset: 4.5 });
     c.wire([2, 2], [10, 2]);
@@ -69,7 +69,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-7805', category: cat, name: 'Bridge rectifier into a 7805',
-    description: 'A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (a real one needs 2 V of dropout; the model\'s is proportional to the current, 0.13 V at 0.1 A). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above the output plus the dropout (7 V for a real part; here they are at 14.3 V).',
+    description: 'A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (a real one needs 2 V of dropout, the model\'s is proportional to the current, 0.13 V at 0.1 A). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above the output plus the dropout (7 V for a real part, here they are at 14.3 V).',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 18, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 10, { amp: 17, freq: 50 }, { lead: false });
     c.add('D1', 'diode', [[8, 8], [8, 2]], D1N4007, 'rectifier');
@@ -93,7 +93,7 @@ export default function (def) {
   });
 
   def({ slug: 'tl431-shunt', category: cat, name: 'TL431 adjustable shunt regulator',
-    description: 'The TL431 sinks whatever current keeps its REF pin at 2.495 V; with R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).',
+    description: 'The TL431 sinks whatever current keeps its REF pin at 2.495 V. With R2 = R3 the cathode sits at 2 × 2.495 ≈ 5 V. R1 drops the rest of the 12 V input. Change R2 to set other voltages: V = 2.495 V × (1 + R2/R3).',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 13, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 2, 14, { amp: 1, freq: 100, offset: 12 });
     c.wire([2, 2], [4, 2]);

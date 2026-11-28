@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "SCR half-wave phase control",
   "category": "Power and drives",
-  "description": "The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle; lower R1 to fire earlier. The negative half cycle is blocked.",
+  "description": "The SCR fires when the gate current (set through R1 and D1 from the line) reaches its trigger value, about 100 V into the positive half cycle, and stays on until the anode current falls to zero. The load receives the tail of each positive half cycle. Lower R1 to fire earlier. The negative half cycle is blocked.",
   "sim": {"dt":0.00002,"speed":0.008,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.00004}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":170,"freq":60}},
@@ -31,9 +31,9 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[27,7],"text":"WHAT IT DOES: controls how much of each positive half-cycle of a 60 Hz\nline reaches a 100 ohm load, by choosing when the SCR (a latching\nswitch) turns on.\n\nHOW IT WORKS: an SCR conducts from anode to cathode only after its gate\nhas received a small current (0.2 mA here), and then it stays on until\nthe current through it falls to zero. The line pushes a gate current\nthrough R1 (470k), D1 (which blocks the negative half-cycles) and R2\n(22k). As the line voltage rises, the gate current rises with it. When\nit reaches 0.2 mA, at about 112 V (41 degrees after the zero crossing),\nthe SCR turns on. The load then sees almost the whole line voltage, 1.7\nA peak, until the line falls back to zero at the end of the half-cycle\nand the SCR switches off.\n\nWATCH: V line is a 170 V peak sine. I load is a series of 1.69 A peaks,\neach starting at 112 V, with an average of 0.43 A.\n\nTRY: set R1 to 220k: the gate current reaches 0.2 mA at about 55 V (18\ndegrees), so the SCR fires earlier and the average load current rises to\n0.46 A. Set R1 to 1M: the gate current only peaks at 0.17 mA, the SCR\nnever fires and the load stays off.","explain":true},
+    {"kind":"text","at":[27,7],"text":"WHAT IT DOES: controls how much of each positive half-cycle of a 60 Hz\nline reaches a 100 Ω load, by choosing when the SCR (a latching switch)\nturns on.\n\nHOW IT WORKS: an SCR conducts from anode to cathode only after its gate\nhas received a small current (0.2 mA here), and then it stays on until\nthe current through it falls to zero. The line pushes a gate current\nthrough R1 (470k), D1 (which blocks the negative half-cycles) and R2\n(22k). As the line voltage rises, the gate current rises with it. When\nit reaches 0.2 mA, at about 112 V (41 degrees after the zero crossing),\nthe SCR turns on. The load then sees almost the whole line voltage, 1.7\nA peak, until the line falls back to zero at the end of the half-cycle\nand the SCR switches off.\n\nWATCH: V line is a 170 V peak sine. I load is a series of 1.69 A peaks,\neach starting at 112 V, with an average of 0.43 A.\n\nTRY: set R1 to 220k: the gate current reaches 0.2 mA at about 55 V (18\ndegrees), so the SCR fires earlier and the average load current rises to\n0.46 A. Set R1 to 1M: the gate current only peaks at 0.17 mA, the SCR\nnever fires and the load stays off.","explain":true},
     {"kind":"text","at":[7,21],"text":"V1 is the 170 V peak, 60 Hz\nline.","explain":true},
     {"kind":"text","at":[9,22.5],"text":"R1 (470k) and D1 feed\ngate current on the\npositive half-cycle. R2\n(22k) is the\ngate-to-cathode path.","explain":true},
-    {"kind":"text","at":[11,12.1],"text":"Q1 is the SCR. RL (100 ohm) gets the tail of each positive\nhalf-cycle.","explain":true}
+    {"kind":"text","at":[11,12.1],"text":"Q1 is the SCR. RL (100 Ω) gets the tail of each positive\nhalf-cycle.","explain":true}
   ]
 }

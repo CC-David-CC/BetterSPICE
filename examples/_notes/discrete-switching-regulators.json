@@ -23,7 +23,7 @@
     9.4
    ],
    "wrap": 60,
-   "text": "WATCH: after the 3 ms soft start, V sw switches between 0 V and 12.4 V (0.4 V above OUT, the diode drop), low for 60 % of each 10 us. I L1 is a triangle from 0.94 A to 1.58 A, 1.26 A on average. V out is 12.00 V with 60 mV of ripple, and V comp sits flat at 2.99 V, which is 60 % of the 5 V ramp.\n\nTRY: set RFB2 to 2k. The divider now gives 2.5 V at 15 V, so V out settles at 15.0 V, V comp rises to 3.40 V and the duty to 68 %. Halving the load to 12 ohm instead leaves V out at 12.00 V: only the duty (61 %) and the inductor current (2.6 A average) change."
+   "text": "WATCH: after the 3 ms soft start, V sw switches between 0 V and 12.4 V (0.4 V above OUT, the diode drop), low for 60 % of each 10 µs. I L1 is a triangle from 0.94 A to 1.58 A, 1.26 A on average. V out is 12.00 V with 60 mV of ripple, and V comp sits flat at 2.99 V, which is 60 % of the 5 V ramp.\n\nTRY: set RFB2 to 2k. The divider now gives 2.5 V at 15 V, so V out settles at 15.0 V, V comp rises to 3.40 V and the duty to 68 %. Halving the load to 12 Ω instead leaves V out at 12.00 V: only the duty (61 %) and the inductor current (2.6 A average) change."
   },
   {
    "at": [
@@ -66,7 +66,7 @@
     2.9
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: boosts 6 V to a steady 9 V, but instead of choosing how long the switch stays on, the loop chooses how much current the inductor may reach. Every cycle ends the moment the switch current hits a limit, and the output error sets that limit.\n\nHOW IT WORKS: every 10 us a clock pulse sets a latch (two NOR gates that together remember one bit), GATE goes high and M1 turns on. SW drops to ground, so 6 V sits across L1 and its current ramps up through M1 and the 0.1 ohm resistor RS, which turns current into a voltage on SENSE (0.1 V per amp). Comparator U1 compares SENSE with CP. When SENSE reaches CP, the current has hit its limit: U1 resets the latch, GATE drops and M1 turns off. L1 will not stop its current, so SW rises to about 9.4 V, D1 conducts, and the current flows into C1 and the load while it falls until the next clock. The latch is needed because SENSE drops to zero as soon as M1 opens, which would otherwise switch M1 straight back on; the latch keeps it off until the next clock. The limit CP comes from the voltage loop. RFB1 and RFB2 scale OUT to 2.5 V when it is 9 V. UEA is an integrator (an op-amp with a capacitor from its output back to its input, so its output keeps climbing while its inputs differ) comparing that with VREF, and RC1 with RC2 divide its output COMP by 10 to make CP. If OUT is low, COMP climbs, the limit rises, each cycle stores more energy and OUT goes back up. At 9.0 V the loop is balanced: COMP rests at 1.81 V, so CP is 0.181 V, a peak current near 1.8 A."
+   "text": "WHAT IT DOES: boosts 6 V to a steady 9 V, but instead of choosing how long the switch stays on, the loop chooses how much current the inductor may reach. Every cycle ends the moment the switch current hits a limit, and the output error sets that limit.\n\nHOW IT WORKS: every 10 µs a clock pulse sets a latch (two NOR gates that together remember one bit), GATE goes high and M1 turns on. SW drops to ground, so 6 V sits across L1 and its current ramps up through M1 and the 0.1 Ω resistor RS, which turns current into a voltage on SENSE (0.1 V per amp). Comparator U1 compares SENSE with CP. When SENSE reaches CP, the current has hit its limit: U1 resets the latch, GATE drops and M1 turns off. L1 will not stop its current, so SW rises to about 9.4 V, D1 conducts, and the current flows into C1 and the load while it falls until the next clock. The latch is needed because SENSE drops to zero as soon as M1 opens, which would otherwise switch M1 straight back on. The latch keeps it off until the next clock. The limit CP comes from the voltage loop. RFB1 and RFB2 scale OUT to 2.5 V when it is 9 V. UEA is an integrator (an op-amp with a capacitor from its output back to its input, so its output keeps climbing while its inputs differ) comparing that with VREF, and RC1 with RC2 divide its output COMP by 10 to make CP. If OUT is low, COMP climbs, the limit rises, each cycle stores more energy and OUT goes back up. At 9.0 V the loop is balanced: COMP rests at 1.81 V, so CP is 0.181 V, a peak current near 1.8 A."
   },
   {
    "at": [
@@ -74,7 +74,7 @@
     2.9
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is high for 3.7 us of every 10 us. V sense ramps up to about 0.19 V and collapses to zero when M1 opens. I L1 swings between 1.38 A and 1.83 A (1.65 A average) and V out sits at 8.99 V.\n\nTRY: set the load RL to 6 ohm (1.5 A instead of 1 A). V out stays at 8.98 V and the frequency at 100 kHz; what changes is the limit: COMP rises to 2.66 V, CP to 0.266 V and the peak I L1 to 2.68 A."
+   "text": "WATCH: V gate is high for 3.7 µs of every 10 µs. V sense ramps up to about 0.19 V and collapses to zero when M1 opens. I L1 swings between 1.38 A and 1.83 A (1.65 A average) and V out sits at 8.99 V.\n\nTRY: set the load RL to 6 Ω (1.5 A instead of 1 A). V out stays at 8.98 V and the frequency at 100 kHz. What changes is the limit: COMP rises to 2.66 V, CP to 0.266 V and the peak I L1 to 2.68 A."
   },
   {
    "at": [
@@ -106,7 +106,7 @@
     31
    ],
    "wrap": 28,
-   "text": "RC1 and RC2 divide COMP by 10 to make CP. Peak switch current = CP/0.1 ohm."
+   "text": "RC1 and RC2 divide COMP by 10 to make CP. Peak switch current = CP/0.1 Ω."
   },
   {
    "at": [
@@ -133,7 +133,7 @@
     2.9
    ],
    "wrap": 72,
-   "text": "WHAT IT DOES: boosts 5 V to 12 V by delivering the energy in fixed packets, one switching cycle at a time, and only when the output has fallen below 12 V. When the load is light, most cycles are skipped, so the switch spends little energy switching.\n\nHOW IT WORKS: every 10 us the clock offers a chance to start a cycle. R1 and R2 scale OUT down to 2.5 V when it is 12 V, and comparator U1 says 'too low' when that is below VREF. The AND gate GS passes the clock pulse on as SET only in that case. SET sets a latch (two NOR gates that remember one bit), GATE goes high and M1 turns on: SW drops to ground, so 5 V sits across L1 and its current ramps up through RS, which turns it into the voltage SENSE (0.1 V per amp). Comparator U2 compares SENSE with a fixed 0.2 V, so when the current reaches 2 A it resets the latch, GATE drops and M1 turns off. L1 will not stop its current, so SW rises to about 12.4 V, D1 conducts, and the current flows into C1 and the load while it falls back toward zero. Every cycle reaches the same peak current, so each carries about the same packet of energy, 1/2 x 47 uH x 2 A squared = 94 uJ. If OUT is still above 12 V when a clock pulse arrives, SET stays low, no cycle starts and C1 alone feeds the load until OUT has sagged below 12 V. The output therefore hovers around 12 V instead of sitting on it, and the number of cycles per second is whatever the load needs."
+   "text": "WHAT IT DOES: boosts 5 V to 12 V by delivering the energy in fixed packets, one switching cycle at a time, and only when the output has fallen below 12 V. When the load is light, most cycles are skipped, so the switch spends little energy switching.\n\nHOW IT WORKS: every 10 µs the clock offers a chance to start a cycle. R1 and R2 scale OUT down to 2.5 V when it is 12 V, and comparator U1 says 'too low' when that is below VREF. The AND gate GS passes the clock pulse on as SET only in that case. SET sets a latch (two NOR gates that remember one bit), GATE goes high and M1 turns on: SW drops to ground, so 5 V sits across L1 and its current ramps up through RS, which turns it into the voltage SENSE (0.1 V per amp). Comparator U2 compares SENSE with a fixed 0.2 V, so when the current reaches 2 A it resets the latch, GATE drops and M1 turns off. L1 will not stop its current, so SW rises to about 12.4 V, D1 conducts, and the current flows into C1 and the load while it falls back toward zero. Every cycle reaches the same peak current, so each carries about the same packet of energy, 1/2 × 47 µH × 2 A squared = 94 µJ. If OUT is still above 12 V when a clock pulse arrives, SET stays low, no cycle starts and C1 alone feeds the load until OUT has sagged below 12 V. The output therefore hovers around 12 V instead of sitting on it, and the number of cycles per second is whatever the load needs."
   },
   {
    "at": [
@@ -141,7 +141,7 @@
     2.9
    ],
    "wrap": 36,
-   "text": "WATCH: in 100 clock periods about 54 start a cycle (V gate pulses of 1 to 20 us, whatever current L1 still held when the clock arrived) and the rest are skipped. I L1 peaks at 2.02 A every time. V out wanders between 11.80 V and 12.06 V and V fb between 2.46 V and 2.51 V.\n\nTRY: set RL to 100 ohm. The load falls from 0.5 A to 0.12 A, only 9 of 100 clock pulses start a cycle, each ramping all the way from 0 to 2 A over 19.6 us, and V out still holds 11.98 V. Set RL to 12 ohm instead and the fixed 2 A peak cannot carry the load: V out sags to 9.2 V."
+   "text": "WATCH: in 100 clock periods about 54 start a cycle (V gate pulses of 1 to 20 µs, whatever current L1 still held when the clock arrived) and the rest are skipped. I L1 peaks at 2.02 A every time. V out wanders between 11.80 V and 12.06 V and V fb between 2.46 V and 2.51 V.\n\nTRY: set RL to 100 Ω. The load falls from 0.5 A to 0.12 A, only 9 of 100 clock pulses start a cycle, each ramping all the way from 0 to 2 A over 19.6 µs, and V out still holds 11.98 V. Set RL to 12 Ω instead and the fixed 2 A peak cannot carry the load: V out sags to 9.2 V."
   },
   {
    "at": [
@@ -181,7 +181,7 @@
     34
    ],
    "wrap": 30,
-   "text": "U2 compares SENSE with 0.2 V (VPK). 0.2 V / 0.1 ohm = 2 A: that fixed peak resets the latch and turns M1 off."
+   "text": "U2 compares SENSE with 0.2 V (VPK). 0.2 V / 0.1 Ω = 2 A: that fixed peak resets the latch and turns M1 off."
   },
   {
    "at": [
@@ -200,7 +200,7 @@
     2.9
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: the same 5 V to 12 V boost regulator as the voltage-mode example, with an extra 24 ohm load switched on at 8 ms so the load doubles from 0.5 A to 1 A. It shows how the loop copes with a sudden demand for more current."
+   "text": "WHAT IT DOES: the same 5 V to 12 V boost regulator as the voltage-mode example, with an extra 24 Ω load switched on at 8 ms so the load doubles from 0.5 A to 1 A. It shows how the loop copes with a sudden demand for more current."
   },
   {
    "at": [
@@ -208,7 +208,7 @@
     2.9
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: M1 on puts 5 V across L1 and its current ramps up; M1 off sends that current through D1 into C1 and the load, so OUT sits above the 5 V input. A boost can only raise the current in L1 while M1 is on, and during that time D1 passes nothing to the output. The loop is slow on purpose: RFB1 and RFB2 scale OUT down to 2.5 V when it is 12 V, UEA (an op-amp with a capacitor, CC, from its output back to its input, so its output keeps moving while the inputs differ) compares that with VREF, and UPWM turns M1 on for as long as COMP is above a 0 to 5 V sawtooth. When RL2 joins, the load takes 1 A and L1 is still delivering only about 0.5 A to the output, so C1 alone makes up the gap and OUT falls. The loop sees OUT low, COMP rises, M1 stays on a little longer and L1's current climbs. The integrator keeps pushing until OUT is back, by which time L1's current has gone past what the new load needs, so OUT overshoots before settling.\n\nWATCH: just before the step V out is 11.92 V and I L1 averages 1.25 A. After the step V out drops to 11.20 V within 0.2 ms, while I L1 climbs to a peak of 3.35 A at 8.5 ms, well above the 2.58 A the new load needs. That current pushes V out up to 12.39 V at 8.8 ms, and it is back within 50 mV of its final 11.97 V about 4 ms after the step. V comp only moves from 2.98 V to 3.03 V: a boost's duty depends on the voltage ratio, and it is the current that must double.\n\nTRY: set CC to 340 nF, half its value, so the integrator reacts twice as fast. The dip is about the same (11.17 V) but the overshoot grows from 12.39 V to 12.77 V, because a faster integrator pushes harder past the right value."
+   "text": "HOW IT WORKS: M1 on puts 5 V across L1 and its current ramps up. M1 off sends that current through D1 into C1 and the load, so OUT sits above the 5 V input. A boost can only raise the current in L1 while M1 is on, and during that time D1 passes nothing to the output. The loop is slow on purpose: RFB1 and RFB2 scale OUT down to 2.5 V when it is 12 V, UEA (an op-amp with a capacitor, CC, from its output back to its input, so its output keeps moving while the inputs differ) compares that with VREF, and UPWM turns M1 on for as long as COMP is above a 0 to 5 V sawtooth. When RL2 joins, the load takes 1 A and L1 is still delivering only about 0.5 A to the output, so C1 alone makes up the gap and OUT falls. The loop sees OUT low, COMP rises, M1 stays on a little longer and L1's current climbs. The integrator keeps pushing until OUT is back, by which time L1's current has gone past what the new load needs, so OUT overshoots before settling.\n\nWATCH: just before the step V out is 11.92 V and I L1 averages 1.25 A. After the step V out drops to 11.20 V within 0.2 ms, while I L1 climbs to a peak of 3.35 A at 8.5 ms, well above the 2.58 A the new load needs. That current pushes V out up to 12.39 V at 8.8 ms, and it is back within 50 mV of its final 11.97 V about 4 ms after the step. V comp only moves from 2.98 V to 3.03 V: a boost's duty depends on the voltage ratio, and it is the current that must double.\n\nTRY: set CC to 340 nF, half its value, so the integrator reacts twice as fast. The dip is about the same (11.17 V) but the overshoot grows from 12.39 V to 12.77 V, because a faster integrator pushes harder past the right value."
   },
   {
    "at": [
@@ -224,7 +224,7 @@
     32
    ],
    "wrap": 36,
-   "text": "At 8 ms VL steps to 5 V and closes the switch SL, which puts RL2 (24 ohm) in parallel with RL: the load doubles from 0.5 A to 1 A."
+   "text": "At 8 ms VL steps to 5 V and closes the switch SL, which puts RL2 (24 Ω) in parallel with RL: the load doubles from 0.5 A to 1 A."
   },
   {
    "at": [
@@ -240,7 +240,7 @@
     38.5
    ],
    "wrap": 50,
-   "text": "UPWM turns M1 on while COMP is above the 0 to 5 V sawtooth, so on-time is COMP/5 V of each 10 us."
+   "text": "UPWM turns M1 on while COMP is above the 0 to 5 V sawtooth, so on-time is COMP/5 V of each 10 µs."
   }
  ],
  "boost-synchronous-dead-time-gates": [
@@ -251,7 +251,7 @@
     -7.4
    ],
    "wrap": 72,
-   "text": "WHAT IT DOES: boosts 5 V to a steady 12 V like an ordinary boost converter, but the output diode is replaced by a second MOSFET, M2, that is switched on whenever the diode would conduct. A small time gap between the two switches stops them from ever being on together.\n\nHOW IT WORKS: UPWM makes a PWM signal exactly as in the voltage-mode boost: RFB1 and RFB2 scale OUT to 2.5 V when it is 12 V, UEA integrates the difference from VREF into COMP, and UPWM is high while COMP is above a 0 to 5 V sawtooth, so the PWM duty is COMP/5 V, 60 % at 12 V. While PWM is high M1 is on: SW drops to ground, 5 V sits across L1 and its current ramps up (0.90 A to 1.55 A) while C1 alone feeds the load. When PWM goes low M1 turns off and M2 turns on, so SW is connected to OUT, and L1's current, which cannot stop, flows through M2 into C1 and the load while it falls. If both switches were on at once they would short OUT to ground, and a switch does not turn off the instant its gate drive goes away, so each edge is delayed. RDA and CDA make a copy of PWM that is 0.1 us late. M1's gate drive LX is the AND of PWM and the late copy, so it rises 0.1 us after PWM does but falls at once. M2's drive PX is the NOR of the two, so it is high only after both have fallen: it falls at once when PWM rises and returns 0.1 us after PWM falls. In each 0.1 us gap neither switch is on and L1's current flows through M2's built-in body diode, which is why V sw reaches 12.75 V, 0.75 V above OUT."
+   "text": "WHAT IT DOES: boosts 5 V to a steady 12 V like an ordinary boost converter, but the output diode is replaced by a second MOSFET, M2, that is switched on whenever the diode would conduct. A small time gap between the two switches stops them from ever being on together.\n\nHOW IT WORKS: UPWM makes a PWM signal exactly as in the voltage-mode boost: RFB1 and RFB2 scale OUT to 2.5 V when it is 12 V, UEA integrates the difference from VREF into COMP, and UPWM is high while COMP is above a 0 to 5 V sawtooth, so the PWM duty is COMP/5 V, 60 % at 12 V. While PWM is high M1 is on: SW drops to ground, 5 V sits across L1 and its current ramps up (0.90 A to 1.55 A) while C1 alone feeds the load. When PWM goes low M1 turns off and M2 turns on, so SW is connected to OUT, and L1's current, which cannot stop, flows through M2 into C1 and the load while it falls. If both switches were on at once they would short OUT to ground, and a switch does not turn off the instant its gate drive goes away, so each edge is delayed. RDA and CDA make a copy of PWM that is 0.1 µs late. M1's gate drive LX is the AND of PWM and the late copy, so it rises 0.1 µs after PWM does but falls at once. M2's drive PX is the NOR of the two, so it is high only after both have fallen: it falls at once when PWM rises and returns 0.1 µs after PWM falls. In each 0.1 µs gap neither switch is on and L1's current flows through M2's built-in body diode, which is why V sw reaches 12.75 V, 0.75 V above OUT."
   },
   {
    "at": [
@@ -259,7 +259,7 @@
     -7.4
    ],
    "wrap": 42,
-   "text": "WATCH: V lx is high 5.9 us of each 10 us and V px for 3.9 us; they are never high together, with a 0.1 us gap at each edge. V sw swings between 0 V and 12.75 V, V out sits at 12.00 V with 0.15 V of ripple and I L1 stays between 0.90 A and 1.55 A. The gate drive is 0 or 10 V, because E1 and E2 multiply the 5 V logic by 2.\n\nTRY: set RDA to 5k. The delay becomes about 0.5 us and the gap at each edge about 0.45 us, so M2's body diode carries the current longer and the loop widens the PWM pulse from 5.99 us to 6.38 us to keep M1's actual on-time at 5.9 us. Set RL to 240 ohm instead and the load falls to 0.05 A: I L1 now dips to -0.19 A (V out stays 12.00 V), which a diode could never allow, because M2 conducts in both directions."
+   "text": "WATCH: V lx is high 5.9 µs of each 10 µs and V px for 3.9 µs. They are never high together, with a 0.1 µs gap at each edge. V sw swings between 0 V and 12.75 V, V out sits at 12.00 V with 0.15 V of ripple and I L1 stays between 0.90 A and 1.55 A. The gate drive is 0 or 10 V, because E1 and E2 multiply the 5 V logic by 2.\n\nTRY: set RDA to 5k. The delay becomes about 0.5 µs and the gap at each edge about 0.45 µs, so M2's body diode carries the current longer and the loop widens the PWM pulse from 5.99 µs to 6.38 µs to keep M1's actual on-time at 5.9 µs. Set RL to 240 Ω instead and the load falls to 0.05 A: I L1 now dips to -0.19 A (V out stays 12.00 V), which a diode could never allow, because M2 conducts in both directions."
   },
   {
    "at": [
@@ -307,7 +307,7 @@
     9.8
    ],
    "wrap": 64,
-   "text": "RDA (1 kohm) and CDA (100 pF) make a copy of PWM that is about 0.1 us late. The gates below compare PWM with its late copy, and they differ only for 0.1 us after each edge: that gap is the dead time."
+   "text": "RDA (1 kΩ) and CDA (100 pF) make a copy of PWM that is about 0.1 µs late. The gates below compare PWM with its late copy, and they differ only for 0.1 µs after each edge: that gap is the dead time."
   },
   {
    "at": [
@@ -334,7 +334,7 @@
     14
    ],
    "wrap": 80,
-   "text": "HOW IT WORKS: R1 and R2 halve OUT, and comparator U1 raises TRIG when that half falls under 2.5 V, meaning OUT is under 5 V. TRIG starts U2, a one-shot (a timer that makes one pulse of fixed length each time it is triggered, here 2.16 us set by RT and CT). U3 turns that pulse into a gate drive for M1, a P-channel switch, which conducts while its gate is pulled below its 12 V source. While M1 is on, SW sits at 12 V, the 7 V across L1 ramps its current up, the extra current charges C1 and OUT rises above 5 V. When the pulse ends M1 turns off, D1 takes over L1's current, that current falls as it feeds the load, and OUT sags. When it crosses 5 V again TRIG fires and the cycle repeats. The pulse length never changes; the gap between pulses is whatever the output needs. In steady state the average of SW must equal 5 V, which forces the pulse to be a bit over 5/12 of each period (43.6 % measured, the rest is lost in the parts), so the period comes out at 4.96 us, 202 kHz.\n\nWATCH: V sw is high for 2.16 us of every 4.96 us. I L1 is a triangle between 0.84 A and 1.16 A around the 1 A load. V out never goes below 4.998 V, because 5 V is the trigger: all of its 32 mV ripple lies above that line.\n\nTRY: set CT to 940 pF. The pulse doubles to 4.3 us, the frequency halves to 102 kHz, the I L1 swing doubles to 0.63 A peak to peak and the V out ripple to 62 mV. Changing the load to 2.5 ohm instead leaves the frequency near 205 kHz, because the on-time and the 12 V to 5 V ratio fix it, not the load."
+   "text": "HOW IT WORKS: R1 and R2 halve OUT, and comparator U1 raises TRIG when that half falls under 2.5 V, meaning OUT is under 5 V. TRIG starts U2, a one-shot (a timer that makes one pulse of fixed length each time it is triggered, here 2.16 µs set by RT and CT). U3 turns that pulse into a gate drive for M1, a P-channel switch, which conducts while its gate is pulled below its 12 V source. While M1 is on, SW sits at 12 V, the 7 V across L1 ramps its current up, the extra current charges C1 and OUT rises above 5 V. When the pulse ends M1 turns off, D1 takes over L1's current, that current falls as it feeds the load, and OUT sags. When it crosses 5 V again TRIG fires and the cycle repeats. The pulse length never changes. The gap between pulses is whatever the output needs. In steady state the average of SW must equal 5 V, which forces the pulse to be a bit over 5/12 of each period (43.6 % measured, the rest is lost in the parts), so the period comes out at 4.96 µs, 202 kHz.\n\nWATCH: V sw is high for 2.16 µs of every 4.96 µs. I L1 is a triangle between 0.84 A and 1.16 A around the 1 A load. V out never goes below 4.998 V, because 5 V is the trigger: all of its 32 mV ripple lies above that line.\n\nTRY: set CT to 940 pF. The pulse doubles to 4.3 µs, the frequency halves to 102 kHz, the I L1 swing doubles to 0.63 A peak to peak and the V out ripple to 62 mV. Changing the load to 2.5 Ω instead leaves the frequency near 205 kHz, because the on-time and the 12 V to 5 V ratio fix it, not the load."
   },
   {
    "at": [
@@ -358,7 +358,7 @@
     28
    ],
    "wrap": 34,
-   "text": "U2 turns each trigger into one pulse of fixed length: 0.45xRTxCT = 2.1 us (2.16 us measured), whatever the load."
+   "text": "U2 turns each trigger into one pulse of fixed length: 0.45xRTxCT = 2.1 µs (2.16 µs measured), whatever the load."
   },
   {
    "at": [
@@ -393,7 +393,7 @@
     6.9
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: R1 and R2 halve OUT to make FB, and comparator U1 compares FB with the 2.5 V of VREF. U1 has hysteresis: it switches at slightly different levels going up and going down, here 2.475 V and 2.525 V, so it cannot chatter. When FB falls to 2.475 V, U1's output goes low and pulls the gate of the P-channel switch M1 below its 12 V source. M1 conducts, SW jumps to 12 V, 7 V sits across L1 and its current ramps up. Once it passes the 1 A the load takes, the surplus flows into C1 and through its 0.1 ohm series resistance (ESR), so OUT rises. When FB reaches 2.525 V U1 flips high, M1 turns off, and L1's current continues through D1 from ground (SW just below 0 V) while it ramps down. Below 1 A the load draws on C1, OUT falls, and at 2.475 V the cycle starts again. There is no oscillator: the switching rate is just how long L1's current takes to ramp up and down between the two trip points. The band sets the output ripple, and the output is compared directly, with nothing in between to slow the reaction."
+   "text": "HOW IT WORKS: R1 and R2 halve OUT to make FB, and comparator U1 compares FB with the 2.5 V of VREF. U1 has hysteresis: it switches at slightly different levels going up and going down, here 2.475 V and 2.525 V, so it cannot chatter. When FB falls to 2.475 V, U1's output goes low and pulls the gate of the P-channel switch M1 below its 12 V source. M1 conducts, SW jumps to 12 V, 7 V sits across L1 and its current ramps up. Once it passes the 1 A the load takes, the surplus flows into C1 and through its 0.1 Ω series resistance (ESR), so OUT rises. When FB reaches 2.525 V U1 flips high, M1 turns off, and L1's current continues through D1 from ground (SW just below 0 V) while it ramps down. Below 1 A the load draws on C1, OUT falls, and at 2.475 V the cycle starts again. There is no oscillator: the switching rate is just how long L1's current takes to ramp up and down between the two trip points. The band sets the output ripple, and the output is compared directly, with nothing in between to slow the reaction."
   },
   {
    "at": [
@@ -401,7 +401,7 @@
     6.9
    ],
    "wrap": 48,
-   "text": "WATCH: V sw is a square wave, high for 7.0 us of every 16.2 us (62 kHz). I L1 is a triangle from 0.48 A to 1.52 A around 1.00 A. V fb moves only between 2.475 V and 2.526 V, so V out stays between 4.95 V and 5.05 V.\n\nTRY: set the ESR of C1 to 0.3 ohm. The output still stays inside 4.95 V to 5.05 V, but the frequency rises to 173 kHz and the I L1 swing shrinks from 1.04 A to 0.37 A, because with a larger ESR a smaller current swing is enough to move OUT across the same band."
+   "text": "WATCH: V sw is a square wave, high for 7.0 µs of every 16.2 µs (62 kHz). I L1 is a triangle from 0.48 A to 1.52 A around 1.00 A. V fb moves only between 2.475 V and 2.526 V, so V out stays between 4.95 V and 5.05 V.\n\nTRY: set the ESR of C1 to 0.3 Ω. The output still stays inside 4.95 V to 5.05 V, but the frequency rises to 173 kHz and the I L1 swing shrinks from 1.04 A to 0.37 A, because with a larger ESR a smaller current swing is enough to move OUT across the same band."
   },
   {
    "at": [
@@ -417,7 +417,7 @@
     30.5
    ],
    "wrap": 38,
-   "text": "C1 smooths the output. Its ESR (0.1 ohm) turns L1's current swing into a voltage step at OUT, which is what the comparator reacts to."
+   "text": "C1 smooths the output. Its ESR (0.1 Ω) turns L1's current swing into a voltage step at OUT, which is what the comparator reacts to."
   },
   {
    "at": [
@@ -425,7 +425,7 @@
     32
    ],
    "wrap": 34,
-   "text": "R1 and R2 halve OUT to FB. U1 compares FB with 2.5 V and has 50 mV of hysteresis; its low output turns M1 on."
+   "text": "R1 and R2 halve OUT to FB. U1 compares FB with 2.5 V and has 50 mV of hysteresis. Its low output turns M1 on."
   }
  ],
  "buck-led-hysteretic-current-regulator": [
@@ -444,7 +444,7 @@
     13.3
    ],
    "wrap": 54,
-   "text": "HOW IT WORKS: M1 connects SW to 24 V or lets D1 pull it to ground, and L1 smooths those pulses into the current for the LEDs. The current returns to ground through RS, 0.5 ohm, so the voltage CS across RS is 0.5 V per amp. Comparator U1 compares CS with VREF = 0.2 V (0.4 A) and has 40 mV of hysteresis: it switches at slightly different levels going up and down, so it flips at 0.18 V and at 0.22 V. When CS is below 0.18 V U1's output goes low and pulls M1's gate to ground, so M1 conducts and SW is at 24 V. L1 now has 24 V minus the 10.9 V of the LEDs across it, about 13 V, so its current climbs by about 0.13 A per microsecond. When CS reaches 0.22 V, U1 flips high, M1 turns off and D1 carries L1's current from ground. L1 now has the LEDs' 10.9 V across it the other way, so the current falls until CS reaches 0.18 V and M1 turns on again. There is no oscillator: the speed is just how long 100 uH takes to ramp the current across that 80 mA window. The LEDs set their own voltage and the duty cycle (46 %) adjusts to suit it; only the current is regulated. C1 across the LEDs soaks up the ripple, so the LEDs see a smoother current than L1."
+   "text": "HOW IT WORKS: M1 connects SW to 24 V or lets D1 pull it to ground, and L1 smooths those pulses into the current for the LEDs. The current returns to ground through RS, 0.5 Ω, so the voltage CS across RS is 0.5 V per amp. Comparator U1 compares CS with VREF = 0.2 V (0.4 A) and has 40 mV of hysteresis: it switches at slightly different levels going up and down, so it flips at 0.18 V and at 0.22 V. When CS is below 0.18 V U1's output goes low and pulls M1's gate to ground, so M1 conducts and SW is at 24 V. L1 now has 24 V minus the 10.9 V of the LEDs across it, about 13 V, so its current climbs by about 0.13 A per microsecond. When CS reaches 0.22 V, U1 flips high, M1 turns off and D1 carries L1's current from ground. L1 now has the LEDs' 10.9 V across it the other way, so the current falls until CS reaches 0.18 V and M1 turns on again. There is no oscillator: the speed is just how long 100 µH takes to ramp the current across that 80 mA window. The LEDs set their own voltage and the duty cycle (46 %) adjusts to suit it. Only the current is regulated. C1 across the LEDs soaks up the ripple, so the LEDs see a smoother current than L1."
   },
   {
    "at": [
@@ -495,7 +495,7 @@
     14.2
    ],
    "wrap": 66,
-   "text": "HOW IT WORKS: the loop sets how long M1 is on. RFB1 and RFB2 halve OUT, UEA integrates the difference from VREF into COMP, and UPWM makes PWM high while COMP is above a 0 to 5 V sawtooth, so the PWM duty is COMP/5 V, 43 %. While PWM is high, M1 is on and M2 is off: SW sits at 12 V, 7 V is across L1 and its current ramps up (0.69 A to 1.31 A). When PWM goes low M1 turns off and M2 turns on: SW is pulled to ground and L1's current, which cannot stop, keeps flowing from ground through M2 while it ramps down. SW therefore averages 43 % of 12 V, about 5 V, and L1 with C1 smooth it. If M1 and M2 were ever on together they would short 12 V to ground, and a MOSFET does not turn off the instant its gate drive goes away, so each one waits. RDA and CDA make a copy of PWM that is 0.1 us late. M1's drive HX is the AND of PWM and the late copy, so it rises 0.11 us after PWM but falls at once. M2's drive LX is the NOR of the two, so it is high only after both are low: it falls at once when PWM rises and returns 0.11 us after PWM falls. In each gap L1's current flows through M2's body diode (a diode built into the MOSFET), so V sw dips to -0.73 V. M1's source is SW, which swings between 0 V and 12 V, so its gate drive must ride on top of SW: E1 is a floating source between its gate and SW. E1 and E2 multiply the 5 V logic by 2, so the gates see 0 or 10 V."
+   "text": "HOW IT WORKS: the loop sets how long M1 is on. RFB1 and RFB2 halve OUT, UEA integrates the difference from VREF into COMP, and UPWM makes PWM high while COMP is above a 0 to 5 V sawtooth, so the PWM duty is COMP/5 V, 43 %. While PWM is high, M1 is on and M2 is off: SW sits at 12 V, 7 V is across L1 and its current ramps up (0.69 A to 1.31 A). When PWM goes low M1 turns off and M2 turns on: SW is pulled to ground and L1's current, which cannot stop, keeps flowing from ground through M2 while it ramps down. SW therefore averages 43 % of 12 V, about 5 V, and L1 with C1 smooth it. If M1 and M2 were ever on together they would short 12 V to ground, and a MOSFET does not turn off the instant its gate drive goes away, so each one waits. RDA and CDA make a copy of PWM that is 0.1 µs late. M1's drive HX is the AND of PWM and the late copy, so it rises 0.11 µs after PWM but falls at once. M2's drive LX is the NOR of the two, so it is high only after both are low: it falls at once when PWM rises and returns 0.11 µs after PWM falls. In each gap L1's current flows through M2's body diode (a diode built into the MOSFET), so V sw dips to -0.73 V. M1's source is SW, which swings between 0 V and 12 V, so its gate drive must ride on top of SW: E1 is a floating source between its gate and SW. E1 and E2 multiply the 5 V logic by 2, so the gates see 0 or 10 V."
   },
   {
    "at": [
@@ -503,7 +503,7 @@
     30.3
    ],
    "wrap": 36,
-   "text": "WATCH: V hx is high 4.2 us of each 10 us, starting 0.11 us after PWM rises. V lx is high for most of the rest, with a gap of about 0.1 us at each edge where neither is. V sw swings from 12.24 V down to -0.73 V (during the gaps). I L1 stays between 0.69 A and 1.31 A, V out at 5.00 V.\n\nTRY: set RDA to 5k. The delay becomes about 0.5 us, so M1 now starts 0.5 us after PWM, and the loop widens the PWM pulse from 4.30 us to 4.70 us to keep M1's on-time at 4.2 us, while V out stays 5.00 V. Set RL to 50 ohm instead (0.1 A): I L1 now dips to -0.21 A, because M2 can carry current backwards from C1 where a diode could not, and V out stays 5.00 V."
+   "text": "WATCH: V hx is high 4.2 µs of each 10 µs, starting 0.11 µs after PWM rises. V lx is high for most of the rest, with a gap of about 0.1 µs at each edge where neither is. V sw swings from 12.24 V down to -0.73 V (during the gaps). I L1 stays between 0.69 A and 1.31 A, V out at 5.00 V.\n\nTRY: set RDA to 5k. The delay becomes about 0.5 µs, so M1 now starts 0.5 µs after PWM, and the loop widens the PWM pulse from 4.30 µs to 4.70 µs to keep M1's on-time at 4.2 µs, while V out stays 5.00 V. Set RL to 50 Ω instead (0.1 A): I L1 now dips to -0.21 A, because M2 can carry current backwards from C1 where a diode could not, and V out stays 5.00 V."
   },
   {
    "at": [
@@ -543,7 +543,7 @@
     29.5
    ],
    "wrap": 46,
-   "text": "RDA (1 kohm) and CDA (100 pF) delay PWM by about 0.1 us. The gates below compare PWM with its late copy, and they differ only for 0.1 us after each edge: that is the gap."
+   "text": "RDA (1 kΩ) and CDA (100 pF) delay PWM by about 0.1 µs. The gates below compare PWM with its late copy, and they differ only for 0.1 µs after each edge: that is the gap."
   },
   {
    "at": [
@@ -570,7 +570,7 @@
     6.2
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: UPWM compares COMP with a sawtooth that climbs from 0 to 5 V every 10 us. While the sawtooth is below COMP, UPWM's output is low, and a gate pulled below the source turns the P-channel switch M1 on; when the sawtooth passes COMP the output goes high and M1 turns off. So M1 is on for COMP/5 V of every period. With M1 on, SW is at 12 V, 7 V sits across L1 and its current ramps up (0.68 A to 1.32 A). With M1 off, L1 cannot stop its current, so it pulls SW just below ground and the current continues through D1 while it ramps down. L1 with C1 smooth the square wave at SW to its average, the duty times 12 V. The loop finds the duty by itself: RFB1 and RFB2 halve OUT, and UEA, with the capacitor CC from its output back to its input, is an integrator (its output keeps climbing for as long as its inputs differ). It compares the halved OUT with VREF = 2.5 V. If OUT is low, COMP climbs, M1 stays on longer, and OUT rises; if OUT is high COMP falls. It stops moving only when OUT is exactly 5 V, which needs a duty of 5/12 plus the small losses, 43.5 %, so COMP rests at 2.17 V."
+   "text": "HOW IT WORKS: UPWM compares COMP with a sawtooth that climbs from 0 to 5 V every 10 µs. While the sawtooth is below COMP, UPWM's output is low, and a gate pulled below the source turns the P-channel switch M1 on. When the sawtooth passes COMP the output goes high and M1 turns off. So M1 is on for COMP/5 V of every period. With M1 on, SW is at 12 V, 7 V sits across L1 and its current ramps up (0.68 A to 1.32 A). With M1 off, L1 cannot stop its current, so it pulls SW just below ground and the current continues through D1 while it ramps down. L1 with C1 smooth the square wave at SW to its average, the duty times 12 V. The loop finds the duty by itself: RFB1 and RFB2 halve OUT, and UEA, with the capacitor CC from its output back to its input, is an integrator (its output keeps climbing for as long as its inputs differ). It compares the halved OUT with VREF = 2.5 V. If OUT is low, COMP climbs, M1 stays on longer, and OUT rises. If OUT is high COMP falls. It stops moving only when OUT is exactly 5 V, which needs a duty of 5/12 plus the small losses, 43.5 %, so COMP rests at 2.17 V."
   },
   {
    "at": [
@@ -578,7 +578,7 @@
     6.2
    ],
    "wrap": 36,
-   "text": "WATCH: V sw is high for 4.35 us of every 10 us. I L1 is a triangle from 0.68 A to 1.32 A around 0.98 A. V comp is flat at 2.166 V, and V out is 4.999 V with 16 mV of ripple.\n\nTRY: set V1 to 15 V. The same 5 V now needs a shorter on-time, and the loop finds it by itself: V comp falls from 2.17 V to 1.73 V, the duty from 43.5 % to 35 %, and V out stays at 4.999 V."
+   "text": "WATCH: V sw is high for 4.35 µs of every 10 µs. I L1 is a triangle from 0.68 A to 1.32 A around 0.98 A. V comp is flat at 2.166 V, and V out is 4.999 V with 16 mV of ripple.\n\nTRY: set V1 to 15 V. The same 5 V now needs a shorter on-time, and the loop finds it by itself: V comp falls from 2.17 V to 1.73 V, the duty from 43.5 % to 35 %, and V out stays at 4.999 V."
   },
   {
    "at": [
@@ -594,7 +594,7 @@
     30
    ],
    "wrap": 34,
-   "text": "L1 and C1 smooth the square wave at SW into its average, 5 V. RL (5 ohm) draws 1 A."
+   "text": "L1 and C1 smooth the square wave at SW into its average, 5 V. RL (5 Ω) draws 1 A."
   },
   {
    "at": [
@@ -621,7 +621,7 @@
     3.3
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: the same 12 V to 5 V buck regulator as the voltage-mode example, but hit with two disturbances so you can watch its loop react: at 4 ms the input jumps from 12 V to 15 V, and at 8 ms a second 5 ohm load doubles the output current from 1 A to 2 A.\n\nHOW IT WORKS: M1 is on for COMP/5 V of every 10 us (UPWM compares COMP with a 0 to 5 V sawtooth), L1 and C1 average the square wave at SW to duty times the input voltage, and UEA, an integrator (an op-amp with a capacitor from its output back to its input), raises COMP while the halved OUT is below VREF. Line step: at 4 ms the input rises 25 % in 20 us, but COMP moves slowly because it is an integrator, so the duty stays at 44 % and SW now averages 15 V x 0.44 = 6.6 V. OUT shoots up, and L1 and C1 swing it up and down (a few cycles at about 2.5 kHz, the natural swing of 47 uH with 100 uF). Nothing in the loop knows the input changed, so it only reacts once OUT has already moved: COMP falls from 2.19 V to 1.73 V, the duty to 35 % (5/15 plus losses), and OUT returns to 5.00 V. Load step: at 8 ms VL closes switch SL and RL2 joins RL. L1 is still carrying 1 A, so C1 supplies the missing 1 A and OUT sags until the inductor current has climbed to 2 A, which takes about 0.1 ms; then OUT overshoots a little and settles. The duty hardly changes (COMP 1.73 V to 1.76 V), because a buck's duty is set by the voltage ratio, not the load."
+   "text": "WHAT IT DOES: the same 12 V to 5 V buck regulator as the voltage-mode example, but hit with two disturbances so you can watch its loop react: at 4 ms the input jumps from 12 V to 15 V, and at 8 ms a second 5 Ω load doubles the output current from 1 A to 2 A.\n\nHOW IT WORKS: M1 is on for COMP/5 V of every 10 µs (UPWM compares COMP with a 0 to 5 V sawtooth), L1 and C1 average the square wave at SW to duty times the input voltage, and UEA, an integrator (an op-amp with a capacitor from its output back to its input), raises COMP while the halved OUT is below VREF. Line step: at 4 ms the input rises 25 % in 20 µs, but COMP moves slowly because it is an integrator, so the duty stays at 44 % and SW now averages 15 V × 0.44 = 6.6 V. OUT shoots up, and L1 and C1 swing it up and down (a few cycles at about 2.5 kHz, the natural swing of 47 µH with 100 µF). Nothing in the loop knows the input changed, so it only reacts once OUT has already moved: COMP falls from 2.19 V to 1.73 V, the duty to 35 % (5/15 plus losses), and OUT returns to 5.00 V. Load step: at 8 ms VL closes switch SL and RL2 joins RL. L1 is still carrying 1 A, so C1 supplies the missing 1 A and OUT sags until the inductor current has climbed to 2 A, which takes about 0.1 ms. Then OUT overshoots a little and settles. The duty hardly changes (COMP 1.73 V to 1.76 V), because a buck's duty is set by the voltage ratio, not the load."
   },
   {
    "at": [
@@ -629,7 +629,7 @@
     3.3
    ],
    "wrap": 36,
-   "text": "WATCH: after the line step V out peaks at 6.98 V within 0.2 ms, dips to 4.92 V and has settled to 5.00 V about 3 ms later, while V comp falls from 2.19 V to 1.73 V. After the load step V out dips to 4.45 V, overshoots to 5.39 V and is back within 50 mV after about 1.25 ms. I L1 averages 1.0 A before the load step and 2.0 A after it.\n\nTRY: set C1 to 200 uF. The load-step dip becomes shallower, 4.59 V instead of 4.45 V, because C1 holds more charge, but the recovery takes about 2.3 ms instead of 1.25 ms. The line overshoot stays at 6.98 V."
+   "text": "WATCH: after the line step V out peaks at 6.98 V within 0.2 ms, dips to 4.92 V and has settled to 5.00 V about 3 ms later, while V comp falls from 2.19 V to 1.73 V. After the load step V out dips to 4.45 V, overshoots to 5.39 V and is back within 50 mV after about 1.25 ms. I L1 averages 1.0 A before the load step and 2.0 A after it.\n\nTRY: set C1 to 200 µF. The load-step dip becomes shallower, 4.59 V instead of 4.45 V, because C1 holds more charge, but the recovery takes about 2.3 ms instead of 1.25 ms. The line overshoot stays at 6.98 V."
   },
   {
    "at": [
@@ -661,7 +661,7 @@
     36
    ],
    "wrap": 40,
-   "text": "At 8 ms VL goes to 5 V and closes the switch SL, which puts RL2 (5 ohm) in parallel with RL: the load doubles to 2 A."
+   "text": "At 8 ms VL goes to 5 V and closes the switch SL, which puts RL2 (5 Ω) in parallel with RL: the load doubles to 2 A."
   },
   {
    "at": [
@@ -669,7 +669,7 @@
     38.5
    ],
    "wrap": 52,
-   "text": "RFB1 and RFB2 halve OUT. UEA and CC integrate its difference from VREF into COMP; UPWM turns M1 on while the sawtooth is below COMP."
+   "text": "RFB1 and RFB2 halve OUT. UEA and CC integrate its difference from VREF into COMP. UPWM turns M1 on while the sawtooth is below COMP."
   }
  ],
  "buck-synchronous-complementary-switches": [
@@ -688,7 +688,7 @@
     6.2
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: UPWM compares COMP with a 0 to 5 V sawtooth that restarts every 10 us. While the sawtooth is below COMP its output GATE is low, otherwise high. GATE low pulls the P-channel M1 on (its gate is below its 12 V source) and the N-channel M2 off, so SW is at 12 V, 8.7 V sits across L1 and its current ramps up (0.63 A to 1.37 A). GATE high turns M1 off and M2 on, which connects SW to ground; L1 cannot stop its current, so it keeps flowing, now from ground through M2, while it ramps down. SW therefore averages the duty (GATE low for 28 % of the period) times 12 V, about 3.3 V, and L1 with C1 smooth it. The loop that sets the duty: RFB1 and RFB2 scale OUT to 2.5 V when it is 3.3 V, UEA integrates the difference from VREF into COMP (it climbs while OUT is low), so COMP rests at 1.40 V, 28 % of 5 V. There is no dead time (no gap between the two switches), but the thresholds are +-6.5 V, which add up to more than the 12 V rail, so as GATE crosses the middle one MOSFET has turned off before the other turns on and 12 V is never shorted to ground."
+   "text": "HOW IT WORKS: UPWM compares COMP with a 0 to 5 V sawtooth that restarts every 10 µs. While the sawtooth is below COMP its output GATE is low, otherwise high. GATE low pulls the P-channel M1 on (its gate is below its 12 V source) and the N-channel M2 off, so SW is at 12 V, 8.7 V sits across L1 and its current ramps up (0.63 A to 1.37 A). GATE high turns M1 off and M2 on, which connects SW to ground. L1 cannot stop its current, so it keeps flowing, now from ground through M2, while it ramps down. SW therefore averages the duty (GATE low for 28 % of the period) times 12 V, about 3.3 V, and L1 with C1 smooth it. The loop that sets the duty: RFB1 and RFB2 scale OUT to 2.5 V when it is 3.3 V, UEA integrates the difference from VREF into COMP (it climbs while OUT is low), so COMP rests at 1.40 V, 28 % of 5 V. There is no dead time (no gap between the two switches), but the thresholds are ±6.5 V, which add up to more than the 12 V rail, so as GATE crosses the middle one MOSFET has turned off before the other turns on and 12 V is never shorted to ground."
   },
   {
    "at": [
@@ -696,7 +696,7 @@
     6.2
    ],
    "wrap": 60,
-   "text": "WATCH: V sw is a square wave between 0 V and 12 V, high for 2.8 us of each 10 us. I L1 is a triangle from 0.63 A to 1.37 A. V out is 3.30 V with about 25 mV of ripple. I V1 peaks near 1.6 A and averages 0.43 A, with no spikes at the edges of V gate.\n\nTRY: set M1 vto to -3 and M2 vto to 3 (the thresholds add up to less than the rail): both switches now conduct together while GATE crosses the middle and I V1 shows spikes of 23 A at each edge. Another change: set L1 to 66 uH. The same voltage across a larger inductance gives a slower ramp, so the I L1 swing halves from 0.74 A to 0.37 A and the V out ripple from 25 mV to 10 mV. Set RL to 33 ohm (a 0.1 A load): I L1 now swings between -0.27 A and +0.47 A, going negative, because M2 can carry current in either direction where a diode could not, and V out stays at 3.30 V."
+   "text": "WATCH: V sw is a square wave between 0 V and 12 V, high for 2.8 µs of each 10 µs. I L1 is a triangle from 0.63 A to 1.37 A. V out is 3.30 V with about 25 mV of ripple. I V1 peaks near 1.6 A and averages 0.43 A, with no spikes at the edges of V gate.\n\nTRY: set M1 vto to -3 and M2 vto to 3 (the thresholds add up to less than the rail): both switches now conduct together while GATE crosses the middle and I V1 shows spikes of 23 A at each edge. Another change: set L1 to 66 µH. The same voltage across a larger inductance gives a slower ramp, so the I L1 swing halves from 0.74 A to 0.37 A and the V out ripple from 25 mV to 10 mV. Set RL to 33 Ω (a 0.1 A load): I L1 now swings between -0.27 A and +0.47 A, going negative, because M2 can carry current in either direction where a diode could not, and V out stays at 3.30 V."
   },
   {
    "at": [
@@ -814,7 +814,7 @@
     -1.2
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: when the N-channel switch M1 is on, node A is at ground and L1 has the full 12 V across it, so its current ramps up. C1, charged to about 17 V, now has its left plate at ground, so its right plate B sits at -17 V. That puts 12 V across L2 as well (from B at -17 V to OUT at -5 V), so L2's current builds too, fed by C1, and D1 is reversed. When M1 turns off, L1's current cannot stop: it pushes A up until D1 conducts and B is held at about 0 V, so A rises to 17 V. L1's current now flows through C1, recharging it, and out through D1, while L2's current continues from ground through D1 and through the load, falling. Energy goes in at 12 V, rides across on C1, and comes out at -5 V. In steady state each inductor must lose as much current while M1 is off as it gains while it is on, which makes |Vout| = Vin x D/(1-D) = 12 x 0.293/0.707 = 5 V, with D the fraction of time M1 is on. The loop finds D itself. RFB1 brings in VREF (+2.5 V) and RFB2 brings in OUT (-5 V); their currents cancel exactly only at OUT = -5 V, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), changes COMP until the node between them sits at 0 V. UPWM turns M1 on while the sawtooth is above COMP, so a lower COMP means a longer on-time."
+   "text": "HOW IT WORKS: when the N-channel switch M1 is on, node A is at ground and L1 has the full 12 V across it, so its current ramps up. C1, charged to about 17 V, now has its left plate at ground, so its right plate B sits at -17 V. That puts 12 V across L2 as well (from B at -17 V to OUT at -5 V), so L2's current builds too, fed by C1, and D1 is reversed. When M1 turns off, L1's current cannot stop: it pushes A up until D1 conducts and B is held at about 0 V, so A rises to 17 V. L1's current now flows through C1, recharging it, and out through D1, while L2's current continues from ground through D1 and through the load, falling. Energy goes in at 12 V, rides across on C1, and comes out at -5 V. In steady state each inductor must lose as much current while M1 is off as it gains while it is on, which makes |Vout| = Vin × D/(1-D) = 12 × 0.293/0.707 = 5 V, with D the fraction of time M1 is on. The loop finds D itself. RFB1 brings in VREF (+2.5 V) and RFB2 brings in OUT (-5 V). Their currents cancel exactly only at OUT = -5 V, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), changes COMP until the node between them sits at 0 V. UPWM turns M1 on while the sawtooth is above COMP, so a lower COMP means a longer on-time."
   },
   {
    "at": [
@@ -822,7 +822,7 @@
     -1.2
    ],
    "wrap": 48,
-   "text": "WATCH: V a swings between 0 V and 17.4 V and V b between -17.1 V and +0.35 V, always 17 V apart: that is the voltage on C1. M1 is on for 2.9 us of each 10 us. I L1 ramps from -0.14 A to 0.62 A and I L2 between -0.89 A and -0.13 A (negative because it flows from ground through the load into OUT); V out holds -5.00 V within 13 mV.\n\nTRY: set V1 to 15 V. The loop shortens the on-time to compensate: the duty falls from 29.3 % to 23.7 % (V comp rises from 3.53 V to 3.81 V) and V out stays at -5.00 V."
+   "text": "WATCH: V a swings between 0 V and 17.4 V and V b between -17.1 V and +0.35 V, always 17 V apart: that is the voltage on C1. M1 is on for 2.9 µs of each 10 µs. I L1 ramps from -0.14 A to 0.62 A and I L2 between -0.89 A and -0.13 A (negative because it flows from ground through the load into OUT). V out holds -5.00 V within 13 mV.\n\nTRY: set V1 to 15 V. The loop shortens the on-time to compensate: the duty falls from 29.3 % to 23.7 % (V comp rises from 3.53 V to 3.81 V) and V out stays at -5.00 V."
   },
   {
    "at": [
@@ -846,7 +846,7 @@
     30.5
    ],
    "wrap": 36,
-   "text": "L2 and C2 smooth the output, so the output current is smooth too. RL (10 ohm) takes 0.5 A from the -5 V output."
+   "text": "L2 and C2 smooth the output, so the output current is smooth too. RL (10 Ω) takes 0.5 A from the -5 V output."
   },
   {
    "at": [
@@ -881,7 +881,7 @@
     5.6
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: turns 24 V into 5 V through a transformer, storing energy in it in one half of each cycle and releasing it into the output in the other. In a real design the transformer would also isolate the output from the input; here the feedback is taken straight from the output."
+   "text": "WHAT IT DOES: turns 24 V into 5 V through a transformer, storing energy in it in one half of each cycle and releasing it into the output in the other. In a real design the transformer would also isolate the output from the input. Here the feedback is taken straight from the output."
   },
   {
    "at": [
@@ -889,7 +889,7 @@
     5.6
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: M1 on: the 24 V supply sits across the primary winding, so its current climbs about 0.48 A per microsecond (24 V/50 uH) to a peak of 1.09 A, storing 30 uJ in the transformer's magnetic field. The secondary winding is wired so that its voltage reverses and D1 blocks, so C1 alone feeds the load. M1 off: the primary current cannot stop, so the field flips the polarity of every winding, DRAIN rises, the secondary voltage swings positive and D1 conducts. The stored energy now flows out through D1 as a current of up to 2.3 A (twice the primary current, because the secondary has half the turns) into C1 and the load, falling to zero after about 4.5 us. DRAIN sits at 34.5 V while it does so: 24 V plus the 5.4 V across the secondary (output plus diode drop) doubled by the 2:1 turns ratio. When the secondary is empty, DRAIN rings around 24 V until the next pulse. Each pulse delivers a fixed amount of energy for its length, so the load sets how long M1 must stay on. The loop: RFB1 and RFB2 halve OUT, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), compares the result with VREF and raises COMP while OUT is low, and UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP. A little energy is left in the leakage inductance, the part of the primary that is not linked to the secondary, and has nowhere to go when M1 opens: it would spike DRAIN, so D2 sends it into C2, and R2 bleeds C2 back toward the supply (the RCD clamp)."
+   "text": "HOW IT WORKS: M1 on: the 24 V supply sits across the primary winding, so its current climbs about 0.48 A per microsecond (24 V/50 µH) to a peak of 1.09 A, storing 30 µJ in the transformer's magnetic field. The secondary winding is wired so that its voltage reverses and D1 blocks, so C1 alone feeds the load. M1 off: the primary current cannot stop, so the field flips the polarity of every winding, DRAIN rises, the secondary voltage swings positive and D1 conducts. The stored energy now flows out through D1 as a current of up to 2.3 A (twice the primary current, because the secondary has half the turns) into C1 and the load, falling to zero after about 4.5 µs. DRAIN sits at 34.5 V while it does so: 24 V plus the 5.4 V across the secondary (output plus diode drop) doubled by the 2:1 turns ratio. When the secondary is empty, DRAIN rings around 24 V until the next pulse. Each pulse delivers a fixed amount of energy for its length, so the load sets how long M1 must stay on. The loop: RFB1 and RFB2 halve OUT, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), compares the result with VREF and raises COMP while OUT is low, and UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP. A little energy is left in the leakage inductance, the part of the primary that is not linked to the secondary, and has nowhere to go when M1 opens: it would spike DRAIN, so D2 sends it into C2, and R2 bleeds C2 back toward the supply (the RCD clamp)."
   },
   {
    "at": [
@@ -897,7 +897,7 @@
     5.6
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is high for 2.3 us of each 10 us (V comp 1.11 V of 5 V). I M1 ramps up to 1.09 A. V drain steps up to 34.5 V and peaks at 44.7 V on the leakage spike, which V clamp (34 V to 44.5 V) catches. V out is 5.0 V with about 0.1 V of ripple.\n\nTRY: set R2 to 10k. The clamp now bleeds away less, so it sits higher (49 V to 52.5 V) and the drain spike reaches 52.7 V instead of 44.7 V; V out is unchanged. Set V1 to 30 V instead: the duty falls from 22.8 % to 18 %, the peak current stays at 1.09 A, and V out holds 5.00 V."
+   "text": "WATCH: V gate is high for 2.3 µs of each 10 µs (V comp 1.11 V of 5 V). I M1 ramps up to 1.09 A. V drain steps up to 34.5 V and peaks at 44.7 V on the leakage spike, which V clamp (34 V to 44.5 V) catches. V out is 5.0 V with about 0.1 V of ripple.\n\nTRY: set R2 to 10k. The clamp now bleeds away less, so it sits higher (49 V to 52.5 V) and the drain spike reaches 52.7 V instead of 44.7 V. V out is unchanged. Set V1 to 30 V instead: the duty falls from 22.8 % to 18 %, the peak current stays at 1.09 A, and V out holds 5.00 V."
   },
   {
    "at": [
@@ -905,7 +905,7 @@
     21
    ],
    "wrap": 40,
-   "text": "T1 is two windings on one core. The primary (50 uH) takes 24 V while M1 is on and stores energy. The secondary has half the turns and passes it on through D1 only while M1 is off."
+   "text": "T1 is two windings on one core. The primary (50 µH) takes 24 V while M1 is on and stores energy. The secondary has half the turns and passes it on through D1 only while M1 is off."
   },
   {
    "at": [
@@ -956,7 +956,7 @@
     2
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns 24 V into 5 V through a transformer, and instead of choosing how long the switch stays on, it sets how high the transformer current may climb. Every cycle ends when the primary current reaches that limit, so every cycle stores a known amount of energy and a change in the input voltage cannot upset the output.\n\nHOW IT WORKS: every 10 us a clock pulse sets a latch (two NOR gates that together remember one bit), GATE goes high and M1 turns on. The 24 V sits across the primary, so its current ramps up through M1 and the 0.2 ohm resistor RS, which turns current into a voltage on SENSE (0.2 V per amp). Comparator U1 compares SENSE with CP. When SENSE reaches CP the current has hit its limit: U1 resets the latch, GATE falls and M1 turns off. The primary current cannot stop, so the transformer's field flips every winding: DRAIN rises to about 34.5 V, D1 conducts and the stored energy flows out through the secondary into C1 and the load, and the latch keeps M1 off until the next clock. The limit CP comes from the voltage loop. RFB1 and RFB2 halve OUT, UEA is an integrator (an op-amp with a capacitor CC from its output back to its input, so it keeps climbing while its inputs differ) comparing that with VREF, and RC1 with RC2 divide its output COMP by 10 to make CP. If OUT is low, COMP climbs, the limit rises, each cycle stores more energy and OUT goes back up. At 5.0 V COMP rests at 1.94 V, so CP is 0.194 V, a limit near 1 A. D2, C2 and R2 catch the spike that the transformer's leakage inductance (the part of the primary not linked to the secondary) would put on DRAIN."
+   "text": "WHAT IT DOES: turns 24 V into 5 V through a transformer, and instead of choosing how long the switch stays on, it sets how high the transformer current may climb. Every cycle ends when the primary current reaches that limit, so every cycle stores a known amount of energy and a change in the input voltage cannot upset the output.\n\nHOW IT WORKS: every 10 µs a clock pulse sets a latch (two NOR gates that together remember one bit), GATE goes high and M1 turns on. The 24 V sits across the primary, so its current ramps up through M1 and the 0.2 Ω resistor RS, which turns current into a voltage on SENSE (0.2 V per amp). Comparator U1 compares SENSE with CP. When SENSE reaches CP the current has hit its limit: U1 resets the latch, GATE falls and M1 turns off. The primary current cannot stop, so the transformer's field flips every winding: DRAIN rises to about 34.5 V, D1 conducts and the stored energy flows out through the secondary into C1 and the load, and the latch keeps M1 off until the next clock. The limit CP comes from the voltage loop. RFB1 and RFB2 halve OUT, UEA is an integrator (an op-amp with a capacitor CC from its output back to its input, so it keeps climbing while its inputs differ) comparing that with VREF, and RC1 with RC2 divide its output COMP by 10 to make CP. If OUT is low, COMP climbs, the limit rises, each cycle stores more energy and OUT goes back up. At 5.0 V COMP rests at 1.94 V, so CP is 0.194 V, a limit near 1 A. D2, C2 and R2 catch the spike that the transformer's leakage inductance (the part of the primary not linked to the secondary) would put on DRAIN."
   },
   {
    "at": [
@@ -964,7 +964,7 @@
     2
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is high for 2.2 us of each 10 us. V sense ramps to about 0.21 V and falls to zero when M1 opens, and I M1 peaks at 1.06 A, a little above CP/0.2 ohm = 0.97 A because the comparator and latch need a moment to react. I D1 jumps to 2.3 A (twice the primary current, because the secondary has half the turns) and decays. V drain peaks at 44.7 V on the leakage spike; V out is 5.00 V.\n\nTRY: set V1 to 30 V. The peak current stays at 1.06 A and V out at 5.00 V; only the on-time changes, from 2.2 us to 1.7 us, because the same current is reached sooner. With V1 at 18 V it grows to 2.9 us. A plain voltage-mode loop would have to find the new duty through its slow integrator instead."
+   "text": "WATCH: V gate is high for 2.2 µs of each 10 µs. V sense ramps to about 0.21 V and falls to zero when M1 opens, and I M1 peaks at 1.06 A, a little above CP/0.2 Ω = 0.97 A because the comparator and latch need a moment to react. I D1 jumps to 2.3 A (twice the primary current, because the secondary has half the turns) and decays. V drain peaks at 44.7 V on the leakage spike. V out is 5.00 V.\n\nTRY: set V1 to 30 V. The peak current stays at 1.06 A and V out at 5.00 V. Only the on-time changes, from 2.2 µs to 1.7 µs, because the same current is reached sooner. With V1 at 18 V it grows to 2.9 µs. A plain voltage-mode loop would have to find the new duty through its slow integrator instead."
   },
   {
    "at": [
@@ -980,7 +980,7 @@
     21
    ],
    "wrap": 40,
-   "text": "T1 is two windings on one core. The primary (50 uH) takes 24 V while M1 is on and stores energy. The secondary has half the turns and passes it on through D1 only while M1 is off."
+   "text": "T1 is two windings on one core. The primary (50 µH) takes 24 V while M1 is on and stores energy. The secondary has half the turns and passes it on through D1 only while M1 is off."
   },
   {
    "at": [
@@ -1012,7 +1012,7 @@
     34.5
    ],
    "wrap": 28,
-   "text": "RC1 and RC2 divide COMP by 10 to make CP. Peak current = CP/0.2 ohm."
+   "text": "RC1 and RC2 divide COMP by 10 to make CP. Peak current = CP/0.2 Ω."
   },
   {
    "at": [
@@ -1039,7 +1039,7 @@
     40.4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns 48 V into 5 V through a transformer. Unlike a flyback, a forward converter passes power to the output while the switch is on, through an ordinary inductor-capacitor filter, and the transformer is only a voltage-scaling step.\n\nHOW IT WORKS: when M1 turns on, DRAIN drops to ground and the 48 V input sits across the primary. The secondary has half as many turns as the primary, so it delivers 24 V: D1 conducts and X rises to 24 V (27 V at the edge). L1 now has 24 V minus the 5 V output across it, so its current ramps up from 0.79 A to 1.21 A and C1 and the load are fed. When M1 turns off, the secondary falls back and D1 stops: L1 keeps its current flowing through D2 from ground, which pulls X to about 0 V, and the current ramps down. L1 and C1 average X, which is 24 V for 22 % of the time, into 5 V. The transformer itself is a problem: while M1 was on its core was magnetised by a small current (about 0.05 A, not delivered to the output), and when M1 opens that current has to go somewhere or DRAIN would spike. The third winding, with the same number of turns as the primary, returns it through D3 to the 48 V supply: DRAIN is held at 48 V plus 48 V, 97 V. The core demagnetises in the same time it was magnetised, 2.2 us, which is why the duty must stay below 50 %. The loop: RFB1 and RFB2 halve OUT; UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), compares it with VREF and raises COMP while OUT is low, and UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP, so the duty is COMP/5 V."
+   "text": "WHAT IT DOES: turns 48 V into 5 V through a transformer. Unlike a flyback, a forward converter passes power to the output while the switch is on, through an ordinary inductor-capacitor filter, and the transformer is only a voltage-scaling step.\n\nHOW IT WORKS: when M1 turns on, DRAIN drops to ground and the 48 V input sits across the primary. The secondary has half as many turns as the primary, so it delivers 24 V: D1 conducts and X rises to 24 V (27 V at the edge). L1 now has 24 V minus the 5 V output across it, so its current ramps up from 0.79 A to 1.21 A and C1 and the load are fed. When M1 turns off, the secondary falls back and D1 stops: L1 keeps its current flowing through D2 from ground, which pulls X to about 0 V, and the current ramps down. L1 and C1 average X, which is 24 V for 22 % of the time, into 5 V. The transformer itself is a problem: while M1 was on its core was magnetised by a small current (about 0.05 A, not delivered to the output), and when M1 opens that current has to go somewhere or DRAIN would spike. The third winding, with the same number of turns as the primary, returns it through D3 to the 48 V supply: DRAIN is held at 48 V plus 48 V, 97 V. The core demagnetises in the same time it was magnetised, 2.2 µs, which is why the duty must stay below 50 %. The loop: RFB1 and RFB2 halve OUT. UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), compares it with VREF and raises COMP while OUT is low, and UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP, so the duty is COMP/5 V."
   },
   {
    "at": [
@@ -1047,7 +1047,7 @@
     40.4
    ],
    "wrap": 42,
-   "text": "WATCH: V gate is high for 2.2 us of each 10 us, V comp rests at 1.11 V and V out settles at 5.00 V: it overshoots to 10.1 V at 1 ms, is within 1 % after about 5.5 ms and sits at 5.00 V from about 8 ms (the run is 12 ms). V x is a 0 to 27 V pulse train and I L1 a triangle from 0.79 A to 1.21 A. V drain reaches 97 V while the core demagnetises.\n\nTRY: set V1 to 36 V. Each microsecond of M1 on-time now puts less voltage on L1, so the loop lengthens it: the duty rises from 22.1 % to 29.6 % and V out stays at 5.00 V (given time to settle). Set RL to 2.5 ohm instead: I L1 doubles to 1.8 A to 2.2 A, the peak M1 current rises from 0.63 A to 1.14 A, and V drain spikes to 124 V."
+   "text": "WATCH: V gate is high for 2.2 µs of each 10 µs, V comp rests at 1.11 V and V out settles at 5.00 V: it overshoots to 10.1 V at 1 ms, is within 1 % after about 5.5 ms and sits at 5.00 V from about 8 ms (the run is 12 ms). V x is a 0 to 27 V pulse train and I L1 a triangle from 0.79 A to 1.21 A. V drain reaches 97 V while the core demagnetises.\n\nTRY: set V1 to 36 V. Each microsecond of M1 on-time now puts less voltage on L1, so the loop lengthens it: the duty rises from 22.1 % to 29.6 % and V out stays at 5.00 V (given time to settle). Set RL to 2.5 Ω instead: I L1 doubles to 1.8 A to 2.2 A, the peak M1 current rises from 0.63 A to 1.14 A, and V drain spikes to 124 V."
   },
   {
    "at": [
@@ -1114,7 +1114,7 @@
     -8.7
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: M1 and M3 form the left leg and M2 and M4 the right leg; the transformer's primary sits between the two legs. When M1 and M4 are on (diagonal A) the left leg is at 48 V and the right at 0 V, so the primary sees +48 V. When M2 and M3 are on (diagonal B) it sees -48 V. The 1 uF capacitor C3 blocks any DC, so the primary voltage must average zero and the core cannot creep toward saturation. T1 steps this down 4 to 1, so the secondary produces +12 V or -12 V pulses, and the four diodes D1 to D4 turn both polarities into positive pulses at the input of L1. L1 and C1 average them: pulses of about 11.4 V that last 2.3 us of every 5 us give 5 V. Both diagonals are off in between, and then both legs float near 24 V, so the primary sees no voltage. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. A toggle flip-flop FF changes state on every PWM pulse, so the pulses go alternately to diagonal A and diagonal B: XA = FF output AND PWM, XB = the opposite output AND PWM, which is why each diagonal gets a pulse every 10 us (100 kHz) while the transformer and L1 see 200 kHz. The two diagonals can never be on together, because the flip-flop only has one state at a time. RDA and CDA delay PWM by about 0.1 us before the AND gates, so the flip-flop has already chosen its diagonal when the pulse arrives. The loop is as usual: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor from its output back to its input), raises COMP while OUT is low, which lengthens the pulses."
+   "text": "HOW IT WORKS: M1 and M3 form the left leg and M2 and M4 the right leg. The transformer's primary sits between the two legs. When M1 and M4 are on (diagonal A) the left leg is at 48 V and the right at 0 V, so the primary sees +48 V. When M2 and M3 are on (diagonal B) it sees -48 V. The 1 µF capacitor C3 blocks any DC, so the primary voltage must average zero and the core cannot creep toward saturation. T1 steps this down 4 to 1, so the secondary produces +12 V or -12 V pulses, and the four diodes D1 to D4 turn both polarities into positive pulses at the input of L1. L1 and C1 average them: pulses of about 11.4 V that last 2.3 µs of every 5 µs give 5 V. Both diagonals are off in between, and then both legs float near 24 V, so the primary sees no voltage. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. A toggle flip-flop FF changes state on every PWM pulse, so the pulses go alternately to diagonal A and diagonal B: XA = FF output AND PWM, XB = the opposite output AND PWM, which is why each diagonal gets a pulse every 10 µs (100 kHz) while the transformer and L1 see 200 kHz. The two diagonals can never be on together, because the flip-flop only has one state at a time. RDA and CDA delay PWM by about 0.1 µs before the AND gates, so the flip-flop has already chosen its diagonal when the pulse arrives. The loop is as usual: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor from its output back to its input), raises COMP while OUT is low, which lengthens the pulses."
   },
   {
    "at": [
@@ -1122,7 +1122,7 @@
     -8.7
    ],
    "wrap": 36,
-   "text": "WATCH: V left leg and V right leg swing between 0 V and 48 V, taking turns; each diagonal's drive is high for 2.3 us of its 10 us. I L1 is a triangle between 0.34 A and 0.66 A at 200 kHz. V out settles at 5.00 V after about 3 ms (V comp 2.29 V of the 5 V ramp). The current from V1 shows narrow tall spikes at the edges.\n\nTRY: set V1 to 36 V. Each pulse now carries less voltage, so the loop lengthens it: each diagonal's on-time grows from 2.3 us to 3.1 us and V out stays at 5.0 V."
+   "text": "WATCH: V left leg and V right leg swing between 0 V and 48 V, taking turns. Each diagonal's drive is high for 2.3 µs of its 10 µs. I L1 is a triangle between 0.34 A and 0.66 A at 200 kHz. V out settles at 5.00 V after about 3 ms (V comp 2.29 V of the 5 V ramp). The current from V1 shows narrow tall spikes at the edges.\n\nTRY: set V1 to 36 V. Each pulse now carries less voltage, so the loop lengthens it: each diagonal's on-time grows from 2.3 µs to 3.1 µs and V out stays at 5.0 V."
   },
   {
    "at": [
@@ -1146,7 +1146,7 @@
     22.5
    ],
    "wrap": 30,
-   "text": "T1 steps +-48 V down by 4:1 to +-12 V. D1 to D4 are a full-wave bridge: either polarity becomes a +12 V pulse into L1."
+   "text": "T1 steps ±48 V down by 4:1 to ±12 V. D1 to D4 are a full-wave bridge: either polarity becomes a +12 V pulse into L1."
   },
   {
    "at": [
@@ -1162,7 +1162,7 @@
     21.5
    ],
    "wrap": 28,
-   "text": "L1 and C1 average the pulses into 5 V. RL (10 ohm) draws 0.5 A."
+   "text": "L1 and C1 average the pulses into 5 V. RL (10 Ω) draws 0.5 A."
   },
   {
    "at": [
@@ -1178,7 +1178,7 @@
     44
    ],
    "wrap": 44,
-   "text": "RDA and CDA delay PWM by about 0.1 us. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
+   "text": "RDA and CDA delay PWM by about 0.1 µs. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
   },
   {
    "at": [
@@ -1205,7 +1205,7 @@
     -6.2
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: CA and CB split the 24 V supply into two 12 V halves, so the point between them sits at 12 V. The primary of T1 is connected between that midpoint and SW, through the DC-blocking capacitor C3. When M1 is on, SW is at 24 V and the primary sees +12 V; when M2 is on, SW is at 0 V and it sees -12 V. T1's secondary has a centre tap on ground and two diodes, D1 and D2, each passing the pulse of one polarity, so L1 receives a positive pulse (about 5.9 V) every half cycle; L1 and C1 average the pulses into 5 V. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. A toggle flip-flop FF changes state on every PWM pulse, so the pulses go alternately to M1 (XA) and M2 (XB): XA = FF output AND delayed PWM, XB = the opposite output AND delayed PWM. The flip-flop has only one state at a time, so the two switches can never be on together, and the gap between one pulse and the next is the time PWM spends low, 0.6 us. RDA and CDA delay PWM by about 0.1 us, so FF has already chosen the switch when the pulse arrives. The loop is as usual: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low, which lengthens the pulses. Each switch is on for 4.4 us of every 10 us here because the pulses are only +-12 V, scaled down by the transformer, so they must be long."
+   "text": "HOW IT WORKS: CA and CB split the 24 V supply into two 12 V halves, so the point between them sits at 12 V. The primary of T1 is connected between that midpoint and SW, through the DC-blocking capacitor C3. When M1 is on, SW is at 24 V and the primary sees +12 V. When M2 is on, SW is at 0 V and it sees -12 V. T1's secondary has a centre tap on ground and two diodes, D1 and D2, each passing the pulse of one polarity, so L1 receives a positive pulse (about 5.9 V) every half cycle. L1 and C1 average the pulses into 5 V. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. A toggle flip-flop FF changes state on every PWM pulse, so the pulses go alternately to M1 (XA) and M2 (XB): XA = FF output AND delayed PWM, XB = the opposite output AND delayed PWM. The flip-flop has only one state at a time, so the two switches can never be on together, and the gap between one pulse and the next is the time PWM spends low, 0.6 µs. RDA and CDA delay PWM by about 0.1 µs, so FF has already chosen the switch when the pulse arrives. The loop is as usual: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low, which lengthens the pulses. Each switch is on for 4.4 µs of every 10 µs here because the pulses are only ±12 V, scaled down by the transformer, so they must be long."
   },
   {
    "at": [
@@ -1213,7 +1213,7 @@
     -6.2
    ],
    "wrap": 36,
-   "text": "WATCH: V sw jumps between 0 V and 24 V, high for 4.4 us of every 10 us; V primary follows it but is centred on 12 V. The secondary shows alternate +-6 V pulses and V out rises to 4.98 V by the end of the 3.5 ms run (it settles at 5.00 V a little later). I L1 stays between 0.45 A and 0.53 A at 200 kHz, V comp at 4.39 V.\n\nTRY: set V1 to 30 V. The midpoint rises to 15 V, each pulse is bigger, and the loop shortens the on-time of each switch from 4.4 us to 3.5 us, with V out at 5.00 V."
+   "text": "WATCH: V sw jumps between 0 V and 24 V, high for 4.4 µs of every 10 µs. V primary follows it but is centred on 12 V. The secondary shows alternate ±6 V pulses and V out rises to 4.98 V by the end of the 3.5 ms run (it settles at 5.00 V a little later). I L1 stays between 0.45 A and 0.53 A at 200 kHz, V comp at 4.39 V.\n\nTRY: set V1 to 30 V. The midpoint rises to 15 V, each pulse is bigger, and the loop shortens the on-time of each switch from 4.4 µs to 3.5 µs, with V out at 5.00 V."
   },
   {
    "at": [
@@ -1245,7 +1245,7 @@
     26
    ],
    "wrap": 34,
-   "text": "T1 gives +-6 V on each half of its centre-tapped secondary. D1 takes the positive half cycle and D2 the other, so L1 always gets a positive pulse."
+   "text": "T1 gives ±6 V on each half of its centre-tapped secondary. D1 takes the positive half cycle and D2 the other, so L1 always gets a positive pulse."
   },
   {
    "at": [
@@ -1261,7 +1261,7 @@
     30
    ],
    "wrap": 36,
-   "text": "L1 and C1 average the pulses into 5 V. RL (10 ohm) draws 0.5 A."
+   "text": "L1 and C1 average the pulses into 5 V. RL (10 Ω) draws 0.5 A."
   },
   {
    "at": [
@@ -1277,7 +1277,7 @@
     44
    ],
    "wrap": 44,
-   "text": "RDA and CDA delay PWM by about 0.1 us. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
+   "text": "RDA and CDA delay PWM by about 0.1 µs. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
   },
   {
    "at": [
@@ -1296,7 +1296,7 @@
     0.6
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: boosts 5 V to 12 V for a 1 A load by splitting the work between two identical boost stages that switch half a period apart. The ripple in the input current and in the output voltage is smaller than a single stage could manage, and each stage and inductor carries only half the current.\n\nHOW IT WORKS: each stage is an ordinary boost. When its switch (M1 or M2) is on, its node (SW1 or SW2) falls to ground, 5 V sits across its inductor and the current ramps up. When the switch turns off, the inductor cannot stop its current, so the node flies up until its diode (D1 or D2) conducts and the current flows into the shared C1 and the load. Both stages take their current from V1 and feed the same OUT. One loop controls both: RFB1 and RFB2 scale OUT to 2.5 V when it is 12 V, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), raises COMP while OUT is low, and the two comparators UPWM and UPWM2 turn their switch on while their own sawtooth is below COMP. The two sawtooth waves are the same, but VRAMP2 is 180 degrees (5 us) behind VRAMP, so the stages take turns. Because the duty is 60 %, each switch is on for 6.0 us of every 10 us and the on-times overlap, but the moments at which each inductor current rises and falls are staggered: one stage's current is often falling while the other's is rising, so in their sum, which is what the supply delivers, the ripples partly cancel. The same happens to the current pushed into C1."
+   "text": "WHAT IT DOES: boosts 5 V to 12 V for a 1 A load by splitting the work between two identical boost stages that switch half a period apart. The ripple in the input current and in the output voltage is smaller than a single stage could manage, and each stage and inductor carries only half the current.\n\nHOW IT WORKS: each stage is an ordinary boost. When its switch (M1 or M2) is on, its node (SW1 or SW2) falls to ground, 5 V sits across its inductor and the current ramps up. When the switch turns off, the inductor cannot stop its current, so the node flies up until its diode (D1 or D2) conducts and the current flows into the shared C1 and the load. Both stages take their current from V1 and feed the same OUT. One loop controls both: RFB1 and RFB2 scale OUT to 2.5 V when it is 12 V, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), raises COMP while OUT is low, and the two comparators UPWM and UPWM2 turn their switch on while their own sawtooth is below COMP. The two sawtooth waves are the same, but VRAMP2 is 180 degrees (5 µs) behind VRAMP, so the stages take turns. Because the duty is 60 %, each switch is on for 6.0 µs of every 10 µs and the on-times overlap, but the moments at which each inductor current rises and falls are staggered: one stage's current is often falling while the other's is rising, so in their sum, which is what the supply delivers, the ripples partly cancel. The same happens to the current pushed into C1."
   },
   {
    "at": [
@@ -1304,7 +1304,7 @@
     0.6
    ],
    "wrap": 36,
-   "text": "WATCH: V gate and V gate2 are identical pulses, high for 6.0 us, 5 us apart. I L1 and I L2 each swing from 0.94 A to 1.57 A around 1.25 A, but I V1, their sum, only moves between 2.40 A and 2.61 A (0.21 A against 0.63 A for one stage). V out is 11.99 V with 50 mV of ripple.\n\nTRY: set the threshold of M2 to 100 V so that it can never turn on, which leaves a single stage. L1 now carries all 2.55 A with its full 0.63 A swing, I V1 ripples 0.65 A (three times more) and the V out ripple doubles from 50 mV to 110 mV."
+   "text": "WATCH: V gate and V gate2 are identical pulses, high for 6.0 µs, 5 µs apart. I L1 and I L2 each swing from 0.94 A to 1.57 A around 1.25 A, but I V1, their sum, only moves between 2.40 A and 2.61 A (0.21 A against 0.63 A for one stage). V out is 11.99 V with 50 mV of ripple.\n\nTRY: set the threshold of M2 to 100 V so that it can never turn on, which leaves a single stage. L1 now carries all 2.55 A with its full 0.63 A swing, I V1 ripples 0.65 A (three times more) and the V out ripple doubles from 50 mV to 110 mV."
   },
   {
    "at": [
@@ -1320,7 +1320,7 @@
     31.5
    ],
    "wrap": 32,
-   "text": "C1 and RL (12 ohm, 1 A) are common to both stages. C1 smooths the pulses from D1 and D2."
+   "text": "C1 and RL (12 Ω, 1 A) are common to both stages. C1 smooths the pulses from D1 and D2."
   },
   {
    "at": [
@@ -1336,7 +1336,7 @@
     35.5
    ],
    "wrap": 46,
-   "text": "UPWM turns M1 on while the 0 to 5 V sawtooth VRAMP is below COMP. UPWM2 does the same for M2 with VRAMP2, which is the same sawtooth 5 us (180 degrees) later."
+   "text": "UPWM turns M1 on while the 0 to 5 V sawtooth VRAMP is below COMP. UPWM2 does the same for M2 with VRAMP2, which is the same sawtooth 5 µs (180 degrees) later."
   }
  ],
  "interleaved-two-phase-buck-pmos": [
@@ -1347,7 +1347,7 @@
     0.6
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: steps 12 V down to 5 V for a 2 A load using two identical buck stages that switch half a period apart. Each carries about 1 A, and the ripple that reaches the output is much smaller than either stage produces alone.\n\nHOW IT WORKS: each stage is an ordinary buck. When its P-channel switch (M1 or M2) is on, its node (SW1 or SW2) sits at 12 V, 7 V is across its 22 uH inductor and the current ramps up; when it turns off, the inductor keeps its current flowing through its diode (D1 or D2) from ground and the current ramps down. Both inductor currents flow into the same C1 and load. One loop controls both: RFB1 and RFB2 halve OUT, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), raises COMP while OUT is low, and each comparator turns its switch on while its own sawtooth is below COMP. The two sawtooth waves are identical, but VRAMP2 is 180 degrees (5 us) behind VRAMP, so the stages take turns. Each switch is on for 4.35 us of every 10 us, so their on-times never overlap, and when one inductor current is falling the other is usually rising. Their sum, which is the current C1 has to smooth, therefore swings far less than either current alone, and at twice the frequency (200 kHz), which is easier for C1 to filter."
+   "text": "WHAT IT DOES: steps 12 V down to 5 V for a 2 A load using two identical buck stages that switch half a period apart. Each carries about 1 A, and the ripple that reaches the output is much smaller than either stage produces alone.\n\nHOW IT WORKS: each stage is an ordinary buck. When its P-channel switch (M1 or M2) is on, its node (SW1 or SW2) sits at 12 V, 7 V is across its 22 µH inductor and the current ramps up. When it turns off, the inductor keeps its current flowing through its diode (D1 or D2) from ground and the current ramps down. Both inductor currents flow into the same C1 and load. One loop controls both: RFB1 and RFB2 halve OUT, UEA, an integrator (an op-amp with a capacitor CC from its output back to its input), raises COMP while OUT is low, and each comparator turns its switch on while its own sawtooth is below COMP. The two sawtooth waves are identical, but VRAMP2 is 180 degrees (5 µs) behind VRAMP, so the stages take turns. Each switch is on for 4.35 µs of every 10 µs, so their on-times never overlap, and when one inductor current is falling the other is usually rising. Their sum, which is the current C1 has to smooth, therefore swings far less than either current alone, and at twice the frequency (200 kHz), which is easier for C1 to filter."
   },
   {
    "at": [
@@ -1355,7 +1355,7 @@
     0.6
    ],
    "wrap": 36,
-   "text": "WATCH: V sw1 and V sw2 are the same 12 V pulses, 5 us apart. I L1 and I L2 each swing from 0.31 A to 1.69 A around 0.99 A, but their sum only moves between 1.84 A and 2.16 A (0.32 A against about 1.4 A for one stage). V out is 5.00 V with 7 mV of ripple.\n\nTRY: set the threshold of M2 to -100 V so that it can never turn on, which leaves one stage. L1 now carries all 2 A, swinging from 1.31 A to 2.69 A (the same 1.4 A swing) and the V out ripple grows from 7 mV to 30 mV."
+   "text": "WATCH: V sw1 and V sw2 are the same 12 V pulses, 5 µs apart. I L1 and I L2 each swing from 0.31 A to 1.69 A around 0.99 A, but their sum only moves between 1.84 A and 2.16 A (0.32 A against about 1.4 A for one stage). V out is 5.00 V with 7 mV of ripple.\n\nTRY: set the threshold of M2 to -100 V so that it can never turn on, which leaves one stage. L1 now carries all 2 A, swinging from 1.31 A to 2.69 A (the same 1.4 A swing) and the V out ripple grows from 7 mV to 30 mV."
   },
   {
    "at": [
@@ -1379,7 +1379,7 @@
     31.5
    ],
    "wrap": 36,
-   "text": "C1 collects the current of both inductors and smooths it. RL (2.5 ohm) draws 2 A."
+   "text": "C1 collects the current of both inductors and smooths it. RL (2.5 Ω) draws 2 A."
   },
   {
    "at": [
@@ -1395,7 +1395,7 @@
     36.5
    ],
    "wrap": 72,
-   "text": "UPWM turns M1 on while the sawtooth VRAMP is below COMP. UPWM2 does the same for M2 with VRAMP2, the same sawtooth 5 us (180 degrees) later."
+   "text": "UPWM turns M1 on while the sawtooth VRAMP is below COMP. UPWM2 does the same for M2 with VRAMP2, the same sawtooth 5 µs (180 degrees) later."
   }
  ],
  "inverting-buck-boost-pmos-regulator": [
@@ -1414,7 +1414,7 @@
     -0.5
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: L1 is connected between SW and ground. When the P-channel switch M1 turns on, SW goes to 12 V, so 12 V sits across L1 and its current ramps up (0.32 A to 1.13 A), storing energy; D1 is reversed and C1 alone feeds the load. When M1 turns off, L1 will not let its current stop. It flows on down through L1 into ground, and the only place it can come from is OUT: SW swings to about -5.3 V, D1 conducts, and the current is pulled out of C1's top plate through D1, which makes OUT more negative. RL pulls current back up from ground and the output settles where the two balance. So the energy goes in at +12 V and comes out as a negative voltage, and the stored energy depends on how long M1 is on: |Vout| is about Vin x D/(1-D) with D the on-time fraction, which is 12 V x 0.304/0.696 = 5.2 V before losses. The loop finds D itself. RFB1 brings in VREF (+2.5 V) and RFB2 brings in OUT (-5 V); their currents cancel exactly only when OUT is -5 V, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), changes COMP until the junction between them is at 0 V. UPWM turns M1 on while the sawtooth is above COMP, so M1 is on for 1 - COMP/5 V of each period."
+   "text": "HOW IT WORKS: L1 is connected between SW and ground. When the P-channel switch M1 turns on, SW goes to 12 V, so 12 V sits across L1 and its current ramps up (0.32 A to 1.13 A), storing energy. D1 is reversed and C1 alone feeds the load. When M1 turns off, L1 will not let its current stop. It flows on down through L1 into ground, and the only place it can come from is OUT: SW swings to about -5.3 V, D1 conducts, and the current is pulled out of C1's top plate through D1, which makes OUT more negative. RL pulls current back up from ground and the output settles where the two balance. So the energy goes in at +12 V and comes out as a negative voltage, and the stored energy depends on how long M1 is on: |Vout| is about Vin × D/(1-D) with D the on-time fraction, which is 12 V × 0.304/0.696 = 5.2 V before losses. The loop finds D itself. RFB1 brings in VREF (+2.5 V) and RFB2 brings in OUT (-5 V). Their currents cancel exactly only when OUT is -5 V, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), changes COMP until the junction between them is at 0 V. UPWM turns M1 on while the sawtooth is above COMP, so M1 is on for 1 - COMP/5 V of each period."
   },
   {
    "at": [
@@ -1422,7 +1422,7 @@
     -0.5
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is low (M1 on) for 3.0 us of every 10 us and V comp rests at 3.48 V. V sw jumps between 12 V and -5.3 V. I L1 ramps up from 0.32 A to 1.13 A while M1 is on and falls back while it is off. V out sits at -4.99 V with about 55 mV of ripple.\n\nTRY: set V1 to 18 V. With more input voltage the same output needs a shorter on-time, and the loop finds it: V comp rises from 3.48 V to 3.88 V, M1's on-time falls from 3.0 us to 2.2 us, and V out stays at -4.99 V."
+   "text": "WATCH: V gate is low (M1 on) for 3.0 µs of every 10 µs and V comp rests at 3.48 V. V sw jumps between 12 V and -5.3 V. I L1 ramps up from 0.32 A to 1.13 A while M1 is on and falls back while it is off. V out sits at -4.99 V with about 55 mV of ripple.\n\nTRY: set V1 to 18 V. With more input voltage the same output needs a shorter on-time, and the loop finds it: V comp rises from 3.48 V to 3.88 V, M1's on-time falls from 3.0 µs to 2.2 µs, and V out stays at -4.99 V."
   },
   {
    "at": [
@@ -1438,7 +1438,7 @@
     30.2
    ],
    "wrap": 54,
-   "text": "D1 lets L1's current out of OUT only when M1 is off. C1 smooths the negative output, and RL (10 ohm) takes 0.5 A from it."
+   "text": "D1 lets L1's current out of OUT only when M1 is off. C1 smooths the negative output, and RL (10 Ω) takes 0.5 A from it."
   },
   {
    "at": [
@@ -1473,7 +1473,7 @@
     -1.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns 12 V into 5 V through a transformer with a centre-tapped primary. Two switches take turns pulling one end of the primary to ground, so the core is driven in both directions and the secondary gets a pulse on every half cycle.\n\nHOW IT WORKS: the 12 V supply is connected to the middle of the primary. When M1 is on, it pulls the top end (DRAIN A) to ground, so 12 V sits across the upper half of the winding. The two halves share one core, so the lower half also has 12 V across it, in the sense that raises DRAIN B to 24 V. The secondary has three quarters as many turns as the whole primary, so it produces about 18 V, 17 V after the rectifier diodes. When M2 is on, the roles swap, and the secondary produces a pulse of the same polarity from the opposite side, because the bridge D1 to D4 turns either polarity into a positive pulse for L1. L1 and C1 average the pulses into 5 V: 17 V for 30 % of the time (1.5 us out of every 5 us) is 5.2 V before losses. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. The toggle flip-flop FF changes state on each PWM pulse, so the pulses go alternately to M1 (XA) and to M2 (XB): XA = FF output AND delayed PWM, XB = the opposite output AND delayed PWM. The two switches therefore never overlap and each runs at 100 kHz and at most 50 % duty. RDA and CDA delay PWM by about 0.1 us so FF has chosen its output before the pulse arrives. The loop: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low, which lengthens the pulses."
+   "text": "WHAT IT DOES: turns 12 V into 5 V through a transformer with a centre-tapped primary. Two switches take turns pulling one end of the primary to ground, so the core is driven in both directions and the secondary gets a pulse on every half cycle.\n\nHOW IT WORKS: the 12 V supply is connected to the middle of the primary. When M1 is on, it pulls the top end (DRAIN A) to ground, so 12 V sits across the upper half of the winding. The two halves share one core, so the lower half also has 12 V across it, in the sense that raises DRAIN B to 24 V. The secondary has three quarters as many turns as the whole primary, so it produces about 18 V, 17 V after the rectifier diodes. When M2 is on, the roles swap, and the secondary produces a pulse of the same polarity from the opposite side, because the bridge D1 to D4 turns either polarity into a positive pulse for L1. L1 and C1 average the pulses into 5 V: 17 V for 30 % of the time (1.5 µs out of every 5 µs) is 5.2 V before losses. The control: UPWM compares COMP with a 200 kHz 0 to 5 V sawtooth and makes PWM, high while the sawtooth is below COMP, so the PWM duty is COMP/5 V. The toggle flip-flop FF changes state on each PWM pulse, so the pulses go alternately to M1 (XA) and to M2 (XB): XA = FF output AND delayed PWM, XB = the opposite output AND delayed PWM. The two switches therefore never overlap and each runs at 100 kHz and at most 50 % duty. RDA and CDA delay PWM by about 0.1 µs so FF has chosen its output before the pulse arrives. The loop: RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low, which lengthens the pulses."
   },
   {
    "at": [
@@ -1481,7 +1481,7 @@
     14.2
    ],
    "wrap": 36,
-   "text": "WATCH: V drain A and V drain B alternate between 0 V and 24 V (peaking at 26 V on the spike when a switch opens), 1.5 us each, 5 us apart. V comp rests at 1.52 V, 30 % of the 5 V ramp. I L1 swings between 0.30 A and 0.70 A at 200 kHz, and V out is 5.00 V (it settles within about 3 ms).\n\nTRY: set V1 to 9 V. The pulses carry less voltage, so the loop widens them: V comp rises from 1.52 V to 2.04 V (each pulse from 1.5 us to 2.0 us) and V out stays at 5.00 V."
+   "text": "WATCH: V drain A and V drain B alternate between 0 V and 24 V (peaking at 26 V on the spike when a switch opens), 1.5 µs each, 5 µs apart. V comp rests at 1.52 V, 30 % of the 5 V ramp. I L1 swings between 0.30 A and 0.70 A at 200 kHz, and V out is 5.00 V (it settles within about 3 ms).\n\nTRY: set V1 to 9 V. The pulses carry less voltage, so the loop widens them: V comp rises from 1.52 V to 2.04 V (each pulse from 1.5 µs to 2.0 µs) and V out stays at 5.00 V."
   },
   {
    "at": [
@@ -1513,7 +1513,7 @@
     29
    ],
    "wrap": 28,
-   "text": "L1 and C1 average the pulses into 5 V. RL (10 ohm) draws 0.5 A."
+   "text": "L1 and C1 average the pulses into 5 V. RL (10 Ω) draws 0.5 A."
   },
   {
    "at": [
@@ -1529,7 +1529,7 @@
     38
    ],
    "wrap": 44,
-   "text": "UPWM sets PWM high while the 200 kHz sawtooth is below COMP: the pulse is COMP/5 V of each 5 us."
+   "text": "UPWM sets PWM high while the 200 kHz sawtooth is below COMP: the pulse is COMP/5 V of each 5 µs."
   },
   {
    "at": [
@@ -1537,7 +1537,7 @@
     3.5
    ],
    "wrap": 44,
-   "text": "RDA and CDA delay PWM by about 0.1 us. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
+   "text": "RDA and CDA delay PWM by about 0.1 µs. FF toggles on every PWM pulse, and GA and GB pass each delayed pulse to XA or XB alternately."
   }
  ],
  "sepic-nmos-voltage-mode-regulator": [
@@ -1548,7 +1548,7 @@
     5.6
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a steady 5 V from a 9 V input, and would do the same from 4 V or 15 V: a SEPIC (single-ended primary-inductor converter) can step the voltage up or down without inverting it. The coupling capacitor C1 carries the energy between its two inductors.\n\nHOW IT WORKS: when the N-channel switch M1 is on, node A is at ground. L1 now has the full 9 V across it and its current ramps up from 0.25 A to 0.97 A. C1 holds about 9 V (charged earlier), so its right-hand side sits at -9 V and puts 9 V across L2 as well, whose current also ramps up (to 1.36 A), drawn from C1. D1 is reversed, so C2 alone feeds the load. When M1 turns off, both inductor currents must keep flowing: L1's current pushes A up, through C1 (recharging it) and on to the right-hand node, whose rise stops when D1 conducts at about 5.4 V; L2's current joins it, so the total of both currents (up to 2.5 A) flows through D1 into C2 and the load. L1 and L2 each lose current while M1 is off as much as they gained while it was on, which makes Vout = Vin x D/(1-D), D being the fraction of time M1 is on: 9 V x 0.377/0.623 = 5.4 V before losses, 5.0 V as measured. The loop finds D itself. RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low. UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP, so the duty is COMP/5 V. UEA's lower supply pin is held at 0.3 V by VM, so COMP can never fall below 0.3 V."
+   "text": "WHAT IT DOES: makes a steady 5 V from a 9 V input, and would do the same from 4 V or 15 V: a SEPIC (single-ended primary-inductor converter) can step the voltage up or down without inverting it. The coupling capacitor C1 carries the energy between its two inductors.\n\nHOW IT WORKS: when the N-channel switch M1 is on, node A is at ground. L1 now has the full 9 V across it and its current ramps up from 0.25 A to 0.97 A. C1 holds about 9 V (charged earlier), so its right-hand side sits at -9 V and puts 9 V across L2 as well, whose current also ramps up (to 1.36 A), drawn from C1. D1 is reversed, so C2 alone feeds the load. When M1 turns off, both inductor currents must keep flowing: L1's current pushes A up, through C1 (recharging it) and on to the right-hand node, whose rise stops when D1 conducts at about 5.4 V. L2's current joins it, so the total of both currents (up to 2.5 A) flows through D1 into C2 and the load. L1 and L2 each lose current while M1 is off as much as they gained while it was on, which makes Vout = Vin × D/(1-D), D being the fraction of time M1 is on: 9 V × 0.377/0.623 = 5.4 V before losses, 5.0 V as measured. The loop finds D itself. RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low. UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP, so the duty is COMP/5 V. UEA's lower supply pin is held at 0.3 V by VM, so COMP can never fall below 0.3 V."
   },
   {
    "at": [
@@ -1556,7 +1556,7 @@
     5.6
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is high for 3.8 us of each 10 us and V comp rests at 1.89 V. V a swings between 0 V and 14.5 V (9 V plus 5.4 V). I L1 ramps between 0.25 A and 0.97 A and I L2 between -1.36 A and -0.64 A (negative because it flows from ground, up through L2). V out is 5.00 V with 70 mV of ripple.\n\nTRY: set V1 to 4 V, lower than the output. The loop lengthens the on-time: the duty rises from 37.7 % to 58.4 % (V comp from 1.89 V to 2.92 V) and V out stays at 5.00 V. Set V1 to 15 V instead and the duty falls to 26.4 %, again with 5.00 V out."
+   "text": "WATCH: V gate is high for 3.8 µs of each 10 µs and V comp rests at 1.89 V. V a swings between 0 V and 14.5 V (9 V plus 5.4 V). I L1 ramps between 0.25 A and 0.97 A and I L2 between -1.36 A and -0.64 A (negative because it flows from ground, up through L2). V out is 5.00 V with 70 mV of ripple.\n\nTRY: set V1 to 4 V, lower than the output. The loop lengthens the on-time: the duty rises from 37.7 % to 58.4 % (V comp from 1.89 V to 2.92 V) and V out stays at 5.00 V. Set V1 to 15 V instead and the duty falls to 26.4 %, again with 5.00 V out."
   },
   {
    "at": [
@@ -1572,7 +1572,7 @@
     30.2
    ],
    "wrap": 40,
-   "text": "C1 blocks DC and carries energy to L2: it holds about 9 V. D1 passes current to C2 and the load (RL, 5 ohm, 1 A) only while M1 is off."
+   "text": "C1 blocks DC and carries energy to L2: it holds about 9 V. D1 passes current to C2 and the load (RL, 5 Ω, 1 A) only while M1 is off."
   },
   {
    "at": [
@@ -1599,7 +1599,7 @@
     3.3
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a steady 5 V from 12 V with a high-side switch and a non-inverting output. A Zeta converter, like a SEPIC, can step the voltage up or down; here it steps down. The coupling capacitor C1 carries the energy between its two inductors.\n\nHOW IT WORKS: while the P-channel switch M1 is on, X is at 12 V. L1 has the full 12 V across it and its current ramps up from 0.06 A to 0.85 A. C1 holds about 5 V (charged earlier), so Y sits 5 V above X, at 17 V, and L2 has 17 V - 5 V = 12 V across it: its current ramps up too, from 0.61 A to 1.40 A, pushing current to the load. D1 is reversed. When M1 turns off, both inductor currents must keep flowing. They pull X down to -5.3 V and Y down to -0.4 V, where D1 turns on: D1 takes the current of both inductors (up to 2.4 A) from ground, the energy stored in L1 goes into C1 and the energy in L2 into C2 and the load, and both currents fall. Because each inductor must lose as much current while M1 is off as it gained while it was on, Vout = Vin x D/(1-D), D being the fraction of time M1 is on: 12 V x 0.309/0.691 = 5.4 V before losses, 5.0 V as measured. The loop finds D itself. RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low. UPWM turns M1 on (gate low) while the 0 to 5 V sawtooth is below COMP, so M1 is on for COMP/5 V of each period."
+   "text": "WHAT IT DOES: makes a steady 5 V from 12 V with a high-side switch and a non-inverting output. A Zeta converter, like a SEPIC, can step the voltage up or down. Here it steps down. The coupling capacitor C1 carries the energy between its two inductors.\n\nHOW IT WORKS: while the P-channel switch M1 is on, X is at 12 V. L1 has the full 12 V across it and its current ramps up from 0.06 A to 0.85 A. C1 holds about 5 V (charged earlier), so Y sits 5 V above X, at 17 V, and L2 has 17 V - 5 V = 12 V across it: its current ramps up too, from 0.61 A to 1.40 A, pushing current to the load. D1 is reversed. When M1 turns off, both inductor currents must keep flowing. They pull X down to -5.3 V and Y down to -0.4 V, where D1 turns on: D1 takes the current of both inductors (up to 2.4 A) from ground, the energy stored in L1 goes into C1 and the energy in L2 into C2 and the load, and both currents fall. Because each inductor must lose as much current while M1 is off as it gained while it was on, Vout = Vin × D/(1-D), D being the fraction of time M1 is on: 12 V × 0.309/0.691 = 5.4 V before losses, 5.0 V as measured. The loop finds D itself. RFB1 and RFB2 halve OUT, and UEA, an integrator (an op-amp with a capacitor, CC, from its output back to its input), raises COMP while OUT is low. UPWM turns M1 on (gate low) while the 0 to 5 V sawtooth is below COMP, so M1 is on for COMP/5 V of each period."
   },
   {
    "at": [
@@ -1607,7 +1607,7 @@
     3.3
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is low (M1 on) for 3.1 us of each 10 us and V comp rests at 1.55 V. V x swings between 12 V and -5.4 V, V y between 17.1 V and -0.4 V. I L1 ramps 0.06 A to 0.85 A and I L2 0.61 A to 1.40 A, always rising together while M1 is on and falling together while it is off. V out is 5.00 V.\n\nTRY: set V1 to 18 V. The same 5 V now needs a shorter on-time and the loop finds it: V comp falls from 1.55 V to 1.13 V, M1's on-time from 3.1 us to 2.2 us, and V out stays at 5.00 V."
+   "text": "WATCH: V gate is low (M1 on) for 3.1 µs of each 10 µs and V comp rests at 1.55 V. V x swings between 12 V and -5.4 V, V y between 17.1 V and -0.4 V. I L1 ramps 0.06 A to 0.85 A and I L2 0.61 A to 1.40 A, always rising together while M1 is on and falling together while it is off. V out is 5.00 V.\n\nTRY: set V1 to 18 V. The same 5 V now needs a shorter on-time and the loop finds it: V comp falls from 1.55 V to 1.13 V, M1's on-time from 3.1 µs to 2.2 µs, and V out stays at 5.00 V."
   },
   {
    "at": [
@@ -1665,7 +1665,7 @@
     55
    ],
    "wrap": 68,
-   "text": "DESIGN (hand calculation): the turns ratio 88 : 11 = 8 reflects 8 x (12 V + 0.45 V) = 100 V onto the drain, on top of the bulk. The stage runs in discontinuous mode, Pin = (Vin x D)^2 / (2 Lp f). With Lp = 1 mH, f = 65 kHz, Vin = 313 V and 30 W in, D = 0.20 and the peak current is Vin x D / (Lp f) = 0.96 A (0.93 A in the run), which puts the core at B = Lp Ipk / (N Ae) = 0.21 T. The clamp settles where Vc (Vc - 100 V) = 1/2 Llk Ipk^2 f RCL, near 160 V above the bulk, so the drain peaks near 313 + 160 = 470 V on a 650 V MOSFET. The 24 V rail is 2 x (12 V + 0.45 V) - 0.8 V = 24.1 V. The bias winding gives 12.45 V x 15 / 11 - 0.8 V = 16.2 V."
+   "text": "DESIGN (hand calculation): the turns ratio 88 : 11 = 8 reflects 8 × (12 V + 0.45 V) = 100 V onto the drain, on top of the bulk. The stage runs in discontinuous mode, Pin = (Vin × D)^2 / (2 Lp f). With Lp = 1 mH, f = 65 kHz, Vin = 313 V and 30 W in, D = 0.20 and the peak current is Vin × D / (Lp f) = 0.96 A (0.93 A in the run), which puts the core at B = Lp Ipk / (N Ae) = 0.21 T. The clamp settles where Vc (Vc - 100 V) = 1/2 Llk Ipk^2 f RCL, near 160 V above the bulk, so the drain peaks near 313 + 160 = 470 V on a 650 V MOSFET. The 24 V rail is 2 × (12 V + 0.45 V) − 0.8 V = 24.1 V. The bias winding gives 12.45 V × 15 / 11 − 0.8 V = 16.2 V."
   },
   {
    "at": [
@@ -1681,7 +1681,7 @@
     14
    ],
    "wrap": 62,
-   "text": "WATCH: the circuit opens settled. The capacitors start at their steady values, the sine at 72 degrees and U1 in its run state, so V 12 and V 24 read 11.8 V and 24.2 V from the first frame instead of after 14 ms of circuit time. Live runs this at about 60 microseconds of circuit time per real second, so one 10 ms ripple period takes a few minutes. Simulate (20 ms) gives V 12 = 11.86 V (0.14 V peak to peak) and V 24 = 24.27 V (0.34 V). U1 regulates half of V 12 plus a quarter of V 24 = 12.0 V, so both rails sit within 1.5 % of target. V bulk ripples 309 V to 318 V at 100 Hz. I primary peaks at 0.93 A and V drain at 476 V. The PWM pin is high 23 % of each cycle and the gate 20 % (3.1 us): the optocoupler delays the edge. VCC_BIAS sits at 17.2 V. The line gives 29.9 W for 24.0 W out (80 %): RCL takes 0.76 W, RST 0.6 W and the cold NTC1 0.66 W. The line current is a 0.93 A pulse at each crest, 0.26 A rms, power factor 0.51 (no PFC). W_TRAP_GEAR in Diagnostics is the solver damping a numerical ripple on the switching nodes, not the circuit."
+   "text": "WATCH: the circuit opens settled. The capacitors start at their steady values, the sine at 72 degrees and U1 in its run state, so V 12 and V 24 read 11.8 V and 24.2 V from the first frame instead of after 14 ms of circuit time. Live runs this at about 60 microseconds of circuit time per real second, so one 10 ms ripple period takes a few minutes. Simulate (20 ms) gives V 12 = 11.86 V (0.14 V peak to peak) and V 24 = 24.27 V (0.34 V). U1 regulates half of V 12 plus a quarter of V 24 = 12.0 V, so both rails sit within 1.5 % of target. V bulk ripples 309 V to 318 V at 100 Hz. I primary peaks at 0.93 A and V drain at 476 V. The PWM pin is high 23 % of each cycle and the gate 20 % (3.1 µs): the optocoupler delays the edge. VCC_BIAS sits at 17.2 V. The line gives 29.9 W for 24.0 W out (80 %): RCL takes 0.76 W, RST 0.6 W and the cold NTC1 0.66 W. The line current is a 0.93 A pulse at each crest, 0.26 A rms, power factor 0.51 (no PFC). W_TRAP_GEAR in Diagnostics is the solver damping a numerical ripple on the switching nodes, not the circuit."
   },
   {
    "at": [
@@ -1689,7 +1689,7 @@
     33.6
    ],
    "wrap": 62,
-   "text": "TRY: set R12 from 12 ohm to 4 ohm (3 A). The shunt current is over 2.2 A for 1 ms, so U1 stops switching (at 1.2 ms) and both rails fall. After 30 ms it tries again with a soft start (30.9 ms) and stops again at 37.5 ms: hiccup. Open the Console to see U1 print V12, V24, I and the duty every millisecond.\n\nTRY: set R24 from 48 ohm to 24 ohm (1 A on the 24 V rail). The shunt current goes from 1.49 A to 1.98 A, V 12 stays at 11.8 V and V 24 settles near 24.1 V: the loop holds both rails at 36 W.\n\nTRY: set DMAX in the code of U1 from 0.30 to 0.20. At full load the outputs cannot reach their targets and fall to about 10.5 V and 21.6 V within 20 ms.\n\nTRY: to watch a real power up, set SETTLED to 0 in the code of U1 and the initial voltage of C12, C24, CVB, CF12 and CF24 to 0, and run Simulate for 30 ms. U1 waits 5 ms, then V 12 is within 2 % of 12 V at 13.7 ms and V 24 reaches 24.3 V."
+   "text": "TRY: set R12 from 12 Ω to 4 Ω (3 A). The shunt current is over 2.2 A for 1 ms, so U1 stops switching (at 1.2 ms) and both rails fall. After 30 ms it tries again with a soft start (30.9 ms) and stops again at 37.5 ms: hiccup. Open the Console to see U1 print V12, V24, I and the duty every millisecond.\n\nTRY: set R24 from 48 Ω to 24 Ω (1 A on the 24 V rail). The shunt current goes from 1.49 A to 1.98 A, V 12 stays at 11.8 V and V 24 settles near 24.1 V: the loop holds both rails at 36 W.\n\nTRY: set DMAX in the code of U1 from 0.30 to 0.20. At full load the outputs cannot reach their targets and fall to about 10.5 V and 21.6 V within 20 ms.\n\nTRY: to watch a real power up, set SETTLED to 0 in the code of U1 and the initial voltage of C12, C24, CVB, CF12 and CF24 to 0, and run Simulate for 30 ms. U1 waits 5 ms, then V 12 is within 2 % of 12 V at 13.7 ms and V 24 reaches 24.3 V."
   },
   {
    "at": [
@@ -1697,7 +1697,7 @@
     4
    ],
    "wrap": 44,
-   "text": "Input: F1 (1.6 A slow) and NTC1, an inrush limiter of 10 ohm cold, in series with the line. CX is the X capacitor and RN gives the floating line a DC reference. NTC1 takes 0.66 W while cold."
+   "text": "Input: F1 (1.6 A slow) and NTC1, an inrush limiter of 10 Ω cold, in series with the line. CX is the X capacitor and RN gives the floating line a DC reference. NTC1 takes 0.66 W while cold."
   },
   {
    "at": [
@@ -1721,7 +1721,7 @@
     4
    ],
    "wrap": 46,
-   "text": "T1: Lp 1 mH, primary 88 turns (10 uH leakage), bias winding 15 turns, secondary 11 + 11 turns. Dots mark the ends that are positive while M1 is on."
+   "text": "T1: Lp 1 mH, primary 88 turns (10 µH leakage), bias winding 15 turns, secondary 11 + 11 turns. Dots mark the ends that are positive while M1 is on."
   },
   {
    "at": [
@@ -1747,7 +1747,7 @@
     3
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: starts the 12 V to 5 V voltage-mode buck regulator gently. A switching supply that starts at full speed charges its output capacitor with a large pulse of current, and the output overshoots.\n\nHOW IT WORKS: this is the P-channel buck of the earlier examples. The error amplifier UEA compares half of OUT with the reference VREF, CC makes it an integrator, and the comparator UPWM compares its output with a 100 kHz ramp to set the duty cycle. Here VREF rises from 0 to 2.5 V in 8 ms, so the target for OUT rises from 0 to 5 V in the same time and the duty cycle follows it. The input is a constant 12 V and the load is 5 ohm."
+   "text": "WHAT IT DOES: starts the 12 V to 5 V voltage-mode buck regulator gently. A switching supply that starts at full speed charges its output capacitor with a large pulse of current, and the output overshoots.\n\nHOW IT WORKS: this is the P-channel buck of the earlier examples. The error amplifier UEA compares half of OUT with the reference VREF, CC makes it an integrator, and the comparator UPWM compares its output with a 100 kHz ramp to set the duty cycle. Here VREF rises from 0 to 2.5 V in 8 ms, so the target for OUT rises from 0 to 5 V in the same time and the duty cycle follows it. The input is a constant 12 V and the load is 5 Ω."
   },
   {
    "at": [
@@ -1773,7 +1773,7 @@
     2
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: shows how a peak-current-mode flyback regulator reacts to a sudden rise of its input voltage. This kind of control corrects the input at once, cycle by cycle, before the voltage loop notices.\n\nHOW IT WORKS: each 100 kHz clock pulse sets the NOR latch and M1 turns on. The primary current ramps up through the 0.2 ohm sense resistor RS until its voltage reaches the level CP set by the error amplifier, and the comparator U1 resets the latch. The current ramps faster at a higher input voltage, so the same peak is reached sooner and the duty cycle falls by itself. Here V1 is 24 V until 8 ms and 36 V after."
+   "text": "WHAT IT DOES: shows how a peak-current-mode flyback regulator reacts to a sudden rise of its input voltage. This kind of control corrects the input at once, cycle by cycle, before the voltage loop notices.\n\nHOW IT WORKS: each 100 kHz clock pulse sets the NOR latch and M1 turns on. The primary current ramps up through the 0.2 Ω sense resistor RS until its voltage reaches the level CP set by the error amplifier, and the comparator U1 resets the latch. The current ramps faster at a higher input voltage, so the same peak is reached sooner and the duty cycle falls by itself. Here V1 is 24 V until 8 ms and 36 V after."
   },
   {
    "at": [

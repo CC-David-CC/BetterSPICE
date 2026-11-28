@@ -17,7 +17,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-rectifier-filtered', category: cat, name: 'Bridge rectifier with reservoir capacitor',
-    description: 'Four 1N4007 diodes turn the 17 V peak, 50 Hz source into two charging pulses per cycle. C1 = 1000 µF and a 330 Ω load: about 15 V DC with half the ripple of a half-wave circuit. The source floats; D3 and D4 tie the negative rail to ground.',
+    description: 'Four 1N4007 diodes turn the 17 V peak, 50 Hz source into two charging pulses per cycle. C1 = 1000 µF and a 330 Ω load: about 15 V DC with half the ripple of a half-wave circuit. The source floats. D3 and D4 tie the negative rail to ground.',
     sim: SIM(1e-4, 0.12, 20) }, c => {
     const S = sch(c, { W: 14, H: 12 });
     S.V('V1', 'vsin', 'AC1', 'AC2', { amp: 17, freq: 50 }, 0, 0);
@@ -61,7 +61,7 @@ export default function (def) {
   });
 
   def({ slug: 'cockcroft-walton-x6', category: cat, name: 'Cockcroft-Walton multiplier, six stages',
-    description: 'Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that; the 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.',
+    description: 'Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that. The 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.',
     sim: SIM(2e-6, 2e-2, 36, 2e-3) }, c => {
     const S = sch(c, { W: 8, H: 14 });
     S.V('V1', 'vsin', 'DRV', 0, { amp: 5, freq: 5000 }, 0, 0);
@@ -112,7 +112,7 @@ export default function (def) {
   });
 
   def({ slug: 'peak-detector-diode', category: cat, name: 'Diode peak detector',
-    description: 'A 10 kHz carrier of 2 V amplitude rides on a 500 Hz, 2 V sine so its envelope swings 0-4 V. D1 charges C1 = 100 nF to each new peak; R1 = 100 kΩ lets it droop slowly (τ = 10 ms), so the output tracks the highest peak, less the 0.5 V diode drop.',
+    description: 'A 10 kHz carrier of 2 V amplitude rides on a 500 Hz, 2 V sine so its envelope swings 0 V to 4 V. D1 charges C1 = 100 nF to each new peak. R1 = 100 kΩ lets it droop slowly (τ = 10 ms), so the output tracks the highest peak, less the 0.5 V diode drop.',
     sim: SIM(2e-6, 8e-3, 6) }, c => {
     const S = sch(c);
     S.V('V1', 'vsin', 'M', 0, { amp: 2, freq: 500 }, 0, 0);
@@ -134,7 +134,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-and-gate', category: cat, name: 'Diode AND gate',
-    description: 'R1 pulls the output to 5 V; either input at 0 V pulls it down through its diode to about 0.6 V. Only when both inputs are high does the output rise to 5 V. The low level is a diode drop above 0 V, so logic levels degrade stage by stage.',
+    description: 'R1 pulls the output to 5 V. Either input at 0 V pulls it down through its diode to about 0.6 V. Only when both inputs are high does the output rise to 5 V. The low level is a diode drop above 0 V, so logic levels degrade stage by stage.',
     sim: SIM(2e-6, 4e-3, 6) }, c => {
     const S = sch(c);
     S.V('VA', 'vsquare', 'A', 0, { vlo: 0, vhi: 5, freq: 1000 }, 0, 0);
@@ -146,7 +146,7 @@ export default function (def) {
   });
 
   def({ slug: 'schottky-vs-silicon-drop', category: cat, name: 'Schottky versus silicon forward drop',
-    description: 'About 10 mA flows through a 1N4007, a 1N4148 and a Schottky from a 5 V supply through 470 Ω. The Schottky drops about 0.3 V against 0.65-0.75 V for silicon; that is why it is used in low-voltage rectifiers and OR-ing.',
+    description: 'About 10 mA flows through a 1N4007, a 1N4148 and a Schottky from a 5 V supply through 470 Ω. The Schottky drops about 0.3 V against 0.65 V to 0.75 V for silicon. That is why it is used in low-voltage rectifiers and OR-ing.',
     sim: SIM(1e-4, 5e-3, 1.2, 1e-3) }, c => {
     const S = sch(c, { W: 12 });
     S.DC('V1', 'VCC', 5, 0, 0);
@@ -171,7 +171,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-iv-curve', category: cat, name: 'Diode I-V curve (triangle sweep)',
-    description: 'A ±1 V, 100 Hz triangle drives a 1N4148 through 10 Ω. The current probe against the diode voltage traces the exponential knee near 0.6 V and the flat reverse region; use the XY view with V(D) on X.',
+    description: 'A ±1 V, 100 Hz triangle drives a 1N4148 through 10 Ω. The current probe against the diode voltage traces the exponential knee near 0.6 V and the flat reverse region. Use the XY view with V(D) on X.',
     sim: SIM(1e-6, 0.02, 1.2, 2e-3) }, c => {
     const S = sch(c);
     S.V('V1', 'vfunc', 'IN', 0, { wave: 'triangle', freq: 100, vpp: 2, levels: 'centred' }, 0, 0);
@@ -191,7 +191,7 @@ export default function (def) {
   });
 
   def({ slug: 'zener-regulator-load-step', category: cat, name: 'Zener regulator with load step',
-    description: 'A 12 V supply through 330 Ω feeds a 5.1 V Zener; a switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.',
+    description: 'A 12 V supply through 330 Ω feeds a 5.1 V Zener. A switch adds a second load (2 kΩ to 500 Ω total) every 5 ms. The output sags slightly (Zener impedance) but holds, since the Zener current drops to make up for the extra load current.',
     sim: SIM(5e-6, 0.02, 14) }, c => {
     const S = sch(c);
     S.DC('V1', 'VIN', 12, 0, 0);
@@ -217,7 +217,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-reverse-recovery', category: cat, name: 'Diode reverse recovery',
-    description: 'A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge keeps the reverse current flowing at about 11 mA (limited by the 500 Ω) for roughly 130 ns, of the order of tt, before the diode turns off; the Schottky has no stored charge, so its reverse current, also about 10 mA at first because the 500 Ω sets it, is only the junction capacitance discharging and is gone in about 75 ns.',
+    description: 'A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge keeps the reverse current flowing at about 11 mA (limited by the 500 Ω) for roughly 130 ns, of the order of tt, before the diode turns off. The Schottky has no stored charge, so its reverse current, also about 10 mA at first because the 500 Ω sets it, is only the junction capacitance discharging and is gone in about 75 ns.',
     sim: SIM(2e-9, 4e-6, 12, 1e-6) }, c => {
     const S = sch(c, { W: 12 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: -5, v2: 5, width: 1e-6, period: 2e-6, rise: 1e-9, fall: 1e-9 }, 0, 0);
@@ -229,7 +229,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-lc-choke-input-filter', category: cat, name: 'Full-wave rectifier with LC (choke-input) filter',
-    description: 'A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter; here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.',
+    description: 'A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter. Here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.',
     sim: SIM(1e-4, 0.25, 16, 0.02) }, c => {
     const S = sch(c, { W: 14, H: 12 });
     S.V('V1', 'vsin', 'AC1', 'AC2', { amp: 20, freq: 50 }, 0, 0);
@@ -241,7 +241,7 @@ export default function (def) {
   });
 
   def({ slug: 'polarity-guard-bridge', category: cat, name: 'Polarity-guard diode bridge',
-    description: 'A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms; the load always sees the positive voltage, two diode drops below the input.',
+    description: 'A bridge between the connector and the circuit makes it work either way round. The supply polarity flips every 10 ms. The load always sees the positive voltage, two diode drops below the input.',
     sim: SIM(5e-6, 0.04, 14) }, c => {
     const S = sch(c, { W: 14, H: 12 });
     S.V('V1', 'vsquare', 'AC1', 'AC2', { vlo: -9, vhi: 9, freq: 50 }, 0, 0);

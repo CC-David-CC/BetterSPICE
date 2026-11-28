@@ -9,7 +9,7 @@ export default function (def) {
   const cat = 'Op-amp circuits';
 
   def({ slug: 'inverting-amplifier', category: cat, name: 'Inverting amplifier, gain −10',
-    description: 'Gain = −RF/RIN = −10: a 0.5 V sine comes out as a 5 V sine, upside down. The inverting input sits at 0 V (virtual ground); probe it to see.',
+    description: 'Gain = −RF/RIN = −10: a 0.5 V sine comes out as a 5 V sine, upside down. The inverting input sits at 0 V (virtual ground). Probe it to see.',
     sim: S(2e-3, 6, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 12, { amp: 0.5, freq: 1000 });
     horz(c, 'RIN', 'res', 6, 2, 12, { r: 1000 });
@@ -28,7 +28,7 @@ export default function (def) {
   });
 
   def({ slug: 'non-inverting-amplifier', category: cat, name: 'Non-inverting amplifier, gain 11',
-    description: 'Gain = 1 + RF/RG = 11. The input drives the high-impedance + input directly, so the source is not loaded; the output is in phase with the input.',
+    description: 'Gain = 1 + RF/RG = 11. The input drives the high-impedance + input directly, so the source is not loaded. The output is in phase with the input.',
     sim: S(2e-3, 6, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 0.4, freq: 1000 });
     c.sym('U1', 'opamp', [17, 7], 'mx', OA3, '3pin'); // in+ (14,6) top, in- (14,8), out (20,7)
@@ -46,7 +46,7 @@ export default function (def) {
   });
 
   def({ slug: 'summing-amplifier', category: cat, name: 'Inverting summing amplifier',
-    description: 'Three inputs (a 1 kHz sine, a 200 Hz square and 0.5 V DC) meet at the virtual ground; with all resistors 10 kΩ the output is −(V1 + V2 + V3). Change one input resistor to weight that input.',
+    description: 'Three inputs (a 1 kHz sine, a 200 Hz square and 0.5 V DC) meet at the virtual ground. With all resistors 10 kΩ the output is −(V1 + V2 + V3). Change one input resistor to weight that input.',
     sim: S(5e-3, 4, 0.02) }, c => {
     c.add('V1', 'vsin', [[2, 4], [2, 8]], { amp: 1, freq: 1000 });
     c.add('V2', 'vpulse', [[6, 6], [6, 10]], { v1: 0, v2: 1, width: 2.5e-3, period: 5e-3, rise: 1e-6, fall: 1e-6 });
@@ -70,7 +70,7 @@ export default function (def) {
   });
 
   def({ slug: 'integrator', category: cat, name: 'Integrator: square in, triangle out',
-    description: 'The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets; it limits the gain at low frequency to RP/RIN = 100 (+40 dB, corner 16 Hz). The source is a piecewise-linear square that is 0 V at t = 0, so the operating point is 0 V (a pulse that starts at −1 V would saturate the op-amp through that 100× DC gain), and C1 starts charged to the mid-point of the triangle.',
+    description: 'The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets. It limits the gain at low frequency to RP/RIN = 100 (+40 dB, corner 16 Hz). The source is a piecewise-linear square that is 0 V at t = 0, so the operating point is 0 V (a pulse that starts at −1 V would saturate the op-amp through that 100× DC gain), and C1 starts charged to the mid-point of the triangle.',
     sim: { ...S(2e-3, 4, 0.01), ac: { source: 'V1', fStart: 1, fStop: 1e5, ppd: 20 } } }, c => {
     vert(c, 'V1', 'vpwl', 2, 7, 13, { points: [[0, 0], [1e-6, 1], [5e-4, 1], [5.01e-4, -1], [1e-3, -1], [1.001e-3, 1]], r: 1e-6 });
     horz(c, 'RIN', 'res', 7, 2, 12, { r: 10000 });
@@ -108,7 +108,7 @@ export default function (def) {
   });
 
   def({ slug: 'difference-amplifier', category: cat, name: 'Difference amplifier rejects common-mode hum',
-    description: 'VA carries a 50 mV, 1 kHz signal on top of 2 V of 50 Hz hum; VB carries the hum only. With R3/R1 = R4/R2 = 10 the output is 10 × (VA − VB): the 1 kHz signal at 0.5 V, the hum cancelled.',
+    description: 'VA carries a 50 mV, 1 kHz signal on top of 2 V of 50 Hz hum. VB carries the hum only. With R3/R1 = R4/R2 = 10 the output is 10 × (VA − VB): the 1 kHz signal at 0.5 V, the hum cancelled.',
     sim: S(1e-2, 3, 0.1) }, c => {
     c.add('VD', 'vsin', [[2, 4], [2, 8]], { amp: 0.05, freq: 1000 });
     c.add('VCM', 'vsin', [[2, 8], [2, 12]], { amp: 2, freq: 50 });
@@ -134,7 +134,7 @@ export default function (def) {
   });
 
   def({ slug: 'instrumentation-amplifier', category: cat, name: 'Three-op-amp instrumentation amplifier, gain 21',
-    description: 'U1 and U2 amplify only the difference (gain 1 + 2·R5/RG = 21) and pass the 1 V common-mode hum at unity; U3 then subtracts it. A 50 mV differential signal comes out at about 1.05 V with the hum removed.',
+    description: 'U1 and U2 amplify only the difference (gain 1 + 2·R5/RG = 21) and pass the 1 V common-mode hum at unity. U3 then subtracts it. A 50 mV differential signal comes out at about 1.05 V with the hum removed.',
     sim: S(1e-2, 2, 0.1) }, c => {
     c.add('VD', 'vsin', [[2, 6], [2, 10]], { amp: 0.05, freq: 1000 });
     c.add('VCM', 'vsin', [[2, 10], [2, 14]], { amp: 1, freq: 50 });
@@ -210,7 +210,7 @@ export default function (def) {
   });
 
   def({ slug: 'opamp-with-real-supplies', category: cat, name: 'Non-inverting amp with ±12 V supplies and clipping',
-    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips at about ±9.8 V (9.79 V simulated); the supply current is drawn from VP and VN.',
+    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips at about ±9.8 V (9.79 V simulated). The supply current is drawn from VP and VN.',
     sim: S(2e-3, 13, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 1.2, freq: 1000 });
     c.sym('U1', 'opamp', [17, 7], 'mx', TL072, '5pin');

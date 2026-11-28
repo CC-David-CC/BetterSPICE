@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Touch-controlled load switch: active-low TTP223 output turns on a PMOS",
   "category": "Interface",
-  "description": "With AHLB tied to the supply the TTP223 output is active low: Q is high while nobody touches the pad and falls when it is touched. That is exactly what a P-channel MOSFET in the high side of the supply wants, so Q drives its gate directly from the same 5 V rail. With the pad touched the PMOS is on and a 100 ohm load gets the full 5 V (4.997 V); without a touch the gate sits at 5 V and the load sees nothing.",
+  "description": "With AHLB tied to the supply the TTP223 output is active low: Q is high while nobody touches the pad and falls when it is touched. That is exactly what a P-channel MOSFET in the high side of the supply wants, so Q drives its gate directly from the same 5 V rail. With the pad touched the PMOS is on and a 100 Ω load gets the full 5 V (4.997 V). Without a touch the gate sits at 5 V and the load sees nothing.",
   "sim": {"dt":0.0001,"speed":0.015,"vRange":5,"simulate":{"stop":0.15,"maxStep":0.00025}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":5}},
@@ -37,7 +37,7 @@
     {"label":"LOAD","kind":"v","at":[39,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,-2.8],"text":"WHAT IT DOES: a touch-controlled load switch in the high side of a 5 V supply.\n\nHOW IT WORKS: AHLB is tied to the supply, so the TTP223 output is active low: Q is high\nwith no touch and low with a touch. The gate of the P-channel MOSFET M1 sits at Q, with\nits source on the 5 V rail, so a touch turns M1 on and the 100 ohm load RL gets the\nsupply. The sheet shows the pad touched.\n\nWATCH: with the pad touched Q is 0 V and LOAD is 4.997 V. The load current is 50 mA.\n\nTRY: select U1 and set touch to 0. Q goes to 5 V, M1 turns off and LOAD falls to 0 V.","explain":true},
+    {"kind":"text","at":[7,-2.8],"text":"WHAT IT DOES: a touch-controlled load switch in the high side of a 5 V supply.\n\nHOW IT WORKS: AHLB is tied to the supply, so the TTP223 output is active low: Q is high\nwith no touch and low with a touch. The gate of the P-channel MOSFET M1 sits at Q, with\nits source on the 5 V rail, so a touch turns M1 on and the 100 Ω load RL gets the supply.\nThe sheet shows the pad touched.\n\nWATCH: with the pad touched Q is 0 V and LOAD is 4.997 V. The load current is 50 mA.\n\nTRY: select U1 and set touch to 0. Q goes to 5 V, M1 turns off and LOAD falls to 0 V.","explain":true},
     {"kind":"text","at":[29.3,24],"text":"M1 is a P-channel MOSFET in the\nhigh side. Q low turns it on.","explain":true}
   ]
 }

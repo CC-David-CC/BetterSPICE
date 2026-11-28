@@ -12,7 +12,7 @@ export default function (def) {
   const cat = 'Electromechanical';
 
   def({ slug: 'relay-driver-flyback', category: cat, name: 'Relay driver with flyback diode',
-    description: 'Q1 switches the 5 V relay coil from a 0/5 V logic signal (20 ms on, 20 ms off). The contact moves about 5 ms after the coil current rises: the green LED on NO lights, the red LED on NC goes out. At turn-off D1 catches the coil current, so the collector only rises to about 5.7 V instead of a kilovolt spike; delete D1 to see why it is there.',
+    description: 'Q1 switches the 5 V relay coil from a 0/5 V logic signal (20 ms on, 20 ms off). The contact moves about 5 ms after the coil current rises: the green LED on NO lights, the red LED on NC goes out. At turn-off D1 catches the coil current, so the collector only rises to about 5.7 V instead of a kilovolt spike. Delete D1 to see why it is there.',
     sim: { dt: 1e-5, speed: 0.02, vRange: 6, simulate: { stop: 0.08, maxStep: 2e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 20, { v: 5 });
     c.wire([2, 2], [12, 2]);
@@ -69,7 +69,7 @@ export default function (def) {
   });
 
   def({ slug: 'dpdt-motor-reversing', category: cat, name: 'DPDT relay reversing a DC motor',
-    description: 'The two poles of K1 swap the motor leads between +12 V and ground. Every 0.4 s Q1 energises the coil and the motor runs the other way: watch the motor current jump to a large negative value (plug braking, back-EMF adds to the supply) and the speed reverse through zero. D1 clamps the coil at turn-off; RS + CS absorb the motor inductance current while the contacts travel (delete them to see a 170 V spike).',
+    description: 'The two poles of K1 swap the motor leads between +12 V and ground. Every 0.4 s Q1 energises the coil and the motor runs the other way: watch the motor current jump to a large negative value (plug braking, back-EMF adds to the supply) and the speed reverse through zero. D1 clamps the coil at turn-off. RS + CS absorb the motor inductance current while the contacts travel (delete them to see a 170 V spike).',
     sim: { dt: 2e-5, speed: 0.1, vRange: 12, simulate: { stop: 1.2, maxStep: 1e-4 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 5, 23, { v: 12 });
     c.label('V12', [2, 5]);
@@ -171,7 +171,7 @@ export default function (def) {
   });
 
   def({ slug: 'ntc-thermal-shutdown', category: cat, name: 'NTC thermal shutdown with relay',
-    description: 'RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V; the comparator trips when V sense rises above the 6 V reference, which happens when the thermistor itself reaches 49.9 °C (hand: 3600 Ω = 10 kΩ · exp(3950 · (1/T − 1/298.15)) gives 323.1 K); the model\'s self-heating (about 10 mW, +5 K) puts that at an ambient t_amb of 45 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 44 °C and the relay pulls in again (0.2 V hysteresis on V sense: 5.9 V).',
+    description: 'RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V. The comparator trips when V sense rises above the 6 V reference, which happens when the thermistor itself reaches 49.9 °C (hand: 3600 Ω = 10 kΩ · exp(3950 · (1/T − 1/298.15)) gives 323.1 K). The model\'s self-heating (about 10 mW, +5 K) puts that at an ambient t_amb of 45 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 44 °C and the relay pulls in again (0.2 V hysteresis on V sense: 5.9 V).',
     sim: { dt: 1e-5, speed: 0.05, vRange: 12, simulate: { stop: 0.05, maxStep: 5e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 4, 22, { v: 12 });
     c.label('V12', [2, 4]);
@@ -223,7 +223,7 @@ export default function (def) {
   });
 
   def({ slug: 'dip-switch-decoder-138', category: cat, name: 'DIP-switch address into a 74HC138 decoder',
-    description: 'Switches 1–3 of the DIP switch set the address A, B, C (pulled down by R1–R3 when open); the 74HC138 pulls the matching output low and that LED lights. The switch is set to 1 + 4 = address 5, so LED Y5 is on. Click the switches to change the address; switch 4 drives G2A and disables the decoder (all LEDs off).',
+    description: 'Switches 1–3 of the DIP switch set the address A, B, C (pulled down by R1–R3 when open). The 74HC138 pulls the matching output low and that LED lights. The switch is set to 1 + 4 = address 5, so LED Y5 is on. Click the switches to change the address. Switch 4 drives G2A and disables the decoder (all LEDs off).',
     sim: { dt: 1e-6, speed: 1e-3, vRange: 5, simulate: { stop: 1e-3, maxStep: 1e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 3, 25, { v: 5 });
     c.label('V5', [2, 3]);

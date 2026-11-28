@@ -64,10 +64,10 @@
   ],
   "graphics": [
     {"kind":"text","at":[2.9,0],"text":"WHAT IT DOES: drives a three-phase\nload such as a brushless motor from\n24 V DC by switching three legs\nbetween +24 V and 0 V in a rotating\npattern.","explain":true},
-    {"kind":"text","at":[13.4,0],"text":"HOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting\nthe leg to +24 V or to 0 V. Each leg spends 490 us high, 10 us off, 490 us low, 10 us off,\nrepeating at 1 kHz; B is shifted by a third of a cycle and C by two thirds. At any moment\ntwo legs sit at one level and the third at the other, so the star point of the three 10\nohm + 2 mH windings is at 8 V or 16 V and current flows from the high legs through their\nwindings into the low one. That makes six steps per cycle, one every 167 us. The 10 us\ngaps keep the top and bottom of a leg from being on together.","explain":true},
-    {"kind":"text","at":[38.3,0],"text":"WATCH: V star steps between 7.8 V and 16.2 V.\nEach phase current peaks at 0.94 A, 120 degrees\napart; the supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 us (no\ngap): the supply current spikes to 1465 A at the\nedges.","explain":true},
-    {"kind":"text","at":[40,12],"text":"V1 (24 V) feeds three legs, each a\nP and an N MOSFET with its own\ngate source: 1 kHz, 490 us on, 10\nus dead time.","explain":true},
-    {"kind":"text","at":[40,30],"text":"Legs A, B and C are\ndriven 120 degrees\n(333 us) apart.","explain":true},
-    {"kind":"text","at":[40,46],"text":"The star load is 2 mH + 10 ohm per\nphase: currents lag by L/R = 0.2\nms. RN (1 Mohm) ties the star\npoint to ground.","explain":true}
+    {"kind":"text","at":[13.4,0],"text":"HOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting\nthe leg to +24 V or to 0 V. Each leg spends 490 µs high, 10 µs off, 490 µs low, 10 µs off,\nrepeating at 1 kHz. B is shifted by a third of a cycle and C by two thirds. At any moment\ntwo legs sit at one level and the third at the other, so the star point of the three 10 Ω\n+ 2 mH windings is at 8 V or 16 V and current flows from the high legs through their\nwindings into the low one. That makes six steps per cycle, one every 167 µs. The 10 µs\ngaps keep the top and bottom of a leg from being on together.","explain":true},
+    {"kind":"text","at":[38.3,0],"text":"WATCH: V star steps between 7.8 V and 16.2 V.\nEach phase current peaks at 0.94 A, 120 degrees\napart. The supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 µs (no\ngap): the supply current spikes to 1465 A at the\nedges.","explain":true},
+    {"kind":"text","at":[40,12],"text":"V1 (24 V) feeds three legs, each a\nP and an N MOSFET with its own\ngate source: 1 kHz, 490 µs on, 10\nµs dead time.","explain":true},
+    {"kind":"text","at":[40,30],"text":"Legs A, B and C are\ndriven 120 degrees\n(333 µs) apart.","explain":true},
+    {"kind":"text","at":[40,46],"text":"The star load is 2 mH + 10 Ω per\nphase: currents lag by L/R = 0.2\nms. RN (1 MΩ) ties the star point\nto ground.","explain":true}
   ]
 }

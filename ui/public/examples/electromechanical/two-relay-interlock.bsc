@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Two-relay electrical interlock (forward / reverse)",
   "category": "Electromechanical",
-  "description": "Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released; then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.",
+  "description": "Contactors for forward and reverse must never be energised together or the supply is shorted through the motor reversing contacts. Each coil is fed through the other relay’s normally-closed contact, so once K1 (forward) is on, pressing REV does nothing until FWD is released. Then K2 takes over. FWD is held 5 to 40 ms, REV 20 to 70 ms.",
   "sim": {"dt":0.00002,"speed":0.01,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.00005}},
   "parts": [
     {"id":"VF","type":"vpwl","pins":[[10,18],[10,22]],"p":{"points":[[0,0],[0.005,0],[0.005001,12],[0.04,12],[0.040001,0],[0.1,0]]}},

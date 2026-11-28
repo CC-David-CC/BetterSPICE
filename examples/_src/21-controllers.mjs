@@ -27,8 +27,8 @@ function pwm9(c, id, o, p, variant, names) {
 export default function (def) {
   const cat = 'Power management';
 
-  def({ slug: 'uc3843-boost-12v-to-24v', category: cat, name: 'UC3843 current-mode boost 12 V → 24 V',
-    description: 'U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start. At the default 0.5 A load the inductor current falls to zero before each clock (discontinuous mode: 4.4 µs on, 4.2 µs falling, 1.4 µs idle), so the duty is 44 %, not the 50 % of 1 − 12 / 24.',
+  def({ slug: 'uc3843-boost-12v-to-24v', category: cat, name: 'UC3843 current-mode boost 12 V to 24 V',
+    description: 'U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V. RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start. At the default 0.5 A load the inductor current falls to zero before each clock (discontinuous mode: 4.4 µs on, 4.2 µs falling, 1.4 µs idle), so the duty is 44 %, not the 50 % of 1 − 12 / 24.',
     sim: { dt: 1e-7, speed: 1e-3, vRange: 30, simulate: { stop: 0.01, maxStep: 2e-7 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 4, 14, { v: 12 }); c.label('VCC', [2, 4]); c.gnd([2, 14]);
     pwm9(c, 'U1', [12, 10], { fsw: 1e5, vref: 2.5, uvlo_on: 8.4, uvlo_off: 7.6, slope: 3e4, ss_time: 2e-3, dmax: 0.9, blanking: 1.5e-7 }, 'cmode');
@@ -56,8 +56,8 @@ export default function (def) {
     c.v('V out', [32, 4]).v('GATE', [23, 10]).v('CS', [27, 12]).v('COMP', [4, 20]).i('I L1', 'L1');
   });
 
-  def({ slug: 'tl494-buck-12v-to-5v', category: cat, name: 'TL494 voltage-mode buck 12 V → 5 V',
-    description: 'U1 (TL494-class voltage-mode PWM, 100 kHz) compares COMP with its 2 V sawtooth: the duty is (COMP − 0.5 V) / 2 V. S1 (the switch it drives) chops 12 V, D1 freewheels and L1/C1 average it to 5 V for the 5 Ω load. The error amplifier integrates FB − 0.8 V on CC (680 nF, a slow loop that stays below the 2.3 kHz LC resonance); the reference ramps up over 1 ms (soft start). V out reaches 5.0 V in about 6 ms without overshoot.',
+  def({ slug: 'tl494-buck-12v-to-5v', category: cat, name: 'TL494 voltage-mode buck 12 V to 5 V',
+    description: 'U1 (TL494-class voltage-mode PWM, 100 kHz) compares COMP with its 2 V sawtooth: the duty is (COMP − 0.5 V) / 2 V. S1 (the switch it drives) chops 12 V, D1 freewheels and L1/C1 average it to 5 V for the 5 Ω load. The error amplifier integrates FB − 0.8 V on CC (680 nF, a slow loop that stays below the 2.3 kHz LC resonance). The reference ramps up over 1 ms (soft start). V out reaches 5.0 V in about 6 ms without overshoot.',
     sim: { dt: 1e-7, speed: 1e-3, vRange: 14, simulate: { stop: 0.008, maxStep: 2e-7 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 4, 14, { v: 12 }); c.label('VCC', [2, 4]); c.gnd([2, 14]);
     pwm9(c, 'U1', [12, 10], { fsw: 1e5, vref: 0.8 }, 'vmode', { cs: 'CSN' });
@@ -118,7 +118,7 @@ export default function (def) {
   });
 
   def({ slug: 'pfc-transition-mode-boost', category: 'Power management', name: 'Transition-mode PFC: line current follows the sine',
-    description: 'An L6562-class transition-mode PFC (U1) boosts the rectified 120 V line into a 400 V bus (VO stands for the bus capacitor held by the next stage). COMP is held at 1.5 V, so every on-time lasts 5 µs; the next cycle starts when the inductor current returns to zero (RSH → E1 → ZCD on RT). The peak inductor current is then Vin(t) · ton / L, and its average, Vin(t) · ton / (2 L), follows the line voltage: a sinusoidal input current at power factor ≈ 1. The switching frequency drops near the line peak and rises near the zero crossings.',
+    description: 'An L6562-class transition-mode PFC (U1) boosts the rectified 120 V line into a 400 V bus (VO stands for the bus capacitor held by the next stage). COMP is held at 1.5 V, so every on-time lasts 5 µs. The next cycle starts when the inductor current returns to zero (RSH to E1 to ZCD on RT). The peak inductor current is then Vin(t) · ton / L, and its average, Vin(t) · ton / (2 L), follows the line voltage: a sinusoidal input current at power factor ≈ 1. The switching frequency drops near the line peak and rises near the zero crossings.',
     sim: { dt: 2e-7, speed: 1e-3, vRange: 400, simulate: { stop: 0.01, maxStep: 5e-7 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 4, 14, { amp: 170, freq: 50 }); c.label('AC', [2, 4]); c.label('AC2', [2, 14]);
     vert(c, 'RF', 'res', 5, 14, 22, { r: 1e6 }); c.wire([2, 14], [5, 14]); c.gnd([5, 22]);

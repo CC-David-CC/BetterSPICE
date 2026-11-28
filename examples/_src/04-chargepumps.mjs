@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Charge pumps';
 
   def({ slug: 'dickson-4-stage', category: cat, name: 'Dickson charge pump, 4 stages',
-    description: 'Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop (0.3 V), so 5 V in becomes about 24 V (5 + 4 × 4.7). Watch the node voltages step up from left to right.',
+    description: 'Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain. Each stage adds about 5 V minus a Schottky drop (0.3 V), so 5 V in becomes about 24 V (5 + 4 × 4.7). Watch the node voltages step up from left to right.',
     sim: { dt: 2e-8, speed: 2e-4, vRange: 22, simulate: { stop: 2e-3, maxStep: 5e-8 } } }, c => {
     c.add('V1', 'vdc', [[2, 6], [2, 10]], { v: 5 });
     c.wire([2, 10], [2, 12]);
@@ -39,7 +39,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-inverter-pump', category: cat, name: 'Inverting charge pump (negative supply)',
-    description: 'A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −9.7 V (10 V minus the diode drops) from a positive-only drive.',
+    description: 'A 10 V square wave drives C1. On the high half D1 charges C1. On the low half C1 pulls node X negative and D2 moves the charge into CO. CO charges to about −9.7 V (10 V minus the diode drops) from a positive-only drive.',
     sim: { dt: 1e-7, speed: 1e-3, vRange: 10, simulate: { stop: 0.01, maxStep: 2e-7 } } }, c => {
     c.wire([4, 10], [24, 10]);
     vert(c, 'V1', 'vpulse', 4, 2, 10, { v1: 0, v2: 10, width: 4.9e-5, period: 1e-4, rise: 1e-7, fall: 1e-7 });
@@ -56,7 +56,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-doubler-pump', category: cat, name: 'Charge-pump doubler from a logic clock',
-    description: 'D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.5 V (9.54 V measured) into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.',
+    description: 'D1 charges the flying cap C1 to 5 V. When the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.5 V (9.54 V measured) into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.',
     sim: { dt: 2e-8, speed: 2e-4, vRange: 10, simulate: { stop: 2e-3, maxStep: 5e-8 } } }, c => {
     c.add('V1', 'vdc', [[2, 4], [2, 8]], { v: 5 });
     c.wire([2, 8], [2, 14]);
@@ -77,7 +77,7 @@ export default function (def) {
   });
 
   def({ slug: 'regulated-pump-zener', category: cat, name: 'Charge-pump doubler with zener regulation',
-    description: 'The doubler makes about 9 V with clock-rate ripple; R1 and the 6.2 V zener D3 clean it into a steady 6.2 V rail. Compare the ripple on V pump and V reg.',
+    description: 'The doubler makes about 9 V with clock-rate ripple. R1 and the 6.2 V zener D3 clean it into a steady 6.2 V rail. Compare the ripple on V pump and V reg.',
     sim: { dt: 2e-8, speed: 2e-4, vRange: 10, simulate: { stop: 3e-3, maxStep: 5e-8 } } }, c => {
     c.add('V1', 'vdc', [[2, 4], [2, 8]], { v: 5 });
     c.wire([2, 8], [2, 14]);

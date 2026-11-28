@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Negative regulator (7905 style) from a -12 V rail",
   "category": "Linear regulators",
-  "description": "A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground; the 10 µF capacitors are the usual stabilisation.",
+  "description": "A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground. The 10 µF capacitors are the usual stabilisation.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":17,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":50,"vpp":6,"levels":"custom","offset":-12}},
@@ -29,9 +29,9 @@
     {"label":"V out","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,-3.2],"text":"WHAT IT DOES: turns a negative supply that wanders between -15 V and\n-9 V into a steady -5 V, the mirror image of a 7805.\n\nHOW IT WORKS: everything is mirrored below ground. U1 conducts between\nIN (more negative) and OUT (less negative) and adjusts how hard, so\nthat OUT stays 5 V below ground. If OUT drifts to -5.2 V (too\nnegative), U1 conducts less and OUT moves back toward -5 V. If it\ndrifts to -4.8 V, U1 conducts more. IN only supplies the energy, so\nits 6 V swing never reaches OUT. C1 and C2 (10 uF) keep the regulator\nstable.\n\nWATCH: V in swings -15 V to -9 V while V out stays at -4.999 V, with\nRL (100 ohm) drawing 50 mA out of it.\n\nTRY: set U1's vset to -9 and V1's offset to -14: OUT sits at -8.998 V.","explain":true},
-    {"kind":"text","at":[4,16],"text":"V1 swings the\ninput -15 V to -9\nV. C1 (10 uF)\nsteadies it.","explain":true},
+    {"kind":"text","at":[8,-3.2],"text":"WHAT IT DOES: turns a negative supply that wanders between -15 V and\n-9 V into a steady -5 V, the mirror image of a 7805.\n\nHOW IT WORKS: everything is mirrored below ground. U1 conducts between\nIN (more negative) and OUT (less negative) and adjusts how hard, so\nthat OUT stays 5 V below ground. If OUT drifts to -5.2 V (too\nnegative), U1 conducts less and OUT moves back toward -5 V. If it\ndrifts to -4.8 V, U1 conducts more. IN only supplies the energy, so\nits 6 V swing never reaches OUT. C1 and C2 (10 µF) keep the regulator\nstable.\n\nWATCH: V in swings -15 V to -9 V while V out stays at -4.999 V, with\nRL (100 Ω) drawing 50 mA out of it.\n\nTRY: set U1's vset to -9 and V1's offset to -14: OUT sits at -8.998 V.","explain":true},
+    {"kind":"text","at":[4,16],"text":"V1 swings the\ninput -15 V to -9\nV. C1 (10 µF)\nsteadies it.","explain":true},
     {"kind":"text","at":[11,16],"text":"U1 holds OUT at -5 V. IN\nhas to stay more\nnegative than OUT for it\nto regulate.","explain":true},
-    {"kind":"text","at":[24,17],"text":"C2 (10 uF) steadies OUT.\nRL (100 ohm) draws 50 mA.","explain":true}
+    {"kind":"text","at":[24,17],"text":"C2 (10 µF) steadies OUT.\nRL (100 Ω) draws 50 mA.","explain":true}
   ]
 }

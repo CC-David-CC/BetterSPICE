@@ -6,7 +6,7 @@
     9.6
    ],
    "wrap": 84,
-   "text": "WHAT IT DOES: moves power either way between a 24 V bus and a 12 V battery, with one half-bridge and one inductor. The PWM duty picks the direction.\n\nHOW IT WORKS: M1 and M2 switch SW between the bus and ground, and L1 averages that to duty x bus voltage. When that is above the battery voltage, current flows into the battery: M1 does the switching and M2 acts as the freewheel diode (buck). When it is below, current flows out of the battery to the bus: M2 charges L1 from the battery, and M1 then passes the energy up to the bus (boost). Both sources have 0.1 ohm of resistance, so a few percent of duty moves several amps."
+   "text": "WHAT IT DOES: moves power either way between a 24 V bus and a 12 V battery, with one half-bridge and one inductor. The PWM duty picks the direction.\n\nHOW IT WORKS: M1 and M2 switch SW between the bus and ground, and L1 averages that to duty x bus voltage. When that is above the battery voltage, current flows into the battery: M1 does the switching and M2 acts as the freewheel diode (buck). When it is below, current flows out of the battery to the bus: M2 charges L1 from the battery, and M1 then passes the energy up to the bus (boost). Both sources have 0.1 Ω of resistance, so a few percent of duty moves several amps."
   },
   {
    "at": [
@@ -22,7 +22,7 @@
     17.1
    ],
    "wrap": 28,
-   "text": "VB (24 V, RB 0.1 ohm) is the bus. M1 is the high-side and M2 the low-side switch of the half-bridge."
+   "text": "VB (24 V, RB 0.1 Ω) is the bus. M1 is the high-side and M2 the low-side switch of the half-bridge."
   },
   {
    "at": [
@@ -30,7 +30,7 @@
     26.2
    ],
    "wrap": 22,
-   "text": "L1 joins SW to the 12 V battery (VBAT, RBAT 0.1 ohm). A 50 % duty would balance them: 50 % x 24 V = 12 V."
+   "text": "L1 joins SW to the 12 V battery (VBAT, RBAT 0.1 Ω). A 50 % duty would balance them: 50 % x 24 V = 12 V."
   },
   {
    "at": [
@@ -56,7 +56,7 @@
     -14.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns 5 V into about 12.5 V, a higher voltage than the source, and feeds it to a 48 ohm load (0.26 A).\n\nHOW IT WORKS: M1 is a switch that closes for 6 us of every 10 us. While it is closed, SW is tied to ground, so all 5 V falls across L1 and the current in L1 ramps up from about 0 to 1.35 A (22 uH, 5 V: 0.23 A per us). D1 is blocked, because SW is below Vout, so C1 alone keeps the load fed. When M1 opens, L1's current cannot stop at once, so it pushes SW up until D1 conducts (SW reaches 12.9 V). Now L1 sits between the 5 V source and Vout, with only the 7.5 V difference across it, so its current ramps back down (0.34 A per us) into C1 and the load, adding L1's stored energy to what the source delivers. The ramp up and the ramp down must cancel over one cycle, so 5 V x 6 us = (Vout - 5 V) x 4 us, which gives Vout = 5 V / (1 - duty) = 12.5 V. There is no feedback: the 60 % duty alone sets the output.\n\nWATCH: V SW alternates between about 0 V (M1 closed) and 12.9 V (D1 conducting). I L1 is a triangle from 0 to 1.35 A and I D1 is the falling half of it. V out starts from 0, overshoots to 16.8 V at 0.3 ms, then falls back and reaches 12.5 V at 10 ms with 0.05 V of ripple.\n\nTRY: set VG1 width to 4 us (40 %). The ideal 5 V / 0.6 would give 8.3 V, but the run ends at 9.4 V at 10 ms because L1 current falls to zero before M1 closes again."
+   "text": "WHAT IT DOES: turns 5 V into about 12.5 V, a higher voltage than the source, and feeds it to a 48 Ω load (0.26 A).\n\nHOW IT WORKS: M1 is a switch that closes for 6 µs of every 10 µs. While it is closed, SW is tied to ground, so all 5 V falls across L1 and the current in L1 ramps up from about 0 to 1.35 A (22 µH, 5 V: 0.23 A per us). D1 is blocked, because SW is below Vout, so C1 alone keeps the load fed. When M1 opens, L1's current cannot stop at once, so it pushes SW up until D1 conducts (SW reaches 12.9 V). Now L1 sits between the 5 V source and Vout, with only the 7.5 V difference across it, so its current ramps back down (0.34 A per us) into C1 and the load, adding L1's stored energy to what the source delivers. The ramp up and the ramp down must cancel over one cycle, so 5 V × 6 µs = (Vout - 5 V) × 4 µs, which gives Vout = 5 V / (1 - duty) = 12.5 V. There is no feedback: the 60 % duty alone sets the output.\n\nWATCH: V SW alternates between about 0 V (M1 closed) and 12.9 V (D1 conducting). I L1 is a triangle from 0 to 1.35 A and I D1 is the falling half of it. V out starts from 0, overshoots to 16.8 V at 0.3 ms, then falls back and reaches 12.5 V at 10 ms with 0.05 V of ripple.\n\nTRY: set VG1 width to 4 µs (40 %). The ideal 5 V / 0.6 would give 8.3 V, but the run ends at 9.4 V at 10 ms because L1 current falls to zero before M1 closes again."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     15
    ],
    "wrap": 40,
-   "text": "VG1 is the gate drive: M1 is on for 6 us, off for 4 us, and nothing measures the output. When M1 is on, L1 is across the 5 V source and stores energy in its current."
+   "text": "VG1 is the gate drive: M1 is on for 6 µs, off for 4 µs, and nothing measures the output. When M1 is on, L1 is across the 5 V source and stores energy in its current."
   },
   {
    "at": [
@@ -72,7 +72,7 @@
     15
    ],
    "wrap": 46,
-   "text": "D1 lets current go only from L1 to the output, so C1 cannot discharge back into SW while M1 is on. C1 holds Vout steady between pulses. RL (48 ohm) draws 12.5 V / 48 = 0.26 A."
+   "text": "D1 lets current go only from L1 to the output, so C1 cannot discharge back into SW while M1 is on. C1 holds Vout steady between pulses. RL (48 Ω) draws 12.5 V / 48 = 0.26 A."
   }
  ],
  "boost-discontinuous-mode": [
@@ -82,7 +82,7 @@
     9
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: a boost converter (it raises voltage) with a small inductor and a light 50 ohm load, which makes the output climb to 20 V from a 5 V source, four times the input and twice what the usual formula 5 V / (1 - 0.5) = 10 V predicts.\n\nHOW IT WORKS: for the first 5 us of each 10 us, M1 is on and pulls DRAIN to ground, so 5 V is across L1 and its current ramps up at 5 V / 4.7 uH = 1.06 A per us, reaching 5.2 A. When M1 turns off, L1 pushes DRAIN up until D1 conducts (DRAIN reaches 20.8 V, a diode drop above Vout), and now the 15 V difference across L1 drives its current back down in only 1.6 us, delivering its energy to C1 and the load. Once the current reaches zero, D1 turns off and nothing is left to drive the node: DRAIN rings around 5 V for the last 3.4 us until M1 closes again. The usual formula assumes L1 never runs out of current. Here it does, and the current that L1 reaches depends only on the on-time (5 V x 5 us / 4.7 uH), not on Vout, so every cycle sends the same energy to the output. The load takes Vout squared / 50 ohm, so Vout keeps climbing until that equals what L1 sends, which happens near 20 V."
+   "text": "WHAT IT DOES: a boost converter (it raises voltage) with a small inductor and a light 50 Ω load, which makes the output climb to 20 V from a 5 V source, four times the input and twice what the usual formula 5 V / (1 − 0.5) = 10 V predicts.\n\nHOW IT WORKS: for the first 5 µs of each 10 µs, M1 is on and pulls DRAIN to ground, so 5 V is across L1 and its current ramps up at 5 V / 4.7 µH = 1.06 A per us, reaching 5.2 A. When M1 turns off, L1 pushes DRAIN up until D1 conducts (DRAIN reaches 20.8 V, a diode drop above Vout), and now the 15 V difference across L1 drives its current back down in only 1.6 µs, delivering its energy to C1 and the load. Once the current reaches zero, D1 turns off and nothing is left to drive the node: DRAIN rings around 5 V for the last 3.4 µs until M1 closes again. The usual formula assumes L1 never runs out of current. Here it does, and the current that L1 reaches depends only on the on-time (5 V × 5 µs / 4.7 µH), not on Vout, so every cycle sends the same energy to the output. The load takes Vout squared / 50 Ω, so Vout keeps climbing until that equals what L1 sends, which happens near 20 V."
   },
   {
    "at": [
@@ -90,7 +90,7 @@
     24.5
    ],
    "wrap": 62,
-   "text": "WATCH: I L1 is a sawtooth, 0 to 5.2 A, going back to zero well before M1 turns on. V drain shows the 20.8 V plateau and then the ringing. V out takes ms to settle: it is 17 V at the end of the default 0.8 ms run and 20.2 V by 6 ms, with about 0.2 V of ripple. The load takes 0.40 A.\n\nTRY: set L1 to 22 uH. Its current now stays above zero all cycle, and Vout settles at 11 V, close to the ordinary formula (10 V plus the diode and resistive losses). Run for 6 ms or more to see it."
+   "text": "WATCH: I L1 is a sawtooth, 0 to 5.2 A, going back to zero well before M1 turns on. V drain shows the 20.8 V plateau and then the ringing. V out takes ms to settle: it is 17 V at the end of the default 0.8 ms run and 20.2 V by 6 ms, with about 0.2 V of ripple. The load takes 0.40 A.\n\nTRY: set L1 to 22 µH. Its current now stays above zero all cycle, and Vout settles at 11 V, close to the ordinary formula (10 V plus the diode and resistive losses). Run for 6 ms or more to see it."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     21
    ],
    "wrap": 46,
-   "text": "VG gives M1 a fixed 50 % duty: 5 us on, 5 us off, with no feedback. L1 is small, so 5 us is long enough to ramp its current up to 5.2 A."
+   "text": "VG gives M1 a fixed 50 % duty: 5 µs on, 5 µs off, with no feedback. L1 is small, so 5 µs is long enough to ramp its current up to 5.2 A."
   },
   {
    "at": [
@@ -106,7 +106,7 @@
     25
    ],
    "wrap": 46,
-   "text": "D1 passes current to the output only while L1 is discharging, and stops it flowing back when it runs out. C1 and the load RL (50 ohm) take the pulses. Light load means Vout can rise a long way before RL burns off the energy: 20 V / 50 ohm = 0.4 A."
+   "text": "D1 passes current to the output only while L1 is discharging, and stops it flowing back when it runs out. C1 and the load RL (50 Ω) take the pulses. Light load means Vout can rise a long way before RL burns off the energy: 20 V / 50 Ω = 0.4 A."
   }
  ],
  "buck-12v-to-5v": [
@@ -116,7 +116,7 @@
     -16
    ],
    "wrap": 78,
-   "text": "WHAT IT DOES: turns 12 V into about 5 V at 1 A by switching, which wastes far less power than dropping the 7 V across a resistor or linear regulator.\n\nHOW IT WORKS: M1 is a fast switch, on for 4.35 us of every 10 us (43.5 % of the time). While it is on, SW sits at 12 V. While it is off, SW sits just below 0 V. L1 and C1 smooth that square wave down to its average: 43.5 % of 12 V is 5.2 V, and the voltage lost in the parts leaves 5.04 V at the output.\n\nWATCH: V SW is a square wave while V out stays nearly flat. I L1 is a triangle around 1 A, 0.65 A peak to peak. I D1 flows only while M1 is off.\n\nTRY: widen VG1's pulse to 6 us. V out rises to about 7 V."
+   "text": "WHAT IT DOES: turns 12 V into about 5 V at 1 A by switching, which wastes far less power than dropping the 7 V across a resistor or linear regulator.\n\nHOW IT WORKS: M1 is a fast switch, on for 4.35 µs of every 10 µs (43.5 % of the time). While it is on, SW sits at 12 V. While it is off, SW sits just below 0 V. L1 and C1 smooth that square wave down to its average: 43.5 % of 12 V is 5.2 V, and the voltage lost in the parts leaves 5.04 V at the output.\n\nWATCH: V SW is a square wave while V out stays nearly flat. I L1 is a triangle around 1 A, 0.65 A peak to peak. I D1 flows only while M1 is off.\n\nTRY: widen VG1's pulse to 6 µs. V out rises to about 7 V."
   },
   {
    "at": [
@@ -148,7 +148,7 @@
     6
    ],
    "wrap": 20,
-   "text": "RL is the load: 5 V / 5 ohm = 1 A."
+   "text": "RL is the load: 5 V / 5 Ω = 1 A."
   }
  ],
  "buck-constant-on-time": [
@@ -158,7 +158,7 @@
     9.3
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: turns 12 V into a steady 5 V for a 5 ohm load (1 A) with a controller that has no oscillator: it watches the output and fires one fixed-length pulse whenever the output dips too low."
+   "text": "WHAT IT DOES: turns 12 V into a steady 5 V for a 5 Ω load (1 A) with a controller that has no oscillator: it watches the output and fires one fixed-length pulse whenever the output dips too low."
   },
   {
    "at": [
@@ -166,7 +166,7 @@
     14.6
    ],
    "wrap": 60,
-   "text": "HOW IT WORKS: R1 and R2 feed a fraction of Vout to U1's FB pin, 0.8 V when Vout is 5 V. When FB falls below 0.8 V, U1 raises GATE for exactly 3.5 us. That closes S1, so SW jumps to 12 V and L1 sees 7 V: its current climbs 0.15 A per us, from 0.74 A to 1.26 A, and the extra charge goes into C1 and the load, lifting Vout. After 3.5 us U1 drops GATE, S1 opens, and L1, which keeps its current flowing, pulls SW just under 0 V through D1. L1 now sees -5 V and its current falls 0.1 A per us while C1 and L1 together feed the load. Vout drifts back down; when FB crosses 0.8 V again, the next pulse starts. So the steady state is 3.5 us on in every 8 us (125 kHz), 3.5 us / 8 us = 0.44.\n\nWATCH: V gate is a 3.5 us pulse every 8 us. I L1 is a triangle between 0.74 A and 1.26 A, averaging the 1 A load. V out is 5.01 V with only 11 mV of ripple. After start-up, V out takes about 1 ms to reach 5 V because U1 raises its own reference slowly over about 1 ms.\n\nTRY: set RL to 50 ohm (0.1 A). The pulse stays 3.5 us but the gap grows: pulses come every 20 us (49 kHz) and V out stays 5.01 V, because with less load C1 takes longer to sag."
+   "text": "HOW IT WORKS: R1 and R2 feed a fraction of Vout to U1's FB pin, 0.8 V when Vout is 5 V. When FB falls below 0.8 V, U1 raises GATE for exactly 3.5 µs. That closes S1, so SW jumps to 12 V and L1 sees 7 V: its current climbs 0.15 A per us, from 0.74 A to 1.26 A, and the extra charge goes into C1 and the load, lifting Vout. After 3.5 µs U1 drops GATE, S1 opens, and L1, which keeps its current flowing, pulls SW just under 0 V through D1. L1 now sees -5 V and its current falls 0.1 A per us while C1 and L1 together feed the load. Vout drifts back down. When FB crosses 0.8 V again, the next pulse starts. So the steady state is 3.5 µs on in every 8 µs (125 kHz), 3.5 µs / 8 µs = 0.44.\n\nWATCH: V gate is a 3.5 µs pulse every 8 µs. I L1 is a triangle between 0.74 A and 1.26 A, averaging the 1 A load. V out is 5.01 V with only 11 mV of ripple. After start-up, V out takes about 1 ms to reach 5 V because U1 raises its own reference slowly over about 1 ms.\n\nTRY: set RL to 50 Ω (0.1 A). The pulse stays 3.5 µs but the gap grows: pulses come every 20 µs (49 kHz) and V out stays 5.01 V, because with less load C1 takes longer to sag."
   },
   {
    "at": [
@@ -174,7 +174,7 @@
     6
    ],
    "wrap": 36,
-   "text": "S1 is the switch that connects SW to 12 V. U1's GATE output closes it for the 3.5 us pulse and keeps it open the rest of the time."
+   "text": "S1 is the switch that connects SW to 12 V. U1's GATE output closes it for the 3.5 µs pulse and keeps it open the rest of the time."
   },
   {
    "at": [
@@ -190,7 +190,7 @@
     39.5
    ],
    "wrap": 36,
-   "text": "U1 is the controller. Each time FB is below 0.8 V it fires one pulse of fixed length (3.5 us). Because the pulse never changes, only the time between pulses responds to the load. U1 soft-starts itself over 1 ms; no separate soft-start capacitor is needed."
+   "text": "U1 is the controller. Each time FB is below 0.8 V it fires one pulse of fixed length (3.5 µs). Because the pulse never changes, only the time between pulses responds to the load. U1 soft-starts itself over 1 ms. No separate soft-start capacitor is needed."
   },
   {
    "at": [
@@ -198,7 +198,7 @@
     15
    ],
    "wrap": 28,
-   "text": "R1 (52.5k) and R2 (10k) scale Vout down: 5 V x 10k / 62.5k = 0.8 V, the level U1 compares against. This sets the output voltage."
+   "text": "R1 (52.5k) and R2 (10k) scale Vout down: 5 V × 10k / 62.5k = 0.8 V, the level U1 compares against. This sets the output voltage."
   }
  ],
  "buck-discontinuous-mode": [
@@ -208,7 +208,7 @@
     6.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: a buck converter (it lowers voltage) with a small inductor and a light 10 ohm load. The output comes out at 7.3 V, far above the 3.6 V (30 % of 12 V) you would expect from a 30 % duty cycle.\n\nHOW IT WORKS: M1 is on for 3 us of each 10 us. While it is on, SW sits at 12 V and L1 sees the 4.7 V between SW and Vout, so its current ramps up 1 A per us to 3.0 A. When M1 turns off, L1 keeps its current flowing and pulls SW just under 0 V through D1. Now L1 has 7.3 V across it the other way, and its current falls 1.6 A per us and hits zero after 1.9 us. A larger inductor would still be carrying current, but this one runs dry with 5 us of the cycle left. With no current, nothing holds SW at ground, and SW floats and rings around the output voltage. L1's average voltage must be zero, so the average of SW must equal Vout. SW is 12 V for 3 us, about 0 V for 1.9 us and about 7.3 V for 5.1 us, which average to 7.3 V. The floating part pulls the average up. Vout settles where the energy sent each cycle matches what the 10 ohm load takes.\n\nWATCH: I L1 is a sawtooth 0 to 3.0 A that sits at zero for the last 5 us. V SW is 12 V, then -0.4 V, then ringing. V out is 7.3 V (7.26 V at the end of the default 0.6 ms run, 7.28 V after 4 ms) with 0.15 V of ripple.\n\nTRY: set L1 to 47 uH. Its current never reaches zero (0.07 to 0.62 A), SW is only ever 12 V or about 0 V, and V out settles at 3.43 V, close to 30 % of 12 V."
+   "text": "WHAT IT DOES: a buck converter (it lowers voltage) with a small inductor and a light 10 Ω load. The output comes out at 7.3 V, far above the 3.6 V (30 % of 12 V) you would expect from a 30 % duty cycle.\n\nHOW IT WORKS: M1 is on for 3 µs of each 10 µs. While it is on, SW sits at 12 V and L1 sees the 4.7 V between SW and Vout, so its current ramps up 1 A per us to 3.0 A. When M1 turns off, L1 keeps its current flowing and pulls SW just under 0 V through D1. Now L1 has 7.3 V across it the other way, and its current falls 1.6 A per us and hits zero after 1.9 µs. A larger inductor would still be carrying current, but this one runs dry with 5 µs of the cycle left. With no current, nothing holds SW at ground, and SW floats and rings around the output voltage. L1's average voltage must be zero, so the average of SW must equal Vout. SW is 12 V for 3 µs, about 0 V for 1.9 µs and about 7.3 V for 5.1 µs, which average to 7.3 V. The floating part pulls the average up. Vout settles where the energy sent each cycle matches what the 10 Ω load takes.\n\nWATCH: I L1 is a sawtooth 0 to 3.0 A that sits at zero for the last 5 µs. V SW is 12 V, then -0.4 V, then ringing. V out is 7.3 V (7.26 V at the end of the default 0.6 ms run, 7.28 V after 4 ms) with 0.15 V of ripple.\n\nTRY: set L1 to 47 µH. Its current never reaches zero (0.07 to 0.62 A), SW is only ever 12 V or about 0 V, and V out settles at 3.43 V, close to 30 % of 12 V."
   },
   {
    "at": [
@@ -216,7 +216,7 @@
     25.5
    ],
    "wrap": 30,
-   "text": "VG turns M1 on for 3 us in every 10 us (30 %). Its reference is SW rather than ground, because M1's source sits at SW."
+   "text": "VG turns M1 on for 3 µs in every 10 µs (30 %). Its reference is SW rather than ground, because M1's source sits at SW."
   },
   {
    "at": [
@@ -224,7 +224,7 @@
     27
    ],
    "wrap": 40,
-   "text": "L1 is small (4.7 uH), so it can run out of current. C1 holds the output between pulses; RL (10 ohm) draws 7.3 V / 10 = 0.73 A."
+   "text": "L1 is small (4.7 µH), so it can run out of current. C1 holds the output between pulses. RL (10 Ω) draws 7.3 V / 10 = 0.73 A."
   },
   {
    "at": [
@@ -242,7 +242,7 @@
     9.3
    ],
    "wrap": 48,
-   "text": "WHAT IT DOES: turns 12 V into 5 V for a 5 ohm load (1 A) with a controller that has no clock. U1 just keeps Vout inside a narrow window by switching S1 on when it is a little low and off when it is a little high.\n\nHOW IT WORKS: R1 and R2 scale Vout down to FB, 0.8 V at 5 V. When FB falls below 0.795 V (0.8 V minus half of U1's 10 mV band), U1 turns S1 on. SW jumps to 12 V, L1 sees 7 V and its current climbs 0.15 A per us. That current is larger than the load takes, so the surplus charges C1 and Vout rises. When FB passes 0.805 V, U1 turns S1 off. L1 keeps its current flowing through D1 and now sees -5 V, so the current falls 0.1 A per us, and Vout drifts down as C1 and L1 feed the load. When FB is back below 0.795 V, S1 goes on again. Nothing sets the frequency: it comes from how fast L1 and C1 move Vout across that window. S1 is on for 15 us of every 38 us, which is 26 kHz."
+   "text": "WHAT IT DOES: turns 12 V into 5 V for a 5 Ω load (1 A) with a controller that has no clock. U1 just keeps Vout inside a narrow window by switching S1 on when it is a little low and off when it is a little high.\n\nHOW IT WORKS: R1 and R2 scale Vout down to FB, 0.8 V at 5 V. When FB falls below 0.795 V (0.8 V minus half of U1's 10 mV band), U1 turns S1 on. SW jumps to 12 V, L1 sees 7 V and its current climbs 0.15 A per us. That current is larger than the load takes, so the surplus charges C1 and Vout rises. When FB passes 0.805 V, U1 turns S1 off. L1 keeps its current flowing through D1 and now sees -5 V, so the current falls 0.1 A per us, and Vout drifts down as C1 and L1 feed the load. When FB is back below 0.795 V, S1 goes on again. Nothing sets the frequency: it comes from how fast L1 and C1 move Vout across that window. S1 is on for 15 µs of every 38 µs, which is 26 kHz."
   },
   {
    "at": [
@@ -250,7 +250,7 @@
     25.4
    ],
    "wrap": 36,
-   "text": "WATCH: V gate is a 15 us pulse every 38 us. I L1 is a triangle from 0 to 2.2 A (average 1 A). V out is 5.02 V, swinging between 4.95 V and 5.07 V (120 mV peak to peak). V out first reaches 5 V after about 1 ms because U1 raises its reference slowly at start-up.\n\nTRY: set U1 vhys to 0.0025 (a band of 2.5 mV instead of 10 mV). V out ripple falls from 120 mV to 17 mV, and the switching speeds up from 26 kHz to 82 kHz, because the window is crossed sooner. With 0.04 the ripple grows to 460 mV and the frequency drops to 11 kHz."
+   "text": "WATCH: V gate is a 15 µs pulse every 38 µs. I L1 is a triangle from 0 to 2.2 A (average 1 A). V out is 5.02 V, swinging between 4.95 V and 5.07 V (120 mV peak to peak). V out first reaches 5 V after about 1 ms because U1 raises its reference slowly at start-up.\n\nTRY: set U1 vhys to 0.0025 (a band of 2.5 mV instead of 10 mV). V out ripple falls from 120 mV to 17 mV, and the switching speeds up from 26 kHz to 82 kHz, because the window is crossed sooner. With 0.04 the ripple grows to 460 mV and the frequency drops to 11 kHz."
   },
   {
    "at": [
@@ -258,7 +258,7 @@
     4
    ],
    "wrap": 26,
-   "text": "S1 connects SW to 12 V when U1's GATE is high, and leaves it unconnected the rest of the time. It is on 15 us, off 23 us."
+   "text": "S1 connects SW to 12 V when U1's GATE is high, and leaves it unconnected the rest of the time. It is on 15 µs, off 23 µs."
   },
   {
    "at": [
@@ -282,7 +282,7 @@
     15
    ],
    "wrap": 28,
-   "text": "R1 (52.5k) and R2 (10k) scale Vout down: 5 V x 10k / 62.5k = 0.8 V. This is where Vout is set."
+   "text": "R1 (52.5k) and R2 (10k) scale Vout down: 5 V × 10k / 62.5k = 0.8 V. This is where Vout is set."
   }
  ],
  "buck-module-block": [
@@ -292,7 +292,7 @@
     -14.5
    ],
    "wrap": 84,
-   "text": "WHAT IT DOES: shows how a ready-made 12 V to 5 V buck module behaves when the load suddenly changes. The module's switching circuit is not drawn: U1 is a model of one that gives the outside behaviour only.\n\nHOW IT WORKS: U1 takes power from V1 and delivers 5 V, and its feedback loop (modelled with a 20 us response) corrects any dip. A real buck uses a switch, an inductor and a diode, but at the terminals it looks like this: whatever power the load takes, U1 draws that power divided by its efficiency (90 %) from the 12 V input. That is why the input current is much smaller than the load current: the converter lowers voltage and raises current, 4.9 V x 1.48 A / (0.9 x 12 V) = 0.67 A. A pulse source V2 closes S1 for the first 5 ms of every 10 ms, which adds R2 (5 ohm) in parallel with the permanent load R1 (10 ohm). The load steps between 0.5 A and 1.5 A every 5 ms. C1 sits on the output and supplies the load while U1 catches up.\n\nWATCH: with R1 alone the load is 0.50 A, V out is 4.975 V and I in is 0.23 A. When S1 closes, the load is 1.48 A, V out drops about 50 mV to 4.925 V within roughly 10 us and I in rises to 0.67 A. When S1 opens again, V out returns to 4.975 V. The 50 mV difference is U1's output resistance (about 50 milliohm).\n\nTRY: set R2 to 1.5 ohm. The load now wants more than U1's 3 A limit, so U1 holds the current at 3 A and the output falls to 3.9 V while S1 is closed (I in 1.09 A)."
+   "text": "WHAT IT DOES: shows how a ready-made 12 V to 5 V buck module behaves when the load suddenly changes. The module's switching circuit is not drawn: U1 is a model of one that gives the outside behaviour only.\n\nHOW IT WORKS: U1 takes power from V1 and delivers 5 V, and its feedback loop (modelled with a 20 µs response) corrects any dip. A real buck uses a switch, an inductor and a diode, but at the terminals it looks like this: whatever power the load takes, U1 draws that power divided by its efficiency (90 %) from the 12 V input. That is why the input current is much smaller than the load current: the converter lowers voltage and raises current, 4.9 V × 1.48 A / (0.9 × 12 V) = 0.67 A. A pulse source V2 closes S1 for the first 5 ms of every 10 ms, which adds R2 (5 Ω) in parallel with the permanent load R1 (10 Ω). The load steps between 0.5 A and 1.5 A every 5 ms. C1 sits on the output and supplies the load while U1 catches up.\n\nWATCH: with R1 alone the load is 0.50 A, V out is 4.975 V and I in is 0.23 A. When S1 closes, the load is 1.48 A, V out drops about 50 mV to 4.925 V within roughly 10 µs and I in rises to 0.67 A. When S1 opens again, V out returns to 4.975 V. The 50 mV difference is U1's output resistance (about 50 milliohm).\n\nTRY: set R2 to 1.5 Ω. The load now wants more than U1's 3 A limit, so U1 holds the current at 3 A and the output falls to 3.9 V while S1 is closed (I in 1.09 A)."
   },
   {
    "at": [
@@ -300,7 +300,7 @@
     6.5
    ],
    "wrap": 19,
-   "text": "U1 is a model of a 12 V to 5 V buck: 90 % efficient, with a 3 A limit and a 20 us response."
+   "text": "U1 is a model of a 12 V to 5 V buck: 90 % efficient, with a 3 A limit and a 20 µs response."
   },
   {
    "at": [
@@ -308,7 +308,7 @@
     16
    ],
    "wrap": 40,
-   "text": "C1 (22 uF) is the output capacitor: it supplies the load during the first microseconds of a step. R1 (10 ohm) is always connected and draws about 0.5 A."
+   "text": "C1 (22 µF) is the output capacitor: it supplies the load during the first microseconds of a step. R1 (10 Ω) is always connected and draws about 0.5 A."
   },
   {
    "at": [
@@ -316,7 +316,7 @@
     16
    ],
    "wrap": 44,
-   "text": "V2 is a 5 V pulse (5 ms high, 5 ms low) that closes switch S1 and so connects R2 (5 ohm) across the output. This is the load step: another 1 A."
+   "text": "V2 is a 5 V pulse (5 ms high, 5 ms low) that closes switch S1 and so connects R2 (5 Ω) across the output. This is the load step: another 1 A."
   }
  ],
  "buck-switch-node-ringing-snubber": [
@@ -326,7 +326,7 @@
     9
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: shows why the switching node of a power converter rings, and how a small resistor and capacitor (a snubber) calm it down. M1 switches 1 A taken by the current source IL, and D1 catches that current whenever M1 is off.\n\nHOW IT WORKS: while M1 is off, D1 carries the 1 A from ground to SW. When M1 turns on (at 110 ns), the current through LP starts to climb, and D1 hands its current over to M1. But D1 is slow: it still holds charge from conducting, so for a few nanoseconds it keeps conducting backwards, up to -2.8 A, and the current in LP, M1's current, reaches 4.2 A, four times the load. Then D1's stored charge is gone, it shuts off suddenly, and LP, which still carries 3 A more than IL needs, pushes that extra current into the capacitance at SW (D1's 0.3 nF and M1). SW is driven to 21 V, nearly twice the 12 V supply. LP and that capacitance then ring back and forth, each swing smaller than the last as the loss in the parts takes the energy. The snubber (RS 3.3 ohm and CS 1 nF) is a second capacitor on SW, three times larger than D1's, in series with a resistor. It takes the extra current, and RS burns the ring's energy as heat instead of letting it go back and forth."
+   "text": "WHAT IT DOES: shows why the switching node of a power converter rings, and how a small resistor and capacitor (a snubber) calm it down. M1 switches 1 A taken by the current source IL, and D1 catches that current whenever M1 is off.\n\nHOW IT WORKS: while M1 is off, D1 carries the 1 A from ground to SW. When M1 turns on (at 110 ns), the current through LP starts to climb, and D1 hands its current over to M1. But D1 is slow: it still holds charge from conducting, so for a few nanoseconds it keeps conducting backwards, up to -2.8 A, and the current in LP, M1's current, reaches 4.2 A, four times the load. Then D1's stored charge is gone, it shuts off suddenly, and LP, which still carries 3 A more than IL needs, pushes that extra current into the capacitance at SW (D1's 0.3 nF and M1). SW is driven to 21 V, nearly twice the 12 V supply. LP and that capacitance then ring back and forth, each swing smaller than the last as the loss in the parts takes the energy. The snubber (RS 3.3 Ω and CS 1 nF) is a second capacitor on SW, three times larger than D1's, in series with a resistor. It takes the extra current, and RS burns the ring's energy as heat instead of letting it go back and forth."
   },
   {
    "at": [
@@ -358,7 +358,7 @@
     3.5
    ],
    "wrap": 38,
-   "text": "SN1 connects the snubber, RS 3.3 ohm in series with CS 1 nF, to SW. Open it to see the ringing without it."
+   "text": "SN1 connects the snubber, RS 3.3 Ω in series with CS 1 nF, to SW. Open it to see the ringing without it."
   }
  ],
  "cuk": [
@@ -368,7 +368,7 @@
     -16
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns +12 V into a negative output of about -12.8 V. Both the input and the output current are smooth, because each goes through its own inductor.\n\nHOW IT WORKS: C1 is the key. It carries energy from the input side to the output side, and averages about 25 V (12 V plus the 12.8 V output). When M1 is on, it pulls X to ground, so Y drops to -25 V. L1 now sits across the 12 V input and its current ramps up, 0.24 A to 0.84 A. L2 sits between Y at -25 V and the output at -12.8 V, so it has 12 V across it and its current ramps up too, as C1 discharges into it. D1 is blocked. When M1 turns off, the two inductor currents have to go somewhere. L1 pushes X up to 25 V and its current flows through C1, recharging it, then through D1 to ground. L2's current also goes through D1, and its voltage reverses, so both currents ramp back down. C1 must give away in the on-time what it gets in the off-time, so the output is Vin x D / (1 - D), 12 V x 0.52 / 0.48 = 13 V ideal (12.8 V measured), negative because L2 reverses the direction.\n\nWATCH: V X switches between 0 V and 25 V, V Y between -25 V and +0.35 V. I L1 is a triangle between 0.24 A and 0.84 A, and I L2 a triangle from -0.26 A to -0.86 A (negative: it flows from the output back toward D1). V out is -12.8 V with 0.04 V of ripple by 10 ms. On the way it overshoots to -22 V at 0.45 ms.\n\nTRY: set VG1 width to 3.5 us (35 % duty). The output drops to -6.34 V, close to 12 V x 0.35 / 0.65 = 6.5 V."
+   "text": "WHAT IT DOES: turns +12 V into a negative output of about -12.8 V. Both the input and the output current are smooth, because each goes through its own inductor.\n\nHOW IT WORKS: C1 is the key. It carries energy from the input side to the output side, and averages about 25 V (12 V plus the 12.8 V output). When M1 is on, it pulls X to ground, so Y drops to -25 V. L1 now sits across the 12 V input and its current ramps up, 0.24 A to 0.84 A. L2 sits between Y at -25 V and the output at -12.8 V, so it has 12 V across it and its current ramps up too, as C1 discharges into it. D1 is blocked. When M1 turns off, the two inductor currents have to go somewhere. L1 pushes X up to 25 V and its current flows through C1, recharging it, then through D1 to ground. L2's current also goes through D1, and its voltage reverses, so both currents ramp back down. C1 must give away in the on-time what it gets in the off-time, so the output is Vin × D / (1 - D), 12 V × 0.52 / 0.48 = 13 V ideal (12.8 V measured), negative because L2 reverses the direction.\n\nWATCH: V X switches between 0 V and 25 V, V Y between -25 V and +0.35 V. I L1 is a triangle between 0.24 A and 0.84 A, and I L2 a triangle from -0.26 A to -0.86 A (negative: it flows from the output back toward D1). V out is -12.8 V with 0.04 V of ripple by 10 ms. On the way it overshoots to -22 V at 0.45 ms.\n\nTRY: set VG1 width to 3.5 µs (35 % duty). The output drops to -6.34 V, close to 12 V × 0.35 / 0.65 = 6.5 V."
   },
   {
    "at": [
@@ -376,7 +376,7 @@
     15.5
    ],
    "wrap": 32,
-   "text": "M1 is the switch, driven by VG1 with 52 % duty. When M1 is on, L1 (100 uH) is across the 12 V input, so its input current builds up and stays smooth."
+   "text": "M1 is the switch, driven by VG1 with 52 % duty. When M1 is on, L1 (100 µH) is across the 12 V input, so its input current builds up and stays smooth."
   },
   {
    "at": [
@@ -384,7 +384,7 @@
     15.5
    ],
    "wrap": 38,
-   "text": "C1 (10 uF) passes energy from L1 to L2. D1 gives both inductor currents a path to ground while M1 is off, and is blocked (reverse biased) while it is on."
+   "text": "C1 (10 µF) passes energy from L1 to L2. D1 gives both inductor currents a path to ground while M1 is off, and is blocked (reverse biased) while it is on."
   },
   {
    "at": [
@@ -392,7 +392,7 @@
     3.5
    ],
    "wrap": 30,
-   "text": "L2 (100 uH) feeds the output with a smooth current. C2 holds the output steady. RL (24 ohm) draws 12.8 V / 24 = 0.53 A."
+   "text": "L2 (100 µH) feeds the output with a smooth current. C2 holds the output steady. RL (24 Ω) draws 12.8 V / 24 = 0.53 A."
   }
  ],
  "flyback-rcd-clamp": [
@@ -402,7 +402,7 @@
     9
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: a flyback converter (a switching supply built around a coil with two windings) that turns 24 V into about 9.4 V, with a clamp that keeps the voltage spike from the transformer's leakage under control.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us), the 24 V supply is across T1's primary, whose current ramps from zero up to 1.94 A and stores energy in the core. The secondary winding is wired the opposite way, so D1 is blocked and C1 alone feeds the load. When M1 turns off, the stored energy has to leave through the secondary: D1 conducts and refills C1. But T1 is not perfect. About 3 % of its field (the leakage inductance) does not link to the secondary, so that part of the current has nowhere to go, and it drives the drain up fast. D2 turns on and sends that current into C2, which takes the drain no higher than C2's own voltage: it rises from 51 V to 76 V in about 0.2 us, instead of an uncontrolled spike. R2 then bleeds C2 down between pulses, which keeps C2 from ratcheting up. C2 and R2 are wired to the 24 V rail, so the drain tops out near 24 V + the clamp voltage. The price is the leakage energy, about 1 W, which R2 burns."
+   "text": "WHAT IT DOES: a flyback converter (a switching supply built around a coil with two windings) that turns 24 V into about 9.4 V, with a clamp that keeps the voltage spike from the transformer's leakage under control.\n\nHOW IT WORKS: while M1 is on (4 µs of every 10 µs), the 24 V supply is across T1's primary, whose current ramps from zero up to 1.94 A and stores energy in the core. The secondary winding is wired the opposite way, so D1 is blocked and C1 alone feeds the load. When M1 turns off, the stored energy has to leave through the secondary: D1 conducts and refills C1. But T1 is not perfect. About 3 % of its field (the leakage inductance) does not link to the secondary, so that part of the current has nowhere to go, and it drives the drain up fast. D2 turns on and sends that current into C2, which takes the drain no higher than C2's own voltage: it rises from 51 V to 76 V in about 0.2 µs, instead of an uncontrolled spike. R2 then bleeds C2 down between pulses, which keeps C2 from ratcheting up. C2 and R2 are wired to the 24 V rail, so the drain tops out near 24 V + the clamp voltage. The price is the leakage energy, about 1 W, which R2 burns."
   },
   {
    "at": [
@@ -426,7 +426,7 @@
     21.8
    ],
    "wrap": 24,
-   "text": "D1 passes the secondary's current to C1 and RL (10 ohm) while M1 is off."
+   "text": "D1 passes the secondary's current to C1 and RL (10 Ω) while M1 is off."
   },
   {
    "at": [
@@ -434,7 +434,7 @@
     33
    ],
    "wrap": 50,
-   "text": "VG turns M1 on for 4 us of every 10 us. T1 has a 50 uH primary and a secondary with half the turns: while M1 is on, energy builds up in the primary, and when M1 turns off it comes out of the secondary. k = 0.97 means 3 % of the primary's field misses the secondary."
+   "text": "VG turns M1 on for 4 µs of every 10 µs. T1 has a 50 µH primary and a secondary with half the turns: while M1 is on, energy builds up in the primary, and when M1 turns off it comes out of the secondary. k = 0.97 means 3 % of the primary's field misses the secondary."
   }
  ],
  "flyback": [
@@ -444,7 +444,7 @@
     2
    ],
    "wrap": 62,
-   "text": "WHAT IT DOES: a flyback converter: it turns 24 V into 11.3 V, using a transformer as an energy store rather than as a plain voltage changer. The input and the output share no current path in a single moment.\n\nHOW IT WORKS: while M1 is on (3.3 us of every 10 us), the 24 V supply is across T1's primary, so its current ramps up 0.12 A per us (24 V / 200 uH), adding about 0.4 A and storing energy in the core. The secondary is wound the other way, so D1 is reverse biased and C1 alone feeds the load. When M1 turns off, the core's field has to be kept up: the primary current can't flow any more, so the field makes the secondary push current through D1 into C1 and the load, at the output voltage. The drain is then pushed above the supply by the output voltage reflected back through the 1:1 turns ratio: 24 V + 11.4 V = 35.4 V on average. The leftover of the field that never reaches the secondary (leakage) pushes the drain further up in a spike, and D2, C2 and R2 catch it. Vout settles where the energy stored per cycle matches the load: with 33 % duty and a 1:1 ratio the ideal is 24 V x 0.33 / 0.67 = 11.9 V, and losses leave 11.3 V."
+   "text": "WHAT IT DOES: a flyback converter: it turns 24 V into 11.3 V, using a transformer as an energy store rather than as a plain voltage changer. The input and the output share no current path in a single moment.\n\nHOW IT WORKS: while M1 is on (3.3 µs of every 10 µs), the 24 V supply is across T1's primary, so its current ramps up 0.12 A per us (24 V / 200 µH), adding about 0.4 A and storing energy in the core. The secondary is wound the other way, so D1 is reverse biased and C1 alone feeds the load. When M1 turns off, the core's field has to be kept up: the primary current can't flow any more, so the field makes the secondary push current through D1 into C1 and the load, at the output voltage. The drain is then pushed above the supply by the output voltage reflected back through the 1:1 turns ratio: 24 V + 11.4 V = 35.4 V on average. The leftover of the field that never reaches the secondary (leakage) pushes the drain further up in a spike, and D2, C2 and R2 catch it. Vout settles where the energy stored per cycle matches the load: with 33 % duty and a 1:1 ratio the ideal is 24 V × 0.33 / 0.67 = 11.9 V, and losses leave 11.3 V."
   },
   {
    "at": [
@@ -452,7 +452,7 @@
     18
    ],
    "wrap": 62,
-   "text": "WATCH: V drain is 0 V while M1 is on and about 36 V (average) while it is off, with ringing up to 65 V. I M1 ramps from about 0.55 A to 0.95 A, and I D1 carries 0.4 A to 1.2 A while M1 is off. The ringing on the drain, and the zig-zag in I M1 while it is off, is a few MHz ringing of the leakage inductance that this solver exaggerates (see Diagnostics). V out reaches 11.3 V after about 3 ms, overshooting to 14.5 V at 1 ms on the way.\n\nTRY: set VG1 width to 5 us (50 %). V out rises to 22.4 V, the ideal 24 V less the same losses, and V drain peaks at 121 V."
+   "text": "WATCH: V drain is 0 V while M1 is on and about 36 V (average) while it is off, with ringing up to 65 V. I M1 ramps from about 0.55 A to 0.95 A, and I D1 carries 0.4 A to 1.2 A while M1 is off. The ringing on the drain, and the zig-zag in I M1 while it is off, is a few MHz ringing of the leakage inductance that this solver exaggerates (see Diagnostics). V out reaches 11.3 V after about 3 ms, overshooting to 14.5 V at 1 ms on the way.\n\nTRY: set VG1 width to 5 µs (50 %). V out rises to 22.4 V, the ideal 24 V less the same losses, and V drain peaks at 121 V."
   },
   {
    "at": [
@@ -468,7 +468,7 @@
     -3.5
    ],
    "wrap": 40,
-   "text": "T1 (200 uH primary, 1:1) holds the energy between the two halves of the cycle. The secondary is wound so that D1 only conducts when M1 is off: a flyback."
+   "text": "T1 (200 µH primary, 1:1) holds the energy between the two halves of the cycle. The secondary is wound so that D1 only conducts when M1 is off: a flyback."
   },
   {
    "at": [
@@ -476,7 +476,7 @@
     15.5
    ],
    "wrap": 38,
-   "text": "VG1 turns M1 on for 3.3 us in every 10 us (33 % duty) and nothing measures the output, so it is the duty that sets V out."
+   "text": "VG1 turns M1 on for 3.3 µs in every 10 µs (33 % duty) and nothing measures the output, so it is the duty that sets V out."
   },
   {
    "at": [
@@ -484,7 +484,7 @@
     15.5
    ],
    "wrap": 24,
-   "text": "D1 and C1 turn the pulses on the secondary into 11.3 V for RL (24 ohm): 0.47 A."
+   "text": "D1 and C1 turn the pulses on the secondary into 11.3 V for RL (24 Ω): 0.47 A."
   }
  ],
  "forward-converter-single-switch": [
@@ -494,7 +494,7 @@
     9
    ],
    "wrap": 56,
-   "text": "WHAT IT DOES: a forward converter that turns 48 V into 10.4 V and passes power to the output while the switch is on, unlike a flyback, which waits until the switch is off. The extra third winding is there so the transformer's core is emptied again each cycle.\n\nHOW IT WORKS: M1 is on for 4.5 us of every 10 us. The 48 V is across T1's primary, and the secondary, with half the turns, shows 24 V: D1 conducts, and L1 sees 24 V minus Vout (10.4 V), so its current ramps up 0.14 A per us, 1.8 A to 2.3 A, feeding C1 and the load directly. When M1 turns off, D1 stops and L1's current continues through D2 and ramps down. Meanwhile the core still has magnetising current from the on-time (about 0.1 A) that must go somewhere. The third winding and D3 return it to the 48 V supply: the drain rises to 96 V (48 V + 48 V), the core's field is driven back down at the same rate it rose, and in about 4 us the current is zero and the drain falls back to 48 V. Because it takes as long to reset as to charge, the on-time must be under half the period. Vout = duty x 0.5 x 48 V = 10.8 V ideal, 10.4 V measured."
+   "text": "WHAT IT DOES: a forward converter that turns 48 V into 10.4 V and passes power to the output while the switch is on, unlike a flyback, which waits until the switch is off. The extra third winding is there so the transformer's core is emptied again each cycle.\n\nHOW IT WORKS: M1 is on for 4.5 µs of every 10 µs. The 48 V is across T1's primary, and the secondary, with half the turns, shows 24 V: D1 conducts, and L1 sees 24 V minus Vout (10.4 V), so its current ramps up 0.14 A per us, 1.8 A to 2.3 A, feeding C1 and the load directly. When M1 turns off, D1 stops and L1's current continues through D2 and ramps down. Meanwhile the core still has magnetising current from the on-time (about 0.1 A) that must go somewhere. The third winding and D3 return it to the 48 V supply: the drain rises to 96 V (48 V + 48 V), the core's field is driven back down at the same rate it rose, and in about 4 µs the current is zero and the drain falls back to 48 V. Because it takes as long to reset as to charge, the on-time must be under half the period. Vout = duty x 0.5 × 48 V = 10.8 V ideal, 10.4 V measured."
   },
   {
    "at": [
@@ -502,7 +502,7 @@
     26
    ],
    "wrap": 56,
-   "text": "WATCH: V drain is 0 V on, 96 V for about 4 us after turn-off (with spikes to 165 V from leakage), then 48 V. V x is a 24 V pulse. I L1 is a triangle between 1.8 A and 2.3 A. V out is 10.35 V; after the 1 ms default run it is still settling from start-up.\n\nTRY: set VG width to 5.5 us (55 % duty). The core can no longer reset. Its current builds up cycle after cycle: V drain spikes to 817 V and I M1 peaks at 7.6 A, though V out is 12.4 V."
+   "text": "WATCH: V drain is 0 V on, 96 V for about 4 µs after turn-off (with spikes to 165 V from leakage), then 48 V. V x is a 24 V pulse. I L1 is a triangle between 1.8 A and 2.3 A. V out is 10.35 V. After the 1 ms default run it is still settling from start-up.\n\nTRY: set VG width to 5.5 µs (55 % duty). The core can no longer reset. Its current builds up cycle after cycle: V drain spikes to 817 V and I M1 peaks at 7.6 A, though V out is 12.4 V."
   },
   {
    "at": [
@@ -510,7 +510,7 @@
     5
    ],
    "wrap": 34,
-   "text": "The tertiary winding and D3 give the core's magnetising current a way back to V1 when M1 turns off. This is why the drain goes to 2 x 48 V = 96 V."
+   "text": "The tertiary winding and D3 give the core's magnetising current a way back to V1 when M1 turns off. This is why the drain goes to 2 × 48 V = 96 V."
   },
   {
    "at": [
@@ -526,7 +526,7 @@
     5.5
    ],
    "wrap": 32,
-   "text": "RN (47 ohm) and CN (1 nF) damp the ringing on the secondary. D2 gives L1 its current while D1 is off."
+   "text": "RN (47 Ω) and CN (1 nF) damp the ringing on the secondary. D2 gives L1 its current while D1 is off."
   },
   {
    "at": [
@@ -534,7 +534,7 @@
     14.5
    ],
    "wrap": 26,
-   "text": "L1 and C1 smooth the pulses into 10.4 V for RL (5 ohm): 2.1 A."
+   "text": "L1 and C1 smooth the pulses into 10.4 V for RL (5 Ω): 2.1 A."
   }
  ],
  "half-bridge-converter": [
@@ -544,7 +544,7 @@
     31.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: a half-bridge converter, a transformer-isolated supply that turns 48 V into 9.4 V and gives the output a pulse twice per cycle.\n\nHOW IT WORKS: M1 and M2 take turns, each on 8 us of every 20 us with 2 us when both are off. When M1 is on, SW is 48 V and the primary, between SW and the 24 V midpoint of CA and CB, sees +24 V. The secondary halves give 12 V each, so D1 conducts and puts 12 V on L1; L1 sees 12 V minus Vout and its current ramps up, 0.7 A to 1.0 A. When both switches are off, the transformer voltage is zero, and D1 and D2 share L1's falling current. When M2 is on, SW is 0 V, the primary sees -24 V, the other half is positive, and D2 gives L1 another 12 V pulse. L1 sees 12 V for 16 us of every 20 us, so Vout = 12 V x 16 / 20 = 9.6 V, 9.4 V measured.\n\nWATCH: V sw is 0 V or 48 V, with a gap when neither switch is on. V out passes 9.55 V at 1.2 ms (the end of the default run) and settles at 9.4 V by 3 ms. I L1 is a triangle 0.7 A to 1.1 A.\n\nTRY: set VGH and VGL width both to 5 us. V out falls to 5.8 V (12 V x 10 / 20 = 6 V ideal)."
+   "text": "WHAT IT DOES: a half-bridge converter, a transformer-isolated supply that turns 48 V into 9.4 V and gives the output a pulse twice per cycle.\n\nHOW IT WORKS: M1 and M2 take turns, each on 8 µs of every 20 µs with 2 µs when both are off. When M1 is on, SW is 48 V and the primary, between SW and the 24 V midpoint of CA and CB, sees +24 V. The secondary halves give 12 V each, so D1 conducts and puts 12 V on L1. L1 sees 12 V minus Vout and its current ramps up, 0.7 A to 1.0 A. When both switches are off, the transformer voltage is zero, and D1 and D2 share L1's falling current. When M2 is on, SW is 0 V, the primary sees -24 V, the other half is positive, and D2 gives L1 another 12 V pulse. L1 sees 12 V for 16 µs of every 20 µs, so Vout = 12 V × 16 / 20 = 9.6 V, 9.4 V measured.\n\nWATCH: V sw is 0 V or 48 V, with a gap when neither switch is on. V out passes 9.55 V at 1.2 ms (the end of the default run) and settles at 9.4 V by 3 ms. I L1 is a triangle 0.7 A to 1.1 A.\n\nTRY: set VGH and VGL width both to 5 µs. V out falls to 5.8 V (12 V × 10 / 20 = 6 V ideal)."
   },
   {
    "at": [
@@ -552,7 +552,7 @@
     35
    ],
    "wrap": 34,
-   "text": "CA and CB (470 uF) split the 48 V into two 24 V halves, so the midpoint stays at 24 V. RA and RB (1 Mohm) hold it there."
+   "text": "CA and CB (470 µF) split the 48 V into two 24 V halves, so the midpoint stays at 24 V. RA and RB (1 MΩ) hold it there."
   },
   {
    "at": [
@@ -560,7 +560,7 @@
     26
    ],
    "wrap": 34,
-   "text": "M1 and M2 take turns, each on 40 % of the time, with 2 us between so they never overlap. VGH sits on SW because M1's source is not at ground."
+   "text": "M1 and M2 take turns, each on 40 % of the time, with 2 µs between so they never overlap. VGH sits on SW because M1's source is not at ground."
   },
   {
    "at": [
@@ -568,7 +568,7 @@
     14.5
    ],
    "wrap": 30,
-   "text": "C3 (1 uF) blocks DC, so the primary sees +24 V when M1 is on and -24 V when M2 is on."
+   "text": "C3 (1 µF) blocks DC, so the primary sees +24 V when M1 is on and -24 V when M2 is on."
   },
   {
    "at": [
@@ -576,7 +576,7 @@
     26.3
    ],
    "wrap": 30,
-   "text": "D1 and D2 each pass one half of the secondary, so the output gets a pulse from both. L1 and C1 average the pulses: RL (10 ohm) draws 0.94 A."
+   "text": "D1 and D2 each pass one half of the secondary, so the output gets a pulse from both. L1 and C1 average the pulses: RL (10 Ω) draws 0.94 A."
   }
  ],
  "interleaved-three-phase-buck": [
@@ -586,7 +586,7 @@
     -5.5
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: steps 12 V down to about 4.85 V for a 2.9 A load by sharing the job between three identical buck converters, which switch at staggered moments so that their ripples largely cancel each other.\n\nHOW IT WORKS: each phase is a buck converter: M1 turns on, SW jumps to 12 V, and the current in its inductor L1 climbs (12 V minus Vout across 22 uH is 0.33 A per us, for 4.2 us); M1 turns off, D1 takes over the current, and it falls again. Each phase on its own therefore has a triangle current from 0.27 A to 1.63 A, averaging 0.95 A, one third of the load. If all three switched together, those triangles would add: the output would get a 4.1 A peak-to-peak current pulse every 10 us. Instead VG1 and VG2 start 3.3 us and 6.7 us after VG0, so while one phase is rising another is falling, and the sum of the three currents stays between 2.67 A and 3.04 A, just 0.37 A peak to peak, repeating three times per period (300 kHz). Only that small difference goes into C1, so the output voltage ripple is tiny. Vout is about 12 V x 42 % duty = 5.0 V less the voltage lost in the parts, 4.85 V measured."
+   "text": "WHAT IT DOES: steps 12 V down to about 4.85 V for a 2.9 A load by sharing the job between three identical buck converters, which switch at staggered moments so that their ripples largely cancel each other.\n\nHOW IT WORKS: each phase is a buck converter: M1 turns on, SW jumps to 12 V, and the current in its inductor L1 climbs (12 V minus Vout across 22 µH is 0.33 A per us, for 4.2 µs). M1 turns off, D1 takes over the current, and it falls again. Each phase on its own therefore has a triangle current from 0.27 A to 1.63 A, averaging 0.95 A, one third of the load. If all three switched together, those triangles would add: the output would get a 4.1 A peak-to-peak current pulse every 10 µs. Instead VG1 and VG2 start 3.3 µs and 6.7 µs after VG0, so while one phase is rising another is falling, and the sum of the three currents stays between 2.67 A and 3.04 A, just 0.37 A peak to peak, repeating three times per period (300 kHz). Only that small difference goes into C1, so the output voltage ripple is tiny. Vout is about 12 V × 42 % duty = 5.0 V less the voltage lost in the parts, 4.85 V measured."
   },
   {
    "at": [
@@ -594,7 +594,7 @@
     -1.5
    ],
    "wrap": 62,
-   "text": "WATCH: I L1, I L2 and I L3 are the same triangle shifted by 3.3 us. V sw1 is a 12 V pulse 4.2 us wide. V out is 4.85 V with 7 mV of ripple once settled (it rings from 5.3 V down through 4.7 V at first and takes about 0.9 ms to settle).\n\nTRY: set VG1 delay and VG2 delay to 0, so all three phases switch together. The current sum swings between 0.8 A and 4.9 A and the V out ripple grows from 7 mV to 84 mV."
+   "text": "WATCH: I L1, I L2 and I L3 are the same triangle shifted by 3.3 µs. V sw1 is a 12 V pulse 4.2 µs wide. V out is 4.85 V with 7 mV of ripple once settled (it rings from 5.3 V down through 4.7 V at first and takes about 0.9 ms to settle).\n\nTRY: set VG1 delay and VG2 delay to 0, so all three phases switch together. The current sum swings between 0.8 A and 4.9 A and the V out ripple grows from 7 mV to 84 mV."
   },
   {
    "at": [
@@ -602,7 +602,7 @@
     26
    ],
    "wrap": 44,
-   "text": "Phase 1: VG0 turns M1 on for 4.2 us of every 10 us (42 %). D1 carries L1's current while M1 is off. VG0 sits on SW1 because M1's source moves with it."
+   "text": "Phase 1: VG0 turns M1 on for 4.2 µs of every 10 µs (42 %). D1 carries L1's current while M1 is off. VG0 sits on SW1 because M1's source moves with it."
   },
   {
    "at": [
@@ -610,7 +610,7 @@
     26
    ],
    "wrap": 38,
-   "text": "Phase 2 is a copy of phase 1 (M2, D2, L2) started 3.33 us later by VG1."
+   "text": "Phase 2 is a copy of phase 1 (M2, D2, L2) started 3.33 µs later by VG1."
   },
   {
    "at": [
@@ -618,7 +618,7 @@
     26
    ],
    "wrap": 30,
-   "text": "Phase 3 is the third copy (M3, D3, L3), started 6.67 us later by VG2."
+   "text": "Phase 3 is the third copy (M3, D3, L3), started 6.67 µs later by VG2."
   },
   {
    "at": [
@@ -626,7 +626,7 @@
     26.5
    ],
    "wrap": 34,
-   "text": "The three inductor currents join at OUT. C1 smooths what is left and RL (1.7 ohm) takes 2.9 A, about 1 A from each phase."
+   "text": "The three inductor currents join at OUT. C1 smooths what is left and RL (1.7 Ω) takes 2.9 A, about 1 A from each phase."
   }
  ],
  "inverting-buck-boost": [
@@ -636,7 +636,7 @@
     -5
    ],
    "wrap": 58,
-   "text": "WHAT IT DOES: makes a negative voltage from a positive supply: +12 V in, -12.7 V out. (Buck-boost converters can step up or down; this one inverts.)\n\nHOW IT WORKS: M1 is on for 5.2 us of every 10 us. While it is on, SW is at 12 V and L1 goes from SW to ground, so the full 12 V is across L1 and its current ramps up 0.26 A per us, from 0.45 A to 1.78 A. D1 is blocked, because SW is above the output, and C1 alone feeds the load. When M1 turns off, L1's current can't stop. It keeps flowing downward through L1 to ground, and the only way to keep that current going is to drag SW below ground until D1 conducts. Current then flows from the output node, through D1 and L1, to ground: that pulls the output node below ground, charging C1 negative, and the 12.7 V across L1 now ramps its current back down. The charge delivered to the output per cycle sets how negative it gets: the ramp up and ramp down must cancel, 12 V x 5.2 us = (|Vout|) x 4.8 us, so |Vout| = Vin x D / (1 - D) = 13 V ideal, 12.7 V measured. No feedback: the duty alone sets Vout."
+   "text": "WHAT IT DOES: makes a negative voltage from a positive supply: +12 V in, -12.7 V out. (Buck-boost converters can step up or down. This one inverts.)\n\nHOW IT WORKS: M1 is on for 5.2 µs of every 10 µs. While it is on, SW is at 12 V and L1 goes from SW to ground, so the full 12 V is across L1 and its current ramps up 0.26 A per us, from 0.45 A to 1.78 A. D1 is blocked, because SW is above the output, and C1 alone feeds the load. When M1 turns off, L1's current can't stop. It keeps flowing downward through L1 to ground, and the only way to keep that current going is to drag SW below ground until D1 conducts. Current then flows from the output node, through D1 and L1, to ground: that pulls the output node below ground, charging C1 negative, and the 12.7 V across L1 now ramps its current back down. The charge delivered to the output per cycle sets how negative it gets: the ramp up and ramp down must cancel, 12 V × 5.2 µs = (|Vout|) × 4.8 µs, so |Vout| = Vin × D / (1 - D) = 13 V ideal, 12.7 V measured. No feedback: the duty alone sets Vout."
   },
   {
    "at": [
@@ -644,7 +644,7 @@
     10.5
    ],
    "wrap": 58,
-   "text": "WATCH: V SW is 12 V while M1 is on and -13 V while it is off. I L1 is a triangle between 0.45 A and 1.78 A. I D1 is the falling half of it. V out is -12.74 V with 0.07 V of ripple after about 10 ms. Start-up is violent: the empty C1 lets L1 current climb to 23 A in 0.3 ms, and V out overshoots to -20 V at 0.7 ms before settling.\n\nTRY: set VG1 width to 3.5 us (35 %). V out falls to -6.8 V (ideal -12 V x 0.35 / 0.65 = -6.5 V) and L1 current drops to zero for part of each cycle."
+   "text": "WATCH: V SW is 12 V while M1 is on and -13 V while it is off. I L1 is a triangle between 0.45 A and 1.78 A. I D1 is the falling half of it. V out is -12.74 V with 0.07 V of ripple after about 10 ms. Start-up is violent: the empty C1 lets L1 current climb to 23 A in 0.3 ms, and V out overshoots to -20 V at 0.7 ms before settling.\n\nTRY: set VG1 width to 3.5 µs (35 %). V out falls to -6.8 V (ideal -12 V × 0.35 / 0.65 = -6.5 V) and L1 current drops to zero for part of each cycle."
   },
   {
    "at": [
@@ -652,7 +652,7 @@
     4
    ],
    "wrap": 34,
-   "text": "M1 connects 12 V to SW for 5.2 us of every 10 us (52 %). VG1 sits between the gate and SW, because M1's source moves with SW."
+   "text": "M1 connects 12 V to SW for 5.2 µs of every 10 µs (52 %). VG1 sits between the gate and SW, because M1's source moves with SW."
   },
   {
    "at": [
@@ -668,7 +668,7 @@
     13.3
    ],
    "wrap": 36,
-   "text": "L1 (47 uH) is the energy store. C1 (220 uF) holds the negative output, which pushes 12.7 V / 24 ohm = 0.53 A through RL."
+   "text": "L1 (47 µH) is the energy store. C1 (220 µF) holds the negative output, which pushes 12.7 V / 24 Ω = 0.53 A through RL."
   }
  ],
  "led-driver-buck-constant-current": [
@@ -678,7 +678,7 @@
     -3
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: drives three LEDs in series at a steady 0.4 A from a supply that wanders between 20 V and 28 V, by controlling the current instead of the voltage. RS (0.4 ohm) tells the controller U1 how much current flows.\n\nHOW IT WORKS: at every tick of a 3.3 us clock (300 kHz), U1 turns S1 on. SW jumps to the input voltage and L1's current climbs through the LEDs and RS, making a voltage across RS (V sense = I x 0.4 ohm). When that reaches 0.2 V, which is 0.5 A, U1 turns S1 off. L1 keeps the current flowing through D1 and the LEDs, and it falls until the next tick. The peak is therefore always 0.5 A, and only the on-time changes: 1.8 us at 20 V in, 1.3 us at 28 V in (higher input, steeper climb, earlier stop). The valley is 0.33 A at 20 V and 0.28 A at 28 V, so the average moves only from 0.42 A to 0.39 A for a 40 % change of input. C1 takes the ripple."
+   "text": "WHAT IT DOES: drives three LEDs in series at a steady 0.4 A from a supply that wanders between 20 V and 28 V, by controlling the current instead of the voltage. RS (0.4 Ω) tells the controller U1 how much current flows.\n\nHOW IT WORKS: at every tick of a 3.3 µs clock (300 kHz), U1 turns S1 on. SW jumps to the input voltage and L1's current climbs through the LEDs and RS. That makes a voltage across RS (V sense = I × 0.4 Ω). When that reaches 0.2 V, which is 0.5 A, U1 turns S1 off. L1 keeps the current flowing through D1 and the LEDs, and it falls until the next tick. The peak is therefore always 0.5 A, and only the on-time changes: 1.8 µs at 20 V in, 1.3 µs at 28 V in (higher input, steeper climb, earlier stop). The valley is 0.33 A at 20 V and 0.28 A at 28 V, so the average moves only from 0.42 A to 0.39 A for a 40 % change of input. C1 takes the ripple."
   },
   {
    "at": [
@@ -686,7 +686,7 @@
     0
    ],
    "wrap": 50,
-   "text": "WATCH: V sense peaks at 0.2 V every cycle, I RS between 0.28 A and 0.5 A, while V1 sweeps 20 V to 28 V and back at 1 kHz. V sw is a pulse train whose width shrinks as V1 climbs. The LED string sits at 10.8 V.\n\nTRY: set RS to 0.2 ohm. U1 still stops at 0.2 V across RS, but that is now 1.0 A: the LED current doubles to about 0.87 A."
+   "text": "WATCH: V sense peaks at 0.2 V every cycle, I RS between 0.28 A and 0.5 A, while V1 sweeps 20 V to 28 V and back at 1 kHz. V sw is a pulse train whose width shrinks as V1 climbs. The LED string sits at 10.8 V.\n\nTRY: set RS to 0.2 Ω. U1 still stops at 0.2 V across RS, but that is now 1.0 A: the LED current doubles to about 0.87 A."
   },
   {
    "at": [
@@ -702,7 +702,7 @@
     29
    ],
    "wrap": 38,
-   "text": "While S1 is off, D1 lets L1 keep driving the LEDs. C1 (4.7 uF) across the LED string takes the ripple."
+   "text": "While S1 is off, D1 lets L1 keep driving the LEDs. C1 (4.7 µF) across the LED string takes the ripple."
   },
   {
    "at": [
@@ -720,7 +720,7 @@
     29.2
    ],
    "wrap": 74,
-   "text": "WHAT IT DOES: turns 48 V into 8.9 V through a transformer, and sets the output by shifting the timing of two half-bridges against each other rather than by changing a pulse width.\n\nHOW IT WORKS: each leg (MA/MB left, MC/MD right) swings its midpoint between 48 V and 0 V, on 9 us and off 9 us of each 20 us. The primary of T1, through LK, sits between the two midpoints. When MA and MD are on, the primary sees +48 V. When MA and MC are both on, both ends are at 48 V and it sees 0 V. So the primary voltage runs +48 V, 0 V, -48 V, 0 V. Power moves only in the +-48 V parts, 2 us of every 10 us here (the right leg lags by 3 us, less a 1 us gap between switches). During the 0 V parts LK's current just coasts, falling from 1.7 A to 0.4 A. D1 to D4 rectify, and L1 and C1 average the pulses: 48 V x 4 us / 20 us = 9.6 V ideal.\n\nWATCH: V left leg and V right leg are 48 V square waves, 3 us apart. I LK swings between +1.7 A and -1.7 A. V out is 8.92 V, and I L1 runs 0.17 A to 1.62 A.\n\nTRY: set VGC delay to 5 us and VGD delay to 15 us (lag 5 us): V out rises to 17.8 V. With 1.5 us and 11.5 us it falls to 2.2 V."
+   "text": "WHAT IT DOES: turns 48 V into 8.9 V through a transformer, and sets the output by shifting the timing of two half-bridges against each other rather than by changing a pulse width.\n\nHOW IT WORKS: each leg (MA/MB left, MC/MD right) swings its midpoint between 48 V and 0 V, on 9 µs and off 9 µs of each 20 µs. The primary of T1, through LK, sits between the two midpoints. When MA and MD are on, the primary sees +48 V. When MA and MC are both on, both ends are at 48 V and it sees 0 V. So the primary voltage runs +48 V, 0 V, -48 V, 0 V. Power moves only in the ±48 V parts, 2 µs of every 10 µs here (the right leg lags by 3 µs, less a 1 µs gap between switches). During the 0 V parts LK's current just coasts, falling from 1.7 A to 0.4 A. D1 to D4 rectify, and L1 and C1 average the pulses: 48 V × 4 µs / 20 µs = 9.6 V ideal.\n\nWATCH: V left leg and V right leg are 48 V square waves, 3 µs apart. I LK swings between +1.7 A and -1.7 A. V out is 8.92 V, and I L1 runs 0.17 A to 1.62 A.\n\nTRY: set VGC delay to 5 µs and VGD delay to 15 µs (lag 5 µs): V out rises to 17.8 V. With 1.5 µs and 11.5 µs it falls to 2.2 V."
   },
   {
    "at": [
@@ -728,7 +728,7 @@
     16.8
    ],
    "wrap": 32,
-   "text": "Left leg: MA connects its midpoint to 48 V, MB to ground, 10 us apart."
+   "text": "Left leg: MA connects its midpoint to 48 V, MB to ground, 10 µs apart."
   },
   {
    "at": [
@@ -736,7 +736,7 @@
     22.5
    ],
    "wrap": 32,
-   "text": "Right leg: MC and MD do the same, 3 us (54 degrees) later. That lag is the control."
+   "text": "Right leg: MC and MD do the same, 3 µs (54 degrees) later. That lag is the control."
   },
   {
    "at": [
@@ -744,7 +744,7 @@
     23.8
    ],
    "wrap": 30,
-   "text": "LK (5 uH) is the leakage inductance in series with T1's primary. It limits how fast the current changes when the voltage steps."
+   "text": "LK (5 µH) is the leakage inductance in series with T1's primary. It limits how fast the current changes when the voltage steps."
   },
   {
    "at": [
@@ -752,7 +752,7 @@
     12.9
    ],
    "wrap": 20,
-   "text": "D1 to D4 rectify. L1 and C1 smooth the pulses for RL (10 ohm)."
+   "text": "D1 to D4 rectify. L1 and C1 smooth the pulses for RL (10 Ω)."
   }
  ],
  "push-pull-converter": [
@@ -762,7 +762,7 @@
     36.6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: a push-pull converter: turns 12 V into 13.7 V through a transformer that is driven in one direction, then the other.\n\nHOW IT WORKS: the primary's centre tap is tied to 12 V. M1 and M2 take turns pulling one end to ground, each 8 us of every 20 us, with 2 us when both are off. While M1 is on, A is at 0 V and 12 V is across half the primary. The other half shares the core, so end B is pushed up to 24 V (2 x 12 V), and the secondary, 0.75 of the full primary, delivers 18 V to the bridge D1 to D4. The bridge makes 18 V pulses of one polarity, and L1 and C1 average them. M2 does the same the other way round. In the gaps both drains sit at 12 V, the transformer voltage is zero, and L1's current falls through the bridge. Pulses last 16 us of 20 us: Vout = 18 V x 0.8 = 14.4 V ideal, 13.7 V measured."
+   "text": "WHAT IT DOES: a push-pull converter: turns 12 V into 13.7 V through a transformer that is driven in one direction, then the other.\n\nHOW IT WORKS: the primary's centre tap is tied to 12 V. M1 and M2 take turns pulling one end to ground, each 8 µs of every 20 µs, with 2 µs when both are off. While M1 is on, A is at 0 V and 12 V is across half the primary. The other half shares the core, so end B is pushed up to 24 V (2 × 12 V), and the secondary, 0.75 of the full primary, delivers 18 V to the bridge D1 to D4. The bridge makes 18 V pulses of one polarity, and L1 and C1 average them. M2 does the same the other way round. In the gaps both drains sit at 12 V, the transformer voltage is zero, and L1's current falls through the bridge. Pulses last 16 µs of 20 µs: Vout = 18 V × 0.8 = 14.4 V ideal, 13.7 V measured."
   },
   {
    "at": [
@@ -770,7 +770,7 @@
     36.8
    ],
    "wrap": 60,
-   "text": "WATCH: V drain A and V drain B alternate between 0 V and 24 V and both sit at 12 V in the gaps. V out settles at 13.7 V after about 1 ms (13.4 V at the end of the default run). I L1 runs from 1.06 A to 1.67 A.\n\nTRY: set VGA and VGB width to 5 us (25 %). V out falls to 8.45 V (18 V x 10 / 20 = 9 V ideal)."
+   "text": "WATCH: V drain A and V drain B alternate between 0 V and 24 V and both sit at 12 V in the gaps. V out settles at 13.7 V after about 1 ms (13.4 V at the end of the default run). I L1 runs from 1.06 A to 1.67 A.\n\nTRY: set VGA and VGB width to 5 µs (25 %). V out falls to 8.45 V (18 V × 10 / 20 = 9 V ideal)."
   },
   {
    "at": [
@@ -778,7 +778,7 @@
     13
    ],
    "wrap": 34,
-   "text": "The centre tap sits on 12 V. M1 and M2 each pull one end to ground, so the core is driven both ways. RN and CN (33 ohm, 1 nF) absorb the spike when a drain is released."
+   "text": "The centre tap sits on 12 V. M1 and M2 each pull one end to ground, so the core is driven both ways. RN and CN (33 Ω, 1 nF) absorb the spike when a drain is released."
   },
   {
    "at": [
@@ -786,7 +786,7 @@
     18.3
    ],
    "wrap": 34,
-   "text": "VGA and VGB switch each transistor on for 8 us of every 20 us (40 %, 50 kHz). The 2 us gap between them stops both pulling at once."
+   "text": "VGA and VGB switch each transistor on for 8 µs of every 20 µs (40 %, 50 kHz). The 2 µs gap between them stops both pulling at once."
   },
   {
    "at": [
@@ -794,7 +794,7 @@
     24.5
    ],
    "wrap": 32,
-   "text": "D1 to D4 form a bridge rectifier. L1 and C1 smooth it for RL (10 ohm): 1.4 A."
+   "text": "D1 to D4 form a bridge rectifier. L1 and C1 smooth it for RL (10 Ω): 1.4 A."
   }
  ],
  "sepic": [
@@ -804,7 +804,7 @@
     -16
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: a SEPIC converter turns 9 V into 12.2 V without inverting the output. It can step up or down.\n\nHOW IT WORKS: C1 sits between the switch node SW and L2 and settles at the input voltage, 9 V on average. While M1 is on (5.8 us of 10 us), SW is at 0 V. L1 is across the 9 V input, so its current ramps up from 0.27 A to 1.18 A. L2's top end sits about 9 V below ground, held there by C1, so L2 is also across 9 V and ramps up as well, its current flowing the other way (to -1.04 A), taken out of C1. Both inductors are 100 uH, so neither current falls to zero. D1 is blocked, and C2 supplies the load. M1 carries the sum of both currents, 1.9 A at the peak. When M1 turns off, L1's current can't stop. It flows through C1 and D1 to the output, which pushes SW up to about 21 V (Vin + Vout). Both inductors now deliver into D1 and the output, and ramp down. Balancing the two ramps gives Vout = Vin x D / (1 - D): 9 V x 0.58 / 0.42 = 12.4 V ideal, 12.2 V measured.\n\nWATCH: V SW is 0 V (on) or about 21 V (off), with a spike to 22.3 V at turn-off. I L1 rises and falls between 0.27 A and 1.18 A, and I L2 is a mirror triangle between -1.04 A and 0 A. V out is 12.2 V with 0.09 V ripple, once settled (it overshoots to 20.6 V early, is at 13.1 V at 2 ms and 12.3 V at 4 ms).\n\nTRY: set VG1 width to 4 us (40 %). V out falls to 5.8 V, below the 9 V input, so it steps down. The formula says 6.0 V; at 45 % (4.5 us) the output is 7.1 V."
+   "text": "WHAT IT DOES: a SEPIC converter turns 9 V into 12.2 V without inverting the output. It can step up or down.\n\nHOW IT WORKS: C1 sits between the switch node SW and L2 and settles at the input voltage, 9 V on average. While M1 is on (5.8 µs of 10 µs), SW is at 0 V. L1 is across the 9 V input, so its current ramps up from 0.27 A to 1.18 A. L2's top end sits about 9 V below ground, held there by C1, so L2 is also across 9 V and ramps up as well, its current flowing the other way (to -1.04 A), taken out of C1. Both inductors are 100 µH, so neither current falls to zero. D1 is blocked, and C2 supplies the load. M1 carries the sum of both currents, 1.9 A at the peak. When M1 turns off, L1's current can't stop. It flows through C1 and D1 to the output, which pushes SW up to about 21 V (Vin + Vout). Both inductors now deliver into D1 and the output, and ramp down. Balancing the two ramps gives Vout = Vin × D / (1 - D): 9 V × 0.58 / 0.42 = 12.4 V ideal, 12.2 V measured.\n\nWATCH: V SW is 0 V (on) or about 21 V (off), with a spike to 22.3 V at turn-off. I L1 rises and falls between 0.27 A and 1.18 A, and I L2 is a mirror triangle between -1.04 A and 0 A. V out is 12.2 V with 0.09 V ripple, once settled (it overshoots to 20.6 V early, is at 13.1 V at 2 ms and 12.3 V at 4 ms).\n\nTRY: set VG1 width to 4 µs (40 %). V out falls to 5.8 V, below the 9 V input, so it steps down. The formula says 6.0 V. At 45 % (4.5 µs) the output is 7.1 V."
   },
   {
    "at": [
@@ -812,7 +812,7 @@
     15.5
    ],
    "wrap": 34,
-   "text": "M1 pulls SW to ground for 5.8 us of every 10 us (58 %). While it is on, L1 stores energy from the 9 V input."
+   "text": "M1 pulls SW to ground for 5.8 µs of every 10 µs (58 %). While it is on, L1 stores energy from the 9 V input."
   },
   {
    "at": [
@@ -820,7 +820,7 @@
     15.5
    ],
    "wrap": 44,
-   "text": "C1 (10 uF) passes energy from L1 to L2 and also blocks DC, so the output isn't tied to the input. D1 feeds the output only when M1 is off."
+   "text": "C1 (10 µF) passes energy from L1 to L2 and also blocks DC, so the output isn't tied to the input. D1 feeds the output only when M1 is off."
   },
   {
    "at": [
@@ -828,7 +828,7 @@
     5.5
    ],
    "wrap": 26,
-   "text": "C2 holds the output steady and RL (24 ohm) draws 12.2 V / 24 = 0.51 A."
+   "text": "C2 holds the output steady and RL (24 Ω) draws 12.2 V / 24 = 0.51 A."
   }
  ],
  "sync-buck": [
@@ -838,7 +838,7 @@
     -5
    ],
    "wrap": 60,
-   "text": "WHAT IT DOES: a buck converter that steps 12 V down to 5.14 V like the basic one, but replaces the freewheel diode with a second transistor (M2), so there is almost no voltage lost while the inductor current flows around the loop.\n\nHOW IT WORKS: M1 is on for 4.3 us of every 10 us. While it is on, SW is at 12 V, L1 sees 12 V minus Vout, and its current ramps up from 0.71 A to 1.34 A. When M1 turns off, L1 keeps its current flowing, and it needs a path from ground. The basic buck uses a diode, which drops about 0.7 V: at 1 A that is 0.7 W of heat. Here M2 turns on and gives L1 a path with a drop of only 8 mV (1 A x its 10 milliohm resistance). Both transistors must never be on together, or they would short the 12 V supply, so M2 waits 100 ns after M1 turns off and switches off 200 ns before M1 turns on again. During those gaps, nothing is switched on, and the current in L1 goes through the body diode inside M2, pulling SW 0.7 V below ground. Vout is about 12 V x 43 % = 5.16 V, 5.14 V measured."
+   "text": "WHAT IT DOES: a buck converter that steps 12 V down to 5.14 V like the basic one, but replaces the freewheel diode with a second transistor (M2), so there is almost no voltage lost while the inductor current flows around the loop.\n\nHOW IT WORKS: M1 is on for 4.3 µs of every 10 µs. While it is on, SW is at 12 V, L1 sees 12 V minus Vout, and its current ramps up from 0.71 A to 1.34 A. When M1 turns off, L1 keeps its current flowing, and it needs a path from ground. The basic buck uses a diode, which drops about 0.7 V: at 1 A that is 0.7 W of heat. Here M2 turns on and gives L1 a path with a drop of only 8 mV (1 A x its 10 milliohm resistance). Both transistors must never be on together, or they would short the 12 V supply, so M2 waits 100 ns after M1 turns off and switches off 200 ns before M1 turns on again. During those gaps, nothing is switched on, and the current in L1 goes through the body diode inside M2, pulling SW 0.7 V below ground. Vout is about 12 V × 43 % = 5.16 V, 5.14 V measured."
   },
   {
    "at": [
@@ -854,7 +854,7 @@
     4.4
    ],
    "wrap": 15,
-   "text": "M1 is on 4.3 us of 10 us. VG1 floats on SW."
+   "text": "M1 is on 4.3 µs of 10 µs. VG1 floats on SW."
   },
   {
    "at": [
@@ -878,7 +878,7 @@
     15.5
    ],
    "wrap": 34,
-   "text": "L1 (47 uH) and C1 (100 uF) smooth the pulses. RL (5 ohm) draws 5.14 V / 5 ohm = 1.03 A."
+   "text": "L1 (47 µH) and C1 (100 µF) smooth the pulses. RL (5 Ω) draws 5.14 V / 5 Ω = 1.03 A."
   }
  ],
  "two-phase-buck": [
@@ -888,7 +888,7 @@
     -5
    ],
    "wrap": 58,
-   "text": "WHAT IT DOES: steps 12 V down to 5 V for a 2 A load using two small buck converters that share the work and switch half a period apart, so the ripple in the output is much smaller than either one makes alone.\n\nHOW IT WORKS: each phase is an ordinary buck: its transistor (M1 or M2) turns on for 4.35 us of every 10 us, SW goes to 12 V and the inductor current climbs; the transistor turns off, the diode takes over, and the current falls. Each inductor therefore carries a triangle of 0.69 A to 1.33 A, 0.64 A peak to peak, averaging 1 A, half the load. VG2 starts 5 us after VG1, so while L1's current is rising, L2's is falling, and the two triangles cancel each other. The sum, which is what C1 and the load actually receive, only varies between 1.95 A and 2.09 A (0.14 A peak to peak), and that repeats twice per period, at 200 kHz. Vout is 12 V x 43.5 % = 5.2 V ideal, less the diode and resistance losses: 5.04 V."
+   "text": "WHAT IT DOES: steps 12 V down to 5 V for a 2 A load using two small buck converters that share the work and switch half a period apart, so the ripple in the output is much smaller than either one makes alone.\n\nHOW IT WORKS: each phase is an ordinary buck: its transistor (M1 or M2) turns on for 4.35 µs of every 10 µs, SW goes to 12 V and the inductor current climbs. The transistor turns off, the diode takes over, and the current falls. Each inductor therefore carries a triangle of 0.69 A to 1.33 A, 0.64 A peak to peak, averaging 1 A, half the load. VG2 starts 5 µs after VG1, so while L1's current is rising, L2's is falling, and the two triangles cancel each other. The sum, which is what C1 and the load actually receive, only varies between 1.95 A and 2.09 A (0.14 A peak to peak), and that repeats twice per period, at 200 kHz. Vout is 12 V × 43.5 % = 5.2 V ideal, less the diode and resistance losses: 5.04 V."
   },
   {
    "at": [
@@ -896,7 +896,7 @@
     9
    ],
    "wrap": 58,
-   "text": "WATCH: I L1 and I L2 are the same triangle, 5 us apart. I load is almost flat at 2.02 A. V out is 5.040 V with about 4 mV of ripple.\n\nTRY: set VG2 delay to 0, so both phases switch together. The triangles now add: the sum swings 1.37 A to 2.66 A, and the V out ripple grows from 4 mV to about 39 mV."
+   "text": "WATCH: I L1 and I L2 are the same triangle, 5 µs apart. I load is almost flat at 2.02 A. V out is 5.040 V with about 4 mV of ripple.\n\nTRY: set VG2 delay to 0, so both phases switch together. The triangles now add: the sum swings 1.37 A to 2.66 A, and the V out ripple grows from 4 mV to about 39 mV."
   },
   {
    "at": [
@@ -912,7 +912,7 @@
     15.5
    ],
    "wrap": 38,
-   "text": "Phase 2 (M2, D2, L2) is a copy of phase 1, but VG2 starts 5 us later, half a period (180 degrees)."
+   "text": "Phase 2 (M2, D2, L2) is a copy of phase 1, but VG2 starts 5 µs later, half a period (180 degrees)."
   },
   {
    "at": [
@@ -920,7 +920,7 @@
     -3.5
    ],
    "wrap": 30,
-   "text": "Both inductor currents join and C1 smooths them. RL (2.5 ohm) draws 5 V / 2.5 ohm = 2 A."
+   "text": "Both inductor currents join and C1 smooths them. RL (2.5 Ω) draws 5 V / 2.5 Ω = 2 A."
   }
  ],
  "sync-buck-ic-24v-to-5v": [
@@ -930,7 +930,7 @@
     32
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: steps 24 V down to 5 V for a 1 A load (5 W) with a synchronous buck converter IC.\n\nHOW IT WORKS: the IC U1 has a high-side and a low-side switch. It switches SW between 24 V and ground at 500 kHz and adjusts the duty cycle until the feedback pin FB is at 0.8 V. R1 and R2 divide the output, so OUT = 0.8 V x (1 + 52.3k / 10k) = 4.98 V. L1 (27 uH) and CO (47 uF) average SW. CB lifts the high-side driver above the input. The power-good pin is open drain and is left open.\n\nWATCH: OUT = 4.984 V with 3.2 mV of ripple, FB = 0.800 V. SW swings between -0.64 V and 23.9 V. The inductor current averages 0.997 A and ripples between 0.85 A and 1.15 A (0.3 A peak to peak, the design value). The output reaches its value after the 0.5 ms soft start.\n\nTRY: set R1 to 31.6k: OUT = 0.8 x (1 + 3.16) = 3.328 V."
+   "text": "WHAT IT DOES: steps 24 V down to 5 V for a 1 A load (5 W) with a synchronous buck converter IC.\n\nHOW IT WORKS: the IC U1 has a high-side and a low-side switch. It switches SW between 24 V and ground at 500 kHz and adjusts the duty cycle until the feedback pin FB is at 0.8 V. R1 and R2 divide the output, so OUT = 0.8 V × (1 + 52.3k / 10k) = 4.98 V. L1 (27 µH) and CO (47 µF) average SW. CB lifts the high-side driver above the input. The power-good pin is open drain and is left open.\n\nWATCH: OUT = 4.984 V with 3.2 mV of ripple, FB = 0.800 V. SW swings between -0.64 V and 23.9 V. The inductor current averages 0.997 A and ripples between 0.85 A and 1.15 A (0.3 A peak to peak, the design value). The output reaches its value after the 0.5 ms soft start.\n\nTRY: set R1 to 31.6k: OUT = 0.8 × (1 + 3.16) = 3.328 V."
   },
   {
    "at": [
@@ -956,7 +956,7 @@
     29
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: boosts 5 V to 12 V for a 120 mA load with an MT3608-class boost converter IC.\n\nHOW IT WORKS: the IC switches the lower end of L1 to ground at 1.2 MHz. While the switch is on the inductor current rises; when it turns off the current flows through D1 into CO. The controller sets the duty cycle until FB is at 0.6 V, so OUT = 0.6 V x (1 + 191k / 10k) = 12.1 V. The soft start (0.3 ms) avoids an input surge.\n\nWATCH: OUT averages 12.05 V with about 40 mV of ripple and FB = 0.600 V. The inductor current averages 0.309 A, between 0.167 A and 0.442 A, which matches 12 V x 0.12 A / 5 V / 0.9.\n\nTRY: set R1 to 100k: OUT = 0.6 x (1 + 10) = 6.60 V."
+   "text": "WHAT IT DOES: boosts 5 V to 12 V for a 120 mA load with an MT3608-class boost converter IC.\n\nHOW IT WORKS: the IC switches the lower end of L1 to ground at 1.2 MHz. While the switch is on the inductor current rises. When it turns off the current flows through D1 into CO. The controller sets the duty cycle until FB is at 0.6 V, so OUT = 0.6 V × (1 + 191k / 10k) = 12.1 V. The soft start (0.3 ms) avoids an input surge.\n\nWATCH: OUT averages 12.05 V with about 40 mV of ripple and FB = 0.600 V. The inductor current averages 0.309 A, between 0.167 A and 0.442 A, which matches 12 V × 0.12 A / 5 V / 0.9.\n\nTRY: set R1 to 100k: OUT = 0.6 × (1 + 10) = 6.60 V."
   },
   {
    "at": [
@@ -964,7 +964,7 @@
     24
    ],
    "wrap": 40,
-   "text": "L1 stores the energy; D1 is a Schottky rectifier."
+   "text": "L1 stores the energy. D1 is a Schottky rectifier."
   }
  ],
  "boost-ic-synchronous-3v3-to-5v-hand-placed": [
@@ -974,7 +974,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: raises the 3.3 V of a Li-ion cell to 5 V for a load of 0.5 A with a synchronous boost converter IC.\n\nHOW IT WORKS: U1 switches the lower end of L1 (10 uH) to ground at 1.2 MHz to build up the inductor current, then connects it to the output VOUT through an internal switch. That replaces the diode of the usual boost converter. R1 (732 kohm) and R2 (100 kohm) divide the output to the feedback pin, and the IC regulates FB to 0.6 V, so OUT = 0.6 V x (1 + 732 / 100) = 4.99 V. EN and VIN are connected to the cell. CIN and CO are the input and output capacitors. The load RL is 10 ohm.\n\nWATCH: OUT starts up with the soft start and reaches 4.96 V at 0.9 ms. Then it averages 4.980 V with 22 mV of ripple and FB is 0.598 V. The inductor current averages 0.783 A, which is 5 V x 0.5 A / 3.3 V / 0.97.\n\nTRY: set RL r to 5. The load is 1 A, OUT is 4.968 V and the input current is 1.56 A. Set R1 r to 619000. OUT falls to 4.31 V."
+   "text": "WHAT IT DOES: raises the 3.3 V of a Li-ion cell to 5 V for a load of 0.5 A with a synchronous boost converter IC.\n\nHOW IT WORKS: U1 switches the lower end of L1 (10 µH) to ground at 1.2 MHz to build up the inductor current, then connects it to the output VOUT through an internal switch. That replaces the diode of the usual boost converter. R1 (732 kΩ) and R2 (100 kΩ) divide the output to the feedback pin, and the IC regulates FB to 0.6 V, so OUT = 0.6 V × (1 + 732 / 100) = 4.99 V. EN and VIN are connected to the cell. CIN and CO are the input and output capacitors. The load RL is 10 Ω.\n\nWATCH: OUT starts up with the soft start and reaches 4.96 V at 0.9 ms. Then it averages 4.980 V with 22 mV of ripple and FB is 0.598 V. The inductor current averages 0.783 A, which is 5 V × 0.5 A / 3.3 V / 0.97.\n\nTRY: set RL r to 5. The load is 1 A, OUT is 4.968 V and the input current is 1.56 A. Set R1 r to 619000. OUT falls to 4.31 V."
   },
   {
    "at": [
@@ -1000,7 +1000,7 @@
     26
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: drives three white LEDs with a constant current of 20 mA from a Li-ion cell that falls from 4.2 V to 3.0 V, with a boost converter IC.\n\nHOW IT WORKS: the IC U1 controls its output so that the voltage on its FB pin is 0.6 V. FB is connected to the top of the sense resistor RS (30 ohm), which is in series with the three LEDs. So the converter raises the output voltage until the LEDs carry 0.6 V / 30 ohm = 20 mA, whatever the supply voltage. The inductor L1 (22 uH) and the Schottky diode D1 are the usual boost power stage and CO (4.7 uF) smooths the output. V1 ramps from 4.2 V to 3.0 V to stand for the discharge of the cell.\n\nWATCH: the output settles at 10.15 V, which is 9.55 V across the LEDs and 0.6 V across RS. The LED current is 19.9 mA at the end, when the cell is at 3.0 V. During the first 0.3 ms the soft start gives an overshoot to 20.9 mA.\n\nTRY: set RS r to 60. The current is 9.9 mA and OUT is 9.94 V. The LEDs are half as bright."
+   "text": "WHAT IT DOES: drives three white LEDs with a constant current of 20 mA from a Li-ion cell that falls from 4.2 V to 3.0 V, with a boost converter IC.\n\nHOW IT WORKS: the IC U1 controls its output so that the voltage on its FB pin is 0.6 V. FB is connected to the top of the sense resistor RS (30 Ω), which is in series with the three LEDs. So the converter raises the output voltage until the LEDs carry 0.6 V / 30 Ω = 20 mA, whatever the supply voltage. The inductor L1 (22 µH) and the Schottky diode D1 are the usual boost power stage and CO (4.7 µF) smooths the output. V1 ramps from 4.2 V to 3.0 V to stand for the discharge of the cell.\n\nWATCH: the output settles at 10.15 V, which is 9.55 V across the LEDs and 0.6 V across RS. The LED current is 19.9 mA at the end, when the cell is at 3.0 V. During the first 0.3 ms the soft start gives an overshoot to 20.9 mA.\n\nTRY: set RS r to 60. The current is 9.9 mA and OUT is 9.94 V. The LEDs are half as bright."
   },
   {
    "at": [
@@ -1026,7 +1026,7 @@
     27
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: powers up two supply rails in a fixed order, 5 V first and 3.3 V after it, with no sequencer chip. Many processors and memories need this: the core must not be powered before the I/O rail.\n\nHOW IT WORKS: U1 is a synchronous buck converter IC that turns 12 V into 5 V. Its feedback divider RA1 and RB1 (52.3 kohm and 10 kohm) sets 0.8 V x (1 + 5.23) = 4.98 V. Its power-good pin PG is an open drain output, so RPG pulls it up to the 5 V rail: PG is low while the rail is too low and rises with the rail once it is in range. PG is wired to the enable pin of U2, a second buck IC of the same kind that turns 5 V into 3.3 V (RA2 and RB2 give 0.8 V x 4.16 = 3.33 V). RPG2 does the same for the PG pin of U2, which this example does not use. Each IC soft-starts in 0.5 ms. VS rises to 12 V in 0.1 ms.\n\nWATCH: V5 passes 4.5 V at 0.73 ms and PG1 rises at 0.75 ms. V33 stays at 0 V until then, reaches 1.65 V at 1.11 ms and 3.0 V at 1.40 ms. Starting the second rail loads the first, which dips to 4.69 V at 1.40 ms. At the end V5 is 4.96 V and V33 3.30 V, with 13 mV of switching ripple on the 5 V.\n\nTRY: set U1 ss_time to 0.001. The 5 V rail takes twice as long, 4.5 V at 1.10 ms, and the 3.3 V rail follows it: V33 reaches 3.0 V at 1.78 ms."
+   "text": "WHAT IT DOES: powers up two supply rails in a fixed order, 5 V first and 3.3 V after it, with no sequencer chip. Many processors and memories need this: the core must not be powered before the I/O rail.\n\nHOW IT WORKS: U1 is a synchronous buck converter IC that turns 12 V into 5 V. Its feedback divider RA1 and RB1 (52.3 kΩ and 10 kΩ) sets 0.8 V × (1 + 5.23) = 4.98 V. Its power-good pin PG is an open drain output, so RPG pulls it up to the 5 V rail: PG is low while the rail is too low and rises with the rail once it is in range. PG is wired to the enable pin of U2, a second buck IC of the same kind that turns 5 V into 3.3 V (RA2 and RB2 give 0.8 V × 4.16 = 3.33 V). RPG2 does the same for the PG pin of U2, which this example does not use. Each IC soft-starts in 0.5 ms. VS rises to 12 V in 0.1 ms.\n\nWATCH: V5 passes 4.5 V at 0.73 ms and PG1 rises at 0.75 ms. V33 stays at 0 V until then, reaches 1.65 V at 1.11 ms and 3.0 V at 1.40 ms. Starting the second rail loads the first, which dips to 4.69 V at 1.40 ms. At the end V5 is 4.96 V and V33 3.30 V, with 13 mV of switching ripple on the 5 V.\n\nTRY: set U1 ss_time to 0.001. The 5 V rail takes twice as long, 4.5 V at 1.10 ms, and the 3.3 V rail follows it: V33 reaches 3.0 V at 1.78 ms."
   },
   {
    "at": [
@@ -1058,7 +1058,7 @@
     10.5
    ],
    "wrap": 20,
-   "text": "V5 feeds the second stage and the 25 ohm load RL1."
+   "text": "V5 feeds the second stage and the 25 Ω load RL1."
   },
   {
    "at": [
@@ -1084,7 +1084,7 @@
     42
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows why most modern buck converters replace the freewheel diode with a second MOSFET. Both converters make about 5 V at 2 A from 12 V, so the difference is the rectifier.\n\nHOW IT WORKS: M1 is the main switch, an N-channel MOSFET with its gate drive VG1 floating on the switch node SW. The 47 uH inductor L1 and the 100 uF capacitor CO filter the pulses. In A the current of L1 flows through the Schottky diode D1 while M1 is off, with a drop of about 0.44 V. In B the low-side MOSFET M2 takes over, switched on by VG2 100 ns after M1 turns off and off 200 ns before M1 turns on again. That dead time stops both switches from conducting together. M2 drops only the current times its on resistance.\n\nWATCH: SW A dips to -0.44 V during freewheeling, SW B to only -0.02 V. A delivers 4.88 V at 94.0 percent efficiency and loses 0.61 W. B delivers 5.11 V at 98.5 percent and loses 0.16 W. The duty cycle is the same, so B gives a higher output voltage. The inductor current is 1.95 A on average in A and 2.03 A in B, with 0.7 A of ripple.\n\nTRY: set VG2B delay to 4.8e-6 and width to 4.6e-6. The dead times grow to 500 ns and 600 ns, the body diode of M2 conducts for longer (SW B dips to -0.74 V) and the efficiency falls to 97.2 percent."
+   "text": "WHAT IT DOES: shows why most modern buck converters replace the freewheel diode with a second MOSFET. Both converters make about 5 V at 2 A from 12 V, so the difference is the rectifier.\n\nHOW IT WORKS: M1 is the main switch, an N-channel MOSFET with its gate drive VG1 floating on the switch node SW. The 47 µH inductor L1 and the 100 µF capacitor CO filter the pulses. In A the current of L1 flows through the Schottky diode D1 while M1 is off, with a drop of about 0.44 V. In B the low-side MOSFET M2 takes over, switched on by VG2 100 ns after M1 turns off and off 200 ns before M1 turns on again. That dead time stops both switches from conducting together. M2 drops only the current times its on resistance.\n\nWATCH: SW A dips to -0.44 V during freewheeling, SW B to only -0.02 V. A delivers 4.88 V at 94.0 percent efficiency and loses 0.61 W. B delivers 5.11 V at 98.5 percent and loses 0.16 W. The duty cycle is the same, so B gives a higher output voltage. The inductor current is 1.95 A on average in A and 2.03 A in B, with 0.7 A of ripple.\n\nTRY: set VG2B delay to 4.8e-6 and width to 4.6e-6. The dead times grow to 500 ns and 600 ns, the body diode of M2 conducts for longer (SW B dips to -0.74 V) and the efficiency falls to 97.2 percent."
   },
   {
    "at": [
@@ -1110,7 +1110,7 @@
     30
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: shows where the output ripple of a boost converter comes from and why the capacitor type matters as much as its size.\n\nHOW IT WORKS: both converters have a 22 uH inductor, a Schottky diode, a low-side MOSFET and a 24 ohm load, switched at 100 kHz with a duty cycle of 58 percent. A boost converter feeds its output in pulses: the diode only carries current while the switch is off and the pulses peak at 2.4 A. These pulses flow through the capacitor. In A, CO is 100 uF with 0.3 ohm ESR, a typical electrolytic. In B it is 22 uF with 5 mohm, a ceramic. The ripple is the sum of the charge ripple, the load current drawn while the switch is on divided by f x C, and the voltage of the pulses on the ESR.\n\nWATCH: OUT A averages 11.26 V with 0.84 V peak to peak of ripple, most of it ESR. OUT B averages 11.47 V with 0.29 V of ripple, mostly charge. The inductor current in both is between 0.4 A and 1.85 A.\n\nTRY: set COB esr to 0.3. The ceramic gets the same ESR as the electrolytic and its ripple rises from 0.29 V to 0.71 V, so size alone did not help."
+   "text": "WHAT IT DOES: shows where the output ripple of a boost converter comes from and why the capacitor type matters as much as its size.\n\nHOW IT WORKS: both converters have a 22 µH inductor, a Schottky diode, a low-side MOSFET and a 24 Ω load, switched at 100 kHz with a duty cycle of 58 percent. A boost converter feeds its output in pulses: the diode only carries current while the switch is off and the pulses peak at 2.4 A. These pulses flow through the capacitor. In A, CO is 100 µF with 0.3 Ω ESR, a typical electrolytic. In B it is 22 µF with 5 mΩ, a ceramic. The ripple is the sum of the charge ripple, the load current drawn while the switch is on divided by f x C, and the voltage of the pulses on the ESR.\n\nWATCH: OUT A averages 11.26 V with 0.84 V peak to peak of ripple, most of it ESR. OUT B averages 11.47 V with 0.29 V of ripple, mostly charge. The inductor current in both is between 0.4 A and 1.85 A.\n\nTRY: set COB esr to 0.3. The ceramic gets the same ESR as the electrolytic and its ripple rises from 0.29 V to 0.71 V, so size alone did not help."
   },
   {
    "at": [
@@ -1118,7 +1118,7 @@
     1
    ],
    "wrap": 30,
-   "text": "A: 100 uF electrolytic, 0.3 ohm ESR."
+   "text": "A: 100 µF electrolytic, 0.3 Ω ESR."
   },
   {
    "at": [
@@ -1126,7 +1126,7 @@
     16
    ],
    "wrap": 30,
-   "text": "B: 22 uF ceramic, 5 mohm ESR."
+   "text": "B: 22 µF ceramic, 5 mΩ ESR."
   }
  ]
 }

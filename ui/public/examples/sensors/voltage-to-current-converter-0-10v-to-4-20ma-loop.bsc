@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "0 to 10 V to 4 to 20 mA converter with an op-amp and a MOSFET",
   "category": "Sensors",
-  "description": "An op-amp forces the voltage across a 250 Ω sense resistor to follow 1 V + 0.4 x VIN. Resistors of 10 kΩ, 20 kΩ and 10 kΩ scale the input and mix in a 5 V reference for the 1 V offset. The MOSFET passes whatever current that needs, so the loop carries 4.00 mA at 0 V in and 20.00 mA at 10 V in, whatever the load, until the 24 V supply runs out. The current stays at 20.00 mA up to a 900 Ω load and drops to 19.2 mA with 1 kΩ.",
+  "description": "An op-amp forces the voltage across a 250 Ω sense resistor to follow 1 V + 0.4 × VIN. Resistors of 10 kΩ, 20 kΩ and 10 kΩ scale the input and mix in a 5 V reference for the 1 V offset. The MOSFET passes whatever current that needs, so the loop carries 4.00 mA at 0 V in and 20.00 mA at 10 V in, whatever the load, until the 24 V supply runs out. The current stays at 20.00 mA up to a 900 Ω load and drops to 19.2 mA with 1 kΩ.",
   "sim": {"dt":0.0001,"speed":0.006,"vRange":6,"simulate":{"stop":0.06,"maxStep":0.00025}},
   "parts": [
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[21,13],[21,15],[27,14]]},
@@ -39,7 +39,7 @@
     {"label":"I loop","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: turns a 0 to 10 V control voltage into a 4 to 20 mA current loop signal,\nthe standard way to send an analog value over a long cable to a PLC.\n\nHOW IT WORKS: RA, RB and RC make the voltage at the op-amp input 0.4 x VIN + 0.2 x 5 V.\nU1 drives the gate of Q1 until the voltage at RS equals that, so the loop current is\nthat voltage divided by 250 ohm. The gate takes no current, so there is no error from\nthe transistor. RL is the receiver and the cable.\n\nWATCH: VS is 1.00 V at 0 V in (4.00 mA), 3.04 V at 5.1 V in (12.18 mA) and 5.00 V at 10\nV in (20.00 mA). VIN ramps from 0 to 10 V between 5 and 50 ms.\n\nTRY: set RL to 1000 ohm. The 24 V supply can no longer drive 20 mA through the loop and\nQ1, and the current ends at 19.2 mA.","explain":true},
+    {"kind":"text","at":[3,31],"text":"WHAT IT DOES: turns a 0 to 10 V control voltage into a 4 to 20 mA current loop signal,\nthe standard way to send an analog value over a long cable to a PLC.\n\nHOW IT WORKS: RA, RB and RC make the voltage at the op-amp input 0.4 × VIN + 0.2 × 5 V.\nU1 drives the gate of Q1 until the voltage at RS equals that, so the loop current is\nthat voltage divided by 250 Ω. The gate takes no current, so there is no error from the\ntransistor. RL is the receiver and the cable.\n\nWATCH: VS is 1.00 V at 0 V in (4.00 mA), 3.04 V at 5.1 V in (12.18 mA) and 5.00 V at 10\nV in (20.00 mA). VIN ramps from 0 to 10 V between 5 and 50 ms.\n\nTRY: set RL to 1000 Ω. The 24 V supply can no longer drive 20 mA through the loop and\nQ1, and the current ends at 19.2 mA.","explain":true},
     {"kind":"text","at":[2,9],"text":"V1 is the control\nvoltage.","explain":true},
     {"kind":"text","at":[9,20],"text":"RA, RB and RC scale VIN\nand add 1 V of offset.","explain":true},
     {"kind":"text","at":[17,21],"text":"RS senses the loop\ncurrent.","explain":true},

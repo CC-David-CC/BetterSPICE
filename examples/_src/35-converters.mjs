@@ -17,7 +17,7 @@ export default function (def0) {
   const cat = 'Data converters';
 
   def0({ slug: 'flash-adc-3bit', category: cat, name: '3-bit flash ADC',
-    description: 'A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once, giving a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.',
+    description: 'A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once. The result is a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.',
     sim: sim(8e-3, 1e-3, 2e-5) }, c => {
     // the ladder, the seven comparators and the encoder as three sheets
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Reference ladder': [/^RL\d$/], 'Comparators': [/^C[1-7]$/], 'Encoder': ['N4', 'N2', 'N6', 'A1', 'A2', 'A3', 'A4', 'O1', 'O0', 'B2', 'D0', 'D1', 'D2', 'RD0', 'RD1', 'RD2'] });
@@ -34,7 +34,7 @@ export default function (def0) {
   });
 
   def({ slug: 'sar-adc-4bit-ctrl', category: cat, name: '4-bit successive-approximation ADC',
-    description: 'A SAR ADC finds the code by binary search: the controller (a ctrl block) tries the MSB, a DAC turns the trial code into a voltage and a comparator says whether the input is higher. The bit is kept or dropped and the next one is tried: 4 comparisons for 4 bits. The result R3..R0 updates after every conversion; the input slowly ramps.',
+    description: 'A SAR ADC finds the code by binary search: the controller (a ctrl block) tries the MSB, a DAC turns the trial code into a voltage and a comparator says whether the input is higher. The bit is kept or dropped and the next one is tried: 4 comparisons for 4 bits. The result R3..R0 updates after every conversion. The input slowly ramps.',
     sim: sim(12e-3, 1.5e-3, 5e-6) }, L => {
     L.vpl('VI', 3, 4, 'VIN', [[0, 0.1], [12e-3, 4.9]]); L.supply(9, 4);
     const code = `fn init(s) { s.n = 0; s.code = 0; s.res = 0; }
@@ -57,7 +57,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'dual-slope-adc', category: cat, name: 'Dual-slope integrating ADC',
-    description: 'Phase 1 integrates the unknown input for a fixed 2 ms, phase 2 integrates a −2.5 V reference until the integrator output returns to zero: the time that takes is proportional to the input, and the controller counts it. Component values drop out of the result, which is why bench multimeters use this. VIN steps from 0.5 V to 1.5 V to 2.4 V; the DAC shows the digital result.',
+    description: 'Phase 1 integrates the unknown input for a fixed 2 ms, phase 2 integrates a −2.5 V reference until the integrator output returns to zero: the time that takes is proportional to the input, and the controller counts it. Component values drop out of the result, which is why bench multimeters use this. VIN steps from 0.5 V to 1.5 V to 2.4 V. The DAC shows the digital result.',
     sim: sim(27e-3, 3e-3, 5e-6) }, L => {
     L.vpl('VI', 3, 4, 'VIN', [[0, 0.5], [9e-3, 0.5], [9.001e-3, 1.5], [18e-3, 1.5], [18.001e-3, 2.4], [27e-3, 2.4]]);
     L.vdc('VR', 9, 4, -2.5, 'VREFN'); L.supply(15, 4);
@@ -87,7 +87,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'sigma-delta-modulator-discrete', category: cat, name: 'First-order sigma-delta modulator (discrete)',
-    description: 'An op-amp integrator sums the input and the fed-back output bit, a comparator checks its sign and a D flip-flop samples it at 100 kHz: the feedback forces the average of the bit stream to equal the input. Density of ones follows the 1 kHz sine; the RC low-pass on the right averages the 1-bit stream back into an analog signal.',
+    description: 'An op-amp integrator sums the input and the fed-back output bit, a comparator checks its sign and a D flip-flop samples it at 100 kHz: the feedback forces the average of the bit stream to equal the input. Density of ones follows the 1 kHz sine. The RC low-pass on the right averages the 1-bit stream back into an analog signal.',
     sim: { dt: 2e-7, speed: 4e-4, vRange: 5, simulate: { stop: 2e-3, maxStep: 5e-7 } } }, L => {
     L.vsn('VI', 3, 4, 'VIN', { amp: 1.2, freq: 1000, offset: 2.5 }); L.vdc('VM', 9, 4, 2.5, 'VMID'); L.supply(15, 4); L.vsq('VC', 21, 4, 'CLK', 100000);
     L.two('R1', 'res', [28, 18], 'r', 6, { r: 10000 }, undefined, ['VIN', 'INM']);
@@ -102,7 +102,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'ramp-adc-counter', category: cat, name: 'Counter (ramp) ADC',
-    description: 'A 4-bit counter drives a DAC that makes a staircase ramp; a comparator compares it with the input and the counter clock is gated off when the staircase reaches the input. The count then equals the input voltage in steps of 5/16 V. The counter is cleared every 5 ms to start the next conversion; the input is 3.1 V.',
+    description: 'A 4-bit counter drives a DAC that makes a staircase ramp. A comparator compares it with the input and the counter clock is gated off when the staircase reaches the input. The count then equals the input voltage in steps of 5/16 V. The counter is cleared every 5 ms to start the next conversion. The input is 3.1 V.',
     sim: sim(10e-3, 1e-3, 5e-6) }, L => {
     L.vdc('VI', 3, 4, 3.1, 'VIN'); L.supply(9, 4); L.vsq('VC', 15, 4, 'CLK', 16000);
     L.vpu('VR', 21, 4, 'NCLR', { v1: 5, v2: 0, delay: 0.1e-3, width: 0.2e-3, period: 5e-3, rise: 1e-8, fall: 1e-8 });
@@ -126,7 +126,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'pwm-dac-rc-filter', category: cat, name: 'PWM DAC with RC filtering',
-    description: 'A PWM block turns a control voltage into a 20 kHz square wave whose duty cycle equals that voltage (0 to 1 V = 0 to 100 %). Two cascaded RC low-pass stages average it into a DC output of 5 V × duty. The control steps through 0.2, 0.5 and 0.8 V so OUT settles to about 1, 2.5 and 4 V; more filtering means less ripple but a slower response.',
+    description: 'A PWM block turns a control voltage into a 20 kHz square wave whose duty cycle equals that voltage (0 to 1 V = 0 to 100 %). Two cascaded RC low-pass stages average it into a DC output of 5 V × duty. The control steps through 0.2, 0.5 and 0.8 V so OUT settles to about 1, 2.5 and 4 V. More filtering means less ripple but a slower response.',
     sim: sim(30e-3, 4e-3, 4e-6) }, L => {
     L.vpl('VC', 3, 4, 'CTRL', [[0, 0.2], [10e-3, 0.2], [10.001e-3, 0.5], [20e-3, 0.5], [20.001e-3, 0.8], [30e-3, 0.8]]);
     L.sym('U1', 'pwmgen', [24, 16], 'r', { freq: 20000, vramp_lo: 0, vramp_hi: 1, vhi: 5 }, undefined, ['CTRL', 'PWM', 'GND']);
@@ -138,7 +138,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'dac-sine-generator-lut', category: cat, name: 'Sine generator from a counter, DAC and look-up table',
-    description: 'A 4-bit counter steps a DAC through a 16-level staircase ramp; a look-up table maps that ramp voltage onto one period of a sine and an RC filter smooths the 16 steps. A 16 kHz clock gives a 1 kHz sine, the direct-digital-synthesis idea in miniature: change the table and you change the waveform.',
+    description: 'A 4-bit counter steps a DAC through a 16-level staircase ramp. A look-up table maps that ramp voltage onto one period of a sine and an RC filter smooths the 16 steps. A 16 kHz clock gives a 1 kHz sine, the direct-digital-synthesis idea in miniature: change the table and you change the waveform.',
     sim: sim(5e-3, 1e-3, 3e-6) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 16000);
     L.sym('UC', 'counter4', [20, 20], 'r', {}, undefined, ['CLK', 'Q0', 'Q1', 'Q2', 'Q3']);
@@ -151,7 +151,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'sample-and-hold-block', category: cat, name: 'Sample and hold',
-    description: 'A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time; the output holds in between with a small droop.',
+    description: 'A sample-and-hold follows the input while its control pin is high and freezes the last value while it is low, so a 500 Hz sine becomes a staircase that an ADC could digitise at leisure. The 5 kHz sample pulse is high for 20 % of the time. The output holds in between with a small droop.',
     sim: sim(4e-3, 5e-4, 2e-6) }, L => {
     L.vsn('VI', 3, 4, 'VIN', { amp: 2, freq: 500, offset: 2.5 }); L.vsq('VS', 9, 4, 'SAMPLE', 5000, { duty: 0.2 });
     L.sym('U1', 'sh', [28, 18], 'r', { tacq: 1e-6, droop: 100 }, undefined, ['VIN', 'SAMPLE', 'OUT', 'GND']);

@@ -18,7 +18,7 @@ export default function (def) {
   });
 
   def({ slug: 'lm317-constant-current-source', category: cat, name: 'LM317 as a 10 mA constant-current source',
-    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in it would only fall once the load comes within the dropout of the input: about 10.2 V for the model (its dropout is proportional to the current, 0.1 V at 10 mA), about 8.75 V for a real LM317 with its 2 V, both beyond the sweep.',
+    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0 V to 8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep. With 12 V in it would only fall once the load comes within the dropout of the input: about 10.2 V for the model (its dropout is proportional to the current, 0.1 V at 10 mA), about 8.75 V for a real LM317 with its 2 V, both beyond the sweep.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);
@@ -29,7 +29,7 @@ export default function (def) {
   });
 
   def({ slug: 'discrete-two-transistor-regulator', category: cat, name: 'Two-transistor series regulator with zener reference',
-    description: 'Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1\'s base current; Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15-20 V swept input, with the 220 Ω load.',
+    description: 'Q2 compares a divider sample of the output with the 5.1 V Zener (plus V_BE) and steers Q1\'s base current. Q1 is the pass element. Output = (5.1 + 0.65)·(1 + R3/R4) = about 11.7 V from a 15 V to 20 V swept input, with the 220 Ω load.',
     sim: SIM(1e-4, 0.04, 22, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 50, vpp: 5, levels: 'custom', offset: 17.5 }, 0, 0.5);
@@ -62,7 +62,7 @@ export default function (def) {
   });
 
   def({ slug: 'bandgap-reference-brokaw', category: cat, name: 'Bandgap voltage reference (Brokaw cell)',
-    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (RA/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.19 V. The loop also has a dead state with no current at all (V ref about 0.1 V), so the 10 MΩ start-up resistor RSU pushes a few microamps into Q1 until the loop takes over. The supply ramps from 4 to 14 V and the output (1.179 to 1.184 V) moves by 5 mV, 0.4 %.',
+    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current. V_ref = V_BE1 + (RA/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.19 V. The loop also has a dead state with no current at all (V ref about 0.1 V), so the 10 MΩ start-up resistor RSU pushes a few microamps into Q1 until the loop takes over. The supply ramps from 4 to 14 V and the output (1.179 to 1.184 V) moves by 5 mV, 0.4 %.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 50, vpp: 10, levels: 'custom', offset: 9 }, 0, 0.5);
@@ -77,7 +77,7 @@ export default function (def) {
   });
 
   def({ slug: 'discrete-pnp-ldo', category: cat, name: 'Discrete low-dropout regulator (PNP pass transistor)',
-    description: 'An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor (collector to the output, not an emitter follower), giving 3.3 V with a dropout of about 50 mV at 100 mA. The input ramps between 3 V and 5.5 V: the op-amp runs from the input, so it must be rated for it (5 V CMOS op-amps stop at 5.5 V); below about 3.35 V in, the output tracks the input. The 1 Ω ESR of C1 adds the zero that keeps the loop stable (about 65° phase margin); with an ideal 0 Ω ceramic the margin is 1 to 2° and the output rings. Give U1 an op-amp model, not a comparator.',
+    description: 'An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor (collector to the output, not an emitter follower). It gives 3.3 V with a dropout of about 50 mV at 100 mA. The input ramps between 3 V and 5.5 V: the op-amp runs from the input, so it must be rated for it (5 V CMOS op-amps stop at 5.5 V). Below about 3.35 V in, the output tracks the input. The 1 Ω ESR of C1 adds the zero that keeps the loop stable (about 65° phase margin). With an ideal 0 Ω ceramic the margin is 1 to 2° and the output rings. Give U1 an op-amp model, not a comparator.',
     sim: SIM(1e-4, 0.04, 8, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 25, vpp: 2.5, levels: 'custom', offset: 4.25 }, 0, 0.5);
@@ -92,7 +92,7 @@ export default function (def) {
   });
 
   def({ slug: 'negative-regulator-79xx', category: cat, name: 'Negative regulator (7905 style) from a -12 V rail',
-    description: 'A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground; the 10 µF capacitors are the usual stabilisation.',
+    description: 'A three-terminal negative regulator holds the output at −5 V from an input that wanders between −9 V and −15 V. The input and output are both below ground. The 10 µF capacitors are the usual stabilisation.',
     sim: SIM(1e-4, 0.04, 17, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 50, vpp: 6, levels: 'custom', offset: -12 }, 0, 0.5);
@@ -120,7 +120,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-load-transient', category: cat, name: 'LDO load-transient response',
-    description: 'A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model\'s 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant; this model only shows the load regulation.',
+    description: 'A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model\'s 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant. This model only shows the load regulation.',
     sim: SIM(1e-7, 4e-4, 4, 4e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 5, 0, 0.5);

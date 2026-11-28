@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Thermocouple amplifier (type K, ×101)",
   "category": "Sensors",
-  "description": "A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V; CF rolls the gain off above 16 Hz so the hum is suppressed.",
+  "description": "A type-K thermocouple makes about 41 µV/°C: VTC stands for 4.1 mV at 100 °C plus 0.2 mV of 50 Hz pickup. The non-inverting amplifier (gain 1 + RF/RG = 101) gives 10 mV/°C, i.e. about 0.41 V. CF rolls the gain off above 16 Hz so the hum is suppressed.",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":1,"simulate":{"stop":0.2,"maxStep":0.00002}},
   "parts": [
     {"id":"VTC","type":"vdc","pins":[[4,6],[4,10]],"p":{"v":0.0041}},
@@ -27,7 +27,7 @@
     {"label":"V out","kind":"v","at":[24,7]}
   ],
   "graphics": [
-    {"kind":"text","at":[-18.04,3.56],"text":"WHAT IT DOES: amplifies the tiny voltage of a thermocouple\n(a temperature sensor made of two metals) by 101, while\nreducing mains hum picked up on the way.\n\nHOW IT WORKS: a type K thermocouple gives about 41 uV per\ndegree: VTC is 4.1 mV, the voltage at 100 degrees. The long\nthin wires also pick up 50 Hz hum, here VN: 0.2 mV. U1 is a\nnon-inverting amplifier: the op-amp changes OUT until its\ninputs match, so RF and RG, which feed back a hundredth part\nof OUT, make OUT 1 + 100k / 1k = 101 times the input: 10 mV\nper degree, 0.414 V for 100 degrees. CF is across RF. A\ncapacitor is easier to pass the higher the frequency, so\nabove 1 / (2 pi x 100k x 100n) = 16 Hz it lets more feedback\nthrough and the gain falls. DC, the temperature, still gets\nthe full gain of 101, and 50 Hz hum gets much less.\n\nWATCH: Thermocouple is 4.1 mV with 0.2 mV of hum. V out\naverages 0.414 V with only about 12 mV peak to peak of hum.\n\nTRY: change CF to 1p. The hum on V out grows to 40 mV peak\nto peak, while the average stays at 0.414 V.","explain":true},
+    {"kind":"text","at":[-18.04,3.56],"text":"WHAT IT DOES: amplifies the tiny voltage of a thermocouple\n(a temperature sensor made of two metals) by 101, while\nreducing mains hum picked up on the way.\n\nHOW IT WORKS: a type K thermocouple gives about 41 µV per\ndegree: VTC is 4.1 mV, the voltage at 100 degrees. The long\nthin wires also pick up 50 Hz hum, here VN: 0.2 mV. U1 is a\nnon-inverting amplifier: the op-amp changes OUT until its\ninputs match, so RF and RG, which feed back a hundredth part\nof OUT, make OUT 1 + 100k / 1k = 101 times the input: 10 mV\nper degree, 0.414 V for 100 degrees. CF is across RF. A\ncapacitor is easier to pass the higher the frequency, so\nabove 1 / (2 pi x 100k x 100n) = 16 Hz it lets more feedback\nthrough and the gain falls. DC, the temperature, still gets\nthe full gain of 101, and 50 Hz hum gets much less.\n\nWATCH: Thermocouple is 4.1 mV with 0.2 mV of hum. V out\naverages 0.414 V with only about 12 mV peak to peak of hum.\n\nTRY: change CF to 1p. The hum on V out grows to 40 mV peak\nto peak, while the average stays at 0.414 V.","explain":true},
     {"kind":"text","at":[-0.52,13.46],"text":"VTC is the\nthermocouple\nvoltage for\n100 degrees.\nVN adds 0.2 mV\nof 50 Hz hum.","explain":true},
     {"kind":"text","at":[10.88,16.46],"text":"U1, RF and RG\namplify 101\ntimes: 1 +\n100k / 1k.","explain":true},
     {"kind":"text","at":[17.3,14.51],"text":"CF lowers the gain above\n16 Hz, so the 50 Hz hum is\nreduced but the slowly\nchanging temperature is\nnot.","explain":true}

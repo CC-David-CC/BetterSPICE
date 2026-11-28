@@ -14,7 +14,7 @@
     2.4
    ],
    "wrap": 48,
-   "text": "HOW IT WORKS: the LEDs, M1 and the sense resistor RS are in one series path, so one current flows through all of them. RS (10 ohm) turns it into a voltage: 20 mA gives 0.2 V at ISENSE. M1 is a valve: the higher its gate voltage, the more current it passes. U1 is a small program that runs 10,000 times a second. It reads ISENSE, divides by 10 ohm to get the LED current and compares it with a target that ramps from 0 to 20 mA and back. If the current falls short it raises the gate by 2 V per amp of shortfall, if it is too high it lowers it. Adding up the shortfall every run is called integrating, and it keeps the gate moving until the current matches the target. Example: at t=1 s the target is 20 mA and ISENSE reads 0.200 V, so the error is zero and the gate holds at 1.76 V. At t=0.5 s the target is 10 mA and the gate sits lower, at 1.64 V. The LEDs drop about 1.9 V each, 5.65 V in all, so at 20 mA M1 absorbs the other 6.1 V."
+   "text": "HOW IT WORKS: the LEDs, M1 and the sense resistor RS are in one series path, so one current flows through all of them. RS (10 Ω) turns it into a voltage: 20 mA gives 0.2 V at ISENSE. M1 is a valve: the higher its gate voltage, the more current it passes. U1 is a small program that runs 10,000 times a second. It reads ISENSE, divides by 10 Ω to get the LED current and compares it with a target that ramps from 0 to 20 mA and back. If the current falls short it raises the gate by 2 V per amp of shortfall, if it is too high it lowers it. Adding up the shortfall every run is called integrating, and it keeps the gate moving until the current matches the target. Example: at t=1 s the target is 20 mA and ISENSE reads 0.200 V, so the error is zero and the gate holds at 1.76 V. At t=0.5 s the target is 10 mA and the gate sits lower, at 1.64 V. The LEDs drop about 1.9 V each, 5.65 V in all, so at 20 mA M1 absorbs the other 6.1 V."
   },
   {
    "at": [
@@ -46,7 +46,7 @@
     17.5
    ],
    "wrap": 26,
-   "text": "RS turns the LED current into a voltage U1 can read: 10 ohm x 20 mA = 0.2 V."
+   "text": "RS turns the LED current into a voltage U1 can read: 10 Ω × 20 mA = 0.2 V."
   },
   {
    "at": [
@@ -64,7 +64,7 @@
     -3.7
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: turns 12 V into a steady 5 V for a 5 ohm load (1 A) and holds it there when the load changes. The controller is an op-amp and a comparator, not a program."
+   "text": "WHAT IT DOES: turns 12 V into a steady 5 V for a 5 Ω load (1 A) and holds it there when the load changes. The controller is an op-amp and a comparator, not a program."
   },
   {
    "at": [
@@ -72,7 +72,7 @@
     0.9
    ],
    "wrap": 42,
-   "text": "HOW IT WORKS: M1 switches on and off 100,000 times a second. While it is on, 12 V pushes current into L1; while it is off, D1 gives that current a path. L1 and C1 smooth the pulses to their average: 12 V times the fraction of time M1 is on (the duty). RA and RB cut VOUT to a quarter, so FB is 1.25 V when VOUT is 5 V. U1, RI and CF add up the difference between FB and the 1.25 V reference VR (integrating) and give VCTRL. It inverts: FB too high lowers VCTRL, FB too low raises it, and it stops only when FB is exactly 1.25 V. U2 compares VCTRL with a 0 to 3 V ramp at 100 kHz, so the duty is VCTRL/3. E1 lifts the 3.3 V pulse to about 10 V to switch M1 on. Example: VCTRL settles at 1.30 V, so the duty is 1.30/3 = 43 %, and 43 % of 12 V is 5.2 V, less the small losses, 5.00 V. If a load pulled VOUT down, FB would drop below 1.25 V, VCTRL would rise, the duty would grow and VOUT would recover."
+   "text": "HOW IT WORKS: M1 switches on and off 100,000 times a second. While it is on, 12 V pushes current into L1. While it is off, D1 gives that current a path. L1 and C1 smooth the pulses to their average: 12 V times the fraction of time M1 is on (the duty). RA and RB cut VOUT to a quarter, so FB is 1.25 V when VOUT is 5 V. U1, RI and CF add up the difference between FB and the 1.25 V reference VR (integrating) and give VCTRL. It inverts: FB too high lowers VCTRL, FB too low raises it, and it stops only when FB is exactly 1.25 V. U2 compares VCTRL with a 0 to 3 V ramp at 100 kHz, so the duty is VCTRL/3. E1 lifts the 3.3 V pulse to about 10 V to switch M1 on. Example: VCTRL settles at 1.30 V, so the duty is 1.30/3 = 43 %, and 43 % of 12 V is 5.2 V, less the small losses, 5.00 V. If a load pulled VOUT down, FB would drop below 1.25 V, VCTRL would rise, the duty would grow and VOUT would recover."
   },
   {
    "at": [
@@ -80,7 +80,7 @@
     17.7
    ],
    "wrap": 36,
-   "text": "WATCH: V out starts near 4.4 V, dips to about 0.4 V at 2 ms while V ctrl (0.1 V at first) is still catching up, then settles at 5.00 V by about 10 ms with 0.06 V of ripple. V ctrl settles at 1.30 V. I L1 averages 1.0 A, a triangle from 0.68 to 1.32 A.\n\nTRY: change RL from 5 to 2.5 ohm. The load current doubles to 2 A, V ctrl creeps from 1.303 V to 1.319 V (duty 43.4 % to 44.0 %) and V out stays at 5.00 V."
+   "text": "WATCH: V out starts near 4.4 V, dips to about 0.4 V at 2 ms while V ctrl (0.1 V at first) is still catching up, then settles at 5.00 V by about 10 ms with 0.06 V of ripple. V ctrl settles at 1.30 V. I L1 averages 1.0 A, a triangle from 0.68 to 1.32 A.\n\nTRY: change RL from 5 to 2.5 Ω. The load current doubles to 2 A, V ctrl creeps from 1.303 V to 1.319 V (duty 43.4 % to 44.0 %) and V out stays at 5.00 V."
   },
   {
    "at": [
@@ -112,7 +112,7 @@
     25.5
    ],
    "wrap": 36,
-   "text": "U2 compares VCTRL with a 0 to 3 V ramp: each 10 us pulse lasts VCTRL/3 of the period."
+   "text": "U2 compares VCTRL with a 0 to 3 V ramp: each 10 µs pulse lasts VCTRL/3 of the period."
   }
  ],
  "digital-pi-buck": [
@@ -122,7 +122,7 @@
     -3.7
    ],
    "wrap": 36,
-   "text": "WHAT IT DOES: turns 12 V into about 5 V for a 5 ohm load and holds it there when the load changes. The controller is a small program, not analog parts."
+   "text": "WHAT IT DOES: turns 12 V into about 5 V for a 5 Ω load and holds it there when the load changes. The controller is a small program, not analog parts."
   },
   {
    "at": [
@@ -130,7 +130,7 @@
     0.9
    ],
    "wrap": 48,
-   "text": "HOW IT WORKS: M1 switches the 12 V on and off 100,000 times a second, D1 carries L1's current while M1 is off, and L1 with C1 average the pulses to 12 V times the duty (the fraction of time M1 is on). RA and RB divide VOUT by 4 into FB. U1 reads FB on its VOUT_SENSE pin 20,000 times a second, multiplies by 4 to get VOUT and subtracts it from the 5 V target to get the error. Its PI controller sets the duty from two terms: a proportional term of 0.005 per volt of error, which reacts at once, and an integral term that adds 150 x error / 20,000 to a running total each sample, which only stops growing when the error is zero. E1 boosts the 3.3 V pulse by 3 so it can drive M1. Example: at 0.5 ms VOUT is 4.63 V, so the error is 0.37 V. Each sample the total grows by 150 x 0.37 / 20,000 = 0.0028 (a quarter of a point of duty) and the proportional term adds 0.0019. The duty keeps rising until VOUT reaches the target."
+   "text": "HOW IT WORKS: M1 switches the 12 V on and off 100,000 times a second, D1 carries L1's current while M1 is off, and L1 with C1 average the pulses to 12 V times the duty (the fraction of time M1 is on). RA and RB divide VOUT by 4 into FB. U1 reads FB on its VOUT_SENSE pin 20,000 times a second, multiplies by 4 to get VOUT and subtracts it from the 5 V target to get the error. Its PI controller sets the duty from two terms: a proportional term of 0.005 per volt of error, which reacts at once, and an integral term that adds 150 x error / 20,000 to a running total each sample, which only stops growing when the error is zero. E1 boosts the 3.3 V pulse by 3 so it can drive M1. Example: at 0.5 ms VOUT is 4.63 V, so the error is 0.37 V. Each sample the total grows by 150 × 0.37 / 20,000 = 0.0028 (a quarter of a point of duty) and the proportional term adds 0.0019. The duty keeps rising until VOUT reaches the target."
   },
   {
    "at": [
@@ -138,7 +138,7 @@
     16.3
    ],
    "wrap": 36,
-   "text": "WATCH: V out rises from 4.63 V at 0.5 ms to 5.00 V by 4 ms. It ripples by 64 mV, and U1 samples at 20 kHz, in the valley of that ripple, so the valley sits at 5.00 V and the mean is 5.03 V. (RB is 10 k, so the divider is exactly 4:1.) The PWM duty settles at 43.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling the load current from 1 A to 2 A. The valley of V out stays at 5.00 V while the integrator moves the duty from 43.7 % to 44.2 %."
+   "text": "WATCH: V out rises from 4.63 V at 0.5 ms to 5.00 V by 4 ms. It ripples by 64 mV, and U1 samples at 20 kHz, in the valley of that ripple, so the valley sits at 5.00 V and the mean is 5.03 V. (RB is 10 k, so the divider is exactly 4:1.) The PWM duty settles at 43.7 %.\n\nTRY: halve RL to 2.5 Ω, doubling the load current from 1 A to 2 A. The valley of V out stays at 5.00 V while the integrator moves the duty from 43.7 % to 44.2 %."
   },
   {
    "at": [
@@ -172,7 +172,7 @@
     21
    ],
    "wrap": 55,
-   "text": "WHAT IT DOES: blinks an LED once a second, on for half a second and off for half a second, from a three-line program.\n\nHOW IT WORKS: U1 is a microcontroller and its program is in its Code tab. \"pin LED out\" turns the LED pin into an output, so the chip can drive it high (3.3 V) or low (0 V). Then the loop repeats for ever: \"LED toggle\" flips the pin to the opposite level, and \"wait 500ms\" does nothing for half a second. While the pin is high, current flows out of it through R1 and D1 to ground and the LED lights. While the pin is low there is no voltage across the LED and it is dark. The pin sags to 3.19 V when it drives the LED, D1 drops about 1.8 V, and the remaining 1.4 V across R1 (330 ohm) sets the current at about 4 mA."
+   "text": "WHAT IT DOES: blinks an LED once a second, on for half a second and off for half a second, from a three-line program.\n\nHOW IT WORKS: U1 is a microcontroller and its program is in its Code tab. \"pin LED out\" turns the LED pin into an output, so the chip can drive it high (3.3 V) or low (0 V). Then the loop repeats for ever: \"LED toggle\" flips the pin to the opposite level, and \"wait 500ms\" does nothing for half a second. While the pin is high, current flows out of it through R1 and D1 to ground and the LED lights. While the pin is low there is no voltage across the LED and it is dark. The pin sags to 3.19 V when it drives the LED, D1 drops about 1.8 V, and the remaining 1.4 V across R1 (330 Ω) sets the current at about 4 mA."
   },
   {
    "at": [
@@ -188,7 +188,7 @@
     9.5
    ],
    "wrap": 30,
-   "text": "U1 runs the program. V1 gives it 3.3 V; its LED pin is the output that goes to R1 and D1."
+   "text": "U1 runs the program. V1 gives it 3.3 V. Its LED pin is the output that goes to R1 and D1."
   },
   {
    "at": [
@@ -248,7 +248,7 @@
     23.4
    ],
    "wrap": 66,
-   "text": "WHAT IT DOES: sends the state of a button and a counter from one microcontroller to another over a CAN bus, the two-wire network used in cars. Node B lights an LED while the button on node A is held down.\n\nHOW IT WORKS: every 10 ms U1 builds a frame with id 0x100 and two data bytes: 255 if SW1 is pressed (0 if not), and a counter that goes up by one per frame. It sends the frame from its TX pin to the transceiver X1. A CAN bus has two wires, CANH and CANL, and carries each bit as the difference between them. A 1 (called recessive) leaves both at 1.65 V. A 0 (dominant) drives CANH up to 2.2 V and CANL down to 1.1 V. RT1 and RT2 (120 ohm, one at each end of the bus) pull the wires together when nobody drives and match the cable so signals do not bounce back. X2 turns the difference back into logic levels for U2. Each time a frame arrives, the \"when CAN gets\" block of U2 runs. It checks that the id is 0x100 and sets LED on if byte 0 is above 127. At the end of the frame U2 pulls the bus dominant for one bit, the acknowledge, so U1 knows the frame was received. Example: press SW1 and BTN goes low. The next frame carries 255 in byte 0, U2 sees 255 is above 127 and turns D1 on, drawing 3.9 mA. Release it and the next frame carries 0 and D1 goes off."
+   "text": "WHAT IT DOES: sends the state of a button and a counter from one microcontroller to another over a CAN bus, the two-wire network used in cars. Node B lights an LED while the button on node A is held down.\n\nHOW IT WORKS: every 10 ms U1 builds a frame with id 0x100 and two data bytes: 255 if SW1 is pressed (0 if not), and a counter that goes up by one per frame. It sends the frame from its TX pin to the transceiver X1. A CAN bus has two wires, CANH and CANL, and carries each bit as the difference between them. A 1 (called recessive) leaves both at 1.65 V. A 0 (dominant) drives CANH up to 2.2 V and CANL down to 1.1 V. RT1 and RT2 (120 Ω, one at each end of the bus) pull the wires together when nobody drives and match the cable so signals do not bounce back. X2 turns the difference back into logic levels for U2. Each time a frame arrives, the \"when CAN gets\" block of U2 runs. It checks that the id is 0x100 and sets LED on if byte 0 is above 127. At the end of the frame U2 pulls the bus dominant for one bit, the acknowledge, so U1 knows the frame was received. Example: press SW1 and BTN goes low. The next frame carries 255 in byte 0, U2 sees 255 is above 127 and turns D1 on, drawing 3.9 mA. Release it and the next frame carries 0 and D1 goes off."
   },
   {
    "at": [
@@ -256,7 +256,7 @@
     39.9
    ],
    "wrap": 90,
-   "text": "WATCH: a frame starts when V TXA falls at 22 us and lasts about 108 us (2 us per bit at 500 kbit/s). The next frame starts about 10.1 ms later. V CANH switches between 1.65 V and 2.2 V during a frame. About 134 us in there is one 2 us dominant pulse that U1 did not send: U2's acknowledge. V LED stays at 0 until SW1 is pressed, then goes to 3.19 V.\n\nTRY: set RT1 and RT2 to 1 Mohm, leaving the bus unterminated. A dominant bit now swings CANH to 2.65 V and CANL to 0.65 V, a 2.0 V difference instead of 1.09 V. The frames still arrive in this ideal simulation, but a real long bus would ring."
+   "text": "WATCH: a frame starts when V TXA falls at 22 µs and lasts about 108 µs (2 µs per bit at 500 kbit/s). The next frame starts about 10.1 ms later. V CANH switches between 1.65 V and 2.2 V during a frame. About 134 µs in there is one 2 µs dominant pulse that U1 did not send: U2's acknowledge. V LED stays at 0 until SW1 is pressed, then goes to 3.19 V.\n\nTRY: set RT1 and RT2 to 1 MΩ, leaving the bus unterminated. A dominant bit now swings CANH to 2.65 V and CANL to 0.65 V, a 2.0 V difference instead of 1.09 V. The frames still arrive in this ideal simulation, but a real long bus would ring."
   },
   {
    "at": [
@@ -288,7 +288,7 @@
     35.5
    ],
    "wrap": 20,
-   "text": "RT1 and RT2: the 120 ohm bus terminations."
+   "text": "RT1 and RT2: the 120 Ω bus terminations."
   },
   {
    "at": [
@@ -306,7 +306,7 @@
     22
    ],
    "wrap": 65,
-   "text": "WHAT IT DOES: writes the word HELLO on a small OLED display by sending it commands and pixel data over an I2C bus, the two-wire link that many sensors and displays use.\n\nHOW IT WORKS: I2C has a clock wire SCL and a data wire SDA. Both are open drain: a chip can only pull a wire low, never drive it high. R1 and R2 (4.7 kohm) pull both wires up to 3.3 V when nobody pulls, so both idle high. U1 is the controller. It makes SDA fall while SCL is high (the start signal), then pulses SCL at 400 kHz, one pulse every 2.5 us, putting one bit on SDA per pulse, 8 bits per byte. After each byte the OLED pulls SDA low for one clock to answer (the acknowledge). The first transfer is the display's address 0x3C, then 0x00 (the bytes that follow are commands), then 0x8D 0x14 (switch the charge pump on, which makes the panel voltage), 0x20 0x00 (horizontal addressing) and 0xAF (display on). The second transfer is 0x3C, then 0x40 (what follows is pixel data) and the 30 bytes of the 5x7 font for HELLO. If the display answered, the program prints \"text written\"."
+   "text": "WHAT IT DOES: writes the word HELLO on a small OLED display by sending it commands and pixel data over an I2C bus, the two-wire link that many sensors and displays use.\n\nHOW IT WORKS: I2C has a clock wire SCL and a data wire SDA. Both are open drain: a chip can only pull a wire low, never drive it high. R1 and R2 (4.7 kΩ) pull both wires up to 3.3 V when nobody pulls, so both idle high. U1 is the controller. It makes SDA fall while SCL is high (the start signal), then pulses SCL at 400 kHz, one pulse every 2.5 µs, putting one bit on SDA per pulse, 8 bits per byte. After each byte the OLED pulls SDA low for one clock to answer (the acknowledge). The first transfer is the display's address 0x3C, then 0x00 (the bytes that follow are commands), then 0x8D 0x14 (switch the charge pump on, which makes the panel voltage), 0x20 0x00 (horizontal addressing) and 0xAF (display on). The second transfer is 0x3C, then 0x40 (what follows is pixel data) and the 30 bytes of the 5x7 font for HELLO. If the display answered, the program prints \"text written\"."
   },
   {
    "at": [
@@ -314,7 +314,7 @@
     22
    ],
    "wrap": 65,
-   "text": "WATCH: V SDA and V SCL idle at 3.3 V. SDA falls at 0.6 us, then SCL pulses 400 kHz for about 350 clocks until 0.885 ms. After that both lines stay high for the rest of the 4 ms run.\n\nTRY: in the Code tab change 400kHz to 100kHz. The same transfer now takes 3.54 ms, four times longer, and still fits in the run. Or delete R1 (the SDA pull-up): the engine warns \"SDA sits at 1.102 V when released (a high needs 2.31 V)\" and the transfer fails. The OLED model's own 4.7 k module pull-ups are switched off here (U2's r_pull), so they do not hide the missing R1."
+   "text": "WATCH: V SDA and V SCL idle at 3.3 V. SDA falls at 0.6 µs, then SCL pulses 400 kHz for about 350 clocks until 0.885 ms. After that both lines stay high for the rest of the 4 ms run.\n\nTRY: in the Code tab change 400 kHz to 100 kHz. The same transfer now takes 3.54 ms, four times longer, and still fits in the run. Or delete R1 (the SDA pull-up): the engine warns \"SDA sits at 1.102 V when released (a high needs 2.31 V)\" and the transfer fails. The OLED model's own 4.7 k module pull-ups are switched off here (U2's r_pull), so they do not hide the missing R1."
   },
   {
    "at": [
@@ -348,7 +348,7 @@
     25
    ],
    "wrap": 65,
-   "text": "WHAT IT DOES: sets a real-time-clock chip to 12:30:00, then reads the time back once a second and prints it to the Console.\n\nHOW IT WORKS: U1 and the clock chip U2 share an I2C bus, two wires SDA (data) and SCL (clock). Chips can only pull them low, so R1 and R2 pull them up to 3.3 V when nobody does. At t=0 U1 sends the address 0x68, the register number 0, then three bytes for registers 0, 1 and 2: 0x00 seconds, 0x30 minutes and 0x12 hours. The chip keeps time in BCD (binary-coded decimal), one 4-bit digit for each decimal digit, so 0x30 means 30 and 0x12 means 12. Writing the seconds starts the clock. After 500 ms (so reads fall between ticks) the loop begins: send the register number 0, then read 3 bytes. The program turns each byte into a number with (byte >> 4) x 10 + (byte & 15): 0x30 gives 3 x 10 + 0 = 30."
+   "text": "WHAT IT DOES: sets a real-time-clock chip to 12:30:00, then reads the time back once a second and prints it to the Console.\n\nHOW IT WORKS: U1 and the clock chip U2 share an I2C bus, two wires SDA (data) and SCL (clock). Chips can only pull them low, so R1 and R2 pull them up to 3.3 V when nobody does. At t=0 U1 sends the address 0x68, the register number 0, then three bytes for registers 0, 1 and 2: 0x00 seconds, 0x30 minutes and 0x12 hours. The chip keeps time in BCD (binary-coded decimal), one 4-bit digit for each decimal digit, so 0x30 means 30 and 0x12 means 12. Writing the seconds starts the clock. After 500 ms (so reads fall between ticks) the loop begins: send the register number 0, then read 3 bytes. The program turns each byte into a number with (byte >> 4) × 10 + (byte & 15): 0x30 gives 3 × 10 + 0 = 30."
   },
   {
    "at": [
@@ -390,7 +390,7 @@
     0.9
    ],
    "wrap": 48,
-   "text": "WHAT IT DOES: sets the speed of a 12 V fan from a potentiometer by switching the fan on and off 25,000 times a second and changing how long it is on each time.\n\nHOW IT WORKS: RV1 is a 10 kohm pot between 3.3 V and ground, so its wiper POT is anywhere from 0 to 3.3 V. Every 5 ms U1 reads POT and sets FAN = POT / 3.3 V, a number from 0 to 1. The FAN pin makes a 25 kHz square wave whose on-time, the duty, is that number. RG (100 ohm) takes it to the gate of M1, a MOSFET in series with the fan: when the gate is high M1 conducts and the fan gets 12 V, when low it is off. The fan runs on the average, so a larger duty makes it faster. The fan winding is an inductor and keeps its current flowing when M1 turns off. D1 gives that current a path back to the 12 V rail, so the drain is not driven high. Example: wiper in the middle, POT = 1.65 V, duty 50 %: PWM is high for 20 us of each 40 us."
+   "text": "WHAT IT DOES: sets the speed of a 12 V fan from a potentiometer by switching the fan on and off 25,000 times a second and changing how long it is on each time.\n\nHOW IT WORKS: RV1 is a 10 kΩ pot between 3.3 V and ground, so its wiper POT is anywhere from 0 to 3.3 V. Every 5 ms U1 reads POT and sets FAN = POT / 3.3 V, a number from 0 to 1. The FAN pin makes a 25 kHz square wave whose on-time, the duty, is that number. RG (100 Ω) takes it to the gate of M1, a MOSFET in series with the fan: when the gate is high M1 conducts and the fan gets 12 V, when low it is off. The fan runs on the average, so a larger duty makes it faster. The fan winding is an inductor and keeps its current flowing when M1 turns off. D1 gives that current a path back to the 12 V rail, so the drain is not driven high. Example: wiper in the middle, POT = 1.65 V, duty 50 %: PWM is high for 20 µs of each 40 µs."
   },
   {
    "at": [
@@ -398,7 +398,7 @@
     16.9
    ],
    "wrap": 36,
-   "text": "WATCH: V POT is flat at 1.65 V. V PWM is a square wave with a 40 us period and 50 % duty. I fan is pulses of up to about 90 mA, averaging 30 mA.\n\nTRY: set RV1's position to 0.9. POT becomes 2.96 V, the duty 90 % and the average fan current rises from 30 mA to 80 mA. At full travel it is 93 mA."
+   "text": "WATCH: V POT is flat at 1.65 V. V PWM is a square wave with a 40 µs period and 50 % duty. I fan is pulses of up to about 90 mA, averaging 30 mA.\n\nTRY: set RV1's position to 0.9. POT becomes 2.96 V, the duty 90 % and the average fan current rises from 30 mA to 80 mA. At full travel it is 93 mA."
   },
   {
    "at": [
@@ -448,7 +448,7 @@
     -13.4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sends a number from one microcontroller to another over a serial (UART) line, so turning the pot on U1 changes the brightness of the LED on U2.\n\nHOW IT WORKS: a UART has no clock wire. The line idles high. A byte is sent as one low start bit, 8 data bits with the least significant first, and a high stop bit, all at an agreed speed: at 9600 baud each bit lasts 104 us. Every 20 ms U1 reads the pot and sends round(POT / 3.3 V x 255), a number from 0 to 255. With the pot in the middle, POT is 1.65 V and the byte is 127 (0x7F). TX of each chip goes to RX of the other, so the byte travels on U1TX to U2. U2's \"when U gets\" block runs as each byte arrives. It sets LED = byte / 255 as a 1 kHz PWM, so 127 gives a duty of 49.8 %, and prints the value to the Console when it changes.\n\nWATCH: V TX idles at 3.3 V. Every 21 ms it falls for the 104 us start bit, stays high for 729 us (seven 1s), falls for 104 us (the top bit, 0) and goes high for the stop bit: 1.04 ms for the byte, then the 20 ms wait. I LED is 4.3 mA pulses at 1 kHz and averages 2.1 mA.\n\nTRY: set RV1's position to 0.25. The byte becomes 64 and the average LED current falls to 1.1 mA. At position 1 the byte is 254, not 255: the pot's end resistance keeps POT at 3.28 V. The LED is then on 99.6 % of the time at 4.3 mA."
+   "text": "WHAT IT DOES: sends a number from one microcontroller to another over a serial (UART) line, so turning the pot on U1 changes the brightness of the LED on U2.\n\nHOW IT WORKS: a UART has no clock wire. The line idles high. A byte is sent as one low start bit, 8 data bits with the least significant first, and a high stop bit, all at an agreed speed: at 9600 baud each bit lasts 104 µs. Every 20 ms U1 reads the pot and sends round(POT / 3.3 V × 255), a number from 0 to 255. With the pot in the middle, POT is 1.65 V and the byte is 127 (0x7F). TX of each chip goes to RX of the other, so the byte travels on U1TX to U2. U2's \"when U gets\" block runs as each byte arrives. It sets LED = byte / 255 as a 1 kHz PWM, so 127 gives a duty of 49.8 %, and prints the value to the Console when it changes.\n\nWATCH: V TX idles at 3.3 V. Every 21 ms it falls for the 104 µs start bit, stays high for 729 µs (seven 1s), falls for 104 µs (the top bit, 0) and goes high for the stop bit: 1.04 ms for the byte, then the 20 ms wait. I LED is 4.3 mA pulses at 1 kHz and averages 2.1 mA.\n\nTRY: set RV1's position to 0.25. The byte becomes 64 and the average LED current falls to 1.1 mA. At position 1 the byte is 254, not 255: the pot's end resistance keeps POT at 3.28 V. The LED is then on 99.6 % of the time at 4.3 mA."
   },
   {
    "at": [
@@ -490,7 +490,7 @@
     -12.3
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: takes as much power as it can from a \"solar panel\" and delivers it into a 24 V battery, even though it is not told the panel's best voltage. It finds it by trying.\n\nHOW IT WORKS: the panel is 20 V behind 10 ohm, so its power V x I is greatest at 10 V and 1 A, 10 W. Higher or lower voltages give less. A boost converter (M1, L1, D1, COUT) moves the panel's power up to the 24 V battery. The panel voltage is 24 V x (1 - duty), where duty is the fraction of time M1 is on, so the duty decides the voltage the panel works at: more duty, lower voltage, more current. U1 uses perturb and observe. Every 1 ms it computes power from the panel voltage (RA, RB divide it by 10) and the panel current (RS, 0.05 ohm, amplified by 20 in E1: 1 A reads 1.0 V). If the power is lower than last time it reverses direction. Then it moves the duty by 0.01 in the current direction. Example: it starts at duty 0.30 with the panel at 15.2 V, 0.48 A, 7.3 W. Each step lowers the voltage and raises the current, and the power rises, so it keeps going the same way. Around 10 V the power starts to fall, it reverses, and it keeps stepping back and forth across the peak."
+   "text": "WHAT IT DOES: takes as much power as it can from a \"solar panel\" and delivers it into a 24 V battery, even though it is not told the panel's best voltage. It finds it by trying.\n\nHOW IT WORKS: the panel is 20 V behind 10 Ω, so its power V × I is greatest at 10 V and 1 A, 10 W. Higher or lower voltages give less. A boost converter (M1, L1, D1, COUT) moves the panel's power up to the 24 V battery. The panel voltage is 24 V × (1 - duty), where duty is the fraction of time M1 is on, so the duty decides the voltage the panel works at: more duty, lower voltage, more current. U1 uses perturb and observe. Every 1 ms it computes power from the panel voltage (RA, RB divide it by 10) and the panel current (RS, 0.05 Ω, amplified by 20 in E1: 1 A reads 1.0 V). If the power is lower than last time it reverses direction. Then it moves the duty by 0.01 in the current direction. Example: it starts at duty 0.30 with the panel at 15.2 V, 0.48 A, 7.3 W. Each step lowers the voltage and raises the current, and the power rises, so it keeps going the same way. Around 10 V the power starts to fall, it reverses, and it keeps stepping back and forth across the peak."
   },
   {
    "at": [
@@ -506,7 +506,7 @@
     15.5
    ],
    "wrap": 30,
-   "text": "VPV and RPV are the panel: 20 V behind 10 ohm. RS and E1 turn the panel current into a voltage: 1 A is 1.0 V."
+   "text": "VPV and RPV are the panel: 20 V behind 10 Ω. RS and E1 turn the panel current into a voltage: 1 A is 1.0 V."
   },
   {
    "at": [
@@ -564,7 +564,7 @@
     -8.3
    ],
    "wrap": 72,
-   "text": "WATCH: SPEED rises from 0 to 4.00 V (400 rad/s) in the first second, then 8.00 V (800 rad/s) in the second, then back down to 4.00 V at 3 s. The duty is 33.8 % at the 400 target and 68.8 % at the 800 target. SPEED sits exactly on the target because RB (111.1 k) in parallel with U1's 1 Mohm input is 100 k, so the divider really divides by 4.\n\nTRY: change s.ki = 0.8 to s.ki = 3.2 in the code. After the step at 1 s SPEED is already 7.79 V at 1.1 s, instead of 6.57 V, and reaches its final 8.00 V by 1.3 s instead of about 2 s."
+   "text": "WATCH: SPEED rises from 0 to 4.00 V (400 rad/s) in the first second, then 8.00 V (800 rad/s) in the second, then back down to 4.00 V at 3 s. The duty is 33.8 % at the 400 target and 68.8 % at the 800 target. SPEED sits exactly on the target because RB (111.1 k) in parallel with U1's 1 MΩ input is 100 k, so the divider really divides by 4.\n\nTRY: change s.ki = 0.8 to s.ki = 3.2 in the code. After the step at 1 s SPEED is already 7.79 V at 1.1 s, instead of 6.57 V, and reaches its final 8.00 V by 1.3 s instead of about 2 s."
   },
   {
    "at": [
@@ -580,7 +580,7 @@
     12
    ],
    "wrap": 44,
-   "text": "E2, RM and CM: the motor's mechanics. Current gives torque, and RM and CM (10k x 10 uF = 0.1 s) are the inertia."
+   "text": "E2, RM and CM: the motor's mechanics. Current gives torque, and RM and CM (10k x 10 µF = 0.1 s) are the inertia."
   },
   {
    "at": [
@@ -614,7 +614,7 @@
     14.5
    ],
    "wrap": 65,
-   "text": "WHAT IT DOES: turns an analog voltage into a stream of 1-bit pulses whose density of ones follows the voltage. Filtering the stream gives the voltage back.\n\nHOW IT WORKS: U1 runs 200,000 times a second. Each time it takes the difference between the input and what it last sent (3.3 V for a 1, 0 V for a 0) and adds it to a running total, called the integrator. If the total is above zero it sends a 1, otherwise a 0. A 1 pulls the total down by 3.3 V each time, so the stream has to hold the average of what it sends equal to the input. With the input at 1.65 V, mid-range, the ones and zeros alternate: 50 % ones. With the input at 2.85 V, the peak, about 86 % of the pulses are ones, and at the 0.45 V trough about 14 %. R1, C1, R2 and C2 are two RC filters in a row (each 1 kohm and 470 nF) that average the pulses back into AOUT."
+   "text": "WHAT IT DOES: turns an analog voltage into a stream of 1-bit pulses whose density of ones follows the voltage. Filtering the stream gives the voltage back.\n\nHOW IT WORKS: U1 runs 200,000 times a second. Each time it takes the difference between the input and what it last sent (3.3 V for a 1, 0 V for a 0) and adds it to a running total, called the integrator. If the total is above zero it sends a 1, otherwise a 0. A 1 pulls the total down by 3.3 V each time, so the stream has to hold the average of what it sends equal to the input. With the input at 1.65 V, mid-range, the ones and zeros alternate: 50 % ones. With the input at 2.85 V, the peak, about 86 % of the pulses are ones, and at the 0.45 V trough about 14 %. R1, C1, R2 and C2 are two RC filters in a row (each 1 kΩ and 470 nF) that average the pulses back into AOUT."
   },
   {
    "at": [
@@ -656,7 +656,7 @@
     -10.2
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: makes a 500 Hz sine wave out of numbers, the way a signal generator or an audio player does: a timer interrupt works out one sample at a time and the DAC turns each one into a voltage.\n\nHOW IT WORKS: \"every 50us\" is a timer interrupt that runs 20,000 times a second, so one period of 500 Hz gets 40 samples. The language has no sin(), so each new sample comes from the two before it: y = k x y1 - y2, with k = 2 cos(2 pi x 500 Hz / 20 kHz) = 1.9754. Started at y1 = 0 and y2 = sin(-2 pi / 40), this gives sin(2 pi x 500 Hz x t), one sample per call. OUT = 1.65 V + 1.5 V x y centres the sine in the 3.3 V supply. The 12-bit DAC rounds each value to one of 4096 steps of 0.8 mV and holds it until the next call, so DAC is a staircase. R1 and C1 are a low-pass filter with its corner at 1 / (2 pi x 3.4 kohm x 22 nF) = 2.1 kHz (R1 plus the DAC's own 100 ohm): it passes 500 Hz and smooths away the 20 kHz steps."
+   "text": "WHAT IT DOES: makes a 500 Hz sine wave out of numbers, the way a signal generator or an audio player does: a timer interrupt works out one sample at a time and the DAC turns each one into a voltage.\n\nHOW IT WORKS: \"every 50us\" is a timer interrupt that runs 20,000 times a second, so one period of 500 Hz gets 40 samples. The language has no sin(), so each new sample comes from the two before it: y = k x y1 - y2, with k = 2 cos(2 pi x 500 Hz / 20 kHz) = 1.9754. Started at y1 = 0 and y2 = sin(-2 pi / 40), this gives sin(2 pi x 500 Hz x t), one sample per call. OUT = 1.65 V + 1.5 V x y centres the sine in the 3.3 V supply. The 12-bit DAC rounds each value to one of 4096 steps of 0.8 mV and holds it until the next call, so DAC is a staircase. R1 and C1 are a low-pass filter with its corner at 1 / (2 pi x 3.4 kΩ × 22 nF) = 2.1 kHz (R1 plus the DAC's own 100 Ω): it passes 500 Hz and smooths away the 20 kHz steps."
   },
   {
    "at": [
@@ -690,7 +690,7 @@
     -8.0
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sets the angle of a hobby servo from a potentiometer, as on a model plane's rudder or a pan-and-tilt camera mount.\n\nHOW IT WORKS: an RC servo reads the width of a pulse that comes every 20 ms: 1 ms means 0 degrees, 2 ms means 180 degrees and 1.5 ms the middle. U1's SERVO pin is a 50 Hz PWM, so its period is 20 ms and the duty sets the pulse width: duty = width / 20 ms. Every 20 ms U1 reads POT and sets the width to 1 ms + 1 ms x POT / 3.3 V. Inside M1 a motor turns the horn towards the angle the pulse asks for, at up to 600 degrees a second, and draws up to 0.8 A from the 5 V supply while it moves. R1 is the 0.1 ohm supply lead, so its current is the servo's."
+   "text": "WHAT IT DOES: sets the angle of a hobby servo from a potentiometer, as on a model plane's rudder or a pan-and-tilt camera mount.\n\nHOW IT WORKS: an RC servo reads the width of a pulse that comes every 20 ms: 1 ms means 0 degrees, 2 ms means 180 degrees and 1.5 ms the middle. U1's SERVO pin is a 50 Hz PWM, so its period is 20 ms and the duty sets the pulse width: duty = width / 20 ms. Every 20 ms U1 reads POT and sets the width to 1 ms + 1 ms × POT / 3.3 V. Inside M1 a motor turns the horn towards the angle the pulse asks for, at up to 600 degrees a second, and draws up to 0.8 A from the 5 V supply while it moves. R1 is the 0.1 Ω supply lead, so its current is the servo's."
   },
   {
    "at": [
@@ -724,7 +724,7 @@
     -9.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a stepper motor at one revolution a second, the way a 3D printer or a camera slider moves an axis: by switching the current in its two windings in a fixed order.\n\nHOW IT WORKS: M1 has two windings, A and B, and 200 steps a turn. Each time the current in one winding reverses, the rotor moves one step, 1.8 degrees. U1 runs the full-step sequence with both windings on: A+B+, A-B+, A-B-, A+B-, one state every 5 ms. U2, a dual H-bridge like the DRV8833, puts 12 V across winding A one way when AIN1 is high and AIN2 low and the other way round for the opposite, and does the same for B with BIN1 and BIN2. 200 steps a second at 200 steps a turn is 60 rpm. The winding current rises with the time constant L / R = 30 mH / 31 ohm = 1 ms, so it settles well inside each 5 ms step. RA and RB (0.5 ohm) are the motor leads and carry the current probes."
+   "text": "WHAT IT DOES: turns a stepper motor at one revolution a second, the way a 3D printer or a camera slider moves an axis: by switching the current in its two windings in a fixed order.\n\nHOW IT WORKS: M1 has two windings, A and B, and 200 steps a turn. Each time the current in one winding reverses, the rotor moves one step, 1.8 degrees. U1 runs the full-step sequence with both windings on: A+B+, A-B+, A-B-, A+B-, one state every 5 ms. U2, a dual H-bridge like the DRV8833, puts 12 V across winding A one way when AIN1 is high and AIN2 low and the other way round for the opposite, and does the same for B with BIN1 and BIN2. 200 steps a second at 200 steps a turn is 60 rpm. The winding current rises with the time constant L / R = 30 mH / 31 Ω = 1 ms, so it settles well inside each 5 ms step. RA and RB (0.5 Ω) are the motor leads and carry the current probes."
   },
   {
    "at": [
@@ -732,7 +732,7 @@
     28
    ],
    "wrap": 90,
-   "text": "WATCH: V AIN1 is a 50 Hz square wave, high 10 ms and low 10 ms. I phase A and I phase B reverse every 10 ms, B 5 ms behind A. Each reversal passes zero 0.8 ms after the switch, and the current then wobbles between 0.30 and 0.45 A around the 0.38 A (12 V / 31.2 ohm) of a still rotor: that is the voltage the moving rotor induces as it settles on each new step. Select M1: after 1.5 s it has made about 300 steps and turned about 540 degrees.\n\nTRY: swap the lines BIN1 = ... and BIN2 = ... in the code. Winding B now leads A and M1 turns the other way."
+   "text": "WATCH: V AIN1 is a 50 Hz square wave, high 10 ms and low 10 ms. I phase A and I phase B reverse every 10 ms, B 5 ms behind A. Each reversal passes zero 0.8 ms after the switch, and the current then wobbles between 0.30 and 0.45 A around the 0.38 A (12 V / 31.2 Ω) of a still rotor: that is the voltage the moving rotor induces as it settles on each new step. Select M1: after 1.5 s it has made about 300 steps and turned about 540 degrees.\n\nTRY: swap the lines BIN1 = ... and BIN2 = ... in the code. Winding B now leads A and M1 turns the other way."
   },
   {
    "at": [
@@ -758,7 +758,7 @@
     -10.2
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a thermostat that switches a 12 V fan on when it gets warm and off again when it has cooled, like the fan control in a power supply or a cabinet.\n\nHOW IT WORKS: TH1 is a 10 kohm NTC thermistor (B = 3950): its resistance falls as it warms, from 10 kohm at 25 C to 7.3 kohm at 32 C. Under R1 it gives TEMP = 3.3 V x R(TH1) / (10 kohm + R(TH1)): 1.84 V at 20 C, 1.47 V at 30 C. Ten times a second U1 reads TEMP and turns it into degrees with straight lines between table points 10 C apart, which stay within 0.3 C of the real curve. At 30 C or more it sets fan = 1, at 27 C or less fan = 0, and in between it keeps the last value. That 3 C gap is the hysteresis: it stops the fan from clicking on and off at every small change. FAN drives M1, which pulls 30 mA through the 400 ohm coil of relay K1, and K1's contact puts 12 V on the fan M2. D1 takes the coil current when M1 turns off, D2 the fan current when the contact opens. R2 keeps M1 off while U1 starts up and its pin floats."
+   "text": "WHAT IT DOES: a thermostat that switches a 12 V fan on when it gets warm and off again when it has cooled, like the fan control in a power supply or a cabinet.\n\nHOW IT WORKS: TH1 is a 10 kΩ NTC thermistor (B = 3950): its resistance falls as it warms, from 10 kΩ at 25 C to 7.3 kΩ at 32 C. Under R1 it gives TEMP = 3.3 V × R(TH1) / (10 kΩ + R(TH1)): 1.84 V at 20 C, 1.47 V at 30 C. Ten times a second U1 reads TEMP and turns it into degrees with straight lines between table points 10 C apart, which stay within 0.3 C of the real curve. At 30 C or more it sets fan = 1, at 27 C or less fan = 0, and in between it keeps the last value. That 3 C gap is the hysteresis: it stops the fan from clicking on and off at every small change. FAN drives M1, which pulls 30 mA through the 400 Ω coil of relay K1, and K1's contact puts 12 V on the fan M2. D1 takes the coil current when M1 turns off, D2 the fan current when the contact opens. R2 keeps M1 off while U1 starts up and its pin floats."
   },
   {
    "at": [
@@ -826,7 +826,7 @@
     -10.2
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: counts from 0 to 9 on a 7-segment display with only three MCU pins, the way many clocks and meters drive their digits: through a shift register.\n\nHOW IT WORKS: a 7-segment digit is eight LEDs, the segments a to g and the dot. U1 looks up the pattern of the digit, for example 0x3F for 0: bits 0 to 5 set, so segments a to f light and g stays off. \"send S p\" clocks the byte out over SPI at 100 kHz, the highest bit first: MOSI sets each bit while SCK is low, and U2, a 74HC595, shifts it in at each rising edge of SCK. After 8 bits, bit 0 sits in the first stage, which drives QA, and bit 7 in QH. While LATCH (CS) is low the outputs keep the old digit. When U1 raises it after the last bit, the rising edge on RCLK copies all eight stages to QA to QH at once, so the display changes in one step. Each output lights its segment through 330 ohm. QH' is the last stage of the shift register: it goes back to MISO, so the byte U1 reads during a send is the one it sent the time before. R9 holds CS high while U1 starts."
+   "text": "WHAT IT DOES: counts from 0 to 9 on a 7-segment display with only three MCU pins, the way many clocks and meters drive their digits: through a shift register.\n\nHOW IT WORKS: a 7-segment digit is eight LEDs, the segments a to g and the dot. U1 looks up the pattern of the digit, for example 0x3F for 0: bits 0 to 5 set, so segments a to f light and g stays off. \"send S p\" clocks the byte out over SPI at 100 kHz, the highest bit first: MOSI sets each bit while SCK is low, and U2, a 74HC595, shifts it in at each rising edge of SCK. After 8 bits, bit 0 sits in the first stage, which drives QA, and bit 7 in QH. While LATCH (CS) is low the outputs keep the old digit. When U1 raises it after the last bit, the rising edge on RCLK copies all eight stages to QA to QH at once, so the display changes in one step. Each output lights its segment through 330 Ω. QH' is the last stage of the shift register: it goes back to MISO, so the byte U1 reads during a send is the one it sent the time before. R9 holds CS high while U1 starts."
   },
   {
    "at": [
@@ -834,7 +834,7 @@
     32
    ],
    "wrap": 90,
-   "text": "WATCH: every 100 ms LATCH goes low for 90 us while SCK clocks 8 bits of 10 us. The display steps 0, 1, 2 ... 9 and starts again after 1 s. A lit segment carries 3.6 mA: QA is 3.12 V and the LED takes 1.95 V, (3.12 V - 1.95 V) / 330 ohm. The Console prints each digit with the byte sent and the byte read back (digit 2: sent 91, read back 6). The Logic tab's SPI decoder shows the same bytes on MOSI and MISO.\n\nTRY: change 0x6F (the 9) to 0xEF. QH now lights the dot after the 9."
+   "text": "WATCH: every 100 ms LATCH goes low for 90 µs while SCK clocks 8 bits of 10 µs. The display steps 0, 1, 2 ... 9 and starts again after 1 s. A lit segment carries 3.6 mA: QA is 3.12 V and the LED takes 1.95 V, (3.12 V - 1.95 V) / 330 Ω. The Console prints each digit with the byte sent and the byte read back (digit 2: sent 91, read back 6). The Logic tab's SPI decoder shows the same bytes on MOSI and MISO.\n\nTRY: change 0x6F (the 9) to 0xEF. QH now lights the dot after the 9."
   },
   {
    "at": [
@@ -894,7 +894,7 @@
     -8.8
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a metal pad by timing how long it takes to charge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 us to empty the pad, notes the time and sets CHG high. The pad then charges through R1 (1 Mohm) towards 3.3 V with the time constant R x C. PAD is an input and reads high when the pad passes 0.7 x 3.3 V = 2.31 V, which takes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that instant and works out dt. The bare pad, C1 = 10 pF, takes 1.2 x 1 Mohm x 10 pF = 12 us. A finger (C2, 20 pF, connected by S1) makes it 30 pF and 36 us. Above 24 us, midway, U1 counts a touch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5 to 7.5 ms of every 10 ms."
+   "text": "WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a metal pad by timing how long it takes to charge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 µs to empty the pad, notes the time and sets CHG high. The pad then charges through R1 (1 MΩ) towards 3.3 V with the time constant R × C. PAD is an input and reads high when the pad passes 0.7 × 3.3 V = 2.31 V, which takes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that instant and works out dt. The bare pad, C1 = 10 pF, takes 1.2 × 1 MΩ × 10 pF = 12 µs. A finger (C2, 20 pF, connected by S1) makes it 30 pF and 36 µs. Above 24 µs, midway, U1 counts a touch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5 to 7.5 ms of every 10 ms."
   },
   {
    "at": [
@@ -902,7 +902,7 @@
     23
    ],
    "wrap": 90,
-   "text": "WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V after 12.0 us untouched, 36.0 us touched. V LED goes high at 3.2 ms, the first measurement after the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and \"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 us, below 24, and the LED stays off. Lower the 24us in the code to 15us and it works again."
+   "text": "WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V after 12.0 µs untouched, 36.0 µs touched. V LED goes high at 3.2 ms, the first measurement after the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and \"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 µs, below 24, and the LED stays off. Lower the 24 µs in the code to 15 µs and it works again."
   },
   {
    "at": [
@@ -946,7 +946,7 @@
     -11.4
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V x (1 + R2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital pot U2 between its wiper and ground, 100 ohm per step plus the 75 ohm wiper resistance. Each falling edge on INC adds a step. The load is 470 ohm.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC pulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68 mV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V."
+   "text": "WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V × (1 + R2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital pot U2 between its wiper and ground, 100 Ω per step plus the 75 Ω wiper resistance. Each falling edge on INC adds a step. The load is 470 Ω.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC pulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68 mV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V."
   },
   {
    "at": [
@@ -972,7 +972,7 @@
     -7.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sets a digital potentiometer over SPI. One 16 bit command moves the wiper to half scale.\n\nHOW IT WORKS: U1 is an SPI pot of the MCP4131 kind with 129 positions in a 10k track tied across 5 V. The command is clocked in with nCS low: four address bits (0000), two command bits (00, write) and ten data bits, most significant bit first, one bit on each rising edge of SCK. The data value here is 64, half of 128. RL (100k) loads the wiper.\n\nWATCH: CSN falls at 18 us. SCK has 16 rising edges from 21.2 us to 81.2 us. At the sixteenth the wiper moves from 1.91 V (step 50) to 2.44 V: 2.5 V unloaded, less the effect of the 75 ohm wiper resistance and the 100k load. CSN rises at 85 us.\n\nTRY: select U1 and set code to 100. The wiper starts at 3.82 V and the same command still brings it to 2.44 V."
+   "text": "WHAT IT DOES: sets a digital potentiometer over SPI. One 16 bit command moves the wiper to half scale.\n\nHOW IT WORKS: U1 is an SPI pot of the MCP4131 kind with 129 positions in a 10k track tied across 5 V. The command is clocked in with nCS low: four address bits (0000), two command bits (00, write) and ten data bits, most significant bit first, one bit on each rising edge of SCK. The data value here is 64, half of 128. RL (100k) loads the wiper.\n\nWATCH: CSN falls at 18 µs. SCK has 16 rising edges from 21.2 µs to 81.2 µs. At the sixteenth the wiper moves from 1.91 V (step 50) to 2.44 V: 2.5 V unloaded, less the effect of the 75 Ω wiper resistance and the 100k load. CSN rises at 85 µs.\n\nTRY: select U1 and set code to 100. The wiper starts at 3.82 V and the same command still brings it to 2.44 V."
   },
   {
    "at": [
@@ -990,7 +990,7 @@
     -9.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: stores two bytes in an I2C EEPROM and proves that they are really there. This is how a device keeps its settings while the power is off.\n\nHOW IT WORKS: the microcontroller U1 sends the EEPROM address 0x50, the word address 0x10 and the two data bytes 0xA5 and 0x5A. The EEPROM U2 then runs a 5 ms write cycle in which it does not answer. After 6 ms U1 sets the address pointer again and reads two bytes back. If they are 0xA55A the pin OK goes high and the lamp lights. R1 and R2 pull SDA and SCL up to 3.3 V. The three address pins and write protect are grounded.\n\nWATCH: the write is over after 93 us, 37 clock pulses on SCL, and then both lines rest high during the wait. The read starts at 6.10 ms and ends at 6.21 ms, 47 clock pulses. OK rises at 6.22 ms and stays high.\n\nTRY: select U1, open its code and change wait 6ms to wait 2ms. The EEPROM is still busy, does not answer, and OK stays low."
+   "text": "WHAT IT DOES: stores two bytes in an I2C EEPROM and proves that they are really there. This is how a device keeps its settings while the power is off.\n\nHOW IT WORKS: the microcontroller U1 sends the EEPROM address 0x50, the word address 0x10 and the two data bytes 0xA5 and 0x5A. The EEPROM U2 then runs a 5 ms write cycle in which it does not answer. After 6 ms U1 sets the address pointer again and reads two bytes back. If they are 0xA55A the pin OK goes high and the lamp lights. R1 and R2 pull SDA and SCL up to 3.3 V. The three address pins and write protect are grounded.\n\nWATCH: the write is over after 93 µs, 37 clock pulses on SCL, and then both lines rest high during the wait. The read starts at 6.10 ms and ends at 6.21 ms, 47 clock pulses. OK rises at 6.22 ms and stays high.\n\nTRY: select U1, open its code and change wait 6 ms to wait 2 ms. The EEPROM is still busy, does not answer, and OK stays low."
   },
   {
    "at": [
@@ -1016,7 +1016,7 @@
     -10.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: checks that the right flash chip is on the board, then writes two bytes into it and reads them back, the way a bootloader or a data logger uses an SPI flash.\n\nHOW IT WORKS: U1 sends the command 0x9F and reads the three ID bytes. A W25Q16 answers 0xEF 0x40 0x15. If they match, U1 sends write enable (0x06), page program (0x02) with the address 0x000100 and the data 0xA5 0x3C, waits 1 ms for the 0.7 ms program time and reads the address back with command 0x03. Each command is framed by CS going low. R1 keeps CS high while U1 starts. WP and HOLD are tied high.\n\nWATCH: CS goes low at 0 ms and high at 33 us after the four ID bytes. Then come three more frames: write enable, page program (CS low from 43 to 92 us) and, after the wait, the read from 1.0925 to 1.1415 ms. OK rises at 1.142 ms.\n\nTRY: select U1, open its code and change 0x15 to 0x16 in the ID check. The ID does not match, nothing else is sent, CS makes only one frame and OK stays low."
+   "text": "WHAT IT DOES: checks that the right flash chip is on the board, then writes two bytes into it and reads them back, the way a bootloader or a data logger uses an SPI flash.\n\nHOW IT WORKS: U1 sends the command 0x9F and reads the three ID bytes. A W25Q16 answers 0xEF 0x40 0x15. If they match, U1 sends write enable (0x06), page program (0x02) with the address 0x000100 and the data 0xA5 0x3C, waits 1 ms for the 0.7 ms program time and reads the address back with command 0x03. Each command is framed by CS going low. R1 keeps CS high while U1 starts. WP and HOLD are tied high.\n\nWATCH: CS goes low at 0 ms and high at 33 µs after the four ID bytes. Then come three more frames: write enable, page program (CS low from 43 to 92 µs) and, after the wait, the read from 1.0925 to 1.1415 ms. OK rises at 1.142 ms.\n\nTRY: select U1, open its code and change 0x15 to 0x16 in the ID check. The ID does not match, nothing else is sent, CS makes only one frame and OK stays low."
   },
   {
    "at": [
@@ -1110,7 +1110,7 @@
     -11.0
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: turns a stepper motor 8 full steps one way and 8 back with three logic pins, and sets the winding current with two resistors.\n\nHOW IT WORKS: U1 sends 64 pulses of 50 us at 1 kHz on STEP with DIR high, waits 10 ms, flips DIR and sends 64 more. MS1 and MS2 are high and MS3 is low, so U2 takes eight microsteps per full step. EN is low, which enables the outputs. R1 and R2 set VREF to 0.50 V, and the DRV8825 limit is VREF over 5 times the 0.1 ohm sense resistor, 1.0 A. U2 chops the winding currents of M1 to follow that limit.\n\nWATCH: the first pulse is at 5.00 ms and the last of the first train at 68.0 ms. The winding currents peak at 1.007 A. At rest both windings hold 0.71 A, 70.7 percent of the limit. One full step later, at 12.5 ms, coil A is -0.71 A and coil B +0.71 A, and after four full steps they are back at +0.71 A. When coil A rises through zero at 25.0 ms coil B is at -1.01 A. In the second train the order is reversed and at 108.0 ms coil B is at +1.01 A.\n\nTRY: select R2 and set r to 3600. VREF becomes 0.87 V, the limit 1.75 A and the winding currents peak at 1.75 A."
+   "text": "WHAT IT DOES: turns a stepper motor 8 full steps one way and 8 back with three logic pins, and sets the winding current with two resistors.\n\nHOW IT WORKS: U1 sends 64 pulses of 50 µs at 1 kHz on STEP with DIR high, waits 10 ms, flips DIR and sends 64 more. MS1 and MS2 are high and MS3 is low, so U2 takes eight microsteps per full step. EN is low, which enables the outputs. R1 and R2 set VREF to 0.50 V, and the DRV8825 limit is VREF over 5 times the 0.1 Ω sense resistor, 1.0 A. U2 chops the winding currents of M1 to follow that limit.\n\nWATCH: the first pulse is at 5.00 ms and the last of the first train at 68.0 ms. The winding currents peak at 1.007 A. At rest both windings hold 0.71 A, 70.7 percent of the limit. One full step later, at 12.5 ms, coil A is -0.71 A and coil B +0.71 A, and after four full steps they are back at +0.71 A. When coil A rises through zero at 25.0 ms coil B is at -1.01 A. In the second train the order is reversed and at 108.0 ms coil B is at +1.01 A.\n\nTRY: select R2 and set r to 3600. VREF becomes 0.87 V, the limit 1.75 A and the winding currents peak at 1.75 A."
   },
   {
    "at": [
@@ -1152,7 +1152,7 @@
     -9.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: moves a stepper 160 quarter steps, 40 full steps, with a ramp up and down so the rotor never has to jump to full speed, and then switches the motor off to save power.\n\nHOW IT WORKS: U1 sends STEP pulses with a gap that goes 3.0 ms, 2.0 ms, 1.2 ms and 0.7 ms and then back, 20 pulses per stage and 40 at the cruise. MS2 is high, so U2 takes quarter steps. R1 and R2 give VREF of 0.82 V and the A4988 limit is VREF over 8 times the 0.1 ohm sense resistor, 1.0 A. When the move is done U1 pulls SLP low and the driver switches its outputs off.\n\nWATCH: the first pulse is at 5.0 ms and the 160th at 278.0 ms. The pulse period is 3.0 ms at the start, 0.7 ms in the cruise and 3.0 ms at the end. The winding current peaks at 1.02 A in every stage, and at rest before the first pulse each winding holds 0.72 A. SLP falls at 301 ms and the winding current drops to 0 A.\n\nTRY: select U2 and set rsense to 0.2. The limit halves and the winding current peaks at 0.51 A."
+   "text": "WHAT IT DOES: moves a stepper 160 quarter steps, 40 full steps, with a ramp up and down so the rotor never has to jump to full speed, and then switches the motor off to save power.\n\nHOW IT WORKS: U1 sends STEP pulses with a gap that goes 3.0 ms, 2.0 ms, 1.2 ms and 0.7 ms and then back, 20 pulses per stage and 40 at the cruise. MS2 is high, so U2 takes quarter steps. R1 and R2 give VREF of 0.82 V and the A4988 limit is VREF over 8 times the 0.1 Ω sense resistor, 1.0 A. When the move is done U1 pulls SLP low and the driver switches its outputs off.\n\nWATCH: the first pulse is at 5.0 ms and the 160th at 278.0 ms. The pulse period is 3.0 ms at the start, 0.7 ms in the cruise and 3.0 ms at the end. The winding current peaks at 1.02 A in every stage, and at rest before the first pulse each winding holds 0.72 A. SLP falls at 301 ms and the winding current drops to 0 A.\n\nTRY: select U2 and set rsense to 0.2. The limit halves and the winding current peaks at 0.51 A."
   },
   {
    "at": [

@@ -28,7 +28,7 @@ const word = (R, nets, t) => R.word(nets, t);
 export default function (def) {
   // ------------------------------------------------------------------ transistor and diode level gates
   def({ slug: 'diode-logic-and-or-gates', category: cat, name: 'Diode logic: AND and OR gates from diodes and resistors',
-    description: 'The oldest logic: for AND the output is pulled to 5 V through a resistor and a diode to each input drags it down when that input is low; for OR a diode from each input pushes the output up and a resistor pulls it down. A and B step through all four combinations. The low level of the AND gate is a diode drop above 0 V and the high level of the OR gate a diode drop below 5 V, so a chain of such gates would lose its levels.',
+    description: 'The oldest logic: for AND the output is pulled to 5 V through a resistor and a diode to each input drags it down when that input is low. For OR a diode from each input pushes the output up and a resistor pulls it down. A and B step through all four combinations. The low level of the AND gate is a diode drop above 0 V and the high level of the OR gate a diode drop below 5 V, so a chain of such gates would lose its levels.',
     sim: ms(4) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B'], 0, 0); SUP(S, 0, 2.2);
@@ -42,7 +42,7 @@ export default function (def) {
   });
 
   def({ slug: 'ecl-or-nor-gate-differential-pair', category: cat, name: 'ECL OR / NOR gate: emitter-coupled current switch',
-    description: 'Emitter-coupled logic never saturates its transistors: a 4 mA current source is steered either into the input transistors (when A or B is above the -1.3 V reference) or into the reference transistor, and emitter followers shift the levels. Inputs swing between -1.75 V and -0.9 V; NOR is the collector of the input pair and OR the collector of the reference side, both available at once.',
+    description: 'Emitter-coupled logic never saturates its transistors: a 4 mA current source is steered either into the input transistors (when A or B is above the -1.3 V reference) or into the reference transistor, and emitter followers shift the levels. Inputs swing between -1.75 V and -0.9 V. NOR is the collector of the input pair and OR the collector of the reference side, both available at once.',
     sim: ms(4) }, c => {
     const S = sch(c, { ...OPT, labels: ['VEE'] });
     SWEEP(S, ['A', 'B'], 0, 0, { vlo: -1.75, vhi: -0.9 });
@@ -58,7 +58,7 @@ export default function (def) {
   });
 
   def({ slug: 'nmos-depletion-load-nand-nor-gates', category: cat, name: 'NMOS logic with depletion-mode load: NAND and NOR',
-    description: 'Before CMOS, logic used only N-channel transistors: a depletion-mode device with its gate tied to its source is a nearly constant current source that pulls the output up, and enhancement transistors pull it down - in series for NAND, in parallel for NOR. The pull-down is ten times stronger than the load, so the low level is a few hundred millivolts, and the gate burns power whenever it is low.',
+    description: 'Before CMOS, logic used only N-channel transistors: a depletion-mode device with its gate tied to its source is a nearly constant current source that pulls the output up, and enhancement transistors pull it down: in series for NAND, in parallel for NOR. The pull-down is ten times stronger than the load, so the low level is a few hundred millivolts, and the gate burns power whenever it is low.',
     sim: ms(4) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B'], 0, 0); SUP(S, 0, 2.2);
@@ -72,7 +72,7 @@ export default function (def) {
   });
 
   def({ slug: 'pseudo-nmos-nor3-gate', category: cat, name: 'Pseudo-NMOS 3-input NOR: a grounded-gate PMOS load',
-    description: 'Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is simply tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.',
+    description: 'Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'C'], 0, 0); SUP(S, 0, 3.2);
@@ -83,7 +83,7 @@ export default function (def) {
   });
 
   def({ slug: 'cmos-aoi21-gate', category: cat, name: 'CMOS AND-OR-INVERT gate (AOI21), six transistors',
-    description: 'One complex CMOS gate computes Y = NOT(A·B + C): the pull-down network is A in series with B, in parallel with C; the pull-up network is the dual, A in parallel with B, in series with C. It replaces three simple gates (AND, OR, NOT) with six transistors and is how standard-cell libraries build adders. A, B and C step through all eight combinations.',
+    description: 'One complex CMOS gate computes Y = NOT(A·B + C): the pull-down network is A in series with B, in parallel with C. The pull-up network is the dual, A in parallel with B, in series with C. It replaces three simple gates (AND, OR, NOT) with six transistors and is how standard-cell libraries build adders. A, B and C step through all eight combinations.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'C'], 0, 0); SUP(S, 0, 3.2);
@@ -95,7 +95,7 @@ export default function (def) {
   });
 
   def({ slug: 'cmos-mux-2to1-transmission-gates', category: cat, name: 'CMOS 2-to-1 multiplexer from two transmission gates',
-    description: 'Two transmission gates (an N- and a P-channel transistor in parallel each) connect either A or B to the output: S = 0 enables the first, S = 1 the second, and an inverter makes the complementary select. Six transistors replace the four gates of the AND-OR version, and the full 0-5 V swing passes through. A, B and S step through all eight combinations.',
+    description: 'Two transmission gates (an N- and a P-channel transistor in parallel each) connect either A or B to the output: S = 0 enables the first, S = 1 the second, and an inverter makes the complementary select. Six transistors replace the four gates of the AND-OR version, and the full 0 V to 5 V swing passes through. A, B and S step through all eight combinations.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'S'], 0, 0); SUP(S, 0, 3.2);
@@ -108,7 +108,7 @@ export default function (def) {
   });
 
   def({ slug: 'cmos-domino-and-gate', category: cat, name: 'Dynamic (domino) CMOS AND gate with precharge and evaluate',
-    description: 'In dynamic logic a clock does the pull-up: while CLK is low a PMOS precharges the internal node X to 5 V; when CLK rises the foot transistor lets A and B discharge it, but only if both are high. A static inverter turns X into Y = A·B. The inputs change only while the clock is low (the one condition domino logic needs), and Y is valid during each evaluate phase.',
+    description: 'In dynamic logic a clock does the pull-up: while CLK is low a PMOS precharges the internal node X to 5 V. When CLK rises the foot transistor lets A and B discharge it, but only if both are high. A static inverter turns X into Y = A·B. The inputs change only while the clock is low (the one condition domino logic needs), and Y is valid during each evaluate phase.',
     sim: { dt: 1e-6, speed: 5e-5, vRange: 5, simulate: { stop: 1e-3, maxStep: 2e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK'] });
     const cyc = (k) => [[0, 0], [1, 0], [0, 1], [1, 1], [1, 1], [0, 0], [1, 1], [0, 1], [1, 0], [1, 1]][k % 10];
@@ -128,7 +128,7 @@ export default function (def) {
   });
 
   def({ slug: 'cmos-sr-latch-from-nor-transistors', category: cat, name: 'CMOS SR latch built from two transistor-level NOR gates',
-    description: 'Each NOR gate is four transistors (two PMOS in series, two NMOS in parallel); cross-coupling the outputs into the other gate\'s input stores one bit. A pulse on S sets Q, a pulse on R resets it, and between pulses both inputs are low and the latch simply remembers.',
+    description: 'Each NOR gate is four transistors (two PMOS in series, two NMOS in parallel). Cross-coupling the outputs into the other gate\'s input stores one bit. A pulse on S sets Q, a pulse on R resets it, and between pulses both inputs are low and the latch remembers its state.',
     sim: { dt: 5e-6, speed: 4e-4, vRange: 5, simulate: { stop: 6e-3, maxStep: 1e-5 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     const pw = (a, b) => ({ points: [[0, 0], [a, 0], [a + 1e-6, 5], [b, 5], [b + 1e-6, 0], [1, 0]] });
@@ -142,7 +142,7 @@ export default function (def) {
 
   // ------------------------------------------------------------------ gate-built blocks
   def({ slug: 'carry-lookahead-adder-4bit', category: cat, name: '4-bit carry-lookahead adder',
-    description: 'A ripple-carry adder waits for the carry to crawl through every stage. Here each bit produces a propagate P = A xor B and a generate G = A·B, and two-level AND-OR gates compute all four carries directly from the inputs, so the sum is ready after about three gate delays whatever the width. A is fixed at 11, B counts 0 to 15 and the carry-in alternates; S and C4 equal A + B + Cin.',
+    description: 'A ripple-carry adder waits for the carry to crawl through every stage. Here each bit produces a propagate P = A xor B and a generate G = A·B, and two-level AND-OR gates compute all four carries directly from the inputs, so the sum is ready after about three gate delays whatever the width. A is fixed at 11, B counts 0 to 15 and the carry-in alternates. S and C4 equal A + B + Cin.',
     sim: ms(32) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: ['Carry logic'] }, { 'Propagate and generate': [/^XP\d/, /^AG\d/], 'Carry logic': [/^T\d/, /^C\d/, 'PP'], 'Sum': [/^S\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCIN', 'CIN', F / 32, 0, 1.0); SUP(S, 0, 2.2);
@@ -180,7 +180,7 @@ export default function (def) {
   });
 
   def({ slug: 'full-subtractor-gates', category: cat, name: 'Full subtractor from gates (difference and borrow)',
-    description: 'A - B - Bin: the difference is the three-way XOR, and a borrow is needed when B (plus an incoming borrow) is larger than A: Bout = NOT(A)·B + NOT(A xor B)·Bin. All eight combinations of A, B and Bin run in turn, from 0 - 0 - 0 = 0 up to 1 - 1 - 1 = 1 with borrow.',
+    description: 'A - B - Bin: the difference is the three-way XOR, and a borrow is needed when B (plus an incoming borrow) is larger than A: Bout = NOT(A)·B + NOT(A xor B)·Bin. All eight combinations of A, B and Bin run in turn, from 0 − 0 − 0 = 0 up to 1 − 1 − 1 = 1 with borrow.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'BIN'], 0, 0); SUP(S, 0, 3.2);
@@ -193,7 +193,7 @@ export default function (def) {
   });
 
   def({ slug: 'decoder-2to4-nand-with-enable', category: cat, name: '2-to-4 line decoder with enable, active-low NAND outputs',
-    description: 'Two address bits and an enable choose exactly one of four active-low outputs: Y0 = NAND(EN, NOT A, NOT B), and so on. With EN = 0 every output stays high. A, B and EN step through all eight combinations; it is the building block of memory chip-select logic and the 74HC139.',
+    description: 'Two address bits and an enable choose exactly one of four active-low outputs: Y0 = NAND(EN, NOT A, NOT B), and so on. With EN = 0 every output stays high. A, B and EN step through all eight combinations. It is the building block of memory chip-select logic and the 74HC139.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'EN'], 0, 0); SUP(S, 0, 3.2);
@@ -205,7 +205,7 @@ export default function (def) {
   });
 
   def({ slug: 'priority-encoder-8to3-gates', category: cat, name: '8-to-3 priority encoder from gates',
-    description: 'Eight request lines I0 to I7 become the 3-bit number of the highest active request; lower requests are ignored. Y2 = I4+I5+I6+I7, Y1 and Y0 follow the priority terms, V says whether any line is active. Two 4-bit counters drive all 256 input patterns, so every priority case is exercised.',
+    description: 'Eight request lines I0 to I7 become the 3-bit number of the highest active request. Lower requests are ignored. Y2 = I4+I5+I6+I7, Y1 and Y0 follow the priority terms, V says whether any line is active. Two 4-bit counters drive all 256 input patterns, so every priority case is exercised.',
     sim: { dt: 2e-6, speed: 2.56e-3 / 10, vRange: 5, simulate: { stop: 256 * 1e-4 + 2e-4, maxStep: 4e-6 } } }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Inverters and Y2': [/^N\d/, 'Y2G'], 'Y1 logic': ['O23', 'A1', 'Y1G'], 'Y0 and valid': ['A5', 'A3', 'A1b', 'Y0G', 'VG'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SQ(S, 'VCK2', 'CK2', 1e4 / 16, 0, 1.0); SUP(S, 0, 2.2);
@@ -224,7 +224,7 @@ export default function (def) {
   });
 
   def({ slug: 'barrel-shifter-4bit-multiplexers', category: cat, name: '4-bit barrel shifter from two stages of 2-to-1 multiplexers',
-    description: 'A barrel shifter moves a word by any amount in one step: the first stage of four 2-to-1 multiplexers (one 74157) shifts left by 0 or 1 (control S0), the second by 0 or 2 (control S1), so shifts of 0 to 3 positions need only eight multiplexer cells and no clock. The data word is 1011; the shift amount counts 0, 1, 2, 3 and zeros fill in from the right.',
+    description: 'A barrel shifter moves a word by any amount in one step: the first stage of four 2-to-1 multiplexers (one 74157) shifts left by 0 or 1 (control S0), the second by 0 or 2 (control S1), so shifts of 0 to 3 positions need only eight multiplexer cells and no clock. The data word is 1011. The shift amount counts 0, 1, 2, 3 and zeros fill in from the right.',
     sim: ms(4) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VS0', 'S0', F, 0, 0); SQ(S, 'VS1', 'S1', F / 2, 0, 0.9); SUP(S, 0, 2.0);
@@ -237,7 +237,7 @@ export default function (def) {
   });
 
   def({ slug: 'parity-tree-8bit-xor', category: cat, name: '8-bit parity generator: a balanced tree of seven XOR gates',
-    description: 'The XOR of all bits is 1 when an odd number of them are 1. Pairs, then pairs of pairs, then the last two combine in a tree three gates deep (a chain of seven would be seven deep), so the parity output is a fast even-parity check for a byte. Two counters present all 256 bytes; the output matches the count of ones modulo 2 each time.',
+    description: 'The XOR of all bits is 1 when an odd number of them are 1. Pairs, then pairs of pairs, then the last two combine in a tree three gates deep (a chain of seven would be seven deep), so the parity output is a fast even-parity check for a byte. Two counters present all 256 bytes. The output matches the count of ones modulo 2 each time.',
     sim: { dt: 2e-6, speed: 2.56e-3 / 10, vRange: 5, simulate: { stop: 256 * 1e-4 + 2e-4, maxStep: 4e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SQ(S, 'VCK2', 'CK2', 1e4 / 16, 0, 1.0); SUP(S, 0, 2.2);
@@ -250,7 +250,7 @@ export default function (def) {
   });
 
   def({ slug: 'equality-comparator-4bit-xnor', category: cat, name: '4-bit equality comparator: four XNOR gates and an AND',
-    description: 'Each XNOR gate says whether one pair of bits matches; the AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.',
+    description: 'Each XNOR gate says whether one pair of bits matches. The AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.',
     sim: ms(32) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
@@ -262,7 +262,7 @@ export default function (def) {
   });
 
   def({ slug: 'excess-3-code-converter-gates', category: cat, name: 'BCD to excess-3 code converter from gates',
-    description: 'Excess-3 is BCD plus three, a self-complementing code used in early decimal machines: the nines\' complement is a plain bit inversion. Four small expressions do the conversion: Y0 = NOT x0, Y1 = x1 xnor x0, Y2 = x2 xor (x1 + x0), Y3 = x3 + x2 (x1 + x0). A counter feeds the digits 0 to 9; each result is the input plus 3.',
+    description: 'Excess-3 is BCD plus three, a self-complementing code used in early decimal machines: the nines\' complement is a plain bit inversion. Four small expressions do the conversion: Y0 = NOT x0, Y1 = x1 xnor x0, Y2 = x2 xor (x1 + x0), Y3 = x3 + x2 (x1 + x0). A counter feeds the digits 0 to 9. Each result is the input plus 3.',
     sim: ms(16) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
@@ -275,7 +275,7 @@ export default function (def) {
   });
 
   def({ slug: 'edge-triggered-d-flip-flop-six-nand', category: cat, name: 'Positive-edge D flip-flop from six NAND gates',
-    description: 'The classic 7474 core: two cross-coupled NAND pairs and an output latch. While CLK is low the two inner nodes are held at 1 and 0 according to D; the rising edge of CLK lets one of them through and the output latch keeps the value, so Q takes the value D had at the edge and ignores D afterwards. D changes between the edges and the output only moves on rising edges.',
+    description: 'The classic 7474 core: two cross-coupled NAND pairs and an output latch. While CLK is low the two inner nodes are held at 1 and 0 according to D. The rising edge of CLK lets one of them through and the output latch keeps the value, so Q takes the value D had at the edge and ignores D afterwards. D changes between the edges and the output only moves on rising edges.',
     sim: { dt: 5e-6, speed: 4e-4, vRange: 5, simulate: { stop: 8e-3, maxStep: 1e-5 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VCLK', 'CLK', 500, 0, 0, { vlo: 0, vhi: 5 });
@@ -290,7 +290,7 @@ export default function (def) {
   });
 
   def({ slug: 'full-adder-nine-nand-gates', category: cat, name: 'Full adder from nine NAND gates only',
-    description: 'NAND is universal, and the most economical full adder uses just nine two-input NANDs: four make the XOR of A and B, four more make the sum with the carry-in, and the ninth merges the two intermediate terms into the carry-out. A, B and Cin run through all eight combinations; Sum and Cout give the binary result.',
+    description: 'NAND is universal, and the most economical full adder uses just nine two-input NANDs: four make the XOR of A and B, four more make the sum with the carry-in, and the ninth merges the two intermediate terms into the carry-out. A, B and Cin run through all eight combinations. Sum and Cout give the binary result.',
     sim: ms(8) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SWEEP(S, ['A', 'B', 'CIN'], 0, 0); SUP(S, 0, 3.2);

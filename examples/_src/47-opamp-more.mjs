@@ -28,7 +28,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-instrumentation-amplifier', category: cat, name: 'Strain-gauge bridge with three-op-amp instrumentation amplifier',
-    description: 'A 5 V excited bridge of four 350 Ω gauges sits at a 2.5 V common mode; the small imbalance (a 5 mV, 5 Hz source in one arm, so 2.5 mV differential) is amplified by 1 + 2·25k/500 = 101 and the common mode is rejected by the matched difference stage. 2.5 mV in gives about 253 mV out, centred on 0 V.',
+    description: 'A 5 V excited bridge of four 350 Ω gauges sits at a 2.5 V common mode. The small imbalance (a 5 mV, 5 Hz source in one arm, so 2.5 mV differential) is amplified by 1 + 2·25k/500 = 101 and the common mode is rejected by the matched difference stage. 2.5 mV in gives about 253 mV out, centred on 0 V.',
     sim: SIM(1e-4, 0.4, 0.5, 0.05) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['A', 'BX'] });
     S.DC('VX', 'VEXC', 5, 8, 13);
@@ -47,7 +47,7 @@ export default function (def) {
   });
 
   def({ slug: 'difference-amp-cmrr-resistor-mismatch', category: cat, name: 'Difference amplifier: how resistor mismatch ruins common-mode rejection',
-    description: 'Both amplifiers see a 10 mV, 100 Hz signal riding on a 5 V, 1 kHz common-mode hum. With exact resistors (U1) the hum is cancelled; with R8 = 99 kΩ instead of 100 kΩ (U2, a 1 % error) 5 V × 0.917 % = 46 mV of the hum leaks through, almost half as large as the 100 mV signal.',
+    description: 'Both amplifiers see a 10 mV, 100 Hz signal riding on a 5 V, 1 kHz common-mode hum. With exact resistors (U1) the hum is cancelled. With R8 = 99 kΩ instead of 100 kΩ (U2, a 1 % error) 5 V × 0.917 % = 46 mV of the hum leaks through, almost half as large as the 100 mV signal.',
     sim: SIM(1e-5, 0.02, 0.5, 0.002) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['INP', 'INN'] });
     S.V('VD', 'vsin', 'INP', 'INN', { amp: 0.01, freq: 100 }, 8, 13);
@@ -64,7 +64,7 @@ export default function (def) {
   });
 
   def({ slug: 'integrator-with-reset-switch', category: cat, name: 'Integrator with reset switch (ramp and clear)',
-    description: 'A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V; the switch is the reset every real integrator needs.',
+    description: 'A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V. The switch is the reset every real integrator needs.',
     sim: SIM(2e-6, 0.012, 5, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.DC('V1', 'IN', 1, 0, 0);
@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'programmable-gain-inverting-amplifier', category: cat, name: 'Programmable-gain inverting amplifier (switched feedback)',
-    description: 'Four feedback resistors (10k, 20k, 50k, 100k) can be switched into the loop of an inverting amplifier with a 10 kΩ input resistor, giving gains of -1, -2, -5 and -10. A 100 mV, 1 kHz sine is amplified; every 3 ms the controller selects the next gain and the output grows from 100 mV to 1 V.',
+    description: 'Four feedback resistors (10k, 20k, 50k, 100k) can be switched into the loop of an inverting amplifier with a 10 kΩ input resistor, for gains of -1, -2, -5 and -10. A 100 mV, 1 kHz sine is amplified. Every 3 ms the controller selects the next gain and the output grows from 100 mV to 1 V.',
     sim: SIM(4e-6, 0.012, 1.5, 0.001) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['C1', 'C2', 'C3', 'C4'] });
     S.V('V1', 'vsin', 'IN', 0, { amp: 0.1, freq: 1000 }, 8, 33);

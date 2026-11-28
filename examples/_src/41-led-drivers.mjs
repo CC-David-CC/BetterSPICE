@@ -35,7 +35,7 @@ export default function (def0) {
   });
 
   def({ slug: 'led-pwm-dimmer-comparator-triangle', category: cat, name: 'LED PWM dimmer from a comparator and a triangle wave',
-    description: 'A comparator compares a 1 kHz triangle with a control voltage; its output is a PWM signal whose duty cycle follows the control voltage. A MOSFET switches the LED, so brightness (the average current) is proportional to the duty cycle without the colour shift and heat of analog dimming. The control sweeps from 0.5 V to 4.5 V.',
+    description: 'A comparator compares a 1 kHz triangle with a control voltage. Its output is a PWM signal whose duty cycle follows the control voltage. A MOSFET switches the LED, so brightness (the average current) is proportional to the duty cycle without the colour shift and heat of analog dimming. The control sweeps from 0.5 V to 4.5 V.',
     sim: sim(20e-3, 2e-3, 2e-6, 5) }, L => {
     L.two('VT', 'vfunc', [3, 4], 'd', 4, { wave: 'triangle', freq: 1000, vpp: 5, levels: 'from0' }, undefined, ['TRI', 'GND']);
     L.vpl('VC', 9, 4, 'CTRL', [[0, 0.5], [20e-3, 4.5]]); L.supply(15, 4); L.vdc('V12', 21, 4, 12, 'V12');
@@ -48,7 +48,7 @@ export default function (def0) {
   });
 
   def({ slug: 'bicolor-led-polarity-drive', category: cat, name: 'Bicolor LED driven by polarity reversal',
-    description: 'A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while P1 is high, green while P2 is. The clock is 200 Hz here, so the two colours blend; slow it to about 2 Hz to see them alternate.',
+    description: 'A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while P1 is high, green while P2 is. The clock is 200 Hz here, so the two colours blend. Slow it to about 2 Hz to see them alternate.',
     sim: sim(10e-3, 1e-3, 1e-5, 5) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 200);
     L.gate('G1', 'buf', [20, 16], ['CLK', 'P1']);
@@ -61,7 +61,7 @@ export default function (def0) {
   });
 
   def({ slug: 'rgb-led-colour-cycle-ctrl', category: cat, name: 'RGB LED colour cycle with PWM channels',
-    description: 'A controller drives the three colours of a common-cathode RGB LED with three PWM channels whose duty cycles are sine waves 120° apart, so the mixed colour glides around the colour wheel (red, yellow, green, cyan, blue, magenta) once every 50 ms (compressed; a real fade takes seconds). Three 330 Ω resistors set the currents.',
+    description: 'A controller drives the three colours of a common-cathode RGB LED with three PWM channels whose duty cycles are sine waves 120° apart, so the mixed colour glides around the colour wheel (red, yellow, green, cyan, blue, magenta) once every 50 ms (compressed, a real fade takes seconds). Three 330 Ω resistors set the currents.',
     sim: sim(50e-3, 5e-3, 2e-6, 5) }, L => {
     const code = `fn init(s) { }
 fn step(s, t, ain) {

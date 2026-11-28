@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Reverse-polarity protection: diode loss, P-MOSFET, and the P-MOSFET fitted backwards",
   "category": "Protection",
-  "description": "A 12 V battery feeds a 4 ohm load (3 A) and is connected the wrong way round at 20 ms. A series Schottky diode blocks it but costs its forward drop times 3 A all the time. A P-MOSFET with its gate at ground and its drain on the battery blocks it with almost no loss: its body diode is reverse biased. The same P-MOSFET fitted the other way round (source on the battery) works in the forward direction but its body diode conducts the wrong way and puts the reverse battery across the load.",
+  "description": "A 12 V battery feeds a 4 Ω load (3 A) and is connected the wrong way round at 20 ms. A series Schottky diode blocks it but costs its forward drop times 3 A all the time. A P-MOSFET with its gate at ground and its drain on the battery blocks it with almost no loss: its body diode is reverse biased. The same P-MOSFET fitted the other way round (source on the battery) works in the forward direction but its body diode conducts the wrong way and puts the reverse battery across the load.",
   "sim": {"dt":0.00005,"speed":0.004,"vRange":20,"simulate":{"stop":0.04,"maxStep":0.0001}},
   "parts": [
     {"id":"VB","type":"vpwl","pins":[[10,27],[10,31]],"p":{"points":[[0,0],[0.001,12],[0.02,12],[0.0201,-12],[1,-12]]}},

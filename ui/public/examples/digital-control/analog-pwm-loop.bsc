@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Analog voltage-mode buck: op-amp error amp + PWM modulator",
   "category": "Digital control",
-  "description": "The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover); U2 compares that control voltage with a 0..3 V sawtooth to make the 100 kHz PWM; E1 drives the high-side switch. VOUT regulates at 5 V.",
+  "description": "The classic analog loop: U1 integrates the difference between 1.25 V and the divided output (CF sets a 200 Hz crossover). U2 compares that control voltage with a 0 to 3 V sawtooth to make the 100 kHz PWM. E1 drives the high-side switch. VOUT regulates at 5 V.",
   "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.02,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
@@ -52,12 +52,12 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[45.4,-3.7],"text":"WHAT IT DOES: turns 12 V into a\nsteady 5 V for a 5 ohm load (1 A)\nand holds it there when the load\nchanges. The controller is an op-amp\nand a comparator, not a program.","explain":true},
-    {"kind":"text","at":[45.4,0.9],"text":"HOW IT WORKS: M1 switches on and off\n100,000 times a second. While it is on, 12\nV pushes current into L1; while it is off,\nD1 gives that current a path. L1 and C1\nsmooth the pulses to their average: 12 V\ntimes the fraction of time M1 is on (the\nduty). RA and RB cut VOUT to a quarter, so\nFB is 1.25 V when VOUT is 5 V. U1, RI and\nCF add up the difference between FB and\nthe 1.25 V reference VR (integrating) and\ngive VCTRL. It inverts: FB too high lowers\nVCTRL, FB too low raises it, and it stops\nonly when FB is exactly 1.25 V. U2\ncompares VCTRL with a 0 to 3 V ramp at 100\nkHz, so the duty is VCTRL/3. E1 lifts the\n3.3 V pulse to about 10 V to switch M1 on.\nExample: VCTRL settles at 1.30 V, so the\nduty is 1.30/3 = 43 %, and 43 % of 12 V is\n5.2 V, less the small losses, 5.00 V. If a\nload pulled VOUT down, FB would drop below\n1.25 V, VCTRL would rise, the duty would\ngrow and VOUT would recover.","explain":true},
-    {"kind":"text","at":[45.4,17.7],"text":"WATCH: V out starts near 4.4 V, dips\nto about 0.4 V at 2 ms while V ctrl\n(0.1 V at first) is still catching\nup, then settles at 5.00 V by about\n10 ms with 0.06 V of ripple. V ctrl\nsettles at 1.30 V. I L1 averages 1.0\nA, a triangle from 0.68 to 1.32 A.\n\nTRY: change RL from 5 to 2.5 ohm.\nThe load current doubles to 2 A, V\nctrl creeps from 1.303 V to 1.319 V\n(duty 43.4 % to 44.0 %) and V out\nstays at 5.00 V.","explain":true},
+    {"kind":"text","at":[45.4,-3.7],"text":"WHAT IT DOES: turns 12 V into a\nsteady 5 V for a 5 Ω load (1 A) and\nholds it there when the load\nchanges. The controller is an op-amp\nand a comparator, not a program.","explain":true},
+    {"kind":"text","at":[45.4,0.9],"text":"HOW IT WORKS: M1 switches on and off\n100,000 times a second. While it is on, 12\nV pushes current into L1. While it is off,\nD1 gives that current a path. L1 and C1\nsmooth the pulses to their average: 12 V\ntimes the fraction of time M1 is on (the\nduty). RA and RB cut VOUT to a quarter, so\nFB is 1.25 V when VOUT is 5 V. U1, RI and\nCF add up the difference between FB and\nthe 1.25 V reference VR (integrating) and\ngive VCTRL. It inverts: FB too high lowers\nVCTRL, FB too low raises it, and it stops\nonly when FB is exactly 1.25 V. U2\ncompares VCTRL with a 0 to 3 V ramp at 100\nkHz, so the duty is VCTRL/3. E1 lifts the\n3.3 V pulse to about 10 V to switch M1 on.\nExample: VCTRL settles at 1.30 V, so the\nduty is 1.30/3 = 43 %, and 43 % of 12 V is\n5.2 V, less the small losses, 5.00 V. If a\nload pulled VOUT down, FB would drop below\n1.25 V, VCTRL would rise, the duty would\ngrow and VOUT would recover.","explain":true},
+    {"kind":"text","at":[45.4,17.7],"text":"WATCH: V out starts near 4.4 V, dips\nto about 0.4 V at 2 ms while V ctrl\n(0.1 V at first) is still catching\nup, then settles at 5.00 V by about\n10 ms with 0.06 V of ripple. V ctrl\nsettles at 1.30 V. I L1 averages 1.0\nA, a triangle from 0.68 to 1.32 A.\n\nTRY: change RL from 5 to 2.5 Ω. The\nload current doubles to 2 A, V ctrl\ncreeps from 1.303 V to 1.319 V (duty\n43.4 % to 44.0 %) and V out stays at\n5.00 V.","explain":true},
     {"kind":"text","at":[4,6.5],"text":"Power stage: M1 chops\nthe 12 V, D1 and L1\nkeep the current\nflowing when M1 is\noff, C1 smooths it. RL\nis the 1 A load.","explain":true},
     {"kind":"text","at":[38,5.5],"text":"RA and RB divide VOUT\nby 4: 1.25 V at 5 V.","explain":true},
     {"kind":"text","at":[24,17.5],"text":"U1, RI and CF integrate FB minus\n1.25 V into VCTRL. The crossover is\nabout 200 Hz. V5 powers the op-amp.","explain":true},
-    {"kind":"text","at":[24,25.5],"text":"U2 compares VCTRL with a 0 to 3 V\nramp: each 10 us pulse lasts VCTRL/3\nof the period.","explain":true}
+    {"kind":"text","at":[24,25.5],"text":"U2 compares VCTRL with a 0 to 3 V\nramp: each 10 µs pulse lasts VCTRL/3\nof the period.","explain":true}
   ]
 }

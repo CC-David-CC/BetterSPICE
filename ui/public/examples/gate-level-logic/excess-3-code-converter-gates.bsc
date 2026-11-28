@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "BCD to excess-3 code converter from gates",
   "category": "Gate-level logic",
-  "description": "Excess-3 is BCD plus three, a self-complementing code used in early decimal machines: the nines' complement is a plain bit inversion. Four small expressions do the conversion: Y0 = NOT x0, Y1 = x1 xnor x0, Y2 = x2 xor (x1 + x0), Y3 = x3 + x2 (x1 + x0). A counter feeds the digits 0 to 9; each result is the input plus 3.",
+  "description": "Excess-3 is BCD plus three, a self-complementing code used in early decimal machines: the nines' complement is a plain bit inversion. Four small expressions do the conversion: Y0 = NOT x0, Y1 = x1 xnor x0, Y2 = x2 xor (x1 + x0), Y3 = x3 + x2 (x1 + x0). A counter feeds the digits 0 to 9. Each result is the input plus 3.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
   "parts": [
     {"id":"VCLK","type":"vsquare","pins":[[8,19],[8,23]],"p":{"vlo":0,"vhi":5,"freq":1000}},
@@ -49,7 +49,7 @@
     {"label":"Y3","kind":"v","at":[52,41]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,11],"text":"WHAT IT DOES: turns a decimal digit X in ordinary 4-bit\nbinary (BCD) into excess-3: the 4 bits Y3..Y0 are X + 3. A\ncounter feeds it the digits 1 to 8.\n\nHOW IT WORKS: adding 0011 to X works bit by bit. Bit 0\nalways gets +1 so it always flips: Y0 = NOT X0 (N0). Bit 1\nadds X1, 1 and the carry from bit 0, which is X0, so Y1 =\nX1 xnor X0 (XN). The carry into bit 2 is 1 if X1 or X0 is\n1 (O1), so Y2 = X2 xor that carry (XO). The carry into bit\n3 is X2 and the carry (A1), and Y3 = X3 or it (O2). Take X\n= 0101 (five). X0=1, so N0 gives Y0=0. X1=0 and X0=1\ndiffer, so XN gives Y1=0. O1 sees a 1 and gives 1; XO sees\nX2=1 and 1, equal, so Y2=0. A1 sees 1 and 1 and gives 1,\nso O2 gives Y3=1. Y = 1000 = eight.\n\nWATCH: at 4.1 ms X = 0101 and Y = 1000. At 7.1 ms X = 1000\n(eight) and Y = 1011 (eleven): Y3, Y1 and Y0 are 5 V and\nY2 is 0 V.","explain":true},
+    {"kind":"text","at":[38,11],"text":"WHAT IT DOES: turns a decimal digit X in ordinary 4-bit\nbinary (BCD) into excess-3: the 4 bits Y3..Y0 are X + 3. A\ncounter feeds it the digits 1 to 8.\n\nHOW IT WORKS: adding 0011 to X works bit by bit. Bit 0\nalways gets +1 so it always flips: Y0 = NOT X0 (N0). Bit 1\nadds X1, 1 and the carry from bit 0, which is X0, so Y1 =\nX1 xnor X0 (XN). The carry into bit 2 is 1 if X1 or X0 is\n1 (O1), so Y2 = X2 xor that carry (XO). The carry into bit\n3 is X2 and the carry (A1), and Y3 = X3 or it (O2). Take X\n= 0101 (five). X0=1, so N0 gives Y0=0. X1=0 and X0=1\ndiffer, so XN gives Y1=0. O1 sees a 1 and gives 1. XO sees\nX2=1 and 1, equal, so Y2=0. A1 sees 1 and 1 and gives 1,\nso O2 gives Y3=1. Y = 1000 = eight.\n\nWATCH: at 4.1 ms X = 0101 and Y = 1000. At 7.1 ms X = 1000\n(eight) and Y = 1011 (eleven): Y3, Y1 and Y0 are 5 V and\nY2 is 0 V.","explain":true},
     {"kind":"text","at":[8,36],"text":"N0 inverts X0. XN and O1 make bit 1\nand the carry into bit 2. XO makes\nbit 2. A1 and O2 make bit 3: it is 1\nwhen X3 is 1 or when the carry out\nof bit 2 is 1.","explain":true}
   ]
 }

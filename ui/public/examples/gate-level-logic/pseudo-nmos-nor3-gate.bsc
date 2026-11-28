@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Pseudo-NMOS 3-input NOR: a grounded-gate PMOS load",
   "category": "Gate-level logic",
-  "description": "Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is simply tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.",
+  "description": "Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[8,27],[8,31]],"p":{"vlo":0,"vhi":5,"freq":1000}},

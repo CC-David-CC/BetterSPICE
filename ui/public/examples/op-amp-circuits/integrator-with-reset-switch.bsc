@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Integrator with reset switch (ramp and clear)",
   "category": "Op-amp circuits",
-  "description": "A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V; the switch is the reset every real integrator needs.",
+  "description": "A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V. The switch is the reset every real integrator needs.",
   "sim": {"dt":0.000002,"speed":0.001,"vRange":5,"simulate":{"stop":0.012,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,24],[8,28]],"p":{"v":1}},
@@ -31,7 +31,7 @@
     {"label":"V reset","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[27.5,8],"text":"WHAT IT DOES: adds up its input over time, so a steady 1 V\ninput makes a steady ramp, and every 5 ms a switch empties\nthe capacitor so it starts again. The result is a sawtooth\nramping down to -4.5 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1\nV from V1 pushes a steady 1 V/10 kohm = 0.1 mA through R1.\nThat current can only go into C1, and a capacitor charged at\na steady current rises at a steady rate: 0.1 mA/100 nF = 1 V\nper ms. OUT is the opposite side of C1 from the 0 V node, so\nit goes down by 1 V every millisecond. Left alone it would\ncarry on until the op-amp ran out of range. VR closes S1 for\n0.5 ms every 5 ms and the switch shorts out C1, and the\ncharge drains and OUT returns to 0.\n\nWATCH: V out ramps -1 V per ms, reaches -3.9 V just before V\nreset pulses at 4 ms, falls back to 0 for the 0.5 ms pulse,\nand ramps again, reaching -4.4 V before the second reset at\n9 ms.\n\nTRY: change R1 to 20k. The current halves, so the ramp is\nhalf as steep: -1.95 V at 3.9 ms instead of -3.9 V.","explain":true},
+    {"kind":"text","at":[27.5,8],"text":"WHAT IT DOES: adds up its input over time, so a steady 1 V\ninput makes a steady ramp, and every 5 ms a switch empties\nthe capacitor so it starts again. The result is a sawtooth\nramping down to -4.5 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1\nV from V1 pushes a steady 1 V/10 kΩ = 0.1 mA through R1.\nThat current can only go into C1, and a capacitor charged at\na steady current rises at a steady rate: 0.1 mA/100 nF = 1 V\nper ms. OUT is the opposite side of C1 from the 0 V node, so\nit goes down by 1 V every millisecond. Left alone it would\ncarry on until the op-amp ran out of range. VR closes S1 for\n0.5 ms every 5 ms and the switch shorts out C1, and the\ncharge drains and OUT returns to 0.\n\nWATCH: V out ramps -1 V per ms, reaches -3.9 V just before V\nreset pulses at 4 ms, falls back to 0 for the 0.5 ms pulse,\nand ramps again, reaching -4.4 V before the second reset at\n9 ms.\n\nTRY: change R1 to 20k. The current halves, so the ramp is\nhalf as steep: -1.95 V at 3.9 ms instead of -3.9 V.","explain":true},
     {"kind":"text","at":[9,21.5],"text":"V1 is the 1 V input, and\nR1 turns it into a\nsteady current.","explain":true},
     {"kind":"text","at":[31,24.5],"text":"C1 collects that current and\nturns it into a ramp. S1\nshorts C1 out when VR pulses,\nto start again.","explain":true}
   ]

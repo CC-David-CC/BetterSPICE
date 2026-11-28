@@ -47,7 +47,7 @@ export default function (def0) {
   });
 
   def({ slug: 'pedestrian-crossing-controller', category: cat, name: 'Pedestrian crossing controller',
-    description: 'Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green; the machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.',
+    description: 'Cars have green until a pedestrian presses REQ. The light then goes yellow, red with WALK for the pedestrians, and back to green. The machine only reacts to a request after the cars have had a minimum green time. State-machine block with five outputs: car red, yellow, green and pedestrian WALK / DONT WALK.',
     sim: sim(30e-3, 3e-3, 2e-5) }, L => {
     L.vpl('VR', 3, 4, 'REQ', pulses([[5e-3, 5.5e-3], [18e-3, 18.5e-3]], 30e-3));
     fsm(L, 'U1', [24, 16], { initial: 'green', clk: 0,
@@ -103,7 +103,7 @@ export default function (def0) {
   });
 
   def({ slug: 'combination-lock-fsm', category: cat, name: 'Combination lock (2-1-3)',
-    description: 'Three keys K1, K2, K3 must be pressed in the order 2, 1, 3 to open the lock; any wrong key sends the machine back to the start. When the code is right, UNLOCK stays on for 4 ms (the solenoid) and the lock re-arms. The stimulus tries a wrong code first (2, 3) and then the right one.',
+    description: 'Three keys K1, K2, K3 must be pressed in the order 2, 1, 3 to open the lock. Any wrong key sends the machine back to the start. When the code is right, UNLOCK stays on for 4 ms (the solenoid) and the lock re-arms. The stimulus tries a wrong code first (2, 3) and then the right one.',
     sim: sim(40e-3, 4e-3, 2e-5) }, L => {
     L.vpl('V1', 3, 4, 'K1', pulses([[18e-3, 18.05e-3]], 40e-3));
     L.vpl('V2', 9, 4, 'K2', pulses([[3e-3, 3.05e-3], [14e-3, 14.05e-3]], 40e-3));
@@ -120,7 +120,7 @@ export default function (def0) {
   });
 
   def({ slug: 'led-dice-fsm', category: cat, name: 'Electronic dice',
-    description: 'Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow; release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.',
+    description: 'Hold the ROLL button and a six-state machine cycles through the faces 1 to 6 at 5 kHz, far too fast to follow. Release it and the dice stops on a random-looking face. Seven LEDs in the pattern of a die show the pips (corners, sides, centre). Two rolls are played in the run.',
     sim: sim(30e-3, 3e-3, 2e-5) }, L => {
     L.vpl('VR', 3, 4, 'ROLL', pulses([[2e-3, 6.37e-3], [14e-3, 22.13e-3]], 30e-3));
     // outputs: TL TR ML C MR BL BR
@@ -133,7 +133,7 @@ export default function (def0) {
   });
 
   def({ slug: 'knight-rider-scanner', category: cat, name: 'Knight Rider scanner',
-    description: 'A ten-state machine moves one lit LED along a row of six and back again, bouncing at the ends like the scanner on KITT: 1, 2, 3, 4, 5, 6, 5, 4, 3, 2 and round again. One state per clock; the logic analyzer shows the six outputs as a back-and-forth staircase.',
+    description: 'A ten-state machine moves one lit LED along a row of six and back again, bouncing at the ends like the scanner on KITT: 1, 2, 3, 4, 5, 6, 5, 4, 3, 2 and round again. One state per clock. The logic analyzer shows the six outputs as a back-and-forth staircase.',
     sim: sim(24e-3, 2e-3, 2e-5) }, L => {
     const seq = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
     const states = seq.map((p, i) => ({ name: 's' + i, out: Array.from({ length: 6 }, (_, k) => +(k === p)) }));
@@ -154,7 +154,7 @@ export default function (def0) {
   });
 
   def({ slug: 'elevator-door-controller', category: cat, name: 'Elevator door controller',
-    description: 'The OPEN button starts the door motor opening; the door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.',
+    description: 'The OPEN button starts the door motor opening. The door stays open for 4 ms and then closes. If the light-curtain SENSOR is interrupted while the door is closing, the controller reverses and opens it again. Outputs drive the open and close motor windings.',
     sim: sim(40e-3, 4e-3, 2e-5) }, L => {
     L.vpl('VB', 3, 4, 'OPEN', pulses([[2e-3, 2.5e-3]], 40e-3));
     L.vpl('VS', 9, 4, 'SENSOR', pulses([[11.5e-3, 12.5e-3]], 40e-3));

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "ADC input driver: the RC filter that feeds the sampling capacitor",
   "category": "Data converters",
-  "description": "A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 46 mV low.",
+  "description": "A SAR converter samples through a 100 Ω switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 Ω and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 µs time constant is too slow for the window and the sample is 46 mV low.",
   "sim": {"dt":2e-9,"speed":0.0000012,"vRange":3,"simulate":{"stop":0.000012,"maxStep":4e-9}},
   "parts": [
     {"id":"VIN","type":"vdc","pins":[[11,20],[11,24]],"p":{"v":2.5}},
@@ -72,6 +72,6 @@
     {"label":"V drive2","kind":"v","at":[54,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: shows what a SAR converter input does to its driver and why the driver is\nfollowed by a small resistor and a capacitor.\n\nHOW IT WORKS: Each acquisition starts with the 20 pF sampling capacitor discharged and\nthe 100 ohm switch closes for 300 ns. The first driver feeds the switch directly. The\nsecond has 33 ohm and 1 nF, so the capacitor supplies the charge. The third has 3.3 k\nand 1 nF, a time constant of 3.3 us.\n\nWATCH: The unfiltered driver output dips to 1.685 V and the sample ends at 2.5027 V.\nWith 33 ohm and 1 nF the dip is only to 2.453 V and the sample ends at 2.5017 V. With\n3.3 k the sample is 2.4536 V, 46 mV low, because the capacitor has not recovered.\n\nTRY: Lengthen the acquisition window and watch the sample of the 3.3 k filter move\ntoward 2.5 V. Lower the filter capacitor to 100 pF and the dip of the driver output\ngrows. The resistor and capacitor must fit the acquisition time.","explain":true}
+    {"kind":"text","at":[6,47],"text":"WHAT IT DOES: shows what a SAR converter input does to its driver and why the driver is\nfollowed by a small resistor and a capacitor.\n\nHOW IT WORKS: Each acquisition starts with the 20 pF sampling capacitor discharged and\nthe 100 Ω switch closes for 300 ns. The first driver feeds the switch directly. The\nsecond has 33 Ω and 1 nF, so the capacitor supplies the charge. The third has 3.3 k and\n1 nF, a time constant of 3.3 µs.\n\nWATCH: The unfiltered driver output dips to 1.685 V and the sample ends at 2.5027 V.\nWith 33 Ω and 1 nF the dip is only to 2.453 V and the sample ends at 2.5017 V. With 3.3\nk the sample is 2.4536 V, 46 mV low, because the capacitor has not recovered.\n\nTRY: Lengthen the acquisition window and watch the sample of the 3.3 k filter move\ntoward 2.5 V. Lower the filter capacitor to 100 pF and the dip of the driver output\ngrows. The resistor and capacitor must fit the acquisition time.","explain":true}
   ]
 }

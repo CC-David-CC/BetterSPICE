@@ -50,7 +50,7 @@
     {"label":"DRAIN","kind":"v","at":[47,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-12.4],"text":"WHAT IT DOES: releases an electric door strike for 1.1 seconds each time the button is\npressed.\n\nHOW IT WORKS: the 555 U1 is a one-shot. A low pulse on TRIG starts it, and its output\nstays high for 1.1 x 100k x 10 uF = 1.1 s while CT charges to two thirds of the supply.\nOUT drives the gate of Q1 through RG, and Q1 switches the 24 ohm strike L1 from 12 V. D1\nabsorbs the turn-off spike.\n\nWATCH: TRIG goes low at 200 ms and OUT rises at once, then falls at 1.299 s, so the pulse\nlasts 1.099 s. The strike current is 0.50 A while OUT is high and zero after.\n\nTRY: select RT and set r to 50000. The strike is released for 0.55 s.","explain":true},
+    {"kind":"text","at":[2,-12.4],"text":"WHAT IT DOES: releases an electric door strike for 1.1 seconds each time the button is\npressed.\n\nHOW IT WORKS: the 555 U1 is a one-shot. A low pulse on TRIG starts it, and its output\nstays high for 1.1 × 100k x 10 µF = 1.1 s while CT charges to two thirds of the supply.\nOUT drives the gate of Q1 through RG, and Q1 switches the 24 Ω strike L1 from 12 V. D1\nabsorbs the turn-off spike.\n\nWATCH: TRIG goes low at 200 ms and OUT rises at once, then falls at 1.299 s, so the pulse\nlasts 1.099 s. The strike current is 0.50 A while OUT is high and zero after.\n\nTRY: select RT and set r to 50000. The strike is released for 0.55 s.","explain":true},
     {"kind":"text","at":[22.4,29],"text":"U1 is the 555 one-shot.","explain":true},
     {"kind":"text","at":[40.8,29],"text":"L1 is the lock solenoid, D1 its\nflyback diode.","explain":true}
   ]

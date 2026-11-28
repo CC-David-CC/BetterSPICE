@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "CMOS 2-to-1 multiplexer from two transmission gates",
   "category": "Gate-level logic",
-  "description": "Two transmission gates (an N- and a P-channel transistor in parallel each) connect either A or B to the output: S = 0 enables the first, S = 1 the second, and an inverter makes the complementary select. Six transistors replace the four gates of the AND-OR version, and the full 0-5 V swing passes through. A, B and S step through all eight combinations.",
+  "description": "Two transmission gates (an N- and a P-channel transistor in parallel each) connect either A or B to the output: S = 0 enables the first, S = 1 the second, and an inverter makes the complementary select. Six transistors replace the four gates of the AND-OR version, and the full 0 V to 5 V swing passes through. A, B and S step through all eight combinations.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[8,27],[8,31]],"p":{"vlo":0,"vhi":5,"freq":1000}},
@@ -55,6 +55,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[38,8],"text":"WHAT IT DOES: passes A to Y when S=0 and B to Y when S=1: a switch that picks\none of two inputs, and passes a full 0 V or 5 V without losing any.\n\nHOW IT WORKS: a transmission gate is an NMOS and a PMOS in parallel, switched\nby opposite signals. The NMOS passes a 0 well and a 1 poorly, the PMOS the\nother way round, so together they pass either. TN1 and TP1 join A to Y, TN2\nand TP2 join B to Y. PI and NI invert S to give S-bar. Take A=1, B=0, S=1:\nS-bar is 0, so TN1 (gate S-bar) and TP1 (gate S) are both off and A is cut\noff. TN2 (gate S) and TP2 (gate S-bar) are both on, so B's 0 V reaches Y: Y=0\neven though A is high. With S=0 it is the other way round and A is passed.\n\nWATCH: at 1.25 ms (A=1, B=0, S=1) Y is 0 V, following B. At 2.75 ms (A=0, B=1,\nS=0) Y is 0 V, following A. At 0.25 ms (A=1, B=1, S=1) Y is 4.999 V: a 1 comes\nthrough without losing anything.\n\nTRY: set VS's vhi to 0 V, so S is always 0. Y now copies A: 4.999 V when A is\nhigh at 0.25 ms and 1.25 ms, and 0 V when it is low at 0.75 ms and 1.75 ms,\nwhatever B does.","explain":true},
-    {"kind":"text","at":[38,25],"text":"TN1 + TP1 (top left, on the way from A to Y) are the transmission gate for A,\non when S=0. TN2 + TP2 (right) are the gate for B, on when S=1. PI + NI (left)\nare an inverter that makes S-bar from S. RL (100 kohm) only gives Y a load.","explain":true}
+    {"kind":"text","at":[38,25],"text":"TN1 + TP1 (top left, on the way from A to Y) are the transmission gate for A,\non when S=0. TN2 + TP2 (right) are the gate for B, on when S=1. PI + NI (left)\nare an inverter that makes S-bar from S. RL (100 kΩ) only gives Y a load.","explain":true}
   ]
 }

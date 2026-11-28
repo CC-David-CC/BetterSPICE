@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Valve solenoid with peak and hold drive from an AND and an OR gate",
   "category": "Electromechanical",
-  "description": "A valve solenoid needs the full voltage only to pull the plunger in; afterwards a fraction of the current holds it and the rest is heat. The command goes through an AND gate with an OR gate behind it: for the first 30 ms the OR passes a steady high from the peak timer, afterwards it passes a 1 kHz, 40 percent PWM wave. The coil current is 0.5 A for the pull-in and about 0.18 A average during the hold, a little above the 0.15 A drop-out current of the coil.",
+  "description": "A valve solenoid needs the full voltage only to pull the plunger in. Afterwards a fraction of the current holds it and the rest is heat. The command goes through an AND gate with an OR gate behind it: for the first 30 ms the OR passes a steady high from the peak timer, afterwards it passes a 1 kHz, 40 percent PWM wave. The coil current is 0.5 A for the pull-in and about 0.18 A average during the hold, a little above the 0.15 A drop-out current of the coil.",
   "sim": {"dt":0.00005,"speed":0.015,"vRange":12,"simulate":{"stop":0.15,"maxStep":0.000125}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[15,8],[15,12]],"p":{"v":12}},

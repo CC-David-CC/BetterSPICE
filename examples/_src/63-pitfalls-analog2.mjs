@@ -7,7 +7,7 @@ const A5 = (S, id, col, row, nets, p = OPA) => S.p(id, 'opamp', col, row, 'r', n
 
 export default function (def) {
   def({ slug: 'difference-amplifier-current-sense-resistor-matching', category: 'Sensors', name: 'High-side current sense with a difference amplifier: 1 percent resistors turn bus voltage into current error',
-    description: 'A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 60 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.',
+    description: 'A 0.1 Ω shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 60 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.',
     sim: SIM(2e-5, 0.1, 30, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V30'] });
     S.DC('V30', 'V30', 30, 0, 0);
@@ -41,7 +41,7 @@ export default function (def) {
   });
 
   def({ slug: 'quarter-bridge-nonlinearity-half-bridge', category: 'Sensors', name: 'Resistive bridge: a quarter bridge is nonlinear, a half bridge is not',
-    description: 'A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change, a large signal chosen to make the error visible (a strain gauge changes by 0.1 to 0.5 percent). With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.',
+    description: 'A 350 Ω bridge with 5 V excitation reads a 10 percent resistance change, a large signal chosen to make the error visible (a strain gauge changes by 0.1 to 0.5 percent). With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.',
     sim: SIM(1e-4, 5e-3, 3, 2e-3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VEX'] });
     S.DC('VX', 'VEX', 5, 0, 0);
@@ -67,7 +67,7 @@ export default function (def) {
   });
 
   def({ slug: 'adc-reference-decoupling-pulsed-load', category: 'Data converters', name: 'ADC reference pin: the conversion pulses need a local capacitor',
-    description: 'A SAR converter draws 2 mA from its reference pin in 200 ns bursts at 200 kHz. A cheap 2.5 V reference with 2 ohm output resistance droops by 4 mV on every burst, several least significant bits of a 12 bit converter. A 100 nF capacitor takes the charge locally and cuts the ripple to 2.5 mV. 10 uF with 0.3 ohm of ESR gives 0.6 mV. The reference and its capacitor should sit next to the pin on the same ground return.',
+    description: 'A SAR converter draws 2 mA from its reference pin in 200 ns bursts at 200 kHz. A cheap 2.5 V reference with 2 Ω output resistance droops by 4 mV on every burst, several least significant bits of a 12 bit converter. A 100 nF capacitor takes the charge locally and cuts the ripple to 2.5 mV. 10 µF with 0.3 Ω of ESR gives 0.6 mV. The reference and its capacitor should sit next to the pin on the same ground return.',
     sim: SIM(5e-9, 4e-5, 3, 4e-6) }, c => {
     // minGap: the caption of each pulse source (Square 2 mApp, 200 kHz) ran into the probe tag of the next circuit at the default gap of 4
     const S = sch(c, { W: 13, H: 12, minGap: 7, gapY: 3 });
@@ -94,7 +94,7 @@ export default function (def) {
   });
 
   def({ slug: 'split-supply-virtual-ground-divider-versus-buffer', category: 'Op-amp circuits', name: 'Virtual ground from a single supply: a resistor divider sags under load, an op-amp buffer holds',
-    description: 'Three ways to make a 6 V mid-rail from 12 V for a load that takes about 10 mA from it. Two 1 k resistors give a source resistance of 500 ohm, so the load moves the mid-rail by nearly 3 V. An op-amp follower holds 6 V within a few millivolts. The follower with 10 uF on its output and the bare follower differ only in how large the glitch is when the load switches on.',
+    description: 'Three ways to make a 6 V mid-rail from 12 V for a load that takes about 10 mA from it. Two 1 k resistors give a source resistance of 500 Ω, so the load moves the mid-rail by nearly 3 V. An op-amp follower holds 6 V within a few millivolts. The follower with 10 µF on its output and the bare follower differ only in how large the glitch is when the load switches on.',
     sim: SIM(2e-6, 4e-3, 13, 4e-4) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
@@ -111,7 +111,7 @@ export default function (def) {
   });
 
   def({ slug: 'single-supply-bias-divider-needs-a-filter-capacitor', category: 'Op-amp circuits', name: 'Single-supply AC amplifier: an unfiltered bias divider passes supply ripple with the amplifier gain',
-    description: 'A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at a third of its size (the 100 k signal source loads the divider) and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.',
+    description: 'A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at a third of its size (the 100 k signal source loads the divider) and leaves the amplifier amplified 11 times. The better circuit puts a 10 µF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.',
     sim: SIM(1e-5, 0.1, 6, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VS1', 'VS2'] , srcRow: true});
     S.V('VS', 'vsin', 'VS1', 'VDC', { amp: 0.1, freq: 1000, offset: 0 }, 0, 0); S.DC('VD', 'VDC', 9, 0, 1.8);

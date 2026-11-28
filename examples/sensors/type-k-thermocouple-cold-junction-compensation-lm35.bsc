@@ -41,9 +41,9 @@
     {"label":"VOUT","kind":"v","at":[45,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: measures the temperature at the hot end of a type K thermocouple, 10 mV\nper degree, whatever the temperature of the board where the thermocouple is connected.\n\nHOW IT WORKS: a thermocouple only measures the difference between its hot end and its\nterminals, the cold junction. U1 measures the board temperature, 10 mV per degree. R1\nand R2 divide that to 40.8 uV per degree, the sensitivity of type K, and the result COMP\nis added in series with T1. VIN then follows the hot end alone. U2 amplifies it by 1\nplus RF over RG, which is 244.\n\nWATCH: at 300 degrees VIN is 12.23 mV and VOUT is 2.98 V, with the board at 25 degrees\nand also with the board at 40 degrees.\n\nTRY: set T1 t_hot to 100 and VOUT is 1.00 V, to 500 and it is 5.03 V. Set only U1 x to\n40 and VOUT rises to 3.13 V, because the compensation no longer matches the cold\njunction temperature.","explain":true},
+    {"kind":"text","at":[3,20],"text":"WHAT IT DOES: measures the temperature at the hot end of a type K thermocouple, 10 mV\nper degree, whatever the temperature of the board where the thermocouple is connected.\n\nHOW IT WORKS: a thermocouple only measures the difference between its hot end and its\nterminals, the cold junction. U1 measures the board temperature, 10 mV per degree. R1\nand R2 divide that to 40.8 µV per degree, the sensitivity of type K, and the result COMP\nis added in series with T1. VIN then follows the hot end alone. U2 amplifies it by 1\nplus RF over RG, which is 244.\n\nWATCH: at 300 degrees VIN is 12.23 mV and VOUT is 2.98 V, with the board at 25 degrees\nand also with the board at 40 degrees.\n\nTRY: set T1 t_hot to 100 and VOUT is 1.00 V, to 500 and it is 5.03 V. Set only U1 x to\n40 and VOUT rises to 3.13 V, because the compensation no longer matches the cold\njunction temperature.","explain":true},
     {"kind":"text","at":[3,12],"text":"U1 reads the board\ntemperature, 10 mV\nper degree.","explain":true},
-    {"kind":"text","at":[20,1],"text":"R1 and R2 add 40.8 uV\nper degree in series\nwith T1.","explain":true},
+    {"kind":"text","at":[20,1],"text":"R1 and R2 add 40.8 µV\nper degree in series\nwith T1.","explain":true},
     {"kind":"text","at":[48,14],"text":"U2 has a gain of 244.","explain":true}
   ]
 }

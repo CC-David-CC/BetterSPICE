@@ -31,7 +31,7 @@
     {"label":"K","kind":"v","at":[20,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,28],"text":"WHAT IT DOES: a current amplifier: a 1 mA control current makes the source pull 10 mA\nthrough an LED.\n\nHOW IT WORKS: R1 (5 kohm from 5 V) sets 1 mA through the sense port of X1 (IN to\nground), an ideal ammeter. The output of X1 forces 10 times that current through its +\nand - terminals, which is in series with R2 (220 ohm) and the LED D1. The LED current\ndoes not depend on the LED voltage, as long as 5 V leaves room for it.\n\nWATCH: I(D1) = 10.00 mA. The node K sits at 0.636 V (5 V minus 2.2 V in R2 minus about\n2.16 V in the LED).\n\nTRY: set X1 gain to 5: the LED current falls to 5.00 mA.","explain":true},
+    {"kind":"text","at":[4,28],"text":"WHAT IT DOES: a current amplifier: a 1 mA control current makes the source pull 10 mA\nthrough an LED.\n\nHOW IT WORKS: R1 (5 kΩ from 5 V) sets 1 mA through the sense port of X1 (IN to ground),\nan ideal ammeter. The output of X1 forces 10 times that current through its + and -\nterminals, which is in series with R2 (220 Ω) and the LED D1. The LED current does not\ndepend on the LED voltage, as long as 5 V leaves room for it.\n\nWATCH: I(D1) = 10.00 mA. The node K sits at 0.636 V (5 V minus 2.2 V in R2 minus about\n2.16 V in the LED).\n\nTRY: set X1 gain to 5: the LED current falls to 5.00 mA.","explain":true},
     {"kind":"text","at":[22,16],"text":"Sense port and output port of the\nCCCS X1.","explain":true}
   ]
 }

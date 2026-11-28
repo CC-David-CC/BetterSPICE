@@ -57,7 +57,7 @@ export default function (def) {
   });
 
   def({ slug: 'antilog-amplifier', category: cat, name: 'Antilogarithmic (exponential) amplifier',
-    description: 'The diode moves to the input of the inverting amplifier: the output is −R·Is·exp(Vin/nVt), growing roughly 10 times for each 100 mV of input. A 0-0.65 V ramp sweeps it from microvolts to a few volts.',
+    description: 'The diode moves to the input of the inverting amplifier: the output is −R·Is·exp(Vin/nVt), growing roughly 10 times for each 100 mV of input. A 0 V to 0.65 V ramp sweeps it from microvolts to a few volts.',
     sim: SIM(5e-6, 0.01, 6) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vfunc', 'IN', 0, { wave: 'sawtooth', freq: 100, vpp: 0.66, levels: 'from0' }, 0, 0);
@@ -68,7 +68,7 @@ export default function (def) {
   });
 
   def({ slug: 'transimpedance-amplifier-compensated', category: cat, name: 'Transimpedance amplifier with feedback capacitor',
-    description: 'A photodiode (current source with 47 pF junction capacitance) feeds the virtual ground; Rf = 100 kΩ converts 10 µA to −1 V. Cf = 3.3 pF cancels the pole made by the diode capacitance and tames the overshoot on the 100 kHz square edges; try removing it.',
+    description: 'A photodiode (current source with 47 pF junction capacitance) feeds the virtual ground. Rf = 100 kΩ converts 10 µA to −1 V. Cf = 3.3 pF cancels the pole made by the diode capacitance and tames the overshoot on the 100 kHz square edges. Try removing it.',
     sim: SIM(1e-8, 6e-5, 1.5, 1e-5) }, c => {
     const S = sch(c, { W: 13 });
     S.V('IP', 'ifunc', 'N', 0, { wave: 'square', freq: 100000, ipp: 10e-6, levels: 'from0' }, 0, 0);
@@ -80,7 +80,7 @@ export default function (def) {
   });
 
   def({ slug: 'comparator-with-hysteresis', category: cat, name: 'Comparator with hysteresis (noise immunity)',
-    description: 'R1/R2 feed part of the output back to the + input, giving thresholds of ±0.45 V (5 V × R2 / (R1 + R2) = 5 V × 1 kΩ / 11 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.',
+    description: 'R1/R2 feed part of the output back to the + input. The thresholds are ±0.45 V (5 V × R2 / (R1 + R2) = 5 V × 1 kΩ / 11 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.',
     sim: SIM(1e-6, 3e-3, 6) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vfunc', 'M', 0, { wave: 'triangle', freq: 1000, vpp: 3, levels: 'centred' }, 0, 0);
@@ -93,7 +93,7 @@ export default function (def) {
   });
 
   def({ slug: 'window-comparator', category: cat, name: 'Window comparator',
-    description: 'Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.',
+    description: 'Two comparators watch for the input leaving the 1 V to 3 V window. A diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0 V to 4 V so both limits are crossed in each cycle.',
     sim: SIM(2e-6, 4e-3, 6) }, c => {
     const S = sch(c, { W: 13, H: 13 });
     S.V('V1', 'vfunc', 'IN', 0, { wave: 'triangle', freq: 500, vpp: 4, levels: 'from0' }, 0, 0);
@@ -107,7 +107,7 @@ export default function (def) {
   });
 
   def({ slug: 'zero-crossing-detector', category: cat, name: 'Zero-crossing detector',
-    description: 'A comparator with its reference at ground turns a 200 mV, 1 kHz sine into a clean 0-5 V square wave whose edges mark each zero crossing; the result is a timing reference for phase meters and PLLs.',
+    description: 'A comparator with its reference at ground turns a 200 mV, 1 kHz sine into a clean 0 V to 5 V square wave whose edges mark each zero crossing. The result is a timing reference for phase meters and PLLs.',
     sim: SIM(1e-6, 4e-3, 6) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 0.2, freq: 1000 }, 0, 0);
@@ -131,7 +131,7 @@ export default function (def) {
   });
 
   def({ slug: 'gyrator-simulated-inductor', category: cat, name: 'Gyrator: op-amp simulated inductor',
-    description: 'C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz; a square wave excites it and it rings.',
+    description: 'C1, R2 and a follower make node A look like R1 in series with L = R1·R2·C1 = 1 H (R1 = 100 Ω, R2 = 1 MΩ, C1 = 10 nF) to ground. Together with the 1 µF capacitor the resonance is near 160 Hz. A square wave excites it and it rings.',
     ac: ['V1', 10, 1e4], sim: SIM(2e-5, 0.1, 2.5) }, c => {
     const S = sch(c, { W: 13, H: 13 });
     S.V('V1', 'vsquare', 'SRC', 0, { vlo: 0, vhi: 1, freq: 10 }, 0, 0);
@@ -145,7 +145,7 @@ export default function (def) {
   });
 
   def({ slug: 'sample-and-hold-opamp', category: cat, name: 'Sample-and-hold with op-amp buffers',
-    description: 'A switch driven by a short 15 µs pulse every 100 µs charges the 1 nF hold capacitor to the 1 kHz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.',
+    description: 'A switch driven by a short 15 µs pulse every 100 µs charges the 1 nF hold capacitor to the 1 kHz input. The output buffer holds the value between samples. The output is a staircase that follows the sine. Droop is set by the 1 pA-class leakage.',
     sim: SIM(5e-7, 2e-3, 2.5) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 2, freq: 1000 }, 0, 0);
@@ -158,7 +158,7 @@ export default function (def) {
   });
 
   def({ slug: 'voltage-to-current-converter-mosfet', category: cat, name: 'Voltage-to-current converter (grounded sense resistor)',
-    description: 'The op-amp drives a MOSFET until the voltage across Rs equals Vin, so the load current is Vin/Rs = 1 mA per volt no matter how the 1 kΩ load, 12 V rail and transistor vary. A 0-5 V ramp gives 0-5 mA.',
+    description: 'The op-amp drives a MOSFET until the voltage across Rs equals Vin, so the load current is Vin/Rs = 1 mA per volt no matter how the 1 kΩ load, 12 V rail and transistor vary. A 0 V to 5 V ramp gives 0-5 mA.',
     sim: SIM(1e-5, 0.01, 12) }, c => {
     const S = sch(c, { W: 13 });
     S.DC('VCC', 'VCC', 12, 0, 1.4);
@@ -183,7 +183,7 @@ export default function (def) {
   });
 
   def({ slug: 'single-supply-ac-amplifier', category: cat, name: 'Single-supply AC-coupled amplifier',
-    description: 'On a single 9 V rail the op-amp is biased at 4.5 V by two 100 kΩ resistors; C1 and C3 block DC. Gain 1 + Rf/R1 = 11 amplifies a 100 mV, 1 kHz signal to 1.1 V peak centred on half the supply, leaving headroom both ways.',
+    description: 'On a single 9 V rail the op-amp is biased at 4.5 V by two 100 kΩ resistors. C1 and C3 block DC. Gain 1 + Rf/R1 = 11 amplifies a 100 mV, 1 kHz signal to 1.1 V peak centred on half the supply, leaving headroom both ways.',
     ac: ['V1', 10, 1e6], sim: SIM(2e-6, 4e-3, 9) }, c => {
     const S = sch(c, { W: 13, H: 13 });
     S.DC('VCC', 'VCC', 9, 0, 1.4);
@@ -200,7 +200,7 @@ export default function (def) {
   });
 
   def({ slug: 'charge-amplifier', category: cat, name: 'Charge amplifier',
-    description: 'A 100 pF sensor capacitance (piezo-style) is stepped by 1 V through the virtual ground; the charge moves onto Cf = 1 nF, giving Vout = −Q/Cf = −0.1 V. Rf = 10 MΩ resets the output with τ = 10 ms, which sets the low-frequency limit.',
+    description: 'A 100 pF sensor capacitance (piezo-style) is stepped by 1 V through the virtual ground. The charge moves onto Cf = 1 nF, so Vout = −Q/Cf = −0.1 V. Rf = 10 MΩ resets the output with τ = 10 ms, which sets the low-frequency limit.',
     sim: SIM(1e-5, 0.05, 0.3) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: 0, v2: 1, delay: 2e-3, width: 0.025, period: 0.05, rise: 1e-6, fall: 1e-6 }, 0, 0);
@@ -223,7 +223,7 @@ export default function (def) {
   });
 
   def({ slug: 'voltage-controlled-amplifier-multiplier', category: cat, name: 'Voltage-controlled gain with analog multiplier',
-    description: 'An AD633-type multiplier computes W = X·Y/10 V. With a 1 V, 5 kHz tone on X and a slow 0-10 V control ramp on Y, the output amplitude follows the control: an amplitude modulator or voltage-controlled attenuator.',
+    description: 'An AD633-type multiplier computes W = X·Y/10 V. With a 1 V, 5 kHz tone on X and a slow 0 V to 10 V control ramp on Y, the output amplitude follows the control: an amplitude modulator or voltage-controlled attenuator.',
     sim: SIM(2e-6, 0.01, 1.2, 1e-3) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'X', 0, { amp: 1, freq: 5000 }, 0, 0);
@@ -257,7 +257,7 @@ export default function (def) {
   });
 
   def({ slug: 'voltage-to-frequency-integrator', category: cat, name: 'Voltage-to-frequency converter (integrate and reset)',
-    description: 'An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.',
+    description: 'An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s. When it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.',
     sim: SIM(2e-6, 0.01, 5) }, c => {
     const S = sch(c, { W: 13, H: 13 });
     S.DC('VIN', 'IN', 2, 0, 0);

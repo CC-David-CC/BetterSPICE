@@ -16,7 +16,7 @@ export default function (def0) {
   const def = withLay(def0);
 
   def({ slug: 'digipot-up-down-bias-trim-pulses', category: 'Digital control', name: 'Digital potentiometer stepped up by pulses: ten clicks raise the wiper ten steps',
-    description: 'An up/down digital potentiometer of the X9C103 kind has 100 steps of 100 ohm in a 10 kΩ track. Each falling edge on the increment pin moves the wiper one step in the direction set by U/D while chip select is low. The track is tied across the 5 V supply, so the wiper voltage is a staircase of about 49 mV per pulse: ten pulses starting from the middle of the track (2.46 V) raise it to 2.95 V.',
+    description: 'An up/down digital potentiometer of the X9C103 kind has 100 steps of 100 Ω in a 10 kΩ track. Each falling edge on the increment pin moves the wiper one step in the direction set by U/D while chip select is low. The track is tied across the 5 V supply, so the wiper voltage is a staircase of about 49 mV per pulse: ten pulses starting from the middle of the track (2.46 V) raise it to 2.95 V.',
     sim: sim(0.02, 2e-3, 2e-5) }, L => {
     L.vdc('V5', 3, 4, 5, 'VCC');
     L.vpl('VI', 9, 4, 'INC', pulses(10, 2e-3, 0.5e-3, 1.5e-3, 0.02));
@@ -27,7 +27,7 @@ export default function (def0) {
   });
 
   def({ slug: 'digipot-trimmed-adjustable-regulator', category: 'Digital control', name: 'Adjustable regulator whose output is set by a digital potentiometer',
-    description: 'An LM317-style regulator makes 1.25 V between OUT and ADJ, so its output is 1.25 V x (1 + R2 / R1). Here R1 is 2 kΩ and R2 is the lower half of a digital potentiometer from the wiper to ground, so each increment pulse adds 100 ohm to R2 and about 68 mV to the output. Eight pulses from a starting wiper at step 20 take the output from 2.67 V to 3.21 V.',
+    description: 'An LM317-style regulator makes 1.25 V between OUT and ADJ, so its output is 1.25 V × (1 + R2 / R1). Here R1 is 2 kΩ and R2 is the lower half of a digital potentiometer from the wiper to ground, so each increment pulse adds 100 Ω to R2 and about 68 mV to the output. Eight pulses from a starting wiper at step 20 take the output from 2.67 V to 3.21 V.',
     sim: sim(0.03, 3e-3, 2e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12'); L.vdc('V5', 9, 4, 5, 'VCC');
     L.vpl('VI', 15, 4, 'INC', pulses(8, 5e-3, 1e-3, 2e-3, 0.03));

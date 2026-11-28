@@ -5,7 +5,7 @@ export default function (def) {
   const A = (S, id, col, row, nets, p = OP) => S.p(id, 'opamp', col, row, 'r', nets, p, '3pin');
 
   def({ slug: 'active-twin-t-notch-60hz', category: cat, name: 'Active twin-T notch filter, 60 Hz, adjustable Q',
-    description: 'A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning both shunt legs (the 2C and the R/2 leg) to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5 (2.5: -3 dB at 49 and 73 Hz), making the notch narrow. The 10 Ω / 90 Ω divider is kept low so it adds only 9 Ω to each leg; RC = 1291 Ω is R/2 trimmed for it. Returning only the R/2 leg, as an earlier version did, gives a Q of only 0.45. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.',
+    description: 'A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz. Returning both shunt legs (the 2C and the R/2 leg) to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5 (2.5: -3 dB at 49 and 73 Hz). That makes the notch narrow. The 10 Ω / 90 Ω divider is kept low so it adds only 9 Ω to each leg. RC = 1291 Ω is R/2 trimmed for it. Returning only the R/2 leg, as an earlier version did, gives a Q of only 0.45. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.',
     sim: { ...SIM(2e-5, 0.15, 1.6, 0.015), ac: { source: 'V1', fStart: 5, fStop: 5000, ppd: 1000 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const R = 2653, Cc = 1e-6;
@@ -19,7 +19,7 @@ export default function (def) {
   });
 
   def({ slug: 'mfb-high-pass', category: cat, name: 'Multiple-feedback high-pass, 1 kHz Butterworth',
-    description: 'Inverting second-order high-pass (Deliyannis): three equal 10 nF capacitors (gain −C1/C2 = −1), R2 = 7.5 kΩ to ground and R1 = 33.8 kΩ in the feedback give f0 = 1 kHz, Q = 0.707. A 100 Hz hum on a 3 kHz signal is attenuated by about 40 dB; the output is inverted.',
+    description: 'Inverting second-order high-pass (Deliyannis): three equal 10 nF capacitors (gain −C1/C2 = −1), R2 = 7.5 kΩ to ground and R1 = 33.8 kΩ in the feedback give f0 = 1 kHz, Q = 0.707. A 100 Hz hum on a 3 kHz signal is attenuated by about 40 dB. The output is inverted.',
     ac: ['V1', 10, 1e5], sim: SIM(2e-6, 0.03, 1.3, 3e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V2', 'vsin', 'M', 0, { amp: 0.5, freq: 100 }, 0, 1.2);

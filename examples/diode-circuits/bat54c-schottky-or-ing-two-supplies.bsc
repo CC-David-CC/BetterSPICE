@@ -31,7 +31,7 @@
     {"label":"LOAD","kind":"v","at":[22,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[12,30],"text":"WHAT IT DOES: powers a load from the higher of two supplies and switches over without a\nbreak when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD.\nThe diode from the higher supply conducts, the other is reverse biased and blocks. USB\nis 5 V until 10 ms and then drops to 0 V; BATT stays at 4.2 V. C1 (10 uF) holds the load\nwhile the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD =\n3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758\nV.","explain":true},
+    {"kind":"text","at":[12,30],"text":"WHAT IT DOES: powers a load from the higher of two supplies and switches over without a\nbreak when one disappears.\n\nHOW IT WORKS: D1 (BAT54C) has two Schottky diodes with their cathodes joined at LOAD.\nThe diode from the higher supply conducts, the other is reverse biased and blocks. USB\nis 5 V until 10 ms and then drops to 0 V. BATT stays at 4.2 V. C1 (10 µF) holds the load\nwhile the supplies swap.\n\nWATCH: with USB, LOAD = 4.559 V (5 V minus 0.44 V at 45 mA). After USB is removed LOAD =\n3.764 V (4.2 V minus 0.44 V).\n\nTRY: set VB v to 5.2: the battery is now higher, even with USB present, and LOAD = 4.758\nV.","explain":true},
     {"kind":"text","at":[12,27.6],"text":"The common-cathode pair D1 is the OR\ngate.","explain":true}
   ]
 }

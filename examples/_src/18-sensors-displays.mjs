@@ -8,7 +8,7 @@ export default function (def) {
   let cat = 'Sensors';
 
   def({ slug: 'hall-switch-and-linear', category: cat, name: 'Hall switch and linear Hall sensor',
-    description: 'Both sensors see a 15 mT magnet (parameter b). U1, a unipolar Hall switch, turns on above its 10 mT operate point: its open-drain output pulls OUT low and the LED lights; it only releases below 7 mT. U2, a linear sensor (14 mV/mT), outputs 2.5 V + 0.21 V = 2.71 V. Change b on both parts to move the magnet.',
+    description: 'Both sensors see a 15 mT magnet (parameter b). U1, a unipolar Hall switch, turns on above its 10 mT operate point: its open-drain output pulls OUT low and the LED lights. It only releases below 7 mT. U2, a linear sensor (14 mV/mT), outputs 2.5 V + 0.21 V = 2.71 V. Change b on both parts to move the magnet.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.01, maxStep: 1e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 16, { v: 5 });
     c.wire([2, 2], [30, 2]);
@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldr-night-light', category: cat, name: 'LDR night light',
-    description: 'The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V; at night (lux = 2) the LDR is about 44 kΩ (46 kΩ from the power law, less the 1 MΩ dark resistance in parallel) and V light falls to 0.92 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.',
+    description: 'The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V. At night (lux = 2) the LDR is about 44 kΩ (46 kΩ from the power law, less the 1 MΩ dark resistance in parallel) and V light falls to 0.92 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.05, maxStep: 5e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 4, 22, { v: 5 });
     c.label('V5', [2, 4]);
@@ -55,7 +55,7 @@ export default function (def) {
   });
 
   def({ slug: 'thermocouple-k-amplifier', category: cat, name: 'Type K thermocouple with ×101 amplifier',
-    description: 'TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 41 mV per 10 °C at the output; a real design adds cold-junction compensation for t_cold.',
+    description: 'TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 41 mV per 10 °C at the output. A real design adds cold-junction compensation for t_cold.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.01, maxStep: 1e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 18, { v: 5 });
     c.label('V5', [2, 2]);
@@ -104,7 +104,7 @@ export default function (def) {
   cat = 'Displays';
 
   def({ slug: 'seven-segment-counter', category: cat, name: '7-segment decade counter (74HC161 + 4511)',
-    description: 'A 100 Hz clock steps the 74HC161; the NAND loads 0 when the count reaches 9 (QA and QD high), so it counts 0–9. The CD4511 decodes the BCD code into segments a–g and drives the common-cathode display through 330 Ω resistors. Watch QA–QD count in the logic analyzer and the display digit change every 10 ms.',
+    description: 'A 100 Hz clock steps the 74HC161. The NAND loads 0 when the count reaches 9 (QA and QD high), so it counts 0–9. The CD4511 decodes the BCD code into segments a–g and drives the common-cathode display through 330 Ω resistors. Watch QA–QD count in the logic analyzer and the display digit change every 10 ms.',
     sim: { dt: 1e-6, speed: 0.02, vRange: 5, simulate: { stop: 0.12, maxStep: 2e-5 } } }, c => {
     c.sym('U1', 'logic', [10, 16], 'r', { family: 'hc' }, '161');
     // nclr (5,8) clk (5,10) a..d (5,12..18) enp (5,20) nload (5,22) ent (5,24) gnd (10,28) vcc (10,4) qd (15,12) qc (15,14) qb (15,16) qa (15,18) rco (15,20)
@@ -180,7 +180,7 @@ export default function (def) {
   });
 
   def({ slug: 'rgb-led-pwm-mixing', category: cat, name: 'RGB LED colour mixing with PWM',
-    description: 'Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour; I R / I G / I B show each die’s current pulses.',
+    description: 'Three 1 kHz PWM signals drive the red, green and blue dies of a common-cathode RGB LED at 80 %, 30 % and 10 % duty: the eye averages them to orange. Each die has its own resistor because the forward voltages differ (red about 2 V, green and blue about 3 V). Change a source’s width to mix another colour. I R / I G / I B show each die’s current pulses.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 5, simulate: { stop: 5e-3, maxStep: 5e-6 } } }, c => {
     c.add('VR', 'vpulse', [[4, 8], [4, 12]], { v1: 0, v2: 5, rise: 1e-7, fall: 1e-7, width: 8e-4, period: 1e-3 });
     c.add('VG', 'vpulse', [[8, 10], [8, 14]], { v1: 0, v2: 5, rise: 1e-7, fall: 1e-7, width: 3e-4, period: 1e-3 });

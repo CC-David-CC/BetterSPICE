@@ -20,7 +20,7 @@ export default function (def) {
   let cat = 'Timing';
 
   def({ slug: 'cd4060-rc-oscillator-divider', category: cat, name: 'CD4060 RC oscillator and ripple divider',
-    description: 'The 4060’s built-in inverters, with RT (10 kΩ), CT (2.2 nF) and RS (100 kΩ), form an RC oscillator of about 1/(2.3·RT·CT) ≈ 20 kHz; the 14-stage ripple counter divides it down. Q4 runs at f/16, Q5 at f/32 and so on: each output has half the frequency of the one before. With a 32.768 kHz crystal instead of the RC, Q14 gives the classic 2 Hz clock tick.',
+    description: 'The 4060’s built-in inverters, with RT (10 kΩ), CT (2.2 nF) and RS (100 kΩ), form an RC oscillator of about 1/(2.3·RT·CT) ≈ 20 kHz. The 14-stage ripple counter divides it down. Q4 runs at f/16, Q5 at f/32 and so on: each output has half the frequency of the one before. With a 32.768 kHz crystal instead of the RC, Q14 gives the classic 2 Hz clock tick.',
     sim: { dt: 1e-7, speed: 2e-3, vRange: 5, simulate: { stop: 0.01, maxStep: 5e-7 } } }, c => {
     c.sym('U1', 'logic', [14, 16], 'r', { family: 'cd4000' }, '4060');
     // q12 (17,5) q13 (17,7) q14 (17,9) q6 (17,11) q5 (17,13) q7 (17,15) q4 (17,17) vss (14,31) pho (17,19) phob (17,21) phi (11,15) rst (11,17) q9 (17,23) q8 (17,25) q10 (17,27) vdd (14,1)
@@ -67,7 +67,7 @@ export default function (def) {
   cat = 'Power management';
 
   def({ slug: 'ams1117-from-usb', category: cat, name: 'AMS1117-3.3 from a USB-C port',
-    description: 'VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): the 3.3 V rail steps by only 4 mV (3.298 V to 3.294 V, the model\'s output resistance times 0.22 A) and VUSB is a plain 5 V source, the CC resistors do not gate it.',
+    description: 'VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA to 320 mA): the 3.3 V rail steps by only 4 mV (3.298 V to 3.294 V, the model\'s output resistance times 0.22 A) and VUSB is a plain 5 V source, the CC resistors do not gate it.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.01, maxStep: 5e-6 } } }, c => {
     c.sym('J1', 'conn', [6, 10], 'ml', {}, 'usb_c'); // vbus (9,3) gnd (9,5) cc1 (9,7) cc2 (9,9) d+ (9,11) d- (9,13) sbu1 (9,15) sbu2 (9,17) shield (6,20)
     c.gnd([9, 5]);
@@ -90,8 +90,8 @@ export default function (def) {
     c.v('VBUS', [9, 3]).v('3.3 V rail', [31, 3]).i('I out', 'U1', 'out');
   });
 
-  def({ slug: 'buck-ic-12v-to-3v3-load-step', category: cat, name: 'Buck converter IC 12 V → 3.3 V with a load step',
-    description: 'U1 (an MP1584-class buck with internal switch) regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V within about 0.5 ms (3.09 V at the lowest, 0.1 ms after the step). The run starts from the regulated DC state, so the 1 ms soft start of U1 is not visible.',
+  def({ slug: 'buck-ic-12v-to-3v3-load-step', category: cat, name: 'Buck converter IC 12 V to 3.3 V with a load step',
+    description: 'U1 (an MP1584-class buck with internal switch) regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off. CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V within about 0.5 ms (3.09 V at the lowest, 0.1 ms after the step). The run starts from the regulated DC state, so the 1 ms soft start of U1 is not visible.',
     sim: { dt: 2e-8, speed: 1e-3, vRange: 12, simulate: { stop: 0.008, maxStep: 5e-8 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 2, 18, { v: 12 });
     c.wire([2, 2], [9, 2], [9, 9], [11, 9]);
@@ -121,7 +121,7 @@ export default function (def) {
   });
 
   def({ slug: 'load-switch-soft-start', category: cat, name: 'Load switch with controlled turn-on',
-    description: 'At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the load (0.75 A peak as simulated). When ON goes low at 6 ms V out falls through the 10 Ω load (τ = RL × COUT = 1 ms: 4.99 V to 0.37 V in 2.5 ms); no separate quick-discharge path shows.',
+    description: 'At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the load (0.75 A peak as simulated). When ON goes low at 6 ms V out falls through the 10 Ω load (τ = RL × COUT = 1 ms: 4.99 V to 0.37 V in 2.5 ms). No separate quick-discharge path shows.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.009, maxStep: 5e-6 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 2, 16, { v: 5 });
     c.wire([2, 2], [7, 2], [7, 7]);
@@ -140,7 +140,7 @@ export default function (def) {
   });
 
   def({ slug: 'ideal-diode-oring', category: cat, name: 'Ideal-diode OR-ing: adapter and battery',
-    description: 'U1 and U2 (LM66100-class ideal diodes) each connect their source to the output while it is the higher one, with only a few mV drop instead of a Schottky’s 0.4 V, and block reverse current. The 12 V adapter powers the load until it is unplugged at 10 ms; the 11.1 V battery takes over at once (U2 turns on, U1 blocks so the battery cannot back-feed the adapter). At 20 ms the adapter returns.',
+    description: 'U1 and U2 (LM66100-class ideal diodes) each connect their source to the output while it is the higher one, with only a few mV drop instead of a Schottky’s 0.4 V, and block reverse current. The 12 V adapter powers the load until it is unplugged at 10 ms. The 11.1 V battery takes over at once (U2 turns on, U1 blocks so the battery cannot back-feed the adapter). At 20 ms the adapter returns.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 12, simulate: { stop: 0.03, maxStep: 5e-6 } } }, c => {
     c.add('VAD', 'vpwl', [[2, 5], [2, 9]], { points: [[0, 12], [0.01, 12], [0.0101, 0], [0.02, 0], [0.0201, 12], [0.03, 12]] });
     c.wire([2, 9], [2, 23]);
@@ -165,7 +165,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-power-good-sequencing', category: cat, name: 'LDO power-good sequencing (3.3 V then 1.8 V)',
-    description: 'EN1 turns on U1 at 1 ms; its 3.3 V output rises (limited by its 0.5 A current limit charging C1) and, once it passes 92 % of 3.3 V, the open-drain PG1 is released and pulled up by RPG1. PG1 is U2’s enable, so the 1.8 V rail starts only after the 3.3 V rail is good (core-after-I/O sequencing). PG2 then reports that both rails are up.',
+    description: 'EN1 turns on U1 at 1 ms. Its 3.3 V output rises (limited by its 0.5 A current limit charging C1) and, once it passes 92 % of 3.3 V, the open-drain PG1 is released and pulled up by RPG1. PG1 is U2’s enable, so the 1.8 V rail starts only after the 3.3 V rail is good (core-after-I/O sequencing). PG2 then reports that both rails are up.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.012, maxStep: 5e-6 } } }, c => {
     vert(c, 'V5', 'vdc', 2, 5, 22, { v: 5 });
     c.wire([2, 5], [7, 5]);
@@ -199,7 +199,7 @@ export default function (def) {
   cat = 'Power and drives';
 
   def({ slug: 'servo-pwm-sweep', category: cat, name: 'RC servo driven by a 50 Hz PWM',
-    description: 'The PWM modulator turns V ctrl into 50 Hz pulses: 0.25 V gives 1 ms (0°), 0.5 V gives 2 ms (180°). V ctrl sweeps from 1 ms to 2 ms and back, and the servo horn follows at its 600 °/s slew rate; watch the servo’s supply current jump while it moves and drop to its idle current when it arrives.',
+    description: 'The PWM modulator turns V ctrl into 50 Hz pulses: 0.25 V gives 1 ms (0°), 0.5 V gives 2 ms (180°). V ctrl sweeps from 1 ms to 2 ms and back, and the servo horn follows at its 600 °/s slew rate. Watch the servo’s supply current jump while it moves and drop to its idle current when it arrives.',
     sim: { dt: 1e-5, speed: 0.2, vRange: 5, simulate: { stop: 1.6, maxStep: 2e-5 } } }, c => {
     c.add('VCTRL', 'vpwl', [[4, 8], [4, 12]], { points: [[0, 0.25], [0.2, 0.25], [0.7, 0.5], [1.0, 0.5], [1.2, 0.25], [1.6, 0.25]] });
     c.wire([4, 8], [8, 8]);
@@ -218,7 +218,7 @@ export default function (def) {
   });
 
   def({ slug: 'stepper-uln2003', category: cat, name: 'Unipolar stepper driven by a ULN2003',
-    description: 'Four phase signals energise the windings A1, B1, A2, B2 of a 28BYJ-48-style unipolar stepper one at a time (wave drive, 5 ms per step) through ULN2003 Darlington sinks. The common wire sits at +5 V; the ULN2003’s COM clamp diodes catch each winding’s turn-off spike at about 5.7 V. Watch the phase currents take turns and the outputs flick up to the clamp.',
+    description: 'Four phase signals energise the windings A1, B1, A2, B2 of a 28BYJ-48-style unipolar stepper one at a time (wave drive, 5 ms per step) through ULN2003 Darlington sinks. The common wire sits at +5 V. The ULN2003’s COM clamp diodes catch each winding’s turn-off spike at about 5.7 V. Watch the phase currents take turns and the outputs flick up to the clamp.',
     sim: { dt: 1e-6, speed: 0.02, vRange: 6, simulate: { stop: 0.06, maxStep: 5e-6 } } }, c => {
     c.sym('U1', 'darr', [14, 14], 'r', {}, 'uln2003');
     // in1..in7 (9, 8..20) gnd (14,24) com (14,4) out7 (19,8) out6 (19,10) out5 (19,12) out4 (19,14) out3 (19,16) out2 (19,18) out1 (19,20)
@@ -246,7 +246,7 @@ export default function (def) {
   cat = 'Audio';
 
   def({ slug: 'lm386-audio-amp', category: cat, name: 'LM386 audio amplifier into an 8 Ω speaker',
-    description: 'A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so (measured gain about 180 into the 8 Ω speaker) the speaker swings about ±2.7 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker; RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20; the AC sweep shows the gain and the COUT low-cut.',
+    description: 'A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so (measured gain about 180 into the 8 Ω speaker) the speaker swings about ±2.7 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker. RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20. The AC sweep shows the gain and the COUT low-cut.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 9, simulate: { stop: 0.03, maxStep: 5e-6 } } }, c => {
     c.add('VIN', 'vsin', [[3, 11], [3, 15]], { amp: 0.015, freq: 1000 });
     c.wire([3, 15], [3, 20]);
@@ -297,7 +297,7 @@ export default function (def) {
   cat = 'Digital and mixed';
 
   def({ slug: 'cd4017-led-chaser', category: cat, name: 'CD4017 decade counter LED chaser',
-    description: 'Each rising clock edge moves the single high output of the CD4017 Johnson counter to the next of Q0–Q9, so the ten LEDs light one after another (a running light) and start again after Q9; CO is high for the first five counts. One shared resistor is enough because only one LED is ever on. Use a 555 astable as the clock on a real board.',
+    description: 'Each rising clock edge moves the single high output of the CD4017 Johnson counter to the next of Q0–Q9, so the ten LEDs light one after another (a running light) and start again after Q9. CO is high for the first five counts. One shared resistor is enough because only one LED is ever on. Use a 555 astable as the clock on a real board.',
     sim: { dt: 1e-6, speed: 0.05, vRange: 9, simulate: { stop: 0.12, maxStep: 2e-5 } } }, c => {
     c.sym('U1', 'logic', [12, 16], 'r', { family: 'cd4000' }, '4017');
     // q5 (17,6) q1 (17,8) q0 (17,10) q2 (17,12) q6 (17,14) q7 (17,16) q3 (17,18) vss (12,30) q8 (17,20) q4 (17,22) q9 (17,24) co (17,26) clk_inh (7,14) clk (7,16) rst (7,18) vdd (12,2)
@@ -324,7 +324,7 @@ export default function (def) {
   cat = 'Electromechanical';
 
   def({ slug: 'ssr-zero-cross-lamp', category: cat, name: 'Zero-cross solid-state relay switching a mains lamp',
-    description: 'A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, on the falling side of the 230 V half cycle (+100 V; the peak was at 5 ms), but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.',
+    description: 'A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, on the falling side of the 230 V half cycle (+100 V, the peak was at 5 ms), but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.',
     sim: { dt: 1e-5, speed: 0.05, vRange: 330, simulate: { stop: 0.08, maxStep: 2e-5 } } }, c => {
     c.add('VCTRL', 'vpulse', [[2, 7], [2, 11]], { v1: 0, v2: 5, delay: 9e-3, rise: 1e-6, fall: 1e-6, width: 0.041, period: 1 });
     horz(c, 'R1', 'res', 7, 2, 7, { r: 330 });
@@ -342,7 +342,7 @@ export default function (def) {
   });
 
   def({ slug: 'rotary-encoder-direction', category: cat, name: 'Rotary encoder with a direction flip-flop',
-    description: 'The encoder turns continuously at 60 rpm (parameter rpm), opening and closing its A and B contacts to the common pin 90° apart; RA/RB pull them up to 5 V. A D flip-flop samples A on every rising edge of B: turning clockwise A leads, so DIR stays high. Set rpm to −60 to turn the other way and DIR goes low; count the B edges for position.',
+    description: 'The encoder turns continuously at 60 rpm (parameter rpm), opening and closing its A and B contacts to the common pin 90° apart. RA/RB pull them up to 5 V. A D flip-flop samples A on every rising edge of B: turning clockwise A leads, so DIR stays high. Set rpm to −60 to turn the other way and DIR goes low. Count the B edges for position.',
     sim: { dt: 1e-5, speed: 0.1, vRange: 5, simulate: { stop: 0.3, maxStep: 5e-5 } } }, c => {
     c.sym('SW1', 'encoder', [6, 10], 'l', { ppr: 20, rpm: 60 }, '3pin'); // b (9,8) c (9,10) a (9,12)
     c.wire([9, 10], [11, 10], [11, 11]); c.gnd([11, 11]);
@@ -365,7 +365,7 @@ export default function (def) {
   cat = 'Interface';
 
   def({ slug: 'analog-switch-4066-gate', category: cat, name: '4066 analog switch gating a signal',
-    description: 'One switch of a CD4066 passes the 1 kHz sine (2.5 V ± 2 V) from Y0 to Z0 while its control C0 is high and opens while C0 is low, chopping the signal into 2.5 ms bursts at 200 Hz. In the on-state the ~100 Ω switch and the 10 kΩ load form a divider, so V out is about 1 % smaller than V in. The other three switches are off (control tied low).',
+    description: 'One switch of a CD4066 passes the 1 kHz sine (2.5 V ± 2 V) from Y0 to Z0 while its control C0 is high and opens while C0 is low, chopping the signal into 2.5 ms bursts at 200 Hz. In the on-state the about 100 Ω switch and the 10 kΩ load form a divider, so V out is about 1 % smaller than V in. The other three switches are off (control tied low).',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 5, simulate: { stop: 0.012, maxStep: 5e-6 } } }, c => {
     c.sym('U1', 'amux', [14, 12], 'r', { ron: 100, family: 'cd4000' }, 'spst_quad');
     // y0 (8,9) z0 (20,9) c0 (10,19) y1 (8,11) z1 (20,11) c1 (12,19) y2 (8,13) z2 (20,13) c2 (14,19) y3 (8,15) z3 (20,15) c3 (16,19) vdd (14,5) vss (18,19)

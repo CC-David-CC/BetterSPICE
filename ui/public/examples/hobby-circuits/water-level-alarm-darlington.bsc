@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Water level alarm with a Darlington transistor",
   "category": "Hobby circuits",
-  "description": "Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn \"darlington\" variant is only a symbol); the pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.",
+  "description": "Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn \"darlington\" variant is only a symbol). The pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.",
   "sim": {"dt":0.00001,"speed":0.003,"vRange":5,"simulate":{"stop":0.03,"maxStep":0.000025}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[12,8],[12,12]],"p":{"v":5}},

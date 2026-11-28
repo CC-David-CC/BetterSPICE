@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "PID temperature controller with a thermal model",
   "category": "Control systems",
-  "description": "A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V; the integral term removes the error left by the proportional part.",
+  "description": "A PID block holds a heated body at the setpoint. The plant is an electrical model of a heater and a thermal mass: heater drive through 1 kΩ into a 10 µF heat capacity that leaks to ambient through 1 kΩ, time constant 5 ms (the time scale is compressed). The setpoint steps from 1 V to 2 V. The integral term removes the error left by the proportional part.",
   "sim": {"dt":0.00002,"speed":0.01,"vRange":5,"simulate":{"stop":0.1,"maxStep":0.00005}},
   "parts": [
     {"id":"VS","type":"vpwl","pins":[[13,12],[13,16]],"p":{"points":[[0,1],[0.04,1],[0.040001,2],[0.1,2]]}},

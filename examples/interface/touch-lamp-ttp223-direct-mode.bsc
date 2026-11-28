@@ -37,7 +37,7 @@
     {"label":"Q","kind":"v","at":[30,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,-8.4],"text":"WHAT IT DOES: a touch switch with no moving parts. Q is high while a finger is on the pad.\n\nHOW IT WORKS: U1 is a TTP223 capacitive touch controller. Its pad pin PAD senses the small\nextra capacitance of a finger. With TOG tied low it works in direct mode and with AHLB\ntied low its output is active high. The sheet shows the pad touched (the touch value of U1\nis 1). CP stands for the 5 pF of the electrode.\n\nWATCH: with the pad touched Q is 3.14 V, the supply less the drop in the output stage\nunder the 330 ohm and LED load, and the LED is lit.\n\nTRY: select U1 and set touch to 0. Q falls to 0 V and the LED goes out. In the live view\nyou can click the part to touch the pad.","explain":true},
+    {"kind":"text","at":[7,-8.4],"text":"WHAT IT DOES: a touch switch with no moving parts. Q is high while a finger is on the pad.\n\nHOW IT WORKS: U1 is a TTP223 capacitive touch controller. Its pad pin PAD senses the small\nextra capacitance of a finger. With TOG tied low it works in direct mode and with AHLB\ntied low its output is active high. The sheet shows the pad touched (the touch value of U1\nis 1). CP stands for the 5 pF of the electrode.\n\nWATCH: with the pad touched Q is 3.14 V, the supply less the drop in the output stage\nunder the 330 Ω and LED load, and the LED is lit.\n\nTRY: select U1 and set touch to 0. Q falls to 0 V and the LED goes out. In the live view\nyou can click the part to touch the pad.","explain":true},
     {"kind":"text","at":[17.2,25],"text":"U1 is the touch controller: direct\nmode (TOG low), active high (AHLB\nlow).","explain":true}
   ]
 }

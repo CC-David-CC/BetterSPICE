@@ -30,10 +30,10 @@
     {"label":"I load","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: discharges a battery at a fixed current and records its voltage, which is\nhow battery capacity is measured. The area under the current is the capacity, and the\nshape of the curve shows the health of the cell.\n\nHOW IT WORKS: U1 compares the voltage across the shunt RS with the reference VREF of\n0.25 V and drives the gate of Q1 until they are equal, so the current is 0.25 V / 0.5\nohm = 0.5 A. The cell here is a 2 mAh model so that the test is short. A real tester\nuses the same circuit with a 2 Ah cell and hours of time. U1 needs its own supply.\n\nWATCH: I load is 0.4999 A from start to end. BAT falls slowly from 4.06 V, is 3.39 V at\n12 s, then falls fast and is 3.09 V at 13 s, where the test stops. 0.5 A for 13 s is 6.5\ncoulomb, 1.8 mAh of the 1.9 mAh the cell holds.\n\nTRY: set VR to 0.5 V. The current is 1.0 A and the knee comes at 6.6 s, where BAT passes\nthe 3.0 V cut-off of the cell.","explain":true},
+    {"kind":"text","at":[3,28],"text":"WHAT IT DOES: discharges a battery at a fixed current and records its voltage, which is\nhow battery capacity is measured. The area under the current is the capacity, and the\nshape of the curve shows the health of the cell.\n\nHOW IT WORKS: U1 compares the voltage across the shunt RS with the reference VREF of\n0.25 V and drives the gate of Q1 until they are equal, so the current is 0.25 V / 0.5 Ω\n= 0.5 A. The cell here is a 2 mAh model so that the test is short. A real tester uses\nthe same circuit with a 2 Ah cell and hours of time. U1 needs its own supply.\n\nWATCH: I load is 0.4999 A from start to end. BAT falls slowly from 4.06 V, is 3.39 V at\n12 s, then falls fast and is 3.09 V at 13 s, where the test stops. 0.5 A for 13 s is 6.5\ncoulomb, 1.8 mAh of the 1.9 mAh the cell holds.\n\nTRY: set VR to 0.5 V. The current is 1.0 A and the knee comes at 6.6 s, where BAT passes\nthe 3.0 V cut-off of the cell.","explain":true},
     {"kind":"text","at":[5.5,12.5],"text":"B1 is the cell\nunder test.","explain":true},
-    {"kind":"text","at":[15,19.5],"text":"RS is the 0.5 ohm\nshunt.","explain":true},
-    {"kind":"text","at":[34,10.5],"text":"VR sets the current,\n0.25 V over 0.5 ohm.","explain":true},
+    {"kind":"text","at":[15,19.5],"text":"RS is the 0.5 Ω shunt.","explain":true},
+    {"kind":"text","at":[34,10.5],"text":"VR sets the current,\n0.25 V over 0.5 Ω.","explain":true},
     {"kind":"text","at":[14,5.5],"text":"Q1 is the pass\ntransistor that takes\nthe current.","explain":true}
   ]
 }

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on",
   "category": "Transistor amplifiers",
-  "description": "A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.",
+  "description": "A 2N3904-type NPN switches a 100 Ω load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 Ω for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 Ω every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.",
   "sim": {"dt":0.0001,"speed":0.001,"vRange":14,"simulate":{"stop":0.01,"maxStep":0.0002}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
@@ -53,6 +53,6 @@
     {"label":"I load 2","kind":"i","part":"RL2"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,30],"text":"WHAT IT DOES: switches a 100 ohm load on 12 V from a 3.3 V logic signal with four\ntransistor and base resistor combinations.\n\nHOW IT WORKS: The transistors have a current gain of 200 (typical) or 60 (low end). The\nbase resistor is 4.7 k, chosen from the datasheet gain, or 220 ohm, which forces a gain\nof about 10. The load turns on at 2 ms.\n\nWATCH: With 4.7 k the collector is at 1.27 V for gain 200 and at 8.42 V for gain 60,\nwhere the load takes only 36 mA. With 220 ohm both are at 0.19 V and 0.20 V and the\ngain-60 transistor carries 118 mA.\n\nTRY: Raise the gain to 400 in the 4.7 k circuit and the collector voltage falls. Design\nfor the lowest gain and the highest load current.","explain":true}
+    {"kind":"text","at":[8,30],"text":"WHAT IT DOES: switches a 100 Ω load on 12 V from a 3.3 V logic signal with four\ntransistor and base resistor combinations.\n\nHOW IT WORKS: The transistors have a current gain of 200 (typical) or 60 (low end). The\nbase resistor is 4.7 k, chosen from the datasheet gain, or 220 Ω, which forces a gain of\nabout 10. The load turns on at 2 ms.\n\nWATCH: With 4.7 k the collector is at 1.27 V for gain 200 and at 8.42 V for gain 60,\nwhere the load takes only 36 mA. With 220 Ω both are at 0.19 V and 0.20 V and the\ngain-60 transistor carries 118 mA.\n\nTRY: Raise the gain to 400 in the 4.7 k circuit and the collector voltage falls. Design\nfor the lowest gain and the highest load current.","explain":true}
   ]
 }

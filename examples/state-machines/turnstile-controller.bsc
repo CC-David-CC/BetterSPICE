@@ -41,6 +41,6 @@
     {"kind":"text","at":[30.06,29],"text":"TRY: add a transition from unlocked to locked with an after of\n5 ms. If nobody pushes, the turnstile now locks itself 5 ms\nafter the coin: LOCKED is high again at 13.5 ms, the coin at\n14 ms unlocks it, and it relocks at about 19 ms.","explain":true},
     {"kind":"text","at":[2,12],"text":"VC is the coin slot, VP the push\nsensor: one short 5 V pulse for\neach event.","explain":true},
     {"kind":"text","at":[30,22.5],"text":"D1 (red) shows LOCKED, D2 (green)\nshows UNLOCKED.","explain":true},
-    {"kind":"text","at":[20,8.5],"text":"U1 is the state machine: in0 is COIN,\nin1 is PUSH; out0 is LOCKED, out1 is\nUNLOCKED.","explain":true}
+    {"kind":"text","at":[20,8.5],"text":"U1 is the state machine: in0 is COIN,\nin1 is PUSH. out0 is LOCKED, out1 is\nUNLOCKED.","explain":true}
   ]
 }

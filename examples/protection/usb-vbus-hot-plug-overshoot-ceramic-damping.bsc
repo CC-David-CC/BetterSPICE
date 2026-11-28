@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "USB VBUS hot plug: cable inductance rings a ceramic capacitor to almost twice the supply",
   "category": "Protection",
-  "description": "Plugging a powered USB cable into a board is a step from 5 V through the cable inductance (1.5 uH, 50 milliohm) into the input capacitor. With 22 uF of ceramic the LC rings at about 27 kHz and the board sees 8.5 V, above the absolute maximum of most 5 V parts. A TVS diode clamps the peak at 7.9 V and has to take 4 A to do it. Adding a 100 uF electrolytic with 0.5 ohm of ESR in parallel damps the ring to a 6.3 V peak with no part that can fail.",
+  "description": "Plugging a powered USB cable into a board is a step from 5 V through the cable inductance (1.5 µH, 50 milliohm) into the input capacitor. With 22 µF of ceramic the LC rings at about 27 kHz and the board sees 8.5 V, above the absolute maximum of most 5 V parts. A TVS diode clamps the peak at 7.9 V and has to take 4 A to do it. Adding a 100 µF electrolytic with 0.5 Ω of ESR in parallel damps the ring to a 6.3 V peak with no part that can fail.",
   "sim": {"dt":2e-7,"speed":0.00004,"vRange":12,"simulate":{"stop":0.0004,"maxStep":4e-7}},
   "parts": [
     {"id":"VU","type":"vpulse","pins":[[10,23],[10,27]],"p":{"v1":0,"v2":5,"delay":0.00002,"rise":5e-7,"fall":5e-7,"width":1,"period":2}},
@@ -46,6 +46,6 @@
     {"label":"I tvs","kind":"i","part":"DT2"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,32],"text":"WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage\nthe board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 uH and 50 milliohm of cable into a 22 uF\nceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second\ncircuit adds a 6.4 V TVS, the third a 100 uF electrolytic with 0.5 ohm ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS\ntakes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7\nuF and the ring frequency rises and the energy falls. Always damp the LC rather than\nonly clamping it.","explain":true}
+    {"kind":"text","at":[8,32],"text":"WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage\nthe board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 µH and 50 milliohm of cable into a 22 µF\nceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second\ncircuit adds a 6.4 V TVS, the third a 100 µF electrolytic with 0.5 Ω ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS\ntakes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7\nµF and the ring frequency rises and the energy falls. Always damp the LC rather than\nonly clamping it.","explain":true}
   ]
 }

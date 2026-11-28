@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Op-amp electronic load (constant-current sink)",
   "category": "Power and drives",
-  "description": "U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA); the 12 V source with 1 Ω internal resistance sags accordingly.",
+  "description": "U1 drives M1 until the voltage on RS equals the set voltage, so I = V_SET / RS regardless of the source voltage. V_SET steps between 0.2 V and 0.5 V (200 mA / 500 mA). The 12 V source with 1 Ω internal resistance sags accordingly.",
   "sim": {"dt":0.000001,"speed":0.005,"vRange":12,"simulate":{"stop":0.04,"maxStep":0.000002}},
   "parts": [
     {"id":"VS","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":12}},
@@ -30,8 +30,8 @@
     {"label":"I load","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[22,2],"text":"WHAT IT DOES: pulls a set current out of a source, whatever the source\nvoltage is, which is how you test a power supply. Here it pulls 0.2 A, then\n0.5 A.\n\nHOW IT WORKS: RS (1 ohm) is a current-sensing resistor to ground: the\ncurrent through it makes V sense = I x 1 ohm. M1 is a MOSFET in series with\nit that acts as a variable resistance. U1 compares V sense with VSET and\ndrives M1's gate. If the current is too low, V sense is below VSET, U1's\noutput rises, M1 conducts more and the current goes up. If it is too high,\nU1 lowers the gate and the current falls. The loop settles where V sense =\nVSET, so I = VSET / RS. The source voltage only changes how much of it M1\nhas to absorb.\n\nWATCH: VSET steps between 0.2 V and 0.5 V every 10 ms and I load follows\nexactly: 0.2 A, 0.5 A. M1's gate sits at 1.88 V, then 2.28 V. The source (12\nV behind RINT, 1 ohm) sags to 11.8 V, then 11.5 V, and M1 burns 2.3 W, then\n5.5 W.\n\nTRY: set RS to 2 ohm: the same VSET now gives 0.5 V / 2 ohm = 0.25 A at the\nhigh step (and 0.1 A at the low one).","explain":true},
-    {"kind":"text","at":[3,3.8],"text":"VS (12 V) in series with\nRINT (1 ohm) is the supply\nunder test. It sags as the\nload pulls more.","explain":true},
+    {"kind":"text","at":[22,2],"text":"WHAT IT DOES: pulls a set current out of a source, whatever the source\nvoltage is, which is how you test a power supply. Here it pulls 0.2 A, then\n0.5 A.\n\nHOW IT WORKS: RS (1 Ω) is a current-sensing resistor to ground: the current\nthrough it makes V sense = I × 1 Ω. M1 is a MOSFET in series with it that\nacts as a variable resistance. U1 compares V sense with VSET and drives M1's\ngate. If the current is too low, V sense is below VSET, U1's output rises,\nM1 conducts more and the current goes up. If it is too high, U1 lowers the\ngate and the current falls. The loop settles where V sense = VSET, so I =\nVSET / RS. The source voltage only changes how much of it M1 has to absorb.\n\nWATCH: VSET steps between 0.2 V and 0.5 V every 10 ms and I load follows\nexactly: 0.2 A, 0.5 A. M1's gate sits at 1.88 V, then 2.28 V. The source (12\nV behind RINT, 1 Ω) sags to 11.8 V, then 11.5 V, and M1 burns 2.3 W, then\n5.5 W.\n\nTRY: set RS to 2 Ω: the same VSET now gives 0.5 V / 2 Ω = 0.25 A at the high\nstep (and 0.1 A at the low one).","explain":true},
+    {"kind":"text","at":[3,3.8],"text":"VS (12 V) in series with\nRINT (1 Ω) is the supply\nunder test. It sags as the\nload pulls more.","explain":true},
     {"kind":"text","at":[11.5,3.8],"text":"M1 absorbs the\ndifference between\nthe source and RS's\nsmall voltage, so\nit gets hot.","explain":true},
     {"kind":"text","at":[5,16],"text":"VSET is the current you ask for,\nwritten as a voltage: 0.2 V and\n0.5 V, switching every 10 ms. U1\ndrives M1 until V sense matches\nit.","explain":true}
   ]

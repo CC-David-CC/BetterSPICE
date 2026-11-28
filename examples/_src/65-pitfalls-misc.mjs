@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'current-transformer-burden-resistor-open-secondary', category: 'Sensors', name: 'Current transformer: the burden resistor makes the signal, an open secondary makes a dangerous voltage',
-    description: 'A 1:100 current transformer reads a 10 A peak, 50 Hz line current. The secondary is a current source: with a 10 ohm burden resistor it delivers 0.1 A and a 1 V peak signal. The same transformer with its secondary left open has no place for the current to go. The magnetising inductance takes it and the secondary voltage rises to 313 V peak. A CT secondary must always be loaded or shorted, and a burden with a clamp across it is the safe design.',
+    description: 'A 1:100 current transformer reads a 10 A peak, 50 Hz line current. The secondary is a current source: with a 10 Ω burden resistor it delivers 0.1 A and a 1 V peak signal. The same transformer with its secondary left open has no place for the current to go. The magnetising inductance takes it and the secondary voltage rises to 313 V peak. A CT secondary must always be loaded or shorted, and a burden with a clamp across it is the safe design.',
     sim: SIM(5e-5, 0.06, 500, 0.006) }, c => {
     const S = sch(c, { W: 13, H: 12, names: ['CT1', 'CT2'] });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 34, freq: 50 }, 0, 0);
@@ -43,7 +43,7 @@ export default function (def) {
   });
 
   def({ slug: 'power-or-ing-schottky-ideal-diode-direct-connection', category: 'Power management', name: 'Two supplies into one load: direct connection, Schottky OR and an ideal diode when one supply dies',
-    description: 'A 12 V supply and an 11.5 V backup, each with 0.1 ohm of source resistance, feed a 12 ohm load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.',
+    description: 'A 12 V supply and an 11.5 V backup, each with 0.1 Ω of source resistance, feed a 12 Ω load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.',
     sim: SIM(1e-5, 0.01, 14, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12, names: ['O1', 'O2', 'O3'] });
     S.V('V1', 'vpwl', 'S1', 0, { points: [[0, 0], [1e-3, 12], [5e-3, 12], [5.01e-3, 0], [1, 0]] }, 0, 0);
@@ -80,7 +80,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-switch-base-resistor-forced-beta-saturation', category: 'Transistor amplifiers', name: 'Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on',
-    description: 'A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.',
+    description: 'A 2N3904-type NPN switches a 100 Ω load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 Ω for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 Ω every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.',
     sim: SIM(1e-4, 0.01, 14, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
@@ -135,7 +135,7 @@ export default function (def) {
   });
 
   def({ slug: 'mosfet-gate-drive-ringing-gate-resistor', category: 'Power and drives', name: 'MOSFET gate drive: trace inductance and the gate capacitance ring unless there is a gate resistor',
-    description: 'A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 ohm the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 ohm gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 ohm and the gate rises cleanly to 12 V, at the cost of a slower switching edge.',
+    description: 'A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 Ω the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 Ω gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 Ω and the gate rises cleanly to 12 V, at the cost of a slower switching edge.',
     sim: SIM(2e-10, 3e-7, 26, 3e-8) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V24'] });
     S.DC('V24', 'V24', 24, 0, 0);

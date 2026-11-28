@@ -43,7 +43,7 @@
     {"label":"OUT","kind":"v","at":[38,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[20,44],"text":"WHAT IT DOES: an amplifier whose gain is set by a control voltage, the core of a\nvoltage-controlled amplifier or a compressor.\n\nHOW IT WORKS: the OTA U1 (LM13700 style) outputs a current Iabc x tanh(Vin / 52 mV).\nIabc is the current into the IABC pin, set by the control voltage CTL (5 V) through RC\n(10 kohm): the pin sits about 1.2 V above the negative supply, so Iabc = (5 + 13.8) /\n10k = 1.9 mA. The small input of 5 mV at 1 kHz gives a current proportional to it, which\nflows through the load RL (10 kohm) and becomes the output voltage.\n\nWATCH: the input is 5.0 mV in amplitude and OUT is 1.79 V in amplitude, a gain of 357.\n\nTRY: set VC to 2 V: Iabc falls to about 1.6 mA and OUT to 1.50 V in amplitude.","explain":true},
+    {"kind":"text","at":[20,44],"text":"WHAT IT DOES: an amplifier whose gain is set by a control voltage, the core of a\nvoltage-controlled amplifier or a compressor.\n\nHOW IT WORKS: the OTA U1 (LM13700 style) outputs a current Iabc x tanh(Vin / 52 mV).\nIabc is the current into the IABC pin, set by the control voltage CTL (5 V) through RC\n(10 kΩ): the pin sits about 1.2 V above the negative supply, so Iabc = (5 + 13.8) / 10k\n= 1.9 mA. The small input of 5 mV at 1 kHz gives a current proportional to it, which\nflows through the load RL (10 kΩ) and becomes the output voltage.\n\nWATCH: the input is 5.0 mV in amplitude and OUT is 1.79 V in amplitude, a gain of 357.\n\nTRY: set VC to 2 V: Iabc falls to about 1.6 mA and OUT to 1.50 V in amplitude.","explain":true},
     {"kind":"text","at":[30,40],"text":"Control: VC and RC set the bias current\nIabc and so the gain.","explain":true}
   ]
 }

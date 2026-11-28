@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Decoupling capacitors in parallel: different values create an impedance peak",
   "category": "Power management",
-  "description": "The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 ohm source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not simply improve the high end: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.",
+  "description": "The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 Ω source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not improve the high end in every case: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.",
   "sim": {"dt":1e-9,"speed":1e-7,"vRange":2,"simulate":{"stop":0.000001,"maxStep":2e-9},"ac":{"source":"V1","fStart":100000,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,28],[10,32]],"p":{"amp":1,"freq":1000000}},
@@ -44,6 +44,6 @@
     {"label":"V two 100n","kind":"v","at":[28,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[39,6],"text":"WHAT IT DOES: compares the impedance seen by an IC for three decoupling choices, with\neach capacitor having ESR and 1 nH of mounting inductance.\n\nHOW IT WORKS: The plot is the voltage at the node when a 1 ohm source drives it, so it\nfollows the impedance for small values. The first circuit is 100 nF. The second adds 10\nnF in parallel. The third is two 100 nF. Run the AC analysis from 100 kHz to 1 GHz.\n\nWATCH: At 37.6 MHz the single 100 nF gives -14.5 dB, the 100 nF and 10 nF pair gives\n-9.1 dB (worse) and two 100 nF give -20.4 dB. At 100 MHz the values are -5.8 dB, -11.9\ndB and -10.7 dB.\n\nTRY: Change the ESR of the 10 nF capacitor to 0.5 ohm. The resonance damps and the peak\nfalls. Mixing values only helps if the inductance of the layout is small enough.","explain":true}
+    {"kind":"text","at":[39,6],"text":"WHAT IT DOES: compares the impedance seen by an IC for three decoupling choices, with\neach capacitor having ESR and 1 nH of mounting inductance.\n\nHOW IT WORKS: The plot is the voltage at the node when a 1 Ω source drives it, so it\nfollows the impedance for small values. The first circuit is 100 nF. The second adds 10\nnF in parallel. The third is two 100 nF. Run the AC analysis from 100 kHz to 1 GHz.\n\nWATCH: At 37.6 MHz the single 100 nF gives -14.5 dB, the 100 nF and 10 nF pair gives\n-9.1 dB (worse) and two 100 nF give -20.4 dB. At 100 MHz the values are -5.8 dB, -11.9\ndB and -10.7 dB.\n\nTRY: Change the ESR of the 10 nF capacitor to 0.5 Ω. The resonance damps and the peak\nfalls. Mixing values only helps if the inductance of the layout is small enough.","explain":true}
   ]
 }

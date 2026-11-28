@@ -6,7 +6,7 @@ export default function (def) {
   const GE = { is: 2e-7, n: 1.05, rs: 5, bv: 30, cj0: 1e-12 }; // germanium-like point-contact detector diode
 
   def({ slug: 'l-match-50-to-200-ohm', category: cat, name: 'L-network impedance match, 50 Ω to 200 Ω at 10 MHz',
-    description: 'A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (25 % more voltage and 56 % more power than the direct connection).',
+    description: 'A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load. The matched network delivers 2 V: the load receives the maximum available power (25 % more voltage and 56 % more power than the direct connection).',
     ac: ['V1', 1e6, 1e8], sim: SIM(2e-9, 1.2e-6, 2.5, 1e-7) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 2, freq: 10e6 }, 0, 0.5);
@@ -47,7 +47,7 @@ export default function (def) {
   });
 
   def({ slug: 'crystal-radio-am-receiver', category: cat, name: 'Crystal-radio style AM receiver (tuned LC, diode detector)',
-    description: 'The "antenna" is a 200 kHz carrier with two 5 kHz sidebands (together an AM wave with 50 % modulation, built from three series sources). L1 = 1 mH and C1 = 586 pF (plus the 47 pF antenna capacitor) tune to 200 kHz; D1 and C2 rectify and filter the carrier away, leaving the 5 kHz audio across R2, which a coupling capacitor passes to the earphone resistance.',
+    description: 'The "antenna" is a 200 kHz carrier with two 5 kHz sidebands (together an AM wave with 50 % modulation, built from three series sources). L1 = 1 mH and C1 = 586 pF (plus the 47 pF antenna capacitor) tune to 200 kHz. D1 and C2 rectify and filter the carrier away, leaving the 5 kHz audio across R2, which a coupling capacitor passes to the earphone resistance.',
     sim: SIM(5e-8, 8e-4, 1.5, 8e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'A1', 0, { amp: 1, freq: 200e3 }, 0, 1.5);
@@ -75,7 +75,7 @@ export default function (def) {
   });
 
   def({ slug: 'single-diode-mixer', category: cat, name: 'Single-diode mixer',
-    description: 'A 1 MHz local oscillator (2 V) and a 1.1 MHz signal (0.5 V) are added and applied to a diode; its non-linearity creates the sum and difference frequencies (and harmonics). The RC low-pass on the output keeps the 100 kHz difference.',
+    description: 'A 1 MHz local oscillator (2 V) and a 1.1 MHz signal (0.5 V) are added and applied to a diode. Its non-linearity creates the sum and difference frequencies (and harmonics). The RC low-pass on the output keeps the 100 kHz difference.',
     sim: SIM(1e-8, 5e-5, 2, 5e-6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('VL', 'vsin', 'LO', 0, { amp: 2, freq: 1e6 }, 0, 0.8);
@@ -116,7 +116,7 @@ export default function (def) {
   });
 
   def({ slug: 'crystal-resonance-sweep', category: cat, name: 'Quartz crystal: series and parallel resonance',
-    description: 'A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands. The series resonance is at 9.9985 MHz and the notch at 10.010 MHz; the 20 µs transient barely rings (the crystal needs about 0.5 ms), so the AC sweep is the real content.',
+    description: 'A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance. The Q is tens of thousands. The series resonance is at 9.9985 MHz and the notch at 10.010 MHz. The 20 µs transient barely rings (the crystal needs about 0.5 ms), so the AC sweep is the real content.',
     ac: ['V1', 9.95e6, 10.1e6], sim: SIM(1e-8, 2e-5, 1.2, 1e-6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 10e6 }, 0, 0.8);

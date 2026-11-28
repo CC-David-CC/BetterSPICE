@@ -49,7 +49,7 @@ export default function (def) {
   });
 
   def({ slug: 'alu-4bit-gates-and-multiplexers', category: 'Gate-level logic', name: '4-bit ALU: AND, OR, XOR and ADD with a multiplexer per bit',
-    description: 'Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all (16 ms per operation, 64 ms run).',
+    description: 'Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010. B counts 0 to 15 while the operation steps through all four, 64 combinations in all (16 ms per operation, 64 ms run).',
     sim: ms(128) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Bit 0': [/^F0/, 'OR0', 'MX0'], 'Bit 1': [/^F1/, 'OR1', 'MX1'], 'Bit 2': [/^F2/, 'OR2', 'MX2'], 'Bit 3': [/^F3/, 'OR3', 'MX3'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VO0', 'OP0', F / 32, 0, 0.9); SQ(S, 'VO1', 'OP1', F / 64, 0, 1.8); SUP(S, 0, 2.8);
@@ -65,7 +65,7 @@ export default function (def) {
   });
 
   def({ slug: 'hamming-7-4-error-correcting-code-gates', category: 'Gate-level logic', name: 'Hamming (7,4) code: encoder, error injector and single-error corrector from XOR gates',
-    description: 'Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none); the decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.',
+    description: 'Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none). The decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.',
     sim: ms(256) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'], grid: { 'Error decoder': 3, 'Error flip': 4, 'Corrector': 3 }, topGrid: 3 }, { 'Parity encoder': [/^XP\d/], 'Error decoder': [/^NE\d/, /^EH\d/], 'Error flip': [/^XR\d/], 'Syndrome': [/^XS\d/, /^NS\d/], 'Corrector': [/^DS\d/, 'FL', /^XC\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 16, 0, 0.9); SUP(S, 0, 1.8);
@@ -94,8 +94,8 @@ export default function (def) {
       'O1..O4 are the corrected data bits: equal to D1..D4 for every error position.');
   });
 
-  def({ slug: 'multiplier-3x3-array-gates', category: 'Gate-level logic', name: '3 x 3 binary array multiplier from AND gates, half adders and full adders',
-    description: 'Nine AND gates form the partial products ai·bj and a small array of half and full adders adds them column by column (weight 1, 2, 4, 8, 16, 32) into the six-bit product. Two counters present every pair of 3-bit numbers (64 combinations) and the output equals A × B each time; 7 × 7 gives 110001 (49).',
+  def({ slug: 'multiplier-3x3-array-gates', category: 'Gate-level logic', name: '3 × 3 binary array multiplier from AND gates, half adders and full adders',
+    description: 'Nine AND gates form the partial products ai·bj and a small array of half and full adders adds them column by column (weight 1, 2, 4, 8, 16, 32) into the six-bit product. Two counters present every pair of 3-bit numbers (64 combinations) and the output equals A × B each time. 7 × 7 gives 110001 (49).',
     sim: ms(64) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'A0', 'A1', 'A2', 'B0', 'B1', 'B2'], grid: { 'Adder array': 6 }, fit: ['Adder array'] }, { 'Partial products': [/^PP\d\d/], 'Adder array': [/^[GH]\d/, 'BP0'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 8, 0, 0.9); SUP(S, 0, 1.8);
@@ -111,7 +111,7 @@ export default function (def) {
   });
 
   def({ slug: 'bcd-to-7-segment-decoder-from-gates', category: 'Gate-level logic', name: 'BCD to 7-segment decoder from gates: minterm AND gates and an OR gate per segment',
-    description: 'Ten four-input AND gates decode the digits 0 to 9 from the four BCD bits (and their inverses); each of the segments a to g is the OR of the digits that light it (a NOR of the few digits that do not, when that is shorter). The codes 10 to 15 light nothing. A counter steps through all sixteen codes and every segment output agrees with the standard seven-segment table.',
+    description: 'Ten four-input AND gates decode the digits 0 to 9 from the four BCD bits (and their inverses). Each of the segments a to g is the OR of the digits that light it (a NOR of the few digits that do not, when that is shorter). The codes 10 to 15 light nothing. A counter steps through all sixteen codes and every segment output agrees with the standard seven-segment table.',
     sim: ms(16) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'X0', 'X1', 'X2', 'X3'], grid: { 'Digit decoder': 3, 'Segments a-d': 2, 'Segments e-g': 2 } }, { 'Digit decoder': [/^NX\d/, /^M\d/], 'Segments a-d': [/^S[a-d]$/, /^[TV][a-d]$/], 'Segments e-g': [/^S[e-g]$/, /^[TV][e-g]$/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
@@ -131,7 +131,7 @@ export default function (def) {
 
   // ------------------------------------------------------------------------------------------------ converters
   def({ slug: 'thermometer-coded-dac-3bit-unary-current-cells', category: 'Discrete data converters', name: '3-bit thermometer-coded (unary) DAC: seven equal current cells and a binary-to-thermometer decoder',
-    description: 'Instead of binary-weighted currents the converter has seven identical 1 mA cells; a few gates turn the 3-bit code into a thermometer code (code N turns on exactly N cells) and switches steer the cells into the output resistor. Every code adds one cell to the previous one, so the DAC is monotonic by construction and the big carry from 011 to 100 switches one cell, not three, which makes its glitches small. 0.1 V per count into 100 Ω.',
+    description: 'Instead of binary-weighted currents the converter has seven identical 1 mA cells. A few gates turn the 3-bit code into a thermometer code (code N turns on exactly N cells) and switches steer the cells into the output resistor. Every code adds one cell to the previous one, so the DAC is monotonic by construction and the big carry from 011 to 100 switches one cell, not three, which makes its glitches small. 0.1 V per count into 100 Ω.',
     sim: { dt: 5e-6, speed: 6e-4, vRange: 2, simulate: { stop: 8e-3, maxStep: 1e-5 } } }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK'], fit: ['Thermometer decoder'] }, { 'Thermometer decoder': [/^G\d/], 'Current cells 1-3': [/^(NT|I|SO|SD)[123]$/], 'Current cells 4-5': [/^(NT|I|SO|SD)[45]$/], 'Current cells 6-7': [/^(NT|I|SO|SD)[67]$/] });
     SQ(S, 'VCLK', 'CLK', 1000, 0, 0); SUP(S, 0, 1.4);

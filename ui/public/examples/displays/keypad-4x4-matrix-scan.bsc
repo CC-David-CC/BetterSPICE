@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "4x4 keypad matrix scanning",
   "category": "Displays",
-  "description": "Sixteen keys need only eight pins: the controller drives the four column lines high one after another and reads the four row lines (held low by 10 kΩ resistors); a pressed key connects its column to its row. Here the key in row 1, column 2 is held down, so the scan finds it and reports its number 6 on the four code LEDs.",
+  "description": "Sixteen keys need only eight pins: the controller drives the four column lines high one after another and reads the four row lines (held low by 10 kΩ resistors). A pressed key connects its column to its row. Here the key in row 1, column 2 is held down, so the scan finds it and reports its number 6 on the four code LEDs.",
   "sim": {"dt":0.000001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.0000024999999999999998}},
   "parts": [
     {"id":"VS","type":"vdc","pins":[[11,12],[11,16]],"p":{"v":5}},
@@ -101,10 +101,10 @@
     {"label":"Q3","kind":"v","at":[23,37]}
   ],
   "graphics": [
-    {"kind":"text","at":[6.050000000000001,1.04],"text":"WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed\nkey in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and\neach key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k)\nhold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 us each,\nand after each it looks at the rows. K12 is held down, so while CL2 is high a path runs\nfrom CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1\nstays low. U1 knows which column it was driving and which row went high, and works out the\nkey number as 4 x row + column = 4 x 1 + 2 = 6. It outputs that on Q0 to Q3 as binary\n0110, which lights the LEDs on Q1 and Q2.","explain":true},
-    {"kind":"text","at":[35.76,1.04],"text":"WATCH: CL0 to CL3 take turns going high. RW1 pulses only along with CL2. Q1 and Q2 sit\nhigh at 4.6 V (8 mA in their LEDs) while Q0 and Q3 stay at 0 V.\n\nTRY: set K12 to open and K31 to closed (row 3, column 1). The number is 4 x 3 + 1 = 13,\nbinary 1101, so Q0, Q2 and Q3 light and Q1 goes out.","explain":true},
+    {"kind":"text","at":[6.050000000000001,1.04],"text":"WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed\nkey in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and\neach key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k)\nhold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 µs each,\nand after each it looks at the rows. K12 is held down, so while CL2 is high a path runs\nfrom CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1\nstays low. U1 knows which column it was driving and which row went high, and works out the\nkey number as 4 x row + column = 4 × 1 + 2 = 6. It outputs that on Q0 to Q3 as binary\n0110, which lights the LEDs on Q1 and Q2.","explain":true},
+    {"kind":"text","at":[35.76,1.04],"text":"WATCH: CL0 to CL3 take turns going high. RW1 pulses only along with CL2. Q1 and Q2 sit\nhigh at 4.6 V (8 mA in their LEDs) while Q0 and Q3 stay at 0 V.\n\nTRY: set K12 to open and K31 to closed (row 3, column 1). The number is 4 × 3 + 1 = 13,\nbinary 1101, so Q0, Q2 and Q3 light and Q1 goes out.","explain":true},
     {"kind":"text","at":[21.03,39.66],"text":"U1 drives the columns and\nreads the rows, then turns\nthe pair into a key number.","explain":true},
     {"kind":"text","at":[70.1,28.36],"text":"The 10 k pull-downs\nkeep each row low\nuntil a pressed key\nconnects it to a\nhigh column.","explain":true},
-    {"kind":"text","at":[81.17,7.84],"text":"The four code\nLEDs, with 330\nohm resistors,\nshow the key\nnumber in\nbinary.","explain":true}
+    {"kind":"text","at":[81.17,7.84],"text":"The four code\nLEDs, with 330 Ω\nresistors, show\nthe key number\nin binary.","explain":true}
   ]
 }

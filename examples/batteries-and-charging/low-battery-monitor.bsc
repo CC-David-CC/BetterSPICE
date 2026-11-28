@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Low-battery monitor with a comparator",
   "category": "Batteries and charging",
-  "description": "R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V; above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
+  "description": "R1/R2 divide the battery voltage by 3. The comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V. Above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
   "sim": {"dt":0.0001,"speed":1,"vRange":4.5,"simulate":{"stop":10,"maxStep":0.001}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[2,8],[2,12]],"p":{"points":[[0,4.2],[10,3]]}},
@@ -30,10 +30,10 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[20,-7],"text":"WHAT IT DOES: lights a warning LED when a battery falls below about 3.6 V, using a\ncomparator that checks a divided-down copy of the battery voltage against a fixed\nreference.\n\nHOW IT WORKS: R1 (20 kohm) and R2 (10 kohm) divide the battery voltage by 3: SENSE =\nVBAT/3. VR is a 1.2 V reference that does not change as the battery runs down. The\ncomparator output goes high when SENSE falls below 1.2 V, which means VBAT below 1.2 V x\n3 = 3.6 V. When the output is high it drives R3 (1 kohm) and the red LED D1 to ground:\nthe LED lights. While the battery is higher the output is low and the LED is dark. The\ncomparator has 20 mV of hysteresis so that it does not flicker at the threshold, so the\nLED lights at 5.25 s, when VBAT is 3.57 V. V1 imitates a cell that slowly discharges\nfrom 4.2 V to 3.0 V in 10 s.\n\nWATCH: V battery falls from 4.2 V to 3.0 V. V sense falls from 1.4 V to 1.0 V and\ncrosses the 1.2 V reference at 5.0 s. I LED is 0 until 5.25 s, then jumps to 1.7 mA and\nstays at 1.3 to 1.8 mA to the end.\n\nTRY: set R2 to 12 kohm. The divider becomes 12/32 and the threshold falls to 3.2 V: the\nLED now turns on at 8.56 s instead of 5.25 s.","explain":true},
+    {"kind":"text","at":[20,-7],"text":"WHAT IT DOES: lights a warning LED when a battery falls below about 3.6 V, using a\ncomparator that checks a divided-down copy of the battery voltage against a fixed\nreference.\n\nHOW IT WORKS: R1 (20 kΩ) and R2 (10 kΩ) divide the battery voltage by 3: SENSE = VBAT/3.\nVR is a 1.2 V reference that does not change as the battery runs down. The comparator\noutput goes high when SENSE falls below 1.2 V, which means VBAT below 1.2 V × 3 = 3.6 V.\nWhen the output is high it drives R3 (1 kΩ) and the red LED D1 to ground: the LED\nlights. While the battery is higher the output is low and the LED is dark. The\ncomparator has 20 mV of hysteresis so that it does not flicker at the threshold, so the\nLED lights at 5.25 s, when VBAT is 3.57 V. V1 imitates a cell that slowly discharges\nfrom 4.2 V to 3.0 V in 10 s.\n\nWATCH: V battery falls from 4.2 V to 3.0 V. V sense falls from 1.4 V to 1.0 V and\ncrosses the 1.2 V reference at 5.0 s. I LED is 0 until 5.25 s, then jumps to 1.7 mA and\nstays at 1.3 to 1.8 mA to the end.\n\nTRY: set R2 to 12 kΩ. The divider becomes 12/32 and the threshold falls to 3.2 V: the\nLED now turns on at 8.56 s instead of 5.25 s.","explain":true},
     {"kind":"text","at":[6.5,19],"text":"V1 stands for the\nbattery: 4.2 V falling\nto 3.0 V over 10 s.","explain":true},
     {"kind":"text","at":[9,-1],"text":"R1 and R2 divide the\nbattery by 3 so that it\ncan be compared with a\n1.2 V reference.","explain":true},
     {"kind":"text","at":[17.5,14],"text":"VR is the 1.2 V\nreference. U1 compares\nSENSE with it.","explain":true},
-    {"kind":"text","at":[19,11.5],"text":"R3 (1 kohm) limits the LED\ncurrent to about 1.7 mA.","explain":true}
+    {"kind":"text","at":[19,11.5],"text":"R3 (1 kΩ) limits the LED\ncurrent to about 1.7 mA.","explain":true}
   ]
 }

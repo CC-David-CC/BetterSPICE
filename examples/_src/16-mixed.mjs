@@ -11,7 +11,7 @@ export default function (def) {
   const cat = 'Mixed-signal';
 
   def({ slug: 'pll-lock', category: cat, name: 'PLL locking a VCO to 10× the reference',
-    description: 'The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots (3.6 V), rings, and settles at 1 V (within 20 mV after about 14 ms) with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz); FOUT is within 1 % of 100 kHz after about 1 ms. Once locked, UP and DN shrink to tiny correction pulses.',
+    description: 'The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN. The op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots (3.6 V), rings, and settles at 1 V (within 20 mV after about 14 ms) with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz). FOUT is within 1 % of 100 kHz after about 1 ms. Once locked, UP and DN shrink to tiny correction pulses.',
     sim: { dt: 1e-7, speed: 6.7e-4, vRange: 5, simulate: { stop: 0.02, maxStep: 2e-7 } } }, c => {
     c.add('VREF', 'vpulse', [[2, 11], [2, 15]], { v1: 0, v2: 5, rise: 1e-8, fall: 1e-8, width: 5e-5, period: 1e-4 });
     c.wire([2, 15], [2, 24]);
@@ -74,7 +74,7 @@ export default function (def) {
   });
 
   def({ slug: 'fsm-traffic-light', category: cat, name: 'State machine traffic light with pedestrian button',
-    description: 'The FSM block cycles red (30 ms) → green → yellow (10 ms) → red. Green lasts 80 ms unless the pedestrian button (in0) is pressed after the 20 ms minimum green: the press at 100 ms cuts green short, so the second green phase (no press) runs its full 80 ms. Edit the states and transitions in the inspector to make your own sequence.',
+    description: 'The FSM block cycles red (30 ms) to green to yellow (10 ms) to red. Green lasts 80 ms unless the pedestrian button (in0) is pressed after the 20 ms minimum green: the press at 100 ms cuts green short, so the second green phase (no press) runs its full 80 ms. Edit the states and transitions in the inspector to make your own sequence.',
     sim: { dt: 1e-5, speed: 0.05, vRange: 5, simulate: { stop: 0.3, maxStep: 1e-4 } } }, c => {
     c.add('VBTN', 'vpwl', [[5, 10], [5, 14]], { points: [[0, 0], [0.1, 0], [0.1001, 5], [0.105, 5], [0.1051, 0], [0.3, 0]] });
     c.wire([5, 10], [9, 10]);
@@ -103,7 +103,7 @@ export default function (def) {
   });
 
   def({ slug: 'digital-pid-motor-speed', category: cat, name: 'Digital PID block holding a motor’s speed',
-    description: 'No code: the PID block samples TACH (speed / 4) and the setpoint at 1 kHz and sets the PWM modulator’s duty (0–5 V = 0–100 %). The motor is modelled electrically (RA, LA, back-EMF E1; E2 + RM-CM give the 0.1 s mechanical time constant; SPEED volts = rad/s ÷ 100). The setpoint steps from 400 to 800 rad/s at 0.5 s and back at 1 s; watch SPEED climb from standstill and follow each step within about 0.3 s while the PID output (duty) settles.',
+    description: 'No code: the PID block samples TACH (speed / 4) and the setpoint at 1 kHz and sets the PWM modulator’s duty (0 V to 5 V = 0–100 %). The motor is modelled electrically (RA, LA, back-EMF E1, E2 + RM-CM give the 0.1 s mechanical time constant, SPEED volts = rad/s ÷ 100). The setpoint steps from 400 to 800 rad/s at 0.5 s and back at 1 s. Watch SPEED climb from standstill and follow each step within about 0.3 s while the PID output (duty) settles.',
     sim: { dt: 1e-5, speed: 0.2, vRange: 12, simulate: { stop: 1.5, maxStep: 5e-5 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [16, 2]);
@@ -157,7 +157,7 @@ export default function (def) {
   });
 
   def({ slug: 'deadtime-half-bridge', category: cat, name: 'Dead-time generator driving a half-bridge',
-    description: 'The dead-time block splits one 100 kHz PWM into complementary HIN / LIN with 200 ns gaps; E1 (floating, referenced to SW) and E2 stand in for the high- and low-side gate drivers. In each gap both MOSFETs are off and the inductor current flows through M2’s body diode, so SW dips to about −0.8 V before M2 turns on: zoom into an edge. The bridge works as a 24 V → about 11.5 V synchronous buck into 6 Ω.',
+    description: 'The dead-time block splits one 100 kHz PWM into complementary HIN / LIN with 200 ns gaps. E1 (floating, referenced to SW) and E2 stand in for the high- and low-side gate drivers. In each gap both MOSFETs are off and the inductor current flows through M2’s body diode, so SW dips to about −0.8 V before M2 turns on: zoom into an edge. The bridge works as a 24 V to about 11.5 V synchronous buck into 6 Ω.',
     sim: { dt: 1e-8, speed: 2e-6, vRange: 24, simulate: { stop: 3e-3, maxStep: 2e-8 } } }, c => {
     c.add('VPWM', 'vpulse', [[2, 22], [2, 26]], { v1: 0, v2: 5, rise: 1e-8, fall: 1e-8, width: 5e-6, period: 1e-5 });
     c.wire([2, 22], [4, 22]);
@@ -191,7 +191,7 @@ export default function (def) {
   });
 
   def({ slug: 'softstart-uvlo-sequencing', category: cat, name: 'UVLO and soft-start power sequencing',
-    description: 'VIN ramps to 12 V in 10 ms and falls back at 30–40 ms. UVLO1 enables soft-start SS1 only above 9 V; SS1 ramps the 5 V rail’s reference over 4 ms (op-amp + Q1 follower). UVLO2 watches RAIL1 and releases SS2 when it passes 4.5 V, so the 3.3 V rail starts strictly after the 5 V rail. When VIN falls below 8 V (34 ms) UVLO1 drops EN1, RAIL1 collapses and UVLO2 takes the 3.3 V rail down with it.',
+    description: 'VIN ramps to 12 V in 10 ms and falls back at 30 ms to 40 ms. UVLO1 enables soft-start SS1 only above 9 V. SS1 ramps the 5 V rail’s reference over 4 ms (op-amp + Q1 follower). UVLO2 watches RAIL1 and releases SS2 when it passes 4.5 V, so the 3.3 V rail starts strictly after the 5 V rail. When VIN falls below 8 V (34 ms) UVLO1 drops EN1, RAIL1 collapses and UVLO2 takes the 3.3 V rail down with it.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 12, simulate: { stop: 0.045, maxStep: 2e-5 } } }, c => {
     vert(c, 'VIN', 'vpwl', 2, 2, 22, { points: [[0, 0], [0.01, 12], [0.03, 12], [0.04, 0], [0.045, 0]] });
     c.wire([2, 2], [35, 2]);

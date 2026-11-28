@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LED driver: op-amp and NPN current sink set by a control voltage",
   "category": "Op-amp circuits",
-  "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 ohm) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V; from 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).",
+  "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 Ω) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V. From 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).",
   "sim": {"dt":0.00001,"speed":0.0009,"vRange":6,"simulate":{"stop":0.009,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[8,18],[8,22]],"p":{"points":[[0,0.5],[0.003,0.5],[0.0030001,1],[0.006,1],[0.0060001,2],[1,2]]}},
@@ -33,9 +33,9 @@
     {"label":"V led","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[-14,9.5],"text":"WHAT IT DOES: sets the LED current with a control voltage: LED current\n= Vctl/100 ohm, whatever the LED's own voltage is. 0.5 V, 1 V and 2 V\ngive 5 mA, 10 mA and 20 mA.\n\nHOW IT WORKS: the current through the LED has to come back through the\nNPN and out of its emitter into RE (100 ohm). The op-amp compares RE's\nvoltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it\ndrives harder, so more current flows, until SENSE equals V ctl and the\ncurrent is Vctl/100. If the LED's voltage changed, Q1 would take up\nthe difference, and the current would stay the same. RLED (150 ohm)\nonly shares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V and I RLED follows: 5.0, 10.0 and\n19.9 mA. VS is 9 V because 20 mA needs 2 V (RE) + 1.9 V (LED) + 3 V\n(RLED) + 0.2 V (Q1) = 7.1 V.\n\nTRY: change VS to 5 V. There is no longer enough voltage for the third\nstep: Q1 saturates and the op-amp can no longer hold the current, so I\nRLED stops at 7.7 mA instead of 20 mA.","explain":true},
+    {"kind":"text","at":[-14,9.5],"text":"WHAT IT DOES: sets the LED current with a control voltage: LED current\n= Vctl/100 Ω, whatever the LED's own voltage is. 0.5 V, 1 V and 2 V\ngive 5 mA, 10 mA and 20 mA.\n\nHOW IT WORKS: the current through the LED has to come back through the\nNPN and out of its emitter into RE (100 Ω). The op-amp compares RE's\nvoltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it\ndrives harder, so more current flows, until SENSE equals V ctl and the\ncurrent is Vctl/100. If the LED's voltage changed, Q1 would take up\nthe difference, and the current would stay the same. RLED (150 Ω) only\nshares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V and I RLED follows: 5.0, 10.0 and\n19.9 mA. VS is 9 V because 20 mA needs 2 V (RE) + 1.9 V (LED) + 3 V\n(RLED) + 0.2 V (Q1) = 7.1 V.\n\nTRY: change VS to 5 V. There is no longer enough voltage for the third\nstep: Q1 saturates and the op-amp can no longer hold the current, so I\nRLED stops at 7.7 mA instead of 20 mA.","explain":true},
     {"kind":"text","at":[18,9.5],"text":"RLED and the LED: RLED drops\nthe extra supply voltage, so\nQ1 does not have to.","explain":true},
     {"kind":"text","at":[-2,26],"text":"U1 and Q1: the op-amp drives\nQ1's base until RE's voltage\nequals V ctl. Q1 is the\nadjustable valve for the\ncurrent.","explain":true},
-    {"kind":"text","at":[23.5,27],"text":"RE measures the\ncurrent: 100 ohm, 1 V\nper 10 mA.","explain":true}
+    {"kind":"text","at":[23.5,27],"text":"RE measures the\ncurrent: 100 Ω, 1 V\nper 10 mA.","explain":true}
   ]
 }

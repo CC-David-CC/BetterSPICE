@@ -36,7 +36,7 @@
     {"label":"DP","kind":"v","at":[18,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,30],"text":"WHAT IT DOES: shows an ESD array clamping a fast transient on a USB data line.\n\nHOW IT WORKS: U1 holds steering diodes from each data line to VBUS and to ground, and a\nTVS between VBUS and ground. A positive spike on D+ turns on the diode to VBUS and is\nheld near the rail plus a diode drop. VT is a 15 V, 100 ns spike at 0.5 us behind RS\n(100 ohm), the way a static discharge reaches the connector.\n\nWATCH: while SRC = 15 V, DP = 5.786 V, so the data pin of the controller only sees 5.8\nV. After the spike DP returns to 0 V.\n\nTRY: set VB v to 3.3 (a lower VBUS rail): the clamp moves down and DP = 4.09 V.","explain":true},
+    {"kind":"text","at":[6,30],"text":"WHAT IT DOES: shows an ESD array clamping a fast transient on a USB data line.\n\nHOW IT WORKS: U1 holds steering diodes between each data line and VBUS and between each\ndata line and ground, and a TVS between VBUS and ground. A positive spike on D+ turns on\nthe diode to VBUS and is held near the rail plus a diode drop. VT is a 15 V, 100 ns\nspike at 0.5 µs behind RS (100 Ω), the way a static discharge reaches the connector.\n\nWATCH: while SRC = 15 V, DP = 5.786 V, so the data pin of the controller only sees 5.8\nV. After the spike DP returns to 0 V.\n\nTRY: set VB v to 3.3 (a lower VBUS rail): the clamp moves down and DP = 4.09 V.","explain":true},
     {"kind":"text","at":[6,26.5],"text":"U1 clamps D+ and D- to VBUS and ground.","explain":true}
   ]
 }

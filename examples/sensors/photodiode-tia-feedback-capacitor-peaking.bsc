@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Photodiode amplifier: the feedback capacitor decides between ringing and speed",
   "category": "Sensors",
-  "description": "A photodiode with 100 pF of junction capacitance feeds a transimpedance amplifier with a 100 k feedback resistor and a 1 MHz op-amp. With no feedback capacitor the input capacitance adds a zero to the noise gain and a current step overshoots by 82 percent. A 12 pF capacitor, about sqrt(Cin / (2 pi Rf GBW)), gives 16 percent overshoot and a 2.2 us rise. A 100 pF capacitor removes the overshoot and makes the rise ten times slower, 21.6 us.",
+  "description": "A photodiode with 100 pF of junction capacitance feeds a transimpedance amplifier with a 100 k feedback resistor and a 1 MHz op-amp. With no feedback capacitor the input capacitance adds a zero to the noise gain and a current step overshoots by 82 percent. A 12 pF capacitor, about sqrt(Cin / (2 pi Rf GBW)), gives 16 percent overshoot and a 2.2 µs rise. A 100 pF capacitor removes the overshoot and makes the rise ten times slower, 21.6 µs.",
   "sim": {"dt":1e-8,"speed":0.000006,"vRange":3,"simulate":{"stop":0.00006,"maxStep":2e-8}},
   "parts": [
     {"id":"I1","type":"ifunc","pins":[[8,24],[8,20]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
@@ -48,6 +48,6 @@
     {"label":"V cf 100p","kind":"v","at":[50,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[61,8],"text":"WHAT IT DOES: turns a photodiode current step into a voltage with three values of\nfeedback capacitor.\n\nHOW IT WORKS: The photodiode has 100 pF and the op-amp 1 MHz gain-bandwidth. The\nfeedback resistor and the input capacitance put a zero in the noise gain that the\nfeedback capacitor must cancel. About sqrt(Cin / (2 pi Rf GBW)) = 12.6 pF is a good\nstart. The current step is 10 uA.\n\nWATCH: With no capacitor the output overshoots to 1.82 V for a final value of 1.0 V and\nthe 10 to 90 percent rise is 1.35 us. With 12 pF it overshoots to 1.156 V and rises in\n2.21 us. With 100 pF there is no overshoot and the rise is 21.6 us.\n\nTRY: Try 33 pF to find a value between 12 pF and 100 pF. More capacitance buys stability\nand costs bandwidth, and the result must match the signal you need to measure.","explain":true}
+    {"kind":"text","at":[61,8],"text":"WHAT IT DOES: turns a photodiode current step into a voltage with three values of\nfeedback capacitor.\n\nHOW IT WORKS: The photodiode has 100 pF and the op-amp 1 MHz gain-bandwidth. The\nfeedback resistor and the input capacitance put a zero in the noise gain that the\nfeedback capacitor must cancel. About sqrt(Cin / (2 pi Rf GBW)) = 12.6 pF is a good\nstart. The current step is 10 µA.\n\nWATCH: With no capacitor the output overshoots to 1.82 V for a final value of 1.0 V and\nthe 10 to 90 percent rise is 1.35 µs. With 12 pF it overshoots to 1.156 V and rises in\n2.21 µs. With 100 pF there is no overshoot and the rise is 21.6 µs.\n\nTRY: Try 33 pF to find a value between 12 pF and 100 pF. More capacitance buys stability\nand costs bandwidth, and the result must match the signal you need to measure.","explain":true}
   ]
 }

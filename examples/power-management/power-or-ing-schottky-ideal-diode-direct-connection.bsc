@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Two supplies into one load: direct connection, Schottky OR and an ideal diode when one supply dies",
   "category": "Power management",
-  "description": "A 12 V supply and an 11.5 V backup, each with 0.1 ohm of source resistance, feed a 12 ohm load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.",
+  "description": "A 12 V supply and an 11.5 V backup, each with 0.1 Ω of source resistance, feed a 12 Ω load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":14,"simulate":{"stop":0.01,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[10,16],[10,20]],"p":{"points":[[0,0],[0.001,12],[0.005,12],[0.00501,0],[1,0]]}},
@@ -59,6 +59,6 @@
     {"label":"I backup ideal","kind":"i","part":"RE2"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,48],"text":"WHAT IT DOES: feeds a 12 ohm load from a 12 V main and an 11.5 V backup in three ways\nand fails the main supply at 5 ms.\n\nHOW IT WORKS: Each supply has 0.1 ohm of source resistance. The first circuit joins the\nsupplies directly. The second uses a Schottky diode in each. The third uses a P-MOSFET\nas an ideal diode in each, with a comparator that turns it on when its input is above\nthe output.\n\nWATCH: With both supplies good the loads see 11.70 V, 11.58 V and 11.85 V. After the\nfailure the directly connected load sees 5.73 V and the backup delivers 57.2 A. The\nSchottky load sees 11.09 V and the ideal diode load 11.36 V, with 0.946 A from the\nbackup.\n\nTRY: Set the backup to 12.5 V and the backup carries the load while the main is good, in\nthe ideal diode circuit as well.","explain":true}
+    {"kind":"text","at":[8,48],"text":"WHAT IT DOES: feeds a 12 Ω load from a 12 V main and an 11.5 V backup in three ways and\nfails the main supply at 5 ms.\n\nHOW IT WORKS: Each supply has 0.1 Ω of source resistance. The first circuit joins the\nsupplies directly. The second uses a Schottky diode in each. The third uses a P-MOSFET\nas an ideal diode in each, with a comparator that turns it on when its input is above\nthe output.\n\nWATCH: With both supplies good the loads see 11.70 V, 11.58 V and 11.85 V. After the\nfailure the directly connected load sees 5.73 V and the backup delivers 57.2 A. The\nSchottky load sees 11.09 V and the ideal diode load 11.36 V, with 0.946 A from the\nbackup.\n\nTRY: Set the backup to 12.5 V and the backup carries the load while the main is good, in\nthe ideal diode circuit as well.","explain":true}
   ]
 }

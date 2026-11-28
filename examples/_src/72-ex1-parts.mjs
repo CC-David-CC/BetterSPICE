@@ -77,7 +77,7 @@ export default function (def0) {
   });
 
   def({ slug: 'acs712-overcurrent-comparator', category: 'Sensors', name: 'Hall current sensor with an overcurrent comparator',
-    description: 'An ACS712-5B style sensor outputs 2.5 V plus 185 mV per ampere. A comparator trips an alarm LED when the output passes 3.2 V, that is when the current passes 3.8 A. With a 3 A load the output is 3.05 V and the alarm is off; at 5 A it is 3.43 V and the alarm is on.',
+    description: 'An ACS712-5B style sensor outputs 2.5 V plus 185 mV per ampere. A comparator trips an alarm LED when the output passes 3.2 V, that is when the current passes 3.8 A. With a 3 A load the output is 3.05 V and the alarm is off. At 5 A it is 3.43 V and the alarm is on.',
     tags: ['isense_hall', 'acs712', 'overcurrent'],
     sim: sim(5e-3, 5e-4, 1e-5, 5) }, L => {
     L.supply(3, 4); L.vdc('VT', 9, 4, 3.2, 'THR');

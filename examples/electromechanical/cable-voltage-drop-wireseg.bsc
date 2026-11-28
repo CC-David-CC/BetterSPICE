@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Voltage drop in a 10 m cable to a 12 V lamp load",
   "category": "Electromechanical",
-  "description": "A 12 V supply feeds a 24 ohm load (0.5 A) through 10 m of 0.5 mm2 copper each way, modelled with the wire part: R = rho L / A is 0.34 ohm per lead near 20 C, so the round trip is 0.69 ohm and the 0.49 A load current costs 0.34 V: the load sees 11.66 V, 2.8 percent less than the supply. Screw terminals at both ends and test points on the supply, load and return show where to measure.",
+  "description": "A 12 V supply feeds a 24 Ω load (0.5 A) through 10 m of 0.5 mm2 copper each way, modelled with the wire part: R = rho L / A is 0.34 Ω per lead near 20 C, so the round trip is 0.69 Ω and the 0.49 A load current costs 0.34 V: the load sees 11.66 V, 2.8 percent less than the supply. Screw terminals at both ends and test points on the supply, load and return show where to measure.",
   "sim": {"dt":0.00002,"speed":0.001,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.00004}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":12}},
@@ -40,7 +40,7 @@
     {"label":"RET","kind":"v","at":[22,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: shows how much voltage a long cable loses. A 12 V supply drives a 24 ohm\nload through 10 m of 0.5 mm2 copper wire on each of the two leads.\n\nHOW IT WORKS: the wire part is a resistor from the law R = rho x length / area, with the\nresistivity of copper (about 1.7e-8 ohm m). Each 10 m lead is 0.34 ohm, so the loop is\n0.69 ohm in series with the 24 ohm load. The current is 12 V / 24.69 ohm = 0.49 A. J1 and\nJ2 are the screw terminals at the two ends and TP1 to TP3 are the test points.\n\nWATCH: V12 is 12.00 V and the load current is 0.486 A. The supply lead drops 0.17 V, so\nLOAD reads 11.83 V, and the return lead drops another 0.17 V, so RET reads 0.17 V above\nground. The load itself sees 11.66 V.\n\nTRY: select W1 and W2 and set temp to 60. Copper resistance rises about 0.4 percent per\ndegree, so the leads drop more and LOAD falls from 11.83 V to 11.81 V.","explain":true},
+    {"kind":"text","at":[2,-11.9],"text":"WHAT IT DOES: shows how much voltage a long cable loses. A 12 V supply drives a 24 Ω load\nthrough 10 m of 0.5 mm2 copper wire on each of the two leads.\n\nHOW IT WORKS: the wire part is a resistor from the law R = rho × length / area, with the\nresistivity of copper (about 1.7e-8 Ω m). Each 10 m lead is 0.34 Ω, so the loop is 0.69 Ω\nin series with the 24 Ω load. The current is 12 V / 24.69 Ω = 0.49 A. J1 and J2 are the\nscrew terminals at the two ends and TP1 to TP3 are the test points.\n\nWATCH: V12 is 12.00 V and the load current is 0.486 A. The supply lead drops 0.17 V, so\nLOAD reads 11.83 V, and the return lead drops another 0.17 V, so RET reads 0.17 V above\nground. The load itself sees 11.66 V.\n\nTRY: select W1 and W2 and set temp to 60. Copper resistance rises about 0.4 percent per\ndegree, so the leads drop more and LOAD falls from 11.83 V to 11.81 V.","explain":true},
     {"kind":"text","at":[12.4,23],"text":"W1 is the supply lead and W2 the\nreturn lead, each 10 m of 0.5 mm2\ncopper.","explain":true}
   ]
 }

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Full subtractor from gates (difference and borrow)",
   "category": "Gate-level logic",
-  "description": "A - B - Bin: the difference is the three-way XOR, and a borrow is needed when B (plus an incoming borrow) is larger than A: Bout = NOT(A)·B + NOT(A xor B)·Bin. All eight combinations of A, B and Bin run in turn, from 0 - 0 - 0 = 0 up to 1 - 1 - 1 = 1 with borrow.",
+  "description": "A - B - Bin: the difference is the three-way XOR, and a borrow is needed when B (plus an incoming borrow) is larger than A: Bout = NOT(A)·B + NOT(A xor B)·Bin. All eight combinations of A, B and Bin run in turn, from 0 − 0 − 0 = 0 up to 1 − 1 − 1 = 1 with borrow.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},

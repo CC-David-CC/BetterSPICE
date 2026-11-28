@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "High-side P-MOSFET load switch driven from 3.3 V logic",
   "category": "Power and drives",
-  "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on; R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
+  "description": "A 3.3 V logic signal cannot turn off a P-MOSFET whose source is at 12 V. Q1 (NPN) pulls the gate down through R2 when the input is high, switching the load on. R3 holds the gate at 12 V (off) otherwise. R1 limits the base current.",
   "sim": {"dt":0.000001,"speed":0.0002,"vRange":14,"simulate":{"stop":0.002,"maxStep":0.000002}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
@@ -38,9 +38,9 @@
     {"label":"V load","kind":"v","at":[29,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,8],"text":"WHAT IT DOES: lets a 3.3 V logic pin switch a 24 ohm load (RL) from\na 12 V supply, with a P-channel MOSFET (M1) on the high side.\n\nHOW IT WORKS: M1's source is on the 12 V rail. It turns on when its\ngate is at least 2 V below the source (gate under 10 V) and off when\nthe gate is within 2 V of 12 V. A 3.3 V pin cannot do this directly:\neven at 0 V it would keep the gate 8.7 V below the source and M1\ncould never be turned off. So the logic drives Q1, an NPN\ntransistor, instead. Logic high: R1 (1k) feeds Q1's base 2.6 mA, Q1\nturns on and R2 (4.7k) connects the gate to ground, so R3 (10k) and\nR2 form a divider that puts the gate at 3.9 V. M1 is on and RL gets\n11.84 V (0.49 A). Logic low: Q1 is off, no current flows in R3, the\ngate sits at 12 V, Vgs = 0 and M1 is off.\n\nWATCH: V logic switches 0 V and 3.3 V at 1 kHz, V gate swings 12 V\nand 3.85 V, V load 0 V and 11.84 V.\n\nTRY: set R3 to 1k: the gate drops only to 9.9 V (Vgs = -2.1 V,\nbarely past the threshold) and the load gets 0.07 V. The divider has\nto pull the gate well past the threshold.","explain":true},
+    {"kind":"text","at":[38,8],"text":"WHAT IT DOES: lets a 3.3 V logic pin switch a 24 Ω load (RL) from a\n12 V supply, with a P-channel MOSFET (M1) on the high side.\n\nHOW IT WORKS: M1's source is on the 12 V rail. It turns on when its\ngate is at least 2 V below the source (gate under 10 V) and off when\nthe gate is within 2 V of 12 V. A 3.3 V pin cannot do this directly:\neven at 0 V it would keep the gate 8.7 V below the source and M1\ncould never be turned off. So the logic drives Q1, an NPN\ntransistor, instead. Logic high: R1 (1k) feeds Q1's base 2.6 mA, Q1\nturns on and R2 (4.7k) connects the gate to ground, so R3 (10k) and\nR2 form a divider that puts the gate at 3.9 V. M1 is on and RL gets\n11.84 V (0.49 A). Logic low: Q1 is off, no current flows in R3, the\ngate sits at 12 V, Vgs = 0 and M1 is off.\n\nWATCH: V logic switches 0 V and 3.3 V at 1 kHz, V gate swings 12 V\nand 3.85 V, V load 0 V and 11.84 V.\n\nTRY: set R3 to 1k: the gate drops only to 9.9 V (Vgs = -2.1 V,\nbarely past the threshold) and the load gets 0.07 V. The divider has\nto pull the gate well past the threshold.","explain":true},
     {"kind":"text","at":[11,26.2],"text":"VL is the 3.3 V logic. R1 (1k) gives Q1\n2.6 mA of base current, enough to\nsaturate it.","explain":true},
     {"kind":"text","at":[15,14],"text":"R3 (10k) holds\nthe gate at 12\nV, so M1 is off,\nuntil Q1 pulls\ncurrent through\nR2 (4.7k).","explain":true},
-    {"kind":"text","at":[29,24],"text":"M1 switches the 12 V to\nRL, the 24 ohm load.","explain":true}
+    {"kind":"text","at":[29,24],"text":"M1 switches the 12 V to\nRL, the 24 Ω load.","explain":true}
   ]
 }

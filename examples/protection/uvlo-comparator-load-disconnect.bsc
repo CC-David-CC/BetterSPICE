@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Undervoltage lockout with hysteresis (load disconnect)",
   "category": "Protection",
-  "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
+  "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6 V to 12 V and back.",
   "sim": {"dt":0.00005,"speed":0.01,"vRange":14,"simulate":{"stop":0.1,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,28],[8,32]],"p":{"wave":"triangle","freq":10,"vpp":6,"levels":"custom","offset":9}},
@@ -39,9 +39,9 @@
     {"label":"V load","kind":"v","at":[17,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[23,10],"text":"WHAT IT DOES: disconnects a load when the battery voltage is too low, and reconnects it\nonly after the battery has recovered a little, so it does not switch on and off at the\nthreshold.\n\nHOW IT WORKS: R1 and R2 halve the input voltage: SENSE is IN/2. A comparator compares\nSENSE with a 4.5 V reference (VR) and drives the switch S1: S1 closes when SENSE is\nabove 4.5 V, which is when IN is above 9 V. Here is the hysteresis: the output of the\ncomparator is also connected through RH (220 kohm) back to SENSE. When the output goes\nhigh, it pushes SENSE up a little (by 0.27 V), so IN has to fall further before the\ncomparator changes its mind. The load turns on at IN = 9.2 V going up (at 27 ms) and off\nat IN = 8.8 V going down (at 77 ms). Without RH, noise near 9 V would make the load\nchatter on and off.\n\nWATCH: V in is a triangle from 6 V to 12 V every 100 ms. V sense is half of it with a\n0.27 V jump when the comparator flips. V load is 0 until 27 ms (9.2 V in), follows V in\nuntil 77 ms (8.8 V in), then is 0 again.\n\nTRY: set RH to 100 kohm. The gap widens: the load turns on at 9.45 V and off at 8.6 V.\nWith 1 Mohm the gap is only 0.08 V (9.04 V and 8.96 V).","explain":true},
-    {"kind":"text","at":[16.5,12],"text":"R1 and R2 (10 kohm\neach) halve IN into\nSENSE. RH (220 kohm)\nfeeds the comparator\noutput back: this is\nthe hysteresis.","explain":true},
-    {"kind":"text","at":[21,24.5],"text":"S1 is the load switch:\nclosed when the comparator\noutput is high. RL (47\nohm) is the load.","explain":true},
+    {"kind":"text","at":[23,10],"text":"WHAT IT DOES: disconnects a load when the battery voltage is too low, and reconnects it\nonly after the battery has recovered a little, so it does not switch on and off at the\nthreshold.\n\nHOW IT WORKS: R1 and R2 halve the input voltage: SENSE is IN/2. A comparator compares\nSENSE with a 4.5 V reference (VR) and drives the switch S1: S1 closes when SENSE is\nabove 4.5 V, which is when IN is above 9 V. Here is the hysteresis: the output of the\ncomparator is also connected through RH (220 kΩ) back to SENSE. When the output goes\nhigh, it pushes SENSE up a little (by 0.27 V), so IN has to fall further before the\ncomparator changes its mind. The load turns on at IN = 9.2 V going up (at 27 ms) and off\nat IN = 8.8 V going down (at 77 ms). Without RH, noise near 9 V would make the load\nchatter on and off.\n\nWATCH: V in is a triangle from 6 V to 12 V every 100 ms. V sense is half of it with a\n0.27 V jump when the comparator flips. V load is 0 until 27 ms (9.2 V in), follows V in\nuntil 77 ms (8.8 V in), then is 0 again.\n\nTRY: set RH to 100 kΩ. The gap widens: the load turns on at 9.45 V and off at 8.6 V.\nWith 1 MΩ the gap is only 0.08 V (9.04 V and 8.96 V).","explain":true},
+    {"kind":"text","at":[16.5,12],"text":"R1 and R2 (10 kΩ each)\nhalve IN into SENSE.\nRH (220 kΩ) feeds the\ncomparator output\nback: this is the\nhysteresis.","explain":true},
+    {"kind":"text","at":[21,24.5],"text":"S1 is the load switch:\nclosed when the comparator\noutput is high. RL (47 Ω)\nis the load.","explain":true},
     {"kind":"text","at":[20.5,35],"text":"VR (4.5 V) is the\nreference. U1 compares\nSENSE with it.","explain":true}
   ]
 }

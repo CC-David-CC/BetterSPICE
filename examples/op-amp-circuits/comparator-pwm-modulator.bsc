@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Comparator PWM modulator: triangle versus control voltage",
   "category": "Op-amp circuits",
-  "description": "A 10 kHz triangle (0-5 V) is compared with a DC control voltage: the output is high while the control is above the triangle, so its duty equals Vc / 5 V. The control steps 1 V, 2.5 V, 4 V for 20 %, 50 % and 80 % duty; this is the modulator inside every PWM controller.",
+  "description": "A 10 kHz triangle (0 V to 5 V) is compared with a DC control voltage: the output is high while the control is above the triangle, so its duty equals Vc / 5 V. The control steps 1 V, 2.5 V, 4 V for 20 %, 50 % and 80 % duty. This is the modulator inside every PWM controller.",
   "sim": {"dt":5e-7,"speed":0.001,"vRange":5.5,"simulate":{"stop":0.009,"maxStep":0.000001}},
   "parts": [
     {"id":"VT","type":"vfunc","pins":[[8,18],[8,22]],"p":{"wave":"triangle","freq":10000,"vpp":5,"levels":"from0"}},
@@ -33,7 +33,7 @@
     {"label":"V pwm","kind":"v","at":[18,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[23,8],"text":"WHAT IT DOES: turns a steady control voltage into a stream\nof pulses whose on-time share (duty) is proportional to it:\nduty = control/5 V. This is the modulator inside every PWM\ncontroller.\n\nHOW IT WORKS: the comparator's output is high whenever its +\ninput (CONTROL) is above its - input (TRI), and low\notherwise. TRI is a triangle that sweeps from 0 to 5 V every\n100 us. With CONTROL at 1 V, the triangle is below 1 V for\nonly a fifth of each cycle, so the output is high for 1/5 of\nthe time. Raise CONTROL and the triangle spends more of the\ncycle below it, so the pulses get wider. A stream of pulses\nhas an average equal to its high level times its duty, so\naveraging V pwm gives back the control voltage.\n\nWATCH: CONTROL steps 1, 2.5 and 4 V at 3 ms and 6 ms. V pwm\npulses widen to 20 %, 50 % and 80 % of each period, and its\naverage is 1.0, 2.5 and 4.0 V.\n\nTRY: change VT's swing from 5 V to 10 V peak to peak. The\ntriangle is now higher than the same 2.5 V control for more\nof the cycle, so the duty falls to 25 %.","explain":true},
+    {"kind":"text","at":[23,8],"text":"WHAT IT DOES: turns a steady control voltage into a stream\nof pulses whose on-time share (duty) is proportional to it:\nduty = control/5 V. This is the modulator inside every PWM\ncontroller.\n\nHOW IT WORKS: the comparator's output is high whenever its +\ninput (CONTROL) is above its - input (TRI), and low\notherwise. TRI is a triangle that sweeps from 0 to 5 V every\n100 µs. With CONTROL at 1 V, the triangle is below 1 V for\nonly a fifth of each cycle, so the output is high for 1/5 of\nthe time. Raise CONTROL and the triangle spends more of the\ncycle below it, so the pulses get wider. A stream of pulses\nhas an average equal to its high level times its duty, so\naveraging V pwm gives back the control voltage.\n\nWATCH: CONTROL steps 1, 2.5 and 4 V at 3 ms and 6 ms. V pwm\npulses widen to 20 %, 50 % and 80 % of each period, and its\naverage is 1.0, 2.5 and 4.0 V.\n\nTRY: change VT's swing from 5 V to 10 V peak to peak. The\ntriangle is now higher than the same 2.5 V control for more\nof the cycle, so the duty falls to 25 %.","explain":true},
     {"kind":"text","at":[0,15.5],"text":"VT is the sweeping\ntriangle. VC is the\ncontrol voltage that\ndecides how wide the\npulses are.","explain":true},
     {"kind":"text","at":[19.5,24.5],"text":"The comparator turns \"is\nthe control above the\ntriangle?\" into a 0 or 5 V\npulse. RL is its load.","explain":true}
   ]

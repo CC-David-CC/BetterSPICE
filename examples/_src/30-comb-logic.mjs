@@ -30,7 +30,7 @@ export default function (def0) {
   });
 
   def({ slug: 'nand-universal', category: cat, name: 'NAND is universal: NOT, AND, OR from NAND gates',
-    description: 'Any logic function can be built from NAND gates alone. A NAND with its inputs tied together is a NOT; a NAND followed by that NOT is an AND; inverting both inputs of a NAND gives an OR. A and B step through all four combinations.',
+    description: 'Any logic function can be built from NAND gates alone. A NAND with its inputs tied together is a NOT. A NAND followed by that NOT is an AND. Inverting both inputs of a NAND gives an OR. A and B step through all four combinations.',
     sim: ms(4) }, L => {
     sweep(L, ['A', 'B'], F, 3, 4, 6);
     L.gate('U1', 'nand2', [20, 14], ['A', 'A', 'NOTA']);                       // NOT
@@ -56,7 +56,7 @@ export default function (def0) {
   });
 
   def({ slug: 'full-adder', category: cat, name: 'Full adder',
-    description: 'Two half adders and an OR gate add A + B + carry-in. All eight input combinations run in turn; the sum and carry-out LEDs show the binary result, from 0 + 0 + 0 = 00 up to 1 + 1 + 1 = 11.',
+    description: 'Two half adders and an OR gate add A + B + carry-in. All eight input combinations run in turn. The sum and carry-out LEDs show the binary result, from 0 + 0 + 0 = 00 up to 1 + 1 + 1 = 11.',
     sim: ms(8) }, L => {
     sweep(L, ['A', 'B', 'CIN'], F, 3, 4, 6);
     fullAdder(L, 'F', 22, 14, 'A', 'B', 'CIN', 'SUM', 'COUT');
@@ -66,7 +66,7 @@ export default function (def0) {
   });
 
   def0({ slug: 'ripple-carry-adder-4bit', category: cat, name: '4-bit ripple-carry adder',
-    description: 'Four full adders chained carry-to-carry add the constant A = 0110 (6) to a counter B that runs 0 to 15. S3..S0 and the carry out show 6 + B in binary; the carry has to ripple through every stage, which is why long adders are slow.',
+    description: 'Four full adders chained carry-to-carry add the constant A = 0110 (6) to a counter B that runs 0 to 15. S3..S0 and the carry out show 6 + B in binary. The carry has to ripple through every stage, which is why long adders are slow.',
     sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
     // four bit sheets (full adder + sum LED each); the clock, supply, counter and carry LED stay on the top sheet
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, Object.fromEntries([0, 1, 2, 3].map(i => ['Bit ' + i, [new RegExp('^F' + i), 'D' + i, 'RD' + i]])));
@@ -79,7 +79,7 @@ export default function (def0) {
   });
 
   def0({ slug: 'adder-subtractor-4bit', category: cat, name: '4-bit adder / subtractor',
-    description: 'XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is a square wave that starts high, so the first 16 ms are A - B and the next 16 ms A + B.',
+    description: 'XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice. M is a square wave that starts high, so the first 16 ms are A - B and the next 16 ms A + B.',
     sim: { dt: 5e-6, speed: 2e-3, vRange: 5, simulate: { stop: 32e-3, maxStep: 1e-5 } } }, c => {
     // four bit sheets (XOR on B, full adder, sum LED); the clocks, supply and counter stay on the top sheet
     const S = hsch(c, { ...OPT, labels: ['VCC', 'M'], fit: true }, Object.fromEntries([0, 1, 2, 3].map(i => ['Bit ' + i, ['XB' + i, new RegExp('^F' + i), 'D' + i, 'RD' + i]])));
@@ -96,7 +96,7 @@ export default function (def0) {
   });
 
   def({ slug: 'comparator-2bit', category: cat, name: '2-bit magnitude comparator',
-    description: 'Gates compare A1A0 with B1B0 and light one of three LEDs: A > B, A = B or A < B. Equality uses XNOR gates; A > B is decided at the most significant bit first and only looked at the next bit when the top bits are equal. All 16 input pairs run in turn.',
+    description: 'Gates compare A1A0 with B1B0 and light one of three LEDs: A > B, A = B or A < B. Equality uses XNOR gates. A > B is decided at the most significant bit first and only looked at the next bit when the top bits are equal. All 16 input pairs run in turn.',
     sim: ms(16) }, L => {
     sweep(L, ['A0', 'A1', 'B0', 'B1'], F, 3, 4, 6);
     L.gate('N1', 'inv', [24, 14], ['B1', 'NB1']);
@@ -113,7 +113,7 @@ export default function (def0) {
   });
 
   def0({ slug: 'comparator-4bit', category: cat, name: '4-bit magnitude comparator (7485 style)',
-    description: 'A counter supplies A (0 to 15) and B is fixed at 1001 (9). XNOR gates find equal bit pairs; A > B is the OR of "this bit wins and every higher bit is equal" terms, the way a 7485 works. A=B lights for one count, A>B for the six counts above it.',
+    description: 'A counter supplies A (0 to 15) and B is fixed at 1001 (9). XNOR gates find equal bit pairs. A > B is the OR of "this bit wins and every higher bit is equal" terms, the way a 7485 works. A=B lights for one count, A>B for the six counts above it.',
     sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
     // the bit comparisons in two sheets, the decision gates and LEDs in a third
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Bits 0 and 1': [/^(NB|XE|GG)[01]$/], 'Bits 2 and 3': [/^(NB|XE|GG)[23]$/], 'Decision': ['T2', 'T1', 'T0', 'OG', 'EQ', 'LT', 'D1', 'D2', 'D3', 'RD1', 'RD2', 'RD3'] });

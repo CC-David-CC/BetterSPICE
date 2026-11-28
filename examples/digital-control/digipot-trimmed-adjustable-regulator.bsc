@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Adjustable regulator whose output is set by a digital potentiometer",
   "category": "Digital control",
-  "description": "An LM317-style regulator makes 1.25 V between OUT and ADJ, so its output is 1.25 V x (1 + R2 / R1). Here R1 is 2 kΩ and R2 is the lower half of a digital potentiometer from the wiper to ground, so each increment pulse adds 100 ohm to R2 and about 68 mV to the output. Eight pulses from a starting wiper at step 20 take the output from 2.67 V to 3.21 V.",
+  "description": "An LM317-style regulator makes 1.25 V between OUT and ADJ, so its output is 1.25 V × (1 + R2 / R1). Here R1 is 2 kΩ and R2 is the lower half of a digital potentiometer from the wiper to ground, so each increment pulse adds 100 Ω to R2 and about 68 mV to the output. Eight pulses from a starting wiper at step 20 take the output from 2.67 V to 3.21 V.",
   "sim": {"dt":0.00002,"speed":0.003,"vRange":12,"simulate":{"stop":0.03,"maxStep":0.00004}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":12}},
@@ -46,7 +46,7 @@
     {"label":"VOUT","kind":"v","at":[31,6]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-11.4],"text":"WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V x (1 +\nR2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital\npot U2 between its wiper and ground, 100 ohm per step plus the 75 ohm wiper resistance.\nEach falling edge on INC adds a step. The load is 470 ohm.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC\npulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68\nmV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V.","explain":true},
+    {"kind":"text","at":[2,-11.4],"text":"WHAT IT DOES: a power supply whose output voltage is set by pulses instead of a trimmer.\n\nHOW IT WORKS: the regulator U1 keeps 1.25 V between OUT and ADJ, so VOUT = 1.25 V × (1 +\nR2 / R1) plus the small ADJ pin current times R2. R1 is 2k. R2 is the part of the digital\npot U2 between its wiper and ground, 100 Ω per step plus the 75 Ω wiper resistance. Each\nfalling edge on INC adds a step. The load is 470 Ω.\n\nWATCH: with the wiper at step 20, R2 is about 2.1k and VOUT is 2.67 V. The eight INC\npulses fall at 5 ms and then every 2 ms, up to 19 ms, and each one raises VOUT by about 68\nmV. The last step leaves VOUT at 3.21 V.\n\nTRY: select U2 and set code to 40. The output starts at 4.03 V and ends at 4.58 V.","explain":true},
     {"kind":"text","at":[19.6,39],"text":"U2 is the digital pot: its wiper\nand the lower end of the track\nform R2.","explain":true},
     {"kind":"text","at":[19.8,42],"text":"U1 is the adjustable regulator.","explain":true}
   ]

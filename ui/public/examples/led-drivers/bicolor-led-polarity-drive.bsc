@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bicolor LED driven by polarity reversal",
   "category": "LED drivers",
-  "description": "A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while P1 is high, green while P2 is. The clock is 200 Hz here, so the two colours blend; slow it to about 2 Hz to see them alternate.",
+  "description": "A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while P1 is high, green while P2 is. The clock is 200 Hz here, so the two colours blend. Slow it to about 2 Hz to see them alternate.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000025}},
   "parts": [
     {"id":"VC","type":"vsquare","pins":[[7,12],[7,16]],"p":{"vlo":0,"vhi":5,"freq":200}},

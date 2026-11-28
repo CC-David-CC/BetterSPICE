@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bridge rectifier into a 7805",
   "category": "Linear regulators",
-  "description": "A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (a real one needs 2 V of dropout; the model's is proportional to the current, 0.13 V at 0.1 A). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above the output plus the dropout (7 V for a real part; here they are at 14.3 V).",
+  "description": "A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (a real one needs 2 V of dropout, the model's is proportional to the current, 0.13 V at 0.1 A). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above the output plus the dropout (7 V for a real part, here they are at 14.3 V).",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":18,"simulate":{"stop":0.2,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":17,"freq":50}},
@@ -33,10 +33,10 @@
     {"label":"I C1","kind":"i","part":"C1"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: turns 12 V AC from a transformer into a steady 5 V DC supply for a 50 ohm\nload (0.1 A).\n\nHOW IT WORKS: the four diodes D1 to D4 send both halves of the AC the same way round:\nwhichever input is positive pushes current into VRAW through one diode and returns\nthrough the diode on the other side. VRAW is therefore a train of 100 Hz bumps up to\n15.2 V. Between bumps C1 (1000 uF) feeds the load alone, so VRAW only sags to 14.3 V. C1\nis topped up in short bursts, so the diodes carry current peaks of 1.2 A for a 0.1 A\nload. U1 then holds OUT at 5 V as long as VRAW stays a little above it: the extra\nvoltage and the ripple end up as a drop across U1, not at OUT.\n\nWATCH: V raw runs between 14.3 V and 15.2 V (0.9 V of ripple) and V out stays at 4.997\nV. I C1 jumps to +1.1 A while charging and sits at -0.1 A, the load current, in between.\n\nTRY: set C1 to 47 uF: VRAW now dips to 4.7 V between bumps, below what U1 needs, and OUT\nsags to 2.7 V.","explain":true},
+    {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: turns 12 V AC from a transformer into a steady 5 V DC supply for a 50 Ω\nload (0.1 A).\n\nHOW IT WORKS: the four diodes D1 to D4 send both halves of the AC the same way round:\nwhichever input is positive pushes current into VRAW through one diode and returns\nthrough the diode on the other side. VRAW is therefore a train of 100 Hz bumps up to\n15.2 V. Between bumps C1 (1000 µF) feeds the load alone, so VRAW only sags to 14.3 V. C1\nis topped up in short bursts, so the diodes carry current peaks of 1.2 A for a 0.1 A\nload. U1 then holds OUT at 5 V as long as VRAW stays a little above it: the extra\nvoltage and the ripple end up as a drop across U1, not at OUT.\n\nWATCH: V raw runs between 14.3 V and 15.2 V (0.9 V of ripple) and V out stays at 4.997\nV. I C1 jumps to +1.1 A while charging and sits at -0.1 A, the load current, in between.\n\nTRY: set C1 to 47 µF: VRAW now dips to 4.7 V between bumps, below what U1 needs, and OUT\nsags to 2.7 V.","explain":true},
     {"kind":"text","at":[2,17.5],"text":"D1 to D4 form a bridge: each half\ncycle goes through two diodes, so\nthe output always has the same\npolarity.","explain":true},
-    {"kind":"text","at":[15,17.5],"text":"C1 (1000 uF) stores charge at each\npeak and gives it to the load\nbetween peaks.","explain":true},
+    {"kind":"text","at":[15,17.5],"text":"C1 (1000 µF) stores charge at each\npeak and gives it to the load\nbetween peaks.","explain":true},
     {"kind":"text","at":[27,12],"text":"U1 is a 5 V regulator. It absorbs the\ndifference between VRAW and 5 V, ripple\nincluded.","explain":true},
-    {"kind":"text","at":[27,15.5],"text":"C2 (10 uF) steadies OUT. RL (50 ohm) is\nthe load: 5 V / 50 ohm = 0.1 A.","explain":true}
+    {"kind":"text","at":[27,15.5],"text":"C2 (10 µF) steadies OUT. RL (50 Ω) is\nthe load: 5 V / 50 Ω = 0.1 A.","explain":true}
   ]
 }

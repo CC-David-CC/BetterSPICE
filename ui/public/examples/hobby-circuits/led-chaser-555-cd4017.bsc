@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LED chaser: 555 clock and CD4017 decade counter",
   "category": "Hobby circuits",
-  "description": "A 555 astable makes a 7 Hz clock and the CD4017 decade counter moves a single high output along Q0 to Q9, so ten LEDs light one after another and the light \"chases\" round the row. Wire Q6 to the RESET pin to shorten the sequence to six LEDs; the same chip with a sine-ish mapping gives Knight-Rider sweeps.",
+  "description": "A 555 astable makes a 7 Hz clock and the CD4017 decade counter moves a single high output along Q0 to Q9, so ten LEDs light one after another and the light \"chases\" round the row. Wire Q6 to the RESET pin to shorten the sequence to six LEDs. The same chip with a sine-ish mapping gives Knight-Rider sweeps.",
   "sim": {"dt":0.0002,"speed":0.16,"vRange":9,"simulate":{"stop":1.6,"maxStep":0.0005}},
   "parts": [
     {"id":"V9","type":"vdc","pins":[[10,12],[10,16]],"p":{"v":9}},
@@ -107,7 +107,7 @@
     {"label":"Q9","kind":"v","at":[52,36]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,29.5],"text":"WHAT IT DOES: ten LEDs light one after another in a ring,\nso one spot of light seems to chase around the row, about\nseven steps a second.\n\nHOW IT WORKS: UA is a 555 timer wired as an oscillator,\nand it makes the clock. CA charges through R1A and R2A up\nto two thirds of the supply, then discharges through R2A\nto one third, and the 555 flips its output each time. That\ngives a square wave CLK at 1.44/((R1A+2xR2A)xCA), about\n7.1 Hz. U2 is a CD4017 decade counter: at each rising edge\nof CLK a single high output moves on by one, Q0 to Q1 up\nto Q9 and back to Q0, while the other nine stay low. Each\noutput drives its own LED through 680 ohm, so one LED is\nlit at a time and the light hops on every 141 ms.\n\nWATCH: CLK swings between 0.1 V and 7.3 V at 7.1 Hz. Each\nQ output goes high for 141 ms in turn, and a full round of\nten takes 1.41 s. A lit LED carries about 6 mA.\n\nTRY: change CA to 470n. The clock runs at 15.1 Hz and one\nround takes 0.66 s.","explain":true},
+    {"kind":"text","at":[3,29.5],"text":"WHAT IT DOES: ten LEDs light one after another in a ring,\nso one spot of light seems to chase around the row, about\nseven steps a second.\n\nHOW IT WORKS: UA is a 555 timer wired as an oscillator,\nand it makes the clock. CA charges through R1A and R2A up\nto two thirds of the supply, then discharges through R2A\nto one third, and the 555 flips its output each time. That\ngives a square wave CLK at 1.44/((R1A+2xR2A)xCA), about\n7.1 Hz. U2 is a CD4017 decade counter: at each rising edge\nof CLK a single high output moves on by one, Q0 to Q1 up\nto Q9 and back to Q0, while the other nine stay low. Each\noutput drives its own LED through 680 Ω, so one LED is lit\nat a time and the light hops on every 141 ms.\n\nWATCH: CLK swings between 0.1 V and 7.3 V at 7.1 Hz. Each\nQ output goes high for 141 ms in turn, and a full round of\nten takes 1.41 s. A lit LED carries about 6 mA.\n\nTRY: change CA to 470n. The clock runs at 15.1 Hz and one\nround takes 0.66 s.","explain":true},
     {"kind":"text","at":[6.5,22.2],"text":"UA makes the clock. R1A, R2A and\nCA set how fast it ticks. CCA (10\nnF) only keeps the 555's control\npin steady.","explain":true},
     {"kind":"text","at":[34.8,33.2],"text":"U2 is the counter.\nEach pulse on CLK\nmoves the one high\noutput to the next\npin.","explain":true}
   ]

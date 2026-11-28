@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "MOSFET gate drive: trace inductance and the gate capacitance ring unless there is a gate resistor",
   "category": "Power and drives",
-  "description": "A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 ohm the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 ohm gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 ohm and the gate rises cleanly to 12 V, at the cost of a slower switching edge.",
+  "description": "A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 Ω the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 Ω gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 Ω and the gate rises cleanly to 12 V, at the cost of a slower switching edge.",
   "sim": {"dt":2e-10,"speed":3e-8,"vRange":26,"simulate":{"stop":3e-7,"maxStep":4e-10}},
   "parts": [
     {"id":"V24","type":"vdc","pins":[[10,23],[10,27]],"p":{"v":24}},
@@ -42,6 +42,6 @@
     {"label":"V drain 10r","kind":"v","at":[34,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[47,7],"text":"WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop\ninductance, with 0.5 ohm and 10 ohm in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz.\nThe critical damping resistance is 2 sqrt(L / C) = 7.3 ohm. The driver steps from 0 to\n12 V in 3 ns.\n\nWATCH: With 0.5 ohm the gate overshoots to 22.5 V and rings, above the 20 V rating. With\n10 ohm it rises to 11.98 V without overshoot.\n\nTRY: Use 5 ohm and the gate overshoot is reduced but not removed. A larger gate resistor\nslows the edge and raises the switching loss.","explain":true}
+    {"kind":"text","at":[47,7],"text":"WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop\ninductance, with 0.5 Ω and 10 Ω in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz.\nThe critical damping resistance is 2 sqrt(L / C) = 7.3 Ω. The driver steps from 0 to 12\nV in 3 ns.\n\nWATCH: With 0.5 Ω the gate overshoots to 22.5 V and rings, above the 20 V rating. With\n10 Ω it rises to 11.98 V without overshoot.\n\nTRY: Use 5 Ω and the gate overshoot is reduced but not removed. A larger gate resistor\nslows the edge and raises the switching loss.","explain":true}
   ]
 }

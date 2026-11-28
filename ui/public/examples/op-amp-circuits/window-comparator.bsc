@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Window comparator",
   "category": "Op-amp circuits",
-  "description": "Two comparators watch for the input leaving the 1 V to 3 V window; a diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0-4 V so both limits are crossed in each cycle.",
+  "description": "Two comparators watch for the input leaving the 1 V to 3 V window. A diode-OR makes the output go high whenever Vin is outside it. The triangle sweeps 0 V to 4 V so both limits are crossed in each cycle.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":500,"vpp":4,"levels":"from0"}},

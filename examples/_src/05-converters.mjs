@@ -27,7 +27,7 @@ export default function (def) {
   const cat = 'Switching converters';
 
   def({ slug: 'buck-12v-to-5v', category: cat, name: 'Buck converter, 12 V to 5 V, 1 A',
-    description: 'M1 chops 12 V at 100 kHz with 43.5 % duty; L1 and C1 average it to 5 V. Watch the triangle inductor current (about 0.6 A peak-to-peak around 1 A) and the diode carrying it while M1 is off.',
+    description: 'M1 chops 12 V at 100 kHz with 43.5 % duty. L1 and C1 average it to 5 V. Watch the triangle inductor current (about 0.6 A peak-to-peak around 1 A) and the diode carrying it while M1 is off.',
     sim: SIM(12) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 12, { v: 12 });
     c.wire([2, 2], [6, 2]);
@@ -45,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'sync-buck', category: cat, name: 'Synchronous buck with dead time',
-    description: 'M2 replaces the diode: it turns on 100 ns after M1 turns off and off 200 ns before M1 turns on again. During the dead time the body diode of M2 carries the current; look for the short dips below 0 V on SW.',
+    description: 'M2 replaces the diode: it turns on 100 ns after M1 turns off and off 200 ns before M1 turns on again. During the dead time the body diode of M2 carries the current. Look for the short dips below 0 V on SW.',
     sim: SIM(12) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 12 });
     c.wire([2, 2], [6, 2]);
@@ -64,7 +64,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-5v-to-12v', category: cat, name: 'Boost converter, 5 V to 12 V',
-    description: 'While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) = 12.5 V ideal, 12.4 V settled (the switch and inductor losses), at about 250 mA.',
+    description: 'While M1 is on, L1 stores energy from 5 V. When it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) = 12.5 V ideal, 12.4 V settled (the switch and inductor losses), at about 250 mA.',
     sim: SIM(14) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 5 });
     horz(c, 'L1', 'ind', 2, 2, 12, { l: 22e-6, dcr: 0.02 });
@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'sepic', category: cat, name: 'SEPIC, 9 V to 12 V',
-    description: 'A SEPIC steps up or down without inverting: C1 couples the switch node to L2, and D1 feeds the output. At 58 % duty 9 V in gives about 12 V out (12.2 V simulated; ideal Vin·D/(1 − D) = 12.4 V). Lower the duty below 50 % to step down: 45 % gives 7.1 V (ideal 7.4 V). The two inductors are 100 µH so their currents stay continuous at the 24 Ω load; with 47 µH they reached zero each cycle and 45 % still gave 9.1 V.',
+    description: 'A SEPIC steps up or down without inverting: C1 couples the switch node to L2, and D1 feeds the output. At 58 % duty 9 V in gives about 12 V out (12.2 V simulated, ideal Vin·D/(1 − D) = 12.4 V). Lower the duty below 50 % to step down: 45 % gives 7.1 V (ideal 7.4 V). The two inductors are 100 µH so their currents stay continuous at the 24 Ω load. With 47 µH they reached zero each cycle and 45 % still gave 9.1 V.',
     sim: SIM(20) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 9 });
     horz(c, 'L1', 'ind', 2, 2, 12, { l: 100e-6, dcr: 0.03 });
@@ -190,7 +190,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-module-block', category: cat, name: 'Buck module block (MP1584-style), load step',
-    description: 'A behavioural buck module (5 V set, 90 % efficient, 1 MHz ripple) feeds a load that steps from 0.5 A to 1.5 A every 5 ms. The input current follows P_out / (η·V_in); watch the output dip and recover with τ = 20 µs.',
+    description: 'A behavioural buck module (5 V set, 90 % efficient, 1 MHz ripple) feeds a load that steps from 0.5 A to 1.5 A every 5 ms. The input current follows P_out / (η·V_in). Watch the output dip and recover with τ = 20 µs.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 12, simulate: { stop: 0.02, maxStep: 1e-6 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 12 });
     c.wire([2, 2], [6, 2]);

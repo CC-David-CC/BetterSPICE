@@ -30,7 +30,7 @@
     {"label":"OUT","kind":"v","at":[16,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,34],"text":"WHAT IT DOES: converts a current into a voltage with a current-controlled voltage source\n(CCVS), without a shunt that disturbs the circuit.\n\nHOW IT WORKS: X1 has two ports. The sense port (IN to SN) is an ideal ammeter: it\nmeasures the current of I1 and drops no voltage. The output port gives a voltage equal\nto the transresistance (100 ohm) times that current. I1 is a 10 mA, 50 Hz sine and RS\n(47 ohm) is just the path the current takes back to ground.\n\nWATCH: at the 5 ms peak IN = SN = 0.470 V (10 mA through 47 ohm, set by RS alone) while\nOUT = 1.000 V (100 ohm x 10 mA). The output does not depend on RS.\n\nTRY: set X1 rt to 200: OUT rises to 2.000 V at the peak.","explain":true},
+    {"kind":"text","at":[4,34],"text":"WHAT IT DOES: converts a current into a voltage with a current-controlled voltage source\n(CCVS), without a shunt that disturbs the circuit.\n\nHOW IT WORKS: X1 has two ports. The sense port (IN to SN) is an ideal ammeter: it\nmeasures the current of I1 and drops no voltage. The output port gives a voltage equal\nto the transresistance (100 Ω) times that current. I1 is a 10 mA, 50 Hz sine and RS (47\nΩ) is just the path the current takes back to ground.\n\nWATCH: at the 5 ms peak IN = SN = 0.470 V (10 mA through 47 Ω, set by RS alone) while\nOUT = 1.000 V (100 Ω × 10 mA). The output does not depend on RS.\n\nTRY: set X1 rt to 200: OUT rises to 2.000 V at the peak.","explain":true},
     {"kind":"text","at":[4,28],"text":"Sense port: carries the 10 mA, no\nvoltage drop.","explain":true}
   ]
 }

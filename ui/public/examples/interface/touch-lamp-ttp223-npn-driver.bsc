@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Touch lamp: a TTP223 drives a 12 V lamp through an NPN transistor",
   "category": "Interface",
-  "description": "The TTP223 can only drive a few milliamps, so a 12 V, 6 W lamp (0.5 A) needs a transistor. Q drives the base of an NPN through a 220 ohm resistor: with the pad touched Q is high, the transistor saturates and the lamp lights. The sheet is drawn with the pad touched.",
+  "description": "The TTP223 can only drive a few milliamps, so a 12 V, 6 W lamp (0.5 A) needs a transistor. Q drives the base of an NPN through a 220 Ω resistor: with the pad touched Q is high, the transistor saturates and the lamp lights. The sheet is drawn with the pad touched.",
   "sim": {"dt":0.0002,"speed":0.03,"vRange":12,"simulate":{"stop":0.3,"maxStep":0.0005}},
   "parts": [
     {"id":"V3","type":"vdc","pins":[[8,6],[8,10]],"p":{"v":3.3}},

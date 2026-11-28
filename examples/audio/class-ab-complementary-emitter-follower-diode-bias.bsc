@@ -45,10 +45,10 @@
     {"label":"I Q2","kind":"i","part":"RE2"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: drives an 8 ohm load with a 1 kHz signal from +12 V and -12 V supplies. It\nis the output stage of most audio power amplifiers.\n\nHOW IT WORKS: Q1 (NPN) pushes current into the load on positive half cycles and Q2 (PNP)\npulls it on negative ones. R1, D1, D2 and R2 form a bias chain of 11 mA that puts about\n1.3 V between the two bases, so each transistor idles at 10 mA. RE1 and RE2 (0.47 ohm)\nkeep that idle current stable. C1 couples the signal in between the diodes.\n\nWATCH: both currents I Q1 and I Q2 never fall to zero. At the zero crossing each is 10.4\nmA, at the peak one of them carries 110 mA.\n\nTRY: set R1 and R2 to 10 kohm. The idle current falls to 1.2 mA, the currents now drop\nto almost zero near the crossing, and the output peak falls from 0.89 V to 0.79 V.","explain":true},
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: drives an 8 Ω load with a 1 kHz signal from +12 V and -12 V supplies. It\nis the output stage of most audio power amplifiers.\n\nHOW IT WORKS: Q1 (NPN) pushes current into the load on positive half cycles and Q2 (PNP)\npulls it on negative ones. R1, D1, D2 and R2 form a bias chain of 11 mA that puts about\n1.3 V between the two bases, so each transistor idles at 10 mA. RE1 and RE2 (0.47 Ω)\nkeep that idle current stable. C1 couples the signal in between the diodes.\n\nWATCH: both currents I Q1 and I Q2 never fall to zero. At the zero crossing each is 10.4\nmA, at the peak one of them carries 110 mA.\n\nTRY: set R1 and R2 to 10 kΩ. The idle current falls to 1.2 mA, the currents now drop to\nalmost zero near the crossing, and the output peak falls from 0.89 V to 0.79 V.","explain":true},
     {"kind":"text","at":[5,2.5],"text":"VP and VN are the\n+12 V and -12 V\nsupplies.","explain":true},
     {"kind":"text","at":[11,6],"text":"R1, D1, D2 and R2 bias\nboth bases.","explain":true},
-    {"kind":"text","at":[34,16],"text":"RL is the 8 ohm\nload.","explain":true},
+    {"kind":"text","at":[34,16],"text":"RL is the 8 Ω load.","explain":true},
     {"kind":"text","at":[9,19],"text":"VS is a 1 kHz sine of\n1 V peak.","explain":true}
   ]
 }

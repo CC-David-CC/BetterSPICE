@@ -17,7 +17,7 @@ export default function (def0) {
   const cat = 'Interface';
 
   def({ slug: 'i2c-bus-pull-ups-rise-time', category: cat, name: 'I2C bus: open-drain lines, pull-ups and rise time',
-    description: 'I2C lines are open drain: devices only pull the wire low and 4.7 kΩ pull-ups bring it high, so the rising edges are slow RC curves set by the bus capacitance (100 pF here: 10-90 % rise of about 1 µs). The slave acknowledges by pulling SDA low during the ninth clock; the wired-AND of the two drivers shows it. SCL runs at 100 kHz.',
+    description: 'I2C lines are open drain: devices only pull the wire low and 4.7 kΩ pull-ups bring it high, so the rising edges are slow RC curves set by the bus capacitance (100 pF here: 10-90 % rise of about 1 µs). The slave acknowledges by pulling SDA low during the ninth clock. The wired-AND of the two drivers shows it. SCL runs at 100 kHz.',
     sim: sim(100e-6, 1e-5, 5e-8) }, L => {
     L.supply(3, 4);
     L.vsq('VC', 9, 4, 'SCLD', 100000);
@@ -54,7 +54,7 @@ fn step(s, t, ain) {
   s.n += 1;
 }`;
   def({ slug: 'i2c-master-write-byte', category: cat, name: 'I2C master writing a byte (bit-banged)',
-    description: 'A controller bit-bangs an I2C write: START (SDA falls while SCL is high), the address byte 0x90 (device 0x48, write), the data byte 0x5A, and STOP, each byte followed by a ninth clock in which the slave pulls SDA low to acknowledge. Both lines go through open-drain drivers with 4.7 kΩ pull-ups; the logic analyzer shows the framing.',
+    description: 'A controller bit-bangs an I2C write: START (SDA falls while SCL is high), the address byte 0x90 (device 0x48, write), the data byte 0x5A, and STOP, each byte followed by a ninth clock in which the slave pulls SDA low to acknowledge. Both lines go through open-drain drivers with 4.7 kΩ pull-ups. The logic analyzer shows the framing.',
     sim: sim(260e-6, 2e-5, 1e-7) }, L => {
     L.supply(3, 4);
     L.sym('U1', 'ctrl', [22, 20], 'r', { inputs: 1, outputs: 3, fs: 400000, vhi: 5, vref: 5, code: i2cCode }, undefined, ['GND', 'SCLO', 'SDAO', 'ACKD', 'GND']);
@@ -110,7 +110,7 @@ fn step(s, t, ain) {
   s.n += 1;
 }`;
   def({ slug: 'uart-transmit-8n1-ctrl', category: cat, name: 'UART transmitter (9600 baud, 8N1, letter A)',
-    description: 'A controller shifts out the ASCII letter "A" (0x41) as a UART frame: an idle-high line, a low start bit, eight data bits LSB first (1, 0, 0, 0, 0, 0, 1, 0) and a high stop bit, 104 µs per bit at 9600 baud. The frame repeats; the logic analyzer decodes it as 0x41.',
+    description: 'A controller shifts out the ASCII letter "A" (0x41) as a UART frame: an idle-high line, a low start bit, eight data bits LSB first (1, 0, 0, 0, 0, 0, 1, 0) and a high stop bit, 104 µs per bit at 9600 baud. The frame repeats. The logic analyzer decodes it as 0x41.',
     sim: sim(1.5e-3, 1.5e-4, 2e-6) }, L => {
     L.sym('U1', 'ctrl', [22, 14], 'r', { inputs: 1, outputs: 1, fs: 96000, vhi: 5, vref: 5, code: uartCode }, undefined, ['GND', 'TX', 'GND']);
     L.ledh('D1', 32, 14, 'TX', 'green', 1000);
@@ -133,7 +133,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'optocoupler-24v-plc-input', category: cat, name: 'Optocoupler 24 V digital input (PLC style)',
-    description: 'Industrial inputs are 24 V and must be isolated from the logic. A 4.7 kΩ resistor limits the LED current of an optocoupler to about 5 mA when the 24 V field signal is on; the transistor side pulls the 5 V logic line low. The logic output is therefore the inverted, isolated copy of the input. A 1 MΩ resistor stands for the isolation barrier and gives the field side a reference.',
+    description: 'Industrial inputs are 24 V and must be isolated from the logic. A 4.7 kΩ resistor limits the LED current of an optocoupler to about 5 mA when the 24 V field signal is on. The transistor side pulls the 5 V logic line low. The logic output is therefore the inverted, isolated copy of the input. A 1 MΩ resistor stands for the isolation barrier and gives the field side a reference.',
     sim: sim(30e-3, 3e-3, 1e-5) }, L => {
     L.supply(3, 4);
     L.two('VF', 'vsquare', [9, 4], 'd', 4, { vlo: 0, vhi: 24, freq: 50 }, undefined, ['FIELD', 'GNDF']);
@@ -145,7 +145,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'optocoupler-6n137-high-speed', category: cat, name: 'High-speed logic optocoupler (6N137)',
-    description: 'The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler: with the LED filter at 25 ns and a 48 ns propagation delay, OUT falls 0.74 µs after IN rises and rises 0.38 µs after it falls (the output stage of the model is slower than a real 6N137, whose datasheet gives about 50 ns; the default 4 µs LED filter, made for phototransistors, gave 1.4 µs).',
+    description: 'The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler: with the LED filter at 25 ns and a 48 ns propagation delay, OUT falls 0.74 µs after IN rises and rises 0.38 µs after it falls (the output stage of the model is slower than a real 6N137, whose datasheet gives about 50 ns, the default 4 µs LED filter, made for phototransistors, gave 1.4 µs).',
     sim: sim(60e-6, 6e-6, 2e-8) }, L => {
     L.supply(3, 4); L.vsq('VI', 9, 4, 'IN', 200000);
     L.two('R1', 'res', [18, 14], 'r', 6, { r: 330 }, undefined, ['IN', 'A']);
@@ -156,7 +156,7 @@ fn step(s, t, ain) {
 
   // drawn by hand: the layout helper only knows the main ground
   def0({ slug: 'isolated-grounds-transformer-opto', category: cat, name: 'Isolated grounds: transformer and optocoupler',
-    description: 'One main ground and two isolated grounds. T1 carries 1 kHz across to the ISO1 side, where D1 and C1 make an isolated rail VISO1 of about 4 V (0.4 V of ripple) against ISO1. U1 carries a 2 kHz logic signal to the ISO2 side, whose own 5 V supply and RC give an inverted copy at OUT. Each isolated ground (the open triangle) has its name in the inspector; symbols with the same name are one net, tied to the main ground only through its isolation barrier (1 GΩ and 10 pF). The probes read each side against its own ground.',
+    description: 'One main ground and two isolated grounds. T1 carries 1 kHz across to the ISO1 side, where D1 and C1 make an isolated rail VISO1 of about 4 V (0.4 V of ripple) against ISO1. U1 carries a 2 kHz logic signal to the ISO2 side, whose own 5 V supply and RC give an inverted copy at OUT. Each isolated ground (the open triangle) has its name in the inspector. Symbols with the same name are one net, tied to the main ground only through its isolation barrier (1 GΩ and 10 pF). The probes read each side against its own ground.',
     sim: { dt: 1e-6, speed: 5e-4, vRange: 10, simulate: { stop: 10e-3, maxStep: 5e-6 } } }, c => {
     c.add('V1', 'vsin', [[2, 4], [2, 8]], { amp: 10, freq: 1000 });
     c.add('T1', 'xfmr', [[6, 4], [6, 8], [10, 4], [10, 8]], { lp: 0.01, ratio: 0.5, k: 0.999 });
@@ -182,7 +182,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'manchester-encoder-xor', category: cat, name: 'Manchester encoder from a single XOR gate',
-    description: 'Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; in this circuit a 0 gives a low-to-high and a 1 a high-to-low transition in mid-bit (the opposite of the other common convention).',
+    description: 'Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding. In this circuit a 0 gives a low-to-high and a 1 a high-to-low transition in mid-bit (the opposite of the other common convention).',
     sim: sim(1.2e-3, 1.2e-4, 5e-7) }, L => {
     L.vpu('VC', 3, 4, 'CLK', { v1: 0, v2: 5, delay: 0, width: 50e-6, period: 100e-6, rise: 1e-9, fall: 1e-9 });
     L.vpl('VD', 9, 4, 'DATA', bits('110100101101', 100e-6, 50e-6));

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Push-pull inverter: 12 V DC to a 120 V-class AC square wave",
   "category": "Power and drives",
-  "description": "Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load; a modified-sine inverter works on the same principle.",
+  "description": "Two low-side MOSFETs alternately pull the ends of a centre-tapped primary to ground at 60 Hz (47 % duty each, with a gap). The 60 Hz iron-core transformer (2 H magnetising inductance) steps the ±12 V up by about 10 to a square-ish wave across a 1 kΩ load. A modified-sine inverter works on the same principle.",
   "sim": {"dt":0.00002,"speed":0.005,"vRange":150,"simulate":{"stop":0.05,"maxStep":0.00004}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[21,14],[21,18]],"p":{"v":12}},
@@ -37,7 +37,7 @@
   "graphics": [
     {"kind":"text","at":[52,0],"text":"WHAT IT DOES: turns 12 V DC into a 120 V AC square-ish wave at 60 Hz,\nlike a basic power inverter, with two MOSFETs and a transformer.\n\nHOW IT WORKS: the transformer's primary has a centre tap held at 12 V,\nand each end can be pulled to ground by a MOSFET. With M1 on, DRAIN_A\nis at 0 V, so 12 V sits across one half of the primary and current\nflows from the 12 V tap through that half. The iron core carries the\nmagnetic flux, which also induces 12 V in the other half, so DRAIN_B\nrises to about 24 V. The secondary has ten times the turns of one\nhalf, so OUT is +120 V. Then M1 turns off, a short gap follows, and M2\ndoes the same on the other half: the flux reverses and OUT is -120 V.\nAlternating at 60 Hz gives the AC wave. The gap (0.5 ms) stops both\nMOSFETs from ever being on together.\n\nWATCH: V out is +120 V and -120 V in turn, 7.8 ms each, and RL (1k)\ndraws 0.12 A. The off drain sits at 21 to 26 V. A MOSFET carries about\n1.2 A (the load current times 10), and the drain spikes reach 114 V\nwhen it opens.\n\nTRY: set both VGA and VGB width to 8.33 ms (no gap): the drain peaks\nat 286 V and the supply current spikes to 7 A.","explain":true},
     {"kind":"text","at":[44,28],"text":"The centre tap sits on 12 V. T1 is a\n60 Hz iron-core transformer (2 H\nmagnetising inductance), stepping up\nabout 10 times.","explain":true},
-    {"kind":"text","at":[2,28],"text":"VGA and VGB switch M1 and M2\nalternately at 60 Hz, each for 47 %\nof the period with a gap, so OUT is\n+-120 V.","explain":true},
-    {"kind":"text","at":[44,22],"text":"RL (1k) sees +-120 V: 0.12 A.","explain":true}
+    {"kind":"text","at":[2,28],"text":"VGA and VGB switch M1 and M2\nalternately at 60 Hz, each for 47 %\nof the period with a gap, so OUT is\n±120 V.","explain":true},
+    {"kind":"text","at":[44,22],"text":"RL (1k) sees ±120 V: 0.12 A.","explain":true}
   ]
 }

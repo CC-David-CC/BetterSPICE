@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Adjustable rail board: a solder jumper picks 3.3 V or 5 V",
   "category": "Power and drives",
-  "description": "An LM317-style adjustable regulator makes its output from the resistor divider on its ADJ pin. A three-way solder jumper puts either 330 ohm (3.3 V) or 604 ohm (5.0 V) in the lower leg, so the board is set at assembly by one solder blob. The input comes in on a 2-pin header, three test points sit on the input, the ADJ node and the output, and two mounting holes and three fiducials complete the board.",
+  "description": "An LM317-style adjustable regulator makes its output from the resistor divider on its ADJ pin. A three-way solder jumper puts either 330 Ω (3.3 V) or 604 Ω (5.0 V) in the lower leg, so the board is set at assembly by one solder blob. The input comes in on a 2-pin header, three test points sit on the input, the ADJ node and the output, and two mounting holes and three fiducials complete the board.",
   "sim": {"dt":0.00002,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.00004}},
   "parts": [
     {"id":"V9S","type":"vdc","pins":[[-7,3],[-7,7]],"p":{"v":9}},
@@ -60,7 +60,7 @@
     {"label":"VOUT","kind":"v","at":[31,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[-8,-13.7],"text":"WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by\none three-way solder jumper. It carries the usual board furniture: an input header, three\ntest points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 ohm) over the\nlower leg sets the output: Vout = 1.25 x (1 + R2 / R1) plus a few millivolts of ADJ pin\ncurrent. JP1 puts R2A (330 ohm) or R2B (604 ohm) in the lower leg. C1 and C2 are 10 uF\ncapacitors and RL is a 100 ohm load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus\n1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output.\nThe mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads\n5.05 V and ADJ 3.80 V.","explain":true},
+    {"kind":"text","at":[-8,-13.7],"text":"WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by\none three-way solder jumper. It carries the usual board furniture: an input header, three\ntest points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 Ω) over the\nlower leg sets the output: Vout = 1.25 × (1 + R2 / R1) plus a few millivolts of ADJ pin\ncurrent. JP1 puts R2A (330 Ω) or R2B (604 Ω) in the lower leg. C1 and C2 are 10 µF\ncapacitors and RL is a 100 Ω load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus\n1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output.\nThe mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads\n5.05 V and ADJ 3.80 V.","explain":true},
     {"kind":"text","at":[19.2,36],"text":"U1 is the adjustable regulator. R1\nand the jumper-selected R2 set its\noutput.","explain":true},
     {"kind":"text","at":[27.8,39],"text":"JP1 joins the ADJ pad either to\nR2A (3.3 V) or to R2B (5 V).","explain":true}
   ]

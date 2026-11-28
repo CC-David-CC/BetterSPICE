@@ -4,7 +4,7 @@ export default function (def) {
   const cat = 'Filters';
 
   def({ slug: 'rl-low-pass', category: cat, name: 'RL low-pass, 10 kHz',
-    description: 'L1 in series, R1 across the output: fc = R/(2πL) = 10 kHz. The 100 kHz hash on the 1 kHz signal drops to a tenth while the signal passes; the inductor current stays smooth.',
+    description: 'L1 in series, R1 across the output: fc = R/(2πL) = 10 kHz. The 100 kHz hash on the 1 kHz signal drops to a tenth while the signal passes. The inductor current stays smooth.',
     ac: ['V1', 100, 1e7], sim: SIM(1e-7, 2.5e-3, 2) }, c => {
     const S = sch(c);
     twoTone(S, 'IN', 0, 0, 1000, 1, 100000, 0.5);
@@ -24,7 +24,7 @@ export default function (def) {
   });
 
   def({ slug: 'rc-ladder-3rd-order', category: cat, name: 'Three-stage RC ladder low-pass',
-    description: 'Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone; compare with the single RC low-pass.',
+    description: 'Three cascaded RC sections (1 kΩ / 100 nF) roll off at about −60 dB/decade. The 200 Hz tone passes with some loss, the 20 kHz tone is almost gone. Compare with the single RC low-pass.',
     ac: ['V1', 1, 1e6], sim: SIM(1e-6, 0.02, 2) }, c => {
     const S = sch(c, { W: 12 });
     twoTone(S, 'IN', 0, 0, 200, 1, 20000, 0.3);
@@ -82,7 +82,7 @@ export default function (def) {
   });
 
   def({ slug: 'lc-double-tuned-band-pass', category: cat, name: 'Double-tuned band-pass, 1 MHz',
-    description: 'Two parallel LC tanks (10 µH / 2.53 nF, f0 = 1 MHz) coupled by a 100 pF capacitor, as in an IF stage. The coupling sets the bandwidth; the 1 MHz carrier passes while 300 kHz and 3 MHz are rejected.',
+    description: 'Two parallel LC tanks (10 µH / 2.53 nF, f0 = 1 MHz) coupled by a 100 pF capacitor, as in an IF stage. The coupling sets the bandwidth. The 1 MHz carrier passes while 300 kHz and 3 MHz are rejected.',
     ac: ['V1', 1e5, 1e7], sim: SIM(2e-9, 3e-5, 1) }, c => {
     const S = sch(c, { W: 12 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 1e6 }, 0, 0);
@@ -163,7 +163,7 @@ export default function (def) {
   });
 
   def({ slug: 'mfb-low-pass', category: cat, name: 'Multiple-feedback low-pass, 1 kHz Butterworth',
-    description: 'Inverting MFB (Rauch) low-pass with unity gain: R1 = R2 = R3 = 10 kΩ, C2 = 33.8 nF (to ground), C1 = 7.5 nF (feedback) (Q = 0.707). The output is the inverted, filtered input; with the same part count as a Sallen-Key it is less sensitive to the op-amp.',
+    description: 'Inverting MFB (Rauch) low-pass with unity gain: R1 = R2 = R3 = 10 kΩ, C2 = 33.8 nF (to ground), C1 = 7.5 nF (feedback) (Q = 0.707). The output is the inverted, filtered input. With the same part count as a Sallen-Key it is less sensitive to the op-amp.',
     ac: ['V1', 10, 1e5], sim: SIM(2e-6, 0.02, 1) }, c => {
     const S = sch(c, { W: 12 });
     twoTone(S, 'IN', 0, 0, 300, 1, 10000, 0.3);
@@ -179,7 +179,7 @@ export default function (def) {
   });
 
   def({ slug: 'state-variable-filter', category: cat, name: 'State-variable filter: high-pass, band-pass and low-pass at once',
-    description: 'Three op-amps (summer + two integrators, R = 15.9 kΩ, C = 10 nF) give simultaneous high-pass, band-pass and low-pass outputs at f0 = 1 kHz; the divider Ra/Rb sets Q = 1/(3β) = 10. A 1 kHz sine at resonance builds up (gain Q = 10 at the band-pass and low-pass outputs) over a few cycles.',
+    description: 'Three op-amps (summer + two integrators, R = 15.9 kΩ, C = 10 nF) give simultaneous high-pass, band-pass and low-pass outputs at f0 = 1 kHz. The divider Ra/Rb sets Q = 1/(3β) = 10. A 1 kHz sine at resonance builds up (gain Q = 10 at the band-pass and low-pass outputs) over a few cycles.',
     ac: ['V1', 10, 1e5], sim: SIM(2e-6, 0.02, 2) }, c => {
     const S = sch(c, { W: 13, H: 14 });
     const R = 15915;
@@ -200,7 +200,7 @@ export default function (def) {
   });
 
   def({ slug: 'tow-thomas-biquad', category: cat, name: 'Tow-Thomas biquad band-pass, Q = 10',
-    description: 'A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles; the low-pass node follows 90° behind.',
+    description: 'A lossy integrator, an integrator and an inverter in a loop (R = 15.9 kΩ, C = 10 nF, Rq = 159 kΩ): f0 = 1 kHz, Q = Rq/R = 10. Excite it with a 1 kHz sine and the band-pass output builds up over about Q cycles. The low-pass node follows 90° behind.',
     ac: ['V1', 10, 1e5], sim: SIM(2e-6, 0.03, 4) }, c => {
     const S = sch(c, { W: 13, H: 14 });
     const R = 15915;
@@ -220,7 +220,7 @@ export default function (def) {
   });
 
   def({ slug: 'all-pass-first-order', category: cat, name: 'First-order all-pass phase shifter',
-    description: 'R1 = R2 and C1 = 16 nF with R = 10 kΩ: unity gain at every frequency, phase falling from 0° to −180°, −90° at 1/(2πRC) = 1 kHz. V out lags V in by a quarter period; change R3 (the pot) to slide the phase.',
+    description: 'R1 = R2 and C1 = 16 nF with R = 10 kΩ: unity gain at every frequency, phase falling from 0° to −180°, −90° at 1/(2πRC) = 1 kHz. V out lags V in by a quarter period. Change R3 (the pot) to slide the phase.',
     ac: ['V1', 10, 1e5], sim: SIM(2e-6, 0.01, 1.5) }, c => {
     const S = sch(c, { W: 12 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 1000 }, 0, 0);
@@ -233,7 +233,7 @@ export default function (def) {
   });
 
   def({ slug: 'speaker-crossover-2nd-order', category: cat, name: 'Two-way loudspeaker crossover, 2 kHz',
-    description: 'Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 7.03 µF + L = 0.90 mH (the same pair: both sections have Q = R / (ω0 L) = 0.707). A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.',
+    description: 'Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 7.03 µF + L = 0.90 mH (the same pair: both sections have Q = R / (ω0 L) = 0.707). A 500 Hz and an 8 kHz tone are sent to the right driver. The woofer gets the bass, the tweeter the treble.',
     ac: ['V1', 20, 2e5], sim: SIM(1e-6, 0.01, 2) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     twoTone(S, 'IN', 0, 0, 500, 1, 8000, 1);
@@ -262,7 +262,7 @@ export default function (def) {
   });
 
   def({ slug: 'scope-probe-compensation', category: cat, name: 'Scope probe 10x compensation: over, under and correct',
-    description: 'A 10x probe is a 9 MΩ / 1 MΩ divider; the scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).',
+    description: 'A 10x probe is a 9 MΩ / 1 MΩ divider. The scope input adds about 120 pF. Only when R1·C1 = R2·C2 (C1 = 13.3 pF) does the square wave arrive undistorted: 5 pF rounds the edge (under-compensated), 30 pF gives a spike (over-compensated).',
     sim: SIM(2e-6, 4e-3, 1, undefined, {}) }, c => {
     const S = sch(c, { W: 12, H: 12 });
     S.V('V1', 'vsquare', 'IN', 0, { vlo: 0, vhi: 10, freq: 500 }, 0, 1);

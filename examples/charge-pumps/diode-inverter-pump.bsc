@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Inverting charge pump (negative supply)",
   "category": "Charge pumps",
-  "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −9.7 V (10 V minus the diode drops) from a positive-only drive.",
+  "description": "A 10 V square wave drives C1. On the high half D1 charges C1. On the low half C1 pulls node X negative and D2 moves the charge into CO. CO charges to about −9.7 V (10 V minus the diode drops) from a positive-only drive.",
   "sim": {"dt":1e-7,"speed":0.001,"vRange":10,"simulate":{"stop":0.01,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[4,4],[4,8]],"p":{"v1":0,"v2":10,"width":0.000049,"period":0.0001,"rise":1e-7,"fall":1e-7}},
@@ -29,7 +29,7 @@
     {"label":"V out","kind":"v","at":[24,2]}
   ],
   "graphics": [
-    {"kind":"text","at":[-15.4,-0.29],"text":"WHAT IT DOES: makes about -9.7 V from a 10 V square wave\nthat never goes below 0 V: a negative voltage from a\npositive-only drive.\n\nHOW IT WORKS: C1 passes the square wave to node X. While V\ndrive is high, D1 conducts and holds X at about +0.2 V, so\nC1 charges to about 9.8 V with its drive side positive. When\nV drive drops 10 V, C1 keeps its charge, so X drops with it\nto about -9.8 V, below ground. Now D2 conducts, because X is\nbelow VNEG, and carries that negative charge into CO, so\nVNEG goes to X plus one diode drop. When V drive rises\nagain, X climbs, D2 blocks, and CO keeps the negative output\nwhile the load uses it. Each cycle moves a little more\ncharge onto CO until the load takes as much as arrives.\n\nWATCH: V drive switches 0 to 10 V. V X swings between +0.2 V\nand -9.8 V, clamped at the top by D1. V out sits near -9.65\nV with about 10 mV ripple.\n\nTRY: set RL to 470 ohm, ten times the load. V out falls only\na little, to about -9.4 V, but the ripple grows to about\n0.12 V.","explain":true},
+    {"kind":"text","at":[-15.4,-0.29],"text":"WHAT IT DOES: makes about -9.7 V from a 10 V square wave\nthat never goes below 0 V: a negative voltage from a\npositive-only drive.\n\nHOW IT WORKS: C1 passes the square wave to node X. While V\ndrive is high, D1 conducts and holds X at about +0.2 V, so\nC1 charges to about 9.8 V with its drive side positive. When\nV drive drops 10 V, C1 keeps its charge, so X drops with it\nto about -9.8 V, below ground. Now D2 conducts, because X is\nbelow VNEG, and carries that negative charge into CO, so\nVNEG goes to X plus one diode drop. When V drive rises\nagain, X climbs, D2 blocks, and CO keeps the negative output\nwhile the load uses it. Each cycle moves a little more\ncharge onto CO until the load takes as much as arrives.\n\nWATCH: V drive switches 0 to 10 V. V X swings between +0.2 V\nand -9.8 V, clamped at the top by D1. V out sits near -9.65\nV with about 10 mV ripple.\n\nTRY: set RL to 470 Ω, ten times the load. V out falls only a\nlittle, to about -9.4 V, but the ripple grows to about 0.12\nV.","explain":true},
     {"kind":"text","at":[6.74,-4.19],"text":"C1 carries the swing across.\nD1 pins its right end at about\n0 V on the high half, so the\nlow half pushes that end 10 V\nbelow ground.","explain":true},
     {"kind":"text","at":[14.89,-2.55],"text":"D2 lets charge go only\ntoward VNEG, so CO keeps\nthe negative voltage.","explain":true},
     {"kind":"text","at":[27.2,5.08],"text":"CO stores the\noutput. RL\n(4.7 k) is the\nload.","explain":true}

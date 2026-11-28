@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Mains transformer, bridge and reservoir cap",
   "category": "Diode circuits",
-  "description": "230 V mains through T1 (17 V peak secondary) into a four-diode bridge. Two diodes drop about 1.6 V; C1 holds VOUT near 15 V with 100 Hz ripple under the 100 Ω load. The load sits inside the bridge drawing so no wires cross.",
+  "description": "230 V mains through T1 (17 V peak secondary) into a four-diode bridge. Two diodes drop about 1.6 V. C1 holds VOUT near 15 V with 100 Hz ripple under the 100 Ω load. The load sits inside the bridge drawing so no wires cross.",
   "sim": {"dt":0.00001,"speed":0.02,"vRange":20,"simulate":{"stop":0.2,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,4],[2,8]],"p":{"amp":325,"freq":50}},
@@ -33,9 +33,9 @@
     {"label":"I D1","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[1.05,-11.53],"text":"WHAT IT DOES: turns the 230 V mains into about 14.5 V of DC. A transformer steps the\nvoltage down, a bridge of diodes makes it one-way and a capacitor smooths it.\n\nHOW IT WORKS: T1 is a transformer. The mains side, 325 V peak, is stepped down to 17 V\npeak on the secondary, and the secondary is not connected to the mains, so the circuit is\nisolated. The four diodes form a bridge: on the half-cycle when A is positive current\nflows through D1, the load and C1 and back through D4; on the other half-cycle it flows\nthrough D2 and D3. The current always goes through the load the same way, so the output is\nmade of positive humps at 100 Hz. C1 charges to the peak each time, less two diode drops\nof about 1.6 V in all, and holds the load in between.\n\nWATCH: V A swings between -1.1 V and 16.1 V. V out sits between 13.9 V and 15.2 V, an\naverage of 14.55 V with a 1.2 V ripple at 100 Hz. I D1 is a tall, narrow pulse, up to 1.8\nA, at each peak, while the load takes 145 mA all the time. I C1 swings between charging at\n1.6 A and discharging at 0.15 A.\n\nTRY: change RL to 50. The load now takes 280 mA, twice as much. C1 empties faster between\npeaks, V out falls to 12.9 V to 15.1 V and the ripple grows to 2.2 V.","explain":true},
+    {"kind":"text","at":[1.05,-11.53],"text":"WHAT IT DOES: turns the 230 V mains into about 14.5 V of DC. A transformer steps the\nvoltage down, a bridge of diodes makes it one-way and a capacitor smooths it.\n\nHOW IT WORKS: T1 is a transformer. The mains side, 325 V peak, is stepped down to 17 V\npeak on the secondary, and the secondary is not connected to the mains, so the circuit is\nisolated. The four diodes form a bridge: on the half-cycle when A is positive current\nflows through D1, the load and C1 and back through D4. On the other half-cycle it flows\nthrough D2 and D3. The current always goes through the load the same way, so the output is\nmade of positive humps at 100 Hz. C1 charges to the peak each time, less two diode drops\nof about 1.6 V in all, and holds the load in between.\n\nWATCH: V A swings between -1.1 V and 16.1 V. V out sits between 13.9 V and 15.2 V, an\naverage of 14.55 V with a 1.2 V ripple at 100 Hz. I D1 is a tall, narrow pulse, up to 1.8\nA, at each peak, while the load takes 145 mA all the time. I C1 swings between charging at\n1.6 A and discharging at 0.15 A.\n\nTRY: change RL to 50. The load now takes 280 mA, twice as much. C1 empties faster between\npeaks, V out falls to 12.9 V to 15.1 V and the ripple grows to 2.2 V.","explain":true},
     {"kind":"text","at":[4.79,8.66],"text":"T1 steps the mains\ndown to a 17 V peak\nand isolates the\noutput from it.","explain":true},
     {"kind":"text","at":[10.59,10.49],"text":"The bridge of four\ndiodes always\nsteers current\nthrough the load\nin the same\ndirection.","explain":true},
-    {"kind":"text","at":[27.2,8.52],"text":"C1 smooths the output.\nRL is the 100 ohm load.","explain":true}
+    {"kind":"text","at":[27.2,8.52],"text":"C1 smooths the output.\nRL is the 100 Ω load.","explain":true}
   ]
 }

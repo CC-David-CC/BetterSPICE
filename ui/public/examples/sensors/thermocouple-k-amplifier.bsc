@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Type K thermocouple with ×101 amplifier",
   "category": "Sensors",
-  "description": "TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 41 mV per 10 °C at the output; a real design adds cold-junction compensation for t_cold.",
+  "description": "TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 41 mV per 10 °C at the output. A real design adds cold-junction compensation for t_cold.",
   "sim": {"dt":0.00001,"speed":0.01,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.00001}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":5}},
@@ -31,8 +31,8 @@
     {"label":"V out","kind":"v","at":[24,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[-15.76,1.91],"text":"WHAT IT DOES: converts the temperature of a hot junction,\n200 degrees here, into a voltage of 0.72 V, using a\nthermocouple and an amplifier.\n\nHOW IT WORKS: a thermocouple is the junction of two\ndifferent metals. It makes a voltage that depends on the\ntemperature difference between its hot junction (200\ndegrees) and the cold or reference junction, where the wires\nmeet the circuit (25 degrees): about 41 uV for each of the\n175 degrees of difference, 7.2 mV in all. That is too small\nto use, so U1 amplifies it with a non-inverting amplifier:\nthe op-amp changes OUT until its inputs match, so RF and RG,\nwhich feed back a 1/101 part of OUT, make OUT 1 + 100k / 1k\n= 101 times the thermocouple voltage.\n\nWATCH: Thermocouple is 7.1 mV and V out is 0.720 V.\n\nTRY: set TC1's t_hot to 100. The difference is now 75\ndegrees, and V out falls to 0.312 V. A real design would\nalso measure the temperature at the cold junction and\ncorrect for it, which this circuit does not.","explain":true},
-    {"kind":"text","at":[3.47,11.36],"text":"TC1 gives about\n41 uV for every\ndegree between\nthe hot and cold\njunctions.","explain":true},
+    {"kind":"text","at":[-15.76,1.91],"text":"WHAT IT DOES: converts the temperature of a hot junction,\n200 degrees here, into a voltage of 0.72 V, using a\nthermocouple and an amplifier.\n\nHOW IT WORKS: a thermocouple is the junction of two\ndifferent metals. It makes a voltage that depends on the\ntemperature difference between its hot junction (200\ndegrees) and the cold or reference junction, where the wires\nmeet the circuit (25 degrees): about 41 µV for each of the\n175 degrees of difference, 7.2 mV in all. That is too small\nto use, so U1 amplifies it with a non-inverting amplifier:\nthe op-amp changes OUT until its inputs match, so RF and RG,\nwhich feed back a 1/101 part of OUT, make OUT 1 + 100k / 1k\n= 101 times the thermocouple voltage.\n\nWATCH: Thermocouple is 7.1 mV and V out is 0.720 V.\n\nTRY: set TC1's t_hot to 100. The difference is now 75\ndegrees, and V out falls to 0.312 V. A real design would\nalso measure the temperature at the cold junction and\ncorrect for it, which this circuit does not.","explain":true},
+    {"kind":"text","at":[3.47,11.36],"text":"TC1 gives about\n41 µV for every\ndegree between\nthe hot and cold\njunctions.","explain":true},
     {"kind":"text","at":[11.02,18.66],"text":"The amplifier multiplies by\n1 + RF/RG = 101.","explain":true},
     {"kind":"text","at":[18.45,14.52],"text":"RL is the load on V\nout.","explain":true}
   ]

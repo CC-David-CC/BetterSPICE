@@ -70,7 +70,7 @@ export default function (def0) {
   });
 
   def({ slug: 'bcd-decade-counter-74hc161', category: cat, name: 'BCD decade counter (74HC161)',
-    description: 'A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat; counts 10 to 15 never appear.',
+    description: 'A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat. Counts 10 to 15 never appear.',
     sim: sim(20e-3, 2e-3) }, L => {
     L.vsq('VC', 3, 4, 'CLK', F); SUPPLY(L);
     L.logic('U1', '161', [32, 24], { nclr: 'VCC', clk: 'CLK', a: 'GND', b: 'GND', c: 'GND', d: 'GND', enp: 'VCC', ent: 'VCC', nload: 'NLD', qa: 'Q0', qb: 'Q1', qc: 'Q2', qd: 'Q3', rco: 'RCO', gnd: 'GND', vcc: 'VCC' });
@@ -190,7 +190,7 @@ export default function (def0) {
   });
 
   def({ slug: 'counter-4040-divider-chain', category: cat, name: '12-stage ripple counter CD4040 divider chain',
-    description: 'The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q3 to Q8 blink at 500 Hz down to 15.6 Hz. Reset (RST) is held low.',
+    description: 'The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs. The LEDs on Q3 to Q8 blink at 500 Hz down to 15.6 Hz. Reset (RST) is held low.',
     sim: sim(64e-3, 4e-3, 1e-5) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 4000); SUPPLY(L);
     const n = { clk: 'CLK', rst: 'GND', vss: 'GND', vdd: 'VCC' };
@@ -201,7 +201,7 @@ export default function (def0) {
   });
 
   def({ slug: 'shift-register-74hc595-leds', category: cat, name: '8-LED display driver with 74HC595',
-    description: 'A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits; RCLK strobes every eight clocks.',
+    description: 'A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits. RCLK strobes every eight clocks.',
     sim: sim(48e-3, 3e-3) }, L => {
     L.vsq('VC', 3, 4, 'SRCLK', F);
     L.vpu('VD', 9, 4, 'SER', { v1: 0, v2: 5, delay: 0.1e-3, width: 1e-3, period: 4e-3, rise: 1e-8, fall: 1e-8 });

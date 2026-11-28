@@ -19,7 +19,7 @@ export default function (def0) {
   const def = withLay(def0);
 
   def({ slug: 'adjustable-rail-jumper-board', category: 'Power and drives', name: 'Adjustable rail board: a solder jumper picks 3.3 V or 5 V',
-    description: 'An LM317-style adjustable regulator makes its output from the resistor divider on its ADJ pin. A three-way solder jumper puts either 330 ohm (3.3 V) or 604 ohm (5.0 V) in the lower leg, so the board is set at assembly by one solder blob. The input comes in on a 2-pin header, three test points sit on the input, the ADJ node and the output, and two mounting holes and three fiducials complete the board.',
+    description: 'An LM317-style adjustable regulator makes its output from the resistor divider on its ADJ pin. A three-way solder jumper puts either 330 Ω (3.3 V) or 604 Ω (5.0 V) in the lower leg, so the board is set at assembly by one solder blob. The input comes in on a 2-pin header, three test points sit on the input, the ADJ node and the output, and two mounting holes and three fiducials complete the board.',
     sim: sim(20e-3, 2e-3) }, L => {
     L.vdc('V9S', 3, 4, 9, 'V9');
     L.sym('J1', 'conn', [8, 14], 'ml', { n: 2 }, '1xN', ['V9', 'GND']);
@@ -38,7 +38,7 @@ export default function (def0) {
   });
 
   def({ slug: 'selectable-led-current-jumper-board', category: 'LED drivers', name: 'LED current select: a solder jumper adds a second resistor',
-    description: 'A red LED is fed from 5 V through a 470 ohm resistor, which gives about 6 mA. A second 470 ohm resistor sits in series with a solder jumper in parallel with it: closing the jumper doubles the current to about 12 mA for a brighter lamp, with no change to the parts list. Test points on the supply and on the LED node, two non-plated mounting holes and two local fiducials make it a complete small board.',
+    description: 'A red LED is fed from 5 V through a 470 Ω resistor, which gives about 6 mA. A second 470 Ω resistor sits in series with a solder jumper in parallel with it: closing the jumper doubles the current to about 12 mA for a brighter lamp, with no change to the parts list. Test points on the supply and on the LED node, two non-plated mounting holes and two local fiducials make it a complete small board.',
     sim: sim(10e-3, 1e-3, 2e-5, 5) }, L => {
     L.vdc('V5S', 3, 4, 5, 'V5');
     L.sym('J1', 'conn', [8, 14], 'ml', { n: 2 }, '1xN', ['V5', 'GND']);
@@ -54,7 +54,7 @@ export default function (def0) {
   });
 
   def({ slug: 'supply-link-current-test-point', category: 'Power and drives', name: 'Zero-ohm link in the supply: lift it to measure the board current',
-    description: 'A 12 V board has a zero-ohm link (a jumper pad pair) in series with its supply, with a test point on each side. With the link fitted the supply passes with only a milliohm of resistance; lifting it puts an ammeter in its place, so the board current is read without cutting a track. A 120 ohm load and a 100 uF reservoir capacitor stand for the board, and the sheet carries a mounting hole and two fiducials.',
+    description: 'A 12 V board has a zero-ohm link (a jumper pad pair) in series with its supply, with a test point on each side. With the link fitted the supply passes with only a milliohm of resistance. Lifting it puts an ammeter in its place, so the board current is read without cutting a track. A 120 Ω load and a 100 µF reservoir capacitor stand for the board, and the sheet carries a mounting hole and two fiducials.',
     sim: sim(20e-3, 2e-3) }, L => {
     L.vdc('V12S', 3, 4, 12, 'V12');
     L.sym('J1', 'conn', [8, 14], 'ml', { n: 2 }, '1xN', ['V12', 'GND']);
@@ -69,7 +69,7 @@ export default function (def0) {
   });
 
   def({ slug: 'cable-voltage-drop-wireseg', category: 'Electromechanical', name: 'Voltage drop in a 10 m cable to a 12 V lamp load',
-    description: 'A 12 V supply feeds a 24 ohm load (0.5 A) through 10 m of 0.5 mm2 copper each way, modelled with the wire part: R = rho L / A is 0.34 ohm per lead near 20 C, so the round trip is 0.69 ohm and the 0.49 A load current costs 0.34 V: the load sees 11.66 V, 2.8 percent less than the supply. Screw terminals at both ends and test points on the supply, load and return show where to measure.',
+    description: 'A 12 V supply feeds a 24 Ω load (0.5 A) through 10 m of 0.5 mm2 copper each way, modelled with the wire part: R = rho L / A is 0.34 Ω per lead near 20 C, so the round trip is 0.69 Ω and the 0.49 A load current costs 0.34 V: the load sees 11.66 V, 2.8 percent less than the supply. Screw terminals at both ends and test points on the supply, load and return show where to measure.',
     sim: sim(10e-3, 1e-3) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     L.sym('J1', 'conn', [14, 14], 'ml', { n: 2 }, '1xN', ['V12', 'GND']);
@@ -83,7 +83,7 @@ export default function (def0) {
   });
 
   def({ slug: 'kelvin-remote-sense-net-tie', category: 'Power and drives', name: 'Remote sense: the regulator feedback is taken at the load end of the cable',
-    description: 'An adjustable regulator whose divider is referred to ground sets 4.96 V (1.24 V x (1 + 3k / 1k)), but 5 m of 0.5 mm2 cable each way lies between it and a 10 ohm load. The feedback resistor R1 is connected to the load pad through a net tie, so the regulator raises its output until the load itself sees the set voltage, instead of only its own pin. The sense line carries no current and has no drop. The return lead still drops tens of millivolts, which this sense line cannot remove.',
+    description: 'An adjustable regulator whose divider is referred to ground sets 4.96 V (1.24 V × (1 + 3k / 1k)), but 5 m of 0.5 mm2 cable each way lies between it and a 10 Ω load. The feedback resistor R1 is connected to the load pad through a net tie, so the regulator raises its output until the load itself sees the set voltage, instead of only its own pin. The sense line carries no current and has no drop. The return lead still drops tens of millivolts, which this sense line cannot remove.',
     sim: sim(20e-3, 2e-3, 2e-5, 12) }, L => {
     L.vdc('V9', 3, 4, 9, 'V9');
     L.sym('U1', 'ldo', [24, 14], 'r', { vset: 5, vdo: 1, ilim: 1.5 }, 'adj5', { en: 'V9', in: 'V9', gnd: 'GND', out: 'VOUT', adj: 'ADJ' });
@@ -111,7 +111,7 @@ export default function (def0) {
   });
 
   def({ slug: 'scope-probe-ground-lead-ringing', category: 'Digital and mixed', name: 'Why a long scope ground lead rings: the lead is an inductor',
-    description: 'A 5 V edge with a 2 ns rise time from a 50 ohm source is looked at with a probe that has 15 pF at its tip and a 20 cm ground lead of AWG 24 wire. The wire part models the lead as a resistance and an inductance of roughly 0.2 microhenry, which resonates with the probe capacitance near 78 MHz, so the probe reading overshoots by about 0.76 V and rings after each edge. A shorter lead lowers the inductance and the ringing.',
+    description: 'A 5 V edge with a 2 ns rise time from a 50 Ω source is looked at with a probe that has 15 pF at its tip and a 20 cm ground lead of AWG 24 wire. The wire part models the lead as a resistance and an inductance of roughly 0.2 microhenry, which resonates with the probe capacitance near 78 MHz, so the probe reading overshoots by about 0.76 V and rings after each edge. A shorter lead lowers the inductance and the ringing.',
     sim: { dt: 1e-10, speed: 5e-9, vRange: 8, simulate: { stop: 4e-7, maxStep: 2e-10 } } }, L => {
     L.vpu('VS', 3, 4, 'SRC', { v1: 0, v2: 5, delay: 5e-8, rise: 2e-9, fall: 2e-9, width: 1e-7, period: 2e-7 });
     L.two('RS', 'res', [18, 8], 'r', 4, { r: 50 }, undefined, ['SRC', 'TIP']);

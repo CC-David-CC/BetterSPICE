@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "BCD decade counter (74HC161)",
   "category": "Counters and registers",
-  "description": "A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat; counts 10 to 15 never appear.",
+  "description": "A 74HC161 binary counter becomes a decade counter by loading 0000 on the clock edge that follows count 9: nLOAD = NAND(Q3, Q0) detects 9. The outputs run 0 to 9 and repeat. Counts 10 to 15 never appear.",
   "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.00001}},
   "parts": [
     {"id":"VC","type":"vsquare","pins":[[3,12],[3,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},
@@ -66,6 +66,6 @@
     {"kind":"text","at":[53.0,31.4],"text":"WATCH: at 0.3 ms the count is 1 (Q0\nhigh), at 7.3 ms it is 8 (only Q3\nhigh), at 8.3 ms it is 9 (Q3 and Q0\nhigh, and N1's output is 0 V), at\n9.3 ms it is 0 again. Q3 is high for\n2 ms of every 10 ms and counts 10 to\n15 never appear.\n\nTRY: set VC's freq to 2000. The\nsequence is the same but now repeats\nevery 5 ms: Q3 rises 200 times a\nsecond instead of 100.","explain":true},
     {"kind":"text","at":[9,21],"text":"A to D are grounded: this\nis the value loaded when\nnLOAD is low, 0000.","explain":true},
     {"kind":"text","at":[19,40],"text":"N1 spots count 9 (Q3 and Q0 both 1)\nand pulls nLOAD low, so the next clock\nedge loads 0 instead of adding one.","explain":true},
-    {"kind":"text","at":[31,37],"text":"Each LED shows one bit of the count\nthrough a 330 ohm resistor, which limits\nits current.","explain":true}
+    {"kind":"text","at":[31,37],"text":"Each LED shows one bit of the count\nthrough a 330 Ω resistor, which limits\nits current.","explain":true}
   ]
 }

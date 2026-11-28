@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LM317 adjustable regulator, 5 V from a swept input",
   "category": "Linear regulators",
-  "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is above it by the dropout. A real LM317 needs 2 to 3 V; the model's dropout is proportional to the load current (0.07 V at 50 mA), so it holds 5.0 V down to an input of about 5.1 V. The 100 Ω load takes 50 mA.",
+  "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8 V to 18 V and back: the output stays at 5 V (line regulation) as long as the input is above it by the dropout. A real LM317 needs 2 to 3 V. The model's dropout is proportional to the load current (0.07 V at 50 mA), so it holds 5.0 V down to an input of about 5.1 V. The 100 Ω load takes 50 mA.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":20,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,15],[8,19]],"p":{"wave":"triangle","freq":50,"vpp":10,"levels":"custom","offset":13}},
@@ -32,10 +32,10 @@
     {"label":"V adj","kind":"v","at":[17,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[29,9],"text":"WHAT IT DOES: makes a steady 5 V from an input that\nswings between 8 V and 18 V.\n\nHOW IT WORKS: the LM317 (U1) works to hold exactly\n1.25 V between its OUT and ADJ pins. R1 (240 ohm) sits\nacross that gap, so it always carries 1.25 V / 240 =\n5.2 mA. That same current, plus 50 uA from the ADJ\npin, flows down through R2 (720 ohm) and drops 3.78 V.\nOUT is the sum: 1.25 + 3.78 = 5.03 V. If OUT rises,\nthe voltage across R1 would go above 1.25 V, so U1\nconducts less and OUT falls back. If OUT sags, U1\nconducts more. Nothing in this depends on IN, so OUT\ndoes not follow it.\n\nWATCH: V adj sits at 3.78 V and V out at 5.03 V while\nV in sweeps 8 V to 18 V.\n\nTRY: set R2 to 1.2k: 5.2 mA x 1.2k = 6.3 V, so OUT =\n1.25 + 6.3 = 7.55 V.","explain":true},
+    {"kind":"text","at":[29,9],"text":"WHAT IT DOES: makes a steady 5 V from an input that\nswings between 8 V and 18 V.\n\nHOW IT WORKS: the LM317 (U1) works to hold exactly\n1.25 V between its OUT and ADJ pins. R1 (240 Ω) sits\nacross that gap, so it always carries 1.25 V / 240 =\n5.2 mA. That same current, plus 50 µA from the ADJ\npin, flows down through R2 (720 Ω) and drops 3.78 V.\nOUT is the sum: 1.25 + 3.78 = 5.03 V. If OUT rises,\nthe voltage across R1 would go above 1.25 V, so U1\nconducts less and OUT falls back. If OUT sags, U1\nconducts more. Nothing in this depends on IN, so OUT\ndoes not follow it.\n\nWATCH: V adj sits at 3.78 V and V out at 5.03 V while\nV in sweeps 8 V to 18 V.\n\nTRY: set R2 to 1.2k: 5.2 mA × 1.2k = 6.3 V, so OUT =\n1.25 + 6.3 = 7.55 V.","explain":true},
     {"kind":"text","at":[3,21],"text":"V1 sweeps IN between 8 V\nand 18 V, 50 times a\nsecond.","explain":true},
-    {"kind":"text","at":[8.5,9.5],"text":"R1 (240 ohm) has\nthe 1.25 V that\nU1 holds across\nit: 5.2 mA.","explain":true},
-    {"kind":"text","at":[9,24],"text":"R2 (720 ohm) carries\nthat 5.2 mA plus 50 uA\nfrom ADJ, which sets\nOUT 3.78 V above ADJ.","explain":true},
-    {"kind":"text","at":[14.5,32],"text":"C1 (10 uF) steadies OUT. RL (100 ohm) is\nthe load: 5 V / 100 ohm = 50 mA.","explain":true}
+    {"kind":"text","at":[8.5,9.5],"text":"R1 (240 Ω) has\nthe 1.25 V that\nU1 holds across\nit: 5.2 mA.","explain":true},
+    {"kind":"text","at":[9,24],"text":"R2 (720 Ω) carries\nthat 5.2 mA plus 50 µA\nfrom ADJ, which sets\nOUT 3.78 V above ADJ.","explain":true},
+    {"kind":"text","at":[14.5,32],"text":"C1 (10 µF) steadies OUT. RL (100 Ω) is\nthe load: 5 V / 100 Ω = 50 mA.","explain":true}
   ]
 }

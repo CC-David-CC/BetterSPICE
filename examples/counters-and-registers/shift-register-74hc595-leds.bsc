@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "8-LED display driver with 74HC595",
   "category": "Counters and registers",
-  "description": "A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits; RCLK strobes every eight clocks.",
+  "description": "A 74HC595 shifts serial data in on SRCLK and copies it to the output latch on RCLK, so the LEDs only update once per byte and never show the data while it is shifting. SER carries one 1 in every four bits. RCLK strobes every eight clocks.",
   "sim": {"dt":0.000005,"speed":0.003,"vRange":5,"simulate":{"stop":0.048,"maxStep":0.00001}},
   "parts": [
     {"id":"VC","type":"vsquare","pins":[[4,19],[4,23]],"p":{"vlo":0,"vhi":5,"freq":1000}},
@@ -83,7 +83,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[4,50.36],"text":"WHAT IT DOES: drives eight LEDs from\nthree wires and updates them all at\nonce. SER carries the data, SRCLK\nclocks it in and RCLK shows it on\nthe LEDs, so they never show data\nhalf-shifted.\n\nHOW IT WORKS: the 74HC595 stores the\ndata twice. An 8-bit shift register\ntakes SER in at each rising SRCLK\nedge (1 kHz), moving every bit one\nplace along. A separate output latch\ndrives Q0 to Q7 and the LEDs, and\ncopies the shift register only on a\nrising RCLK edge. SER is high for 1\nms in every 4 ms, so every fourth\nclock pushes in a 1. RCLK pulses\nevery 8 ms, first at 0.9 ms. At the\npulse at 8.9 ms the shift register\nholds the last eight bits, newest in\nQ0: the 1s that entered at the 5 ms\nand 1 ms edges are now in Q3 and Q7.","explain":true},
-    {"kind":"text","at":[18.880000000000003,50.36],"text":"WATCH: all outputs stay at 0 V until\n8.9 ms even though bits are shifting\nin from 0 ms. At 9.5 ms Q3 and Q7\nare high, and every later RCLK pulse\nbrings the same picture.\n\nTRY: set VR's delay to 0.0049. The\nfirst strobe comes at 4.9 ms and at\n5.5 ms only Q3 is high; from 12.9 ms\non Q3 and Q7 are lit.","explain":true},
+    {"kind":"text","at":[18.880000000000003,50.36],"text":"WATCH: all outputs stay at 0 V until\n8.9 ms even though bits are shifting\nin from 0 ms. At 9.5 ms Q3 and Q7\nare high, and every later RCLK pulse\nbrings the same picture.\n\nTRY: set VR's delay to 0.0049. The\nfirst strobe comes at 4.9 ms and at\n5.5 ms only Q3 is high. From 12.9 ms\non Q3 and Q7 are lit.","explain":true},
     {"kind":"text","at":[33.760000000000005,50.36],"text":"VD is SER, high 1 ms every 4 ms. VR is\nthe RCLK strobe, every 8 ms. VC is the\nshift clock SRCLK.","explain":true}
   ]
 }

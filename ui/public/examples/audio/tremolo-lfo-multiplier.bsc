@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Tremolo: audio multiplied by a low-frequency oscillator",
   "category": "Audio",
-  "description": "Tremolo is amplitude modulation: an analog multiplier (AD633 style) multiplies the 1 kHz tone by a control voltage that swings between 1 V and 9 V at 8 Hz, so the output level rises and falls between 10 % and 90 % of the input eight times a second. The LFO would normally come from an oscillator; here it is a sine source riding on a DC level.",
+  "description": "Tremolo is amplitude modulation: an analog multiplier (AD633 style) multiplies the 1 kHz tone by a control voltage that swings between 1 V and 9 V at 8 Hz, so the output level rises and falls between 10 % and 90 % of the input eight times a second. The LFO would normally come from an oscillator. Here it is a sine source riding on a DC level.",
   "sim": {"dt":0.00001,"speed":0.013,"vRange":10,"simulate":{"stop":0.13,"maxStep":0.000025}},
   "parts": [
     {"id":"VP","type":"vdc","pins":[[31,17],[31,21]],"p":{"v":15}},
@@ -37,8 +37,8 @@
     {"label":"OUT","kind":"v","at":[45,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,33],"text":"WHAT IT DOES: makes a steady tone swell and fade eight times a second. This wobble in\nloudness is the tremolo effect on a guitar amplifier.\n\nHOW IT WORKS: U1 is a multiplier: at every instant its output is its two inputs\nmultiplied together and divided by 10. One input is the 1 kHz tone (AUDIO). The other is\nthe control voltage LFO (a low-frequency oscillator, a slow wave). When LFO is 9 V, OUT\nis 0.9 times AUDIO; when LFO is 1 V, OUT is only 0.1 times AUDIO. LFO is a slow 8 Hz\nsine riding on a steady 5 V (VD plus VL), so it glides between 1 V and 9 V and back, and\nthe output level follows it. The pitch of the tone does not change, only its height.\n\nWATCH: AUDIO is a steady 1 V peak, 1 kHz tone. OUT is a 1 kHz tone whose peak grows from\n0.1 V to 0.9 V and shrinks again, eight times a second. The outline of OUT's peaks has\nthe same slow wave shape as LFO.\n\nTRY: change VL's amplitude to 1. LFO now only moves between 4 V and 6 V, and OUT between\n0.4 V and 0.6 V peak: a shallow wobble.","explain":true},
-    {"kind":"text","at":[47,20],"text":"U1 multiplies AUDIO by LFO/10, so\nOUT = AUDIO x LFO/10. VP and VN give\nit +-15 V to work from.","explain":true},
+    {"kind":"text","at":[36,33],"text":"WHAT IT DOES: makes a steady tone swell and fade eight times a second. This wobble in\nloudness is the tremolo effect on a guitar amplifier.\n\nHOW IT WORKS: U1 is a multiplier: at every instant its output is its two inputs\nmultiplied together and divided by 10. One input is the 1 kHz tone (AUDIO). The other is\nthe control voltage LFO (a low-frequency oscillator, a slow wave). When LFO is 9 V, OUT\nis 0.9 times AUDIO. When LFO is 1 V, OUT is only 0.1 times AUDIO. LFO is a slow 8 Hz\nsine riding on a steady 5 V (VD plus VL), so it glides between 1 V and 9 V and back, and\nthe output level follows it. The pitch of the tone does not change, only its height.\n\nWATCH: AUDIO is a steady 1 V peak, 1 kHz tone. OUT is a 1 kHz tone whose peak grows from\n0.1 V to 0.9 V and shrinks again, eight times a second. The outline of OUT's peaks has\nthe same slow wave shape as LFO.\n\nTRY: change VL's amplitude to 1. LFO now only moves between 4 V and 6 V, and OUT between\n0.4 V and 0.6 V peak: a shallow wobble.","explain":true},
+    {"kind":"text","at":[47,20],"text":"U1 multiplies AUDIO by LFO/10, so\nOUT = AUDIO × LFO/10. VP and VN give\nit ±15 V to work from.","explain":true},
     {"kind":"text","at":[36,46],"text":"VD (5 V steady) plus VL (4 V peak\nsine at 8 Hz) in series make LFO,\nwhich moves between 1 V and 9 V.","explain":true}
   ]
 }

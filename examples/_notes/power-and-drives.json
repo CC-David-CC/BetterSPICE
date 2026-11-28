@@ -6,7 +6,7 @@
     2
    ],
    "wrap": 76,
-   "text": "WHAT IT DOES: pulls a set current out of a source, whatever the source voltage is, which is how you test a power supply. Here it pulls 0.2 A, then 0.5 A.\n\nHOW IT WORKS: RS (1 ohm) is a current-sensing resistor to ground: the current through it makes V sense = I x 1 ohm. M1 is a MOSFET in series with it that acts as a variable resistance. U1 compares V sense with VSET and drives M1's gate. If the current is too low, V sense is below VSET, U1's output rises, M1 conducts more and the current goes up. If it is too high, U1 lowers the gate and the current falls. The loop settles where V sense = VSET, so I = VSET / RS. The source voltage only changes how much of it M1 has to absorb.\n\nWATCH: VSET steps between 0.2 V and 0.5 V every 10 ms and I load follows exactly: 0.2 A, 0.5 A. M1's gate sits at 1.88 V, then 2.28 V. The source (12 V behind RINT, 1 ohm) sags to 11.8 V, then 11.5 V, and M1 burns 2.3 W, then 5.5 W.\n\nTRY: set RS to 2 ohm: the same VSET now gives 0.5 V / 2 ohm = 0.25 A at the high step (and 0.1 A at the low one)."
+   "text": "WHAT IT DOES: pulls a set current out of a source, whatever the source voltage is, which is how you test a power supply. Here it pulls 0.2 A, then 0.5 A.\n\nHOW IT WORKS: RS (1 Ω) is a current-sensing resistor to ground: the current through it makes V sense = I × 1 Ω. M1 is a MOSFET in series with it that acts as a variable resistance. U1 compares V sense with VSET and drives M1's gate. If the current is too low, V sense is below VSET, U1's output rises, M1 conducts more and the current goes up. If it is too high, U1 lowers the gate and the current falls. The loop settles where V sense = VSET, so I = VSET / RS. The source voltage only changes how much of it M1 has to absorb.\n\nWATCH: VSET steps between 0.2 V and 0.5 V every 10 ms and I load follows exactly: 0.2 A, 0.5 A. M1's gate sits at 1.88 V, then 2.28 V. The source (12 V behind RINT, 1 Ω) sags to 11.8 V, then 11.5 V, and M1 burns 2.3 W, then 5.5 W.\n\nTRY: set RS to 2 Ω: the same VSET now gives 0.5 V / 2 Ω = 0.25 A at the high step (and 0.1 A at the low one)."
   },
   {
    "at": [
@@ -14,7 +14,7 @@
     3.8
    ],
    "wrap": 26,
-   "text": "VS (12 V) in series with RINT (1 ohm) is the supply under test. It sags as the load pulls more."
+   "text": "VS (12 V) in series with RINT (1 Ω) is the supply under test. It sags as the load pulls more."
   },
   {
    "at": [
@@ -40,7 +40,7 @@
     -14
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: drives a motor in either direction from one 12 V supply. Here the motor (RM 2 ohm in series with LM 1 mH) runs forward for 10 ms, then backward for 10 ms.\n\nHOW IT WORKS: the bridge has two legs, M1 over M2 on the left and M3 over M4 on the right, and the motor sits between their midpoints OUTA and OUTB. A P-channel MOSFET (M1, M3) turns on when its gate is pulled below its source, an N-channel one (M2, M4) when it is pulled above. Forward: M1 and M4 are on, so current runs from 12 V through M1, the motor and M4 to ground. After 10 ms both turn off and 0.2 ms later M3 and M2 turn on, so the current runs the other way. The 0.2 ms gap matters: two switches in one leg that are on together would short the supply. The motor's inductance keeps the current flowing during the gap, and the body diodes in the MOSFETs carry it: OUTA is pushed 0.75 V below ground and OUTB 0.75 V above 12 V, which sends the energy back into the supply.\n\nWATCH: I motor builds to 5.9 A (12 V / 2 ohm) in each direction. At the 10 ms switch-over it falls from 5.9 A to 0.4 A during the gap and reverses, and I supply turns positive (up to +3.7 A) while the motor feeds energy back.\n\nTRY: set VG2 and VG3 delay to 9.9 ms (no gap): M1 and M2 are on together for a moment and the supply current spikes to 646 A, against 6 A with the gap."
+   "text": "WHAT IT DOES: drives a motor in either direction from one 12 V supply. Here the motor (RM 2 Ω in series with LM 1 mH) runs forward for 10 ms, then backward for 10 ms.\n\nHOW IT WORKS: the bridge has two legs, M1 over M2 on the left and M3 over M4 on the right, and the motor sits between their midpoints OUTA and OUTB. A P-channel MOSFET (M1, M3) turns on when its gate is pulled below its source, an N-channel one (M2, M4) when it is pulled above. Forward: M1 and M4 are on, so current runs from 12 V through M1, the motor and M4 to ground. After 10 ms both turn off and 0.2 ms later M3 and M2 turn on, so the current runs the other way. The 0.2 ms gap matters: two switches in one leg that are on together would short the supply. The motor's inductance keeps the current flowing during the gap, and the body diodes in the MOSFETs carry it: OUTA is pushed 0.75 V below ground and OUTB 0.75 V above 12 V, which sends the energy back into the supply.\n\nWATCH: I motor builds to 5.9 A (12 V / 2 Ω) in each direction. At the 10 ms switch-over it falls from 5.9 A to 0.4 A during the gap and reverses, and I supply turns positive (up to +3.7 A) while the motor feeds energy back.\n\nTRY: set VG2 and VG3 delay to 9.9 ms (no gap): M1 and M2 are on together for a moment and the supply current spikes to 646 A, against 6 A with the gap."
   },
   {
    "at": [
@@ -48,7 +48,7 @@
     4
    ],
    "wrap": 28,
-   "text": "RM and LM (2 ohm, 1 mH) stand for the motor. Its resistance sets the 6 A limit; its inductance keeps current flowing in the dead time."
+   "text": "RM and LM (2 Ω, 1 mH) stand for the motor. Its resistance sets the 6 A limit. Its inductance keeps current flowing in the dead time."
   },
   {
    "at": [
@@ -74,7 +74,7 @@
     8
    ],
    "wrap": 68,
-   "text": "WHAT IT DOES: lets a 3.3 V logic pin switch a 24 ohm load (RL) from a 12 V supply, with a P-channel MOSFET (M1) on the high side.\n\nHOW IT WORKS: M1's source is on the 12 V rail. It turns on when its gate is at least 2 V below the source (gate under 10 V) and off when the gate is within 2 V of 12 V. A 3.3 V pin cannot do this directly: even at 0 V it would keep the gate 8.7 V below the source and M1 could never be turned off. So the logic drives Q1, an NPN transistor, instead. Logic high: R1 (1k) feeds Q1's base 2.6 mA, Q1 turns on and R2 (4.7k) connects the gate to ground, so R3 (10k) and R2 form a divider that puts the gate at 3.9 V. M1 is on and RL gets 11.84 V (0.49 A). Logic low: Q1 is off, no current flows in R3, the gate sits at 12 V, Vgs = 0 and M1 is off.\n\nWATCH: V logic switches 0 V and 3.3 V at 1 kHz, V gate swings 12 V and 3.85 V, V load 0 V and 11.84 V.\n\nTRY: set R3 to 1k: the gate drops only to 9.9 V (Vgs = -2.1 V, barely past the threshold) and the load gets 0.07 V. The divider has to pull the gate well past the threshold."
+   "text": "WHAT IT DOES: lets a 3.3 V logic pin switch a 24 Ω load (RL) from a 12 V supply, with a P-channel MOSFET (M1) on the high side.\n\nHOW IT WORKS: M1's source is on the 12 V rail. It turns on when its gate is at least 2 V below the source (gate under 10 V) and off when the gate is within 2 V of 12 V. A 3.3 V pin cannot do this directly: even at 0 V it would keep the gate 8.7 V below the source and M1 could never be turned off. So the logic drives Q1, an NPN transistor, instead. Logic high: R1 (1k) feeds Q1's base 2.6 mA, Q1 turns on and R2 (4.7k) connects the gate to ground, so R3 (10k) and R2 form a divider that puts the gate at 3.9 V. M1 is on and RL gets 11.84 V (0.49 A). Logic low: Q1 is off, no current flows in R3, the gate sits at 12 V, Vgs = 0 and M1 is off.\n\nWATCH: V logic switches 0 V and 3.3 V at 1 kHz, V gate swings 12 V and 3.85 V, V load 0 V and 11.84 V.\n\nTRY: set R3 to 1k: the gate drops only to 9.9 V (Vgs = -2.1 V, barely past the threshold) and the load gets 0.07 V. The divider has to pull the gate well past the threshold."
   },
   {
    "at": [
@@ -98,7 +98,7 @@
     24
    ],
    "wrap": 24,
-   "text": "M1 switches the 12 V to RL, the 24 ohm load."
+   "text": "M1 switches the 12 V to RL, the 24 Ω load."
   }
  ],
  "inductive-load-flyback": [
@@ -108,7 +108,7 @@
     2
    ],
    "wrap": 72,
-   "text": "WHAT IT DOES: compares two ways of switching off a relay coil (100 mH, 100 ohm) with a MOSFET: a flyback diode alone (left) and a diode with a zener (right).\n\nHOW IT WORKS: a coil resists any change of its current, so when M1 or M2 opens, the coil forces the same 0.12 A to keep flowing and lifts the drain as high as it has to for that. With no path the drain would shoot up and destroy the MOSFET. Left: D1 starts conducting as soon as the drain passes 12 V (12.9 V), giving the current a loop back through the coil. Only 0.9 V is left to push against the coil's resistance, so the current dies away slowly, with a time constant of L/R = 1 ms. Right: D2 and the 24 V zener D3 in series let the drain rise to 37 V before they conduct. That higher voltage drives the current down much faster, so it reaches zero in 0.45 ms. The price is that M2 must survive 37 V.\n\nWATCH: VG turns both MOSFETs on from 1 ms to 6 ms, and both coils reach 0.12 A. At 6 ms Drain 1 jumps to 12.9 V and Drain 2 to 37 V. Two ms later coil 1 still carries 10 mA; coil 2 is at zero after 0.45 ms.\n\nTRY: set D3 to 48 V: Drain 2 reaches 61 V and the coil current is gone within 0.25 ms."
+   "text": "WHAT IT DOES: compares two ways of switching off a relay coil (100 mH, 100 Ω) with a MOSFET: a flyback diode alone (left) and a diode with a zener (right).\n\nHOW IT WORKS: a coil resists any change of its current, so when M1 or M2 opens, the coil forces the same 0.12 A to keep flowing and lifts the drain as high as it has to for that. With no path the drain would shoot up and destroy the MOSFET. Left: D1 starts conducting as soon as the drain passes 12 V (12.9 V). The current then has a loop back through the coil. Only 0.9 V is left to push against the coil's resistance, so the current dies away slowly, with a time constant of L/R = 1 ms. Right: D2 and the 24 V zener D3 in series let the drain rise to 37 V before they conduct. That higher voltage drives the current down much faster, so it reaches zero in 0.45 ms. The price is that M2 must survive 37 V.\n\nWATCH: VG turns both MOSFETs on from 1 ms to 6 ms, and both coils reach 0.12 A. At 6 ms Drain 1 jumps to 12.9 V and Drain 2 to 37 V. Two ms later coil 1 still carries 10 mA. Coil 2 is at zero after 0.45 ms.\n\nTRY: set D3 to 48 V: Drain 2 reaches 61 V and the coil current is gone within 0.25 ms."
   },
   {
    "at": [
@@ -116,7 +116,7 @@
     3
    ],
    "wrap": 14,
-   "text": "Coil 1: 100 mH, 100 ohm, 0.12 A. D1 clamps at 12.9 V: slow decay."
+   "text": "Coil 1: 100 mH, 100 Ω, 0.12 A. D1 clamps at 12.9 V: slow decay."
   },
   {
    "at": [
@@ -142,7 +142,7 @@
     14
    ],
    "wrap": 74,
-   "text": "WHAT IT DOES: shows how the gate resistor sets how fast a MOSFET switches. The two halves are identical except for that resistor: 10 ohm (top) and 220 ohm (bottom).\n\nHOW IT WORKS: a gate pulse has to charge the gate before the MOSFET conducts, and the gate resistor limits how fast. When the gate passes the 3 V threshold the MOSFET starts to conduct and its drain falls from 12 V. The falling drain pushes current through the small capacitor between drain and gate (CGD, 0.3 nF) back into the gate, and the gate resistor has to supply it: the gate voltage stalls at about 3.4 V while the drain falls. This stall is called the Miller plateau, after the effect of that capacitor. Only when the drain has finished falling does the gate go on to 10 V. A big resistor supplies little current, so the stall is long and the drain edge slow.\n\nWATCH: Rg 10 ohm: the gate crosses 3 V at 108 ns and the drain is down by 115 ns. Rg 220 ohm: the gate needs 270 ns to reach 3 V, then the drain takes about 110 ns to fall. At turn-off the 10 ohm drain rises in about 20 ns, the 220 ohm one in about 0.2 us.\n\nTRY: set RGB to 47 ohm: the drain falls in about 25 ns instead of 110 ns."
+   "text": "WHAT IT DOES: shows how the gate resistor sets how fast a MOSFET switches. The two halves are identical except for that resistor: 10 Ω (top) and 220 Ω (bottom).\n\nHOW IT WORKS: a gate pulse has to charge the gate before the MOSFET conducts, and the gate resistor limits how fast. When the gate passes the 3 V threshold the MOSFET starts to conduct and its drain falls from 12 V. The falling drain pushes current through the small capacitor between drain and gate (CGD, 0.3 nF) back into the gate, and the gate resistor has to supply it: the gate voltage stalls at about 3.4 V while the drain falls. This stall is called the Miller plateau, after the effect of that capacitor. Only when the drain has finished falling does the gate go on to 10 V. A big resistor supplies little current, so the stall is long and the drain edge slow.\n\nWATCH: Rg 10 Ω: the gate crosses 3 V at 108 ns and the drain is down by 115 ns. Rg 220 Ω: the gate needs 270 ns to reach 3 V, then the drain takes about 110 ns to fall. At turn-off the 10 Ω drain rises in about 20 ns, the 220 Ω one in about 0.2 µs.\n\nTRY: set RGB to 47 Ω: the drain falls in about 25 ns instead of 110 ns."
   },
   {
    "at": [
@@ -150,7 +150,7 @@
     9
    ],
    "wrap": 36,
-   "text": "Top: RGA = 10 ohm. With Cgs 1.5 nF the gate time constant is 15 ns: a fast edge, with the highest dV/dt (and EMI). Both loads are 12 ohm from 12 V: 1 A when on."
+   "text": "Top: RGA = 10 Ω. With Cgs 1.5 nF the gate time constant is 15 ns: a fast edge, with the highest dV/dt (and EMI). Both loads are 12 Ω from 12 V: 1 A when on."
   },
   {
    "at": [
@@ -158,7 +158,7 @@
     35
    ],
    "wrap": 36,
-   "text": "Bottom: RGB = 220 ohm, 330 ns time constant. The drain edge is slower: less EMI, more switching loss."
+   "text": "Bottom: RGB = 220 Ω, 330 ns time constant. The drain edge is slower: less EMI, more switching loss."
   }
  ],
  "pmos-reverse-polarity": [
@@ -168,7 +168,7 @@
     6
    ],
    "wrap": 72,
-   "text": "WHAT IT DOES: protects a load from a supply connected backwards, and loses almost no voltage doing it (a series diode would waste 0.7 V).\n\nHOW IT WORKS: M1 (P-channel) sits in the supply line, with RG (100k) holding its gate at ground. Correct polarity (V1 +12 V): the load side, M1's source, rises toward 12 V while the gate stays at ground, so Vgs = -12 V and the channel turns on, bypassing M1's body diode. The load gets 11.99 V: only 12 mV is lost at 0.5 A (24 milliohm). Reversed (V1 -12 V): the load side stays at 0 V and so does the gate, Vgs = 0, the channel is off, and the body diode points the wrong way, so nothing flows. DZ (15 V zener) clamps the gate-source voltage so a supply above 15 V cannot damage the gate.\n\nWATCH: V supply ramps 0 to +12 V, holds, goes through 0 to -12 V at 2 to 2.2 s, holds and returns to 0. V load follows the positive part at 11.99 V and stays at 0 V for the negative; I load is 0.5 A, then zero.\n\nTRY: set M1's vto to -20 (so the channel can never turn on): only the body diode conducts, V load drops to 11.31 V (0.69 V lost) and M1 dissipates 0.32 W instead of 6 mW."
+   "text": "WHAT IT DOES: protects a load from a supply connected backwards, and loses almost no voltage doing it (a series diode would waste 0.7 V).\n\nHOW IT WORKS: M1 (P-channel) sits in the supply line, with RG (100k) holding its gate at ground. Correct polarity (V1 +12 V): the load side, M1's source, rises toward 12 V while the gate stays at ground, so Vgs = -12 V and the channel turns on, bypassing M1's body diode. The load gets 11.99 V: only 12 mV is lost at 0.5 A (24 milliohm). Reversed (V1 −12 V): the load side stays at 0 V and so does the gate, Vgs = 0, the channel is off, and the body diode points the wrong way, so nothing flows. DZ (15 V zener) clamps the gate-source voltage so a supply above 15 V cannot damage the gate.\n\nWATCH: V supply ramps 0 to +12 V, holds, goes through 0 to -12 V at 2 to 2.2 s, holds and returns to 0. V load follows the positive part at 11.99 V and stays at 0 V for the negative. I load is 0.5 A, then zero.\n\nTRY: set M1's vto to -20 (so the channel can never turn on): only the body diode conducts, V load drops to 11.31 V (0.69 V lost) and M1 dissipates 0.32 W instead of 6 mW."
   },
   {
    "at": [
@@ -184,7 +184,7 @@
     19
    ],
    "wrap": 42,
-   "text": "DZ (15 V zener) limits the gate voltage. At -12 V in, the body diode blocks and V load stays 0 V. RL is 24 ohm."
+   "text": "DZ (15 V zener) limits the gate voltage. At -12 V in, the body diode blocks and V load stays 0 V. RL is 24 Ω."
   },
   {
    "at": [
@@ -218,7 +218,7 @@
     14
    ],
    "wrap": 36,
-   "text": "VGA and VGB switch M1 and M2 alternately at 60 Hz, each for 47 % of the period with a gap, so OUT is +-120 V."
+   "text": "VGA and VGB switch M1 and M2 alternately at 60 Hz, each for 47 % of the period with a gap, so OUT is ±120 V."
   },
   {
    "at": [
@@ -226,7 +226,7 @@
     6
    ],
    "wrap": 30,
-   "text": "RL (1k) sees +-120 V: 0.12 A."
+   "text": "RL (1k) sees ±120 V: 0.12 A."
   }
  ],
  "scr-half-wave-phase-control": [
@@ -236,7 +236,7 @@
     7
    ],
    "wrap": 72,
-   "text": "WHAT IT DOES: controls how much of each positive half-cycle of a 60 Hz line reaches a 100 ohm load, by choosing when the SCR (a latching switch) turns on.\n\nHOW IT WORKS: an SCR conducts from anode to cathode only after its gate has received a small current (0.2 mA here), and then it stays on until the current through it falls to zero. The line pushes a gate current through R1 (470k), D1 (which blocks the negative half-cycles) and R2 (22k). As the line voltage rises, the gate current rises with it. When it reaches 0.2 mA, at about 112 V (41 degrees after the zero crossing), the SCR turns on. The load then sees almost the whole line voltage, 1.7 A peak, until the line falls back to zero at the end of the half-cycle and the SCR switches off.\n\nWATCH: V line is a 170 V peak sine. I load is a series of 1.69 A peaks, each starting at 112 V, with an average of 0.43 A.\n\nTRY: set R1 to 220k: the gate current reaches 0.2 mA at about 55 V (18 degrees), so the SCR fires earlier and the average load current rises to 0.46 A. Set R1 to 1M: the gate current only peaks at 0.17 mA, the SCR never fires and the load stays off."
+   "text": "WHAT IT DOES: controls how much of each positive half-cycle of a 60 Hz line reaches a 100 Ω load, by choosing when the SCR (a latching switch) turns on.\n\nHOW IT WORKS: an SCR conducts from anode to cathode only after its gate has received a small current (0.2 mA here), and then it stays on until the current through it falls to zero. The line pushes a gate current through R1 (470k), D1 (which blocks the negative half-cycles) and R2 (22k). As the line voltage rises, the gate current rises with it. When it reaches 0.2 mA, at about 112 V (41 degrees after the zero crossing), the SCR turns on. The load then sees almost the whole line voltage, 1.7 A peak, until the line falls back to zero at the end of the half-cycle and the SCR switches off.\n\nWATCH: V line is a 170 V peak sine. I load is a series of 1.69 A peaks, each starting at 112 V, with an average of 0.43 A.\n\nTRY: set R1 to 220k: the gate current reaches 0.2 mA at about 55 V (18 degrees), so the SCR fires earlier and the average load current rises to 0.46 A. Set R1 to 1M: the gate current only peaks at 0.17 mA, the SCR never fires and the load stays off."
   },
   {
    "at": [
@@ -260,7 +260,7 @@
     12.1
    ],
    "wrap": 60,
-   "text": "Q1 is the SCR. RL (100 ohm) gets the tail of each positive half-cycle."
+   "text": "Q1 is the SCR. RL (100 Ω) gets the tail of each positive half-cycle."
   }
  ],
  "servo-pwm-sweep": [
@@ -304,7 +304,7 @@
     2
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: pulls a solenoid in with full current, then holds it with a fraction of the power.\n\nHOW IT WORKS: a solenoid needs a strong pull to move but much less to hold. M1 switches the coil (LS 50 mH in series with RSOL 24 ohm) on from 12 V. U1 is an OR gate: M1 is on if either input is high. VPULL stays high for 30 ms (from 5 ms), so M1 stays on and the coil current builds, with a 2 ms time constant, to 0.5 A (12 V / 24 ohm). After that only VPWM is left: a 20 kHz signal that is high for 30 % of each period, so M1 is on 15 us and off 35 us. The coil's inductance means its current cannot follow such short pulses: it settles to the average, 0.145 A. When M1 opens, D1 gives the coil current a path, so there is no voltage spike.\n\nWATCH: I coil is 0.50 A at 30 ms and 0.145 A afterwards (ripple 3 mA peak to peak). Coil power drops from 6 W to 0.5 W, a cut of 92 %.\n\nTRY: set VPWM's width to 25 us (50 % duty): the hold current rises to 0.25 A. Set it to 5 us (10 %): 45 mA."
+   "text": "WHAT IT DOES: pulls a solenoid in with full current, then holds it with a fraction of the power.\n\nHOW IT WORKS: a solenoid needs a strong pull to move but much less to hold. M1 switches the coil (LS 50 mH in series with RSOL 24 Ω) on from 12 V. U1 is an OR gate: M1 is on if either input is high. VPULL stays high for 30 ms (from 5 ms), so M1 stays on and the coil current builds, with a 2 ms time constant, to 0.5 A (12 V / 24 Ω). After that only VPWM is left: a 20 kHz signal that is high for 30 % of each period, so M1 is on 15 µs and off 35 µs. The coil's inductance means its current cannot follow such short pulses: it settles to the average, 0.145 A. When M1 opens, D1 gives the coil current a path, so there is no voltage spike.\n\nWATCH: I coil is 0.50 A at 30 ms and 0.145 A afterwards (ripple 3 mA peak to peak). Coil power drops from 6 W to 0.5 W, a cut of 92 %.\n\nTRY: set VPWM's width to 25 µs (50 % duty): the hold current rises to 0.25 A. Set it to 5 µs (10 %): 45 mA."
   },
   {
    "at": [
@@ -320,7 +320,7 @@
     3
    ],
    "wrap": 34,
-   "text": "LS (50 mH) and RSOL (24 ohm) are the coil. 12 V / 24 ohm = 0.5 A at full drive."
+   "text": "LS (50 mH) and RSOL (24 Ω) are the coil. 12 V / 24 Ω = 0.5 A at full drive."
   },
   {
    "at": [
@@ -338,7 +338,7 @@
     9
    ],
    "wrap": 80,
-   "text": "WHAT IT DOES: makes a 1 kHz sine of 9.6 V peak across a 16 ohm load from a 12 V supply, by switching MOSFETs at 200 kHz (sine PWM).\n\nHOW IT WORKS: VS is a 1 kHz sine and VT a 200 kHz triangle. Comparator UA compares them, so its output is a train of pulses whose width is set by where the sine is. UB does the same with VS2, the inverted sine. Each comparator drives a complementary pair of MOSFETs (a P-channel over an N-channel with joined gates): the leg's output is either 12 V or 0 V. The two legs have opposite duty, so the voltage between them is a PWM wave whose average is the sine. L1, L2 and C1 filter out the 200 kHz and leave the 1 kHz across RL.\n\nWATCH: LEG A and LEG B are 0 V and 12 V pulse trains with opposite duty; V out (A-B) is a clean sine of +-9.5 V (0.60 A in the 16 ohm load). I V1 peaks at 1.1 A and averages 0.27 A. The MOSFET thresholds are +-6.5 V, so while a gate crosses the middle one transistor of the leg has already turned off before the other turns on, and the leg never shorts the supply.\n\nTRY: set MP1 and MP2 vto to -3 and MN1 and MN2 vto to 3, the old values: the thresholds now add up to less than the 12 V rail, both transistors of a leg conduct while the gate crosses between 3 V and 9 V, and I V1 shows spikes of 42 A (3.7 A on average for 2.9 W in the load)."
+   "text": "WHAT IT DOES: makes a 1 kHz sine of 9.6 V peak across a 16 Ω load from a 12 V supply, by switching MOSFETs at 200 kHz (sine PWM).\n\nHOW IT WORKS: VS is a 1 kHz sine and VT a 200 kHz triangle. Comparator UA compares them, so its output is a train of pulses whose width is set by where the sine is. UB does the same with VS2, the inverted sine. Each comparator drives a complementary pair of MOSFETs (a P-channel over an N-channel with joined gates): the leg's output is either 12 V or 0 V. The two legs have opposite duty, so the voltage between them is a PWM wave whose average is the sine. L1, L2 and C1 filter out the 200 kHz and leave the 1 kHz across RL.\n\nWATCH: LEG A and LEG B are 0 V and 12 V pulse trains with opposite duty. V out (A-B) is a clean sine of ±9.5 V (0.60 A in the 16 Ω load). I V1 peaks at 1.1 A and averages 0.27 A. The MOSFET thresholds are ±6.5 V, so while a gate crosses the middle one transistor of the leg has already turned off before the other turns on, and the leg never shorts the supply.\n\nTRY: set MP1 and MP2 vto to -3 and MN1 and MN2 vto to 3, the old values: the thresholds now add up to less than the 12 V rail, both transistors of a leg conduct while the gate crosses between 3 V and 9 V, and I V1 shows spikes of 42 A (3.7 A on average for 2.9 W in the load)."
   },
   {
    "at": [
@@ -346,7 +346,7 @@
     53
    ],
    "wrap": 42,
-   "text": "VS is a 1 kHz sine (6 V +-2.4 V), VS2 its opposite. VT is a 200 kHz triangle (3 V to 9 V)."
+   "text": "VS is a 1 kHz sine (6 V ±2.4 V), VS2 its opposite. VT is a 200 kHz triangle (3 V to 9 V)."
   },
   {
    "at": [
@@ -370,7 +370,7 @@
     41
    ],
    "wrap": 30,
-   "text": "L1, L2 (100 uH) and C1 (1 uF) filter at about 11 kHz. Across RL (16 ohm): a sine of 9.6 V peak, 0.6 A."
+   "text": "L1, L2 (100 µH) and C1 (1 µF) filter at about 11 kHz. Across RL (16 Ω): a sine of 9.6 V peak, 0.6 A."
   }
  ],
  "stepper-uln2003": [
@@ -380,7 +380,7 @@
     -10.1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: steps a small 5 V unipolar stepper motor (28BYJ-48 style) through its four windings with a ULN2003 driver.\n\nHOW IT WORKS: energise one winding and the rotor turns to line up with it; energise the next and it turns again. Sources PA1, PB1, PA2 and PB2 go high one after the other, 5 ms each. The ULN2003 (U1) is a bank of transistors: a high input switches that winding's end to ground, and since the motor's common wire is at +5 V, current flows through that winding only: 5 V / 50 ohm, which is 84 mA after the driver's own drop. When a winding is switched off its current keeps flowing and pushes its end above 5 V until a diode inside the ULN2003 (through COM) catches it and returns the energy to the supply.\n\nWATCH: M1's shaft turns 0.18 degrees per step (360 degrees / 32 steps through its 1:64 gear): after a few unsteady steps at the start (the rotor starts between two windings) it moves one step every 5 ms. A1 sits at 0.79 V while on and jumps to 5.78 V at turn-off, the clamp diode. I A1 reads -84 mA while selected: the winding current comes out of the A1 lead into the ULN2003, and a current probe counts the current into the pin.\n\nTRY: set all four sources to width 10 ms (two windings on at a time): the supply current rises from 73 mA to 156 mA, and the motor has more torque."
+   "text": "WHAT IT DOES: steps a small 5 V unipolar stepper motor (28BYJ-48 style) through its four windings with a ULN2003 driver.\n\nHOW IT WORKS: energise one winding and the rotor turns to line up with it. Energise the next and it turns again. Sources PA1, PB1, PA2 and PB2 go high one after the other, 5 ms each. The ULN2003 (U1) is a bank of transistors: a high input switches that winding's end to ground, and since the motor's common wire is at +5 V, current flows through that winding only: 5 V / 50 Ω, which is 84 mA after the driver's own drop. When a winding is switched off its current keeps flowing and pushes its end above 5 V until a diode inside the ULN2003 (through COM) catches it and returns the energy to the supply.\n\nWATCH: M1's shaft turns 0.18 degrees per step (360 degrees / 32 steps through its 1:64 gear): after a few unsteady steps at the start (the rotor starts between two windings) it moves one step every 5 ms. A1 sits at 0.79 V while on and jumps to 5.78 V at turn-off, the clamp diode. I A1 reads -84 mA while selected: the winding current comes out of the A1 lead into the ULN2003, and a current probe counts the current into the pin.\n\nTRY: set all four sources to width 10 ms (two windings on at a time): the supply current rises from 73 mA to 156 mA, and the motor has more torque."
   },
   {
    "at": [
@@ -404,7 +404,7 @@
     21
    ],
    "wrap": 50,
-   "text": "M1's common wire sits at +5 V. Each winding is 50 ohm: 84 mA when on."
+   "text": "M1's common wire sits at +5 V. Each winding is 50 Ω: 84 mA when on."
   }
  ],
  "three-phase-inverter-six-step": [
@@ -422,7 +422,7 @@
     0
    ],
    "wrap": 90,
-   "text": "HOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting the leg to +24 V or to 0 V. Each leg spends 490 us high, 10 us off, 490 us low, 10 us off, repeating at 1 kHz; B is shifted by a third of a cycle and C by two thirds. At any moment two legs sit at one level and the third at the other, so the star point of the three 10 ohm + 2 mH windings is at 8 V or 16 V and current flows from the high legs through their windings into the low one. That makes six steps per cycle, one every 167 us. The 10 us gaps keep the top and bottom of a leg from being on together."
+   "text": "HOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting the leg to +24 V or to 0 V. Each leg spends 490 µs high, 10 µs off, 490 µs low, 10 µs off, repeating at 1 kHz. B is shifted by a third of a cycle and C by two thirds. At any moment two legs sit at one level and the third at the other, so the star point of the three 10 Ω + 2 mH windings is at 8 V or 16 V and current flows from the high legs through their windings into the low one. That makes six steps per cycle, one every 167 µs. The 10 µs gaps keep the top and bottom of a leg from being on together."
   },
   {
    "at": [
@@ -430,7 +430,7 @@
     0
    ],
    "wrap": 48,
-   "text": "WATCH: V star steps between 7.8 V and 16.2 V. Each phase current peaks at 0.94 A, 120 degrees apart; the supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 us (no gap): the supply current spikes to 1465 A at the edges."
+   "text": "WATCH: V star steps between 7.8 V and 16.2 V. Each phase current peaks at 0.94 A, 120 degrees apart. The supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 µs (no gap): the supply current spikes to 1465 A at the edges."
   },
   {
    "at": [
@@ -438,7 +438,7 @@
     26
    ],
    "wrap": 34,
-   "text": "V1 (24 V) feeds three legs, each a P and an N MOSFET with its own gate source: 1 kHz, 490 us on, 10 us dead time."
+   "text": "V1 (24 V) feeds three legs, each a P and an N MOSFET with its own gate source: 1 kHz, 490 µs on, 10 µs dead time."
   },
   {
    "at": [
@@ -446,7 +446,7 @@
     25
    ],
    "wrap": 19,
-   "text": "Legs A, B and C are driven 120 degrees (333 us) apart."
+   "text": "Legs A, B and C are driven 120 degrees (333 µs) apart."
   },
   {
    "at": [
@@ -454,7 +454,7 @@
     18.6
    ],
    "wrap": 34,
-   "text": "The star load is 2 mH + 10 ohm per phase: currents lag by L/R = 0.2 ms. RN (1 Mohm) ties the star point to ground."
+   "text": "The star load is 2 mH + 10 Ω per phase: currents lag by L/R = 0.2 ms. RN (1 MΩ) ties the star point to ground."
   }
  ],
  "totem-pole-gate-driver": [
@@ -464,7 +464,7 @@
     -11.4
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: compares driving a MOSFET gate through a resistor (top) with a two-transistor totem-pole buffer (bottom), from the same signal.\n\nHOW IT WORKS: a MOSFET gate is a 1.5 nF capacitor: it must be charged to turn the MOSFET on and discharged to turn it off, so speed depends on the current the driver can supply. Top: VIN charges the gate through RG1 (1k), at most 12 mA, a time constant of 1.5 us. Bottom: Q1 (NPN) and Q2 (PNP) are emitter followers that multiply the 12 mA from RB by their gain (about 50): up to 0.31 A reaches M2's gate through RG2 (4.7 ohm). VIN high turns Q1 on and connects the gate to 12 V; VIN low turns on Q2 and pulls it to ground.\n\nWATCH: M2's drain is down within 50 ns of VIN rising; M1's stays at 12 V until 0.5 us and is down at 0.8 us. When VIN falls M2's drain is back up in 0.15 us, M1's after 2.8 us.\n\nTRY: set RG2 to 100 ohm: M2's drain falls at 0.1 to 0.15 us instead of within 50 ns."
+   "text": "WHAT IT DOES: compares driving a MOSFET gate through a resistor (top) with a two-transistor totem-pole buffer (bottom), from the same signal.\n\nHOW IT WORKS: a MOSFET gate is a 1.5 nF capacitor: it must be charged to turn the MOSFET on and discharged to turn it off, so speed depends on the current the driver can supply. Top: VIN charges the gate through RG1 (1k), at most 12 mA, a time constant of 1.5 µs. Bottom: Q1 (NPN) and Q2 (PNP) are emitter followers that multiply the 12 mA from RB by their gain (about 50): up to 0.31 A reaches M2's gate through RG2 (4.7 Ω). VIN high turns Q1 on and connects the gate to 12 V. VIN low turns on Q2 and pulls it to ground.\n\nWATCH: M2's drain is down within 50 ns of VIN rising. M1's stays at 12 V until 0.5 µs and is down at 0.8 µs. When VIN falls M2's drain is back up in 0.15 µs, M1's after 2.8 µs.\n\nTRY: set RG2 to 100 Ω: M2's drain falls at 0.1 to 0.15 µs instead of within 50 ns."
   },
   {
    "at": [
@@ -472,7 +472,7 @@
     4.5
    ],
    "wrap": 42,
-   "text": "Top: VIN drives M1 straight through RG1 (1k). 1k x 1.5 nF = 1.5 us, so the gate and the drain edge are slow."
+   "text": "Top: VIN drives M1 straight through RG1 (1k). 1k x 1.5 nF = 1.5 µs, so the gate and the drain edge are slow."
   },
   {
    "at": [
@@ -480,7 +480,7 @@
     17.8
    ],
    "wrap": 28,
-   "text": "Bottom: Q1 and Q2 are emitter followers that multiply the 12 mA from RB about 50 times. RG2 (4.7 ohm) limits the peak."
+   "text": "Bottom: Q1 and Q2 are emitter followers that multiply the 12 mA from RB about 50 times. RG2 (4.7 Ω) limits the peak."
   },
   {
    "at": [
@@ -488,7 +488,7 @@
     4
    ],
    "wrap": 24,
-   "text": "M2's drain falls in under 0.1 us, M1's takes 0.8 us. RL1 and RL2 are 12 ohm."
+   "text": "M2's drain falls in under 0.1 µs, M1's takes 0.8 µs. RL1 and RL2 are 12 Ω."
   }
  ],
  "triac-lamp-dimmer": [
@@ -522,7 +522,7 @@
     21
    ],
    "wrap": 22,
-   "text": "RLAMP: 144 ohm, 100 W. Lower RV to brighten the lamp."
+   "text": "RLAMP: 144 Ω, 100 W. Lower RV to brighten the lamp."
   }
  ],
  "low-side-mosfet-floating-gate-at-boot": [
@@ -532,7 +532,7 @@
     45
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: switches a 24 ohm lamp from 12 V with a logic-level MOSFET, twice, to show what a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V sits on the gate. The upper circuit has a 100 ohm gate resistor and a 10 k pull-down, which forms a divider with the pull-up. The lower circuit has the gate resistor only. The firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25 pA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates are driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V. The pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits the current into the gate capacitance."
+   "text": "WHAT IT DOES: switches a 24 Ω lamp from 12 V with a logic-level MOSFET, twice, to show what a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V sits on the gate. The upper circuit has a 100 Ω gate resistor and a 10 k pull-down, which forms a divider with the pull-up. The lower circuit has the gate resistor only. The firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25 pA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates are driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V. The pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits the current into the gate capacitance."
   }
  ],
  "inductive-load-without-clamp-avalanche-energy": [
@@ -542,7 +542,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns off a 24 V solenoid (0.2 H, 40 ohm) with a 60 V MOSFET, once with no clamp and once with a flyback diode.\n\nHOW IT WORKS: The coil current of about 0.58 A cannot stop at once. Without a clamp the drain rises until the transistor breaks down at its 60 V rating, modelled by the zener across it, and the transistor absorbs the energy. With the flyback diode the current circulates in the diode and the coil resistance.\n\nWATCH: The unclamped drain peaks at 60.5 V and the avalanche takes 40 mJ from the circuit, more than the 34 mJ stored in the coil because the supply keeps pushing while the current falls. The clamped drain peaks at 25.0 V.\n\nTRY: Raise the avalanche voltage to 100 V. The drain then peaks at that voltage and the current falls faster, and the transistor must withstand the higher voltage. Avalanche is a rating of last resort and should not be used as a clamp."
+   "text": "WHAT IT DOES: turns off a 24 V solenoid (0.2 H, 40 Ω) with a 60 V MOSFET, once with no clamp and once with a flyback diode.\n\nHOW IT WORKS: The coil current of about 0.58 A cannot stop at once. Without a clamp the drain rises until the transistor breaks down at its 60 V rating, modelled by the zener across it, and the transistor absorbs the energy. With the flyback diode the current circulates in the diode and the coil resistance.\n\nWATCH: The unclamped drain peaks at 60.5 V and the avalanche takes 40 mJ from the circuit, more than the 34 mJ stored in the coil because the supply keeps pushing while the current falls. The clamped drain peaks at 25.0 V.\n\nTRY: Raise the avalanche voltage to 100 V. The drain then peaks at that voltage and the current falls faster, and the transistor must withstand the higher voltage. Avalanche is a rating of last resort and should not be used as a clamp."
   }
  ],
  "switch-node-ring-rc-snubber-sized-from-ring": [
@@ -552,7 +552,7 @@
     6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: damps the ringing of a switch node with an RC snubber whose values come from the ring itself.\n\nHOW IT WORKS: The 1 uH of wiring and the 200 pF of the node ring at 11.2 MHz. The characteristic impedance is sqrt(L / C) = 71 ohm. The snubber resistor should be about that value and the snubber capacitor three to five times the node capacitance. The four circuits are the bare node and snubbers of 5 ohm, 68 ohm and 1 k, all with 1 nF.\n\nWATCH: The bare node peaks at 23.9 V and still rings by 23 V peak to peak between 0.8 and 1.5 us. With 68 ohm the peak is 16.0 V and the ring is gone. With 5 ohm the peak is 22.0 V and the ring is 6.9 V. With 1 k the peak is 22.7 V and the ring is 4.7 V.\n\nTRY: Make the snubber capacitor 100 pF. It is too small to take the energy of the ring and the damping is poor. Make it 10 nF and the snubber dissipates more power on every edge."
+   "text": "WHAT IT DOES: damps the ringing of a switch node with an RC snubber whose values come from the ring itself.\n\nHOW IT WORKS: The 1 µH of wiring and the 200 pF of the node ring at 11.2 MHz. The characteristic impedance is sqrt(L / C) = 71 Ω. The snubber resistor should be about that value and the snubber capacitor three to five times the node capacitance. The four circuits are the bare node and snubbers of 5 Ω, 68 Ω and 1 k, all with 1 nF.\n\nWATCH: The bare node peaks at 23.9 V and still rings by 23 V peak to peak between 0.8 and 1.5 µs. With 68 Ω the peak is 16.0 V and the ring is gone. With 5 Ω the peak is 22.0 V and the ring is 6.9 V. With 1 k the peak is 22.7 V and the ring is 4.7 V.\n\nTRY: Make the snubber capacitor 100 pF. It is too small to take the energy of the ring and the damping is poor. Make it 10 nF and the snubber dissipates more power on every edge."
   }
  ],
  "bootstrap-capacitor-droop-on-long-on-time": [
@@ -562,7 +562,7 @@
     10
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: drives a high-side N-MOSFET from a bootstrap capacitor, with two capacitor sizes, and holds the output on for 4 ms.\n\nHOW IT WORKS: While the low-side transistor pulls the node to ground, a Schottky diode charges the bootstrap capacitor from 12 V. During the on-time the capacitor supplies the gate and a 100 k resistor models 100 uA of driver leakage. Two 100 kHz cycles charge it, then the output stays on.\n\nWATCH: With 1 uF the gate-to-source voltage at 4.9 ms is 11.25 V and the load stays at 23.97 V. With 47 nF it has fallen to 3.58 V, the transistor is nearly in its threshold region and the load voltage has dropped to 17.1 V.\n\nTRY: Set the 47 nF capacitor to 220 nF. The droop shrinks in proportion. Real drivers also need a refresh cycle for 100 percent duty, which a charge pump provides."
+   "text": "WHAT IT DOES: drives a high-side N-MOSFET from a bootstrap capacitor, with two capacitor sizes, and holds the output on for 4 ms.\n\nHOW IT WORKS: While the low-side transistor pulls the node to ground, a Schottky diode charges the bootstrap capacitor from 12 V. During the on-time the capacitor supplies the gate and a 100 k resistor models 100 µA of driver leakage. Two 100 kHz cycles charge it, then the output stays on.\n\nWATCH: With 1 µF the gate-to-source voltage at 4.9 ms is 11.25 V and the load stays at 23.97 V. With 47 nF it has fallen to 3.58 V, the transistor is nearly in its threshold region and the load voltage has dropped to 17.1 V.\n\nTRY: Set the 47 nF capacitor to 220 nF. The droop shrinks in proportion. Real drivers also need a refresh cycle for 100 percent duty, which a charge pump provides."
   }
  ],
  "half-bridge-dead-time-shoot-through": [
@@ -572,7 +572,7 @@
     41
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: switches a 24 V bus into an inductive load with two half-bridges, one with no dead time and one with 200 ns.\n\nHOW IT WORKS: In the upper bridge the gate of one transistor falls at the instant the gate of the other rises. Each gate has 10 ohm in series with 1.5 nF, so for a few tens of nanoseconds both transistors are partly on and the bus is almost short-circuited. The lower bridge waits 200 ns, and the load current flows in the body diode of the other transistor meanwhile.\n\nWATCH: The bus current peaks at 88 A with no dead time and at 0.52 A with 200 ns. The mean bus current is 0.41 A against 0.094 A. With dead time the switch node dips to -0.71 V, the body diode drop.\n\nTRY: Set the dead time to 10 ns. The spike returns because the gate charge needs longer than that to leave. The dead time must exceed the turn-off delay of the transistor."
+   "text": "WHAT IT DOES: switches a 24 V bus into an inductive load with two half-bridges, one with no dead time and one with 200 ns.\n\nHOW IT WORKS: In the upper bridge the gate of one transistor falls at the instant the gate of the other rises. Each gate has 10 Ω in series with 1.5 nF, so for a few tens of nanoseconds both transistors are partly on and the bus is almost short-circuited. The lower bridge waits 200 ns, and the load current flows in the body diode of the other transistor meanwhile.\n\nWATCH: The bus current peaks at 88 A with no dead time and at 0.52 A with 200 ns. The mean bus current is 0.41 A against 0.094 A. With dead time the switch node dips to -0.71 V, the body diode drop.\n\nTRY: Set the dead time to 10 ns. The spike returns because the gate charge needs longer than that to leave. The dead time must exceed the turn-off delay of the transistor."
   }
  ],
  "mosfet-gate-drive-ringing-gate-resistor": [
@@ -582,7 +582,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop inductance, with 0.5 ohm and 10 ohm in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz. The critical damping resistance is 2 sqrt(L / C) = 7.3 ohm. The driver steps from 0 to 12 V in 3 ns.\n\nWATCH: With 0.5 ohm the gate overshoots to 22.5 V and rings, above the 20 V rating. With 10 ohm it rises to 11.98 V without overshoot.\n\nTRY: Use 5 ohm and the gate overshoot is reduced but not removed. A larger gate resistor slows the edge and raises the switching loss."
+   "text": "WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop inductance, with 0.5 Ω and 10 Ω in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz. The critical damping resistance is 2 sqrt(L / C) = 7.3 Ω. The driver steps from 0 to 12 V in 3 ns.\n\nWATCH: With 0.5 Ω the gate overshoots to 22.5 V and rings, above the 20 V rating. With 10 Ω it rises to 11.98 V without overshoot.\n\nTRY: Use 5 Ω and the gate overshoot is reduced but not removed. A larger gate resistor slows the edge and raises the switching loss."
   }
  ],
  "adjustable-rail-jumper-board": [
@@ -592,7 +592,7 @@
     -13.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by one three-way solder jumper. It carries the usual board furniture: an input header, three test points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 ohm) over the lower leg sets the output: Vout = 1.25 x (1 + R2 / R1) plus a few millivolts of ADJ pin current. JP1 puts R2A (330 ohm) or R2B (604 ohm) in the lower leg. C1 and C2 are 10 uF capacitors and RL is a 100 ohm load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus 1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output. The mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads 5.05 V and ADJ 3.80 V."
+   "text": "WHAT IT DOES: a small regulator board whose output, 3.3 V or 5 V, is chosen at assembly by one three-way solder jumper. It carries the usual board furniture: an input header, three test points, two mounting holes and three fiducials for the pick and place machine.\n\nHOW IT WORKS: U1 holds 1.25 V between OUT and ADJ, so the divider R1 (200 Ω) over the lower leg sets the output: Vout = 1.25 × (1 + R2 / R1) plus a few millivolts of ADJ pin current. JP1 puts R2A (330 Ω) or R2B (604 Ω) in the lower leg. C1 and C2 are 10 µF capacitors and RL is a 100 Ω load.\n\nWATCH: with the jumper on R2A the output reads 3.33 V, ADJ is at 2.08 V (the output minus 1.25 V) and the load takes 33 mA. TP1, TP2 and TP3 are on the input, ADJ and the output. The mounting holes are tied to ground and the fiducials do nothing electrically.\n\nTRY: select JP1 and set its state to 1. The centre pad now joins R2B, the output reads 5.05 V and ADJ 3.80 V."
   },
   {
    "at": [
@@ -618,7 +618,7 @@
     -11.9
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs normally. Lifted, an ammeter can be put across its two pads, so the board current is read without cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and the board net VB. TP1 and TP2 mark the two sides. C1 (100 uF) is the board reservoir capacitor and RL (120 ohm) stands for the board. The current through JP1 is the board current.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV across the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90 V, because 0.1 A across 1 ohm drops 0.1 V."
+   "text": "WHAT IT DOES: a zero-ohm link in the supply of a small board. Fitted, the board runs normally. Lifted, an ammeter can be put across its two pads, so the board current is read without cutting a track.\n\nHOW IT WORKS: JP1 is a link with 1 milliohm of resistance between the input net V12 and the board net VB. TP1 and TP2 mark the two sides. C1 (100 µF) is the board reservoir capacitor and RL (120 Ω) stands for the board. The current through JP1 is the board current.\n\nWATCH: the board draws 100 mA. V12 is 12.000 V and VB is 11.9999 V, a drop of 0.1 mV across the link. The probe I board reads the current through JP1.\n\nTRY: select JP1 and set r to 1 (one ohm, a poor joint or a small shunt). VB falls to 11.90 V, because 0.1 A across 1 Ω drops 0.1 V."
   },
   {
    "at": [
@@ -636,7 +636,7 @@
     -5.7
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a regulator that corrects for the voltage lost in its own output cable. Its feedback divider is connected at the load end of the cable by a separate sense line, not at its own output pin.\n\nHOW IT WORKS: U1 regulates the voltage at ADJ to 1.24 V, so the divider R1 (3k) over R2 (1k) sets the sensed voltage to 1.24 x (1 + 3) = 4.96 V. The top of R1 is joined to the load pad through the net tie NT1, which makes SENSE and LOAD one net. The sense line carries almost no current, so it has no drop of its own.\n\nWATCH: VOUT at the regulator is 5.04 V while LOAD at the far end is 4.96 V, exactly the set value. The 0.49 A load current drops 0.08 V in the supply lead. RET, the return lead voltage, is 0.08 V, which the sense line cannot see, so the load itself gets 4.88 V.\n\nTRY: select W1 and set len to 10. The output cable drops twice as much, VOUT rises to 5.13 V and LOAD still reads 4.96 V."
+   "text": "WHAT IT DOES: a regulator that corrects for the voltage lost in its own output cable. Its feedback divider is connected at the load end of the cable by a separate sense line, not at its own output pin.\n\nHOW IT WORKS: U1 regulates the voltage at ADJ to 1.24 V, so the divider R1 (3k) over R2 (1k) sets the sensed voltage to 1.24 × (1 + 3) = 4.96 V. The top of R1 is joined to the load pad through the net tie NT1, which makes SENSE and LOAD one net. The sense line carries almost no current, so it has no drop of its own.\n\nWATCH: VOUT at the regulator is 5.04 V while LOAD at the far end is 4.96 V, exactly the set value. The 0.49 A load current drops 0.08 V in the supply lead. RET, the return lead voltage, is 0.08 V, which the sense line cannot see, so the load itself gets 4.88 V.\n\nTRY: select W1 and set len to 10. The output cable drops twice as much, VOUT rises to 5.13 V and LOAD still reads 4.96 V."
   },
   {
    "at": [
@@ -662,7 +662,7 @@
     28
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: controls the speed of a 48 V DC motor by switching it on and off 5000 times a second with an IGBT, instead of wasting power in a series resistor or a linear transistor.\n\nHOW IT WORKS: M1 is a brushed motor of 48 V with an inductance of 2 mH and a load torque. The IGBT Q1 connects its lower end to ground when VG is high, 15 V through the gate resistor RG (10 ohm). When Q1 turns off, the motor current cannot stop at once, so it flows through the freewheel diode D1 back to the 48 V rail. The average voltage on the motor is the duty cycle times 48 V, here 50 percent, so 24 V.\n\nWATCH: COLL, the lower end of the motor, goes between 1.26 V when the IGBT conducts and 48.9 V when it is off, at 5.000 kHz, and averages 25.1 V. The motor current averages 3.30 A and goes between 2.71 A and 3.90 A. The IGBT drops 1.26 V at its highest current, so it dissipates about 4 W when it conducts and about 2 W on average.\n\nTRY: set VG duty to 0.8. The average of COLL falls to 10.8 V, which means 37.2 V on the motor, and the motor runs faster. Set VG duty to 0.25. COLL averages 36.9 V, 11.1 V on the motor."
+   "text": "WHAT IT DOES: controls the speed of a 48 V DC motor by switching it on and off 5000 times a second with an IGBT, instead of wasting power in a series resistor or a linear transistor.\n\nHOW IT WORKS: M1 is a brushed motor of 48 V with an inductance of 2 mH and a load torque. The IGBT Q1 connects its lower end to ground when VG is high, 15 V through the gate resistor RG (10 Ω). When Q1 turns off, the motor current cannot stop at once, so it flows through the freewheel diode D1 back to the 48 V rail. The average voltage on the motor is the duty cycle times 48 V, here 50 percent, so 24 V.\n\nWATCH: COLL, the lower end of the motor, goes between 1.26 V when the IGBT conducts and 48.9 V when it is off, at 5.000 kHz, and averages 25.1 V. The motor current averages 3.30 A and goes between 2.71 A and 3.90 A. The IGBT drops 1.26 V at its highest current, so it dissipates about 4 W when it conducts and about 2 W on average.\n\nTRY: set VG duty to 0.8. The average of COLL falls to 10.8 V, which means 37.2 V on the motor, and the motor runs faster. Set VG duty to 0.25. COLL averages 36.9 V, 11.1 V on the motor."
   },
   {
    "at": [
@@ -730,7 +730,7 @@
     -14.3
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: drives a full bridge so that the delay between two square waves sets how much power the load gets, with no change to the 24 V bus.\n\nHOW IT WORKS: leg A follows PWMA and leg B follows PWMB, which is the same wave delayed by 7.5 us. Each leg has its own dead-time block, U1 and U2, so its two switches are never on together. The floating sources E1 and E2 stand in for the gate drivers. Both switch nodes are at 24 V together or at 0 V together for most of the cycle, so the load sees 0 V. For 7.5 us in each half cycle they disagree and the load sees the full 24 V.\n\nWATCH: HA falls at 225.0 us and LA rises 200 ns later. SWB follows SWA 7.5 us late, its edges at 207.5 us and 232.5 us against 200.0 us and 225.0 us for SWA. The load voltage is +24 V or -24 V for 30 percent of the time, which is 13.1 V RMS. The inductor current peaks at 1.14 A.\n\nTRY: select VB and set delay to 2.5e-5. The legs are now in antiphase and the load sees 24.0 V RMS with a current peak of 2.77 A. Set delay to 0 and both legs agree, the load sees no voltage and the current is 0 A."
+   "text": "WHAT IT DOES: drives a full bridge so that the delay between two square waves sets how much power the load gets, with no change to the 24 V bus.\n\nHOW IT WORKS: leg A follows PWMA and leg B follows PWMB, which is the same wave delayed by 7.5 µs. Each leg has its own dead-time block, U1 and U2, so its two switches are never on together. The floating sources E1 and E2 stand in for the gate drivers. Both switch nodes are at 24 V together or at 0 V together for most of the cycle, so the load sees 0 V. For 7.5 µs in each half cycle they disagree and the load sees the full 24 V.\n\nWATCH: HA falls at 225.0 µs and LA rises 200 ns later. SWB follows SWA 7.5 µs late, its edges at 207.5 µs and 232.5 µs against 200.0 µs and 225.0 µs for SWA. The load voltage is +24 V or -24 V for 30 percent of the time, which is 13.1 V RMS. The inductor current peaks at 1.14 A.\n\nTRY: select VB and set delay to 2.5e-5. The legs are now in antiphase and the load sees 24.0 V RMS with a current peak of 2.77 A. Set delay to 0 and both legs agree, the load sees no voltage and the current is 0 A."
   },
   {
    "at": [
@@ -764,7 +764,7 @@
     -9.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sets the power of a heater by switching it fully on and off slowly, with a solid-state relay that has no contacts to wear out.\n\nHOW IT WORKS: U1 holds HEAT at a duty of 0.3 with a period of 0.5 s. HEAT drives the input LED of the DC relay K1 through R1, about 7 mA against the 5 mA the relay needs to turn on. The relay output is a MOSFET in series with the 8 ohm heater RH from the 12 V rail, so RH is either on or off. Over one 0.5 s period the heater is on for 0.15 s, 30 percent of the time.\n\nWATCH: HEAT rises at 500 ms and falls at 650 ms. While it is high the heater sees 11.85 V and takes 1.481 A, which is 17.5 W. The relay itself drops 0.15 V. Averaged over a whole period the heater power is 5.3 W, 30 percent of 17.5 W.\n\nTRY: select U1 and change HEAT = 0.3 to HEAT = 0.6. HEAT now falls at 800 ms and the average power doubles. Or select R1 and set r to 470. The input current falls to 4 mA, below the 5 mA the relay needs, and the heater never turns on."
+   "text": "WHAT IT DOES: sets the power of a heater by switching it fully on and off slowly, with a solid-state relay that has no contacts to wear out.\n\nHOW IT WORKS: U1 holds HEAT at a duty of 0.3 with a period of 0.5 s. HEAT drives the input LED of the DC relay K1 through R1, about 7 mA against the 5 mA the relay needs to turn on. The relay output is a MOSFET in series with the 8 Ω heater RH from the 12 V rail, so RH is either on or off. Over one 0.5 s period the heater is on for 0.15 s, 30 percent of the time.\n\nWATCH: HEAT rises at 500 ms and falls at 650 ms. While it is high the heater sees 11.85 V and takes 1.481 A, which is 17.5 W. The relay itself drops 0.15 V. Averaged over a whole period the heater power is 5.3 W, 30 percent of 17.5 W.\n\nTRY: select U1 and change HEAT = 0.3 to HEAT = 0.6. HEAT now falls at 800 ms and the average power doubles. Or select R1 and set r to 470. The input current falls to 4 mA, below the 5 mA the relay needs, and the heater never turns on."
   },
   {
    "at": [
@@ -798,7 +798,7 @@
     -9.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: controls the power of a 530 W mains heater by passing whole mains cycles, which keeps switching noise low because the relay switches only at zero crossings.\n\nHOW IT WORKS: U1 raises SSR for 100 ms and drops it for 100 ms. K1 is a zero-cross AC relay. It turns on at the first moment after SSR rises when the mains is within 15 V of zero, and it turns off at the first current zero after SSR falls. RH is 100 ohm on 230 V, 50 Hz, so the full power is 523 W.\n\nWATCH: SSR rises at 0 ms and the heater starts at 0.10 ms. SSR falls at 100 ms and the current stops at 109.9 ms, the next zero. The heater then stays off until 200.1 ms. The peak voltage is 323.7 V and the peak current 3.24 A. The average power over 0.2 s to 0.4 s is 287 W.\n\nTRY: select U1 and change the waits to 40ms on and 160ms off. The burst is 49.8 ms long and the average power falls to 131 W. Or select R1 and set r to 1000. The input current is 2.1 mA, the relay never turns on and the heater carries only 0.65 mA of leakage."
+   "text": "WHAT IT DOES: controls the power of a 530 W mains heater by passing whole mains cycles, which keeps switching noise low because the relay switches only at zero crossings.\n\nHOW IT WORKS: U1 raises SSR for 100 ms and drops it for 100 ms. K1 is a zero-cross AC relay. It turns on at the first moment after SSR rises when the mains is within 15 V of zero, and it turns off at the first current zero after SSR falls. RH is 100 Ω on 230 V, 50 Hz, so the full power is 523 W.\n\nWATCH: SSR rises at 0 ms and the heater starts at 0.10 ms. SSR falls at 100 ms and the current stops at 109.9 ms, the next zero. The heater then stays off until 200.1 ms. The peak voltage is 323.7 V and the peak current 3.24 A. The average power over 0.2 s to 0.4 s is 287 W.\n\nTRY: select U1 and change the waits to 40 ms on and 160 ms off. The burst is 49.8 ms long and the average power falls to 131 W. Or select R1 and set r to 1000. The input current is 2.1 mA, the relay never turns on and the heater carries only 0.65 mA of leakage."
   },
   {
    "at": [
@@ -822,7 +822,7 @@
     23
    ],
    "wrap": 34,
-   "text": "RH is the heater, 100 ohm."
+   "text": "RH is the heater, 100 Ω."
   },
   {
    "at": [

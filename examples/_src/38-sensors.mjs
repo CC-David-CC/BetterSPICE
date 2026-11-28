@@ -25,7 +25,7 @@ export default function (def0) {
   });
 
   def({ slug: 'ntc-bridge-amplifier', category: cat, name: 'NTC thermistor bridge with a differential amplifier',
-    description: 'A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature; the amplifier is a rail-to-rail type (output within 0.05 V of the supply rails, not the 1.2 V default, which would hold the output at 1.2 V for every temperature below about 31 degrees).',
+    description: 'A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature. The amplifier is a rail-to-rail type (output within 0.05 V of the supply rails, not the 1.2 V default, which would hold the output at 1.2 V for every temperature below about 31 degrees).',
     sim: sim(2e-3, 2e-4) }, L => {
     L.supply(3, 4);
     L.two('R1', 'res', [20, 12], 'd', 4, { r: 10000 }, undefined, ['VCC', 'A']);
@@ -130,7 +130,7 @@ export default function (def0) {
   });
 
   def({ slug: 'solar-cell-iv-curve', category: cat, name: 'Solar cell I-V curve',
-    description: 'A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee; MPPT converters track it.',
+    description: 'A single-diode solar cell model (Isc 100 mA, Voc 0.6 V) is swept from short circuit to open circuit by a voltage ramp: the current stays near 100 mA, then bends sharply down around 0.5 V (the knee) and reaches zero at Voc. The power peak (the maximum power point) sits just before the knee. MPPT converters track it.',
     sim: sim(10e-3, 1e-3, 2e-5) }, L => {
     L.vpl('VT', 3, 4, 'VT', [[0, 0], [10e-3, 0.65]]);
     L.two('SC', 'solar', [24, 12], 'd', 6, { isc: 0.1, voc: 0.6, cells: 1, g: 1000 }, undefined, ['VT', 'GND']);

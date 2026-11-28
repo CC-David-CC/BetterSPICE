@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "I2C pull-up resistors: rise time against bus capacitance and the low level",
   "category": "Interface",
-  "description": "The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 ohm on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 us that no I2C mode accepts. The window between a maximum and a minimum value is narrow.",
+  "description": "The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 Ω on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 µs that no I2C mode accepts. The window between a maximum and a minimum value is narrow.",
   "sim": {"dt":5e-9,"speed":0.000003,"vRange":4,"simulate":{"stop":0.00003,"maxStep":1e-8}},
   "parts": [
     {"id":"V33","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":3.3}},
@@ -54,6 +54,6 @@
     {"label":"V bus 33k","kind":"v","at":[36,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[59,7],"text":"WHAT IT DOES: drives the same 200 pF I2C line through 1 k, 4.7 k and 33 k pull-ups to\n3.3 V, with a driver of 30 ohm.\n\nHOW IT WORKS: The rise time from 30 percent to 70 percent is 0.85 R C. The standard mode\nlimit is 1000 ns and the fast mode limit is 300 ns. The pull-up must also be large\nenough for the driver to hold the low level and for the 3 mA sink current limit.\n\nWATCH: The rise times are 169 ns, 796 ns and 5592 ns. The low levels are 96 mV, 21 mV\nand 3 mV. The 1 k value meets fast mode, the 4.7 k value meets standard mode and 33 k\nmeets neither.\n\nTRY: Reduce the bus capacitance to 100 pF and each rise time halves. Add a third device\nand the capacitance rises, so the largest allowed pull-up falls.","explain":true}
+    {"kind":"text","at":[59,7],"text":"WHAT IT DOES: drives the same 200 pF I2C line through 1 k, 4.7 k and 33 k pull-ups to\n3.3 V, with a driver of 30 Ω.\n\nHOW IT WORKS: The rise time from 30 percent to 70 percent is 0.85 R C. The standard mode\nlimit is 1000 ns and the fast mode limit is 300 ns. The pull-up must also be large\nenough for the driver to hold the low level and for the 3 mA sink current limit.\n\nWATCH: The rise times are 169 ns, 796 ns and 5592 ns. The low levels are 96 mV, 21 mV\nand 3 mV. The 1 k value meets fast mode, the 4.7 k value meets standard mode and 33 k\nmeets neither.\n\nTRY: Reduce the bus capacitance to 100 pF and each rise time halves. Add a third device\nand the capacitance rises, so the largest allowed pull-up falls.","explain":true}
   ]
 }
