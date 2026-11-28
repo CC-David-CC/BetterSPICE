@@ -170,6 +170,10 @@
   },
   {
    "name": "panel-error-exe"
+  },
+  {
+   "name": "drop-files-exe",
+   "smoke": true
   }
  ]
 }

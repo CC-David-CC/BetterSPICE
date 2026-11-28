@@ -67,7 +67,15 @@ The full installers (with the model library), the debs and the Arch packages are
 ```
 python scripts/release/test_windows_patch.py <v> --new-tree <tree> --base <oldest unpacked install> [--base <another>]
 bash   scripts/release/test_linux_patch.sh deb|arch <v> <base package> <patch> <other platform's patch> [patterns file]
+python tools/test/linux-smoke.py --appimage <AppImage> --version <v> --rootfs <Ubuntu build distro exported with wsl --export>
+python tools/qa/update-local-exe.py --old <harness exe> --new <harness exe built with HARNESS_VERSION=<next>> --bs-patch <bs-patch>
+       --from-version <v> --to-version <next> --work D:/BetterSPICE-temp/update-local
 ```
+
+The Linux smoke run unpacks the AppImage in a throwaway WSL distro, checks the CLI's numbers and starts the app on Xvfb, then
+shuts the WSL VM down (it keeps gigabytes of page cache otherwise). The Mac build runs the same checks itself (codemagic.yaml,
+"Smoke test", tools/qa/mac-smoke.sh). The local update test runs a whole update, a failed install and a cut-off install against
+a test server on this PC with a key made for the run: never the release key or the update token.
 
 The Windows test patches copies of real older installs and checks that every file equals the new version while a copy's own
 `update.json`, notes and models stay. The Linux test does the same in a clean distro. Also run, on the commit: `cargo test --workspace`,

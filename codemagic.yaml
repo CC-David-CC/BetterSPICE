@@ -97,6 +97,11 @@ workflows:
           kill -0 $PID && echo "the app is still running after 20 s"
           screencapture -x shots/app.png || echo "no screen capture on this machine"
           kill $PID || true
+      - name: Smoke test, the command line's numbers and the app's control API (tools/qa/mac-smoke.sh)
+        script: |
+          set -o pipefail
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          bash tools/qa/mac-smoke.sh "$(ls -d target/release/bundle/macos/*.app)" "$V" "$PWD" | tee shots/smoke.txt
       - name: The Full installer (.pkg), with the model library
         script: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
