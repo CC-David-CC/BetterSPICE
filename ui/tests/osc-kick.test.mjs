@@ -88,3 +88,28 @@ test('after the kick: an oscillation, a slow growth, or a kick that dies away (a
   const dies = run(4000, x => 5e-6 * Math.exp(-x * 30) * Math.sin(2 * Math.PI * 30 * x));
   assert.equal(K.leftBalance(dies.t, dies.s), null);
 });
+
+// V1: the live view's kick (state/liveKick.ts) is the same pulse at the simulated time it is given, through the same
+// function generator code the engines run (engine/funcgen.ts): 0 A before, the plan's current for one live step, 0 A
+// after, and never again
+test('the live kick: one pulse of the plan at the time asked for, nothing before or after', async () => {
+  const F = await import('../src/engine/funcgen.ts');
+  const plan = K.planKick(relax, 1e-6);
+  const at = 2.345e-3;
+  const doc = { parts: relax.map(p => ({ ...p, pins: p.pins })), wires: [], labels: [], probes: [] };
+  const d = K.liveKickedDoc(doc, plan, at);
+  const src = d.parts.find(p => p.id === K.KICK_ID);
+  assert.deepEqual(src.pins[0], plan.at);
+  assert.ok(d.parts.some(p => p.id === `${K.KICK_ID}_GND` && p.type === 'gnd'));
+  assert.equal(d.parts.length, relax.length + 2);
+  const sh = F.funcShape(src.p, undefined, true);
+  const i = t => F.shapeValue(sh, t);
+  for (const t of [0, 1e-3, at - 1e-9, at]) assert.equal(i(t), 0, `before, t = ${t}`);
+  const mid = at + plan.width / 10 + plan.width / 2;
+  assert.ok(Math.abs(i(mid) - plan.amp) < 1e-12 * plan.amp, `during: ${i(mid)} vs ${plan.amp}`);
+  for (const t of [at + 3 * plan.width, at + 1, at + 1e3, at + 1e8]) assert.equal(i(t), 0, `after, t = ${t}`);
+  // the charge it puts in: the plan's current for one step (5 µV on the node's capacitance and resistor)
+  let q = 0; const n = 20000, t0 = at, t1 = at + 2 * plan.width;
+  for (let k = 0; k < n; k++) q += i(t0 + (k + 0.5) * (t1 - t0) / n) * (t1 - t0) / n;
+  assert.ok(Math.abs(q - plan.amp * (plan.width + plan.width / 10)) < 1e-3 * plan.amp * plan.width, `${q}`);
+});

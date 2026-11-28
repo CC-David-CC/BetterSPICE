@@ -24,6 +24,8 @@ import { isDesktop } from '@/agent/desktop';
 import { MenuBar } from './MenuBar';
 import { Toolbar } from './Toolbar';
 import { LiveQualityBanner } from './LiveQualityBanner';
+import { LiveKickNotice } from './LiveKickNotice';
+import { installLiveKick } from '@/state/liveKick';
 import { StatusBar } from './StatusBar';
 import { Palette } from './Palette';
 import { CanvasSlot } from './CanvasSlot';
@@ -69,6 +71,8 @@ import { pushConsole } from '@/state/ui';
 
 registerCoreCommands();
 installGuideKeys();
+// the live view's start-up kick for oscillators that sit balanced (as Simulate's)
+installLiveKick();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { const el = document.documentElement; el.dataset.ground = theme.value; el.dataset.theme = themeId.value; el.dataset.vcolor = voltageColours.value; });
 // window / taskbar title: the open file and an unsaved-changes dot (the desktop window follows document.title)
@@ -93,7 +97,7 @@ function Side() {
 function Center() {
   const m = viewMode.value;
   if (m === 'analysis') return <div class="center-an"><PanelBoundary name="analysis" label="The Analysis view"><AnalysisView /></PanelBoundary></div>;
-  return <div class="center-sch"><DocTabs /><LiveQualityBanner /><CanvasSlot /></div>;
+  return <div class="center-sch"><DocTabs /><LiveQualityBanner /><LiveKickNotice /><CanvasSlot /></div>;
 }
 
 export function App() {

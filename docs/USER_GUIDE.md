@@ -591,7 +591,18 @@ noise. After a transient that sat still, in a circuit with something that has ga
 BetterSPICE repeats the run with a 5 µV pulse on one input of the part with gain. If that run oscillates, the Analysis
 view offers it once per circuit: **Kick it**, **Always kick oscillators** (saved) or **Not now**. A run that already
 starts is never changed. **Simulate > Simulate with a start-up kick** asks for a kick directly, and **Simulate > Always
-kick oscillators** is the saved setting. The live view is not kicked.
+kick oscillators** is the saved setting.
+
+The live view does the same. When it sits still for a second (no node moves more than 100 µV over a second at the
+timebase) in a circuit with something that has gain and something that stores energy, a bar over the schematic offers
+the kick once per circuit, with the same choices: **Kick it** puts the same 5 µV pulse, one live step long, on the
+control input of the part with gain, at the present time of the live view. **Always kick oscillators** does that from
+now on without asking, and **Not now** leaves the circuit alone. One offer serves both: a circuit offered the kick in the
+live view is not offered it again after Simulate, and Kick it in one kicks it in the other. A live view that moves is
+never kicked. A circuit whose kick dies away is stable and is not tried again until it changes. The kick is added to the
+circuit the engine runs, never to your file, and it is taken out again once it has fired, so the WASM, native and JS
+engines all run the same kick. A live step too coarse for the oscillation (a fast oscillator at a slow timebase) can
+hold it still even after the kick: a slower timebase gives the live view the finer step it needs.
 
 **Threads.** The status bar says what may run in parallel: "Steps and tolerance 16 threads" is what parameter steps,
 Monte Carlo runs and the analysis pool may use. After a run it also says what that run used, such as "Last run 1 thread

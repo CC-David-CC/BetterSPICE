@@ -105,6 +105,15 @@ export function kickedDoc(doc: BscDoc, plan: KickPlan, stop: number): BscDoc {
   return { ...doc, parts: [...doc.parts, src, gnd] };
 }
 
+/** The live view's kick (state/liveKick.ts): the same current pulse, one live step long, starting at the simulated time
+ *  `at` (the live view has run past t = 0 when it is found sitting still). Before `at` the source gives 0 A (a pulse
+ *  wave holds its low level before its start delay), and its period of 10^9 s never brings a second pulse. */
+export const LIVE_KICK_PERIOD = 1e9;
+export function liveKickedDoc(doc: BscDoc, plan: KickPlan, at: number): BscDoc {
+  const d = kickedDoc(doc, plan, LIVE_KICK_PERIOD / 10);
+  return { ...d, parts: d.parts.map(p => (p.id === KICK_ID ? { ...p, p: { ...p.p, freq: 1 / LIVE_KICK_PERIOD, duty: (plan.width + Math.max(1e-12, plan.width / 10)) / LIVE_KICK_PERIOD, delay: Math.max(0, at) } } : p)) };
+}
+
 /** Largest swing (V) of the voltage signals between the fractions `a` and `b` of a run (0 = start, 1 = stop). */
 export function swingIn(t: ArrayLike<number>, series: Pick<Series, 'unit' | 'values'>[], a: number, b: number): number {
   const n = t.length;

@@ -39,6 +39,16 @@ export const kickOffer = signal<KickOffer | null>(null);
 /** Circuits the offer was shown for (saved: shown once per circuit), and the ones the user kicked this session. */
 const offered = new Set<string>((() => { try { return JSON.parse(store.get(OFFERED_KEY) ?? '[]') as string[]; } catch { return []; } })());
 const accepted = new Set<string>();
+/** The same answers for the live view (state/liveKick.ts): one offer per circuit for both, Kick it and the stable list
+ *  shared, so a circuit kicked in one is kicked in the other. */
+export const liveCircuitKey = () => circuitKey();
+export const wasOffered = (key: string) => offered.has(key);
+export function markOffered(key: string) { offered.add(key); store.set(OFFERED_KEY, JSON.stringify([...offered].slice(-200))); }
+export const isAccepted = (key: string) => accepted.has(key);
+export function markAccepted(key: string) { accepted.add(key); }
+export function markStableNow() { const s = shapeNow(); if (!isStable(s)) { stable.push(s); if (stable.length > 50) stable.shift(); } }
+export const stableNow = () => isStable(shapeNow());
+
 /** Circuits that stayed at rest after the kick: stable, nothing to offer. Known by the root's parts, wires and sheets
  *  (an edit makes new arrays): the flat document a run uses is a new object on every run of a circuit with sheets, and
  *  the run itself makes a new root when it marks the analysis it was run with, so neither identifies the circuit. */
