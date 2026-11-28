@@ -6,7 +6,7 @@
   "compatibility_date": "2026-11-01",
   // made with `npx wrangler@4 d1 create bspice-reports`; put the id it prints here before the first deploy
   "d1_databases": [
-    { "binding": "DB", "database_name": "bspice-reports", "database_id": "REPLACE-WITH-THE-ID-FROM-d1-create" }
+    { "binding": "DB", "database_name": "bspice-reports", "database_id": "7ce0742f-53f7-4b66-b6bb-d11604bdb8ae" }
   ],
   // Secrets, never in this file:
   //   npx wrangler@4 secret put IP_SALT --config web/report/wrangler.jsonc       (any long random text; reports are refused without it)
