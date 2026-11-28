@@ -1,0 +1,29 @@
+# Developer tools (`tools/`)
+
+This folder holds the scripts around the code: test runners, QA scripts that drive the app, generators for data the app reads, the model catalog pipeline and the manual build. Most are Node (`.mjs`) or Python scripts and each is run from the repository root. The tier runner in `test/` is the usual way to run the test suites. The other folders are run by hand or by the scripts that call them. Each folder has its own README with the files it holds and the command to run them.
+
+## Files
+
+| File | What it does |
+|---|---|
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `codedocs/` | The check that every source folder has a README.md naming each of its files. |
+| `e2e/` | Browser end-to-end suite that builds the UI and drives it in headless Chrome. |
+| `headless-defaults/` | Generator of the part defaults the command line uses when it adds a part. |
+| `import/` | Generator of the LTspice standard symbol table for the importer. |
+| `manual/` | Build of the PDF manual and the in-app guide from one set of chapter sources. |
+| `model-index/` | The model catalog pipeline: indexing, audits, validation baking, replacements and retirement. |
+| `param-kinds/` | Generator of the list of numeric part parameters for the command line. |
+| `picker/` | Builders of the library picker data for inductors, op-amps and regulators. |
+| `qa/` | QA scripts that drive the UI in headless Chrome or the real desktop app, plus the live, part battery and UI suites. |
+| `report-receiver/` | Receiver that collects bug reports from the report Worker and saves them to folders. |
+| `robustness/` | Comparison of BetterSPICE, ngspice and LTspice on the same circuits. |
+| `test/` | The tier runner and the test tools: edge and fuzz suites, identity check, performance tests. |
+| `ui-audit/` | Audits of the running UI: clipped text, hotkey map, frame rate, screenshots. |
+| `validate-examples/` | Build, validation and measurement tools for the example circuits. |
+| `voice/` | The writing-rule lint and the scripts that find and check user-facing text. |
+| `web-claude/` | End-to-end test of Connect Claude against the local Worker. |

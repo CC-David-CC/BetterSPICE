@@ -1,12 +1,13 @@
 // The voice lint over each body of BetterSPICE text, with what is allowed and why (tools/voice/lint.mjs has the rules,
 // tools/voice/texts.mjs finds the text). Used by ui/tests/voice-lint.test.mjs and tools/manual/build.mjs. The bar is
 // zero hits: each function returns the hits left, as one line each.
-//   node tools/voice/check.mjs [ui|pages|rust|docs|manual|examples|website|whatsnew]...   prints the hits, exit code 1 when there are any
-// The examples, website and whatsnew areas (V6) also hold prose to VOICE.md P3, no semicolon (rule id P3).
+//   node tools/voice/check.mjs [ui|pages|rust|docs|manual|examples|website|whatsnew|codedocs]...   prints the hits, exit code 1 when there are any
+// The examples, website, whatsnew and codedocs areas also hold prose to VOICE.md P3, no semicolon (rule id P3).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintText, lintMarkdown, proseOf } from './lint.mjs';
+import { checkReadmes } from '../codedocs/check.mjs';
 import { uiTexts, pageTexts, rustTexts, docFiles, jsTexts, looksProse, root, exampleTexts, websiteFiles, whatsNewTexts } from './texts.mjs';
 
 /** Code and data whose hits are not prose: [where (regex on file:line), rule ids or null for all, why] */
@@ -130,6 +131,23 @@ export function websiteHits(files = websiteFiles()) {
 /** What's new: the lint and P3 over every title and text. */
 export const whatsNewHits = (texts = whatsNewTexts()) => texts.flatMap(t => [...lintText(t.s), ...semis(t.s)].map(h => `${t.at} ${h.id} '${h.match}' in "${t.s.slice(0, 90)}" (${h.instead})`));
 
+/** The code guide and the folder READMEs (CODEBASE.md at the root, the folders of tools/codedocs/check.mjs): the lint and P3 over their prose. */
+export function codeDocFiles() {
+  const { folders } = checkReadmes();
+  const fs2 = folders.map(d => path.join(root, d.replace(/ \(data\)$/, ''), 'README.md'));
+  return [path.join(root, 'CODEBASE.md'), ...fs2].filter(f => fs.existsSync(f));
+}
+export function codeDocHits(files = codeDocFiles()) {
+  const out = [];
+  for (const f of files) {
+    const rel = path.relative(root, f).replace(/\\/g, '/');
+    proseOf(fs.readFileSync(f, 'utf8')).split('\n').forEach((s, i) => {
+      for (const h of [...lintText(s), ...semis(s)]) out.push(`${rel}:${i + 1} ${h.id} '${h.match}' in "${s.slice(Math.max(0, h.index - 40), h.index + 50).replace(/\s+/g, ' ').trim()}" (${h.instead})`);
+    });
+  }
+  return out;
+}
+
 export const uiHits = () => codeHits(uiTexts());
 export const pageHits = () => codeHits(pageTexts());
 export const rustHits = () => codeHits(rustTexts());
@@ -137,7 +155,7 @@ export const manualHits = () => docHits(manualFiles());
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const what = process.argv.slice(2).length ? process.argv.slice(2) : ['ui', 'pages', 'rust', 'docs'];
-  const run = { ui: uiHits, pages: pageHits, rust: rustHits, docs: () => docHits(), manual: manualHits, examples: () => exampleHits(), website: () => websiteHits(), whatsnew: () => whatsNewHits() };
+  const run = { ui: uiHits, pages: pageHits, rust: rustHits, docs: () => docHits(), manual: manualHits, examples: () => exampleHits(), website: () => websiteHits(), whatsnew: () => whatsNewHits(), codedocs: () => codeDocHits() };
   let n = 0;
   for (const w of what) { const h = run[w](); n += h.length; for (const l of h) console.log(l); console.log(`${w}: ${h.length} hit(s)`); }
   process.exit(n ? 1 : 0);

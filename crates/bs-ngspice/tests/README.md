@@ -1,0 +1,18 @@
+# bs-ngspice tests (`crates/bs-ngspice/tests/`)
+
+Integration tests that run real ngspice decks. Each skips with a message when the ngspice library is not found. Several are their own test binary on purpose: ngspice starts once per process and `cancel` is process-wide. Run them with `cargo test -p bs-ngspice`.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `fatal_parse.rs` | A deck ngspice cannot parse (undefined parameter in a subcircuit header) must leave the next run working with the right answer. |
+| `fresh_worker.rs` | `in_fresh_workers` runs a retry after a failed vendor deck in a new ngspice process. |
+| `max_points.rs` | `budget::with_max_points` stops a transient that makes more points than allowed, and only inside its scope. |
+| `model_logs.rs` | The log files BSIM3 and BSIM4 model checks write into the working folder are moved to the temp folder after the run. |
+| `op_limit.rs` | An operating point that never ends gets a time limit and an error that says what happened. |
+| `progress_cancel.rs` | `run_ngspice` reports progress, stops on `cancel()`, and the simulator works again right after. |
+| `run_groups.rs` | Cancelling one job of a group stops the rest of that group, queued or running, and leaves other groups alone. |
+| `spiceinit.rs` | A `.spiceinit` file in the working folder is not run by ngspice. |
+| `stuck_run.rs` | After Cancel on an operating point that never checks the stop flag, the next run goes to a worker process or is refused. |
+| `worker_budget.rs` | A run sent to a worker process keeps the caller's memory budget and point cap. |

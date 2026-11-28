@@ -83,3 +83,23 @@ test("What's new: zero lint hits and no semicolon", () => {
   assert.deepEqual(whatsNewHits(t), []);
   assert.equal(whatsNewHits([{ at: 'w:1', s: 'Honest estimates; robust runs' }]).length, 2);
 });
+
+// The code guide (CODEBASE.md) and the folder READMEs: every folder with source code has a README.md that names each of
+// its files and subfolders (tools/codedocs/check.mjs), and their prose has zero lint hits and no semicolon. In the local
+// repository the check needs the public mirror's rules (BS_MIRROR_RULES or `git config bspice.mirrorRules`) to leave out
+// the files the mirror drops.
+import { checkReadmes } from '../../tools/codedocs/check.mjs';
+import { codeDocFiles, codeDocHits } from '../../tools/voice/check.mjs';
+
+test('every source folder has a README.md that names each of its files and subfolders', () => {
+  const { folders, problems, excludesKnown } = checkReadmes();
+  assert.ok(folders.length > 150, `${folders.length} folders`);
+  assert.deepEqual(problems, [], excludesKnown ? '' : 'no public-exclude.txt found: set BS_MIRROR_RULES or git config bspice.mirrorRules in the local repository');
+});
+
+test('CODEBASE.md and the folder READMEs: zero lint hits and no semicolon in their prose', () => {
+  const f = codeDocFiles();
+  assert.ok(f.some(x => /CODEBASE\.md$/.test(x)), 'CODEBASE.md is read');
+  assert.ok(f.length > 150, `${f.length} files`);
+  assert.deepEqual(codeDocHits(f), []);
+});

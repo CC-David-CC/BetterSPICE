@@ -1,0 +1,23 @@
+# Command line tests (`crates/bs-cli/tests/`)
+
+Tests of the `bspice` program and the `bs_cli` library. Tests that compare with ngspice skip themselves when the ngspice library is missing. Run all with `cargo test -p bs-cli`. Add `-- --nocapture` to see the comparison tables.
+
+## Files
+
+| File | What it checks |
+|---|---|
+| `app_cli.rs` | Every `bspice app` command runs headless and forwards to a fake app, auth failure, a relay without a window, and that each MCP tool has a command and a test. |
+| `cli.rs` | The binary end to end: validate, tran, render, MCP handshake and the control API hub. |
+| `fuse_parts_datasheet.rs` | Library fuse and resettable fuse parts reach their datasheet opening-time points within the stated tolerance. |
+| `hd_cli.rs` | Command line behaviours checked against the docs, such as SI suffixes in `parts quick`. |
+| `loopgain_ref.rs` | The loop gain analysis against a hand-derived result and against ngspice with Middlebrook injections. |
+| `noise_pz_ngspice.rs` | The engine's noise and pole-zero analyses against ngspice on the same circuits. |
+| `p2_ngspice.rs` | Junction self-heating and per-source AC magnitude against ngspice. |
+| `probe_colour_headless.rs` | A probe added headless gets the first free trace colour and removing a probe recolours no other. |
+| `temp_sweep.rs` | The circuit temperature against ngspice and the `--temp` and `--corners` options. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `fixtures/` | Small `.bsc` circuits used by the tests, including `loopgain/` and `noisepz/` sets. |

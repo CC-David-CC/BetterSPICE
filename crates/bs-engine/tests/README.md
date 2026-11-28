@@ -1,0 +1,176 @@
+# bs-engine tests (`crates/bs-engine/tests/`)
+
+Integration tests of the engine, one file per topic. Most build a small circuit from a part list with the helpers in `common/mod.rs` (`net`, `v`, `wave`, `close`) and compare the result with a hand calculation, a closed form or a number recorded from ngspice. Files named `ext_*.rs` cover the extension devices of `src/devices/ext`, `live*.rs` the live view, `review_*.rs` regression reviews of the engine core and `mcu_*.rs` the MCU language. A few files are their own test binary on purpose, because cancel and progress state are process-wide. Tests marked `#[ignore]` (benchmarks and the imported boards) run only with `--ignored`. Run all of them with `cargo test -p bs-engine`.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `ac_diode_current.rs` | AC current of a diode or LED (small-signal conductance plus junction capacitance) equals the current of the resistor in series with it. |
+| `ac_low_r.rs` | AC analysis with very low resistances next to tiny capacitors, against a high-precision nodal solve of the exported netlist. |
+| `api.rs` | The public load API: a divider loads with its nets, and a parse error comes back as a `Diag`. |
+| `bf_live_sampler_edges.rs` | Odd calls on the live sampler must not panic, hang or leave rows out of step. |
+| `bj_engine.rs` | Regressions from an engine bug hunt: operating point and transient cases that once failed. |
+| `blocks.rs` | The mixed-signal building blocks against hand calculations. |
+| `boards.rs` | Imported real boards (ignored by default): the DC operating point of KiCad boards read from a local list of paths. |
+| `bypass.rs` | A part bypassed open or short gives the same bits as the circuit with the part deleted or replaced by a wire, in operating point, transient, AC and live. |
+| `ccsources.rs` | Current-controlled sources (CCVS, CCCS) against hand calculations and their SPICE export. |
+| `ce_engine.rs` | Regressions from an engine bug hunt: operating point and transient cases that once failed. |
+| `cmc_curve.rs` | The common mode choke from impedance curves: the fit, phase rebuilt from magnitude, refusal of bad tables, and the network in AC and in time. |
+| `cmc_real_parts.rs` | The common mode choke from the typical impedance graphs of three real chokes (`tests/data/cmc_real_parts.json`). |
+| `ctrl_edit.rs` | Live code edits of a `ctrl` block keep its script state and PWM timing. |
+| `dc_cycle_kcl.rs` | An operating point of switching devices (555 astable, latch, comparator with hysteresis) reports pin currents of the same device state as its node voltages. |
+| `deadtime_edge_timing.rs` | The dead-time generator's edges start at the input's crossing, interpolated between accepted points. |
+| `devices.rs` | Basic devices: a divider operating point and a forward diode. |
+| `devices2.rs` | Passives, sources, switches, diodes, BJT, MOSFET and JFET against closed forms and hand calculations. |
+| `df_mos2.rs` | MOSFET level 2 with `vmax` below the threshold converges. |
+| `df_ring.rs` | What `W_TRAP_RINGING` flags and what it must not: alternation of the trapezoidal rule, not a real ring. |
+| `diags.rs` | Diagnostics: no ground, floating nets, unconnected pins, voltage source loops, bad parameters and singular matrices name the part and give a fix. |
+| `doctor.rs` | The convergence doctor retries a failed run with a ladder of settings, names the one that worked, and never touches a run that converges. |
+| `edge_cancel_same.rs` | A transient cancelled at 100 different moments ends with the cancel message, and the next run gives exactly the numbers of an uncancelled run. |
+| `examples_live.rs` | The shipped example circuits run in the live engine, the same path as the WASM live view. |
+| `export_names.rs` | No shipped example has a part that needs a renamed element in the exported ngspice deck. |
+| `ext_amux.rs` | `amux`: decoding, enable, on-resistance against supply, timing, clamps and supply check. |
+| `ext_analog.rs` | `darr`, `timer556`, `pot_dual`, `xfmr_multi`, `bridge_sensor`, `asensor`, `inamp`, `isense_hall`, `mult`, `audioamp`, `digipot` and `display`. |
+| `ext_audio.rs` | `buzzer` and `speaker` networks. |
+| `ext_board.rs` | Batteries by chemistry, supercapacitor, connectors, jumpers, resistor networks, strain gauge, ferrite and `cmc`. |
+| `ext_ctrl.rs` | Controller and driver ICs: `gatedrv`, `hbridge`, `supervisor`, `pwmctl` closed loops, `ledctl` and `chgctl`. |
+| `ext_dcsweep.rs` | DC sweep convergence and speed: continuation between points, oscillators with no stable DC state, refusals that say their real reason. |
+| `ext_fuse_datasheet.rs` | Fuses, breakers and the PPTC against published time-current tables. |
+| `ext_ic.rs` | `chip` placeholders, `csa`, the 74HC123 monostable and an LDO regression from an imported board. |
+| `ext_iface.rs` | `lvlshift`, `rs485`, `can`, `rs232` and `isolator`. |
+| `ext_kcl.rs` | Every extension device in the live view: pin currents obey KCL at every frame and readouts are published with their names. |
+| `ext_leds.rs` | LED assemblies and lamps. |
+| `ext_live_update.rs` | Live parameter edits of extension devices end where a circuit built with that value starts, and neither `set_param` nor `edit` may panic. |
+| `ext_logic.rs` | `gate` and `logic` (74xx and 4000) on the shared input and output blocks. |
+| `ext_lut.rs` | Truth-table units (`gate` variant `lut`) as a subcircuit equivalent. |
+| `ext_mcu.rs` | `mcu`: `ctrl` programs on MCU pins. |
+| `ext_mech.rs` | `solenoid`, `servo` and `encoder`. |
+| `ext_models_b.rs` | The `models-b` types (MCU GPIO, displays, sensors, RF parts) load without `W_NO_MODEL` and meet datasheet-level checks. |
+| `ext_modules.rs` | `pir`, `ultrasonic`, `touch`, `irrx`, `mic`, RF parts, `peltier`, `gas` and `ota`. |
+| `ext_motors.rs` | `dcmotor`, `stepper` and `bldc` against hand calculations. |
+| `ext_opto.rs` | `opto`: current transfer ratio, saturation, speed, darlington, slot, triac and logic output. |
+| `ext_osc.rs` | `xtal` and `resonator` (BVD networks) and `xo` modules. |
+| `ext_param_edges.rs` | Every extension type and variant with each numeric parameter at the ends of its range must not panic or produce NaN or infinity. |
+| `ext_perf.rs` | Live-view throughput with a mix of extension devices (ignored by default, run with `--ignored`). |
+| `ext_pins.rs` | The engine's pin tables of every extension type against the editor's pin tables in `crates/bs-import/data/symbols.json`. |
+| `ext_power.rs` | `ldo`, `buckic`, `loadsw` and `ws2812`. |
+| `ext_power2.rs` | `boostic`, `charger`, `batprot`, `psu_module`, `hbridge2` and `stepdrv`. |
+| `ext_prot.rs` | `bridge`, `diode2`, `esd`, `tvs_bi`, `crd`, `scr`, `triac`, `diac`, `mov` and `gdt`. |
+| `ext_reg.rs` | Counter and shift-register units (`gate` variants `cnt` and `sr`) as the equivalent of a subcircuit. |
+| `ext_relay.rs` | `relay` and `relay_latch` against hand calculations. |
+| `ext_robust.rs` | Every device type and variant with defaults and with out-of-range parameters must end in a clear `Diag`, never a panic, hang or hidden NaN. |
+| `ext_sensors.rs` | `photodiode`, `phototr`, `ldr`, `solar` and `hall`. |
+| `ext_seq.rs` | Flip-flop and latch units (`gate` variants `ff_d`, `ff_jk`, `latch_d`) and the `multi` equivalent of several units in one package. |
+| `ext_ssr.rs` | `ssr`: LED input with hysteresis and MOSFET, triac and photoMOS outputs. |
+| `ext_switch.rs` | `sw`: every variant routes the right contacts, live clicks and momentary push. |
+| `ext_thermal.rs` | `fuse`, `pptc`, `ntc`, `ptc`, `rtd` and `tcouple` against hand calculations. |
+| `ext_usb_uart.rs` | `chip:usb_uart`: UART frames, the console as the USB side, DTR and RTS outputs and the 3.3 V regulator. |
+| `f13_uc384x_latch.rs` | The `uc384x` PWM latch is set by the oscillator pulse and reset by the current comparator, as the vendor model and datasheet do. |
+| `f5_live_fixes.rs` | Live engine fixes: first step from the set maximum step, the step after a value edit, the LDO's source and sink split and the note for unused Setup options. |
+| `f9_uc384x.rs` | The `uc384x` controller against the RC oscillator, the current-sense threshold and the UVLO thresholds. |
+| `fx1_final.rs` | Engine regressions found by bug hunters and fixed together. |
+| `fx2_inamp_newton.rs` | The `inamp` at plus and minus 5 V meets its own step equations because its target row has an exact Jacobian. |
+| `fx3_device_derivs.rs` | Device derivatives and charges against the device's own DC curve, including the BJT's quasi-saturation charges. |
+| `fx4_device_derivs.rs` | The BJT's bias-dependent base resistance has its derivative in the matrix, so the small-signal gain matches the DC sweep. |
+| `gear2.rs` | Gear-2 integration: second order, less damping than backward Euler, and the trapezoidal rule untouched. |
+| `generic_astable_live.rs` | An astable multivibrator of generic transistors runs in the live view without Newton cycling. |
+| `graphics_entries.rs` | A graphics entry needs a `kind` and an `[x, y]` position, as the app's editor reads it. |
+| `hb_newton_walk.rs` | A transient failure that ngspice does not have: a Darlington pair cut off at once when a switch opens. |
+| `hh_dc_sweep_lowpass.rs` | A DC sweep point of a regulator is its operating point, with the input low-pass in steady state. |
+| `hh_selfheat_ambient.rs` | The ambient of a self-heating IC block without `tamb` or `temp` is its own default device temperature. |
+| `hh_timestep_names.rs` | A transient that crawls because Newton keeps failing at one part names that part in the error. |
+| `hier.rs` | Hierarchy, power flags and global labels, per the connectivity rules in `docs/SYMBOLS.md`. |
+| `hl_live_hunt.rs` | Regressions for findings in the live engine. |
+| `hu2_identity.rs` | The live view at Simulate's step gives Simulate's numbers to the last bit, on a set of circuits. |
+| `hunt_hk.rs` | Engine regressions found against closed forms. |
+| `ics.rs` | Analog IC macromodels: op-amp, comparator with hysteresis, reference, LDO, buck, 555, logic gates, flip-flop, counter, `pwmgen` and `ctrl`. |
+| `iso_ground.rs` | Isolated grounds: a `gnd` part with a `net` name is its own domain, tied to the main ground only through its isolation barrier. |
+| `iso_parts.rs` | Isolating parts with two grounds: the isolated DC/DC and the isolated gate driver. |
+| `jump_breakpoint.rs` | The jump step with a breakpoint inside it must not step past a stop breakpoint. |
+| `kcl.rs` | KCL at every approximate-class part: pin currents sum to zero and unpowered blocks draw nothing from their input. |
+| `ld1_ldo_model.rs` | The regulator model against its documentation, ngspice on the export and datasheet behaviour: PSRR in AC, EN of `ldo`. |
+| `ld1_pid_op.rs` | The `pid` block's operating point is the loop's steady state. |
+| `leakage_node.rs` | `W_LEAKAGE_NODE`: a node whose operating point is set by leakage only. |
+| `led_tempco.rs` | An LED's forward voltage falls with temperature at the datasheet rate for its colour. |
+| `live.rs` | The live engine runs a bridge rectifier and the verify circuits, with ignored benchmarks. |
+| `live_edit.rs` | `set_param` in place, rejection of bad values, `edit` keeping capacitor voltage, errors during a run, step budget and reset, digital trace and log. |
+| `live_edit_module.rs` | A topology edit that moves parts into a module retries the first step from the document's own start when the carried guess is singular. |
+| `live_fuse_blown.rs` | A blown fuse stays open through an edit of any other value, and closes on Replace or when 'Starts blown' is taken off. |
+| `live_keep.rs` | A capacitor edited while the live view runs keeps its voltage and an inductor keeps its current, for typed, set and dragged values. |
+| `live_keep_x.rs` | The same keep-on-edit rule for a capacitor with a bias curve, ESL or leakage and an inductor with a saturation curve. |
+| `live_logic_watch.rs` | Nets on the logic analyzer are thresholded on every engine step, so every edge is caught however coarse the scope rows are. |
+| `live_phase.rs` | A frequency or period edited while running keeps a periodic source's phase. |
+| `live_ramp.rs` | `Live::ramp_param`: a dragged slider turns the parameter linearly over simulated time. |
+| `live_ramp_pulse.rs` | A dragged duty on a square wave must not slow the engine to a crawl. |
+| `live_rebuild_keep.rs` | A capacitor that gets an ESR or ESL while running keeps the voltage it holds. |
+| `live_sampler.rs` | Scope rows taken inside the step loop. |
+| `live_sim_identity.rs` | The live view at Simulate's step gives Simulate's numbers bit for bit, every node voltage and two-pin current. |
+| `mcu_arduino.rs` | The Arduino-style surface of the MCU language gives the same waveforms as its line-based equivalent. |
+| `mcu_bus_waveforms.rs` | The MCU buses against independent references: CAN frame bits with CRC-15 and stuffing, UART, SPI mode 0, I2C and PWM. |
+| `mcu_comp_pwm.rs` | MCU language: complementary PWM with dead time. |
+| `mcu_debug.rs` | The MCU debugger (breakpoints, step, variables) in the live engine, and its cost with no breakpoint set. |
+| `mcu_hunt3.rs` | The MCU language against real Arduino and C behaviour. |
+| `mcu_lang.rs` | The MCU language on the `mcu` part: interpreter timing, pins with real electrical behaviour and peripherals. |
+| `md1_network.rs` | A `multi` equivalent with internal nodes runs exactly as the same parts drawn flat, in DC, transient and AC. |
+| `misc_devices.rs` | Pot, battery, fuse, sine current source, 8-pin op-amp, IGBT, power conservation, AC initial conditions and LED colour. |
+| `models_a.rs` | The `models-a` types load and solve without `W_NO_MODEL` and meet datasheet numbers. |
+| `mos_body_bias_fixed_nodes.rs` | A MOSFET with every terminal held by a source and a strong reverse body bias gives the ngspice currents. |
+| `p2_acmag.rs` | `ac_mag` and `ac_phase` on a source drive the AC analysis only, not noise, pole-zero or loop gain. |
+| `p2_poly.rs` | POLY controlled sources against closed forms. |
+| `p2_selfheat.rs` | Junction self-heating against hand calculations. |
+| `p2_tolerance.rs` | Tolerance analysis over every part kind with a stated accuracy. |
+| `p3_exports.rs` | VDMOS datasheet curve fits and the ngspice export of the comparator, 555 and 556, power blocks and extension networks. |
+| `par_load.rs` | The parallel device load gives the bits of the serial load at any thread and block count. |
+| `params_p1.rs` | Datasheet helpers: LED Vf at a test current and IV curve, MOSFET Rds(on) at a gate voltage, IGBT on-state slope, battery open-circuit curve. |
+| `params_passive.rs` | Datasheet parameters of passives and sources: temperature coefficients, parasitics, leakage, bias and saturation curves, damping, source resistance. |
+| `passive_parasitics.rs` | `cap` with `esl` and `ind` with `cp` and `rp`: impedance from AC against the closed-form network. |
+| `power_flag_source.rs` | A power flag with a voltage is an ideal DC source from its net to ground, and conflicting voltages are errors. |
+| `predictor.rs` | The Newton predictor: off by default and then the exact path, and within the measured bounds when on. |
+| `pwl_repeat.rs` | `vpwl` time offset and repeat: values, breakpoints, a transient run, the parameter check and the SPICE export. |
+| `readout_signals.rs` | Physical quantities of behavioural parts as `@ID[key]` signals in the transient, DC sweep and operating point, with units. |
+| `record_cancel.rs` | Stop in the middle of a wide transient that records on a second thread ends at once and the next run is unchanged. |
+| `record_thread.rs` | A wide transient recording on a second thread gives the same numbers as recording in place. |
+| `review_core.rs` | Engine-core review regressions: live-edit state, analysis limits and export names. |
+| `review_defaults.rs` | Every documented default in `docs/DEVICES_EXT.md` is what runs, and every accepted parameter does something. |
+| `review_engine.rs` | The first point of `dc_sweep` and the cost of `Live::set_param`. |
+| `review_export.rs` | Exported ngspice netlists of every shipped example are well formed: unique names, no NaN or infinity, plain node tokens. |
+| `review_fuzz.rs` | Mutation fuzz over the shipped examples: odd input gives Diags, never a panic. |
+| `review_kcl.rs` | Pin currents of every core device type obey KCL at their nets. |
+| `review_newton.rs` | Newton edge cases for `ldo`, `crd`, `solenoid` and `reg`. |
+| `review_perf.rs` | Time of the operating point and transient of a large generated resistor ladder. |
+| `review_sim.rs` | Picked transient series and label rank with power flags. |
+| `review_state.rs` | Behavioural device state carries across a topology edit while running. |
+| `run_cancel.rs` | Progress and cancel of a batch transient and DC sweep. |
+| `run_cancel_epoch.rs` | Cancel stops the runs going at that moment, not one that starts right after. |
+| `run_progress_concurrent.rs` | Two runs at once keep their own progress. |
+| `run_progress_owned.rs` | Runs of two owners at once: each reads its own progress and cancels only its own runs. |
+| `selfheat_direct_temp.rs` | A self-heating part sets its junction temperature directly (`Device::set_temp`) with the same bits as a rebuild. |
+| `semi_models.rs` | Every circuit in `tests/circuits/semi` solves and its operating point matches the recorded ngspice numbers in `golden.json`. |
+| `seq_logic.rs` | Sequential logic parts: truth tables, edges, asynchronous inputs, and their electrical model against the `dff`. |
+| `spice_names.rs` | A source written with ngspice's parameter names is read as BetterSPICE's, and a part that sets both is told which one is used. |
+| `stress.rs` | Overstress warnings: each code with a circuit that triggers it and one that must not. |
+| `subckt.rs` | Generic subcircuit or IC: no model, vendor model, behavioural equivalent. |
+| `temperature.rs` | The circuit temperature `sim.temp` against hand calculations with the SPICE temperature equations and datasheet tempcos. |
+| `text_params.rs` | A text parameter such as a catalog id that looks like a number is not read as a number. |
+| `timer555_family.rs` | The 555 `family` key (bipolar or CMOS) and `tdelay`. |
+| `tline.rs` | Transmission lines `tline` and `tline_diff`: reflections, DC, exact AC and modes. |
+| `trap_guard.rs` | The trapezoidal ringing guard: a state that zig-zags gets a few Gear-2 steps, the note it gives and what it leaves alone. |
+| `unknown_keys.rs` | A mistyped part parameter key is reported instead of ignored. |
+| `v4_bsrc.rs` | The behavioural source `bsrc` against the engine's own linear parts, Kirchhoff's law and closed forms. |
+| `v4_comparator.rs` | The comparator's open-drain output and its delay against overdrive. |
+| `v7_signals.rs` | Signal sources against their definitions, every type and variation. |
+| `validate_beta_f1.rs` | Validate and message checks: lone net labels, the `E_SINGULAR` advice, absurd model values and number formatting in messages. |
+| `value_text.rs` | A part value stored as text is read as ngspice reads it: RKM values on R, C and L, first number and scale letter elsewhere. |
+| `vfunc.rs` | Function generator sources (`vfunc`, `ifunc`): shapes, levels, duty, edges, phase and export. |
+| `w2b_params.rs` | Datasheet parameters of the generic voltage reference, op-amp, comparator and regulator blocks, each against a hand calculation. |
+| `wireseg.rs` | Plain wire: resistance and self-inductance from length, size, material and temperature. |
+| `xfmr_wdg.rs` | `xfmr_wdg`: every number checked against a hand calculation, with the formulas in `docs/TRANSFORMER.md`. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `circuits/` | Circuit files the tests load, with `semi/` (ngspice reference circuits and the recorded numbers) and `hier/` (hierarchy cases). |
+| `common/` | Helpers shared by the test files. |
+| `data/` | Reference data the tests read (`cmc_real_parts.json`). |

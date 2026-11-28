@@ -1,0 +1,14 @@
+# bs-engine semiconductor equations (`crates/bs-engine/src/devices/semi/`)
+
+The semiconductor models ported from ngspice (BSD-3-Clause): defaults, temperature scaling, the load and the convergence test of each device. `devices/semi.rs` wraps them as parts. `tests/semi_models.rs` and `verification/` compare them with ngspice.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `bjt.rs` | Bipolar transistor, ngspice Gummel-Poon, with quasi-saturation and bias-dependent base resistance. |
+| `datasheet.rs` | Datasheet figures that set model parameters: LED forward voltage at a test current, an IV curve, a MOSFET's on-resistance at a gate voltage. |
+| `diode.rs` | Junction diode, ngspice level 1, with breakdown, junction capacitance, transit time and temperature. |
+| `jfet.rs` | Junction FET, ngspice level 1 with the Sydney University B parameter. |
+| `mos.rs` | MOSFET levels 1 (Shichman-Hodges), 2 (Grove-Frohman) and 3 (semi-empirical) with the Meyer capacitances. |
+| `vdmos.rs` | Vertical power MOSFET, ngspice VDMOS, the LTspice-compatible model most vendor power MOSFET cards use. |

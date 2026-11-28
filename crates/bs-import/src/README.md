@@ -1,0 +1,35 @@
+# Importer source (`crates/bs-import/src/`)
+
+The modules of `bs-import`. `lib.rs` has the entry points and the `Files` trait that lets a reader fetch sibling files (`DirFiles` reads a folder). The flow is: a reader (`kicad.rs`, `easyeda.rs`, `easyeda_v3.rs`, `altium.rs`, `ltspice.rs`, `multisim.rs`, `spice.rs`) fills `ir.rs`, `netlist.rs` builds nets, `matcher.rs` picks a device for each symbol (with `pinouts.rs`, `values.rs`, `symbols.rs`), `emit.rs` writes the document, `check.rs` verifies it against the source netlist and `report.rs` summarises the result. The container readers (`zip.rs`, `sqlite.rs`, `cfb.rs`, `dcl.rs`, `sexpr.rs`) are pure Rust so the crate also builds for WASM. See [IMPORT.md](../../../docs/IMPORT.md). Test with `cargo test -p bs-import`.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `altium.rs` | Reads Altium `.SchDoc` schematics and `.PrjPcb` projects into the neutral schematic. |
+| `cfb.rs` | Reads Microsoft Compound File Binary containers, the format of Altium files. |
+| `check.rs` | Verifies the emitted document against the source netlist and rejoins nets that came apart. |
+| `dcl.rs` | PKWARE DCL "explode" decompressor for the Multisim container. |
+| `diag.rs` | Import diagnostics with file, sheet, reference and pin context. |
+| `easyeda.rs` | Reads EasyEDA Pro V2 `.epro` zips and local `.eprj` SQLite projects. |
+| `easyeda_v3.rs` | Reads EasyEDA Pro V3 `.epro2` projects by replaying their append-only record logs. |
+| `emit.rs` | Builds the `.bsc` document with source geometry kept and parts placed on the source pins. |
+| `ir.rs` | The neutral intermediate schematic shared by all readers. |
+| `kicad.rs` | Reads KiCad `.kicad_sch` files, including hierarchical sheets. |
+| `layout.rs` | Draws a netlist as a schematic with symbols, wires and ground symbols, for sources with no drawing. |
+| `lib.rs` | Crate root: module list, the `Files` trait, `read_ir`, `read_circuit`, `import`, `import_ir`. |
+| `ltspice.rs` | Reads LTspice `.asc` schematics into the neutral schematic. |
+| `ltspice_std.rs` | LTspice standard symbols as a table, used when no LTspice library is present. |
+| `ltspice_std_table.rs` | The generated table of pin positions, order, names and default values for those symbols. |
+| `matcher.rs` | Maps each source symbol to a BetterSPICE device, variant, parameters and pin map. |
+| `multisim.rs` | Reads Multisim `.ms11` to `.ms14` design files. |
+| `netlist.rs` | Geometric netlisting with union-find, following KiCad connection rules. |
+| `oracle.rs` | Compares our netlist with the one `kicad-cli` exports, for the tests and the `kicad_oracle` example. |
+| `pinouts.rs` | Package pin tables that map source pin numbers to our pin names. |
+| `report.rs` | The import report as JSON and a short human summary. |
+| `sexpr.rs` | Minimal S-expression reader for KiCad files. |
+| `spice.rs` | Reads SPICE netlists and maps each element to a part for `layout.rs`. |
+| `sqlite.rs` | Minimal read-only SQLite reader for EasyEDA local projects. |
+| `symbols.rs` | Pin geometry of our symbols, from `data/symbols.json` and a port of the editor IC box layout. |
+| `values.rs` | Parses component values such as `4k7`, EIA codes and part numbers with an embedded value. |
+| `zip.rs` | Minimal ZIP reader with size limits against zip bombs. |
