@@ -169,8 +169,16 @@ def cmd_stage(a):
     print(f'{p}: ' + (f'read-only token, {len(tok)} characters' if tok else 'NO TOKEN: this build can not check for updates by itself'))
 
 
+def check_no_mentions(notes):
+    # GitHub turns a bare @name in a release body into a mention of that user (1.0.0's "@M1[rpm]" notified the user m1)
+    bad = re.findall(r'(?<![`\w])@[A-Za-z0-9][\w-]*', notes)
+    if bad:
+        sys.exit(f'release notes mention GitHub users {sorted(set(bad))}: put them in backticks')
+
+
 def cmd_publish(a):
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
+    check_no_mentions(notes)
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
     check_no_token(m, a.dir)
     for p in m['packages']:
@@ -218,6 +226,7 @@ def cmd_add(a):
     if not rel:
         sys.exit(f'no release {TAG + a.version}')
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
+    check_no_mentions(notes)
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
     check_no_token(m, a.dir)
     have = {x['name']: x for x in rel['assets']}
