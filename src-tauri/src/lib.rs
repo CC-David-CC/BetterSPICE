@@ -231,6 +231,7 @@ pub fn run() {
             desktop::clear_recent,
             desktop::take_open_requests,
             desktop::take_autosave_discarded,
+            desktop::autosave_discard_done,
             desktop::take_unclean_exit,
             desktop::set_dirty,
             desktop::close_now,

@@ -25,6 +25,19 @@ const keysOfCopies = (): string[] => {
 };
 /** Remove every autosave copy (the desktop app, one window: "Don't save" on close drops what the last run kept). */
 export function dropAllAutosave() { try { for (const k of keysOfCopies()) localStorage.removeItem(k); } catch { /* storage unavailable */ } }
+/** The copies written at or before `at` (ms): what a "Don't save" discarded, `at` its cutoff. Unsaved work written after it
+ *  is not among them (it is recovered after a crash as usual). */
+export function copiesBefore(at: number): string[] {
+  const out: string[] = [];
+  try {
+    for (const k of keysOfCopies()) {
+      let t = 0;
+      try { t = Number(JSON.parse(localStorage.getItem(k) ?? '{}').time) || 0; } catch { /* unreadable: old enough */ }
+      if (t <= at) out.push(k);
+    }
+  } catch { /* storage unavailable */ }
+  return out;
+}
 /** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
 export const AUTOSAVE_FAILED_KEY = 'bspice.autosave.failed';
 interface Saved { time: number; docs: { title: string; path: string | null; text: string; sheetFiles?: string[]; base?: string }[] }
@@ -180,6 +193,10 @@ export function recoverKept(): number {
 
 /** Start autosaving (and, unless `recover` is false, reopen what an earlier session left unsaved). */
 export function installAutosave(opts: { recover?: boolean; desktop?: boolean; session?: boolean } = {}) {
+  // desktop: the cutoff of a "Don't save" whose copies are still to be dropped (src-tauri desktop.rs: the start time of the
+  // first run after it; what was written before it belongs to the run that discarded), 0 for none
+  let discardedAt = 0;
+  // the stored session is the one "Don't save" left (its unsaved tabs were discarded)
   let discarded = false;
   // desktop: the last run did not close the normal way (its marker file, src-tauri desktop.rs)
   let unclean = false;
@@ -213,10 +230,24 @@ export function installAutosave(opts: { recover?: boolean; desktop?: boolean; se
     C.docs.subscribe(() => schedule());
   };
   if (opts.desktop) {
-    // desktop: after "Don't save" on close the Rust side leaves a marker; the copy is then dropped, not recovered
+    // desktop: after "Don't save" on close the Rust side leaves a marker, and the copies and session written before its
+    // cutoff are dropped, not recovered. The marker stays until a start finds none of them left: WebView2 writes its storage to disk
+    // later than the page changes it, so the drop of a start that was quit soon after can be lost (V5)
     import('@tauri-apps/api/core')
-      .then(({ invoke }) => Promise.all([invoke<boolean>('take_autosave_discarded'), invoke<boolean>('take_unclean_exit').catch(() => false)]))
-      .then(([d, u]) => { discarded = !!d; unclean = !!u; if (discarded) dropAllAutosave(); })
+      .then(async ({ invoke }) => {
+        const [d, u] = await Promise.all([invoke<number | boolean>('take_autosave_discarded'), invoke<boolean>('take_unclean_exit').catch(() => false)]);
+        unclean = !!u;
+        // an older backend answers true (taken once): everything kept so far was discarded
+        discardedAt = typeof d === 'number' ? d : d ? Date.now() : 0;
+        if (!discardedAt) return;
+        const old = copiesBefore(discardedAt);
+        let s: ReturnType<typeof parseSession> = null;
+        try { s = parseSession(localStorage.getItem(SESSION_KEY)); } catch { /* storage unavailable */ }
+        discarded = !!s && s.time <= discardedAt;
+        try { for (const k of old) localStorage.removeItem(k); } catch { /* storage unavailable */ }
+        // nothing of the discarded work was left: the drop is on disk, the marker has done its work
+        if (!old.length && !discarded) await invoke('autosave_discard_done').catch(() => { /* an older backend: it took the marker already */ });
+      })
       .catch(e => console.warn('take_autosave_discarded failed. Recovering the autosave copy', e))
       .finally(() => { void start(); });
   } else void start();

@@ -13,7 +13,8 @@
 //   phase 1  an unsaved edit; File > Quit asks with the box (title, the circuit's name, the three buttons). Cancel: the app
 //            stays, the edit is still unsaved. The window's own close button (the window close request) asks the same.
 //            Don't save: the app ends within 10 s and leaves the "discarded" marker for the next start.
-//   phase 2  the next start: no crash question, the discarded edit is not reopened (tabs as drawn), the marker is used up.
+//   phase 2  the next start: no crash question, the discarded edit is not reopened (tabs as drawn), the marker holds its
+//            cutoff (it stays until a start finds nothing of the discarded work left).
 //            With nothing unsaved, Quit ends the app without a box.
 //   phase 3  one start later the discarded edit is still gone. A new unsaved circuit, Quit, Save, and the Save As dialog
 //            answered with "cancel": the close is called off with a note and the app stays. Quit again, Save, Save As
@@ -107,7 +108,9 @@ if (phase === 1) {
   check(tabs.length > 0 && !tabs.some(t => /close.box.one/.test(t)), 'the discarded circuit is not reopened', JSON.stringify(tabs));
   const t0 = await toasts();
   check(!/Reopened/.test(t0), 'and no "Reopened ... unsaved" note', JSON.stringify(t0.slice(0, 160)));
-  check(!fs.existsSync(path.join(CONFIG, 'autosave-discarded')), 'the marker is used up');
+  // the marker stays, with this start's time as its cutoff, until a start finds nothing of the discarded work left (V5-1)
+  const mk = read(path.join(CONFIG, 'autosave-discarded')).trim().split(/\s+/).map(Number);
+  check(mk.length === 2 && mk[1] >= mk[0], 'the marker now holds the discard time and this start as its cutoff', JSON.stringify(mk));
   await shot('after-dont-save');
   // nothing unsaved now: Quit closes without a box. CLOSE_BOX_SETTLE=<s> waits that long first (WebView2 writes its storage
   // to disk later than the page changes it: with 75 s the drop of the discarded copy is surely on disk)
@@ -151,6 +154,7 @@ if (phase === 1) {
   await sleep(6000);
   const crash = await ev(() => document.querySelector('[data-testid="crash-prompt"]')?.innerText ?? null);
   check(crash === null, 'the start after Save asks nothing');
+  check(!fs.existsSync(path.join(CONFIG, 'autosave-discarded')), 'by now the Don’t save marker has done its work and is gone');
   const tabs = await tabTitles();
   check(!tabs.some(t => /•|\*/.test(t)), 'nothing comes back marked unsaved', JSON.stringify(tabs));
   let saved = null; try { saved = JSON.parse(read(SAVED)); } catch { /* none */ }

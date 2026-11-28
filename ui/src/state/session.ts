@@ -99,7 +99,8 @@ export async function startupDocs(discarded: boolean, recover: (session?: { tab:
       await reopen(planRestore(s, discarded), s.time);
       // unsaved circuits other browser tabs left behind (closed or crashed while this session was kept) are not in the
       // session: they come back too. The copy of the tab that wrote the session holds the session's own circuits
-      if (s.tab && !discarded) recover({ tab: s.tab, time: s.time });
+      // after "Don't save" the discarded copies are gone already (autosave.ts): what is left is newer work
+      if (s.tab) recover({ tab: s.tab, time: s.time });
     } else if (!another && !fresh) recover();
     if (startDemoUntouched()) C.closeTab(0); // the last tab becomes one blank, untitled sheet
   } finally { restoring = false; }

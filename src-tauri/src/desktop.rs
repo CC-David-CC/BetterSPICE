@@ -332,26 +332,50 @@ pub fn set_dirty(state: tauri::State<'_, DesktopState>, dirty: bool, titles: Opt
 /// The UI keeps a copy of unsaved circuits (WebView storage) and reopens it on the next start (crash recovery).
 /// After "Don't save" the user discarded them on purpose: this marker tells the next start to drop the copy. A file,
 /// not an event: the window is gone before an event could reach the page.
+/// The marker holds the time of the discard, and from the first start that reads it also the time of that start: the
+/// cutoff. Every copy and stored session written before the cutoff belongs to the run that said Don't save (its page still
+/// writes the session as the window closes), everything after it is new work, recovered after a crash as usual. The marker
+/// stays until a start finds nothing older than the cutoff left (`autosave_discard_done`): WebView2 writes its storage to
+/// disk some time after the page changes it, and a quit soon after the start that dropped the copy brought the discarded
+/// circuit back one start later (V5, close-box test).
 fn discard_marker(dir: &std::path::Path) -> PathBuf {
     dir.join("autosave-discarded")
 }
+fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
+}
 pub fn mark_autosave_discarded(dir: &std::path::Path) {
-    if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(discard_marker(dir), b"1")) {
+    if let Err(e) = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(discard_marker(dir), format!("{}", now_ms() as u64))) {
         log!("BetterSPICE: cannot note that unsaved changes were discarded ({e}). The next start offers them again");
     }
 }
-/// True once after "Don't save": the UI then clears its autosave copy instead of recovering it.
-pub fn take_autosave_discarded_in(dir: &std::path::Path) -> bool {
+/// The cutoff (ms since 1970) of a "Don't save" still to be honoured, or 0. The first start that reads the marker writes
+/// its own start time `now` into it as the cutoff, and later starts get the same one. A marker of an older version ("1")
+/// counts the same way.
+pub fn autosave_discard_cutoff_in(dir: &std::path::Path, now: f64) -> f64 {
     let p = discard_marker(dir);
-    let was = p.exists();
-    if was {
-        let _ = std::fs::remove_file(&p);
+    let Ok(text) = std::fs::read_to_string(&p) else { return 0.0 };
+    let nums: Vec<f64> = text.split_whitespace().filter_map(|w| w.parse::<f64>().ok()).collect();
+    if let [_, cut] = nums[..] {
+        return cut;
     }
-    was
+    let first = nums.first().copied().filter(|t| *t > 1e12).unwrap_or(now);
+    let _ = std::fs::write(&p, format!("{} {}", first as u64, now as u64));
+    now
+}
+/// The page's question at its start: the cutoff of a "Don't save" still to be honoured, or 0 (the name is the old one,
+/// from when the answer was a boolean taken once).
+#[tauri::command]
+pub fn take_autosave_discarded() -> f64 {
+    autosave_discard_cutoff_in(&config_dir(), now_ms())
+}
+/// The page found no copy older than the discard left: the marker has done its work.
+pub fn autosave_discard_done_in(dir: &std::path::Path) {
+    let _ = std::fs::remove_file(discard_marker(dir));
 }
 #[tauri::command]
-pub fn take_autosave_discarded() -> bool {
-    take_autosave_discarded_in(&config_dir())
+pub fn autosave_discard_done() {
+    autosave_discard_done_in(&config_dir())
 }
 
 /* ------------------------------------------------------------ did the last run end the normal way? */
@@ -575,13 +599,19 @@ mod tests {
     }
 
     #[test]
-    fn dont_save_marker_is_taken_once() {
+    fn dont_save_marker_keeps_its_time_until_a_start_is_done_with_it() {
         let dir = std::env::temp_dir().join(format!("bs-discard-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(!take_autosave_discarded_in(&dir), "no marker before Don't save");
+        assert_eq!(autosave_discard_cutoff_in(&dir, 5e12), 0.0, "no marker before Don't save");
         mark_autosave_discarded(&dir);
-        assert!(take_autosave_discarded_in(&dir), "Don't save leaves the marker");
-        assert!(!take_autosave_discarded_in(&dir), "the next start takes it; a later crash recovers again");
+        assert_eq!(autosave_discard_cutoff_in(&dir, 2e12), 2e12, "the first start after Don't save: its own start time is the cutoff");
+        assert_eq!(autosave_discard_cutoff_in(&dir, 3e12), 2e12, "a later start (the drop was lost): the same cutoff");
+        autosave_discard_done_in(&dir);
+        assert_eq!(autosave_discard_cutoff_in(&dir, 4e12), 0.0, "done: gone, so a later crash recovers again");
+        std::fs::write(discard_marker(&dir), "1").unwrap();
+        assert_eq!(autosave_discard_cutoff_in(&dir, 2e12), 2e12, "an older version's marker counts the same way");
+        assert_eq!(autosave_discard_cutoff_in(&dir, 3e12), 2e12);
+        autosave_discard_done_in(&dir);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
