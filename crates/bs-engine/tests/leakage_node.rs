@@ -59,3 +59,16 @@ fn adding_the_suggested_leakage_clears_the_warning() {
     let op = analysis::op(&c).unwrap();
     assert!(leak(&op.diags).is_empty(), "{:#?}", op.diags);
 }
+
+#[test]
+fn a_huge_operating_point_voltage_is_not_written_out_in_full() {
+    // 1e300 A into 1e300 ohm: the net sits at about 1e307 V, held by gmin only. The message printed it with {:.4}, 308
+    // digits and four decimals (the edge suite's D32 rule: no number of more than 20 digits in a message; T1)
+    let c = net(&[("I1", "idc", &["n", "0"], r#"{"i":1e300}"#), ("R1", "res", &["n", "0"], r#"{"r":1e300}"#)]);
+    let op = analysis::op(&c).unwrap();
+    let w = leak(&op.diags);
+    assert_eq!(w.len(), 1, "{:#?}", op.diags);
+    let longest = w[0].message.split(|ch: char| !ch.is_ascii_digit()).map(str::len).max().unwrap_or(0);
+    assert!(longest <= 20, "a number of {longest} digits: {}", w[0].message);
+    assert!(w[0].message.contains("e307 V"), "{}", w[0].message);
+}

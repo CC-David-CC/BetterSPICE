@@ -1029,11 +1029,13 @@ pub fn leakage_diags(c: &Circuit, weak: &[(Vec<usize>, f64)], v: &[f64]) -> Vec<
                 let others: Vec<String> = nets[1..].iter().map(|&n| c.net_name(n).to_string()).collect();
                 format!("{} and nets {}", c.net_desc(first), others.join(", "))
             };
+            // four decimals as before, but an exponent from 1e15 V on: {:.4} wrote 1e307 V out in 308 digits (D32, T1)
+            let vf = v.get(first).copied().unwrap_or(0.0);
+            let vs = if vf.abs() >= 1e15 { format!("{vf:.3e}") } else { format!("{vf:.4}") };
             let msg = format!(
-                "{who} {} under {} to every other node at the operating point ({:.4} V), so {} set by leakage only.",
+                "{who} {} under {} to every other node at the operating point ({vs} V), so {} set by leakage only.",
                 if nets.len() == 1 { "has a conductance of" } else { "have a conductance of" },
                 crate::diag::eng(LEAKAGE_G, "S"),
-                v.get(first).copied().unwrap_or(0.0),
                 if nets.len() == 1 { "its voltage is" } else { "their voltage is" }
             );
             let fix = format!(
