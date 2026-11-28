@@ -10,6 +10,7 @@ import { showPct } from '@/panels/analysis/timeLeft';
 import { stepMode, stepCount } from '@/panels/analysis/stepRuns';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
+import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import { currentSpeed, setCurrentSpeed, energyView } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { eng, parseEng } from './format';
@@ -97,7 +98,10 @@ const GROUPS: Group[] = [
     {haltReason.value
       ? <button class="run halt" aria-label={`Halted on ${haltReason.value}: open Diagnostics`} title={`The engine stopped on ${haltReason.value}: open Diagnostics`} onClick={() => runCommand('view.diagnostics')}>
           <Icon name="close" size={16} />Halted</button>
-      : <button class="run" aria-label={`Run or pause the live simulation${hotkeyParen('sim.toggle')}`} title={`Live simulation: runs as you edit. Run or pause${hotkeyParen('sim.toggle')}`} onClick={() => runCommand('sim.toggle')}>
+      : circuitEmpty.value
+        // an empty schematic has nothing to run: Run is off (and says why) until a part is placed
+        ? <button class="run" disabled aria-label={`Run the live simulation. ${EMPTY_RUN}`} title={EMPTY_RUN}><Icon name="play" size={16} />Run</button>
+        : <button class="run" aria-label={`Run or pause the live simulation${hotkeyParen('sim.toggle')}`} title={`Live simulation: runs as you edit. Run or pause${hotkeyParen('sim.toggle')}`} onClick={() => runCommand('sim.toggle')}>
           <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
@@ -139,7 +143,7 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
             <span class="simspin" />{(() => { const p = runStatus.value?.percent ?? (analysisProgress.value != null ? analysisProgress.value * 100 : null); return p != null && p < 99.95 && !runStatus.value?.engineDone && !runStatus.value?.poolDone ? `${showPct(p)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`; })()} · Cancel
           </button>
-        : <button class="simbtn" style={SIMBTN_W} title={`Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
+        : <button class="simbtn" style={SIMBTN_W} disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : `Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
     </div>;
 }
 

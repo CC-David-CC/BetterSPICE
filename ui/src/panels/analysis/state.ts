@@ -28,6 +28,7 @@ import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 import { liveResult, liveView } from './live';
 import { runPhase } from '@/state/runPhase';
+import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import { wrapGuess, type WrapMemory } from './timeLeft';
 import { reachedStep, applyProgress } from './runStep';
 /** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
@@ -368,6 +369,8 @@ export async function runCurrentAnalysis() {
   // Simulate with a start-up kick asks for this run only: taken here, so a run that does not start (busy, a setup
   // problem, a pre-run notice that is cancelled) leaves no kick behind for the next plain Simulate
   const askedKick = kind === 'tran' && takeForced();
+  // nothing on the schematic: nothing to simulate (the buttons, keys and menus are off then too)
+  if (circuitEmpty.peek()) { showToast(EMPTY_RUN, 4000); return; }
   // never start a second run silently behind the first: say what is running and how to stop it
   if (analysisBusy.peek()) {
     const s = runStatus.peek();

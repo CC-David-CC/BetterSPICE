@@ -33,6 +33,9 @@ class RpcError extends Error {
   constructor(public code: number, message: string, public data?: Json) { super(message); }
 }
 const E_METHOD = -32601, E_PARAMS = -32602, E_TOOL = -32010;
+/** The run tools on an empty schematic: nothing to run (as the window's Run and Simulate, which are off then). */
+export const EMPTY_TOOL = 'The schematic is empty, so there is nothing to run. Add a part first (add_part or place_part), then run it.';
+function needParts() { if (S.circuitEmpty.peek()) throw new RpcError(E_TOOL, EMPTY_TOOL); }
 
 /** Pinned notes placed by agents (`annotate`). The canvas can draw these (AG4); the bridge also toasts them. */
 export const annotations = signal<{ id: number; at: Pt; text: string; author: string; time: number }[]>([]);
@@ -525,6 +528,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { id: a.id };
   },
   run_live(p, author) {
+    needParts();
     if (typeof p.speed === 'number') S.setSpeed(p.speed);
     S.play();
     presence(author, 'Started the live simulation');
@@ -536,6 +540,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { running: false, t: S.time.peek() };
   },
   async simulate(p, author) {
+    needParts();
     const analysis = String(p.analysis || 'op').toLowerCase();
     presence(author, `Running ${analysis}`);
     const params = withoutAuthor(p);
@@ -575,6 +580,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return evaluateNamed(defs);
   },
   async tolerance(p, author) {
+    needParts();
     const A = await import('../panels/analysis/state');
     const AD = await import('../shell/adapters');
     const TOL = await import('../panels/analysis/tolerance');
@@ -612,6 +618,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   /** The analysis once per circuit temperature, or per corner of supply and temperature: run in the window as a
    *  parameter step (the Analysis view overlays the runs), each run's signals and named measurements returned. */
   async temp_sweep(p, author) {
+    needParts();
     const A = await import('../panels/analysis/state');
     const MP = await import('../panels/measure/MeasurePanel');
     const base = String(p.analysis ?? 'tran').toLowerCase();

@@ -26,6 +26,7 @@ import { openModelDialog } from '@/panels/model/ModelDialog';
 import { dockExtra } from '@/panels/dock-state';
 import { openModuleDialog } from '@/panels/modules/state';
 import { select } from '@/state/circuit';
+import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { restoreOnStart } from '@/state/session';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
@@ -109,6 +110,8 @@ const setDock = (t: typeof scopeTab.value) => () => { toDock(); scopeTab.value =
 const hasSel = () => selection.value.length > 0;
 /** Rotate works on a selection or on the part being placed, not in the Analysis view (where the schematic is hidden) */
 const canTurn = () => viewMode.value !== 'analysis' && (hasSel() || C.tool.value.kind === 'place');
+/** Run, Step, Simulate and the analyses: off on an empty schematic, with the reason (state/sim.ts circuitEmpty). */
+const whenParts = { enabled: () => !circuitEmpty.value, disabledHint: EMPTY_RUN };
 const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast(`Timebase ${text}`, 1500); };
 /** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
 const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
@@ -299,8 +302,8 @@ export function registerCoreCommands() {
     { id: 'place.fuse', label: 'Fuse', hotkey: 'Shift+F', scope: 'editor', menuPath: 'Place/Fuse', group: 4, run: place('fuse') },
     { id: 'place.idc', label: 'Current source', hotkey: 'I', scope: 'editor', menuPath: 'Place/Current source', group: 4, run: place('idc') },
     // Simulate
-    { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },
-    { id: 'sim.step', label: 'Step one timestep', hotkey: '.', scope: 'editor', menuPath: 'Simulate/Step', group: 0, run: () => sim.step() },
+    { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Simulate/Run', group: 0, ...whenParts, run: () => { sim.toggle(); }, checked: () => running.value && !circuitEmpty.value },
+    { id: 'sim.step', label: 'Step one timestep', hotkey: '.', scope: 'editor', menuPath: 'Simulate/Step', group: 0, ...whenParts, run: () => sim.step() },
     { id: 'sim.reset', label: 'Reset to t = 0', hotkey: 'Ctrl+Shift+Backspace', menuPath: 'Simulate/Reset', group: 0, run: () => sim.reset() },
     // the live view starts with everything at rest (power-on: capacitors empty, a first RC charges) or from the DC
     // operating point; saved in the circuit (sim.start), new circuits start at rest. Applies from t = 0 again (QL-06)
@@ -316,7 +319,7 @@ export function registerCoreCommands() {
     { id: 'sim.speed100', label: 'Timebase 10 ms/s', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.01, '10 ms/s'), checked: () => speed.value === 0.01 },
     { id: 'sim.speed10', label: 'Timebase 100 ms/s', hotkey: '3', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.1, '100 ms/s'), checked: () => speed.value === 0.1 },
     { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
-    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
+    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, ...whenParts, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // the Newton predictor (state/predictor.ts): off by default, remembered per viewer; a run made with it says so in its header
     { id: 'sim.predictor', label: 'Newton predictor (faster, not exact)', menuPath: 'Simulate/Newton predictor', group: 2, checked: () => predictorOn.value,
@@ -331,18 +334,18 @@ export function registerCoreCommands() {
     // Analysis
     ...(['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'] as const).map((k, i): Command => ({
       id: `analysis.${k}`, label: ({ tran: 'Transient (.tran)', ac: 'AC sweep (.ac)', dc: 'DC sweep (.dc)', op: 'Operating point (.op)', step: 'Parameter step (.step)', fft: 'FFT', tol: 'Tolerance (Monte Carlo, worst case)' })[k],
-      hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8', 'Shift+F9'][i], menuPath: `Analysis/${k}`, group: 0,
+      hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8', 'Shift+F9'][i], menuPath: `Analysis/${k}`, group: 0, ...whenParts,
       // QL-13: the key runs the analysis once the circuit has its setup (saved by the setup dialog); the first time, or with
       // no setup in the file, it opens the setup. F6 opens the setup of the current analysis at any time.
       run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     // noise and pole-zero: no key of their own (the F-keys are taken); the menu and the setup tabs run them
     ...(['noise', 'pz', 'loop'] as const).map((k): Command => ({
-      id: `analysis.${k}`, label: k === 'noise' ? 'Noise (.noise)' : k === 'pz' ? 'Pole-zero (.pz)' : 'Loop gain (stability)', menuPath: `Analysis/${k}`, group: 0,
+      id: `analysis.${k}`, label: k === 'noise' ? 'Noise (.noise)' : k === 'pz' ? 'Pole-zero (.pz)' : 'Loop gain (stability)', menuPath: `Analysis/${k}`, group: 0, ...whenParts,
       run: () => { analysisKind.value = k; if (hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     { id: 'analysis.view', label: 'Show results (Analysis view)', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
-    { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); revealResults(); } },
+    { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, ...whenParts, run: () => { runCurrentAnalysis(); revealResults(); } },
     // Tools
     { id: 'tools.wizard', label: 'Part Wizard…', hotkey: 'Ctrl+Shift+N', menuPath: 'Tools/Part Wizard', group: 0, run: () => openDialog('wizard') },
     { id: 'tools.symbolEditor', label: 'Symbol editor…', hotkey: 'Ctrl+Alt+B', menuPath: 'Tools/Symbol editor', group: 0, run: () => { openSymbolEditorFor(); } },

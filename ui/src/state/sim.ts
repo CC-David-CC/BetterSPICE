@@ -721,6 +721,8 @@ engineThread.value = client.mode;
 let preferred: 'js' | 'wasm' | null = null;
 
 function loadEngine(r: BscDoc): Promise<void> {
+  // a restart (a load, Reset) begins without the start-up kick: the circuit is watched again from t = 0
+  liveKick = null;
   const d = engineInput(r);
   const v = ++docV; sentV = v;
   topoInflight++;
@@ -737,6 +739,18 @@ function loadEngine(r: BscDoc): Promise<void> {
   return done;
 }
 
+/** The live view's start-up kick (state/liveKick.ts): while set, the document the engine runs gets the kick's current
+ *  pulse added (never the user's document, nor engineDoc: the pulse source and its ground are the last parts, after every
+ *  part the readouts index). Set or cleared with an engine edit, the state kept. */
+let liveKick: ((d: BscDoc) => BscDoc) | null = null;
+export function setLiveKick(add: ((d: BscDoc) => BscDoc) | null) {
+  if (!add && !liveKick) return;
+  liveKick = add;
+  editEngine(root.peek());
+}
+/** The document the live engine runs (flattened, without the kick). */
+export const liveDoc = (): BscDoc => engineDoc;
+
 /** Edits wait while one is in flight in the core; only the latest waiting document is sent (big documents: a drag
  *  sends one edit per engine round trip instead of queueing one per mouse move). */
 let editInflight = false;
@@ -752,7 +766,7 @@ function sendEdit(r: BscDoc) {
   lastEditT = raw.t;
   // the readouts' copies follow the old part and net list: a paused playhead now reads the frames after the edit
   snapReset();
-  const d = engineInput(r);
+  const d0 = engineInput(r), d = liveKick ? liveKick(d0) : d0;
   const v = ++docV; sentV = v;
   topoInflight++;
   editInflight = true;
@@ -841,6 +855,11 @@ export function pause() { running.value = false; }
 export function toggle() { running.value = !running.peek(); }
 /** An empty sheet has nothing to simulate: its clock stays at 0 until the first part is placed. */
 const emptyDoc = () => !engineDoc.parts.length;
+/** The circuit has nothing on it to run (no part, no module): Run, Step, Simulate and the analyses are off until a part
+ *  is placed (the toolbar, the menus, the keys, the palette and the agent tools say why). */
+export const circuitEmpty = computed(() => { const r = root.value; return !r.parts.length && !(r.sheets?.length); });
+/** What a run on an empty circuit answers. */
+export const EMPTY_RUN = 'The schematic is empty. Place a part first, then run it.';
 function sendRun() { send({ t: 'run', on: running.peek() && !emptyDoc() }); }
 running.subscribe(() => sendRun());
 /** Advance n timesteps while paused; resolves when the stepped frame is published. */
