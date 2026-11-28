@@ -50,6 +50,15 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
                     }
                 }
             }
+            for (f, what) in [(hspice_x as fn(&str) -> Option<String>, "HSPICE X mega"), (numparam_mil, "numparam mil")] {
+                if what == "HSPICE X mega" && dialect != "hspice" {
+                    continue;
+                }
+                if let Some(l) = f(&deck.lines[i]) {
+                    deck.lines[i] = l;
+                    *deck.compat.entry(what.to_string()).or_insert(0) += 1;
+                }
+            }
             continue;
         }
         if low.starts_with(".ends") {
@@ -90,6 +99,16 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
                 line = l;
                 hit.extend(h);
             }
+        }
+        if dialect == "hspice" {
+            if let Some(l) = hspice_x(&line) {
+                line = l;
+                hit.push("HSPICE X mega");
+            }
+        }
+        if let Some(l) = numparam_mil(&line) {
+            line = l;
+            hit.push("numparam mil");
         }
         if !hit.is_empty() {
             deck.lines[i] = line;
@@ -519,11 +538,124 @@ fn probe_spans(s: &str) -> Vec<(usize, usize)> {
 /// [`values_have_units`] of the card's values. For readers of the raw card (the live view's parameter mapping) so
 /// they read the number ngspice runs.
 pub fn model_value(dialect: &str, key: &str, value: &str, card_units: bool) -> Option<String> {
-    if dialect == "hspice" || !CURRENT_KEYS.contains(&key.to_ascii_lowercase().as_str()) {
+    if dialect == "hspice" {
+        return hspice_x(value.trim());
+    }
+    if !CURRENT_KEYS.contains(&key.to_ascii_lowercase().as_str()) {
         return None;
     }
     let (n, letters, exp) = num_then_letters(value.trim())?;
     (n > 0 && n + letters.len() == value.trim().len() && is_amp(letters) && !keeps_atto(letters, exp, card_units)).then(|| value.trim()[..n].to_string())
+}
+
+/// Number tokens of a line with the letters after them: (start, end of the number, end of the letters). A number starts a
+/// token (not after a letter, digit, `_` or `.`); comment lines give none.
+fn suffixed_numbers(line: &str) -> Vec<(usize, usize, usize)> {
+    let b = line.as_bytes();
+    if line.trim_start().starts_with('*') {
+        return vec![];
+    }
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        let start_ok = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_' || b[i - 1] == b'.');
+        if start_ok && (c.is_ascii_digit() || (c == b'.' && b.get(i + 1).is_some_and(|d| d.is_ascii_digit()))) {
+            let st = i;
+            while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+                i += 1;
+            }
+            if i < b.len() && (b[i] == b'e' || b[i] == b'E') {
+                let mut j = i + 1;
+                if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
+                    j += 1;
+                }
+                if j < b.len() && b[j].is_ascii_digit() {
+                    while j < b.len() && b[j].is_ascii_digit() {
+                        j += 1;
+                    }
+                    i = j;
+                }
+            }
+            let ne = i;
+            while i < b.len() && b[i].is_ascii_alphabetic() {
+                i += 1;
+            }
+            if i == b.len() || !(b[i].is_ascii_digit() || b[i] == b'_') {
+                out.push((st, ne, i));
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// HSPICE's `X` scale (mega) as `meg`, which ngspice reads (ngspice and PSpice take `1X` as 1): `2.5x` -> `2.5meg`.
+pub fn hspice_x(line: &str) -> Option<String> {
+    let mut out = String::with_capacity(line.len() + 8);
+    let mut last = 0;
+    for (st, ne, le) in suffixed_numbers(line) {
+        if le == ne + 1 && line[ne..le].eq_ignore_ascii_case("x") {
+            out.push_str(&line[last..ne]);
+            out.push_str("meg");
+            last = le;
+        }
+        let _ = st;
+    }
+    (last > 0).then(|| out + &line[last..])
+}
+
+/// `mil` after a number inside `.param` values and `{}` expressions written out as its value: ngspice's numparam reads
+/// `10mil` as 10e-3 there (every compatibility mode, AT1's table), where its own manual, PSpice and LTspice read 25.4e-6
+/// (and ngspice itself does in `.model` and element values). `.param w=10mil` -> `.param w=2.54e-4`.
+pub fn numparam_mil(line: &str) -> Option<String> {
+    let low = line.to_ascii_lowercase();
+    let lt = low.trim_start();
+    // the spans numparam evaluates: a .param line from its first `=`, a `params:` list, `{...}` groups
+    let mut spans: Vec<(usize, usize)> = vec![];
+    if lt.starts_with(".param") {
+        let off = low.len() - lt.len();
+        spans.push((off, low.len()));
+    } else {
+        if let Some(k) = low.find("params:") {
+            spans.push((k, low.len()));
+        }
+        let mut d = 0;
+        let mut st = 0;
+        for (k, c) in low.char_indices() {
+            match c {
+                '{' => {
+                    if d == 0 {
+                        st = k;
+                    }
+                    d += 1;
+                }
+                '}' if d > 0 => {
+                    d -= 1;
+                    if d == 0 {
+                        spans.push((st, k + 1));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if spans.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(line.len() + 8);
+    let mut last = 0;
+    for (st, ne, le) in suffixed_numbers(line) {
+        if !spans.iter().any(|&(a, b)| st >= a && le <= b) || !low[ne..le].starts_with("mil") {
+            continue;
+        }
+        let Ok(x) = line[st..ne].parse::<f64>() else { continue };
+        out.push_str(&line[last..st]);
+        out.push_str(&format!("{:e}", x * 25.4e-6));
+        last = le;
+    }
+    (last > 0).then(|| out + &line[last..])
 }
 
 /// Does any of these values carry a unit letter (`35V`, `40ma`), letters that are not only a scale factor?
@@ -576,6 +708,37 @@ fn diotec_vz(line: &str) -> Option<String> {
     let brace = p + l2[p..].find('{')?;
     let star = brace + l2[brace..].find('*')?;
     Some(format!("{}{{(Vznom-Iztest*Rzj){}", &line[..brace], &line[star..]))
+}
+
+#[cfg(test)]
+mod tests_v4 {
+    use super::*;
+
+    /// AT1's leftovers. `x`: ngspice (every mode) and PSpice 23.1 read `1X` as 1, HSPICE as 1e6; `mil`: ngspice's numparam
+    /// reads it as milli in `.param` / `{}` where everything else (ngspice's own `.model` and element values, PSpice,
+    /// LTspice, its manual) reads 25.4e-6; TBV1 / TBV2 = `1a` on the VGSOT cards: atto on every path (the card is
+    /// model-generator engineering notation; 1 / degC would make BV 3 x larger at 27 C).
+    #[test]
+    fn x_mil_and_engineering_atto_read_as_the_simulators_do() {
+        assert_eq!(crate::text::spice_num("2.3451x"), Some(2.3451));
+        assert_eq!(crate::text::spice_num("146.7X"), Some(146.7));
+        assert_eq!(crate::text::spice_num("10mil"), Some(10.0 * 25.4e-6));
+        assert_eq!(hspice_x("R1 a b 2.5x"), Some("R1 a b 2.5meg".into()));
+        assert_eq!(hspice_x("R1 x b 2.5"), None, "a node named x stays");
+        assert_eq!(model_value("hspice", "rs", "3x", false), Some("3meg".into()));
+        assert_eq!(model_value("pspice", "rs", "3x", false), None);
+        assert_eq!(numparam_mil(".param w=10mil l={2*5mil}"), Some(".param w=2.54e-4 l={2*1.27e-4}".into()));
+        let r = numparam_mil("R1 a b {w*3mil}").unwrap();
+        let x: f64 = r.trim_start_matches("R1 a b {w*").trim_end_matches('}').parse().unwrap();
+        assert!((x - 7.62e-5).abs() < 1e-18, "{r}");
+        assert_eq!(numparam_mil("R1 a b 10mil"), None, "an element value: ngspice reads mil right there");
+        assert_eq!(numparam_mil(".subckt t a b params: w=4mil"), Some(".subckt t a b params: w=1.016e-4".into()));
+        // VGSOT05's card: no unit letter on any value, so 1a stays atto for ngspice and the live mapping alike
+        let card = ["991.093a", "980.509m", "98.9938m", "1T", "1a", "1a"];
+        assert!(!values_have_units(card));
+        assert_eq!(model_value("pspice", "tbv1", "1a", false), None);
+        assert_eq!(crate::text::spice_num("1a"), Some(1e-18));
+    }
 }
 
 #[cfg(test)]

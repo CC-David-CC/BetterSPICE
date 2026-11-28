@@ -262,13 +262,28 @@ circuits are checked that way. Where ngspice has an equivalent element and the e
 behavioural block in a small circuit in bs-engine and the same circuit with a reference in ngspice (vendor
 model, transistor-level circuit) or a closed form, and measures gain, -3 dB frequency, slew rate,
 output voltage, dropout, ripple, delay, frequency or duty. The worst error per device type is stored in
-`verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±21.7 %
-(bandwidth vs LM358/NS), comparator ±85 % (delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
+`verification/status.json` and shown by `bspice report` as "approximate ±x %". Current: opamp ±4.3 %
+(TL072 slew; LM358/NS -3 dB at gain 11 within 0.96 %), comparator ±47 % (LM393 delay, F10), reg:buck ±98 % (ripple, F11), reg:ldo ±1.3 %, ldo:adj3 ±0.8 %, buckic:async ±100 % (averaged, F12),
 vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or ngspice reference circuits): within 0.1 %: ntc, rtd,
 tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
 photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
 (hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). `bspice verify-approx`
-prints the full list with values. Controllers: pwmctl:vmode (fsw, dmax; TL494 / TPS40200 examples within 0.04 % of their design Vout), pwmctl:cmode 0.42 % (UC3843 example), pwmctl:pfc_tm 7.1 % (on-time), pwmctl:llc 7.9 % (load amplitude vs ideal first harmonic), supervisor:reset 0.00 %, gatedrv:low 6.3 % (tpd plus the output edge).
+prints the full list with values.
+
+Op-amp and comparator, what drives the error (V4, 28 Nov). Op-amp: the fixtures run the stand-in the live view gives the
+vendor model (the catalog's fit of the same macromodel text), not the datasheet numbers. Three stand-ins against National's
+LM358 macromodel, non-inverting gain 11, -3 dB point 74.05 kHz: the datasheet numbers (GBW 1 MHz, one pole) 90.16 kHz
+(+21.7 %); the fit with GBW = the measured unity-gain crossing and one pole 57.61 kHz (-22.2 %); the fit since V4, GBW =
+the -20 dB/decade product a decade below the crossing (784 kHz) and the second pole that puts the crossing where the
+macromodel has it (638 kHz, phase margin 44 degrees: `pm` 51.9) 73.34 kHz (-0.96 %). The TL072's step at gain 10 is
+bandwidth-limited, not slew-limited: 5.53 V/us with the datasheet's GBW 3 MHz, 6.22 V/us with the fit's second pole, the
+macromodel 6.50 V/us (4.3 %). Comparator: the open-drain output used to cross a 5 kOhm pull-up's middle 35.9 ns after
+the input whatever `tpd` was (1.3 us set), because its conductance (1 - s) / rout reached the pull-up's 1 / 5 kOhm after
+0.2 % of the edge; it now sinks toward a level that falls with the edge, so it crosses when the push-pull output would.
+`tpd_od` was read at the step that located the crossing (a few mV of a 100 mV step), it is now read at the largest
+overdrive since. With the LM393 datasheet's negative-transition response times as `tpd_od` (TI SLCS005AH figure 7-3:
+0.79 / 0.52 / 0.35 us at 5 / 20 / 100 mV overdrive) the block's delay is 351 ns at 100 mV, the datasheet's 0.35 us; the
+Bordodynov LM393 model it is compared with gives 240 ns, faster than its datasheet, hence the 47 %. Controllers: pwmctl:vmode (fsw, dmax; TL494 / TPS40200 examples within 0.04 % of their design Vout), pwmctl:cmode 0.42 % (UC3843 example), pwmctl:pfc_tm 7.1 % (on-time), pwmctl:llc 7.9 % (load amplitude vs ideal first harmonic), supervisor:reset 0.00 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 

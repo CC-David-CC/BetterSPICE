@@ -1560,6 +1560,10 @@ pub fn opamp_measures_cm(plots: &[Plot], vp: f64, vn: f64, cm: f64) -> BTreeMap<
                 put(&mut m, "gbw", Some(gbw));
                 let ph: Vec<f64> = unwrap_phase(c);
                 put(&mut m, "pm", y_at(&lf, &ph, lg).map(|d| 180.0 + d));
+                // V4: the gain-bandwidth product of the -20 dB/decade slope a decade below the crossing (|A| f there): with a
+                // second pole near the crossing it is larger than the crossing (National's LM358 macromodel: 757 kHz
+                // against a 638 kHz crossing, phase margin 44 degrees), and it sets the bandwidth of a closed loop with gain
+                put(&mut m, "gbw_lf", y_at(&lf, &db, lg - 1.0).map(|d| 10f64.powf(d / 20.0) * 10f64.powf(lg - 1.0)));
             }
         }
     }
@@ -4196,9 +4200,33 @@ pub fn fit_opamp(m: &BTreeMap<String, f64>, roles: &[&str], vs: f64, t_step: f64
             ours = o2;
         }
     }
+    // V4: a second pole where the vendor's crossing lies below its -20 dB/decade product: gbw = that product (scaled as the
+    // correction pass scaled the crossing), the engine's second pole (gbw / tan(90 - pm)) where |A| = 1 at the crossing:
+    // p2 = fc / sqrt((gbw_lf / fc)^2 - 1). Kept when the crossing, the product and the slew are no further off than before
+    // (LM358/NS: closed-loop -3 dB at gain 11 within 0.4 % of the macromodel, the single pole at the crossing 19 % low)
+    if let (Some(glf), Some(fc), Some(g)) = (m.get("gbw_lf").copied(), m.get("gbw").copied(), params.get("gbw").copied()) {
+        let r = glf / fc;
+        if r > 1.03 && r < 10.0 {
+            let p2f = fc / (r * r - 1.0).sqrt();
+            let gnew = g * r;
+            let pm = 90.0 - (gnew / p2f).atan().to_degrees();
+            if (1.0..=89.0).contains(&pm) {
+                let mut p3 = params.clone();
+                p3.insert("gbw".into(), gnew);
+                p3.insert("pm".into(), pm);
+                let worst3 = |o: &BTreeMap<String, f64>| ["gbw", "slew", "gbw_lf"].iter().filter_map(|k| Some(rel_err(*o.get(*k)?, *m.get(*k)?, 1.0))).fold(0.0, f64::max);
+                if let Ok(o3) = engine_measures(&benches, &ty, Some("5pin"), &p3, &[0, 1, 2, 3, 4], &|p| opamp_measures(p, vs)) {
+                    if worst3(&o3) < worst3(&ours) {
+                        params = p3;
+                        ours = o3;
+                    }
+                }
+            }
+        }
+    }
     let mut at = BTreeMap::new();
     at.insert("vs".into(), vs);
-    let mut f = finish_fit(&ty, Some("5pin".into()), params, pinmap, at, m, &ours, &[("vos", 1e-3), ("gbw", 1.0), ("slew", 1.0), ("a0_db", 1.0), ("iq", 1e-6)]);
+    let mut f = finish_fit(&ty, Some("5pin".into()), params, pinmap, at, m, &ours, &[("vos", 1e-3), ("gbw", 1.0), ("gbw_lf", 1.0), ("slew", 1.0), ("a0_db", 1.0), ("iq", 1e-6)]);
     // output swing: error as a fraction of the supply span (headroom near 0 makes relative errors meaningless)
     if let (Some(a), Some(b)) = (ours.get("headroom"), m.get("headroom")) {
         f.err.insert("headroom".into(), (a - b).abs() / (2.0 * vs));
@@ -5122,6 +5150,35 @@ IQ 3 4 1m
     }
 }
 
+/// IS, N, RS of a diode from its forward drops at 10 mA, 100 mA, 1 A, 3 A, 10 A and 30 A (the ones measured): least squares
+/// of V = a + b ln I + RS I (b = N Vt, IS = exp(-a / b)). None with fewer than three points, an N outside 0.5 to 10 or a
+/// negative RS.
+pub fn diode_irs(m: &BTreeMap<String, f64>) -> Option<(f64, f64, f64)> {
+    let pts: Vec<(f64, f64)> = [("vf_10m", 0.01), ("vf_100m", 0.1), ("vf_1", 1.0), ("vf_3", 3.0), ("vf_10", 10.0), ("vf_30", 30.0)].iter().filter_map(|(k, i)| m.get(*k).filter(|v| v.is_finite() && **v > 0.0).map(|v| (*i, *v))).collect();
+    if pts.len() < 3 {
+        return None;
+    }
+    let mut a = [[0.0f64; 3]; 3];
+    let mut y = [0.0f64; 3];
+    for &(i, v) in &pts {
+        let basis = [1.0, i.ln(), i];
+        for p in 0..3 {
+            y[p] += basis[p] * v;
+            for q in 0..3 {
+                a[p][q] += basis[p] * basis[q];
+            }
+        }
+    }
+    let rows: Vec<Vec<f64>> = a.iter().map(|r| r.to_vec()).collect();
+    let s = crate::equiv::solve(&rows, &y)?;
+    let (av, bv, rs) = (s[0], s[1], s[2]);
+    let n = bv / bs_engine::num::VT;
+    if !(0.5..=10.0).contains(&n) || !(rs >= 0.0) || !rs.is_finite() {
+        return None;
+    }
+    Some(((-av / bv).exp(), n, rs))
+}
+
 /// Live-view fit of a discrete part modelled as a subcircuit (quick_model from the bench
 /// measurements), checked by running our engine on the same benches.
 pub fn fit_discrete(class: Class, kind: &str, m: &BTreeMap<String, f64>, _benches: &[Bench], perm: &[Option<usize>]) -> Option<Fit> {
@@ -5176,7 +5233,7 @@ pub fn fit_discrete(class: Class, kind: &str, m: &BTreeMap<String, f64>, _benche
         }
         _ => return None,
     };
-    let (ty, variant, params) = qm(qkind, f)?;
+    let (ty, variant, mut params) = qm(qkind, f)?;
     let bv = params.get("bv").copied();
     let benches: Vec<Bench> = crate::bench::discrete(class, bv.or(m.get("vbr_1m").copied())).into_iter().map(|mut b| {
         b.reltol = 1e-4;
@@ -5184,7 +5241,29 @@ pub fn fit_discrete(class: Class, kind: &str, m: &BTreeMap<String, f64>, _benche
     }).collect();
     let pins = crate::bench::engine_pins(class);
     let var = variant.as_deref().filter(|v| *v != "4pin" && *v != "enh");
-    let ours = engine_measures(&benches, &ty, var, &params, &pins, &|p| crate::validate::discrete_measures(class, p)).unwrap_or_default();
+    let mut ours = engine_measures(&benches, &ty, var, &params, &pins, &|p| crate::validate::discrete_measures(class, p)).unwrap_or_default();
+    let mut keys = keys;
+    if matches!(class, Class::Diode) && qkind != "led" {
+        // V4: IS, N and RS from the forward drops at 10 mA to 30 A (least squares of V = a + b ln I + RS I), kept when the
+        // worst forward error over the whole range is smaller than the two-point fit's (no RS)
+        if let Some((is, n, rs)) = diode_irs(m) {
+            let mut p2 = params.clone();
+            p2.insert("is".into(), is);
+            p2.insert("n".into(), n);
+            p2.insert("rs".into(), rs);
+            let fwd = [("vf_10m", 0.05), ("vf_100m", 0.05), ("vf_1", 0.05), ("vf_3", 0.05), ("vf_10", 0.05), ("vf_30", 0.05)];
+            let worst = |o: &BTreeMap<String, f64>, keys: &[(&str, f64)]| keys.iter().filter_map(|(k, fl)| Some(rel_err(*o.get(*k)?, *m.get(*k)?, *fl))).fold(0.0, f64::max);
+            if let Ok(o2) = engine_measures(&benches, &ty, var, &p2, &pins, &|p| crate::validate::discrete_measures(class, p)) {
+                // and the drops at 10 mA and 100 mA (where a small diode is used) no further off than 1 %, or than before
+                let low = &fwd[..2];
+                if worst(&o2, &fwd) < worst(&ours, &fwd) && worst(&o2, low) <= worst(&ours, low).max(0.01) {
+                    params = p2;
+                    ours = o2;
+                }
+            }
+        }
+        keys.extend([("vf_1", 0.05), ("vf_3", 0.05), ("vf_10", 0.05), ("vf_30", 0.05)]);
+    }
     let ncls = pins.len();
     let pinmap: Vec<usize> = (0..ncls).map(|k| perm.iter().position(|p| *p == Some(k))).collect::<Option<Vec<usize>>>()?;
     Some(finish_fit(&ty, variant, params, pinmap, BTreeMap::new(), m, &ours, &keys))

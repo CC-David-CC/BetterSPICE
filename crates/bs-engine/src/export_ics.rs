@@ -132,9 +132,12 @@ pub(crate) fn export_comparator(p: &Part, n: &dyn Fn(usize) -> String, out: &mut
     let vpn = format!("({} - {})", sp_v(&vp), sp_v(&vn));
     let isrc;
     if od {
-        let g = format!("((1-{s})/{}+1e-9)", num(rout));
-        out.push_str(&format!("{} {o} {vn} I = {g}*({} - {})\n", bx("o"), sp_v(&o), sp_v(&vn)));
-        isrc = format!("(-{g}*({} - {}))", sp_v(&o), sp_v(&vn));
+        // ics.rs od_sink: down to a target that falls with the edge, never up, plus 1 nS
+        let x = format!("({} - ({} + {vpn}*{s}/(2*(1-{s})+1e-9)))", sp_v(&o), sp_v(&vn));
+        let y = format!("({} - {})", sp_v(&vn), sp_v(&o));
+        let i = format!("((0.5*({x}+sqrt({x}*{x}+1e-12))-(1-{s})*0.5*({y}+sqrt({y}*{y}+1e-12)))/{}+1e-9*({} - {}))", num(rout), sp_v(&o), sp_v(&vn));
+        out.push_str(&format!("{} {o} {vn} I = {i}\n", bx("o")));
+        isrc = format!("(-{i})");
     } else {
         let oi = dg.d("oi");
         out.push_str(&format!("{} {oi} {vn} V = {vpn}*{s}\n", bx("o")));

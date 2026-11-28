@@ -56,3 +56,20 @@ test('JS = WASM on the SDT13305 card', { skip: wasm ? false : 'no WASM package' 
   const vj = jsV(d);
   assert.ok(Math.abs(vj - vw) < 1e-9, `V(C) JS ${vj} V, WASM ${vw} V`);
 });
+
+// V4 (AT1's leftover): bjt.rs reads ISE / ISC under their SPICE2 names C2 / C4 too (r.or(&["ise", "c2"]), r.or(&["isc", "c4"])):
+// a hand-written part with c2= / c4= (as the vendor card writes them) ran with ISE = ISC = 0 in JS: 1.3 mA of collector current
+// at IB = 100 uA became the plain BF x IB of a card without base leakage.
+test('C2 / C4 are ISE / ISC in the JS BJT, as in bjt.rs', () => {
+  const { ise, isc, ...rest } = SDT;
+  const named = 5 - jsV(doc(SDT));
+  const spice2 = 5 - jsV(doc({ ...rest, c2: ise, c4: isc }));
+  const text = 5 - jsV(doc({ ...rest, c2: '10.9', c4: '86.5' }));
+  const none = 5 - jsV(doc(rest));
+  assert.ok(Math.abs(spice2 - named) <= 1e-12 + 1e-9 * named, `C2/C4 ${spice2} A, ISE/ISC ${named} A`);
+  assert.ok(Math.abs(text - named) <= 1e-12 + 1e-9 * named, `C2/C4 as text ${text} A`);
+  assert.ok(Math.abs(none - named) > 1e-5, `without ISE the current differs: ${none} vs ${named}`);
+  // ise wins when both are set (the first key bjt.rs finds)
+  const both = 5 - jsV(doc({ ...SDT, c2: 0, c4: 0 }));
+  assert.ok(Math.abs(both - named) <= 1e-12 + 1e-9 * named, `ISE set beside C2: ${both}`);
+});

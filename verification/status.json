@@ -258,9 +258,9 @@
     "circuits": 1,
     "analyses": 1,
     "analyses_pass": 1,
-    "worst": "approximate ±85 %",
-    "date": "2026-10-18 12:15 UTC",
-    "approx_pct": 85.03382304406152,
+    "worst": "approximate ±47 %",
+    "date": "2026-11-28 04:30 UTC",
+    "approx_pct": 46.64,
     "approx_note": "1 / 1 fixtures measured; references: vendor model LM393 (uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib), run in ngspice"
   },
   {
@@ -401,9 +401,9 @@
     "circuits": 3,
     "analyses": 3,
     "analyses_pass": 3,
-    "worst": "approximate ±22 %",
-    "date": "2026-10-18 12:15 UTC",
-    "approx_pct": 21.658057357956263,
+    "worst": "approximate ±4.3 %",
+    "date": "2026-11-28 04:30 UTC",
+    "approx_pct": 4.31,
     "approx_note": "3 / 3 fixtures measured; references: vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model LM358/NS (Operational Amplifier/Lm358.mod), run in ngspice; vendor model TL072 (Operational Amplifier/Tl072.mod), run in ngspice"
   },
   {

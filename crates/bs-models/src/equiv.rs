@@ -178,7 +178,7 @@ pub(crate) fn lm(x0: &[f64], lo: &[f64], hi: &[f64], resid: &dyn Fn(&[f64]) -> V
 }
 
 /// Gaussian elimination with partial pivoting.
-fn solve(a: &[Vec<f64>], b: &[f64]) -> Option<Vec<f64>> {
+pub(crate) fn solve(a: &[Vec<f64>], b: &[f64]) -> Option<Vec<f64>> {
     let n = b.len();
     let mut m: Vec<Vec<f64>> = (0..n).map(|i| a[i].iter().cloned().chain(std::iter::once(b[i])).collect()).collect();
     for c in 0..n {

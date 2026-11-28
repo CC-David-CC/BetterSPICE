@@ -1345,8 +1345,12 @@ class Bjt extends Dev {
     this.pol = this.part.type === 'pnp' ? -1 : 1;
     const inv = (x: number) => (Number.isFinite(x) && x !== 0 && Math.abs(x) < 1e30 ? 1 / x : 0);
     this.ivaf = inv(this.p.vaf); this.ivar = inv(this.p.var); this.iikf = inv(this.p.ikf); this.iikr = inv(this.p.ikr);
-    this.ise = this.p.ise > 1e-4 ? this.p.ise * this.p.is : this.p.ise;
-    this.isc = this.p.isc > 1e-4 ? this.p.isc * this.p.is : this.p.isc;
+    // SPICE2's names C2 / C4 for ISE / ISC (bjt.rs r.or(&["ise", "c2"]), r.or(&["isc", "c4"]): the first key the part has)
+    const raw = this.part.p ?? {}, has = (k: string) => raw[k] !== undefined && raw[k] !== null && !(typeof raw[k] === 'string' && !raw[k].trim());
+    const alias = (k: string, a: string) => { if (has(k) || !has(a)) return this.p[k]; const v = typeof raw[a] === 'number' ? raw[a] : engineValue(String(raw[a]), this.part.type, k); return Number.isFinite(v) && v >= 0 ? v : this.p[k]; };
+    const ise = alias('ise', 'c2'), isc = alias('isc', 'c4');
+    this.ise = ise > 1e-4 ? ise * this.p.is : ise;
+    this.isc = isc > 1e-4 ? isc * this.p.is : isc;
     this.p.fc = Math.min(this.p.fc, 0.9999);
     this.be.set(this.p.is, this.p.nf, Infinity); this.bc.set(this.p.is, this.p.nr, Infinity);
     this.vcritB = VT * Math.log(VT / (Math.SQRT2 * this.p.is));
@@ -2490,6 +2494,13 @@ class Jfet extends Dev {
 
 /* ------------------------------------------------------------ analog ICs (behavioural) */
 /** num.rs sigmoid, softplus, sclamp */
+/** ics.rs od_sink: the open-drain comparator output's sink current at edge value s (1 off, 0 on): down to the target
+ *  v- + (v+ - v-) s / (2 (1 - s)) (the push-pull output's level at mid edge, out of reach when off), not up except below
+ *  v- as the on channel (1 - s of rout), plus 1 nS */
+export function odSink(vo: number, vpos: number, vneg: number, s: number, rout: number): number {
+  const vt = vneg + (vpos - vneg) * s / (2 * (1 - s) + 1e-9), x = vo - vt, y = vneg - vo;
+  return (0.5 * (x + Math.sqrt(x * x + 1e-12)) - (1 - s) * 0.5 * (y + Math.sqrt(y * y + 1e-12))) / rout + 1e-9 * (vo - vneg);
+}
 export const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
 export const softplus = (x: number) => (x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x)));
 const sclamp = (x: number, lo: number, hi: number, w: number) => (hi <= lo ? 0.5 * (lo + hi) : smin2(smax2(x, lo, Math.min(w, 0.25 * (hi - lo))), hi, Math.min(w, 0.25 * (hi - lo))));
@@ -2698,12 +2709,12 @@ export class Edge {
 class Comparator extends Dev {
   spec: ParamSpec = {
     hyst: { def: 0, min: 0 }, tpd: { def: 1e-7, min: 0 }, tpd_f: { def: undefined, min: 0 }, opendrain: { def: 0 },
-    // datasheet extras (ics.rs Comparator); the delay curve against overdrive (tpd_od) is not in this engine
+    // datasheet extras (ics.rs Comparator), the delay curve against overdrive (tpd_od, points of [V, s], log axes) read by tpdOd
     vos: { def: 0 }, vos_tc: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 }, rout: { def: undefined, gt: 0 }, iq: { def: 1e-4, min: 0 }, ib: { def: 0 },
   };
   high = false;
   // ics.rs Comparator: the output is rout to v- + (v+ - v-) s, s the output edge (0 low, 1 high, a smoothstep over tpd, the
-  // fall over tpd_f, from the located crossing); an open drain pulls to v- with (1 - s) / rout + 1 nS. The current the
+  // fall over tpd_f, from the located crossing); an open drain sinks toward a target that falls with the edge (odSink). The current the
   // output sources comes from v+, the rest returns to v- (one Newton stamp, FdBlock). (D12: the low level was 0 V and
   // rout 50 ohm.)
   nl = true; iter = true;
@@ -2712,12 +2723,22 @@ class Comparator extends Dev {
   lv: number[] = [];
   /** the edge value the block is solved with (at the step's time) */
   sNow = 0;
-  setup() { this.rout = this.p.rout != null ? Math.max(1e-3, this.p.rout) : 10; this.edge.tr = Math.max(1e-10, this.high || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f); }
-  nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
+  setup() {
+    this.rout = this.p.rout != null ? Math.max(1e-3, this.p.rout) : 10; this.edge.tr = Math.max(1e-10, this.high || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f);
+    const raw = this.part.p?.tpd_od;
+    // curve.rs points + read_axes: numbers only, sorted by x, a repeated x keeps the last, then x and y above 0 (log axes)
+    const all = (Array.isArray(raw) ? raw : []).filter((q: any) => Array.isArray(q) && q.length >= 2 && typeof q[0] === 'number' && typeof q[1] === 'number' && isFinite(q[0]) && isFinite(q[1])).map((q: any) => [q[0], q[1]] as [number, number]);
+    all.sort((a, b) => a[0] - b[0]);
+    const pts: [number, number][] = [];
+    for (const q of all) { if (pts.length && pts[pts.length - 1][0] === q[0]) pts[pts.length - 1] = q; else pts.push(q); }
+    const ok = pts.filter(q => q[0] > 0 && q[1] > 0);
+    this.od = ok.length ? ok : null;
+  }
+  nextBreakpoint(t: number) { const e = this.edge.nextBreakpoint(t), f = this.fireAt(); return f !== null && f > t ? Math.min(e, f) : e; }
   /** ics.rs Comparator::currents: into [in+, in-, out, v+, v-] at v with edge value s */
   currents(s: number, v: number[], i: FdOut) {
     const [, , vo, vpos, vneg] = v, rout = this.rout;
-    const iout = this.p.opendrain ? ((1 - s) / rout + 1e-9) * (vo - vneg) : (vo - (vneg + (vpos - vneg) * s)) / rout;
+    const iout = this.p.opendrain ? odSink(vo, vpos, vneg, s, rout) : (vo - (vneg + (vpos - vneg) * s)) / rout;
     i[0] = 0; i[1] = 0; i[2] = iout;
     const isrc = -iout, u = Math.max(0, Math.min(1, vpos - vneg - 0.5)), iq = this.p.iq * u * u * (3 - 2 * u), up = posW(isrc, 1e-6);
     i[3] = iq + up; i[4] = -(iq + up - isrc);
@@ -2737,7 +2758,28 @@ class Comparator extends Dev {
     const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos + (sp.vos_tc !== undefined ? this.p.vos_tc * 1e-6 * (this.p.temp - this.p.tnom) : 0), h = this.p.hyst / 2;
     return this.high ? vd > -h : vd > h;
   }
-  event(c: Ctx) { return this.want(c) !== this.high; }
+  /** ics.rs Comparator::pend: a crossing whose tpd_od delay runs [time of the crossing, the state it leads to, the largest
+   *  overdrive since] */
+  pend: [number, boolean, number] | null = null;
+  /** the tpd_od curve (Curve::read_axes log-log: points with x and y above 0, in order), null without one */
+  od: [number, number][] | null = null;
+  /** ics.rs Comparator::overdrive towards state w */
+  overdrive(c: Ctx, w: boolean) {
+    const sp = this.part.p ?? {};
+    const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos + (sp.vos_tc !== undefined ? this.p.vos_tc * 1e-6 * (this.p.temp - this.p.tnom) : 0), h = this.p.hyst / 2;
+    return w ? vd - h : -h - vd;
+  }
+  /** curve.rs Curve::at on log axes, the ends held */
+  odAt(x: number) {
+    const p = this.od!, n = p.length;
+    if (x <= p[0][0]) return p[0][1];
+    if (x >= p[n - 1][0]) return p[n - 1][1];
+    let k = 1; while (p[k][0] < x) k++;
+    const [x0, y0] = p[k - 1], [x1, y1] = p[k], t = Math.log(x / x0) / Math.log(x1 / x0);
+    return Math.exp(Math.log(y0) + t * (Math.log(y1) - Math.log(y0)));
+  }
+  fireAt(): number | null { return this.pend && this.od ? this.pend[0] + this.odAt(Math.max(this.pend[2], 1e-6)) : null; }
+  event(c: Ctx) { const w = this.want(c); return this.pend ? w !== this.pend[1] : w !== this.high; }
   accept(c: Ctx) { this.take(c, false); }
   dcAccept(c: Ctx) { this.take(c, true); }
   take(c: Ctx, dc: boolean) {
@@ -2745,14 +2787,29 @@ class Comparator extends Dev {
     const i = [0, 0, 0, 0, 0];
     this.currents(this.edge.value(c.t), this.n.map(k => nv(c, k)), i);
     this.pinI = i;
-    if (nh !== this.high) {
-      this.high = nh; this.changed = true;
-      if (dc) this.edge = new Edge(+nh, this.edge.tr);
-      else { this.edge.go(c.t, +nh); this.edge.tr = Math.max(1e-10, nh || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f); }
+    const tr = (w: boolean) => Math.max(1e-10, w || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f);
+    if (dc || !this.od) {
+      this.pend = null;
+      if (nh !== this.high) {
+        this.high = nh; this.changed = true;
+        if (dc) this.edge = new Edge(+nh, this.edge.tr);
+        else { this.edge.go(c.t, +nh); this.edge.tr = tr(nh); }
+      }
+      return;
+    }
+    // tpd_od: the delay runs from the crossing, read at the largest overdrive since; an input that goes back cancels it
+    if (this.pend && nh === this.pend[1]) this.pend = [this.pend[0], this.pend[1], Math.max(this.pend[2], this.overdrive(c, this.pend[1]))];
+    else if (this.pend) this.pend = null;
+    else if (nh !== this.high) this.pend = [c.t, nh, this.overdrive(c, nh)];
+    const f = this.fireAt();
+    if (this.pend && f !== null && c.t >= f - 1e-15 * Math.max(Math.abs(f), 1)) {
+      const w = this.pend[1];
+      this.pend = null; this.high = w; this.changed = true;
+      this.edge.go(c.t, +w); this.edge.tr = tr(w);
     }
   }
-  save() { return this.high; }
-  restore(s: any) { this.high = !!s; this.edge = new Edge(+this.high, this.edge.tr); }
+  save() { return this.pend ? [this.high, ...this.pend] : this.high; }
+  restore(s: any) { const a = Array.isArray(s); this.high = !!(a ? s[0] : s); this.edge = new Edge(+this.high, this.edge.tr); this.pend = a ? [s[1], s[2], s[3]] : null; }
   snap() { return [this.save(), this.edge.clone()]; }
   unsnap(s: any) { this.restore(s[0]); this.edge = s[1].clone(); }
 }

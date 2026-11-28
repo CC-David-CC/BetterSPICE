@@ -333,8 +333,11 @@ pub struct Comparator {
     /// falling-output transition time (rising uses `tpd`), input offset, output resistance, supply current, input bias
     tpd_f: f64,
     /// propagation delay against input overdrive (`tpd_od`, points of [V, s], log axes): the output starts to move that
-    /// long after the input crosses
+    /// long after the input crosses, the delay read at the largest overdrive the input has reached since the crossing
     tpd_od: Option<Curve>,
+    /// a crossing whose delay is running (`tpd_od`): (time of the crossing, the output state it leads to, the largest
+    /// overdrive since)
+    pend: Option<(f64, bool, f64)>,
     vos: f64,
     rout: f64,
     iq: f64,
@@ -356,6 +359,7 @@ impl Comparator {
             tpd,
             tpd_f: p.num("tpd_f", tpd).max(1e-10),
             tpd_od: Curve::read_axes(p, "tpd_od", true, true),
+            pend: None,
             vos: p.num("vos", 0.0)
                 + if p.has("vos_tc") { p.num("vos_tc", 0.0) * 1e-6 * (p.num("temp", 25.0) - p.num("tnom", 25.0)) } else { 0.0 },
             rout: p.num("rout", 10.0).max(1e-3),
@@ -367,6 +371,20 @@ impl Comparator {
             t: 0.0,
             fd: FdBlock::default(),
         }
+    }
+    /// The overdrive towards output state `w`: how far the difference (with the offset) is past the threshold it crossed.
+    fn overdrive(&self, x: &[f64], w: bool) -> f64 {
+        let vd = x[self.n[0]] - x[self.n[1]] + self.vos;
+        if w {
+            vd - 0.5 * self.hyst
+        } else {
+            -0.5 * self.hyst - vd
+        }
+    }
+    /// When a pending crossing's output starts to move.
+    fn fire_at(&self) -> Option<f64> {
+        let (t0, _, ov) = self.pend?;
+        Some(t0 + self.tpd_od.as_ref()?.at(ov.max(1e-6)))
     }
     fn want(&self, x: &[f64]) -> bool {
         let mut vd = x[self.n[0]] - x[self.n[1]];
@@ -383,8 +401,7 @@ impl Comparator {
         let (vo, vpos, vneg) = (v[2], v[3], v[4]);
         let rout = self.rout;
         let iout = if self.od {
-            let g = (1.0 - s) / rout + 1e-9;
-            g * (vo - vneg)
+            od_sink(vo, vpos, vneg, s, rout)
         } else {
             let vt = vneg + (vpos - vneg) * s;
             (vo - vt) / rout
@@ -406,6 +423,20 @@ impl Comparator {
     }
 }
 
+/// The open-drain output's sink current at edge value `s` (1 off, 0 on): the transistor pulls the output down to a target
+/// that falls with the edge, v- + (v+ - v-) s / (2 (1 - s)), and does not push it up (a smooth max of 1 uV width) except
+/// below v-, where the on channel conducts as the resistor rout it is ((1 - s) of it: smax(x) - smax(-x) = x), plus the
+/// 1 nS leak. The target is the push-pull output's at mid edge (v+ + v-) / 2, and out of reach above when off, so an output
+/// pulled up through any resistor much larger than rout crosses its mid level when the push-pull output would (half way
+/// through the edge, tpd / 2 after it starts) and is off for any pull-up voltage. (V4: the conductance (1 - s) / rout
+/// reached a 5 kOhm pull-up's mid level after 0.2 % of the edge: 35.9 ns of a 1.3 us tpd, verify-approx LM393 85 %.)
+pub fn od_sink(vo: f64, vpos: f64, vneg: f64, s: f64, rout: f64) -> f64 {
+    let vt = vneg + (vpos - vneg) * s / (2.0 * (1.0 - s) + 1e-9);
+    let x = vo - vt;
+    let y = vneg - vo;
+    (0.5 * (x + (x * x + 1e-12).sqrt()) - (1.0 - s) * 0.5 * (y + (y * y + 1e-12).sqrt())) / rout + 1e-9 * (vo - vneg)
+}
+
 impl Device for Comparator {
     fn setup(&mut self, s: &mut Setup) {
         self.fd = FdBlock::new(s, &self.n);
@@ -418,28 +449,48 @@ impl Device for Comparator {
         self.fd = fd;
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        self.want(a.x) != self.high
+        let w = self.want(a.x);
+        match self.pend {
+            // a running delay: the input going back is the event (it cancels the crossing)
+            Some((_, pw, _)) => w != pw,
+            None => w != self.high,
+        }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t = a.t;
         let w = self.want(a.x);
-        if w != self.high {
-            self.high = w;
-            if a.dc {
-                self.edge = Edge::new(w as u8 as f64, self.tpd);
-            } else {
-                match &self.tpd_od {
-                    Some(c) => {
-                        let vd = a.x[self.n[0]] - a.x[self.n[1]] + self.vos;
-                        let ov = if w { vd - 0.5 * self.hyst } else { -0.5 * self.hyst - vd };
-                        self.edge.go_delayed(a.t, c.at(ov.max(1e-6)), w as u8 as f64);
-                    }
-                    None => self.edge.go(a.t, w as u8 as f64),
+        if a.dc || self.tpd_od.is_none() {
+            self.pend = None;
+            if w != self.high {
+                self.high = w;
+                if a.dc {
+                    self.edge = Edge::new(w as u8 as f64, self.tpd);
+                } else {
+                    self.edge.go(a.t, w as u8 as f64);
+                    // the rising and the falling output may take different times
+                    self.edge.tr = if w { self.tpd } else { self.tpd_f };
                 }
-                // the rising and the falling output may take different times
-                self.edge.tr = if w { self.tpd } else { self.tpd_f };
+                return true;
             }
-            return true;
+            return false;
+        }
+        // tpd_od: the output starts to move the curve's delay after the crossing, read at the largest overdrive the input
+        // has reached since (a step's full overdrive, not the few mV of the step that located the crossing); an input
+        // that goes back before then cancels it
+        match self.pend {
+            Some((t0, pw, ov)) if w == pw => self.pend = Some((t0, pw, ov.max(self.overdrive(a.x, pw)))),
+            Some(_) => self.pend = None,
+            None if w != self.high => self.pend = Some((a.t, w, self.overdrive(a.x, w))),
+            None => {}
+        }
+        if let (Some((_, pw, _)), Some(tf)) = (self.pend, self.fire_at()) {
+            if a.t >= tf - 1e-15 * tf.abs().max(1.0) {
+                self.pend = None;
+                self.high = pw;
+                self.edge.go(a.t, pw as u8 as f64);
+                self.edge.tr = if pw { self.tpd } else { self.tpd_f };
+                return true;
+            }
         }
         false
     }
@@ -447,7 +498,11 @@ impl Device for Comparator {
         true
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
-        self.edge.next_breakpoint(t)
+        let e = self.edge.next_breakpoint(t);
+        match self.fire_at() {
+            Some(f) if f > t => e.min(f),
+            _ => e,
+        }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.n[3]], x[self.n[4]]];
@@ -460,11 +515,16 @@ impl Device for Comparator {
         self.high as u8 as f64
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.high as u8 as f64]
+        let mut v = vec![self.high as u8 as f64];
+        if let Some((t0, w, ov)) = self.pend {
+            v.extend([t0, w as u8 as f64, ov]);
+        }
+        v
     }
     fn restore(&mut self, s: &[f64]) {
         self.high = s.first().copied().unwrap_or(0.0) != 0.0;
         self.edge = Edge::new(self.high as u8 as f64, self.tpd);
+        self.pend = (s.len() >= 4).then(|| (s[1], s[2] != 0.0, s[3]));
     }
 }
 

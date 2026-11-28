@@ -268,6 +268,12 @@ impl Worker {
         let native = self.native_name.clone().filter(|_| mode == Mode::Native);
         let model = native.as_deref().unwrap_or(model);
         for b in benches {
+            // the diode's high-current bench (V4) only adds the series resistance to the fit: a model that does not run
+            // there keeps the result of the other benches
+            if b.name == crate::bench::OPTIONAL_BENCH {
+                plots.push(self.run_bench(deck, b, prefix, model, mode).unwrap_or_default());
+                continue;
+            }
             plots.push(self.run_bench(deck, b, prefix, model, mode).map_err(|(f, a)| (b.name.clone(), f, a))?);
         }
         Ok(plots)
@@ -766,6 +772,15 @@ pub fn discrete_measures(class: Class, plots: &[Plot]) -> BTreeMap<String, f64> 
                     put(&mut m, "vf_10m", y_at(&i, vk, 1e-2));
                     put(&mut m, "vf_100m", y_at(&i, vk, 0.1));
                     put(&mut m, "vf_1", y_at(&i, vk, 1.0));
+                }
+            }
+            // the high-current bench (bench.rs `fwdhi`): the forward drop at 3, 10 and 30 A where the part reaches them
+            if let Some(p) = plots.get(2) {
+                if let (Some(vk), Some(iv)) = (p.get("v(bsk)"), p.get("i(vbs)")) {
+                    let i: Vec<f64> = iv.iter().map(|x| -x).collect();
+                    put(&mut m, "vf_3", y_at(&i, vk, 3.0));
+                    put(&mut m, "vf_10", y_at(&i, vk, 10.0));
+                    put(&mut m, "vf_30", y_at(&i, vk, 30.0));
                 }
             }
             if let Some(p) = plots.get(1) {

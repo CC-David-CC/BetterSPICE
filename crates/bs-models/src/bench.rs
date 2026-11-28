@@ -301,6 +301,9 @@ impl Class {
 
 pub const RELTOL: f64 = 1e-6;
 
+/// A bench whose failure does not fail the part (the diode's high-current bench, `fwdhi`).
+pub const OPTIONAL_BENCH: &str = "fwdhi";
+
 /// Benches of a discrete class. `bv`: breakdown voltage of a diode model when known.
 pub fn discrete(class: Class, bv: Option<f64>) -> Vec<Bench> {
     match class {
@@ -320,6 +323,15 @@ pub fn discrete(class: Class, bv: Option<f64>) -> Vec<Bench> {
                     name: "rev".into(),
                     els: vec![v("VBS", "bsa", "0", Src::Dc(0.0)), r("RBS", "bsa", "bsk", 100.0), dut(&["bsk", "0"])],
                     ana: Ana::Dc { src: "VBS".into(), start: 0.0, stop: -vmax, step: -vmax / 200.0 },
+                    reltol: RELTOL,
+                },
+                // high current (V4): 0 to 5 V through 0.1 ohm, up to about 45 A, so the fit sees the series resistance
+                // a power rectifier shows at its rated current (30L30CT: 0.398 V live against 0.436 V at 15 A with a fit
+                // from 10 mA and 100 mA only)
+                Bench {
+                    name: "fwdhi".into(),
+                    els: vec![v("VBS", "bsa", "0", Src::Dc(0.0)), r("RBS", "bsa", "bsk", 0.1), dut(&["bsk", "0"])],
+                    ana: Ana::Dc { src: "VBS".into(), start: 0.0, stop: 5.0, step: 0.025 },
                     reltol: RELTOL,
                 },
             ]

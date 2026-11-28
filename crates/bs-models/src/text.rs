@@ -79,7 +79,8 @@ pub fn binary_ratio(raw: &[u8]) -> f64 {
 }
 
 /// Parse a SPICE number: `1e-14`, `.5`, `4.7k`, `10meg`, `2.2u`, `5mil`, `10uF` (unit tail ignored),
-/// `4k7` (RKM), `1µ`. Returns None for expressions / names.
+/// `4k7` (RKM), `1µ`; an `x` after the number is no scale (HSPICE's mega comes as `meg` from ngcompat). Returns None for
+/// expressions / names.
 pub fn spice_num(s: &str) -> Option<f64> {
     let t = s.trim();
     let t = t.strip_prefix('+').unwrap_or(t);
@@ -170,7 +171,8 @@ fn scale(s: &str) -> (f64, usize) {
         Some('p') => (1e-12, 1),
         Some('f') => (1e-15, 1),
         Some('a') => (1e-18, 1),
-        Some('x') => (1e6, 1), // HSPICE X = mega
+        // `x` is HSPICE's mega only: ngspice (every compatibility mode), PSpice 23.1 and LTspice read `1X` as 1 (AT1's
+        // measurements); an HSPICE file's `X` reaches the readers as `meg` (ngcompat::hspice_x)
         Some('r') => (1.0, 1), // RKM 4r7
         _ => (1.0, 0),
     }
