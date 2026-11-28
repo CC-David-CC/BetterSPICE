@@ -85,7 +85,7 @@ The live engine is written in Rust and compiled to WebAssembly, and the desktop 
 
 ### Big boards and the spread of your parts
 
-<img src="docs/readme/tol-band.jpg" width="100%" alt="An RC charge and discharge running with the tolerance band on: the capacitor voltage and current each have a shaded band for the range they take with the parts at the ends of their tolerance">
+<img src="docs/readme/tol-band.jpg" width="100%" alt="An RC low-pass fed with 200 Hz and 20 kHz, running with the tolerance band on: the input and output traces have a shaded band for the range they take with the parts at the ends of their tolerance, and the scope says Band 4 of 4 corners">
 
 **View > Tolerance band** (off by default) shades the range each scope trace takes with the parts at the ends of their tolerance, while the circuit runs. Extra live engines, one for each corner and each in its own worker, follow every edit and never run ahead of the trace. Resistors default to 1 %, capacitors to 10 % and inductors to 20 %, and the label in the scope says how many corners it ran.
 
@@ -149,7 +149,7 @@ The **Newton predictor** (**Simulate > Newton predictor**, off by default) start
 
 **All signals** opens a list of every net voltage and part current beside the plot. Type in the filter, pick voltages or currents, and click a row to plot it. Each row shows the value at the pointer, and hovering it marks the net on the schematic. Drag rows onto a chart, or onto **New chart** to make one, and **Delete** or a trace's **x** takes it off. A plot of 100 and more traces stays quick, and the hover box lists the traces nearest the pointer. The Analysis view also pops out into its own window, with the schematic in the main one.
 
-<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: up to about 26 minutes for 200,000,000 steps and 30.4 GB of data, the memory it needs, with Run, Keep less, Gear and Cancel">
+<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: up to about 35 minutes for 200,000,000 steps and 30.4 GB of data, the memory it needs, with Run, Keep less, Gear and Cancel">
 
 Before a long or data-heavy transient starts, Simulate says how long it will take and how much data it holds, with **Run**, **Keep less**, a faster Gear setting or **Cancel**. After a circuit's first run the estimate uses its measured speed. Run keeps every signal at every step, gigabytes too (a 2.4 GB run of 12 million steps takes about a minute), and the notice says when that needs more memory than is free. Keep less keeps the probes at every step and the other signals as the lowest and highest value of each short time slice, only when you choose it. While a long run goes, the plot draws the waveform so far with the percentage and the time left, and Export CSV writes every row of the result.
 
