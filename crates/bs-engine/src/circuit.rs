@@ -511,6 +511,22 @@ impl Dsu {
 
 /// Parse `.bsc` JSON into the raw file model.
 pub fn parse_file(json: &str) -> Result<BscFile, Vec<Diag>> {
+    let file = parse_json(json)?;
+    // a graphics entry is an object with a "kind" and an [x, y] "at" (docs/ARCHITECTURE.md), as the editor reads it
+    // (ui/src/editor/docops.ts): the app refused `"graphics": [1, 2]` and the CLI loaded it without a word, so an agent
+    // could write a file the app cannot open (edge suite FZ1-differential, D31; T1)
+    let num_pt = |v: Option<&Value>| v.and_then(Value::as_array).is_some_and(|a| a.len() == 2 && a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)));
+    if let Some(i) = file.graphics.iter().position(|g| !(g.get("kind").is_some_and(Value::is_string) && num_pt(g.get("at")))) {
+        return Err(vec![Diag::error(
+            codes::E_PARSE,
+            format!("graphics[{i}] needs \"kind\" and an [x, y] \"at\"."),
+            "Give each graphics entry a \"kind\" (text, line, rect, circle, arc or polyline) and an [x, y] \"at\", or remove it.",
+        )]);
+    }
+    Ok(file)
+}
+
+fn parse_json(json: &str) -> Result<BscFile, Vec<Diag>> {
     serde_json::from_str::<BscFile>(json).map_err(|e| {
         let text = e.to_string();
         if let Some(i) = text.find(VERSION_ERR) {
