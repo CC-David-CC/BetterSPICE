@@ -77,8 +77,10 @@ def run_one(item, exe, ident, port, d, scratch_root, timeout):
             break
     fails = [l.strip() for l in out.splitlines() if re.search(r'\bFAIL', l)]
     ok = rc == 0 and not fails
+    # a script that has nothing to check on this PC prints '<reason>: skipped' (D22): a skip, not a pass (T1)
+    sk = [l.strip() for l in out.splitlines() if re.search(r'[:;] skipped\.?\s*$', l)] if ok else []
     msg = '' if ok else (f'exit {rc}; ' + ' | '.join(fails[:3]) + ' | ' + out.strip().splitlines()[-1][:160] if out.strip() else f'exit {rc}')
-    print(json.dumps({'id': name + (' ' + item['args'] if item.get('args') else ''), 'ok': ok, 'skip': False, 'ms': int((time.time() - t0) * 1000), 'msg': msg}), flush=True)
+    print(json.dumps({'id': name + (' ' + item['args'] if item.get('args') else ''), 'ok': ok, 'skip': bool(sk), 'ms': int((time.time() - t0) * 1000), 'msg': sk[0][:200] if sk else msg}), flush=True)
     return ok
 
 
