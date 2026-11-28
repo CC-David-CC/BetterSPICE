@@ -20,6 +20,13 @@ ID0 = os.environ.get('BS_HARNESS_ID', 'app.betterspice.wp5harness')
 PORT0 = int(os.environ.get('BS_HARNESS_PORT', '9345'))
 
 
+# the app looks for ngspice.dll in vendor/ngspice/bin above its working folder and its exe; a harness exe on D: has
+# neither, so Simulate in accurate mode failed ("ngspice.dll was not found") and run-stream-exe / run-steps-exe failed in
+# every run. ui-suite.py gives the repo's dll the same way (T1)
+_NGS = os.path.join(REPO, 'vendor', 'ngspice', 'bin', 'ngspice.dll')
+NGSPICE_ENV = ['--env', 'BSPICE_NGSPICE=' + _NGS] if os.path.exists(_NGS) else []
+
+
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close()
     return p
@@ -57,7 +64,7 @@ def run_one(item, exe, ident, port, d, scratch_root, timeout):
     out, rc = '', 0
     for ph in (range(1, phases + 1) if phases else [None]):
         cmd = [sys.executable, 'tools/qa/real-exe.py', '--exe', exe, '--scratch', sc, '--examples', os.path.join(d, 'examples'), '--timeout', str(item.get('timeout_s', timeout)),
-               '--identifier', ident, '--port', str(port), '--env', f'BSPICE_PORT={free_port()}', '--', 'node', script, *item.get('args', '').split(),
+               '--identifier', ident, '--port', str(port), '--env', f'BSPICE_PORT={free_port()}', *NGSPICE_ENV, '--', 'node', script, *item.get('args', '').split(),
                *(['--phase', str(ph)] if ph else [])]
         try:
             r = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=item.get('timeout_s', timeout) + 90,

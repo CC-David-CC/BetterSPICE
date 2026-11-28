@@ -32,6 +32,9 @@ E = [
     {'id': 'vapprox', 'tier': 'quick', 'parse': 'verify-approx', 'cmd': [PY, '-c', 'print("audioamp: approximate 2.5 % (1 / 1 fixtures measured)");'
      'print("opamp: SKIP, not measured (0 / 3 fixtures): reference: KiCad-Spice-Library not found");print("");'
      'print("1 / 4 fixtures measured, 3 skipped (reference not on this PC), 0 failed")']},
+    # T1: a `parse: exit` step that returned early with "<reason>: skipped" (update-local, linux-smoke) is a skip, not a pass
+    {'id': 'exit-early-skip', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'print("no next-version harness exe (BS_HARNESS_NEXT): skipped")']},
+    {'id': 'exit-skip-word', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'print("3 checks, 0 skipped");print("PASS all")']},
 ]
 
 
@@ -62,6 +65,8 @@ def main():
     chk(by['verify-skip']['status'] == 'pass' and by['verify-skip']['pass'] == 1 and by['verify-skip']['skip'] == 2, 'verify SKIP and APPROX rows are skips')
     chk(by['skiplog']['status'] == 'skipped' and by['skiplog']['pass'] == 0 and by['skiplog']['skip'] == 1, 'a BS_SKIP_LOG skip is not also a pass')
     chk(by['vapprox']['pass'] == 1 and by['vapprox']['skip'] == 3 and by['vapprox']['skips'][0][0] == 'opamp:'[:-1], 'verify-approx skips are counted')
+    chk(by['exit-early-skip']['status'] == 'skipped' and by['exit-early-skip']['pass'] == 0 and by['exit-early-skip']['skip'] == 1, 'an exit step that printed "<reason>: skipped" is a skip, not a pass')
+    chk(by['exit-skip-word']['status'] == 'pass' and by['exit-skip-word']['pass'] == 1, 'an exit step that only mentions "0 skipped" still passes')
     a, b = by['lane-a'], by['lane-b']
     chk(abs(a['t_start'] - b['t_start']) < 1.5, 'lanes start together')
     chk(r.returncode == 3 or r.returncode == 0, f'exit code {r.returncode}')

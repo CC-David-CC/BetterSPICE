@@ -93,6 +93,30 @@ def find_bspice():
     return max(cands, key=os.path.getmtime) if cands else os.path.join(t, 'release', 'bspice.exe')
 
 
+def pin_bspice(b, stamp, log=print):
+    """A copy of the checked bspice for the whole run, at the same depth in the target folder ({target}/pinned/<stamp>/),
+    so the exe-relative lookups (repo, examples, ngspice) find what target/quick/bspice.exe finds. cargo-workspace builds
+    the same target: `cargo test --workspace` links bspice again (other features) and failed with "failed to remove file
+    target/quick/bspice.exe: Access is denied" while verify-examples ran it; had the link gone through, the rest of the run
+    would have tested another binary than the one the preflight checked (T1)."""
+    if not os.path.isfile(b):
+        return b
+    root = os.path.join(target_dir(), 'pinned')
+    d = os.path.join(root, stamp)
+    try:
+        os.makedirs(d, exist_ok=True)
+        dst = os.path.join(d, os.path.basename(b))
+        shutil.copy2(b, dst)
+    except OSError as ex:
+        log(f'warn   pinned bspice: cannot copy {b} ({ex}): the run uses it in place')
+        return b
+    for old in os.listdir(root):  # earlier runs' copies; one still in use stays
+        if old != stamp:
+            shutil.rmtree(os.path.join(root, old), ignore_errors=True)
+    log(f'ok     pinned bspice: {dst} (a copy of {b}) for the whole run')
+    return dst.replace('\\', '/')
+
+
 def local_test_path(key):
     """`key = path` of the git-ignored local-tests.txt at the repo root (files on this PC only), '' when absent."""
     try:
@@ -223,6 +247,10 @@ def subst(v, ctx):
 
 
 # ---------------------------------------------------------------- parsers
+# "<reason>: skipped" or "BS-SKIP: <reason>" on a line of its own: a test that returned early (D22)
+SKIP_LINE = re.compile(r'^(?:([^\n]{3,200}?[:;] skipped\.?)|BS-SKIP: ([^\n]*))\s*$', re.M)
+
+
 def parse_output(kind, text, rc):
     """-> dict(pass, fail, skip, fails=[(id,msg)], skips=[(id,msg)], slow=[(ms,id)])"""
     r = {'pass': 0, 'fail': 0, 'skip': 0, 'fails': [], 'skips': [], 'slow': []}
@@ -254,7 +282,7 @@ def parse_output(kind, text, rc):
             r['fails'].append((m.group(1), 'FAILED'))
         # tests that return early print "<reason>: skipped" (cargo_tests.py runs with --nocapture); each such test passed
         # with nothing run, so it moves from pass to skip (D22)
-        sk = [(m.group(1) or m.group(2)).strip() for m in re.finditer(r'^(?:([^\n]{3,200}?[:;] skipped\.?)|BS-SKIP: ([^\n]*))\s*$', text, re.M)]
+        sk = [(m.group(1) or m.group(2)).strip() for m in SKIP_LINE.finditer(text)]
         n = min(len(sk), r['pass'])
         r['pass'] -= n; r['skip'] += n
         r['skips'] += [('skip', x) for x in dict.fromkeys(sk)]
@@ -309,7 +337,12 @@ def parse_output(kind, text, rc):
             r['fails'].append(('verify-approx', 'no fixture was measured'))
             r['fail'] = max(r['fail'], 1)
     else:  # exit
-        if rc == 0:
+        # a step that returned early prints "<reason>: skipped" (or BS-SKIP: <reason>) and exits 0: a skip, never a pass (D22).
+        # Before, update-local and linux-smoke without their inputs read "1 pass" (T1)
+        sk = [(m.group(1) or m.group(2)).strip() for m in SKIP_LINE.finditer(text)] if rc == 0 else []
+        if sk:
+            r['skip'] = 1; r['skips'] = [('skip', x) for x in dict.fromkeys(sk)]
+        elif rc == 0:
             r['pass'] = 1
         else:
             r['fail'] = 1; r['fails'].append(('exit', f'exit code {rc}'))
@@ -657,6 +690,7 @@ def main():
         log('preflight failed: no step was run. Fix the failed checks (or use --allow-stale for binaries).')
         log(f'report: {run_dir}/report.html')
         return 2
+    ctx['bspice'] = pin_bspice(ctx['bspice'], stamp, log)
     res = schedule(entries, ctx, run_dir, tier, args.jobs, log)
     rep['entries'] = [res[e['id']] for e in entries if e['id'] in res]
     s = {'pass': sum(r['pass'] for r in rep['entries']), 'fail': sum(r['fail'] for r in rep['entries']), 'skip': sum(r['skip'] for r in rep['entries']),
