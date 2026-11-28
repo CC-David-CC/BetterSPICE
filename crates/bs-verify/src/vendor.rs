@@ -829,12 +829,22 @@ pub const VENDOR_REL: f64 = 1e-6;
 /// repository checkout.
 pub fn default_library() -> Option<PathBuf> {
     let mut roots = vec![];
+    // the installed Model library (BSPICE_MODELS: the folder with catalog/, library/ and sources/ in it) holds a copy too:
+    // verify-approx skipped 7 of its 42 fixtures with "KiCad-Spice-Library not found" on a PC that has it there (T1)
+    if let Some(m) = std::env::var_os("BSPICE_MODELS").filter(|m| !m.is_empty()) {
+        roots.push(PathBuf::from(m));
+    }
     if let Ok(cwd) = std::env::current_dir() {
         roots.extend(cwd.ancestors().map(|p| p.to_path_buf()));
     }
     if let Ok(exe) = std::env::current_exe() {
         roots.extend(exe.ancestors().map(|p| p.to_path_buf()));
     }
+    library_in(roots)
+}
+
+/// The first `<root>/sources/models/KiCad-Spice-Library` (or `<root>/BetterSPICE/...`) that has a Models folder.
+fn library_in(roots: Vec<PathBuf>) -> Option<PathBuf> {
     for r in roots {
         for cand in [r.join("sources/models/KiCad-Spice-Library"), r.join("BetterSPICE/sources/models/KiCad-Spice-Library")] {
             if cand.join("Models").is_dir() {
@@ -1045,6 +1055,16 @@ pub fn html(rs: &[VendorResult]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_kicad_library_of_the_installed_model_library_is_found() {
+        let d = std::env::temp_dir().join(format!("bs-kicadlib-{}", std::process::id()));
+        let lib = d.join("sources").join("models").join("KiCad-Spice-Library");
+        std::fs::create_dir_all(lib.join("Models")).unwrap();
+        // default_library() puts BSPICE_MODELS first among these roots (no env change here: tests run in parallel)
+        let found = super::library_in(vec![std::env::temp_dir().join("bs-no-such-root"), d.clone()]);
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(found.as_deref(), Some(lib.as_path()));
+    }
     use super::*;
 
     #[test]

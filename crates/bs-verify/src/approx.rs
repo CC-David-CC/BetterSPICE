@@ -564,7 +564,9 @@ pub fn fixtures() -> Vec<Fixture> {
             ],
             block: "U1",
             file: None,
-            reference: Reference::Vendor { file: "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib", model: "TL431AS", instance: "XU1 K 0 R TL431AS" },
+            // Sborka.lib's TL431AS has an LTspice ideal diode (.model Dc d Ron=10 Vfwd=0.65), which ngspice does not run: the
+            // fixture failed wherever the library is present (T1). REG.LIB's TL431 (K A FDBK, Vref 2.495 V) is a plain macromodel
+            reference: Reference::Vendor { file: "uncategorized/spice_complete/REG.LIB", model: "TL431", instance: "XU1 K 0 R TL431" },
             analysis: ".dc VIN 0 15 0.05",
             ac_source: "",
             metrics: vec![DcAt { sig: "V(K)", x: 12.0 }, DcAt { sig: "V(K)", x: 8.0 }],

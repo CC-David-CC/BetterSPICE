@@ -123,6 +123,9 @@
     "bspice",
     "ngspice"
    ],
+   "env": {
+    "BSPICE_MODELS": "{models}"
+   },
    "parse": "verify-approx",
    "p0": false,
    "est_s": 10,
