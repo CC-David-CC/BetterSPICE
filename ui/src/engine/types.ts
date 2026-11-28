@@ -29,13 +29,17 @@ export interface BscLabel {
 
 export interface BscProbe {
   label: string;
-  /** v: node voltage at `at`; vd: V(at) - V(ref); i: current into pin `pin` (default 0) of `part`. */
-  kind: 'v' | 'vd' | 'i';
+  /** v: node voltage at `at`; vd: V(at) - V(ref); i: current into pin `pin` (default 0) of `part`; q: a physical
+   *  quantity of `part`, its readout `q` (a motor's "rpm", a relay's "state", a thermistor's "T"; the engine's signal
+   *  `@part[q]`, docs/ARCHITECTURE.md). */
+  kind: 'v' | 'vd' | 'i' | 'q';
   at?: Pt;
   ref?: Pt;
   part?: string;
   /** i: the pin of a multi-pin part whose current is read (index in the part's pin order); 0 when left out */
   pin?: number;
+  /** q: the readout key of `part` whose value the probe shows ("rpm", "angle", "T"; docs/DEVICES_EXT.md lists them) */
+  q?: string;
   /** the user's own name, shown instead of `label` everywhere (engine/probeName.ts); absent = the automatic name */
   name?: string;
   /** the probe's trace colour, stored when it is made (engine/probeName.ts) */

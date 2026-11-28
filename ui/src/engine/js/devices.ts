@@ -4391,7 +4391,8 @@ class DcMotor extends Dev {
     const R = p.v_rated / p.i_stall, w0 = p.rpm_noload * 2 * Math.PI / 60, inl = p.i_noload;
     this.R = R; this.L = p.l; this.w0 = w0;
     this.ke = (p.v_rated - inl * R) / w0;
-    this.b = this.ke * inl / w0;
+    // a fan's no-load torque is all air load (motors.rs DcMotor::build): it runs rpm_noload at i_noload at v_rated
+    this.b = v === 'fan' ? 0 : this.ke * inl / w0;
     this.J = p.tau_mech * (this.b + this.ke * this.ke / R);
     this.gear = v === 'gear' || (sp.gear !== undefined && sp.gear !== null && sp.gear !== '') ? p.gear : 1;
     this.tload = p.t_load / this.gear;
@@ -4433,8 +4434,12 @@ class DcMotor extends Dev {
     // the coil's integration state holds the voltage across the inductance itself (without R i and the back-EMF)
     this.coil.i2 = this.coil.i; this.coil.i = i; this.coil.v = this.vL(c);
     this.vab = nv(c, this.n[0]) - nv(c, this.n[1]);
+    const omPrev = this.rot.v;
     this.rot.accept(c, this.J * om, this.J * this.rot.v, om);
     this.pinI = [i, -i];
+    // the shaft angle for the `angle` readout: the trapezoidal integral of the speed over accepted points (motors.rs)
+    const h = c.t - (c.tp ?? c.t);
+    if (!c.dc && h > 0) this.theta += 0.5 * (om + omPrev) * h;
     const rpm = om * 60 / (2 * Math.PI) / this.gear, dt = c.t - (c.tp ?? c.t);
     if (!c.dc && Math.abs(i) > 0.8 * this.p.i_stall && Math.abs(rpm) < 0.05 * this.w0 * 60 / (2 * Math.PI) / this.gear) this.stallT += dt; else this.stallT = 0;
     if (!this.warned && !c.dc && (this.stallT > 2 || Math.abs(i) > this.iMax)) {
@@ -4450,12 +4455,13 @@ class DcMotor extends Dev {
     recState(c, o, this.L * (c.dc ? this.coil.i : c.x[this.br]), this.vL(c), true);
     this.rot.rec(c, o, this.J * nv(c, this.w), this.J * this.rot.v);
   }
-  save() { return [this.coil.i, this.coil.v, this.rot.v, this.rot.i, this.stallT, this.warned ? 1 : 0, this.wo, this.vab]; }
-  restore(s: any) { if (Array.isArray(s) && s.length >= 8) { [this.coil.i, this.coil.v, this.rot.v, this.rot.i, this.stallT] = s; this.warned = !!s[5]; this.wo = s[6]; this.vab = s[7]; } }
+  theta = 0;
+  save() { return [this.coil.i, this.coil.v, this.rot.v, this.rot.i, this.stallT, this.warned ? 1 : 0, this.wo, this.vab, this.theta]; }
+  restore(s: any) { if (Array.isArray(s) && s.length >= 8) { [this.coil.i, this.coil.v, this.rot.v, this.rot.i, this.stallT] = s; this.warned = !!s[5]; this.wo = s[6]; this.vab = s[7]; if (s.length >= 9) this.theta = s[8]; } }
   extra() {
     if (!this.ok) return null;
     const w = this.rot.v, i = this.coil.i, torque = (this.ke * i - this.b * w) * this.gear, pMech = torque * w / this.gear, pEl = this.vab * i;
-    return { rpm: w * 60 / (2 * Math.PI) / this.gear, torque, p_mech: pMech, eff: pEl > 1e-12 ? Math.min(1, Math.max(0, pMech / pEl)) : 0 };
+    return { rpm: w * 60 / (2 * Math.PI) / this.gear, torque, p_mech: pMech, eff: pEl > 1e-12 ? Math.min(1, Math.max(0, pMech / pEl)) : 0, angle: this.theta * 180 / Math.PI / this.gear, back_emf: this.ke * w };
   }
 }
 

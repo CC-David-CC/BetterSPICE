@@ -55,6 +55,8 @@ export function currentOffer(d: BscDoc, netOf: NetOf, at: Pt): CurrentOffer {
 /** The point a probe measures its voltage at, and the part whose current it can measure. */
 function endpoints(d: BscDoc, p: BscProbe, netOf: NetOf): { at?: Pt; part?: string; why?: string } {
   if (p.kind === 'vd') return { at: p.at, why: 'A difference probe measures voltage only.' };
+  // a part's physical quantity is neither a voltage nor a current: nothing to switch it to
+  if (p.kind === 'q') return { why: 'This probe shows a physical quantity of its part.' };
   if (isI(p)) { const part = d.parts.find(q => q.id === p.part); return { at: part?.pins[probePin(p)] ?? part?.pins[0], part: p.part }; } // (the pin the current is read at: its voltage is that pin's)
   if (!p.at) return { why: 'This probe has no point.' };
   const o = currentOffer(d, netOf, p.at);

@@ -463,5 +463,21 @@ pub fn check_waves(c: &Circuit, w: &Waves) -> Vec<Diag> {
         }
     }
     out.extend(unphysical(c, wv, wi));
+    // a part's readout (a physical quantity, @M1[rpm]) that is not a finite number: said, never left silently in the
+    // result (a parameter near 1e308 or 1e-308, as a gear ratio of 1e-308, overflows the quantity it scales)
+    for ser in &w.series {
+        let Some((id, key)) = crate::readouts::parse(&ser.name) else { continue };
+        let Some(k) = ser.values.iter().position(|v| !v.is_finite()) else { continue };
+        let t = w.t.get(k).copied().unwrap_or(0.0);
+        out.push(
+            Diag::warning(
+                codes::W_UNPHYSICAL,
+                format!("{id}'s {key} ({}) is not a finite number from t = {}: a parameter of {id} is near 1e308 or 1e-308.", ser.name, eng(t, "s")),
+                format!("Check the parameters of {id}."),
+            )
+            .with_parts([id.to_string()])
+            .at_time(t),
+        );
+    }
     out
 }

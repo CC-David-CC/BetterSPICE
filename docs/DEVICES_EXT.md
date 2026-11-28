@@ -52,6 +52,25 @@ These are referenced by many types; the engine implements each once.
 - **Digital output** `dout(level)`: push-pull source tied to the IC's **own supply pins**: high = supply pin through `rout_h`, low = ground pin through `rout_l`, edges are linear ramps of `tr`. Output current is drawn from / returned to the supply pins (KCL holds: the supply pin carries what the outputs source plus the quiescent `icc`). Open-drain outputs have no high side. Tri-state = both sides off (`roff` 1e9).
 - **Supply pins**: an IC with VCC / VDD / VIN / GND / VSS pins draws `icc` (quiescent) between them. Below `vmin` (the family minimum) outputs go high-impedance and a Warning `W_SUPPLY` names the part and its supply voltage.
 - **Readouts** (`Frame.extra[part]`): every behavioural type reports named live values (listed per type, e.g. `rpm`, `angle`, `T`, `state`). The editor shows them next to the symbol and the inspector lists them.
+- **Readouts are signals** (1.0.0). Each readout is a signal named `@ID[key]` (the ngspice spelling of a device's internal quantity): `@M1[rpm]`, `@K1[state]`, `@TH1[T]`. It is a series of its own in a transient and a DC sweep (after the node voltages and the pin currents, in part order), a value of the operating point (`readouts: [{name, unit, value}]` in `bspice op` and the agent result), and it works wherever a signal name does: `bspice tran --probes "@M1[rpm]"`, `get_waveform`, `measure`, the Measurements panel. In the app a **quantity probe** (`"kind": "q"`, `part`, `q`, docs/ARCHITECTURE.md) shows one on the canvas beside its part with its live value, plots it on the scope and in Simulate, and names it "rpm M1": right-click the part → **Probe a physical quantity…**, or click a row of the part's **Live values** in the Inspector. The live view, the scope and Simulate read the same number (the engine asks the part, `Device::readouts`, after every accepted step). Units come from `crates/bs-engine/src/readouts.rs` (`unit`), which the UI mirrors (`ui/tests/physical-signals.test.mjs` compares them); a readout without a unit is a pure number (a state 0 or 1, a fraction 0 to 1, a count).
+- **Physical quantities per type** (key, unit):
+
+| type | quantities |
+|---|---|
+| `dcmotor` (brushed, gear, fan, vibration) | `rpm` (rpm, output shaft), `angle` (°, output shaft, counted on: 720 after two turns), `torque` (N·m, on the output shaft: kt i − b w, times the gear ratio), `back_emf` (V, ke w), `p_mech` (W), `eff` (0 to 1) |
+| `stepper` | `angle` (°, output shaft), `rpm`, `step` (motor full steps), `torque` (N·m, windings and detent, at the output shaft) |
+| `bldc` | `rpm`, `angle` (°), `torque` (N·m) |
+| `servo` | `angle` (°), `target` (°) |
+| `solenoid` | `x` (mm, plunger travel), `state` (pulled in), `force` (N, the coil's pull ½ i² dL/dx), `speed` (m/s, plunger) |
+| `relay`, `relay_latch` | `state` (operated / set), `a` (armature 0 to 1), `i_coil` (A, `relay`) |
+| `encoder` | `pos` (detents), `angle` (°) |
+| `buzzer` | `spl` (0 to 1), `f` (Hz) |
+| `speaker` | `p` (W, real input power over 20 ms), `spl` (0 to 1) |
+| `ntc`, `ptc`, `rtd` | `T` (°C), `r` (Ω); `pptc` also `tripped` |
+| `fuse` | `w` (melting I²t used, 0 to 1), `blown`; a thermal cut-off also `temp` (°C) |
+| `tcouple` | `emf` (V) |
+| `lamp` | `T` (K, filament), `p` (W) |
+| any part with self-heating (`rth_ja`) | `tj` (°C) |
 - **Interaction**: types marked *clickable* react to a click on the symbol in the live view (toggle, press-and-hold, step a knob). A click is an edit op `set_param(part, 'state', …)`, so an AI can do the same.
 
 ### 0.4 New diagnostic codes
@@ -521,7 +540,9 @@ Pins: +, − (two-pin, vertical, stretchable). Variants: `brushed` (default), `f
 
 Derived (exact equations from the Basic / Quick fields): `R = v_rated / i_stall`, `ω0 = rpm_noload · 2π/60`, `ke = kt = (v_rated − i_noload·R) / ω0`, viscous friction `b = kt · i_noload / ω0`, inertia `J = tau_mech · (b + ke·kt/R)`.
 
-**Physics (behavioural, electrical part exact).** `v = R·i + L·di/dt + ke·ω`, `J·dω/dt = kt·i − b·ω − T_load`, with `T_load = t_load · sign(ω)` (brushed / gear / vibration) or `t_load_fan = (kt·i_noload)·(ω/ω0)²` extra aerodynamic load (fan, so a fan at rated voltage draws its rated current). Reversing the voltage reverses the motor; the back-EMF is a real generator (spinning the motor via `rpm` forcing is not supported in Basic). `ripple` adds `i·ripple·sin(segments·2·θ)` to the back-EMF term. Readouts: `rpm` (output shaft), `torque`, `p_mech`, `eff`. The symbol rotates its rotor mark at the live speed.
+**Physics (behavioural, electrical part exact).** `v = R·i + L·di/dt + ke·ω`, `J·dω/dt = kt·i − b·ω − T_load`, with `T_load = t_load · sign(ω)` (brushed / gear / vibration). A **fan** has no viscous friction: its no-load current is its rated current with the blades on, so the whole torque `kt·i_noload` at ω0 is the air load `(kt·i_noload)·(ω/ω0)²` (`b = 0`, `J = tau_mech · ke·kt/R`), and at `v_rated` a fan runs exactly `rpm_noload` at exactly `i_noload` (1.0.0; before, the friction `b` came on top and the default fan ran 2863 rpm at 93 mA). Reversing the voltage reverses the motor; the back-EMF is a real generator (spinning the motor via `rpm` forcing is not supported in Basic). `ripple` adds `i·ripple·sin(segments·2·θ)` to the back-EMF term. Readouts: `rpm` (output shaft), `torque`, `p_mech`, `eff`, `angle` (output shaft, degrees counted on), `back_emf` (ke·ω). The symbol rotates its rotor mark at the live speed.
+
+Checks (`crates/bs-engine/tests/readout_signals.rs`, from the derived equations above): at `v_rated` with no load the speed is `rpm_noload` (the steady state solves to ω0 exactly) and the start-up is first order with time constant `tau_mech` (63.2 % one time constant after the step, 10 to 90 % rise `tau_mech · ln 9`); the stall current is `i_stall`; the angle is the integral of the speed.
 
 Quick fields: rated voltage, no-load speed and current, rated (load) speed / torque / current (fits `b`, optional), stall torque and current, terminal resistance (overrides `R`), armature inductance, rotor inertia (overrides `J`), gear ratio.
 
@@ -546,7 +567,7 @@ Quick fields: rated voltage, no-load speed and current, rated (load) speed / tor
 | `t_load` | 0 | N·m | B | load torque (live) |
 | `gear` | 1 | – | Q | gear ratio |
 
-**Physics (behavioural, windings exact R + L).** Two phases A, B; rotor electrical angle `θe = Nr·θ`, `Nr = steps/4`. Phase current: bipolar `iA = i(a+)`, unipolar `iA = i(a1) − i(a2)` (centre-tapped half windings each `r_phase`, `l_phase`, mutually coupled k = 0.99). `kt = t_hold / (√2 · i_rated)`. Back-EMF `eA = −kt·ω·sin θe`, `eB = kt·ω·cos θe` (per full winding; halves get half). Torque `T = kt·(−iA·sin θe + iB·cos θe) − t_detent·sin(4θe)`. `J·dω/dt = T − b·ω − t_load·sign(ω)`. Full / half / micro-stepping, resonance, missed steps at high rate and the current drop at speed (L/R) all emerge. Readouts: `angle` (deg, output shaft), `rpm`, `step` (rounded electrical position), `missed` (steps lost vs. commanded, for drivers that report a command).
+**Physics (behavioural, windings exact R + L).** Two phases A, B; rotor electrical angle `θe = Nr·θ`, `Nr = steps/4`. Phase current: bipolar `iA = i(a+)`, unipolar `iA = i(a1) − i(a2)` (centre-tapped half windings each `r_phase`, `l_phase`, mutually coupled k = 0.99). `kt = t_hold / (√2 · i_rated)`. Back-EMF `eA = −kt·ω·sin θe`, `eB = kt·ω·cos θe` (per full winding; halves get half). Torque `T = kt·(−iA·sin θe + iB·cos θe) − t_detent·sin(4θe)`. `J·dω/dt = T − b·ω − t_load·sign(ω)`. Full / half / micro-stepping, resonance, missed steps at high rate and the current drop at speed (L/R) all emerge. Readouts: `angle` (deg, output shaft), `rpm`, `step` (rounded electrical position, in motor full steps), `torque` (N·m, `kt·(−iA·sin θe + iB·cos θe) − t_detent·sin(4θe)` times the gear ratio: the torque that turns the rotor, `J·dω/dt = T − b·ω − T_load`). One full step is `360 / steps` degrees (1.8° for 200 steps); two phases at `i_rated` hold `kt·√2·i_rated = t_hold` at the best angle.
 
 Quick fields: step angle (1.8° → steps 200), rated current, phase resistance, phase inductance, holding torque, detent torque, rotor inertia, gear ratio, wiring (bipolar / unipolar 5 or 6 wire) → variant.
 
@@ -583,7 +604,7 @@ Pins: u, v, w [, ha, hb, hc, hvcc, hgnd] (box). Variants: `sensorless` (default)
 | `t_load` | 0 | N·m | B | |
 | `emf` | `trap` | – | A | back-EMF shape: `trap` or `sine` |
 
-Physics: three star-connected phases R + L + back-EMF `e_k = ke·ω·f(θe − k·120°)`, ke = 60/(2π·kv), torque = Σ e_k·i_k / ω; Hall outputs from θe (120° spacing). Readouts: `rpm`, `torque`.
+Physics: three star-connected phases R + L + back-EMF `e_k = ke·ω·f(θe − k·120°)`, torque = Σ e_k·i_k / ω; Hall outputs from θe (120° spacing). **`kv` as datasheets define it** (1.0.0): the no-load speed per volt of line-to-line back-EMF (peak). The line-to-line constant is `60/(2π·kv)` V per rad/s, and the phase constant `ke` is that over the line-to-line peak of the shape: `√3` for `sine`, `2·tanh(3·√3/2)/tanh(3) = 1.988` for `trap`. So a 1000 kv motor driven six-step from a 10 V bus runs about 10 000 rpm with no load (10 250 rpm trap, 10 800 rpm sine with a 180° six-step drive: its line-to-line voltage has a fundamental of 2√3/π · 10 = 11.0 V peak), and spun at 750 rpm a 200 kv motor shows 3.75 V line-to-line peak at its open terminals. Before 1.0.0 `ke` was `60/(2π·kv)` per phase, so the motor ran at about half the datasheet speed on a bus (√3 less on a sine drive). Readouts: `rpm`, `torque`, `angle`.
 
 ## A21. `solenoid` — linear solenoid, valve, lock
 
@@ -596,11 +617,11 @@ Pins: +, − (two-pin). Variants: `pull` (default), `push`, `valve`, `lock` (sam
 | `stroke` | 5e-3 | m | B | travel |
 | `l_out` | 20e-3 | H | Q | inductance, plunger out |
 | `l_in` | 60e-3 | H | Q | inductance, plunger in |
-| `t_move` | 10e-3 | s | Q | pull-in travel time at v_rated |
+| `t_move` | 10e-3 | s | Q | pull-in travel time at v_rated: from the moment the plunger starts to move (the coil current reaching `i_pull`) to full stroke |
 | `i_pull` | 0.7 · v_rated / r | A | Q | pull-in current |
 | `i_release` | 0.3 · v_rated / r | A | A | drop-out current (spring) |
 
-**Physics (behavioural, coil exact).** Plunger position x ∈ [0, stroke]. Flux linkage `λ = L(x)·i`, `L(x) = l_out + (l_in − l_out)·x/stroke`; `v = r·i + dλ/dt = r·i + L·di/dt + i·L'·dx/dt`, which produces the characteristic current dip when the plunger moves. Force `F = ½ i² L'` against a spring with preload `F0 = ½ i_pull² L'` and stiffness set so that at full stroke the hold force equals `½ i_release² L'`. Mass from `t_move`: `m = F_net · t_move² / (2·stroke)` at v_rated. End stops are inelastic. Readouts: `x` (mm), `state` (in / out).
+**Physics (behavioural, coil exact).** Plunger position x ∈ [0, stroke]. Flux linkage `λ = L(x)·i`, `L(x) = l_out + (l_in − l_out)·x/stroke`; `v = r·i + dλ/dt = r·i + L·di/dt + i·L'·dx/dt`, which produces the characteristic current dip when the plunger moves. Force `F = ½ i² L'` against a spring with preload `F0 = ½ i_pull² L'` and stiffness set so that at full stroke the hold force equals `½ i_release² L'`. Mass from `t_move` (1.0.0): the mass for which the travel at `v_rated` (coil switched on at rest, the plunger starting when the current reaches `i_pull`, `(l_out/r)·ln(v_rated/(v_rated − r·i_pull))` after the switch-on, and arriving at full stroke) takes exactly `t_move`, solved at build time on the same equations (flux linkage, so the current dip while the plunger moves is in it; RK4, the mass scaled by (t_move/T)² until T = t_move). Before 1.0.0 the mass came from the force at full current, `m = F_net·t_move²/(2·stroke)`, and the default took 11.6 ms for a 10 ms `t_move`. End stops are inelastic. Readouts: `x` (mm), `state` (in / out), `force` (N, ½ i² dL/dx), `speed` (m/s).
 
 ## A22. `buzzer` — buzzers and sounders
 

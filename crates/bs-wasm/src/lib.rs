@@ -332,10 +332,10 @@ mod imp {
                     *o = if n >= 0 { f.node_v.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
                 }
             }
-            // `index | pin << 24`: the current into that pin (pin 0 for most probes)
+            // `index | pin << 24`: the current into that pin (pin 0 for most probes); with READOUT_ENTRY a readout
             for (k, &p) in parts.iter().enumerate() {
                 if let Some(o) = out.get_mut(1 + nets.len() + k) {
-                    *o = f.pin_i.get((p & 0x00FF_FFFF) as usize).and_then(|x| x.get((p >> 24) as usize)).copied().unwrap_or(f64::NAN);
+                    *o = f.sample_entry(p);
                 }
             }
         }

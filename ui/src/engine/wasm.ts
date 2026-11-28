@@ -15,6 +15,9 @@ import type { DbgCmd, DbgState } from './mcuDebugTypes';
 const PKG = import.meta.glob('./wasm/pkg/*.js');
 const entryKey = () => Object.keys(PKG).find(k => !k.endsWith('_bg.js') && !k.endsWith('.d.js'));
 
+/** A sampler entry with this bit reads a part's readout (bs-engine types.rs READOUT_ENTRY): index | bit | slot << 24. */
+export const READOUT_ENTRY = 1 << 23;
+
 export function wasmAvailable(): boolean { return !!entryKey(); }
 
 function engDiag(message: string, code = 'E_ENGINE', time: number | null = null): Diag {
@@ -281,6 +284,19 @@ export class WasmEngine implements LiveEngine {
     for (let k = 0; k < parts.length; k++) { const q = parts[k] >>> 0, e = this.map[q & 0xFFFFFF]; out[k] = e === undefined || e < 0 ? 0xFFFFFFFF : (e | ((q >>> 24) << 24)) >>> 0; }
     return out;
   }
+  /** Sampler entries for part readouts (SamplerSpec.ro: doc part index and readout key): the engine part index with
+   *  READOUT_ENTRY and the key's place among the part's readouts in the top 8 bits (bs-engine types.rs READOUT_ENTRY;
+   *  the slot is the order of the frame's extra[id], the engine's readout order); 0xFFFFFFFF when there is no such one. */
+  readoutEntries(ro: ReadonlyArray<{ part: number; key: string }>): Uint32Array {
+    const out = new Uint32Array(ro.length);
+    const ex = ro.length ? this.frame().extra : undefined;
+    for (let k = 0; k < ro.length; k++) {
+      const { part, key } = ro[k], e = this.map[part], id = this.doc?.parts[part]?.id;
+      const slot = id && ex?.[id] ? Object.keys(ex[id]).indexOf(key) : -1;
+      out[k] = e === undefined || e < 0 || slot < 0 || slot > 255 || e >= READOUT_ENTRY ? 0xFFFFFFFF : (e | READOUT_ENTRY | (slot << 24)) >>> 0;
+    }
+    return out;
+  }
   /** The engine takes scope rows itself, every step (a pkg older than Engine.setSampler does not). */
   canSample() { return !!this.eng && typeof this.eng.setSampler === 'function'; }
   setSampler(nets: Int32Array, eparts: Uint32Array, bin: number) { this.eng?.setSampler?.(nets, eparts, bin); }
@@ -307,7 +323,12 @@ export class WasmEngine implements LiveEngine {
     out[off] = f.t;
     for (let k = 0; k < nets.length; k++) out[off + 1 + k] = nets[k] >= 0 ? f.nodeV[nets[k]] : NaN;
     const back = new Map(this.map.map((e, i) => [e, i]));
-    for (let k = 0; k < eparts.length; k++) { const q = eparts[k], i = back.get(q & 0xFFFFFF); const pi = i !== undefined ? f.pinI[i] : undefined; out[off + 1 + nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+    for (let k = 0; k < eparts.length; k++) {
+      const q = eparts[k];
+      // a readout entry (readoutEntries): the part's readout by its place in the frame's extra
+      if (q !== 0xFFFFFFFF && q & READOUT_ENTRY) { const i = back.get(q & (READOUT_ENTRY - 1)), id = i !== undefined ? this.doc?.parts[i]?.id : undefined, o = id ? f.extra?.[id] : undefined; const v = o ? Object.values(o)[q >>> 24] : undefined; out[off + 1 + nets.length + k] = typeof v === 'number' ? v : NaN; continue; }
+      const i = back.get(q & 0xFFFFFF); const pi = i !== undefined ? f.pinI[i] : undefined; out[off + 1 + nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN;
+    }
   }
   /** Copy the latest solution in doc part order (pins[pinOff[i] + j] = current into pin j of doc part i) without
    *  building per-part arrays; nodeV comes from alloc(node count). One engine frame() call per UI frame. */

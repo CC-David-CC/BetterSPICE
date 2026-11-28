@@ -52,6 +52,7 @@ export type BandEngine = LiveEngine & {
   setSampler(nets: Int32Array, eparts: Uint32Array, bin: number): void;
   setSamplerBin(bin: number): void;
   engineParts(parts: ArrayLike<number>): Uint32Array;
+  readoutEntries?(ro: ReadonlyArray<{ part: number; key: string }>): Uint32Array;
   sampledLen(): number;
   takeSamples(out: Float64Array): number;
   sample(nets: Int32Array, eparts: Uint32Array, out: Float64Array, off: number): void;
@@ -137,8 +138,9 @@ export class BandCore {
     const nop = e.frame().netOfPoint, np = s.pts.length >> 1;
     this.nets = new Int32Array(np);
     for (let k = 0; k < np; k++) { const n = nop.get(pkey(s.pts[2 * k], s.pts[2 * k + 1])); this.nets[k] = n === undefined ? -1 : n; }
-    this.eparts = e.engineParts(Uint32Array.from(s.parts));
-    this.stride = 1 + np + s.parts.length;
+    const pe = e.engineParts(Uint32Array.from(s.parts)), re = typeof e.readoutEntries === 'function' ? e.readoutEntries(s.ro ?? []) : new Uint32Array((s.ro ?? []).length).fill(0xFFFFFFFF);
+    this.eparts = new Uint32Array(pe.length + re.length); this.eparts.set(pe); this.eparts.set(re, pe.length);
+    this.stride = 1 + np + s.parts.length + re.length;
     this.nRows = 0;
     e.setSampler(this.nets, this.eparts, 2 * this.sampleDt);
   }

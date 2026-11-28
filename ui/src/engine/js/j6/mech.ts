@@ -12,6 +12,36 @@ import { Dev, at, row, ag0, qhist, recState, type Ctx, type LteRec, type ParamSp
 import type { DevCtor } from './index';
 import { num, Contact } from '../j1/common';
 
+/** mech.rs solenoid_travel, operation for operation: the plunger's travel time at rated voltage for mass m, from the
+ *  current reaching i_pull to full stroke (RK4 on the flux linkage, x and v; 4000 steps of t_hint). NaN: never arrives. */
+export function solenoidTravel(vr: number, r: number, stroke: number, lOut: number, dl: number, ip: number, f0: number, k: number, m: number, tHint: number): number {
+  const h = tHint / 4000;
+  const f = (s: number[]) => { const i = s[0] / (lOut + dl * s[1]); return [vr - r * i, s[2], (0.5 * i * i * dl - (f0 + k * s[1])) / m]; };
+  let s = [lOut * ip, 0, 0], t = 0;
+  for (let n = 0; n < 400000; n++) {
+    const k1 = f(s);
+    const a = (d: number[], c: number) => [s[0] + c * d[0], s[1] + c * d[1], s[2] + c * d[2]];
+    const k2 = f(a(k1, 0.5 * h)), k3 = f(a(k2, 0.5 * h)), k4 = f(a(k3, h));
+    const nx = [0, 1, 2].map(j => s[j] + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+    if (nx[1] >= stroke) return t + h * (stroke - s[1]) / (nx[1] - s[1]);
+    if (nx[1] < 0) return NaN;
+    s = nx; t += h;
+  }
+  return NaN;
+}
+/** mech.rs solenoid_mass: the mass whose travel at rated voltage takes t_move (m <- m (t_move / T)^2), m0 if it never arrives. */
+export function solenoidMass(vr: number, r: number, stroke: number, lOut: number, dl: number, ip: number, f0: number, k: number, tMove: number, m0: number): number {
+  let m = m0;
+  for (let n = 0; n < 40; n++) {
+    const t = solenoidTravel(vr, r, stroke, lOut, dl, ip, f0, k, m, tMove);
+    if (!(Number.isFinite(t) && t > 0)) return m0;
+    const q = tMove / t;
+    m *= q * q;
+    if (Math.abs(q - 1) < 1e-9) break;
+  }
+  return m;
+}
+
 const ENC_VARIANTS = ['3pin', '5pin'];
 const SOL_VARIANTS = ['pull', 'push', 'valve', 'lock'];
 /** common.rs T_EDGE: a contact moves over 1 us */
@@ -143,7 +173,7 @@ class Solenoid extends Dev {
     const ip = num(p, 'i_pull', 0.7 * vr / r), ir = num(p, 'i_release', 0.3 * vr / r);
     const f0 = 0.5 * ip * ip * dl, k = (0.5 * ir * ir * dl - f0) / stroke, iR = vr / r;
     const fnet = Math.max(0.5 * iR * iR * dl - f0, 1e-9), tMove = num(p, 't_move', 10e-3);
-    Object.assign(this, { r, stroke, lOut, dl, f0, k, m: fnet * tMove * tMove / (2 * stroke), x: 0, v: 0, tAcc: 0, tMove });
+    Object.assign(this, { r, stroke, lOut, dl, f0, k, m: solenoidMass(vr, r, stroke, lOut, dl, ip, f0, k, tMove, fnet * tMove * tMove / (2 * stroke)), x: 0, v: 0, tAcc: 0, tMove });
     if (prev) this.restore(prev);
     this.built = true;
   }
@@ -193,10 +223,12 @@ class Solenoid extends Dev {
     this.tAcc = c.t;
     this.pinI = [i, -i];
   }
+  /** the coil current at the last accepted point (the pull readout) */
+  get iNow() { return this.pinI[0] ?? 0; }
   lte(c: Ctx, o: LteRec) { if (this.ok) { const f = this.l(c.t) * this.i(c); recState(c, o, c.dc ? this.q1 : f, ag0(c) * f + qhist(c, this.q1, this.q2, this.c1), true); } }
   /** mech.rs step_limit: the stroke resolved while the armature moves, the circuit's step at an end stop */
   maxStep() { return this.ok && (this.v !== 0 || (this.x > 0 && this.x < this.stroke)) ? this.tMove / 100 : Infinity; }
-  extra() { return this.ok ? { x: this.x * 1e3, state: this.x > 0.5 * this.stroke ? 1 : 0 } : null; }
+  extra() { return this.ok ? { x: this.x * 1e3, state: this.x > 0.5 * this.stroke ? 1 : 0, force: 0.5 * this.iNow * this.iNow * this.dl, speed: this.v } : null; }
   save() { return this.ok ? [this.x, this.v, this.tAcc] : null; }
   restore(s: any) { if (this.ok && Array.isArray(s) && s.length >= 3) { this.x = s[0]; this.v = s[1]; this.tAcc = s[2]; } }
   snap(): any { return undefined; }

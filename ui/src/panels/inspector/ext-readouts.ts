@@ -5,13 +5,18 @@
 /** `pct`: a fraction 0-1 shown in % (a duty cycle: "42.5 %") */
 type R = { label: string; unit?: string; pct?: boolean };
 
+// The unit of each key follows the engine's table (crates/bs-engine/src/readouts.rs `unit`, the unit of the `@ID[key]`
+// signal in a Simulate result); ui/tests/readout-units.test.mjs compares the two. A key without a unit is a pure number
+// (a state 0 / 1, a fraction 0 to 1, a count).
 const GENERIC: Record<string, R> = {
   state: { label: 'State' }, on: { label: 'On (1) / off (0)' }, a: { label: 'Armature position (0–1)' }, i_coil: { label: 'Coil current', unit: 'A' },
-  rpm: { label: 'Speed (rpm)' }, torque: { label: 'Torque', unit: 'N·m' }, p_mech: { label: 'Mechanical power', unit: 'W' }, eff: { label: 'Efficiency (0–1)' },
-  angle: { label: 'Angle (°)' }, target: { label: 'Target angle (°)' }, step: { label: 'Step' }, pos: { label: 'Detent position' }, x: { label: 'Plunger travel', unit: 'm' },
-  tj: { label: 'Junction temperature (°C)' }, T: { label: 'Body temperature (°C)' }, temp: { label: 'Temperature (°C)' }, dT: { label: 'Temperature rise (K)' }, r: { label: 'Resistance', unit: 'Ω' },
-  tripped: { label: 'Tripped' }, blown: { label: 'Blown' }, w: { label: 'Melting I²t used (0–1)' },
-  lux: { label: 'Illuminance (lx)' }, i_ph: { label: 'Photocurrent', unit: 'A' }, ic: { label: 'Collector current', unit: 'A' }, if: { label: 'LED current', unit: 'A' },
+  rpm: { label: 'Speed', unit: 'rpm' }, torque: { label: 'Torque', unit: 'N·m' }, p_mech: { label: 'Mechanical power', unit: 'W' }, eff: { label: 'Efficiency (0–1)' },
+  back_emf: { label: 'Back-EMF', unit: 'V' },
+  angle: { label: 'Angle', unit: '°' }, target: { label: 'Target angle', unit: '°' }, step: { label: 'Step' }, pos: { label: 'Detent position' }, x: { label: 'Plunger travel', unit: 'mm' },
+  force: { label: 'Force', unit: 'N' }, speed: { label: 'Speed', unit: 'm/s' },
+  tj: { label: 'Junction temperature', unit: '°C' }, T: { label: 'Body temperature', unit: '°C' }, temp: { label: 'Temperature', unit: '°C' }, dT: { label: 'Temperature rise', unit: 'K' }, r: { label: 'Resistance', unit: 'Ω' },
+  tripped: { label: 'Tripped' }, blown: { label: 'Blown' }, w: { label: 'Melting I²t used (0–1)' }, i2t_arc: { label: 'Arc I²t', unit: 'A²s' },
+  lux: { label: 'Illuminance', unit: 'lx' }, i_ph: { label: 'Photocurrent', unit: 'A' }, ic: { label: 'Collector current', unit: 'A' }, if: { label: 'LED current', unit: 'A' },
   i: { label: 'Current (model)', unit: 'A' }, v: { label: 'Voltage (model)', unit: 'V' }, p: { label: 'Power (model)', unit: 'W' }, energy: { label: 'Energy', unit: 'J' },
   vout: { label: 'Output voltage', unit: 'V' }, duty: { label: 'Duty cycle', pct: true }, i_chg: { label: 'Charge current', unit: 'A' }, i_sw: { label: 'Switch current', unit: 'A' },
   idd: { label: 'Supply current (model)', unit: 'A' }, icc: { label: 'Supply current (model)', unit: 'A' }, vdd: { label: 'Supply voltage', unit: 'V' },
@@ -24,24 +29,57 @@ const GENERIC: Record<string, R> = {
   dominant: { label: 'Dominant' }, ro: { label: 'Receiver output' }, density: { label: 'PDM ones density' }, warm: { label: 'Warmed up (0–1)' }, rs: { label: 'Sensor resistance', unit: 'Ω' },
   i_out: { label: 'Output current', unit: 'A' }, i_abc: { label: 'Bias current (IABC)', unit: 'A' }, code: { label: 'Wiper code' }, glow: { label: 'Glowing' },
   i_load: { label: 'Load current', unit: 'A' }, uvlo_ok: { label: 'Above UVLO' }, ok: { label: 'OK' }, vref: { label: 'Reference', unit: 'V' }, comp: { label: 'COMP voltage', unit: 'V' },
+  cs_th: { label: 'Current-sense threshold', unit: 'V' },
   cycles: { label: 'Switching cycles' }, phase: { label: 'Charge phase' }, in: { label: 'Input bits' }, dir_or_oe: { label: 'DIR / OE' },
   i_sense: { label: 'Sensed current (s+ to s−)', unit: 'A' }, rx_bytes: { label: 'Bytes received on RXD' }, tx_bytes: { label: 'Bytes sent on TXD' }, tx_queued: { label: 'Bytes waiting to be sent' },
+  hours: { label: 'Hours', unit: 'h' }, minutes: { label: 'Minutes', unit: 'min' }, seconds: { label: 'Seconds', unit: 's' },
 };
 
 /** keys whose meaning depends on the type */
 const BY_TYPE: Record<string, Record<string, R>> = {
-  hall: { b: { label: 'Magnetic field (mT)' }, state: { label: 'Output active' } },
-  solar: { g: { label: 'Irradiance (W/m²)' }, p: { label: 'Power delivered', unit: 'W' } },
+  hall: { b: { label: 'Magnetic field', unit: 'mT' }, state: { label: 'Output active' } },
+  solar: { g: { label: 'Irradiance', unit: 'W/m²' }, p: { label: 'Power delivered', unit: 'W' } },
   display: { r: { label: 'Mean red (0–255)' }, g: { label: 'Mean green (0–255)' }, b: { label: 'Mean blue (0–255)' } },
   ws2812: { r: { label: 'Red (0–255)' }, g: { label: 'Green (0–255)' }, b: { label: 'Blue (0–255)' } },
-  lamp: { p: { label: 'Lamp power', unit: 'W' }, T: { label: 'Filament temperature (K)' } },
-  buzzer: { p: { label: 'Drive power', unit: 'W' } }, speaker: { p: { label: 'Drive power', unit: 'W' } },
+  led_rgbw: { r: { label: 'Red (0–255)' }, g: { label: 'Green (0–255)' }, b: { label: 'Blue (0–255)' } },
+  lamp: { p: { label: 'Lamp power', unit: 'W' }, T: { label: 'Filament temperature', unit: 'K' } },
+  buzzer: { p: { label: 'Drive power', unit: 'W' }, f: { label: 'Tone frequency', unit: 'Hz' } }, speaker: { p: { label: 'Drive power', unit: 'W' } },
   relay: { state: { label: 'Operated' } }, relay_latch: { state: { label: 'Set' } }, ssr: { state: { label: 'Output on' } },
   charger: { state: { label: 'State (0 off, 1 charging, 2 done)' } },
   scr: { state: { label: 'Conducting' } }, triac: { state: { label: 'Conducting' } }, diac: { state: { label: 'Conducting' } }, gdt: { state: { label: 'State (0 off, 1 glow, 2 arc)' } },
   solenoid: { state: { label: 'Pulled in' } }, sw: { state: { label: 'Position' } }, jumper: { state: { label: 'Closed' } },
+  stepper: { step: { label: 'Step (motor full steps)' } },
   chip: { ptr: { label: 'Register pointer' } },
   xfmr_wdg: { Im: { label: 'Magnetising current (winding 1)', unit: 'A' }, Vm: { label: 'Volts across winding 1 (ideal part)', unit: 'V' }, Flux: { label: 'Core flux', unit: 'Wb' }, B: { label: 'Core flux density', unit: 'T' }, Lm: { label: 'Incremental magnetising inductance', unit: 'H' }, Satur: { label: 'Saturation (0 none, 1 fully)' }, Pcore: { label: 'Core loss', unit: 'W' } },
+};
+
+/** The unit of readout `key` of a part of type `type`, as the engine gives its `@ID[key]` signal ("" for a pure number). */
+export function readoutUnit(type: string, key: string): string {
+  return readoutLabel(type, key)?.unit ?? '';
+}
+
+/** A quantity probe's automatic name: the readout key, then the part ("rpm M1", "angle M1", "T TH1"), as "V OUT" and
+ *  "I R1" name the others. */
+export function qtyProbeLabel(part: string, key: string): string {
+  return `${key} ${part}`;
+}
+
+/** The physical quantities each electromechanical and thermal type reports (docs/DEVICES_EXT.md), in the engine's
+ *  order: what the part menu offers to probe before the live view has run. Any other type offers what its live frame
+ *  lists. */
+export const PHYSICAL: Record<string, string[]> = {
+  dcmotor: ['rpm', 'torque', 'p_mech', 'eff', 'angle', 'back_emf'],
+  stepper: ['angle', 'rpm', 'step', 'torque'],
+  bldc: ['rpm', 'torque', 'angle'],
+  servo: ['angle', 'target'],
+  solenoid: ['x', 'state', 'force', 'speed'],
+  relay: ['state', 'a', 'i_coil'],
+  relay_latch: ['state', 'a'],
+  encoder: ['pos', 'angle'],
+  buzzer: ['spl', 'f'],
+  speaker: ['p', 'spl'],
+  ntc: ['T', 'r'], ptc: ['T', 'r'], rtd: ['T', 'r'], pptc: ['T', 'r', 'tripped'],
+  fuse: ['w', 'blown'], tcouple: ['emf'], lamp: ['T', 'p'],
 };
 
 export function readoutLabel(type: string, key: string): R | undefined {

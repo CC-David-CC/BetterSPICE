@@ -85,6 +85,7 @@ struct StepSampler {
     tlo: Vec<f64>,
     thi: Vec<f64>,
     pin: Vec<f64>,
+    ro: Vec<(&'static str, f64)>,
     rows: Vec<f64>,
 }
 
@@ -158,9 +159,15 @@ impl StepSampler {
         for (k, &n) in self.nets.iter().enumerate() {
             self.now[k] = if n >= 0 { e.x.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
         }
-        // each entry is a part index and, in the top 8 bits, the pin whose current is read (0 for most probes)
+        // each entry is a part index and, in the top 8 bits, the pin whose current is read (0 for most probes), or with
+        // READOUT_ENTRY set the slot of one of the part's readouts (a motor's speed)
         for (k, &p) in self.parts.iter().enumerate() {
-            self.now[nn + k] = e.pin_current((p & 0x00FF_FFFF) as usize, (p >> 24) as usize, &mut self.pin);
+            self.now[nn + k] = if p & crate::types::READOUT_ENTRY != 0 {
+                e.readouts_of((p & (crate::types::READOUT_ENTRY - 1)) as usize, &mut self.ro);
+                self.ro.get((p >> 24) as usize).map_or(f64::NAN, |x| x.1)
+            } else {
+                e.pin_current((p & 0x00FF_FFFF) as usize, (p >> 24) as usize, &mut self.pin)
+            };
         }
         let t = e.t;
         if self.rows.len() > SAMPLER_MAX_FLOATS {

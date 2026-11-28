@@ -104,6 +104,14 @@ fn exercise_with(json: &str, stop: f64, max_step: f64, live: bool) -> Result<(),
                     return Err("tran time axis not finite".into());
                 }
                 for s in &w.series {
+                    // a part's readout may overflow on such a parameter (gear 1e-308: rpm / gear), as long as a warning
+                    // names the part (stress.rs check_waves)
+                    if let Some((id, _)) = bs_engine::readouts::parse(&s.name) {
+                        if !all_finite(&s.values) && !w.diags.iter().any(|d| d.code == "W_UNPHYSICAL" && d.parts.iter().any(|p| p == id)) {
+                            return Err(format!("tran series {} holds non-finite values without a warning", s.name));
+                        }
+                        continue;
+                    }
                     if !all_finite(&s.values) {
                         return Err(format!("tran series {} holds non-finite values without an error", s.name));
                     }

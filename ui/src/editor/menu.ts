@@ -15,6 +15,7 @@ import { openNoteEditor } from './textedit';
 import { engv, engineValue, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
 import { probePin } from '../engine/probe';
+import { PHYSICAL, qtyProbeLabel, readoutLabel, readoutUnit } from '../panels/inspector/ext-readouts';
 import { probeName, customName } from '../engine/probeName';
 import { renameProbe } from '../state/probeNames';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
@@ -76,10 +77,41 @@ export function pinCurrentProbe(id: string, k: number): BscProbe | null {
 /** Add a scope probe for a part (see partProbe). */
 export function probePart(id: string) { const p = partProbe(id); if (p) probeOnce(p); }
 
+/** The physical quantities part `id` reports, in its order: the keys of its live readouts (Frame.extra), else the ones its
+ *  type documents (ext-readouts.ts PHYSICAL) before the live view has run. */
+export function partQuantities(id: string): string[] {
+  const part = C.doc.peek().parts.find(p => p.id === id);
+  if (!part) return [];
+  const live = S.readoutFrame.peek()?.extra?.[id];
+  const keys = live ? Object.keys(live).filter(k => typeof live[k] === 'number') : [];
+  return keys.length ? keys : PHYSICAL[part.type] ?? [];
+}
+/** A probe of physical quantity `key` of part `id` ("rpm M1"): on the part, its live value shown beside it, plotted on
+ *  the scope like any probe (docs/ARCHITECTURE.md, "kind": "q"). */
+export function qtyProbe(id: string, key: string): BscProbe {
+  return { label: qtyProbeLabel(id, key), kind: 'q', part: id, q: key, value: true };
+}
+/** "Speed (rpm)", "Angle (°)", "State": the menu text of a quantity. */
+function qtyText(type: string, key: string): string {
+  const r = readoutLabel(type, key), u = readoutUnit(type, key);
+  return r ? (u ? `${r.label} (${u})` : r.label) : key;
+}
+/** The menu of part `id`'s physical quantities: each one probes it (or removes the probe it has). */
+export function showQuantityMenu(host: HTMLElement, x: number, y: number, id: string) {
+  const part = C.doc.peek().parts.find(p => p.id === id);
+  if (!part) return;
+  const items: Item[] = partQuantities(id).map((k): Item => {
+    const want = qtyProbe(id, k), have = existingProbe(want);
+    return have ? [`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })] : [`Probe ${qtyText(part.type, k)}`, '', () => probeOnce(want)];
+  });
+  if (items.length) showMenu(host, x, y, `${id}: physical quantities`, items);
+}
+
 /** The probe already showing what `p` would: the same part's current, or a voltage on the same net. */
 export function existingProbe(p: BscProbe): BscProbe | undefined {
   const d = C.doc.peek(), t = C.topology.peek();
   if (p.kind === 'i') return d.probes.find(q => q.kind === 'i' && q.part === p.part && probePin(q) === probePin(p));
+  if (p.kind === 'q') return d.probes.find(q => q.kind === 'q' && q.part === p.part && q.q === p.q);
   if ((p.kind !== 'v' && p.kind !== 'vd') || !p.at) return undefined;
   const net = (q?: Pt) => (q ? t.netOf.get(pkey(q[0], q[1])) : undefined);
   const n = net(p.at), r = p.kind === 'vd' ? net(p.ref) : undefined;
@@ -89,7 +121,7 @@ export function existingProbe(p: BscProbe): BscProbe | undefined {
 export function probeOnce(p: BscProbe): boolean {
   const have = existingProbe(p);
   if (!have) { S.addProbe(p); return true; }
-  showToast(`${have.label} already shows this ${p.kind === 'i' ? 'current' : 'net'}`, 3000);
+  showToast(`${have.label} already shows this ${p.kind === 'i' ? 'current' : p.kind === 'q' ? 'quantity' : 'net'}`, 3000);
   C.select(['p:' + have.label]);
   const at = have.at || C.doc.peek().parts.find(q => q.id === have.part)?.pins[0];
   if (at) { C.highlight([], [at]); const h = C.highlights.peek(); setTimeout(() => { if (C.highlights.peek() === h) C.highlight([]); }, 1600); }
@@ -261,6 +293,9 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]]
         : [[id === partId ? "Probe this pin's current" : `Probe the current into ${id} ${pinName}`, '', () => probeOnce(want)]];
     }),
+    // a part that reports physical quantities (a motor's speed and angle, a relay's armature, a thermistor's temperature):
+    // each can be probed, shown beside the part and plotted
+    ...(partQuantities(partId).length ? [['Probe a physical quantity…', '', () => showQuantityMenu(host, x, y, partId)] as Item] : []),
     ['Calculate…', keyHint('tools.calc'), () => { uiRequest.value = { kind: 'calc', id: partId, t: Date.now() }; }],
     ['Create module from selection…', keyHint('edit.subcircuit'), () => { openModuleDialog(); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
@@ -353,7 +388,11 @@ export function showProbeMenu(host: HTMLElement, x: number, y: number, label: st
   const d = C.doc.peek(), probes = d.probes, have = quantityOf(probes, p), offer = offerFor(d, p, netOfPt);
   const tag = !p.value ? 'name' : p.tagShow === 'v' || p.tagShow === 'i' ? p.tagShow : 'vi';
   const ck = (on: boolean) => (on ? '✓ ' : '    ');
-  const items: Item[] = [
+  // a part's physical quantity measures just that: its tag shows the name, or the name and the value
+  const items: Item[] = p.kind === 'q' ? [
+    [`${ck(tag === 'name')}Tag: name only`, '', () => setProbeTag(p, 'name')],
+    [`${ck(tag !== 'name')}Tag: name and value`, '', () => setProbeTag(p, 'vi')],
+  ] : [
     [`${ck(have === 'v')}Measure voltage`, '', () => { setProbeQuantity(p, 'v'); }],
     [`${ck(have === 'i')}Measure current${offer.i ? '' : ' (no single path here)'}`, '', () => { setProbeQuantity(p, 'i'); }],
     [`${ck(have === 'vi')}Measure voltage and current${offer.i ? '' : ' (no single path here)'}`, '', () => { setProbeQuantity(p, 'vi'); }],

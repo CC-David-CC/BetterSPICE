@@ -507,6 +507,14 @@ fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
         return Err(vec![d]);
     }
     leakage_note(c, &mut e);
+    let mut buf = Vec::new();
+    let readouts = crate::readouts::from_names(c, &e.readout_names())
+        .into_iter()
+        .map(|(pi, slot, name, unit)| {
+            e.readouts_of(pi, &mut buf);
+            crate::types::Readout { name, unit: unit.to_string(), value: buf.get(slot).map_or(f64::NAN, |x| x.1) }
+        })
+        .collect();
     let mut res = OpResult {
         node_v: e.node_v(),
         net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
@@ -516,6 +524,7 @@ fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
         iters: e.total_iters as u32,
         method: method.to_string(),
         diags: std::mem::take(&mut e.diags),
+        readouts,
     };
     let st = crate::stress::check_op(c, &res);
     res.diags.extend(st);
@@ -552,11 +561,29 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
     tran_keep(c, stop, max_step, o, None)
 }
 
-/// Names of the transient / DC sweep series in order: V(net) for every net but ground, then the pin currents.
+/// Names of the transient / DC sweep series in order: V(net) for every net but ground, then the pin currents, then
+/// every part's readouts (`@M1[rpm]`, crate::readouts).
 pub fn series_names(c: &Circuit) -> Vec<String> {
     let mut v: Vec<String> = (1..c.nets.len()).map(|n| format!("V({})", c.nets[n].name)).collect();
     v.extend(current_names(c).into_iter().map(|(_, _, name)| name));
+    v.extend(crate::readouts::series(c).into_iter().map(|(_, _, name, _)| name));
     v
+}
+
+/// The readouts a recording keeps, grouped by part: (part index, [(slot, series index)]); `base` is the index of the
+/// first readout series, `kept` says which series the run records.
+fn kept_readouts(ro: &[(usize, usize, String, &'static str)], base: usize, kept: impl Fn(usize) -> bool) -> Vec<(usize, Vec<(usize, usize)>)> {
+    let mut out: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
+    for (j, (pi, slot, _, _)) in ro.iter().enumerate() {
+        if !kept(base + j) {
+            continue;
+        }
+        match out.last_mut() {
+            Some((p, v)) if *p == *pi => v.push((*slot, base + j)),
+            _ => out.push((*pi, vec![(*slot, base + j)])),
+        }
+    }
+    out
 }
 
 /// `tran_with` recording only the series with `keep[k]` set (index as in `series_names`; the others stay empty): a
@@ -655,6 +682,9 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
     e.start_tran_until(ms, stop);
     let cur = current_names(c);
     let nn = c.nets.len();
+    // the parts' readouts (a motor's speed, a relay's armature), after the currents
+    let ro = crate::readouts::from_names(c, &e.readout_names());
+    let ro_base = nn - 1 + cur.len();
     let mut w = Waves { x_name: "time".into(), ..Waves::default() };
     for n in 1..nn {
         w.series.push(Series { name: format!("V({})", c.nets[n].name), unit: "V".into(), values: vec![] });
@@ -662,12 +692,17 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
     for (_, _, name) in &cur {
         w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
     }
+    for (_, _, name, unit) in &ro {
+        w.series.push(Series { name: name.clone(), unit: unit.to_string(), values: vec![] });
+    }
+    let ro_kept = kept_readouts(&ro, ro_base, kept);
+    let ro_buf = std::cell::RefCell::new(Vec::<(&'static str, f64)>::new());
     let mut pin_i: Vec<Vec<f64>> = Vec::new();
     // The recording's storage, sized up front: a run keeps at least stop / step points (every step without a point
     // limit), and columns that grow by doubling hold up to twice their numbers (a run just past a power of two points;
     // three times for the column being moved). Past the estimate they grow together to what the run's pace so far
     // predicts, at least an eighth. Storage only: the numbers recorded are the same.
-    let kept_cols = 1 + (0..nn - 1 + cur.len()).filter(|&k| kept(k)).count();
+    let kept_cols = 1 + (0..ro_base + ro.len()).filter(|&k| kept(k)).count();
     let est = {
         // (a few per cent over: breakpoints and edges add steps shorter than the maximum; the class-D run is 2.5 % over)
         let pts = (stop / floor).ceil() * 1.05 + 1024.0;
@@ -705,6 +740,13 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                 buf.push(pin_i[*pi][*pin]);
             }
         }
+        let mut rb = ro_buf.borrow_mut();
+        for (pi, slots) in &ro_kept {
+            e.readouts_of(*pi, &mut rb);
+            for (slot, _) in slots {
+                buf.push(rb.get(*slot).map_or(f64::NAN, |x| x.1));
+            }
+        }
     };
     let record = |e: &Engine, sink: &mut Sink, pin_i: &mut Vec<Vec<f64>>| -> Result<(), Vec<Diag>> {
         e.pin_currents_into(pin_i);
@@ -723,6 +765,13 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                 for (k, (pi, pin, _)) in cur.iter().enumerate() {
                     if kept(nn - 1 + k) {
                         w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+                    }
+                }
+                let mut rb = ro_buf.borrow_mut();
+                for (pi, slots) in &ro_kept {
+                    e.readouts_of(*pi, &mut rb);
+                    for (slot, k) in slots {
+                        w.series[*k].values.push(rb.get(*slot).map_or(f64::NAN, |x| x.1));
                     }
                 }
             }
@@ -749,7 +798,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
             let (tx, rx) = std::sync::mpsc::channel::<Vec<f64>>();
             let (free_tx, free) = std::sync::mpsc::channel::<Vec<f64>>();
             let (cell, done) = (&w_cell, &recorded);
-            let idx: Vec<usize> = (0..nn - 1 + cur.len()).filter(|&k| kept(k)).collect();
+            let idx: Vec<usize> = (0..ro_base + ro.len()).filter(|&k| kept(k)).collect();
             let fill = move || {
                 while let Ok(mut b) = rx.recv() {
                     {
@@ -786,7 +835,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         if !needs_uic(c) {
             record(&e, &mut sink, &mut pin_i)?;
             if let Some(th) = thin.as_mut() {
-                th.add(&e, nn, &cur, &pin_i);
+                th.add(&e, nn, &cur, &pin_i, &ro);
             }
         }
         let tol = stop * 1e-12;
@@ -860,11 +909,11 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                 record(&e, &mut sink, &mut pin_i)?;
                 next_rec = e.t + spacing;
                 if let Some(th) = thin.as_mut() {
-                    th.add(&e, nn, &cur, &pin_i);
+                    th.add(&e, nn, &cur, &pin_i, &ro);
                 }
             } else if let Some(th) = thin.as_mut() {
                 e.pin_currents_into(&mut pin_i);
-                th.add(&e, nn, &cur, &pin_i);
+                th.add(&e, nn, &cur, &pin_i, &ro);
             }
             if e.diags.iter().any(|d| d.is_error()) {
                 return Err(std::mem::take(&mut e.diags));
@@ -974,15 +1023,16 @@ struct Thin {
     t1: f64,
     acc: Vec<(f64, f64, f64, f64)>,
     open: bool,
+    ro_buf: Vec<(&'static str, f64)>,
 }
 
 impl Thin {
     fn new(like: &Waves, width: f64) -> Thin {
         let series = like.series.iter().map(|s| Series { name: s.name.clone(), unit: s.unit.clone(), values: vec![] }).collect::<Vec<_>>();
         let n = series.len();
-        Thin { w: Waves { x_name: like.x_name.clone(), series, ..Waves::default() }, width, idx: 0, t0: 0.0, t1: 0.0, acc: vec![(0.0, 0.0, 0.0, 0.0); n], open: false }
+        Thin { w: Waves { x_name: like.x_name.clone(), series, ..Waves::default() }, width, idx: 0, t0: 0.0, t1: 0.0, acc: vec![(0.0, 0.0, 0.0, 0.0); n], open: false, ro_buf: Vec::new() }
     }
-    fn add(&mut self, e: &Engine, nn: usize, cur: &[(usize, usize, String)], pin_i: &[Vec<f64>]) {
+    fn add(&mut self, e: &Engine, nn: usize, cur: &[(usize, usize, String)], pin_i: &[Vec<f64>], ro: &[(usize, usize, String, &'static str)]) {
         // the slice that holds t, by index (a long step can skip slices; a time on a boundary goes to one slice only)
         let idx = (e.t / self.width).floor() as i64;
         if self.open && idx > self.idx {
@@ -1013,6 +1063,15 @@ impl Thin {
         }
         for (k, (pi, pin, _)) in cur.iter().enumerate() {
             put(nn - 1 + k, pin_i[*pi][*pin]);
+        }
+        let base = nn - 1 + cur.len();
+        let mut last = usize::MAX;
+        for (j, (pi, slot, _, _)) in ro.iter().enumerate() {
+            if *pi != last {
+                e.readouts_of(*pi, &mut self.ro_buf);
+                last = *pi;
+            }
+            put(base + j, self.ro_buf.get(*slot).map_or(f64::NAN, |x| x.1));
         }
         if !open {
             self.t0 = t;
@@ -1085,7 +1144,8 @@ pub fn trap_ringing(w: &Waves) -> Option<(String, usize)> {
 /// message tells the reader to halve the step and to compare with the ring period of the stray L and C.
 pub fn trap_ringing_at(w: &Waves) -> Option<TrapRing> {
     let mut best: Option<TrapRing> = None;
-    for s in w.series.iter().filter(|s| s.unit == "V") {
+    // (node voltages: a part's readout in volts, `@B1[v]`, is no node)
+    for s in w.series.iter().filter(|s| s.unit == "V" && !crate::readouts::is_signal(&s.name)) {
         let v = &s.values;
         if v.len() < 50 {
             continue;
@@ -1389,12 +1449,18 @@ fn dc_sweep_once(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o:
     let mut e = engine(c, o)?;
     let cur = current_names(c);
     let nn = c.nets.len();
+    let ro = crate::readouts::from_names(c, &e.readout_names());
+    let ro_kept = kept_readouts(&ro, nn - 1 + cur.len(), kept);
+    let mut ro_buf = Vec::new();
     let mut w = Waves { x_name: source.to_string(), ..Waves::default() };
     for n in 1..nn {
         w.series.push(Series { name: format!("V({})", c.nets[n].name), unit: "V".into(), values: vec![] });
     }
     for (_, _, name) in &cur {
         w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
+    }
+    for (_, _, name, unit) in &ro {
+        w.series.push(Series { name: name.clone(), unit: unit.to_string(), values: vec![] });
     }
     let npts = ((stop - start) / step + 1e-9).floor() as usize + 1;
     let mut pin_i = Vec::new();
@@ -1439,6 +1505,12 @@ fn dc_sweep_once(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o:
         for (k2, (pi, pin, _)) in cur.iter().enumerate() {
             if kept(nn - 1 + k2) {
                 w.series[nn - 1 + k2].values.push(pin_i[*pi][*pin]);
+            }
+        }
+        for (pi, slots) in &ro_kept {
+            e.readouts_of(*pi, &mut ro_buf);
+            for (slot, k2) in slots {
+                w.series[*k2].values.push(ro_buf.get(*slot).map_or(f64::NAN, |x| x.1));
             }
         }
     }

@@ -41,10 +41,25 @@ pub struct Frame {
     pub iters: u32,
 }
 
+/// A scope sampler entry (`Live::set_sampler`, the WASM / native `sample`) with this bit set reads a part's readout
+/// instead of a pin current: `index | READOUT_ENTRY | slot << 24` is readout `slot` of part `index` (in the order of
+/// `Frame.extra_names`); without it `index | pin << 24` is the current into that pin. Part indexes stay below 2^23.
+pub const READOUT_ENTRY: u32 = 1 << 23;
+
 impl Frame {
     /// Voltage at a grid point, if the point is connected.
     pub fn v_at(&self, p: [i32; 2]) -> Option<f64> {
         self.net_of_point.get(&crate::circuit::point_key(p)).map(|&n| self.node_v[n])
+    }
+
+    /// The value of a sampler entry (see [`READOUT_ENTRY`]): a pin current or a readout; NaN when there is none.
+    pub fn sample_entry(&self, e: u32) -> f64 {
+        let sub = (e >> 24) as usize;
+        if e & READOUT_ENTRY != 0 {
+            let k = (e & (READOUT_ENTRY - 1)) as usize;
+            return self.extra.get(k).and_then(|x| x.get(sub)).copied().unwrap_or(f64::NAN);
+        }
+        self.pin_i.get((e & 0x00FF_FFFF) as usize).and_then(|x| x.get(sub)).copied().unwrap_or(f64::NAN)
     }
 }
 
@@ -83,6 +98,17 @@ pub struct OpResult {
     pub method: String,
     /// Warnings.
     pub diags: Vec<Diag>,
+    /// Every part's readouts at the point (`@M1[rpm]`, crate::readouts), in part order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readouts: Vec<Readout>,
+}
+
+/// One readout of a part as a signal value: `@M1[rpm]`, "rpm", 2987.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Readout {
+    pub name: String,
+    pub unit: String,
+    pub value: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

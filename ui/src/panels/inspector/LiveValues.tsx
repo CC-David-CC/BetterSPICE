@@ -8,14 +8,15 @@ import { eng, engNum } from '@/shell/format';
 import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { rememberPref } from '@/state/ui';
-import { readoutLabel } from './ext-readouts';
+import { readoutLabel, readoutUnit } from './ext-readouts';
 import { dutyText } from '@/engine/duty';
+import { qtyProbe, probeOnce } from '@/editor/menu';
 
 /** Folded or open, for every part (the inspector remounts on each selection) and remembered with the view prefs. */
 const liveOpen = signal(true);
 rememberPref('liveValuesOpen', liveOpen, v => typeof v === 'boolean');
 
-type Row = { label: string; value: number | string; unit?: string; title?: string; pct?: boolean };
+type Row = { label: string; value: number | string; unit?: string; title?: string; pct?: boolean; /** a readout: clicking the row probes it */ key?: string };
 
 const num = (p: BscPart, k: string, d: number) => { const v = Number(p.p?.[k]); return isFinite(v) ? v : d; };
 
@@ -78,13 +79,15 @@ export function LiveValues({ part }: { part: BscPart }) {
   r.pinI.forEach((c, j) => rows.push({ label: `I ${pin(j)}`, value: c, unit: 'A', title: 'Current into the part at this pin' }));
   const ex = f.extra?.[part.id];
   // the model's own readouts, named (ext-readouts.ts); an unnamed key shows as the engine gives it
-  if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') { const d = readoutLabel(part.type, k); rows.push({ label: d?.label ?? k, value: v, unit: d?.unit, pct: d?.pct, title: `Engine readout ${k}` }); }
-  const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.pct ? dutyText(x.value) : x.unit ? eng(floored(x.value, x.unit), x.unit) : engNum(x.value, '');
+  // (each is a physical quantity the part reports: a click probes it, its value then shows beside the part and on the scope)
+  if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') { const d = readoutLabel(part.type, k), u = readoutUnit(part.type, k); rows.push({ label: d?.label ?? k, value: v, unit: u || undefined, pct: d?.pct, title: `${k}: click to probe it (value beside ${part.id}, trace on the scope)`, key: k }); }
+  const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.pct ? dutyText(x.value) : x.key && x.unit ? eng(x.value, x.unit) : x.unit ? eng(floored(x.value, x.unit), x.unit) : engNum(x.value, '');
   return (
     <div class={'insp-live insp-sec' + (open ? ' open' : '')}>
       <button type="button" class="insp-sec-h insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><svg class="insp-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>
       {open && <dl class="insp-live-g">
-        {rows.map((x, i) => <div key={`${i}:${x.label}`} class={x.label.length > 18 ? 'wide' : undefined} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
+        {rows.map((x, i) => <div key={`${i}:${x.label}`} class={(x.label.length > 18 ? 'wide' : '') + (x.key ? ' insp-live-q' : '') || undefined} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}
+          {...(x.key ? { role: 'button', tabIndex: 0, onClick: () => probeOnce(qtyProbe(part.id, x.key!)), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); probeOnce(qtyProbe(part.id, x.key!)); } } } : {})}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
       </dl>}
     </div>
   );

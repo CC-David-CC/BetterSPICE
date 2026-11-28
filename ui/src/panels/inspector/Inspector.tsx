@@ -38,7 +38,8 @@ import { PartRating } from './PartRating';
 import { FuseBox } from './FuseBox';
 import { BypassToggle } from './BypassToggle';
 import { bypassOf } from '@/editor/bypass';
-import { probeBypass } from '@/engine/probe';
+import { probeBypass, probeUnit } from '@/engine/probe';
+import { readoutLabel } from './ext-readouts';
 import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
 import { PowerFlagFields } from './PowerFlagFields';
@@ -371,6 +372,8 @@ function ProbeQuantity({ probe }: { probe: BscProbe }) {
       </span>
     </div>
   );
+  // a part's physical quantity: only what its tag shows (the name, or the name and the live value)
+  if (probe.kind === 'q') return seg('Probe tag shows', 'Tag', tag === 'name' ? 'name' : 'vi', [['name', 'Name', 'Name only'], ['vi', 'Value', 'Name and live value']], t => setProbeTag(probe, t));
   return (
     <>
       {seg('Probe measures', 'Measures', have, [['v', 'Voltage', 'Voltage at the probe point'], ['i', 'Current', offer.i ? 'Current through the part (into its first pin)' : offer.why, !offer.i], ['vi', 'Both', offer.i ? 'Voltage and current, two traces' : offer.why, !offer.i]], q => { setProbeQuantity(probe, q); })}
@@ -397,7 +400,8 @@ function OtherSelection({ ids }: { ids: string[] }) {
   // a probe reads what its tag and the scope show: V(at), V(at) − V(ref) or the current into its part
   const f = readoutFrame.value;
   const v = probe ? (f ? probeValue(probe, f, doc.value) : NaN) : pt ? pointV(pt, f) : NaN;
-  const unit = probe?.kind === 'i' ? 'A' : 'V', what = probe?.kind === 'i' ? 'Current' : probe?.kind === 'vd' ? 'Difference' : 'Voltage';
+  const qPart = probe?.kind === 'q' ? doc.value.parts.find(q => q.id === probe.part) : undefined;
+  const unit = probe ? probeUnit(probe, doc.value) : 'V', what = probe?.kind === 'i' ? 'Current' : probe?.kind === 'q' ? (readoutLabel(qPart?.type ?? '', probe.q ?? '')?.label ?? String(probe.q)) : probe?.kind === 'vd' ? 'Difference' : 'Voltage';
   // one power flag is keyed by its point: its voltage slider renames "+5V" to "+5.1V" while it is dragged, and a new key
   // per name remounted the panel and ended the drag after the first step
   const key = ids.length === 1 && first.startsWith('pw:') ? 'pw@' + first.slice(first.lastIndexOf('@') + 1) : ids.join(' ');
@@ -412,7 +416,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
         </div>
       ) : (
       <div class="insp-read">
-        <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{probe && probeBypass(probe, doc.value) ? 'bypassed' : isFinite(v) ? eng(floored(v, unit), unit) : '–'}</div></div>
+        <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{probe && probeBypass(probe, doc.value) ? 'bypassed' : isFinite(v) ? (probe?.kind === 'q' ? eng(v, unit) : eng(floored(v, unit), unit)) : '–'}</div></div>
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>

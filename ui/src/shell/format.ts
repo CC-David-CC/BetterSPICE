@@ -2,7 +2,8 @@
 const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
 export const TS = '⁠ ⁠'; // thin space held by word joiners: figure and unit never split across lines
 
-const NO_PREFIX = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
+// (and the units of physical quantities where a prefix reads badly: "3000 rpm", not "3 krpm"; "250 lx"; "2.5 mm")
+const NO_PREFIX = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '°C/W', 'rpm', 'lx', 'mm', 'h', 'min', 'W/m²']);
 
 /** Units an SI prefix makes unreadable: "10 m1/V", "10000 T1/cm³", "500 mmT". Their values are written as plain numbers. */
 export const bareUnit = (unit: string) => unit.startsWith('1/') || unit === 'cm²/Vs' || unit === 'mT';

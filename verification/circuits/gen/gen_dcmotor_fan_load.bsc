@@ -2,7 +2,7 @@
  "bsc": 1,
  "name": "gen_dcmotor_fan_load",
  "category": "Verification",
- "description": "DC motors in steady state: a fan (aerodynamic load kt i_noload (w / w0)^2) settles at w / w0 = 0.9545, i = i_noload (x + x^2) = 93.27 mA; a gear motor (gear 48) with 0.1 N m on its output shaft: motor torque 0.1 / 48, i = (kt v / R - T) / ... from J dw/dt = kt i - b w - T",
+ "description": "DC motors in steady state: a fan (its whole no-load torque kt i_noload is the air load kt i_noload (w / w0)^2, no viscous friction, from 1.0.0) runs w0 at i = i_noload = 50 mA at v_rated; a gear motor (gear 48) with 0.1 N m on its output shaft: motor torque 0.1 / 48, i = (kt v / R - T) / ... from J dw/dt = kt i - b w - T",
  "parts": [
   {
    "id": "V1",

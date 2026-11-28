@@ -1094,7 +1094,8 @@ pub mod budget {
         let mut mask = vec![false; names.len()];
         for w in &want {
             let l = w.to_ascii_lowercase();
-            let l = if l.contains('(') { l } else { format!("v({l})") };
+            // (a part's readout `@M1[rpm]` is a signal name as it is; a bare net name means its voltage)
+            let l = if l.contains('(') || l.starts_with('@') { l } else { format!("v({l})") };
             match low.iter().position(|n| *n == l) {
                 Some(k) => mask[k] = true,
                 None => {

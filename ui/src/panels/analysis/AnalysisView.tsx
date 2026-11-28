@@ -339,7 +339,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // the probe's name and in its colour, word for word as the scope shows it; the engine name stays its key and hint
   const sigProbe = useMemo(() => {
     if (!r || (r.kind !== 'tran' && r.kind !== 'dc') || !r.waves.all) return new Map<string, Series>();
-    const probed = r.waves.series.flatMap((s): ProbedTrace[] => { const p = probeOfTrace(s.name, prs); return p && p.label === s.name ? [{ s, kind: p.kind === 'i' ? 'I' : 'V' }] : []; });
+    const probed = r.waves.series.flatMap((s): ProbedTrace[] => { const p = probeOfTrace(s.name, prs); return p && p.label === s.name ? [{ s, kind: p.kind === 'i' ? 'I' : p.kind === 'q' ? 'Q' : 'V' }] : []; });
     return probeSignalMap(r.waves.all, probed);
   }, [r, prs]);
   // what the list plots before the user picks: the engine signals of the probes (V(OUT) for probe "V OUT"), in probe order

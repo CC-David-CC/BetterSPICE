@@ -6,8 +6,9 @@
 use serde_json::Value;
 
 /// For each probe of `doc` that reads one engine signal: the names it answers to (its own first, then the automatic
-/// one) and that signal (`V(net)` of a voltage probe, `I(part)` of a two-pin part's current probe). A difference probe
-/// (two points) or a pin of a multi-pin part has no one signal and is left out.
+/// one) and that signal (`V(net)` of a voltage probe, `I(part)` of a two-pin part's current probe, `@M1[rpm]` of a
+/// quantity probe: a part's readout, `"kind": "q"` with `part` and `q`). A difference probe (two points) or a pin of a
+/// multi-pin part has no one signal and is left out.
 pub fn probe_signals(doc: &Value) -> Vec<(Vec<String>, String)> {
     let probes = match doc.get("probes").and_then(|p| p.as_array()) {
         Some(p) if !p.is_empty() => p,
@@ -40,6 +41,10 @@ pub fn probe_signals(doc: &Value) -> Vec<(Vec<String>, String)> {
                 pins == Some(2) && p.get("pin").and_then(|v| v.as_u64()).unwrap_or(0) == 0
             }).map(|id| format!("I({id})")),
             "v" => pt("at").and_then(|a| circ.net_at(a)).filter(|&n| n != 0).map(|n| format!("V({})", circ.net_name(n))),
+            "q" => match (p.get("part").and_then(|v| v.as_str()), p.get("q").and_then(|v| v.as_str())) {
+                (Some(id), Some(q)) if !id.is_empty() && !q.is_empty() => Some(bs_engine::readouts::signal(id, q)),
+                _ => None,
+            },
             _ => None,
         };
         if let Some(s) = sig {
@@ -80,7 +85,8 @@ mod tests {
             {"id": "C1", "type": "cap", "pins": [[8, 0], [8, 4]], "p": {"c": 1e-6}},
             {"id": "G1", "type": "gnd", "pins": [[0, 4]]}],
             "wires": [[0, 4, 8, 4]], "labels": [{"name": "OUT", "at": [8, 0]}],
-            "probes": [{"label": "V OUT", "kind": "v", "at": [8, 0], "name": "Output ripple"}, {"label": "I R1", "kind": "i", "part": "R1"}, {"label": "V top", "kind": "v", "at": [0, 0]}]})
+            "probes": [{"label": "V OUT", "kind": "v", "at": [8, 0], "name": "Output ripple"}, {"label": "I R1", "kind": "i", "part": "R1"}, {"label": "V top", "kind": "v", "at": [0, 0]},
+                {"label": "rpm M1", "kind": "q", "part": "M1", "q": "rpm", "name": "Fan speed"}]})
     }
 
     #[test]
@@ -92,6 +98,11 @@ mod tests {
         assert_eq!(resolve(Some(&d), &have, "V OUT").as_deref(), Some("V(OUT)"));
         assert_eq!(resolve(Some(&d), &have, "I R1").as_deref(), Some("I(R1)"));
         assert_eq!(resolve(Some(&d), &have, "V top").as_deref(), Some("V(N@0,0)"));
+        // a quantity probe reads the part's readout signal
+        let have2: Vec<String> = have.iter().cloned().chain(["@M1[rpm]".to_string()]).collect();
+        assert_eq!(resolve(Some(&d), &have2, "rpm M1").as_deref(), Some("@M1[rpm]"));
+        assert_eq!(resolve(Some(&d), &have2, "fan speed").as_deref(), Some("@M1[rpm]"));
+        assert_eq!(resolve(Some(&d), &have2, "@m1[rpm]"), None);
         // a series of that name wins; an unknown name stays as it is
         assert_eq!(resolve(Some(&d), &have, "V(OUT)"), None);
         assert_eq!(resolve(Some(&d), &have, "nothing"), None);

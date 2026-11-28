@@ -175,7 +175,7 @@ export const scope = computed(() => {
   const w = rec.view(pieces, tEnd);
   const dtv = w.n > 1 ? (w.x[w.n - 1] - w.x[0]) / (w.n - 1) : tr.window;
   // (a probe member marked noScope is measured, and plotted by the analyses, but the live scope leaves it out)
-  const series: Trace[] = tr.probes.map((p, j): Trace | null => (p.noScope === true ? null : ({ name: p.label, shown: probeName(p), unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }))).filter((t): t is Trace => t !== null);
+  const series: Trace[] = tr.probes.map((p, j): Trace | null => (p.noScope === true ? null : ({ name: p.label, shown: probeName(p), unit: S.probeUnit(p), color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }))).filter((t): t is Trace => t !== null);
   // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
   return { x: w.x, series, window: tr.window, tEnd };
 });

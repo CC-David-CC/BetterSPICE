@@ -766,7 +766,7 @@
     28
    ],
    "wrap": 90,
-   "text": "WATCH: V TEMP is 1.397 V: TH1 is at 32 C, plus 0.1 C from its own heating, and the table reads 32.2 C (the Console shows it). At 0.1 s, U1's first reading, V RLY goes to 3.3 V and I coil rises to 30 mA. The contact closes 5 ms later, the relay's operate time: I fan jumps to 0.97 A as the fan starts and falls to 93 mA as it comes up to speed.\n\nTRY: lower TH1's temperature to 28 C while it runs. TH1 follows within a few seconds (its time constant is 1 s) and the fan stays on, because 28 C is above 27. At 26 C it goes off, and it comes on again only above 30 C."
+   "text": "WATCH: V TEMP is 1.397 V: TH1 is at 32 C, plus 0.1 C from its own heating, and the table reads 32.2 C (the Console shows it). At 0.1 s, U1's first reading, V RLY goes to 3.3 V and I coil rises to 30 mA. The contact closes 5 ms later, the relay's operate time: I fan jumps to 0.97 A as the fan starts and falls to 50 mA as it comes up to speed.\n\nTRY: lower TH1's temperature to 28 C while it runs. TH1 follows within a few seconds (its time constant is 1 s) and the fan stays on, because 28 C is above 27. At 26 C it goes off, and it comes on again only above 30 C."
   },
   {
    "at": [

@@ -174,7 +174,7 @@ function ingest(slot: number, m: Extract<FromBand, { t: 'rows' }>) {
     c.x[c.n] = t;
     for (let j = 0; j < nc; j++) {
       const col = lay.cols[j];
-      c.v[j][c.n] = col.kind === 'v' || col.kind === 'i' ? (col.a >= 0 ? m.rows[off + col.a] : NaN) : col.kind === 'vd' ? (col.a >= 0 && col.b >= 0 ? m.rows[off + col.a] - m.rows[off + col.b] : NaN) : NaN;
+      c.v[j][c.n] = col.kind === 'v' || col.kind === 'i' || col.kind === 'q' ? (col.a >= 0 ? m.rows[off + col.a] : NaN) : col.kind === 'vd' ? (col.a >= 0 && col.b >= 0 ? m.rows[off + col.a] - m.rows[off + col.b] : NaN) : NaN;
     }
     c.n++;
   }

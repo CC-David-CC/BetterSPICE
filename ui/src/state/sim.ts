@@ -13,7 +13,7 @@ import type { BscDoc, BscPart, BscProbe, Diag, Frame, Pt } from '../engine/types
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
 import { devicePinNames } from '../editor/symbols';
-import { probeValue as probeValueOf, probePin } from '../engine/probe';
+import { probeValue as probeValueOf, probePin, probeUnit as probeUnitOf, isQtyProbe } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
 import { nativeBase } from '../engine/live/native';
@@ -533,7 +533,7 @@ interface Layout { sv: number; probes: BscProbe[]; cols: { kind: string; a: numb
 let svCounter = 0;
 let layout: Layout = { sv: 0, probes: [], cols: [], ptCol: new Map() };
 function buildSampler(d: BscDoc): SamplerSpec {
-  const pts: number[] = [], partList: number[] = [];
+  const pts: number[] = [], partList: number[] = [], ro: { part: number; key: string }[] = [];
   const ptIdx = new Map<string, number>(), partIdx = new Map<number, number>();
   const pt = (at?: Pt) => { if (!at) return -1; const k = pkey(at[0], at[1]); let i = ptIdx.get(k); if (i === undefined) { i = ptIdx.size; ptIdx.set(k, i); pts.push(at[0], at[1]); } return i; };
   const pr = d.probes.map(p => {
@@ -541,18 +541,20 @@ function buildSampler(d: BscDoc): SamplerSpec {
     if (p.kind === 'vd') return { kind: 'vd', a: pt(p.at), b: pt(p.ref) };
     // a current probe reads one pin of its part (`pin`, 0 by default): the entry is `part index | pin << 24`
     if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); if (i < 0) return { kind: 'x', a: -1, b: -1 }; const key = i + Math.min(255, probePin(p)) * 0x1000000; let j = partIdx.get(key); if (j === undefined) { j = partList.length; partIdx.set(key, j); partList.push(key); } return { kind: 'i', a: j, b: -1 }; }
+    // a physical quantity: one of the part's readouts, sampled by the engine after the currents (SamplerSpec.ro)
+    if (isQtyProbe(p)) { const i = d.parts.findIndex(q => q.id === p.part); if (i < 0) return { kind: 'x', a: -1, b: -1 }; let j = ro.findIndex(r => r.part === i && r.key === p.q); if (j < 0) { j = ro.length; ro.push({ part: i, key: p.q! }); } return { kind: 'q', a: j, b: -1 }; }
     return { kind: 'x', a: -1, b: -1 };
   });
   for (const at of digitalPoints(d)) pt(at);
   // the logic analyzer's nets, thresholded by the engine on every step (in digital.ts's order of net channels)
   const logic = logicNetSpecs(d).map(s => ({ pt: pt(s.at), thr: s.thr }));
   const nP = ptIdx.size;
-  // row columns: 0 = t, 1.. = point voltages, 1 + nP.. = part currents
-  const cols = pr.map(c => c.kind === 'i' ? { ...c, a: 1 + nP + c.a } : { ...c, a: c.a >= 0 ? 1 + c.a : -1, b: c.b >= 0 ? 1 + c.b : -1 });
+  // row columns: 0 = t, 1.. = point voltages, 1 + nP.. = part currents, then the readouts of the quantity probes
+  const cols = pr.map(c => c.kind === 'i' ? { ...c, a: 1 + nP + c.a } : c.kind === 'q' ? { ...c, a: 1 + nP + partList.length + c.a } : { ...c, a: c.a >= 0 ? 1 + c.a : -1, b: c.b >= 0 ? 1 + c.b : -1 });
   const ptCol = new Map<string, number>();
   for (const [k, i] of ptIdx) ptCol.set(k, 1 + i);
   layout = { sv: ++svCounter, probes: d.probes, cols, ptCol };
-  return { sv: layout.sv, pts, parts: partList, logic };
+  return { sv: layout.sv, pts, parts: partList, logic, ...(ro.length ? { ro } : {}) };
 }
 const colOf = (at: Pt) => layout.ptCol.get(pkey(at[0], at[1])) ?? -1;
 
@@ -575,7 +577,7 @@ function ingestRows(m: FrameMsg) {
     nextSample = t + iv * 0.2;
     for (let j = 0; j < cols.length; j++) {
       const c = cols[j];
-      rowBuf[j] = c.kind === 'v' || c.kind === 'i' ? (c.a >= 0 ? rows[off + c.a] : NaN) : c.kind === 'vd' ? (c.a >= 0 && c.b >= 0 ? rows[off + c.a] - rows[off + c.b] : NaN) : NaN;
+      rowBuf[j] = c.kind === 'v' || c.kind === 'i' || c.kind === 'q' ? (c.a >= 0 ? rows[off + c.a] : NaN) : c.kind === 'vd' ? (c.a >= 0 && c.b >= 0 ? rows[off + c.a] - rows[off + c.b] : NaN) : NaN;
     }
     rec.push(t, rowBuf);
     // paused: rows still on their way (or from Step) are drawn at the next tick
@@ -1186,8 +1188,8 @@ export function floored(x: number, unit: string): number {
 /** Number of nets (nodes) in the circuit. */
 export const nodeCount = computed(() => topology.value.nNets);
 
-/** Unit of a probe ('V' for v / vd, 'A' for i). */
-export const probeUnit = (p: BscProbe) => (p.kind === 'i' ? 'A' : 'V');
+/** Unit of a probe ('V' for v / vd, 'A' for i, the readout's unit for a quantity probe: engine/probe.ts probeUnit). */
+export const probeUnit = (p: BscProbe) => probeUnitOf(p, engineDoc);
 
 /** Transient parameter change straight to the engine, not recorded in the document (momentary push buttons). */
 export function pressParam(id: string, key: string, value: unknown) {

@@ -277,7 +277,8 @@ test('bldc: three-phase drive spins the rotor, each winding current and the spee
   const ph = k => ({ amp: 6, freq: 50, phase: -120 * k, offset: 0 });
   const d = circ('bldc', 2e-6, [
     ['VU', 'vsin', ['U', '0'], ph(0)], ['VV', 'vsin', ['V', '0'], ph(1)], ['VW', 'vsin', ['W', '0'], ph(2)],
-    ['M1', 'bldc', ['U', 'V', 'W'], { kv: 1000, r_phase: 0.5, l_phase: 200e-6, poles: 4, j: 2e-6 }, { variant: 'sensorless' }],
+    // (kv 503.07: the motor of kv 1000 before 1.0.0 took kv per volt of phase back-EMF; per volt line to line, 1000 / 1.9878)
+    ['M1', 'bldc', ['U', 'V', 'W'], { kv: 503.07, r_phase: 0.5, l_phase: 200e-6, poles: 4, j: 2e-6 }, { variant: 'sensorless' }],
   ]);
   const pins = [['M1', 0], ['M1', 1], ['M1', 2]];
   const j = jsRun(d, 20e-3, ['U'], pins), w = wasmRun(d, 20e-3, ['U'], pins);

@@ -55,8 +55,10 @@ class Bldc extends Dev {
     // internal unknowns: speed, angle, star point; a branch per winding
     this.nInternal = 3; this.nBranch = 3;
     this.r = num(p, 'r_phase', 0.1); this.l = num(p, 'l_phase', 20e-6); this.j = num(p, 'j', 2e-6); this.b = 1e-6;
-    this.ke = 60 / (2 * PI * num(p, 'kv', 1000)); this.pp = num(p, 'poles', 14) / 2;
+    // kv per volt of line-to-line back-EMF (motors.rs bldc_ke): the phase constant is the line-to-line one over the
+    // line-to-line peak of the shape (sqrt 3 for a sine, 2 tanh(3 sqrt 3 / 2) / tanh 3 for the trapezoid)
     this.trap = (str(p, 'emf') ?? 'trap') === 'trap'; this.tLoad = num(p, 't_load', 0);
+    this.ke = 60 / (2 * PI * num(p, 'kv', 1000)) / (this.trap ? 1.9878008365912798 : Math.sqrt(3)); this.pp = num(p, 'poles', 14) / 2;
     this.hall = hall;
     this.halls = hall ? [0, 1, 2].map(k => [new Contact(n[3 + k], n[7], 50, 1e9, T_EDGE, false), 3 + k] as [Contact, number]) : [];
     this.hallBits = 0;
@@ -153,7 +155,7 @@ class Bldc extends Dev {
     const th = nv(c, this.thn);
     let t = 0;
     for (let k = 0; k < 3; k++) t += this.ke * shape(this.trap, this.pp * th - k * 2 * PI / 3)[0] * c.x[this.br + k];
-    this.ex = { rpm: nv(c, this.wn) * 60 / (2 * PI), torque: t };
+    this.ex = { rpm: nv(c, this.wn) * 60 / (2 * PI), torque: t, angle: th * 180 / PI };
   }
   lte(c: Ctx, o: LteRec) {
     if (!this.ok) return;

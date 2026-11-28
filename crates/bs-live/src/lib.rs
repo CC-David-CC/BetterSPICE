@@ -533,8 +533,9 @@ impl Session {
                 for &n in &nets {
                     out.push(if n >= 0 { f.node_v.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN });
                 }
+                // `index | pin << 24` a pin current, with READOUT_ENTRY a part's readout (Frame::sample_entry)
                 for &p in &parts {
-                    out.push(f.pin_i.get((p & 0x00FF_FFFF) as usize).and_then(|x| x.get((p >> 24) as usize)).copied().unwrap_or(f64::NAN));
+                    out.push(f.sample_entry(p));
                 }
                 let mut r = Reply::ok();
                 r.nums = out;

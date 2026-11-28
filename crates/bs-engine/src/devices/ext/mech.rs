@@ -107,6 +107,58 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 
 // ---------------------------------------------------------------- solenoid
 
+/// Plunger travel time (s) at rated voltage `vr` for mass `m`: from the moment the coil current reaches i_pull (the pull
+/// equals the preload, the plunger starts) to full stroke. The coil is the flux linkage of the model, lambda = L(x) i
+/// with L(x) = l_out + dl x, so the current dips while the plunger moves (v = r i + d lambda / dt); force
+/// 1/2 i^2 dl - (f0 + k x). Classic RK4 at 4000 steps of the constant-force estimate; the end is interpolated in the last
+/// step. Only + - * / and sqrt: the JS engine (j6/mech.ts) gets the same number to the bit. NaN when it never arrives.
+pub fn solenoid_travel(vr: f64, r: f64, stroke: f64, l_out: f64, dl: f64, ip: f64, f0: f64, k: f64, m: f64, t_hint: f64) -> f64 {
+    let h = t_hint / 4000.0;
+    let f = |s: [f64; 3]| -> [f64; 3] {
+        let (lam, x, v) = (s[0], s[1], s[2]);
+        let i = lam / (l_out + dl * x);
+        [vr - r * i, v, (0.5 * i * i * dl - (f0 + k * x)) / m]
+    };
+    let mut s = [l_out * ip, 0.0, 0.0];
+    let mut t = 0.0;
+    for _ in 0..400_000 {
+        let k1 = f(s);
+        let a = |d: [f64; 3], c: f64| [s[0] + c * d[0], s[1] + c * d[1], s[2] + c * d[2]];
+        let k2 = f(a(k1, 0.5 * h));
+        let k3 = f(a(k2, 0.5 * h));
+        let k4 = f(a(k3, h));
+        let n = [0, 1, 2].map(|j| s[j] + h / 6.0 * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]));
+        if n[1] >= stroke {
+            return t + h * (stroke - s[1]) / (n[1] - s[1]);
+        }
+        if n[1] < 0.0 {
+            return f64::NAN;
+        }
+        s = n;
+        t += h;
+    }
+    f64::NAN
+}
+
+/// The plunger mass that makes the travel at rated voltage (`solenoid_travel`) take `t_move`, from the constant-force
+/// estimate `m0`: the travel time goes as the square root of the mass, so m <- m (t_move / T)^2 until T is t_move to
+/// 1e-9 (a few rounds). `m0` when the plunger never arrives (a coil too weak to pull it in: check_part says so).
+pub fn solenoid_mass(vr: f64, r: f64, stroke: f64, l_out: f64, dl: f64, ip: f64, f0: f64, k: f64, t_move: f64, m0: f64) -> f64 {
+    let mut m = m0;
+    for _ in 0..40 {
+        let t = solenoid_travel(vr, r, stroke, l_out, dl, ip, f0, k, m, t_move);
+        if !(t.is_finite() && t > 0.0) {
+            return m0;
+        }
+        let q = t_move / t;
+        m *= q * q;
+        if (q - 1.0).abs() < 1e-9 {
+            break;
+        }
+    }
+    m
+}
+
 pub struct Solenoid {
     coil: Coil,
     stroke: f64,
@@ -138,7 +190,7 @@ impl Solenoid {
         let i_r = vr / r;
         let fnet = (0.5 * i_r * i_r * dl - f0).max(1e-9);
         let t_move = p.num("t_move", 10e-3);
-        let m = fnet * t_move * t_move / (2.0 * stroke);
+        let m = solenoid_mass(vr, r, stroke, l_out, dl, ip, f0, k, t_move, fnet * t_move * t_move / (2.0 * stroke));
         Ok(Box::new(Solenoid { coil: Coil::new(p.nets[0], p.nets[1], r, l_out), stroke, l_out, dl, f0, k, m, x: 0.0, v: 0.0, t_acc: 0.0, t_move }))
     }
     fn x_at(&self, t: f64) -> f64 {
@@ -224,6 +276,10 @@ impl Device for Solenoid {
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("x", self.ui_state(x)));
         out.push(("state", (self.x > 0.5 * self.stroke) as u8 as f64));
+        // the coil's pull on the plunger, 1/2 i^2 dL/dx (N), and the plunger's speed (m/s, positive pulling in)
+        let i = self.coil.i(x);
+        out.push(("force", 0.5 * i * i * self.dl));
+        out.push(("speed", self.v));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
         self.x * 1e3

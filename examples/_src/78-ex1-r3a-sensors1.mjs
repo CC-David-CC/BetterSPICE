@@ -3,7 +3,7 @@ import { hand, sim, ledLoad, windowCmp } from './_r3a.mjs';
 // 0.9.0 examples run, agent EX1 round 3a, batch 1: analog sensors (asensor, bridge_sensor, hall, isense_hall), hand-placed.
 export default function (def) {
   def({ slug: 'tmp36-thermostat-fan-hysteresis', category: 'Sensors', name: 'TMP36 temperature sensor thermostat that switches a 12 V fan with hysteresis',
-    description: 'A TMP36 class analog temperature sensor (0.5 V plus 10 mV per degree) feeds a comparator through 10 kΩ. A divider sets the reference at 0.80 V and 1 MΩ of positive feedback gives about 5 degrees of hysteresis. The comparator drives an N-channel MOSFET: the 12 V fan switches on when the sensor reads above 31 degrees and off again below 26 degrees. At 35 degrees the fan draws about 93 mA.',
+    description: 'A TMP36 class analog temperature sensor (0.5 V plus 10 mV per degree) feeds a comparator through 10 kΩ. A divider sets the reference at 0.80 V and 1 MΩ of positive feedback gives about 5 degrees of hysteresis. The comparator drives an N-channel MOSFET: the 12 V fan switches on when the sensor reads above 31 degrees and off again below 26 degrees. At 35 degrees the fan runs and draws its rated 50 mA.',
     tags: ['asensor', 'tmp36', 'thermostat', 'fan', 'hysteresis'],
     sim: sim(5e-3, 5e-4, 1e-5, 12) }, c => {
     const H = hand(c);

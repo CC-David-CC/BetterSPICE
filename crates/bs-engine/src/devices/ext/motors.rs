@@ -217,6 +217,9 @@ pub struct DcMotor {
     stall_t: f64,
     warned: bool,
     diags: Vec<Diag>,
+    /// Motor shaft angle (rad) from the accepted points, for the `angle` readout when the rotor has no theta unknown
+    /// (no commutation ripple): the trapezoidal integral of the speed. Bookkeeping only, never stamped.
+    theta: f64,
 }
 
 impl DcMotor {
@@ -231,11 +234,14 @@ impl DcMotor {
         let w0 = p.num("rpm_noload", 3000.0) * 2.0 * PI / 60.0;
         let inl = p.num("i_noload", 0.05);
         let ke = (v - inl * r) / w0;
-        let b = ke * inl / w0;
+        // a fan's no-load current is its rated current with the blades on: the whole torque kt i_noload at w0 is the
+        // air load (kt i_noload) (w / w0)^2, no viscous friction on top, so at v_rated it runs rpm_noload at i_noload
+        let fan = var == Some("fan");
+        let b = if fan { 0.0 } else { ke * inl / w0 };
         let j = p.num("tau_mech", 0.05) * (b + ke * ke / r);
         let gear = if var == Some("gear") || p.has("gear") { p.num("gear", 1.0) } else { 1.0 };
         let ripple = p.num("ripple", 0.0);
-        let fan_k = if var == Some("fan") { ke * inl / (w0 * w0) } else { 0.0 };
+        let fan_k = if fan { ke * inl / (w0 * w0) } else { 0.0 };
         Ok(Box::new(DcMotor {
             id: p.id.clone(),
             coil: Coil::new(p.nets[0], p.nets[1], r, p.num("l", 1e-3)),
@@ -253,11 +259,20 @@ impl DcMotor {
             stall_t: 0.0,
             warned: false,
             diags: Vec::new(),
+            theta: 0.0,
         }))
     }
     /// Output shaft speed (rpm) at solution x.
     fn rpm(&self, x: &[f64]) -> f64 {
         x[self.rotor.w] * 60.0 / (2.0 * PI) / self.gear
+    }
+    /// Motor shaft angle (rad): the theta unknown when the rotor has one, else the integral of the speed.
+    fn theta(&self, x: &[f64]) -> f64 {
+        if self.rotor.with_theta {
+            x[self.rotor.th]
+        } else {
+            self.theta
+        }
     }
 }
 
@@ -298,6 +313,9 @@ impl Device for DcMotor {
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let i = self.coil.i(a.x).abs();
         let dt = a.t - a.t_prev;
+        if !a.dc && !self.rotor.with_theta && dt > 0.0 {
+            self.theta += 0.5 * (a.x[self.rotor.w] + a.x_prev[self.rotor.w]) * dt;
+        }
         if !a.dc && i > 0.8 * self.i_stall && self.rpm(a.x).abs() < 0.05 * self.w0 * 60.0 / (2.0 * PI) / self.gear {
             self.stall_t += dt;
         } else {
@@ -335,6 +353,9 @@ impl Device for DcMotor {
         out.push(("torque", torque));
         out.push(("p_mech", p_mech));
         out.push(("eff", if p_el > 1e-12 { (p_mech / p_el).clamp(0.0, 1.0) } else { 0.0 }));
+        // output shaft angle (degrees, counted on: 720 after two turns) and the back-EMF ke w across the terminals
+        out.push(("angle", self.theta(x).to_degrees() / self.gear));
+        out.push(("back_emf", self.ke * w));
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         self.rpm(x)
@@ -348,12 +369,15 @@ impl Device for DcMotor {
         Ok(true)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.stall_t, self.warned as u8 as f64]
+        vec![self.stall_t, self.warned as u8 as f64, self.theta]
     }
     fn restore(&mut self, s: &[f64]) {
         if let [st, w, ..] = *s {
             self.stall_t = st;
             self.warned = w != 0.0;
+        }
+        if let Some(&th) = s.get(2) {
+            self.theta = th;
         }
     }
 }
@@ -493,6 +517,11 @@ impl Device for Stepper {
         out.push(("angle", self.angle_deg(x)));
         out.push(("rpm", x[self.rotor.w] * 60.0 / (2.0 * PI) / self.gear));
         out.push(("step", (x[self.rotor.th] * self.nr / (PI / 2.0)).round()));
+        // the torque the windings and the detent put on the rotor, kt (-iA sin te + iB cos te) - t_detent sin 4 te, at
+        // the output shaft (times the gear ratio)
+        let te = self.nr * x[self.rotor.th];
+        let ip = self.phase_i(x);
+        out.push(("torque", (self.kt * (-ip[0] * te.cr_sin() + ip[1] * te.cr_cos()) - self.t_detent * (4.0 * te).cr_sin()) * self.gear));
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         self.angle_deg(x)
@@ -533,6 +562,18 @@ fn shape(trap: bool, x: f64) -> (f64, f64) {
     }
 }
 
+/// Peak of shape(x) - shape(x - 120 deg) for the smooth trapezoid: at x = 60 deg, 2 tanh(3 sqrt(3) / 2) / tanh(3) (the
+/// literal, so the JS engine uses the same number).
+pub const TRAP_LL_PEAK: f64 = 1.9878008365912798;
+
+/// Per-phase back-EMF constant (V s/rad, the amplitude of the phase shape) from the datasheet kv: kv is the no-load
+/// speed per volt of line-to-line back-EMF (peak), so 60 / (2 pi kv) is the line-to-line constant and the phase one is
+/// that over the line-to-line peak of the shape: sqrt 3 for a sine, TRAP_LL_PEAK for the trapezoid. A 1000 kv motor
+/// driven six-step from a 10 V bus runs about 10 000 rpm with no load.
+pub fn bldc_ke(kv: f64, trap: bool) -> f64 {
+    60.0 / (2.0 * PI * kv) / if trap { TRAP_LL_PEAK } else { 3f64.sqrt() }
+}
+
 impl Bldc {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let var = p.variant.as_deref();
@@ -547,7 +588,7 @@ impl Bldc {
         Ok(Box::new(Bldc {
             phases,
             rotor: Rotor { j: p.num("j", 2e-6), b: 1e-6, with_theta: true, lock_dc: true, ..Rotor::default() },
-            ke: 60.0 / (2.0 * PI * p.num("kv", 1000.0)),
+            ke: bldc_ke(p.num("kv", 1000.0), p.str("emf").unwrap_or("trap") == "trap"),
             pp: p.num("poles", 14.0) / 2.0,
             trap: p.str("emf").unwrap_or("trap") == "trap",
             t_load: p.num("t_load", 0.0),
@@ -694,6 +735,8 @@ impl Device for Bldc {
         }
         out.push(("rpm", self.ui_state(x)));
         out.push(("torque", t));
+        // shaft angle (degrees, counted on)
+        out.push(("angle", th.to_degrees()));
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
         x[self.rotor.w] * 60.0 / (2.0 * PI)

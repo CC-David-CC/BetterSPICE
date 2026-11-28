@@ -125,8 +125,13 @@ class Stepper extends Dev {
     for (const d of this.wd) { const i = x[this.ib(d.k)]; out[d.pa] += i; out[d.pb] -= i; }
     this.pinI = out;
     this.om = x[this.w - 1]; this.ang = x[this.th - 1];
+    // the torque readout (motors.rs Stepper): kt (-iA sin te + iB cos te) - t_detent sin 4 te at the output shaft
+    const ip = [0, 0];
+    for (const d of this.wd) ip[d.phase] += d.sign * x[this.ib(d.k)];
+    const te = this.nr * this.ang;
+    this.tq = (this.kt * (-ip[0] * Math.sin(te) + ip[1] * Math.cos(te)) - this.tDetent * Math.sin(4 * te)) * this.gear;
   }
-  om = 0; ang = 0;
+  om = 0; ang = 0; tq = 0;
   lte(c: Ctx, o: LteRec) {
     if (!this.ok) return;
     this.stW.rec(c, o, this.J * nv(c, this.w), false);
@@ -135,7 +140,7 @@ class Stepper extends Dev {
   }
   extra() {
     if (!this.ok) return null;
-    return { angle: this.ang * 180 / Math.PI / this.gear, rpm: this.om * 60 / (2 * Math.PI) / this.gear, step: Math.round(this.ang * this.nr / (Math.PI / 2)) };
+    return { angle: this.ang * 180 / Math.PI / this.gear, rpm: this.om * 60 / (2 * Math.PI) / this.gear, step: Math.round(this.ang * this.nr / (Math.PI / 2)), torque: this.tq };
   }
 }
 

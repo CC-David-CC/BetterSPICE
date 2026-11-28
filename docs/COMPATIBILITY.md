@@ -9,6 +9,9 @@ This page is the promise for BetterSPICE 1.x, and how it is checked.
   known exceptions.
 - **`.bspart`** files follow their own rule (docs/BSPART.md, section 1): the major number changes only when an existing field
   changes meaning. Readers accept every 1.x file and keep keys they do not know. **`.bssym`** (`"bssym": 1`) the same.
+- **New in 1.0.0, optional:** a probe of kind `"q"` (a part's physical quantity, docs/ARCHITECTURE.md). Files without one
+  open exactly as before (`ui/tests/physical-signals.test.mjs` opens every file of `tests/compat` and checks each probe
+  keeps its kind and label); an older app shows such a probe as the part's current probe.
 - **Unknown keys are kept.** A file with keys a version does not know opens, and saves them back untouched. A newer file in
   an older app loses nothing, though the older app ignores what it does not know (for example `bypass`, from 0.9.0).
 - **Examples and the model library** may change in look and content between releases; every example stays a valid file.

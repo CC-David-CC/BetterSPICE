@@ -3,6 +3,7 @@
 // differently (bs-engine `V(N@12,4)` / `I(R1)`, ngspice upper-cased and sanitised `V(N_12_4)` / `I(RLOAD)`), so the
 // lookup is case-insensitive and also knows the ngspice deck's net and element names (bs-engine export.rs).
 import type { BscDoc, BscProbe } from '@/engine/types';
+import { probeUnit } from '@/engine/probe';
 import { probeSeries, pinRef, findPinSeries, type NetMap } from './tranCore';
 import type { BodeSeries, Series } from './types';
 import { seriesFinder, spiceElem, spiceElems, spiceNetNames, probeVectors } from './spiceNames';
@@ -28,7 +29,7 @@ export function pickProbes(series: Series[], len: number, probes: BscProbe[], d:
     const a = col(s.a);
     let v: Float64Array | null = a;
     if (a && p.kind === 'vd') { const b = col(s.b); v = b ? a.map((x, i) => x - b[i]) : null; }
-    if (v) out.push({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: v }); else missing.push(p);
+    if (v) out.push({ name: p.label, unit: probeUnit(p, d), values: v }); else missing.push(p);
   }
   return { out, missing };
 }

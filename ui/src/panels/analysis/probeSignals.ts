@@ -3,8 +3,9 @@
 // plots before the user picks any: the probes, in probe order. No engine or UI imports (ui/tests/probe-signals.test.mjs).
 import type { Series } from './types';
 
-/** A probe's trace of the run and what it reads: V for a voltage, I for a current. */
-export interface ProbedTrace { s: Series; kind: 'V' | 'I' }
+/** A probe's trace of the run and what it reads: V for a voltage, I for a current, Q for a part's physical quantity
+ *  (a readout signal, "@M1[rpm]"). */
+export interface ProbedTrace { s: Series; kind: 'V' | 'I' | 'Q' }
 
 /** The same samples: one array, or equal first and last 64 samples (a probe's trace copied from the engine's series). */
 function sameSamples(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
@@ -20,7 +21,7 @@ function sameSamples(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 export function probeSignalMap(all: readonly Series[], probed: readonly ProbedTrace[]): Map<string, Series> {
   const m = new Map<string, Series>(), used = new Set<Series>();
   for (const a of all) {
-    const q = /^([VI])\(/.exec(a.name)?.[1];
+    const q = a.name.startsWith('@') ? 'Q' : /^([VI])\(/.exec(a.name)?.[1];
     const hit = probed.find(x => x.s.values === a.values) ?? (q ? probed.find(x => x.kind === q && sameSamples(x.s.values, a.values)) : undefined);
     if (hit && !m.has(a.name) && !used.has(hit.s)) { m.set(a.name, hit.s); used.add(hit.s); }
   }

@@ -354,6 +354,13 @@ stopped.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part, then **Add to scope**. On a part with
   three or more pins, a click on a pin's lead (next to the pin, not on its end) probes the current into that pin. Probes
   appear in the Scope tab with their colour and live value.
+- **Physical quantities** (1.0.0): motors, fans, steppers, servos, solenoids, relays, thermistors, speakers and the other
+  behavioural parts report what they physically do: a motor's speed in rpm, its shaft angle, torque and back-EMF, a
+  relay's armature and contact state, a thermistor's temperature. Right-click the part, choose **Probe a physical quantity…**
+  and pick one, or select the part and click a row of its **Live values** in the Inspector. The probe sits on the part
+  with its live value outside the symbol ("rpm M1  2431 rpm"), goes to the scope like any probe, is a trace of Simulate
+  in its own unit (a pane of its own on the plot) and works in **Measurements** ("max of rpm M1", the rise time of the
+  speed). In **All signals** they are the **Q** signals, named `@M1[rpm]`. The file keeps the probe.
 - **Probe names and colours**: a probe has a name of its own. Type it in the **Name** field of the Inspector, double-click
   the probe's tag on the schematic, double-click its chip in the scope or Analysis legend, or use **Name…** in the
   probe's right-click menu. Clear the field to go back to the automatic name ("V OUT"). A pair of voltage and current

@@ -4012,7 +4012,7 @@
     "family": "sensors",
     "slug": "tmp36-thermostat-fan-hysteresis",
     "name": "TMP36 temperature sensor thermostat that switches a 12 V fan with hysteresis",
-    "description": "A TMP36 class analog temperature sensor (0.5 V plus 10 mV per degree) feeds a comparator through 10 kΩ. A divider sets the reference at 0.80 V and 1 MΩ of positive feedback gives about 5 degrees of hysteresis. The comparator drives an N-channel MOSFET: the 12 V fan switches on when the sensor reads above 31 degrees and off again below 26 degrees. At 35 degrees the fan draws about 93 mA.",
+    "description": "A TMP36 class analog temperature sensor (0.5 V plus 10 mV per degree) feeds a comparator through 10 kΩ. A divider sets the reference at 0.80 V and 1 MΩ of positive feedback gives about 5 degrees of hysteresis. The comparator drives an N-channel MOSFET: the 12 V fan switches on when the sensor reads above 31 degrees and off again below 26 degrees. At 35 degrees the fan runs and draws its rated 50 mA.",
     "tags": [
       "asensor",
       "tmp36",

@@ -114,6 +114,8 @@ export class LiveCore {
   private nets = new Int32Array(0);
   /** current probes: doc part index | pin << 24 (SamplerSpec.parts) */
   private partsIdx = new Uint32Array(0);
+  /** quantity probes: part id and readout key (SamplerSpec.ro), columns after the currents */
+  private ro: { id: string; key: string }[] = [];
   private eparts: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
   private stride = 1;
   private rows = new Float64Array(256);
@@ -569,8 +571,14 @@ export class LiveCore {
     this.nets = new Int32Array(np);
     for (let k = 0; k < np; k++) { const n = nop.get(pkey(s.pts[2 * k], s.pts[2 * k + 1])); this.nets[k] = n === undefined ? -1 : n; }
     this.partsIdx = Uint32Array.from(s.parts);
-    this.eparts = this.engine instanceof WasmEngine ? this.engine.engineParts(this.partsIdx) : new Uint32Array(0);
-    this.stride = 1 + np + s.parts.length;
+    // quantity probes read a part's readout after the currents (an engine entry with READOUT_ENTRY; the JS engine reads
+    // its frame's extra by key)
+    this.ro = (s.ro ?? []).map(r => ({ id: this.doc?.parts[r.part]?.id ?? '', key: r.key }));
+    if (this.engine instanceof WasmEngine) {
+      const pe = this.engine.engineParts(this.partsIdx), re = this.engine.readoutEntries(s.ro ?? []);
+      this.eparts = new Uint32Array(pe.length + re.length); this.eparts.set(pe); this.eparts.set(re, pe.length);
+    } else this.eparts = new Uint32Array(0);
+    this.stride = 1 + np + s.parts.length + this.ro.length;
     this.nRows = 0;
     this.pkReset();
     if (this.engine instanceof WasmEngine) this.engine.setSampler(this.nets, this.eparts, 2 * this.sampleDt);
@@ -595,6 +603,11 @@ export class LiveCore {
     tmp[0] = f.t;
     for (let k = 0; k < this.nets.length; k++) tmp[1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
     for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; tmp[1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+    this.roInto(f, tmp, 1 + this.nets.length + this.partsIdx.length);
+  }
+  /** The quantity probes' readouts of frame `f` into `out` from `off` (the JS engine's path). */
+  private roInto(f: { extra?: Record<string, Record<string, number>> }, out: Float64Array, off: number) {
+    for (let k = 0; k < this.ro.length; k++) { const r = this.ro[k], v = f.extra?.[r.id]?.[r.key]; out[off + k] = typeof v === 'number' ? v : NaN; }
   }
   /** Peak detect: fold the current values into the open bin; a full bin (2 sample intervals) becomes two rows. */
   private accumulate() {
@@ -683,6 +696,7 @@ export class LiveCore {
       this.rows[off] = f.t;
       for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
       for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+      this.roInto(f, this.rows, off + 1 + this.nets.length + this.partsIdx.length);
     }
     this.nRows++;
     this.dirty = true;

@@ -86,7 +86,7 @@ pub enum Data<'a> {
     Waves(&'a Waves),
     /// AC sweep (x = frequency).
     Ac(&'a AcResult),
-    /// Operating point: every net voltage (`V(NET)`) and part current (`I(ID)`).
+    /// Operating point: every net voltage (`V(NET)`), part current (`I(ID)`) and readout (`@M1[rpm]`).
     Op(&'a OpResult),
 }
 
@@ -156,6 +156,9 @@ pub fn eval(m: &MeasureDef, d: &Data) -> MeasureResult {
                 if let Some(c) = o.pin_i.get(i).and_then(|p| p.first()) {
                     sigs.push(Sig { name: format!("I({id})"), unit: "A".into(), y: vec![*c].into() });
                 }
+            }
+            for r in &o.readouts {
+                sigs.push(Sig { name: r.name.clone(), unit: r.unit.clone(), y: vec![r.value].into() });
             }
             if unit.is_empty() {
                 unit = find(&sigs, &m.signal).map(|s| s.unit.clone()).unwrap_or_default();

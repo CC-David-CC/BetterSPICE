@@ -81,11 +81,12 @@ fn dcmotor_start_up_time_constant_and_back_emf() {
 
 #[test]
 fn dcmotor_fan_and_ripple() {
-    // fan: extra load (ke i_nl)(w / w0)^2: solve v = R i + ke w, ke i = b w + k w^2
-    let b = ke() * 0.05 / w0();
+    // fan: the air load (ke i_nl)(w / w0)^2 is the whole no-load torque (no viscous b): solve v = R i + ke w,
+    // ke i = k w^2, which gives w0 at v_rated (owner decision 28 Nov; before, b = ke i_nl / w0 came on top)
     let k = ke() * 0.05 / (w0() * w0());
-    let bb = b + ke() * ke() / R;
+    let bb = ke() * ke() / R;
     let w = (-bb + (bb * bb + 4.0 * k * ke() * 12.0 / R).sqrt()) / (2.0 * k);
+    assert!(close(w, w0(), 1e-9), "{w}");
     let c = net_var(&[("V1", "vdc", &["p", "0"], r#"{"v":12}"#), ("M1", "dcmotor", &["p", "0"], "{}")], &[("M1", "fan")]);
     let l = Live::new(&c).unwrap();
     assert!(close(state(&l, "M1"), w * 60.0 / (2.0 * PI), 1e-4), "{} {}", state(&l, "M1"), w * 60.0 / (2.0 * PI));

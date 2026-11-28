@@ -9,7 +9,7 @@ import type { Frame } from '@/engine/types';
 import { wasmAvailable, loadWasmModule, toDiags, asDiag } from '@/engine/wasm';
 import { leadDiag } from './engineError';
 import { diags as liveDiags } from '@/state/sim';
-import { probeValue } from '@/engine/probe';
+import { probeValue, probeUnit } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans, runCall } from './pool';
 import { parseEng, eng } from '@/shell/format';
@@ -87,7 +87,7 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
   }
   // the table lists everything (it is not a plot): the probes first, then every net voltage, then part currents
   const rows: { name: string; value: number; unit: string }[] = [];
-  for (const p of src.probes ?? []) rows.push({ name: p.label, value: probeValue(p, f, src), unit: p.kind === 'i' ? 'A' : 'V' });
+  for (const p of src.probes ?? []) rows.push({ name: p.label, value: probeValue(p, f, src), unit: probeUnit(p, src) });
   const names = (f as { netNames?: string[] }).netNames;
   if (names) names.forEach((nm, k) => { if (k > 0 && nm && isFinite(f!.nodeV[k])) rows.push({ name: `V(${nm})`, value: f!.nodeV[k], unit: 'V' }); });
   else for (const l of src.labels) { const v = probeValue({ label: l.name, kind: 'v', at: l.at }, f, src); if (!rows.some(x => x.name === `V(${l.name})`)) rows.push({ name: `V(${l.name})`, value: v, unit: 'V' }); }

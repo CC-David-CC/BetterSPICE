@@ -37,8 +37,9 @@ export function matches(it: { label: string; name: string }, q: string): boolean
 }
 
 const ROW = 22;
-type Kind = 'all' | 'v' | 'i' | 'on';
-const kindOf = (u: string): 'v' | 'i' | 'o' => (u === 'V' ? 'v' : u === 'A' ? 'i' : 'o');
+type Kind = 'all' | 'v' | 'i' | 'q' | 'on';
+/** v a node voltage, i a current, q a part's physical quantity (a readout, "@M1[rpm]", whatever its unit) */
+const kindOf = (i: { name: string; unit: string }): 'v' | 'i' | 'q' | 'o' => (i.name.startsWith('@') ? 'q' : i.unit === 'V' ? 'v' : i.unit === 'A' ? 'i' : 'o');
 
 export interface SignalListProps {
   items: SigItem[];
@@ -72,8 +73,8 @@ export function SignalList(p: SignalListProps) {
   useEffect(() => () => { listHover.value = null; hoverTrace(null); }, []);
 
   const f = q.trim().toLowerCase();
-  const nV = p.items.filter(i => kindOf(i.unit) === 'v').length, nI = p.items.filter(i => kindOf(i.unit) === 'i').length;
-  const rows = p.items.filter(i => (kind === 'all' || (kind === 'on' ? p.on.has(i.name) : kindOf(i.unit) === kind)) && matches(i, f));
+  const nV = p.items.filter(i => kindOf(i) === 'v').length, nI = p.items.filter(i => kindOf(i) === 'i').length, nQ = p.items.filter(i => kindOf(i) === 'q').length;
+  const rows = p.items.filter(i => (kind === 'all' || (kind === 'on' ? p.on.has(i.name) : kindOf(i) === kind)) && matches(i, f));
   const first = Math.max(0, Math.floor(top / ROW) - 4), last = Math.min(rows.length, Math.ceil((top + h) / ROW) + 4);
 
   // the value column: where the pointer is on the plot, else at the playhead, else at the end of the run
@@ -127,6 +128,7 @@ export function SignalList(p: SignalListProps) {
             <button role="radio" aria-checked={kind === 'all'} onClick={() => setKind('all')} title="Every signal of the run">All</button>
             {nV > 0 && <button role="radio" aria-checked={kind === 'v'} onClick={() => setKind('v')} title={`${nV} node voltages`}>V</button>}
             {nI > 0 && <button role="radio" aria-checked={kind === 'i'} onClick={() => setKind('i')} title={`${nI} part and source currents`}>I</button>}
+            {nQ > 0 && <button role="radio" aria-checked={kind === 'q'} onClick={() => setKind('q')} title={`${nQ} physical quantities of parts (speed, angle, temperature, state)`}>Q</button>}
             <button role="radio" aria-checked={kind === 'on'} onClick={() => setKind('on')} title="Only the signals on the plot">Plotted</button>
           </span>
           <span class="grow" />

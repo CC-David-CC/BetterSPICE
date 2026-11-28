@@ -2160,6 +2160,42 @@ impl Engine {
             .collect()
     }
 
+    /// The readout names `Engine::new(c).readout_names()` gives, without the matrix: the devices are built and set up
+    /// (which fixes their unknowns), nothing is factored. None when a device cannot be built.
+    pub fn readout_names_of(c: &Circuit) -> Option<Vec<Vec<String>>> {
+        let mut devs: Vec<Box<dyn Device>> = Vec::with_capacity(c.parts.len());
+        for p in &c.parts {
+            let linked = crate::devices::ext::sensors::with_link(c, p);
+            devs.push(crate::devices::build(linked.as_ref().unwrap_or(p)).ok()?);
+        }
+        let mut unk: Vec<UnkInfo> = c.nets.iter().map(|_| UnkInfo { name: String::new(), is_current: false, part: None }).collect();
+        let mut pat = Pattern::new();
+        let mut st = States::default();
+        for (i, d) in devs.iter_mut().enumerate() {
+            let mut s = Setup { pat: &mut pat, unk: &mut unk, st: &mut st, part: i, id: &c.parts[i].id };
+            d.setup(&mut s);
+        }
+        let x = vec![0.0; unk.len()];
+        let mut buf = Vec::new();
+        Some(
+            devs.iter()
+                .map(|d| {
+                    buf.clear();
+                    d.readouts(&x, &mut buf);
+                    buf.iter().map(|(n, _)| n.to_string()).collect()
+                })
+                .collect(),
+        )
+    }
+
+    /// Readout values of part `k` into `buf` (cleared first): (name, value) in the part's readout order.
+    pub fn readouts_of(&self, k: usize, buf: &mut Vec<(&'static str, f64)>) {
+        buf.clear();
+        if let Some(d) = self.devs.get(k) {
+            d.readouts(&self.x, buf);
+        }
+    }
+
     /// Readout values per part into `out` (sized like `readout_names`); `buf` is scratch.
     pub fn readouts_into(&self, out: &mut [Vec<f64>], buf: &mut Vec<(&'static str, f64)>) {
         for (k, d) in self.devs.iter().enumerate() {

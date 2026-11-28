@@ -1,12 +1,14 @@
 // Editor: Canvas2D schematic renderer + interaction. Every edit goes through circuit.applyOps (same path as AI edits).
 // Redraws only when something changed; while simulating it animates at display rate.
 import { isPrimary, tagMembers } from '../engine/probepair';
-import { probePin, probeBypass } from '../engine/probe';
+import { probePin, probeBypass, probeUnit, isQtyProbe } from '../engine/probe';
 import { probeName } from '../engine/probeName';
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
 import { eng, TS } from '../engine/format';
+import { eng as engUnit } from '../shell/format';
+import { readoutLabel } from '../panels/inspector/ext-readouts';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -1252,7 +1254,7 @@ export class Editor {
     };
     doc.probes.forEach((p, j) => {
       const col = colour(p, j);
-      const unit = p.kind === 'i' ? 'A' : 'V';
+      const unit = probeUnit(p, doc);
       // a voltage and a current probe that share a pair are one probe: the first carries the tag, which reads what its tag choice says
       const prim = isPrimary(doc.probes, p);
       const showV = p.value === true && prim;
@@ -1261,7 +1263,8 @@ export class Editor {
       // (the probe's own name when it has one: engine/probeName.ts)
       const tagName = reads.length > 1 ? probeName(p).replace(/^[VI] (?=\S)/, '') : probeName(p);
       // the current of a bypassed part reads "bypassed", not a number (engine/probe.ts probeBypass)
-      const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return probeBypass(m, doc) ? 'bypassed' : isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
+      // (a physical quantity in its own unit, without an SI prefix where none reads well: "2987 rpm", "41.2 °C")
+      const valText = showV ? reads.map(m => { const u = probeUnit(m, doc), x = rf ? S.probeValue(m, rf, doc) : NaN; return probeBypass(m, doc) ? 'bypassed' : !isFinite(x) ? '–' : m.kind === 'q' ? engUnit(x, u) : eng(S.floored(x, u), u); }).join('  ') : '–';
       const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
       const selected = sel.has(id);
@@ -1272,6 +1275,16 @@ export class Editor {
         ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 7, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
       };
       if (p.kind === 'i') { const g = geo.byId.get(p.part || ''); if (g) { anchor = g.part.pins[probePin(p)] ?? g.part.pins[0]; ring(anchor, true); } }
+      else if (p.kind === 'q') {
+        // a physical quantity sits on its part: a small square at the body's top right corner, the tag outside the body
+        const g = isQtyProbe(p) ? geo.byId.get(p.part!) : undefined;
+        if (g) {
+          anchor = [g.box[2] / G, g.box[1] / G];
+          const qx = g.box[2], qy = g.box[1];
+          ctx.strokeStyle = col; ctx.lineWidth = selected ? 3 : 2;
+          ctx.strokeRect(qx - 4, qy - 4, 8, 8);
+        }
+      }
       else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
@@ -1882,6 +1895,12 @@ export class Editor {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
       if (pr?.kind === 'v') mv = v;
+      if (pr?.kind === 'q') {
+        // a part's physical quantity: what it is, in its own unit
+        const part = doc.parts.find(q => q.id === pr.part), what = readoutLabel(part?.type ?? '', pr.q ?? '')?.label ?? String(pr.q);
+        const u = probeUnit(pr, doc);
+        html = `<b>${esc(h.slice(2))}</b><span>Probe · ${esc(what)} of ${esc(String(pr.part))} · Del removes</span><i>${esc(String(pr.q))}</i><em>${isFinite(v) ? esc(engUnit(v, u)) : '–'}</em>`;
+      } else
       html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${ev(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
     } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);

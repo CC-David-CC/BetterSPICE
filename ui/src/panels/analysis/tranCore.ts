@@ -1,7 +1,7 @@
 // Offline transient (pure: runs in the analysis worker pool, or on the UI thread as a fallback). The Rust engine's
 // transient (bs-engine analysis::tran through the WASM pkg, the same code the CLI and the desktop app run) is used
 // when the pkg is there; the JS live engine only when it is missing, and then a part it has no model for is an error.
-import { probeValue, probePin } from '@/engine/probe';
+import { probeValue, probePin, probeUnit, isQtyProbe, qtySignal } from '@/engine/probe';
 import { pinNames } from '@/editor/symbols/pins';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import type { BscDoc, BscProbe } from '@/engine/types';
@@ -42,6 +42,8 @@ type SeriesRef = string | 'gnd' | null;
  *  probe's `pin` k > 0, the reference "I(part.#k)" (pinRef, pinSeriesNames); a vd probe also reads `b`. Null when it
  *  cannot be resolved (no such part, a pin it does not have, point off the netlist, no net map). */
 export function probeSeries(p: BscProbe, d: BscDoc, map: NetMap | null): { a: SeriesRef; b: SeriesRef } {
+  // a physical quantity: the part's readout, a series of its own (bs-engine readouts.rs: "@M1[rpm]")
+  if (p.kind === 'q') return { a: isQtyProbe(p) && d.parts.some(q => q.id === p.part) ? qtySignal(p.part!, p.q!) : null, b: null };
   if (p.kind === 'i') {
     const part = d.parts.find(q => q.id === p.part);
     if (!part) return { a: null, b: null };
@@ -150,7 +152,7 @@ function rustTran(m: any, job: TranJob, tick?: (p: number) => unknown): TranOut 
   }
   return {
     t,
-    series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
+    series: probes.map(p => ({ name: p.label, unit: probeUnit(p, d), values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
     diags: r!.diags,
     ...thin,
   };
@@ -176,7 +178,7 @@ function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: Bs
   const byName = new Map(all.map(s => [s.name, s.values]));
   const find = (name: string) => name.endsWith('.') ? all.find(s => s.name.startsWith(name))?.values : byName.get(name);
   const allNames = all.map(s => s.name);
-  return { t, all, diags: r.diags, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length, allNames) ?? new Float64Array(t.length).fill(NaN) })) };
+  return { t, all, diags: r.diags, series: probes.map(p => ({ name: p.label, unit: probeUnit(p, job.doc), values: probeFromSeries(p, job.doc, map, find, t.length, allNames) ?? new Float64Array(t.length).fill(NaN) })) };
 }
 
 /** Runs a transient on a copy of the document. `tick` is called about every 30 ms with the progress (0..1); when it
@@ -217,5 +219,5 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
     rec();
     if (tick && performance.now() - last > 30) { const w = tick(eng.frame().t / stop); if (w) await w; last = performance.now(); }
   }
-  return { t: t.slice(0, k), series: probes.map((p, j) => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: vals[j].slice(0, k) })) };
+  return { t: t.slice(0, k), series: probes.map((p, j) => ({ name: p.label, unit: probeUnit(p, d), values: vals[j].slice(0, k) })) };
 }

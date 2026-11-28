@@ -134,11 +134,11 @@ fn kcl_thermal_osc_motors() {
     let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("X1", "xo", &["v", "0", "o", "v"], r#"{"freq":1e6}"#), ("RL", "res", &["o", "0"], r#"{"r":1000}"#)]);
     run(&c, 5e-6, "X1", &["f"]);
     let c = net(&[("V1", "vpwl", &["p", "0"], r#"{"points":[[0,0],[1e-3,12]]}"#), ("M1", "dcmotor", &["p", "0"], r#"{"ripple":0.1}"#)]);
-    run(&c, 0.02, "M1", &["rpm", "torque", "p_mech", "eff"]);
+    run(&c, 0.02, "M1", &["rpm", "torque", "p_mech", "eff", "angle", "back_emf"]);
     let c = net(&[("VA", "vdc", &["a", "0"], r#"{"v":2.8}"#), ("VB", "vpwl", &["b", "0"], r#"{"points":[[0,0],[1e-3,2.8]]}"#), ("M1", "stepper", &["a", "0", "b", "0"], "{}")]);
-    run(&c, 0.01, "M1", &["angle", "rpm", "step"]);
+    run(&c, 0.01, "M1", &["angle", "rpm", "step", "torque"]);
     let c = net(&[("V1", "vpwl", &["p", "0"], r#"{"points":[[0,0],[1e-3,12]]}"#), ("L1", "solenoid", &["p", "0"], "{}")]);
-    run(&c, 0.03, "L1", &["x", "state"]);
+    run(&c, 0.03, "L1", &["x", "state", "force", "speed"]);
     let c = net(&[
         ("VS", "vpulse", &["sig", "0"], r#"{"v1":0,"v2":5,"delay":0,"rise":1e-6,"fall":1e-6,"width":2e-3,"period":20e-3}"#),
         ("V5", "vdc", &["vcc", "0"], r#"{"v":5}"#),

@@ -11,6 +11,8 @@ export interface SamplerSpec {
   pts: number[];
   /** current probes: doc part index | pin << 24 (the current into that pin; pin 0 for most probes) */
   parts: number[];
+  /** quantity probes: a doc part index and one of its readout keys ("rpm"); their columns come after the parts' */
+  ro?: { part: number; key: string }[];
   /** nets on the logic analyzer: an index into `pts` and a threshold in volts each. The engine thresholds them on
    *  every step and sends their edges (FrameMsg.ldig); without that API the UI thresholds the rows instead. */
   logic?: { pt: number; thr: number }[];

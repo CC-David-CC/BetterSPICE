@@ -141,8 +141,9 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   d.probes.forEach((p, i) => { if (!p || typeof p.label !== 'string' || (p.at !== undefined && !isGridPt(p.at)) || (p.ref !== undefined && !isGridPt(p.ref))) throw new Error(`probes[${i}] needs a "label" and integer [x, y] points.`); });
   // a probe written without "kind" (hand-written or older files) is a voltage probe at its point, or a current probe of
   // its part (a differential one when it has a reference point): without it the scope listed the trace but never read
-  // a value ("SW -"). A differential probe ("vd") keeps its kind.
-  d.probes = d.probes.map(p => (p.kind === 'v' || p.kind === 'vd' || p.kind === 'i' ? p : { ...p, kind: p.part && !p.at ? 'i' : p.at && p.ref ? 'vd' : 'v' }));
+  // a value ("SW -"). A differential probe ("vd") keeps its kind, and so does a part's physical quantity ("q": `part`
+  // and the readout key `q`, from 1.0.0).
+  d.probes = d.probes.map(p => (p.kind === 'v' || p.kind === 'vd' || p.kind === 'i' || (p.kind === 'q' && typeof p.part === 'string' && typeof p.q === 'string' && p.q !== '') ? p : { ...p, kind: p.part && !p.at ? 'i' : p.at && p.ref ? 'vd' : 'v' }));
   (d.buses || []).forEach((w, i) => { if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`buses[${i}] must be [x1, y1, x2, y2] integers.`); });
   (d.busEntries || []).forEach((e, i) => { if (!e || !isGridPt(e.at) || !isGridPt(e.to)) throw new Error(`busEntries[${i}] needs integer [x, y] "at" and "to".`); });
   if (d.sheets) d.sheets = d.sheets.map((sh, i) => {
@@ -1539,7 +1540,18 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const used = new Set(doc.probes.map(p => p.label));
       if (used.has(label)) { let k = 2; while (used.has(label + ' ' + k)) k++; label = label + ' ' + k; }
       // an agent's probe without "kind" gets one as a file's does (normalizeDoc): without it the probe read null forever
-      const pk = op.probe.kind === 'v' || op.probe.kind === 'vd' || op.probe.kind === 'i' ? op.probe.kind : op.probe.part && !op.probe.at ? 'i' : op.probe.at && op.probe.ref ? 'vd' : 'v';
+      const pk = op.probe.kind === 'v' || op.probe.kind === 'vd' || op.probe.kind === 'i' || op.probe.kind === 'q' ? op.probe.kind : op.probe.part && !op.probe.at ? 'i' : op.probe.at && op.probe.ref ? 'vd' : 'v';
+      // a part's physical quantity ("rpm" of M1): the part and one of its readout keys; named "rpm M1" when no label is
+      // given, its value shown beside the part unless the op says value: false
+      if (pk === 'q') {
+        const part = doc.parts.find(p => p.id === op.probe.part), q = typeof op.probe.q === 'string' ? op.probe.q.trim() : '';
+        if (!part) throw new Error(`A quantity probe needs "part", the id of a part in the circuit${op.probe.part ? ` (there is no ${op.probe.part})` : ''}.`);
+        if (!q) throw new Error(`A quantity probe needs "q", one of ${part.id}'s readouts (for a dcmotor: rpm, angle, torque or back_emf, see docs/DEVICES_EXT.md).`);
+        if (!op.probe.label) { label = `${q} ${part.id}`; if (used.has(label)) { let k = 2; while (used.has(label + ' ' + k)) k++; label = label + ' ' + k; } }
+        const { at: _a, ref: _r, pin: _p, value: _v, ...rest } = op.probe;
+        const made: BscProbe = { ...rest, kind: 'q', part: part.id, q, label, ...(op.probe.value === false ? {} : { value: true }), ...(scope !== undefined ? { scope } : {}) };
+        return { doc: { ...doc, probes: [...doc.probes, ...withColours(doc.probes, [made])] }, summary: `Probe ${label}`, partIds: [part.id], kind: 'meta' };
+      }
       // quantity 'v' | 'i' | 'vi': one probe that measures a voltage, a current or both (two probes sharing a `pair`, as the file keeps them)
       const qty = (op.probe as any).quantity;
       if (qty !== undefined) {
