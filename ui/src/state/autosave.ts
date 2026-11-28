@@ -10,7 +10,7 @@ import * as C from './circuit';
 import { showToast } from './ui';
 import { saveSession, startupDocs, SESSION_KEY, restoreOnStart } from './session';
 import { parseSession } from './sessionCore';
-import { tabId, tabAlive, otherTabAlive, beat, forgetTab, startHeartbeat, claimTabId, leftBehind } from './tabs';
+import { tabId, tabAlive, otherTabAlive, beat, forgetTab, startHeartbeat, claimTabId, leftBehind, oneWindow } from './tabs';
 import { KEEP_DAYS, KEEP_MS, addKept, mergeDocs, parseKept, type CopyDoc } from './crashCore';
 import { askAfterCrash } from './crashAsk';
 
@@ -200,6 +200,8 @@ export function installAutosave(opts: { recover?: boolean; desktop?: boolean; se
   let discarded = false;
   // desktop: the last run did not close the normal way (its marker file, src-tauri desktop.rs)
   let unclean = false;
+  // the desktop app is one window: no browser heartbeats (tabs.ts oneWindow)
+  if (opts.desktop) oneWindow();
   const start = async () => {
     // a duplicated browser tab has the id of the tab it came from: it takes its own first
     if (!opts.desktop) await claimTabId();

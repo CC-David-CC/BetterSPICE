@@ -3,6 +3,11 @@
 // autosave could delete the first one's crash copy. Each tab has an id (kept for its reloads in sessionStorage) and
 // refreshes a heartbeat; a copy whose tab is alive belongs to that tab, a copy of a tab that stopped is free to recover.
 const ALIVE = 'bspice.alive.';
+/** The desktop app is one window: no other tab can be open, so it neither beats nor reads heartbeats (oneWindow()). It
+ *  beat through autosaveNow, and a start within 20 s of a crash took the crashed run for an open window: it never wrote its
+ *  session and left that run's copy behind to come back later (T1, found by edge-f07 and restore-exe). */
+let shared = true;
+export function oneWindow() { shared = false; }
 const rand = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 /** This tab's id. Kept in sessionStorage so a reload of the tab finds its own copy again. A duplicated tab (the browser's
  *  Duplicate, or a page opened with an opener) starts with a copy of that sessionStorage, so the same id: `claimTabId`
@@ -48,6 +53,7 @@ const STALE_HIDDEN_MS = 4 * 60_000;
 let closed = false;
 /** Say now that this tab is alive. */
 export function beat() {
+  if (!shared) return;
   // a page that is going away (pagehide fired) never beats again: the browser fires visibilitychange after pagehide when
   // a tab closes, and that beat left the closed tab "alive" for minutes, so the app opened again started blank
   if (closed) return;
@@ -55,7 +61,7 @@ export function beat() {
 }
 /** Is the tab with this id open (and not this one)? */
 export function tabAlive(id: string, now = Date.now()): boolean {
-  if (id === tabId) return false;
+  if (id === tabId || !shared) return false;
   let v: string | null = null;
   try { v = localStorage.getItem(ALIVE + id); } catch { return false; }
   if (!v) return false;

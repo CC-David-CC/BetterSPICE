@@ -254,3 +254,24 @@ test('browser tab: a heartbeat left behind (the tab crashed) asks, a tab that cl
   assert.ok(await until(() => r1s(q.C).includes(9090)), 'restored as before');
   assert.equal(q.Q.crashAsk.peek(), null, 'never asked');
 });
+
+// T1 (1.0.0 gate, found by edge-f07 and restore-exe in the real exe): autosaveNow wrote a browser heartbeat in the desktop
+// app too. A start within 20 s of a crash then took the crashed run's window for one that is open: it never wrote its own
+// session (the closed tab and "Reopen last session on start" off were not kept) and left that run's copy behind, so a circuit
+// the user had closed came back at a later start
+test('desktop, restarted at once after a crash: the old run counts as gone, its copy is taken over and the session is kept', async () => {
+  await killedRun('tabK9', 7777);
+  local.setItem('bspice.alive.tabK9', `${Date.now()}:v`); // what the crashed run's last autosave wrote
+  globalThis.__TAURI_INTERNALS__ = desktopInternals;
+  backend.unclean = true;
+  const { A, C, Q } = await page();
+  A.installAutosave({ desktop: true, session: true });
+  assert.ok(await until(() => Q.crashAsk.peek() !== null), 'the question is shown');
+  Q.crashAsk.peek().answer('reopen');
+  assert.ok(await until(() => r1s(C).includes(7777)), `the unsaved edit is back (${r1s(C)})`);
+  assert.equal(local.getItem('bspice.autosave.v1.tabK9'), null, 'the crashed run\'s copy is taken over, not left to come back later');
+  C.closeTab(C.docs.peek().find(t => t.dirty).id);
+  assert.ok(await until(() => !(local.getItem('bspice.session.v1') ?? '').includes('7777')), 'the session no longer holds the closed circuit');
+  const own = JSON.parse(local.getItem('bspice.session.v1')).tab; // this page's window id (the session says who wrote it)
+  assert.ok(own && own !== 'tabK9' && local.getItem('bspice.alive.' + own) === null, 'the desktop app writes no browser heartbeat');
+});
