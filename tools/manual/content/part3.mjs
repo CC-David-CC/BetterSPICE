@@ -12,6 +12,8 @@ ${tbl(['Control', 'Key', 'What it does'], [
   ['Reset', k('Ctrl+Shift+Backspace'), 'Restarts at t = 0 from the circuit\'s start state (below), with counters cleared.'],
   ['Sim time', 'toolbar', 'The simulated time since the last reset, four digits with a prefix.'],
 ])}
+<p><b>An empty schematic has nothing to run</b> (from 1.0.0). With no part on the sheet, Run, Simulate, ${k('F5')}, ${k('Ctrl+R')}, the Analysis view’s Run buttons and the run commands of the menus are off, and a key or the palette says why: <i>The schematic is empty. Place a part first, then run it.</i> The first part you place turns them on and the live view starts.</p>
+${fig('empty-toolbar', 'The toolbar of an empty schematic: Run, step and Simulate are greyed out until a part is placed.')}
 <h3>Start at rest or from the operating point</h3>
 <p>The live simulation can start in two ways. <b>At rest</b> (power-on): every node at 0 V, capacitors empty, inductors without current. A first RC filter then visibly charges. <b>From the operating point</b>: the circuit starts already settled, as if it had been running for a long time, the way a regulator example opens at its output voltage.</p>
 ${tbl(['Circuit', 'Starts'], [
@@ -168,6 +170,16 @@ ${tbl(['How', 'Probe', 'Label'], [
   ['Probe tool, ' + act('Shift+click') + ' on an isolated side', 'The voltage against the main ground GND, even on an isolated side', '<code>V OUT (vs GND)</code>'],
   ['Split view, ' + act('Alt+click') + ' a net or part', 'A trace in the Analysis view, not a saved probe', ''],
 ])}
+<h3>Physical quantities</h3>
+<p>From 1.0.0, motors, fans, steppers, servos, solenoids, relays, thermistors, speakers and the other behavioural parts report what they physically do as signals: a motor’s speed in rpm, its shaft angle, torque and back-EMF, a relay’s armature and contact state, a thermistor’s temperature. Right-click the part, choose <b>Probe a physical quantity…</b> and pick one, or select the part and click a row of its <b>Live values</b> in the inspector.</p>
+${tbl(['Where', 'What you get'], [
+  ['Schematic', 'A small square at the corner of the part, with the tag and its live value outside the symbol: <code>rpm M1  2431 rpm</code>. rpm, lx, mm, h, min and W/m² have no SI prefix.'],
+  ['Scope', 'A trace on its own axis in its unit, like any probe.'],
+  ['Simulate', 'A trace in its own pane of the plot. In <b>All signals</b> the quantities are the <b>Q</b> signals, named <code>@M1[rpm]</code>.'],
+  ['Measurements', 'Read by name: <i>max of rpm M1</i>, the rise time of the speed.'],
+  ['Command line and agents', '<code>bspice tran --probes "@M1[rpm]"</code>, <code>get_waveform</code> and <code>measure</code> by name, and <code>bspice op</code> lists every readout with its unit.'],
+])}
+<p>The values are the part’s own readouts after every step, so nothing the engine solves changes. The circuit file keeps the probe, and a file without one opens as before.</p>
 <h3>A probe for voltage, current or both</h3>
 <p>Select a probe, or right-click it, and choose <b>Measures</b>: <b>Voltage</b>, <b>Current</b> or <b>Both</b>. Current is offered on a pin of a two-pin part and on a wire with exactly two part pins on it. It is the current into the part\'s first pin. On a net where several pins meet there is no single current path, so only voltage is offered and the inspector says why.</p>
 ${fig('probe-vi', 'A probe set to Both on the RC circuit: one trace of each in the scope, the volts in one chart and the amps in their own chart below, and the inspector with Measures, Tag and Scope.', '', { crop: false, width: 160 })}
@@ -648,7 +660,7 @@ ${fields([
 ${bullets([
   'The <b>crossover</b> is where |T| falls through 1 (0 dB).',
   'The <b>phase margin</b> is 180° plus the phase of T at the crossover. Below 45° the step response rings, at 0° the loop oscillates.',
-  'The <b>gain margin</b> is how far |T| is below 0 dB where the phase reaches -180°. There is none when the phase never gets there.',
+  'The <b>gain margin</b> is how far |T| is below 0 dB where the phase reaches -180°, at the -180° crossing nearest 0 dB, as margin() of MATLAB and python-control takes it. There is none when the phase never gets there. A margin at or below zero means the loop is unstable at this gain.',
   'The gain at the start of the sweep, and a table of every crossing. A conditionally stable loop crosses 0 dB several times, and the margins in the header are at the highest crossing.',
 ])}
 <p>The circuit is not changed: the break exists only during the analysis. Any point that the whole loop signal passes through gives the same loop gain, and the direction of the break does not matter, because the analysis finds it. At the break it injects a 1 V signal in series and, in a second solve, a 1 A signal into the node, and combines the two (the double injection of Middlebrook, in the form of Tian, Kolar and Middlebrook). Unlike a single voltage injection, which needs a low impedance on one side of the break and a high one on the other, this is exact for any loop, also where the parts at the break load each other. A circuit with vendor models runs both injections in ngspice in the desktop app. An op-amp with a capacitive load agrees with its loop gain worked out by hand to 3e-9 at every frequency, and on four vendor regulator examples it agrees with the AC sweep to 0.001 %. Try the example <b>Loop gain of an op-amp driving a capacitive load</b> in Op-amp circuits.</p>

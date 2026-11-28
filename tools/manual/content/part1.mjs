@@ -35,7 +35,7 @@ ${steps([
 <h3>PSpice for TI</h3>
 <p>Some Texas Instruments models are encrypted by Cadence and only PSpice can read them. If PSpice for TI is installed (free from ti.com, default folder <code>C:\\Cadence\\PSpiceTI</code>), Simulate runs those models in PSpice, hidden, and shows the result like any other run. The progress line says <b>Simulating in PSpice (encrypted vendor models)</b>. The environment variable <code>BSPICE_PSPICE</code> points to another installation, or turns PSpice off when set to <code>0</code>. ${ref('accurate#PSpice for encrypted models')} explains the limits.</p>
 <h3>The browser version</h3>
-<p>The same interface runs in a current Chrome or Edge. Files open through the browser's file picker and save as downloads. Your own parts are kept in the browser's storage (IndexedDB). Simulate and the analyses run the BetterSPICE engine compiled to WebAssembly, in a pool of background workers. The browser version can't run ngspice or PSpice.</p>
+<p>The browser version is online at <b>https://app.bspicesim.com</b>, free and with nothing to install, and is always the latest release. The same interface runs in a current Chrome or Edge. Files open through the browser's file picker and save as downloads. Your own parts are kept in the browser's storage (IndexedDB). Simulate and the analyses run the BetterSPICE engine compiled to WebAssembly, in a pool of background workers. The browser version can't run ngspice or PSpice.</p>
 <h3>The installed app in your browser</h3>
 <p>From 0.8.2 the installed app also runs in a tab of your web browser, with everything the window has: ngspice and PSpice, the vendor library, your own parts, native Open and Save, reports, verify and the agents. ${m('View', 'Open in browser')} opens it, or start <code>betterspice.exe --browser</code> (a shortcut can carry that switch). The address is <code>http://127.0.0.1:47810/</code>, on this computer only.</p>
 ${tbl(['Question', 'Answer'], [
@@ -65,7 +65,10 @@ ${tbl(['Feature', 'Desktop window', 'Installed app in the browser', 'Browser ver
   ['Pop-out windows for scopes, the dock and the Analysis view', 'Yes', 'Yes, if pop-ups are allowed', 'Yes, if pop-ups are allowed'],
   ['My parts storage', '<code>%APPDATA%\\BetterSPICE\\parts</code>', '<code>%APPDATA%\\BetterSPICE\\parts</code>', 'Browser storage'],
   ['Autosave and recovery of unsaved circuits', 'Yes', 'Yes, a copy of its own', 'Yes'],
-  ['Check for updates, install patch file', 'Yes', 'No, from the window', 'No'],
+  ['Check for updates, install patch file', 'Yes', 'No, from the window', 'No, a tab says when a newer build is published'],
+  ['Help, Report a problem with Send', 'Yes', 'Yes', 'Yes'],
+  ['Short links in the Share dialog, Your short links with Delete', 'No, the link holds the circuit', 'No, the link holds the circuit', 'Yes'],
+  ['A phone-wide screen offers the viewer', 'No', 'No', 'Yes'],
 ])}
 <h3>System requirements</h3>
 ${tbl(['Requirement', 'Value'], [
@@ -175,7 +178,20 @@ ${fig('whatsnew', 'The What\'s new panel for version 0.8.3.', 'narrow', { crop: 
 <h3>Autosave and recovery</h3>
 <p>Every circuit with unsaved changes is copied to the app's storage 1.5 seconds after each change. If the app or the computer stops, the next start reopens those circuits in their own tabs, marked unsaved, with the message <i>"Recovered N unsaved circuit(s) from &lt;date&gt;. Save to keep it."</i></p>
 <p>In the desktop app, closing the window with unsaved tabs asks <b>Save before closing BetterSPICE?</b> with <b>Save</b>, <b>Don't save</b> and <b>Cancel</b>. Save saves every unsaved tab, asking for a name where there's none.</p>
+<p><b>After a crash.</b> When BetterSPICE ended without closing (it crashed, it was stopped, the computer lost power, or the browser tab crashed), the next start asks first. <b>Reopen</b> brings back the circuits that were open, with their unsaved edits. <b>Start fresh</b> opens a blank sheet and keeps the unsaved copies for 7 days: ${m('File', 'Recover unsaved circuits')} reopens them in that time. After a normal close nothing is asked.</p>
+<p><b>Two browser tabs.</b> Each tab of the web app keeps its own autosave copy, so a second tab never takes over the first one's unsaved work. Unsaved circuits a closed tab left come back at the next start, beside the stored session.</p>
+<p><b>The open file deleted or moved.</b> When another program deletes, renames or moves the open file, the desktop app says so, <i>"&lt;name&gt; was deleted or moved on disk. The circuit is still open here and is now unsaved"</i>, and marks the circuit unsaved: Save writes it back to the same path, Save as puts it somewhere else. A program that saves by deleting and writing the file again does not raise it. A file over 1.5 MB opens under a busy note with a spinner.</p>
 ${caution("Don't save cannot be undone.", "<b>Don't save</b> discards your unsaved changes and also deletes the autosave copy, so BetterSPICE cannot recover the circuit at the next start. Choose <b>Cancel</b> to go back to your work, or <b>Save</b> to keep it.")}
+<h3>Report a problem</h3>
+<p>${m('Help', 'Report a problem')} sends a bug report to the developer, from the desktop app and the web app. Write what happened in the box. Below it the dialog shows everything <b>Send</b> sends: your text, the version, the build (desktop app or web app), the system and the diagnostics text.</p>
+${tbl(['Box (each starts off)', 'What it adds'], [
+  ['Attach the open circuit file', 'The circuit as its file, with its sheets. <b>Show the circuit file that will be sent</b> opens it.'],
+  ['Attach a picture of the schematic', 'A picture of the schematic on screen, shown in the dialog.'],
+  ['Add the open circuit’s part list', 'Names, kinds and values, no wires.'],
+  ['Add the last lines of the log', 'The end of the app’s log file (desktop app).'],
+  ['Add an address so the developer can answer', 'An email address or GitHub name.'],
+])}
+<p>Nothing leaves the computer until you press Send. The result line then says the report was sent, with its number, or why it was not. <b>Copy the report</b> copies the text and <b>Open the issue page</b> opens a GitHub issue with the text filled in: neither sends anything. The report goes to report.bspicesim.com, is read only by the developer and is deleted from the service once it is on the developer's PC.</p>
 `;
 
 // ------------------------------------------------------------------ 05
@@ -223,6 +239,10 @@ const DESC = {
   'view.plotDrawing.auto': 'The Analysis plot draws on the graphics card where that works, else on the processor. The default (' + ref('analysis-view#Plot drawing') + ').',
   'view.plotDrawing.gpu': 'The Analysis plot always draws on the graphics card (WebGL2).', 'view.plotDrawing.cpu': 'The Analysis plot draws on the processor: compatible, slower with many traces.',
   'sim.predictor': 'Starts each time step of a Simulate transient from a point extrapolated from the last two steps. Off by default: faster on some smooth analog circuits, not exact (' + ref('analysis-view#Newton predictor') + ').',
+  'file.recoverKept': 'Reopens the unsaved circuits that Start fresh kept aside after a crash, for 7 days (' + ref('window#Autosave and recovery') + ').',
+  'help.report': 'Sends a problem report to the developer: your text, the version, the system and the diagnostics, and only what you tick of the circuit, a picture and your address. Nothing is sent before Send (' + ref('window#Report a problem') + ').',
+  'help.autoUpdates': 'Ticked (the default): BetterSPICE looks for a newer version at most once a day. Unticked: only Check for updates asks. Desktop app.',
+  'help.claude': 'Lets Claude work in this tab of the web app, after you allow it. Web app.', 'help.notices': 'The third-party parts of the web app and their licences. Web app.',
   'examples.open': 'Opens the example browser.', 'help.updates': 'Asks the releases server for a newer version. Desktop app.', 'help.patch': 'Installs a patch file, with no server needed. Desktop app.', 'help.logFolder': 'Opens the folder that holds the app\'s log file, for a bug report. Desktop app.', 'file.quit': 'Closes BetterSPICE. Tabs with unsaved changes ask Save, Don\'t save or Cancel first, as closing the window does. Desktop app.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.guide': 'Opens the user guide, this manual inside the app (' + ref('menus#The user guide') + '). With the pointer over something, it opens at the section that explains it.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder, and the website.', 'help.website': 'Opens the BetterSPICE website, <b>bspicesim.com</b>, in your web browser: the live demo, the online manual and the calculators (' + ref('menus#The BetterSPICE website') + ').',
 };
 const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];

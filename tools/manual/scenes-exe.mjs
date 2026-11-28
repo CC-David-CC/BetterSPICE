@@ -290,3 +290,33 @@ export function NEW090(h) {
     { name: 'library-search-plain2', steps: [pause, typeLib('AMS1117')], clip: clipSel('aside.lib', 0, 600) },
   ];
 }
+
+// ---- 1.0.0: a quantity probe on a motor, the pulse source's Duty cycle field, the duty printed over a controller's
+// GATE pin, the toolbar of an empty schematic and the live view's start-up kick offer
+export function NEW100(h) {
+  const { ev: e, wait, sleep, run, select, clipSel, pause, warm } = h;
+  const MOTOR = 'motors/h-bridge-speed-direction-ramp.bsc';
+  const TL494 = 'power-management/tl494-buck-12v-to-5v.bsc';
+  // a box around a part on the canvas, in page pixels (pad grid units on each side)
+  const around = (id, padX, padY) => p => p.evaluate((id, padX, padY) => {
+    const ed = window.__bsEditor, r = ed.canvas.getBoundingClientRect(), s = 20 * ed.scale;
+    const q = window.__bsState.C.doc.peek().parts.find(x => x.id === id);
+    const xs = q.pins.map(v => v[0]), ys = q.pins.map(v => v[1]);
+    const x0 = r.left + ed.ox + (Math.min(...xs) - padX) * s, y0 = r.top + ed.oy + (Math.min(...ys) - padY) * s;
+    const x1 = r.left + ed.ox + (Math.max(...xs) + padX) * s, y1 = r.top + ed.oy + (Math.max(...ys) + padY) * s;
+    const x = Math.max(r.left, x0), y = Math.max(r.top, y0);
+    return { x, y, width: Math.min(r.right, x1) - x, height: Math.min(r.bottom, y1) - y };
+  }, id, padX, padY);
+  return [
+    { name: 'quantity-probe', steps: [...h.ex(MOTOR), e(() => window.__bsState.C.applyOps({ op: 'probe', probe: { kind: 'q', part: 'M1', q: 'rpm' } })), warm(0.5), e(() => window.__bs.select([])), wait(400), pause, wait(300)], clip: around('M1', 9, 6) },
+    { name: 'insp-pulse-duty', steps: [e(() => window.__bsState.C.openDoc({ bsc: 1, name: 'pulse', parts: [{ type: 'vpulse', id: 'V1', pins: [[10, 10], [10, 14]], p: { v1: 0, v2: 5, rise: 1e-6, fall: 1e-6, width: 2.6e-4, period: 1e-3 } }, { type: 'res', id: 'R1', pins: [[10, 10], [16, 10]], p: { r: 1000 } }, { type: 'gnd', id: 'G1', pins: [[10, 14]] }, { type: 'gnd', id: 'G2', pins: [[16, 14]] }], wires: [[16, 10, 16, 14]], labels: [], probes: [] })), wait(900), select(['V1']), wait(900), pause, e(() => { const l = [...document.querySelectorAll('aside.side label, aside.side span, aside.side div')].find(x => /^Duty cycle/.test(x.textContent.trim()) && x.children.length < 3); l?.scrollIntoView({ block: 'center' }); }), wait(500)], clip: p => p.evaluate(() => {
+      // from the TIMING heading to the Start delay row of the Inspector
+      const side = document.querySelector('aside.side').getBoundingClientRect();
+      const find = re => [...document.querySelectorAll('aside.side *')].filter(x => x.children.length === 0 && re.test(x.textContent.trim())).map(x => x.getBoundingClientRect()).find(r => r.height > 0);
+      const a = find(/^Timing$/i), b = find(/^Start delay$/);
+      return a && b ? { x: side.left, y: a.top - 8, width: side.width, height: b.bottom - a.top + 22 } : null;
+    }) },
+    { name: 'gate-duty', steps: [...h.ex(TL494), warm(0.004), pause, wait(400)], clip: around('U1', 10, 7) },
+    { name: 'empty-toolbar', steps: [e(() => window.__bsState.C.openDoc({ bsc: 1, name: 'untitled', parts: [], wires: [], labels: [], probes: [] })), wait(1200)], clip: clipSel('div.tool') },
+  ];
+}

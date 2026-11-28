@@ -36,7 +36,7 @@
 <p align="center">
   <a href="#live-from-the-first-wire">Live view</a> ·
   <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
-  <a href="#169574-vendor-models-ready-to-assign">Vendor models</a> ·
+  <a href="#160807-vendor-models-ready-to-assign">Vendor models</a> ·
   <a href="#microcontrollers-in-the-loop">Microcontrollers</a> ·
   <a href="#get-betterspice">Get it</a>
 </p>
@@ -53,7 +53,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
+| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **160,807** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
 **Version 0.9.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and the AppImage. 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
@@ -226,7 +226,7 @@ Three different checks, kept apart (the full statement, with the numbers and the
 
 Known limits are listed under [Known limits](#known-limits). A bug found by comparing with ngspice or a datasheet is welcome: **Help > Report a problem**.
 
-## 169,574 vendor models, ready to assign
+## 160,807 vendor models, ready to assign
 
 <img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
 
@@ -382,7 +382,7 @@ The website, [bspicesim.com](https://bspicesim.com), has the [online manual](htt
 
 | Runs in the browser | Desktop app only |
 |---|---|
-| The editor, live view, scope, logic analyzer and inspector | The full vendor library (169,574 models) and ngspice: the browser app has about 2,000 open-licensed models |
+| The editor, live view, scope, logic analyzer and inspector | The full vendor library (160,807 models) and ngspice: the browser app has about 600 open-licensed models |
 | Simulate on the built-in engine: transient, AC, DC, noise, pole-zero, loop gain, FFT | Save in place to your own folders |
 | Tolerance and Monte Carlo | The full HTML report |
 | Microcontrollers and the MCU debugger | AI agents and the MCP server |

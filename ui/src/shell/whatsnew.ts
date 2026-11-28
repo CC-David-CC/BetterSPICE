@@ -7,6 +7,19 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '1.0.0',
+    items: [
+      { title: "Report a problem to the developer", text: "Help > Report a problem sends what happened, with the version and the diagnostics, to the developer. You see every field before you press Send. The circuit, a picture of the schematic and your address go only when you tick them." },
+      { title: "Probe a motor's speed", text: "A motor's speed and angle, a relay's armature, a thermistor's temperature and the other physical quantities of a part are signals now. Right-click the part, choose Probe a physical quantity, and plot it in its own unit on the scope and in Simulate." },
+      { title: "Duty cycle in %", text: "Pulse sources have a Duty cycle field and slider under the pulse width, and their labels show the duty. Gate drivers, PWM controllers, LED drivers and H-bridges show the duty and the period they switch at." },
+      { title: "More vendor models in the live view", text: "Nearly 2,000 dual diodes, bridge rectifiers and diode arrays now conduct in the live view as the vendor's own network, and behavioural sources (SPICE B, E and G VALUE) run there too. Op-amp and comparator stand-ins follow their vendor models more closely." },
+      { title: "Nothing to run on an empty schematic", text: "Run and Simulate stay off until you place a part. In the live view an oscillator that sits exactly balanced gets the same 5 µV start-up kick as in Simulate." },
+      { title: "Back after a crash or an update", text: "After BetterSPICE ended without closing, the next start asks whether to reopen your circuits or start fresh, and File > Recover unsaved circuits keeps the copies for 7 days. After an update the Updates dialog shows how to go back to the version before." },
+      { title: "Datasheet checked marks", text: "Models compared with their maker's datasheet carry a mark in the library and the Inspector, with a Datasheet checked filter. Helper models and process cards that are not parts left the library, which holds 160,784 models." },
+      { title: "More than 80 fixes", text: "A bug hunt and a code review fixed more than 80 problems, among them values like 4k7 read as 4.7 kΩ, pulse sources written with ngspice's names, the gain margin of a conditionally stable loop and freezes in the via and LED calculators." },
+    ],
+  },
+  {
     version: '0.9.0',
     items: [
       { title: "Bypass a part", text: "Leave a part out of the simulation without deleting it: Ctrl+Shift+D, the right-click menu or the Inspector's Simulation row. Open is the part not fitted, short is a wire between its two pins. It stays in the drawing, faint and hatched, and every analysis leaves it out." },

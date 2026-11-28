@@ -189,7 +189,7 @@ ${bullets([
 <h3>Ports and global labels</h3>
 <p>Inside a sheet, place a <b>Sheet port</b> (${k('Alt+P')}) on each net that must reach the parent. The sheet symbol grows a matching port. Use a <b>Global label</b> (${k('Shift+N')}) for a net that every sheet shares without wiring, such as a clock or a supply.</p>
 <h3>Sheets in files</h3>
-<p>A sheet is normally stored inside the circuit file. A sheet can also live in its own file next to the circuit, which is how imported KiCad designs keep their sub-sheets. The desktop app reads and writes those files next to the top circuit. If a sheet file can't be read, a message names it.</p>
+<p>A sheet is normally stored inside the circuit file. A sheet can also live in its own file next to the circuit, which is how imported KiCad designs keep their sub-sheets. The desktop app reads and writes those files next to the top circuit, and reads every level of them as the circuit opens, so the live view and Simulate run them without opening each one first. If a sheet file can't be read, or holds its own circuit, Diagnostics names it.</p>
 <h3>Buses</h3>
 ${bullets([
   '<b>Bus</b> (' + k('Shift+W') + ') draws a thick line that stands for a group of signals.',
@@ -220,7 +220,11 @@ ${tbl(['Chip', 'Shows'], [
   ['All', 'Everything. Clicking it clears the other chips.'], ['BSPART', 'BetterSPICE part files: a symbol, a model and the datasheet limits in one file.'],
   ['LTspice', 'Models in LTspice syntax.'], ['PSpice', 'Models in PSpice syntax.'], ['TI', 'Texas Instruments, including Burr-Brown and National.'], ['ADI', 'Analog Devices, including Linear Technology and Maxim.'],
   ['HSPICE', 'Models in HSPICE syntax.'], ['Verified only', 'Models that ran in ngspice unchanged or after conversion, with no known issue.'],
+  ['Datasheet checked', 'Models whose key figures were compared with the maker’s datasheet (from 1.0.0).'],
 ])}
+<p><b>Datasheet checked marks.</b> A model compared with its datasheet carries a mark on its row, in the Inspector and in Assign model: checked, or flagged with the figure that differs and the sheet’s value. A flag is shown only after a person confirmed it on the sheet’s page. A part checked against the maker’s series datasheet (one sheet for a family of inductors or thermistors) says so. A model without a mark runs, but its figures were not compared with a datasheet yet.</p>
+<p><b>Not parts.</b> Helper sub-models, process cards, generic behavioural blocks and test benches that came with the vendor libraries are not listed, searched or counted as parts. A saved circuit that names one still opens and runs.</p>
+<p><b>Multi-pin diodes in the live view</b> (from 1.0.0). Dual diodes, bridge rectifiers, ESD and TVS arrays and diode arrays run in the live view as the vendor’s own network, element by element, checked beside the vendor model in ngspice. Behavioural sources inside a vendor network (SPICE B, and E or G with VALUE or TABLE) run there too, as the part type <code>bsrc</code>. A model that still has no live network says which element stopped it.</p>
 <p>Chips can be combined. They apply to the search results and to the model lists in the tree.</p>
 <h3>Families and subcategories</h3>
 <p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas. The part drops where you release it. Orange marks only the open family (a 2 px bar, its caret and icon), the chip you picked and the tile under the pointer. Everything else is white, grey and hairlines. An open family has a row of chips: <b>All</b>, then one chip for each sub-group, such as Op-amps or Comparators. The mouse wheel scrolls the row sideways. Each sub-group block shows:</p>

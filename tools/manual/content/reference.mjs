@@ -137,6 +137,9 @@ const TOOLS = [
 ];
 export const agents = () => `
 <p>An AI agent such as Claude Code works in the same circuit you see, with the same operations as your own clicks, and you watch it happen. It connects through MCP, the Model Context Protocol, with the server <code>bspice mcp</code>. When the desktop app isn’t running, the same tools edit circuit files on disk instead.</p>
+<h3>The BetterSPICE skill</h3>
+<p>From 1.0.0 <code>bspice mcp</code> also serves a skill, <code>betterspice</code>, through the MCP Skills extension: the rules for your window (a new tab, never over your work), headless runs, numbers with units and the analysis that gave them, the <code>.bsc</code> model and a tested recipe from an empty circuit to a result. Claude Code 2.1.331 or later lists it as <code>bspice:betterspice</code> and loads it when a task fits. <code>BSPICE_MCP_SKILLS=0</code> turns it off.</p>
+<p><b>Drawn for you.</b> A circuit an agent builds for your window or your files is drawn with real symbols and wires. One whose parts are joined only by net labels, near or far apart (<code>LABEL_TIE</code>, <code>LABEL_ROUTED</code>), is refused with the fix. Label sketches are fine in a scratch circuit nobody looks at, or when you ask for one. On an empty schematic the run tools answer that there is nothing to run, instead of a missing-ground error.</p>
 <h3>Setting up Claude Code</h3>
 ${code(`claude mcp add bspice -- "C:\\Program Files\\BetterSPICE\\bspice.exe" mcp`)}
 <p>Or in an MCP configuration file:</p>

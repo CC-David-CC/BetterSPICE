@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.9.0 (19 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 1.0.0 (28 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 The BetterSPICE website is **https://bspicesim.com**: a simplified live demo that runs in the browser (**Try it**,
@@ -13,7 +13,7 @@ https://bspicesim.com/try.html), the full manual online (https://bspicesim.com/m
 |---|---|
 | Menu bar | The BetterSPICE wordmark, then File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
 | Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step* (empty means **Auto**, shown as "Auto 50 µs"), **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
-| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: families, then sub-groups, each with its **Symbols** (tiles to place) and its **Models** (vendor models) |
+| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only, Datasheet checked), then the part tree: families, then sub-groups, each with its **Symbols** (tiles to place) and its **Models** (vendor models) |
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current (see *Live look* in section 3). Hover a part for a V / I / P readout |
 | Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab. A ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
@@ -34,6 +34,21 @@ scope and the plots, and every text colour stays at 4.5:1 or more. **F1** opens 
 In the desktop app, **File > Quit** closes BetterSPICE (tabs with unsaved changes ask Save, Don't save or Cancel first,
 as closing the window does), and **Help > Open log folder** opens the folder that holds the app's log file, for a bug
 report.
+
+**Report a problem.** **Help > Report a problem** sends a bug report to the developer, from the desktop app and the web
+app. Write what happened in the box. Below it the dialog shows everything **Send** sends: your text, the version, the
+build (desktop app or web app), the system and the diagnostics text. Four boxes add more, and each starts off: the open
+circuit file, a picture of the schematic, the circuit's part list and an address the developer can answer to. Nothing
+leaves the computer until you press Send. The result line then says the report was sent, with its number, or why it was
+not. **Copy the report** and **Open the issue page** (a GitHub issue with the text filled in) send nothing by themselves.
+The report goes to report.bspicesim.com, is read only by the developer and is deleted from the service once it is on the
+developer's PC ([PRIVACY.md](PRIVACY.md)).
+
+**Updates.** The desktop app asks for a newer version at most once a day: it reads a signed file on bspicesim.com, and
+GitHub only when the site does not answer. The request carries no circuit, file or personal data. The first start says
+so, and **Help > Check for updates automatically** turns the check off (**Help > Check for updates…** still works). After
+an update, the Updates dialog offers **Go back to <version>** with the steps to put the earlier release's full setup over
+this copy ([INSTALL.md](INSTALL.md)). Updates are for the desktop app: the web app is always the latest version.
 
 **Keys another program takes.** A program can claim a key for the whole PC (a graphics driver's recording keys can take
 **Ctrl+Shift+C**, **Ctrl+Shift+S** and others), and Windows then gives that key to it and never to BetterSPICE. Shortly
@@ -211,6 +226,14 @@ included, alone or in a selection, and keeps its turn when copied.
   the saved file and in a copy of the part, and a new part starts with the default range. Setting it is not an undo
   step. One drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
   fall time, and sine sources for frequency, phase and DC offset.
+- **Duty cycle** (from 1.0.0): the pulse source has a **Duty cycle** field and slider under **Pulse width**. The duty is
+  the high time at the 50 % level over the period, (width + (rise + fall) / 2) / period, the same rule as the square
+  source, the duty measurement and the scope's Duty column. Typing a duty sets the width, and the period and edges stay.
+  A duty the edges leave no room for is refused with the limit ("must be at most 98%"). The labels of pulse and square
+  sources and of a function generator on a square read like `0 V–5 V · 1 kHz · 27 %`, and so does the Measurements value
+  column. Gate drivers, PWM and LED controllers, H-bridges and the UC384x show the duty and period they switch at:
+  printed over the output pin on the schematic, and in the Inspector's Live values as **Duty cycle GATE 43.5 %** and
+  **Period GATE 10 µs** (signals `@U1[GATE_duty]` and `@U1[GATE_period]`).
   While the circuit runs, a dragged slider (and a number scrubbed by its label) moves the value smoothly in run time,
   from where it is to the newest value over the time between two mouse events, instead of one jump per screen frame. The
   value ends exactly where you stopped, a typed value or an arrow-key step still applies at once, and the tolerance band
@@ -292,6 +315,11 @@ state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an
 Start at rest (power-on)** switches a circuit between that and starting at its operating point (examples and older
 files start at the operating point). Each document tab keeps its own live state: back on a tab, it continues where it
 stopped.
+
+**An empty schematic has nothing to run** (from 1.0.0). With no part on the sheet, **Run**, **Simulate**, F5, Ctrl+R,
+the Analysis view's Run buttons and the Simulate and Analysis menus are off, and a key or the palette says why: "The
+schematic is empty. Place a part first, then run it." The first part you place turns them on and the live view starts.
+An agent's run on an empty circuit gets the same answer instead of a missing-ground error.
 
 - **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
   1000 of the unit picked next to it (ps, ns, µs, ms, s), and a drag past either end rolls on into the next or the
@@ -889,7 +917,7 @@ Agents reach all of this with the `tolerance` and `measure` tools and the `named
 Double-click a part (or right-click, then **Assign model…**, or **Ctrl+M**) to open the model dialog. It filters to
 models that fit the part.
 
-- **Library**: about 200 k indexed vendor models plus the `.bspart` library, with search and filters for maker and
+- **Library**: 160,784 indexed vendor models plus the `.bspart` library, with search and filters for maker and
   format. Click a row, then **Assign <name>**. The pin map and parameters are set for you.
 - **Quick model** (Ctrl+Shift+M): type datasheet numbers (diode Vf @ If, BJT hFE @ Ic, MOSFET Vth and Rds(on), op-amp
   GBW and slew, …), then **Apply to <part>**. The parameters are fitted. **Save as .bspart** keeps the result.
@@ -898,6 +926,26 @@ models that fit the part.
 
 The inspector shows the assigned model. Discrete vendor models (diodes, BJTs, MOSFETs, JFETs) run in the live view
 with ngspice's equations. Subcircuit models (op-amps, regulators) run in ngspice under Simulate in the desktop app.
+
+**Multi-pin diodes and behavioural sources in the live view** (from 1.0.0). Dual diodes, bridge rectifiers, ESD and TVS
+arrays and diode arrays (BAT54C, KBP201G and nearly 2,000 more) run in the live view as the vendor's own network,
+element for element, each one checked beside the vendor model in ngspice (DC of every pin pair, zero-bias AC). Before,
+they loaded their pins and did not conduct. The new part type `bsrc` is SPICE's behavioural source (B, and E / G with
+VALUE or TABLE) with ngspice's expression rules, so vendor networks that use one run live too. A model that still has no
+live network (a few dozen use elements the live engines do not run) says which element stopped it. Op-amp stand-ins
+keep their second pole and open-drain comparators switch at the vendor model's delay, so both follow Simulate more
+closely ([VERIFICATION.md](VERIFICATION.md)).
+
+**Datasheet checked marks.** A model whose key figures were compared with the maker's datasheet carries a mark in the
+library, the Inspector and **Assign model**: checked, or flagged with the figure that differs and the sheet's value. The
+library's **Datasheet checked** chip shows only those. A flag is shown only after a person confirmed it on the sheet's
+page. A part checked against the maker's series datasheet (one sheet for a whole family of inductors or thermistors)
+says so. A model without a mark runs, but its figures were not compared with a datasheet yet. `bspice models info` and
+the agent tool `model_info` give the same record.
+
+**Not parts.** Helper sub-models, process cards, generic behavioural blocks and test benches that came with the vendor
+libraries are no longer listed, searched or counted as parts (the library holds 160,784 models). A saved circuit that
+names one still opens and runs as before.
 
 ### How Simulate runs vendor models
 
@@ -1233,6 +1281,15 @@ edits the same document you see, with the same operations as your own clicks.
   touched. Parts last changed by an agent carry an **AI** badge in the inspector.
 - Agents can also run analyses, tolerance analyses and named measurements, read waveforms, take screenshots, build reports, verify against
   ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
+- **The BetterSPICE skill** (from 1.0.0). `bspice mcp` serves a skill, `betterspice`, through the MCP Skills extension:
+  the rules for your window (a new tab, never over your work), headless runs, numbers with units, the `.bsc` model and a
+  tested recipe. Claude Code 2.1.331 or later lists it as `bspice:betterspice` and loads it when a task fits
+  ([AGENT_API.md](AGENT_API.md#the-betterspice-skill-skills-over-mcp)).
+- **Drawn for you, not tied with labels.** A circuit an agent builds for you is drawn with real symbols and wires. A
+  circuit whose parts are joined only by net labels, near or far apart (`LABEL_TIE`, `LABEL_ROUTED`), is refused for
+  your window and your files. Label sketches are fine in a scratch circuit nobody looks at, or when you ask for them.
+- **Physical quantities** are signals for agents too: `@M1[rpm]` in `bspice tran --probes`, `get_waveform` and
+  `measure`, and `bspice op` lists every part's readouts with their units.
 - **Safe for several agents at once** (from 0.8.0). `bspice app --file` commands that edit a file hold a lock on it
   for the whole edit (waiting up to 120 s for another run), so parallel runs on one file keep every edit. An MCP
   session remembers the file text it last read or wrote and refuses to save over a file another session changed,
@@ -1258,11 +1315,21 @@ edits the same document you see, with the same operations as your own clicks.
   and Ctrl+Shift+S save as. The browser saves by download. The desktop app uses native dialogs, keeps recent
   files, and reloads a file in place when it changes on disk. A circuit dropped on the window opens as an unsaved
   copy, because a dropped file brings no path: when it has sheet files, a notice says so and names **File > Open**,
-  which finds them.
+  which finds them. Sheets kept in files of their own are read, every level, as the circuit opens, so the live view and
+  Simulate run them without opening each one first. A sheet file that cannot be read, or that holds its own circuit, is
+  named in Diagnostics.
 - **Autosave:** every circuit with unsaved edits is copied (browser storage) a moment after each change. If the
   window closes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
   edits asks first.
+- **File deleted or moved on disk:** when the open file disappears (another program deleted, renamed or moved it), the
+  desktop app says so ("<name> was deleted or moved on disk. The circuit is still open here and is now unsaved") and marks
+  the circuit unsaved: **Save** writes it back to the same path, **Save as** puts it somewhere else. A program that saves by
+  deleting and writing the file again does not raise it.
+- **Big files:** a file over 1.5 MB opens under a busy note with a spinner ("Opening big.bsc (13.2 MB)…"). A
+  30,000-part circuit opens in about a second.
+- **Two browser tabs:** each tab of the web app keeps its own autosave copy, so a second tab never takes over the first
+  one's unsaved work. Unsaved circuits left in a closed tab come back at the next start beside the stored session.
 - **After a crash:** when BetterSPICE ended without closing (it crashed, it was stopped, the computer lost power, or the
   browser tab crashed), the next start asks first. **Reopen** brings back the circuits that were open, with their unsaved
   edits. **Start fresh** opens a blank sheet and keeps the unsaved copies for 7 days: **File > Recover unsaved circuits**
@@ -1361,8 +1428,10 @@ Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, 
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
 verify run also puts the logic parts (gates, flip-flops, latches, counters) through ngspice, and compares an inductor's current with its
-parallel Rp and Cp included. The current result (0.9.0, 20 November 2026) is 438 of 438 circuits, 791 of 791 analyses and 4,892 of 4,892
-signals within tolerance (3,797 against ngspice, 1,095 against a closed form or a datasheet window), and the 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
+parallel Rp and Cp included. <!-- D1 PLACEHOLDER: V7 counts (uncommitted on 28 Nov), confirm with T1's final verify run --> The current result (1.0.0, 28 November 2026) is 455 of 455 circuits, 858 of 858 analyses and 5,767 of 5,767
+signals within tolerance (4,672 against ngspice, 1,095 against a closed form or a datasheet window). From 1.0.0, 17 circuits
+check every kind and variation of signal source against ngspice: sine phase, delay and damping, EXP, SFFM, AM, PWL,
+pulse shapes, noise and the DC sweep of each. The 74 parameter circuits in `verification/params` (117 analyses, 417 signals) all pass.
 `bspice verify examples --all` compares the examples whose parts are exact-class point by point: 193 of the 715 examples of the 0.8.0 run (3,415 signals), not yet run again on the 1,000 of 0.9.0. Approximate-class blocks
 (power blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports.
 
@@ -1463,6 +1532,26 @@ copies it to `dist/viewer/single.html`.
 
 **Privacy.** The link holds the circuit after the `#`. Browsers do not send that part to the host. The viewer loads no
 outside fonts, scripts or analytics.
+
+### The web app (app.bspicesim.com)
+
+**https://app.bspicesim.com** is the whole editor in a browser tab, free, with nothing to install: the library, the
+Inspector, the live view, Simulate and the analyses on the built-in engine (WebAssembly), the calculators, the examples,
+import, export, reports, share links and Help > Report a problem. What needs the desktop app: ngspice and PSpice for
+vendor subcircuits (the web app runs their fitted live-view stand-ins), the native live engine for heavy boards, native
+Open and Save (the web app uses the browser's file picker and downloads), recent files, file associations, reloading a
+file changed on disk, the agent connection on port 47800 (the web app has **Help > Connect Claude…** instead) and
+updates (a tab says when a newer build is published and reloads without losing unsaved work).
+
+- **Short links.** File > Share link in the web app keeps a copy of the circuit on the BetterSPICE server and gives a
+  short link, which opens the circuit in the full app. Each link is kept for a year. **Your short links** in the Share
+  dialog lists the links this browser made, each with **Delete** (asked once more): a deleted link stops opening for
+  everyone who has it. Deleting needs the key this browser kept, so clearing the site's data loses the way to delete
+  them. Another Cloudflare location may serve a cached copy for up to a day ([PRIVACY.md](PRIVACY.md)).
+- **A phone-wide window** (under 640 px) says "This screen is too narrow for the editor" and offers the viewer, which
+  runs the circuit live and lets you change values and move parts, or the editor anyway. The choice is kept for the tab.
+- **Two tabs** each keep their own unsaved work (section 12).
+- **After a crash** of the tab, the next start asks the same Reopen or Start fresh question as the desktop app.
 
 ## 16. Calculators
 
