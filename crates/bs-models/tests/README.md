@@ -1,0 +1,39 @@
+# Model pipeline tests (`crates/bs-models/tests/`)
+
+Integration tests for `bs-models`. Most of them reduce a construct that broke a catalog entry to a few lines and check that the converted deck runs in ngspice and gives the vendor model's value. Tests that need ngspice, PSpice or a vendor library skip themselves when it is not installed. Run all with `cargo test -p bs-models`.
+
+## Files
+
+| File | What it checks |
+|---|---|
+| `accurate_big.rs` | Accurate-mode Simulate of a big vendor-model circuit saves only the circuit's own nets and branch currents. Ignored by default. |
+| `accurate_cancel.rs` | Cancelling an accurate-mode run stops it with "Simulation cancelled." and the next run works. |
+| `accurate_converge.rs` | A transient that stops with "timestep too small" is re-run once with ngspice's standard convergence aids and says so. |
+| `accurate_converted.rs` | Simulate runs models whose raw text ngspice rejects but whose converted deck runs, including power MOSFETs with thermal pins. |
+| `bench_fit.rs` | Device-class benches fit the part: MOSFET subcircuits, polarity, `BV=0` diodes, regulators by pin name. |
+| `conv_dialect.rs` | Each dialect construct that broke a catalog entry converts to ngspice-native text and keeps its meaning. |
+| `digital.rs` | PSpice U-devices and LTspice A-devices convert to XSPICE and follow truth tables, edges, delays and output levels. |
+| `f12_ota_srflop.rs` | LTspice OTA and SRFLOP A-devices as written for ngspice match the documented device equations. |
+| `f20_laplace.rs` | PSpice LAPLACE sources as written for ngspice match closed forms such as a first-order step response. |
+| `f21_vendor_deck.rs` | Two vendor libraries with clashing helper names run in one deck, and operating points use the transient fallback. |
+| `f22_ti_convergence.rs` | TI macromodels that Newton iteration cannot start get an operating point, and the converter's switch law holds. |
+| `fuzz.rs` | Mutation fuzz of parse, closure and convert on damaged samples. Nothing may panic or hang. |
+| `fx1_lib_sections.rs` | `.lib "file" SECTION` reads only that section of the file. |
+| `fx4_vendor_crash.rs` | A counter model whose state file path made ngspice crash, and a model whose raw text makes ngspice exit, no longer crash the process. |
+| `implicit_lib.rs` | Models in LTspice's standard library folder are found without an `.include`. |
+| `kind_fit.rs` | Parts that only needed a wider bench (electrical pin search, depletion mode) are classified as what they are. |
+| `lib_resolve.rs` | A `.lib` path from the model library is relative to its catalog source root, not to the circuit file. |
+| `parse2.rs` | Parse and conversion fixes for catalog entries whose converted deck ngspice still rejected. |
+| `power_flag_ngspice.rs` | A power flag with a voltage exports as a voltage source and gives the same operating point in ngspice. |
+| `pspice.rs` | A Cadence-encrypted TI model runs through PSpice and returns the ngspice result shape. Skipped without PSpice. |
+| `pspice_start_fail.rs` | A PSpice run that cannot start leaves no work folder in the temp folder. |
+| `resolve_deps.rs` | The dependency resolver finds missing models in the documented order and never takes part-local placeholder names. |
+| `seq_ngspice.rs` | The engine's flip-flop and latch parts match ngspice XSPICE primitives on the same random stimulus. |
+| `table_smoothing.rs` | PSpice `TABLE` sources read exactly in Simulate, without ngspice's rounding of the corners. |
+| `unit_letters.rs` | A number followed by ampere unit letters in vendor text reads as PSpice reads it. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `fixtures/` | Small model libraries (`bench/ic.lib`, `kinds.lib`, `power_mos.lib`) used by the bench tests. |

@@ -1,0 +1,26 @@
+# Importer tests (`crates/bs-import/tests/`)
+
+Integration tests for `bs-import`. Tests that need LTspice or a folder of the user's own projects skip themselves when it is absent. Run all with `cargo test -p bs-import`.
+
+## Files
+
+| File | What it checks |
+|---|---|
+| `altium.rs` | Altium import against the pad nets of the board each schematic was laid out on. |
+| `big_netlist_hx3.rs` | A SPICE netlist laid out as one very long chain wraps into bands and stays inside the drawing limits. |
+| `end_to_end.rs` | KiCad and a built EasyEDA project import, pass the check, load in the engine and solve an operating point. |
+| `eprj_ports_hx3.rs` | EasyEDA local projects keep their power ports and net ports. |
+| `fuzz_matcher.rs` | Random symbols go through netlist, matcher, emit and check without panic, hang or non-finite number. |
+| `hostile.rs` | Small crafted hostile files are refused or imported in proportion to their size, and never panic. |
+| `import_text_hx3.rs` | What the importer says it reads (file types, messages) matches what it reads. |
+| `ltspice.rs` | LTspice `.asc` import against LTspice example schematics. Skipped without LTspice. |
+| `ltspice_std_hx3.rs` | Ordinary `.asc` files import with the built-in standard symbol table, without LTspice. |
+| `matcher.rs` | One unit test per matching rule: device type, variant, parameters and pin landing. |
+| `netlist_multisim.rs` | SPICE netlists and Multisim designs import, draw with wires and simulate to the stated values. |
+| `real_projects.rs` | The user's own KiCad and other projects import without check errors. Skipped when the folders are absent. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `fixtures/` | Small committed schematics: KiCad divider, an EasyEDA local project, Altium boards with pad net lists, Multisim samples. |

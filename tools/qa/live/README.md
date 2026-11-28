@@ -1,0 +1,21 @@
+# Live-view suite (`tools/qa/live/`)
+
+This folder is the live-versus-Simulate suite. `suite.mjs` runs items on worker processes (`worker.mjs`, default 6) and prints one JSON line per check, `{"id","ok","skip","ms","msg"}`, and exits 1 when any check fails. The items come from the groups in `tests/`. `build.mjs` first builds the WASM package and the native driver (`crates/bs-live/examples/live_identity.rs`) from the commit under test, and caches them. Run it with `node tools/qa/live/suite.mjs --tier quick` (or `prerelease`, with `--only`, `--grep`, `--jobs`). The tier runner in [tools/test](../../test/README.md) starts it as the live entries.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `boards.mjs` | Generates heavy boards of 100 or more parts (net labels, one pin per grid point) for the native-equals-WASM check on big circuits. |
+| `build.mjs` | Builds the WASM package and the native live driver from the commit under test into the suite's temp folder, with a keyed cache. |
+| `lib.mjs` | Shared parts: loading the engines, the identity schedule, sampler runs, the signal classifier, tolerances and the timing calibration. |
+| `proctree.mjs` | Stops a process and every process it started, by PID only, so a timed-out item leaves no child behind. |
+| `suite.mjs` | The suite entry: picks items by tier, runs them on workers, prints the JSON lines, runs serial items last and alone. |
+| `worker.mjs` | A worker process of `suite.mjs`: takes items over IPC, runs them and turns a throw into a failed check. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `schedule/` | Data: `id1-sessions.tsv`, the live sessions (example file, stop time, step count) that `tests/identity.mjs` replays. |
+| `tests/` | The check groups the suite runs. |

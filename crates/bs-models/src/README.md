@@ -1,0 +1,45 @@
+# Model pipeline source (`crates/bs-models/src/`)
+
+The modules of the `bs-models` library. `lib.rs` lists them. The flow for one catalog model is: `parse.rs` reads the vendor file, `deck.rs` extracts the model with its dependencies (using `resolve.rs`, `namespace.rs`, `ngcompat.rs`), `convert.rs` rewrites the dialect for ngspice, `map.rs` or `ic.rs` and `bench.rs` tie it to a live engine device, and `validate.rs` runs the benches through `ng.rs` and `pool.rs`. `accurate.rs` builds the full circuit deck that Simulate sends to ngspice. The command line is `cli.rs`. See [MODELS.md](../../../docs/MODELS.md).
+
+## Files
+
+| File | What it does |
+|---|---|
+| `accurate.rs` | Exports a circuit as an ngspice deck with vendor models in place and runs it (`simulate_accurate`), with convergence retries. |
+| `bench.rs` | Device-class benches: one description gives both the ngspice deck and the equivalent `.bsc` circuit. |
+| `catalog.rs` | Reads the model catalog JSON files and the source roots they list, and the retired entries. |
+| `check.rs` | Whole-catalog integrity check (`bspice models check`): file, definition, includes, pin list, encrypted flag. |
+| `cli.rs` | The `bspice models ...` subcommands, entry point `run`. |
+| `convert.rs` | Dialect converter from PSpice, TINA, TI, LTspice and HSPICE text to ngspice-native syntax. |
+| `dbench.rs` | Digital benches for logic parts and timers. |
+| `deck.rs` | Extracts one model or subcircuit and everything it needs into a self-contained deck. |
+| `digital.rs` | Converts PSpice U-devices and LTspice digital A-devices to XSPICE and behavioural equivalents. |
+| `equiv.rs` | Fits live-view equivalents for two-terminal vendor subcircuits (`bspice models equiv`). |
+| `equiv_multi.rs` | Fits live-view equivalents for multi-pin vendor subcircuits: MOSFETs first, then the families in `equiv_multi/`. |
+| `expr.rs` | Rewrites expressions between dialects and evaluates constant or rational-in-s expressions. |
+| `ic.rs` | Subcircuit benches (op-amp, comparator, regulator, reference), pin-role inference and the behavioural macromodel fit. |
+| `info.rs` | Key figures of a vendor model for `bspice models info`, the `model_info` tool and the app. |
+| `lib.rs` | Crate root: module list and re-exports. |
+| `map.rs` | Maps discrete `.model` cards (D, BJT, MOSFET, JFET, VDMOS) onto the exact-class engine devices. |
+| `namespace.rs` | Gives each vendor library of one deck a private namespace so clashing helper names do not collide. |
+| `ng.rs` | In-process ngspice runs for the benches, with compat mode, timeout and line mapping of errors. |
+| `ngcompat.rs` | Fixes vendor text that ngspice runs but reads differently from LTspice or PSpice. |
+| `parse.rs` | Tolerant SPICE library parser: encodings, continuations, `.lib` sections, `.include`, `.model`, `.subckt`. |
+| `partname.rs` | Finds catalog models from a plain part number such as `1N5819` (`find_part`). |
+| `pool.rs` | Process pool for the validation harness: worker processes, kill and restart on hang, sharded results. |
+| `pspice.rs` | Runs circuits with Cadence-encrypted models through the user's own PSpice (desktop only). |
+| `pspice_proc.rs` | Starts `pspice.exe` invisibly on a private desktop inside a job object (Windows). |
+| `pspice_validate.rs` | Validates and characterises encrypted catalog entries through PSpice with the same benches. |
+| `repair.rs` | Repairs of vendor text that PSpice and Micro-Cap accept and ngspice does not, applied after conversion. |
+| `resolve.rs` | Finds models and subcircuits that a definition uses but does not define, in a fixed search order. |
+| `smoke.rs` | `bspice models smoke`: places a catalog model like the library does and runs a small working circuit. |
+| `text.rs` | Byte decoding (UTF-16, UTF-8, Latin-1) and SPICE number parsing. |
+| `validate.rs` | Validates one catalog model: raw run, converted run, status and measurements. |
+
+## Folders
+
+| Folder | What it holds |
+|---|---|
+| `equiv_multi/` | The per-family fitters for multi-pin equivalents: combinational, IGBT, network, counters and registers, sequential. |
+| `ic/` | Extra benches for subcircuits filed as op-amps. |
