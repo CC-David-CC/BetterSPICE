@@ -733,6 +733,27 @@ pub fn check(doc: &Value) -> Vec<Finding> {
         }
     }
 
+    // ---- a circuit routed by labels (V3, owner 28 Nov): the parts are joined by same-name labels, not drawn wires, even
+    // when no two labels are neighbours (LABEL_TIE). Counted: each extra wire island a signal label joins (supply rails,
+    // ground and buses left out), against the wired islands that join two or more pins. Labels doing at least as much of
+    // the joining as wires is a quick simulation sketch, not a schematic for the user.
+    {
+        let mut joins = 0usize;
+        let mut names: Vec<String> = vec![];
+        for (name, pts) in &by_name {
+            let isl: BTreeSet<usize> = pts.iter().filter(|(p, _)| !rail_net(*p)).map(|(_, i)| *i).collect();
+            if isl.len() >= 2 {
+                joins += isl.len() - 1;
+                names.push(name.clone());
+            }
+        }
+        let wired = island_wired.iter().filter(|i| island_pins.get(i).map(|v| v.len() >= 2).unwrap_or(false)).count();
+        if joins >= 2 && joins >= wired {
+            let at: Vec<Pt> = names.iter().filter_map(|n| by_name.get(n)).flat_map(|v| v.iter().map(|(p, _)| *p)).take(8).collect();
+            out.push(f("LABEL_ROUTED", Sev::Fault, "routed".into(), format!("The circuit is routed by net labels: {joins} connections are made by the labels {} and {wired} by drawn wires.", names.join(", ")), "Place the parts next to each other and draw wires between their pins (signal flow left to right, supplies up, ground down); keep labels for long runs across the sheet, buses and supply rails. A quick run nobody sees: open the circuit with purpose: \"scratch\". If the user asked for a label drawing, pass justify saying so.".into(), vec![], at));
+        }
+    }
+
     // ---- nets of the engine: shorted parts, open pins
     if let Some(c) = &circ {
         for (pi, p) in c.parts.iter().enumerate() {
@@ -1061,7 +1082,7 @@ pub fn gate(s: &mut Session, name: &str, args: &Value) -> Result<(Value, &'stati
         pred_new = new_findings(&base, check(p), &just);
         // the window's editor places symbols and routes bent wires itself: before the edit only the rules that do not
         // depend on that are certain; the rest is checked on what the window drew
-        bad_pre.extend(pred_new.iter().filter(|x| x.sev == Sev::Fault && (!app || matches!(x.rule, "LABEL_TIE" | "NET_SHORT" | "CUSTOM_SYMBOL"))).cloned());
+        bad_pre.extend(pred_new.iter().filter(|x| x.sev == Sev::Fault && (!app || matches!(x.rule, "LABEL_TIE" | "LABEL_ROUTED" | "NET_SHORT" | "CUSTOM_SYMBOL"))).cloned());
     }
     let mut keys = HashSet::new();
     bad_pre.retain(|x| keys.insert(x.key.clone()));
@@ -1299,6 +1320,54 @@ mod tests {
         }
         std::fs::write(&out, serde_json::to_string_pretty(&rows).unwrap()).unwrap();
         eprintln!("{} examples -> {out}", rows.len());
+    }
+
+    /// V3 (owner 28 Nov): a "quick and nasty" circuit routed by net labels, parts spread apart so no two labels of a name
+    /// are neighbours, passed the gate (LABEL_TIE looks only at labels within 12 to 16 grid units). It is refused now as
+    /// LABEL_ROUTED on a user-facing edit, passes when the circuit is a scratch run or the call says why, and a wired
+    /// circuit with one long label run across the sheet stays clean.
+    #[test]
+    fn a_circuit_routed_by_labels_is_refused_for_the_user() {
+        let spread = json!({"ops": [
+            {"op": "add", "part": {"type": "vsin", "id": "V1", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 4]]}},
+            {"op": "label", "name": "IN", "at": [0, 0]},
+            {"op": "add", "part": {"type": "res", "id": "R1", "pins": [[30, 0], [34, 0]], "p": {"r": 1000}}},
+            {"op": "label", "name": "IN", "at": [30, 0]},
+            {"op": "label", "name": "OUT", "at": [34, 0]},
+            {"op": "add", "part": {"type": "cap", "id": "C1", "pins": [[60, 0], [60, 4]], "p": {"c": 1e-7}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G2", "pins": [[60, 4]]}},
+            {"op": "label", "name": "OUT", "at": [60, 0]}
+        ]});
+        let mut d = crate::doc::empty_doc("t");
+        let mut s = session_on(&d, false);
+        let e = gate(&mut s, "apply", &spread).unwrap_err();
+        assert!(e.message.contains("LABEL_ROUTED") && e.message.contains("justify"), "{}", e.message);
+        assert!(s.doc_now().unwrap()["parts"].as_array().unwrap().is_empty(), "nothing was changed");
+        // a scratch run may, and so may a call that says why
+        let mut sc = session_on(&d, true);
+        gate(&mut sc, "apply", &spread).unwrap();
+        let mut why = spread.clone();
+        why["justify"] = json!("the user asked for a net-label drawing");
+        gate(&mut s, "apply", &why).unwrap();
+        // the same parts wired as a schematic are clean; one long labelled run across the sheet is not label routing
+        d["parts"] = json!([
+            {"id": "V1", "type": "vsin", "pins": [[0, 4], [0, 8]], "p": {"amp": 1, "freq": 1000}},
+            {"id": "R1", "type": "res", "pins": [[4, 2], [8, 2]], "p": {"r": 1000}},
+            {"id": "C1", "type": "cap", "pins": [[12, 4], [12, 8]], "p": {"c": 1e-7}},
+            {"id": "R2", "type": "res", "pins": [[60, 4], [60, 8]], "p": {"r": 10000}},
+            {"id": "GND1", "type": "gnd", "pins": [[6, 10]]},
+            {"id": "GND2", "type": "gnd", "pins": [[60, 10]]}]);
+        d["wires"] = json!([[0, 2, 0, 4], [0, 2, 4, 2], [8, 2, 12, 2], [12, 2, 12, 4], [0, 8, 0, 10], [0, 10, 6, 10], [6, 10, 12, 10], [12, 8, 12, 10], [60, 8, 60, 10], [12, 2, 16, 2]]);
+        d["labels"] = json!([{"name": "OUT", "at": [16, 2]}, {"name": "OUT", "at": [60, 4]}]);
+        let r = check(&d);
+        assert!(!r.iter().any(|x| x.rule == "LABEL_ROUTED"), "{:?}", r.iter().map(|x| x.line()).collect::<Vec<_>>());
+        // the spread circuit itself, checked alone
+        let mut spread_doc = crate::doc::empty_doc("t");
+        let mut sc = session_on(&spread_doc, true);
+        gate(&mut sc, "apply", &spread).unwrap();
+        spread_doc = sc.doc_now().unwrap();
+        assert!(check(&spread_doc).iter().any(|x| x.rule == "LABEL_ROUTED" && x.sev == Sev::Fault));
     }
 
     #[test]

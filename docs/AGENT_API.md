@@ -48,8 +48,10 @@ The agent name (shown to the user as `ai:<name>` in the presence bar, activity l
 `bspice mcp` also serves a skill, `betterspice`, through the MCP Skills extension (`io.modelcontextprotocol/skills`,
 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview)): the rules for the user's window and for headless
 runs, the circuit model, pin order, and tested steps from an empty circuit to measured numbers. The files are in
-`crates/bs-cli/skills/betterspice/` (SKILL.md, references/circuits.md, references/analysis.md) and are compiled into
-bspice, so the manifest (size and SHA-256 of every file) always matches what is served.
+`crates/bs-cli/skills/betterspice/` (SKILL.md, references/circuits.md, references/analysis.md, references/drawing.md)
+and are compiled into bspice, so the manifest (size and SHA-256 of every file) always matches what is served.
+`BSPICE_MCP_SKILLS=0` switches the skill off (no extension, no skill files, the instructions do not name it), for
+comparing agents with and without it.
 
 - **Claude Code** v2.1.331 or later lists it as `bspice:betterspice` (`/` or `/skills`), and Claude loads it by itself
   when a task fits, or when you type `/bspice:betterspice`. Claude Code supports MCP skills in the terminal, in background
@@ -326,7 +328,7 @@ Anything the user sees is drawn the way an engineer would draw it. That holds fo
 
 - **Library symbols.** Use the built-in symbol of the type (`add_part`, docs/DEVICES.md) or a library part (`place_part`, `parts_list`). `create_symbol`, `create_part` with a `symbol` section and parts drawn with a custom `symbol` are refused unless the call gives `justify` saying why no library symbol fits.
 - **Real parts.** A generic `npn`, `pnp`, `nmos`, `pmos`, JFET, diode, op-amp, comparator or 555 gets a hint naming catalog parts with their model ids (for example `2N3904`, `BC547B` for an npn). Set `p.modelId` to one of them.
-- **Wires, not label ties.** Two labels of one net close enough to wire (12 grid units, 16 when a label sits straight on a pin), or a label-only net between neighbouring parts, is refused. Labels are for long runs across the sheet, buses and supply rails or ground (VCC, VDD, +5V, GND and any net driven by a DC source to ground).
+- **Wires, not label ties.** Two labels of one net close enough to wire (12 grid units, 16 when a label sits straight on a pin), or a label-only net between neighbouring parts, is refused (LABEL_TIE). So is a circuit routed by labels however far apart its parts are: signal labels (not rails, ground or buses) that join at least two wire islands and at least as many as the wires that join pins (LABEL_ROUTED). A label sketch is for a scratch run, or for a user who asks for one (`justify`). Labels are for long runs across the sheet, buses and supply rails or ground (VCC, VDD, +5V, GND and any net driven by a DC source to ground).
 - **No shorts, no drawing faults.** Refused: two net names on one net, a part with every pin on one net (a net tie or jumper is fine), a wire through a part body or over a pin it does not end at, a wire end on the middle of another wire (it looks joined but is not), collinear overlapping wires, overlapping part bodies, a pin inside another part, pins that fit no orientation of their symbol (drawn as a dashed box), a diagonal two-pin part, coordinates off the grid.
 - **Complete.** Dangling wire ends and pins left open that docs/DEVICES.md does not allow open are listed as `drawingTodo` on each edit (a circuit is built in steps) and refused at `save_circuit` and `open_circuit`.
 - **Layout.** Hints, never refusals: ground drawn above the part it grounds, a source with + at the bottom, part bodies that nearly touch, wires of different nets crossing. Signal flow left to right, supplies at the top, ground at the bottom.

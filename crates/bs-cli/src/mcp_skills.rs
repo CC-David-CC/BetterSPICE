@@ -14,10 +14,27 @@ const BETTERSPICE: &[(&str, &str)] = &[
     ("SKILL.md", include_str!("../skills/betterspice/SKILL.md")),
     ("references/circuits.md", include_str!("../skills/betterspice/references/circuits.md")),
     ("references/analysis.md", include_str!("../skills/betterspice/references/analysis.md")),
+    ("references/drawing.md", include_str!("../skills/betterspice/references/drawing.md")),
 ];
 
 /// Every skill served: (name = its folder, files).
 const SKILLS: &[(&str, &[(&str, &str)])] = &[("betterspice", BETTERSPICE)];
+
+/// False when BSPICE_MCP_SKILLS=0: the server then serves no skill (no extension, no skill files, the instructions do not
+/// name it). For comparisons of agents with and without the skill (tools/qa/v3-mcp-bench-score.py); default on.
+pub fn enabled() -> bool {
+    !OFF_HERE.with(|c| c.get()) && enabled_by(std::env::var("BSPICE_MCP_SKILLS").ok().as_deref())
+}
+
+/// The value of BSPICE_MCP_SKILLS: anything but "0" (or no value) keeps the skill on.
+pub fn enabled_by(v: Option<&str>) -> bool {
+    v.map(|v| v.trim() != "0").unwrap_or(true)
+}
+
+thread_local! {
+    /// Tests switch the skill off for their own thread only (the environment is shared by parallel tests).
+    pub static OFF_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// How long a client may keep a list or a file (the files change only with a new bspice build).
 pub const TTL_MS: u64 = 3_600_000;
@@ -61,16 +78,25 @@ fn entry(name: &str, files: &[(&str, &str)]) -> Value {
 
 /// `skills/list`: every skill with its frontmatter and complete file manifest.
 pub fn list() -> Value {
+    if !enabled() {
+        return json!({"skills": []});
+    }
     json!({"skills": SKILLS.iter().map(|(n, f)| entry(n, f)).collect::<Vec<_>>()})
 }
 
 /// `skills/get {uri}`: the entry whose SKILL.md is `uri`, or None (Invalid params).
 pub fn get(u: &str) -> Option<Value> {
+    if !enabled() {
+        return None;
+    }
     SKILLS.iter().find(|(n, _)| uri(n, "SKILL.md") == u).map(|(n, f)| json!({"skill": entry(n, f)}))
 }
 
 /// `resources/read {uri}` of a skill file: its contents, or None (Invalid params).
 pub fn read(u: &str) -> Option<Value> {
+    if !enabled() {
+        return None;
+    }
     for (n, files) in SKILLS {
         for (p, t) in *files {
             if uri(n, p) == u {
@@ -84,6 +110,9 @@ pub fn read(u: &str) -> Option<Value> {
 /// `resources/list`: the skill files as plain resources, for clients without the Skills extension.
 pub fn resources() -> Value {
     let mut out = vec![];
+    if !enabled() {
+        return json!({"resources": out});
+    }
     for (n, files) in SKILLS {
         let desc = frontmatter(files[0].1).get("description").cloned().unwrap_or(Value::Null);
         for (p, t) in *files {
@@ -110,7 +139,7 @@ mod tests {
         assert_eq!(s["frontmatter"]["name"], "betterspice", "the name matches the folder");
         assert!(s["frontmatter"]["description"].as_str().unwrap().len() > 100);
         let files = s["resources"].as_array().unwrap();
-        assert_eq!(files.len(), 3);
+        assert_eq!(files.len(), 4);
         for f in files {
             let r = read(f["uri"].as_str().unwrap()).unwrap();
             let text = r["contents"][0]["text"].as_str().unwrap();

@@ -1923,7 +1923,7 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
         "server/discover" => Ok(json!({
             "supportedVersions": [MODERN],
             "capabilities": server_capabilities(true),
-            "instructions": INSTRUCTIONS
+            "instructions": instructions()
         })),
         "initialize" => {
             if let Some(n) = params.pointer("/clientInfo/name").and_then(|v| v.as_str()) {
@@ -1936,7 +1936,7 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
                 "protocolVersion": pv,
                 "capabilities": server_capabilities(false),
                 "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": INSTRUCTIONS
+                "instructions": instructions()
             }))
         }
         "notifications/initialized" | "initialized" | "notifications/cancelled" => return None,
@@ -1999,10 +1999,23 @@ pub const E_UNSUPPORTED_VERSION: i64 = -32022;
 /// The extension that serves skills (SEP-2640).
 pub const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
 
-/// What the server offers: tools, the skill files as resources, and the Skills extension (no directory reads).
+/// What the server offers: tools, the skill files as resources, and the Skills extension (no directory reads). With
+/// BSPICE_MCP_SKILLS=0 (mcp_skills::enabled) neither the extension nor the resources.
 fn server_capabilities(modern: bool) -> Value {
     let tools = if modern { json!({}) } else { json!({"listChanged": false}) };
+    if !crate::mcp_skills::enabled() {
+        return json!({"tools": tools});
+    }
     json!({"tools": tools, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
+}
+
+/// The instructions, without the sentence about the skill when the skill is switched off.
+fn instructions() -> String {
+    if crate::mcp_skills::enabled() {
+        INSTRUCTIONS.to_string()
+    } else {
+        INSTRUCTIONS.split("\nThis server also serves the skill betterspice").next().unwrap_or(INSTRUCTIONS).to_string()
+    }
 }
 
 /// A modern result: resultType, the caching hints the cacheable operations must carry, and the server's name.
@@ -2388,7 +2401,89 @@ mod platform_tests {
         // a client without the extension sees the files as plain resources (the old handshake too)
         let r = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 6, "method": "resources/list"})).unwrap()["result"].clone();
         let uris: Vec<&str> = r["resources"].as_array().unwrap().iter().map(|x| x["uri"].as_str().unwrap()).collect();
-        assert_eq!(uris, ["skill://betterspice/SKILL.md", "skill://betterspice/references/circuits.md", "skill://betterspice/references/analysis.md"]);
+        assert_eq!(uris, ["skill://betterspice/SKILL.md", "skill://betterspice/references/circuits.md", "skill://betterspice/references/analysis.md", "skill://betterspice/references/drawing.md"]);
+    }
+
+    /// Owner rule (28 Nov): a circuit the user will see is drawn, not tied together with net labels. Through the MCP
+    /// server itself (tools/call, both protocol eras): a near label tie (LABEL_TIE) and a circuit routed by labels with
+    /// its parts far apart (LABEL_ROUTED) are refused as tool errors naming the rule and changing nothing; the same ops
+    /// pass in a circuit opened with purpose "scratch", and pass with an explicit justify, which is recorded.
+    #[test]
+    fn label_tied_circuits_are_refused_unless_scratch_or_justified() {
+        let call = |srv: &mut Server, id: i64, name: &str, args: Value, modern_era: bool| -> Value {
+            let msg = if modern_era { modern(id, "tools/call", json!({"name": name, "arguments": args})) } else { json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}}) };
+            handle(srv, &msg).unwrap()["result"].clone()
+        };
+        let empty = json!({"bsc": 1, "name": "t", "parts": [], "wires": [], "labels": [], "probes": []});
+        let near = json!({"ops": [
+            {"op": "add", "part": {"type": "vdc", "id": "V1", "pins": [[0, 4], [0, 8]], "p": {"v": 5}}},
+            {"op": "add", "part": {"type": "res", "id": "R1", "pins": [[4, 2], [8, 2]]}},
+            {"op": "add", "part": {"type": "cap", "id": "C1", "pins": [[12, 4], [12, 8]]}},
+            {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[6, 10]]}},
+            {"op": "wire", "a": [0, 4], "b": [0, 2]}, {"op": "wire", "a": [0, 2], "b": [4, 2]},
+            {"op": "wire", "a": [0, 8], "b": [0, 10]}, {"op": "wire", "a": [0, 10], "b": [6, 10]}, {"op": "wire", "a": [6, 10], "b": [12, 10]}, {"op": "wire", "a": [12, 8], "b": [12, 10]},
+            {"op": "label", "name": "OUT", "at": [8, 2]}, {"op": "label", "name": "OUT", "at": [12, 4]}
+        ]});
+        let far = json!({"ops": [
+            {"op": "add", "part": {"type": "vsin", "id": "V1", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 4]]}},
+            {"op": "label", "name": "IN", "at": [0, 0]},
+            {"op": "add", "part": {"type": "res", "id": "R1", "pins": [[30, 0], [34, 0]], "p": {"r": 1000}}},
+            {"op": "label", "name": "IN", "at": [30, 0]}, {"op": "label", "name": "OUT", "at": [34, 0]},
+            {"op": "add", "part": {"type": "cap", "id": "C1", "pins": [[60, 0], [60, 4]], "p": {"c": 1e-7}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G2", "pins": [[60, 4]]}},
+            {"op": "label", "name": "OUT", "at": [60, 0]}
+        ]});
+        for (k, (ops, rule)) in [(near.clone(), "LABEL_TIE"), (far.clone(), "LABEL_ROUTED")].into_iter().enumerate() {
+            for modern_era in [false, true] {
+                let mut srv = Server::new("t".into(), 1);
+                srv.set_headless(true);
+                let id = 10 * k as i64;
+                assert!(call(&mut srv, id, "open_circuit", json!({"json": empty}), modern_era)["isError"].is_null());
+                let r = call(&mut srv, id + 1, "apply", ops.clone(), modern_era);
+                let text = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+                assert_eq!(r["isError"], true, "{rule}: refused for the user: {r}");
+                assert!(text.contains(rule) && text.contains("justify") && text.contains("scratch"), "{rule}: {text}");
+                assert!(srv.doc_now().unwrap()["parts"].as_array().unwrap().is_empty(), "{rule}: nothing changed");
+                // the same ops in a scratch circuit
+                let mut sc = Server::new("t".into(), 1);
+                sc.set_headless(true);
+                call(&mut sc, id + 2, "open_circuit", json!({"json": empty, "purpose": "scratch"}), modern_era);
+                let r = call(&mut sc, id + 3, "apply", ops.clone(), modern_era);
+                assert!(r["isError"].is_null(), "{rule}: scratch passes: {r}");
+                let added = ops["ops"].as_array().unwrap().iter().filter(|o| o["op"] == "add").count();
+                assert_eq!(sc.doc_now().unwrap()["parts"].as_array().unwrap().len(), added, "{rule}");
+                // and with a reason, which is kept in the circuit
+                let mut why = ops.clone();
+                why["justify"] = json!("the user asked for a net-label drawing");
+                let r = call(&mut srv, id + 4, "apply", why, modern_era);
+                assert!(r["isError"].is_null(), "{rule}: justified passes: {r}");
+                let d = srv.doc_now().unwrap();
+                assert!(d["drawingJustified"].as_array().is_some_and(|j| j.iter().any(|x| x["rule"] == rule && x["reason"] == "the user asked for a net-label drawing")), "{rule}: {}", d["drawingJustified"]);
+            }
+        }
+    }
+
+    /// BSPICE_MCP_SKILLS=0 (the bench's "noskill" arm): no extension, no skill files, the instructions do not name the
+    /// skill; the tools are the same. Switched off for this test's thread only (OFF_HERE): the environment is shared.
+    #[test]
+    fn the_skill_can_be_switched_off() {
+        assert!(!crate::mcp_skills::enabled_by(Some("0")) && crate::mcp_skills::enabled_by(Some("1")) && crate::mcp_skills::enabled_by(None));
+        crate::mcp_skills::OFF_HERE.with(|c| c.set(true));
+        let mut srv = Server::new("t".into(), 1);
+        let d = handle(&mut srv, &modern(1, "server/discover", json!({}))).unwrap()["result"].clone();
+        let l = handle(&mut srv, &modern(2, "skills/list", json!({}))).unwrap()["result"].clone();
+        let g = handle(&mut srv, &modern(3, "skills/get", json!({"uri": "skill://betterspice/SKILL.md"}))).unwrap();
+        let r = handle(&mut srv, &modern(4, "resources/read", json!({"uri": "skill://betterspice/SKILL.md"}))).unwrap();
+        let rl = handle(&mut srv, &modern(5, "resources/list", json!({}))).unwrap()["result"].clone();
+        let t = handle(&mut srv, &modern(6, "tools/list", json!({}))).unwrap()["result"]["tools"].as_array().unwrap().len();
+        crate::mcp_skills::OFF_HERE.with(|c| c.set(false));
+        assert!(d["capabilities"].get("extensions").is_none() && d["capabilities"].get("resources").is_none(), "{d}");
+        assert!(!d["instructions"].as_str().unwrap().contains("skill"), "{}", d["instructions"]);
+        assert_eq!(l["skills"], json!([]));
+        assert_eq!((g["error"]["code"].as_i64(), r["error"]["code"].as_i64()), (Some(-32602), Some(-32602)));
+        assert_eq!(rl["resources"], json!([]));
+        assert!(t > 30, "the tools stay");
     }
 
     #[test]

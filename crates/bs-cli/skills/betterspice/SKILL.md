@@ -24,13 +24,38 @@ source, the tool descriptions, and the files under `references/` of this skill.
 4. **Numbers come from a simulation, with units, and say which analysis made them** (op, tran, ac, ...). Check them
    against a hand calculation where one exists (an RC corner is 1 / (2 pi R C)). If BetterSPICE and ngspice disagree,
    `verify_circuit` shows both: find out which is right instead of picking one.
-5. **Draw it the way an engineer would** whenever someone will look at it (the window, a file you save): library
-   symbols, real catalog parts where they fit, wires between neighbouring parts (net labels only for long runs, buses,
-   rails and ground), no shorts, no open pins, signal flow left to right, supplies up, ground down. Drawing calls are
-   checked and a bad one is refused with the fix; call `check_drawing` before you show or save. A quick run nobody
-   sees: `open_circuit` with `purpose: "scratch"` skips the drawing check.
+5. **Anything the user will look at is a real schematic, drawn first time.** See "Drawing for the user" below. A
+   sketch tied together with net labels is only for a quick run nobody sees (`open_circuit` with
+   `purpose: "scratch"`), or when the user explicitly asks for a label drawing (then pass `justify` saying so).
 6. Errors and diagnostics are full sentences with a fix. Read `get_diags` after each stage and fix what it reports
    before going on. Look at every `screenshot` before you describe it.
+
+## Drawing for the user
+
+The circuit in the user's window, and every file you save or open for them, must read like a schematic an engineer
+drew. The server checks every drawing call against these rules and refuses a call that breaks one, naming the parts,
+the points and the fix (error -32013). Fix it and call again. `justify: "<why>"` lets a call through only when it
+really must be drawn that way, and the reason is stored in the circuit.
+
+- **Real symbols.** Place parts by type (`add_part` / an `add` op with `at` and `rot`, no `symbol` key) or as library
+  parts (`parts_list`, `place_part`). Never make up a symbol or a box: `create_symbol` and custom symbols are refused
+  unless no library symbol fits.
+- **Real parts where they fit.** A generic transistor, op-amp, diode or 555 gets a hint naming catalog parts; set
+  `p.modelId` to one of them (for example a 2N3904 for a small npn). Tell the user which parts stayed generic.
+- **Wires, not net-label ties.** Connect neighbouring parts with `wire` ops between their pins. Labels are for long runs
+  across the sheet, buses, and supply rails and ground (VCC, +5V, GND, a net driven by a DC source). Refused: two
+  labels of one net close enough to wire (LABEL_TIE), and a circuit whose signals are joined more by labels than by
+  wires (LABEL_ROUTED), however far apart the parts are. Use a `gnd` part, not a GND label, wherever you can.
+- **No shorts, nothing through a part.** Refused: two net names on one net, a part with every pin on one net, a wire
+  through a part body or over a pin it does not end at, a wire end on the middle of another wire, overlapping wires
+  or bodies, pins that fit no orientation of the symbol (drawn as a dashed box).
+- **Complete.** Dangling wire ends and open pins are listed as `drawingTodo` while you build and refused at
+  `save_circuit` / `open_circuit`.
+- **Layout like a real schematic.** Signal flow left to right, supplies at the top, ground at the bottom, series parts
+  in a row, readable gaps (at least 1 grid unit between bodies), few crossings. Two-pin parts are 4 grid units pin to
+  pin. Place with `at` and `rot`, read the real pin points back with `get_circuit`, then wire to exactly those points.
+  More in `references/drawing.md`.
+- Before you show or save: `check_drawing` must say `ok: true`, and look at a `screenshot`.
 
 ## The circuit model (read before building)
 
