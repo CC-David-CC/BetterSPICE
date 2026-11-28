@@ -237,7 +237,7 @@ table.meas tr.sel td { color: var(--accent-text); }
 .diag-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .diag-wrap .diag-list { position: static; flex: 1; min-height: 0; }
 .diag-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--rule); flex: none; flex-wrap: wrap; }
-.diag-bar .diag-q { height: 24px; min-width: 160px; flex: 1 1 160px; max-width: 320px; }
+.diag-bar .diag-q { height: 24px; min-width: 184px; flex: 1 1 184px; max-width: 320px; }  /* 184 px: the placeholder "Filter by code, part or text" was cut at a 1024 px window (B3-15, T1) */
 .diag-bar select.input { height: 24px; margin-left: 4px; }
 .diag-gh { margin: 0; padding: 6px 14px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--panel); position: sticky; top: 0; border-bottom: 1px solid var(--rule); }
 .diag-more { margin: 8px 14px; }
@@ -831,8 +831,8 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-sec .insp-model { padding-bottom: 8px; }
 .insp-sec .insp-more { padding-bottom: 12px; }
 .insp-live-g { padding: 0 0 10px; gap: 3px 16px; }
-/* one field: label (drag sideways to scrub) | value; slider, notes and errors on full-width rows below */
-.insp-field { grid-template-columns: minmax(0, 1fr) minmax(104px, 44%); gap: 4px 8px; }
+/* one field: label (drag sideways to scrub) | value; slider, notes and errors on full-width rows below. The value is at least 124 px: at a 1024 px window "no rating" and "100 kHz" were cut in a 104 px field with its unit and standard-values button, ui-suite B3-15, T1 */
+.insp-field { grid-template-columns: minmax(0, 1fr) minmax(124px, 44%); gap: 4px 8px; }
 .insp-lc { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .insp-lc .insp-lab { min-width: 0; overflow-wrap: break-word; hyphens: auto; line-height: 1.25; }
 .insp-lab.scrub { cursor: ew-resize; user-select: none; touch-action: none; }
