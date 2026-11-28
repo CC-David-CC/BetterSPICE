@@ -39,6 +39,10 @@ if os.path.exists(_ng) and 'BSPICE_NGSPICE' not in ENV:
 TMP = os.environ.get('BS_EDGE_TMP') or tempfile.mkdtemp(prefix='bs-edge-', dir=os.environ.get('BS_TMP') or None)
 os.makedirs(TMP, exist_ok=True)
 
+# where the fuzzers keep the inputs of a failing check: never inside TMP, which they delete on exit (FZ5 said "Inputs in
+# <TMP>/fuzz-found" and removed that folder; the tier runner also removes <run>/tmp). Under the runner: <run>/found (T1)
+FOUND = os.path.join(os.environ['BS_TEST_RUN_DIR'], 'found') if os.environ.get('BS_TEST_RUN_DIR') else os.path.normpath(TMP) + '-found'
+
 _t0 = {}
 RESULTS = []
 

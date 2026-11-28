@@ -48,21 +48,25 @@ export function loadWasm() {
   return import(pathToFileURL(js).href).then(m => { m.initSync({ module: fs.readFileSync(path.join(PKG, 'bs_wasm_bg.wasm')) }); wasm = m; return m; });
 }
 
-let vite = null;
+let vite = null, viteCache = null;
 /** A vite server in middleware mode for ssrLoadModule of ui/src (the JS fallback engine, core.ts, probe.ts). No file watcher:
  *  a test reads the sources once. */
 export async function viteLoad(mod) {
   if (!vite) {
     const req = createRequire(path.join(root, 'ui', 'package.json'));
     const { createServer } = await import(pathToFileURL(req.resolve('vite')).href);
-    vite = await createServer({ root: path.join(root, 'ui'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+    // a cache folder of this process: the suite's workers (and any other vite on the PC) shared ui/node_modules/.vite and
+    // renamed deps_temp_* over each other ("EPERM: operation not permitted, rename ... .vite\deps", LV-ERROR in a weekly
+    // run, T1); in the temp folder it goes with the run
+    viteCache = path.join(os.tmpdir(), `bs-live-vite-${process.pid}`);
+    vite = await createServer({ root: path.join(root, 'ui'), appType: 'custom', logLevel: 'silent', cacheDir: viteCache, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
     // vite keeps a file watcher even with watch null: its events (every write in the repo by a build or another run) took
     // 9 to 15 % of a JS engine run's time; the modules are read once, nothing needs it
     await vite.watcher?.close();
   }
   return vite.ssrLoadModule(mod);
 }
-export async function closeVite() { if (vite) { await vite.close(); vite = null; } }
+export async function closeVite() { if (vite) { await vite.close(); vite = null; fs.rmSync(viteCache, { recursive: true, force: true }); } }
 
 /** Every example circuit (repo-relative, sorted), the folders starting with _ left out. */
 export function examples() {

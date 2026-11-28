@@ -75,7 +75,7 @@ def main():
     a = sys.argv[1:]
     n, nops, ui_n = arg(a, '--n', 500), arg(a, '--ops', 40), arg(a, '--ui-n', 2000)
     seed = arg(a, '--seed', week_seed())
-    found = arg(a, '--found', os.path.join(TMP, 'fuzz-found'))
+    found = arg(a, '--found', FOUND)
     rng = random.Random(seed)
     ss = seeds()
     d = os.path.join(TMP, 'fz1')

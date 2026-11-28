@@ -79,7 +79,7 @@ def main():
     a = sys.argv[1:]
     n = int(a[a.index('--n') + 1]) if '--n' in a else 500
     seed = int(a[a.index('--seed') + 1]) if '--seed' in a else week_seed()
-    found = a[a.index('--found') + 1] if '--found' in a else os.path.join(TMP, 'fuzz-found')
+    found = a[a.index('--found') + 1] if '--found' in a else FOUND
     rng = random.Random(seed)
     cwd = os.path.join(TMP, 'mcpcwd')
     os.makedirs(cwd, exist_ok=True)

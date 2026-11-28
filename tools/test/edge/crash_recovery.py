@@ -10,7 +10,7 @@ restore (the default) and the autosave recovery with File > Reopen last session 
 storage reaches the disk some time after the write, and a hard kill loses what has not arrived (the same wait as
 tools/qa/restore-exe.mjs).
 """
-import json, os, shutil, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -19,6 +19,14 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'qa'))
 
 def out(i, ok, msg, skip=False):
     print(json.dumps({'id': i, 'ok': bool(ok) or skip, 'skip': skip, 'ms': 0, 'msg': msg + (': skipped' if skip else '')}), flush=True)
+
+
+def exe_identifier(exe, default):
+    data = open(exe, 'rb').read()
+    cands = [os.environ.get('BS_HARNESS_ID', '')]
+    m = re.search(rb'app\.betterspice\.(?:[a-z0-9]*?lane\d\d|[a-z0-9]*?harness)', data)
+    cands += [m.group(0).decode() if m else '', default]
+    return next((c for c in cands if c and c.encode() in data), default)
 
 
 def main():
@@ -34,7 +42,10 @@ def main():
     shutil.rmtree(scratch, ignore_errors=True)
     os.makedirs(scratch, exist_ok=True)
     from real_exe_lib import RealExe, DEFAULT_IDENTIFIER
-    ident = a[a.index('--identifier') + 1] if '--identifier' in a else DEFAULT_IDENTIFIER   # a patched copy (tools/test/realexe.py)
+    # the exe's own private identifier: --identifier (a patched copy, tools/test/realexe.py), else the one the exe carries
+    # (BS_HARNESS_ID or a harness / laneNN name, as tools/qa/make-parallel-exe.py reads it). Before, a harness built with
+    # any identifier but the default stopped at "does not carry the private identifier app.betterspice.cgharness" (T1)
+    ident = a[a.index('--identifier') + 1] if '--identifier' in a else exe_identifier(exe, DEFAULT_IDENTIFIER)
     node = shutil.which('node') or 'node'
     bad = 0
     for phase in (1, 2, 3):

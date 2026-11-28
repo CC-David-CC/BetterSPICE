@@ -99,7 +99,8 @@ check(/no key/.test(await rowText('Capacitor')), 'the row says no key');
 await ev(() => [...document.querySelectorAll('.dlg.keys .dlg-h button')].find(b => /Reset all/.test(b.textContent)).click()); await sleep(200);
 check(await ev(() => /Put all \d+ changed keys back/.test(document.querySelector('.dlg.keys .keys-confirm')?.textContent ?? '')), 'Reset all asks first');
 await page.screenshot({ path: path.join(OUT, 'keys-confirm-dark.png') });
-await ev(() => [...document.querySelectorAll('.dlg.keys .keys-confirm button')].find(b => /Yes/.test(b.textContent)).click()); await sleep(250);
+// the button names its outcome since V6 (b7243eb3a): "Yes, reset all" became "Reset all keys" (T1)
+await ev(() => [...document.querySelectorAll('.dlg.keys .keys-confirm button')].find(b => /^Reset all keys$/.test(b.textContent.trim())).click()); await sleep(250);
 check((await keyOf('edit.rotate')) === 'Space' && (await keyOf('place.cap')) === 'C' && (await keyOf('place.res')) === 'R', 'Reset all puts every default back');
 
 // ---- light theme

@@ -73,7 +73,9 @@ def main():
         print('wsl: sync failed')
         return 2
     if cmd == 'cargo':
-        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1']).returncode
+        # the machine's limit for every cargo command (CARGO_BUILD_JOBS, 3 on this PC): 4 was fixed here (T1)
+        JOBS = int(os.environ.get('CARGO_BUILD_JOBS', '3'))
+        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS={JOBS} CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1']).returncode
     if cmd == 'ui':
         tests = ' '.join(shlex.quote(t) for t in sys.argv[2:]) or 'tests/*.test.mjs'
         return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || cp -a /root/bs/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
