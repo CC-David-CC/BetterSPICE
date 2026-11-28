@@ -876,6 +876,40 @@ pub fn node_row_roles(comments: &[String], pins: &[String], class: Class) -> Opt
     ["inp", "inn", "vp", "vn", "out"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
 }
 
+/// Op-amp pins from a Linear Technology `[Spice2]` node list in the header (`* Node List: IN+(3) IN-(2) VCC(7) VEE(4) OUT(6) SHDN(8)`
+/// over `.SUBCKT LT6010 3 2 7 4 6 8`, the LT macros in Micro-Cap's linear.lib): each name with the node it is on. A shut-down pin is an
+/// `en` (tied high, and the order with it at V- follows, see [`candidates`]).
+pub fn node_list_roles(comments: &[String], pins: &[String], class: Class) -> Option<Vec<&'static str>> {
+    if !matches!(class, Class::Opamp | Class::Comparator) {
+        return None;
+    }
+    let c = comments.iter().find(|c| c.trim_start_matches('*').trim_start().to_ascii_lowercase().starts_with("node list"))?;
+    let list = c.split_once(':')?.1;
+    let mut roles = vec!["x"; pins.len()];
+    let mut n = 0;
+    for tok in list.split_whitespace() {
+        let (name, rest) = tok.split_once('(')?;
+        let node = rest.strip_suffix(')')?;
+        let i = pins.iter().position(|p| p.eq_ignore_ascii_case(node))?;
+        roles[i] = name_role(name, class).filter(|r| *r != "en").or_else(|| shutdown_name(name)).unwrap_or("x");
+        n += 1;
+    }
+    (n == pins.len() && ["inp", "inn", "vp", "vn", "out"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1)).then_some(roles)
+}
+
+/// An LTspice symbol is drawn for LTspice's own model of the part: another library's model of the same name can number its pins otherwise
+/// (Micro-Cap's LT6010 `3 2 7 4 6 8` = IN+ IN- VCC VEE OUT SHDN, LTspice's LT6010.asy IN+ IN- OUT VCC VEE SHDN; Micro-Cap's MAX4231
+/// `1 = IN+, 2 = VSS, 3 = IN-, 4 = OUT, 5 = SHDN, 6 = VDD`, MAX4231.asy In+ In- V+ V- OUT SHDN). False when the roles the model's own header
+/// gives and the symbol's names disagree on a pin both name with an op-amp core role (inputs, supplies, output): the header wins.
+pub fn symbol_fits_header(header: &[&'static str], sym_names: &[String], class: Class) -> bool {
+    const CORE: [&str; 5] = ["inp", "inn", "vp", "vn", "out"];
+    header.len() == sym_names.len()
+        && header.iter().zip(sym_names).all(|(h, n)| {
+            let s = name_role(n, class);
+            !(CORE.contains(h) && s.is_some_and(|s| CORE.contains(&s))) || s == Some(*h)
+        })
+}
+
 /// Op-amp pins from `PINOUT ORDER` names with the pin numbers on the row under them, over two rows (`* PINOUT ORDER +IN -IN +ILIM -ILIM OUT +VB -VB` /
 /// `* 1 2 5 4 3 6 7` / `* COMP COMP +VS -VS` / `* 8 9 10 11`, Apex MP108, MP111). The current-limit pins carry the output and the boost supplies
 /// sit on the main ones; the output stage is not connected otherwise.
@@ -2344,7 +2378,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| node_row_roles(&c, pins, class)).or_else(|| two_row_roles(&c, pins, class)).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
+        explicit_roles(&c, pins, class).or_else(|| node_list_roles(&c, pins, class)).or_else(|| node_row_roles(&c, pins, class)).or_else(|| two_row_roles(&c, pins, class)).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
     });
     // numbered pins of an LTspice model: the symbol says which is which
     let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
@@ -2357,6 +2391,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         c.extend(body_comments(lib, f, l));
         pinout_order_names(&c, pins.len()).or_else(|| if class == Class::Regulator { regulator_name_row(&header_comments(lib, f, l), pins.len()) } else { None }).map(|n| canonical_pin_names(n, class))
     });
+    // the symbol is LTspice's, drawn for LTspice's own model: a header that numbers this model's pins otherwise is what this model says
+    let sym_pins = match (sym_pins, &ladder) {
+        (Some(s), Some(h)) if matches!(class, Class::Opamp | Class::Comparator) && !symbol_fits_header(h, &s, class) => {
+            debug_log(format!("roles {name}: the header's pins {h:?} disagree with the symbol's {s:?}: the header is used"));
+            None
+        }
+        (s, _) => s,
+    };
     let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
     // the header or the symbol names the pins: a gain stage found by scanning other pins is a wrong reading, whatever it shows (PA04 below its minimum supply:
     // 0.37 V/V from the compensation pin with the supplies swapped)
@@ -4533,6 +4575,34 @@ D1 OUT GND DX
         // AMS1117-ADJ: pins named ADJ OUT IN, no ground pin: the named order comes first
         let n: Vec<String> = ["ADJ", "OUT", "IN"].iter().map(|s| s.to_string()).collect();
         assert_eq!(candidates(Class::Regulator, &n, None)[0], vec!["adj", "out", "in"]);
+    }
+
+    #[test]
+    fn a_header_that_numbers_the_pins_otherwise_wins_over_the_ltspice_symbol() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // Micro-Cap linear.lib LT6010 (and LT1784): `* Node List: IN+(3) IN-(2) VCC(7) VEE(4) OUT(6) SHDN(8)` over `.SUBCKT LT6010 3 2 7 4 6 8`
+        let pins = s(&["3", "2", "7", "4", "6", "8"]);
+        let c = s(&["* Version 1.66 Copyright Linear Technology Corp. 5/14/04. All rights reserved. [Spice2]", "* Node List: IN+(3) IN-(2) VCC(7) VEE(4) OUT(6) SHDN(8)"]);
+        let h = node_list_roles(&c, &pins, Class::Opamp).expect("node list");
+        assert_eq!(h, vec!["inp", "inn", "vp", "vn", "out", "en"]);
+        // LTspice's LT6010.asy is drawn for its LTC2.lib model: IN+ IN- OUT VCC VEE SHDN
+        let sym = canonical_pin_names(s(&["IN+", "IN-", "OUT", "VCC", "VEE", "SHDN"]), Class::Opamp);
+        assert!(!symbol_fits_header(&h, &sym, Class::Opamp));
+        // the header's order comes first, its shut-down pin also at V- (LT6010: SHDN at V+ is off, floating or at V- on)
+        let cands = candidates(Class::Opamp, &pins, Some(h.clone()));
+        assert_eq!(cands[0], h);
+        assert!(cands.iter().any(|r| r.as_slice() == ["inp", "inn", "vp", "vn", "out", "vn"]));
+        // Micro-Cap maxim.lib MAX4231: `1 = IN+ 2 = VSS 3 = IN- 4 = OUT 5 = SHDN 6 = VDD`; MAX4231.asy In+ In- V+ V- OUT SHDN
+        let pins = s(&["1", "2", "3", "4", "5", "6"]);
+        let c = s(&["* Connections", "*      1  = IN+", "*      2  = VSS", "*      3  = IN-", "*      4  = OUT", "*      5  = SHDN", "*      6  = VDD"]);
+        let h = explicit_roles(&c, &pins, Class::Opamp).expect("designations");
+        assert_eq!(&h[..4], &["inp", "vn", "inn", "out"]);
+        assert_eq!(h[5], "vp");
+        let sym = canonical_pin_names(s(&["In+", "In-", "V+", "V-", "OUT", "SHDN"]), Class::Opamp);
+        assert!(!symbol_fits_header(&h, &sym, Class::Opamp));
+        // a symbol that agrees with the header is kept; pins only one of them names do not count
+        assert!(symbol_fits_header(&["inp", "inn", "vp", "vn", "out", "x"], &canonical_pin_names(s(&["IN+", "IN-", "V+", "V-", "OUT", "SHDN"]), Class::Opamp), Class::Opamp));
+        assert!(symbol_fits_header(&["inp", "inn", "vp", "vn", "out", "en"], &canonical_pin_names(s(&["IN+", "IN-", "V+", "V-", "OUT", "COMP"]), Class::Opamp), Class::Opamp));
     }
 
     #[test]
