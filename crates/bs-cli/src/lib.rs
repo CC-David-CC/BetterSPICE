@@ -10,6 +10,7 @@ pub mod examples;
 pub mod fsx;
 pub mod hub;
 pub mod mcp;
+pub mod mcp_skills;
 pub mod ngloop;
 pub mod ngnoise;
 pub mod ngspice;

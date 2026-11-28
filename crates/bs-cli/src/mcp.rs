@@ -592,6 +592,7 @@ impl Headless {
             "move" => self.apply(vec![json!({"op": "move", "ids": a.get("ids"), "dx": a.get("dx"), "dy": a.get("dy")})]),
             "simulate" => {
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
+                no_parts_refused(self.doc_mut()?)?;
                 let d = self.doc_mut()?.to_string();
                 // the result's number columns go to a store, not into the Value (see Last)
                 let scope = bs_cols::Scope::open();
@@ -668,6 +669,7 @@ impl Headless {
                     return Err(tool_err(format!("temp_sweep runs op, tran, ac, dc or noise, not \"{analysis}\".")));
                 }
                 let doc = self.doc_mut()?.clone();
+                no_parts_refused(&doc)?;
                 let temps = crate::tempsweep::spec_text(a.get("temps")).unwrap_or_else(|| crate::tempsweep::DEFAULT_TEMPS.to_string());
                 let corners = crate::tempsweep::corners_spec(a.get("corners"));
                 let runs = crate::tempsweep::plan(&doc, &temps, corners.as_deref()).map_err(tool_err)?;
@@ -705,6 +707,7 @@ impl Headless {
             }
             "tolerance" => {
                 let d = self.doc_mut()?.clone();
+                no_parts_refused(&d)?;
                 let accurate = accurate_needed(&d.to_string());
                 let r = crate::tol_cmd::tolerance(&d, self.path.as_deref(), a, accurate)?;
                 Ok(r)
@@ -1256,6 +1259,19 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
 // `engine: "ngspice"` and the deck in `netlist`. Used by headless MCP `simulate` and the desktop `simulate` command.
 
 
+/// What the run tools answer on an empty schematic (no part, no module): the same words as the window's (agent/bridge.ts
+/// EMPTY_TOOL), where Run and Simulate are off until a part is placed.
+pub const EMPTY_TOOL: &str = "The schematic is empty, so there is nothing to run. Add a part first (add_part or place_part), then run it.";
+
+/// Refuses a run of a document with no part and no module (sheet) on it, with EMPTY_TOOL.
+fn no_parts_refused(d: &Value) -> Result<(), hub::RpcError> {
+    let none = |k: &str| d.get(k).and_then(|v| v.as_array()).map_or(true, |a| a.is_empty());
+    if none("parts") && none("sheets") {
+        return Err(tool_err(EMPTY_TOOL.to_string()));
+    }
+    Ok(())
+}
+
 /// True when the document needs the ngspice path. A document the engine cannot parse is left to the native
 /// path, which reports the parse error with its usual Diag.
 pub fn accurate_needed(json: &str) -> bool {
@@ -1506,7 +1522,8 @@ Draw it the way an engineer would, every time the user sees it (the window, a fi
 3. Read get_diags after each stage and fix what it reports before going on.
 4. Once the circuit is complete, add probes on the signals that matter, run_live so the user sees it working (set the speed so the behaviour is visible: about one period of the slowest signal per second), and show_trace the key signals. Use simulate or run_analysis for numbers.
 Never build a circuit in a file and hand it over while the app is running. If a tool says it cannot reach the BetterSPICE window, stop and tell the user what it says. When the app is not running, tools edit .bsc files headlessly (open_circuit first).
-Coordinates are integer grid units, and pins follow docs/DEVICES.md order. Errors are full sentences with a fix.";
+Coordinates are integer grid units, and pins follow docs/DEVICES.md order. Errors are full sentences with a fix.
+This server also serves the skill betterspice (skill://betterspice/SKILL.md): the rules for the user's window and headless runs, the circuit model, pin order and tested steps from an empty circuit to measured numbers. Load it before your first build.";
 
 /// Tools that only read the catalog or the parts library: they work the same without the window.
 pub const READ_ONLY: [&str; 6] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples", "model_info"];
@@ -1880,7 +1897,34 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
         return if msg.get("result").is_some() || msg.get("error").is_some() { None } else { id.map(|id| hub::rpc_response(&id, Err(hub::RpcError::new(-32600, "Invalid Request: the message has no `method`.")))) };
     };
     let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    // MCP revision 2026-07-28 ("modern"): no initialize, every request names its version and the client's capabilities
+    // in _meta, and every result says resultType. A request without that _meta is served as before (2025-06-18 and
+    // older, after initialize). Both eras work in one process (dual-era server, basic/versioning).
+    let meta = params.get("_meta");
+    let requested = meta.and_then(|m| m.get(META_VERSION)).and_then(|v| v.as_str());
+    let modern = requested.is_some() || method == "server/discover";
+    if let Some(v) = requested {
+        if v != MODERN {
+            let e = hub::RpcError { code: E_UNSUPPORTED_VERSION, message: "Unsupported protocol version".into(), data: Some(json!({"supported": [MODERN], "requested": v})) };
+            return id.map(|id| hub::rpc_response(&id, Err(e)));
+        }
+        if meta.and_then(|m| m.get(META_CAPS)).map(|c| !c.is_object()).unwrap_or(true) {
+            let e = hub::RpcError::new(hub::E_PARAMS, format!("Invalid params: a {MODERN} request carries _meta[\"{META_CAPS}\"]."));
+            return id.map(|id| hub::rpc_response(&id, Err(e)));
+        }
+        if let Some(n) = meta.and_then(|m| m.pointer(&format!("/{}/name", META_CLIENT.replace('/', "~1")))).and_then(|v| v.as_str()) {
+            if std::env::var("BSPICE_AGENT_NAME").is_err() {
+                srv.agent = hub::sanitize_agent(n);
+            }
+        }
+    }
+    let uri_param = || params.get("uri").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let result: Result<Value, hub::RpcError> = match method {
+        "server/discover" => Ok(json!({
+            "supportedVersions": [MODERN],
+            "capabilities": server_capabilities(true),
+            "instructions": INSTRUCTIONS
+        })),
         "initialize" => {
             if let Some(n) = params.pointer("/clientInfo/name").and_then(|v| v.as_str()) {
                 if std::env::var("BSPICE_AGENT_NAME").is_err() {
@@ -1890,7 +1934,7 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
             let pv = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or(PROTOCOL).to_string();
             Ok(json!({
                 "protocolVersion": pv,
-                "capabilities": {"tools": {"listChanged": false}},
+                "capabilities": server_capabilities(false),
                 "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": INSTRUCTIONS
             }))
@@ -1924,12 +1968,57 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
                 }
             }
         }
-        "resources/list" => Ok(json!({"resources": []})),
+        // the skill files (crates/bs-cli/skills), as resources for every client and through the Skills extension
+        "resources/list" => Ok(crate::mcp_skills::resources()),
+        "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
+        "resources/read" => {
+            let u = uri_param();
+            crate::mcp_skills::read(&u).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown resource `{u}`. resources/list names them.")))
+        }
+        "skills/list" => Ok(crate::mcp_skills::list()),
+        "skills/get" => {
+            let u = uri_param();
+            crate::mcp_skills::get(&u).ok_or_else(|| hub::RpcError::new(hub::E_PARAMS, format!("Unknown skill `{u}`. skills/list names them.")))
+        }
         "prompts/list" => Ok(json!({"prompts": []})),
         _ => Err(hub::RpcError::new(hub::E_METHOD, format!("Method `{method}` is not supported by bspice mcp."))),
     };
     let id = id?; // notifications get no reply
+    let result = if modern { result.map(|v| modern_result(method, v)) } else { result };
     Some(hub::rpc_response(&id, result.map_err(|e| clip_error(&e))))
+}
+
+/// The MCP revision with per-request metadata (server/discover, the Skills extension in Claude Code).
+pub const MODERN: &str = "2026-07-28";
+const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
+const META_CLIENT: &str = "io.modelcontextprotocol/clientInfo";
+const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
+/// UnsupportedProtocolVersionError (basic/versioning).
+pub const E_UNSUPPORTED_VERSION: i64 = -32022;
+/// The extension that serves skills (SEP-2640).
+pub const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
+
+/// What the server offers: tools, the skill files as resources, and the Skills extension (no directory reads).
+fn server_capabilities(modern: bool) -> Value {
+    let tools = if modern { json!({}) } else { json!({"listChanged": false}) };
+    json!({"tools": tools, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
+}
+
+/// A modern result: resultType, the caching hints the cacheable operations must carry, and the server's name.
+fn modern_result(method: &str, mut v: Value) -> Value {
+    if let Some(o) = v.as_object_mut() {
+        o.insert("resultType".into(), json!("complete"));
+        if matches!(method, "server/discover" | "tools/list" | "prompts/list" | "resources/list" | "resources/templates/list" | "resources/read" | "skills/list" | "skills/get") {
+            o.insert("ttlMs".into(), json!(crate::mcp_skills::TTL_MS));
+            o.insert("cacheScope".into(), json!("public"));
+        }
+        let meta = o.entry("_meta").or_insert_with(|| json!({}));
+        if let Some(m) = meta.as_object_mut() {
+            m.insert(META_SERVER.into(), json!({"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")}));
+        }
+    }
+    v
 }
 
 /// Longest text an error answer carries in one string (its message, each string of its data).
@@ -2039,6 +2128,25 @@ mod platform_tests {
         let w = waveform(&r.into(), "V(A)", &json!({})).unwrap();
         assert_eq!(w["x"], json!([0.0, 1.0, 2.0, 3.0]));
         assert_eq!(w["y"], json!([1.0, null, 3.0, 4.0]));
+    }
+
+    /// V1 (owner, 28 Nov): an empty schematic has nothing to run. simulate, tolerance and temp_sweep said "The circuit has
+    /// no ground", which sent an agent looking for a ground. Now they say the schematic is empty, and run again once a
+    /// part is on it.
+    #[test]
+    fn an_empty_schematic_is_not_run() {
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "e", "parts": [], "wires": [], "labels": [], "probes": []}})).unwrap();
+        for (name, args) in [("simulate", json!({"analysis": "op"})), ("simulate", json!({"analysis": "tran", "stop": "1m"})), ("tolerance", json!({"analysis": "op", "runs": 2})), ("temp_sweep", json!({"analysis": "op"}))] {
+            let e = h.call(name, &args).expect_err(name);
+            assert_eq!(e.message, EMPTY_TOOL, "{name}");
+        }
+        h.call("apply", &json!({"ops": [
+            {"op": "add", "part": {"type": "vdc", "id": "V1", "pins": [[0, 0], [0, 4]], "p": {"v": 5}}},
+            {"op": "add", "part": {"type": "res", "id": "R1", "pins": [[0, 0], [0, 4]], "p": {"r": 1000}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 4]]}}
+        ]})).unwrap();
+        h.call("simulate", &json!({"analysis": "op"})).expect("a circuit with parts runs");
     }
 
     /// A run held as columns (bs_cols markers, 8 bytes a number) answers simulate, get_waveform, get_measurements and
@@ -2201,6 +2309,86 @@ mod platform_tests {
             let back = hub::pct_decode(q.split_once("agent=").unwrap().1);
             assert_eq!(back, name, "{u}");
         }
+    }
+
+    fn modern(id: i64, method: &str, mut params: Value) -> Value {
+        params["_meta"] = json!({"io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientInfo": {"name": "claude-code", "version": "2.1.331"}, "io.modelcontextprotocol/clientCapabilities": {}});
+        json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+    }
+
+    /// MCP 2026-07-28 (dual-era): server/discover answers with the version, the capabilities and the Skills extension;
+    /// every modern result carries resultType and, for the cacheable ones, ttlMs and cacheScope; another version is
+    /// UnsupportedProtocolVersionError with the supported list; a modern request without client capabilities is refused.
+    #[test]
+    fn the_2026_revision_is_served_beside_the_old_handshake() {
+        let mut srv = Server::new("t".into(), 1);
+        let d = handle(&mut srv, &modern(1, "server/discover", json!({}))).unwrap()["result"].clone();
+        assert_eq!(d["supportedVersions"], json!([MODERN]));
+        assert_eq!(d["capabilities"]["extensions"][SKILLS_EXTENSION], json!({}), "skills, no directory reads");
+        assert!(d["capabilities"]["tools"].is_object() && d["capabilities"]["resources"].is_object());
+        assert_eq!((d["resultType"].as_str(), d["cacheScope"].as_str()), (Some("complete"), Some("public")));
+        assert!(d["ttlMs"].as_u64().unwrap() > 0);
+        assert_eq!(d["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "bspice");
+        assert!(d["instructions"].as_str().unwrap().contains("skill://betterspice/SKILL.md"));
+        assert_eq!(srv.agent, "claude-code", "the client's name from _meta, as initialize takes it");
+
+        let t = handle(&mut srv, &modern(2, "tools/list", json!({}))).unwrap()["result"].clone();
+        assert!(t["tools"].as_array().unwrap().len() > 30);
+        assert_eq!((t["resultType"].as_str(), t["cacheScope"].as_str()), (Some("complete"), Some("public")));
+        let p = handle(&mut srv, &modern(3, "ping", json!({}))).unwrap()["result"].clone();
+        assert_eq!(p["resultType"], "complete");
+        assert!(p.get("ttlMs").is_none(), "ping is not cacheable");
+
+        let mut old = modern(4, "tools/list", json!({}));
+        old["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = json!("1900-01-01");
+        let e = handle(&mut srv, &old).unwrap()["error"].clone();
+        assert_eq!(e["code"], E_UNSUPPORTED_VERSION);
+        assert_eq!(e["data"], json!({"supported": [MODERN], "requested": "1900-01-01"}));
+        let mut nocaps = modern(5, "tools/list", json!({}));
+        nocaps["params"]["_meta"].as_object_mut().unwrap().remove("io.modelcontextprotocol/clientCapabilities");
+        assert_eq!(handle(&mut srv, &nocaps).unwrap()["error"]["code"], -32602);
+
+        // the old handshake is unchanged, plus the resources capability; its results carry no modern fields
+        let i = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 6, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}})).unwrap()["result"].clone();
+        assert_eq!(i["protocolVersion"], "2025-06-18");
+        assert_eq!(i["capabilities"]["tools"], json!({"listChanged": false}));
+        assert!(i["capabilities"]["resources"].is_object());
+        let lt = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 7, "method": "tools/list"})).unwrap()["result"].clone();
+        assert!(lt.get("resultType").is_none() && lt.get("ttlMs").is_none());
+    }
+
+    /// The Skills extension (SEP-2640): skills/list with the frontmatter and the manifest, skills/get by the SKILL.md uri,
+    /// resources/read of every file in the manifest with the digest and size it names; unknown uris are Invalid params.
+    #[test]
+    fn the_betterspice_skill_is_listed_got_and_read() {
+        use sha2::Digest;
+        let mut srv = Server::new("t".into(), 1);
+        let l = handle(&mut srv, &modern(1, "skills/list", json!({}))).unwrap()["result"].clone();
+        assert_eq!(l["resultType"], "complete");
+        assert!(l["ttlMs"].as_u64().is_some() && l["cacheScope"] == "public");
+        let s = l["skills"][0].clone();
+        assert_eq!(s["uri"], "skill://betterspice/SKILL.md");
+        assert_eq!(s["frontmatter"]["name"], "betterspice");
+        let g = handle(&mut srv, &modern(2, "skills/get", json!({"uri": "skill://betterspice/SKILL.md"}))).unwrap()["result"].clone();
+        assert_eq!(g["skill"], s);
+        assert_eq!(g["resultType"], "complete");
+        for f in s["resources"].as_array().unwrap() {
+            let r = handle(&mut srv, &modern(3, "resources/read", json!({"uri": f["uri"]}))).unwrap()["result"].clone();
+            let text = r["contents"][0]["text"].as_str().unwrap();
+            assert_eq!(text.len() as u64, f["size"].as_u64().unwrap());
+            let hex: String = sha2::Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(f["digest"].as_str().unwrap(), format!("sha256:{hex}"));
+            assert_eq!(r["cacheScope"], "public");
+        }
+        let skill_md = handle(&mut srv, &modern(4, "resources/read", json!({"uri": "skill://betterspice/SKILL.md"}))).unwrap()["result"]["contents"][0]["text"].as_str().unwrap().to_string();
+        assert_eq!(crate::mcp_skills::frontmatter(&skill_md), s["frontmatter"], "the frontmatter in the list is the file's");
+        for (m, u) in [("skills/get", "skill://nope/SKILL.md"), ("resources/read", "skill://betterspice/nope.md"), ("resources/read", "file:///etc/passwd")] {
+            assert_eq!(handle(&mut srv, &modern(5, m, json!({"uri": u}))).unwrap()["error"]["code"], -32602, "{m} {u}");
+        }
+        // a client without the extension sees the files as plain resources (the old handshake too)
+        let r = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 6, "method": "resources/list"})).unwrap()["result"].clone();
+        let uris: Vec<&str> = r["resources"].as_array().unwrap().iter().map(|x| x["uri"].as_str().unwrap()).collect();
+        assert_eq!(uris, ["skill://betterspice/SKILL.md", "skill://betterspice/references/circuits.md", "skill://betterspice/references/analysis.md"]);
     }
 
     #[test]

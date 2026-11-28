@@ -43,6 +43,32 @@ or in `.mcp.json` / `claude_desktop_config.json`:
 
 The agent name (shown to the user as `ai:<name>` in the presence bar, activity log and AI badges) is the MCP client's `clientInfo.name`, or `BSPICE_AGENT_NAME`. `BSPICE_PORT` overrides 47800.
 
+### The BetterSPICE skill (Skills over MCP)
+
+`bspice mcp` also serves a skill, `betterspice`, through the MCP Skills extension (`io.modelcontextprotocol/skills`,
+[SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview)): the rules for the user's window and for headless
+runs, the circuit model, pin order, and tested steps from an empty circuit to measured numbers. The files are in
+`crates/bs-cli/skills/betterspice/` (SKILL.md, references/circuits.md, references/analysis.md) and are compiled into
+bspice, so the manifest (size and SHA-256 of every file) always matches what is served.
+
+- **Claude Code** v2.1.331 or later lists it as `bspice:betterspice` (`/` or `/skills`), and Claude loads it by itself
+  when a task fits, or when you type `/bspice:betterspice`. Claude Code supports MCP skills in the terminal, in background
+  sessions and in local sessions of the Desktop app, not in `claude -p` or the Agent SDK. Rules for a server's skills:
+  `Skill(mcp__bspice__*)` (see Claude Code's MCP docs, "Use skills from MCP servers").
+- **Protocol.** The server is dual-era. A request whose `params._meta` names `io.modelcontextprotocol/protocolVersion`
+  `2026-07-28` is served statelessly by that revision: `server/discover` (supported versions, capabilities with
+  `extensions: {"io.modelcontextprotocol/skills": {}}`, instructions), `skills/list`, `skills/get {uri}`,
+  `resources/read {uri}`, and every result carries `resultType` (plus `ttlMs` and `cacheScope` where the revision asks
+  for them). Another version answers `-32022` with the supported list; a modern request without
+  `io.modelcontextprotocol/clientCapabilities` answers `-32602`. Without that `_meta` the server works as before
+  (`initialize`, revisions up to 2025-06-18), and `resources/list` shows the skill files as plain resources to clients
+  that do not know the extension.
+- **Scripts and tests** start the server with `BSPICE_PORT=1` (or `BSPICE_HEADLESS=1`) so nothing reaches the user's
+  window: the skill says the same to the agent.
+- Tests: `cargo test -p bs-cli --lib mcp` (protocol and manifest) and `python -I tools/qa/v3-mcp-skill-client.py --bspice
+  <bspice.exe>` (a 2026-07-28 client loads the skill as a host does, then follows the skill's own RC low-pass recipe:
+  fc must be 1 / (2 pi R C) = 1591.55 Hz within 1 %).
+
 ### Raw WebSocket
 
 1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date.
