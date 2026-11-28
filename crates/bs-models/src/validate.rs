@@ -271,7 +271,13 @@ impl Worker {
             // the diode's high-current bench (V4) only adds the series resistance to the fit: a model that does not run
             // there keeps the result of the other benches
             if b.name == crate::bench::OPTIONAL_BENCH {
+                // one try of a few seconds, no relax ladder: a vendor model that does not converge at tens of amperes
+                // must not hold the part for the ladder's minutes (KiCad zener.lib's DI_ cards)
+                let saved = (self.timeout, self.max_level);
+                self.timeout = self.timeout.min(Duration::from_secs(6));
+                self.max_level = 0;
                 plots.push(self.run_bench(deck, b, prefix, model, mode).unwrap_or_default());
+                (self.timeout, self.max_level) = saved;
                 continue;
             }
             plots.push(self.run_bench(deck, b, prefix, model, mode).map_err(|(f, a)| (b.name.clone(), f, a))?);

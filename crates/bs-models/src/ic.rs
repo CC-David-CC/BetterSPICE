@@ -2251,47 +2251,58 @@ fn rel_err(ours: f64, theirs: f64, floor: f64) -> f64 {
 fn engine_measures(benches: &[Bench], ty: &str, variant: Option<&str>, params: &BTreeMap<String, f64>, pinmap_nodes: &[usize], f: &dyn Fn(&[Plot]) -> BTreeMap<String, f64>) -> Result<BTreeMap<String, f64>, String> {
     let mut plots = vec![];
     for b in benches {
-        let json = b.bsc(ty, variant, params, pinmap_nodes);
-        let c = bs_engine::load(&json.to_string()).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
-        let o = bs_engine::analysis::SimOptions { reltol: b.reltol, ..Default::default() };
-        let mut p = Plot::default();
-        match &b.ana {
-            Ana::Dc { src, start, stop, step } => {
-                let w = bs_engine::analysis::dc_sweep_with(&c, src, *start, *stop, *step, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
-                p.x = w.t.clone();
-                for s in &w.series {
-                    p.v.insert(s.name.to_ascii_lowercase(), s.values.clone());
-                }
-            }
-            Ana::Tran { step, stop } => {
-                let w = bs_engine::analysis::tran_with(&c, *stop, *step, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
-                p.x = w.t.clone();
-                for s in &w.series {
-                    p.v.insert(s.name.to_ascii_lowercase(), s.values.clone());
-                }
-            }
-            Ana::Ac { f1, f2, ppd } => {
-                let src = b.els.iter().find_map(|e| match e {
-                    El::V { name, src: Src::Ac(_), .. } => Some(name.clone()),
-                    El::I { name, ac: true, .. } => Some(name.clone()),
-                    _ => None,
-                });
-                let Some(src) = src else { continue };
-                let w = bs_engine::analysis::ac_with(&c, &src, *f1, *f2, *ppd, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
-                p.x = w.f.clone();
-                for s in &w.series {
-                    let v: Vec<(f64, f64)> = s.mag_db.iter().zip(s.phase_deg.iter()).map(|(db, ph)| {
-                        let mag = 10f64.powf(db / 20.0);
-                        (mag * ph.to_radians().cos(), mag * ph.to_radians().sin())
-                    }).collect();
-                    p.c.insert(s.name.to_ascii_lowercase(), v);
-                }
-            }
-            Ana::Op | Ana::TranUic { .. } => {}
+        match engine_bench(b, ty, variant, params, pinmap_nodes) {
+            Ok(Some(p)) => plots.push(p),
+            Ok(None) => {}
+            // the optional high-current bench (bench::OPTIONAL_BENCH): a fitted part that does not run there keeps the others
+            Err(_) if b.name == crate::bench::OPTIONAL_BENCH => plots.push(Plot::default()),
+            Err(e) => return Err(e),
         }
-        plots.push(p);
     }
     Ok(f(&plots))
+}
+
+/// One bench on the engine part: its plot (None for an AC bench without an AC source).
+fn engine_bench(b: &Bench, ty: &str, variant: Option<&str>, params: &BTreeMap<String, f64>, pinmap_nodes: &[usize]) -> Result<Option<Plot>, String> {
+    let json = b.bsc(ty, variant, params, pinmap_nodes);
+    let c = bs_engine::load(&json.to_string()).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
+    let o = bs_engine::analysis::SimOptions { reltol: b.reltol, ..Default::default() };
+    let mut p = Plot::default();
+    match &b.ana {
+        Ana::Dc { src, start, stop, step } => {
+            let w = bs_engine::analysis::dc_sweep_with(&c, src, *start, *stop, *step, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
+            p.x = w.t.clone();
+            for s in &w.series {
+                p.v.insert(s.name.to_ascii_lowercase(), s.values.clone());
+            }
+        }
+        Ana::Tran { step, stop } => {
+            let w = bs_engine::analysis::tran_with(&c, *stop, *step, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
+            p.x = w.t.clone();
+            for s in &w.series {
+                p.v.insert(s.name.to_ascii_lowercase(), s.values.clone());
+            }
+        }
+        Ana::Ac { f1, f2, ppd } => {
+            let src = b.els.iter().find_map(|e| match e {
+                El::V { name, src: Src::Ac(_), .. } => Some(name.clone()),
+                El::I { name, ac: true, .. } => Some(name.clone()),
+                _ => None,
+            });
+            let Some(src) = src else { return Ok(None) };
+            let w = bs_engine::analysis::ac_with(&c, &src, *f1, *f2, *ppd, &o).map_err(|d| format!("{}: {}", b.name, d.first().map(|x| x.message.clone()).unwrap_or_default()))?;
+            p.x = w.f.clone();
+            for s in &w.series {
+                let v: Vec<(f64, f64)> = s.mag_db.iter().zip(s.phase_deg.iter()).map(|(db, ph)| {
+                    let mag = 10f64.powf(db / 20.0);
+                    (mag * ph.to_radians().cos(), mag * ph.to_radians().sin())
+                }).collect();
+                p.c.insert(s.name.to_ascii_lowercase(), v);
+            }
+        }
+        Ana::Op | Ana::TranUic { .. } => {}
+    }
+    Ok(Some(p))
 }
 
 fn finish_fit(ty: &str, variant: Option<String>, params: BTreeMap<String, f64>, pinmap: Vec<usize>, at: BTreeMap<String, f64>, theirs: &BTreeMap<String, f64>, ours: &BTreeMap<String, f64>, floors: &[(&str, f64)]) -> Fit {
