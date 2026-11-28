@@ -12,10 +12,10 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: 0.9.0">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: 1.0.0">
   <br>
-  <img src="docs/readme/brand/badge-ngspice.svg" alt="3,797 of 3,797 signals within tolerance of ngspice">
-  <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
+  <img src="docs/readme/brand/badge-ngspice.svg" alt="4,647 of 4,647 signals within tolerance of ngspice">
+  <img src="docs/readme/brand/badge-models.svg" alt="160,807 vendor models">
   <img src="docs/readme/brand/badge-examples.svg" alt="1,000 examples">
 </p>
 
@@ -53,10 +53,10 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **4,892 of 4,892** signals of 438 test circuits pass, 3,797 of them against ngspice | **160,807** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
+| **5,767 of 5,767** signals of 455 test circuits pass, 4,647 of them against ngspice | **160,807** vendor SPICE models from more than 70 manufacturers | **1,000** example circuits that open and run, every part type in at least three |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.9.0**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and the AppImage. 0.9.0 opens SPICE netlists, Multisim and Altium designs, lets you bypass a part, sweeps temperature and supply corners, makes the live view equal Simulate to the last digit, finds parts by their plain number and ships 1,000 examples. 0.8.3 was the readiness release: an audit of the whole app by three independent testers, and every finding that matters fixed. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
+**Version 1.0.0**, for Windows and macOS (Apple Silicon), with Ubuntu, Arch, NixOS and the AppImage following shortly (they stay on 0.9.0 until then). 1.0.0 adds Report a problem (desktop and web app), physical quantities as signals (a motor's speed, a relay's armature, a thermistor's temperature), duty cycle in %, nearly 2,000 more vendor models in the live view, recovery after a crash or an update, a daily signed update check and datasheet-checked marks on 9,294 models, after a bug hunt and code review that fixed more than 80 problems. 0.9.0 opened SPICE netlists, Multisim and Altium designs and made the live view equal Simulate to the last digit. **The full app also runs in a browser** at [app.bspicesim.com](https://app.bspicesim.com): the same window, live view and analyses on the built-in engine, nothing to install (see [In your browser](#in-your-browser)). 0.8.2 brought the website, [bspicesim.com](https://bspicesim.com), with the manual online and the calculators, share links that open there, and the installed app in a browser tab. 0.8.1 gave each of the 17 calculators an Advanced view. 0.8.0 was the beta test release: a full test suite of 52 entries checks every release. The accuracy figures were run again on 0.9.0 on 20 November 2026: every one of the 438 test circuits and 74 parameter circuits passes, and the live view equals Simulate on all 1,000 examples.
 
 ## Live, from the first wire
 
@@ -66,7 +66,7 @@ An active high-pass filter, running. Select any part and change its value while 
 
 The wires use one voltage scale from 1 mV to 1 kV, so the same voltage always has the same colour: pale yellow for millivolts, through lime to green at 48 V, then teal into blue past 50 V, and red to purple for negative voltages. A lighter wire always means a smaller voltage. Current dots grow from small dots into long dashes as the current rises and only race for large currents. **View > Live look** switches back to Classic at any time. A slim legend shows the scale and marks the wire under the pointer, pointing at a pin shows its voltage, current and the part's power, and after an operating point (**F9**) the DC voltages and currents can be written on the schematic.
 
-The live engine is written in Rust and compiled to WebAssembly, and the desktop app also runs it natively for big boards. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start. The live view starts on exactly the step Simulate takes, so at the same step the two give the same points, and the test suite checks the live view against Simulate and the native engine against WebAssembly on every example, about 6,350 checks. Where WebAssembly is not available, a JavaScript engine takes over, and in 0.8.0 it runs the parts with the Rust engine's own device equations.
+The live engine is written in Rust and compiled to WebAssembly, and the desktop app also runs it natively for big boards. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start. The live view starts on exactly the step Simulate takes, so at the same step the two give the same points, and the test suite checks the live view against Simulate and the native engine against WebAssembly on every example, 8,573 checks in the 1.0.0 run. Where WebAssembly is not available, a JavaScript engine takes over, and in 0.8.0 it runs the parts with the Rust engine's own device equations.
 
 <table>
 <tr>
@@ -184,14 +184,14 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result on 20 November 2026, 0.9.0 | |
+| Result on 28 November 2026, 1.0.0 | |
 |---|---|
-| Circuits (`verification/circuits`) | **438 of 438** pass |
-| Analyses | **791 of 791** pass |
-| Signals | **4,892 of 4,892** pass: 3,797 against ngspice, 1,095 against a closed form or a datasheet window |
+| Circuits (`verification/circuits`) | **455 of 455** pass |
+| Analyses | **858 of 858** pass |
+| Signals | **5,767 of 5,767** pass: 4,647 against ngspice, 1,120 against a closed form or a datasheet window |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **117 of 117** analyses, **417 of 417** signals pass |
-| Examples (`bspice verify examples --all`) | **193 of 193** examples compared point by point, **3,415 of 3,415** signals pass (the 0.8.0 run, on the 715 examples shipped then, not yet run again on the 1,000 of 0.9.0). The other 522 held approximate-class parts |
-| Live view (`tools/qa/live`) | **1,000 of 1,000** examples: the live view equals Simulate at every step, to the last digit. About **6,350** further checks of the live view against Simulate and of the native engine against WebAssembly |
+| Examples (`bspice verify examples --all`) | **238 of 238** examples compared point by point, **4,221 of 4,221** signals in 565 analyses pass. The other 762 of the 1,000 hold approximate-class or vendor parts and are skipped, with the parts named |
+| Live view (`tools/qa/live`) | **992 of 1,000** examples: the live view equals Simulate at every step, to the last digit. The other 8 are named in the test: 7 use the Gear method, which the live view runs as trapezoidal, and one result is too big to compare. In all, **8,573** checks of the live view against Simulate and of the native engine against WebAssembly pass, 0 fail, 115 are named skips |
 
 | Analysis | Tolerance |
 |---|---|
@@ -220,8 +220,8 @@ Vendor models get the same treatment across systems. A TI TLV9062 follower, with
 
 Three different checks, kept apart (the full statement, with the numbers and the dates, is in [docs/VERIFICATION.md](docs/VERIFICATION.md)):
 
-- **The engine against ngspice**: the table above. 4,892 of 4,892 signals in 438 circuits, re-run with `bspice verify verification/circuits`. A part ngspice cannot simulate is "not comparable", never an ngspice pass and never a failure.
-- **A model against its datasheet**: the datasheet program is running and the number grows. On 20 November 2026, 889 parts had been compared with their datasheet (0.5 % of the library): 449 pass, 91 need a person to confirm the datasheet is the part's own, 17 are flagged for a look, 332 could not be checked yet for lack of a rule. Everything else in the library carries the "works" label only: it simulates and gives plausible values for its kind, which is not "matches the datasheet".
+- **The engine against ngspice**: the table above. 5,767 of 5,767 signals in 455 circuits, re-run with `bspice verify verification/circuits`. A part ngspice cannot simulate is "not comparable", never an ngspice pass and never a failure.
+- **A model against its datasheet**: the datasheet program is running and the number grows. In the 1.0.0 catalog, 9,294 of the 160,784 models (5.8 %) carry a datasheet record: 1,867 pass every figure that could be checked, 7,168 pass the figures that could be checked with others not checkable yet, 259 are flagged after a person confirmed the figure on the sheet. Everything else in the library carries the "works" label only: it simulates and gives plausible values for its kind, which is not "matches the datasheet".
 - **Passives** are checked against the value in their part number, not against tolerance or temperature curves.
 
 Known limits are listed under [Known limits](#known-limits). A bug found by comparing with ngspice or a datasheet is welcome: **Help > Report a problem**.
@@ -392,32 +392,32 @@ The website, [bspicesim.com](https://bspicesim.com), has the [online manual](htt
 
 ### Install
 
-BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
+This repository is private until the owner has tested 1.0.0. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system: install one, then **Help > Check for updates** brings it to 0.9.0 in one step.
+**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system: install one, then **Help > Check for updates** brings it to 1.0.0 in one step on Windows and macOS (to 0.9.0 on Linux until 1.0.0 follows there shortly).
 
 | System | Full | App only | Updates |
 |---|---|---|---|
-| **Windows** 10 and 11, x64 | [Full setup 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Windows-Full-Setup.exe), 1,054 MB, with TI's PSpice part library. For PSpice for TI with no download, put [PSpice-for-TI-Offline.zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.3/BetterSPICE-0.3.3-PSpice-for-TI-Offline.zip) (1,907 MB) in the same folder: the setup installs it from there. Its licence still needs one TI sign-in per PC | [Setup 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Windows-Setup.exe), 90 MB. Library later: [Model Library setup](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library-Setup.exe), 900 MB | In the app |
+| **Windows** 10 and 11, x64 | [Full setup 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Windows-Full-Setup.exe), 1,054 MB, with TI's PSpice part library. | [Setup 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Windows-Setup.exe), 90 MB. Library later: [Model Library setup](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library-Setup.exe), 900 MB | In the app |
 | **macOS** 11 or later, Apple Silicon | [Full installer 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64-Full.pkg), 841 MB: the app in Applications and the library in one install | [.dmg 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64.dmg), 70 MB | In the app: the whole app, 70 MB. The library stays |
 | **Ubuntu 24.04** and other Debian-based systems | [Full .deb 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-Full-amd64.deb), 839 MB | [.deb 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-amd64.deb), 75 MB. Library later: [library .deb](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library-all.deb), 509 MB | In the app |
 | **Arch Linux** and derivatives | Three packages, installed together with `sudo pacman -U ./betterspice-*.pkg.tar.zst`: [betterspice-full](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-full-0.5.0-1-x86_64.pkg.tar.zst), [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-0.5.0-1-x86_64.pkg.tar.zst) (69 MB), [betterspice-models](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-models-0.5.0-1-x86_64.pkg.tar.zst) (609 MB) | [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-0.5.0-1-x86_64.pkg.tar.zst) alone, 69 MB. [Arch notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Arch-README.md) | In the app |
 | **NixOS** and Nix | [Prebuilt closure 0.9.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/betterspice-full-closure-x86_64-linux.nar.zst), 916 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-NixOS-STORE-PATHS.txt)) | [Flake 0.9.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/betterspice-flake-0.9.0.tar.gz), 69 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library.zip), 897 MB, the one the flake expects (by name and hash). [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-NixOS-README.md), [checksums](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/SHA256SUMS-NixOS.txt) | A new flake or closure, as here |
 | **Any Linux**, x86-64 | [AppImage Full 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-Full-x86_64.AppImage), 467 MB | [AppImage 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-x86_64.AppImage), 151 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | The app offers the next AppImage. Or replace the file yourself |
 
-**Updates for a copy that is already installed**: 0.9.0 for every system in the table, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to the version in its row:
+**Updates for a copy that is already installed**: 1.0.0 for Windows and macOS, 0.9.0 for the Linux rows until 1.0.0 follows shortly, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to the version in its row:
 
 | System | Update | Size |
 |---|---|---|
-| Windows | [BetterSPICE-0.9.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-Windows-Patch.exe) | 90 MB |
-| macOS | [BetterSPICE-0.9.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-macOS-arm64.app.tar.gz), the whole app | 89 MB |
+| Windows | [BetterSPICE-1.0.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v1.0.0/BetterSPICE-1.0.0-Windows-Patch.exe) | 92 MB |
+| macOS | [BetterSPICE-1.0.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v1.0.0/BetterSPICE-1.0.0-macOS-arm64.app.tar.gz), the whole app | 91 MB |
 | Ubuntu and Debian | [BetterSPICE-0.9.0-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-Linux-deb-Patch) | 94 MB |
 | Arch | [BetterSPICE-0.9.0-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-Arch-Patch) | 91 MB |
 | AppImage | [BetterSPICE-0.9.0-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/BetterSPICE-0.9.0-Linux-x86_64.AppImage), the whole app | 170 MB |
 
-Checksums are in the [0.9.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/SHA256SUMS.txt) for every update file and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
+Checksums are in the [1.0.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v1.0.0/SHA256SUMS.txt) (Windows, macOS) and the [0.9.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.9.0/SHA256SUMS.txt) (Linux, until 1.0.0 follows) for every update file and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
 
-**Every system is on 0.9.0.** On NixOS there is no in-app update: take the flake or closure from the table above.
+**Windows and macOS are on 1.0.0.** Ubuntu, Arch, NixOS and the AppImage are on 0.9.0 for now, and 1.0.0 for them follows shortly. On NixOS there is no in-app update: take the flake or closure from the table above.
 
 The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
@@ -425,11 +425,13 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 
 **Help > Check for updates** looks for new versions on this repository's [releases](https://github.com/arwidcool/BetterSPICE/releases). On Windows, Debian and Arch an update is a signed patch of only the files that changed, about 90 MB. On a Mac it replaces the whole app, and an AppImage is replaced by the new file. If anything fails, the old files go back, and your circuits, settings and model library are not touched. One patch works from any older version it names, and it also runs by itself: double-click it on Windows, or run it with `sudo` on Linux.
 
-A patch only goes forward. To go back to the version you had, the Updates dialog offers **Go back to <version>**: install that release's full setup over the new one (docs/INSTALL.md, Updates).
+A patch only goes forward. To go back to the version you had, the Updates dialog offers **Go back to <version>** and opens that release's page. On Windows, Debian and Arch the releases since 0.6.0 hold patches only: install the 0.5.0 full setup, then the patch of the version you want, for example the 0.9.0 patch (docs/INSTALL.md, Updates).
 
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**1.0.0** (Windows and macOS first, the Linux systems follow shortly). **Report a problem**: Help > Report a problem sends what happened, with the version, the system and the diagnostics, to the developer, from the desktop app and the web app. The dialog shows every field before Send, and the circuit, a picture, the part list and a contact address go only when you tick them. **Physical quantities are signals**: a motor's speed, angle, torque and back-EMF, a relay's armature, a thermistor's temperature and other part readouts can be probed, plotted, measured and read by agents in their own unit. **Duty cycle in %** on the pulse source, its labels and the switching parts. **More vendor models in the live view**: nearly 2,000 dual diodes, bridges and diode arrays, behavioural sources (B, E and G VALUE or TABLE) as the new part bsrc, closer op-amp and comparator stand-ins. **Back after a crash or an update**: the next start offers to reopen the circuits, File > Recover unsaved circuits keeps copies for 7 days, the Updates dialog shows the way back, and an update cut off half way is put back. **Updates once a day** from a signed file on bspicesim.com, with GitHub as the fallback. **Datasheet checked marks** on 9,294 models. Helper models and test benches left the library, which holds 160,784 models. **More right results** (4k7 values, ngspice source names, DC sweep of a sine with a phase, gain margin of a conditionally stable loop, MOSFET level 2 and 3) and **a bug hunt and code review** that fixed more than 80 problems.
 
 **0.9.0** (Windows, macOS, Ubuntu, Arch, NixOS and the AppImage). **Open SPICE netlists, Multisim and Altium**: File > Import and drag and drop take SPICE netlists (.cir, .net, .sp, .spi, .spice, .ckt), Multisim designs (.ms11 to .ms14, including Multisim Live exports) and Altium schematics (.SchDoc, .PrjPcb projects or a .zip of the folder). Each comes in as a drawn schematic with wires and an Import report that lists every part as matched, approximated or not imported. **Bypass a part**: leave a part out of the simulation without deleting it (Ctrl+Shift+D, the right-click menu or the Inspector). Open is the part not fitted, short is a wire across a two-pin part. The result is exactly that of the edited circuit. **Temperature sweep and corners**: Parameter step (Shift+F7) steps the circuit temperature (-40, 25, 85 °C) or runs supply low, nominal and high at each temperature, overlaid and labelled, with the measurements per run. The circuit temperature now reaches every part whose model depends on it, and matches ngspice. **Live view equals Simulate**: at Simulate's step the live view gives the same numbers, to the last digit. **Find a part by its plain number**: 1N5819, AMS1117 or TPS54331 find their vendor models in the library, the agent tools and the command line. **1,000 examples**: every part type in at least three working examples, each with notes on what it does, how it works, what to watch and what to try. **Corrected models**: the triac and SSR turn off at the current zero at any step, the LDO's supply rejection, enable and power good, the PID start, IGBT temperature, the audio amplifier in shutdown, the PIR sensor, the power supply module and the NTC rating. Convergence retries end instead of running on. **A bug hunt before release** fixed 27 more problems, among them current sources imported backwards, netlist values like 4k7 and 10UF misread, and the bypass key on PCs where a graphics driver holds Ctrl+Shift+X.
 
@@ -488,7 +490,7 @@ While the repository is private, a copy needs a read-only token in `update.json`
 ## Known limits
 
 - Mac builds are made on Codemagic's Apple Silicon Macs, started by hand for each release, and every release since 0.5.0 ships for macOS too. There the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet, and the in-app update has not been tried on a Mac. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
-- Datasheet-checked parts are 0.5 % of the library today (see [How accurate is it](#how-accurate-is-it-and-what-that-does-not-mean)). The rest is "works", not "matches the datasheet". The stored fits of a part come from the vendor model.
+- Datasheet-checked models are 5.8 % of the library today (see [How accurate is it](#how-accurate-is-it-and-what-that-does-not-mean)). The rest is "works", not "matches the datasheet". The stored fits of a part come from the vendor model.
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
 - Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.9.0 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
 - The Auto maximum step reads the circuit's sources, edges, PWM, time constants and the rings an inductor makes with the capacitance of the semiconductors on its node. It never asks for more than 50,000 steps over the stop time, so a ring too fast for that is left alone, and an oscillator timed by a threshold, such as a neon lamp, reads about 1 % slow: type a smaller step for those.

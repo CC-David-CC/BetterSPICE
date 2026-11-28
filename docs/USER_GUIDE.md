@@ -47,8 +47,8 @@ developer's PC ([PRIVACY.md](PRIVACY.md)).
 **Updates.** The desktop app asks for a newer version at most once a day: it reads a signed file on bspicesim.com, and
 GitHub only when the site does not answer. The request carries no circuit, file or personal data. The first start says
 so, and **Help > Check for updates automatically** turns the check off (**Help > Check for updates…** still works). After
-an update, the Updates dialog offers **Go back to <version>** with the steps to put the earlier release's full setup over
-this copy ([INSTALL.md](INSTALL.md)). Updates are for the desktop app: the web app is always the latest version.
+an update, the Updates dialog offers **Go back to <version>** and opens that release's page. On Windows, Debian and Arch the
+releases since 0.6.0 hold patches only: install the 0.5.0 full setup, then the patch of the version you want ([INSTALL.md](INSTALL.md)). Updates are for the desktop app: the web app is always the latest version.
 
 **Keys another program takes.** A program can claim a key for the whole PC (a graphics driver's recording keys can take
 **Ctrl+Shift+C**, **Ctrl+Shift+S** and others), and Windows then gives that key to it and never to BetterSPICE. Shortly
