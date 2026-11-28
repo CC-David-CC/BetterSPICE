@@ -2,7 +2,8 @@
 // thermistor's temperature), shown in the inspector's Live values. Keys come from the ext models' `readouts`
 // (crates/bs-engine/src/devices/ext/**). A key without an entry keeps its raw name.
 
-type R = { label: string; unit?: string };
+/** `pct`: a fraction 0-1 shown in % (a duty cycle: "42.5 %") */
+type R = { label: string; unit?: string; pct?: boolean };
 
 const GENERIC: Record<string, R> = {
   state: { label: 'State' }, on: { label: 'On (1) / off (0)' }, a: { label: 'Armature position (0–1)' }, i_coil: { label: 'Coil current', unit: 'A' },
@@ -12,7 +13,7 @@ const GENERIC: Record<string, R> = {
   tripped: { label: 'Tripped' }, blown: { label: 'Blown' }, w: { label: 'Melting I²t used (0–1)' },
   lux: { label: 'Illuminance (lx)' }, i_ph: { label: 'Photocurrent', unit: 'A' }, ic: { label: 'Collector current', unit: 'A' }, if: { label: 'LED current', unit: 'A' },
   i: { label: 'Current (model)', unit: 'A' }, v: { label: 'Voltage (model)', unit: 'V' }, p: { label: 'Power (model)', unit: 'W' }, energy: { label: 'Energy', unit: 'J' },
-  vout: { label: 'Output voltage', unit: 'V' }, duty: { label: 'Duty (0–1)' }, i_chg: { label: 'Charge current', unit: 'A' }, i_sw: { label: 'Switch current', unit: 'A' },
+  vout: { label: 'Output voltage', unit: 'V' }, duty: { label: 'Duty cycle', pct: true }, i_chg: { label: 'Charge current', unit: 'A' }, i_sw: { label: 'Switch current', unit: 'A' },
   idd: { label: 'Supply current (model)', unit: 'A' }, icc: { label: 'Supply current (model)', unit: 'A' }, vdd: { label: 'Supply voltage', unit: 'V' },
   soc: { label: 'State of charge (0–1)' }, load: { label: 'Load (× rated)' }, i_cm: { label: 'Common-mode current', unit: 'A' }, i_dm: { label: 'Differential current', unit: 'A' },
   f_osc: { label: 'Oscillation frequency', unit: 'Hz' }, f: { label: 'Frequency', unit: 'Hz' }, p_drive: { label: 'Drive level', unit: 'W' },
@@ -47,5 +48,9 @@ export function readoutLabel(type: string, key: string): R | undefined {
   // chip i2c_dev / spi_dev register contents: reg_1f -> "Register 0x1F"
   const m = /^reg_([0-9a-f]{2})$/.exec(key);
   if (m) return { label: `Register 0x${m[1].toUpperCase()}` };
+  // a PWM output's duty and period (pwmgen out_duty, ctrl out0_duty, an MCU pin PB1_duty, a gate driver's out_duty): in %
+  // and seconds, named by the pin (V1: the duty next to the period on everything PWM)
+  const d = /^(.+)_(duty|period)$/.exec(key);
+  if (d && !(BY_TYPE[type]?.[key] ?? GENERIC[key])) return d[2] === 'duty' ? { label: `Duty cycle ${d[1]}`, pct: true } : { label: `Period ${d[1]}`, unit: 's' };
   return BY_TYPE[type]?.[key] ?? GENERIC[key];
 }

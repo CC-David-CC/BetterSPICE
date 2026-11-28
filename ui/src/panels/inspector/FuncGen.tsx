@@ -18,6 +18,7 @@ import { PwlEditor } from './PwlEditor';
 import { CurveEditor } from './CurveEditor';
 import type { CurveSpec } from './curve';
 import { paramRefusal } from '@/engine/wasm';
+import { pulseDuty, pulseWidthFor } from '@/engine/duty';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
 
@@ -272,7 +273,37 @@ export function SourceFields({ part }: { part: Part }) {
       )}
       {part.type === 'vpwl' ? <><PwlEditor part={part} /><PwlTiming part={part} /></> : groups.map(g => [
         g.group ? <SubHead key={'h:' + g.group} title={g.group} aside={sourceAside(part, g.group)} /> : null,
-        ...g.items.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)])}
+        ...g.items.flatMap(([k, label, unit, def, scale]) => [<Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />,
+          // a pulse's duty cycle in %, right under its width (V1): set either, the other follows
+          ...(part.type === 'vpulse' && k === 'width' ? [<PulseDuty key="duty" part={part} />] : [])])])}
+    </div>
+  );
+}
+
+/** A pulse source's duty cycle (vpulse has period and width): the high time at the 50 % level over the period, in %, as
+ *  vsquare, the function generator and the duty measurement read it (engine/duty.ts). Typing a duty, scrubbing the label
+ *  or dragging the slider sets the width (period and edges stay, one undo step per drag); a new width, period or edge
+ *  moves the duty. Its range runs from width 0 to the width that leaves only the edges in the period. */
+function PulseDuty({ part }: { part: Part }) {
+  const p = { ...(CATALOG.vpulse?.params ?? {}), ...(part.p ?? {}) } as Record<string, unknown>;
+  const { duty, min, max } = pulseDuty(p);
+  const pct = (x: number) => Number((x * 100).toPrecision(6));
+  const d: ParamDef = { key: 'duty', label: 'Duty cycle', unit: '%', def: 50, step: 1, limit: { ge: pct(min), le: pct(max) } };
+  const width = (x: number) => Number(pulseWidthFor(p, x / 100).toPrecision(6));
+  const lo = pct(min), hi = pct(max), v = pct(duty);
+  return (
+    <div class="insp-field" data-testid="pulse-duty">
+      <div class="insp-lc">
+        <ScrubLabel htmlFor="fg-duty" text="Duty cycle" def={d} v={v} onStart={() => liveStart(`${part.id}.duty`)} onLive={x => livePush(part.id, 'width', width(x))} onEnd={liveEnd} />
+      </div>
+      <ParamInput id="fg-duty" label="Duty cycle" def={d} value={String(v)} onChange={x => { if (isFinite(x)) setParam(part.id, 'width', width(Math.min(hi, Math.max(lo, x)))); }} hint="" />
+      <div class="ps">
+        <input type="range" class="ps-range" min={lo} max={hi} step={Math.max(1e-6, (hi - lo) / 1000)} value={v} aria-label="Duty cycle slider"
+          title={`Duty cycle ${lo} % to ${hi} %: sets the pulse width`}
+          onPointerDown={() => { liveStart(`${part.id}.duty`); window.addEventListener('pointerup', liveEnd, { once: true }); }}
+          onInput={e => livePush(part.id, 'width', width(Number((e.currentTarget as HTMLInputElement).value)))}
+          onChange={() => liveEnd()} onKeyDown={e => e.stopPropagation()} />
+      </div>
     </div>
   );
 }
@@ -289,7 +320,7 @@ function sourceAside(part: Part, group: string): string | undefined {
     return `${eng(Math.min(lo, hi), unit)} to ${eng(Math.max(lo, hi), unit)}`;
   }
   if (group === 'Timing') {
-    if (part.type === 'vpulse') { const per = n('period', 1e-5); return per > 0 ? `${eng(1 / per, 'Hz')}, ${pct(n('width', 5e-6) / per)}` : undefined; }
+    if (part.type === 'vpulse') { const per = n('period', 1e-5); return per > 0 ? `${eng(1 / per, 'Hz')}, ${pct(pulseDuty(p).duty)}` : undefined; }
     return `${eng(n('freq', part.type === 'vsquare' ? 1e3 : 50), 'Hz')}${part.type === 'vsquare' ? `, ${pct(n('duty', 0.5))}` : ''}`;
   }
   return undefined;

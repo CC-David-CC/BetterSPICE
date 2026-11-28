@@ -5,6 +5,9 @@ import { pkey, regKind } from '../engine/types';
 import { engv, partNum, engineValue } from '../engine/format';
 import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
+import { dutyText, pulseDuty, sourceDuty } from '../engine/duty';
+/** " · 50 %" after a square generator's frequency (V1: the duty next to the period on everything PWM); nothing for the other waves */
+const squareDuty = (type: string, variant: string | undefined, p: Record<string, unknown>) => { const d = sourceDuty(type, variant, p); return isFinite(d) ? ' · ' + dutyText(d) : ''; };
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partLayoutVariant } from './symbols/pins';
 import { partOrient, labelId } from './docops';
@@ -132,11 +135,11 @@ export function valueText(part: BscPart): string {
     case 'vdc': return engv(p.v ?? 5, 'V');
     case 'battery': return engv(batteryVoc(part.variant, p).v, 'V');
     case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');
-    case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / partNum(p.period, 1e-5), 'Hz');
+    case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / partNum(p.period, 1e-5), 'Hz') + ' · ' + dutyText(pulseDuty(p).duty);
     case 'vpwl': return 'PWL';
-    case 'vsquare': return engv(p.vlo ?? 0, 'V') + '–' + engv(p.vhi ?? 5, 'V') + ' · ' + engv(p.freq ?? 1e3, 'Hz') + ' · ' + Math.round(partNum(p.duty, 0.5) * 100) + '%';
-    case 'vfunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.vpp ?? 5, 'V') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
-    case 'ifunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.ipp ?? 2e-3, 'A') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
+    case 'vsquare': return engv(p.vlo ?? 0, 'V') + '–' + engv(p.vhi ?? 5, 'V') + ' · ' + engv(p.freq ?? 1e3, 'Hz') + ' · ' + dutyText(sourceDuty('vsquare', part.variant, p));
+    case 'vfunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.vpp ?? 5, 'V') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz') + squareDuty(part.type, part.variant, p);
+    case 'ifunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.ipp ?? 2e-3, 'A') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz') + squareDuty(part.type, part.variant, p);
     case 'idc': return engv(p.i ?? 1e-3, 'A');
     case 'isin': return engv(p.amp ?? 1e-3, 'A') + ' · ' + engv(p.freq ?? 50, 'Hz');
     case 'vcvs': return '×' + (p.gain ?? 1);

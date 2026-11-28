@@ -6,6 +6,10 @@ import { batteryVoc } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor/symbols/catalog';
 import { PARAMS } from '@/panels/inspector/params';
 import type { BscPart } from '@/engine/types';
+import { dutyText, pulseDuty, sourceDuty } from '@/engine/duty';
+
+/** " · 50 %" for a function generator on its square wave (the duty next to the period, V1) */
+const withDuty = (part: { type: string; variant?: string; p?: Record<string, unknown> }, duty: number) => (isFinite(sourceDuty(part.type, part.variant, { ...(part.p ?? {}), duty })) ? ` · ${dutyText(duty)}` : '');
 
 export function valueOf(part: { type: string; variant?: string; p?: Record<string, unknown> }): string {
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
@@ -19,11 +23,11 @@ export function valueOf(part: { type: string; variant?: string; p?: Record<strin
     case 'wireseg': return `${eng(n('len') || 1, 'm')} · ${p.p.mm2 !== undefined ? n('mm2') + ' mm²' : p.p.awg !== undefined ? 'AWG ' + n('awg') : eng(n('d'), 'm')}`;
     case 'vdc': return eng(n('v'), 'V');
     case 'vsin': return `${eng(n('amp'), 'V')} · ${eng(n('freq'), 'Hz')}`;
-    case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')}`;
+    case 'vpulse': return `${eng(n('v1') || 0, 'V')}–${eng(n('v2'), 'V')} · ${eng(1 / n('period'), 'Hz')} · ${dutyText(pulseDuty({ period: n('period'), width: n('width'), rise: n('rise'), fall: n('fall') }).duty)}`;
     case 'idc': return eng(n('i'), 'A');
-    case 'vsquare': return `${eng(n('vlo') || 0, 'V')}–${eng(n('vhi'), 'V')} · ${eng(n('freq'), 'Hz')}`;
-    case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}`;
-    case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}`;
+    case 'vsquare': return `${eng(n('vlo') || 0, 'V')}–${eng(n('vhi'), 'V')} · ${eng(n('freq'), 'Hz')} · ${dutyText(n('duty'))}`;
+    case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}${withDuty(part, n('duty'))}`;
+    case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}${withDuty(part, n('duty'))}`;
     // a battery with a chemistry has no `v`: its open-circuit voltage at the starting charge (the inspector's figure)
     case 'battery': return eng(batteryVoc(part.variant, { ...(CATALOG.battery?.params ?? {}), ...p.p }).v, 'V');
     case 'pot': return potText(part as BscPart);
