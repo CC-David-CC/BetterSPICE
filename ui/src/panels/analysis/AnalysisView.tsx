@@ -900,7 +900,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         )}
       </div>
       {r && <MeasurePanel r={r} />}
-      {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
+      {picker && canPick && <TracePicker heading="Plot: click to add, click a ticked one to take it off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} fitY={fitY} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
         stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
