@@ -712,6 +712,10 @@ fn an_output_that_is_the_open_circuit_is_refused() {
     let rc = env.rc("Same é.bsc");
     let before = std::fs::read_to_string(&rc).unwrap();
     let upper = env.path("SAME é.BSC");
+    // "SAME é.BSC" is the same file only where names ignore case (Windows, macOS): on Linux it is another file, which may be
+    // written (the Linux run in WSL failed here, T1). There the case-variant checks use the circuit's own name
+    let folds = std::path::Path::new(&upper).exists();
+    let upper = if folds { upper } else { rc.clone() };
     for out in [rc.as_str(), upper.as_str()] {
         let o = env.run(&["--file", &rc, "simulate", "op", "-o", out]);
         o.expect(1);

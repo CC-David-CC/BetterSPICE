@@ -1015,6 +1015,11 @@ fn a_plain_part_number_finds_its_vendor_models() {
     // smoke: the plain name runs the bench of the best vendor-named model and says which one and why
     let (code, out, err) = run(&["models", "smoke", "--only", "1N5819", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);
     assert!(err.contains("using M_1N5819") && err.contains("DI_1N5819HW"), "{out}{err}");
+    // the bench runs the model in ngspice: a system without the library (the WSL test distro) cannot run it (T1)
+    if out.contains("was not found (looked in $BSPICE_NGSPICE") {
+        eprintln!("the ngspice library is not on this system, the smoke bench of a plain part number did not run: skipped");
+        return;
+    }
     assert!(out.contains("models smoke: 1 models") && code == Some(0), "{code:?} {out}{err}");
     let (_, out, err) = run(&["models", "smoke", "--only", "2N3904", "--catalog", &c, "--jobs", "1", "--timeout", "60"]);
     assert!(out.contains("models smoke: 1 models"), "{out}{err}");
