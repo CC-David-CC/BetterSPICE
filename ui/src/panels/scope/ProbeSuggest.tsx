@@ -104,12 +104,14 @@ export function ProbeSuggest({ scope }: { scope: number }) {
       <span class="psg-h">Suggested for this circuit:</span>
       <span class="psg-chips">
         {list.map((s, k) => {
+          // the value sits in a box of its own fixed width, there or not: a reading that changes length while the circuit
+          // runs (5 V, 1.46 V, -940 µV) moved every chip of the centred row on each readout, a flicker (V1)
           const val = valueOf(s);
           return (
             <button key={s.probe.label} type="button" class="psg-chip" title={`Add ${s.label} to the scope (${s.k.why})`}
               onMouseEnter={() => show(s)} onMouseLeave={() => show(null)} onFocus={() => show(s)} onBlur={() => show(null)}
               onClick={() => addProbes([s], scope)}>
-              <i style={{ background: `var(--tr${(k % 6) + 1})` }} /><span class="psg-name">{s.label}</span>{val && <b aria-hidden="true">{val}</b>}
+              <i style={{ background: `var(--tr${(k % 6) + 1})` }} /><span class="psg-name">{s.label}</span><b aria-hidden="true">{val}</b>
             </button>
           );
         })}

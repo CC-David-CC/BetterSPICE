@@ -9,5 +9,7 @@
 .psg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .psg-chip i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .psg-chip b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* the live value in a box of fixed width, empty or not (the chips of the centred row never move while values change) */
+.psg-chip b { display: inline-block; min-width: 9ch; text-align: right; }
 /* with the suggestion in it, a short scope scrolls its empty state instead of cutting off the buttons */
 .sp-empty:has(.psg) { overflow: auto; align-content: safe center; }
