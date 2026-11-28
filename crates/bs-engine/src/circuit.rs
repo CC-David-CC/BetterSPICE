@@ -346,7 +346,8 @@ pub fn track_reads(f: impl FnOnce()) -> std::collections::HashSet<String> {
     READS.with(|r| r.borrow_mut().take()).unwrap_or_default()
 }
 
-fn note_read(key: &str) {
+/// Records that a model read `key` (for the unknown-key check, params::unknown_key_notes).
+pub(crate) fn note_read(key: &str) {
     READS.with(|r| {
         if let Some(set) = r.borrow_mut().as_mut() {
             set.insert(key.to_string());

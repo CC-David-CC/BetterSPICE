@@ -16,6 +16,8 @@ pub struct Curve {
 /// The points stored under `key`: finite pairs, sorted by x, a repeated x keeps the later point. Empty when the key is
 /// missing or holds anything else.
 pub fn points(p: &Part, key: &str) -> Vec<(f64, f64)> {
+    // a curve key is read like any other, so the unknown-key check does not call it unused (cap cbias, ind lisat)
+    crate::circuit::note_read(key);
     let mut v: Vec<(f64, f64)> = match p.p.get(key).and_then(|v| v.as_array()) {
         Some(a) => a
             .iter()
