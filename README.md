@@ -34,6 +34,14 @@
 </p>
 
 <p align="center">
+  <a href="https://oshwlab.com/activities/easyeda-spark-2026"><img src="docs/readme/brand/easyeda-spark.png" height="40" alt="EasyEDA Spark 2026"></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://easyeda.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/brand/easyeda-white.svg"><img src="docs/readme/brand/easyeda-dark.svg" height="34" alt="EasyEDA"></picture></a>
+  <br>
+  <sub>BetterSPICE started as the simulator for my <a href="https://oshwlab.com/arwidvasilev/project_ouufawou">EasyEDA Spark 2026 project</a>, a 15 V / 3 A power analyzer designed in <a href="https://easyeda.com">EasyEDA Pro</a>.<br>Thanks to EasyEDA and EasyEDA Spark. EasyEDA Pro schematics import straight into BetterSPICE.</sub>
+</p>
+
+<p align="center">
   <a href="#live-from-the-first-wire">Live view</a> ·
   <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
   <a href="#160807-vendor-models-ready-to-assign">Vendor models</a> ·
