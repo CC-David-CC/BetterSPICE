@@ -1,0 +1,65 @@
+# Mails the release-notification list (signup.bspicesim.com) when a release is published. Once per version:
+# the sender asks the signup Worker whether the version was already mailed, waits (up to 20 minutes) for app.json
+# and app.json.sig on the release, and records the version after sending. Pre-releases and drafts are skipped.
+# Secrets: SIGNUP_ADMIN_TOKEN (the Worker's ADMIN_TOKEN), SMTP_USER, SMTP_PASS (a Purelymail app password).
+# By hand: Actions > Release email > Run workflow (version; dry_run renders only; test_to sends to one address only).
+name: Release email
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to mail, for example 1.0.1 (the tag is betterspice-v plus this)
+        type: string
+        required: true
+      dry_run:
+        description: Render the mail and send nothing
+        type: boolean
+        default: true
+      test_to:
+        description: Send only to this one address, and record nothing
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: release-email
+  cancel-in-progress: false
+jobs:
+  mail:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tools/release-email
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install nodemailer
+        run: npm install --no-audit --no-fund
+      - name: Mail the list
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+          TEST_TO: ${{ inputs.test_to }}
+          SIGNUP_ADMIN_TOKEN: ${{ secrets.SIGNUP_ADMIN_TOKEN }}
+          SMTP_HOST: mailserver.purelymail.com
+          SMTP_PORT: '465'
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          FROM: Arwid at BetterSPICE <arwid@bspicesim.com>
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OUT_FILE: ${{ runner.temp }}/release-email.html
+        run: node send.mjs
+      - name: Keep the dry-run render
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-email-render
+          path: ${{ runner.temp }}/release-email.*
+          retention-days: 3
