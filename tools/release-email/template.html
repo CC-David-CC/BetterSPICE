@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BetterSPICE {{VERSION}} is out</title>
+</head>
+<body style="margin:0;padding:0;background:#EFEFEF;">
+<!-- preheader: shown as the preview line in the inbox -->
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#EFEFEF;">{{PREHEADER}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EFEFEF;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:6px;overflow:hidden;font-family:'Segoe UI',Arial,Helvetica,sans-serif;">
+    <!-- header band -->
+    <tr><td style="background:#0D0D0D;padding:22px 28px 18px 28px;">
+      <a href="https://bspicesim.com" style="text-decoration:none;"><img src="{{ASSET_BASE}}/wordmark-on-dark.png" width="260" height="46" alt="BetterSPICE" style="display:block;border:0;width:260px;height:46px;"></a>
+    </td></tr>
+    <tr><td style="background:#FF6B00;height:4px;font-size:1px;line-height:4px;">&nbsp;</td></tr>
+    <!-- body -->
+    <tr><td style="padding:28px 28px 8px 28px;color:#1A1A1A;">
+      <h1 style="margin:0 0 14px 0;font-size:24px;line-height:30px;font-weight:bold;color:#1A1A1A;">BetterSPICE {{VERSION}} is out</h1>
+      <p style="margin:0 0 16px 0;font-size:15px;line-height:23px;color:#333333;">Hi,</p>
+      <p style="margin:0 0 16px 0;font-size:15px;line-height:23px;color:#333333;">{{INTRO}}</p>
+      <p style="margin:0 0 8px 0;font-size:15px;line-height:23px;color:#333333;font-weight:bold;">What's new</p>
+      <ul style="margin:0 0 20px 0;padding:0 0 0 20px;font-size:15px;line-height:23px;color:#333333;">
+{{ITEMS}}
+      </ul>
+    </td></tr>
+    <!-- buttons -->
+    <tr><td style="padding:0 28px 8px 28px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="background:#FF6B00;border-radius:4px;">
+          <a href="https://bspicesim.com/#download" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:bold;color:#0D0D0D;text-decoration:none;letter-spacing:0.5px;">Download {{VERSION}}</a>
+        </td>
+        <td style="width:12px;">&nbsp;</td>
+        <td style="border:1px solid #CCCCCC;border-radius:4px;">
+          <a href="https://app.bspicesim.com" style="display:inline-block;padding:11px 20px;font-size:15px;color:#1A1A1A;text-decoration:none;">Try it in your browser</a>
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="padding:16px 28px 26px 28px;color:#333333;">
+      <p style="margin:0 0 16px 0;font-size:14px;line-height:21px;color:#555555;">Full notes on <a href="{{RELEASE_URL}}" style="color:#C45500;text-decoration:underline;">GitHub</a>. Found a bug? Help &gt; Report a problem in the app, or just reply to this email.</p>
+      <p style="margin:0;font-size:15px;line-height:23px;color:#333333;">Arwid</p>
+    </td></tr>
+    <!-- footer -->
+    <tr><td style="background:#F6F6F6;border-top:1px solid #E5E5E5;padding:16px 28px;font-size:12px;line-height:18px;color:#888888;">
+      You get this because you asked for release emails on bspicesim.com. One email per release, nothing else.<br>
+      <a href="{{UNSUB_URL}}" style="color:#888888;text-decoration:underline;">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="https://bspicesim.com" style="color:#888888;text-decoration:underline;">bspicesim.com</a> &nbsp;&middot;&nbsp; <a href="https://github.com/arwidcool/BetterSPICE" style="color:#888888;text-decoration:underline;">GitHub</a>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
