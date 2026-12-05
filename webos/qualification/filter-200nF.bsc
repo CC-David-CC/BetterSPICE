@@ -1,0 +1,111 @@
+{
+  "bsc": 1,
+  "name": "800 Hz filter",
+  "category": "Filters",
+  "description": "Adjust C1 to put the low-pass cutoff within 1% of 800 Hz.",
+  "sim": {
+    "dt": 0.000001,
+    "speed": 0.002,
+    "vRange": 2,
+    "simulate": {
+      "stop": 0.02,
+      "maxStep": 0.000002
+    },
+    "ac": {
+      "source": "V1",
+      "fStart": 1,
+      "fStop": 1000000,
+      "ppd": 20
+    }
+  },
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vsin",
+      "pins": [
+        [4, 2],
+        [4, 6]
+      ],
+      "p": {
+        "amp": 1,
+        "freq": 200
+      }
+    },
+    {
+      "id": "V2",
+      "type": "vsin",
+      "pins": [
+        [4, 8],
+        [4, 12]
+      ],
+      "p": {
+        "amp": 0.3,
+        "freq": 20000
+      }
+    },
+    {
+      "id": "R1",
+      "type": "res",
+      "pins": [
+        [9, 2],
+        [13, 2]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "C1",
+      "type": "cap",
+      "pins": [
+        [20, 5],
+        [20, 9]
+      ],
+      "p": {
+        "c": 2.0000000000000002e-7
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [12, 12]
+      ]
+    }
+  ],
+  "wires": [
+    [4, 12, 12, 12],
+    [12, 12, 20, 12],
+    [4, 6, 4, 8],
+    [4, 2, 8, 2],
+    [8, 2, 9, 2],
+    [13, 2, 14, 2],
+    [14, 2, 20, 2],
+    [20, 2, 20, 5],
+    [20, 9, 20, 12]
+  ],
+  "labels": [
+    {
+      "name": "IN",
+      "at": [4, 2],
+      "dir": "l"
+    },
+    {
+      "name": "OUT",
+      "at": [20, 2],
+      "dir": "r"
+    }
+  ],
+  "probes": [
+    {
+      "label": "V in",
+      "kind": "v",
+      "at": [4, 2]
+    },
+    {
+      "label": "V out",
+      "kind": "v",
+      "at": [20, 2]
+    }
+  ]
+}
