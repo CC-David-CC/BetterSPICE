@@ -78,8 +78,6 @@
 .simbtn:hover { background: var(--raised); }
 .simbtn:disabled { color: var(--muted); opacity: 1; }
 .simbtn:disabled:hover { background: transparent; }
-.simbtn:disabled kbd { border-color: var(--rule); color: var(--muted); }
-.simbtn kbd { border-color: var(--accent); color: var(--accent-text); background: transparent; }
 .simbtn.busy { font-weight: 600; }
 .simspin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: simspin .8s linear infinite; }
 @keyframes simspin { to { transform: rotate(360deg); } }

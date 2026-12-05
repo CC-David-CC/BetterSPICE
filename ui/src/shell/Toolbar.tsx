@@ -124,7 +124,7 @@ const GROUPS: Group[] = [
 ];
 
 const abovePos = (x: number) => (x > 0 ? null : 'must be above zero');
-/** "Simulate for [200 ms] max step [1 µs] [Simulate F5]"; compact: the fields without their labels (named in the tooltip). */
+/** "Simulate for [200 ms] max step [1 µs] [Simulate]"; compact: the fields without their labels (named in the tooltip). */
 function SimulateGroup({ compact = false }: { compact?: boolean }) {
     const p = analysisParams.value.tran;
     return <div class="simgrp" title={compact ? 'Simulate for (stop time) · maximum step' : undefined}>
@@ -143,7 +143,7 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
             <span class="simspin" />{(() => { const p = runStatus.value?.percent ?? (analysisProgress.value != null ? analysisProgress.value * 100 : null); return p != null && p < 99.95 && !runStatus.value?.engineDone && !runStatus.value?.poolDone ? `${showPct(p)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`; })()} · Cancel
           </button>
-        : <button class="simbtn" style={SIMBTN_W} disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : `Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
+        : <button class="simbtn" style={SIMBTN_W} disabled={circuitEmpty.value} title={circuitEmpty.value ? EMPTY_RUN : `Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}>Simulate</button>}
     </div>;
 }
 
