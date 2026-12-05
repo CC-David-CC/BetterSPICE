@@ -1,6 +1,6 @@
 # Analog Workbench for WebOS
 
-Open **Apps → Electronics → Analog Workbench** to start a blank schematic. The editor, live simulation and analysis run on your device. Open a sample from **Examples** or build a circuit with the part library, then use **Simulate** or **Analysis** to run it.
+Open **Apps → Electronics → Analog Workbench** to start a blank schematic. The editor, live simulation and analysis run on your device. Open a sample from **Examples** or build a circuit with the part library, then use **Simulate** or **Analysis** to run it. Press **Ctrl+Alt+Enter** in the editor to run a transient simulation.
 
 Use **File → Open** or double-click a `.bsc` in Files to edit it. Use **Open With → Analog Workbench** for SPICE `.cir`, LTspice `.asc`, or a supported KiCad `.kicad_sch` file. Save the conversion to a new `.bsc` and use **File → Import report** to review the import findings.
 

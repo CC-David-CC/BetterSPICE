@@ -319,7 +319,8 @@ export function registerCoreCommands() {
     { id: 'sim.speed100', label: 'Timebase 10 ms/s', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.01, '10 ms/s'), checked: () => speed.value === 0.01 },
     { id: 'sim.speed10', label: 'Timebase 100 ms/s', hotkey: '3', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.1, '100 ms/s'), checked: () => speed.value === 0.1 },
     { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
-    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, ...whenParts, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
+    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: import.meta.env.MODE === 'webos' ? 'Ctrl+Alt+Enter' : 'F5',
+      menuPath: 'Simulate/Simulate', group: 2, ...whenParts, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // the Newton predictor (state/predictor.ts): off by default, remembered per viewer; a run made with it says so in its header
     { id: 'sim.predictor', label: 'Newton predictor (faster, not exact)', menuPath: 'Simulate/Newton predictor', group: 2, checked: () => predictorOn.value,
