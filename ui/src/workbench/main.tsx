@@ -11,6 +11,10 @@ import {runCall, disposeAnalysisWindow} from '../panels/analysis/pool';
 import {csvText} from '../panels/analysis/csvWrite';
 import {binding, exportText, open, report, save, showReport, workspace} from './document';
 import './style.css';
+import {pickTheme} from '../state/ui';
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const syncTheme = () => pickTheme(dark.matches ? 'dark' : 'light');
+syncTheme(); dark.addEventListener('change',syncTheme);
 
 type Sweep = {f:number[]; series:{name:string; mag_db:number[]; phase_deg:number[]}[]};
 type Reading = {frequency:number[]; gain:number[]; phase:number[]; cutoff:number|null; source:object};
@@ -80,8 +84,8 @@ function Workbench() {
     <button onClick={()=>act(()=>save(true))}>Save As</button><button aria-pressed={bench.value} onClick={()=>bench.value=!bench.value}>{bench.value?'Full editor':'Filter exercise'}</button>
     {report() && <button onClick={showReport}>Import report</button>}
   </nav>{bench.value && <section class="exercise"><p>Put the filter cutoff within 1% of 800 Hz (792–808 Hz).</p>
-    <div class="bench-controls"><label>C1 (nF) <input type="number" inputMode="decimal" value={field} disabled={!cap} onInput={e=>edit(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onChange={()=>{if(Number(field)!==n) act(()=>setCapacitance(Number(field)));}} /></label>
-    <button disabled={busy.value} onClick={()=>act(async()=>{if(cap && Number(field)!==Number(C.root.peek().parts.find(p=>p.id==='C1')?.p?.c)*1e9)setCapacitance(Number(field)); await run();})}>{busy.value?'Running…':'Run sweep'}</button>
+    <div class="bench-controls"><label>C1 (nF) <input type="number" inputMode="decimal" value={field} disabled={!cap} onInput={e=>edit(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const value=Number(e.currentTarget.value); if(value!==n) act(()=>setCapacitance(value));}} /></label>
+    <button disabled={busy.value} onClick={()=>act(async()=>{await run();})}>{busy.value?'Running…':'Run sweep'}</button>
     <button disabled={!r} onClick={()=>act(exportCsv)}>Export CSV</button></div>
     {r && <><output>{r.cutoff===null?'No half-power crossing':r.cutoff.toFixed(1)+' Hz · '+(inspect().passed?'Pass':'Outside target')}</output><Plot r={r}/></>}
   </section>}{message.value && <p role="alert">{message.value}</p>}</>;

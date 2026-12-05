@@ -5,7 +5,7 @@ import { IS_WEB_APP } from './mode';
 /** The hosted web app in a browser with the File System Access API (Chromium: Chrome, Edge, Opera, Brave): Open keeps the
  *  file, Save writes it back, Save As and big exports use the native pickers. Firefox and Safari answer false. */
 export function fsaAvailable(): boolean {
-  return IS_WEB_APP && typeof window !== 'undefined'
+  return import.meta.env.MODE !== 'webos' && IS_WEB_APP && typeof window !== 'undefined'
     && typeof (window as any).showOpenFilePicker === 'function' && typeof (window as any).showSaveFilePicker === 'function';
 }
 

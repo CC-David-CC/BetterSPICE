@@ -17,7 +17,7 @@ export function HelpDialogs() {
             {import.meta.env.MODE === 'webos' && <p>Modified for WebOS. Based on BetterSPICE, <a href="https://github.com/arwidcool/BetterSPICE">https://github.com/arwidcool/BetterSPICE</a>. <a href="./LICENSE">License</a> · <a href="./source.html">Corresponding source</a></p>}
             <p>A live circuit simulator with a real MNA engine, accurate SPICE runs through ngspice, a part standard you can fill from a datasheet, and an AI agent that works in the same view you do.</p>
             <p class="about-web">Website: <a href="https://bspicesim.com" onClick={e => { e.preventDefault(); void openWebsite(); }}>{WEBSITE_NAME}</a>, with the live demo, the online manual and the calculators.</p>
-            {IS_WEB_APP && <p class="about-web">This is the web app: it holds only the open-licensed part of the model library and no encrypted models. <a href="/notices.html" target="_blank" rel="noopener" data-about-notices>Licences and notices</a></p>}
+            {IS_WEB_APP && <p class="about-web">This is the web app: it holds only the open-licensed part of the model library and no encrypted models. <a href={import.meta.env.MODE === 'webos' ? './notices.html' : '/notices.html'} target="_blank" rel="noopener" data-about-notices>Licences and notices</a></p>}
             <AboutVersions />
           </div>
           <div class="dlg-f"><span class="grow" /><button class="btn2 pri" onClick={closeDialog}>Close</button></div>

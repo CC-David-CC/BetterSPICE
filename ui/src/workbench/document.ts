@@ -14,7 +14,7 @@ type Workspace = {
 };
 export const workspace = (window.frameElement as HTMLIFrameElement & {workspace:Workspace}).workspace;
 const bindings = new Map<number, Binding>();
-export function binding() { return bindings.get(C.activeDoc.peek()); }
+export function binding() { const value=bindings.get(C.activeDoc.peek()); return value?.path === C.filePath.peek() ? value : undefined; }
 export function report() {
   return (C.root.value as typeof C.root.value & {webosImport?:{file:string; report:Record<string,unknown>}}).webosImport;
 }
