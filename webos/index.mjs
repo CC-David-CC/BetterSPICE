@@ -32,20 +32,20 @@ export function mount(host) {
     if (launch?.sha256 && launch.sha256 !== file.sha256) throw Error('The selected file changed. Open it again from Files.');
     return {path, data:file.data, sha256:file.sha256, revision:file.acceptedRevision};
   }
-  async function write(text, suggested, extension, binding) {
+  async function write(text, suggested, extension, binding, destination) {
     check();
     if (writing) throw Error('A save is already in progress.');
     writing = true;
     try {
-      let path = binding?.path;
+      let path = binding?.path ?? destination;
       if (!path) {
         path = await host.ui.prompt('File path', {title:extension === 'csv' ? 'Export sweep to Files' : 'Save circuit as',
           value:suggested, confirmLabel:'Save', signal});
         if (path === null) return null;
-        path = path.trim();
-        if (!path || path.endsWith('/')) throw Error('Enter a file name.');
-        if (!path.toLowerCase().endsWith('.' + extension)) path += '.' + extension;
       }
+      path = path.trim();
+      if (!path || path.endsWith('/')) throw Error('Enter a file name.');
+      if (!path.toLowerCase().endsWith('.' + extension)) path += '.' + extension;
       path = '/' + path.replace(/^\//,'');
       const context = await storage.workspaceFileContext();
       check(context);
@@ -64,16 +64,19 @@ export function mount(host) {
   frame.src = new URL('./native/workbench.html', import.meta.url).href;
   element.append(frame, status);
   if (host.commands) {
+    const pathParameter = {path:{type:'string',minLength:1,maxLength:2048}};
     for (const [id, description, properties, action] of [
       ['inspect','Read the current filter measurement and file state.',{}, () => editor.inspect()],
       ['set-capacitance','Set C1 in nanofarads.',{nanofarads:{type:'number',exclusiveMinimum:0}}, args => editor.setCapacitance(args.nanofarads)],
       ['run-sweep','Run the AC sweep and measure the output cutoff.',{}, () => editor.run()],
-      ['save','Save the active schematic to Files.',{}, () => editor.save()],
-      ['export-sweep','Export the measured sweep to Files as CSV.',{}, () => editor.exportCsv()]
+      ['save','Save to the bound file or create a new .bsc at path.',pathParameter, args => editor.save(!!args.path,args.path)],
+      ['export-sweep','Create a sweep CSV at path in Files.',pathParameter, args => editor.exportCsv(args.path)]
     ]) {
-      host.onDispose(host.commands.register({id,description,parameters:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}, args => {
+      host.onDispose(host.commands.register({id,description,parameters:{type:'object',properties,required:id==='set-capacitance'?['nanofarads']:[],additionalProperties:false}}, args => {
         check();
         if (!editor) throw Error('The editor is loading.');
+        if (!args || Object.keys(args).some(k=>!Object.hasOwn(properties,k)) ||
+            (args.path !== undefined && (typeof args.path !== 'string' || !args.path.trim() || args.path.length>2048))) throw Error('Invalid command arguments.');
         return action(args);
       }));
     }

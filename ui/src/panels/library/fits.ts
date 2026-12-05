@@ -57,7 +57,7 @@ export function ensureFits(kind: string): Promise<Record<string, Fit>> {
       // entries taken out of the library as non-parts keep their fits in fragment-params/<kind>.json
       // (tools/model-index/nonparts_apply.py): a circuit saved with such a modelId gets the same live view as before.
       // Missing file: none (not a failed read). Library rows come from the catalog shards, so these list nothing.
-      const frag = (await fetchJson(`${kind}.json`, 'fragment-params')).json;
+      const frag = import.meta.env.MODE === 'webos' ? null : (await fetchJson(`${kind}.json`, 'fragment-params')).json;
       if (frag?.models) for (const [id, f] of Object.entries(frag.models)) if (!(id in out)) out[id] = f as Fit;
       for (const f of Object.values(out)) {
         // a 2-pin shunt reference (LM4040: cathode, anode) fitted as the 3-pin TL431 symbol would leave our ref pin

@@ -7,7 +7,7 @@ import example from '../../../examples/filters/rc-low-pass.bsc?raw';
 type Binding = {path:string; sha256:string; revision?:string};
 type Workspace = {
   read(initial:boolean):Promise<(Binding & {data:Uint8Array}) | null>;
-  write(text:string, suggested:string, extension:string, binding?:Binding):Promise<Binding | null>;
+  write(text:string, suggested:string, extension:string, binding?:Binding, destination?:string):Promise<Binding | null>;
   changed(path:string|null):void;
   message(text:string):void;
   ready(api:object):void;
@@ -51,10 +51,10 @@ export async function open(initial = false):Promise<boolean> {
     return true;
   } finally { opening = false; }
 }
-export async function save(as = false) {
+export async function save(as = false, destination?:string) {
   const tab = C.activeDoc.peek(), root = C.root.peek(), previous = binding();
   const safeName = (report()?.file || root.name || 'circuit').split('/').pop()!.replace(/\.(cir|asc|kicad_sch)$/i,'').replace(/[\\/:*?"<>|]/g,'_');
-  const saved = await workspace.write(C.serialize(root, true), previous?.path ?? '/' + safeName + '.bsc', 'bsc', as ? undefined : previous);
+  const saved = await workspace.write(C.serialize(root, true), previous?.path ?? '/' + safeName + '.bsc', 'bsc', as ? undefined : previous, destination);
   if (saved) {
     bindings.set(tab, saved);
     C.markSaved(saved.path, root, tab);
@@ -62,8 +62,8 @@ export async function save(as = false) {
   }
   return saved?.path ?? null;
 }
-export async function exportText(name:string, text:string) {
-  return (await workspace.write(text, '/' + name, 'csv'))?.path ?? null;
+export async function exportText(name:string, text:string, destination?:string) {
+  return (await workspace.write(text, '/' + name, 'csv', undefined, destination))?.path ?? null;
 }
 C.docs.subscribe(docs => {
   for (const tab of bindings.keys()) if (!docs.some(doc => doc.id === tab)) bindings.delete(tab);

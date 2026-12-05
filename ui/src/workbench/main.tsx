@@ -46,11 +46,11 @@ async function run() {
     return inspect();
   } finally { busy.value = false; }
 }
-function exportCsv() {
+function exportCsv(destination?:string) {
   const r = reading.peek();
   if (!r || r.source !== C.root.peek()) throw Error('Run a sweep of this circuit first.');
   return exportText('filter-sweep.csv',csvText(r.frequency,'Frequency (Hz)',[
-    {name:'V(OUT) gain (dB)',values:r.gain},{name:'V(OUT) phase (deg)',values:r.phase}]));
+    {name:'V(OUT) gain (dB)',values:r.gain},{name:'V(OUT) phase (deg)',values:r.phase}]),destination);
 }
 function act(fn:()=>unknown) {
   message.value = '';
