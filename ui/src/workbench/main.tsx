@@ -75,7 +75,7 @@ function Plot({r}:{r:Reading}) {
 }
 function Workbench() {
   const cap=C.root.value.parts.find(p=>p.id==='C1'&&p.type==='cap');
-  const n=cap?Number(cap.p?.c)*1e9:NaN;
+  const n=cap?Number((Number(cap.p?.c)*1e9).toPrecision(12)):NaN;
   const [field,edit]=useState('');
   useEffect(()=>edit(Number.isFinite(n)?String(+n.toPrecision(9)):''),[n,C.activeDoc.value]);
   const r=reading.value;
