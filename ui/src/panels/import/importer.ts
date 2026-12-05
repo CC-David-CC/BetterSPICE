@@ -11,15 +11,27 @@ import { isDesktop } from '@/agent/desktop';
 const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.schdoc,.prjpcb,.epro,.epro2,.eprj,.eprj2,.zip,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
 
 const mod = import.meta.glob('../../import/index.ts');
-export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);
+type Report = {file: string; report: Record<string, unknown>};
+export const importReport = signal<Report | null>(null);
 /** The import report of each tab opened by an import this session (File → Import report… shows it again). */
-const reports = new Map<number, { file: string; report: Record<string, unknown> }>();
+const reports = new Map<number, Report>();
+export function currentImportReport(): Report | undefined {
+  if (import.meta.env.MODE === 'webos') {
+    const stored = C.root.value.webosImport as Partial<Report> | undefined;
+    if (typeof stored?.file === 'string' && stored.report && typeof stored.report === 'object') {
+      return {file: stored.file, report: stored.report};
+    }
+  }
+  return reports.get(C.activeDoc.value);
+}
+export function showImportReport() {
+  const current = currentImportReport();
+  if (current) { importReport.value = current; openDialog('import'); }
+}
 /** File name of the import in progress (a big board takes seconds): a second import waits for it. */
 export const importing = signal<string | null>(null);
-register('file.importReport', 'Import report…', undefined, () => {
-  const r = reports.get(C.activeDoc.peek());
-  if (r) { importReport.value = r; openDialog('import'); }
-}, 'File/Import report', { group: 2, after: 'file.import', enabled: () => reports.has(C.activeDoc.peek()), disabledHint: 'This circuit was not imported in this session.' });
+register('file.importReport', 'Import report…', undefined, showImportReport,
+  'File/Import report', { group: 2, after: 'file.import', enabled: () => !!currentImportReport(), disabledHint: 'No import report for this circuit.' });
 export function importAvailable() { return Object.keys(mod).length > 0; }
 
 /** Device types that drive a circuit (a board with none runs live at 0 V everywhere). */

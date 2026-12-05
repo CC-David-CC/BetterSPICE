@@ -1,7 +1,6 @@
 import * as C from '../state/circuit';
 import { importFile } from '../import';
-import { finishImport, importReport } from '../panels/import/importer';
-import { openDialog } from '../state/ui';
+import { finishImport, currentImportReport } from '../panels/import/importer';
 import example from '../../../examples/filters/rc-low-pass.bsc?raw';
 
 type Binding = {path:string; sha256:string; revision?:string};
@@ -15,13 +14,7 @@ type Workspace = {
 export const workspace = (window.frameElement as HTMLIFrameElement & {workspace:Workspace}).workspace;
 const bindings = new Map<number, Binding>();
 export function binding() { const value=bindings.get(C.activeDoc.peek()); return value?.path === C.filePath.peek() ? value : undefined; }
-export function report() {
-  return (C.root.value as typeof C.root.value & {webosImport?:{file:string; report:Record<string,unknown>}}).webosImport;
-}
-export function showReport() {
-  const record = report();
-  if (record) { importReport.value = record; openDialog('import'); }
-}
+export const assignmentDescription = 'Adjust C1 to put the low-pass cutoff within 1% of 800 Hz.';
 let opening = false;
 export async function open(initial = false):Promise<boolean> {
   if (opening) throw Error('Finish opening the current file first.');
@@ -33,7 +26,7 @@ export async function open(initial = false):Promise<boolean> {
       const starter = JSON.parse(example);
       starter.name = '800 Hz filter';
       delete starter.graphics;
-      starter.description = 'Adjust C1 to put the low-pass cutoff within 1% of 800 Hz.';
+      starter.description = assignmentDescription;
       return C.openDoc(starter);
     }
     const {path, data, ...revision} = selected;
@@ -53,7 +46,7 @@ export async function open(initial = false):Promise<boolean> {
 }
 export async function save(as = false, destination?:string) {
   const tab = C.activeDoc.peek(), root = C.root.peek(), previous = binding();
-  const safeName = (report()?.file || root.name || 'circuit').split('/').pop()!.replace(/\.(cir|asc|kicad_sch)$/i,'').replace(/[\\/:*?"<>|]/g,'_');
+  const safeName = (currentImportReport()?.file || root.name || 'circuit').split('/').pop()!.replace(/\.(cir|asc|kicad_sch)$/i,'').replace(/[\\/:*?"<>|]/g,'_');
   const saved = await workspace.write(C.serialize(root, true), previous?.path ?? '/' + safeName + '.bsc', 'bsc', as ? undefined : previous, destination);
   if (saved) {
     bindings.set(tab, saved);

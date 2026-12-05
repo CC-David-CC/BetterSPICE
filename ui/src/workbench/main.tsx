@@ -9,7 +9,8 @@ import {running, disposeLiveWindow, time} from '../state/sim';
 import {startOverstress} from '../state/overstress';
 import {runCall, disposeAnalysisWindow} from '../panels/analysis/pool';
 import {csvText} from '../panels/analysis/csvWrite';
-import {binding, exportText, open, report, save, showReport, workspace} from './document';
+import {assignmentDescription, binding, exportText, open, save, workspace} from './document';
+import {currentImportReport, showImportReport} from '../panels/import/importer';
 import './style.css';
 import {pickTheme} from '../state/ui';
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -82,7 +83,7 @@ function Workbench() {
   return <><nav aria-label="Workspace files">
     <button onClick={()=>act(()=>open())}>Open</button><button onClick={()=>act(()=>save())}>Save</button>
     <button onClick={()=>act(()=>save(true))}>Save As</button><button aria-pressed={bench.value} onClick={()=>bench.value=!bench.value}>{bench.value?'Full editor':'Filter exercise'}</button>
-    {report() && <button onClick={showReport}>Import report</button>}
+    {currentImportReport() && <button onClick={showImportReport}>Import report</button>}
   </nav>{bench.value && <section class="exercise"><p>Put the filter cutoff within 1% of 800 Hz (792–808 Hz).</p>
     <div class="bench-controls"><label>C1 (nF) <input type="number" inputMode="decimal" value={field} disabled={!cap} onInput={e=>edit(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const value=Number(e.currentTarget.value); if(value!==n) act(()=>setCapacitance(value));}} /></label>
     <button disabled={busy.value} onClick={()=>act(async()=>{await run();})}>{busy.value?'Running…':'Run sweep'}</button>
@@ -98,10 +99,12 @@ document.addEventListener('keydown',e=>{
     act(()=>e.key.toLowerCase()==='o'?open():save(e.shiftKey));
   }
 },true);
+C.onChange(change => {
+  if (change.kind === 'load') bench.value = change.root.description === assignmentDescription;
+});
 startOverstress();
 async function start() {
   await open(true);
-  bench.value = C.root.peek().parts.some(p=>p.id==='C1'&&p.type==='cap');
   render(<PanelBoundary name="window" label="Schematic editor"><App/></PanelBoundary>, document.getElementById('app')!);
   render(<Workbench/>,document.getElementById('workbench')!);
   workspace.ready({inspect,run,save,exportCsv,setCapacitance,dirty,dispose:()=>{disposeAnalysisWindow();disposeLiveWindow();}});
