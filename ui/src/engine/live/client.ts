@@ -45,6 +45,8 @@ export class LiveClient {
     this.core = import('./core').then(({ LiveCore }) => new LiveCore(m => setTimeout(() => this.onMsg(m), 0)));
   }
 
+  dispose() { this.worker?.terminate(); this.worker = null; this.alive = false; }
+
   send(m: ToCore, transfer: Transferable[] = []) {
     if (this.worker) { this.worker.postMessage(m, transfer); return; }
     const core = this.core!;

@@ -44,6 +44,12 @@ export function cancelPool(): boolean {
   if (inlineRuns) cancelInline = true;
   return true;
 }
+export function disposeAnalysisWindow() {
+  cancelPool();
+  if (idleTimer) clearTimeout(idleTimer);
+  workers.forEach(worker => worker.terminate());
+  workers = [];
+}
 let inlineRuns = 0;
 
 function runOn<T = TranOut>(w: Worker, job: TranJob | CallJob, progress: (p: number) => void): Promise<T> {

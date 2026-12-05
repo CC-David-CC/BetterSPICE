@@ -164,13 +164,15 @@ export default defineConfig(({ mode }) => {
   if (mode === 'single') return viewerConfig(true);
   // the hosted web app (`npm run build:web`, ui/.env.web sets VITE_BS_WEB=1): the main build with a licence-filtered
   // catalog (vite-web.ts) and the notices page, written to dist-web
-  if (mode === 'web') {
+  if (mode === 'web' || mode === 'webos') {
     return {
       define: { __BS_COMMIT__: JSON.stringify(COMMIT), __BS_VERSION__: JSON.stringify(VERSION) },
-    plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
+    base: mode === 'webos' ? './' : '/',
+      plugins: [preact(), carryViewerTemplate(), webBuild(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version)],
       resolve: { alias },
       clearScreen: false,
-      build: { target: 'es2022', outDir: 'dist-web', chunkSizeWarningLimit: 1000 },
+      build: { target: 'es2022', outDir: mode === 'webos' ? 'dist-webos' : 'dist-web', chunkSizeWarningLimit: 1000,
+        ...(mode === 'webos' ? {rollupOptions:{input:join(here,'workbench.html')}} : {}) },
       worker: { format: 'es' },
     };
   }

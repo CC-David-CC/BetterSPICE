@@ -38,7 +38,8 @@ export function noSourceHint(d: any) {
 
 /** Open an importer result in a new tab with its report (File > Import and files dropped on the window alike). */
 export function finishImport(file: string, r: any, how = '') {
-  const d = r?.doc ?? r?.bsc ?? r;
+  const source = r?.doc ?? r?.bsc ?? r;
+  const d = import.meta.env.MODE === 'webos' ? {...source, webosImport:{file, report:r.report, diags:r.diags}} : source;
   // a junk or unsupported file converts to an empty circuit: say so instead of opening a blank tab as if it had worked
   if (d && typeof d === 'object' && !(d.parts?.length || d.wires?.length || d.labels?.length || d.sheets?.length || d.power?.length)) {
     const w0 = Array.isArray(r?.report?.warnings) ? r.report.warnings[0] : undefined;
@@ -56,6 +57,7 @@ export function finishImport(file: string, r: any, how = '') {
 }
 
 export async function runImport() {
+  if (import.meta.env.MODE === 'webos') { await (await import('../../workbench/document')).open(); return; }
   const key = Object.keys(mod)[0];
   if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
   const m = (await mod[key]()) as { importFile?: (file: File | { name: string; bytes: number[]; path?: string }) => Promise<any>; pickImportFile?: () => Promise<string | null> };

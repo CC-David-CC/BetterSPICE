@@ -177,6 +177,7 @@ export function bodeMargins(b: BodeResult): { fc?: number; pm?: number; f180?: n
 /** Save a CSV: the Save dialog in the desktop app, a download in the browser (analysis plots, OP table, live scopes). */
 export async function saveCsv(name: string, text: string) {
   try {
+    if (import.meta.env.MODE === 'webos') { await (await import('../../workbench/document')).exportText(name, text); return; }
     if (D.isDesktop()) { const p = await D.saveFile(text, null, name, [{ name: 'CSV', extensions: ['csv'] }]); if (p) showToast(`Saved ${p}`); }
     else { downloadText(name, text, 'text/csv'); showToast(`Saved ${name}`); }
   } catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }

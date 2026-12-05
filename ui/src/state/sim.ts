@@ -1211,3 +1211,6 @@ export function addLogicProbe(at: Pt, label: string, thr = 1.65, author: Author 
   applyOps({ op: 'probe', probe: { label, kind: 'v', at, logic: true, thr } as any }, author);
 }
 export { digital } from '../logic/digital';
+
+/** Release the live worker before its containing WebOS window is detached. */
+export function disposeLiveWindow() { running.value = false; client.dispose(); }

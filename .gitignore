@@ -63,3 +63,5 @@ dist-web/
 
 # local release settings (paths only, no secrets)
 /scripts/release/release.env
+
+/ui/dist-webos/

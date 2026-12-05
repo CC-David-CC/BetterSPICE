@@ -62,6 +62,7 @@ export const openLoaded = loadShown;
 /** Show an Open dialog and load the chosen .bsc. Resolves true when a circuit was opened. */
 export async function openFile(): Promise<boolean> {
   try {
+    if (import.meta.env.MODE === 'webos') return await (await import('../workbench/document')).open();
     if (isDesktop()) {
       const r = await D.openFile('Open circuit', FILTERS);
       if (!r) return false;
@@ -99,6 +100,7 @@ export async function saveFile(saveAs = false): Promise<string | null> {
   // a circuit's own name may hold characters no file name can ("Isolated grounds: transformer and optocoupler")
   const name = C.filePath.peek()?.split(/[\\/]/).pop() || `${(r.name || 'circuit').replace(/\s*:\s*/g, ' - ').replace(/[\\/*?"<>|]+/g, '_').trim() || 'circuit'}.bsc`;
   try {
+    if (import.meta.env.MODE === 'webos') return await (await import('../workbench/document')).save(saveAs);
     if (isDesktop()) {
       // only a real location is saved to without asking: an example or import carries just a file name, which the
       // desktop side would write into its own working folder
