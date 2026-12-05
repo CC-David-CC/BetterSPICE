@@ -1,23 +1,7 @@
 html,body {width:100%;height:100%;min-width:0;overflow:hidden}
-body {display:flex;flex-direction:column;margin:0;color:var(--text,#ddd);background:var(--ground,#222)}
-#app {flex:1;min-width:0;min-height:0;overflow:auto}
+body {margin:0;color:var(--text,#ddd);background:var(--ground,#222)}
+#app {width:100%;height:100%;overflow:auto}
 #app>.app {height:100%;min-height:220px}
-#workbench {flex:0 1 auto;overflow:auto;max-height:65%;padding:4px 8px;font:14px system-ui;color-scheme:light dark;--plot-line:#54bed7}
-#workbench nav,.bench-controls {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-#workbench button,#workbench input {min-height:34px;padding:3px 9px;border:1px solid #82909a;border-radius:4px;color:inherit;background:var(--ground,#23292c);font:inherit}
-#workbench input {width:6em}
-#workbench p {margin:5px 0}
-#workbench figure {margin:2px 0;max-width:430px}
-#workbench svg {width:100%;height:auto;max-height:140px;display:block;touch-action:manipulation}
-#workbench svg text {fill:currentColor;font:9px system-ui}
-#workbench output {display:block;font-weight:700;margin-top:5px}
-#workbench button:disabled {opacity:.55}
 @media (max-width:720px),(pointer:coarse) {
-  #workbench button,#workbench input {min-height:44px;font-size:16px}
-  #workbench {max-height:70%}
   #app>.app {min-width:800px}
-  body:has(.exercise) #app>.app {display:flex;min-width:0;min-height:0;width:100%;height:100%}
-  body:has(.exercise) #app .app>:is(.menu,.tool,.lib,.side,.scope,.status,.split-an) {display:none}
-  body:has(.exercise) #app .center-sch {flex:1;min-width:0;min-height:0}
-  body:has(.exercise) #app .doctabs {display:none}
 }

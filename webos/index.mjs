@@ -39,7 +39,7 @@ export function mount(host) {
     try {
       let path = binding?.path ?? destination;
       if (!path) {
-        path = await host.ui.prompt('File path', {title:extension === 'csv' ? 'Export sweep to Files' : 'Save circuit as',
+        path = await host.ui.prompt('File path', {title:extension === 'csv' ? 'Export CSV to Files' : 'Save circuit as',
           value:suggested, confirmLabel:'Save', signal});
         if (path === null) return null;
       }
@@ -66,13 +66,10 @@ export function mount(host) {
   if (host.commands) {
     const pathParameter = {path:{type:'string',minLength:1,maxLength:2048}};
     for (const [id, description, properties, action] of [
-      ['inspect','Read the current filter measurement and file state.',{}, () => editor.inspect()],
-      ['set-capacitance','Set C1 in nanofarads.',{nanofarads:{type:'number',exclusiveMinimum:0}}, args => editor.setCapacitance(args.nanofarads)],
-      ['run-sweep','Run the AC sweep and measure the output cutoff.',{}, () => editor.run()],
-      ['save','Save to the bound file or create a new .bsc at path.',pathParameter, args => editor.save(!!args.path,args.path)],
-      ['export-sweep','Create a sweep CSV at path in Files.',pathParameter, args => editor.exportCsv(args.path)]
+      ['inspect','Read the current file and simulation state.',{}, () => editor.inspect()],
+      ['save','Save to the bound file or create a new .bsc at path.',pathParameter, args => editor.save(!!args.path,args.path)]
     ]) {
-      host.onDispose(host.commands.register({id,description,parameters:{type:'object',properties,required:id==='set-capacitance'?['nanofarads']:[],additionalProperties:false}}, args => {
+      host.onDispose(host.commands.register({id,description,parameters:{type:'object',properties,additionalProperties:false}}, args => {
         check();
         if (!editor) throw Error('The editor is loading.');
         if (!args || Object.keys(args).some(k=>!Object.hasOwn(properties,k)) ||

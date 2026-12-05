@@ -1,7 +1,6 @@
 import * as C from '../state/circuit';
 import { importFile } from '../import';
 import { finishImport, currentImportReport } from '../panels/import/importer';
-import example from '../../../examples/filters/rc-low-pass.bsc?raw';
 
 type Binding = {path:string; sha256:string; revision?:string};
 type Workspace = {
@@ -14,25 +13,18 @@ type Workspace = {
 export const workspace = (window.frameElement as HTMLIFrameElement & {workspace:Workspace}).workspace;
 const bindings = new Map<number, Binding>();
 export function binding() { const value=bindings.get(C.activeDoc.peek()); return value?.path === C.filePath.peek() ? value : undefined; }
-export const assignmentDescription = 'Adjust C1 to put the low-pass cutoff within 1% of 800 Hz.';
 let opening = false;
 export async function open(initial = false):Promise<boolean> {
   if (opening) throw Error('Finish opening the current file first.');
   opening = true;
   try {
     const selected = await workspace.read(initial);
-    if (!selected) {
-      if (!initial) return false;
-      const starter = JSON.parse(example);
-      starter.name = '800 Hz filter';
-      delete starter.graphics;
-      starter.description = assignmentDescription;
-      return C.openDoc(starter);
-    }
+    if (!selected) return false;
     const {path, data, ...revision} = selected;
     if (/\.bsc$/i.test(path)) {
       const text = new TextDecoder('utf-8',{fatal:true}).decode(data);
-      if (!(initial ? C.openDoc(text, path) : C.openTab(text, path) !== null)) throw Error('Invalid .bsc schematic. See Diagnostics.');
+      const opened = initial || C.isFreshStart() ? C.openDoc(text, path) : C.openTab(text, path) !== null;
+      if (!opened) throw Error('Invalid .bsc schematic. See Diagnostics.');
       bindings.set(C.activeDoc.peek(), {path,...revision});
     } else {
       const name = path.split('/').pop()!;
