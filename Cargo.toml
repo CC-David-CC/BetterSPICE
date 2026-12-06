@@ -24,6 +24,9 @@ codegen-units = 1
 inherits = "release"
 lto = false
 codegen-units = 16
+# incremental: an edit in bs-engine rebuilds the app in about 25 s instead of 100 s (3.2). Same results bit for bit; release and the
+# installer builds keep their own profile and are not incremental.
+incremental = true
 
 [profile.dev.package."*"]
 opt-level = 2

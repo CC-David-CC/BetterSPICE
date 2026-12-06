@@ -1,0 +1,4 @@
+# 3.2 build speed. Windows only: rust-lld ships with rustup and links the quick profile and the test binaries faster than link.exe.
+# Left off on purpose for WASM, macOS and Linux (their targets keep the default linker).
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
