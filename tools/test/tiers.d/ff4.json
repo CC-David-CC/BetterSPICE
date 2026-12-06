@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "faust-tests", "tier": "quick",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "export_faust", "--test", "export_faust_dk", "--", "--nocapture"],
+      "timeout_s": 1800, "lane": "faust", "needs": [], "parse": "cargo", "est_s": 300,
+      "doc": "Item F4: the Faust export tests with the official Faust compiler (BSPICE_FAUST, else the newest install under D:/Tools/faust) and faustprobe (D:/Tools/faust/probe, built from tools/faust/faustprobe.rs). Without either tool the 6 tests that need it fail under BS_REQUIRE_ALL=1 (they used to print 'not on the PATH: skipped' and pass). See tools/faust/README.md."
+    },
+    {
+      "id": "faust-verify", "tier": "prerelease",
+      "cmd": ["{bspice}", "verify-faust", "examples/audio", "examples/op-amp-circuits/guitar-overdrive-diode-clipper-in-feedback-loop.bsc"],
+      "timeout_s": 900, "lane": "faust-verify", "needs": ["bspice"], "parse": "exit", "est_s": 60,
+      "doc": "Item F4: `bspice verify-faust` on the audio examples: each Faust export (sos against the AC analysis, dk and wdf against the transient analysis) checked against the engine, exit 1 on a failed check or an error. The one circuit that has a .faust.json {\"skip\"} is reported as SKIP by the command itself."
+    }
+  ]
+}

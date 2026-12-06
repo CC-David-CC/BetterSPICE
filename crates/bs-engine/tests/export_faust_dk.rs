@@ -1,7 +1,10 @@
 //! The Faust export's dk method (`bs_engine::export_faust::dk`): the DK model run in Rust follows the engine's transient
 //! analysis on the audio examples (`bspice verify-faust`), the Faust program computes what the Rust model computes
-//! (`faustprobe`, when it is on the PATH), and small cases with a known answer. The live controls (pots, resistors with a
+//! (`faustprobe`, see `faust_tools/mod.rs`), and small cases with a known answer. The live controls (pots, resistors with a
 //! slider) follow the AC analysis of the circuit with the control moved.
+
+#[macro_use]
+mod faust_tools;
 
 use bs_engine::devices::sources::Wave;
 use bs_engine::export_faust::verify::{against_ac_controls, against_tran, verify, Spec};
@@ -185,7 +188,7 @@ fn faust_against_rust_of(dir: &std::path::Path, name: &str, c: &bs_engine::Circu
     let wav = dir.join(format!("{name}.wav"));
     write_wav(&wav, sr, &u);
     let npy = dir.join(format!("{name}.npy"));
-    let mut cmd = std::process::Command::new("faustprobe");
+    let mut cmd = std::process::Command::new(faust_tools::faustprobe().expect("faustprobe (checked at the start of the test)"));
     cmd.args(["--double", "--sr", "48000", "-n", &n.to_string(), "--in"]).arg(format!("file:{}", wav.display())).arg("--out").arg(&npy);
     for (p, v) in set {
         cmd.arg("--set").arg(format!("{p}={v}"));
@@ -204,13 +207,10 @@ fn faust_against_rust_of(dir: &std::path::Path, name: &str, c: &bs_engine::Circu
 }
 
 /// The Faust program of each example, rendered by `faustprobe --double`, against the DK model run in Rust on the same
-/// input, the live controls at their value in the file or moved (skipped when `faustprobe` is not on the PATH).
+/// input, the live controls at their value in the file or moved (a loud skip when `faustprobe` is not found).
 #[test]
 fn the_faust_program_computes_what_the_model_computes() {
-    if std::process::Command::new("faustprobe").arg("--version").output().is_err() {
-        eprintln!("faustprobe is not on the PATH: skipped");
-        return;
-    }
+    let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-dk-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let runs = TARGETS.iter().map(|&(f, stop)| (f, &[][..], stop)).chain(LIVE.iter().copied());
@@ -227,10 +227,7 @@ fn the_faust_program_computes_what_the_model_computes() {
 /// the same filters, on the circuits with diodes, a transistor and live pots.
 #[test]
 fn the_oversampled_program_computes_what_the_model_computes() {
-    if std::process::Command::new("faustprobe").arg("--version").output().is_err() {
-        eprintln!("faustprobe is not on the PATH: skipped");
-        return;
-    }
+    let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-os-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let runs: [(&str, &[(&str, f64)], f64, usize); 4] = [
@@ -466,10 +463,7 @@ fn rail_clipping_op_amps_follow_the_transient_and_linearized_ones_do_not() {
 /// The program with rail-clipping op-amps against the model run in Rust, at 1× and oversampled 2×.
 #[test]
 fn the_rail_clipping_program_computes_what_the_model_computes() {
-    if std::process::Command::new("faustprobe").arg("--version").output().is_err() {
-        eprintln!("faustprobe is not on the PATH: skipped");
-        return;
-    }
+    let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-rails-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, c, _) in clipping_opamps() {
@@ -553,10 +547,7 @@ fn the_table_and_omega_solvers_take_one_port_and_say_why_not() {
 #[test]
 fn the_table_and_omega_programs_compute_what_the_model_computes() {
     use bs_engine::export_faust::PortSolver;
-    if std::process::Command::new("faustprobe").arg("--version").output().is_err() {
-        eprintln!("faustprobe is not on the PATH: skipped");
-        return;
-    }
+    let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-solvers-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut runs: Vec<(String, bs_engine::Circuit, FaustOpts, f64)> = Vec::new();
@@ -592,7 +583,7 @@ fn faust_against_rust_wdf(dir: &std::path::Path, name: &str, c: &bs_engine::Circ
     let wav = dir.join(format!("{name}.wav"));
     write_wav(&wav, sr, &u);
     let npy = dir.join(format!("{name}.npy"));
-    let mut cmd = std::process::Command::new("faustprobe");
+    let mut cmd = std::process::Command::new(faust_tools::faustprobe().expect("faustprobe (checked at the start of the test)"));
     cmd.args(["--double", "--sr", "48000", "-n", &n.to_string(), "--in"]).arg(format!("file:{}", wav.display())).arg("--out").arg(&npy);
     for (p, v) in set {
         cmd.arg("--set").arg(format!("{p}={v}"));
@@ -692,10 +683,7 @@ fn the_wdf_method_says_why_not() {
 /// routing and the sliders compute the same numbers.
 #[test]
 fn the_wdf_program_computes_what_the_model_computes() {
-    if std::process::Command::new("faustprobe").arg("--version").output().is_err() {
-        eprintln!("faustprobe is not on the PATH: skipped");
-        return;
-    }
+    let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-wdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let runs: [(&str, &[(&str, f64)], f64); 6] = [

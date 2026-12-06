@@ -1,6 +1,9 @@
 //! The Faust export (`bs_engine::export_faust`, method sos) against the AC analysis, on the audio examples and on small
 //! circuits with a known answer. When the `faust` compiler is on the PATH, every program written (sos or dk, the
-//! default method of each circuit) must also compile. The dk method has its own tests in `export_faust_dk.rs`.
+//! default method of each circuit) must also compile (the compiler: `BSPICE_FAUST`, see `faust_tools/mod.rs`). The dk method has its own tests in `export_faust_dk.rs`.
+
+#[macro_use]
+mod faust_tools;
 
 use bs_engine::analysis;
 use bs_engine::export_faust::{fnum, to_faust, FaustOpts, Method, Sos};
@@ -144,13 +147,10 @@ fn numbers_are_written_with_a_point_and_read_back_exactly() {
     assert_eq!(fnum(0.0), "0.0");
 }
 
-/// Every program written compiles with `faust -double` (skipped when `faust` is not on the PATH).
+/// Every program written compiles with `faust -double` (a loud skip when the compiler is not found).
 #[test]
 fn every_program_compiles_with_faust() {
-    if std::process::Command::new("faust").arg("--version").output().is_err() {
-        eprintln!("faust is not on the PATH: skipped");
-        return;
-    }
+    let faust = require_faust!();
     let dir = std::env::temp_dir().join(format!("bs-faust-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for f in example_files() {
@@ -158,7 +158,7 @@ fn every_program_compiles_with_faust() {
         let Ok(x) = to_faust(&load(&f), &FaustOpts::default()) else { continue };
         let dsp = dir.join(name.replace(".bsc", ".dsp"));
         std::fs::write(&dsp, &x.text).unwrap();
-        let out = std::process::Command::new("faust").arg("-double").arg(&dsp).arg("-o").arg(dir.join("out.cpp")).output().unwrap();
+        let out = std::process::Command::new(&faust).arg("-double").arg(&dsp).arg("-o").arg(dir.join("out.cpp")).output().unwrap();
         assert!(out.status.success(), "{name}: {}\n{}", String::from_utf8_lossy(&out.stderr), x.text);
     }
     let _ = std::fs::remove_dir_all(&dir);
