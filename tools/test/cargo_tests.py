@@ -13,6 +13,8 @@ import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 PROFILE = os.environ.get('BS_CARGO_PROFILE', 'quick')
+if PROFILE == 'release':   # 3.2: tests are never built in release (thin LTO, one codegen unit: a test build takes several times longer)
+    sys.exit('cargo_tests: tests use the quick profile, never release')
 
 
 def run(cmd, **kw):

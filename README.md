@@ -554,6 +554,8 @@ the data formats, the tests and the limits. Every folder with code has a README.
 
 ## Build from source
 
+**Build folders.** Day-to-day builds use `--profile quick` (incremental, so an edit in `bs-engine` rebuilds `bspice` in about 25 s) and tests use the same profile, never release. On Windows the linker is `rust-lld` (`.cargo/config.toml`). Keep cargo's target folders off C:: on the Dev Drive, `export CARGO_TARGET_DIR=V:/bs/<name>` (one folder per checkout or agent, under `V:/bs/`). Only the installer and release builds use the release profile.
+
 ```powershell
 # browser UI (needs Node 20+, Rust + wasm-pack only if the engine changed)
 cd ui
