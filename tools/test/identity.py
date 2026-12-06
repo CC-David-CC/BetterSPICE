@@ -30,6 +30,8 @@ def fix_manifest(path):
                  (r'^license-file\.workspace = true', ''), (r'^serde\.workspace = true', 'serde = { version = "1", features = ["derive"] }'),
                  (r'^serde_json\.workspace = true', 'serde_json = "1"'), (r'^thiserror\.workspace = true', 'thiserror = "1"')]:
         t = re.sub(a, b, t, flags=re.M)
+    # the workspace lint table (3.5) has no meaning in the standalone snapshot (the reference commits have none)
+    t = re.sub(r'^\[lints\]\s*\nworkspace\s*=\s*true[ \t]*$', '', t, flags=re.M)
     if re.search(r'workspace\s*=', t):
         raise SystemExit(f'identity: a workspace key is left in {path}: extend fix_manifest')
     open(path, 'w', encoding='utf-8').write(t)
