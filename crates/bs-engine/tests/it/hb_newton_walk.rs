@@ -1,0 +1,23 @@
+//! Agent HB, 7 November: a transient failure that ngspice does not have.
+//!
+//! `water-level-alarm-darlington` with the water switch at Ron 1 kohm (a plain value edit): both transistors of the
+//!    Darlington pair are saturated by 1.8 mA of base current and are cut off at once when the switch opens. Newton comes
+//!    down the two junctions' exponential about one thermal voltage per iteration (25 to 40 iterations) and the 20
+//!    allowed ended every try, so the step was divided to 2.5e-16 s and the run ended in E_SINGULAR (a matrix with C/h of
+//!    the buzzer's motional capacitor in it). Reference: the same circuit as an ngspice deck (SW, R/L/C for the buzzer;
+//!    the part is not exported), run with `bspice ngspice`: V(BZN) = 0.8226 V with the pair on, 5.7990 V after the
+//!    switch opens (the diode clamps the coil current), 5.7625 V at 20.1 ms.
+use crate::common;
+use bs_engine::analysis::tran;
+use common::*;
+
+#[test]
+fn water_level_alarm_with_a_1k_water_switch_runs_and_matches_ngspice() {
+    let c = load_file("hb_water_level_1k.bsc");
+    let w = tran(&c, 0.03, 25e-6).unwrap_or_else(|d| panic!("{d:#?}"));
+    let v = |t: f64| wave_at(&w, "V(BZN)", t);
+    assert!((v(0.010) - 0.8226).abs() < 0.003, "pair on: {}", v(0.010));
+    assert!((v(0.0200007) - 5.7990).abs() < 0.01, "just after the switch opens: {}", v(0.0200007));
+    assert!((v(0.0201) - 5.7628).abs() < 0.01, "{}", v(0.0201));
+    assert!((v(0.0040) - 5.0).abs() < 0.01, "dry: {}", v(0.0040));
+}
