@@ -47,6 +47,10 @@ USAGE
                                              circuits without a .verify.json (auto spec, e.g. examples/),
                                              with an ngspice result cache (--cache <dir> or BSPICE_VERIFY_CACHE); a folder run
                                              reports circuits without a sidecar as errors
+  bspice test <dir|file.bsc> [--junit out.xml] [--analysis op|tran|ac|dc]
+                                             design checks for CI: simulates each circuit and judges its saved named
+                                             measurements against their min / max limits. One JUnit testcase per
+                                             measurement; exit 1 when a check fails or a circuit does not simulate
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice verify-approx [--models <dir>] [--json out.json]
@@ -127,6 +131,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "export-spice" => &["o", "out"],
         "ngspice" => &["analysis", "a", "out", "o", "timeout"],
         "verify" => &["all", "grid", "failures", "html", "json", "no-cache", "cache"],
+        "test" => &["junit", "analysis"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
         "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme"],
@@ -280,7 +285,7 @@ fn main() -> ExitCode {
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "render" | "export-spice" | "ngspice" | "report" | "verify" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -316,6 +321,7 @@ fn main() -> ExitCode {
         "export-spice" => cmd_export_spice(&args),
         "ngspice" => cmd_ngspice(&args),
         "verify" => cmd_verify(&args),
+        "test" => cmd_test(&args),
         "verify-vendor" => cmd_verify_vendor(&args),
         "verify-approx" => cmd_verify_approx(&args),
         "verify-status" => {
@@ -875,6 +881,37 @@ fn analysis_cards(netlist: &str) -> Vec<String> {
         })
         .map(|l| l.to_string())
         .collect()
+}
+
+fn cmd_test(args: &Args) -> ExitCode {
+    let Some(target) = args.pos.first() else { return usage_err("test needs a .bsc file or a folder of them") };
+    let p = Path::new(target);
+    if !p.exists() {
+        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("{target} does not exist."), "Pass a .bsc file or a folder (paths are relative to the current directory).")]);
+        return ExitCode::from(1);
+    }
+    let forced = args.opt(&["analysis"]);
+    if let Some(a) = forced {
+        if !matches!(a, "op" | "tran" | "ac" | "dc") {
+            return usage_err(&format!("--analysis {a} is not one of op, tran, ac, dc"));
+        }
+    }
+    // circuits without saved measurements are not checks: skipped
+    let suites: Vec<bs_cli::test_cmd::Suite> = bs_cli::test_cmd::collect(p).iter().filter_map(|f| bs_cli::test_cmd::run_file(f, forced)).collect();
+    if suites.is_empty() {
+        print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No circuit in {target} has saved measurements, so there is nothing to check."), "Add named measurements with min / max limits in the app (Measurements) or with the `measure` tool (save: true).")]);
+        return ExitCode::from(1);
+    }
+    print!("{}", bs_cli::test_cmd::text(&suites));
+    if let Some(j) = args.opt(&["junit"]) {
+        if let Err(e) = std::fs::write(j, bs_cli::test_cmd::junit(&suites)) {
+            print_diags(Some(j), &[DiagJson::error("E_FILE", format!("Cannot write {j}: {e}."), "Check the folder exists and is writable.")]);
+            return ExitCode::from(1);
+        }
+        eprintln!("wrote {j}");
+    }
+    let (_, f, e) = bs_cli::test_cmd::counts(&suites);
+    if f + e > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
 
 fn cmd_verify(args: &Args) -> ExitCode {

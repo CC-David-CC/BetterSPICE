@@ -185,6 +185,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
+| `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
 | `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
 | `parts list\|show\|validate\|new\|quick`, `models ...` | part library and model catalog |
@@ -192,7 +193,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `mcp`, `serve [--port 47800]` | MCP server on stdio, browser relay |
 | `app <command>` | one command per MCP tool (`add-part`, `get-waveform`, `simulate`, ...), `status`, `tools`, `watch`, `batch`. Flags are the tool's arguments in kebab-case (`--max-step`); points are `--at x,y`; objects are JSON, `@file` or `-` (stdin). Global options: `--port`, `--headless`, `--file`, `--pretty`, `--output`, `--agent`, `--scratch`; a drawing command also takes `--justify "<why>"` |
 
-Exit codes of the plain commands: 0 ok, 1 diagnostics with errors (or any `verify` FAIL), 2 usage error. `bspice app`: 0 ok, 1 the tool failed (a refused drawing too), 2 bad arguments, 3 the window is needed but cannot be reached, 4 an edit refused because the app runs but its window cannot be reached.
+Exit codes of the plain commands: 0 ok, 1 diagnostics with errors (or any `verify` FAIL or `test` failure), 2 usage error. `bspice app`: 0 ok, 1 the tool failed (a refused drawing too), 2 bad arguments, 3 the window is needed but cannot be reached, 4 an edit refused because the app runs but its window cannot be reached.
 
 **Several agents, one file (0.8.0).** Every `bspice app --file` command that edits holds an edit lock on the file (a file in
 the temp folder named after the circuit's full path) for as long as it runs. It waits up to 120 s for another run, so

@@ -913,6 +913,39 @@ output has settled. A limit on a value that cannot be measured counts as a FAIL 
 
 Total harmonic distortion is not a measurement here: it is in the FFT view.
 
+### Design checks in CI
+
+The measurements saved in a circuit can run on your build server. `bspice test` simulates each circuit, judges its
+named measurements against their limits (the same PASS and FAIL as the panel) and exits with 1 when any check fails or a
+circuit does not simulate, so the job goes red.
+
+```
+bspice test designs/                        # every .bsc in the folder
+bspice test designs/buck.bsc --junit test-results.xml
+```
+
+It takes one file or a folder. The JUnit file has one test case per measurement and per circuit. A failed case says
+what was measured and what the limit is, for example `Vout high = 5 V, limit min 6 V, max 7 V`. A circuit that does not
+simulate is one error case. Circuits with no saved measurements are skipped, and a folder where none has any is an error,
+so a typo in the path does not pass. Measurements pick the analysis: an AC measurement runs an AC sweep, a circuit
+with Simulate settings runs its transient, and `--analysis op|tran|ac|dc` overrides that.
+
+A GitHub Actions job (download the `bspice` build for Linux from the release page first):
+
+```yaml
+name: design-checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/bspice test designs/ --junit test-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-results, path: test-results.xml }
+```
+
 ### Keep as reference
 
 **Keep as reference** (Analysis toolbar) keeps the transient, DC sweep or AC sweep on screen. Later runs of the same

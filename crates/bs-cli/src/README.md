@@ -35,6 +35,7 @@
 | `symbols.rs` | Default pin positions for a part added headless without `pins`. |
 | `symbols_golden.json` | IC box pin layouts produced by the TypeScript editor, which a test in `symbols.rs` reproduces. |
 | `tempsweep.rs` | Temperature sweeps and corners for the analysis commands and `temp_sweep`. |
+| `test_cmd.rs` | `bspice test`: simulates each circuit, judges its saved named measurements and writes JUnit XML for CI. |
 | `textout.rs` | Pretty JSON and CSV result text built in parallel pieces, byte for byte the serial output. |
 | `threads.rs` | The Threads setting applied to the engine's parallel jobs and ngspice's OpenMP threads. |
 | `tol_cmd.rs` | Headless `tolerance` and `measure` tools and the named measurements. |
