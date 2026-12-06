@@ -2,6 +2,7 @@
 //! and a synthetic EasyEDA Pro project built in memory as V2 (.epro) and V3 (.epro2): import, check the report,
 //! load the .bsc in the engine and solve the operating point.
 
+mod loud_skip;
 use std::path::PathBuf;
 
 use bs_import::*;
@@ -47,7 +48,7 @@ fn kicad_hierarchical_divider_imports_and_solves() {
 fn kicad_fixture_netlist_matches_kicad_cli_when_available() {
     let cli = PathBuf::from(r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe");
     if !cli.exists() {
-        eprintln!("kicad-cli not installed: skipped");
+        loud_skip::skip("kicad-cli not installed (KiCad 10 under Program Files)");
         return;
     }
     let dir = std::env::temp_dir().join(format!("bs_import_fixture_{}", std::process::id()));

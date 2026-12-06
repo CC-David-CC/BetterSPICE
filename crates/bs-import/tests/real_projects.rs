@@ -8,6 +8,7 @@
 //! The full sweep runs with `BS_IMPORT_FULL=1`; by default each test stops after a handful of projects so
 //! `cargo test` stays quick.
 
+mod loud_skip;
 use std::path::{Path, PathBuf};
 
 use bs_import::*;
@@ -62,7 +63,7 @@ fn passive(r: &str) -> bool {
 fn kicad_projects_import_cleanly() {
     let list = kicad_projects();
     if list.is_empty() {
-        eprintln!("no KiCad projects found: skipped");
+        loud_skip::skip("no KiCad projects found");
         return;
     }
     let n = if full() { list.len() } else { list.len().min(6) };
@@ -87,7 +88,7 @@ fn kicad_projects_import_cleanly() {
 #[test]
 fn kicad_netlists_match_kicad_cli() {
     if !Path::new(KICAD_CLI).exists() {
-        eprintln!("kicad-cli not installed: skipped");
+        loud_skip::skip("kicad-cli not installed");
         return;
     }
     let list = kicad_projects();
@@ -175,7 +176,7 @@ fn easyeda_projects_match_their_pcb() {
         }
     }
     if list.is_empty() {
-        eprintln!("no EasyEDA projects found: skipped");
+        loud_skip::skip("no EasyEDA projects found");
         return;
     }
     list.sort();
@@ -227,7 +228,7 @@ fn easyeda_local_projects_match_their_pcb() {
         list.extend(rd.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("eprj") || x.eq_ignore_ascii_case("eprj2"))));
     }
     if list.is_empty() {
-        eprintln!("no EasyEDA local projects found: skipped");
+        loud_skip::skip("no EasyEDA local projects found");
         return;
     }
     list.sort();
@@ -262,7 +263,7 @@ fn easyeda_local_projects_match_their_pcb() {
 fn kicad_simulation_demos_have_no_source_loops() {
     let root = Path::new(r"C:\Program Files\KiCad\10.0\share\kicad\demos\simulation");
     let Ok(rd) = std::fs::read_dir(root) else {
-        eprintln!("KiCad demos not installed: skipped");
+        loud_skip::skip("KiCad simulation demos not installed");
         return;
     };
     let mut checked = 0;

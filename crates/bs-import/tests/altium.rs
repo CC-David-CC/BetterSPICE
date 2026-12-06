@@ -6,6 +6,7 @@
 //! `BS_ALTIUM_SAMPLES=<folder>` (default D:/BetterSPICE-temp/agents/al1/samples) adds the downloaded open-hardware
 //! projects next to their boards; skipped when the folder is absent.
 
+mod loud_skip;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -176,7 +177,7 @@ fn crc32(d: &[u8]) -> u32 {
 fn open_hardware_projects_match_their_boards() {
     let root = PathBuf::from(std::env::var("BS_ALTIUM_SAMPLES").unwrap_or_else(|_| "D:/BetterSPICE-temp/agents/al1/samples".into()));
     if !root.exists() {
-        eprintln!("{} not found: skipped", root.display());
+        loud_skip::skip(&format!("Altium sample folder {} not found (BS_ALTIUM_SAMPLES)", root.display()));
         return;
     }
     // (project, board, exact)
@@ -199,7 +200,7 @@ fn open_hardware_projects_match_their_boards() {
     for (prj, pcb, exact) in cases {
         let p = root.join(prj);
         if !p.exists() {
-            eprintln!("{prj}: not downloaded, skipped");
+            loud_skip::skip(&format!("Altium sample {prj} not downloaded"));
             continue;
         }
         let t = std::time::Instant::now();

@@ -1,6 +1,6 @@
 # Importer tests (`crates/bs-import/tests/`)
 
-Integration tests for `bs-import`. Tests that need LTspice or a folder of the user's own projects skip themselves when it is absent. Run all with `cargo test -p bs-import`.
+Integration tests for `bs-import`. Tests that need LTspice or a folder of the user's own projects skip themselves when it is absent: loudly, with a SKIPPED line (`loud_skip/mod.rs`), and as a failure under `BS_REQUIRE_ALL=1`. Run all with `cargo test -p bs-import`.
 
 ## Files
 

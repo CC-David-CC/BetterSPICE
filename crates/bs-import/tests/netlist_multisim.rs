@@ -3,6 +3,7 @@
 //! the two Multisim files of `tests/fixtures/multisim/` (MIT licence, see the NOTICE there) and compares the engine's
 //! operating point with the probe readings Multisim saved in them.
 //! Run: cargo test -p bs-import --test netlist_multisim -- --nocapture
+mod loud_skip;
 use bs_import::{import, DirFiles, MemFiles, Options};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -198,7 +199,7 @@ fn multisim_samples() {
     for (file, want) in [("VoltageDivider.ms13", 4usize), ("VoltageCurrentMeasure.ms13", 2usize)] {
         let p = dir.join(file);
         let Ok(bytes) = std::fs::read(&p) else {
-            eprintln!("{file}: not present, skipped");
+            loud_skip::skip(&format!("Multisim sample {file} not present"));
             continue;
         };
         let r = import(file, &bytes, &DirFiles { root: dir.clone() }, &Options::default()).unwrap_or_else(|d| panic!("{file}: {d:?}"));

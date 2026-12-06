@@ -1,6 +1,7 @@
 //! LTspice `.asc` import against LTspice's own example schematics (needs LTspice installed; skipped otherwise):
 //! every part found and matched to a device, every net of LTspice's netlist reproduced (`ltspice_netlist`).
 //! Run: cargo test -p bs-import --test ltspice -- --nocapture
+mod loud_skip;
 use bs_import::{import, ltspice, netlist, oracle, DirFiles, Options};
 use std::path::PathBuf;
 
@@ -21,7 +22,7 @@ fn run(file: &str) -> Option<(serde_json::Value, serde_json::Value, Vec<String>)
 #[test]
 fn ltspice_examples_import_with_models() {
     let Some(_) = examples() else {
-        eprintln!("LTspice not installed: skipped");
+        loud_skip::skip("LTspice not installed (example schematics)");
         return;
     };
     let mut total = 0;
@@ -50,7 +51,7 @@ fn ltspice_examples_import_with_models() {
 fn ltspice_examples_match_ltspice_netlists() {
     let dir = PathBuf::from(std::env::var("BSPICE_LTSPICE_NETS").unwrap_or_else(|_| "D:/BetterSPICE-temp/ltimport/ex".into()));
     let Ok(rd) = std::fs::read_dir(&dir) else {
-        eprintln!("no LTspice netlists: skipped");
+        loud_skip::skip(&format!("no LTspice netlists in {} (BSPICE_LTSPICE_NETS)", dir.display()));
         return;
     };
     let mut checked = 0;
@@ -155,11 +156,11 @@ fn ltspice_terminals_in_spice_order() {
 fn ltspice_models_match_ltspice_netlists() {
     let dir = PathBuf::from(std::env::var("BSPICE_LTSPICE_NETS").unwrap_or_else(|_| "D:/BetterSPICE-temp/ltimport/ex".into()));
     let Ok(rd) = std::fs::read_dir(&dir) else {
-        eprintln!("no LTspice netlists: skipped");
+        loud_skip::skip(&format!("no LTspice netlists in {} (BSPICE_LTSPICE_NETS)", dir.display()));
         return;
     };
     if ltspice::ltspice_sym_dirs().is_empty() {
-        eprintln!("LTspice library not installed: skipped");
+        loud_skip::skip("LTspice library not installed");
         return;
     }
     let (mut checked, mut bad, mut z_reported) = (0, Vec::new(), false);

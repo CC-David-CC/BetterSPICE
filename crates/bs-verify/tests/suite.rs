@@ -31,8 +31,7 @@ fn html_and_report_build() {
 fn vendor_path_catches_a_wrong_pin_map() {
     bs_ngspice::require_ngspice!();
     let Some(lib) = bs_verify::vendor::default_library() else {
-        eprintln!("skipping: KiCad-Spice-Library not found");
-        return;
+        bs_ngspice::skip_test!("KiCad-Spice-Library not found");
     };
     // as `bspice verify-vendor` does: its direct reference decks `.include` the untouched vendor files
     bs_ngspice::allow_deck_scripts(true);

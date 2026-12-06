@@ -8,6 +8,7 @@
 //!   values, pin maps and nets with BSPICE_LTSPICE_LIB=none (no library) as with the installed library; a custom symbol
 //!   is still reported as not found.
 //! Run: cargo test -p bs-import --test ltspice_std_hx3 -- --nocapture
+mod loud_skip;
 use bs_import::ltspice::{parse_asy, decode};
 use bs_import::{netlist, oracle, read_ir, DirFiles, MemFiles};
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ fn lib_dir() -> Option<PathBuf> {
 #[test]
 fn table_matches_the_installed_library() {
     let Some(dir) = lib_dir() else {
-        eprintln!("LTspice is not installed: skipped");
+        loud_skip::skip("LTspice is not installed");
         return;
     };
     let names = bs_import::ltspice_std::names();
@@ -93,14 +94,14 @@ fn asc_files_import_the_same_without_the_library() {
     assert!(m.len() == 1 && m[0].contains("MyOwnPart.asy") && m[0].contains("not one of LTspice's standard symbols"), "{m:?}");
     std::env::remove_var("BSPICE_LTSPICE_LIB");
     if lib_dir().is_none() {
-        eprintln!("LTspice is not installed: the comparison with the library is skipped");
+        loud_skip::skip("LTspice is not installed: the comparison with the library cannot run");
         return;
     }
     compare("rlc.asc", RLC.as_bytes(), &MemFiles::default()).unwrap();
     // the local corpus of LTspice example schematics
     let corpus = Path::new("D:/BetterSPICE-temp/ltimport/ex");
     let Ok(rd) = std::fs::read_dir(corpus) else {
-        eprintln!("no local .asc corpus: skipped");
+        loud_skip::skip("no local .asc corpus (D:/BetterSPICE-temp/ltimport/ex)");
         return;
     };
     let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("asc"))).collect();

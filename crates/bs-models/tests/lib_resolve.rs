@@ -5,10 +5,9 @@ use std::path::PathBuf;
 
 #[test]
 fn library_relative_lib_resolves_from_any_folder() {
-    let Some(la) = std::env::var_os("LOCALAPPDATA") else { return };
+    let Some(la) = std::env::var_os("LOCALAPPDATA") else { bs_ngspice::skip_test!("LOCALAPPDATA is not set") };
     if !PathBuf::from(la).join("LTspice/lib/sub/LT1117.lib").is_file() {
-        eprintln!("LTspice library not installed: skipped");
-        return;
+        bs_ngspice::skip_test!("LTspice library not installed (LT1117.lib under %LOCALAPPDATA%/LTspice/lib/sub)");
     }
     let json = r#"{"bsc":1,"name":"t","parts":[
       {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":9}},

@@ -25,8 +25,7 @@ fn follower(lib: &std::path::Path) -> String {
 #[test]
 fn encrypted_ti_opamp_follower_runs_in_pspice() {
     let Some(lib) = lib() else {
-        eprintln!("skipped: TI library not present");
-        return;
+        bs_ngspice::skip_test!("TI library not present");
     };
     let json = follower(&lib);
     let c = bs_engine::load(&json).unwrap();
@@ -37,8 +36,7 @@ fn encrypted_ti_opamp_follower_runs_in_pspice() {
     let (net, _) = bs_models::pspice::pspice_netlist(&c, &dir, None).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(net.contains(".LIB \"") && net.contains("XU1 IN OUT ") && net.contains(" LMH6601\n"), "{net}");
     if bs_models::pspice::find_pspice().is_none() {
-        eprintln!("skipped: PSpice not installed");
-        return;
+        bs_ngspice::skip_test!("PSpice not installed");
     }
     // F5 transient
     let r = bs_models::accurate::simulate_accurate(&json, "tran", &serde_json::json!({"probes": ["V(OUT)", "V(IN)", "I(RL)", "I(VP)"]}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
@@ -74,8 +72,7 @@ fn encrypted_ti_opamp_follower_runs_in_pspice() {
 #[test]
 fn pspice_runs_leave_no_visible_window_and_no_process() {
     if bs_models::pspice::find_pspice().is_none() {
-        eprintln!("skipped: PSpice not installed");
-        return;
+        bs_ngspice::skip_test!("PSpice not installed");
     }
     let dir = std::env::temp_dir().join(format!("bs-psp-hidden-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
