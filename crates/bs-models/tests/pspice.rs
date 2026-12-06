@@ -5,8 +5,11 @@
 use std::path::PathBuf;
 
 fn lib() -> Option<PathBuf> {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../library/raw/ti-regulators/LM3421/SNVMAB4_LM3421_TRANS.LIB");
-    p.is_file().then(|| p.canonicalize().unwrap_or(p))
+    let rel = "library/raw/ti-regulators/LM3421/SNVMAB4_LM3421_TRANS.LIB";
+    // the checkout has no raw library on every PC: the folder BSPICE_MODELS names (the installed model library) holds it too
+    let mut roots = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")];
+    roots.extend(std::env::var_os("BSPICE_MODELS").filter(|m| !m.is_empty()).map(PathBuf::from));
+    roots.into_iter().map(|r| r.join(rel)).find(|p| p.is_file()).map(|p| p.canonicalize().unwrap_or(p))
 }
 
 fn follower(lib: &std::path::Path) -> String {
@@ -23,7 +26,7 @@ fn follower(lib: &std::path::Path) -> String {
 }
 
 #[test]
-fn encrypted_ti_opamp_follower_runs_in_pspice() {
+fn encrypted_ti_opamp_follower_is_detected_and_netlisted_for_pspice() {
     let Some(lib) = lib() else {
         bs_ngspice::skip_test!("TI library not present");
     };
@@ -35,6 +38,16 @@ fn encrypted_ti_opamp_follower_runs_in_pspice() {
     assert!(bs_models::pspice::needs_pspice(&c, &dir));
     let (net, _) = bs_models::pspice::pspice_netlist(&c, &dir, None).unwrap_or_else(|e| panic!("{e:?}"));
     assert!(net.contains(".LIB \"") && net.contains("XU1 IN OUT ") && net.contains(" LMH6601\n"), "{net}");
+}
+
+#[test]
+#[ignore = "PSpice is never run on the test machines (owner rule); run by hand with --ignored where PSpice is allowed"]
+fn encrypted_ti_opamp_follower_runs_in_pspice() {
+    let Some(lib) = lib() else {
+        bs_ngspice::skip_test!("TI library not present");
+    };
+    let json = follower(&lib);
+    let dir = std::env::temp_dir();
     if bs_models::pspice::find_pspice().is_none() {
         bs_ngspice::skip_test!("PSpice not installed");
     }
@@ -70,6 +83,7 @@ fn encrypted_ti_opamp_follower_runs_in_pspice() {
 
 #[cfg(windows)]
 #[test]
+#[ignore = "PSpice is never run on the test machines (owner rule); run by hand with --ignored where PSpice is allowed"]
 fn pspice_runs_leave_no_visible_window_and_no_process() {
     if bs_models::pspice::find_pspice().is_none() {
         bs_ngspice::skip_test!("PSpice not installed");

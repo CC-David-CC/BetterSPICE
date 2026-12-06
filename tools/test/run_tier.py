@@ -459,6 +459,10 @@ def run_entry(e, ctx, run_dir, tier):
     ngs = os.path.join(REPO, 'vendor', 'ngspice', 'bin')
     if 'BSPICE_NGSPICE' not in env and os.path.isdir(ngs):
         env['BSPICE_NGSPICE'] = ngs
+    # cargo entries find the vendor model library (bs-verify's KiCad-Spice-Library tests, accurate_converge) the way the
+    # entries that ask for {models} do; the path comes from BSPICE_MODELS or the git-ignored local-tests.txt
+    if e.get('lane') == 'cargo' and 'BSPICE_MODELS' not in env and ctx.get('models') and os.path.isdir(ctx['models']):
+        env['BSPICE_MODELS'] = ctx['models']
     env.update({k: subst(v, c) for k, v in e.get('env', {}).items()})
     for k in e.get('unset_env', []):
         env.pop(k, None)
