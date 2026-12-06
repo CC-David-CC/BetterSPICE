@@ -482,7 +482,10 @@ fn recent_list_dedupes_caps_and_survives_damage() {
         block(desktop::add_recent(h.clone(), s(&f))).unwrap();
     }
     // the same file in another case goes to the top once
-    block(desktop::add_recent(h.clone(), s(&d.join("c3.bsc")).to_uppercase().replace(".BSC", ".bsc"))).ok();
+    // (only where the file system folds case; on Linux the upper-case path is another, missing file, so the same path is added again)
+    let upper = s(&d.join("c3.bsc")).to_uppercase().replace(".BSC", ".bsc");
+    let again = if std::path::Path::new(&upper).is_file() { upper } else { s(&d.join("c3.bsc")) };
+    block(desktop::add_recent(h.clone(), again)).unwrap();
     let rec = block(desktop::recent_files(h.clone())).unwrap();
     assert!(rec.len() <= 10, "{}", rec.len());
     assert_eq!(rec.iter().filter(|r| r.name.eq_ignore_ascii_case("c3.bsc")).count(), 1, "{rec:?}");
