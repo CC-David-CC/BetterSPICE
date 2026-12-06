@@ -16,8 +16,8 @@ import json, os, subprocess, sys, tempfile
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 
 
-def test_exe():
-    cmd = ['cargo', 'test', '--profile', 'quick', '-p', 'bs-models', '--test', 'digital', '--no-run', '--message-format=json']
+def test_exe(name='digital'):
+    cmd = ['cargo', 'test', '--profile', 'quick', '-p', 'bs-models', '--test', name, '--no-run', '--message-format=json']
     out = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
     if out.returncode:
         raise SystemExit('build failed:\n' + out.stderr[-2000:])
@@ -27,7 +27,7 @@ def test_exe():
             m = json.loads(ln)
         except ValueError:
             continue
-        if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['target']['name'] == 'digital':
+        if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['target']['name'] == name:
             exe = m['executable']
     if not exe:
         raise SystemExit('no test binary found in the cargo output')
@@ -75,6 +75,20 @@ def main():
         print(f'require-all, ngspice present: exit {rc}, {"no skips" if "SKIPPED" not in out else "SKIPS FOUND"}')
         if not ok:
             bad.append('with ngspice the tests must pass without skips')
+    # a non-ngspice corpus (the LTspice library, read from LOCALAPPDATA): hidden it must fail under the switch too
+    exe = test_exe('lib_resolve')
+    with tempfile.TemporaryDirectory() as empty:
+        hide = {'LOCALAPPDATA': empty}
+        rc, out = run(exe, empty, dict(hide, BS_REQUIRE_ALL='1'))
+        ok = rc != 0 and 'LTspice library not installed' in out
+        print(f'require-all, LTspice library hidden: exit {rc}, message {"present" if ok else "MISSING"}')
+        if not ok:
+            bad.append('BS_REQUIRE_ALL=1 did not fail a corpus test with the library hidden')
+        rc, out = run(exe, empty, hide)
+        ok = rc == 0 and 'SKIPPED' in out
+        print(f'no switch, LTspice library hidden: exit {rc}, SKIPPED {"present" if ok else "MISSING"}')
+        if not ok:
+            bad.append('without the switch a hidden corpus must skip loudly')
     for b in bad:
         print('FAIL:', b, file=sys.stderr)
     return 1 if bad else 0
