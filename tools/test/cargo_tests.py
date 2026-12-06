@@ -5,6 +5,10 @@
                                                          dependents, without the slow test binaries of cargo-slow.json
   python tools/test/cargo_tests.py workspace             the whole workspace (the quick profile, ignored tests not run)
   python tools/test/cargo_tests.py crate NAME [NAME..]   the named crates, every test binary
+3.3: the bs-engine integration tests are one binary (`--test it`, tests/it/main.rs, one module per old file); a test is named
+`module::test`. Slow modules of cargo-slow.json are left out of the quick tier with --skip. BS_NEXTEST=1 runs the same test
+binaries with cargo-nextest (cargo install cargo-nextest --locked), about 25 % faster on bs-engine; it is off by default because
+the tiers count "...: skipped" lines of passing tests (D22), which needs cargo test's --nocapture.
 CARGO_TARGET_DIR is honoured (set it to a folder on D:). Prints cargo's own output; run_tier.py counts "test result" lines.
 Nothing touched -> prints "no crate touched" and exits 0 (the runner then reports the step as skipped, not passed).
 """
@@ -82,7 +86,23 @@ def main():
         for t in tg:
             if 'test' in t['kind'] and t['name'] not in slow:
                 cmd += ['--test', t['name']]
-        cmd += ['--no-fail-fast', '--', '--nocapture']  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
+        skip = []
+        itd = os.path.join(os.path.dirname(pk[n]['manifest_path']), 'tests', 'it')
+        if os.path.isdir(itd):  # merged binary: slow modules are skipped by name, the rest of `it` runs
+            for m in sorted(slow):
+                if os.path.exists(os.path.join(itd, m + '.rs')):
+                    skip += ['--skip', m + '::']
+        cmd += ['--no-fail-fast']
+        if os.environ.get('BS_NEXTEST') == '1':
+            cmd[1:4] = ['nextest', 'run', '--cargo-profile', PROFILE]  # nextest's own --profile is its config profile
+            cmd.append('--no-tests=pass')
+            mods = [skip[i + 1][:-2] for i in range(0, len(skip), 2)]
+            if mods:
+                cmd += ['-E', 'not (' + ' | '.join('test(/^%s::/)' % m for m in mods) + ')']
+            print('+', ' '.join(cmd), flush=True)
+            rc = max(rc, run(cmd).returncode)
+            continue
+        cmd += ['--', '--nocapture'] + skip  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
         print('+', ' '.join(cmd), flush=True)
         rc = max(rc, run(cmd).returncode)
     return rc
