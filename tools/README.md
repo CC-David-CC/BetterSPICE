@@ -34,5 +34,6 @@ This folder holds the scripts around the code: test runners, QA scripts that dri
 | `test/` | The tier runner and the test tools: edge and fuzz suites, identity check, performance tests, and `fuzz_night.sh`, the night run of the six cargo-fuzz targets in `fuzz/` (item 2.2). |
 | `ui-audit/` | Audits of the running UI: clipped text, hotkey map, frame rate, screenshots. |
 | `validate-examples/` | Build, validation and measurement tools for the example circuits. |
+| `text/` | The inventory of every text the app shows, the start of the 1.2.0 text review. |
 | `voice/` | The writing-rule lint and the scripts that find and check user-facing text. |
 | `web-claude/` | End-to-end test of Connect Claude against the local Worker. |
