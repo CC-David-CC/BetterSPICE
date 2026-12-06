@@ -237,7 +237,7 @@ mod tests {
     fn a_corrupt_file_counts_as_failed_and_leaves_nothing_behind() {
         let dir = scratch("crc");
         let zip_path = dir.join("a.zip");
-        let good: Vec<u8> = (0..4000u32).flat_map(|i| (i * 2654435761).to_le_bytes()).collect();
+        let good: Vec<u8> = (0..4000u32).flat_map(|i| i.wrapping_mul(2654435761).to_le_bytes()).collect();
         let mut w = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
         let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         w.start_file("models/bad.lib", stored).unwrap();
