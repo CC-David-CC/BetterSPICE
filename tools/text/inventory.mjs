@@ -51,19 +51,20 @@ const SELECTOR_CALLS = new Set(['querySelector', 'querySelectorAll', 'closest', 
 const norm = s => s.replace(/\s+/g, ' ').trim();
 const hasLetters = s => /[A-Za-zÀ-ɏͰ-Ͽ]{2}/.test(s) || /^[A-Za-z]$/.test(s.trim());
 const idLike = s => (/^[a-z0-9_]+([.:/_-][a-z0-9_]+)*$/.test(s) && /[._:/-]/.test(s)) || (/^[a-z][a-z0-9]*$/.test(s) && s.length > 12) || /^[a-z]+[A-Z]\w*$/.test(s);
-const cssLike = s => /^[.#[][\w-]/.test(s) || /[;{}]\s*$/.test(s) || /^\s*[\w-]+\s*:\s*[^ ]+;/.test(s) || /^(\d|-)[\d.]*(px|em|rem|%|s|ms)?$/.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || (/^[Mm][\d\s.,-]+[A-Za-z]/.test(s) && !/[a-z]{3}/.test(s));
+const cssLike = s => /^[.#[][\w-]/.test(s) || (/[;{]\s*$/.test(s) && !/\{x\}$/.test(s)) || /^\s*[\w-]+\s*:\s*[^ ]+;/.test(s) || /^(\d|-)[\d.]*(px|em|rem|%|s|ms)?$/.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || (/^[Mm][\d\s.,-]+[A-Za-z]/.test(s) && !/[a-z]{3}/.test(s));
 const jsxSurf = t => Object.hasOwn(JSX_SURFACE, t) ? JSX_SURFACE[t] : undefined;
 const isStrNode = x => x && (x.type === 'StringLiteral' || x.type === 'TemplateLiteral');
 const isStrConcat = x => isStrNode(x) || (x && x.type === 'BinaryExpression' && x.operator === '+' && (isStrConcat(x.left) || isStrConcat(x.right)));
 const unwrap = n => { while (n && ['ParenthesizedExpression', 'TSAsExpression', 'TSNonNullExpression', 'TSSatisfiesExpression', 'TSTypeAssertion'].includes(n.type)) n = n.expression; return n; };
 
+const usedNodes = [];
 /** The static text(s) of an expression: string literals, templates ({x} for every ${...}), a + b chains, a ? b : c. */
 function texts(n) {
   n = unwrap(n);
   if (!n) return [];
   switch (n.type) {
-    case 'StringLiteral': return [n.value];
-    case 'TemplateLiteral': { let s = ''; n.quasis.forEach((q, i) => { s += q.value.cooked ?? q.value.raw; if (i < n.expressions.length) s += '{x}'; }); return [s]; }
+    case 'StringLiteral': usedNodes.push(n); return [n.value];
+    case 'TemplateLiteral': { usedNodes.push(n); let s = ''; n.quasis.forEach((q, i) => { s += q.value.cooked ?? q.value.raw; if (i < n.expressions.length) s += '{x}'; }); return [s]; }
     case 'ConditionalExpression': return [...texts(n.consequent), ...texts(n.alternate)];
     case 'BinaryExpression': {
       if (n.operator !== '+' || !isStrConcat(n)) return [];
@@ -138,26 +139,26 @@ function scanTs(file, rows) {
     if (surface === 'heading' && /\bmodal\b|\bdialog\b/i.test(cls)) return 'dialog';
     return surface;
   };
+  const T = x => { usedNodes.length = 0; const r = texts(x); for (const u of usedNodes) seen.add(u); return r; };
   const strLike = x => x && (x.type === 'StringLiteral' || (x.type === 'TemplateLiteral'));
 
   const visit = n => {
     if (isDevGuard(n)) { consume(n.consequent); if (n.alternate) visit(n.alternate); return; }
-    if (n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || (n.type === 'ExportNamedDeclaration' && n.source) || /^TS/.test(n.type) && n.type !== 'TSAsExpression' && n.type !== 'TSNonNullExpression' && n.type !== 'TSSatisfiesExpression' && n.type !== 'TSTypeAssertion' || n.type === 'SwitchCase') { consume(n); return; }
+    if (n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || (n.type === 'ExportNamedDeclaration' && n.source) || /^TS/.test(n.type) && n.type !== 'TSAsExpression' && n.type !== 'TSNonNullExpression' && n.type !== 'TSSatisfiesExpression' && n.type !== 'TSTypeAssertion') { consume(n); return; }
+    if (n.type === 'SwitchCase') { consume(n.test); for (const c of n.consequent) visit(c); return; }
     if (n.type === 'CallExpression' || n.type === 'OptionalCallExpression') {
       const name = calleeName(n), root = calleeRoot(n);
       if (/^(console|logger)$/.test(root)) { consume(n); return; }
       if (Object.hasOwn(CALLS, name) && root !== 'Math') {
         const a0 = n.arguments[0];
-        for (const t of texts(a0)) add(a0, CALLS[name], t);
-        consume(a0);
+        for (const t of T(a0)) add(a0, CALLS[name], t);
       } else if (SELECTOR_CALLS.has(name)) {
         for (const a of n.arguments) if (a.type === 'StringLiteral') seen.add(a);
       }
     }
     if (n.type === 'NewExpression' && n.callee.type === 'Identifier' && n.callee.name === 'Error' && n.arguments.length) {
       const a0 = n.arguments[0];
-      for (const t of texts(a0)) add(a0, 'error', t);
-      consume(a0);
+      for (const t of T(a0)) add(a0, 'error', t);
     }
     if (n.type === 'JSXText') {
       const t = n.value.replace(/\s+/g, ' ').trim();
@@ -174,9 +175,7 @@ function scanTs(file, rows) {
         const e = unwrap(n.expression);
         if (['StringLiteral', 'TemplateLiteral', 'ConditionalExpression', 'BinaryExpression', 'LogicalExpression'].includes(e.type)) {
           const tag = par.type === 'JSXElement' ? jsxName(par.openingElement.name) : '';
-          for (const t of texts(e)) add(e, refine(jsxSurf(tag) ?? 'body', n), t, tag ? { tag } : {});
-          const collect = x => { if (x.type === 'StringLiteral' || x.type === 'TemplateLiteral') seen.add(x); if (x.type !== 'JSXElement' && x.type !== 'JSXFragment') for (const c of children(x)) collect(c); };
-          collect(e);
+          for (const t of T(e)) add(e, refine(jsxSurf(tag) ?? 'body', n), t, tag ? { tag } : {});
         }
       }
     }
@@ -185,22 +184,20 @@ function scanTs(file, rows) {
       const v = n.value;
       if (v && Object.hasOwn(TEXT_ATTRS, nm)) {
         const e = v.type === 'JSXExpressionContainer' ? v.expression : v;
-        for (const t of texts(e)) add(e, TEXT_ATTRS[nm], t, { prop: nm });
-        consume(e);
+        for (const t of T(e)) add(e, TEXT_ATTRS[nm], t, { prop: nm });
       } else if (v && (SKIP_ATTRS.has(nm) || /^data-/.test(nm))) consume(v);
     }
     if ((n.type === 'ObjectProperty') && !n.computed && (n.key.type === 'Identifier' || n.key.type === 'StringLiteral')) {
       const key = n.key.name ?? n.key.value;
       const sk = Object.hasOwn(TEXT_KEYS, key) ? TEXT_KEYS[key] : undefined;
       if (sk && !seen.has(n.value)) {
-        for (const t of texts(n.value)) {
+        for (const t of T(n.value)) {
           const s = norm(t);
           if (!s || !hasLetters(s) || cssLike(s)) continue;
           if (IDLIKE_KEYS.has(key) ? idLike(s) : (/^[a-z][a-z0-9_]*([._:/-][a-z0-9_]+)+$/.test(s))) continue;
           const inMenu = sk === 'label' && (menuFile || parents.get(n).properties.some(q => q.type === 'ObjectProperty' && q.key.name === 'menuPath'));
           add(n.value, inMenu ? 'menu' : sk, t, { key });
         }
-        consume(n.value);
       }
     }
     // fallback: prose in any other string literal (2+ words, sentence-like)
@@ -210,13 +207,13 @@ function scanTs(file, rows) {
       if (p.type === 'BinaryExpression' && ['===', '!==', '==', '!='].includes(p.operator)) skip = true;
       if (p.type === 'MemberExpression' && p.computed || p.type === 'JSXAttribute' || p.type === 'TaggedTemplateExpression' || p.type === 'ObjectProperty' && p.key === n || p.type === 'ObjectProperty' && p.computed || p.type === 'ImportDeclaration' || p.type === 'ClassProperty' && p.key === n) skip = true;
       if (!skip) {
-        for (const t of texts(n)) {
+        for (const t of T(n)) {
           const s = norm(t);
           if (!/\S+\s+\S+/.test(s) || !/[A-Za-z]{3}/.test(s)) continue;
           if (cssLike(s) || /=>|\bfunction\b|^\s*(const|let|var|return|import)\b/.test(s)) continue;
-          if (/^[\w.-]+(\s+[\w.-]+)*:\s*[\w#.(-]/.test(s) && !/[.!?]$/.test(s)) continue;
+          if (/^[a-z][\w-]*(\s+[\w.-]+)*:\s*[\w#.(-]/.test(s) && !/[.!?]$/.test(s)) continue;
           if (s.split(' ').every(w => /^[A-Z0-9_]+$/.test(w))) continue; // a list of pin names
-          if (!/^[A-Z{(‘"'“`<]/.test(s) && !/[.!?:]$/.test(s)) continue;
+          if (!/^[A-Z{(·‘"'“`<]/.test(s) && !/[.!?:]$/.test(s)) continue;
           add(n, 'prose', t);
         }
         consume(n);
