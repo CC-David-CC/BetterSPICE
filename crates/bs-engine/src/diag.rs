@@ -179,3 +179,24 @@ pub fn eng(v: f64, unit: &str) -> String {
     }
     format!("{v:e} {unit}")
 }
+
+/// `s` cut to about `max` bytes: its start and its end, with how much was left out between them.
+pub fn clip_text(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let cut = |at: usize, fwd: bool| {
+        let mut i = at.min(s.len());
+        while !s.is_char_boundary(i) {
+            if fwd {
+                i += 1
+            } else {
+                i -= 1
+            }
+        }
+        i
+    };
+    let head = cut(max * 2 / 3, false);
+    let tail = cut(s.len() - max / 4, true);
+    format!("{} [... {} characters left out ...] {}", &s[..head], s[head..tail].chars().count(), &s[tail..])
+}

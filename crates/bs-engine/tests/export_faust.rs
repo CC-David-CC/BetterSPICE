@@ -163,3 +163,33 @@ fn every_program_compiles_with_faust() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// F3: an error never carries a long user input back in full (a 200,000-character name came back twice in a 400 kB error).
+#[test]
+fn a_huge_option_name_or_value_gives_a_short_error_that_names_the_problem() {
+    let big = "x".repeat(200_000);
+    let c = bs_engine::load(RC).unwrap();
+    let short = |e: Vec<bs_engine::diag::Diag>, needle: &str| {
+        let all: String = e.iter().map(|d| format!("{} {}", d.message, d.fix)).collect::<Vec<_>>().join(" ");
+        assert!(all.len() < 1000, "error is {} bytes", all.len());
+        assert!(all.contains(needle), "{all}");
+    };
+    // An unknown option name.
+    short(FaustOpts::from_json(&serde_json::json!({ big.clone(): 1 })).unwrap_err(), "is not a Faust export option");
+    // A method that does not exist.
+    short(FaustOpts::from_json(&serde_json::json!({ "method": big })).unwrap_err(), "is not a method");
+    // A sample rate, an iteration count, an oversampling factor, a solver, a frequency, op-amp model.
+    short(FaustOpts::from_json(&serde_json::json!({ "sr": [big.clone()] })).unwrap_err(), "is not a sample rate");
+    short(FaustOpts::from_json(&serde_json::json!({ "sr": big.clone() })).unwrap_err(), "is not a sample rate");
+    short(FaustOpts::from_json(&serde_json::json!({ "iters": big.clone() })).unwrap_err(), "is not a number of Newton iterations");
+    short(FaustOpts::from_json(&serde_json::json!({ "oversample": big.clone() })).unwrap_err(), "is not an oversampling factor");
+    short(FaustOpts::from_json(&serde_json::json!({ "solver": big.clone() })).unwrap_err(), "is not a port solver");
+    short(FaustOpts::from_json(&serde_json::json!({ "fmax": big.clone() })).unwrap_err(), "is not a frequency");
+    short(FaustOpts::from_json(&serde_json::json!({ "opamps": big.clone() })).unwrap_err(), "is not an op-amp model");
+    // A list that holds something other than names, or is no list.
+    short(FaustOpts::from_json(&serde_json::json!({ "outputs": { big.clone(): 1 } })).unwrap_err(), "is neither a name list");
+    // An input source that does not exist.
+    short(to_faust(&c, &FaustOpts { inputs: vec![big.clone()], ..Default::default() }).unwrap_err(), "There is no source");
+    // A control that does not exist.
+    short(to_faust(&c, &FaustOpts { inputs: vec!["V1".into()], controls: Some(vec![big]), ..Default::default() }).unwrap_err(), "is not a control");
+}

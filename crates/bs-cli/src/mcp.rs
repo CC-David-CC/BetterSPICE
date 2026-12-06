@@ -2104,26 +2104,7 @@ fn modern_result(method: &str, mut v: Value) -> Value {
 /// Longest text an error answer carries in one string (its message, each string of its data).
 pub const ERROR_TEXT_MAX: usize = 1000;
 
-/// `s` cut to about `max` bytes: its start and its end, with how much was left out between them.
-pub fn clip_text(s: &str, max: usize) -> String {
-    if s.len() <= max {
-        return s.to_string();
-    }
-    let cut = |at: usize, fwd: bool| {
-        let mut i = at.min(s.len());
-        while !s.is_char_boundary(i) {
-            if fwd {
-                i += 1
-            } else {
-                i -= 1
-            }
-        }
-        i
-    };
-    let head = cut(max * 2 / 3, false);
-    let tail = cut(s.len() - max / 4, true);
-    format!("{} [... {} characters left out ...] {}", &s[..head], s[head..tail].chars().count(), &s[tail..])
-}
+pub use bs_engine::diag::clip_text;
 
 fn clip_value(v: &mut Value) {
     match v {

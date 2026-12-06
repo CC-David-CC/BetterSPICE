@@ -105,51 +105,51 @@ impl FaustOpts {
         };
         for k in o.keys() {
             if !["source", "outputs", "output", "method", "sr", "iters", "controls", "oversample", "opamps", "solver", "fmax", "sourceName", "out"].contains(&k.as_str()) {
-                return Err(err(format!("`{k}` is not a Faust export option."), "Use source, outputs, method, sr, iters, controls, oversample, opamps, solver, fmax."));
+                return Err(err(format!("`{k}` is not a Faust export option.", k = q(k)), "Use source, outputs, method, sr, iters, controls, oversample, opamps, solver, fmax."));
             }
         }
         let list = |k: &str| -> Result<Vec<String>, Vec<Diag>> {
             match o.get(k) {
                 None | Some(V::Null) => Ok(Vec::new()),
                 Some(V::String(s)) => Ok(s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()),
-                Some(V::Array(a)) => a.iter().map(|x| x.as_str().map(|s| s.trim().to_string()).ok_or_else(|| err(format!("`{k}` holds something other than names."), "Give names as strings."))).collect(),
-                Some(_) => Err(err(format!("`{k}` is neither a name list nor a string."), "Give a list such as [\"V1\"] or a string \"V1,V2\".")),
+                Some(V::Array(a)) => a.iter().map(|x| x.as_str().map(|s| s.trim().to_string()).ok_or_else(|| err(format!("`{k}` holds something other than names.", k = q(k)), "Give names as strings."))).collect(),
+                Some(_) => Err(err(format!("`{k}` is neither a name list nor a string.", k = q(k)), "Give a list such as [\"V1\"] or a string \"V1,V2\".")),
             }
         };
         let num = |x: &V| x.as_f64().or_else(|| x.as_str().and_then(crate::params::parse_value));
         let method = match o.get("method") {
             None | Some(V::Null) => Method::Auto,
-            Some(m) => m.as_str().and_then(Method::parse).ok_or_else(|| err(format!("`{m}` is not a method of the Faust export."), "Use auto, sos, dk or wdf."))?,
+            Some(m) => m.as_str().and_then(Method::parse).ok_or_else(|| err(format!("`{m}` is not a method of the Faust export.", m = q(m)), "Use auto, sos, dk or wdf."))?,
         };
         let srs: Vec<f64> = match o.get("sr") {
             None | Some(V::Null) => Vec::new(),
-            Some(V::Array(a)) => a.iter().map(|x| num(x).ok_or_else(|| err(format!("`{x}` is not a sample rate."), "Give rates in Hz, such as 48000."))).collect::<Result<_, _>>()?,
-            Some(V::String(s)) => s.split(',').filter(|x| !x.trim().is_empty()).map(|x| crate::params::parse_value(x.trim()).ok_or_else(|| err(format!("`{x}` is not a sample rate."), "Give rates in Hz, such as 48000 or 44.1k."))).collect::<Result<_, _>>()?,
-            Some(x) => vec![num(x).ok_or_else(|| err(format!("`{x}` is not a sample rate."), "Give rates in Hz, such as 48000."))?],
+            Some(V::Array(a)) => a.iter().map(|x| num(x).ok_or_else(|| err(format!("`{x}` is not a sample rate.", x = q(x)), "Give rates in Hz, such as 48000."))).collect::<Result<_, _>>()?,
+            Some(V::String(s)) => s.split(',').filter(|x| !x.trim().is_empty()).map(|x| crate::params::parse_value(x.trim()).ok_or_else(|| err(format!("`{x}` is not a sample rate.", x = q(x)), "Give rates in Hz, such as 48000 or 44.1k."))).collect::<Result<_, _>>()?,
+            Some(x) => vec![num(x).ok_or_else(|| err(format!("`{x}` is not a sample rate.", x = q(x)), "Give rates in Hz, such as 48000."))?],
         };
         let iters = match o.get("iters") {
             None | Some(V::Null) => 0,
             Some(x) => match x.as_u64() {
                 Some(n) if (1..=100).contains(&n) => n as usize,
-                _ => return Err(err(format!("`{x}` is not a number of Newton iterations."), "Give a whole number from 1 to 100, or leave it out to let the export choose.")),
+                _ => return Err(err(format!("`{x}` is not a number of Newton iterations.", x = q(x)), "Give a whole number from 1 to 100, or leave it out to let the export choose.")),
             },
         };
         let oversample = match o.get("oversample") {
             None | Some(V::Null) => 1,
             Some(x) => match x.as_u64().or_else(|| x.as_str().and_then(|s| s.trim().parse().ok())) {
                 Some(n) if (1..=dk::MAX_OVERSAMPLE as u64).contains(&n) => n as usize,
-                _ => return Err(err(format!("`{x}` is not an oversampling factor."), format!("Give a whole number from 1 to {}, such as 2 or 4.", dk::MAX_OVERSAMPLE))),
+                _ => return Err(err(format!("`{x}` is not an oversampling factor.", x = q(x)), format!("Give a whole number from 1 to {}, such as 2 or 4.", dk::MAX_OVERSAMPLE))),
             },
         };
         let opamp_rails = match o.get("opamps").map(|x| x.as_str().map(|s| s.trim().to_ascii_lowercase())) {
             None | Some(None) if o.get("opamps").is_none_or(|x| x.is_null()) => false,
             Some(Some(s)) if s == "linear" => false,
             Some(Some(s)) if s == "rails" => true,
-            _ => return Err(err(format!("`{}` is not an op-amp model of the Faust export.", o.get("opamps").map(|x| x.to_string()).unwrap_or_default()), "Use linear (the default) or rails.")),
+            _ => return Err(err(format!("`{}` is not an op-amp model of the Faust export.", q(o.get("opamps").map(|x| x.to_string()).unwrap_or_default())), "Use linear (the default) or rails.")),
         };
         let solver = match o.get("solver") {
             None | Some(V::Null) => PortSolver::Newton,
-            Some(x) => x.as_str().and_then(PortSolver::parse).ok_or_else(|| err(format!("`{x}` is not a port solver of the Faust export."), "Use newton (the default), table or omega."))?,
+            Some(x) => x.as_str().and_then(PortSolver::parse).ok_or_else(|| err(format!("`{x}` is not a port solver of the Faust export.", x = q(x)), "Use newton (the default), table or omega."))?,
         };
         let controls = match o.get("controls") {
             None | Some(V::Null) => None,
@@ -163,7 +163,7 @@ impl FaustOpts {
             None | Some(V::Null) => 0.0,
             Some(x) => match num(x) {
                 Some(f) if f.is_finite() && f > 0.0 => f,
-                _ => return Err(err(format!("`{x}` is not a frequency."), "Give fmax in Hz, such as 20000 or 20k.")),
+                _ => return Err(err(format!("`{x}` is not a frequency.", x = q(x)), "Give fmax in Hz, such as 20000 or 20k.")),
             },
         };
         Ok(FaustOpts {
@@ -339,9 +339,9 @@ fn split_controls(c: &Circuit, io: &Interface, o: &FaustOpts) -> Result<(Vec<Con
     if let Some(names) = &o.controls {
         for n in names {
             match io.controls.iter().find(|k| k.part == *n) {
-                None => return Err(err(format!("{n} is not a control of the circuit."), "Name a pot, or a part with a slider range (bspice export-faust --list shows them).")),
+                None => return Err(err(format!("{n} is not a control of the circuit.", n = q(n)), "Name a pot, or a part with a slider range (bspice export-faust --list shows them).")),
                 Some(k) if !live_capable(c, k) => {
-                    return Err(err(format!("{n}.{} cannot be a live control: the dk method makes pot positions and plain resistances live.", k.key), "Leave it out of --controls, and it stays at its value in the file."))
+                    return Err(err(format!("{n}.{} cannot be a live control: the dk method makes pot positions and plain resistances live.", k.key, n = q(n)), "Leave it out of --controls, and it stays at its value in the file."))
                 }
                 _ => {}
             }
@@ -456,6 +456,11 @@ pub fn interface(c: &Circuit) -> Interface {
     Interface { inputs, outputs, controls, linearized, ports, opamps, method }
 }
 
+/// A user input echoed in an error, cut to 80 bytes like the other front ends do.
+fn q(s: impl std::fmt::Display) -> String {
+    crate::diag::clip_text(&s.to_string(), 80)
+}
+
 fn err(m: impl Into<String>, fix: impl Into<String>) -> Vec<Diag> {
     vec![Diag::error(codes::E_PARAM, m, fix)]
 }
@@ -473,11 +478,11 @@ pub fn to_faust(c: &Circuit, o: &FaustOpts) -> Result<FaustExport, Vec<Diag>> {
     }
     for i in &inputs {
         match c.part(i) {
-            None => return Err(err(format!("There is no source {i} in the circuit."), "Name the input source by its id, for example V1.")),
+            None => return Err(err(format!("There is no source {i} in the circuit.", i = q(i)), "Name the input source by its id, for example V1.")),
             Some(p) if !INPUT_KINDS.contains(&p.kind.as_str()) => {
                 return Err(vec![Diag::error(
                     codes::E_PARAM,
-                    format!("{i} is a {}, not a voltage source: the Faust export takes voltage sources as inputs.", p.kind),
+                    format!("{i} is a {}, not a voltage source: the Faust export takes voltage sources as inputs.", p.kind, i = q(i)),
                     "Drive the input with a voltage source (vsin), or name another source.",
                 )
                 .with_parts([i.clone()])])
