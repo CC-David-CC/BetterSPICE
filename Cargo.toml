@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bs-cols", "crates/pxfm-fma", "crates/bs-live", "crates/bs-engine", "crates/bs-parts", "crates/bs-ngspice", "crates/bs-wasm", "crates/bs-cli", "crates/bs-verify", "crates/bs-import", "crates/bs-models", "crates/bs-unzip", "crates/bs-update", "src-tauri"]
+members = ["crates/bs-cols", "crates/pxfm-fma", "crates/bs-live", "crates/bs-engine", "crates/bs-parts", "crates/bs-ngspice", "crates/bs-wasm", "crates/bs-cli", "crates/bs-verify", "crates/bs-import", "crates/bs-models", "crates/bs-unzip", "crates/bs-update", "crates/workspace-hack", "src-tauri"]
 
 [workspace.package]
 version = "1.1.0"
@@ -39,5 +39,7 @@ codegen-units = 16
 # installer builds keep their own profile and are not incremental.
 incremental = true
 
-[profile.dev.package."*"]
+# D7 (3.4): the maths crates the engine leans on stay at opt-level 2 in the dev profile, every other dependency drops to 0.
+# pxfm is the correctly rounded exp/ln/pow/sin family (no linear algebra or FFT crates are in the lock file); the workspace crates run at 0.
+[profile.dev.package.pxfm]
 opt-level = 2

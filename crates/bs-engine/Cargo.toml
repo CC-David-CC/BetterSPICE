@@ -12,6 +12,7 @@ pxfm = "0.1.30"
 # the same functions with pxfm's FMA paths, chosen at run time on x86-64 (same bits, faster; crates/pxfm-fma)
 pxfm-fma = { path = "../pxfm-fma" }
 rhai = { version = "1.26", optional = true, default-features = false, features = ["std", "no_module", "no_custom_syntax", "no_time", "sync"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [features]
 default = ["script"]

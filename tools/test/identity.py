@@ -32,6 +32,8 @@ def fix_manifest(path):
         t = re.sub(a, b, t, flags=re.M)
     # the workspace lint table (3.5) has no meaning in the standalone snapshot (the reference commits have none)
     t = re.sub(r'^\[lints\]\s*\nworkspace\s*=\s*true[ \t]*$', '', t, flags=re.M)
+    # the workspace-hack crate (3.4, cargo hakari) only unifies features of the workspace build; the snapshot does not have it
+    t = re.sub(r'^workspace-hack\s*=.*$', '', t, flags=re.M)
     if re.search(r'workspace\s*=', t):
         raise SystemExit(f'identity: a workspace key is left in {path}: extend fix_manifest')
     open(path, 'w', encoding='utf-8').write(t)

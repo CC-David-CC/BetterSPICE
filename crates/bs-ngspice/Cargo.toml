@@ -9,6 +9,7 @@ serde.workspace = true
 serde_json.workspace = true
 bs-cols = { path = "../bs-cols" }
 libloading = "0.8"
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [lints]
 workspace = true

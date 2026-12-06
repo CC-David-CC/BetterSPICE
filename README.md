@@ -595,6 +595,7 @@ Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STA
 | `crates/bs-parts` | `.bspart` standard and quick-model fitting |
 | `crates/bs-update` | Signed patches, the update check, `bs-patch` |
 | `crates/bs-unzip` | Model library unpacker for the Windows setups |
+| `crates/workspace-hack` | Build-speed crate kept by `cargo hakari` (settings in `.config/hakari.toml`): it gives the crates one shared feature set for their dependencies. No code of its own |
 | `src-tauri` | Desktop shell, control API on 127.0.0.1:47800 |
 | `ui` | TypeScript and Preact UI |
 | `examples` | Example circuits (`.bsc`) |
