@@ -48,3 +48,6 @@ custom-protocol = ["tauri/custom-protocol"]
 # unsaved-changes box, add a test update key and set the display scale (src/testdialog.rs). Never on in a release.
 test-dialogs = ["dep:webview2-com", "dep:windows-core"]
 
+
+[lints]
+workspace = true

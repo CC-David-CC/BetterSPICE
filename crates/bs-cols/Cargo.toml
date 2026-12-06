@@ -7,3 +7,6 @@ description = "Number columns of large results kept out of JSON values while the
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

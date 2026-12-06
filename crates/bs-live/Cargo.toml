@@ -7,3 +7,6 @@ description = "The live engine of the desktop app, run natively: the same calls 
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 serde_json.workspace = true
+
+[lints]
+workspace = true

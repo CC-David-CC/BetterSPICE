@@ -520,6 +520,8 @@ fn shared() -> &'static Shared {
     S.get_or_init(Shared::default)
 }
 
+// SAFETY (contract for callers): `p` is null or points to a NUL-terminated C string that stays valid and unchanged for
+// the duration of the call. ngspice hands out such strings from its callbacks and vector tables; the copy is made at once.
 unsafe fn cstr(p: *const c_char) -> String {
     if p.is_null() {
         String::new()
@@ -528,6 +530,8 @@ unsafe fn cstr(p: *const c_char) -> String {
     }
 }
 
+// SAFETY: called by ngspice on its own thread with `s` null or a NUL-terminated line that lives until we return; `cstr` copies it
+// at once. Only the process-wide `Shared` state is touched, and it sits behind mutexes.
 unsafe extern "C" fn cb_send_char(s: *mut c_char, _id: c_int, _u: *mut c_void) -> c_int {
     let line = cstr(s);
     if std::env::var_os("BSPICE_NGSPICE_ECHO").is_some() {
@@ -542,6 +546,7 @@ unsafe extern "C" fn cb_send_char(s: *mut c_char, _id: c_int, _u: *mut c_void) -
     0
 }
 
+// SAFETY: as `cb_send_char`: `s` is null or a NUL-terminated status string valid for this call, copied by `cstr`.
 unsafe extern "C" fn cb_send_stat(s: *mut c_char, _id: c_int, _u: *mut c_void) -> c_int {
     if let Ok(mut st) = shared().status.lock() {
         *st = cstr(s);
@@ -549,6 +554,7 @@ unsafe extern "C" fn cb_send_stat(s: *mut c_char, _id: c_int, _u: *mut c_void) -
     0
 }
 
+// SAFETY: no pointer is read (all arguments are plain values); the exit status goes into a mutex-guarded static.
 unsafe extern "C" fn cb_exit(status: c_int, _imm: bool, _quit: bool, _id: c_int, _u: *mut c_void) -> c_int {
     if let Ok(mut e) = shared().exited.lock() {
         *e = Some(status);
@@ -591,6 +597,8 @@ pub mod live {
         *g = sink.map(|sink| State { sink, names: vec![], scale: None, tran: false, values: vec![] });
     }
 
+    // SAFETY (contract for callers): `a` comes from ngspice's SendData and is valid for this call: `vecsa` points to `veccount`
+    // entries, each null or a pointer to a live `VecValues` whose `name` is null or NUL-terminated. Only called from `cb_send_data`.
     pub(crate) unsafe fn feed(a: &super::VecValuesAll) {
         let mut g = SINK.lock().unwrap_or_else(|e| e.into_inner());
         let Some(s) = g.as_mut() else { return };
@@ -845,6 +853,8 @@ pub mod budget {
     }
 }
 
+// SAFETY: ngspice passes `all` as null or a pointer to a `VecValuesAll` valid for this call, with `vecsa` holding `veccount`
+// entries that are each null (skipped) or valid `VecValues`. Everything is copied out before returning; nothing is kept.
 unsafe extern "C" fn cb_send_data(all: *mut VecValuesAll, _count: c_int, _id: c_int, _u: *mut c_void) -> c_int {
     if !all.is_null() {
         let a = &*all;
@@ -873,10 +883,12 @@ unsafe extern "C" fn cb_send_data(all: *mut VecValuesAll, _count: c_int, _id: c_
     0
 }
 
+// SAFETY: touches no pointer and no state.
 unsafe extern "C" fn cb_init_data(_all: *mut VecInfoAll, _id: c_int, _u: *mut c_void) -> c_int {
     0
 }
 
+// SAFETY: touches no pointer; only the mutex-guarded `running` flag and its condvar.
 unsafe extern "C" fn cb_bg_running(noruns: bool, _id: c_int, _u: *mut c_void) -> c_int {
     // noruns == true: background thread stopped
     let s = shared();
@@ -902,7 +914,10 @@ pub struct NgSpice {
 }
 
 // The function pointers are plain C entry points; ngspice's own calls are serialised by `lock`.
+// SAFETY: the struct holds the library handle and plain C function pointers, which are valid from any thread. ngspice itself is
+// not thread safe, so every call that reaches it goes through `Session`, which holds `lock` (see `NgSpice::session`).
 unsafe impl Send for NgSpice {}
+// SAFETY: as for `Send`: shared references only read the function pointers; calls into the library are serialised by `lock`.
 unsafe impl Sync for NgSpice {}
 
 /// The loaded library. Only a successful load is kept: a failure (DLL not installed yet, wrong path passed once)
@@ -1045,6 +1060,8 @@ fn no_spaces(p: &Path) -> String {
         }
         let wide: Vec<u16> = p.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
         let mut buf = vec![0u16; 1024];
+        // SAFETY: `wide` is NUL-terminated (chained 0) and `buf` is a live writable buffer whose length is passed as `len`; the call
+        // writes at most `len` u16 and returns the length written or the size needed.
         let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
         if n > 0 && n < buf.len() {
             let short = String::from_utf16_lossy(&buf[..n]);
@@ -1090,6 +1107,8 @@ mod stdhandle {
 impl StdoutToStderr {
     fn new() -> Self {
         #[cfg(windows)]
+        // SAFETY: plain Win32 calls with no pointers into our memory; the handles are values returned by GetStdHandle for this process.
+        // Only the load path calls this, under LOAD_LOCK, so two threads never swap the standard handles at once.
         unsafe {
             let saved = stdhandle::GetStdHandle(stdhandle::STD_OUTPUT_HANDLE);
             stdhandle::SetStdHandle(stdhandle::STD_OUTPUT_HANDLE, stdhandle::GetStdHandle(stdhandle::STD_ERROR_HANDLE));
@@ -1103,6 +1122,7 @@ impl StdoutToStderr {
 impl Drop for StdoutToStderr {
     fn drop(&mut self) {
         #[cfg(windows)]
+        // SAFETY: SetStdHandle with the handle value saved by `new` for this process; no memory is passed.
         unsafe {
             stdhandle::SetStdHandle(stdhandle::STD_OUTPUT_HANDLE, self.saved);
         }
@@ -1137,11 +1157,15 @@ impl NgSpice {
             // went into `bspice mcp`'s JSON-RPC stream and `bspice app`'s JSON. Loaded with stdout pointing at
             // stderr, that output goes to stderr; Rust's own stdout is restored right after.
             let _g = StdoutToStderr::new();
+            // SAFETY: `load` needs a path to an ngspice shared library; it runs once, inside `LOAD_LOCK`, so ngSpice_Init cannot run twice.
             unsafe { Self::load(path) }?
         };
         Ok(INSTANCE.get_or_init(|| ng))
     }
 
+    // SAFETY (contract for callers): loading runs the library's initialisers and ngSpice_Init, and the symbols are cast to the
+    // declared C signatures, so `path` must be a genuine ngspice build with the ABI of `shared ngspice` 3x. Call only from `get`,
+    // under `LOAD_LOCK`, so the library is initialised once per process.
     unsafe fn load(path: PathBuf) -> Result<NgSpice, NgError> {
         // Code models and spinit: SPICE_LIB_DIR = <dll dir>/share/ngspice when present.
         if std::env::var_os("SPICE_LIB_DIR").is_none() {
@@ -1247,6 +1271,8 @@ impl NgSpice {
 
     fn raw_command(&self, cmd: &str) -> Result<(), NgError> {
         let c = CString::new(cmd).map_err(|_| err("NG_COMMAND", format!("ngspice command contains a NUL byte: {cmd:?}."), "Remove the NUL character."))?;
+        // SAFETY: `command` is the ngSpice_Command symbol resolved at load (the library outlives `self` in `_lib`); `c` is a live
+        // NUL-terminated CString and ngspice does not write to or keep the buffer.
         let rc = unsafe { (self.command)(c.as_ptr() as *mut c_char) };
         if rc != 0 {
             return Err(err("NG_COMMAND", format!("ngspice command `{cmd}` failed (code {rc})."), "Check the command syntax in the ngspice manual."));
@@ -1468,6 +1494,8 @@ impl Session {
         }
         let mut ptrs: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
         ptrs.push(std::ptr::null_mut());
+        // SAFETY: `ptrs` is a null-terminated array of pointers into `owned`, which stays alive across the call; ngspice copies the
+        // deck lines and does not keep the pointers. `Session` holds the library lock.
         let rc = unsafe { (self.ng.circ)(ptrs.as_mut_ptr()) };
         let out = self.take_output();
         let errs = error_reasons(&out);
@@ -1545,6 +1573,7 @@ impl Session {
     }
 
     pub fn is_running(&self) -> bool {
+        // SAFETY: `running` is the ngSpice_running symbol resolved at load; it takes no arguments and only reads a flag.
         unsafe { (self.ng.running)() }
     }
 
@@ -1553,6 +1582,7 @@ impl Session {
         let t0 = Instant::now();
         let s = shared();
         let mut r = s.running.lock().unwrap();
+        // SAFETY: a flag read through the resolved `running` symbol; no arguments, no memory passed.
         while *r || unsafe { (self.ng.running)() } {
             let left = timeout.checked_sub(t0.elapsed()).ok_or_else(|| {
                 err("NG_TIMEOUT", format!("ngspice background run still going after {:.1} s.", timeout.as_secs_f64()), "Halt it with halt(), or reduce the stop time.")
@@ -1576,6 +1606,8 @@ impl Session {
 
     /// Name of the current plot ("tran1", "ac1", "op1").
     pub fn current_plot(&self) -> String {
+        // SAFETY: `cur_plot` returns null or a NUL-terminated name owned by ngspice and valid until the next ngspice command; `cstr`
+        // copies it before then (ngspice is only called through a `Session`, which holds the library lock).
         unsafe { cstr((self.ng.cur_plot)()) }
     }
 
@@ -1583,6 +1615,8 @@ impl Session {
     pub fn vector_names(&self, plot: Option<&str>) -> Vec<String> {
         let p = CString::new(plot.map(|s| s.to_string()).unwrap_or_else(|| self.current_plot())).unwrap_or_default();
         let mut out = vec![];
+        // SAFETY: `all_vecs` returns null or a null-terminated array of NUL-terminated names owned by ngspice, valid until the next
+        // command; the loop stops at the terminating null and every name is copied by `cstr`. `p` outlives the call.
         unsafe {
             let arr = (self.ng.all_vecs)(p.as_ptr() as *mut c_char);
             if arr.is_null() {
@@ -1610,6 +1644,9 @@ impl Session {
     /// A vector's real parts and, for a complex vector, its imaginary parts, copied once each.
     fn vector_parts(&self, name: &str) -> Result<(Vec<f64>, Option<Vec<f64>>), NgError> {
         let c = CString::new(name).map_err(|_| err("NG_NO_VECTOR", "Vector name contains a NUL byte.", "Use a plain vector name like v(out)."))?;
+        // SAFETY: `get_vec` returns null or a pointer to a `VectorInfo` owned by ngspice, valid until the next command. `v_length`
+        // is the element count of `v_realdata` / `v_compdata`, whichever is non-null, so the slice lengths are in bounds; the data
+        // is copied before the pointer can go stale.
         unsafe {
             let vi = (self.ng.get_vec)(c.as_ptr() as *mut c_char);
             if vi.is_null() {
@@ -1630,6 +1667,8 @@ impl Session {
 
     pub fn vector_complex(&self, name: &str) -> Result<Vec<(f64, f64)>, NgError> {
         let c = CString::new(name).map_err(|_| err("NG_NO_VECTOR", "Vector name contains a NUL byte.", "Use a plain vector name like v(out)."))?;
+        // SAFETY: as in `vector_parts`: `vi` is null or a live `VectorInfo`, `v_length` bounds both data arrays, and the values are
+        // copied out before any further ngspice call.
         unsafe {
             let vi = (self.ng.get_vec)(c.as_ptr() as *mut c_char);
             if vi.is_null() {
@@ -1986,6 +2025,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     let op_lim = if lines.iter().any(|l| has_slow_status_card(l)) { None } else { op_limit() };
     let mut op_since: Option<Instant> = None;
     loop {
+        // SAFETY: `running` takes no arguments and only reads ngspice's background-thread flag.
         let still = *sh.running.lock().unwrap() || unsafe { (s.ng.running)() };
         if !still {
             break;
@@ -2014,11 +2054,13 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() || over_budget.is_some() || over_cap {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
+            // SAFETY: as above: a flag read through the resolved `running` symbol.
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
                 std::thread::sleep(Duration::from_millis(20));
             }
             *sh.running.lock().unwrap() = false;
             let out = s.take_output();
+            // SAFETY: as above: a flag read through the resolved `running` symbol.
             if unsafe { (s.ng.running)() } {
                 STUCK.store(true, Ordering::SeqCst); // these commands would hang too
             } else {

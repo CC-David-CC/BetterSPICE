@@ -27,3 +27,6 @@ path = "src/bin/bs-patch.rs"
 [[example]]
 name = "access-check"
 required-features = ["net"]
+
+[lints]
+workspace = true

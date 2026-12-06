@@ -1,0 +1,744 @@
+{
+ "files": {
+  "crates/bs-cli/src/app_cmd.rs": {
+   "let_underscore": 0,
+   "result_string": 13,
+   "unwrap": 2
+  },
+  "crates/bs-cli/src/doc.rs": {
+   "let_underscore": 0,
+   "result_string": 8,
+   "unwrap": 18
+  },
+  "crates/bs-cli/src/drawing.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-cli/src/fsx.rs": {
+   "let_underscore": 3,
+   "result_string": 6,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/hub.rs": {
+   "let_underscore": 30,
+   "result_string": 5,
+   "unwrap": 21
+  },
+  "crates/bs-cli/src/main.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/mcp.rs": {
+   "let_underscore": 1,
+   "result_string": 2,
+   "unwrap": 3
+  },
+  "crates/bs-cli/src/parts_cmd.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/placement.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-cli/src/render.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/report.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/sim.rs": {
+   "let_underscore": 3,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/symbols.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-cli/src/tempsweep.rs": {
+   "let_underscore": 0,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-cli/src/textout.rs": {
+   "let_underscore": 6,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/checks.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-engine/src/devices/blocks.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/bsrc.rs": {
+   "let_underscore": 1,
+   "result_string": 20,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/amux.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/analog.rs": {
+   "let_underscore": 3,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/audio.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/board.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/chip_uart.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-engine/src/devices/ext/cmc_curve.rs": {
+   "let_underscore": 1,
+   "result_string": 3,
+   "unwrap": 8
+  },
+  "crates/bs-engine/src/devices/ext/common.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/ctrl.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-engine/src/devices/ext/ctrl_pwm.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/ctrl_uc.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/digital.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 11
+  },
+  "crates/bs-engine/src/devices/ext/ic.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-engine/src/devices/ext/iface.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 5
+  },
+  "crates/bs-engine/src/devices/ext/leds.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/mcu_lang.rs": {
+   "let_underscore": 3,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-engine/src/devices/ext/mcu_run.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-engine/src/devices/ext/mcu_syntax.rs": {
+   "let_underscore": 5,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-engine/src/devices/ext/models_b.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-engine/src/devices/ext/opto.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/osc.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/placeholder.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-engine/src/devices/ext/power.rs": {
+   "let_underscore": 5,
+   "result_string": 0,
+   "unwrap": 6
+  },
+  "crates/bs-engine/src/devices/ext/power2.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/prot.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 6
+  },
+  "crates/bs-engine/src/devices/ext/relay.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/thermal.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/tline.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/ext/tline_geom.rs": {
+   "let_underscore": 0,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/fsm.rs": {
+   "let_underscore": 0,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/passive.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/semi/bjt.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-engine/src/devices/semi/diode.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 5
+  },
+  "crates/bs-engine/src/devices/semi/mos.rs": {
+   "let_underscore": 6,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/devices/semi/vdmos.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-engine/src/devices/subckt.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/doctor.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/engine.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/export.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-engine/src/export_ics.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-engine/src/hier.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/live.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/loopgain.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/measure.rs": {
+   "let_underscore": 0,
+   "result_string": 12,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/par.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-engine/src/params.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/temperature.rs": {
+   "let_underscore": 1,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-engine/src/threads.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/altium.rs": {
+   "let_underscore": 0,
+   "result_string": 5,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/cfb.rs": {
+   "let_underscore": 0,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/check.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-import/src/dcl.rs": {
+   "let_underscore": 0,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/easyeda.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/easyeda_v3.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/emit.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-import/src/kicad.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-import/src/layout.rs": {
+   "let_underscore": 3,
+   "result_string": 0,
+   "unwrap": 10
+  },
+  "crates/bs-import/src/lib.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-import/src/ltspice.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-import/src/matcher.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 5
+  },
+  "crates/bs-import/src/multisim.rs": {
+   "let_underscore": 2,
+   "result_string": 3,
+   "unwrap": 5
+  },
+  "crates/bs-import/src/netlist.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-import/src/spice.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 3
+  },
+  "crates/bs-import/src/sqlite.rs": {
+   "let_underscore": 0,
+   "result_string": 6,
+   "unwrap": 1
+  },
+  "crates/bs-import/src/zip.rs": {
+   "let_underscore": 0,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-live/src/lib.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-models/src/bench.rs": {
+   "let_underscore": 0,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/catalog.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/check.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/cli.rs": {
+   "let_underscore": 5,
+   "result_string": 3,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/convert.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 15
+  },
+  "crates/bs-models/src/dbench.rs": {
+   "let_underscore": 1,
+   "result_string": 1,
+   "unwrap": 11
+  },
+  "crates/bs-models/src/deck.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/digital.rs": {
+   "let_underscore": 3,
+   "result_string": 6,
+   "unwrap": 18
+  },
+  "crates/bs-models/src/equiv.rs": {
+   "let_underscore": 18,
+   "result_string": 4,
+   "unwrap": 8
+  },
+  "crates/bs-models/src/equiv_multi.rs": {
+   "let_underscore": 0,
+   "result_string": 6,
+   "unwrap": 6
+  },
+  "crates/bs-models/src/equiv_multi/comb.rs": {
+   "let_underscore": 1,
+   "result_string": 2,
+   "unwrap": 4
+  },
+  "crates/bs-models/src/equiv_multi/igbt.rs": {
+   "let_underscore": 2,
+   "result_string": 1,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/equiv_multi/network.rs": {
+   "let_underscore": 1,
+   "result_string": 24,
+   "unwrap": 7
+  },
+  "crates/bs-models/src/equiv_multi/reg.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 4
+  },
+  "crates/bs-models/src/equiv_multi/seq.rs": {
+   "let_underscore": 1,
+   "result_string": 1,
+   "unwrap": 6
+  },
+  "crates/bs-models/src/expr.rs": {
+   "let_underscore": 0,
+   "result_string": 16,
+   "unwrap": 4
+  },
+  "crates/bs-models/src/ic.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 4
+  },
+  "crates/bs-models/src/info.rs": {
+   "let_underscore": 2,
+   "result_string": 3,
+   "unwrap": 3
+  },
+  "crates/bs-models/src/map.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/namespace.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-models/src/ng.rs": {
+   "let_underscore": 4,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/ngcompat.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-models/src/parse.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/bs-models/src/pool.rs": {
+   "let_underscore": 16,
+   "result_string": 1,
+   "unwrap": 18
+  },
+  "crates/bs-models/src/pspice.rs": {
+   "let_underscore": 7,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/pspice_proc.rs": {
+   "let_underscore": 5,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-models/src/pspice_validate.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 5
+  },
+  "crates/bs-models/src/repair.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/resolve.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 7
+  },
+  "crates/bs-models/src/smoke.rs": {
+   "let_underscore": 6,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-models/src/validate.rs": {
+   "let_underscore": 5,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-ngspice/src/crtquiet.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 2
+  },
+  "crates/bs-ngspice/src/lib.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-ngspice/src/pool.rs": {
+   "let_underscore": 5,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-parts/build.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 8
+  },
+  "crates/bs-unzip/src/main.rs": {
+   "let_underscore": 1,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/bin/bs-patch.rs": {
+   "let_underscore": 5,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/bugreport.rs": {
+   "let_underscore": 1,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/net.rs": {
+   "let_underscore": 9,
+   "result_string": 6,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/patch.rs": {
+   "let_underscore": 19,
+   "result_string": 12,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/schedule.rs": {
+   "let_underscore": 2,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "crates/bs-update/src/sign.rs": {
+   "let_underscore": 0,
+   "result_string": 5,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/approx.rs": {
+   "let_underscore": 0,
+   "result_string": 5,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/decks.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/lib.rs": {
+   "let_underscore": 3,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/report.rs": {
+   "let_underscore": 0,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/report_run.rs": {
+   "let_underscore": 0,
+   "result_string": 3,
+   "unwrap": 0
+  },
+  "crates/bs-verify/src/suite.rs": {
+   "let_underscore": 2,
+   "result_string": 6,
+   "unwrap": 3
+  },
+  "crates/bs-verify/src/vendor.rs": {
+   "let_underscore": 2,
+   "result_string": 5,
+   "unwrap": 0
+  },
+  "crates/bs-wasm/src/lib.rs": {
+   "let_underscore": 20,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/pxfm-fma/src/exponents/expm1.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/pxfm-fma/src/hyperbolic/acosh.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "crates/pxfm-fma/src/shared_eval.rs": {
+   "let_underscore": 0,
+   "result_string": 0,
+   "unwrap": 1
+  },
+  "src-tauri/src/agent_api.rs": {
+   "let_underscore": 3,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "src-tauri/src/browser.rs": {
+   "let_underscore": 3,
+   "result_string": 4,
+   "unwrap": 0
+  },
+  "src-tauri/src/bugreport.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "src-tauri/src/desktop.rs": {
+   "let_underscore": 9,
+   "result_string": 7,
+   "unwrap": 0
+  },
+  "src-tauri/src/import.rs": {
+   "let_underscore": 0,
+   "result_string": 1,
+   "unwrap": 0
+  },
+  "src-tauri/src/models.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "src-tauri/src/report.rs": {
+   "let_underscore": 0,
+   "result_string": 2,
+   "unwrap": 0
+  },
+  "src-tauri/src/testdialog.rs": {
+   "let_underscore": 4,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "src-tauri/src/testscale.rs": {
+   "let_underscore": 3,
+   "result_string": 0,
+   "unwrap": 0
+  },
+  "src-tauri/src/update.rs": {
+   "let_underscore": 13,
+   "result_string": 12,
+   "unwrap": 0
+  },
+  "src-tauri/src/watcher.rs": {
+   "let_underscore": 2,
+   "result_string": 1,
+   "unwrap": 0
+  }
+ },
+ "totals": {
+  "let_underscore": 303,
+  "result_string": 291,
+  "unwrap": 317
+ }
+}

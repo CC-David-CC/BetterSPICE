@@ -22,6 +22,7 @@ This folder holds the scripts around the code: test runners, QA scripts that dri
 | `import/` | Generator of the LTspice standard symbol table for the importer. |
 | `release/` | The release version sweep (every place that names the version or a changing figure), its allow list and facts, and the checklist for any release. |
 | `manual/` | Build of the PDF manual and the in-app guide from one set of chapter sources. |
+| `lints/` | The unwrap ratchet (item 3.5): `ratchet.py` and its baseline; the quick tier fails when the counts of unwrap, `let _ =` and `Result<_, String>` grow. |
 | `model-index/` | The model catalog pipeline: indexing, audits, validation baking, replacements and retirement. |
 | `mutation/` | The mutation driver of `bspice verify`: plants the engine bugs of `verification/mutations/set.txt` one at a time and counts the ones the suite catches. |
 | `netlist-golden/` | Golden ngspice netlists of every example and the edit-guard results, read by `tools/test/netlist_guard.py` and `netlist_guard_edits.mjs` (item 2.3). |

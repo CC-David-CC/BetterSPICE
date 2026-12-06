@@ -12,3 +12,6 @@ regex = { version = "1", default-features = false, features = ["std", "unicode-c
 
 [dev-dependencies]
 bs-engine = { path = "../bs-engine" }
+
+[lints]
+workspace = true

@@ -20,3 +20,6 @@ path = "src/lib.rs"
 
 [dependencies]
 pxfm = "0.1.30"
+
+[lints]
+workspace = true

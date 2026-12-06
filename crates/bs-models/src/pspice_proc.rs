@@ -56,6 +56,7 @@ mod imp {
         if v[slot].is_none() {
             let name = wide(&format!("{DESKTOP}-{slot}"));
             // GENERIC_ALL: create windows, enumerate (never switched to)
+            // SAFETY: `name` is a NUL-terminated UTF-16 buffer that lives through the call; the other arguments are null or plain flags, so the call makes a new desktop and borrows nothing.
             let h: HDESK = unsafe { CreateDesktopW(name.as_ptr(), std::ptr::null(), std::ptr::null(), 0, 0x1000_0000, std::ptr::null()) };
             if !h.is_null() {
                 v[slot] = Some(h as isize);
@@ -90,6 +91,7 @@ mod imp {
     /// PIDs of every process whose parent chain reaches `root` (the process table, not names).
     pub fn descendants(root: u32) -> Vec<u32> {
         let mut pairs: Vec<(u32, u32)> = vec![];
+        // SAFETY: Toolhelp snapshot calls on a handle we just created and close below; `e` is zeroed with `dwSize` set as the API requires, so the *First/*Next calls only write inside it.
         unsafe {
             let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if snap.is_null() || snap as isize == -1 {
@@ -123,6 +125,7 @@ mod imp {
     /// Every process: (pid, full image path, creation time as FILETIME ticks).
     fn processes() -> Vec<(u32, String, u64)> {
         let mut out = vec![];
+        // SAFETY: Toolhelp snapshot calls on a handle we just created and close below; `e` is zeroed with `dwSize` set as the API requires, so the *First/*Next calls only write inside it. Handles opened below are checked for null and closed.
         unsafe {
             let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if snap.is_null() || snap as isize == -1 {
@@ -201,6 +204,7 @@ mod imp {
         for (pid, p, t) in processes() {
             let l = p.to_ascii_lowercase();
             if t >= since && since > 0 && Path::new(&l).parent().map(|d| d.display().to_string() == dir).unwrap_or(false) {
+                // SAFETY: the handle comes from OpenProcess and is null-checked; it is used only for SetPriorityClass and closed here.
                 unsafe {
                     let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
                     if !h.is_null() {
@@ -213,6 +217,7 @@ mod imp {
     }
 
     fn kill_pid(pid: u32) {
+        // SAFETY: OpenProcess/TerminateProcess/CloseHandle on a handle that is null-checked and closed in the same block; the PID came from the process table, and a stale PID only makes OpenProcess fail.
         unsafe {
             let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
             if !h.is_null() {
@@ -228,6 +233,7 @@ mod imp {
             pid: u32,
             n: usize,
         }
+        // SAFETY: Win32 enumeration callback. `l` is the `&mut Acc` passed by the caller, which stays alive and unaliased for the whole synchronous Enum* call, and `h` is a window handle supplied by Windows for this call.
         unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
             let a = &mut *(l as *mut Acc);
             let mut p = 0u32;
@@ -238,6 +244,7 @@ mod imp {
             1
         }
         let mut a = Acc { pid, n: 0 };
+        // SAFETY: `a` outlives the synchronous EnumWindows call and `cb` casts the LPARAM back to the same `&mut Acc`.
         unsafe {
             EnumWindows(Some(cb), &mut a as *mut Acc as LPARAM);
         }
@@ -250,6 +257,7 @@ mod imp {
             pid: u32,
             n: usize,
         }
+        // SAFETY: Win32 enumeration callback. `l` is the `&mut Acc` passed by the caller, which stays alive and unaliased for the whole synchronous Enum* call, and `h` is a window handle supplied by Windows for this call.
         unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
             let a = &mut *(l as *mut Acc);
             let mut p = 0u32;
@@ -262,6 +270,7 @@ mod imp {
         let slot = PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == pid).map(|x| x.1);
         let Some(d) = slot.and_then(desktop) else { return 0 };
         let mut a = Acc { pid, n: 0 };
+        // SAFETY: `d` is a desktop handle kept open in `desktop()` for the life of the process, and `a` outlives the synchronous EnumDesktopWindows call.
         unsafe {
             EnumDesktopWindows(d as HDESK, Some(cb), &mut a as *mut Acc as LPARAM);
         }
@@ -293,6 +302,7 @@ mod imp {
     fn text_of(h: HWND) -> (String, String) {
         let mut c = [0u16; 128];
         let mut t = [0u16; 512];
+        // SAFETY: both buffers are live and their lengths in u16 are passed, so Windows writes at most that many; the returned counts are clamped to >= 0 and index only the written part.
         let nc = unsafe { GetClassNameW(h, c.as_mut_ptr(), c.len() as i32) }.max(0) as usize;
         let nt = unsafe { GetWindowTextW(h, t.as_mut_ptr(), t.len() as i32) }.max(0) as usize;
         (String::from_utf16_lossy(&c[..nc]), String::from_utf16_lossy(&t[..nt]))
@@ -304,6 +314,7 @@ mod imp {
             pid: u32,
             v: Vec<isize>,
         }
+        // SAFETY: Win32 enumeration callback. `l` is the `&mut Acc` passed by the caller, which stays alive and unaliased for the whole synchronous Enum* call, and `h` is a window handle supplied by Windows for this call.
         unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
             let a = &mut *(l as *mut Acc);
             let mut p = 0u32;
@@ -313,6 +324,7 @@ mod imp {
             }
             1
         }
+        // SAFETY: Win32 enumeration callback; `l` is the `&mut Vec<isize>` passed by `dialogs` for this synchronous EnumChildWindows call.
         unsafe extern "system" fn kids(h: HWND, l: LPARAM) -> windows_sys::core::BOOL {
             let v = &mut *(l as *mut Vec<isize>);
             v.push(h as isize);
@@ -321,12 +333,14 @@ mod imp {
         let slot = PID_SLOT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == pid).map(|x| x.1);
         let Some(d) = slot.and_then(desktop) else { return vec![] };
         let mut a = Acc { pid, v: vec![] };
+        // SAFETY: `a` outlives the synchronous EnumDesktopWindows call and `cb` casts the LPARAM back to the same `&mut Acc`; `d` is a desktop handle kept open by `desktop()`.
         unsafe {
             EnumDesktopWindows(d as HDESK, Some(cb), &mut a as *mut Acc as LPARAM);
         }
         a.v.into_iter()
             .map(|h| {
                 let mut ks: Vec<isize> = vec![];
+                // SAFETY: `ks` outlives the synchronous EnumChildWindows call and `kids` casts the LPARAM back to the same `&mut Vec<isize>`.
                 unsafe {
                     EnumChildWindows(h as HWND, Some(kids), &mut ks as *mut Vec<isize> as LPARAM);
                 }
@@ -344,6 +358,7 @@ mod imp {
         for l in labels {
             let norm = |t: &str| t.replace('&', "").trim().trim_end_matches('.').to_ascii_lowercase();
             if let Some((h, _, _)) = dlg.2.iter().find(|(_, c, t)| c == "Button" && norm(t) == norm(l)) {
+                // SAFETY: `h` is a button handle read from a dialog of our own run a moment ago; if the window has gone, SendMessageW just fails. No pointers are passed (BM_CLICK, 0, 0).
                 unsafe {
                     SendMessageW(*h as HWND, BM_CLICK, 0, 0);
                 }
@@ -372,6 +387,7 @@ mod imp {
         let slot = take_slot();
         let mut deskw = wide(&format!("WinSta0\\{DESKTOP}-{slot}"));
         let have_desk = desktop(slot).is_some();
+        // SAFETY: STARTUPINFOW is a plain C struct of integers and pointers, and all-zero is its documented initial state.
         let mut si: STARTUPINFOW = unsafe { std::mem::zeroed() };
         si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
         si.dwFlags = STARTF_USESHOWWINDOW;
@@ -379,7 +395,9 @@ mod imp {
         if have_desk {
             si.lpDesktop = deskw.as_mut_ptr();
         }
+        // SAFETY: PROCESS_INFORMATION is plain C data; all-zero is valid and CreateProcessW fills it.
         let mut pi: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: `cmdw` is a mutable NUL-terminated UTF-16 buffer (CreateProcessW may edit it), `cwdw` is NUL-terminated, `si.lpDesktop` points into `deskw` which outlives the call, and `si`/`pi` are live structs. The process starts suspended.
         let ok = unsafe { CreateProcessW(std::ptr::null(), cmdw.as_mut_ptr(), std::ptr::null(), std::ptr::null(), 0, CREATE_NO_WINDOW | CREATE_SUSPENDED | BELOW_NORMAL_PRIORITY_CLASS, std::ptr::null(), cwdw.as_ptr(), &si, &mut pi) };
         if ok == 0 {
             free_slot(slot);
@@ -387,6 +405,7 @@ mod imp {
         }
         if !have_desk {
             // never show PSpice on the user's desktop: without the private desktop, refuse to run it
+            // SAFETY: `pi` was filled by the successful CreateProcessW above; each handle is used and closed once.
             unsafe {
                 TerminateProcess(pi.hProcess, 1);
                 CloseHandle(pi.hThread);
@@ -395,17 +414,21 @@ mod imp {
             free_slot(slot);
             return Err(std::io::Error::other("could not create the private desktop for PSpice. PSpice was not started (it would open windows on the screen)"));
         }
+        // SAFETY: unnamed job object with null attributes; the returned handle is null-checked and closed at the end of `run`.
         let job: HANDLE = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if !job.is_null() {
+            // SAFETY: JOBOBJECT_EXTENDED_LIMIT_INFORMATION is plain C data; all-zero is a valid empty limit set.
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
             // below-normal priority for every process of the run (the owner's PC must stay responsive)
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PRIORITY_CLASS;
             info.BasicLimitInformation.PriorityClass = BELOW_NORMAL_PRIORITY_CLASS;
+            // SAFETY: `job` is non-null; `info` is a live, fully initialised struct whose exact size is passed; `pi.hProcess` is the process created above and still open.
             unsafe {
                 SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info as *const _ as *const _, std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32);
                 AssignProcessToJobObject(job, pi.hProcess);
             }
         }
+        // SAFETY: `pi.hThread` is the suspended main thread from CreateProcessW; it is resumed and its handle closed once, and not used again.
         unsafe {
             ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
@@ -418,8 +441,10 @@ mod imp {
         let mut last_scan = Instant::now() - Duration::from_secs(5);
         let mut demoted = false;
         let ended = loop {
+            // SAFETY: `pi.hProcess` stays open until the cleanup block after the loop.
             if unsafe { WaitForSingleObject(pi.hProcess, 50) } == WAIT_OBJECT_0 {
                 let mut code = 0u32;
+                // SAFETY: `pi.hProcess` is open and `code` is a live u32 for the out parameter.
                 unsafe { GetExitCodeProcess(pi.hProcess, &mut code) };
                 break Ended::Exited(code);
             }
@@ -441,9 +466,11 @@ mod imp {
             }
             if done() {
                 // give PSpice a moment to flush and exit by itself
+                // SAFETY: `pi.hProcess` stays open until the cleanup block after the loop.
                 let ex = unsafe { WaitForSingleObject(pi.hProcess, 1500) } == WAIT_OBJECT_0;
                 if ex {
                     let mut code = 0u32;
+                    // SAFETY: `pi.hProcess` is open and `code` is a live u32 for the out parameter.
                     unsafe { GetExitCodeProcess(pi.hProcess, &mut code) };
                     break Ended::Exited(code);
                 }
@@ -458,6 +485,7 @@ mod imp {
                 kids.push(k);
             }
         }
+        // SAFETY: `job` (checked non-null) and `pi.hProcess` are open handles owned by this function; each is closed exactly once here and never used afterwards.
         unsafe {
             if !job.is_null() {
                 TerminateJobObject(job, 1);

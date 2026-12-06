@@ -17,3 +17,6 @@ rhai = { version = "1.26", optional = true, default-features = false, features =
 default = ["script"]
 # Rhai scripting for the `ctrl` part (pulls in rhai; on wasm also web-time/js-sys).
 script = ["dep:rhai"]
+
+[lints]
+workspace = true

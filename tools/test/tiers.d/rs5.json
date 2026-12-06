@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "lint-ratchet",
+      "tier": "quick",
+      "cmd": ["{py}", "-I", "tools/lints/ratchet.py"],
+      "timeout_s": 60,
+      "lane": "lint-ratchet",
+      "parse": "exit",
+      "est_s": 2,
+      "doc": "Audit item 3.5: the counts of .unwrap(), let _ = and Result<_, String> in non-test Rust code may not grow past tools/lints/baseline.json."
+    }
+  ]
+}

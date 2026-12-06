@@ -7,6 +7,17 @@ version = "1.1.0"
 edition = "2021"
 license-file = "LICENSE"
 
+# Report-only lints (3.5): everything is warn, nothing denies. Each member crate opts in with [lints] workspace = true.
+# The clippy ones show only under `cargo clippy`; tools/lints/ratchet.py keeps the unwrap, let _ = and Result<_, String> counts from growing.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+undocumented_unsafe_blocks = "warn"
+let_underscore_must_use = "warn"
+result_large_err = "warn"
+
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

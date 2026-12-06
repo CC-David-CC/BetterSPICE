@@ -9,3 +9,6 @@ serde.workspace = true
 serde_json.workspace = true
 bs-cols = { path = "../bs-cols" }
 libloading = "0.8"
+
+[lints]
+workspace = true
