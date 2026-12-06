@@ -1,4 +1,4 @@
-//! The nodal DK method of the Faust export (method `dk`, phase 2 of `proposals/faust-export/PROPOSAL.md`): the circuit
+//! The nodal DK method of the Faust export (method `dk`, phase 2 of the work): the circuit
 //! with its distortion, as a state-space system around a small set of nonlinear ports.
 //!
 //! The linear part of the circuit is the engine's own: every part that is not a port contributes its G and C at the

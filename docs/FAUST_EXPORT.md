@@ -2,8 +2,8 @@
 
 `bspice export-faust` writes a [Faust](https://faust.grame.fr) program of an audio circuit: a `.dsp` file that
 compiles to a plugin, a web page, a microcontroller or any other Faust target. This page is the contract of the
-export as it stands. The plan it belongs to, with the later phases (the product, the extras), is in
-[proposals/faust-export/PROPOSAL.md](../proposals/faust-export/PROPOSAL.md).
+export as it stands: what it writes, how close the program is to the circuit, and what it cannot do. The later phases
+of the work are not part of this page.
 
 The export has three methods:
 
@@ -19,6 +19,18 @@ The export has three methods:
 The `dk` program also makes the pots and the resistors with a slider live: sliders of the program. By default a
 circuit with a diode, LED, BJT, JFET or analog multiplier, or with a control `dk` can make live, takes `dk`, any other
 `sos`.
+
+## Using the program
+
+The `.dsp` file is plain Faust. Compile it with the Faust compiler (`faust -double file.dsp`) or any of its
+`faust2...` scripts for a plugin, a web page or a board, or open it in the Faust IDE. Two things to know before you
+do:
+
+- **Signal level**: sample value 1.0 is 1 V. A circuit with diodes or transistors sounds different at another level,
+  so scale the input to the volts of the real signal. The header of the program says it too.
+- **Sample rate and precision**: compile with `-double`. A `sos` program runs at any rate from twice `fmax` upwards, a
+  `dk` program holds matrices for the rates in `--sr` and runs the nearest one at any other rate, and `wdf` runs at
+  any rate.
 
 ## Command
 
@@ -93,7 +105,7 @@ poles, zeros and gain of the transfer, as `bspice pz` shows them. The export the
 Faust applies the bilinear transform at the running sample rate, so one file runs at any rate from twice `fmax`
 upwards. One input and one output give `process = h_V1_VOUT;`. Several give
 `process(x_V1, x_V2) = (x_V1 : h_V1_OUT) + (x_V2 : h_V2_OUT), …;`. A transfer that is zero at the operating point
-(a switching stage) adds nothing, and a note says so.
+(a switching stage) adds nothing, and the export notes it (`W_FAUST`).
 
 The header says where the program comes from, the signal level (1.0 is 1 V), the frozen controls and the linearized
 parts, and declares `name`, `bspice_version`, `bspice_method`, `bspice_source` and `bspice_fmax`. Each section line
@@ -212,7 +224,7 @@ fast turn of a pot is a step of the matrices.
 The constants follow the pots too. When a pot carries DC, the states and outputs get `Kx S i_op` and `Ky S i_op`
 (`i_op`: the variable resistors' currents at the operating point) and the port voltages `c0 + Kv S l0`, so the
 program's DC follows the circuit's. The outputs still have the DC of the file's positions removed, so a pot that moves
-a bias shifts the outputs' DC, and a note says so when the circuit has nonlinear ports.
+a bias shifts the outputs' DC, and the export notes it when the circuit has nonlinear ports.
 
 The header declares `name`, `bspice_version`, `bspice_method "dk"`, `bspice_source` and `bspice_sr`, and
 `bspice_oversample` when the program is oversampled, `bspice_opamps "rails"` when its op-amps clip,
@@ -251,8 +263,8 @@ each op-amp a port with the engine's own model (`Opamp::currents`), the input st
 - the output follows the pole node, clamped softly at the rails, behind the output resistance `rout`.
 
 The rails are the supplies at the operating point less the headroom (`rail`): ±13.5 V for a 3-pin op-amp, the
-supply pins for a 5-pin one. The slew rate, the supply current and the shutdown pin are left out, and a note
-says so. With an op-amp port, `auto` takes `dk`. The two clipping examples below need 8 Newton iterations and
+supply pins for a 5-pin one. The slew rate, the supply current and the shutdown pin are left out, and the export
+notes it. With an op-amp port, `auto` takes `dk`. The two clipping examples below need 8 Newton iterations and
 run about 80 times faster than real time.
 
 ## Method `wdf`
@@ -297,7 +309,7 @@ Each output is the voltage across a leaf: the element already between its two ne
 
 The pots and the resistors with a slider are live as in `dk` (`--controls`), the others frozen. The program runs at
 any sample rate (`wdmodels.lib` computes the port resistances of the capacitors and inductors from `ma.SR`), so `--sr`
-and `--iters` do not apply, and neither do `--oversample`, `--solver` and `--opamps`: a note says so when they are
+and `--iters` do not apply, and neither do `--oversample`, `--solver` and `--opamps`: the export notes it when they are
 given.
 
 ## How close it is
@@ -426,6 +438,13 @@ circuits and skips 1.
 
 ## Limits
 
+The export is for analog audio circuits. It does not model logic and other event-driven parts (the 555, `fsm`, `adc`, `dac`,
+`ctrl` scripts), switching circuits (a class-D stage switches far above any audio rate), vendor subcircuits that only
+ngspice runs, encrypted models or tubes (the engine has no tube model): check the result with `bspice verify-faust` when
+a circuit holds one. The cost per sample grows with the square of the states plus the ports. A pedal has 10 to 30 states and
+runs far faster than real time; a power amplifier with many transistors is much slower. Temperature stays at the
+circuit's setting, and noise sources are dropped.
+
 - Live controls are resistances only: a capacitor's or a source's slider stays frozen. They are not smoothed, and the
   operating point of the nonlinear parts stays the one at the file's positions (see Live controls).
 - Voltage sources only as inputs (ideal ones for `dk`: a battery with an internal resistance is refused), voltage
@@ -437,8 +456,8 @@ circuits and skips 1.
   rate); the junction capacitances
   are fixed; the Newton iteration has a fixed number of steps and solves its Jacobian without pivoting; the
   `table` and `omega` solvers take one port voltage only; a node that
-  only ports touch (two diodes in series with nothing else at their junction) is held to ground by 1e-12 S, and a
-  note says so.
+  only ports touch (two diodes in series with nothing else at their junction) is held to ground by 1e-12 S, and the
+  export notes it.
 - `wdf`: series-parallel circuits only (no R-type adaptor), one ideal input source, one diode port at the root, no
   bias; capacitors, inductors and diodes without their parasitics.
 
@@ -451,8 +470,8 @@ circuits and skips 1.
 | `crates/bs-engine/src/export_faust/wdf.rs` | The `wdf` method: `build` (the parts, the series-parallel reduction, the root), `WdfModel::run`, `run_at`, `WdfModel::faust` |
 | `crates/bs-engine/src/export_faust/verify.rs` | `verify`, `against_ac`, `against_tran`, `against_ac_controls` and the `.faust.json` `Spec` of `bspice verify-faust` |
 | `crates/bs-engine/src/devices/semi/{diode,bjt,jfet}.rs` | `dk`, `dk_cap`, `dk_caps`: each device's parameters at its temperature, and its capacitances at a bias |
-| `crates/bs-engine/tests/export_faust.rs` | The `sos` tests of the table above, and a compile of every program (either method) when `faust` is on the PATH |
-| `crates/bs-engine/tests/export_faust_dk.rs` | `verify-faust` on the audio examples, the Faust programs against the Rust model with `faustprobe` (controls moved too), the Baxandall at 25 pairs of pot positions, resistor sliders, `controls`, and small cases |
+| `crates/bs-engine/tests/export_faust.rs` | The `sos` tests of the table above, and a compile of every program (either method) with the Faust compiler |
+| `crates/bs-engine/tests/export_faust_dk.rs` | `verify-faust` on the audio examples, the Faust programs against the Rust model with `faustprobe` (controls moved too; `tools/faust/README.md` says where the tools come from), the Baxandall at 25 pairs of pot positions, resistor sliders, `controls`, and small cases |
 | `crates/bs-cli/src/main.rs`, `crates/bs-cli/src/sim.rs` | `bspice export-faust`, `--list` and `bspice verify-faust`; `export_faust_doc`, shared with the MCP tool |
 | `crates/bs-cli/src/mcp.rs` | The MCP tool `export_faust` (`faust_doc`) |
 | `crates/bs-wasm/src/lib.rs` | `exportFaust` and `faustInterface` for the UI; the options are read by `FaustOpts::from_json` |

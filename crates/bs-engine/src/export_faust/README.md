@@ -1,8 +1,7 @@
 # Faust export, DK and WDF methods (`crates/bs-engine/src/export_faust/`)
 
 The `dk` and `wdf` methods of the Faust export and the checks of `bspice verify-faust`. `export_faust.rs`, one level up, chooses
-the method and writes the `sos` one. The contract is in [docs/FAUST_EXPORT.md](../../../../docs/FAUST_EXPORT.md),
-the plan in `proposals/faust-export/PROPOSAL.md`.
+the method and writes the `sos` one. The contract is in [docs/FAUST_EXPORT.md](../../../../docs/FAUST_EXPORT.md).
 
 ## Files
 

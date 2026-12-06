@@ -1,4 +1,4 @@
-//! Faust DSP export of an audio circuit (`bspice export-faust`). The plan is in `proposals/faust-export/PROPOSAL.md`.
+//! Faust DSP export of an audio circuit (`bspice export-faust`). The contract is in `docs/FAUST_EXPORT.md`.
 //!
 //! [`interface`] finds what a Faust program of the circuit takes and gives: the input voltage sources (the AC source of
 //! Setup, else the sine sources), the outputs (the voltage probes) and the controls (every pot, every parameter with a
