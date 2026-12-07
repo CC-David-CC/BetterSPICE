@@ -17,7 +17,7 @@
 | `lib.rs` | App setup and the command list. |
 | `live_native.rs` | Runs the live view of a heavy circuit on a thread in this process with `bs_live::Session`. |
 | `main.rs` | The program entry point. |
-| `models.rs` | Vendor model commands: `simulate_accurate`, `needs_accurate`, `export_accurate_deck`, `model_text` and `model_measure`. |
+| `models.rs` | Vendor model commands: `simulate_accurate`, `needs_accurate`, `export_accurate_deck`, `model_text`, `model_symbol` (the LTspice symbol of a library model) and `model_measure`. |
 | `packed.rs` | Compact binary results for long transients: `simulate_packed`, `simulate_chunk`, `memory_available`, `simulate_live`, CSV export. |
 | `report.rs` | The `report` command (File > Generate report) with progress and cancel, and `verification_status`. |
 | `testdialog.rs` | Test hook that answers native file dialogs from an environment variable. Compiled only with the `test-dialogs` feature. |

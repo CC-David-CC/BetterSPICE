@@ -55,6 +55,13 @@ pub async fn model_text(json: String, part_id: String, path: Option<String>) -> 
     }
 }
 
+/// `model_symbol({ id }) -> { symbol, symPins, source } | null`: the LTspice symbol of a library model, read from the `.asy` on
+/// this computer (never bundled), with the symbol pin of each pin of the model's `.subckt` line.
+#[tauri::command]
+pub async fn model_symbol(id: String) -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || bs_cli::model_symbol::for_id(&id)).await.map_err(|e| format!("The symbol lookup thread crashed: {e}."))?
+}
+
 /// The `bspice` that runs the model workers: the sidecar next to the app (`bspice.exe`), else the development build's name.
 fn bspice_exe() -> Result<std::path::PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| format!("Cannot find the app's folder: {e}"))?;

@@ -186,9 +186,9 @@ export const scope = computed(() => {
 // ---------- editor ----------
 export const editorReady = true;
 export const editor = {
-  place(type: string, variant?: string, model?: string, params?: Record<string, unknown>): boolean {
+  place(type: string, variant?: string, model?: string, params?: Record<string, unknown>, extra?: Record<string, unknown>): boolean {
     activeTool.value = 'place';
-    C.startPlacing(type, variant, model || params ? { ...(model ? { model } : {}), ...(params || {}) } : undefined);
+    C.startPlacing(type, variant, model || params ? { ...(model ? { model } : {}), ...(params || {}) } : undefined, extra);
     return true;
   },
   highlight(parts: string[], points: [number, number][] = []) { C.highlight(parts, points); uiHighlight.value = { parts, points }; },

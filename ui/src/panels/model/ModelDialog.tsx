@@ -13,6 +13,7 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
+import { registerSymbol, type SymbolDoc } from '@/editor/symbols/usersym';
 import { mosFitDefaults } from '@/editor/symbols/catalog';
 import { GateCapsHint } from '@/panels/inspector/GateCapsHint';
 import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, simulateRuns, foldSearch, type Model } from '@/panels/library/catalog';
@@ -194,14 +195,27 @@ export async function placeModel(m: Model) {
   try {
     const { model, note: rep } = await placementTarget(m);
     const { type, variant, params, note } = await placementOf(model);
+    // a part drawn as its own IC box takes the LTspice symbol of its model when this computer has one (never bundled)
+    const symbol = type === 'subckt' ? await librarySymbol(model) : undefined;
     if (seq !== pickSeq || editorTool.peek() !== tool0) return;
     pickPending.value = null;
-    placeNow(type, variant, model.mpn, params, [rep, note].filter(Boolean).join('. '));
+    placeNow(type, variant, model.mpn, params, [rep, note].filter(Boolean).join('. '), symbol);
   } finally { if (seq === pickSeq) pickPending.value = null; }
 }
-function placeNow(type: string, variant: string | undefined, mpn: string, params: Record<string, unknown>, msg: string) {
+/** `symbol` / `symPins` of the part when the model has an LTspice symbol file on this computer (desktop app only), else undefined: the
+ *  box the pin list gives is drawn. The symbol is registered, so the file the part is saved in carries it. */
+async function librarySymbol(m: Model): Promise<Record<string, unknown> | undefined> {
+  if (!m.id || m.card !== 'subckt' || m.dialect === 'BSPART' || !D.isDesktop()) return undefined;
+  try {
+    const r = await D.modelSymbol(m.id);
+    if (!r?.symbol?.id || !Array.isArray(r.symPins)) return undefined;
+    registerSymbol(r.symbol as SymbolDoc, false);
+    return { symbol: r.symbol.id, symPins: r.symPins };
+  } catch { return undefined; }
+}
+function placeNow(type: string, variant: string | undefined, mpn: string, params: Record<string, unknown>, msg: string, extra?: Record<string, unknown>) {
   activeTool.value = 'place';
-  editor.place(type, variant, mpn, params);
+  editor.place(type, variant, mpn, params, extra);
   if (msg) showToast(msg, 7000);
 }
 

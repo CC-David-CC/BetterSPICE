@@ -19,6 +19,7 @@
 | `main.rs` | The `bspice` program: argument parsing and command dispatch. |
 | `mcp.rs` | `bspice mcp`: the MCP server over stdio, with the tool list and the dispatch. |
 | `mcp_skills.rs` | Serves the agent skills through the MCP skills extension, with a SHA-256 for each file. |
+| `model_symbol.rs` | `model_symbol::for_id`: the LTspice symbol of a catalog model for the desktop library. |
 | `models_cmd.rs` | `bspice models ...`: the vendor model pipeline from `bs-models`. |
 | `ngloop.rs` | Loop gain in ngspice by double injection, for vendor-model circuits and as a reference for the engine. |
 | `ngnoise.rs` | ngspice `.noise` and `.pz` on a circuit's deck, for vendor-model circuits and as a reference. |
