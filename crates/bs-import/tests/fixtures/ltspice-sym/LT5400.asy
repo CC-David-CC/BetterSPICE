@@ -1,0 +1,53 @@
+Version 4
+SymbolType CELL
+RECTANGLE Normal -48 -72 48 72
+LINE Normal -48 -48 -8 -48
+LINE Normal -8 -48 -4 -52
+LINE Normal -4 -52 4 -44
+LINE Normal 4 -44 8 -48
+LINE Normal 8 -48 48 -48
+LINE Normal -48 -16 -8 -16
+LINE Normal -8 -16 -4 -20
+LINE Normal -4 -20 4 -12
+LINE Normal 4 -12 8 -16
+LINE Normal 8 -16 48 -16
+LINE Normal -48 16 -8 16
+LINE Normal -8 16 -4 12
+LINE Normal -4 12 4 20
+LINE Normal 4 20 8 16
+LINE Normal 8 16 48 16
+LINE Normal -48 48 -8 48
+LINE Normal -8 48 -4 44
+LINE Normal -4 44 4 52
+LINE Normal 4 52 8 48
+LINE Normal 8 48 48 48
+SYMATTR Prefix X
+SYMATTR Value LT5400-1
+SYMATTR SpiceModel LT5400-1
+PIN -48 -48 NONE 0
+PINATTR PinName 1
+PINATTR SpiceOrder 1
+PIN -48 -16 NONE 0
+PINATTR PinName 2
+PINATTR SpiceOrder 2
+PIN -48 16 NONE 0
+PINATTR PinName 3
+PINATTR SpiceOrder 3
+PIN -48 48 NONE 0
+PINATTR PinName 4
+PINATTR SpiceOrder 4
+PIN 48 48 NONE 0
+PINATTR PinName 5
+PINATTR SpiceOrder 5
+PIN 48 16 NONE 0
+PINATTR PinName 6
+PINATTR SpiceOrder 6
+PIN 48 -16 NONE 0
+PINATTR PinName 7
+PINATTR SpiceOrder 7
+PIN 48 -48 NONE 0
+PINATTR PinName 8
+PINATTR SpiceOrder 8
+PIN 0 80 NONE 0
+PINATTR PinName 9
+PINATTR SpiceOrder 9

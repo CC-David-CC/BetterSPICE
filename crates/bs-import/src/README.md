@@ -22,6 +22,7 @@ The modules of `bs-import`. `lib.rs` has the entry points and the `Files` trait 
 | `ltspice_std.rs` | LTspice standard symbols as a table, used when no LTspice library is present. |
 | `ltspice_std_table.rs` | The generated table of pin positions, order, names and default values for those symbols. |
 | `matcher.rs` | Maps each source symbol to a BetterSPICE device, variant, parameters and pin map. |
+| `modelsym.rs` | The LTspice symbol of a library model (`.asy` read at run time, never bundled): pins where the `.asy` has them, in the model's pin order. |
 | `multisim.rs` | Reads Multisim `.ms11` to `.ms14` design files. |
 | `netlist.rs` | Geometric netlisting with union-find, following KiCad connection rules. |
 | `oracle.rs` | Compares our netlist with the one `kicad-cli` exports, for the tests and the `kicad_oracle` example. |

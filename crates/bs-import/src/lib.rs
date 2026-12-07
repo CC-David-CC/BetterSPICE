@@ -22,6 +22,7 @@ pub mod layout;
 pub mod ltspice;
 pub mod ltspice_std;
 pub mod matcher;
+pub mod modelsym;
 pub mod netlist;
 pub mod pinouts;
 pub mod oracle;

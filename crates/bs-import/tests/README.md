@@ -14,6 +14,7 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 | `hostile.rs` | Small crafted hostile files are refused or imported in proportion to their size, and never panic. |
 | `import_text_hx3.rs` | What the importer says it reads (file types, messages) matches what it reads. |
 | `ltspice.rs` | LTspice `.asc` import against LTspice example schematics. Skipped without LTspice. |
+| `modelsym.rs` | A library model takes its LTspice symbol from an `.asy` (hand-written LT5400 fixture) with the pins at the `.asy` positions; a wrong pin count or name gives none. |
 | `ltspice_std_hx3.rs` | Ordinary `.asc` files import with the built-in standard symbol table, without LTspice. |
 | `matcher.rs` | One unit test per matching rule: device type, variant, parameters and pin landing. |
 | `netlist_multisim.rs` | SPICE netlists and Multisim designs import, draw with wires and simulate to the stated values. |
@@ -23,4 +24,4 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 
 | Folder | What it holds |
 |---|---|
-| `fixtures/` | Small committed schematics: KiCad divider, an EasyEDA local project, Altium boards with pad net lists, Multisim samples. |
+| `fixtures/` | `ltspice-sym/` holds a hand-written LT5400 symbol for `modelsym.rs`. Small committed schematics: KiCad divider, an EasyEDA local project, Altium boards with pad net lists, Multisim samples. |
