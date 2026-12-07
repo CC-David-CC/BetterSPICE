@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "cargo-examples-check", "tier": "prerelease",
+      "cmd": ["{py}", "tools/test/cargo_tests.py", "examples"],
+      "timeout_s": 1800, "lane": "cargo", "parse": "exit", "est_s": 300,
+      "doc": "Item Q4: cargo check --examples --workspace. The test runs name their targets and build no example binaries, so this keeps every example compiling (check only, no linking)."
+    }
+  ]
+}

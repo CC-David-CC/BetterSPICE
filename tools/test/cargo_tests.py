@@ -3,8 +3,12 @@
 
   python tools/test/cargo_tests.py quick [--since REF]   crates touched since REF (default HEAD~1, plus uncommitted edits) and their
                                                          dependents, without the slow test binaries of cargo-slow.json
-  python tools/test/cargo_tests.py workspace             the whole workspace (the quick profile, ignored tests not run)
+  python tools/test/cargo_tests.py workspace             the whole workspace (the quick profile, ignored tests not run): lib, bins, tests, then doc tests
   python tools/test/cargo_tests.py crate NAME [NAME..]   the named crates, every test binary
+  python tools/test/cargo_tests.py examples              cargo check --examples --workspace (compile check, no linking, no run)
+Q4: test runs name their targets (--lib --bins --tests, plus a separate --doc run in `workspace`), so they build no example
+binaries; `examples` keeps the examples checked. `quick` is ONE cargo invocation for all selected crates (features unify, bs-engine
+compiles once instead of 3 times).
 3.3: the bs-engine integration tests are one binary (`--test it`, tests/it/main.rs, one module per old file); a test is named
 `module::test`. Slow modules of cargo-slow.json are left out of the quick tier with --skip. BS_NEXTEST=1 runs the same test
 binaries with cargo-nextest (cargo install cargo-nextest --locked), about 25 % faster on bs-engine; it is off by default because
@@ -40,7 +44,10 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'quick'
     base = ['cargo', 'test', '--profile', PROFILE]
     if mode == 'workspace':
-        return run(base + ['--workspace', '--no-fail-fast', '--', '--nocapture']).returncode
+        rc = run(base + ['--workspace', '--lib', '--bins', '--tests', '--no-fail-fast', '--', '--nocapture']).returncode
+        return max(rc, run(base + ['--workspace', '--doc', '--no-fail-fast', '--', '--nocapture']).returncode)
+    if mode == 'examples':
+        return run(['cargo', 'check', '--profile', PROFILE, '--workspace', '--examples']).returncode
     m = meta()
     pk = {p['name']: p for p in m['packages']}
     dirs = {os.path.relpath(os.path.dirname(p['manifest_path']), REPO).replace(os.sep, '/'): n for n, p in pk.items()}
@@ -76,36 +83,37 @@ def main():
         return 0
     slow = set(json.load(open(os.path.join(HERE, 'cargo-slow.json')))['slow'])
     print('crates:', ' '.join(sorted(seen)), '| slow test binaries left out:', ' '.join(sorted(slow)), flush=True)
-    rc = 0
+    # Q4: ONE cargo invocation for all selected crates. Features unify, so bs-engine compiles once (it compiled 3 times with one
+    # `cargo test -p X` per crate). Explicit target selectors (--lib --bins --test NAME) build no examples; they are checked by
+    # `cargo_tests.py examples` (cargo check, no linking). Same test binaries as before, same --nocapture, same slow skips.
+    cmd = base[:]
     for n in sorted(seen):
-        tg = pk[n]['targets']
-        cmd = base + ['-p', n]
-        if any('lib' in t['kind'] or 'rlib' in t['kind'] for t in tg):
-            cmd.append('--lib')
-        cmd += ['--bins'] if any('bin' in t['kind'] for t in tg) else []
-        for t in tg:
+        cmd += ['-p', n]
+    cmd += ['--lib', '--bins']  # cargo only fails when NO selected package has such a target
+    tests, skip = set(), []
+    for n in sorted(seen):
+        for t in pk[n]['targets']:
             if 'test' in t['kind'] and t['name'] not in slow:
-                cmd += ['--test', t['name']]
-        skip = []
+                tests.add(t['name'])
         itd = os.path.join(os.path.dirname(pk[n]['manifest_path']), 'tests', 'it')
         if os.path.isdir(itd):  # merged binary: slow modules are skipped by name, the rest of `it` runs
             for m in sorted(slow):
                 if os.path.exists(os.path.join(itd, m + '.rs')):
                     skip += ['--skip', m + '::']
-        cmd += ['--no-fail-fast']
-        if os.environ.get('BS_NEXTEST') == '1':
-            cmd[1:4] = ['nextest', 'run', '--cargo-profile', PROFILE]  # nextest's own --profile is its config profile
-            cmd.append('--no-tests=pass')
-            mods = [skip[i + 1][:-2] for i in range(0, len(skip), 2)]
-            if mods:
-                cmd += ['-E', 'not (' + ' | '.join('test(/^%s::/)' % m for m in mods) + ')']
-            print('+', ' '.join(cmd), flush=True)
-            rc = max(rc, run(cmd).returncode)
-            continue
-        cmd += ['--', '--nocapture'] + skip  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
+    for t in sorted(tests):
+        cmd += ['--test', t]
+    cmd += ['--no-fail-fast']
+    if os.environ.get('BS_NEXTEST') == '1':
+        cmd[1:4] = ['nextest', 'run', '--cargo-profile', PROFILE]  # nextest's own --profile is its config profile
+        cmd.append('--no-tests=pass')
+        mods = [skip[i + 1][:-2] for i in range(0, len(skip), 2)]
+        if mods:
+            cmd += ['-E', 'not (' + ' | '.join('test(/^%s::/)' % m for m in mods) + ')']
         print('+', ' '.join(cmd), flush=True)
-        rc = max(rc, run(cmd).returncode)
-    return rc
+        return run(cmd).returncode
+    cmd += ['--', '--nocapture'] + skip  # skipped-early tests print "...: skipped"; run_tier.py counts them as skips (D22)
+    print('+', ' '.join(cmd), flush=True)
+    return run(cmd).returncode
 
 
 if __name__ == '__main__':

@@ -12,6 +12,7 @@ One file per work package. `run_tier.py` reads every `*.json` here next to `../t
 | `p18-version-sweep.json` | `version-sweep-selftest` and `version-sweep-report` (prerelease tier, item P18): the self test of `tools/release/version_sweep.py` and the sweep itself in report mode. |
 | `v100.json` | The real-app scripts of 1.0.0. |
 | `v5.json` | `close-box`, `dpi-scale`, `update-local`, `linux-smoke`. |
+| `q4.json` | `cargo-examples-check` (prerelease tier, item Q4): `cargo check --examples --workspace`, no linking. The cargo test runs name their targets and build no example binaries, so this keeps every example compiling. |
 | `rs5.json` | `lint-ratchet` (quick tier, audit item 3.5): `tools/lints/ratchet.py`, the counts of unwrap, `let _ =` and `Result<_, String>` in non-test Rust code may not grow past `tools/lints/baseline.json`. |
 | `u1.json` | `mac-sign-plan` (item U1): the Mac signing plan and config, `scripts/installer/mac-sign.test.mjs`. |
 | `w3c.json` | `netlist-guard` (quick) and `edit-guard` (prerelease), audit item 2.3. `netlist-guard` runs `tools/test/netlist_guard.py`: the ngspice netlist of every circuit in `examples/` against the golden copy in `tools/netlist-golden/*.cir`, and a changed netlist without its golden section in the same commit fails with a diff that names the circuit. `edit-guard` runs `tools/test/netlist_guard_edits.mjs`: rotate, mirror, move and paste on every example, connections compared before and after, against `tools/netlist-golden/edits.txt`. |
