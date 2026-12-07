@@ -143,11 +143,11 @@ export function DocTabs() {
           const on = t.id === activeTab.value && !here, name = tabName(t);
           const canRename = on && (!t.path || !!t.example);
           return [
-            <div key={t.id} class={'doctab' + (on ? ' on' : '')} role="tab" aria-selected={on}
+            <div key={t.id} class={'doctab' + (on ? ' on' : '') + (tabMenu.value?.id === t.id ? ' ctx-open' : '')} role="tab" aria-selected={on}
               onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
               onMouseUp={e => { if (e.button === 1) { e.preventDefault(); requestCloseTab(t.id); } }}
-              onContextMenu={e => { e.preventDefault(); tabMenu.value = { id: t.id, x: e.clientX, y: e.clientY }; }}
-              onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); tabMenu.value = { id: t.id, x: r.left, y: r.bottom }; } }}>
+              onContextMenu={e => { e.preventDefault(); tabMenu.value = { id: t.id, x: e.clientX, y: (e.currentTarget.closest('.doctabs') ?? e.currentTarget).getBoundingClientRect().bottom }; }}
+              onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); tabMenu.value = { id: t.id, x: r.left, y: (e.currentTarget.closest('.doctabs') ?? e.currentTarget).getBoundingClientRect().bottom }; } }}>
               {renaming.value === t.id && on
                 ? <input class="input dt-ren" aria-label="Circuit name" value={t.name} ref={el => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
                   onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') rename((e.currentTarget as HTMLInputElement).value); if (e.key === 'Escape') renaming.value = null; }}

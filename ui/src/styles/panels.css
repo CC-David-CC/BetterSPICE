@@ -97,6 +97,7 @@
 .dt-menu button:hover, .dt-menu button:focus-visible { background: var(--raised); color: var(--text); outline: none; }
 .dt-menu button.on { color: var(--text); font-weight: 600; }
 .dt-ctx { min-width: 240px; }
+.doctab.ctx-open { outline: 1px solid var(--accent); outline-offset: -1px; background: var(--raised); }
 .dt-bulk { position: absolute; left: 8px; top: 31px; z-index: 20; min-width: 300px; max-width: 460px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); color: var(--text); font: 500 13px var(--font-sans); }
 .dt-bulk ul { margin: 6px 0 0; padding-left: 18px; max-height: 30vh; overflow-y: auto; color: var(--muted); }
 .dt-bulk-b { display: flex; gap: 8px; margin-top: 10px; }
