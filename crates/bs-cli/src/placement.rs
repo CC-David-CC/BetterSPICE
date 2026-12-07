@@ -49,9 +49,10 @@ pub fn role_pinmap(ty: &str, variant: Option<&str>, pins: &[String]) -> Option<V
 pub fn ic_pinout(pins: &[String]) -> String {
     let r = rules();
     let (out, pwr, gnd) = (rx(r["pinout"]["out"].as_str().unwrap_or("$^")), rx(r["pinout"]["pwr"].as_str().unwrap_or("$^")), rx(r["pinout"]["gnd"].as_str().unwrap_or("$^")));
+    let nc = rx(r["pinout"]["nc"].as_str().unwrap_or("$^"));
     let max_tb = r["pinout"]["maxTopBottom"].as_u64().unwrap_or(3) as usize;
     let is = |re: &Option<Regex>, p: &str| re.as_ref().is_some_and(|x| x.is_match(p));
-    let mut side: Vec<char> = pins.iter().map(|p| if is(&gnd, p) { 'b' } else if is(&pwr, p) { 't' } else if is(&out, p) { 'r' } else { 'l' }).collect();
+    let mut side: Vec<char> = pins.iter().map(|p| if is(&nc, p.trim()) { 'n' } else if is(&gnd, p) { 'b' } else if is(&pwr, p) { 't' } else if is(&out, p) { 'r' } else { 'l' }).collect();
     for s in ['t', 'b'] {
         let mut n = 0;
         for x in side.iter_mut() {

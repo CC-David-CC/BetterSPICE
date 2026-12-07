@@ -29,12 +29,13 @@ export function rolePinmap(type: string, variant: string | undefined, pins: stri
 const OUT_RX = new RegExp(placement.pinout.out, 'i');
 const PWR_RX = new RegExp(placement.pinout.pwr, 'i');
 const GND_RX = new RegExp(placement.pinout.gnd, 'i');
+const NC_RX = new RegExp(placement.pinout.nc, 'i');
 
 /** `name:side ...` for the generic IC box: supplies on top, grounds at the bottom, outputs on the right, the rest on the
- *  left, then balanced so neither side holds more than half the pins plus one. Pin names keep their order (the
+ *  left (inputs), no-connect pins left out (side `n`: they keep their place in the pin order, nothing is drawn), then balanced so neither side holds more than half the pins plus one. Pin names keep their order (the
  *  subcircuit's), and characters the pinout format reserves (`:` and whitespace) become `_`. */
 export function icPinout(pins: string[]): string {
-  const side = pins.map(p => (GND_RX.test(p) ? 'b' : PWR_RX.test(p) ? 't' : OUT_RX.test(p) ? 'r' : 'l'));
+  const side = pins.map(p => (NC_RX.test(p.trim()) ? 'n' : GND_RX.test(p) ? 'b' : PWR_RX.test(p) ? 't' : OUT_RX.test(p) ? 'r' : 'l'));
   // too many on top / bottom crowd the box: keep at most 3 there, the rest go left / right
   for (const s of ['t', 'b'] as const) {
     let n = 0;

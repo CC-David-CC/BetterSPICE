@@ -101,11 +101,11 @@ pub fn layout(ty: &str, variant: Option<&str>, p: &Value) -> Option<Vec<Pt>> {
     pick(ty, variant).and_then(|r| r.pins.clone())
 }
 
-/// `"VIN:l GND:b FB:l"` -> (name, side) per pin; a token without a known side goes on the left.
+/// `"VIN:l GND:b FB:l"` -> (name, side) per pin (side `n`: a pin the symbol leaves out, parked inside the box); a token without a known side goes on the left.
 pub fn parse_pinout(s: &str) -> Vec<(String, char)> {
     s.split_whitespace()
         .map(|t| match t.rfind(':') {
-            Some(i) if t[i + 1..].len() == 1 && "lrtbLRTB".contains(&t[i + 1..]) => (t[..i].to_string(), t[i + 1..].to_ascii_lowercase().chars().next().unwrap()),
+            Some(i) if t[i + 1..].len() == 1 && "lrtbnLRTBN".contains(&t[i + 1..]) => (t[..i].to_string(), t[i + 1..].to_ascii_lowercase().chars().next().unwrap()),
             _ => (t.to_string(), 'l'),
         })
         .collect()
@@ -116,7 +116,7 @@ pub fn parse_pinout(s: &str) -> Vec<(String, char)> {
 pub fn ic_box_pins(title: &str, pins: &[(String, char)], pitch: i64, min_w: i64) -> Vec<Pt> {
     let g = 20.0;
     let by = |s: char| -> Vec<usize> { pins.iter().enumerate().filter(|(_, p)| p.1 == s).map(|(i, _)| i).collect() };
-    let (l, r, t, b) = (by('l'), by('r'), by('t'), by('b'));
+    let (l, r, t, b, hidden) = (by('l'), by('r'), by('t'), by('b'), by('n'));
     let rows = l.len().max(r.len()).max(1);
     let cols = t.len().max(b.len());
     let chars = |i: usize| pins[i].0.chars().count() as f64;
@@ -168,6 +168,27 @@ pub fn ic_box_pins(title: &str, pins: &[(String, char)], pitch: i64, min_w: i64)
     }
     for (k, &i) in b.iter().enumerate() {
         out[i] = [off(k, b.len()), yg];
+    }
+    // left-out pins: free grid points inside the box (columns 0, 1, -1, 2, ... top to bottom); with none left, below the left column
+    let ymax = ((hy - 1.0) / g).floor() as i64;
+    let mut cells: Vec<Pt> = Vec::new();
+    for xi in 0..(w as i64) {
+        let x = if xi == 0 { 0 } else if xi % 2 == 1 { (xi + 1) / 2 } else { -xi / 2 };
+        if (x.abs() as f64) * g >= (w / 2.0) * g {
+            continue;
+        }
+        for y in -ymax..=ymax {
+            cells.push([x, y]);
+        }
+    }
+    let mut spill = 0;
+    for (k, &i) in hidden.iter().enumerate() {
+        if k < cells.len() {
+            out[i] = cells[k];
+        } else {
+            out[i] = [-xg, (pitch_f * (l.len() as i64 + spill) as f64 - (pitch_f * (l.len() as f64 - 1.0) / 2.0 + 0.5).floor()) as i64];
+            spill += 1;
+        }
     }
     out
 }

@@ -144,3 +144,13 @@ Warnings (shown live by the symbol editor, reported by `create_symbol`):
 - `pins[0] "VIN": the pin sits on the body edge, so it has no lead. Move it one grid unit out`
 
 Text widths are estimated from character classes (`textW` in `iclayout.ts`, the same deterministic estimate the IC boxes use), so the audit gives the same answer on every machine.
+
+## 10. Symbols of library parts
+
+A vendor subcircuit placed from the library (a part drawn as its own IC box) is drawn in one of two ways.
+
+**With an LTspice symbol.** The desktop app looks for the model's `.asy` on this computer: next to the model file (also a `sym` folder beside it), then in `BSPICE_LTSPICE_LIB` and the installed LTspice's `lib/sym`. The name is the model's (`LT5400-1`), without a trailing variant number (`LT5400.asy`), or the model file's own name. The `.asy` is used when its pins are the model's pins: as many as the `.subckt` line has, with the SPICE orders 1 to n once each. The part then carries `symbol` and `symPins` as in section 6: the symbol pin `k` is node `k` of the `.subckt` line, so the pin order of the part never changes. The drawing (body, lines, arcs, text) is LTspice's, the pins sit where LTspice has them (divided by 16 to the grid), and the package numbers are drawn on the leads. The symbol is copied into the `.bsc` under `symbols` like any other, so the file opens anywhere. A `.asy` is read at run time and never shipped with the app. When no file fits (or in the browser app, which cannot read files) the part is drawn as the generated box below.
+
+**Generated.** The box takes the pin names of the model's `.subckt` line, in its order: supply pins (`VIN`, `VCC`, `VDD` ...) on the top, ground pins (`GND`, `VSS`, `PAD` ...) at the bottom, outputs on the right, everything else (inputs, enables) on the left, and the part name in the box. A pin the model leaves unconnected (`NC`, `N.C.`, `NC1`, `DNC`) is left out of the drawing: its side in the pin list is `n` (`NC:n`), it keeps its place in the pin order and has a grid point inside the box, with no lead and no name. Pins that are numbers in the model stay numbers.
+
+Neither way moves a pin of a circuit saved before: a saved IC box keeps the pins its pin list gave it, and a pin list without `n` lays out as it always did.

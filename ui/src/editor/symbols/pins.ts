@@ -19,7 +19,7 @@ const ic = (spec: (variant?: string, params?: Record<string, any>) => IcSpec, no
 /** "VIN:l GND:b FB:l" -> pin table */
 // a token without a known side ("IN OUT GND", "a:x") goes on the left: it threw "Cannot read properties of undefined
 // (reading 'push')" in the layout, so an agent's or a hand-written pinout was refused with that message
-export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).filter(Boolean).map(t => { const i = t.lastIndexOf(':'); const side = i >= 0 ? t.slice(i + 1).toLowerCase() : ''; return /^[lrtb]$/.test(side) ? { name: t.slice(0, i), side: side as Side } : { name: t, side: 'l' as Side }; }); }
+export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).filter(Boolean).map(t => { const i = t.lastIndexOf(':'); const side = i >= 0 ? t.slice(i + 1).toLowerCase() : ''; return /^[lrtbn]$/.test(side) ? { name: t.slice(0, i), side: side as Side } : { name: t, side: 'l' as Side }; }); }
 export const intP = (p: Record<string, any> | undefined, k: string, d: number) => Math.max(0, Math.min(16, Math.round(Number(p?.[k] ?? d)) || 0));
 const nPins = (n: number, name: string, side: Side): IcPin[] => Array.from({ length: n }, (_, k) => ({ name: name + k, side }));
 

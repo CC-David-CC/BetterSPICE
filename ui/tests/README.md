@@ -81,6 +81,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `h1-globals.test.mjs` | A global label joins nets across the root and a module and a net label of the same name does not. |
 | `h1-modules.test.mjs` | Making a module from any selection leaves the flattened circuit connected exactly as before. Can run in shards. |
 | `h1-wires.test.mjs` | Random wires drawn one by one give connectivity equal to an independent model. |
+| `real-symbols.test.mjs` | A library part is drawn with its model's pin names (supply top, ground bottom, input left, output right, no-connect pins left out), takes an LTspice symbol's pins in the model's pin order, and the saved IC boxes of the examples keep every pin point. |
 | `ha-orient.test.mjs` | Every catalog type and variant at every turn and mirror: pins follow the orientation and four turns are the identity. |
 | `ha-paste-spot.test.mjs` | The paste free-spot search joins nothing that was separate when a free spot is within reach. |
 | `ha-sheet-flag.test.mjs` | A power flag with a voltage in a child sheet drives its global net after flattening, also for a sheet placed twice. |

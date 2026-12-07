@@ -3,7 +3,9 @@
 // because pin positions are stored in .bsc files.
 import type { Pt } from '../../engine/types';
 
-export type Side = 'l' | 'r' | 't' | 'b';
+/** l, r, t, b: the four sides of the box. n: a pin the symbol leaves out (a no-connect pin of the model): it keeps its place in the
+ *  pin order and has a grid point inside the box, but no lead and no name. */
+export type Side = 'l' | 'r' | 't' | 'b' | 'n';
 export interface IcPin {
   name: string; side: Side;
   /** second, smaller label drawn next to the lead: what the program calls this pin (`VOUT_SENSE` on PA0), or the chip pin it is wired to */
@@ -64,7 +66,7 @@ export function icLayout(spec: IcSpec): IcLayout {
   const hit = cache.get(key);
   if (hit) return hit;
   const pitch = spec.pitch || 2;
-  const by: Record<Side, number[]> = { l: [], r: [], t: [], b: [] };
+  const by: Record<Side, number[]> = { l: [], r: [], t: [], b: [], n: [] };
   spec.pins.forEach((p, i) => by[p.side].push(i));
   const rows = Math.max(by.l.length, by.r.length, 1);
   const cols = Math.max(by.t.length, by.b.length);
@@ -118,6 +120,16 @@ export function icLayout(spec: IcSpec): IcLayout {
   };
   fitSide(by.t, true);
   fitSide(by.b, false);
+  // left-out pins: a free grid point inside the box each (columns 0, 1, -1, 2, ... top to bottom), nothing drawn. When the box
+  // has no free point left the pin hangs below the left column like a pin of its own, so no two pins ever share a point.
+  const ymax = Math.floor((hy - 1) / G), cells: Pt[] = [];
+  for (let xi = 0; xi < W; xi++) { const x = xi === 0 ? 0 : xi % 2 ? (xi + 1) / 2 : -xi / 2; if (Math.abs(x) * G >= hx) continue; for (let y = -ymax; y <= ymax; y++) cells.push([x, y]); }
+  let spill = 0;
+  by.n.forEach((i, k) => {
+    if (k < cells.length) { pins[i] = cells[k]; ends[i] = [cells[k][0] * G, cells[k][1] * G]; labels[i] = { x: 0, y: 0, align: 'center', text: '' }; return; }
+    const y = pitch * (by.l.length + spill++) - Math.round(pitch * (by.l.length - 1) / 2);
+    pins[i] = [-xg, y]; ends[i] = [-hx, y * G]; labels[i] = { x: -hx + pad, y: y * G, align: 'left', text: spec.pins[i].name };
+  });
   const out: IcLayout = {
     spec, pins, ends, labels,
     box: [-hx, -hy, hx, hy],

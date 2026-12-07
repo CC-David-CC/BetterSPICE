@@ -138,7 +138,7 @@ export const icSymbol: SymDef = {
   leads: s => {
     const L = layoutFor(s);
     if (!L) return [];
-    return L.pins.map((_, k) => ({ pin: k, pts: [s.pins[k], L.ends[k]] }));
+    return L.pins.flatMap((_, k) => (L.spec.pins[k].side === 'n' && L.ends[k][0] === L.pins[k][0] * 20 ? [] : [{ pin: k, pts: [s.pins[k], L.ends[k]] }]));
   },
   bbox: s => {
     const L = layoutFor(s);
@@ -154,6 +154,7 @@ export const icSymbol: SymDef = {
     pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 2);
     L.spec.pins.forEach((p, k) => {
       const lb = L.labels[k];
+      if (!lb.text && p.side === 'n') return;
       pen.text(lb.text ?? p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label', along: true });
     });
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });

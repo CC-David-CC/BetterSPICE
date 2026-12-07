@@ -155,6 +155,7 @@
   "out": "^(v?out\\w*|o|q\\w*|y\\d*|sw\\w*|pg\\w*|flt\\w*|fault|ho|lo|gate|drv\\w*|c\\[?\\d*\\]?|tx\\w*|do\\w*|ss\\w*)$",
   "pwr": "^(v\\+|vcc\\w*|vdd\\w*|vs\\+?|\\+vs|vpos|vp|vbat|vbus|vin|in|avdd|dvdd|vm|vh|boot|bst|vb)$",
   "gnd": "^(gnd\\w*|agnd|pgnd|dgnd|vss\\w*|vee|v-|-vs|vs-|vneg|com|ep|pad|0|sub)$",
+  "nc": "^(n\\.?c\\.?\\d*|nc[_-]?\\d+|n/c|dnc|dnu|no[_ -]?connect\\w*)$",
   "maxTopBottom": 3
  },
  "roleCases": [
@@ -395,6 +396,10 @@
   }
  ],
  "pinoutCases": [
+  {
+   "pins": ["VIN", "NC", "VOUT", "GND", "EN", "NC"],
+   "pinout": "VIN:t NC:n VOUT:r GND:b EN:l NC_2:n"
+  },
   {
    "pins": [
     "IN",
