@@ -77,6 +77,11 @@ back from their kept text, still marked unsaved. When unsaved circuits come back
 circuits from <time>. Save to keep them." With nothing to reopen the app starts with a blank sheet.
 **File > Reopen the last session on start** turns this off for a blank start every time.
 
+**Close several tabs.** Right-click a tab (or press the Menu key or Shift+F10 on it) for Close, Close other tabs, Close
+tabs to the right and Close all tabs; an entry that would close nothing is greyed out. If some of those tabs have
+unsaved changes, one question lists them with Save, Don't save and Cancel. **File > Close tabs without asking to save**
+skips the question and drops the unsaved changes. Close all tabs leaves one blank sheet.
+
 ### Keyboard only and screen readers
 
 What works today, and what does not (checked in the 0.9.0 app).

@@ -11,6 +11,8 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `CanvasSlot.tsx` | The centre slot: the editor canvas, the agent presence bar and the engine state pills. |
 | `CrashPrompt.tsx` | The start-up question after a run that ended without closing. |
 | `DigitsControl.tsx` | The Digits control of the plots: significant digits of the readouts from 3 to 9. |
+| `tabClose.ts` | Which tabs a bulk close takes (others, to the right, all) and the one question for the unsaved ones. |
+| `tabCloseSetting.ts` | The remembered setting File > Close tabs without asking to save. |
 | `DocTabs.tsx` | Document tabs above the canvas, with close and the unsaved-changes question. |
 | `EnergyLedger.tsx` | The Energy view panel: input, output, losses, stored change and parts by power. |
 | `EngInput.tsx` | Text input for engineering values such as "4k7" or "1meg". |

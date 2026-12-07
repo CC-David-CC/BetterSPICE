@@ -29,6 +29,7 @@ import { select } from '@/state/circuit';
 import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { restoreOnStart } from '@/state/session';
+import { closeWithoutAsking } from './tabCloseSetting';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { inlineAsk } from '@/editor/inline';
@@ -170,6 +171,7 @@ export function registerCoreCommands() {
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p && IS_WEB_APP && lastSave() === 'download') showToast(`Downloaded a copy of ${p}. This browser cannot save in place.`, 4000, { kind: 'info' }); else if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p && IS_WEB_APP && lastSave() === 'download') showToast(`Downloaded a copy of ${p}. This browser cannot save in place.`, 4000, { kind: 'info' }); else if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.restoreSession', label: 'Reopen the last session on start', menuPath: 'File/Reopen last session on start', group: 7, run: () => { restoreOnStart.value = !restoreOnStart.peek(); showToast(restoreOnStart.peek() ? 'The next start reopens the tabs you have open now.' : 'The next start opens a blank sheet.'); }, checked: () => restoreOnStart.value },
+    { id: 'file.closeWithoutAsking', label: 'Close tabs without asking to save', menuPath: 'File/Close tabs without asking to save', group: 7, run: () => { closeWithoutAsking.value = !closeWithoutAsking.peek(); showToast(closeWithoutAsking.peek() ? 'Close other tabs, Close tabs to the right and Close all tabs now drop unsaved changes without asking.' : 'Closing several tabs asks once about unsaved changes.'); }, checked: () => closeWithoutAsking.value },
     { id: 'file.recoverKept', label: 'Recover unsaved circuits', menuPath: 'File/Recover unsaved circuits', group: 7, run: () => { void import('@/state/autosave').then(m => m.recoverKept()); } },
     { id: 'file.quit', label: 'Quit BetterSPICE', menuPath: 'File/Quit', group: 9, enabled: inWindow, disabledHint: 'Close the browser tab to leave BetterSPICE.', run: () => { void import('./appExit').then(m => m.quitApp()); } },
     { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => closeActiveTab() },

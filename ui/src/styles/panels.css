@@ -96,6 +96,10 @@
 .dt-menu button { display: block; width: 100%; border: 0; background: none; color: var(--muted); padding: 6px 12px; text-align: left; font: 500 13px var(--font-sans); white-space: nowrap; }
 .dt-menu button:hover, .dt-menu button:focus-visible { background: var(--raised); color: var(--text); outline: none; }
 .dt-menu button.on { color: var(--text); font-weight: 600; }
+.dt-ctx { min-width: 240px; }
+.dt-bulk { position: absolute; left: 8px; top: 31px; z-index: 20; min-width: 300px; max-width: 460px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); color: var(--text); font: 500 13px var(--font-sans); }
+.dt-bulk ul { margin: 6px 0 0; padding-left: 18px; max-height: 30vh; overflow-y: auto; color: var(--muted); }
+.dt-bulk-b { display: flex; gap: 8px; margin-top: 10px; }
 .dt-ren { width: 180px; height: 24px; margin: 0 2px 0 8px; }
 .doctab { display: flex; align-items: center; border-right: 1px solid var(--rule); flex: none; }
 .doctab.on { background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent); }
