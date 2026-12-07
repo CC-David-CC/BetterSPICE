@@ -46,6 +46,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `ha-select-view.mjs` | Selection with the real mouse (box, add, toggle, all, Esc), wheel zoom around the pointer, pan, fit and overview click. |
 | `ha-space-focus.mjs` | Space and the editor's letter keys never reach the schematic while any kind of control has the focus. |
 | `ha-symbol-text.mjs` | Draws every catalog symbol at all four turns, mirrored and not, and checks that no text is mirrored or upside down. |
+| `help-contact.mjs` | Help > Contact lists the four bspicesim.com addresses in order, Copy answers with a toast, and its Report a problem button opens that dialog. |
 | `ha-undo-fuzz.mjs` | Random edit sequences followed by undo all and redo all must give back the starting and the final document exactly. |
 | `harness-build.sh` | Builds the real-app harness exe at a commit with a private identifier, a fixed debug port and the test-dialogs feature. |
 | `held-keys-exe.mjs` | Keys held by another program as global hotkeys: the start-up probe, the notice, and the marks in Keyboard shortcuts. |

@@ -1,5 +1,5 @@
 // Keyboard shortcuts and About dialogs.
-import { dialog, closeDialog } from '@/state/ui';
+import { dialog, closeDialog, openDialog, showToast } from '@/state/ui';
 import { commandsVersion } from './commands';
 import { Shortcuts } from './KeyBindings';
 import { appInfo } from '@/agent/desktop-shell';
@@ -24,6 +24,7 @@ export function HelpDialogs() {
       </div>
     );
   }
+  if (dialog.value === 'contact') return <ContactDialog />;
   if (dialog.value !== 'shortcuts') return null;
   return <Shortcuts />;
 }
@@ -44,5 +45,41 @@ function AboutVersions() {
     <table class="about-v muted" style={{ fontSize: '12px', borderCollapse: 'collapse', marginTop: '8px' }}>
       <tbody>{rows.filter(r => r[1]).map(([k, val]) => <tr key={k}><td style={{ paddingRight: '14px', whiteSpace: 'nowrap' }}>{k}</td><td style={{ userSelect: 'text', wordBreak: 'break-all' }}>{val}</td></tr>)}</tbody>
     </table>
+  );
+}
+
+/** Help > Contact: the four bspicesim.com addresses (all reach Arwid), each with Copy. Same list as the website's
+ *  contact page and footer (the design mockup). */
+export const CONTACTS: { what: string; addr: string; note?: string }[] = [
+  { what: 'Questions', addr: 'info@bspicesim.com' },
+  { what: 'Bugs', addr: 'bugs@bspicesim.com', note: 'Report a problem… sends the version and log with your note.' },
+  { what: 'Press and reviews', addr: 'promo@bspicesim.com' },
+  { what: 'Working together', addr: 'collab@bspicesim.com' },
+];
+
+function ContactDialog() {
+  const copy = (a: string) => {
+    const ok = () => showToast(`Copied ${a}.`, 3000);
+    const no = () => showToast(`Could not copy. The address is ${a}.`, 8000);
+    try { navigator.clipboard ? navigator.clipboard.writeText(a).then(ok, no) : no(); } catch { no(); }
+  };
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="dlg contact" role="dialog" aria-label="Contact">
+        <div class="dlg-h"><h2>Contact</h2><span class="x">Esc to close</span></div>
+        <div class="about-b">
+          <p class="contact-lead">BetterSPICE is made by one person, Arwid. Every address comes to me; replies can take a few days.</p>
+          {CONTACTS.map(c => (
+            <div class="contact-row" key={c.addr}>
+              <span class="k">{c.what}</span>
+              <span class="a" data-testid="contact-addr">{c.addr}</span>
+              <button class="btn2 sm" onClick={() => copy(c.addr)}>Copy</button>
+              {c.note && <span class="s">{c.note}</span>}
+            </div>
+          ))}
+        </div>
+        <div class="dlg-f"><button class="btn2" onClick={() => openDialog('problem')}>Report a problem…</button><span class="grow" /><button class="btn2 pri" onClick={closeDialog}>Close</button></div>
+      </div>
+    </div>
   );
 }

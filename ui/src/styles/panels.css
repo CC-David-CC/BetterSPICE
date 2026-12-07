@@ -436,6 +436,12 @@ table.meas.op tr.op-row.on td { color: var(--accent-text); }
 .keys-r { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 .dlg.about { width: 520px; }
 .about-b { padding: 4px 22px 16px; line-height: 1.5; }
+.dlg.contact { width: 560px; }
+.contact-lead { margin: 0 0 12px; color: var(--muted); }
+.contact-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.contact-row .k { font-weight: 600; }
+.contact-row .a { font-family: 'JetBrains Mono', monospace; user-select: text; }
+.contact-row .s { grid-column: 2 / 4; color: var(--muted); font-size: 12px; }
 .about-web a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .muted { color: var(--muted); }
 

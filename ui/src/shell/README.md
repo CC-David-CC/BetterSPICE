@@ -18,7 +18,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `EngInput.tsx` | Text input for engineering values such as "4k7" or "1meg". |
 | `ErrorBoundary.tsx` | Error boundaries around the whole window and around each panel (`PanelBoundary`). |
 | `HeldKeysNotice.tsx` | Notice that another program holds keys the app uses. |
-| `HelpDialogs.tsx` | The Keyboard shortcuts and About dialogs. |
+| `HelpDialogs.tsx` | The Keyboard shortcuts, About and Contact dialogs (Help > Contact: the four bspicesim.com addresses with Copy). |
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
