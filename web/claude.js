@@ -237,7 +237,8 @@ function page(title, body, status = 200) {
 <style>body{font:16px/1.5 system-ui,sans-serif;background:#14171c;color:#e8eaed;margin:0;display:grid;place-items:center;min-height:100vh}main{max-width:460px;padding:28px;background:#1c2128;border:1px solid #2f3742;border-radius:10px}
 h1{font-size:20px;margin:0 0 12px}p{margin:0 0 14px;color:#b7bcc4}input{font:22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #3a4452;background:#0f1216;color:#fff}
 button{margin-top:14px;font:600 16px system-ui;padding:10px 18px;border-radius:6px;border:0;background:#f08a24;color:#1a1204;cursor:pointer}.err{color:#ff8a80}</style></head><body><main>${body}</main></body></html>`;
-  return new Response(html, { status, headers: { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_CSP, 'x-frame-options': 'DENY' } });
+  // same-origin, not no-referrer: the form then posts with this site's real Origin, and still no Referer leaves the site
+  return new Response(html, { status, headers: { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_CSP, 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' } });
 }
 
 /** The `resource` of an authorization or token request: this server's MCP address (with or without the slash), or its origin. */
@@ -254,6 +255,8 @@ function readAuthParams(get, origin) {
   // RFC 8707: a client that names the resource it wants a token for must name this server's MCP address
   if (get('resource') && !resourceOk(get('resource'), origin)) return { redirect, state: q.state, error: 'invalid_target', q };
   if (!/^[A-Za-z0-9_-]{43,128}$/.test(challenge) || get('code_challenge_method') !== 'S256') return { redirect, state: q.state, error: 'invalid_request', q };
+  // the form posts every field back (hidden inputs), so it must carry the checked ones too, or the POST fails the checks above
+  Object.assign(q, { response_type: 'code', code_challenge_method: 'S256', resource: get('resource') || '' });
   return { q, redirect };
 }
 /** Sends the browser back to the client. `iss` (RFC 9207) names this server so a client can tell which one answered. */
@@ -287,8 +290,11 @@ async function authorize(request, env, url) {
   }
   if (request.method !== 'POST') return oauthError(405, 'invalid_request', 'Use GET or POST.');
   // only the form of this page may post: another site cannot spend a visitor's guesses or raise prompts through the visitor's browser
+  // A browser may send Origin "null" for its own form (Fetch spec, under a no-referrer policy): that counts as this page
+  // only when Sec-Fetch-Site, which a page cannot set, says same-origin. Without Sec-Fetch-Site, Origin must be ours or absent.
   const sfs = request.headers.get('sec-fetch-site'), o = request.headers.get('origin');
-  if ((sfs && sfs !== 'same-origin') || (o && o !== origin)) return oauthError(403, 'invalid_request', 'Submit the form from the BetterSPICE page.');
+  const foreign = sfs ? sfs !== 'same-origin' || (o && o !== origin && o !== 'null') : (o && o !== origin);
+  if (foreign) return oauthError(403, 'invalid_request', 'Submit the form from the BetterSPICE page.');
   // a code guess costs the guesser one of these: 10 a minute per address
   if (await limited(env, 'RL_GUESS', ip, 10, 60000)) return tooMany();
   const text = await readText(request, 4096);

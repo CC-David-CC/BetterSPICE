@@ -35,6 +35,10 @@ async function postAuthorize(client_id, challenge, state, pairing) {
   const body = authParams(client_id, challenge, state); body.set('pairing', pairing);
   return fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
 }
+async function postAuthorizeHeaders(client_id, challenge, state, pairing, extra) {
+  const body = authParams(client_id, challenge, state); body.set('pairing', pairing);
+  return fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', ...extra }, body });
+}
 async function exchange(code, verifier, client_id) {
   const r = await fetch(`${BASE}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT, client_id }) });
   return { status: r.status, body: await r.json() };
@@ -95,14 +99,34 @@ async function getCode(page) {
   await page.waitForSelector('[data-claude-code]', { timeout: 15000 });
   return page.$eval('[data-claude-code]', e => e.textContent.trim());
 }
-/** The whole pairing of one tab with one client: returns the access token. */
-async function pairWith(page, tag, allow = true) {
+/** The sign-in page the way a person uses it: Chrome opens the authorize form, types the code and presses Connect.
+ *  A real browser sends Origin and Sec-Fetch-Site the way the page's own headers make it (Node fetch sends neither),
+ *  which is what Discussions #4 hit: Origin: null under referrer-policy no-referrer. Returns the POST's answer. */
+async function formAuthorize(client_id, challenge, state, pairing) {
+  const p = await browser.newPage();
+  try {
+    await p.goto(`${BASE}/oauth/authorize?${authParams(client_id, challenge, state)}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await p.type('input[name="pairing"]', pairing);
+    // a page answer (the form again, an error) arrives as a response; a 302 shows as the browser's next request
+    const page = p.waitForResponse(r => r.url().startsWith(`${BASE}/oauth/authorize`) && r.request().method() === 'POST' && r.status() !== 302, { timeout: 60000 })
+      .then(async r => { const h = r.headers(); let text = ''; try { text = await r.text(); } catch {} return { status: r.status(), headers: { get: k => h[k.toLowerCase()] ?? null }, text: async () => text }; });
+    const hop = p.waitForRequest(r => r.url().startsWith(REDIRECT), { timeout: 60000 })
+      .then(r => ({ status: 302, headers: { get: k => (k.toLowerCase() === 'location' ? r.url() : null) }, text: async () => '' }));
+    await p.click('button[type="submit"]');
+    const out = await Promise.race([page, hop]);
+    page.catch(() => {}); hop.catch(() => {});
+    return out;
+  } finally { p.close().catch(() => {}); }
+}
+/** The whole pairing of one tab with one client: returns the access token. `viaForm` posts from the real page in Chrome. */
+async function pairWith(page, tag, allow = true, viaForm = false) {
   const code = await getCode(page);
   const { verifier, challenge } = pkce();
   const reg = await registerClient();
   const state = 'st-' + tag;
-  const authorize = postAuthorize(reg.body.client_id, challenge, state, code.toLowerCase());
+  const authorize = (viaForm ? formAuthorize : postAuthorize)(reg.body.client_id, challenge, state, code.toLowerCase());
   await page.waitForSelector('[data-claude-allow]', { timeout: 15000 });
+  if (viaForm) await page.bringToFront(); // a person switches back to the BetterSPICE tab to press Allow
   if (allow) await page.screenshot({ path: path.join(SHOTS, `approval-${tag}.png`) });
   await page.click(allow ? '[data-claude-allow]' : '[data-claude-deny]');
   const res = await authorize;
@@ -142,6 +166,14 @@ try {
   const regA = await registerClient();
   const wrong = await postAuthorize(regA.body.client_id, A.challenge, 's1', 'ABCD-EFGH-JKLM');
   check('a wrong pairing code shows the form again with a message, no redirect', wrong.status === 400 && /not valid/.test(await wrong.text()));
+  const wrongForm = await formAuthorize(regA.body.client_id, A.challenge, 's1f', 'ABCD-EFGH-JKLM');
+  check('the form typed and sent in Chrome reaches the code check (not refused as a foreign site)', wrongForm.status === 400 && /not valid/.test(await wrongForm.text()), `${wrongForm.status} ${(await wrongForm.text()).slice(0, 120)}`);
+  const nullCross = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'null', 'sec-fetch-site': 'cross-site' }, body: 'pairing=ABCD-EFGH-JKLM' });
+  const foreignForm = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' }, body: 'pairing=ABCD-EFGH-JKLM' });
+  const nullNoSfs = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'null' }, body: 'pairing=ABCD-EFGH-JKLM' });
+  const nullSame = await postAuthorizeHeaders(regA.body.client_id, A.challenge, 's1n', 'ABCD-EFGH-JKLM', { origin: 'null', 'sec-fetch-site': 'same-origin' });
+  check('Origin null from this page (Sec-Fetch-Site same-origin, as browsers send under no-referrer) reaches the code check', nullSame.status === 400, String(nullSame.status));
+  check('a post from another site is still refused (cross-site, a foreign Origin, or Origin null with no Sec-Fetch-Site)', nullCross.status === 403 && foreignForm.status === 403 && nullNoSfs.status === 403, `${nullCross.status} ${foreignForm.status} ${nullNoSfs.status}`);
   const authorize = postAuthorize(regA.body.client_id, A.challenge, 'state-1', code.replace(/-/g, ' ').toLowerCase());
   await page.waitForSelector('[data-claude-allow]', { timeout: 15000 });
   await sleep(300);
@@ -164,7 +196,7 @@ try {
 
   // pair again, properly, in the same tab (a new code: the first pairing ended nowhere, it just went back to waiting)
   console.log('Pairing again and using it');
-  const P = await pairWith(page, 'two');
+  const P = await pairWith(page, 'two', true, true); // this one the way a person does it: the form in Chrome
   const tok = await exchange(P.loc.searchParams.get('code'), P.verifier, P.client_id);
   check('the right verifier gives a bearer token with expires_in', tok.status === 200 && tok.body.token_type === 'Bearer' && tok.body.expires_in === 43200 && /^p_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/.test(tok.body.access_token), JSON.stringify(tok.body));
   const T = tok.body.access_token;
