@@ -165,6 +165,10 @@ impl Rotor {
         let w = cx.x[self.w];
         if self.locked(cx) {
             cx.m[self.hww] += 1.0;
+            // The rotor is held at w = 0 at the DC point, so its momentum state there is J * 0: write it, or a warm
+            // operating point (op_from(true) after a transient) keeps the last accepted J*w and the first transient
+            // step starts from it.
+            cx.integrate(self.st_w, self.j * w);
         } else {
             cx.m[self.hww] += self.b;
             let q = self.j * w;
