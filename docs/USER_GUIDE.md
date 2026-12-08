@@ -97,7 +97,7 @@ What works today, and what does not (checked in the 0.9.0 app).
   alternative, so a screen reader hears nothing for them. The numbers are available as text in the Inspector's measurements
   table, the Diagnostics list, **File > Export SPICE netlist** (the circuit as text) and the reports.
 - **Contrast and size:** every text colour is at least 4.5:1 (WCAG AA) in all five themes, and **Ctrl+=** and **Ctrl+-** zoom the schematic.
-  To make the whole window larger, use **View > Interface size** in the desktop app (90 to 130 %, saved; a size the window is too small for is greyed, and it has no key, because Ctrl+= and Ctrl+- zoom the schematic). In the web app use the browser's zoom.
+  To make the whole window larger, use **View > Interface size** in the desktop app (90 to 150 %, saved; a size the window is too small for is greyed, and it has no key, because Ctrl+= and Ctrl+- zoom the schematic). In the web app use the browser's zoom.
 
 ## 2. Drawing
 
@@ -969,6 +969,8 @@ models that fit the part.
 
 - **Library**: 160,784 indexed vendor models plus the `.bspart` library, with search and filters for maker and
   format. Click a row, then **Assign <name>**. The pin map and parameters are set for you.
+  An IC box gets the model's LTspice symbol when LTspice is installed (desktop app); resistor networks without a
+  symbol show their internal resistors in the box.
 - **Quick model** (Ctrl+Shift+M): type datasheet numbers (diode Vf @ If, BJT hFE @ Ic, MOSFET Vth and Rds(on), op-amp
   GBW and slew, …), then **Apply to <part>**. The parameters are fitted. **Save as .bspart** keeps the result.
   The fitted model is renamed "<name> (fitted)", so nothing claims to be the vendor model (QA B-12).
@@ -1166,6 +1168,9 @@ Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent c
   includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
   LTspice. LTspice's standard symbols (resistor, capacitor, sources, diodes, transistors, op-amps ...) also work without
   LTspice, in the web app too. Vendor and custom symbols need their `.asy` file next to the schematic.
+  A `.zip` of the project folder works too. In the web app, pick the schematic together with its `.asy` and `.lib`
+  files (Ctrl-click several files), or drop them or the whole folder on the window. Models from included files are
+  saved in the circuit, so it still runs when the `.lib` file is gone.
 - Altium Designer: a `.SchDoc`, the project's `.PrjPcb` (with its sheets next to it) or a `.zip` of the project folder.
   Sheet symbols open their sheets, and nets join across sheets the way the project's net identifier scope says
   (hierarchical, flat or global). Parts keep their parameters (value, manufacturer and part numbers, footprint) and

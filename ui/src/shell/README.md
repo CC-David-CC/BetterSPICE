@@ -22,7 +22,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
-| `interfaceSize.ts` | View > Interface size (desktop app): the saved page zoom 90 to 130 %, applied at start with the webview zoom and stepped down while the window is too small. |
+| `interfaceSize.ts` | View > Interface size (desktop app): the saved page zoom 90 to 150 %, applied at start with the webview zoom and stepped down while the window is too small. |
 | `interfaceSizeRules.ts` | The five steps, the clamp to 100 % and the window-size rule, with no imports. |
 | `liveSpeed.ts` | The one source of the live view's speed and step texts: circuit time per second, the multiple of the timebase, the edge-bound wording and the status-bar step. Used by the toolbar note, its tooltip, the banner and the status bar. |
 | `MenuBar.tsx` | The menu bar and its fly-out submenus (`MENUS`, `MenuItems`). |

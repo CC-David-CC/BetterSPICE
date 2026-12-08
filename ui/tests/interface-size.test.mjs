@@ -1,4 +1,4 @@
-// View > Interface size (P26): a stored value outside 90..130 comes back as 100, a step is offered only while the window
+// View > Interface size (P26): a stored value outside 90..150 comes back as 100, a step is offered only while the window
 // still holds the 1024 x 640 minimum layout at that size, and the size steps down and back up with the window.
 // Run: node --test ui/tests/interface-size.test.mjs
 import { test } from 'node:test';
@@ -7,8 +7,8 @@ import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
 const { STEPS, clampStep, stepFits, effectiveStep } = await import('../src/shell/interfaceSizeRules.ts');
 
-test('only the five steps are accepted, anything else is 100', () => {
-  assert.deepEqual([...STEPS], [90, 100, 110, 120, 130]);
+test('only the seven steps are accepted, anything else is 100', () => {
+  assert.deepEqual([...STEPS], [90, 100, 110, 120, 130, 140, 150]);
   for (const s of STEPS) assert.equal(clampStep(s), s);
   for (const bad of [300, 0, -5, 125, 95, '120', 'abc', null, undefined, NaN, {}, [120]]) assert.equal(clampStep(bad), 100);
 });
@@ -40,4 +40,13 @@ test('the window shrinking steps the size down, growing brings the saved size ba
   assert.equal(effectiveStep(130, 1500 / 1, 900 / 1, 100), 130);
   assert.equal(effectiveStep('abc', 1600, 1000, 100), 100);
   assert.equal(effectiveStep(90, 900, 500, 90), 90);
+});
+
+test('150 % fits a 1920x1080 window (1280x720 CSS px), not a 1280x800 one', () => {
+  assert.equal(clampStep(150), 150);
+  assert.equal(clampStep(140), 140);
+  assert.equal(stepFits(150, 1920, 1080, 100), true);
+  assert.equal(effectiveStep(150, 1920 / 1.5, 1080 / 1.5, 150), 150);
+  assert.equal(stepFits(150, 1280, 800, 100), false);
+  assert.equal(effectiveStep(150, 1280 / 1.5, 800 / 1.5, 150), 120); // window shrunk to 1280x800
 });

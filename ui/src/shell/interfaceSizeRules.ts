@@ -1,6 +1,6 @@
 // View > Interface size: the fixed steps and the window-size rules (pure, no imports, so a plain node test can load them).
 /** The only sizes there are, in percent. */
-export const STEPS = [90, 100, 110, 120, 130] as const;
+export const STEPS = [90, 100, 110, 120, 130, 140, 150] as const;
 export type Step = typeof STEPS[number];
 /** The app's smallest layout in CSS px (tauri.conf minWidth x minHeight). */
 export const MIN_W = 1024, MIN_H = 640;
