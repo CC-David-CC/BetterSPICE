@@ -176,7 +176,7 @@ class Unit(unittest.TestCase):
 
 class Mail(unittest.TestCase):
     def test_reply_address_takes_one_plain_address_only(self):
-        self.assertEqual(receiver.reply_address('tfp@protonmail.com'), 'tfp@protonmail.com')
+        self.assertEqual(receiver.reply_address('reporter@example.org'), 'reporter@example.org')
         self.assertEqual(receiver.reply_address('  Ann <ann@example.org> '), 'ann@example.org')
         self.assertEqual(receiver.reply_address('mail me at bob.k+bs@mail.example.co.uk please'), 'bob.k+bs@mail.example.co.uk')
         for bad in [None, '', '@ann on Discord', 'ann at example dot com', 'a@b.c\nBcc: x@y.z', 'a@x.com or b@y.com', 'x@localhost']:
