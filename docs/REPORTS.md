@@ -3,12 +3,16 @@
 Help > Report a problem > **Send** (desktop app and web app) posts the report the user saw in the dialog to a small
 Cloudflare Worker, `report.bspicesim.com` (`web/report/`). A receiver on the developer's PC (`tools/report-receiver/`)
 fetches new reports every minute, saves each in its own folder, deletes it on the Worker and shows a Windows
-notification. What users are told: [PRIVACY.md](PRIVACY.md#report-a-problem).
+notification. When the user typed an email address, the receiver also mails the whole report to the developer's own
+inbox with Reply-To set to that address, so Reply answers the user (see "Report emails" below). The folder is written
+either way. What users are told: [PRIVACY.md](PRIVACY.md#report-a-problem).
 
 ```
 app (Send) --POST /api/report--> Worker (D1: reports, report_files) <--GET/DELETE /api/owner/*, Bearer token-- receiver.py
                                                                                      |
                                                      D:\BetterSPICE Reports\<date>-<id>\  report.md, report.json, diagnostics.txt, circuit, screenshot, picture1-3
+                                                                                     |  only when the user typed an email address
+                                                     SMTP (Purelymail) --> the developer's inbox, Reply-To: the user
 ```
 
 ## Deploy the Worker (once)
@@ -91,6 +95,40 @@ The receiver writes `receiver.log` in the reports folder (no token in it). It ho
 which is how a second copy knows to exit. A report is deleted on the Worker only after all its files are written; if
 saving fails it stays there and the next pull tries again.
 
+## Report emails
+
+Every report or suggestion whose contact field holds one email address is also mailed to the developer's inbox, after
+its folder is written. A report without an address sends no mail. The mail:
+
+- From our own sending address, never the user's. To the developer's inbox. **Reply-To is the user's address**, so Reply
+  in any mail program answers them.
+- Subject: `BetterSPICE bug report: <summary> [<id>]` (or `BetterSPICE suggestion: ...`).
+- Body: what the user wrote, in full, then the report id, kind, received time, version, build, system, the contact and
+  what is attached, then the whole diagnostics text (versions, the parts list, the log tail).
+- Attachments: the circuit (`.bsc`), the screenshot and the pictures, the same files as in the folder.
+
+It goes out through the project's Purelymail account (the one the release emails use) over SMTP with TLS. Nothing about
+it is in git: the settings are in `%USERPROFILE%\.bspicesim\report-mail.json` and the password in
+`%USERPROFILE%\.bspicesim\report-mail-password`.
+
+1. `report-mail.json` (all keys but `to` and `smtp_user` are optional):
+
+   ```json
+   {"to": "<your inbox>", "smtp_user": "<the Purelymail address that sends>",
+    "from": "BetterSPICE reports <the same address>",
+    "smtp_host": "mailserver.purelymail.com", "smtp_port": 465, "security": "ssl"}
+   ```
+
+2. `report-mail-password`: a Purelymail app password for `smtp_user`, one line, nothing else. Without it the mails wait.
+3. Restart the receiver (end the `pythonw ... receiver.py` process, the scheduled task starts it again within 5 minutes).
+4. Look at a mail without sending it: `python tools\report-receiver\receiver.py --mail "D:\BetterSPICE Reports\<folder>" --eml D:\report.eml`.
+   Send one report by hand (an older one too): the same without `--eml`.
+
+A mail that cannot go out (no password yet, the server down) waits in `mail-state.json` in the reports folder and is tried
+again 1, 2, 4 ... then 60 minutes apart, 24 times, so a password saved later still sends what came in before. The same
+file lists the reports already mailed, so a report saved twice is mailed once. `receiver.log` says when each mail went
+out or why not, without the password or any address.
+
 ## Test offline (never the live service)
 
 - Worker: `node --test ui/tests/web-report-worker.test.mjs` (the Worker against SQLite built from the schema) and
@@ -100,5 +138,6 @@ saving fails it stays there and the next pull tries again.
   then `npx wrangler@4 dev --local --config web/report/wrangler.dev.jsonc --port 8797`. Point the app at it:
   the desktop app with the environment variable `BS_REPORT_URL=http://127.0.0.1:8797`, the web app (a local build on port
   4433) with `localStorage['bs.reportUrl'] = 'http://127.0.0.1:8797'`. Only loopback addresses are taken from either.
-- Receiver: `python -I tools/report-receiver/test_receiver.py` (unit tests, and a pull from the local Worker when it runs).
+- Receiver: `python -I tools/report-receiver/test_receiver.py` (unit tests, report emails against a loopback SMTP server,
+  and a pull from the local Worker when it runs). It never reads the real mail settings.
 - Whole dialog in a browser: `node tools/qa/v3-report-send.mjs --url http://localhost:4433/`.

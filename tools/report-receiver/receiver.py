@@ -11,18 +11,33 @@ Every minute it asks GET /api/owner/reports with the owner token, and for each n
 Only after every file is written does it delete the report on the Worker. Then it shows the notification
 "New BetterSPICE bug report" or "New BetterSPICE feature suggestion": <first line>"; clicking it opens the folder.
 
+Email (in addition to the folder, never instead of it): when the reporter typed an email address and the email settings
+exist, the receiver also mails the whole report to the owner's own inbox, with Reply-To set to the reporter, so Reply
+answers them. The mail holds the text, version, build, system, kind, received time, id and the diagnostics, with the
+screenshot, the circuit and the pictures attached. From is our own address, never the reporter's. Settings, kept outside
+git: %USERPROFILE%\\.bspicesim\\report-mail.json ({"to", "smtp_user", optional "from", "smtp_host"
+(mailserver.purelymail.com), "smtp_port" (465), "security" ("ssl", "starttls", or "none" for a loopback test server)})
+and the SMTP password in %USERPROFILE%\\.bspicesim\\report-mail-password (one line; BSR_MAIL_CONFIG and
+BSR_MAIL_PASSWORD_FILE replace the paths). A mail that cannot go out waits in <out>/mail-state.json and is tried again
+(1, 2, 4 ... 60 minutes apart, for about a day), so a password saved later still sends what came in before. A report
+without an address sends no mail.
+
 The token is read from %USERPROFILE%\\.bspicesim\\report-owner-token (one line, kept outside git; BSR_TOKEN_FILE replaces
 the path). It is sent only to the report Worker and never printed or logged.
 
   pythonw receiver.py                 run for good (the scheduled task starts it; a second copy exits at once)
   python  receiver.py --once          one pull, then exit (prints what it did)
+  python  receiver.py --mail FOLDER   mail one saved report folder now (also an old one), then exit
+  python  receiver.py --mail FOLDER --eml FILE   write that mail to FILE instead of sending it (to look at it)
   options: --out DIR (default D:\\BetterSPICE Reports, or ~/BetterSPICE Reports without a D: drive), --url URL,
-           --every SECONDS (60), --no-toast, --test-toast (show one notification and exit)
+           --every SECONDS (60), --no-toast, --test-toast (show one notification and exit), --no-mail
   BSR_URL replaces the Worker address for tests, and only with a loopback http address (127.0.0.1, localhost, [::1]).
 Install: docs/REPORTS.md.
 """
-import argparse, base64, json, os, re, socket, subprocess, sys, time, traceback, urllib.error, urllib.request
-from datetime import datetime
+import argparse, base64, json, os, re, smtplib, socket, ssl, subprocess, sys, time, traceback, urllib.error, urllib.request
+from datetime import datetime, timezone
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from pathlib import Path
 
 DEFAULT_URL = 'https://report.bspicesim.com'
@@ -33,6 +48,12 @@ UA = 'BetterSPICE-ReportReceiver/1'
 # PowerShell's own AppUserModelID: a toast needs a registered app id, and this one exists on every Windows 10 / 11
 TOAST_APP_ID = r'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 ID_RE = re.compile(r'^[A-Za-z0-9]{10}$')
+MAIL_CONFIG = Path(os.environ.get('BSR_MAIL_CONFIG') or HOME / '.bspicesim' / 'report-mail.json')
+MAIL_PASSWORD_FILE = Path(os.environ.get('BSR_MAIL_PASSWORD_FILE') or HOME / '.bspicesim' / 'report-mail-password')
+MAIL_STATE = 'mail-state.json'
+MAIL_TRIES = 24          # 1, 2, 4 ... then every 60 minutes: about a day
+_LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+EMAIL_RE = re.compile(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}@" + _LABEL + r'(?:\.' + _LABEL + r')+')
 
 
 def default_out():
@@ -175,6 +196,186 @@ def show_toast(summary, folder, tag, kind='bug'):
         return False
 
 
+def reply_address(contact):
+    """The reporter's email address when the contact field holds exactly one, else None ("@name on Discord" is None)."""
+    c = str(contact or '').strip()
+    if not c or len(c) > 200 or re.search(r'[\r\n]', c):
+        return None
+    _, addr = parseaddr(c)
+    if addr and EMAIL_RE.fullmatch(addr):
+        return addr
+    found = {m.group(0).strip('.') for m in EMAIL_RE.finditer(c)}
+    return found.pop() if len(found) == 1 else None
+
+
+def mail_config():
+    """The email settings, or None when email is not set up here (no settings file). Raises ValueError on a bad file.
+    'password' is None while the password file is missing: mails then wait in mail-state.json."""
+    try:
+        cfg = json.loads(MAIL_CONFIG.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        raise ValueError(f'{MAIL_CONFIG.name} cannot be read ({e})')
+    if not isinstance(cfg, dict) or not str(cfg.get('to') or '').strip() or not str(cfg.get('smtp_user') or '').strip():
+        raise ValueError(f'{MAIL_CONFIG.name} needs "to" (the owner\'s inbox) and "smtp_user" (the sending account)')
+    out = {'to': cfg['to'].strip(), 'smtp_user': cfg['smtp_user'].strip(),
+           'smtp_host': str(cfg.get('smtp_host') or 'mailserver.purelymail.com').strip(),
+           'smtp_port': int(cfg.get('smtp_port') or 465), 'security': str(cfg.get('security') or 'ssl').lower()}
+    out['from'] = str(cfg.get('from') or f"BetterSPICE reports <{out['smtp_user']}>").strip()
+    if out['security'] not in ('ssl', 'starttls', 'none'):
+        raise ValueError(f'{MAIL_CONFIG.name}: "security" is ssl, starttls or none')
+    if out['security'] == 'none' and out['smtp_host'] not in ('127.0.0.1', 'localhost', '::1'):
+        raise ValueError(f'{MAIL_CONFIG.name}: "security": "none" only for a loopback test server')
+    for k in ('to', 'from'):
+        if not EMAIL_RE.fullmatch(parseaddr(out[k])[1] or ''):
+            raise ValueError(f'{MAIL_CONFIG.name}: "{k}" is not an email address')
+    try:
+        out['password'] = MAIL_PASSWORD_FILE.read_text(encoding='utf-8').strip() or None
+    except OSError:
+        out['password'] = None
+    if out['security'] == 'none':
+        out['password'] = out['password'] or ''
+    return out
+
+
+def attachments_of(folder, rep):
+    """The files of a saved report to attach: the circuit, the screenshot, the pictures (in that order)."""
+    names = []
+    if rep.get('circuit_name'):
+        names += sorted(p.name for p in Path(folder).glob('*.bsc'))
+    names += sorted(p.name for p in Path(folder).iterdir() if re.fullmatch(r'(screenshot|picture[1-3])\.(png|jpg)', p.name))
+    return names
+
+
+def build_mail(folder, cfg):
+    """The email for one saved report folder (report.json and its files), or None when the reporter left no address."""
+    folder = Path(folder)
+    rep = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
+    reply = reply_address(rep.get('contact'))
+    if not reply:
+        return None
+    rid = rep['id']
+    kind = 'suggestion' if rep.get('kind') == 'suggestion' else 'bug'
+    summary = re.sub(r'\s+', ' ', str(rep.get('summary') or '')).strip() or ('Feature suggestion' if kind == 'suggestion' else 'Bug report')
+    when = datetime.fromtimestamp(rep['created'] / 1000, timezone.utc).astimezone()
+    files = attachments_of(folder, rep)
+    msg = EmailMessage()
+    msg['From'] = cfg['from']
+    msg['To'] = cfg['to']
+    msg['Reply-To'] = reply
+    msg['Subject'] = f"BetterSPICE {'suggestion' if kind == 'suggestion' else 'bug report'}: {summary} [{rid}]"
+    msg['Date'] = formatdate(localtime=True)
+    msg['Message-ID'] = make_msgid('report-' + rid, domain=parseaddr(cfg['from'])[1].split('@')[-1])
+    msg['X-BetterSPICE-Report'] = rid
+    rule = '-' * 60
+    fields = [('Report', rid), ('Kind', kind), ('Received', when.strftime('%Y-%m-%d %H:%M:%S %z')),
+              ('Version', rep.get('version', '')), ('Build', rep.get('build', '')), ('System', rep.get('os', '')),
+              ('Contact', f'{reply} (Reply goes here)'), ('Attached', ', '.join(files) if files else 'nothing')]
+    body = [str(rep.get('description') or '').rstrip(), '', rule]
+    body += [f'{k + ":":<10} {v}' for k, v in fields]
+    body += [rule, '', 'Diagnostics', '', (rep.get('diagnostics') or '(none)').rstrip(), '']
+    msg.set_content('\n'.join(body), subtype='plain', charset='utf-8')
+    for name in files:
+        data = (folder / name).read_bytes()
+        if name.endswith('.png'):
+            msg.add_attachment(data, maintype='image', subtype='png', filename=name)
+        elif name.endswith('.jpg'):
+            msg.add_attachment(data, maintype='image', subtype='jpeg', filename=name)
+        else:
+            msg.add_attachment(data, maintype='application', subtype='octet-stream', filename=name)
+    return msg
+
+
+def smtp_send(cfg, msg):
+    """Send one mail through the configured account. Raises on any failure."""
+    host, port, sec = cfg['smtp_host'], cfg['smtp_port'], cfg['security']
+    ctx = ssl.create_default_context()
+    s = smtplib.SMTP_SSL(host, port, timeout=60, context=ctx) if sec == 'ssl' else smtplib.SMTP(host, port, timeout=60)
+    with s:
+        if sec == 'starttls':
+            s.starttls(context=ctx)
+        if sec != 'none':
+            s.login(cfg['smtp_user'], cfg['password'])
+        s.send_message(msg, from_addr=parseaddr(cfg['from'])[1], to_addrs=[parseaddr(cfg['to'])[1]])
+
+
+def load_mail_state(out):
+    try:
+        st = json.loads((Path(out) / MAIL_STATE).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        st = {}
+    return {'sent': dict(st.get('sent') or {}), 'pending': dict(st.get('pending') or {})}
+
+
+def save_mail_state(out, st):
+    p = Path(out) / MAIL_STATE
+    tmp = p.with_suffix('.tmp')
+    tmp.write_text(json.dumps(st, indent=2), encoding='utf-8')
+    os.replace(tmp, p)
+
+
+def queue_mail(out, folder, log):
+    """Put a just-saved report on the mail list when it has a reporter address and email is set up here."""
+    try:
+        cfg = mail_config()
+    except ValueError as e:
+        cfg = {'password': None}
+        log(f'email settings: {e}')
+    if cfg is None:
+        return False
+    rep = json.loads((Path(folder) / 'report.json').read_text(encoding='utf-8'))
+    if not reply_address(rep.get('contact')):
+        return False
+    st = load_mail_state(out)
+    if rep['id'] in st['sent'] or rep['id'] in st['pending']:
+        return False
+    st['pending'][rep['id']] = {'folder': str(folder), 'tries': 0, 'next': 0}
+    save_mail_state(out, st)
+    if not cfg.get('password') and cfg.get('security') != 'none':
+        log(f"report {rep['id']}: email waits: no password in {MAIL_PASSWORD_FILE}")
+    return True
+
+
+def send_pending(out, log, send=smtp_send, now=None):
+    """Send the waiting mails that are due. Returns the ids sent. Errors are logged, never raised."""
+    now = time.time() if now is None else now
+    st = load_mail_state(out)
+    due = [rid for rid, p in st['pending'].items() if p.get('next', 0) <= now]
+    if not due:
+        return []
+    try:
+        cfg = mail_config()
+    except ValueError as e:
+        log(f'email settings: {e}')
+        return []
+    if cfg is None or cfg['password'] is None:
+        return []
+    sent = []
+    for rid in due:
+        p = st['pending'][rid]
+        try:
+            msg = build_mail(p['folder'], cfg)
+            if msg is not None:
+                send(cfg, msg)
+        except Exception as e:  # keep it waiting; the next pull tries again later
+            p['tries'] = p.get('tries', 0) + 1
+            if p['tries'] >= MAIL_TRIES:
+                del st['pending'][rid]
+                log(f'report {rid}: email given up after {MAIL_TRIES} tries ({type(e).__name__}: {e}); the folder has everything')
+            else:
+                p['next'] = now + min(3600, 60 * 2 ** (p['tries'] - 1))
+                log(f"report {rid}: email not sent ({type(e).__name__}: {e}); next try in {int(p['next'] - now)} s")
+            continue
+        del st['pending'][rid]
+        if msg is not None:
+            st['sent'][rid] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            sent.append(rid)
+            log(f'report {rid}: emailed to the owner (Reply-To is the reporter)')
+    save_mail_state(out, st)
+    return sent
+
+
 class Log:
     def __init__(self, out, echo):
         self.path, self.echo = out / 'receiver.log', echo
@@ -194,17 +395,18 @@ class Log:
             pass
 
 
-def pull_once(api, out, log, toast=True):
-    """One pull. Returns the folders saved. Errors are logged, never raised (the loop goes on)."""
+def pull_once(api, out, log, toast=True, mail=False, send=smtp_send):
+    """One pull. Returns the folders saved. Errors are logged, never raised (the loop goes on). With mail, a saved report
+    that has a reporter address is also emailed to the owner (the folder is written first, exactly as without mail)."""
     saved = []
     try:
         listing = api.call('GET', '/api/owner/reports')
     except urllib.error.HTTPError as e:
         log(f'list refused: HTTP {e.code}' + (' (the token in the token file is wrong or not set on the Worker)' if e.code in (401, 503) else ''))
-        return saved
+        listing = {}
     except (urllib.error.URLError, OSError, ValueError) as e:
         log(f'list failed: {e}')
-        return saved
+        listing = {}
     for entry in listing.get('reports', []):
         try:
             folder, summary, kind = save_report(api, out, entry)
@@ -219,6 +421,13 @@ def pull_once(api, out, log, toast=True):
         saved.append(folder)
         if toast and not show_toast(summary, folder, entry['id'], kind):
             log(f"report {entry['id']}: the notification could not be shown")
+        if mail:
+            try:
+                queue_mail(out, folder, log)
+            except Exception as e:
+                log(f"report {entry['id']}: email not queued ({e})")
+    if mail:
+        send_pending(out, log, send=send)
     return saved
 
 
@@ -233,6 +442,42 @@ def hold_lock():
         return None
 
 
+def mail_one(folder, eml, out, log):
+    """--mail FOLDER: mail one saved report now (or write it to the --eml file). 0 sent or written, 1 not."""
+    try:
+        cfg = mail_config()
+    except ValueError as e:
+        log(f'email settings: {e}')
+        return 1
+    if cfg is None:
+        log(f'email is not set up: no {MAIL_CONFIG}')
+        return 1
+    folder = folder.resolve()
+    msg = build_mail(folder, cfg)
+    if msg is None:
+        log(f'{folder.name}: the reporter left no email address, so there is nothing to mail')
+        return 1
+    if eml is not None:
+        eml.write_bytes(bytes(msg))
+        log(f'{folder.name}: mail written to {eml} ({len(bytes(msg))} bytes), nothing sent')
+        return 0
+    if cfg['password'] is None:
+        log(f'no password in {MAIL_PASSWORD_FILE}: nothing sent')
+        return 1
+    rid = json.loads((folder / 'report.json').read_text(encoding='utf-8'))['id']
+    try:
+        smtp_send(cfg, msg)
+    except Exception as e:
+        log(f'report {rid}: email not sent ({type(e).__name__}: {e})')
+        return 1
+    st = load_mail_state(out)
+    st['pending'].pop(rid, None)
+    st['sent'][rid] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    save_mail_state(out, st)
+    log(f'report {rid}: emailed to the owner (Reply-To is the reporter)')
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Pull BetterSPICE bug reports to this PC.')
     ap.add_argument('--out', type=Path, default=None)
@@ -241,9 +486,14 @@ def main(argv=None):
     ap.add_argument('--once', action='store_true')
     ap.add_argument('--no-toast', action='store_true')
     ap.add_argument('--test-toast', action='store_true')
+    ap.add_argument('--no-mail', action='store_true')
+    ap.add_argument('--mail', type=Path, default=None, metavar='FOLDER')
+    ap.add_argument('--eml', type=Path, default=None, metavar='FILE')
     a = ap.parse_args(argv)
     out = (a.out or default_out()).resolve()
-    log = Log(out, echo=a.once or a.test_toast or (sys.stdout is not None and sys.stdout.isatty()))
+    log = Log(out, echo=a.once or a.test_toast or a.mail is not None or (sys.stdout is not None and sys.stdout.isatty()))
+    if a.mail is not None:
+        return mail_one(a.mail, a.eml, out, log)
     if a.test_toast:
         ok = show_toast('This is a test notification. Clicking it opens the reports folder.', out, 'test')
         log('test notification ' + ('shown' if ok else 'could not be shown'))
@@ -255,7 +505,7 @@ def main(argv=None):
         return 2
     api = Api(url, token)
     if a.once:
-        saved = pull_once(api, out, log, toast=not a.no_toast)
+        saved = pull_once(api, out, log, toast=not a.no_toast, mail=not a.no_mail)
         log(f'{len(saved)} report(s) saved')
         return 0
     lock = hold_lock()
@@ -264,7 +514,7 @@ def main(argv=None):
     log(f'receiver started: {url}, every {a.every} s, saving to {out}')
     while True:
         try:
-            pull_once(api, out, log, toast=not a.no_toast)
+            pull_once(api, out, log, toast=not a.no_toast, mail=not a.no_mail)
         except Exception:
             log('unexpected error: ' + traceback.format_exc(limit=3).replace('\n', ' | '))
         time.sleep(max(15, a.every))

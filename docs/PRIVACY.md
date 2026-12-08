@@ -58,7 +58,8 @@ press it.
   the report in a Cloudflare D1 database until the developer's PC fetches it (about a minute), then deletes it there. A
   report that is never fetched is deleted after 30 days. Only the developer can read reports: reading needs a secret
   token that stays on the developer's PC. The developer keeps the reports on their own PC to fix the problem, and does not
-  publish them or pass them on.
+  publish them or pass them on. When you type an email address, the report also goes to the developer's own mailbox as
+  an email, so they can answer you from there.
 - **What the request contains besides the report.** The desktop app sends it from its own process with the program name
   and version (`BetterSPICE/1.0.0`); the web app sends it from the page. No cookie, account or identifier is sent. Like
   any web server, the service sees your IP address: it is used only to count reports per day (at most 10 from one

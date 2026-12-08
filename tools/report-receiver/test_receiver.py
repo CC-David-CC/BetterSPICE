@@ -5,7 +5,8 @@ live one); it is skipped when no local Worker answers.
   WRANGLER_SEND_METRICS=false npx wrangler@4 dev --local --config web/report/wrangler.dev.jsonc --port 8797
   python -I tools/report-receiver/test_receiver.py            (BSR_TEST_URL=http://127.0.0.1:8797 is the default)
 """
-import base64, json, os, sys, tempfile, unittest, urllib.request
+import base64, email, json, os, socketserver, sys, tempfile, threading, unittest, urllib.request
+from email import policy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,6 +33,83 @@ def post(report):
                                  headers={'content-type': 'application/json', 'x-bspice': '1'})
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.loads(r.read())['id']
+
+
+class MailSetup:
+    """Email settings in a temp folder for one test (never the owner's real ones)."""
+    def __init__(self, td, password='pw', **cfg):
+        self.cfg_path, self.pw_path = Path(td) / 'report-mail.json', Path(td) / 'report-mail-password'
+        base = {'to': 'owner@example.com', 'smtp_user': 'sender@example.com'}
+        base.update(cfg)
+        self.cfg_path.write_text(json.dumps(base), encoding='utf-8')
+        if password is not None:
+            self.pw_path.write_text(password + '\n', encoding='utf-8')
+    def __enter__(self):
+        self.old = receiver.MAIL_CONFIG, receiver.MAIL_PASSWORD_FILE
+        receiver.MAIL_CONFIG, receiver.MAIL_PASSWORD_FILE = self.cfg_path, self.pw_path
+        return self
+    def __exit__(self, *a):
+        receiver.MAIL_CONFIG, receiver.MAIL_PASSWORD_FILE = self.old
+
+
+def saved_folder(root, rid='abcdefghij', contact='user@example.com', files=True, kind='bug'):
+    f = Path(root) / f'2026-12-08-{rid}'
+    f.mkdir(parents=True)
+    rep = {'id': rid, 'created': 1796698594227, 'summary': 'Scope froze', 'description': 'Scope froze\nafter moving R1',
+           'version': '1.1.0', 'build': 'web app', 'os': 'linux x86_64', 'diagnostics': '### BetterSPICE diagnostics\n- Version: 1.1.0',
+           'contact': contact, 'circuit_name': 'rc.bsc' if files else None, 'shot_type': 'image/png' if files else None,
+           'kind': kind, 'pictures': []}
+    (f / 'report.json').write_text(json.dumps(rep), encoding='utf-8')
+    (f / 'report.md').write_text('# Scope froze', encoding='utf-8')
+    (f / 'diagnostics.txt').write_text(rep['diagnostics'], encoding='utf-8')
+    if files:
+        (f / 'rc.bsc').write_text(CIRCUIT, encoding='utf-8')
+        (f / 'screenshot.png').write_bytes(PNG)
+        (f / 'picture1.jpg').write_bytes(b'\xff\xd8\xff' + b'0' * 20)
+    return f
+
+
+class SmtpSink(socketserver.ThreadingTCPServer):
+    """A loopback SMTP server that keeps what it is given (no TLS, no login): enough for smtplib."""
+    allow_reuse_address = True
+    daemon_threads = True
+    def __init__(self):
+        self.mails = []
+        super().__init__(('127.0.0.1', 0), SmtpHandler)
+
+
+class SmtpHandler(socketserver.StreamRequestHandler):
+    def handle(self):
+        w = lambda line: (self.wfile.write(line.encode() + b'\r\n'), self.wfile.flush())
+        w('220 sink')
+        env = {'rcpt': []}
+        while True:
+            line = self.rfile.readline().decode('utf-8', 'replace').rstrip('\r\n')
+            u = line.upper()
+            if not line and self.rfile.closed:
+                return
+            if u.startswith('EHLO') or u.startswith('HELO'):
+                w('250 sink')
+            elif u.startswith('MAIL FROM:'):
+                env['from'] = line[10:].strip(); w('250 ok')
+            elif u.startswith('RCPT TO:'):
+                env['rcpt'].append(line[8:].strip()); w('250 ok')
+            elif u == 'DATA':
+                w('354 go')
+                data = []
+                while True:
+                    l = self.rfile.readline()
+                    if l in (b'.\r\n', b''):
+                        break
+                    data.append(l[1:] if l.startswith(b'..') else l)
+                env['data'] = b''.join(data)
+                self.server.mails.append(dict(env))
+                env = {'rcpt': []}
+                w('250 kept')
+            elif u == 'QUIT':
+                w('221 bye'); return
+            else:
+                w('250 ok')
 
 
 class Unit(unittest.TestCase):
@@ -96,6 +174,117 @@ class Unit(unittest.TestCase):
             self.assertIn('Attached: picture1.png, picture2.jpg', md)
 
 
+class Mail(unittest.TestCase):
+    def test_reply_address_takes_one_plain_address_only(self):
+        self.assertEqual(receiver.reply_address('tfp@protonmail.com'), 'tfp@protonmail.com')
+        self.assertEqual(receiver.reply_address('  Ann <ann@example.org> '), 'ann@example.org')
+        self.assertEqual(receiver.reply_address('mail me at bob.k+bs@mail.example.co.uk please'), 'bob.k+bs@mail.example.co.uk')
+        for bad in [None, '', '@ann on Discord', 'ann at example dot com', 'a@b.c\nBcc: x@y.z', 'a@x.com or b@y.com', 'x@localhost']:
+            self.assertIsNone(receiver.reply_address(bad), bad)
+
+    def test_the_mail_holds_every_field_reply_to_and_the_files(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td) as m:
+            cfg = receiver.mail_config()
+            self.assertEqual(cfg['from'], 'BetterSPICE reports <sender@example.com>')
+            msg = receiver.build_mail(saved_folder(td), cfg)
+            raw = bytes(msg)
+            back = email.message_from_bytes(raw, policy=policy.default)
+            self.assertEqual(back['Reply-To'], 'user@example.com')
+            self.assertEqual(back['From'], 'BetterSPICE reports <sender@example.com>')
+            self.assertEqual(back['To'], 'owner@example.com')
+            self.assertEqual(back['Subject'], 'BetterSPICE bug report: Scope froze [abcdefghij]')
+            self.assertEqual(back['X-BetterSPICE-Report'], 'abcdefghij')
+            body = back.get_body(('plain',)).get_content()
+            for want in ['Scope froze\nafter moving R1', 'Report:    abcdefghij', 'Kind:      bug', 'Received:  2026-12-',
+                         'Version:   1.1.0', 'Build:     web app', 'System:    linux x86_64', 'Contact:   user@example.com',
+                         'Attached:  rc.bsc, picture1.jpg, screenshot.png', '### BetterSPICE diagnostics\n- Version: 1.1.0']:
+                self.assertIn(want, body)
+            att = {a.get_filename(): (a.get_content_type(), a.get_content()) for a in back.iter_attachments()}
+            self.assertEqual(sorted(att), ['picture1.jpg', 'rc.bsc', 'screenshot.png'])
+            self.assertEqual(att['screenshot.png'], ('image/png', PNG))
+            self.assertEqual(att['rc.bsc'][1], CIRCUIT.encode())
+            self.assertEqual(att['picture1.jpg'][0], 'image/jpeg')
+
+    def test_a_suggestion_says_so_in_the_subject(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td):
+            msg = receiver.build_mail(saved_folder(td, kind='suggestion', files=False), receiver.mail_config())
+            self.assertTrue(msg['Subject'].startswith('BetterSPICE suggestion: '))
+            self.assertIn('Attached:  nothing', msg.get_body(('plain',)).get_content())
+
+    def test_no_address_no_mail_and_nothing_queued(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td):
+            out = Path(td) / 'out'
+            f = saved_folder(out, contact=None)
+            self.assertIsNone(receiver.build_mail(f, receiver.mail_config()))
+            self.assertFalse(receiver.queue_mail(out, f, lambda m: None))
+            sent = []
+            self.assertEqual(receiver.send_pending(out, lambda m: None, send=lambda c, m: sent.append(m)), [])
+            self.assertEqual(sent, [])
+
+    def test_without_settings_nothing_is_queued(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td):
+            receiver.MAIL_CONFIG = Path(td) / 'missing.json'
+            out = Path(td) / 'out'
+            self.assertFalse(receiver.queue_mail(out, saved_folder(out), lambda m: None))
+            self.assertFalse((out / receiver.MAIL_STATE).exists())
+
+    def test_queued_mail_waits_for_the_password_then_goes_once(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td, password=None) as m:
+            out = Path(td) / 'out'
+            f = saved_folder(out)
+            lines, sent = [], []
+            log = lines.append
+            self.assertTrue(receiver.queue_mail(out, f, log))
+            self.assertTrue(any('waits' in l for l in lines), lines)
+            self.assertEqual(receiver.send_pending(out, log, send=lambda c, msg: sent.append(msg)), [])
+            m.pw_path.write_text('pw', encoding='utf-8')
+            self.assertEqual(receiver.send_pending(out, log, send=lambda c, msg: sent.append(msg)), ['abcdefghij'])
+            self.assertEqual(len(sent), 1)
+            self.assertFalse(receiver.queue_mail(out, f, log), 'a report saved again is not mailed twice')
+            self.assertEqual(receiver.send_pending(out, log, send=lambda c, msg: sent.append(msg)), [])
+            self.assertFalse(any('pw' == l or 'pw' in l.split() for l in lines), 'the password is never logged')
+
+    def test_a_failed_send_is_tried_again_later(self):
+        with tempfile.TemporaryDirectory() as td, MailSetup(td):
+            out = Path(td) / 'out'
+            receiver.queue_mail(out, saved_folder(out), lambda m: None)
+            def down(c, msg): raise OSError('connection refused')
+            lines = []
+            self.assertEqual(receiver.send_pending(out, lines.append, send=down, now=1000), [])
+            p = receiver.load_mail_state(out)['pending']['abcdefghij']
+            self.assertEqual((p['tries'], p['next']), (1, 1060))
+            self.assertEqual(receiver.send_pending(out, lines.append, send=lambda c, m: None, now=1030), [], 'not due yet')
+            self.assertEqual(receiver.send_pending(out, lines.append, send=lambda c, m: None, now=1060), ['abcdefghij'])
+            self.assertIn('abcdefghij', receiver.load_mail_state(out)['sent'])
+
+    def test_smtp_send_over_a_loopback_server(self):
+        sink = SmtpSink()
+        threading.Thread(target=sink.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as td, MailSetup(td, password=None, smtp_host='127.0.0.1', smtp_port=sink.server_address[1], security='none'):
+                out = Path(td) / 'out'
+                receiver.queue_mail(out, saved_folder(out), lambda m: None)
+                self.assertEqual(receiver.send_pending(out, lambda m: None), ['abcdefghij'])
+            self.assertEqual(len(sink.mails), 1)
+            got = sink.mails[0]
+            self.assertIn('sender@example.com', got['from'])
+            self.assertEqual([r.strip('<>') for r in got['rcpt']], ['owner@example.com'], 'only the owner, never the reporter')
+            back = email.message_from_bytes(got['data'], policy=policy.default)
+            self.assertEqual(back['Reply-To'], 'user@example.com')
+            self.assertEqual(sorted(a.get_filename() for a in back.iter_attachments()), ['picture1.jpg', 'rc.bsc', 'screenshot.png'])
+        finally:
+            sink.shutdown(); sink.server_close()
+
+    def test_bad_settings_are_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            for cfg in [{'to': 'owner@example.com'}, {'to': 'nobody', 'smtp_user': 'a@example.com'},
+                        {'to': 'o@example.com', 'smtp_user': 'a@example.com', 'security': 'none', 'smtp_host': 'smtp.example.com'}]:
+                with MailSetup(td) as m:
+                    m.cfg_path.write_text(json.dumps(cfg), encoding='utf-8')
+                    with self.assertRaises(ValueError):
+                        receiver.mail_config()
+
+
 @unittest.skipUnless(worker_up(), f'no local report Worker at {URL}')
 class EndToEnd(unittest.TestCase):
     def test_pull_saves_every_file_then_deletes_on_the_worker(self):
@@ -108,8 +297,13 @@ class EndToEnd(unittest.TestCase):
         b = post({'v': 1, 'description': 'Only words', 'version': '1.0.0', 'build': 'web app', 'os': 'linux', 'diagnostics': 'd'})
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)
-            saved = receiver.pull_once(api, out, receiver.Log(out, echo=False), toast=False)
+            mails = []
+            with MailSetup(td):
+                saved = receiver.pull_once(api, out, receiver.Log(out, echo=False), toast=False, mail=True, send=lambda c, m: mails.append(m))
             self.assertEqual(len(saved), 2)
+            self.assertEqual(len(mails), 1, 'one mail: only the report with an address')
+            self.assertEqual(mails[0]['Reply-To'], 'user@example.com')
+            self.assertEqual(mails[0]['X-BetterSPICE-Report'], a)
             fa = next(f for f in saved if f.name.endswith(a))
             fb = next(f for f in saved if f.name.endswith(b))
             self.assertRegex(fa.name, r'^\d{4}-\d{2}-\d{2}-' + a + '$')
