@@ -7,4 +7,4 @@ File > Import. `importer.ts` calls `importFile` from `../../import/index.ts` and
 | File | What it does |
 |---|---|
 | `ImportReport.tsx` | The import report dialog. |
-| `importer.ts` | Runs an import and opens the document. |
+| `importer.ts` | Runs an import and opens the document. In the browser the file picker takes several files (the schematic with its `.asy` / `.lib` files); a toast says so while it is open. |

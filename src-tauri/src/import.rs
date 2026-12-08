@@ -4,6 +4,7 @@
 //! `invoke('import_file', { name, bytes })` imports in-memory bytes (a single file or a .zip of a project).
 //! Optional `options: { flat?: boolean, addSupplies?: boolean }`.
 //! Resolves `{ doc, report, diags }`; rejects with a Diag[] when the file cannot be read.
+//! `invoke('import_file', { name, bytes, extra: [{ name, bytes }] })` also passes the files picked or dropped with the schematic (.asy, .lib, sub-sheets).
 //! `invoke('pick_import_file')` shows the Open dialog and resolves the chosen path (`null` on cancel): a file picked in
 //! the webview has no path, so its sub-sheets and the schematic of a .kicad_pro could not be found.
 
@@ -26,12 +27,19 @@ pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
     Ok(Some(p.to_string_lossy().into_owned()))
 }
 
-#[tauri::command]
-pub async fn import_file(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {
-    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again. If it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
+/// A file that came with the schematic (name + bytes), for neighbours of an in-memory import.
+#[derive(serde::Deserialize)]
+pub struct ExtraFile {
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
-fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {
+#[tauri::command]
+pub async fn import_file(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, extra: Option<Vec<ExtraFile>>, options: Option<Value>) -> Result<Value, Value> {
+    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, extra, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again. If it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
+}
+
+fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, extra: Option<Vec<ExtraFile>>, options: Option<Value>) -> Result<Value, Value> {
     let o = options.unwrap_or(Value::Null);
     let opts = bs_import::Options {
         add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
@@ -51,7 +59,11 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, optio
         let nm = pb.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or(p.clone());
         bs_import::import(&nm, &data, &files, &opts)
     } else if let Some(b) = bytes {
-        let files = bs_import::MemFiles::default();
+        // files picked or dropped together with the schematic (.asy, .lib, sub-sheets): neighbours of the in-memory file
+        let mut files = bs_import::MemFiles::default();
+        for x in extra.unwrap_or_default() {
+            files.insert(&x.name, x.bytes);
+        }
         bs_import::import(name.as_deref().unwrap_or("import"), &b, &files, &opts)
     } else {
         return Err(err("import_file needs either a path or name + bytes.".into(), "Pass { path } or { name, bytes }."));

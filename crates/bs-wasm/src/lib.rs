@@ -986,17 +986,26 @@ pub fn basic_defaults(device: &str, variant: Option<String>) -> JsValue {
 
 /// Import a KiCad / EasyEDA Pro schematic (AG8, crates/bs-import).
 /// `importFile(bytes: Uint8Array, name: string, options?: '{"flat":false,"addSupplies":true}')`
-/// -> `{ doc (the .bsc object), report, diags: Diag[] }`. Multi-sheet KiCad projects: pass a .zip of the folder.
+/// -> `{ doc (the .bsc object), report, diags: Diag[] }`. Multi-sheet KiCad projects: pass a .zip of the folder, or the other
+/// files picked with the schematic as `extra_names` (Array of names) + `extra_data` (Array of Uint8Array).
 /// Throws an Error named "ImportError" with `diags` when the file cannot be read.
 #[wasm_bindgen(js_name = importFile)]
-pub fn import_file(bytes: &[u8], name: &str, options: Option<String>) -> Result<JsValue, JsValue> {
+pub fn import_file(bytes: &[u8], name: &str, options: Option<String>, extra_names: Option<Vec<String>>, extra_data: Option<js_sys::Array>) -> Result<JsValue, JsValue> {
     let o: serde_json::Value = options.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(serde_json::Value::Null);
     let opts = bs_import::Options {
         add_supplies: o.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true),
         flat: o.get("flat").and_then(|v| v.as_bool()).unwrap_or(false),
         schematic: o.get("schematic").and_then(|v| v.as_str()).map(|s| s.to_string()),
     };
-    let files = bs_import::MemFiles::default();
+    // files picked together with the schematic (.asy, .lib, sub-sheets): the importer finds them like neighbours on a disk
+    let mut files = bs_import::MemFiles::default();
+    if let (Some(names), Some(data)) = (extra_names, extra_data) {
+        for (i, n) in names.iter().enumerate() {
+            if let Some(b) = data.get(i as u32).dyn_ref::<js_sys::Uint8Array>() {
+                files.insert(n, b.to_vec());
+            }
+        }
+    }
     match bs_import::import(name, bytes, &files, &opts) {
         Ok(r) => {
             let out = serde_json::json!({ "doc": r.doc, "report": r.report, "diags": r.diags });

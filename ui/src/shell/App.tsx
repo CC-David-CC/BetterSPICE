@@ -38,7 +38,7 @@ import { CrashPrompt } from './CrashPrompt';
 import { crashAsk } from '@/state/crashAsk';
 import { WhatsNew } from './WhatsNewDialog';
 import { Modal } from './Modal';
-import { acceptsFiles, openDroppedFiles } from './dropFiles';
+import { acceptsFiles, openDropped } from './dropFiles';
 import { Library } from '@/panels/library/Library';
 import { Inspector } from '@/panels/inspector/Inspector';
 import { Measurements } from '@/panels/measurements/Measurements';
@@ -152,7 +152,7 @@ export function App() {
   const m = viewMode.value;
   return (
     <div onDragOver={e => { if (acceptsFiles(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } }}
-      onDrop={e => { if (!acceptsFiles(e)) return; e.preventDefault(); void openDroppedFiles([...(e.dataTransfer?.files ?? [])]); }}
+      onDrop={e => { if (!acceptsFiles(e)) return; e.preventDefault(); void openDropped(e.dataTransfer); }}
       class={`app m-${m === 'split' && analysisOut.value ? 'schematic' : m}` + (dockOut.value && (m !== 'split' || analysisOut.value) ? ' dock-out' : '') + hiddenPanes.value.map(p => ' hide-' + p).join('')}>
       <MenuBar />
       <Toolbar />

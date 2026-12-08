@@ -1,7 +1,8 @@
 // Files dropped on the window (desktop and browser): circuits open in a new tab, parts and symbols go to My parts,
 // KiCad / EasyEDA Pro / LTspice / Multisim files and SPICE netlists are imported (the same flow as File > Import). The window keeps HTML5 drag and drop
 // (tauri.conf.json dragDropEnabled: false) so library drags onto the canvas keep working; a dropped file therefore
-// arrives without its path and opens as an unsaved copy.
+// arrives without its path and opens as an unsaved copy. Several files dropped together (or a folder) with a schematic are one import: the
+// others (.asy, .lib, sub-sheets) go along as its neighbours.
 import { openDoc } from './adapters';
 import { logActivity, plainFileError, showToast, whileBusy } from '@/state/ui';
 import * as C from '@/state/circuit';
@@ -12,7 +13,44 @@ export function acceptsFiles(e: DragEvent): boolean {
   return !!e.dataTransfer?.types.includes('Files');
 }
 
-export async function openDroppedFiles(files: File[]) {
+/** Neighbours of a schematic that are not circuits themselves: LTspice .asy parts, SPICE model files, symbol libraries. */
+const COMPANIONS = /\.(asy|lib|sub|mod|inc|sym|kicad_sym|kicad_pcb)$/i;
+
+function readEntries(dir: any): Promise<any[]> {
+  return new Promise(res => {
+    const r = dir.createReader(); const all: any[] = [];
+    const next = () => r.readEntries((b: any[]) => { if (b.length) { all.push(...b); next(); } else res(all); }, () => res(all));
+    next();
+  });
+}
+async function entryFiles(e: any, depth = 0): Promise<File[]> {
+  if (!e || depth > 4) return [];
+  if (e.isFile) return new Promise(res => e.file((f: File) => res([f]), () => res([])));
+  if (!e.isDirectory) return [];
+  const out: File[] = [];
+  for (const c of await readEntries(e)) out.push(...await entryFiles(c, depth + 1));
+  return out;
+}
+
+/** The files of a drop; a dropped folder gives the files inside it (browsers that cannot read folders give the plain list). */
+export async function filesOfDrop(dt: DataTransfer | null): Promise<File[]> {
+  if (!dt) return [];
+  const items = [...(dt.items ?? [])];
+  // the entries must be taken while the drop event is still running
+  const entries = items.map(i => (i.kind === 'file' ? (i as any).webkitGetAsEntry?.() : null));
+  if (!entries.some(e => e?.isDirectory)) return [...dt.files];
+  const out: File[] = [];
+  for (const e of entries) if (e) out.push(...await entryFiles(e));
+  return out.length ? out : [...dt.files];
+}
+
+export async function openDropped(dt: DataTransfer | null) { return openDroppedFiles(await filesOfDrop(dt)); }
+
+export async function openDroppedFiles(all: File[]) {
+  // a schematic dropped with its .asy / .lib files (or a folder) is one import: the others are its neighbours
+  let files = all;
+  const set = all.length > 1 && all.some(f => COMPANIONS.test(f.name)) ? (await import('@/import/index')).chooseRoot(all.filter(f => !/\.(bsc|json|bspart|bssym)$/i.test(f.name))) : null;
+  if (set) files = [set.root];
   for (const f of files) {
     try {
       if (/\.(bsc|json)$/i.test(f.name)) {
@@ -36,7 +74,7 @@ export async function openDroppedFiles(files: File[]) {
         const { finishImport, importing } = await import('@/panels/import/importer');
         if (importing.peek()) { showToast(`Still importing ${importing.peek()}…`); continue; }
         importing.value = f.name;
-        try { finishImport(f.name, await importFile(f), ' (dropped)'); } finally { importing.value = null; }
+        try { finishImport(f.name, await importFile(f, {}, set?.extra ?? []), ` (dropped${set?.extra.length ? ` with ${set.extra.length} more file${set.extra.length === 1 ? '' : 's'}` : ''})`, set?.note); } finally { importing.value = null; }
       } else {
         showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts, KiCad / EasyEDA Pro / LTspice (.asc) / Altium (.SchDoc, .PrjPcb) / Multisim (.ms14) files and SPICE netlists (.cir, .net, .sp).`, 5000, { kind: 'warn' });
       }

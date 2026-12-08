@@ -37,6 +37,24 @@ export interface ImportResult {
 /** File types the importer reads (for <input accept> / dialogs). */
 export const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.schdoc,.prjpcb,.zip,.epro,.epro2,.eprj,.eprj2,.asc,.ms10,.ms11,.ms12,.ms13,.ms14,.cir,.net,.sp,.spi,.spice,.ckt,.cki';
 
+/** What a picked file is when it is a schematic the importer can start from (the rest of a pick are its neighbours). */
+const ROOT_RE = /\.(kicad_sch|kicad_pro|schdoc|prjpcb|zip|epro2?|eprj2?|asc|ms1[0-4]|cir|net|sp|spi|spice|ckt|cki)$/i;
+/** A project file names the whole design, so it wins over the sheets and netlists picked beside it. */
+const PROJECT_RE = /\.(kicad_pro|prjpcb)$/i;
+
+export interface PickedSet { root: File; extra: File[]; note?: string }
+
+/** Several files picked or dropped together: the schematic is the root, everything else is passed along as its neighbours
+ *  (.asy parts, .lib / .sub models, sub-sheets). With several schematics the project file wins, else the first by name;
+ *  the note says which one was taken. Null when no file is a schematic. */
+export function chooseRoot(files: File[]): PickedSet | null {
+  const roots = files.filter(f => ROOT_RE.test(f.name)).sort((a, b) => Number(PROJECT_RE.test(b.name)) - Number(PROJECT_RE.test(a.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const root = roots[0];
+  if (!root) return null;
+  const note = roots.length > 1 ? `${roots.length} schematics were picked: imported ${root.name}, the others are its neighbours (open them one by one to import them).` : undefined;
+  return { root, extra: files.filter(f => f !== root), note };
+}
+
 function fail(name: string, message: string, diags: any[] = []): Error {
   const e = new Error(message.startsWith(name) ? message : `${name}: ${message}`);
   (e as any).diags = diags;
@@ -77,14 +95,16 @@ export async function pickImportFile(): Promise<string | null> {
   return invoke<string | null>('pick_import_file');
 }
 
-export async function importFile(src: File | ImportSource, options: ImportOptions = {}): Promise<ImportResult> {
+/** `extra`: files that came with the schematic (its .asy parts, .lib models, sub-sheets): the importer finds them as neighbours. */
+export async function importFile(src: File | ImportSource, options: ImportOptions = {}, extra: (File | ImportSource)[] = []): Promise<ImportResult> {
   const name = (src as any).name || 'schematic';
   const path: string | undefined = (src as any).path;
   let raw: any;
+  const nameOf = (x: File | ImportSource) => (x as any).name as string;
   if (isDesktop()) {
     const { invoke } = await import('@tauri-apps/api/core');
     try {
-      raw = path ? await invoke('import_file', { path, options }) : await invoke('import_file', { name, bytes: Array.from(await bytesOf(src)), options });
+      raw = path ? await invoke('import_file', { path, options }) : await invoke('import_file', { name, bytes: Array.from(await bytesOf(src)), extra: await Promise.all(extra.map(async x => ({ name: nameOf(x), bytes: Array.from(await bytesOf(x)) }))), options });
     } catch (e) {
       const d = diagsOf(e);
       throw fail(name, messageOf(e, d), d);
@@ -95,7 +115,7 @@ export async function importFile(src: File | ImportSource, options: ImportOption
     if (typeof m.importFile !== 'function') throw fail(name, 'this WebAssembly build has no importFile. Rebuild it with scripts/build-wasm.');
     const bytes = await bytesOf(src);
     try {
-      raw = m.importFile(bytes, name, JSON.stringify(options));
+      raw = m.importFile(bytes, name, JSON.stringify(options), extra.map(nameOf), await Promise.all(extra.map(bytesOf)));
     } catch (e) {
       const d = diagsOf(e);
       throw fail(name, messageOf(e, d), d);
