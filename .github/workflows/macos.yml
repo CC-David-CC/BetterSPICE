@@ -27,10 +27,10 @@ jobs:
     steps:
       - name: Git's default branch name (silences the hint from the checkout's git init)
         run: git config --global init.defaultBranch main
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Rust
@@ -39,7 +39,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
           rustc -V
       - name: Cargo cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ~/.cargo/bin/wasm-bindgen*
@@ -50,7 +50,7 @@ jobs:
           restore-keys: mac-cargo-
       - name: ngspice cache
         id: ngspice
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor/ngspice/bin
           key: mac-ngspice-47-${{ hashFiles('scripts/installer/build-ngspice-macos.sh') }}
@@ -172,7 +172,7 @@ jobs:
           (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
           gh release view mac-builds > /dev/null 2>&1 || gh release create mac-builds --prerelease --title "Mac builds (not a release)" --notes "Packages from the Mac workflow, before the owner's PC checks them and adds them to a release."
           gh release upload mac-builds dist/* --clobber
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: start-of-the-app

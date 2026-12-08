@@ -4,5 +4,5 @@
   "type": "module",
   "description": "Mails the BetterSPICE release-notification list once per published release.",
   "scripts": { "test": "node test.mjs" },
-  "dependencies": { "nodemailer": "^6.9.16" }
+  "dependencies": { "nodemailer": "6.10.1" }
 }

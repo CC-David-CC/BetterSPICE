@@ -2,6 +2,7 @@
 # the sender asks the signup Worker whether the version was already mailed, waits (up to 20 minutes) for app.json
 # and app.json.sig on the release, and records the version after sending. Pre-releases and drafts are skipped.
 # Secrets: SIGNUP_ADMIN_TOKEN (the Worker's ADMIN_TOKEN), SMTP_USER, SMTP_PASS (a Purelymail app password).
+# Pinned: every action by full commit SHA (tag in the comment), nodemailer by package-lock.json (npm ci, no install scripts).
 # By hand: Actions > Release email > Run workflow (version; dry_run renders only; test_to sends to one address only).
 name: Release email
 on:
@@ -31,16 +32,21 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Read the repo only; the token above is not given more. The secrets are in the env of the one step that sends the mail.
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: tools/release-email
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Install nodemailer
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Mail the list
         env:
           VERSION: ${{ inputs.version }}
@@ -58,7 +64,7 @@ jobs:
         run: node send.mjs
       - name: Keep the dry-run render
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-email-render
           path: ${{ runner.temp }}/release-email.*

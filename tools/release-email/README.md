@@ -12,7 +12,7 @@ mailed, gets the list, sends one email per person through Purelymail, and record
 | `send.mjs` | The sender. Env: `SIGNUP_ADMIN_TOKEN`, `SMTP_USER`, `SMTP_PASS`, optional `DRY_RUN=1` (render only) and `TEST_TO` (one address, records nothing). |
 | `notes.mjs` | Turns the release notes into the "What's new" bullets (first bullet list, at most 6, markdown stripped). |
 | `template.html` | The email design: wordmark header, What's new, Download and Try it buttons, unsubscribe footer. |
-| `package.json` | One dependency, nodemailer. |
+| `package.json`, `package-lock.json` | One dependency, nodemailer, at one exact version. The workflow installs it with `npm ci --ignore-scripts` from the lock. Change the version with `npm install nodemailer@X --package-lock-only` and commit both files. |
 | `test.mjs` | Parser and template tests: `node test.mjs`. |
 | `test-e2e.mjs` | The whole run against local mock GitHub, signup and SMTP servers. |
 | `fixtures-releases.json` | Three real release bodies the tests use. |
