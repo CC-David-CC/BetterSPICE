@@ -1367,7 +1367,7 @@ mod tests {
     /// The two published citations the table may quote (the reviewer's 22:15 correction): the DSIAC inquiry's Table 1
     /// for film resistors, and its Table 6 for the ceramic and tantalum chip capacitors.
     const FILM_CITATION: &str = "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B";
-    const CAPACITOR_CITATION: &str = "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004)";
+    const CAPACITOR_CITATION: &str = "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004)";
 
     /// One row's source rule: it either quotes one of the two published DSIAC citations or says "own estimate"; an own
     /// estimate names no handbook and carries the note "published distribution not yet checked"; every row states

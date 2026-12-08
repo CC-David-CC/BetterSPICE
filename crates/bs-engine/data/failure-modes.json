@@ -32,9 +32,9 @@
     "cap": {
       "family": "capacitor", "fit": 1.0,
       "modes": [
-        {"mode": "short", "share": 0.49, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 49 %"},
-        {"mode": "drift", "share": 0.29, "param": "c", "factor": 0.5, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 29 %"},
-        {"mode": "open", "share": 0.22, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 22 %"}
+        {"mode": "short", "share": 0.49, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 49 %"},
+        {"mode": "drift", "share": 0.29, "param": "c", "factor": 0.5, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 29 %"},
+        {"mode": "open", "share": 0.22, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 22 %"}
       ],
       "variants": {
         "polarized": {
@@ -48,9 +48,9 @@
         "tantalum": {
           "fit": 2.0,
           "modes": [
-            {"mode": "short", "share": 0.57, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 57 %"},
-            {"mode": "open", "share": 0.32, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 32 %"},
-            {"mode": "drift", "share": 0.11, "param": "c", "factor": 0.5, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 11 %"}
+            {"mode": "short", "share": 0.57, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 57 %"},
+            {"mode": "open", "share": 0.32, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 32 %"},
+            {"mode": "drift", "share": 0.11, "param": "c", "factor": 0.5, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 11 %"}
           ]
         }
       }
