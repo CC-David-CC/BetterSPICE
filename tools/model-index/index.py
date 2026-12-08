@@ -741,14 +741,17 @@ def scan_file(src_name, root, path, out, stats):
     # K1: a MOSFET wrapper often holds no real transistor; the channel is in a sibling subckt its `X` cards reach
     # (Micro-Cap 12 Vishay Si…DP / SiA…EDJ: `X1 d g s <part>_mos`, M1 is the channel, M2 a drain=source body trick).
     # The name rule cannot see it: the wrapper is closed at its `.ENDS`, before the sibling is parsed. This file-level
-    # pass takes the single real-transistor channel the wrapper's `X` cards reach; a complementary wrapper (`X` cards to
-    # both channels, Si7501DN -> Si7501P + Si7501N) or one whose `X` cards leave the file keeps the kind its name gives it.
+    # pass takes the channels the wrapper's `X` cards reach: one channel -> that channel; both, i.e. a complementary
+    # N+P dual (Si7501DN -> Si7501P + Si7501N) -> `other`, the catalog's kind for a multi-transistor package (K1b);
+    # none, or an `X` card leaving the file -> keep the kind its name gives it.
     siblings = {e["mpn"].lower(): (e.get("_rc") or set(), e.get("_xs") or []) for e in file_entries}
     for e in file_entries:
         if e["kind"] in ("nmos", "pmos") and not e.get("_rc") and e.get("_xs"):
-            k = wrapper_channel(e["_xs"], siblings)
-            if k:
-                e["kind"] = k
+            chans = wrapper_channels(e["_xs"], siblings)
+            if len(chans) == 1:
+                e["kind"] = next(iter(chans))
+            elif chans == {"nmos", "pmos"}:
+                e["kind"] = "other"
     # fragments: building blocks of a macromodel that only work inside their parent (see is_fragment)
     parents = defaultdict(set)
     for e in file_entries:
@@ -886,13 +889,14 @@ def mcard_body_trick(card):
     return len(nodes) >= 3 and nodes[0].lower() == nodes[2].lower()
 
 
-def wrapper_channel(xs, siblings, depth=3):
-    """The channel of a subcircuit that holds no real transistor of its own, from the transistors its `X` cards reach.
-    W66's predicate: inspect **all** `X` cards (not only the first), follow a reached subckt that holds no real
+def wrapper_channels(xs, siblings, depth=3):
+    """The set of transistor channels a subcircuit that holds no real transistor of its own reaches through its `X`
+    cards. W66's predicate: inspect **all** `X` cards (not only the first), follow a reached subckt that holds no real
     transistor through its own `X` cards, and take the transistor channel each reached subckt's real `M` cards give
     (body-trick cards are skipped, both `.MODEL` types exist in a Vishay macro, so the model cards decide nothing).
-    Returns the single channel, or None when the `X` cards reach both channels (a complementary pair such as Si7501DN
-    -> Si7501P + Si7501N), or when no `X` card reaches a subckt in this file at all (file-locally undecidable).
+    One channel is a wrapper's channel; `{"nmos", "pmos"}` is a complementary N+P dual (both channels in one model,
+    Si7501DN -> Si7501P + Si7501N: filed `other` in K1b); an empty set is undecidable here (no `X` card reaches a
+    subckt in this file) and leaves the kind alone.
     `siblings`: name -> (set of real-M channels, the subckt's own `X` targets)."""
     seen, todo, chans = set(), [(x, depth) for x in xs], set()
     while todo:
@@ -905,6 +909,12 @@ def wrapper_channel(xs, siblings, depth=3):
             chans |= c
         elif d > 0:
             todo.extend((x, d - 1) for x in sub_xs)
+    return chans
+
+
+def wrapper_channel(xs, siblings, depth=3):
+    """The single channel of a wrapper (see wrapper_channels), or None when its `X` cards reach both channels or none."""
+    chans = wrapper_channels(xs, siblings, depth)
     return next(iter(chans)) if len(chans) == 1 else None
 
 
@@ -974,21 +984,49 @@ def dedupe(entries, stats):
 KIND_OVERRIDES = os.path.join(HERE, "kind-overrides.json")
 
 
+def norm_mpn(name):
+    """Part key of kind-overrides.json's `by_part` map: uppercase, non-alphanumerics removed (the audit's normalisation,
+    so LT1797, lt1797 and LT-1797 are one key)."""
+    return re.sub(r"[^A-Z0-9]", "", (name or "").upper())
+
+
+def by_part_override(e, by_part):
+    """The `by_part` record for an entry, or None. A record's optional `file` / `source` narrow a part number that more
+    than one file uses; the kind comparison itself is apply_kind_overrides' `was` guard."""
+    if not by_part:
+        return None
+    o = by_part.get(norm_mpn(e.get("mpn")))
+    if not o:
+        return None
+    for key in ("file", "source"):
+        want = (o.get(key) or "").replace("\\", "/").lower()
+        if want and want != (e.get(key) or "").replace("\\", "/").lower():
+            return None
+    return o
+
+
 def apply_kind_overrides(entries, path):
-    """kind-overrides.json (written by rekind.py): entries that run but whose kind's bench found no behaviour of that
-    kind in any pin order, supply, polarity or gate drive are filed under `other`. Returns how many entries moved."""
+    """kind-overrides.json: `overrides` is keyed by the entry id (a decision for one model copy, e.g. a bench verdict);
+    `by_part` is keyed by the normalised part number and applies when the id is not listed (part-level knowledge that
+    must survive a library line shift). Both move an entry only when its current kind is the record's `was`.
+    Returns how many entries moved."""
     if not os.path.isfile(path):
         return 0
     with open(path, encoding="utf-8") as fh:
-        ov = json.load(fh).get("overrides", {})
+        ovj = json.load(fh)
+    ov = ovj.get("overrides", {})
+    by_part = ovj.get("by_part") or {}
     n = 0
     for e in entries:
         o = ov.get(e["id"])
+        if o is None and by_part:
+            o = by_part_override(e, by_part)
         if o and o.get("kind") and o["kind"] != e["kind"] and e["kind"] == o.get("was", e["kind"]):
             e["kind"] = o["kind"]
             n += 1
     if n:
-        print(f"kind overrides: {n} entries filed under {sorted({o['kind'] for o in ov.values()})} (kind-overrides.json)")
+        kinds = {o["kind"] for o in ov.values()} | {o["kind"] for o in by_part.values()}
+        print(f"kind overrides: {n} entries filed under {sorted(kinds)} (kind-overrides.json)")
     return n
 
 

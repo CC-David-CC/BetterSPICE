@@ -29405,13 +29405,16 @@
    "was": "opamp",
    "mpn": "INA253A3",
    "why": "rule: current-sense amplifier family by part number (a fixed-gain shunt amplifier, not an op-amp)"
-  },
-  "fdfcbc30303d41c4": {
+  }
+ },
+ "by_part": {
+  "LT1797": {
    "kind": "opamp",
    "was": "regulator",
    "mpn": "LT1797",
-   "why": "LT1797 is an op amp: microcap-12/linear.lib:21989 has the 5 terminals INP 3 / INN 4 / VDD 5 / VSS 2 / OUTP 1 and a linear class-AB output stage; its datasheet is the 10 MHz rail-to-rail op amp (GBW 10 MHz, SR 2.25 V/us). The LT1xxx regulator name rule filed it as regulator; the model audit (audit/regulator.json rekind) then filed it as comparator by the LT1797 comparator-name family. Both are corrected; id-keyed (the id carries the line number)"
+   "file": "microcap-12/linear.lib",
+   "why": "Part-level correction, not tied to a line: microcap-12/linear.lib:21989 is a 5-terminal 10 MHz rail-to-rail op amp (INP 3 / INN 4 / VDD 5 / VSS 2 / OUTP 1, linear class-AB output stage). The LT1xxx regulator name rule files it regulator; the K1 audit's comparator name family was removed, and the id-keyed entry (fdfcbc30303d41c4) died on any line shift, because the id carries the line number. Keyed by the normalised part number, with the file that carries it."
   }
  },
- "about": "Entries filed under another kind than index.py's rules give them. rekind.py: entries that run in ngspice but whose kind's bench finished without finding that kind's behaviour are filed under other. rekind_rules.py (why starts with 'rule:'): zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. Applied by index.py."
+ "about": "Entries filed under another kind than index.py's rules give them. rekind.py: entries that run in ngspice but whose kind's bench finished without finding that kind's behaviour are filed under other. rekind_rules.py (why starts with 'rule:'): zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. `overrides` is keyed by the catalog id (sha1 of source/file#name@line, so it carries the line number) and holds decisions for one model copy; `by_part` is keyed by the normalised part number (uppercase, non-alphanumerics removed) with an optional `file`/`source` and holds part-level knowledge that must survive a library line shift: index.py applies it when the id is not listed, and rekind_rules.py treats a hit as placed. Both use the same `was` guard. Applied by index.py."
 }

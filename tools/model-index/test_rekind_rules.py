@@ -312,12 +312,12 @@ M2  2 1 2 4 PMOS W=860799u L=0.34u
         self.assertEqual(k["SiA433EDJ"], "pmos")  # P-channel 20 V, M1 PMOS
         self.assertEqual(k["SiA923EDJ"], "pmos")  # dual P-channel 20 V
 
-    def test_complementary_wrapper_is_left_alone(self):
-        # Si7501DN is a complementary N+P dual (X1 -> Si7501P, M1 PMOS; X2 -> Si7501N, M1 NMOS, 5 pins): its correct
-        # kind is `other`, which this rule does not decide. The rule must refuse it, not pick one channel; the residual
-        # (kind nmos by the name rule) is a follow-up, not a pass.
+    def test_complementary_wrapper_files_other(self):
+        # Si7501DN is a complementary N+P dual (X1 -> Si7501P, M1 PMOS; X2 -> Si7501N, M1 NMOS, 5 pins): both channels
+        # are in one model, so its kind is `other`, the catalog's kind for a multi-transistor package (K1b). K1's guard
+        # left the residual `nmos` the name rule gave it; the rule now decides it, on the index pass and in place.
         k = self.scan(self.SI7501DN)
-        self.assertEqual(k["Si7501DN"], "nmos")
+        self.assertEqual(k["Si7501DN"], "other")
 
     def test_planted_wrong_kind_mosfet_entry_is_caught(self):
         info = RR.index_text(self.SI7160DP)
@@ -355,6 +355,299 @@ M2  2 1 2 4 PMOS W=860799u L=0.34u
         # and the audit's own comparator name family must not name it either (audit_ics_specs.py CMP_RE)
         SPECS = _load("audit_ics_specs")
         self.assertFalse(SPECS.is_cmp("LT1797"))
+
+
+class K1bFollowUps(unittest.TestCase):
+    """K1b, the four K1 follow-ups: (a) jellybeans.json lists LT1797 as an op amp; (b) the six complementary N+P duals
+    are `other` (K1's rule refused them); (c) the LT1797 override is part-keyed and survives a line shift; (d) each audit
+    file's counts.rekinded_out snapshot equals its own rekind list.
+
+    Every block below is a real one from `microcap-12/vishaymosfet.lib` at the line its catalog entry points at (the
+    installed library; the same text as the repo retire copy). The body lines that carry no kind evidence (R/C/DBD/RTEMP)
+    and the `.MODEL` parameter tails are trimmed; the subckt headers, X cards, M cards and `.MODEL` type lines are
+    verbatim, as in K1VishayWrappers."""
+
+    # Si7501DN :13672: X1 -> Si7501P (:13677, M1 PMOS), X2 -> Si7501N (:13703, M1 NMOS). One 5-pin package, both
+    # channels in one model, so the kind is `other` (the catalog's SUD50NP04-77P precedent, not a new kind).
+    SI7501DN = """.SUBCKT Si7501DN 6 2 1 5 4
+X1 6 2 1 Si7501P
+X2 6 5 4 Si7501N
+.ENDS Si7501DN
+.SUBCKT Si7501P 4 1 2
+M1  3 1 2 2 PMOS W=1171412u L=0.25u
+M2  2 1 2 4 NMOS W=1171412u L=0.55u
+.MODEL  PMOS       PMOS  ( LEVEL  = 3 )
+.MODEL  NMOS       NMOS  ( LEVEL  = 3 )
+.ENDS Si7501P
+.SUBCKT Si7501N 4 1 2
+M1  3 1 2 2 NMOS W=860799u L=0.25u
+M2  2 1 2 4 PMOS W=860799u L=0.34u
+.MODEL  NMOS       NMOS  ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS  ( LEVEL  = 3 )
+.ENDS Si7501N
+"""
+    # Si3850ADV :21346 -> Si3850N (M1 NMOS) + Si3850P (M1 PMOS). The file defines the pair twice (:4145/:4171 and
+    # :21351/:21380); both copies give the same channels and index.py's sibling map is last-definition-wins, so the
+    # duplicate does not change the answer.
+    SI3850ADV = """.SUBCKT Si3850ADV D G1 S1 G2 S2
+X1 D G1 S1 Si3850N
+X2 D G2 S2 Si3850P
+.ENDS Si3850ADV
+.SUBCKT Si3850N 4 1 2
+M1  3 1 2 2 NMOS W=49082u L=0.3u
+M2  2 1 2 4 PMOS W=49082u L=0.5u
+.MODEL  NMOS      NMOS ( LEVEL = 3 )
+.MODEL  PMOS     PMOS ( LEVEL  = 3 )
+.ENDS Si3850N
+.SUBCKT Si3850P 4 1 2
+M1  3 1 2 2 PMOS W=49082u L=0.5u
+M2  2 1 2 4 NMOS W=49082u L=1.3u
+.MODEL  PMOS     PMOS ( LEVEL  = 3 )
+.MODEL  NMOS     NMOS ( LEVEL  = 3 )
+.ENDS Si3850P
+"""
+    # Si3850DV :4140: the same two siblings, X1 -> Si3850N, X2 -> Si3850P.
+    SI3850DV = """.SUBCKT Si3850DV 2 1 6 3 4
+X1 2 1 6 Si3850N
+X2 2 3 4 Si3850P
+.ENDS Si3850DV
+.SUBCKT Si3850N 4 1 2
+M1  3 1 2 2 NMOS W=49082u L=0.3u
+M2  2 1 2 4 PMOS W=49082u L=0.5u
+.MODEL  NMOS      NMOS ( LEVEL = 3 )
+.MODEL  PMOS     PMOS ( LEVEL  = 3 )
+.ENDS Si3850N
+.SUBCKT Si3850P 4 1 2
+M1  3 1 2 2 PMOS W=49082u L=0.5u
+M2  2 1 2 4 NMOS W=49082u L=1.3u
+.MODEL  PMOS     PMOS ( LEVEL  = 3 )
+.MODEL  NMOS     NMOS ( LEVEL  = 3 )
+.ENDS Si3850P
+"""
+    # Si4500BDY :6569 -> Si4500N (:6574, M1 NMOS) + Si4500P (:6600, M1 PMOS)
+    SI4500BDY = """.SUBCKT Si4500BDY D G1 S1 G2 S2
+X1 D G1 S1 Si4500N
+X2 D G2 S2 Si4500P
+.ENDS Si4500BDY
+.SUBCKT Si4500N D G S
+M1  3 G S S NMOS W=1184119u L=0.25u
+M2  S G S D PMOS W=1184119u L=0.40u
+.MODEL  NMOS       NMOS ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS ( LEVEL  = 3 )
+.ENDS Si4500N
+.SUBCKT Si4500P D G S
+M1  3 G S S PMOS W=698305u L=0.25u
+M2  S G S D NMOS W=698305u L=0.40u
+.MODEL  PMOS       PMOS  ( LEVEL  = 3 )
+.MODEL  NMOS       NMOS  ( LEVEL  = 3 )
+.ENDS Si4500P
+"""
+    # Si4501ADY :6629 -> Si4501N (:6634, M1 NMOS) + Si4501P (:6660, M1 PMOS)
+    SI4501ADY = """.SUBCKT Si4501ADY D G1 S1 G2 S2
+X1 D G1 S1 Si4501N
+X2 D G2 S2 Si4501P
+.ENDS Si4501ADY
+.SUBCKT Si4501N D G S
+M1  3 G S S NMOS W=2119936u L=0.50u
+M2  S G S D PMOS W=2119936u L=0.60u
+.MODEL  NMOS        NMOS ( LEVEL  = 3 )
+.MODEL  PMOS        PMOS ( LEVEL  = 3 )
+.ENDS Si4501N
+.SUBCKT Si4501P D G S
+M1  3 G S S PMOS W=581570u L=0.50u
+M2  S G S D NMOS W=581570u L=1.10u
+.MODEL  PMOS        PMOS ( LEVEL  = 3 )
+.MODEL  NMOS        NMOS ( LEVEL  = 3 )
+.ENDS Si4501P
+"""
+    # Si4544DY :6985 -> Si4544N (:6990, M1 NMOS) + Si4544P (:7016, M1 PMOS)
+    SI4544DY = """.SUBCKT Si4544DY D G1 S1 G2 S2
+X1 D G1 S1 Si4544N
+X2 D G2 S2 Si4544P
+.ENDS Si4544DY
+.SUBCKT Si4544N D G S
+M1  3 G S S NMOS W=828290u L=0.5u
+M2  S G S D PMOS W=828290u L=0.7u
+.MODEL  NMOS       NMOS ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS ( LEVEL  = 3 )
+.ENDS Si4544N
+.SUBCKT Si4544P D G S
+M1  3 G S S PMOS W=828290u L=0.5u
+M2  S G S D NMOS W=828290u L=1.1u
+.MODEL  PMOS        PMOS ( LEVEL  = 3 )
+.MODEL  NMOS        NMOS ( LEVEL  = 3 )
+.ENDS Si4544P
+"""
+    # Control, same complementary shape already filed `other` (name rule: no MOSFET prefix): SUD50NP04-77P :30355
+    SUD50NP04_77P = """.SUBCKT SUD50NP04-77P D G1 S1 G2 S2
+X1 D G1 S1 SUD50NP04-77P_N
+X2 D G2 S2 SUD50NP04-77P_P
+.ENDS SUD50NP04-77P
+.SUBCKT SUD50NP04-77P_N D G S
+M1  3  GX S S NMOS W=946643u L=0.25u
+M2  S  GX S D PMOS W=946643u L=0.34u
+.MODEL  NMOS        NMOS ( LEVEL  = 3 )
+.MODEL  PMOS        PMOS ( LEVEL  = 3 )
+.ENDS SUD50NP04-77P_N
+.SUBCKT SUD50NP04-77P_P D G S
+M1  3  GX S S PMOS W=3800000u L=0.25u
+M2  S  GX S D NMOS W=3800000u L=0.38u
+.MODEL  PMOS        PMOS ( LEVEL  = 3 )
+.MODEL  NMOS        NMOS ( LEVEL  = 3 )
+.ENDS SUD50NP04-77P_P
+"""
+    # Control, dual N-channel wrapper: Si7980DP :35941 -> Si7980DPC1 (:35947, M1 NMOS) and Si7980DPC2 (:35975) ->
+    # Si7980DPC2_MOS (:35979, M1 NMOS). Both channels NMOS, so K1's single-channel rule files it nmos and K1b keeps it.
+    SI7980DP = """.SUBCKT Si7980DP D1 G1 S1_D2 G2 S2
+X1    D1    G1 S1_D2 Si7980DPC1
+X2    S1_D2 G2 S2    Si7980DPC2
+XSDC2 S2    S1_D2    Si7980DPC2_SCHOTTKY
+.ENDS Si7980DP
+.SUBCKT Si7980DPC1 D G S
+M1 3 GX S S NMOS W= 1493296u L= 0.25u
+M2 S GX S D PMOS W= 1493296u L= 2.296e-07
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.ENDS Si7980DPC1
+.SUBCKT  Si7980DPC2 D G S
+X1 D G S Si7980DPC2_MOS
+X2 S D   Si7980DPC2_SCHOTTKY
+.ENDS Si7980DPC2
+.SUBCKT Si7980DPC2_MOS D G S
+M1 3 GX S S NMOS W= 1839954u L= 0.25u
+M2 S GX S D PMOS W= 1839954u L= 2.515e-07
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.ENDS Si7980DPC2_MOS
+"""
+    SIX = (("Si7501DN", "6 2 1 5 4", SI7501DN), ("Si3850ADV", "D G1 S1 G2 S2", SI3850ADV),
+           ("Si3850DV", "2 1 6 3 4", SI3850DV), ("Si4500BDY", "D G1 S1 G2 S2", SI4500BDY),
+           ("Si4501ADY", "D G1 S1 G2 S2", SI4501ADY), ("Si4544DY", "D G1 S1 G2 S2", SI4544DY))
+
+    def scan(self, text):
+        """index.py on a temp library file at the catalog's path (K1VishayWrappers.scan, returning the entries)."""
+        d = tempfile.mkdtemp(prefix="bs-k1b-")
+        try:
+            os.makedirs(os.path.join(d, "microcap-12"))
+            p = os.path.join(d, "microcap-12", "vishaymosfet.lib")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            out, st = [], Counter()
+            IX.scan_file("raw", d, p, out, st)
+            return {e["mpn"]: e for e in out}
+        finally:
+            import shutil
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_complementary_duals_file_other(self):
+        e = self.scan("".join(text for _, _, text in self.SIX) + self.SUD50NP04_77P + self.SI7980DP)
+        for name, _, _ in self.SIX:
+            self.assertEqual(e[name]["kind"], "other", name)
+            # a kind `other` can become a fragment where `nmos` could not (is_fragment): the six are plain parts
+            self.assertNotIn("_frag", e[name], name)
+        self.assertEqual(e["SUD50NP04-77P"]["kind"], "other")  # the same shape already `other`: rule and catalog agree
+        self.assertEqual(e["Si7980DP"]["kind"], "nmos")        # dual N-channel: both channels NMOS, not complementary
+        # a rule, not six line-dependent id overrides: the six are not in the correction file at all
+        with open(os.path.join(HERE, "kind-overrides.json"), encoding="utf-8") as fh:
+            ovj = json.load(fh)
+        by_part = {k.upper() for k in (ovj.get("by_part") or {})}
+        ov_mpns = {(o.get("mpn") or "").upper() for o in (ovj.get("overrides") or {}).values()}
+        for name, _, _ in self.SIX:
+            self.assertNotIn(name.upper(), by_part, name)
+            self.assertNotIn(name.upper(), ov_mpns, name)
+
+    def test_complementary_dual_in_place(self):
+        for name, pins, text in self.SIX:
+            info = RR.index_text(text)
+            e = {"id": "x", "mpn": name, "kind": "nmos", "pins": pins.split(), "type": "subckt", "line": 1, "description": ""}
+            self.assertTrue(RR.wanted(e), name)
+            f = RR.features(info, e)
+            self.assertEqual(f["rc"], set(), name)  # the wrapper holds no real transistor of its own
+            d = RR.decide(e, f, info)
+            self.assertIsNotNone(d, name)
+            self.assertEqual(d[0], "other", name)
+            self.assertIn("complementary", d[1], name)
+        # control: a dual N-channel wrapper (both channels NMOS) is not a complementary dual and does not move
+        info = RR.index_text(self.SI7980DP)
+        e = {"id": "y", "mpn": "Si7980DP", "kind": "nmos", "pins": "D1 G1 S1_D2 G2 S2".split(), "type": "subckt",
+             "line": 1, "description": ""}
+        self.assertIsNone(RR.decide(e, RR.features(info, e), info))
+        # control: SUD50NP04-77P is the same complementary shape already filed `other`: no rule looks at it
+        info = RR.index_text(self.SUD50NP04_77P)
+        e = {"id": "z", "mpn": "SUD50NP04-77P", "kind": "other", "pins": "D G1 S1 G2 S2".split(), "type": "subckt",
+             "line": 1, "description": ""}
+        self.assertFalse(RR.wanted(e))
+        self.assertIsNone(RR.decide(e, RR.features(info, e), info))
+
+    def test_lt1797_override_survives_a_line_shift(self):
+        import hashlib
+        shipped = "fdfcbc30303d41c4"
+        shifted = hashlib.sha1(b"raw/microcap-12/linear.lib#LT1797@21990").hexdigest()[:16]
+        self.assertNotEqual(shifted, shipped)  # the id carries the line number: one line down is another id
+        path = os.path.join(HERE, "kind-overrides.json")
+        base = {"id": shifted, "mpn": "LT1797", "kind": "regulator", "pins": ["3", "4", "5", "2", "1"], "type": "subckt",
+                "file": "microcap-12/linear.lib", "line": 21990, "source": "raw", "description": ""}
+        e = dict(base)
+        self.assertEqual(IX.apply_kind_overrides([e], path), 1)
+        self.assertEqual(e["kind"], "opamp")
+        # the same part name in another file must not take it (the by_part record names its file)
+        e2 = {**base, "id": "x", "file": "other/linear.lib"}
+        self.assertEqual(IX.apply_kind_overrides([e2], path), 0)
+        self.assertEqual(e2["kind"], "regulator")
+        # a neighbouring name does not take it
+        e3 = {**base, "id": "y", "mpn": "LT1798"}
+        self.assertEqual(IX.apply_kind_overrides([e3], path), 0)
+        self.assertEqual(e3["kind"], "regulator")
+        # the key is norm(mpn): case and punctuation do not matter
+        e4 = {**base, "id": "z", "mpn": "lt-1797"}
+        self.assertEqual(IX.apply_kind_overrides([e4], path), 1)
+        self.assertEqual(e4["kind"], "opamp")
+        # the same `was` guard as the id-keyed map: the shipped catalog's comparator kind does not match `was` regulator
+        e5 = {**base, "id": "w", "kind": "comparator"}
+        self.assertEqual(IX.apply_kind_overrides([e5], path), 0)
+        self.assertEqual(e5["kind"], "comparator")
+        # one source of truth: LT1797 is not also keyed by the line-dependent id, and the in-place check treats a
+        # by_part hit as placed (it must not try to move an entry the part-level decision already placed)
+        with open(path, encoding="utf-8") as fh:
+            ovj = json.load(fh)
+        self.assertNotIn(shipped, ovj.get("overrides") or {})
+        self.assertIn("LT1797", ovj.get("by_part") or {})
+        rec = ovj["by_part"]["LT1797"]
+        self.assertEqual((rec["kind"], rec["was"], rec["file"]), ("opamp", "regulator", "microcap-12/linear.lib"))
+        self.assertTrue(RR.placed({"id": "p", "mpn": "LT1797", "kind": "regulator", "file": "microcap-12/linear.lib",
+                                   "source": "raw"}, {}, set(), ovj.get("by_part")))
+        self.assertFalse(RR.placed({"id": "q", "mpn": "LT1797", "kind": "regulator", "file": "other/linear.lib",
+                                    "source": "raw"}, {}, set(), ovj.get("by_part")))
+
+    def test_jellybeans_lists_lt1797_as_an_op_amp(self):
+        # jellybeans.json is the hand-maintained coverage checklist (coverage.py reads it; audit_ics_specs.py turns it
+        # into the audit's re-kind name sets): the list a part sits in is its kind.
+        with open(os.path.join(HERE, "jellybeans.json"), encoding="utf-8") as fh:
+            jb = json.load(fh)
+        cmp_parts = (jb["core"].get("comparator") or []) + (jb["extended"].get("comparator") or [])
+        self.assertNotIn("LT1797", cmp_parts)
+        self.assertIn("LT1797", jb["extended"]["opamp"])
+        SPECS = _load("audit_ics_specs")
+        self.assertNotIn("LT1797", SPECS.JB["comparator"])
+        self.assertIn("LT1797", SPECS.JB["opamp"])
+
+    def test_audit_rekind_counts_match_their_records(self):
+        # counts.rekinded_out is audit_ics.py:453's snapshot len(rekind); the follow-up append scripts rewrote the audit
+        # files without recomputing it, so four were stale. Covered: every audit file with the field (nmos/pmos use a
+        # different key, `rekinded`).
+        bad, files = [], 0
+        for name in ("regulator", "comparator", "reference", "opamp", "timer", "logic"):
+            with open(os.path.join(HERE, "audit", name + ".json"), encoding="utf-8") as fh:
+                a = json.load(fh)
+            got = (a.get("counts") or {}).get("rekinded_out")
+            if got is None:
+                continue
+            files += 1
+            want = len(a.get("rekind") or [])
+            if got != want:
+                bad.append(f"{name}.json: counts.rekinded_out {got} != len(rekind) {want}")
+        self.assertEqual(files, 6, "audit files carrying counts.rekinded_out no longer number six")
+        self.assertEqual(bad, [], "; ".join(bad))
 
 
 if __name__ == "__main__":

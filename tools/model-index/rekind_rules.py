@@ -16,8 +16,10 @@ catalog without a full re-index, from each entry's source text:
 
     python -I tools/model-index/rekind_rules.py [--catalog ui/public/catalog] [--dry-run] [--list FILE]
 
-- the decision per entry goes into kind-overrides.json (`{"kind", "was", "mpn", "why": "rule: ..."}`), which index.py
-  applies, so the next index run gives the same kinds;
+- the decision per entry goes into kind-overrides.json (`{"kind", "was", "mpn", "why": "rule: ..."}`, keyed by the
+  entry id: the evidence is one bench run of one copy), which index.py applies, so the next index run gives the same
+  kinds. Part-level corrections live in the file's `by_part` map (normalised part number, optional file/source), which
+  index.py and placed() consult when the id is not listed;
 - the entries move in the shards (categories.json follows), their live-view equivalents move to the new kind's
   model-equiv file, and their ids go to rekind-moved.ids; then run `bspice models reshard` and
   `bspice models validate --kind all --ids tools/model-index/rekind-moved.ids --force` (rebuild.py's rekind step does
@@ -242,8 +244,14 @@ def decide(e, f, info):
     if k in ("nmos", "pmos") and e["type"] == "subckt" and f is not None:
         # K1: the kind must be the channel index.py files: the single real-transistor channel a wrapper's X cards reach
         # (file-level pass in index.py), else the first M card's model. Same predicate, same local `.MODEL` scope.
+        # K1b: a wrapper whose X cards reach both channels is a complementary N+P dual (both channels in one model) and
+        # is `other`, the catalog's kind for a multi-transistor package - the same decision index.py's pass files.
         if not f["rc"] and f["x"]:
-            pol = IX.wrapper_channel(f["x"], _Siblings(info), 3)
+            chans = IX.wrapper_channels(f["x"], _Siblings(info), 3)
+            if chans == {"nmos", "pmos"}:
+                return "other", ("complementary N+P dual: its X cards reach both an NMOS and a PMOS transistor "
+                                 "(both channels in one model)")
+            pol = next(iter(chans)) if len(chans) == 1 else None
             if pol and pol != k:
                 return pol, f"MOSFET: the single transistor channel its X cards reach is {pol} (its transistor model), filed as {k}"
             return None
@@ -266,9 +274,13 @@ def save_json(p, data, **kw):
     RK.save_json(p, data, **kw)
 
 
-def placed(e, ov, held):
-    """Entries a decision already placed: a rekind override, an audit rekind, a bench-review hold."""
+def placed(e, ov, held, by_part=None):
+    """Entries a decision already placed: a rekind override, an audit rekind, a bench-review hold, and a part-keyed
+    `by_part` override that applies (the entry's kind is its `was`, or already its `kind`)."""
     if e["id"] in ov or e["id"] in held:
+        return True
+    o = IX.by_part_override(e, by_part or {})
+    if o and e["kind"] in (o.get("was"), o.get("kind")):
         return True
     a = e.get("audit") or {}
     return "kind" in (a.get("was") or {})
@@ -334,10 +346,11 @@ def run(cat, dry=False, list_path=None):
     entries = all_entries(cat)
     ovj = load_json(OVERRIDES, {"overrides": {}})
     ov = ovj.setdefault("overrides", {})
+    by_part = ovj.get("by_part") or {}
     held = set(load_json(HOLD, {}).get("hold", {}))
     files = Files()
     moves, rows = [], []
-    todo = [e for e in entries if not e.get("encrypted") and not placed(e, ov, held) and wanted(e)]
+    todo = [e for e in entries if not e.get("encrypted") and not placed(e, ov, held, by_part) and wanted(e)]
     todo.sort(key=lambda e: (e["source"], e["file"]))
     for e in todo:
         info = files.get(e["source"], e["file"]) if e["type"] == "subckt" else None
@@ -360,7 +373,9 @@ def run(cat, dry=False, list_path=None):
         return rows
     ovj["about"] = ("Entries filed under another kind than index.py's rules give them. rekind.py: entries that run in ngspice but whose kind's "
                     "bench finished without finding that kind's behaviour are filed under other. rekind_rules.py (why starts with 'rule:'): "
-                    "zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. Applied by index.py.")
+                    "zeners / TVS, capacitor models, MOSFETs and current-sense amplifiers the old rules missed. `overrides` is keyed by the "
+                    "catalog id and holds one model copy's decision; `by_part` is keyed by the normalised part number (optional file/source) "
+                    "and holds part-level knowledge that must survive a line shift. Applied by index.py.")
     save_json(OVERRIDES, ovj, indent=1)
     RK.write_shards(cat, entries)
     print(f"live-view equivalents moved: {move_equivs(cat, moves)}")
