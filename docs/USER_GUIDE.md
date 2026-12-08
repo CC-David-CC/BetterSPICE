@@ -1405,6 +1405,9 @@ edits the same document you see, with the same operations as your own clicks.
 - **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a
   comment). CLI: `bspice export-spice f.bsc -o out.cir`. From 1.1.0 the file is the deck Simulate runs: a line the run leaves
   out of model text (a `.control` block, for example) is a `* left out:` comment in it too.
+  **File > Export SPICE netlist with sheets as subcircuits** (1.2.0, on only when the circuit has sheets) keeps the sheets:
+  one `.subckt` per sheet and one `X` line per placed sheet, the same sheet placed twice is one definition. A part with a
+  vendor model, or a sheet whose file is not loaded, is refused with the reason. CLI: `bspice export-spice f.bsc --hier`.
   From 0.7.0 the export also writes comparators, the 555 and 556 timers, regulators of every kind, LDOs, supercapacitors,
   three-terminal capacitors, ferrite beads, crystals, resonators and varistors, with the datasheet fields they carry.
   Each one is checked against ngspice. From 0.8.0 the voltage-controlled switch exports with the engine's own smooth

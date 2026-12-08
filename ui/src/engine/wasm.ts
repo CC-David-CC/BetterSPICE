@@ -534,9 +534,15 @@ const commentText = (s: string) => String(s).replace(/\p{Cc}/gu, ' ');
 
 /** ngspice netlist of a circuit through the WASM engine's exportSpice (File → Export SPICE netlist). Parts the engine
  *  does not simulate are left out and listed in a comment at the top. Throws Diag[] (as an Error with .diags) on failure. */
-export async function exportSpiceNetlist(doc: BscDoc): Promise<{ text: string; left: string[] }> {
+export async function exportSpiceNetlist(doc: BscDoc, hier = false): Promise<{ text: string; left: string[] }> {
   const m = await loadWasmModule();
   if (typeof m.exportSpice !== 'function') throw Object.assign(new Error('This WASM engine build has no exportSpice. Rebuild ui/src/engine/wasm/pkg (scripts/ensure-wasm.mjs).'), { diags: [] });
+  if (hier) {
+    // P17: the ROOT document (sheets kept) goes in as it is; the engine refuses what has no hierarchical form (a vendor part,
+    // a sheet whose file is not loaded) with a diagnostic, and nothing is left out silently
+    try { return { text: String(m.exportSpice(JSON.stringify(doc), true)), left: [] }; }
+    catch (e) { const ds = toDiags(e); throw Object.assign(new Error(ds.map(x => x.message).join(' ')), { diags: ds }); }
+  }
   const left = new Map<string, string>();
   for (let round = 0; round < 8; round++) {
     const d = left.size ? { ...doc, parts: doc.parts.filter(p => !left.has(p.id)) } : doc;

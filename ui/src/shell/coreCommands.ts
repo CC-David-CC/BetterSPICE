@@ -53,11 +53,13 @@ import { threadSetting, threadChoices, cores, autoThreads } from '@/state/thread
 import { predictorOn, predictorNote } from '@/state/predictor';
 import { parkedOn } from './parked';
 
-/** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
-async function exportNetlist() {
+/** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir.
+ *  `hier` (P17): the root document with its sheets goes to exportSpice(json, true): one .subckt per sheet, an X line per placed
+ *  sheet. The desktop takes the WASM path too (export_accurate_deck refuses hier); the engine refuses vendor parts and says which. */
+async function exportNetlist(hier = false) {
   const r = C.root.peek();
-  const fl = hasSheets(r) ? flatten(r) : null;
-  const d = fl ? fl.doc : withAuxLabels(r);
+  const fl = hasSheets(r) && !hier ? flatten(r) : null;
+  const d = fl ? fl.doc : hier ? r : withAuxLabels(r);
   // sheets whose contents are not loaded (a file that was never opened) are missing from the netlist: say so
   const gone = (fl?.missing.length ? ` · sheet${fl.missing.length > 1 ? 's' : ''} ${fl.missing.join(', ')} not loaded, left out` : '')
     + (fl?.refused.length ? ` · sheet id${fl.refused.length > 1 ? 's' : ''} ${fl.refused.join(', ')} with a slash, colon or backslash, left out` : '');
@@ -67,14 +69,14 @@ async function exportNetlist() {
     // desktop: parts with vendor models go in as Simulate runs them (the deck with their definitions); the engine's own
     // export only writes a comment for them, and the toast said "Exported" over a netlist without those parts
     let deck: string | null = null;
-    if (D.isDesktop()) {
+    if (D.isDesktop() && !hier) {
       const { invoke } = await import('@tauri-apps/api/core');
       try { deck = await invoke<string | null>('export_accurate_deck', { json: JSON.stringify(d), path: C.filePath.peek() }); }
       catch (e) { throw Object.assign(new Error(typeof e === 'string' ? e : 'The vendor models could not be read.'), { diags: Array.isArray(e) ? e : [] }); }
     }
-    const { text, left } = deck !== null ? { text: deck, left: [] as string[] } : await exportSpiceNetlist(d);
+    const { text, left } = deck !== null ? { text: deck, left: [] as string[] } : await exportSpiceNetlist(d, hier);
     const skipped = notExported(text);
-    const out = skipped.length ? ` · not in the netlist: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''} (${D.isDesktop() ? 'no ngspice form' : 'the desktop app writes vendor models, this browser cannot read them'})` : '';
+    const out = skipped.length ? ` · not in the netlist: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''} (${D.isDesktop() || hier ? 'no ngspice form' : 'the desktop app writes vendor models, this browser cannot read them'})` : '';
     const long = gone || out ? 9000 : undefined;
     if (D.isDesktop()) {
       const path = await D.saveFile(text, null, name, [{ name: 'SPICE netlist', extensions: ['cir', 'sp', 'net'] }]);
@@ -182,6 +184,7 @@ export function registerCoreCommands() {
     { id: 'file.reportAll', label: 'Generate report with every section', group: 2, run: () => { void import('@/panels/report/report').then(m => m.generateReport()); } },
     { id: 'file.import', label: 'Import KiCad / EasyEDA / LTspice / Altium / Multisim / SPICE…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => { exportNetlist(); } },
+    { id: 'file.exportNetlistHier', label: 'Export SPICE netlist with sheets as subcircuits…', menuPath: 'File/Export SPICE netlist with sheets as subcircuits', group: 2, run: () => { exportNetlist(true); }, enabled: () => hasSheets(C.root.value), disabledHint: 'This circuit has no sheets. Add a sheet first.' },
     { id: 'file.share', label: 'Share link…', menuPath: 'File/Share link', group: 2, run: () => openDialog('share') },
     { id: 'file.exportHtml', label: 'Export interactive HTML…', menuPath: 'File/Export interactive HTML', group: 2, run: () => { void import('@/panels/share/ShareDialog').then(m => m.exportHtmlWithToast()); } },
     { id: 'file.exportPng', label: 'Export image (SVG / PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export image', group: 2, run: () => openDialog('export') },
