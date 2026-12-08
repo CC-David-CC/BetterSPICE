@@ -1,0 +1,14 @@
+{
+ "note": ".sens of a diode stage: every parameter row both simulators compute, against ngspice's .sens. ngspice does not differentiate the diode series resistance (its d1:rs row is 0); ours is the real derivative and is listed as a knownDifference.",
+ "analyses": [
+  {"type": "sens", "output": "V(OUT)"}
+ ],
+ "knownDifferences": [
+  {
+   "analysis": "sens",
+   "signal": "D1.rs",
+   "bound": 0.00035,
+   "why": "ngspice's .sens does not compute the diode series-resistance row: d1:rs is 0 for every deck. Ours is +3.4571425e-4 V/ohm, confirmed by a whole-operating-point central difference through bs-engine (+3.4571422e-4 V/ohm, 1e-7 relative) and by the physics: the diode current flows through Rs, so dV(OUT)/dRs is the current times the divider factor. The bound is the measured row, not a loosened tolerance."
+  }
+ ]
+}

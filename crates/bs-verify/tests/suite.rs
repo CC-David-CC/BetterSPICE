@@ -250,3 +250,246 @@ fn a_vendor_circuit_with_only_an_op_or_nothing_compared_is_not_approx_zero() {
     assert!(r.skipped.as_deref().is_some_and(|s| s.contains("nothing was compared")), "{:?}", r.skipped);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Check V34: `.tf`, `.four` and `.sens` through `verify_file` on their verification circuits.
+//
+// These are the run tests W111-v34-builder turns green together with the circuits they name. They fail today because
+// `AnalysisSpec` has no `tf` / `four` / `sens` variant (the crate's tests do not compile) and because the three
+// `verification/circuits/<name>.bsc` + `<name>.verify.json` files do not exist yet. The row names, order and units
+// below are the contract; the tolerances are the measured ones of `notes/REPORT-P2.md` 5.1/5.2 and
+// `notes/REPORT-P2sens.md` 6.2.
+
+/// V34 `.tf`: `verification/circuits/tf_opamp.bsc` + `.verify.json`
+/// `{"analyses":[{"type":"tf","source":"V1","output":"V(OUT)"}]}`.
+///
+/// The circuit is the inverting op-amp stage of `notes/baseline-P2/ngspice/tf-inverting-opamp.json` (V1 0.1 V, Rin 1 k,
+/// Rf 10 k, E1 VCVS gain -1e5, Ro 50 ohm): a stage, not only a divider. Engine side: `bs_engine::tf::tf(c, "V(OUT)",
+/// "V1")`. ngspice side: the same exported deck with `.tf V(OUT) V1` (plot `tf1`, raw vectors `Transfer_function`,
+/// `output_impedance_at_V(OUT)` and `V1#Input_impedance`, matched case-insensitively).
+///
+/// Rows (exact names, in this order): `gain` (V/V), `input_impedance` (ohm), `output_impedance` (ohm), each compared
+/// with ngspice at 1e-6 relative (REPORT-P2 5.1 measured <= 1.9e-12). `ours_at` / `ref_at` carry ours and ngspice's
+/// value, the `SignalResult` convention, so the first row proves which simulator each number came from.
+#[test]
+fn tf_analysis_against_ngspice() {
+    bs_ngspice::require_ngspice!();
+    let r = bs_verify::verify_file(&suite("tf_opamp.bsc"));
+    assert!(r.pass, "tf_opamp fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    let a = r.analyses.iter().find(|a| a.kind == "tf").unwrap_or_else(|| panic!("no tf analysis in {}", bs_verify::text_table(&[r.clone()], false)));
+    let names: Vec<&str> = a.signals.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["gain", "input_impedance", "output_impedance"], "the three .tf rows");
+    let gain = &a.signals[0];
+    assert!((gain.ours_at - (-9.998894622144253)).abs() < 1e-9, "our gain {} is not the exact -19999999/2000221", gain.ours_at);
+    assert!((gain.ref_at - (-9.998894622144253)).abs() < 1e-5, "ngspice's gain {}", gain.ref_at);
+}
+
+/// V34 `.four`: `verification/circuits/four_clipped.bsc` + `.verify.json`
+/// `{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":9,"grid":200,"periods":1,
+///   "stop":0.004,"maxStep":5e-7}]}`.
+///
+/// A 1 kHz sine driven through 1 k into a diode clipper (D1 OUT to ground, is 1e-14, n 1, rs 1): a clipped sine with
+/// real harmonics, not a closed form. Engine side: `bs_engine::four::four(c, "V(OUT)", &FourOptions { f0: 1000.0,
+/// harmonics: 9, grid: 200, periods: 1, settle: None }, 0.004, 5e-7, &o)`.
+///
+/// ngspice side: shared-library ngspice does not execute the `.four` card (notes/baseline-P2/ngspice/README.md), so the
+/// reference is the routine the card calls. W111 runs the same `.tran 5e-7 4e-3 0 5e-7` deck through the public
+/// `bs_ngspice::NgSpice::get(None)` / `Session` (`load_netlist`, `run`), then `set nfreqs=10` and `fourier 1e3 v(out)`
+/// through `Session::command_output`, and parses the printed table: the header
+/// `No. Harmonics: 9, THD: <x> %, Gridsize: 200, Interpolation Degree: 1, No. Periods: 1` and one row per harmonic
+/// `n freq mag phase norm_mag norm_phase`. Harmonic 0 is ngspice's DC row and is not ours (the engine reports `dc`, not
+/// a harmonic 0), so only 1..=9 are compared.
+///
+/// Rows (exact names, in this order): `H1`..`H9`, then `THD`. A harmonic row compares magnitude (`max_abs`, V: 1e-4
+/// relative above a 1e-6 V floor, absolute below it) and phase (`secondary`, degrees: 0.01 deg where both magnitudes are
+/// above that floor). `THD` compares the fraction (engine `thd`; ngspice's printed percent / 100) at 1e-4 relative with
+/// a 1e-6 absolute floor. `ng_points` counts the parsed ngspice table rows, so >= 9 proves the table was read.
+#[test]
+fn four_analysis_against_ngspice() {
+    bs_ngspice::require_ngspice!();
+    let r = bs_verify::verify_file(&suite("four_clipped.bsc"));
+    assert!(r.pass, "four_clipped fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    let a = r.analyses.iter().find(|a| a.kind == "four").unwrap_or_else(|| panic!("no four analysis in {}", bs_verify::text_table(&[r.clone()], false)));
+    let names: Vec<&str> = a.signals.iter().map(|s| s.name.as_str()).collect();
+    let want: Vec<String> = (1..=9).map(|n| format!("H{n}")).chain(std::iter::once("THD".to_string())).collect();
+    let want: Vec<&str> = want.iter().map(|s| s.as_str()).collect();
+    assert_eq!(names, want, "the nine harmonics and the THD row");
+    assert!(a.ng_points >= 9, "the ngspice fourier table was parsed into {} points", a.ng_points);
+    assert!(a.signals[0].ours_at > 0.1 && a.signals[0].ref_at > 0.1, "H1 of the clipped sine: ours {} ngspice {}", a.signals[0].ours_at, a.signals[0].ref_at);
+}
+
+/// V34 `.sens`: `verification/circuits/sens_diode.bsc` + `.verify.json`
+/// `{"analyses":[{"type":"sens","output":"V(OUT)"}],
+///  "knownDifferences":[{"analysis":"sens","signal":"D1.rs","bound":0.00035,
+///    "why":"ngspice .sens does not compute the diode series-resistance row ... ours +3.4571425e-4 V/ohm ..."}]}`.
+///
+/// The `.bsc` is the diode stage of `crates/bs-engine/tests/circuits/p2/sens-diode.bsc` (V1 1 V, R1 1 k, D1 is 1e-14
+/// n 1 rs 1, OUT): a nonlinear stage. Engine side: `bs_engine::sens::sens(c, "V(OUT)", &[], &o)`. ngspice side: `.sens
+/// V(OUT)` on the same exported deck (plot `sens1`; raw vectors `v1`, `r1`, `d1:is`, `d1:n`, `d1:rs`).
+///
+/// Rows (exact names, in circuit order): `V1.v`, `R1.r`, `D1.is`, `D1.n`, `D1.rs`: every row both simulators have.
+/// The primary number is the sensitivity (engine `sensitivity`; ngspice's `<part>`, `<part>_<param>` or
+/// `<part>:<param>` vector), compared at 1e-5 relative, 5e-5 for a diode `n` (ngspice's own d1:n is 1.58e-5 off,
+/// REPORT-P2sens 6.2); where ngspice also has a `<raw>_scale` vector, `normalized_relative` is compared in the same
+/// row. ngspice's `d1:rs` is 0 although Rs takes part in its operating point (W89, sens-diode): the relative check
+/// cannot pass, and the sidecar's `knownDifferences` entry passes the row as PASS! (`reference == "known"`) when
+/// |ours - 0| is inside its bound. The row must carry ours and ngspice's numbers in `ours_at` / `ref_at`, not hide
+/// them, and no tolerance may be loosened for it.
+#[test]
+fn sens_analysis_against_ngspice() {
+    bs_ngspice::require_ngspice!();
+    let r = bs_verify::verify_file(&suite("sens_diode.bsc"));
+    assert!(r.pass, "sens_diode fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    let a = r.analyses.iter().find(|a| a.kind == "sens").unwrap_or_else(|| panic!("no sens analysis in {}", bs_verify::text_table(&[r.clone()], false)));
+    let names: Vec<&str> = a.signals.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["V1.v", "R1.r", "D1.is", "D1.n", "D1.rs"], "every row both simulators have");
+    let rs = a.signals.iter().find(|s| s.name == "D1.rs").expect("the D1.rs row");
+    assert!(rs.pass && rs.reference == "known", "D1.rs must pass only as the sidecar's known difference: {} {} / {}", rs.detail, rs.reference, rs.diagnosis);
+    assert!(rs.diagnosis.contains("known difference"), "{}", rs.diagnosis);
+    assert_eq!(rs.unit, "V/ohm", "the sensitivity unit of a resistance row");
+    assert_eq!(rs.ref_at, 0.0, "ngspice's d1:rs vector is 0");
+    assert!((rs.ours_at - 3.457142528262257e-4).abs() < 1e-7, "ours {}", rs.ours_at);
+    assert!(a.ng_points >= 4, "the ngspice .sens rows were compared into {} points", a.ng_points);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Check V34 review: the W118 findings F1 (`.sens` instance-parameter mapping), F3 (grid / periods reach ngspice) and
+// F5/F6 (`I(...)` outputs and the `.tf` unit of a current source).
+
+/// V34 F1 (W118): a `.sens` row of an instance parameter is compared with ngspice's `<part>_<param>` vector, not with
+/// the zero-valued `<part>:<param>` model-parameter spelling; the multiplier row is `<part>_m`.
+///
+/// The two circuits are W118's reproducers (`tmp/W118-v34-review/cases/sens_area.bsc` and `sens_mult.bsc`: the delivered
+/// `sens_diode` stage with `"area": 2` / `"mult": 2` on D1). Probed with `bspice ngspice --analysis '.sens V(OUT)'`,
+/// ngspice's real rows are `d1_area` = `d1_m` = -0.0122076264 V/1 while `d1:area` / `d1:m` are 0; ours are
+/// -0.0122075953, 2.6e-9 relative at ngspice's default reltol (1.3e-8 at the suite's 1e-6), so the row passes at
+/// SENS_REL once it is mapped to the real vector. `D1.rs` stays the sidecar's known difference (`d1:rs` = 0) as in
+/// `sens_diode`.
+#[test]
+fn sens_instance_parameters_compare_the_underscore_vectors() {
+    bs_ngspice::require_ngspice!();
+    let bsc = |extra: &str| {
+        format!(
+            r#"{{"bsc":1,"name":"Diode DC sensitivity (sens)","category":"Verification","parts":[
+             {{"id":"GND1","type":"gnd","pins":[[0,12]]}},
+             {{"id":"V1","type":"vdc","pins":[[0,0],[0,12]],"p":{{"v":1,"tol":0}}}},
+             {{"id":"R1","type":"res","pins":[[0,0],[12,0]],"p":{{"r":1000,"tol":0}}}},
+             {{"id":"D1","type":"diode","pins":[[12,0],[12,12]],"p":{{"is":1e-14,"n":1,"rs":1{extra}}}}},
+             {{"id":"GND2","type":"gnd","pins":[[12,12]]}}],
+             "wires":[],"labels":[{{"name":"IN","at":[0,0]}},{{"name":"OUT","at":[12,0]}}],"probes":[]}}"#
+        )
+    };
+    let spec: bs_verify::Spec = serde_json::from_str(
+        r#"{"analyses":[{"type":"sens","output":"V(OUT)"}],
+            "knownDifferences":[{"analysis":"sens","signal":"D1.rs","bound":0.00035,"why":"ngspice's d1:rs is 0"}]}"#,
+    )
+    .expect("the sens probe sidecar parses");
+    // the area-2 and mult-2 decks give the same ngspice row value: area * mult is the same, so dV/d(area) = dV/d(mult).
+    // The exact number moves with ngspice's reltol (the W118 probe ran its default 1e-3, this comparison the suite's
+    // 1e-6: -0.01220763 / -0.01220764); the wrong vector is exactly 0, so a relative check is what pins the mapping.
+    for (extra, row, vector, ng) in [
+        (", \"area\": 2", "D1.area", "d1_area", -0.012207626388838667),
+        (", \"mult\": 2", "D1.mult", "d1_m", -0.012207626388838667),
+    ] {
+        let c = bs_engine::load(&bsc(extra)).expect("the sens probe circuit loads");
+        let r = bs_verify::verify_circuit(c, &spec, "sens_instance.bsc");
+        assert!(r.pass, "{row} is not compared with its real ngspice row:\n{}", bs_verify::text_table(&[r.clone()], true));
+        let a = r.analyses.iter().find(|a| a.kind == "sens").expect("a sens analysis");
+        let sg = a.signals.iter().find(|s| s.name == row).unwrap_or_else(|| panic!("no {row} row in {}", bs_verify::text_table(&[r.clone()], false)));
+        assert!(sg.pass, "{row} fails: {}", sg.detail);
+        assert!((sg.ref_at - ng).abs() / ng.abs() < 1e-5, "{row} was compared with ngspice's {} instead of {ng} (the zero of the wrong vector?)", sg.ref_at);
+        assert!(sg.detail.contains(vector), "{row} did not use ngspice's {vector}: {}", sg.detail);
+    }
+}
+
+/// V34 F3 (W118): `set fourgridsize` and `set nperiods` reach ngspice-47, so a sidecar's `grid` / `periods` are compared
+/// on their own window instead of ngspice's 200-point, one-period default.
+///
+/// The clipped sine's H3 differs between the engine's grid-20 and grid-200 Fourier windows by about 1 % (its harmonics
+/// move with the interpolation grid), so the grid-20 comparison can only pass at FOUR_REL 1e-4 when ngspice ran the same
+/// 20-point grid; the test runs both and asserts the H3 values really differ. The damped sine (theta 500) over three
+/// periods gives a different H1 from one period, so the three-period pass proves `nperiods` was read (and the analysis'
+/// header self-check would fail it loudly if the printed `Gridsize:` / `No. Periods:` were not the sidecar's).
+#[test]
+fn four_grid_and_periods_reach_ngspice() {
+    bs_ngspice::require_ngspice!();
+    let text = std::fs::read_to_string(suite("four_clipped.bsc")).expect("four_clipped.bsc reads");
+    let run = |sidecar: &str, file: &str| {
+        let spec: bs_verify::Spec = serde_json::from_str(sidecar).expect("the four sidecar parses");
+        bs_verify::verify_text(&text, &spec, file)
+    };
+    let g20 = run(r#"{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":9,"grid":20,"periods":1,"stop":0.004,"maxStep":5e-7}]}"#, "four_g20.bsc");
+    let g200 = run(r#"{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":9,"grid":200,"periods":1,"stop":0.004,"maxStep":5e-7}]}"#, "four_g200.bsc");
+    for (r, what) in [(&g20, "grid 20"), (&g200, "grid 200")] {
+        assert!(r.pass, "{what} fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    }
+    let h3 = |r: &bs_verify::CircuitResult| {
+        r.analyses[0].signals.iter().find(|s| s.name == "H3").unwrap_or_else(|| panic!("no H3 row: {}", bs_verify::text_table(&[r.clone()], false))).ours_at
+    };
+    let (a, b) = (h3(&g20), h3(&g200));
+    assert!((a - b).abs() / b.abs() > 1e-3, "H3 is not grid-sensitive (grid 20 {a}, grid 200 {b}), so the grid-20 pass proves nothing");
+    assert_eq!(g20.analyses[0].ng_points, 9, "the nine ngspice table rows");
+    // periods 3 on a damped sine: the window is the last 3 of the 4 simulated periods
+    let mut v: serde_json::Value = serde_json::from_str(&text).expect("the circuit is JSON");
+    v["parts"][1]["p"]["theta"] = serde_json::json!(500.0);
+    let damped = serde_json::to_string(&v).expect("the damped circuit serializes");
+    let d3 = {
+        let spec: bs_verify::Spec = serde_json::from_str(r#"{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":5,"grid":200,"periods":3,"stop":0.004,"maxStep":5e-7}]}"#).unwrap();
+        bs_verify::verify_text(&damped, &spec, "four_damped3.bsc")
+    };
+    let d1 = {
+        let spec: bs_verify::Spec = serde_json::from_str(r#"{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":5,"grid":200,"periods":1,"stop":0.004,"maxStep":5e-7}]}"#).unwrap();
+        bs_verify::verify_text(&damped, &spec, "four_damped1.bsc")
+    };
+    for (r, what) in [(&d3, "periods 3"), (&d1, "periods 1")] {
+        assert!(r.pass, "{what} fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    }
+    let h1 = |r: &bs_verify::CircuitResult| r.analyses[0].signals.iter().find(|s| s.name == "H1").expect("the H1 row").ours_at;
+    let (p3, p1) = (h1(&d3), h1(&d1));
+    assert!((p3 - p1).abs() / p1.abs() > 1e-3, "H1 does not change with the window (3 periods {p3}, 1 period {p1}), so the periods-3 pass proves nothing");
+}
+
+/// V34 N4: a harmonic below the 1e-6 V floor compares its magnitude absolutely and its phase not at all (the row's
+/// `secondary` stays 0 and its detail says why). A clean 1 kHz sine straight across a 1 k resistor leaves H2..H3 at the
+/// transient's numerical residue (H2 about 1.5e-16 V in the engine).
+#[test]
+fn four_phase_below_the_floor_is_not_compared() {
+    bs_ngspice::require_ngspice!();
+    let text = r#"{"bsc":1,"name":"sine","parts":[
+        {"id":"GND1","type":"gnd","pins":[[0,0]]},
+        {"id":"V1","type":"vsin","pins":[[8,0],[0,0]],"p":{"amp":1,"freq":1000,"offset":0}},
+        {"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000,"tol":0}},
+        {"id":"GND2","type":"gnd","pins":[[8,4]]}],
+        "wires":[],"labels":[{"name":"OUT","at":[8,0]}]}"#;
+    let spec: bs_verify::Spec = serde_json::from_str(r#"{"analyses":[{"type":"four","freq":1000,"output":"V(OUT)","harmonics":3,"grid":200,"periods":1,"stop":0.004,"maxStep":5e-7}]}"#).expect("the four sidecar parses");
+    let r = bs_verify::verify_text(text, &spec, "four_sine.bsc");
+    assert!(r.pass, "the clean sine fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    let a = &r.analyses[0];
+    for n in ["H2", "H3"] {
+        let sg = a.signals.iter().find(|s| s.name == n).unwrap_or_else(|| panic!("no {n} row: {}", bs_verify::text_table(&[r.clone()], false)));
+        assert!(sg.ours_at.abs() < 1e-6 && sg.ref_at.abs() < 1e-6, "{n}: ours {} ngspice {}", sg.ours_at, sg.ref_at);
+        assert!(sg.detail.contains("phase not compared"), "{n}: {}", sg.detail);
+        assert_eq!(sg.secondary, 0.0, "{n} compares no phase below the floor: {}", sg.detail);
+    }
+}
+
+/// V34 F5/F6 (W118): a `.tf` from a current source is a transimpedance, so its gain row carries the unit `V/A` (it was
+/// hard-coded `V/V`), and the current-source transfer itself is compared with ngspice's `.tf` (I1 into 1 k: gain 1000,
+/// input impedance 1000 ohm, output impedance 1000 ohm on both sides).
+#[test]
+fn tf_of_a_current_source_has_the_transimpedance_unit() {
+    bs_ngspice::require_ngspice!();
+    let text = r#"{"bsc":1,"name":"tf current source","parts":[
+        {"id":"GND1","type":"gnd","pins":[[0,0]]},
+        {"id":"I1","type":"idc","pins":[[8,0],[0,0]],"p":{"i":0.001}},
+        {"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000,"tol":0}},
+        {"id":"GND2","type":"gnd","pins":[[8,4]]}],
+        "wires":[],"labels":[{"name":"OUT","at":[8,0]}]}"#;
+    let spec: bs_verify::Spec = serde_json::from_str(r#"{"analyses":[{"type":"tf","source":"I1","output":"V(OUT)"}]}"#).expect("the tf sidecar parses");
+    let r = bs_verify::verify_text(text, &spec, "tf_current.bsc");
+    assert!(r.pass, "the current-source .tf fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    let gain = &r.analyses[0].signals[0];
+    assert_eq!(gain.name, "gain");
+    assert_eq!(gain.unit, "V/A", "V(OUT)/I(I1) is a transimpedance, not a voltage gain");
+    assert!((gain.ours_at - 1000.0).abs() < 1e-6 && (gain.ref_at - 1000.0).abs() < 1e-6, "ours {} ngspice {}", gain.ours_at, gain.ref_at);
+}

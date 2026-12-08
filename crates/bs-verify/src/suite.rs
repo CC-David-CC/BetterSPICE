@@ -61,6 +61,9 @@ pub enum EngineRun {
     Waves(bs_engine::types::Waves),
     Ac(bs_engine::types::AcResult),
     Noise(bs_engine::noise::NoiseResult),
+    Tf(bs_engine::tf::TfResult),
+    Four(bs_engine::four::FourResult),
+    Sens(bs_engine::sens::SensResult),
 }
 
 /// Run analysis `a` in the engine only.
@@ -73,6 +76,16 @@ pub fn run_engine(c: &Circuit, a: &AnalysisSpec, o: &SimOptions) -> Result<Engin
         AnalysisSpec::Dc { source, start, stop, step, .. } => analysis::dc_sweep_with(c, source, *start, *stop, *step, o).map(EngineRun::Waves).map_err(txt),
         AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => analysis::ac_with(c, source, *fstart, *fstop, *ppd, o).map(EngineRun::Ac).map_err(txt),
         AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => bs_engine::noise::noise(c, output, source, *fstart, *fstop, *ppd, o).map(EngineRun::Noise).map_err(txt),
+        AnalysisSpec::Tf { source, output } => bs_engine::tf::tf(c, output, source, o).map(EngineRun::Tf).map_err(txt),
+        AnalysisSpec::Four { freq, output, harmonics, grid, periods, settle, stop, max_step } => {
+            let mut fo = bs_engine::fourier::FourOptions::at(*freq);
+            fo.harmonics = *harmonics;
+            fo.grid = *grid;
+            fo.periods = *periods;
+            fo.settle = *settle;
+            bs_engine::four::four(c, output, &fo, *stop, *max_step, o).map(EngineRun::Four).map_err(txt)
+        }
+        AnalysisSpec::Sens { output, param } => bs_engine::sens::sens(c, output, param, o).map(EngineRun::Sens).map_err(txt),
     }
 }
 
@@ -232,6 +245,10 @@ pub fn measure(c: &Circuit, e: &Expect, run: &EngineRun) -> Result<(f64, String)
             }
             s => Err(format!("noise expects name onoise, inoise, onoise_total or inoise_total, not {s}")),
         },
+        // the scalar analyses are compared with ngspice's own table; a closed-form expect reads a waveform or an op
+        EngineRun::Tf(_) => Err("a tf result has no expect measure: its rows are compared with ngspice .tf".into()),
+        EngineRun::Four(_) => Err("a four result has no expect measure: its rows are compared with ngspice's fourier table".into()),
+        EngineRun::Sens(_) => Err("a sens result has no expect measure: its rows are compared with ngspice .sens".into()),
     }
 }
 

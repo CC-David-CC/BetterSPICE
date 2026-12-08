@@ -9,8 +9,10 @@ same circuit through bs-engine and through ngspice-47 and comparing the results 
 Three different things are called "verified". They are kept apart here and in the README, and every number is a measured count.
 
 **1. The engine against ngspice (this document).** The same circuit goes through BetterSPICE and ngspice 47 and the signals are compared
-point by point. 1.1.0: 455 of 455 circuits, 858 of 858 analyses and 5,767 of 5,767 signals pass (4,647 against ngspice, 1,120 against a closed
-form or a datasheet window), and 74 of 74 part-parameter circuits. Re-run it with `bspice verify verification/circuits`. A circuit ngspice
+point by point. V34 (8 December 2026): 459 of 459 circuits, 862 of 862 analyses and 5,788 of 5,788 signals pass (4,668 against ngspice, 1,120 against a closed
+form or a datasheet window), and 74 of 74 part-parameter circuits. The 1.1.0 run had 455 circuits, 858 analyses, 5,767 signals; V34 adds the
+`.tf` (gain, input and output impedance), `.four` (harmonics and THD) and `.sens` (DC sensitivity) comparisons with their four circuits.
+Re-run it with `bspice verify verification/circuits`. A circuit ngspice
 cannot simulate (a microcontroller, a control script, a behavioural block) is **not comparable** and is counted apart: it is never counted as
 an ngspice pass and never as a failure. This proves the engine solves the equations the way ngspice does. It does not prove a model is right.
 
@@ -85,6 +87,23 @@ Regenerate the suite after editing `verification/tools/gen_suite.py`:
    node names through the exporter's sanitizing (`S1/VIN` -> `S1_VIN`, `N@3,4` -> `N_3_4`).
 4. Transient and DC sweep: both results are linearly interpolated onto the union of their x points.
    AC: compared at the common frequencies (log-interpolated if the grids differ).
+5. The scalar analyses are compared against the card ngspice prints for them, on the same exported deck:
+   `.tf` (plot `tf1`: `Transfer_function`, `output_impedance_at_<out>`, `<source>#Input_impedance`),
+   `.sens` (plot `sens1`: the part's bare element vector `<part>` for its own value, `<part>_<param>` for an
+   instance parameter or a controlled-source gain (`<part>_m` for the multiplier), `<part>:<param>` for a model
+   parameter, `<part>_scale` for `normalized_relative`),
+   and `.four` (shared-library ngspice does not execute the `.four` card, so the same `.tran` is run and the
+   `fourier` command is issued through `bs-ngspice`'s `Session`; its printed table has the harmonics and the THD).
+   See the rows and tolerances below.
+
+## Analyses: rows and tolerances
+
+| analysis | rows | compared with | pass when |
+|---|---|---|---|
+| tf | `gain` (V/V, or V/A for a current source), `input_impedance` (ohm), `output_impedance` (ohm) | ngspice `.tf` on the same deck | 1e-6 relative, 1e-12 absolute (both solve the same linearised MNA; measured <= 1.9e-12) |
+| four | `H1`..`HN` (magnitude in `max_abs`, phase in `secondary` degrees) and `THD` (dimensionless, `1`) | ngspice's `fourier` table of the same transient (same stop, max step, reltol, grid and periods; a harmonic absent from its table is a failing row) | magnitude 1e-4 relative or 1e-6 V absolute; phase 0.01 deg where both magnitudes are above 1e-6 V; THD 1e-4 relative or 1e-6 absolute |
+| sens | every engine row ngspice's `.sens` also computes, named `<part>.<param>` | ngspice `.sens` on the same deck (the bare `<part>` for the part's own value, `<part>_<param>` for an instance parameter or a controlled-source gain, `<part>_m` for the multiplier, `<part>:<param>` for a model parameter; `<part>_scale` for `normalized_relative`) | 1e-5 relative (5e-5 for a diode's `n` row: ngspice's own d1:n is 1.58e-5 off), 1e-9 absolute floor; a row ngspice cannot compute is a `knownDifferences` entry with its proof |
+
 
 ## Tolerances (exact class)
 
@@ -98,6 +117,9 @@ design; only `tline_lossy` does (2 %).
 | tran | max abs(ours - ngspice) <= 0.1 % of the ngspice signal range (flat signals: the op tolerance) |
 | ac | abs(d magnitude) <= 0.01 dB and abs(d phase) <= 0.1 deg wherever the ngspice magnitude is within 160 dB of the signal's maximum and of the largest node |
 | dc sweep | every point within the op tolerance |
+| tf | gain, input impedance and output impedance within 1e-6 relative (1e-12 absolute) |
+| four | harmonic magnitude within 1e-4 relative or 1e-6 V absolute; phase within 0.01 deg where both magnitudes are above 1e-6 V; THD within 1e-4 relative or 1e-6 absolute |
+| sens | every row both simulators compute within 1e-5 relative (5e-5 for a diode `n` row), 1e-9 absolute floor; a row ngspice cannot compute is a `knownDifferences` entry, never a loosened tolerance |
 
 **PASS\*** (op and dc only): ours is within tolerance of ngspice run at reltol 1e-10, while ngspice at the
 suite reltol is itself further than the tolerance from that converged answer (its Newton loop stopped
@@ -129,8 +151,15 @@ edge time) for the 0.1 % rule to measure the simulators rather than the interpol
 
 `verification/circuits/<name>.bsc` + `<name>.verify.json` (`{"note", "analyses": [{"type": "op"},
 {"type": "tran", "stop", "maxStep"}, {"type": "ac", "source", "fstart", "fstop", "ppd"}, {"type": "dc",
-"source", "start", "stop", "step"}], "signals"?}`). Layout follows docs/SYMBOLS.md pin offsets; every pin has
-a wire stub ending in a net label or a ground symbol.
+"source", "start", "stop", "step"}, {"type": "tf", "source", "output"}, {"type": "four", "freq", "output",
+"harmonics", "grid", "periods", "settle", "stop", "maxStep"}, {"type": "sens", "output", "param"}], "signals"?,
+"knownDifferences"?}`). Layout follows docs/SYMBOLS.md pin offsets; every pin has a wire stub ending in a net label or a
+ground symbol. A `four` sidecar that omits `harmonics` / `grid` / `periods` gets ngspice-47's defaults (9, 200, 1); when
+`stop` / `maxStep` are 0 (or absent) the engine's `four_plan` sizes the transient and the same values are given to
+ngspice. `grid` and `periods` are sent to the `fourier` command as `set fourgridsize` and `set nperiods`, and ngspice-47
+honours both: a sidecar that changes them is compared on its own window and grid (the printed `Gridsize:` /
+`No. Periods:` are checked against the sidecar, so a table from another window fails the analysis instead of being
+compared).
 
 | circuit | devices / analyses |
 |---|---|
@@ -147,6 +176,10 @@ a wire stub ending in a net label or a ground symbol.
 | nmos_cs_ac | nmos with cgs / cgd: op, ac, tran |
 | jfet | njf common source, pjf follower: op, tran, ac |
 | controlled_sources | vcvs, vccs: op, tran, ac |
+| tf_opamp | vcvs inverting op-amp stage (Rin 1 k, Rf 10 k, gain -1e5, Ro 50): tf (gain, input and output impedance) |
+| tf_opamp_device | built-in 3-pin op-amp (default gain 1e5, GBW 1 MHz) inverting stage (Rin 1 k, Rf 10 k, Ro 50): tf (gain, input and output impedance) |
+| four_clipped | 1 kHz sine into a 1 k / diode clipper (is, n, rs): four (H1..H9, THD) |
+| sens_diode | diode DC sensitivity (vdc, res, diode is/n/rs): sens (every row both simulators have; ngspice's d1:rs is 0 = known difference) |
 | xfmr | coupled inductors (k): tran, ac |
 | switch | closed / open switch: op, dc |
 | pulse_pwl | vpulse with delay and unequal edges, vpwl: tran |
@@ -176,6 +209,23 @@ parts are listed as SKIP with the parts named.
   circuit's net names, sources the exporter's element names, the AC source its own `ac 1`).
 - `{"type": "noise", "output", "source", "fstart", "fstop", "ppd"}`: output noise density and total against ngspice
   `.noise` (relative tolerance `noiseTol`, default 1e-3).
+- `{"type": "tf", "source", "output"}`: ngspice `.tf` on the same deck (plot `tf1`): `gain` (V(output)/source, in
+  `V/V` or `V/A` when the source is a current source), `input_impedance` at the source and `output_impedance` at the
+  output node, at 1e-6 relative (1e-12 absolute). The source must be an independent source and the output a node
+  (`OUT`, `V(OUT)` or `V(OUT,REF)`).
+- `{"type": "four", "freq", "output", "harmonics"?, "grid"?, "periods"?, "settle"?, "stop"?, "maxStep"?}`: a Fourier
+  analysis of the last `periods` whole periods at `freq`, compared with ngspice's `fourier` command on the same exported
+  transient. `output` is a node (`V(OUT)`, also `V(OUT,REF)`) or a current ngspice saves (`I(V1)`, `I(L1)`); another
+  part's current is refused with the reason, because ngspice has no vector for it. Rows are `H1`..`HN` (magnitude in
+  `max_abs`, phase in `secondary` where both magnitudes are above 1e-6 V)
+  and `THD` (a fraction). The defaults are ngspice-47's: 9 harmonics, 200 grid points per period, one period; `stop` /
+  `maxStep` 0 (or absent) take the engine's `four_plan` transient, and ngspice runs the same stop and step, because the
+  phase reference is the window start (`t_end - 1/freq`).
+- `{"type": "sens", "output", "param"?}`: ngspice `.sens` on the same deck: every engine row ngspice also computes,
+  named `<part>.<param>` (`V1.v`, `R1.r`, `D1.is`, ...), with the compound unit of the sensitivity (`V/ohm`); `param` is
+  the engine's row filter (`R1.r`, `R1`, `r`; empty = every row). A row ngspice cannot compute is a `knownDifferences`
+  entry with its proof (the diode `D1.rs` row: ngspice's `d1:rs` is 0, ours is +3.4571425e-4 V/ohm, hand-confirmed by a
+  whole-operating-point central difference).
 - `bug`: a known bug the circuit exposes; it stays failing and every failing row names the id.
 - A default signal whose net has no element in the reference deck (the open null pins of an 8-pin op-amp) is not compared
   and the analysis note names it (D25). A circuit with a part the exporter leaves out is SKIP with the part named (D19).
@@ -191,7 +241,7 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-1.0.0 (28 November 2026, V7): every signal source and variation the app offers is compared with ngspice, signal by signal: `verification/gen/p1_signals.json` writes 17 circuits `verification/circuits/gen/gen_sig_*` (67 analyses, 875 signals): sine delay with phase, negative amplitude, phase past 360 degrees, damping, 100 kHz; current sine delay, damping and `rp`; EXP, SFFM and AM as voltage and current; SFFM and EXP against ngspice's own SFFM() and EXP(); pulse inverted, width 0, no low time, 1 % duty, one shot and the Duty field; PWL `td`, `r = 0`, a vertical step, a list starting after 0, `r` past the end, `r` at a step; function generator levels, offset, duty, edges, phase and delay for every wave (voltage and current); square extremes and a clamped edge; `ac_mag` / `ac_phase` of every independent source; a DC sweep of every source type; noise with each source type as the input; E, G, H, F driven by signals, with limits; voltage-controlled switches driven by a sine and a pulse; `rs` of every voltage source; the behavioural source `bsrc` against hand-written ngspice B sources (op, transient, DC sweep, AC). `bspice verify verification/circuits`: 455 of 455 circuits, 858 of 858 analyses, 5,767 of 5,767 signals pass. Not comparable: ngspice-47's own AM() gives about VA at every time point (AM(1 0.7 1e3 2e4 1e-4): 1.000 V at 337.5 us where the formula gives -1.697 V) and its SFFM() gives 0 at t = 0 instead of VO, so the export writes both as B sources with the formula and closed forms check them. The variation table is in .claude/agent-reports/v7-ngspice-coverage.md.
+1.0.0 (28 November 2026, V7): every signal source and variation the app offers is compared with ngspice, signal by signal: `verification/gen/p1_signals.json` writes 17 circuits `verification/circuits/gen/gen_sig_*` (67 analyses, 875 signals): sine delay with phase, negative amplitude, phase past 360 degrees, damping, 100 kHz; current sine delay, damping and `rp`; EXP, SFFM and AM as voltage and current; SFFM and EXP against ngspice's own SFFM() and EXP(); pulse inverted, width 0, no low time, 1 % duty, one shot and the Duty field; PWL `td`, `r = 0`, a vertical step, a list starting after 0, `r` past the end, `r` at a step; function generator levels, offset, duty, edges, phase and delay for every wave (voltage and current); square extremes and a clamped edge; `ac_mag` / `ac_phase` of every independent source; a DC sweep of every source type; noise with each source type as the input; E, G, H, F driven by signals, with limits; voltage-controlled switches driven by a sine and a pulse; `rs` of every voltage source; the behavioural source `bsrc` against hand-written ngspice B sources (op, transient, DC sweep, AC). `bspice verify verification/circuits`: 459 of 459 circuits, 862 of 862 analyses, 5,788 of 5,788 signals pass (the V34 run of 8 December 2026: the `.tf` comparisons are 6 signals over two circuits, `.four` 10 and `.sens` 5, the 21 new ones). Not comparable: ngspice-47's own AM() gives about VA at every time point (AM(1 0.7 1e3 2e4 1e-4): 1.000 V at 337.5 us where the formula gives -1.697 V) and its SFFM() gives 0 at t = 0 instead of VO, so the export writes both as B sources with the formula and closed forms check them. The variation table is in .claude/agent-reports/v7-ngspice-coverage.md.
 
 Latest (0.9.0 beta, 20 November 2026): `bspice verify verification/circuits` runs 438 circuits, 791 analyses and 4892 signals, and all pass: 3,797 signals against ngspice, 1,095 against a closed form or a datasheet window (the generated suite in `verification/circuits/gen` is most of the growth). `verification/params`: 74 circuits, 117 analyses, 417 signals, all pass. `bspice verify examples --all` compares 193 of the 715 examples point by point (3,415 signals): the rest hold approximate-class parts (skipped, with the parts named) or vendor models (APPROX). No count of "715 circuits verified" is right: 715 is the number of examples that open and run, and DEVICES_EXT.md 0.2.1 lists which part types go to ngspice.
 

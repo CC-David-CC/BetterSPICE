@@ -1,0 +1,26 @@
+{
+ "bsc": 1,
+ "name": "Inverting op-amp stage with the built-in op-amp (tf)",
+ "category": "Verification",
+ "description": "DC transfer function of an inverting stage built from the built-in 3-pin op-amp (default gain 1e5, GBW 1 MHz, output resistance 50 ohm): Rin 1 k, Rf 10 k, Ro 50 ohm. gain -9.9988891, Rin 1000.1010 ohm, Rout 0.0109988 ohm.",
+ "parts": [
+  {"id": "GND1", "type": "gnd", "pins": [[0, 12]]},
+  {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 12]], "p": {"v": 0.1}},
+  {"id": "Rin", "type": "res", "pins": [[0, 0], [12, 0]], "p": {"r": 1000, "tol": 0}},
+  {"id": "Rf", "type": "res", "pins": [[12, 0], [36, 0]], "p": {"r": 10000, "tol": 0}},
+  {"id": "U1", "type": "opamp", "variant": "3pin", "pins": [[12, 12], [12, 0], [24, 0]]},
+  {"id": "Ro", "type": "res", "pins": [[24, 0], [36, 0]], "p": {"r": 50, "tol": 0}},
+  {"id": "GND2", "type": "gnd", "pins": [[12, 12]]},
+  {"id": "GND3", "type": "gnd", "pins": [[24, 12]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "IN", "at": [0, 0]},
+  {"name": "INV", "at": [12, 0]},
+  {"name": "E", "at": [24, 0]},
+  {"name": "OUT", "at": [36, 0]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [36, 0]}
+ ]
+}

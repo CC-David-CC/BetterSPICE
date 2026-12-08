@@ -1,0 +1,6 @@
+{
+ "note": ".tf of an inverting stage built from the built-in 3-pin op-amp part (not a controlled source): the gain V(OUT)/V(IN), the input resistance at V1 and the output resistance at OUT, against ngspice's .tf on the exported behavioural deck.",
+ "analyses": [
+  {"type": "tf", "source": "V1", "output": "V(OUT)"}
+ ]
+}

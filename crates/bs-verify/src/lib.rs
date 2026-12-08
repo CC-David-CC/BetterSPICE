@@ -47,6 +47,33 @@ pub const AC_DEG: f64 = 0.1;
 /// (phase and dB are numerically meaningless there).
 pub const AC_FLOOR_REL: f64 = 1e-8;
 
+/// `.tf`: relative tolerance of the gain, input and output resistance. Both simulators solve the same linearised MNA at
+/// the same operating point, so the measured difference is round-off (2e-13 on the op-amp stage); 1e-6 is the suite's
+/// reltol, kept as the bound so a real model/equation difference still fails.
+pub const TF_REL: f64 = 1e-6;
+/// `.tf`: absolute floor of those rows (a gain that is zero in both simulators, an exact short).
+pub const TF_ABS: f64 = 1e-12;
+
+/// `.sens`: relative tolerance of a sensitivity row; ngspice's own `.sens` is the less accurate side here (its resistor
+/// rows carry a 1 ppm bias, so 1e-5 leaves 10 times that), and a diode `n` row gets 5e-5 because ngspice's own d1:n is
+/// 1.58e-5 from the closed form of its own operating point (REPORT-P2sens 6.2).
+pub const SENS_REL: f64 = 1e-5;
+pub const SENS_DIODE_N_REL: f64 = 5e-5;
+/// `.sens`: absolute floor of a row, in its own units (a row that is zero in both simulators).
+pub const SENS_ABS: f64 = 1e-9;
+
+/// `.four`: relative tolerance of a harmonic magnitude and of the THD (REPORT-P2 5.1/5.2: the two tables differ only by
+/// the transient's sampling error and ngspice's 6-significant-digit print).
+pub const FOUR_REL: f64 = 1e-4;
+/// `.four`: absolute magnitude floor, V: a harmonic below it is compared absolutely (and its phase is not compared:
+/// below the floor the phase of a transient's residue is meaningless).
+pub const FOUR_FLOOR_V: f64 = 1e-6;
+/// `.four`: absolute phase tolerance, degrees, where both magnitudes are above [`FOUR_FLOOR_V`].
+pub const FOUR_DEG: f64 = 0.01;
+/// `.four`: absolute floor of the THD comparison (a fraction; 1e-6 = 0.0001 %). THD is a ratio of small harmonics, so a
+/// relative bound alone would be meaningless for a nearly pure sine.
+pub const FOUR_THD_ABS: f64 = 1e-6;
+
 /// Device types of the "exact" class (ARCHITECTURE.md).
 pub const EXACT_TYPES: &[&str] = &[
     "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "ccvs", "cccs", "xfmr", "xfmr_wdg",
@@ -132,7 +159,8 @@ pub struct Spec {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct KnownDifference {
-    /// "op", "tran", "dc" or "ac".
+    /// The analysis kind it applies to: any [`AnalysisSpec::kind`] (`op`, `tran`, `ac`, `dc`, `noise`, `tf`, `four`,
+    /// `sens`).
     pub analysis: String,
     /// `V(OUT)`, `I(V1)` as in the report (compared case-insensitively).
     pub signal: String,
@@ -188,6 +216,61 @@ pub enum AnalysisSpec {
         #[serde(default)]
         signals: Vec<String>,
     },
+    /// DC transfer function, as ngspice `.tf`: `gain` = V(output)/source, the input impedance at the source and the
+    /// output impedance at the output node.
+    Tf {
+        /// Independent source the transfer is taken from (`V1`), as the circuit ids it.
+        source: String,
+        /// Output net: `OUT`, `V(OUT)` or `V(OUT,REF)` for a difference.
+        output: String,
+    },
+    /// Fourier analysis of a transient, as ngspice `.four` / the `fourier` command: harmonic magnitudes, phases above the
+    /// magnitude floor and THD. The transient is the engine's `four_plan` one unless `stop` / `maxStep` are given.
+    Four {
+        /// Fundamental frequency, Hz.
+        freq: f64,
+        /// Signal: `V(OUT)`, `V(OUT,REF)`, a bare net, or a current ngspice saves (`I(V1)`, `I(L1)`); another part's
+        /// current is refused with the reason (ngspice has no such vector).
+        output: String,
+        /// Highest harmonic, 1 ..= 50 (ngspice-47's default is 9).
+        #[serde(default = "four_harmonics_default")]
+        harmonics: usize,
+        /// Grid points per period (`fourgridsize`, default 200).
+        #[serde(default = "four_grid_default")]
+        grid: usize,
+        /// Whole periods in the window (default 1).
+        #[serde(default = "four_periods_default")]
+        periods: usize,
+        /// Settling time before the window, s (default none).
+        #[serde(default)]
+        settle: Option<f64>,
+        /// Stop time of the transient behind the window, s; 0 = the plan's (settle + 4 periods).
+        #[serde(default)]
+        stop: f64,
+        /// Maximum time step of that transient, s; 0 = 1 / (4 · freq · grid).
+        #[serde(rename = "maxStep", default)]
+        max_step: f64,
+    },
+    /// DC sensitivity of `output` to every part parameter, as ngspice `.sens`.
+    Sens {
+        /// Output: `V(OUT)`, `V(OUT,REF)` or `I(V1)`.
+        output: String,
+        /// Row filter: `R1` (all of R1), `R1.r` (one row), `r` (every `r` row); empty = every row.
+        #[serde(default)]
+        param: Vec<String>,
+    },
+}
+
+fn four_harmonics_default() -> usize {
+    bs_engine::fourier::DEFAULT_HARMONICS
+}
+
+fn four_grid_default() -> usize {
+    bs_engine::fourier::DEFAULT_GRID
+}
+
+fn four_periods_default() -> usize {
+    bs_engine::fourier::DEFAULT_PERIODS
 }
 
 fn ppd_noise() -> u32 {
@@ -206,6 +289,9 @@ impl AnalysisSpec {
             AnalysisSpec::Ac { .. } => "ac",
             AnalysisSpec::Dc { .. } => "dc",
             AnalysisSpec::Noise { .. } => "noise",
+            AnalysisSpec::Tf { .. } => "tf",
+            AnalysisSpec::Four { .. } => "four",
+            AnalysisSpec::Sens { .. } => "sens",
         }
     }
     pub fn label(&self) -> String {
@@ -216,11 +302,25 @@ impl AnalysisSpec {
             AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => format!("ac {} {} .. {}, {}/dec", source, eng(*fstart, "Hz"), eng(*fstop, "Hz"), ppd),
             AnalysisSpec::Dc { source, start, stop, step, .. } => format!("dc {} {} .. {} step {}", source, start, stop, step),
             AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => format!("noise {} / {} {} .. {}, {}/dec", output, source, eng(*fstart, "Hz"), eng(*fstop, "Hz"), ppd),
+            AnalysisSpec::Tf { source, output } => format!("tf {output} / {source}"),
+            AnalysisSpec::Four { freq, output, harmonics, grid, periods, .. } => format!(
+                "four {} {} ({} harmonics, {} points/period, {} period(s))",
+                eng(*freq, "Hz"),
+                output,
+                harmonics,
+                grid,
+                periods
+            ),
+            AnalysisSpec::Sens { output, param } => match param {
+                p if !p.is_empty() => format!("sens {output} ({})", p.join(", ")),
+                _ => format!("sens {output}"),
+            },
         }
     }
     fn signals(&self) -> &[String] {
         match self {
             AnalysisSpec::Op { signals } | AnalysisSpec::Tran { signals, .. } | AnalysisSpec::Ac { signals, .. } | AnalysisSpec::Dc { signals, .. } | AnalysisSpec::Noise { signals, .. } => signals,
+            AnalysisSpec::Tf { .. } | AnalysisSpec::Four { .. } | AnalysisSpec::Sens { .. } => &[],
         }
     }
 }
@@ -242,7 +342,7 @@ pub struct PlotData {
 pub struct SignalResult {
     /// `V(OUT)`, `I(V1)`.
     pub name: String,
-    /// "V" or "A".
+    /// The signal's unit: `V`, `A`, `V/V` (or `V/A` for a transimpedance), `ohm`, `dB`, `1` for a fraction.
     pub unit: String,
     /// Main error figure, in the signal unit (dB for AC magnitude).
     pub max_abs: f64,
@@ -955,7 +1055,7 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
             match a {
                 AnalysisSpec::Tran { stop, max_step, .. } => with_refine_limit(&mut ar, |ar| refine_tran(&c, *stop, *max_step, reltol, ar)),
                 AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => with_refine_limit(&mut ar, |ar| refine_static(&c, a, reltol, &spec.signals, ar)),
-                AnalysisSpec::Ac { .. } | AnalysisSpec::Noise { .. } => {}
+                AnalysisSpec::Ac { .. } | AnalysisSpec::Noise { .. } | AnalysisSpec::Tf { .. } | AnalysisSpec::Four { .. } | AnalysisSpec::Sens { .. } => {}
             }
         }
         if has_expect {
@@ -1582,8 +1682,553 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
             note_dropped(&mut ar, &dropped);
         }
         AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => run_noise(c, &mut ar, &o, &opt_line, output, source, *fstart, *fstop, *ppd),
+        AnalysisSpec::Tf { source, output } => run_tf(c, &mut ar, &o, &opt_line, source, output),
+        AnalysisSpec::Four { freq, output, harmonics, grid, periods, settle, stop, max_step } => {
+            run_four(c, &mut ar, &o, &opt_line, *freq, output, *harmonics, *grid, *periods, *settle, *stop, *max_step)
+        }
+        AnalysisSpec::Sens { output, param } => run_sens(c, &mut ar, &o, &opt_line, output, param),
     }
     ar
+}
+
+/// A scalar row of a `.tf` table: ours against the reference, `pass` when the error is within the absolute floor or
+/// the relative bound. `at` is 0 (there is no sweep axis).
+fn scalar_row(name: &str, unit: &str, ours: f64, reference: f64, abs_tol: f64, rel_tol: f64, detail: String) -> SignalResult {
+    let err = (ours - reference).abs();
+    let rel = err / reference.abs().max(f64::MIN_POSITIVE);
+    let tol = abs_tol.max(rel_tol * reference.abs());
+    SignalResult {
+        name: name.into(),
+        unit: unit.into(),
+        max_abs: err,
+        secondary: rel,
+        rms: err,
+        at: 0.0,
+        ours_at: ours,
+        ref_at: reference,
+        tol,
+        detail,
+        pass: err.is_finite() && err <= tol,
+        diagnosis: String::new(),
+        reference: String::new(),
+        plot: None,
+        steady: None,
+    }
+}
+
+/// ngspice node name of a circuit net for an analysis card (`OUT` -> `out`, sanitised as the exporter writes it). With
+/// a hand-written reference netlist the net keeps the netlist's own name.
+fn ng_node(c: &Circuit, net: &str) -> Option<String> {
+    if REF_DECK.with(|d| d.borrow().is_some()) {
+        return Some(net.to_ascii_lowercase());
+    }
+    let k = bs_engine::noise::net_index(c, net)?;
+    Some(bs_engine::export::spice_net_name(c, k))
+}
+
+/// The ngspice output expression of `V(net)`, `V(net,ref)`, `I(part)` or a bare net: what a `.tf` / `.sens` / `fourier`
+/// card names. A current is the vector the report maps it to ([`ng_name`]): the branch of a voltage source or an
+/// inductor's current (through verify's sense source where the export needs one); another part's current has no ngspice
+/// vector, so it is refused with the reason instead of a wrong `i(vr1)` / `i(il1)` name. Err when the current has no
+/// vector or the net is not in the circuit.
+fn ng_expr(c: &Circuit, output: &str) -> Result<String, String> {
+    let o = output.trim();
+    if let Some(inner) = o.strip_prefix("I(").or_else(|| o.strip_prefix("i(")).and_then(|s| s.strip_suffix(')')) {
+        let id = inner.trim();
+        let Some(p) = c.part(id) else { return Err(format!("{output} names a part that is not in the circuit")) };
+        let Some(n) = ng_name(c, o) else {
+            return Err(format!(
+                "{output}: ngspice has no current vector for a {}; only a voltage source's (I(V1)) or an inductor's (I(L1)) current is a vector there, so this part's current cannot be compared",
+                p.kind
+            ));
+        };
+        return Ok(n.to_ascii_lowercase());
+    }
+    let (on, oref) = bs_engine::noise::split_output_in(c, o);
+    let Some(n) = ng_node(c, &on) else { return Err(format!("{output} is not a net of the circuit")) };
+    Ok(match oref.as_deref().filter(|r| *r != "0") {
+        Some(r) => format!("v({n},{})", ng_node(c, r).ok_or_else(|| format!("{output}: the reference net {r} is not in the circuit"))?),
+        None => format!("v({n})"),
+    })
+}
+
+/// The `.tf <output> <source>` card: what `run_tf` runs and `decks.rs` writes out, built in one place.
+fn tf_card(c: &Circuit, source: &str, output: &str) -> Result<String, String> {
+    let expr = ng_expr(c, output)?;
+    let letter = c.part(source).map(|p| if p.kind.starts_with('i') { 'I' } else { 'V' }).unwrap_or('V');
+    Ok(format!(".tf {expr} {}", deck_elem(c, source, letter)))
+}
+
+/// The `.sens <output>` card: what `run_sens` runs and `decks.rs` writes out, built in one place.
+fn sens_card(c: &Circuit, output: &str) -> Result<String, String> {
+    Ok(format!(".sens {}", ng_expr(c, output)?))
+}
+
+/// `.tf`: the engine's transfer function (gain, input impedance, output impedance) against ngspice's `.tf` on the same
+/// exported deck.
+fn run_tf(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &str, source: &str, output: &str) {
+    let t0 = Instant::now();
+    let ours = match bs_engine::tf::tf(c, output, source, o) {
+        Ok(r) => r,
+        Err(d) => {
+            ar.error = Some(format!("bs-engine tf failed: {}", diags_text(&d)));
+            return;
+        }
+    };
+    ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let card = match tf_card(c, source, output) {
+        Ok(card) => card,
+        Err(why) => {
+            ar.error = Some(format!("tf: {why}"));
+            return;
+        }
+    };
+    let d = match deck(c, None, &[opt_line, &card]) {
+        Ok(d) => d,
+        Err(e) => {
+            ar.error = Some(format!("vendor export failed: {e}"));
+            return;
+        }
+    };
+    let t1 = Instant::now();
+    let ng = match suite::run_ngspice_cached(&d) {
+        Ok(w) => w,
+        Err(e) => {
+            ar.error = Some(format!("ngspice tf failed: {}", ng_text(&e)));
+            return;
+        }
+    };
+    ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+    // the three numbers ngspice's .tf prints: Transfer_function, output_impedance_at_<output>, <source>#Input_impedance
+    let (mut gain, mut rin, mut rout) = (None, None, None);
+    for s in &ng.series {
+        let raw = s.raw.to_ascii_lowercase();
+        let v = s.values.first().copied();
+        if raw == "transfer_function" {
+            gain = v;
+        } else if raw.starts_with("output_impedance_at_") {
+            rout = v;
+        } else if raw.ends_with("#input_impedance") {
+            rin = v;
+        }
+    }
+    ar.ours_points = 3;
+    ar.ng_points = [gain, rin, rout].iter().filter(|v| v.is_some()).count();
+    // V(OUT)/V(source) is a voltage gain, V(OUT)/I(source) a transimpedance
+    let gain_unit = match c.part(source).map(|p| p.kind.as_str()) {
+        Some("idc" | "isin" | "ifunc") => "V/A",
+        _ => "V/V",
+    };
+    let mut push = |name: &str, unit: &str, ours: f64, refv: Option<f64>, what: &str| match refv {
+        Some(r) => ar.signals.push(scalar_row(
+            name,
+            unit,
+            ours,
+            r,
+            TF_ABS,
+            TF_REL,
+            format!("ours {ours:.12e} vs ngspice .tf {what} {r:.12e} (|err| {:.3e}, rel {:.3e}); tolerance {TF_REL:e} relative (abs {TF_ABS:e})", (ours - r).abs(), (ours - r).abs() / r.abs().max(f64::MIN_POSITIVE)),
+        )),
+        None => ar.signals.push(missing(name, &format!("ngspice .tf has no {what} vector"))),
+    };
+    push("gain", gain_unit, ours.gain, gain, "transfer_function");
+    push("input_impedance", "ohm", ours.input_impedance, rin, "input_impedance");
+    push("output_impedance", "ohm", ours.output_impedance, rout, "output_impedance");
+}
+
+/// The ngspice name of a `.sens` row, the likeliest first: the part's own value is the bare element vector (`r1`, `v1`);
+/// a controlled source's gain and an instance parameter are `<element>_<param>` (`e1_gain`, `d1_area`), the multiplier
+/// is `<element>_m`, and a model parameter is `<element>:<param>` (`d1:is`). Every spelling is tried and the caller
+/// takes the first the plot has, because ngspice also prints zero-valued `<element>:<param>` vectors for some parameters
+/// that are really instance ones (for a diode `d1:area` is 0 while `d1_area` is the derivative).
+fn sens_ng_names(c: &Circuit, part_id: &str, param: &str) -> Vec<String> {
+    let Some(p) = c.part(part_id) else { return vec![] };
+    // the SPICE letter of the element, so the bare vector is the deck's own element name (`r1`, `d1`, `v1`)
+    let prefix = match p.kind.as_str() {
+        "res" | "pot" => 'R',
+        "cap" => 'C',
+        "ind" | "wireseg" => 'L',
+        "diode" | "led" => 'D',
+        "npn" | "pnp" => 'Q',
+        "nmos" | "pmos" => 'M',
+        "njf" | "pjf" => 'J',
+        "vcvs" => 'E',
+        "vccs" => 'G',
+        "ccvs" => 'H',
+        "cccs" => 'F',
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => 'V',
+        "idc" | "isin" | "ifunc" => 'I',
+        "switch" | "vswitch" => 'S',
+        _ => return vec![],
+    };
+    let base = deck_elem(c, &p.id, prefix).to_ascii_lowercase();
+    let primary = match p.kind.as_str() {
+        "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => "v",
+        "idc" | "isin" | "ifunc" => "i",
+        "res" | "pot" => "r",
+        "cap" => "c",
+        "ind" | "wireseg" => "l",
+        _ => "",
+    };
+    let mut v = vec![];
+    let pl = param.to_ascii_lowercase();
+    if !primary.is_empty() && pl == primary {
+        v.push(base.clone());
+    }
+    if pl == "mult" {
+        // ngspice's multiplier row is `<part>_m` (the engine's part key is `mult`); it has no `<part>_mult` vector
+        v.push(format!("{base}_m"));
+    } else if is_instance_param(&pl) {
+        v.push(format!("{base}_{pl}"));
+        v.push(format!("{base}:{pl}"));
+    } else {
+        v.push(format!("{base}:{pl}"));
+        v.push(format!("{base}_{pl}"));
+    }
+    v
+}
+
+/// Parameters ngspice writes on the device line, so its `.sens` table names them `<part>_<param>` (an instance
+/// parameter) rather than `<part>:<param>` (a model-card parameter): the diode / BJT / JFET / MOSFET instance keys, the
+/// passive temperature coefficients and the controlled-source gain. Everything else is a model parameter.
+fn is_instance_param(p: &str) -> bool {
+    matches!(
+        p,
+        "area" | "areab" | "areac" | "temp" | "dtemp" | "l" | "w" | "ad" | "as" | "pd" | "ps" | "nrd" | "nrs" | "gain" | "gm" | "rt" | "tc1" | "tc2"
+    )
+}
+
+/// `.sens`: every engine sensitivity row that ngspice's `.sens` also computes, against ngspice's value. The engine's
+/// `normalized_relative` is compared too where ngspice saves a `<row>_scale` vector (the primary instance rows).
+fn run_sens(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &str, output: &str, param: &[String]) {
+    let t0 = Instant::now();
+    let ours = match bs_engine::sens::sens(c, output, param, o) {
+        Ok(r) => r,
+        Err(d) => {
+            ar.error = Some(format!("bs-engine sens failed: {}", diags_text(&d)));
+            return;
+        }
+    };
+    ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let card = match sens_card(c, output) {
+        Ok(card) => card,
+        Err(why) => {
+            ar.error = Some(format!("sens: {why}"));
+            return;
+        }
+    };
+    let d = match deck(c, None, &[opt_line, &card]) {
+        Ok(d) => d,
+        Err(e) => {
+            ar.error = Some(format!("vendor export failed: {e}"));
+            return;
+        }
+    };
+    let t1 = Instant::now();
+    let ng = match suite::run_ngspice_cached(&d) {
+        Ok(w) => w,
+        Err(e) => {
+            ar.error = Some(format!("ngspice sens failed: {}", ng_text(&e)));
+            return;
+        }
+    };
+    ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+    ar.ours_points = ours.rows.len();
+    let mut vals: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    for s in &ng.series {
+        if let Some(v) = s.values.first() {
+            vals.insert(s.raw.to_ascii_lowercase(), *v);
+        }
+    }
+    let mut skipped: Vec<String> = vec![];
+    let mut compared = 0usize;
+    for row in &ours.rows {
+        let Some((ngname, rv)) = sens_ng_names(c, &row.part, &row.param).into_iter().find_map(|n| vals.get(&n).map(|v| (n, *v))) else {
+            skipped.push(row.name.clone());
+            continue;
+        };
+        compared += 1;
+        // a diode's n row: ngspice's own one-sided difference is 1.58e-5 from the closed form, so 5e-5, not 1e-5
+        let diode_n = c.part(&row.part).is_some_and(|p| matches!(p.kind.as_str(), "diode" | "led")) && row.param.eq_ignore_ascii_case("n");
+        let rel_tol = if diode_n { SENS_DIODE_N_REL } else { SENS_REL };
+        let err = (row.sensitivity - rv).abs();
+        let rel = err / rv.abs().max(f64::MIN_POSITIVE);
+        let unit = if row.unit.is_empty() { format!("{}/1", ours.output_unit) } else { format!("{}/{}", ours.output_unit, row.unit) };
+        let mut detail = format!(
+            "ours {:.9e} vs ngspice .sens {ngname} {rv:.9e} {unit} (|err| {err:.3e}, rel {rel:.3e}); tolerance {rel_tol:e} relative (abs {SENS_ABS:e})",
+            row.sensitivity
+        );
+        let mut pass = err.is_finite() && err <= SENS_ABS.max(rel_tol * rv.abs());
+        // ngspice's `<row>_scale` column is the same number as the engine's normalized_relative (per unit relative change);
+        // only the instance-value rows get one (r1_scale, not v1_scale)
+        let mut secondary = rel;
+        if let Some(&sc) = vals.get(&format!("{ngname}_scale")) {
+            let e = (row.normalized_relative - sc).abs();
+            let r = e / sc.abs().max(f64::MIN_POSITIVE);
+            secondary = secondary.max(r);
+            if !(e.is_finite() && e <= SENS_ABS.max(rel_tol * sc.abs())) {
+                pass = false;
+            }
+            detail.push_str(&format!("; normalized_relative {:.9e} vs ngspice {ngname}_scale {sc:.9e} (|err| {e:.3e}, rel {r:.3e})", row.normalized_relative));
+        }
+        ar.signals.push(SignalResult {
+            name: row.name.clone(),
+            unit,
+            max_abs: err,
+            secondary,
+            rms: err,
+            at: 0.0,
+            ours_at: row.sensitivity,
+            ref_at: rv,
+            tol: SENS_ABS.max(rel_tol * rv.abs()),
+            detail,
+            pass,
+            diagnosis: String::new(),
+            reference: String::new(),
+            plot: None,
+            steady: None,
+        });
+    }
+    ar.ng_points = compared;
+    if compared == 0 {
+        ar.error = Some(format!(
+            "{} sens {}: no sensitivity row could be matched with ngspice's .sens table (ngspice rows: {})",
+            c.file.name,
+            output,
+            ng.series.iter().take(12).map(|s| s.raw.as_str()).collect::<Vec<_>>().join(", ")
+        ));
+        return;
+    }
+    if !skipped.is_empty() {
+        let n = format!("not in ngspice's .sens table (not compared): {}", skipped.join(", "));
+        ar.note = if ar.note.is_empty() { n } else { format!("{}; {n}", ar.note) };
+    }
+}
+
+/// The table the `fourier` control command prints for one signal: harmonics 1..N and the THD (a fraction).
+#[derive(Clone, Debug, Default)]
+struct NgFour {
+    harmonics: Vec<(usize, f64, f64)>,
+    thd: f64,
+}
+
+/// The number after `key` in ngspice's `fourier` table header (`No. Harmonics: 9, THD: 0.1 %, Gridsize: 200,
+/// Interpolation Degree: 1, No. Periods: 1`).
+fn header_num(line: &str, key: &str) -> Option<f64> {
+    let (_, rest) = line.split_once(key)?;
+    let rest = rest.trim_start();
+    let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E')).unwrap_or(rest.len());
+    rest[..end].parse().ok()
+}
+
+/// Run `fourier` in ngspice on the deck's transient and parse the table it prints (ngspice-47 prints it to stdout, one
+/// row per harmonic; the vectors are not saved). `set nfreqs` is harmonics + 1 (ngspice counts the DC row),
+/// `fourgridsize` the grid and `nperiods` the window, so the table is the engine's own FourOptions. None with
+/// `ar.error` set when ngspice cannot run or prints no table.
+fn ng_four(deck: &str, fo: &bs_engine::fourier::FourOptions, signal: &str, ar: &mut AnalysisResult) -> Option<NgFour> {
+    let bad = |ar: &mut AnalysisResult, m: String| {
+        ar.error = Some(m);
+        None
+    };
+    let Ok(ng) = bs_ngspice::NgSpice::get(None) else {
+        return bad(ar, "ngspice four failed: ngspice.dll was not found".into());
+    };
+    let mut s = ng.session();
+    let lines: Vec<&str> = deck.lines().collect();
+    if let Err(e) = s.load_netlist(&lines) {
+        return bad(ar, format!("ngspice four failed: {}", ng_text(&e)));
+    }
+    if let Err(e) = s.run() {
+        return bad(ar, format!("ngspice four failed: {}", ng_text(&e)));
+    }
+    s.command_output(&format!("set nfreqs={}", fo.harmonics + 1));
+    s.command_output(&format!("set fourgridsize={}", fo.grid));
+    s.command_output(&format!("set nperiods={}", fo.periods));
+    let out = s.command_output(&format!("fourier {:e} {signal}", fo.f0));
+    let text: Vec<String> = out.iter().map(|l| l.trim_start_matches("stdout ").trim_start_matches("stderr ").to_string()).collect();
+    if let Some(e) = text.iter().find(|l| l.to_ascii_lowercase().contains("error")) {
+        return bad(ar, format!("ngspice fourier: {e}"));
+    }
+    let mut t = NgFour::default();
+    let mut found = false;
+    for l in &text {
+        if let Some(rest) = l.strip_prefix("No. Harmonics:") {
+            found = true;
+            if let Some(x) = rest.split_once("THD:").and_then(|(_, r)| r.split('%').next()).and_then(|x| x.trim().parse::<f64>().ok()) {
+                t.thd = x / 100.0;
+            }
+            // self-check: the table must be the window and grid the sidecar asked for, not ngspice's defaults (a
+            // mismatch would compare two different Fourier windows and report a model difference that is not one).
+            // ngspice's Gridsize is the total over the window: `grid` points per period times `periods`.
+            let wanted = fo.grid.saturating_mul(fo.periods);
+            if let Some(g) = header_num(rest, "Gridsize:") {
+                if (g - wanted as f64).abs() >= 0.5 {
+                    return bad(
+                        ar,
+                        format!("ngspice fourier used Gridsize {g}, not the sidecar's {wanted} ({} points/period over {} period(s)); its fourgridsize was ignored", fo.grid, fo.periods),
+                    );
+                }
+            }
+            if let Some(p) = header_num(rest, "No. Periods:") {
+                if (p - fo.periods as f64).abs() >= 0.5 {
+                    return bad(ar, format!("ngspice fourier used {p} period(s), not the sidecar's {} (its nperiods was ignored)", fo.periods));
+                }
+            }
+            continue;
+        }
+        let w: Vec<&str> = l.split_whitespace().collect();
+        if w.len() < 4 {
+            continue;
+        }
+        let (Ok(n), Ok(mag), Ok(ph)) = (w[0].parse::<usize>(), w[2].parse::<f64>(), w[3].parse::<f64>()) else { continue };
+        if n >= 1 {
+            t.harmonics.push((n, mag, ph));
+        }
+    }
+    if !found || t.harmonics.is_empty() {
+        let tail = text.iter().rev().take(6).cloned().collect::<Vec<_>>().join(" | ");
+        return bad(ar, format!("ngspice fourier printed no harmonic table (last lines: {tail})"));
+    }
+    Some(t)
+}
+
+/// `.four`: the engine's Fourier result against ngspice's `fourier` table of the same transient (same stop time, maximum
+/// step, reltol, grid and window). Rows: H1..HN (magnitude error in `max_abs`, phase error in `secondary` where both
+/// magnitudes are above the floor) and THD.
+#[allow(clippy::too_many_arguments)]
+fn run_four(
+    c: &Circuit,
+    ar: &mut AnalysisResult,
+    o: &SimOptions,
+    opt_line: &str,
+    freq: f64,
+    output: &str,
+    harmonics: usize,
+    grid: usize,
+    periods: usize,
+    settle: Option<f64>,
+    stop: f64,
+    max_step: f64,
+) {
+    use bs_engine::fourier::FourOptions;
+    let mut fo = FourOptions::at(freq);
+    fo.harmonics = harmonics;
+    fo.grid = grid;
+    fo.periods = periods;
+    fo.settle = settle;
+    let plan = match bs_engine::four::four_plan(&fo) {
+        Ok(p) => p,
+        Err(d) => {
+            ar.error = Some(format!("bs-engine four failed: {}", diags_text(&d)));
+            return;
+        }
+    };
+    // 0 = the plan's value, as the engine's four() takes it (the JSON's absent stop / maxStep defaults)
+    let stop_t = if stop == 0.0 { plan.stop } else { stop };
+    let step_t = if max_step == 0.0 { plan.max_step } else { max_step };
+    let t0 = Instant::now();
+    let ours = match bs_engine::four::four(c, output, &fo, stop_t, step_t, o) {
+        Ok(r) => r,
+        Err(d) => {
+            ar.error = Some(format!("bs-engine four failed: {}", diags_text(&d)));
+            return;
+        }
+    };
+    ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let expr = match ng_expr(c, output) {
+        Ok(e) => e,
+        Err(why) => {
+            ar.error = Some(format!("four: {why}"));
+            return;
+        }
+    };
+    let card = format!(".tran {:e} {:e} 0 {:e}{}", step_t, stop_t, step_t, uic(c));
+    let d = match deck(c, None, &[opt_line, &card]) {
+        Ok(d) => d,
+        Err(e) => {
+            ar.error = Some(format!("vendor export failed: {e}"));
+            return;
+        }
+    };
+    let t1 = Instant::now();
+    let Some(ng) = ng_four(&d, &fo, &expr, ar) else { return };
+    ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+    ar.ours_points = ours.harmonics.len();
+    ar.ng_points = ng.harmonics.len();
+    // One row per harmonic: max_abs is the magnitude error, secondary the phase error in degrees (only where both
+    // magnitudes are above the floor), then the THD row. A harmonic ngspice's table lacks is a failing `missing` row,
+    // never a note on an analysis that can still pass (F4).
+    for h in &ours.harmonics {
+        let Some((_, rmag, rph)) = ng.harmonics.iter().find(|x| x.0 == h.n) else {
+            ar.signals.push(missing(
+                &format!("H{}", h.n),
+                &format!("ngspice's fourier table has no harmonic {} ({})", h.n, bs_engine::diag::eng(h.freq, "Hz")),
+            ));
+            continue;
+        };
+        let tol = (FOUR_REL * rmag.abs()).max(FOUR_FLOOR_V);
+        let mag_err = (h.mag - rmag).abs();
+        let phase_on = h.mag.abs() >= FOUR_FLOOR_V && rmag.abs() >= FOUR_FLOOR_V;
+        let dph = if phase_on { crate::compare::wrap_deg(h.phase_deg - rph).abs() } else { 0.0 };
+        let mut detail = format!(
+            "{}: ours {:.6e} V vs ngspice {:.6e} V (|err| {mag_err:.3e} V, rel {:.3e}); tolerance {FOUR_REL:e} relative or {FOUR_FLOOR_V:e} V absolute",
+            bs_engine::diag::eng(h.freq, "Hz"),
+            h.mag,
+            rmag,
+            mag_err / rmag.abs().max(f64::MIN_POSITIVE)
+        );
+        if phase_on {
+            detail.push_str(&format!(
+                "; phase ours {:.6} deg vs ngspice {:.6} deg (|d| {dph:.3e} deg), tolerance {FOUR_DEG} deg",
+                h.phase_deg, rph
+            ));
+        } else {
+            detail.push_str("; phase not compared: a magnitude is below the floor");
+        }
+        ar.signals.push(SignalResult {
+            name: format!("H{}", h.n),
+            unit: "V".into(),
+            max_abs: mag_err,
+            secondary: dph,
+            rms: mag_err,
+            at: h.freq,
+            ours_at: h.mag,
+            ref_at: *rmag,
+            tol,
+            detail,
+            pass: mag_err.is_finite() && mag_err <= tol && dph <= FOUR_DEG,
+            diagnosis: String::new(),
+            reference: String::new(),
+            plot: None,
+            steady: None,
+        });
+    }
+    let thd_err = (ours.thd - ng.thd).abs();
+    let thd_tol = (FOUR_REL * ng.thd.abs()).max(FOUR_THD_ABS);
+    ar.signals.push(SignalResult {
+        name: "THD".into(),
+        // a fraction: 0.01 = 1 % (ngspice prints percent, the comparison divides by 100)
+        unit: "1".into(),
+        max_abs: thd_err,
+        secondary: thd_err / ng.thd.abs().max(f64::MIN_POSITIVE),
+        rms: thd_err,
+        at: 0.0,
+        ours_at: ours.thd,
+        ref_at: ng.thd,
+        tol: thd_tol,
+        detail: format!(
+            "THD: ours {:.6e} ({:.4} %) vs ngspice {:.6e} ({:.4} %); tolerance {FOUR_REL:e} relative or {FOUR_THD_ABS:e} absolute",
+            ours.thd,
+            100.0 * ours.thd,
+            ng.thd,
+            100.0 * ng.thd
+        ),
+        pass: thd_err.is_finite() && thd_err <= thd_tol,
+        diagnosis: String::new(),
+        reference: String::new(),
+        plot: None,
+        steady: None,
+    });
 }
 
 /// Noise: the engine's output noise density and total against ngspice `.noise` on the same deck.
@@ -2434,6 +3079,187 @@ mod known_difference_tests {
         let s: Spec = serde_json::from_str(r#"{"analyses":[{"type":"op"}],"method":"gear","knownDifferences":[{"analysis":"op","signal":"V(OUT)","bound":0.04,"why":"x"}]}"#).unwrap();
         assert_eq!(s.method.as_deref(), Some("gear"));
         assert_eq!(s.known_differences.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod analysis_spec_tests {
+    use super::*;
+
+    /// Check V34 (`.tf` / `.four` / `.sens` in `bspice verify`): the three analysis types a `.verify.json` may name.
+    ///
+    /// W111-v34-builder implements the variants to exactly this; before they exist these tests do not compile (the red
+    /// run of `cargo test -p bs-verify` is the evidence). The Rust shape:
+    ///
+    /// ```text
+    /// Tf {
+    ///     /// the independent source the transfer is taken from (`V1`)
+    ///     source: String,
+    ///     /// the output (`OUT`, `V(OUT)` or `V(OUT,REF)`), as the engine's tf() takes it
+    ///     output: String,
+    /// }
+    /// Four {
+    ///     /// the fundamental frequency, Hz (ngspice's `.four <freq>`)
+    ///     freq: f64,
+    ///     /// the signal to analyse (`V(OUT)`, `OUT`, `I(R1)`), as the engine's four() takes it
+    ///     output: String,
+    ///     /// highest harmonic, 1..=50; serde default 9 (ngspice's `nfreqs` - 1)
+    ///     #[serde(default = "four_harmonics_default")] harmonics: usize,
+    ///     /// grid points per period; serde default 200 (ngspice's fixed `fourgridsize`)
+    ///     #[serde(default = "four_grid_default")] grid: usize,
+    ///     /// whole periods in the window; serde default 1 (ngspice-47's "No. Periods: 1")
+    ///     #[serde(default = "four_periods_default")] periods: usize,
+    ///     /// seconds after the first sample that the window must start; absent = no settling guard
+    ///     #[serde(default)] settle: Option<f64>,
+    ///     /// transient stop time, s; absent/0 = size it from four_plan (the engine's rule, 0 is "plan")
+    ///     #[serde(default)] stop: f64,
+    ///     /// transient maximum step, s; absent/0 = size it from four_plan
+    ///     #[serde(default, rename = "maxStep")] max_step: f64,
+    /// }
+    /// Sens {
+    ///     /// the output, `V(OUT)`, `V(OUT,REF)` or `I(V1)`, as the engine's sens() takes it
+    ///     output: String,
+    ///     /// row filter (`R1.r`, `R1`, `r`), JSON array of strings; serde default empty = every row, as
+    ///     /// `sim.sens.param` and the CLI's `--param`
+    ///     #[serde(default)] param: Vec<String>,
+    /// }
+    /// ```
+    ///
+    /// The JSON shape (lower-case `type`, like the existing variants; `maxStep` is camelCase because the CLI/MCP and
+    /// `sim.four` spell it that way; every `four` key except `freq` and `output` is optional):
+    ///
+    /// ```json
+    /// {"type": "tf", "source": "V1", "output": "OUT"}
+    /// {"type": "four", "freq": 1000, "output": "V(OUT)", "harmonics": 9, "grid": 200, "periods": 1,
+    ///  "settle": 0.0, "stop": 0.004, "maxStep": 1.25e-6}
+    /// {"type": "sens", "output": "V(OUT)", "param": ["R1.r", "D1.rs"]}
+    /// ```
+    ///
+    /// `kind()` returns "tf" / "four" / "sens" (the verify table and `knownDifferences.analysis` key on it), and the
+    /// variants serialize back (`decks.rs` writes the spec to JSON for the tools).
+    #[test]
+    fn a_sidecar_parses_the_tf_four_and_sens_analyses() {
+        let s: Spec = serde_json::from_str(
+            r#"{"analyses":[
+                {"type":"tf","source":"V1","output":"OUT"},
+                {"type":"four","freq":1000,"output":"V(OUT)","harmonics":9,"grid":200,"periods":1,
+                 "settle":0.0,"stop":0.004,"maxStep":1.25e-6},
+                {"type":"sens","output":"V(OUT)","param":["R1.r","D1.rs"]}]}"#,
+        )
+        .expect("the V34 sidecar analyses parse");
+        assert_eq!(s.analyses.len(), 3);
+        assert_eq!(s.analyses[0].kind(), "tf");
+        assert_eq!(s.analyses[1].kind(), "four");
+        assert_eq!(s.analyses[2].kind(), "sens");
+        match &s.analyses[0] {
+            AnalysisSpec::Tf { source, output } => {
+                assert_eq!(source, "V1");
+                assert_eq!(output, "OUT");
+            }
+            other => panic!("tf parsed as {}", other.kind()),
+        }
+        match &s.analyses[1] {
+            AnalysisSpec::Four { freq, output, harmonics, grid, periods, settle, stop, max_step } => {
+                assert_eq!(*freq, 1000.0);
+                assert_eq!(output, "V(OUT)");
+                assert_eq!(*harmonics, 9);
+                assert_eq!(*grid, 200);
+                assert_eq!(*periods, 1);
+                assert_eq!(*settle, Some(0.0));
+                assert_eq!(*stop, 0.004);
+                assert_eq!(*max_step, 1.25e-6);
+            }
+            other => panic!("four parsed as {}", other.kind()),
+        }
+        match &s.analyses[2] {
+            AnalysisSpec::Sens { output, param } => {
+                assert_eq!(output, "V(OUT)");
+                assert_eq!(param.join(","), "R1.r,D1.rs");
+            }
+            other => panic!("sens parsed as {}", other.kind()),
+        }
+        // decks.rs writes the analysis back out with serde_json::to_value: the tag and the camelCase key must survive
+        let back = serde_json::to_value(&s.analyses[1]).expect("four serializes");
+        assert_eq!(back["type"], "four");
+        assert_eq!(back["maxStep"].as_f64(), Some(1.25e-6));
+        assert_eq!(back["freq"].as_f64(), Some(1000.0));
+    }
+
+    /// The documented defaults: ngspice-47's `.four` harmonics 1..=9, 200 grid points per period, one period, no
+    /// settling guard, and the transient sized by `four_plan` (0 = plan); `sens` with no filter is every row. A `tf`
+    /// without its source or its output is a parse error, not a half-defined analysis.
+    #[test]
+    fn the_four_and_sens_defaults_are_the_documented_ones() {
+        let s: Spec = serde_json::from_str(
+            r#"{"analyses":[
+                {"type":"four","freq":1000,"output":"OUT"},
+                {"type":"sens","output":"OUT"}]}"#,
+        )
+        .expect("the minimal forms parse");
+        match &s.analyses[0] {
+            AnalysisSpec::Four { harmonics, grid, periods, settle, stop, max_step, .. } => {
+                assert_eq!((*harmonics, *grid, *periods), (9, 200, 1), "ngspice's .four defaults");
+                assert_eq!(*settle, None, "absent settle = no settling guard");
+                assert_eq!((*stop, *max_step), (0.0, 0.0), "0 = the four_plan stop and step");
+            }
+            other => panic!("four parsed as {}", other.kind()),
+        }
+        match &s.analyses[1] {
+            AnalysisSpec::Sens { param, .. } => assert!(param.is_empty(), "absent param = every row"),
+            other => panic!("sens parsed as {}", other.kind()),
+        }
+        assert!(serde_json::from_str::<Spec>(r#"{"analyses":[{"type":"tf","output":"OUT"}]}"#).is_err(), "tf needs its source");
+        assert!(serde_json::from_str::<Spec>(r#"{"analyses":[{"type":"tf","source":"V1"}]}"#).is_err(), "tf needs its output");
+    }
+}
+
+#[cfg(test)]
+mod scalar_analysis_tests {
+    use super::*;
+
+    fn circuit() -> Circuit {
+        bs_engine::load(
+            r#"{"bsc":1,"name":"ng mapping","parts":[
+                {"id":"GND1","type":"gnd","pins":[[0,0]]},
+                {"id":"V1","type":"vdc","pins":[[0,0],[0,12]],"p":{"v":1}},
+                {"id":"R1","type":"res","pins":[[0,0],[12,0]],"p":{"r":1000}},
+                {"id":"D1","type":"diode","pins":[[12,0],[12,12]],"p":{"is":1e-14,"n":1}},
+                {"id":"E1","type":"vcvs","pins":[[24,0],[24,12],[12,0],[12,12]],"p":{"gain":-1e5}},
+                {"id":"GND2","type":"gnd","pins":[[12,12]]},
+                {"id":"GND3","type":"gnd","pins":[[24,12]]}],
+             "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[12,0]}]}"#,
+        )
+        .expect("the mapping circuit loads")
+    }
+
+    /// Check V34 F1 (W118): an instance parameter's ngspice row is `<part>_<param>` (`d1_area`) and it is tried before
+    /// the zero-valued `<part>:<param>`; the multiplier row is `<part>_m` (`d1_m`), a model parameter stays
+    /// `<part>:<param>` (`d1:is`), and the principal value stays the bare vector (`r1`, `v1`).
+    #[test]
+    fn sens_names_are_class_based_and_mult_is_m() {
+        let c = circuit();
+        assert_eq!(sens_ng_names(&c, "R1", "r")[0], "r1", "the principal value is the bare element vector");
+        assert_eq!(sens_ng_names(&c, "V1", "v")[0], "v1", "a source's own value is its bare vector");
+        assert_eq!(sens_ng_names(&c, "D1", "area")[0], "d1_area", "an instance parameter is <part>_<param> first");
+        assert_eq!(sens_ng_names(&c, "D1", "mult"), ["d1_m"], "the multiplier row is <part>_m");
+        assert_eq!(sens_ng_names(&c, "D1", "is")[0], "d1:is", "a model parameter is <part>:<param> first");
+        assert_eq!(sens_ng_names(&c, "E1", "gain")[0], "e1_gain", "a controlled source's gain is <part>_gain");
+        assert!(sens_ng_names(&c, "GND1", "r").is_empty(), "a ground has no .sens rows");
+    }
+
+    /// Check V34 F5 (W118): `I(V1)` is the branch vector of the source, and a resistor's current is refused with the
+    /// reason instead of being named `i(vr1)` (no ngspice vector exists for it).
+    #[test]
+    fn currents_use_the_report_mapping_and_others_are_refused() {
+        let c = circuit();
+        assert_eq!(ng_expr(&c, "V(OUT)").unwrap(), "v(OUT)");
+        assert_eq!(ng_expr(&c, "v(out)").unwrap(), "v(OUT)");
+        assert_eq!(ng_expr(&c, "I(V1)").unwrap(), "i(v1)");
+        let e = ng_expr(&c, "I(R1)").expect_err("a resistor current is not an ngspice vector");
+        assert!(e.contains("no current vector") && e.contains("res"), "{e}");
+        assert!(!e.contains("vr1"), "it must not be named i(vr1): {e}");
+        let e = ng_expr(&c, "V(NOPE)").expect_err("a net that is not in the circuit");
+        assert!(e.contains("not a net"), "{e}");
     }
 }
 

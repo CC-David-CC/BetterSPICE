@@ -7,7 +7,7 @@ use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct DeckAnalysis {
-    /// "op", "tran", "ac" or "dc".
+    /// The analysis kind ([`AnalysisSpec::kind`]): `op`, `tran`, `ac`, `dc`, `noise`, `tf`, `four`, `sens`.
     pub kind: String,
     pub label: String,
     /// The analysis as in the sidecar (stop, maxStep, source, ...).
@@ -101,6 +101,12 @@ fn decks_of(c: &Circuit, spec: &Spec, file: &str, vend: bool) -> DeckSet {
                     }
                 }
             }
+            AnalysisSpec::Tf { source, output } => tf_card(c, source, output),
+            // a batch `.four` card carries only the frequency and the vector: `harmonics` / `grid` / `periods` are
+            // `set nfreqs` / `set fourgridsize` / `set nperiods` in the `fourier` command verify runs, so this deck is
+            // for tools that run the card itself, not a full copy of the comparison
+            AnalysisSpec::Four { freq, output, .. } => ng_expr(c, output).map(|expr| format!(".four {freq:e} {expr}")),
+            AnalysisSpec::Sens { output, .. } => sens_card(c, output),
         };
         let ac_src = match a {
             AnalysisSpec::Ac { source, .. } | AnalysisSpec::Noise { source, .. } => Some(source.as_str()),

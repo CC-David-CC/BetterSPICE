@@ -1,0 +1,26 @@
+{
+ "bsc": 1,
+ "name": "Inverting op-amp stage (tf)",
+ "category": "Verification",
+ "description": "DC transfer function of an inverting op-amp stage: Rin 1 k, Rf 10 k, an ideal op-amp (VCVS gain -1e5) and Ro 50 ohm. gain -9.9988946, Rin 1000.1005 ohm, Rout 0.005499392 ohm.",
+ "parts": [
+  {"id": "GND1", "type": "gnd", "pins": [[0, 12]]},
+  {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 12]], "p": {"v": 0.1}},
+  {"id": "Rin", "type": "res", "pins": [[0, 0], [12, 0]], "p": {"r": 1000, "tol": 0}},
+  {"id": "Rf", "type": "res", "pins": [[12, 0], [36, 0]], "p": {"r": 10000, "tol": 0}},
+  {"id": "E1", "type": "vcvs", "pins": [[24, 0], [24, 12], [12, 0], [12, 12]], "p": {"gain": -100000}},
+  {"id": "Ro", "type": "res", "pins": [[24, 0], [36, 0]], "p": {"r": 50, "tol": 0}},
+  {"id": "GND2", "type": "gnd", "pins": [[12, 12]]},
+  {"id": "GND3", "type": "gnd", "pins": [[24, 12]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "IN", "at": [0, 0]},
+  {"name": "INV", "at": [12, 0]},
+  {"name": "E", "at": [24, 0]},
+  {"name": "OUT", "at": [36, 0]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [36, 0]}
+ ]
+}

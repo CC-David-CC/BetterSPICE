@@ -1,0 +1,21 @@
+{
+ "bsc": 1,
+ "name": "Diode DC sensitivity (sens)",
+ "category": "Verification",
+ "description": "A 1 V source through 1 k into a diode (Is 1e-14, N 1, Rs 1): the DC sensitivity of V(OUT) to every parameter of a nonlinear stage.",
+ "parts": [
+  {"id": "GND1", "type": "gnd", "pins": [[0, 12]]},
+  {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 12]], "p": {"v": 1, "tol": 0}},
+  {"id": "R1", "type": "res", "pins": [[0, 0], [12, 0]], "p": {"r": 1000, "tol": 0}},
+  {"id": "D1", "type": "diode", "pins": [[12, 0], [12, 12]], "p": {"is": 1e-14, "n": 1, "rs": 1}},
+  {"id": "GND2", "type": "gnd", "pins": [[12, 12]]}
+ ],
+ "wires": [],
+ "labels": [
+  {"name": "IN", "at": [0, 0]},
+  {"name": "OUT", "at": [12, 0]}
+ ],
+ "probes": [
+  {"label": "V out", "kind": "v", "at": [12, 0]}
+ ]
+}
