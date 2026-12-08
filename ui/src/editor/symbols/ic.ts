@@ -1,7 +1,7 @@
 // Generic IC box symbol: draws any type that has an `ic` pin table in the catalog (power blocks, 555, ctrl,
 // controllers, drivers, mixed-signal blocks). New IC types only need a pin table.
 import { CATALOG } from './catalog';
-import { icLayout, IC_LABEL_SIZE, type IcLayout } from './iclayout';
+import { icLayout, IC_LABEL_SIZE, LABEL_CH, type IcLayout } from './iclayout';
 import type { SymDef, SymState } from './types';
 import type { Pen } from './pen';
 import { muxLedCurrents, MuxAverager } from './seg7mux';
@@ -134,6 +134,36 @@ function seg7x4Glass(pen: Pen, L: IcLayout, s: SymState) {
   }
 }
 
+/** The internal resistors of a passive network (spec.res): a zigzag between the lead ends of a left and a right pin on the same
+ *  row (the layout puts partners on one row), clear of the pin names. Returns the rows (y, local px) it drew on. */
+export function resRows(L: IcLayout): { y: number; x0: number; x1: number }[] {
+  const res = L.spec.res;
+  if (!res?.length) return [];
+  const [bx0, , bx1] = L.box;
+  const wl = Math.max(0, ...L.spec.pins.map((p, k) => (p.side === 'l' ? LABEL_CH * [...L.labels[k].text].length : 0)));
+  const wr = Math.max(0, ...L.spec.pins.map((p, k) => (p.side === 'r' ? LABEL_CH * [...L.labels[k].text].length : 0)));
+  const x0 = bx0 + 6 + wl + 4, x1 = bx1 - 6 - wr - 4;
+  if (x1 - x0 < 24) return [];
+  const out: { y: number; x0: number; x1: number }[] = [];
+  for (const [a, b] of res) {
+    const pa = L.spec.pins[a], pb = L.spec.pins[b];
+    if (!pa || !pb || pa.side === pb.side || !'lr'.includes(pa.side) || !'lr'.includes(pb.side)) continue;
+    const y = L.ends[a][1];
+    if (y === L.ends[b][1]) out.push({ y, x0, x1 });
+  }
+  return out;
+}
+
+function drawRes(pen: Pen, rows: { y: number; x0: number; x1: number }[]) {
+  for (const { y, x0, x1 } of rows) {
+    const n = 6, step = (x1 - x0) / (n + 1), amp = 5;
+    pen.begin(); pen.M(x0, y); pen.L(x0 + step / 2, y);
+    for (let k = 0; k < n; k++) pen.L(x0 + step * (k + 1), y + (k % 2 ? amp : -amp));
+    pen.L(x1 - step / 2, y); pen.L(x1, y);
+    pen.stroke('body', 1.4);
+  }
+}
+
 export const icSymbol: SymDef = {
   leads: s => {
     const L = layoutFor(s);
@@ -157,7 +187,11 @@ export const icSymbol: SymDef = {
       if (!lb.text && p.side === 'n') return;
       pen.text(lb.text ?? p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label', along: true });
     });
-    pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
+    const rr = resRows(L);
+    drawRes(pen, rr);
+    // a resistor on the title's row: the title moves up above it
+    const ty = rr.some(r => Math.abs(r.y - L.title.y) < 10) ? L.title.y - 14 : L.title.y;
+    pen.text(L.spec.title, L.title.x, ty, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
     if (s.type === 'display' && (s.variant ?? 'hd44780') === 'hd44780') lcdGlass(pen, L, s.live?.extra);
     if (s.type === 'seg7') seg7Glass(pen, L, s);

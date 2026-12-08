@@ -24,6 +24,9 @@ export interface IcSpec {
   minW?: number;
   /** extra glyph drawn by the symbol (e.g. 'code' for ctrl) */
   glyph?: 'code' | 'none';
+  /** internal resistors of a passive network between two pins (pin indexes): drawn across the box between pins on opposite sides, and
+   *  the right-hand pins take the rows of their left-hand partners so each resistor is a straight line (tracker P23) */
+  res?: [number, number][];
 }
 export interface IcLayout {
   spec: IcSpec;
@@ -59,7 +62,30 @@ export function fitText(name: string, avail: number): string {
   return ch.join('') + '…';
 }
 
+/** `p.res` of a subcircuit box: "1-8 2-7" = a resistor between pin 1 and pin 8, pin 2 and pin 7 (1-based, the order of the pinout). */
+export function parseRes(s: unknown, n: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const t of String(s ?? '').split(/\s+/)) {
+    const m = /^(\d+)-(\d+)$/.exec(t);
+    if (m && +m[1] >= 1 && +m[2] >= 1 && +m[1] <= n && +m[2] <= n && m[1] !== m[2]) out.push([+m[1] - 1, +m[2] - 1]);
+  }
+  return out;
+}
+
 const cache = new Map<string, IcLayout>();
+
+/** The right-hand pins in the order that puts each one on the row of its left-hand resistor partner (res pairs of pin indexes).
+ *  The list unchanged unless every left pin has its own partner on the right (equal counts). Rust mirror: crates/bs-cli/src/symbols.rs align_rows. */
+export function alignRows(l: number[], r: number[], res: [number, number][]): number[] {
+  if (!res.length || l.length !== r.length) return r;
+  const used = new Set<number>(), out: number[] = [];
+  for (const i of l) {
+    const hit = res.map(([a, b]) => (a === i ? b : b === i ? a : -1)).find(q => q >= 0 && r.includes(q) && !used.has(q));
+    if (hit === undefined) return r;
+    used.add(hit); out.push(hit);
+  }
+  return out;
+}
 
 export function icLayout(spec: IcSpec): IcLayout {
   const key = JSON.stringify(spec);
@@ -68,6 +94,7 @@ export function icLayout(spec: IcSpec): IcLayout {
   const pitch = spec.pitch || 2;
   const by: Record<Side, number[]> = { l: [], r: [], t: [], b: [], n: [] };
   spec.pins.forEach((p, i) => by[p.side].push(i));
+  if (spec.res?.length) by.r = alignRows(by.l, by.r, spec.res);
   const rows = Math.max(by.l.length, by.r.length, 1);
   const cols = Math.max(by.t.length, by.b.length);
   // widths from character counts only (deterministic, documented in docs/SYMBOLS.md)

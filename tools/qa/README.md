@@ -40,6 +40,7 @@ This folder holds the end-to-end QA scripts. Most are Node scripts (`.mjs`) that
 | `features.mjs` | Walks through user features: analyses, model dialog, part wizard, logic analyzer, export, report and import, with screenshots. |
 | `first-run-one-at-a-time.mjs` | On a fresh profile the Welcome card and the key notice never stack, and toasts do not cover a dialog header. |
 | `gb-help.mjs` | F1 help proof: real mouse and real F1 over every mapped region, part type, dialog and view, in both themes. |
+| `p23-shots.mjs` | Screenshots (dark theme) of a part before and after Assign model: the LTspice symbol on a generic box, and the internal resistors of a passive network in a generated box (P23). |
 | `p13-shots.mjs` | Screenshots of a library part with its LTspice symbol and of a generated symbol with the no-connect pins left out (P13). |
 | `ha-editor-keys.mjs` | Edit > Mirror works while a part is being placed, and the empty-sheet hint follows rebound keys. |
 | `ha-paste-fuzz.mjs` | Random copy, paste and duplicate of selections in real examples never merges separate nets, and undo restores the document. |

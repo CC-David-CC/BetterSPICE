@@ -50,7 +50,7 @@ export type Op =
   | { op: 'create_part'; bspart: any; replace?: boolean }
   /** give a part a symbol of its own (pins moved to the symbol's pin points, wires stay where they are), or null: back to
    *  the built-in drawing. `base`: the symbol's pin points that match the part's pins now (default: its current symbol). */
-  | { op: 'part_symbol'; id: string; symbol: SymbolDoc | null; symPins?: string[]; base?: Pt[] }
+  | { op: 'part_symbol'; id: string; symbol: SymbolDoc | null; symPins?: string[]; base?: Pt[]; /** wires on the old pin points follow the pins (Assign model); default: they stay */ follow?: boolean }
   | { op: 'place_part'; partRef: string; at?: Pt; rot?: number; mirror?: boolean; id?: string; p?: Record<string, any> };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
@@ -2257,6 +2257,16 @@ function createPart(doc: BscDoc, bs: any, replace: boolean): OpResult {
   return { doc: nd, summary: `Part ${draft.ref} (${draft.type}${draft.variant ? ' ' + draft.variant : ''}${draft.symbol ? ', symbol ' + draft.symbol.id : ''})`, partIds: [], kind: 'meta' };
 }
 
+/** The part `np` (the old one's pins moved to new points) in `doc`; with `follow`, wires on the old pin points follow pin by pin. */
+function withMovedPins(doc: BscDoc, part: BscPart, np: BscPart, follow: boolean | undefined): BscDoc {
+  if (!follow) return { ...doc, parts: doc.parts.map(p => (p.id === part.id ? np : p)) };
+  const map = new Map<string, Pt>();
+  part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
+  const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
+  const nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+  return { ...nd, wires: normalizeWires(nd) };
+}
+
 /** A part's own symbol (editor/symbols/fromBuiltin.ts makes one from the drawing it shows): the symbol goes into
  *  doc.symbols, the part keeps its place and orientation and its pins move to the new pin points. */
 function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpResult {
@@ -2288,12 +2298,14 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
     } else if (info) local = info.pins(partLayoutVariant(part), { ...info.params, ...(part.p || {}) });
     else throw new Error(`${part.id}: unknown part type ${part.type}`);
     const np: BscPart = { ...plain, pins: local.map(at) };
-    return { doc: { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) }, summary: `${part.id} uses its built-in symbol again`, partIds: [part.id], kind: 'topology' };
+    return { doc: withMovedPins(doc, part, np, op.follow), summary: `${part.id} uses its built-in symbol again`, partIds: [part.id], kind: 'topology' };
   }
   const a = auditSymbol(op.symbol);
   if (a.errors.length) throw new Error(`${part.id}: ${a.errors.join('; ')}`);
   const sym = { ...op.symbol, bssym: 1 } as SymbolDoc;
-  const others = doc.parts.some((p, i) => i !== idx && (p as any).symbol === sym.id);
+  // (several parts of one library model share its symbol: the same drawing under the same id is no conflict)
+  const have = (doc.symbols as Record<string, SymbolDoc> | undefined)?.[sym.id];
+  const others = doc.parts.some((p, i) => i !== idx && (p as any).symbol === sym.id) && JSON.stringify({ bssym: 1, ...have }) !== JSON.stringify(sym) && JSON.stringify(have) !== JSON.stringify(sym);
   if (others) throw new Error(`${part.id}: symbol "${sym.id}" is also used by other parts. Give this part's symbol its own id`);
   const symPins = Array.isArray(op.symPins) ? op.symPins.map(String) : undefined;
   const trial = { ...plain, symbol: sym.id, ...(symPins ? { symPins } : {}) };
@@ -2305,7 +2317,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
   if (!us || typeof us === 'string') throw new Error(`${part.id}: ${typeof us === 'string' ? us : 'the symbol could not be used'}`);
   const np: BscPart = { ...trial, pins: us.local.map(at) };
   const moved = np.pins.filter((q, k) => !eqPt(q, part.pins[k])).length;
-  return { doc: { ...nd0, parts: doc.parts.map((p, i) => (i === idx ? np : p)) }, summary: `${part.id}: own symbol ${sym.id}${moved ? `, ${moved} pin${moved > 1 ? 's' : ''} moved` : ''}`, partIds: [part.id], kind: 'topology' };
+  return { doc: withMovedPins(nd0, part, np, op.follow), summary: `${part.id}: own symbol ${sym.id}${moved ? `, ${moved} pin${moved > 1 ? 's' : ''} moved` : ''}`, partIds: [part.id], kind: 'topology' };
 }
 
 function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult {

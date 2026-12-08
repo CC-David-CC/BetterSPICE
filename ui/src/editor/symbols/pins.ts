@@ -1,7 +1,7 @@
 // Pin layouts: the single source of truth for where every pin of every type sits (local grid units, rotation 0,
 // pin order per docs/DEVICES.md). docs/SYMBOLS.md is generated from this table (dev.html?symdoc=1).
 import type { Pt } from '../../engine/types';
-import { icLayout, type IcPin, type IcSpec, type Side } from './iclayout';
+import { parseRes, icLayout, type IcPin, type IcSpec, type Side } from './iclayout';
 
 export type PinDef =
   /** two-pin stretchable part: pins anywhere on one grid axis, >= 2 units apart; body centred between them */
@@ -149,7 +149,7 @@ export const PINS: Record<string, PinDef> = {
   dlatch: ic(() => ({ title: 'D LATCH', pins: pt('D:l EN:l Q:r QN:r') })),
   srlatch: ic(() => ({ title: 'SR LATCH', pins: pt('S:l R:l Q:r QN:r') })),
   // X: generic subcircuit / IC (pins from p.pinout "name:side ...", physics from the assigned model)
-  subckt: ic((_v, p) => ({ title: String(p?.title || p?.model || 'X').slice(0, 12), pins: pt(String(p?.pinout || '1:l 2:l 3:r 4:r')) }), 'pins from p.pinout ("name:side ..."), title = p.title or p.model'),
+  subckt: ic((_v, p) => { const pins = pt(String(p?.pinout || '1:l 2:l 3:r 4:r')), res = parseRes(p?.res, pins.length); return { title: String(p?.title || p?.model || 'X').slice(0, 12), pins, ...(res.length ? { res } : {}) }; }, 'pins from p.pinout ("name:side ..."), title = p.title or p.model; p.res "1-8 2-7" draws the resistors of a passive network (rows aligned)'),
   ...(extMod.EXT_PINS || extMod.PINS || {}),
 };
 

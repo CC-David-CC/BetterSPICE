@@ -195,22 +195,24 @@ export async function placeModel(m: Model) {
   try {
     const { model, note: rep } = await placementTarget(m);
     const { type, variant, params, note } = await placementOf(model);
-    // a part drawn as its own IC box takes the LTspice symbol of its model when this computer has one (never bundled)
-    const symbol = type === 'subckt' ? await librarySymbol(model) : undefined;
+    // a part drawn as its own IC box takes the LTspice symbol of its model when this computer has one (never bundled), else the
+    // resistors of a passive network in the generated box
+    const draw = type === 'subckt' ? await libraryDrawing(model) : undefined;
     if (seq !== pickSeq || editorTool.peek() !== tool0) return;
     pickPending.value = null;
-    placeNow(type, variant, model.mpn, params, [rep, note].filter(Boolean).join('. '), symbol);
+    placeNow(type, variant, model.mpn, draw?.res && type === 'subckt' && typeof params.pinout === 'string' ? { ...params, res: draw.res, pinout: icPinout(model.pins ?? [], draw.res) } : params, [rep, note].filter(Boolean).join('. '), draw?.symbol ? { symbol: draw.symbol.id, symPins: draw.symPins } : undefined);
   } finally { if (seq === pickSeq) pickPending.value = null; }
 }
-/** `symbol` / `symPins` of the part when the model has an LTspice symbol file on this computer (desktop app only), else undefined: the
- *  box the pin list gives is drawn. The symbol is registered, so the file the part is saved in carries it. */
-async function librarySymbol(m: Model): Promise<Record<string, unknown> | undefined> {
+/** What the model draws beyond the box the pin list gives (desktop app only; the desktop reads the files): its LTspice symbol and
+ *  `symPins` (registered, so the file the part is saved in carries it), else `res`, the resistors of a passive network (`p.res`).
+ *  Placing from the library and Assign model both ask here, so a part looks the same either way (tracker P13, P23). */
+export async function libraryDrawing(m: Model): Promise<{ symbol?: SymbolDoc; symPins?: string[]; res?: string } | undefined> {
   if (!m.id || m.card !== 'subckt' || m.dialect === 'BSPART' || !D.isDesktop()) return undefined;
   try {
     const r = await D.modelSymbol(m.id);
-    if (!r?.symbol?.id || !Array.isArray(r.symPins)) return undefined;
-    registerSymbol(r.symbol as SymbolDoc, false);
-    return { symbol: r.symbol.id, symPins: r.symPins };
+    if (!r) return undefined;
+    if (r.symbol?.id && Array.isArray(r.symPins)) { registerSymbol(r.symbol as SymbolDoc, false); return { symbol: r.symbol as SymbolDoc, symPins: r.symPins }; }
+    return typeof r.res === 'string' && r.res ? { res: r.res } : undefined;
   } catch { return undefined; }
 }
 function placeNow(type: string, variant: string | undefined, mpn: string, params: Record<string, unknown>, msg: string, extra?: Record<string, unknown>) {
@@ -236,17 +238,23 @@ async function assign(part: Part, picked: Model) {
     if (map) params.pinmap = map;
     else warn = ` · its ${m.pins?.length ?? '?'} pins (${(m.pins ?? []).join(' ')}) do not match this ${CATALOG[part.type]?.name ?? part.type}: Simulate may wire it wrongly. Place ${m.mpn} from the library to get its own pins`;
   }
+  // the model's own drawing: its LTspice symbol, or the resistors of a passive network in the box (null clears the old model's)
+  const draw = part.type === 'subckt' && m.pins?.length && m.card === 'subckt' ? await libraryDrawing(m) : undefined;
   if (part.type === 'subckt' && m.pins?.length && m.card === 'subckt') {
-    params.pinout = icPinout(m.pins); params.title = m.mpn;
+    const po = icPinout(m.pins, draw?.res);
+    params.pinout = po; params.title = m.mpn;
+    params.res = draw?.res ?? null;
     // the new model's live-view equivalent replaces the old one's (null clears it)
     const eq = await loadEquiv(m);
-    params.equiv = eq ? equivPlacement(m, icPinout(m.pins), eq).equiv : null;
+    params.equiv = eq ? equivPlacement(m, po, eq).equiv : null;
   }
   // the previous model's file references and pin map go with it: a .bspart or a model without a definition line kept
   // the old `lib` / `modelId` / `modelLine` (Simulate then looked for the new name in the old file), and a .model card
   // kept the old subcircuit's pin map
   for (const k of STALE_KEYS) if (part.p?.[k] !== undefined && !(k in params)) params[k] = null;
-  assignModel(part.id, m.mpn, { variant, params });
+  // the symbol: the model's .asy, or the box again when the part still has an LTspice symbol of the model before (a user's own symbol stays)
+  const sym = draw?.symbol && (!part.symbol || String(part.symbol).startsWith('ltspice-')) ? { doc: draw.symbol, symPins: draw.symPins ?? [] } : !draw?.symbol && String(part.symbol ?? '').startsWith('ltspice-') ? null : undefined;
+  assignModel(part.id, m.mpn, { variant, params, ...(sym !== undefined ? { symbol: sym } : {}) });
   showToast(`${rep ? rep + '. ' : ''}${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, rep || warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
 

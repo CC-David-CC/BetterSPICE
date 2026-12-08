@@ -12,8 +12,8 @@ The symbol library of the editor. `pins.ts` is the single source of truth for pi
 | `ext-draw.ts` | Drawings for the fixed-pin and two-pin extension types listed in `ext-pins.ts`. |
 | `ext-pins.ts` | Pin tables of the extension types (see [DEVICES_EXT.md](../../../../docs/DEVICES_EXT.md)), merged into `pins.ts`. |
 | `fromBuiltin.ts` | Makes a part's own symbol from what the part shows now, so its pins can be moved in the symbol editor. |
-| `ic.ts` | Generic IC box symbol for any type with an `ic` pin table. |
-| `iclayout.ts` | Layout of the IC box from a pin table: pin grid points and a box that fits the names. |
+| `ic.ts` | Generic IC box symbol for any type with an `ic` pin table; draws the internal resistors of a passive network (`p.res`, P23). |
+| `iclayout.ts` | Layout of the IC box from a pin table: pin grid points and a box that fits the names; `res` pairs put resistor partners on one row. |
 | `index.ts` | Symbol library entry: one `SymDef` per type, the IC box, a fallback box and the SVG renderer for library tiles. |
 | `mcu-code.ts` | What the editor knows about the code of an `mcu` part: language, declared pins, board names. Mirrors the engine. |
 | `passive.ts` | Passive symbols: resistor, capacitor, inductor, pot, transformer, switches, fuse. |

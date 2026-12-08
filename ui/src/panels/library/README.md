@@ -33,7 +33,7 @@ The left library panel. `Library.tsx` has search, vendor chips, the taxonomy tre
 | `partname.ts` | Finds vendor models from a plain part number. Same rules as `crates/bs-models/src/partname.rs`. |
 | `pinclean.ts` | Cleans pin names of catalog subcircuits that carry a comment on the `.subckt` line. |
 | `origin.ts` | Names where a catalog entry's model file comes from. A dsfix or audit file reads "corrected from datasheet". |
-| `pinroles.ts` | Maps a catalog entry's pin names onto a BetterSPICE device's pins. |
+| `pinroles.ts` | Maps a catalog entry's pin names onto a BetterSPICE device's pins; the generic IC box pinout (resistor networks: partners left and right, the shared node at the bottom). |
 | `place.ts` | Placing from the library by click, keyboard or drag, the Recent list and value-aware search. |
 | `placement.json` | Placement data shared with `crates/bs-cli/src/placement.rs`. |
 | `symbols.tsx` | Library symbol drawings in a 46 by 32 view box. |

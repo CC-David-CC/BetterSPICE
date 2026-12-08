@@ -7,6 +7,6 @@ The Assign model dialog (`ModelDialog.tsx`, `openModelDialog`): Library (compati
 | File | What it does |
 |---|---|
 | `ModelCompare.tsx` | Compares candidate models: key curves overlaid and key figures side by side. |
-| `ModelDialog.tsx` | The dialog with its Library, Quick model and Advanced tabs. |
+| `ModelDialog.tsx` | The dialog with its Library, Quick model and Advanced tabs; `libraryDrawing` gives a placed or assigned library part its LTspice symbol or its network resistors. |
 | `compareCurves.ts` | Diode I-V, MOSFET Id-Vgs and Rds(on), and BJT hFE curves of each model for the comparison. |
 | `quick.ts` | Quick model: datasheet basics per kind to device parameters. |

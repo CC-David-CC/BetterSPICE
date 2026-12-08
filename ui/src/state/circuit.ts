@@ -13,6 +13,7 @@ import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 import { carryPartsAt, carryViewSettings, VIEW_KEYS } from '../editor/sliderKeep';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant, typeInfo } from '../editor/symbols/catalog';
+import type { SymbolDoc } from '../editor/symbols/usersym';
 
 export type { Op, ChangeKind } from '../editor/docops';
 export { wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, isWireId, isLabelId, isProbeId, parseWireId, describeIds } from '../editor/docops';
@@ -878,10 +879,13 @@ export function removeAnnotation(id: number) { annotations.value = annotations.p
 export function clearAnnotations() { annotations.value = []; }
 
 /** Assign a model to a part as one undo step: sets p.model, optionally the symbol variant (wires follow the pins) and params. */
-export function assignModel(id: string, model: string, opts: { variant?: string; params?: Record<string, unknown> } = {}, author: Author = 'user'): string | null {
+export function assignModel(id: string, model: string, opts: { variant?: string; params?: Record<string, unknown>; symbol?: { doc: SymbolDoc; symPins: string[] } | null } = {}, author: Author = 'user'): string | null {
   const ops: Op[] = [{ op: 'set', id, key: 'model', value: model }];
   if (opts.variant !== undefined) ops.push({ op: 'set', id, key: 'variant', value: opts.variant });
   for (const [k, v] of Object.entries(opts.params || {})) ops.push({ op: 'set', id, key: k, value: v });
+  // the model's own symbol (an LTspice .asy, tracker P23) or, null, the generated box again: the same symbol placing it from the library
+  // gives, in the same undo step; wires on the old pin points follow the pins
+  if (opts.symbol !== undefined) ops.push({ op: 'part_symbol', id, symbol: opts.symbol ? opts.symbol.doc : null, ...(opts.symbol ? { symPins: opts.symbol.symPins } : {}), follow: true });
   return applyOps(ops, author, { summary: `Assigned model ${model} to ${id}` });
 }
 

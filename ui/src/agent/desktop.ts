@@ -157,9 +157,10 @@ export async function engineInputJson(json: string): Promise<string> {
 }
 /** The vendor's text of a part's model with what it needs ("Edit a copy of this model"): `{ model, text }`. */
 export const modelText = (json: string, partId: string, path?: string | null) => call<{ model: string; text: string }>('model_text', { json, partId, path: path ?? undefined });
-/** The LTspice symbol of a library model (`.asy` read from this computer, tracker P13): the symbol document and `symPins`
- *  (the symbol pin of each pin of the model's `.subckt` line), or null when the model has no symbol file that fits. */
-export const modelSymbol = (id: string) => call<{ symbol: Record<string, any>; symPins: string[]; source: string } | null>('model_symbol', { id });
+/** What a library model draws beyond the generated box (tracker P13, P23): its LTspice symbol (`.asy` read from this computer) as the
+ *  symbol document and `symPins` (the symbol pin of each pin of the model's `.subckt` line), else `res`, the resistors of a passive
+ *  network ("1-8 2-7": 1-based pins), or null when it has neither. */
+export const modelSymbol = (id: string) => call<{ symbol?: Record<string, any>; symPins?: string[]; source?: string; res?: string } | null>('model_symbol', { id });
 export const validate = (json: string) => call<Diag[]>('validate', { json }).then(d => normalizeDiags(d));
 
 /** A `file://changed` event carries the path it read. It may be a late one of the file watched before (the Rust side waits

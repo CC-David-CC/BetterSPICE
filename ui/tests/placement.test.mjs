@@ -12,5 +12,5 @@ test('role pin maps match the golden cases', () => {
   for (const c of p.roleCases) assert.deepEqual(rolePinmap(c.type, c.variant ?? undefined, c.pins), c.pinmap, JSON.stringify(c));
 });
 test('IC box pinouts match the golden cases', () => {
-  for (const c of p.pinoutCases) assert.equal(icPinout(c.pins), c.pinout, JSON.stringify(c.pins));
+  for (const c of p.pinoutCases) assert.equal(icPinout(c.pins, c.res), c.pinout, JSON.stringify(c.pins));
 });
