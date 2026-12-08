@@ -221,3 +221,111 @@ fn ltspice_models_match_ltspice_netlists() {
     assert!(bad.is_empty(), "{:?}", &bad[..bad.len().min(10)]);
     assert!(z_reported || !dir.join("IGBT.asc").exists(), "the Z device (IGBT.asc) is not reported as unsimulatable");
 }
+
+// ---- I1 / I2: a .zip of an LTspice project, and model files carried into the circuit -------------------------------
+
+fn proj_files() -> Vec<(&'static str, Vec<u8>)> {
+    let d = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ltspice-proj");
+    ["top.asc", "myamp.asy", "mymodels.lib"].iter().map(|f| (*f, std::fs::read(d.join(f)).unwrap())).collect()
+}
+
+fn crc32(b: &[u8]) -> u32 {
+    let mut c = 0xFFFF_FFFFu32;
+    for &x in b {
+        c ^= x as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+/// A stored (uncompressed) zip archive.
+fn make_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut cd = Vec::new();
+    for (n, b) in entries {
+        let off = out.len() as u32;
+        let crc = crc32(b);
+        let mut h = vec![0x50, 0x4b, 3, 4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        h.extend(crc.to_le_bytes());
+        h.extend((b.len() as u32).to_le_bytes());
+        h.extend((b.len() as u32).to_le_bytes());
+        h.extend((n.len() as u16).to_le_bytes());
+        h.extend([0, 0]);
+        out.extend(h);
+        out.extend(n.as_bytes());
+        out.extend(b);
+        let mut c = vec![0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        c.extend(crc.to_le_bytes());
+        c.extend((b.len() as u32).to_le_bytes());
+        c.extend((b.len() as u32).to_le_bytes());
+        c.extend((n.len() as u16).to_le_bytes());
+        c.extend([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        c.extend(off.to_le_bytes());
+        c.extend(n.as_bytes());
+        cd.extend(c);
+    }
+    let cd_off = out.len() as u32;
+    out.extend(&cd);
+    out.extend([0x50, 0x4b, 5, 6, 0, 0, 0, 0]);
+    out.extend((entries.len() as u16).to_le_bytes());
+    out.extend((entries.len() as u16).to_le_bytes());
+    out.extend((cd.len() as u32).to_le_bytes());
+    out.extend(cd_off.to_le_bytes());
+    out.extend([0, 0]);
+    out
+}
+
+fn import_zip(prefix: &str) -> serde_json::Value {
+    let entries: Vec<(String, Vec<u8>)> = proj_files().into_iter().map(|(n, b)| (format!("{prefix}{n}"), b)).collect();
+    let zip = make_zip(&entries);
+    let r = import("proj.zip", &zip, &bs_import::MemFiles::default(), &Options { add_supplies: false, flat: true, schematic: None }).map_err(|d| format!("{d:?}")).unwrap();
+    assert!(!r.diags.iter().any(|d| d.code.starts_with("E_")), "{:?}", r.diags.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
+    r.doc
+}
+
+#[test]
+fn ltspice_zip_flat_and_in_a_folder_import_like_the_folder() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ltspice-proj");
+    let bytes = std::fs::read(dir.join("top.asc")).unwrap();
+    let r = import("top.asc", &bytes, &DirFiles { root: dir }, &Options { add_supplies: false, flat: true, schematic: None }).map_err(|d| format!("{d:?}")).unwrap();
+    let ids = |d: &serde_json::Value| {
+        let mut v: Vec<String> = d["parts"].as_array().unwrap().iter().filter(|p| !p["id"].as_str().unwrap().starts_with('#')).map(|p| format!("{}:{}", p["id"].as_str().unwrap(), p["type"].as_str().unwrap())).collect();
+        v.sort();
+        v
+    };
+    let want = ids(&r.doc);
+    assert_eq!(want.len(), 3, "{want:?}");
+    assert_eq!(ids(&import_zip("")), want);
+    assert_eq!(ids(&import_zip("proj/")), want);
+}
+
+#[test]
+fn ltspice_include_definitions_travel_in_the_parts() {
+    let doc = import_zip("");
+    let part = |id: &str| doc["parts"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap().clone();
+    let d1 = part("D1");
+    assert!(d1["p"]["modelText"].as_str().unwrap_or("").contains(".model MYD"), "{d1}");
+    let x1 = part("X1");
+    let t = x1["p"]["modelText"].as_str().unwrap_or("");
+    assert!(t.contains(".subckt MYBUF"), "{x1}");
+    assert!(!t.contains(".model MYD"), "an unrelated model is not copied: {t}");
+}
+
+#[test]
+fn ltspice_subckt_text_holds_the_subckts_it_uses() {
+    let mut files = proj_files();
+    let lib = ".model MYD D(Is=1e-14 N=1.5)\n.subckt MYSTAGE a b\nR1 a b 1k\n.ends MYSTAGE\n.subckt MYBUF in out\nX1 in out MYSTAGE\nE1 out 0 in 0 1\n.ends MYBUF\n.subckt UNUSED a b\nR1 a b 5\n.ends UNUSED\n";
+    files.iter_mut().find(|f| f.0 == "mymodels.lib").unwrap().1 = lib.as_bytes().to_vec();
+    let mut mem = bs_import::MemFiles::default();
+    for (n, b) in &files {
+        mem.insert(n, b.clone());
+    }
+    let top = files.iter().find(|f| f.0 == "top.asc").unwrap().1.clone();
+    let r = import("top.asc", &top, &mem, &Options { add_supplies: false, flat: true, schematic: None }).map_err(|d| format!("{d:?}")).unwrap();
+    let x1 = r.doc["parts"].as_array().unwrap().iter().find(|p| p["id"] == "X1").unwrap().clone();
+    let t = x1["p"]["modelText"].as_str().unwrap();
+    assert!(t.contains(".subckt MYBUF") && t.contains(".subckt MYSTAGE"), "{t}");
+    assert!(!t.contains("UNUSED"), "{t}");
+}

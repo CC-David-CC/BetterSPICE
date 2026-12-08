@@ -367,6 +367,35 @@ fn standard_lib(prefix: char) -> Option<&'static str> {
     }
 }
 
+/// The largest model text copied into a part (`p.modelText`); a bigger one stays a reference to its file.
+const MODEL_TEXT_MAX: usize = 256 * 1024;
+
+/// The definition of `name` with every `.subckt` / `.model` of `maps` whose name it uses (as a whole word), repeated
+/// down the chain, as one text (the way the netlist importer collects a subcircuit). `None` when `name` is not defined.
+fn def_closure(name: &str, maps: &[&BTreeMap<String, String>]) -> Option<String> {
+    let find = |n: &str| maps.iter().find_map(|m| m.get(n));
+    let mut out: Vec<String> = Vec::new();
+    let mut done: std::collections::BTreeSet<String> = Default::default();
+    let mut todo = vec![name.to_ascii_uppercase()];
+    while let Some(n) = todo.pop() {
+        if !done.insert(n.clone()) {
+            continue;
+        }
+        let Some(def) = find(&n) else { continue };
+        out.push(def.clone());
+        // words of the body (not the head line, which names the definition itself)
+        for w in def.lines().skip(1).flat_map(|l| l.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '.' || c == '-' || c == '+' || c == '#')).filter(|w| !w.is_empty())) {
+            let u = w.to_ascii_uppercase();
+            if !done.contains(&u) && find(&u).is_some() {
+                todo.push(u);
+            }
+        }
+    }
+    (!out.is_empty()).then(|| out.join("
+") + "
+")
+}
+
 /// `.model` / `.subckt` definitions in a SPICE text: upper-cased name -> the definition text (with `+` lines).
 pub fn definitions(text: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -526,6 +555,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
     let dir_text = directives.join("\n");
     let mut local_defs = definitions(&dir_text);
     let mut include_of: BTreeMap<String, String> = BTreeMap::new(); // model name -> include file as written
+    let mut inc_defs: BTreeMap<String, String> = BTreeMap::new(); // model name -> its definition text, from the include files next to the schematic
     for d in &directives {
         for line in d.lines() {
             let t: Vec<&str> = line.split_whitespace().collect();
@@ -533,8 +563,9 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             if (k == ".include" || k == ".inc" || k == ".lib") && t.len() >= 2 {
                 let f = line.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").trim_matches('"').to_string();
                 if let Some(b) = files.read(&f) {
-                    for n in definitions(&decode(&b)).keys() {
+                    for (n, def) in definitions(&decode(&b)) {
                         include_of.entry(n.clone()).or_insert(f.clone());
+                        inc_defs.entry(n).or_insert(def);
                     }
                 } else {
                     ir.notes.push(Diag::warning(codes::W_MODEL, format!("{name}: the schematic includes '{f}', which is not next to it. Parts using its models fall back to the LTspice library."), "Put the file next to the schematic (or import the folder as a .zip)."));
@@ -657,11 +688,21 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             if bare && prefix != 'X' {
                 model = None;
             } else if let Some(def) = local_defs.get(&up) {
-                fields.insert("Sim.ModelText".into(), def.clone());
+                let text = def_closure(&up, &[&local_defs, &inc_defs]).unwrap_or_else(|| def.clone());
+                fields.insert("Sim.ModelText".into(), text);
                 card = Some(def.clone());
             } else if let Some(f) = include_of.get(&up) {
                 lib = Some(f.clone());
-                card = files.read(f).and_then(|b| definitions(&decode(&b)).remove(&up));
+                card = inc_defs.get(&up).cloned();
+                // the definition (with every .subckt / .model it uses) travels in the part, so Simulate runs wherever the
+                // circuit is saved; one text over the size limit stays a reference to the file
+                if let Some(text) = def_closure(&up, &[&local_defs, &inc_defs]) {
+                    if text.len() > MODEL_TEXT_MAX {
+                        ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model '{m}' from '{f}' is over {} kB, so it is kept as a reference to the file and not copied into the circuit.", MODEL_TEXT_MAX / 1024), "Keep the file next to the saved circuit.").part(&reference));
+                    } else {
+                        fields.insert("Sim.ModelText".into(), text);
+                    }
+                }
             } else if lib.is_none() {
                 lib = standard_lib(prefix).map(|s| s.to_string());
                 card = lib.as_deref().and_then(|l| standard_card(l, &up));

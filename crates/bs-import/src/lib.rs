@@ -213,6 +213,13 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
             sch.sort_by(|a, b| a.0.cmp(&b.0));
             return altium::read_sheets(name, &sch, &mem);
         }
+        // LTspice: the .asc files of the archive; the root is the one no other .asc uses as a block symbol
+        if !mem.files.keys().any(|k| k.to_ascii_lowercase().ends_with(".kicad_sch")) {
+            let ascs: Vec<String> = mem.files.keys().filter(|k| k.to_ascii_lowercase().ends_with(".asc")).cloned().collect();
+            if !ascs.is_empty() {
+                return read_ltspice_zip(name, &ascs, &mem, schematic);
+            }
+        }
         let roots = kicad_roots(&mem);
         if !roots.is_empty() {
             // several projects in one archive: --schematic names one (its file or project name), else the first is taken and the others are listed
@@ -235,7 +242,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
             }
             return Ok(ir);
         }
-        return Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: the archive has no .kicad_sch file and no EasyEDA project.json."), "Zip the KiCad project folder (with every .kicad_sch), or export the EasyEDA Pro project as .epro.")]);
+        return Err(vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: the archive has no .kicad_sch file, no LTspice .asc file and no EasyEDA project.json."), "Zip the KiCad project folder (with every .kicad_sch), the LTspice folder (with every .asc), or export the EasyEDA Pro project as .epro.")]);
     }
     if bytes.starts_with(b"SQLite format 3 ") {
         let p = easyeda::project_from_eprj(bytes).map_err(|e| vec![Diag::error(diag::codes::E_IMPORT_FORMAT, format!("{name}: this .eprj could not be read ({e})."), "Close the project in EasyEDA Pro (so the database is written out), or export it as .epro, and import again.")])?;
@@ -246,6 +253,42 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
         format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .SchDoc, .PrjPcb, .zip, .epro, .epro2, .eprj, .eprj2, a Multisim .ms11 to .ms14 or a SPICE netlist .cir / .net / .sp)."),
         "Export the schematic from KiCad 6+, EasyEDA Pro, LTspice or Multisim and import that file.",
     )])
+}
+
+/// An archive of an LTspice project: the root schematic is the .asc no other .asc uses as a block symbol (same stem as an
+/// .asy), else the one with the shortest path, else the first by name. Several roots: the first is imported and the others
+/// are listed in a warning; `schematic` names one (file or stem). The .asy, .lib, .inc and .sub files come from the archive.
+fn read_ltspice_zip(name: &str, ascs: &[String], mem: &MemFiles, schematic: Option<&str>) -> Result<ir::Ir, Vec<Diag>> {
+    let stem_of = |r: &str| {
+        let b = r.rsplit('/').next().unwrap_or(r);
+        b.get(..b.len().saturating_sub(4)).unwrap_or(b).to_string()
+    };
+    // stems used as block symbols: every .asy of the archive names one
+    let asy_stems: std::collections::BTreeSet<String> = mem.files.keys().filter(|k| k.to_ascii_lowercase().ends_with(".asy")).map(|k| stem_of(k).to_ascii_lowercase()).collect();
+    let mut roots: Vec<String> = ascs.iter().filter(|a| !asy_stems.contains(&stem_of(a).to_ascii_lowercase())).cloned().collect();
+    if roots.is_empty() {
+        roots = ascs.to_vec();
+    }
+    roots.sort_by(|a, b| (a.matches('/').count(), a.to_ascii_lowercase()).cmp(&(b.matches('/').count(), b.to_ascii_lowercase())));
+    let root = match schematic {
+        Some(want) => {
+            let w = want.trim_end_matches(".asc").trim_end_matches(".ASC");
+            roots.iter().chain(ascs.iter()).find(|r| r.eq_ignore_ascii_case(want) || stem_of(r).eq_ignore_ascii_case(w)).cloned().ok_or_else(|| {
+                vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: no schematic named '{want}'. The archive has: {}.", roots.iter().map(|r| stem_of(r)).collect::<Vec<_>>().join(", ")), "Pass one of these names with --schematic.")]
+            })?
+        }
+        None => roots[0].clone(),
+    };
+    let mut ir = ltspice::read(&root, &mem.files[&root], mem)?;
+    if roots.len() > 1 && schematic.is_none() {
+        let others: Vec<String> = roots.iter().filter(|r| **r != root).map(|r| stem_of(r)).collect();
+        ir.notes.push(Diag::warning(
+            diag::codes::W_NET,
+            format!("{name}: the archive holds {} LTspice schematics. Imported '{}'. Others: {}.", roots.len(), stem_of(&root), others.join(", ")),
+            format!("Zip the one you want on its own, or run `bspice import --schematic <name>` to read another: {}.", others.join(", ")),
+        ));
+    }
+    Ok(ir)
 }
 
 /// Every file extension the importer reads (file dialogs, drop targets, path checks).

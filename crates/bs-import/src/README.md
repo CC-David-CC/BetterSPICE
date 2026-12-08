@@ -17,8 +17,8 @@ The modules of `bs-import`. `lib.rs` has the entry points and the `Files` trait 
 | `ir.rs` | The neutral intermediate schematic shared by all readers. |
 | `kicad.rs` | Reads KiCad `.kicad_sch` files, including hierarchical sheets. |
 | `layout.rs` | Draws a netlist as a schematic with symbols, wires and ground symbols, for sources with no drawing. |
-| `lib.rs` | Crate root: module list, the `Files` trait, `read_ir`, `read_circuit`, `import`, `import_ir`. |
-| `ltspice.rs` | Reads LTspice `.asc` schematics into the neutral schematic. |
+| `lib.rs` | Crate root: module list, the `Files` trait, `read_ir`, `read_circuit`, `import`, `import_ir`. A `.zip` is read as EasyEDA, Altium, LTspice (`read_ltspice_zip`: root `.asc` = the one no `.asy` stem names, first by path depth, `--schematic` picks) or KiCad. |
+| `ltspice.rs` | Reads LTspice `.asc` schematics into the neutral schematic. A `.model` / `.subckt` from an include next to the schematic goes into the part (`Sim.ModelText`, via `def_closure`: the definition plus every definition it uses, at most 256 kB); LTspice's own library models stay references. |
 | `ltspice_std.rs` | LTspice standard symbols as a table, used when no LTspice library is present. |
 | `ltspice_std_table.rs` | The generated table of pin positions, order, names and default values for those symbols. |
 | `matcher.rs` | Maps each source symbol to a BetterSPICE device, variant, parameters and pin map. |

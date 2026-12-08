@@ -1,0 +1,5 @@
+.model MYD D(Is=1e-14 N=1.5)
+.subckt MYBUF in out
+E1 out 0 in 0 1
+R1 out 0 1meg
+.ends MYBUF

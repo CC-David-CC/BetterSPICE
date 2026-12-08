@@ -1,0 +1,11 @@
+Version 4
+SymbolType CELL
+RECTANGLE Normal -48 -32 48 32
+SYMATTR Prefix X
+SYMATTR Value MYBUF
+PIN -48 0 LEFT 8
+PINATTR PinName in
+PINATTR SpiceOrder 1
+PIN 48 0 RIGHT 8
+PINATTR PinName out
+PINATTR SpiceOrder 2
