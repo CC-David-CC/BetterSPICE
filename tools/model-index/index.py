@@ -662,8 +662,8 @@ def scan_file(src_name, root, path, out, stats):
             else:
                 stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
                               "bvendor": block_vendor(cblock, vendor_file, path_vendor),
-                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "ndev": 0, "nblk": 0,
-                              "el": Counter(), "hint": " ".join(cblock[-6:])})
+                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "real_m": [],
+                              "ndev": 0, "nblk": 0, "el": Counter(), "hint": " ".join(cblock[-6:]), "xs": []})
             last_comment = ""
             cblock = []
             continue
@@ -679,6 +679,8 @@ def scan_file(src_name, root, path, out, stats):
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
                     e["_x"] = sc["xrefs"]
+                    e["_rc"] = {sc["mkinds"][t] for t in sc["real_m"] if t in sc["mkinds"] and sc["mkinds"][t] in ("nmos", "pmos")}
+                    e["_xs"] = sc["xs"]
                     if sc.get("template"):
                         e["_tmpl"] = sc["template"]
                     out.append(e)
@@ -699,12 +701,18 @@ def scan_file(src_name, root, path, out, stats):
             stack[-1]["ndev"] += 1
         elif stack and st[:1] in "xXeEgGfFhHbBuUaA":
             stack[-1]["nblk"] += 1
-        if stack and st[:1] in "mM" and stack[-1]["first_m"] is None:
-            stack[-1]["first_m"] = mos_model_token(st)
+        if stack and st[:1] in "mM":
+            if stack[-1]["first_m"] is None:
+                stack[-1]["first_m"] = mos_model_token(st)
+            if not mcard_body_trick(st):
+                t = mos_model_token(st)
+                if t:
+                    stack[-1]["real_m"].append(t)
         if stack and st[:1] in "xX":
             r = x_target(st)
             if r:
                 stack[0]["xrefs"].add(r)
+                stack[-1]["xs"].append(r)
         if stack and not stack[-1]["encrypted"] and len(st) > 60 and re.fullmatch(r"[0-9A-Fa-f ]+", st):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
@@ -714,6 +722,8 @@ def scan_file(src_name, root, path, out, stats):
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
         e["_x"] = sc["xrefs"]
+        e["_rc"] = {sc["mkinds"][t] for t in sc["real_m"] if t in sc["mkinds"] and sc["mkinds"][t] in ("nmos", "pmos")}
+        e["_xs"] = sc["xs"]
         if sc.get("template"):
             e["_tmpl"] = sc["template"]
         out.append(e)
@@ -728,6 +738,17 @@ def scan_file(src_name, root, path, out, stats):
                 e["encrypted"] = True
                 enc.add(e["mpn"].lower())
                 changed = True
+    # K1: a MOSFET wrapper often holds no real transistor; the channel is in a sibling subckt its `X` cards reach
+    # (Micro-Cap 12 Vishay Si…DP / SiA…EDJ: `X1 d g s <part>_mos`, M1 is the channel, M2 a drain=source body trick).
+    # The name rule cannot see it: the wrapper is closed at its `.ENDS`, before the sibling is parsed. This file-level
+    # pass takes the single real-transistor channel the wrapper's `X` cards reach; a complementary wrapper (`X` cards to
+    # both channels, Si7501DN -> Si7501P + Si7501N) or one whose `X` cards leave the file keeps the kind its name gives it.
+    siblings = {e["mpn"].lower(): (e.get("_rc") or set(), e.get("_xs") or []) for e in file_entries}
+    for e in file_entries:
+        if e["kind"] in ("nmos", "pmos") and not e.get("_rc") and e.get("_xs"):
+            k = wrapper_channel(e["_xs"], siblings)
+            if k:
+                e["kind"] = k
     # fragments: building blocks of a macromodel that only work inside their parent (see is_fragment)
     parents = defaultdict(set)
     for e in file_entries:
@@ -746,6 +767,8 @@ def scan_file(src_name, root, path, out, stats):
         e.pop("_tmpl", None)
     for e in file_entries:
         del e["_x"]
+        e.pop("_rc", None)
+        e.pop("_xs", None)
 
 
 # ---------------------------------------------------------------- fragments
@@ -850,6 +873,39 @@ def x_target(card):
             break
         out = tok
     return out.lower() if out else None
+
+
+def mcard_body_trick(card):
+    """True for an `M` card whose drain and source nodes are the same node: the Micro-Cap Vishay second transistor (M2)
+    is a body / capacitance trick, not the channel. The channel is the first transistor that is not one of these."""
+    nodes = []
+    for t in strip_inline_comment(card).split()[1:]:
+        if "=" in t:
+            break
+        nodes.append(t)
+    return len(nodes) >= 3 and nodes[0].lower() == nodes[2].lower()
+
+
+def wrapper_channel(xs, siblings, depth=3):
+    """The channel of a subcircuit that holds no real transistor of its own, from the transistors its `X` cards reach.
+    W66's predicate: inspect **all** `X` cards (not only the first), follow a reached subckt that holds no real
+    transistor through its own `X` cards, and take the transistor channel each reached subckt's real `M` cards give
+    (body-trick cards are skipped, both `.MODEL` types exist in a Vishay macro, so the model cards decide nothing).
+    Returns the single channel, or None when the `X` cards reach both channels (a complementary pair such as Si7501DN
+    -> Si7501P + Si7501N), or when no `X` card reaches a subckt in this file at all (file-locally undecidable).
+    `siblings`: name -> (set of real-M channels, the subckt's own `X` targets)."""
+    seen, todo, chans = set(), [(x, depth) for x in xs], set()
+    while todo:
+        target, d = todo.pop(0)
+        if not target or target in seen or target not in siblings:
+            continue
+        seen.add(target)
+        c, sub_xs = siblings[target]
+        if c:
+            chans |= c
+        elif d > 0:
+            todo.extend((x, d - 1) for x in sub_xs)
+    return next(iter(chans)) if len(chans) == 1 else None
 
 
 def entry(src, rel, line, name, kind, vendor, dialect, encrypted, pins, comment, typ):

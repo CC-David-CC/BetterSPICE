@@ -25663,11 +25663,6 @@
    "why": "a diode subcircuit (2 pins, 3 diode(s), 10 elements) filed as regulator only because its file header mentions it"
   },
   {
-   "id": "fdfcbc30303d41c4",
-   "to": "comparator",
-   "why": "LT1797 is a comparator (name family), filed as regulator"
-  },
-  {
    "id": "fe1916e045251e14",
    "to": "pnp",
    "why": "a single pnp subcircuit (3 pins, 1 transistor(s), 3 elements) filed as regulator only because its file header mentions it"

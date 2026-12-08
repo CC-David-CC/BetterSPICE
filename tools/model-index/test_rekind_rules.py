@@ -5,7 +5,9 @@ Every case is a real catalog entry that was filed under the wrong kind (zeners a
 diodes, Infineon MOSFETs as other), or a neighbour that must keep its kind.
 """
 import importlib.util
+import json
 import os
+import tempfile
 import unittest
 from collections import Counter
 
@@ -177,6 +179,182 @@ class CurrentSense(unittest.TestCase):
         self.assertTrue(RR.wanted(e))
         self.assertFalse(RR.wanted({**e, "mpn": "OPA2333"}))
         self.assertFalse(RR.wanted({**e, "kind": "comparator"}))
+
+class K1VishayWrappers(unittest.TestCase):
+    """K1 (catalog kind fixes): the Micro-Cap 12 Vishay MOSFETs are wrappers that hold only X cards, the transistor sits in
+    a sibling `_mos` subckt defined after the wrapper. index.py's name rule filed four SI…DP as pmos (the Vishay package
+    code DP read as P-channel) and two SiA…EDJ as nmos (no P-channel signal, nmos default). The channel is the first
+    transistor (M1) of the subckt the wrapper's first X card reaches; M2 is the D=S body/capacitance trick.
+
+    The blocks are the real ones from microcap-12/vishaymosfet.lib at the line the catalog entry points at. The .MODEL
+    parameter tails are trimmed (the channel evidence is the model type); the subckt headers, X cards and M cards are
+    verbatim."""
+
+    SI7160DP = """.subckt  Si7160DP d g s
+x1 d g s Si7160DP_mos
+x2 s d   Si7160DP_schottky
+.ends Si7160DP
+.SUBCKT Si7160DP_mos D G S
+M1  3  GX S S NMOS W=4666550u L=0.25u
+M2  S  GX S D PMOS W=4666550u L=0.25u
+.MODEL  NMOS       NMOS ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS ( LEVEL  = 3 )
+.ENDS Si7160DP_mos
+"""
+    SI7374DP = """.subckt  Si7374DP d g s
+x1 d g s Si7374DP_mos
+x2 s d   Si7374DP_schottky
+.ends Si7374DP
+.SUBCKT Si7374DP_mos D G S
+M1  3  GX S S NMOS W=10133080u L=0.25u
+M2  S  GX S D PMOS W=10133080u L=0.23u
+.MODEL  NMOS       NMOS ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS ( LEVEL  = 3 )
+.ENDS Si7374DP_mos
+"""
+    SI7748DP = """.SUBCKT Si7748DP D G S
+X1 D G S Si7748DP_MOS
+X2 S D   Si7748DP_SCHOTTKY
+.ENDS Si7748DP
+.SUBCKT Si7748DP_MOS D G S
+M1 3 GX S S NMOS W= 3585770u L= 0.25u
+M2 S GX S D PMOS W= 3585770u L= 3.799e-07
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.ENDS Si7748DP_MOS
+"""
+    SI7774DP = """.SUBCKT Si7774DP D G S
+X1 D G S Si7774DP_nmos
+X2 S D   Si7774DP_schottky
+.ENDS Si7774DP
+.SUBCKT Si7774DP_nmos D G S
+M1 3 GX S S NMOS W= 6589169u L= 0.25u
+M2 S GX S D PMOS W= 6589169u L= 2.54e-07
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.ENDS Si7774DP_nmos
+"""
+    SIA433EDJ = """.SUBCKT SiA433EDJ D G S
+x1  D G S SiA433EDJ_mos
+x2  G S     SiA433EDJ_esd
+.ENDS  SiA433EDJ
+.SUBCKT SiA433EDJ_mos D G S
+M1 3 GX S S PMOS W= 2832500u L= 0.25u
+M2 S GX S D NMOS W= 2832500u L= 1.168e-07
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.ENDS SiA433EDJ_mos
+"""
+    SIA923EDJ = """.SUBCKT SiA923EDJ D G S
+x1  D G S SiA923EDJ_mos
+x2  G S    SiA923EDJ_esd
+.ENDS  SiA923EDJ
+.SUBCKT SiA923EDJ_mos D G S
+M1 3 GX S S PMOS W= 790000u L= 0.25u
+M2 S GX S D NMOS W= 790000u L= 4.893e-07
+.MODEL PMOS PMOS ( LEVEL = 3 )
+.MODEL NMOS NMOS ( LEVEL = 3 )
+.ENDS SiA923EDJ_mos
+"""
+    # Si2301BDS is the P-channel neighbour with the transistor in its own body (M1 PMOS, line 2243), filed pmos: the
+    # control that the new check does not flag a correct part.
+    SI2301BDS = """.SUBCKT Si2301BDS 4 1 2
+M1  3 1 2 2 PMOS W=323966u L=0.40u
+M2  2 1 2 4 NMOS W=323966u L=0.60u
+.MODEL  PMOS       PMOS (  LEVEL  = 3 )
+.MODEL  NMOS       NMOS (  LEVEL  = 3 )
+.ENDS
+"""
+    # Si7501DN is a complementary N+P pair in one package: the wrapper instantiates Si7501P (M1 PMOS) and Si7501N (M1
+    # NMOS), with the file's own `*P-CH` / `*N-CH` comments. Either channel is half the part, so a first-X move would be
+    # arbitrary; it is the wrapper the rule must leave alone.
+    SI7501DN = """.SUBCKT Si7501DN 6 2 1 5 4
+X1 6 2 1 Si7501P
+X2 6 5 4 Si7501N
+.ENDS Si7501DN
+.SUBCKT Si7501P 4 1 2
+M1  3 1 2 2 PMOS W=1171412u L=0.25u
+M2  2 1 2 4 NMOS W=1171412u L=0.55u
+.MODEL  PMOS       PMOS  ( LEVEL  = 3 )
+.MODEL  NMOS       NMOS  ( LEVEL  = 3 )
+.ENDS Si7501P
+.SUBCKT Si7501N 4 1 2
+M1  3 1 2 2 NMOS W=860799u L=0.25u
+M2  2 1 2 4 PMOS W=860799u L=0.34u
+.MODEL  NMOS       NMOS  ( LEVEL  = 3 )
+.MODEL  PMOS       PMOS  ( LEVEL  = 3 )
+.ENDS Si7501N
+"""
+
+    SIX = (SI7160DP, SI7374DP, SI7748DP, SI7774DP, SIA433EDJ, SIA923EDJ)
+
+    def scan(self, text):
+        """The indexer on a temp library file at the catalog's path, as a full re-index sees it."""
+        d = tempfile.mkdtemp(prefix="bs-k1-")
+        try:
+            os.makedirs(os.path.join(d, "microcap-12"))
+            p = os.path.join(d, "microcap-12", "vishaymosfet.lib")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            out, st = [], Counter()
+            IX.scan_file("raw", d, p, out, st)
+            return {e["mpn"]: e["kind"] for e in out}
+        finally:
+            import shutil
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_vishay_wrappers_file_the_channel_of_their_inner_transistor(self):
+        k = self.scan("".join(self.SIX))
+        self.assertEqual(k["Si7160DP"], "nmos")   # N-channel 30 V, M1 NMOS
+        self.assertEqual(k["Si7374DP"], "nmos")
+        self.assertEqual(k["Si7748DP"], "nmos")
+        self.assertEqual(k["Si7774DP"], "nmos")
+        self.assertEqual(k["SiA433EDJ"], "pmos")  # P-channel 20 V, M1 PMOS
+        self.assertEqual(k["SiA923EDJ"], "pmos")  # dual P-channel 20 V
+
+    def test_complementary_wrapper_is_left_alone(self):
+        # Si7501DN is a complementary N+P dual (X1 -> Si7501P, M1 PMOS; X2 -> Si7501N, M1 NMOS, 5 pins): its correct
+        # kind is `other`, which this rule does not decide. The rule must refuse it, not pick one channel; the residual
+        # (kind nmos by the name rule) is a follow-up, not a pass.
+        k = self.scan(self.SI7501DN)
+        self.assertEqual(k["Si7501DN"], "nmos")
+
+    def test_planted_wrong_kind_mosfet_entry_is_caught(self):
+        info = RR.index_text(self.SI7160DP)
+        e = {"id": "x", "mpn": "Si7160DP", "kind": "pmos", "pins": ["d", "g", "s"], "type": "subckt", "line": 1, "description": ""}
+        self.assertTrue(RR.wanted(e), "a wrong-kind nmos/pmos entry is not examined at all")
+        d = RR.decide(e, RR.features(info, e), info)
+        self.assertIsNotNone(d, "the planted pmos-kind N-channel entry was not caught")
+        self.assertEqual(d[0], "nmos")
+        self.assertIn("transistor model", d[1])
+        # the same text filed with its right kind does not move
+        self.assertIsNone(RR.decide({**e, "kind": "nmos"}, RR.features(info, e), info))
+        # a correct P-channel neighbour of the same library file (M1 PMOS in its own body) does not move
+        info2 = RR.index_text(self.SI2301BDS)
+        e2 = {"id": "y", "mpn": "Si2301BDS", "kind": "pmos", "pins": ["1", "2", "3", "4"], "type": "subckt", "line": 1, "description": ""}
+        self.assertIsNone(RR.decide(e2, RR.features(info2, e2), info2))
+
+    def test_first_transistor_polarity_through_the_wrapper(self):
+        for text, name, want in ((self.SI7160DP, "Si7160DP", "nmos"), (self.SI7374DP, "Si7374DP", "nmos"),
+                                 (self.SI7748DP, "Si7748DP", "nmos"), (self.SI7774DP, "Si7774DP", "nmos"),
+                                 (self.SIA433EDJ, "SiA433EDJ", "pmos"), (self.SIA923EDJ, "SiA923EDJ", "pmos")):
+            info = RR.index_text(text)
+            e = {"id": "x", "mpn": name, "kind": "other", "pins": ["d", "g", "s"], "type": "subckt", "line": 1, "description": ""}
+            self.assertEqual(RR.polarity(info, RR.features(info, e), name), (want, "its transistor model"), name)
+
+    def test_lt1797_is_an_op_amp(self):
+        # linear.lib:21989, a 5-terminal 10 MHz rail-to-rail op amp (INP/INN/VDD/VSS/OUTP, class-AB output stage)
+        e = {"id": "fdfcbc30303d41c4", "mpn": "LT1797", "kind": "regulator", "pins": ["3", "4", "5", "2", "1"],
+             "type": "subckt", "file": "microcap-12/linear.lib", "line": 21989, "description": ""}
+        self.assertEqual(IX.apply_kind_overrides([e], os.path.join(HERE, "kind-overrides.json")), 1)
+        self.assertEqual(e["kind"], "opamp")
+        with open(os.path.join(HERE, "audit", "regulator.json"), encoding="utf-8") as fh:
+            audit = json.load(fh)
+        again = [x for x in audit.get("rekind") or [] if x.get("id") == e["id"] and x.get("to") == "comparator"]
+        self.assertEqual(again, [], "the model audit would re-send LT1797 to comparator after the index override")
+        # and the audit's own comparator name family must not name it either (audit_ics_specs.py CMP_RE)
+        SPECS = _load("audit_ics_specs")
+        self.assertFalse(SPECS.is_cmp("LT1797"))
 
 
 if __name__ == "__main__":

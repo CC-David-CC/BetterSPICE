@@ -117,7 +117,10 @@ def body(info, start):
 
 
 def features(info, e):
-    """Element counts, inner model kinds, the comment block above and the M / X references of an entry's subcircuit."""
+    """Element counts, inner model kinds, the comment block above and the M / X references of an entry's subcircuit.
+    `rc`: the channels of its real transistor cards (a drain=source M card is the Micro-Cap body/capacitance trick),
+    resolved through the `.MODEL` cards of this subcircuit only, as index.py's per-subcircuit `mkinds` does (a model name
+    reused elsewhere in the file must not decide another subcircuit's channel)."""
     start = info["byline"].get(e["line"])
     if start is not None:
         m = IX.CARD_RE.match(IX.strip_inline_comment(info["lines"][start][1].strip()))
@@ -128,24 +131,29 @@ def features(info, e):
     if start is None:
         return None
     lines = body(info, start)
-    el, inner, ms, xs = Counter(), set(), [], []
+    el, inner, ms, xs, mtypes, real_tokens = Counter(), set(), [], [], {}, []
     for st in lines[1:]:
         if not st or not st[0].isalpha():
             m = IX.CARD_RE.match(IX.strip_inline_comment(st)) if st.startswith(".") else None
             if m and m.group(1).lower() == "model":
-                k = info["mtype"].get(m.group(2).lower())
-                if k:
-                    inner.add(k)
+                mm = re.match(r"\s*\(?\s*([A-Za-z_]\w*)\s*(.*)$", m.group(3))
+                if mm:
+                    k = IX.classify_model(mm.group(1), m.group(2), mm.group(2))
+                    if k:
+                        inner.add(k)
+                        mtypes[m.group(2).lower()] = k
             continue
         el[st[0].lower()] += 1
         if st[0] in "mM":
             t = IX.mos_model_token(st)
             if t:
                 ms.append(t.lower())
+                real_tokens.append((t.lower(), IX.mcard_body_trick(st)))
         elif st[0] in "xX":
             t = IX.x_target(st)
             if t:
                 xs.append(t)
+    rc = {mtypes.get(t) for t, trick in real_tokens if not trick} & {"nmos", "pmos"}
     hint = []
     for _, s in reversed(info["lines"][max(0, start - 12):start]):
         st = s.strip()
@@ -154,15 +162,26 @@ def features(info, e):
         if not st.startswith(("*", "$", ";", "//")):
             break
         hint.append(st.lstrip("*$;/ ").strip())
-    return {"el": el, "inner": inner, "m": ms, "x": xs, "hint": " ".join(reversed(hint[:6])), "start": start}
+    return {"el": el, "inner": inner, "m": ms, "x": xs, "hint": " ".join(reversed(hint[:6])), "start": start, "rc": rc,
+            "mtypes": mtypes}
 
 
 def polarity(info, f, name, depth=3):
-    """nmos / pmos from the MOSFET models the subcircuit uses (through its X cards, a few levels deep), else its name."""
+    """nmos / pmos from the MOSFET models the subcircuit uses (through its X cards, a few levels deep), else its name.
+
+    A wrapper subcircuit that holds no `M` card of its own (Micro-Cap 12 Vishay Si…DP / SiA…EDJ) is settled the way
+    index.py's file-level pass settles it: the channel of the first transistor its first `X` card reaches, when that `X`
+    path yields exactly one channel. A complementary wrapper (X cards to both channels) keeps the part-number fallback."""
+    if f is not None and not f["rc"] and f["x"]:
+        k = IX.wrapper_channel(f["x"], _Siblings(info), depth)
+        if k:
+            return k, "its transistor model"
     seen, kinds = set(), set()
     todo = [(f, depth)]
     while todo:
         ff, d = todo.pop()
+        if ff is None:
+            continue
         for t in ff["m"]:
             k = info["mtype"].get(t)
             if k in ("nmos", "pmos"):
@@ -177,6 +196,23 @@ def polarity(info, f, name, depth=3):
     if len(kinds) == 1:
         return kinds.pop(), "its transistor model"
     return IX.mos_polarity_by_name(name), "its part number"
+
+
+class _Siblings:
+    """The subcircuits of one file as index.py's wrapper rule reads them: name -> (real-transistor channels, its `X`
+    targets). Read on demand, so a wrapper check parses only the subckts the `X` cards name."""
+
+    def __init__(self, info):
+        self.info = info
+
+    def __contains__(self, name):
+        return name in self.info["subckt"]
+
+    def __getitem__(self, name):
+        f = features(self.info, {"line": -1, "mpn": name})
+        if f is None:
+            raise KeyError(name)
+        return f["rc"], f["x"]
 
 
 # ---------------------------------------------------------------- the rules
@@ -203,6 +239,19 @@ def decide(e, f, info):
             return None
         pol, how = polarity(info, f, n)
         return pol, f"MOSFET pins ({' '.join(pins)}), polarity from {how}"
+    if k in ("nmos", "pmos") and e["type"] == "subckt" and f is not None:
+        # K1: the kind must be the channel index.py files: the single real-transistor channel a wrapper's X cards reach
+        # (file-level pass in index.py), else the first M card's model. Same predicate, same local `.MODEL` scope.
+        if not f["rc"] and f["x"]:
+            pol = IX.wrapper_channel(f["x"], _Siblings(info), 3)
+            if pol and pol != k:
+                return pol, f"MOSFET: the single transistor channel its X cards reach is {pol} (its transistor model), filed as {k}"
+            return None
+        if f["m"]:
+            own = f["mtypes"].get(f["m"][0].lower())
+            if own in ("nmos", "pmos") and own != k:
+                return own, f"MOSFET: its first transistor is {own} (its transistor model), filed as {k}"
+        return None
     return None
 
 
@@ -226,9 +275,11 @@ def placed(e, ov, held):
 
 
 def wanted(e):
-    """An entry a rule here looks at: a diode, an `other` subcircuit with MOSFET pins, an op-amp of a current-sense family."""
+    """An entry a rule here looks at: a diode, an `other` subcircuit with MOSFET pins, an op-amp of a current-sense family,
+    or a nmos / pmos subcircuit (K1: the check that the filed channel is the first transistor's channel)."""
     return (e["kind"] == "diode" or (e["kind"] == "other" and e["type"] == "subckt" and IX.mosfet_pins(e.get("pins") or []))
-            or (e["kind"] == "opamp" and bool(IX.CURRENT_SENSE_NAME.match(e.get("mpn") or ""))))
+            or (e["kind"] == "opamp" and bool(IX.CURRENT_SENSE_NAME.match(e.get("mpn") or "")))
+            or (e["kind"] in ("nmos", "pmos") and e["type"] == "subckt"))
 
 
 def all_entries(cat):
