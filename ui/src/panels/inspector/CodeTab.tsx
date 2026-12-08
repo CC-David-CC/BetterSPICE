@@ -19,6 +19,7 @@ import { paramRefusal } from '@/engine/wasm';
 import { McuDebugBar, McuVars, breakpointsOf, toggleBreakpoint, shiftBreakpoints } from './McuDebug';
 import { dbgHalt, dbgStates } from '@/engine/mcuDebug';
 import { enginePartId } from '@/state/sim';
+import { toCss } from '@/shell/uiZoom';
 
 const QUICK: [string, string, string][] = [['fs', 'Update rate', 'Hz'], ['bits', 'ADC bits', ''], ['vref', 'ADC ref', 'V'], ['inputs', 'Inputs', ''], ['outputs', 'Outputs', '']];
 const QDEF: Record<string, number> = { fs: 1e5, bits: 12, vref: 3.3, inputs: 2, outputs: 2 };
@@ -150,7 +151,8 @@ export function CodeTab({ part }: { part: Part }) {
   const quick = isMcu ? QUICK_MCU : QUICK, qdef = isMcu ? QDEF_MCU : QDEF;
 
   /** Character width of the editor font, measured on a hidden run of 20 characters. */
-  const charW = () => (meas.current ? meas.current.getBoundingClientRect().width / 20 : 7.2) || 7.2;
+  // (CSS px, as the scroll offsets and the pop-ups: the rect is screen px, larger under the web app's CSS zoom)
+  const charW = () => (meas.current ? toCss(meas.current.getBoundingClientRect().width) / 20 : 7.2) || 7.2;
 
   /** Jump to a line and column (1-based): the caret goes there and the line scrolls into view. */
   const jump = (line: number, col = 1) => {
@@ -239,7 +241,8 @@ export function CodeTab({ part }: { part: Part }) {
   const onMove = (e: MouseEvent) => {
     const el = e.currentTarget as HTMLTextAreaElement;
     const r = el.getBoundingClientRect();
-    const x = e.clientX - r.left + el.scrollLeft - PAD, y = e.clientY - r.top + el.scrollTop - PAD;
+    const px = toCss(e.clientX - r.left), py = toCss(e.clientY - r.top);
+    const x = px + el.scrollLeft - PAD, y = py + el.scrollTop - PAD;
     const line = Math.floor(y / LH), col = Math.floor(x / charW());
     const ln = lines[line];
     if (ln === undefined || col < 0 || y < 0) { if (hover) setHover(null); return; }
@@ -249,8 +252,8 @@ export function CodeTab({ part }: { part: Part }) {
     const ec = errCol.get(line + 1);
     const onErr = ec !== undefined && (word ? true : false) && col >= ec - 1;
     if (!word && ec === undefined) { if (hover) setHover(null); return; }
-    if (hover && hover.word === word && hover.line === line && Math.abs(hover.x - (e.clientX - r.left)) < 4) return;
-    setHover({ word: onErr || word ? word : '', line, col, x: e.clientX - r.left, y: e.clientY - r.top });
+    if (hover && hover.word === word && hover.line === line && Math.abs(hover.x - px) < 4) return;
+    setHover({ word: onErr || word ? word : '', line, col, x: px, y: py });
   };
   const tipText = (): string | null => {
     if (!hover) return null;

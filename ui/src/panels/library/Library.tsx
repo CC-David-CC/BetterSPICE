@@ -32,6 +32,7 @@ import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 import { MyModelsBody, UserModelRow } from '@/web/UserModelsUi';
 import { userEntries, searchEntries, userFiles, type ModelEntry } from '@/web/userModels';
 import { placeEntry } from '@/web/userModelCards';
+import { viewCss } from '@/shell/uiZoom';
 
 const query = signal('');
 /** Show the library with this search typed in (the calculators' "Find …" buttons: "op-amp 10 MHz", "100 Ω 0603"). */
@@ -607,7 +608,7 @@ export function Library() {
   const total = totalModels.value;
   return (
     <aside class="lib" aria-label="Library">
-      <Resizer v="--lib-w" edge="right" min={200} max={() => window.innerWidth * 0.45} label="the library" />
+      <Resizer v="--lib-w" edge="right" min={200} max={() => viewCss().w * 0.45} label="the library" />
       <div class="lib-h">
         <label class="srch">
           <Icon name="search" size={18} />

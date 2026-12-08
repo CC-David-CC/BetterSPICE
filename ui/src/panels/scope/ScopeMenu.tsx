@@ -15,6 +15,7 @@ import { windowIdx } from './scope-options';
 import { ScaleLimits } from './ScaleLimits';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { DigitsControl } from '@/shell/DigitsControl';
+import { toCss } from '@/shell/uiZoom';
 
 export interface MenuTrace { name: string; /** the probe's name to show (engine/probeName.ts) */ shown?: string; unit: string; values: ArrayLike<number> }
 
@@ -47,9 +48,10 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
   }, []);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    // (screen px from the rect and the window, written as CSS px: they differ under the web app's CSS zoom)
     const r = el.getBoundingClientRect();
-    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
+    if (r.right > view.innerWidth - 8) el.style.left = toCss(Math.max(8, view.innerWidth - 8 - r.width), doc) + 'px';
+    if (r.bottom > view.innerHeight - 8) el.style.top = toCss(Math.max(8, view.innerHeight - 8 - r.height), doc) + 'px';
   });
 
   const act = (f: () => void) => () => { f(); onClose(); };
@@ -105,7 +107,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
     const t = one, hidden = o.hidden.includes(t.name);
     const mixed = list.some(u => u.unit !== t.unit);
     return createPortal(
-      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.name} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.name} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
         <div class="ctx-h">{t.shown ?? t.name}</div>
         <button role="menuitem" onClick={act(() => removeTrace(t.name))}><span />Remove from scope<kbd>Del</kbd></button>
         <button role="menuitemcheckbox" aria-checked={hidden} onClick={act(() => toggleHidden(t.name))}>{ck(hidden)}Hide (keep recording)<span /></button>
@@ -131,7 +133,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
 
   // portal to <body>: the dock is a CSS container (containment), which would make position: fixed relative to it
   return createPortal(
-    <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`Scope ${scope + 1} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+    <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`Scope ${scope + 1} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
       <div class="ctx-h">Scope {scope + 1}</div>
       {group('traces', `Traces (${list.length})`, () => <>
         {list.length === 0 && <div class="ctx-note">No probes in this scope yet.</div>}

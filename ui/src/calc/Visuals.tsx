@@ -4,6 +4,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import type { Visual } from './types';
+import { toCss } from '@/shell/uiZoom';
 
 type V<K extends Visual['kind']> = Extract<Visual, { kind: K }>;
 const H = 280, X0 = 50, Y0 = 16, Y1 = 236;
@@ -39,7 +40,7 @@ function Tip({ at, children }: { at: { x: number; y: number } | null; children: 
   return <div class="calc-tip" style={{ left: at.x + 'px', top: at.y + 'px' }}>{children}</div>;
 }
 /** pointer x in viewBox units */
-const svgX = (e: MouseEvent, el: SVGSVGElement, W: number) => { const r = el.getBoundingClientRect(); return { sx: (e.clientX - r.left) / r.width * W, px: e.clientX - r.left, py: e.clientY - r.top }; };
+const svgX = (e: MouseEvent, el: SVGSVGElement, W: number) => { const r = el.getBoundingClientRect(); return { sx: (e.clientX - r.left) / r.width * W, px: toCss(e.clientX - r.left), py: toCss(e.clientY - r.top) }; }; // (px, py: CSS px for the tip)
 
 /* ---------------------------------------------------------------- Bode */
 export function Bode({ v, wide }: { v: V<'bode'>; wide?: boolean }) {

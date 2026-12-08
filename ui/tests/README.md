@@ -104,7 +104,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `i4-vcvs-default.test.mjs` | A controlled source added or placed without a variant is the plain one-control source with the usual four pins. |
 | `ic3-param-edges.test.mjs` | The JS fallback twins of the `ic3_param_edges.rs` fixes: gas curve check and live edit, crystal cm below c0 + cl, the ldo fine difference step and the inamp slew range floor. |
 | `import-exts-hx3.test.mjs` | The file types File > Import offers, a dropped file and the importer accept are the same list, including `.eprj2`. |
-| `interface-size.test.mjs` | View > Interface size: a stored value outside the five steps is 100 %, a step is offered only while the window holds 1024 x 640 at that size, and the size steps down and back up with the window. |
+| `interface-size.test.mjs` | View > Interface size: a stored value outside the seven steps (90 to 150 %) is 100 %, a step fits only while the window holds 1024 x 640 at that size, the size steps down and back up with the window, and the web app's CSS zoom rewrites media queries and vw / vh to mean what they mean at 100 %. |
 | `inspector-nudge.test.mjs` | Keyboard nudging in the Inspector (step sizes with Shift and Ctrl), field headings and the reset rule. |
 | `iso-two-grounds.test.mjs` | Isolating parts (isolated DC/DC, isolated gate driver) have two grounds, and older files keep their symbol. |
 | `js-bjt-ise-multiplier.test.mjs` | The JS fallback BJT reads ISE and ISC above 1e-4 as multipliers of IS, as the Rust engine and ngspice do. |

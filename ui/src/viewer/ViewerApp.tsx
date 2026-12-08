@@ -23,6 +23,7 @@ import { installViewerKeys, runViewerCommand } from './keys';
 import { installTouch } from './touch';
 import { activeTool } from '@/state/ui';
 import { selection, canUndo, canRedo } from '@/state/circuit';
+import { viewCss } from '@/shell/uiZoom';
 
 /** In a page of the website (?embed): no wordmark, name or theme button (the page around it shows them). Read when drawn:
  *  the bundle can render before this module's top level has run. */
@@ -133,7 +134,7 @@ export function ViewerApp() {
         <Notice />
       </main>
       <aside class="side" aria-label="Inspector">
-        <Resizer v="--side-w" edge="left" min={240} max={() => window.innerWidth * 0.45} label="the inspector" />
+        <Resizer v="--side-w" edge="left" min={240} max={() => viewCss().w * 0.45} label="the inspector" />
         <section class="panel insp-panel"><h2>Inspector<button class="tb vside-x" title="Close (tap an empty spot of the sheet)" aria-label="Close the Inspector" onClick={() => { selection.value = []; }}><Icon name="close" size={14} /></button></h2><Inspector /></section>
       </aside>
       <Dock />

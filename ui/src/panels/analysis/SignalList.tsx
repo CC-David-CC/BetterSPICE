@@ -10,6 +10,7 @@ import { hoverTrace } from './state';
 import { onChange } from '@/state/circuit';
 import { interpAt } from './decimate';
 import { listHover, plotHoverX, selTraces, AN_DRAG, anDragging } from './waveLink';
+import { viewCss } from '@/shell/uiZoom';
 
 export interface SigItem { name: string; label: string; unit: string; values: ArrayLike<number> }
 
@@ -118,7 +119,7 @@ export function SignalList(p: SignalListProps) {
   const shownOn = rows.filter(r => p.on.has(r.name)).length;
   return (
     <aside class="signal-list" aria-label="Signals">
-      <Resizer v="--siglist-w" edge="left" min={200} max={() => window.innerWidth * 0.5} label="the signal list" />
+      <Resizer v="--siglist-w" edge="left" min={200} max={() => viewCss().w * 0.5} label="the signal list" />
       <div class="sl-head">
         <div class="sl-title"><b>Signals</b><span>{p.on.size} of {p.items.length} plotted</span></div>
         <input class="sl-q" type="search" spellcheck={false} placeholder={`Filter ${p.items.length.toLocaleString('en-US')} signals (net, part)`} aria-label="Filter the signals" value={q}

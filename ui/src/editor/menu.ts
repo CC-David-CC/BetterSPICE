@@ -6,6 +6,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
 import { hotkeyOf } from '../shell/commands';
+import { toCss } from '../shell/uiZoom';
 
 /** a context-menu key hint in the menu's own form ("Ctrl C"), following the user's bindings */
 const keyHint = (id: string) => hotkeyOf(id).replace(/\+/g, ' ');
@@ -492,9 +493,10 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}</button>`).join('');
   host.appendChild(m);
+  // x, y and the host's rect are screen px, the menu's size and place CSS px (they differ under the web app's CSS zoom)
   const r = host.getBoundingClientRect();
-  m.style.left = Math.max(4, Math.min(x, r.width - m.offsetWidth - 4)) + 'px';
-  m.style.top = Math.max(4, Math.min(y, r.height - m.offsetHeight - 4)) + 'px';
+  m.style.left = Math.max(4, Math.min(toCss(x), toCss(r.width) - m.offsetWidth - 4)) + 'px';
+  m.style.top = Math.max(4, Math.min(toCss(y), toCss(r.height) - m.offsetHeight - 4)) + 'px';
   m.addEventListener('mousedown', e => e.stopPropagation());
   m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
   const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };

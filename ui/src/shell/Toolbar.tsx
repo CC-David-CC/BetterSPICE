@@ -22,6 +22,7 @@ import { MenuItems } from './MenuBar';
 import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis, analysisKind, autoStepNow } from '@/panels/analysis/state';
 import '@/panels/analysis/autostep.css';
 import { openDialog } from '@/state/ui';
+import { toCss } from './uiZoom';
 /** the toolbar's .ac / .step buttons show their settings: a click edits them (their keys run them) */
 const openSetup = (k: 'ac' | 'step') => { analysisKind.value = k; openDialog('simsetup'); };
 const SIMBTN_W = { width: '9.6em', justifyContent: 'center' };
@@ -61,7 +62,7 @@ function CompactTimebase() {
         onClick={e => { if (at) { setAt(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 6 }); }}>
         <small>Timebase</small><span class="figure">{Number((speed.value / u).toPrecision(4))} {tbName(u)}/s</span><span class="tbc-arrow">▾</span>
       </button>
-      {at && <div ref={pop} class="tb-pop" style={{ left: `${at.x}px`, top: `${at.y}px` }}><Timebase /></div>}
+      {at && <div ref={pop} class="tb-pop" style={{ left: `${toCss(at.x)}px`, top: `${toCss(at.y)}px` }}><Timebase /></div>}
     </>
   );
 }

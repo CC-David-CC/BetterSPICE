@@ -1,6 +1,7 @@
 // Drag handles between panes. Each handle drives one CSS variable on <html> (--lib-w, --side-w, --dock-h, ...);
 // sizes persist per viewer, double-click resets, arrow keys nudge (keyboard accessible separator).
 import { useRef } from 'preact/hooks';
+import { toCss, viewCss } from './uiZoom';
 
 const KEY = 'bs.layout';
 type Sizes = Record<string, number>;
@@ -13,7 +14,7 @@ const root = () => document.documentElement;
 /** The size a pane may take in the current window. A size saved on a bigger monitor must not squeeze the canvas to
  *  nothing or push the side panel and status bar off screen; the saved size comes back when the window grows. */
 function fitted(v: string, px: number): number {
-  const W = window.innerWidth, H = window.innerHeight;
+  const { w: W, h: H } = viewCss(); // CSS px, like the sizes (the window is larger in screen px under the web app's CSS zoom)
   if (v === '--lib-w' || v === '--side-w') {
     const other = v === '--lib-w' ? '--side-w' : '--lib-w';
     const mine = Math.min(px, W * 0.45), theirs = Math.min(sizes[other] ?? (other === '--lib-w' ? 312 : 340), W * 0.45);
@@ -45,7 +46,7 @@ interface Props {
   /** which edge of its (position: relative) parent the handle sits on */
   edge: 'left' | 'right' | 'top' | 'bottom';
   min: number;
-  /** maximum in px, or a function of the window size */
+  /** maximum in CSS px, or a function of the window size (viewCss(), not innerWidth) */
   max: number | (() => number);
   label: string;
 }
@@ -55,7 +56,8 @@ export function Resizer({ v, edge, min, max, label }: Props) {
   const horiz = edge === 'left' || edge === 'right';
   const sign = edge === 'right' || edge === 'bottom' ? 1 : -1;
   const clamp = (x: number) => Math.max(min, Math.min(typeof max === 'function' ? max() : max, x));
-  const current = () => { const p = ref.current!.parentElement!.getBoundingClientRect(); return horiz ? p.width : p.height; };
+  // sizes are CSS px; the rect and the pointer are screen px (they differ under the web app's CSS zoom)
+  const current = () => { const p = ref.current!.parentElement!.getBoundingClientRect(); return toCss(horiz ? p.width : p.height); };
 
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return;
@@ -67,7 +69,7 @@ export function Resizer({ v, edge, min, max, label }: Props) {
     const start = horiz ? e.clientX : e.clientY, s0 = current();
     let raf = 0, last = s0;
     const move = (ev: PointerEvent) => {
-      last = clamp(s0 + sign * ((horiz ? ev.clientX : ev.clientY) - start));
+      last = clamp(s0 + sign * toCss((horiz ? ev.clientX : ev.clientY) - start));
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; root().style.setProperty(v, Math.round(last) + 'px'); window.dispatchEvent(new Event('resize')); });
     };
     const up = () => {

@@ -6,6 +6,7 @@ import { useFigures, measureNow, descOfModel, descOfPart, type Desc } from './fi
 import { useEffect, useState } from 'preact/hooks';
 import { isDesktop } from '@/agent/desktop';
 import type { Model } from './catalog';
+import { toCss, viewCss } from '@/shell/uiZoom';
 
 const MARK: Record<Source, string> = { bench: 'bench', measured: 'measured', fit: 'fit', card: 'card', datasheet: 'sheet' };
 const READ_TEXT = { fetched: 'read from the maker PDF', audit: 'read from the maker PDF in the model audit', remembered: 'typical value from memory of the datasheet, not re-read' } as const;
@@ -81,7 +82,8 @@ export async function modelSummary(m: Model): Promise<string> {
 
 /** The card shown beside a library row after the pointer rests on it. */
 export function ModelHoverCard({ m, x, y }: { m: Model; x: number; y: number }) {
-  const left = Math.min(x, window.innerWidth - 340), top = Math.max(8, Math.min(y, window.innerHeight - 320));
+  // x, y are screen px (a row's rect); the card is placed in CSS px (they differ under the web app's CSS zoom)
+  const v = viewCss(), left = Math.min(toCss(x), v.w - 340), top = Math.max(8, Math.min(toCss(y), v.h - 320));
   return (
     <div class="kf-card" style={{ left: `${left}px`, top: `${top}px` }} data-kf-card role="tooltip">
       <h4>{m.mpn}</h4>

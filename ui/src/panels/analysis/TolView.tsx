@@ -8,6 +8,7 @@ import { probeOfTrace, probeColour, leadingName } from '@/engine/probeName';
 import { binsFor, histogram, toleranceCsv, yieldOf, overallWith, type TolResult } from './tolerance';
 import { decade, pow10 } from './decimate';
 import './tolerance.css';
+import { uiZoom, cssZoom } from '@/shell/uiZoom';
 
 const unitFor = (u: string) => (u === 'deg' ? '°' : u);
 const fmt = (v: number | null | undefined, u: string, d = 4) => (v === null || v === undefined || !isFinite(v) ? '–' : eng(v, unitFor(u), d));
@@ -26,7 +27,7 @@ function css(name: string, fallback: string) { return getComputedStyle(document.
 function drawCloud(cv: HTMLCanvasElement, res: TolResult, ci: number) {
   const c = res.curves[ci], x = res.x;
   if (!c || !x || !x.length) return;
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = (window.devicePixelRatio || 1) * uiZoom(), w = cv.clientWidth, h = cv.clientHeight; // backing at screen px (CSS zoom on the web)
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const g = cv.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -140,7 +141,7 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(draw) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [res, ci]);
+  }, [res, ci, cssZoom.value]);
   const baseWord = res.base === 'tran' ? 'transient' : res.base === 'ac' ? 'AC sweep' : res.base === 'dc' ? 'DC sweep' : 'operating point';
   const worst = res.mode === 'worst';
   const firstErr = res.runs.find(x => x.error)?.error;

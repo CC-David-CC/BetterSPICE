@@ -6,6 +6,7 @@ import * as C from '@/state/circuit';
 import { netProbe } from '@/editor/menu';
 import { netShortName } from '@/editor/netname';
 import type { BscProbe } from '@/engine/types';
+import { toCss } from '@/shell/uiZoom';
 
 export interface PickItem { key: string; kind: 'V' | 'A'; probe: BscProbe; name: string }
 
@@ -51,9 +52,10 @@ export function TracePicker({ heading, label, at, doc, row, onToggle, note, onCl
   }, []);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    // (screen px from the rect and the window, written as CSS px: they differ under the web app's CSS zoom)
     const r = el.getBoundingClientRect();
-    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
+    if (r.right > view.innerWidth - 8) el.style.left = toCss(Math.max(8, view.innerWidth - 8 - r.width), doc) + 'px';
+    if (r.bottom > view.innerHeight - 8) el.style.top = toCss(Math.max(8, view.innerHeight - 8 - r.height), doc) + 'px';
   });
   const d = C.doc.value, t = C.topology.value;
   const items = useMemo(() => pickerItems(d, t), [d, t]);
@@ -69,7 +71,7 @@ export function TracePicker({ heading, label, at, doc, row, onToggle, note, onCl
   };
   const volts = shown.filter(it => it.kind === 'V'), amps = shown.filter(it => it.kind === 'A');
   return createPortal(
-    <div ref={ref} class="drop ctx-menu trace-picker" role="menu" aria-label={label} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+    <div ref={ref} class="drop ctx-menu trace-picker" role="menu" aria-label={label} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
       <div class="ctx-h">{heading}</div>
       {note && <div class="ctx-note tp-note">{note}</div>}
       <input class="input" placeholder="Search nets and parts" aria-label="Search nets and parts" value={q} ref={el => el?.focus()} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)}

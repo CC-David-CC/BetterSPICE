@@ -43,6 +43,7 @@ import { guideMode } from '@/guide/state';
 import { ProbeSuggest } from './ProbeSuggest';
 import { bandOn, bandStatus, bandTick, bandOf, setBand } from '@/state/band';
 import './band.css';
+import { viewCss } from '@/shell/uiZoom';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
@@ -398,7 +399,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
   );
   return (
     <section class="scope" aria-label="Scope and panels">
-      {!popout && <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />}
+      {!popout && <Resizer v="--dock-h" edge="top" min={90} max={() => viewCss().h - 260} label="the scope dock" />}
       <div class="scope-h">
         <ScrollTabs label="Dock tabs">
           {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}

@@ -40,7 +40,8 @@ export function homeOf(i: number): number {
 }
 
 function copyHead(from: Document, to: Document) {
-  for (const n of Array.from(from.querySelectorAll('style, link[rel="stylesheet"], link[rel="preconnect"]'))) to.head.appendChild(n.cloneNode(true));
+  // (not the web app's interface size, #bs-ui-zoom: a pop-out window is drawn at 100 %, as the desktop's are)
+  for (const n of Array.from(from.querySelectorAll('style:not(#bs-ui-zoom), link[rel="stylesheet"], link[rel="preconnect"]'))) to.head.appendChild(n.cloneNode(true));
 }
 function copyRootAttrs(from: HTMLElement, to: HTMLElement) {
   for (const a of Array.from(from.attributes)) to.setAttribute(a.name, a.value);

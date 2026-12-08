@@ -6,6 +6,7 @@ import { rememberPref, showToast, showPane } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
 import { popOut, popouts, dockBack, dockOut } from '@/panels/scope/popout';
 import { setPaneSize } from '@/shell/Resizer';
+import { viewCss } from '@/shell/uiZoom';
 
 export type GuidePlace = 'float' | 'dock' | 'popout';
 /** where F1 opens the guide: the floating panel or the dock tab (a pop-out is a state, not a setting) */
@@ -54,7 +55,7 @@ export function openGuide(id?: string, fromPopout = 0) {
     dockExtra.value = 'guide';
     // the dock is short by default; the guide reads better taller
     const h = document.querySelector<HTMLElement>('section.scope')?.getBoundingClientRect().height ?? 0;
-    if (h && h < 330) setPaneSize('--dock-h', Math.min(window.innerHeight - 300, 460));
+    if (h && h < 330) setPaneSize('--dock-h', Math.min(viewCss().h - 300, 460));
     return;
   }
   guideHost.value = fromPopout;

@@ -9,6 +9,7 @@ import { applyOps, root, sheetPath, sheetTabs, liveSheetTabs, gotoSheetPath, got
 import { ScrollTabs } from './ScrollTabs';
 import { planBulkClose, bulkEnabled, runBulkClose, type BulkMode, type BulkPlan } from './tabClose';
 import { closeWithoutAsking } from './tabCloseSetting';
+import { toCss } from './uiZoom';
 
 /** Tab whose close was asked while it had unsaved changes: it shows Save / Don't save / Cancel. */
 const asking = signal<number | null>(null);
@@ -80,9 +81,10 @@ function TabMenu() {
   const close = () => { tabMenu.value = null; };
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    // (screen px from the rect and the window, written as CSS px: they differ under the web app's CSS zoom)
     const r = el.getBoundingClientRect();
-    if (r.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - 8 - r.height) + 'px';
+    if (r.right > window.innerWidth - 8) el.style.left = toCss(Math.max(8, window.innerWidth - 8 - r.width)) + 'px';
+    if (r.bottom > window.innerHeight - 8) el.style.top = toCss(Math.max(8, window.innerHeight - 8 - r.height)) + 'px';
     el.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
     const down = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.dt-ctx')) close(); };
     const key = (e: KeyboardEvent) => {
@@ -99,7 +101,7 @@ function TabMenu() {
   const can = bulkEnabled(tabs.value, m.id);
   const act = (f: () => void) => () => { close(); f(); };
   return createPortal(
-    <div ref={ref} class="drop ctx-menu dt-ctx" role="menu" aria-label="Tab options" style={{ left: m.x + 'px', top: m.y + 'px' }}>
+    <div ref={ref} class="drop ctx-menu dt-ctx" role="menu" aria-label="Tab options" style={{ left: toCss(m.x) + 'px', top: toCss(m.y) + 'px' }}>
       <button role="menuitem" onClick={act(() => requestCloseTab(m.id))}><span />Close<kbd>Ctrl+W</kbd></button>
       <button role="menuitem" disabled={!can.others} onClick={act(() => requestBulkClose(m.id, 'others'))}><span />Close other tabs<span /></button>
       <button role="menuitem" disabled={!can.right} onClick={act(() => requestBulkClose(m.id, 'right'))}><span />Close tabs to the right<span /></button>

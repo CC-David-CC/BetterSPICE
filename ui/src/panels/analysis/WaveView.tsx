@@ -20,6 +20,7 @@ import { REF_PREFIX } from './reference';
 import { ScrubTrack } from './ScrubTrack';
 import { drawTraces, noteCpu, plotDrawing, plotGlStatus, plotMode, releaseSoon, type GlPane } from './plotGl';
 import { viewOf, keepView, clipToSpan, type PlotView } from './viewMemory';
+import { viewCss, uiZoom, cssZoom } from '@/shell/uiZoom';
 
 /** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
 export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number];
@@ -145,6 +146,7 @@ export function WaveView(props: WaveViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 600, h: 300 });
+  cssZoom.value; // redrawn at the new sharpness when View > Interface size changes on the web
   /** the kept view of `viewKey` when the plot mounts */
   const kept = useRef<PlotView | null | undefined>(undefined);
   if (kept.current === undefined) kept.current = props.viewKey ? viewOf(props.viewKey) : null;
@@ -281,7 +283,8 @@ export function WaveView(props: WaveViewProps) {
   // draws the crosshair, the dots and the cursors over it.
   useEffect(() => {
     const c = cv.current; if (!c) return;
-    const dpr = (c.ownerDocument.defaultView ?? window).devicePixelRatio || 1;
+    // backing store at screen px: the plot is laid out in CSS px, drawn larger by the web app's CSS zoom (uiZoom.ts)
+    const dpr = ((c.ownerDocument.defaultView ?? window).devicePixelRatio || 1) * uiZoom(c.ownerDocument);
     // Resizing the canvas reallocates its backing store: only do it when the size actually changed.
     const cw = Math.round(size.w * dpr), ch = Math.round(size.h * dpr);
     // a plot squeezed to no height (notices above it in a short Analysis pane) has nothing to draw: drawImage of its
@@ -695,7 +698,8 @@ export function WaveView(props: WaveViewProps) {
     const w = wheel.current = { f, px, raf: 0 };
     w.raf = win.requestAnimationFrame(() => { wheel.current = null; zoomNow.current(w.f, w.px); });
   };
-  const local = (e: MouseEvent) => { const r = host.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // the pointer in the plot's CSS px (the rect and clientX are screen px, larger under the web app's CSS zoom)
+  const local = (e: MouseEvent) => { const h = host.current!, r = h.getBoundingClientRect(), z = uiZoom(h.ownerDocument); return [(e.clientX - r.left) / z, (e.clientY - r.top) / z]; };
   const onDown = (e: MouseEvent) => {
     hover(null);
     const [mx, my] = local(e);
@@ -857,7 +861,7 @@ export function WaveView(props: WaveViewProps) {
       </div>
       {showRead && cur && (
         <div class="wave-read" aria-label="Cursor readout">
-          <Resizer v="--wave-read-w" edge="left" min={180} max={() => window.innerWidth * 0.5} label="the cursor readout" />
+          <Resizer v="--wave-read-w" edge="left" min={180} max={() => viewCss().w * 0.5} label="the cursor readout" />
           <table>
             <thead><tr><th>Cursor</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
             <tbody>

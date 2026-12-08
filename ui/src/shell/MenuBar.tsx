@@ -4,6 +4,7 @@ import { commandsVersion, menuCommands, type Command } from './commands';
 import { Wordmark } from './icons';
 import { UpdatePill } from './Updates';
 import { exampleMenuExtras } from '@/panels/examples/menu';
+import { toCss, viewCss } from './uiZoom';
 import { filePath, docs as tabs, activeDoc } from '@/state/circuit';
 
 export const MENUS = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'] as const;
@@ -13,10 +14,11 @@ export const MENUS = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', '
 function SubMenu({ label, kids, item }: { label: string; kids: Command[]; item: (c: Command, label?: string) => preact.JSX.Element }) {
   const [pos, setPos] = useState<{ x: number; y: number; left: boolean } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // in CSS px: the row's rect and the window are screen px, larger by the web app's CSS zoom (View > Interface size)
   const open = () => {
-    const r = ref.current!.getBoundingClientRect();
-    const left = r.right + 280 > window.innerWidth;
-    setPos({ x: left ? r.left : r.right, y: Math.min(r.top - 6, window.innerHeight - 40 * kids.length - 20), left });
+    const r = ref.current!.getBoundingClientRect(), v = viewCss();
+    const left = toCss(r.right) + 280 > v.w;
+    setPos({ x: toCss(left ? r.left : r.right), y: Math.min(toCss(r.top) - 6, v.h - 40 * kids.length - 20), left });
   };
   return (
     <div ref={ref} class="msub" role="none" onMouseEnter={open} onMouseLeave={() => setPos(null)}>
@@ -24,7 +26,7 @@ function SubMenu({ label, kids, item }: { label: string; kids: Command[]; item: 
         <span class="ck" /><span>{label}</span><span class="msub-arrow">▸</span>
       </button>
       {pos && (
-        <div class="drop msub-drop" role="menu" aria-label={label} style={{ left: pos.left ? 'auto' : pos.x + 'px', right: pos.left ? (window.innerWidth - pos.x) + 'px' : undefined, top: Math.max(8, pos.y) + 'px' }}>
+        <div class="drop msub-drop" role="menu" aria-label={label} style={{ left: pos.left ? 'auto' : pos.x + 'px', right: pos.left ? (viewCss().w - pos.x) + 'px' : undefined, top: Math.max(8, pos.y) + 'px' }}>
           {kids.map((k, i) => {
             const q = k.menuPath!.split('/');
             const prev = i > 0 ? kids[i - 1].menuPath!.split('/') : null;
@@ -80,7 +82,7 @@ function Menu({ name }: { name: string }) {
     if (!open || !d) return;
     d.style.left = '';
     const r = d.getBoundingClientRect(), over = r.right - (window.innerWidth - 8);
-    if (over > 0) d.style.left = `${-Math.min(over, r.left - 8)}px`;
+    if (over > 0) d.style.left = `${-toCss(Math.min(over, r.left - 8))}px`;
   }, [open]);
   return (
     <div class="mwrap">

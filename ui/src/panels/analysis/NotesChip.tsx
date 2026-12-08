@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import './notes-chip.css';
+import { toCss } from '@/shell/uiZoom';
 
 /** One note per sentence of a joined note string ("A. B (and 3 more warnings)" gives two). */
 export function noteLines(note: string | undefined): string[] {
@@ -37,7 +38,7 @@ export function NotesChip({ items, label = 'notes' }: { items: NoteItem[]; label
         {n} {n === 1 ? label.replace(/s$/, '') : label}
       </button>
       {open && at && (
-        <div ref={pane} class="an-notes-pane" role="dialog" aria-label="Notes about this result" data-testid="an-notes-pane" style={{ right: Math.max(8, window.innerWidth - at.x) + 'px', top: at.y + 'px' }}>
+        <div ref={pane} class="an-notes-pane" role="dialog" aria-label="Notes about this result" data-testid="an-notes-pane" style={{ right: toCss(Math.max(8, window.innerWidth - at.x)) + 'px', top: toCss(at.y) + 'px' }}>
           <div class="an-notes-head"><b>Notes about this result</b><button class="btn2 sm" aria-label="Close the notes" onClick={() => { setOpen(false); btn.current?.focus(); }}>Close</button></div>
           <ul>{items.map(i => <li key={i.key}>{i.body ?? i.text}</li>)}</ul>
         </div>

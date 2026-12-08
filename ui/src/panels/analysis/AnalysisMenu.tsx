@@ -7,6 +7,7 @@ import { SWATCHES } from '@/panels/scope/scope-options';
 import type { AnScale } from './view-options';
 import { ScaleLimits } from '@/panels/scope/ScaleLimits';
 import type { Limits } from '@/panels/scope/scale-limits';
+import { toCss } from '@/shell/uiZoom';
 
 export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string;
   /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean;
@@ -56,9 +57,10 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
   }, []);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    // (screen px from the rect and the window, written as CSS px: they differ under the web app's CSS zoom)
     const r = el.getBoundingClientRect();
-    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
+    if (r.right > view.innerWidth - 8) el.style.left = toCss(Math.max(8, view.innerWidth - 8 - r.width), doc) + 'px';
+    if (r.bottom > view.innerHeight - 8) el.style.top = toCss(Math.max(8, view.innerHeight - 8 - r.height), doc) + 'px';
   });
 
   const act = (f: () => void) => () => { f(); onClose(); };
@@ -74,7 +76,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
   if (one) {
     const t = one;
     return createPortal(
-      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.label} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.label} options`} style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
         <div class="ctx-h">{t.label}</div>
         <button role="menuitem" title="Take it off the plot (the circuit and its probe stay)" onClick={act(() => a.remove(t.name))}><span />Remove from plot<kbd>Del</kbd></button>
         <button role="menuitemcheckbox" aria-checked={t.hidden} onClick={act(() => a.toggleHidden(t.name))}>{ck(t.hidden)}Hide (keep in the run)<span /></button>
@@ -99,7 +101,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, fitY, limits, st
   }
 
   return createPortal(
-    <div ref={ref} class="drop ctx-menu" role="menu" aria-label="Plot options" style={{ left: at.x + 'px', top: at.y + 'px' }}>
+    <div ref={ref} class="drop ctx-menu" role="menu" aria-label="Plot options" style={{ left: toCss(at.x, doc) + 'px', top: toCss(at.y, doc) + 'px' }}>
       <div class="ctx-h">Plot</div>
       {group('traces', `Traces (${traces.length})`, () => <>
         {traces.length === 0 && <div class="ctx-note">{removed ? 'Every trace was removed from the plot.' : 'No traces in this plot.'}</div>}

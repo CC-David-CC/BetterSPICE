@@ -10,6 +10,7 @@ import { eng } from '../engine/format';
 import { voltPacked, zeroFor } from './looks';
 import { legendY, legendVolt, LEGEND_TICKS, spreadLabels } from './legendScale';
 import type { Editor } from './editor';
+import { uiZoom } from '../shell/uiZoom';
 
 /** View > Voltage legend (New look): shown unless the user hid it. */
 export const voltLegend = signal(true);
@@ -66,11 +67,12 @@ export class VoltLegend {
     const show = voltLegend.peek() && liveLook.peek() === 'new' && !energyView.peek() && !ed.exportOpts;
     // room: the bar keeps 200 px when it can, never less than 110 px (a short canvas hides it)
     const below = map || !pill ? 0 : 28;
-    const h = Math.round(Math.min(200, ed.h - 2 * EDGE - below - 2 * PAD - 30));
+    // (the legend is CSS px like the rest of the interface; ed.h is screen px, larger under the web app's CSS zoom)
+    const h = Math.round(Math.min(200, ed.h / uiZoom() - 2 * EDGE - below - 2 * PAD - 30));
     return { on: show && h >= 110, h, map, pill, below };
   }
   /** Screen px at the right edge a zoom to fit leaves free for the legend (0 when it is hidden). */
-  reserve(): number { return this.layout().on ? W + EDGE : 0; }
+  reserve(): number { return this.layout().on ? (W + EDGE) * uiZoom() : 0; }
 
   /** Called with every editor frame drawn: show, hide or move the legend when something it depends on changed. */
   sync() {
@@ -95,7 +97,7 @@ export class VoltLegend {
       }
     }
     if (on) {
-      const light = ed.theme.light, d = window.devicePixelRatio || 1;
+      const light = ed.theme.light, d = (window.devicePixelRatio || 1) * uiZoom();
       const pk = `${light}|${h}|${d}|${ed.theme.muted}|${ed.theme.rule}`;
       if (pk !== this.paintKey) { this.paintKey = pk; this.paint(light, d); }
     }

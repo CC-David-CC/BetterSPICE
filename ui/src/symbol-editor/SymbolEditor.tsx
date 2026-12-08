@@ -15,6 +15,7 @@ import { registeredSymbols } from '../editor/symbols/usersym';
 import { blankSymbol, fitBody, hitSymbol, icBox, kicadSymbols, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
 import { SYMED_STYLE } from './style';
 import { focusBack } from '@/shell/focusBack';
+import { uiZoom } from '@/shell/uiZoom';
 
 export type SymbolEditorTarget =
   /** standalone symbol: new (no symbol) or edit; default save = the user library (.bssym) */
@@ -79,7 +80,7 @@ function OrientPreview({ sym }: { sym: SymbolDoc }) {
     const span = Math.max(x1 - x0, y1 - y0) + 16, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     refs.current.forEach((cv, k) => {
       if (!cv) return;
-      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 96, H = cv.clientHeight || 96;
+      const dpr = (window.devicePixelRatio || 1) * uiZoom(), W = cv.clientWidth || 96, H = cv.clientHeight || 96; // backing at screen px
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       const ctx = cv.getContext('2d')!;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -301,7 +302,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     if (draft?.pts && !d) { setDraft({ ...draft, b: [snap(gx, e.altKey), snap(gy, e.altKey)] }); return; }
     if (!d) return;
     if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 3) d.moved = true;
-    if (d.kind === 'pan') { setView(v => ({ ...v, cx: d.cx - (e.clientX - d.sx) / v.z, cy: d.cy - (e.clientY - d.sy) / v.z })); return; }
+    // (the drag is screen px, the view CSS px: they differ under the web app's CSS zoom)
+    if (d.kind === 'pan') { const k = uiZoom(); setView(v => ({ ...v, cx: d.cx - (e.clientX - d.sx) / k / v.z, cy: d.cy - (e.clientY - d.sy) / k / v.z })); return; }
     if (d.kind === 'draw') { setDraft({ a: d.start, b: [snap(gx, e.altKey), snap(gy, e.altKey)] }); return; }
     if (d.kind === 'move' && sel && d.moved) {
       if (sel.kind === 'pin') {

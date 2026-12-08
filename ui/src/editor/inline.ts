@@ -2,6 +2,7 @@
 // One editor at a time, positioned at host-relative CSS px, design tokens only. Enter applies, Esc cancels,
 // clicking elsewhere cancels. A validator can reject the text with a message shown under the field.
 import { parseEng } from '../engine/format';
+import { toCss, uiZoom } from '../shell/uiZoom';
 
 export interface InlineAsk {
   /** caption above the field, e.g. "Net label name" or "R1 resistance" */
@@ -46,7 +47,8 @@ export function registerInline(el: HTMLElement, close: () => void): () => void {
 }
 export function closeInline() { open?.cancel(); }
 
-/** Open the inline editor at host-relative CSS px (x, y = the anchor point; the box goes below-right, clamped to the host). */
+/** Open the inline editor at host-relative screen px (x, y = the anchor point, as the editor's pointer math gives them; the
+ *  box goes below-right, clamped to the host, placed in CSS px: the two differ under the web app's CSS zoom). */
 export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk): HTMLInputElement {
   if (!document.getElementById('bs-inline-style')) {
     const st = document.createElement('style'); st.id = 'bs-inline-style'; st.textContent = STYLE; document.head.appendChild(st);
@@ -71,8 +73,9 @@ export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk
   host.appendChild(el);
   const hr = host.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = Math.max(4, Math.min(x + 8, hr.width - w - 4)) + 'px';
-  el.style.top = Math.max(4, Math.min(y + 8, hr.height - h - 4)) + 'px';
+  const d = host.ownerDocument; // (a scope pop-out window is drawn at 100 %)
+  el.style.left = Math.max(4, Math.min(toCss(x, d) + 8, toCss(hr.width, d) - w - 4)) + 'px';
+  el.style.top = Math.max(4, Math.min(toCss(y, d) + 8, toCss(hr.height, d) - h - 4)) + 'px';
 
   let done = false;
   const finish = () => {
@@ -137,7 +140,8 @@ export function inlineAsk(a: InlineAsk, at?: [number, number]): boolean {
   const h = defaultHost && defaultHost.isConnected ? defaultHost : null;
   if (!h) return false;
   const r = h.getBoundingClientRect();
-  inlineEdit(h, at ? at[0] : r.width / 2 - 120, at ? at[1] : 48, a);
+  const z = uiZoom();
+  inlineEdit(h, at ? at[0] : r.width / 2 - 120 * z, at ? at[1] : 48 * z, a);
   return true;
 }
 

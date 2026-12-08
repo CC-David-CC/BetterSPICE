@@ -5,6 +5,7 @@ import { signal, effect } from '@preact/signals';
 import * as C from '../state/circuit';
 import type { Editor } from './editor';
 import type { Geometry } from './geometry';
+import { uiZoom } from '../shell/uiZoom';
 
 /** true / false = the user's choice; null = automatic (shown when the sheet has more than AUTO_PARTS parts). */
 export const minimapVisible = signal<boolean | null>(null);
@@ -58,8 +59,9 @@ export class Minimap {
     ed.host.append(this.el, this.toggle);
     let dragging = false;
     const go = (e: PointerEvent) => {
-      const r = this.canvas.getBoundingClientRect();
-      const wx = (e.clientX - r.left - this.x0) / this.k, wy = (e.clientY - r.top - this.y0) / this.k;
+      // the pointer in screen px, the overview in CSS px (they differ under the web app's CSS zoom)
+      const r = this.canvas.getBoundingClientRect(), z = uiZoom();
+      const wx = ((e.clientX - r.left) / z - this.x0) / this.k, wy = ((e.clientY - r.top) / z - this.y0) / this.k;
       const s = this.ed.scale;
       this.ed.setView(s, wx / 20, wy / 20);
       this.ed.anim = null;
@@ -85,13 +87,15 @@ export class Minimap {
     this.toggle.style.display = show || geo.parts.length < 2 ? 'none' : '';
     if (!show || !this.dirty) return;
     this.dirty = false;
-    const d = window.devicePixelRatio || 1, T = this.ed.theme;
-    if (this.canvas.width !== Math.round(W * d)) { this.canvas.width = Math.round(W * d); this.canvas.height = Math.round(H * d); }
+    // backing store at screen px: the overview is W x H CSS px, drawn larger by the web app's CSS zoom
+    const d = (window.devicePixelRatio || 1) * uiZoom(), T = this.ed.theme;
+    // (both sides: at 150 % the width is 300, a new canvas's default, and the height stayed at its default 150)
+    if (this.canvas.width !== Math.round(W * d) || this.canvas.height !== Math.round(H * d)) { this.canvas.width = Math.round(W * d); this.canvas.height = Math.round(H * d); }
     const b = geo.bounds!;
     const bw = Math.max(40, b[2] - b[0]), bh = Math.max(40, b[3] - b[1]);
     this.k = Math.min((W - 2 * PAD) / bw, (H - 2 * PAD) / bh);
     this.x0 = (W - bw * this.k) / 2 - b[0] * this.k; this.y0 = (H - bh * this.k) / 2 - b[1] * this.k;
-    const themeKey = T.body + T.label + T.bg;
+    const themeKey = T.body + T.label + T.bg + d;
     if (this.cacheGeo !== geo || this.cacheTheme !== themeKey) {
       // the sheet drawing is cached per geometry: view changes only redraw the rectangle
       this.cacheGeo = geo; this.cacheTheme = themeKey;

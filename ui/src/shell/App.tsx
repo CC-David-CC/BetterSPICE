@@ -37,6 +37,7 @@ import { UpdateDialog } from './Updates';
 import { CrashPrompt } from './CrashPrompt';
 import { crashAsk } from '@/state/crashAsk';
 import { WhatsNew } from './WhatsNewDialog';
+import { InterfaceSizeDialog } from './InterfaceSizeDialog';
 import { Modal } from './Modal';
 import { acceptsFiles, openDropped } from './dropFiles';
 import { Library } from '@/panels/library/Library';
@@ -69,6 +70,7 @@ import { HeldKeysNotice } from './HeldKeysNotice';
 import { checkHeldAtStart } from './heldKeys';
 import { PanelBoundary, setPanelErrorSink } from './ErrorBoundary';
 import { pushConsole } from '@/state/ui';
+import { viewCss } from './uiZoom';
 
 registerCoreCommands();
 installGuideKeys();
@@ -88,7 +90,7 @@ setPanelErrorSink((panel, msg) => pushConsole('BetterSPICE', `The ${panel} panel
 function Side() {
   return (
     <aside class="side" aria-label="Inspector and measurements">
-      <Resizer v="--side-w" edge="left" min={260} max={() => window.innerWidth * 0.45} label="the inspector" />
+      <Resizer v="--side-w" edge="left" min={260} max={() => viewCss().w * 0.45} label="the inspector" />
       <section class="panel insp-panel"><h2>Inspector</h2><PanelBoundary name="inspector" label="The Inspector"><Inspector /></PanelBoundary></section>
       <PanelBoundary name="measurements" label="Measurements"><Measurements /></PanelBoundary>
     </aside>
@@ -159,7 +161,7 @@ export function App() {
       <PanelBoundary name="library" label="The Library" class="lib"><Library /></PanelBoundary>
       <Center />
       <Side />
-      {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><PanelBoundary name="analysis" label="The Analysis view"><AnalysisView /></PanelBoundary></div> : <PanelBoundary name="dock" label="The scope dock" class="scope"><Dock /></PanelBoundary>}
+      {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => viewCss().h - 260} label="the split view" /><PanelBoundary name="analysis" label="The Analysis view"><AnalysisView /></PanelBoundary></div> : <PanelBoundary name="dock" label="The scope dock" class="scope"><Dock /></PanelBoundary>}
       <StatusBar />
       <Popouts />
       <GuideFloat />
@@ -181,6 +183,7 @@ export function App() {
       {dialog.value === 'suggest' && <Modal key="suggest"><SuggestFeatureDialog /></Modal>}
       {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}
       {dialog.value === 'whatsnew' && <Modal key="whatsnew"><WhatsNew /></Modal>}
+      {dialog.value === 'uisize' && <Modal key="uisize"><InterfaceSizeDialog /></Modal>}
       {dialog.value === 'calc' && <Modal key="calc"><CalcWindow /></Modal>}
       {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
       {dialog.value === 'claude' && <Modal key="claude"><ClaudeConnect /></Modal>}

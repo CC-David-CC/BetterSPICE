@@ -12,6 +12,7 @@ import type { ParamDef } from './params';
 import { limitReason, presetValues, rangeWarning, sliderDefaultOn, unsetText } from './paramHints';
 import { nudge } from './nudge';
 import './inspector-extra.css';
+import { toCss } from '@/shell/uiZoom';
 
 interface InputProps {
   id: string; label: string; def: ParamDef;
@@ -89,8 +90,9 @@ function PresetMenu({ label, unit, v, values, onPick }: { label: string; unit: s
   const near = isFinite(v) && values.length ? values.reduce((b, x) => (Math.abs(Math.log(Math.abs(x) || 1e-300) - Math.log(Math.abs(v) || 1e-300)) < Math.abs(Math.log(Math.abs(b) || 1e-300) - Math.log(Math.abs(v) || 1e-300)) ? x : b), values[0]) : NaN;
   const close = (refocus = false) => { setAt(null); if (refocus) btn.current?.focus(); };
   const open = () => {
+    // (CSS px, as the menu is placed: the rect is screen px, larger under the web app's CSS zoom)
     const r = btn.current!.closest('.pi')!.getBoundingClientRect();
-    setAt([r.left, r.top, r.right, r.bottom]);
+    setAt([toCss(r.left), toCss(r.top), toCss(r.right), toCss(r.bottom)]);
   };
   useLayoutEffect(() => {
     const m = menu.current;

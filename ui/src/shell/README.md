@@ -22,8 +22,10 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
-| `interfaceSize.ts` | View > Interface size (desktop app): the saved page zoom 90 to 150 %, applied at start with the webview zoom and stepped down while the window is too small. |
-| `interfaceSizeRules.ts` | The five steps, the clamp to 100 % and the window-size rule, with no imports. |
+| `interfaceSize.ts` | View > Interface size: the saved size 90 to 150 %, applied at start (desktop: the webview zoom; web app and browser tab: CSS zoom, `uiZoom.ts`) and stepped down while the window is too small. |
+| `InterfaceSizeDialog.tsx` | View > Interface size…: the slider (90 to 150 %, steps of 10, applied when let go), the % readout, Reset to 100 % and the one line when the window is too small. |
+| `interfaceSizeRules.ts` | The seven steps, the clamp to 100 %, the window-size rule, and the CSS rewrite for the web app's zoom (media queries scaled, vw / vh divided), with no imports. |
+| `uiZoom.ts` | The web app's interface size: CSS `zoom` on `<html>`, the page sized to the window, its window-measuring CSS rewritten; `uiZoom()`, `toCss()` and `viewCss()` for code that writes a screen position (clientX, a rect, innerWidth) into a style (1 on the desktop app and in scope pop-outs). |
 | `liveSpeed.ts` | The one source of the live view's speed and step texts: circuit time per second, the multiple of the timebase, the edge-bound wording and the status-bar step. Used by the toolbar note, its tooltip, the banner and the status bar. |
 | `MenuBar.tsx` | The menu bar and its fly-out submenus (`MENUS`, `MenuItems`). |
 | `Modal.tsx` | Modal behaviour for dialogs: focus, Tab trap, Enter and Esc. |

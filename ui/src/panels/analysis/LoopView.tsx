@@ -6,6 +6,7 @@ import { saveCsv } from './AnalysisView';
 import { loopCsv } from './loopGain';
 import type { AnalysisResult, LoopData } from './types';
 import './noisepz.css';
+import { uiZoom, cssZoom } from '@/shell/uiZoom';
 
 type LoopRes = Extract<AnalysisResult, { kind: 'loop' }>;
 
@@ -28,7 +29,7 @@ function axis(lo: number, hi: number, step: number, min: number): [number, numbe
 }
 
 function draw(cv: HTMLCanvasElement, d: LoopData, hover: number | null) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = (window.devicePixelRatio || 1) * uiZoom(), w = cv.clientWidth, h = cv.clientHeight; // backing at screen px (CSS zoom on the web)
   if (!w || !h) return;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const g = cv.getContext('2d')!;
@@ -130,10 +131,11 @@ export function LoopView({ r }: { r: LoopRes }) {
     const ro = new ResizeObserver(paint);
     ro.observe(c);
     return () => ro.disconnect();
-  }, [d, hover]);
+  }, [d, hover, cssZoom.value]);
   const onMove = (e: MouseEvent) => {
     const c = cv.current; if (!c || N < 2) return;
-    const b = c.getBoundingClientRect(), t = (e.clientX - b.left - PL) / (b.width - PL - PR);
+    // (CSS px: the rect and clientX are screen px, larger under the web app's CSS zoom)
+    const b = c.getBoundingClientRect(), z = uiZoom(), t = ((e.clientX - b.left) / z - PL) / (b.width / z - PL - PR);
     if (t < 0 || t > 1) { setHover(null); return; }
     setHover(nearest(d.f, Math.pow(10, Math.log10(d.f[0]) + t * (Math.log10(d.f[N - 1]) - Math.log10(d.f[0])))));
   };

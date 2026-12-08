@@ -15,6 +15,7 @@ import { floored, readoutHz, READOUT_EVERY_FRAME } from '@/state/sim';
 import { rememberPref } from '@/state/ui';
 import { isRated, overOf } from '@/editor/rating';
 import { valueOf } from './valueOf';
+import { viewCss } from '@/shell/uiZoom';
 
 const RATES = [1, 2, 4, 10, 20, 30, 60, READOUT_EVERY_FRAME];
 rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
@@ -75,7 +76,7 @@ export function Measurements() {
   const sel = new Set(selection.value);
   return (
     <section class="panel meas-panel">
-      <Resizer v="--meas-h" edge="top" min={120} max={() => window.innerHeight - 260} label="measurements" />
+      <Resizer v="--meas-h" edge="top" min={120} max={() => viewCss().h - 260} label="measurements" />
       <h2>Measurements <span class="meas-h-r"><span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span>
         <label class="meas-rate" title="How often the readouts change: Measurements, the inspector and the values on the probe tags. Max: every frame">Update
           <select aria-label="Readout updates per second" value={readoutHz.value} onChange={e => { readoutHz.value = +(e.currentTarget as HTMLSelectElement).value; }}>

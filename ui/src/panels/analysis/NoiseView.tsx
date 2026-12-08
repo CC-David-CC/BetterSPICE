@@ -7,6 +7,7 @@ import { bandRms, noiseCsv } from './noisePz';
 import { hoverTrace } from './state';
 import type { AnalysisResult, NoiseData } from './types';
 import './noisepz.css';
+import { uiZoom, cssZoom } from '@/shell/uiZoom';
 
 type NoiseRes = Extract<AnalysisResult, { kind: 'noise' }>;
 /** Parts drawn on their own in the stack; the rest are summed as "Other parts". */
@@ -38,7 +39,7 @@ function layersOf(n: NoiseData, input: boolean): { layers: Layer[]; total: Float
 const PL = 74, PR = 12, PT = 10, SHARE_H = 120, GAP = 38;
 
 function draw(cv: HTMLCanvasElement, n: NoiseData, input: boolean, band: [number, number], hover: number | null) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = (window.devicePixelRatio || 1) * uiZoom(), w = cv.clientWidth, h = cv.clientHeight; // backing at screen px (CSS zoom on the web)
   if (!w || !h) return;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const g = cv.getContext('2d')!;
@@ -131,11 +132,12 @@ export function NoiseView({ r }: { r: NoiseRes }) {
     const ro = new ResizeObserver(paint);
     ro.observe(c);
     return () => ro.disconnect();
-  }, [n, input, band[0], band[1], hover]);
+  }, [n, input, band[0], band[1], hover, cssZoom.value]);
   const onMove = (e: MouseEvent) => {
     const c = cv.current; if (!c || N < 2) return;
-    const b = c.getBoundingClientRect(), x = e.clientX - b.left;
-    const t = (x - PL) / (b.width - PL - PR);
+    // (CSS px: the rect and clientX are screen px, larger under the web app's CSS zoom)
+    const b = c.getBoundingClientRect(), z = uiZoom(), x = (e.clientX - b.left) / z;
+    const t = (x - PL) / (b.width / z - PL - PR);
     if (t < 0 || t > 1) { setHover(null); return; }
     const fx = Math.pow(10, Math.log10(fmin) + t * (Math.log10(fmax) - Math.log10(fmin)));
     let k = 0; for (let i = 1; i < N; i++) if (Math.abs(Math.log(n.f[i] / fx)) < Math.abs(Math.log(n.f[k] / fx))) k = i;

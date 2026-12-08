@@ -374,3 +374,12 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .update-steps { margin: 8px 0; padding-left: 20px; font-size: 13px; }
 .update-steps li { margin: 4px 0; }
 .update-back { margin-top: 10px; }
+/* View > Interface size… (InterfaceSizeDialog.tsx): a small dialog near the top, the window left clear to judge the size */
+.backdrop.clear { background: transparent; align-items: flex-start; padding-top: 96px; }
+.dlg.uisize { width: 460px; }
+.uisize-lead { margin: 0 0 14px; color: var(--muted); }
+.uisize-row { display: flex; align-items: center; gap: 10px; }
+.uisize-range { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+.uisize-end { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.uisize-val { min-width: 58px; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+.uisize-warn { margin: 12px 0 0; color: var(--warn); }

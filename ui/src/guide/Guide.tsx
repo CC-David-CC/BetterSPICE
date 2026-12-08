@@ -7,6 +7,7 @@ import { getCommand, runCommand } from '@/shell/commands';
 import { focusBack } from '@/shell/focusBack';
 import { loadGuide, guideBase, plain, search, resolveId, type GuideLib, type GuideUnit, type Hit } from './data';
 import { guideNav, guideGo, guideBack, guideForward, canBack, canForward, guideQuery, guidePlace, closeGuide, setGuidePlace, type GuidePlace } from './state';
+import { toCss } from '@/shell/uiZoom';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const KIND: Record<string, string> = { tutorial: 'Tutorial', howto: 'How-to', explanation: 'Explanation', reference: 'Reference', lookup: 'Look-up' };
@@ -70,7 +71,8 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
     if (!el) { m.scrollTop = 0; return; }
     const isRow = !!el.closest('td');
     const tgt = isRow ? el.closest<HTMLElement>('tr') ?? el : el;
-    const put = () => { m.scrollTop = Math.max(0, tgt.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - (isRow ? m.clientHeight / 3 : 10)); };
+    // (rects are screen px, scrollTop CSS px: they differ under the web app's CSS zoom)
+    const put = () => { m.scrollTop = Math.max(0, toCss(tgt.getBoundingClientRect().top - m.getBoundingClientRect().top) + m.scrollTop - (isRow ? m.clientHeight / 3 : 10)); };
     put();
     align.current = put; settling.current = true;
     m.querySelectorAll('.gd-flash').forEach(x => x.classList.remove('gd-flash'));
@@ -112,7 +114,7 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
     reg.set('guide-find-cur', new (w as any).Highlight(r));
     const m = main.current;
     const rect = r.getBoundingClientRect();
-    if (m && rect.height) { const mr = m.getBoundingClientRect(); if (rect.top < mr.top + 20 || rect.bottom > mr.bottom - 20) m.scrollTop += rect.top - mr.top - m.clientHeight / 3; }
+    if (m && rect.height) { const mr = m.getBoundingClientRect(); if (rect.top < mr.top + 20 || rect.bottom > mr.bottom - 20) m.scrollTop += toCss(rect.top - mr.top) - m.clientHeight / 3; }
   }, [cur, count, findQ]);
   const step = (d: number) => { if (count) setCur((cur + d + count) % count); };
 

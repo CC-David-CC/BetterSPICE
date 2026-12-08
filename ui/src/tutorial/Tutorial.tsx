@@ -14,6 +14,7 @@ import { askLeave, back, chaptersOf, chooser, ctx, curStep, dismissWelcome, exit
 import { enterPractice, practiceTab } from './practice';
 import { Wordmark } from '@/shell/icons';
 import { UpdateNote } from '@/shell/UpdateNote';
+import { uiZoom, viewCss } from '@/shell/uiZoom';
 
 const nf = new Intl.NumberFormat('en-US');
 /** {models} and {examples} come from the app, so a count is never typed into a step */
@@ -42,8 +43,10 @@ function resolve(t: Sel, forceLive = false): TRect | null {
   // an element scrolled out of the window (a library category below the fold) is not a target until it is scrolled back
   const rs = els.map(e => e.getBoundingClientRect()).filter(r => visible(r) && r.bottom > 2 && r.top < innerHeight - 2 && r.right > 2 && r.left < innerWidth - 2);
   if (!rs.length) { revealOffscreen(els); return null; }
-  const x0 = Math.min(...rs.map(r => r.left)), y0 = Math.min(...rs.map(r => r.top)), x1 = Math.max(...rs.map(r => r.right)), y1 = Math.max(...rs.map(r => r.bottom));
-  const p = t.pad ?? 4, VW = innerWidth, VH = innerHeight;
+  // the tour is laid out in CSS px; the rects are screen px, larger by the web app's CSS zoom (View > Interface size)
+  const z = uiZoom();
+  const x0 = Math.min(...rs.map(r => r.left)) / z, y0 = Math.min(...rs.map(r => r.top)) / z, x1 = Math.max(...rs.map(r => r.right)) / z, y1 = Math.max(...rs.map(r => r.bottom)) / z;
+  const p = t.pad ?? 4, { w: VW, h: VH } = viewCss();
   const x = Math.max(0, x0 - p), y = Math.max(0, y0 - p);
   return { x, y, w: Math.min(x1 + p, VW) - x, h: Math.min(y1 + p, VH) - y, live: forceLive || !!t.live };
 }
@@ -63,8 +66,8 @@ function revealOffscreen(els: HTMLElement[]) {
 function gridToScreen(gx: number, gy: number): [number, number] | null {
   const el = document.querySelector<HTMLElement>('.bs-editor');
   if (!el) return null;
-  const r = el.getBoundingClientRect(), v = C.view.peek();
-  return [r.left + r.width / 2 + (gx - v.cx) * 20 * v.zoom, r.top + r.height / 2 + (gy - v.cy) * 20 * v.zoom];
+  const r = el.getBoundingClientRect(), v = C.view.peek(), z = uiZoom();
+  return [(r.left + r.width / 2 + (gx - v.cx) * 20 * v.zoom) / z, (r.top + r.height / 2 + (gy - v.cy) * 20 * v.zoom) / z];
 }
 type CueGeo = { type: 'spot'; x: number; y: number; w: number; h: number; label: string } | { type: 'path'; a: [number, number]; b: [number, number]; labels: [string, string]; sides: ['t' | 'b', 't' | 'b'] } | { type: 'pin'; at: [number, number]; label: string };
 function cueGeo(cues: Cue[]): CueGeo[] {
@@ -125,11 +128,11 @@ function Tour() {
       raf = requestAnimationFrame(tick);
       const card = cardRef.current;
       if (!card) return;
-      const VW = innerWidth, VH = innerHeight;
+      const { w: VW, h: VH } = viewCss(), z = uiZoom();
       const targets = (s.targets ?? []).map(t => resolve(t)).filter((r): r is TRect => !!r);
       const cues = waiting ? cueGeo(s.tryIt!.cues?.(ctx) ?? []) : [];
       const mm = document.querySelector<HTMLElement>('.bs-maptoggle')?.getBoundingClientRect();
-      const clear = [...cueBoxes(cues), ...(mm && visible(mm) ? [{ x: mm.left, y: mm.top, w: mm.width, h: mm.height }] : [])];
+      const clear = [...cueBoxes(cues), ...(mm && visible(mm) ? [{ x: mm.left / z, y: mm.top / z, w: mm.width / z, h: mm.height / z }] : [])];
       const an = s.anchor ? resolve({ ...s.anchor, pad: 0 }) : null;
       const key = JSON.stringify([VW, VH, targets, cues, an, dirKey, card.offsetHeight, card.offsetWidth]);
       if (key !== lastKey) {
@@ -294,7 +297,7 @@ function Notch({ pl }: { pl: Place }) {
 function Cues({ geo }: { geo: CueGeo[] }) {
   return (
     <>
-      <svg class="tut-cues" viewBox={`0 0 ${innerWidth} ${innerHeight}`} aria-hidden="true">
+      <svg class="tut-cues" viewBox={`0 0 ${viewCss().w} ${viewCss().h}`} aria-hidden="true">
         {geo.map((c, i) => {
           if (c.type === 'spot') return <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} rx="2" class="tut-spot" />;
           if (c.type === 'pin') return <circle key={i} cx={c.at[0]} cy={c.at[1]} r="11" class="tut-pinring" />;

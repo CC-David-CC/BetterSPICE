@@ -21,6 +21,7 @@ import { VirtualList } from '../panels/library/VirtualList';
 import { ScrubTrack } from '../panels/analysis/ScrubTrack';
 import { saveUserFile } from '../shell/files';
 import { constrain, zoomAbout, panWindow, dragWindow, fitView, centreOn, defaultCursors, cursorNear, searchAnns, nextMatch, annsCsv, edgesCsv } from './view';
+import { uiZoom, cssZoom } from '@/shell/uiZoom';
 
 /** Time window shown: span (s) and end (s) or null = follow the live time. Shared so the scope can sync. */
 export const logicView = signal<{ span: number | null; end: number | null }>({ span: null, end: null });
@@ -123,7 +124,7 @@ export function LogicAnalyzer(props: { class?: string }) {
     ro.observe(pc);
     const mo = new MutationObserver(() => { th = readTheme(h); dirty = true; });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-theme', 'data-vcolor', 'class', 'style'] });
-    const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; logicScroll.value; dirty = true; });
+    const un = effect(() => { cssZoom.value; S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; logicScroll.value; dirty = true; });
     const loop = () => {
       raf = requestAnimationFrame(loop);
       // (decoding skipped on the last redraw: draw again until it has caught up with the recording)
@@ -183,9 +184,10 @@ export function LogicAnalyzer(props: { class?: string }) {
       return { span, end, start: end - span };
     };
     const draw = () => {
-      const d = devicePixelRatio || 1, r = pc.getBoundingClientRect();
+      // W, H and the drawing are screen px (as the pointer's clientX); the box is CSS px, smaller by the web app's CSS zoom
+      const d = devicePixelRatio || 1, r = pc.getBoundingClientRect(), z = uiZoom();
       const W = Math.max(1, r.width), H = Math.max(1, r.height);
-      if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); c.style.width = W + 'px'; c.style.height = H + 'px'; }
+      if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d) || c.dataset.z !== String(z)) { c.width = Math.round(W * d); c.height = Math.round(H * d); c.style.width = W / z + 'px'; c.style.height = H / z + 'px'; c.dataset.z = String(z); }
       const ctx = c.getContext('2d')!;
       ctx.setTransform(d, 0, 0, d, 0, 0);
       ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);

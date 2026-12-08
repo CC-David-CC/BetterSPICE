@@ -9,6 +9,7 @@ import { DEFAULT_TEXT } from './extras';
 import { graphicId } from './docops';
 import { stepSize, noteOps, type NoteFormat, type Align } from './noteops';
 import { registerInline } from './inline';
+import { toCss, uiZoom } from '../shell/uiZoom';
 
 /** What the editor offers this module: its view transform, canvas, theme ink and a redraw. */
 export interface TextEditView {
@@ -134,7 +135,9 @@ export function openNoteEditor(target: { index: number } | { at: Pt }): boolean 
     const key = [s, v!.ox, v!.oy, offX, offY, cr.width, cr.height, w, lines.length, font, f.align, at[0]].join('|');
     if (!force && key === lastKey) return;
     lastKey = key;
-    // anchor in screen px; the text's left edge relative to the anchor by alignment (as drawGraphics places it)
+    // anchor in screen px; the text's left edge relative to the anchor by alignment (as drawGraphics places it). The box
+    // over the note is in screen px like the canvas: under the web app's CSS zoom (View > Interface size) it undoes it.
+    clip.style.setProperty('zoom', String(1 / uiZoom()));
     Object.assign(clip.style, { left: offX + 'px', top: offY + 'px', width: cr.width + 'px', height: cr.height + 'px' });
     const ax = v!.ox + at[0] * G * s, ay = v!.oy + at[1] * G * s;
     const dx = (f.align === 'center' ? -tw / 2 : f.align === 'right' ? -tw : 0) - padL;
@@ -155,11 +158,12 @@ export function openNoteEditor(target: { index: number } | { at: Pt }): boolean 
     al.forEach((b, k) => b.classList.toggle('on', f.align === (['left', 'center', 'right'] as Align[])[k]));
     // the format bar above the box (below it near the top edge), kept inside the schematic
     const left = offX + ax + (angle ? 0 : dx) * s - 4, top = offY + ay + dy * s - 4;
+    // (the bar is interface: CSS px, the size of the other controls; the place above is screen px)
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
-    const above = top - bh - 6;
-    const below = offY + ay + (dy + lines.length * lh) * s + 8;
-    bar.style.left = Math.max(4, Math.min(left, hr.width - bw - 4)) + 'px';
-    bar.style.top = Math.max(4, Math.min(above >= 4 ? above : below, hr.height - bh - 4)) + 'px';
+    const above = toCss(top) - bh - 6;
+    const below = toCss(offY + ay + (dy + lines.length * lh) * s + 8);
+    bar.style.left = Math.max(4, Math.min(toCss(left), toCss(hr.width) - bw - 4)) + 'px';
+    bar.style.top = Math.max(4, Math.min(above >= 4 ? above : below, toCss(hr.height) - bh - 4)) + 'px';
   }
 
   let raf = 0;

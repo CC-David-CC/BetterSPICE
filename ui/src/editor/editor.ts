@@ -4,6 +4,7 @@ import { isPrimary, tagMembers } from '../engine/probepair';
 import { probePin, probeBypass, probeUnit, isQtyProbe } from '../engine/probe';
 import { probeName } from '../engine/probeName';
 import { effect, signal } from '@preact/signals';
+import { cssZoom, toCss } from '../shell/uiZoom';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
 import { eng, TS } from '../engine/format';
@@ -320,6 +321,9 @@ export class Editor {
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
     this.disposers.push(() => ro.disconnect());
+    // View > Interface size on the web (CSS zoom): the host's box in screen px changes even when its CSS size does not
+    let zoomSeen = cssZoom.peek();
+    this.disposers.push(effect(() => { const z = cssZoom.value; if (z !== zoomSeen) { zoomSeen = z; this.resize(); } }));
     const mo = new MutationObserver(() => { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.markDirty(); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-theme', 'data-vcolor', 'style', 'class'] });
     this.disposers.push(() => mo.disconnect());
@@ -416,15 +420,19 @@ export class Editor {
   }
 
   /* ------------------------------------------------------------ view */
+  /** The canvases in the host's box. `w` and `h` are screen px (getBoundingClientRect, like the pointer's clientX), the
+   *  backing stores screen px * devicePixelRatio (sharp), and the boxes CSS px: the same under the desktop's webview zoom,
+   *  smaller by the web app's CSS zoom (View > Interface size), which would otherwise draw them that much too large. */
   resize() {
     const r = this.host.getBoundingClientRect(), d = window.devicePixelRatio || 1;
     const cx = this.w ? (this.w / 2 - this.ox) / this.scale : 0, cy = this.h ? (this.h / 2 - this.oy) / this.scale : 0;
     const had = this.w > 0;
     this.w = Math.max(1, r.width); this.h = Math.max(1, r.height); this.dpr = d;
     this.canvas.width = Math.round(this.w * d); this.canvas.height = Math.round(this.h * d);
-    this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
-    if (this.gl) { this.gl.resize(this.canvas.width, this.canvas.height); this.gl.canvas.style.width = this.w + 'px'; this.gl.canvas.style.height = this.h + 'px'; }
-    if (this.dotsGL) { this.dotsGL.resize(this.canvas.width, this.canvas.height); this.dotsGL.canvas.style.width = this.w + 'px'; this.dotsGL.canvas.style.height = this.h + 'px'; }
+    const cw = toCss(this.w) + 'px', ch = toCss(this.h) + 'px';
+    this.canvas.style.width = cw; this.canvas.style.height = ch;
+    if (this.gl) { this.gl.resize(this.canvas.width, this.canvas.height); this.gl.canvas.style.width = cw; this.gl.canvas.style.height = ch; }
+    if (this.dotsGL) { this.dotsGL.resize(this.canvas.width, this.canvas.height); this.dotsGL.canvas.style.width = cw; this.dotsGL.canvas.style.height = ch; }
     if (!this.offscreen) C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
     if (!this.fitted && r.width > 10 && r.height > 10 && !this.offscreen) {
@@ -1995,10 +2003,12 @@ export class Editor {
 
   placeTip(m: [number, number]) {
     const tip = this.tip;
+    // m and w / h are screen px, the tip's size and its translate CSS px (they differ under the web app's CSS zoom)
     const tw = tip.offsetWidth || 160, th = tip.offsetHeight || 80;
-    let x = m[0] + 16, y = m[1] + 16;
-    if (x + tw > this.w - 4) x = m[0] - tw - 12;
-    if (y + th > this.h - 4) y = m[1] - th - 12;
+    const mx = toCss(m[0]), my = toCss(m[1]), W = toCss(this.w), H = toCss(this.h);
+    let x = mx + 16, y = my + 16;
+    if (x + tw > W - 4) x = mx - tw - 12;
+    if (y + th > H - 4) y = my - th - 12;
     tip.style.transform = `translate(${Math.round(Math.max(4, x))}px, ${Math.round(Math.max(4, y))}px)`;
     if (!tip.classList.contains('on')) tip.classList.add('on');
   }

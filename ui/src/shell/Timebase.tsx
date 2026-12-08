@@ -11,6 +11,7 @@ import { dt as liveDt, dtBase, liveMeanDt, liveQuality, liveRate, liveSimplified
 import type { LiveQuality } from '@/engine/live/protocol';
 
 import { TB_UNITS, TB_MIN, TB_MAX, tbUnitFor, snapMant, tbSpan, rollTimebase, dragLg } from './timebaseRoll';
+import { uiZoom } from './uiZoom';
 
 /** unit picked in the selector (or by typing a value with a prefix); kept while the timebase stays within 1 ... 1000 of it */
 const tbPick = signal<number | null>(null);
@@ -67,16 +68,17 @@ function slideStart(e: PointerEvent) {
   // (preventDefault also stops the focus a click gives a slider: focus it, so the arrow keys move it after a click)
   el.focus({ preventScroll: true });
   el.setPointerCapture(e.pointerId);
-  const track = Math.max(1, r.width - THUMB), cur = Math.log10(speed.peek() / u) / span;
-  const atThumb = Math.abs(e.clientX - (r.left + THUMB / 2 + cur * track)) <= THUMB / 2 + 2;
-  const frac = Math.max(0, Math.min(1, (e.clientX - r.left - THUMB / 2) / track));
+  // (screen px, as the rect and the pointer: the thumb is THUMB CSS px, larger under the web app's CSS zoom)
+  const T = THUMB * uiZoom(), track = Math.max(1, r.width - T), cur = Math.log10(speed.peek() / u) / span;
+  const atThumb = Math.abs(e.clientX - (r.left + T / 2 + cur * track)) <= T / 2 + 2;
+  const frac = Math.max(0, Math.min(1, (e.clientX - r.left - T / 2) / track));
   drag = { lg: atThumb ? Math.log10(speed.peek()) : Math.log10(u) + frac * span, x: e.clientX, id: e.pointerId };
   if (!atThumb) { const t = rollTimebase(drag.lg, u); setTimebase(t.value, t.unit); }
 }
 function slideMove(e: PointerEvent) {
   if (!drag || e.pointerId !== drag.id) return;
   const el = e.currentTarget as HTMLInputElement, u = tbUnit.peek();
-  drag.lg = dragLg(drag.lg, e.clientX - drag.x, el.getBoundingClientRect().width - THUMB, u); drag.x = e.clientX;
+  drag.lg = dragLg(drag.lg, e.clientX - drag.x, el.getBoundingClientRect().width - THUMB * uiZoom(), u); drag.x = e.clientX;
   const t = rollTimebase(drag.lg, u);
   // (the unit a roll lands in is kept: 1000 ns rolls into µs and stays there while the drag goes on)
   setTimebase(t.value, t.unit);
