@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import { App } from './shell/App';
 import { PanelBoundary } from './shell/ErrorBoundary';
 import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this UI
+import { startInterfaceSize } from './shell/interfaceSize';
 import { startOverstress } from './state/overstress'; // standing overstress warnings from the live readings
 import { IS_WEB_APP } from './web/mode';
 import { installTutorial } from './tutorial'; // Help > Quick intro / Full tour and the first-open welcome
@@ -21,6 +22,7 @@ document.addEventListener('contextmenu', e => {
 }, true);
 
 startOverstress();
+startInterfaceSize(); // View > Interface size: apply the saved size before the first frame
 // the whole window in an error boundary too (shell/ErrorBoundary.tsx): a throw outside every panel's own boundary
 render(<PanelBoundary name="window" label="The window" class="panel-error-window"><App /></PanelBoundary>, document.getElementById('app')!);
 // the startup splash (index.html) fades once the first frame of the UI is drawn

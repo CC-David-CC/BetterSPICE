@@ -97,7 +97,7 @@ What works today, and what does not (checked in the 0.9.0 app).
   alternative, so a screen reader hears nothing for them. The numbers are available as text in the Inspector's measurements
   table, the Diagnostics list, **File > Export SPICE netlist** (the circuit as text) and the reports.
 - **Contrast and size:** every text colour is at least 4.5:1 (WCAG AA) in all five themes, and **Ctrl+=** and **Ctrl+-** zoom the schematic.
-  The interface text itself keeps a fixed size.
+  To make the whole window larger, use **View > Interface size** in the desktop app (90 to 130 %, saved; a size the window is too small for is greyed, and it has no key, because Ctrl+= and Ctrl+- zoom the schematic). In the web app use the browser's zoom.
 
 ## 2. Drawing
 

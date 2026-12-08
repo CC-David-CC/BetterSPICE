@@ -24,6 +24,8 @@ export interface Command {
   /** said (toast) when the command runs while disabled, e.g. its hotkey with nothing selected */
   disabledHint?: string;
   checked?: () => boolean;
+  /** hover text of the menu row while it is greyed (the toast `disabledHint` is for its hotkey) */
+  disabledTitle?: () => string;
   /** who handles the key: 'shell' (default), 'editor' (the canvas handles it first; the entry adds menu and palette rows), 'dialog' (only while an overlay is open) */
   scope?: 'shell' | 'editor' | 'dialog';
   /** handled before the editor's own key handling (capture phase) */

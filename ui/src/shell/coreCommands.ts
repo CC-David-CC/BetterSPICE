@@ -30,6 +30,7 @@ import { circuitEmpty, EMPTY_RUN } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { restoreOnStart } from '@/state/session';
 import { closeWithoutAsking } from './tabCloseSetting';
+import { STEPS, canZoom, interfaceSize, appliedSize, setInterfaceSize, stepFits } from './interfaceSize';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { inlineAsk } from '@/editor/inline';
@@ -227,6 +228,14 @@ export function registerCoreCommands() {
     { id: 'view.nextPane', label: 'Next pane (library, canvas, inspector, dock)', hotkey: 'Ctrl+F6', menuPath: 'View/Next pane', group: 9, run: () => cyclePane(1) },
     { id: 'view.prevPane', label: 'Previous pane', hotkey: 'Ctrl+Shift+F6', menuPath: 'View/Previous pane', group: 9, run: () => cyclePane(-1) },
     { id: 'view.resetLayout', label: 'Reset pane sizes', menuPath: 'View/Reset pane sizes', group: 9, run: () => resetLayout() },
+    // Interface size: the whole window's page zoom, desktop app only (keys: Ctrl+= and Ctrl+- are the canvas zoom, so menu only)
+    ...(canZoom()
+      ? STEPS.map(n => ({ id: `view.size${n}`, label: `${n} %${n === 100 ? ' (default)' : ''}`, menuPath: `View/Interface size/${n} %`, group: 8,
+        run: () => setInterfaceSize(n), checked: () => interfaceSize.value === n,
+        enabled: () => { appliedSize.value; return stepFits(n, window.innerWidth, window.innerHeight, appliedSize.peek()); },
+        disabledTitle: () => 'Window too small for this size' }))
+      : [{ id: 'view.size', label: 'Interface size: use your browser zoom (Ctrl + and Ctrl -)', menuPath: 'View/Interface size', group: 8,
+        run: () => showToast('The page size follows your browser: press Ctrl and + or Ctrl and - (Ctrl 0 resets).') }]),
     { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => dotSpeed(1) },
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },

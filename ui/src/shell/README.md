@@ -22,6 +22,8 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `KeyBindings.tsx` | Help > Keyboard shortcuts: every command with its key, search, edit and reset. |
 | `LiveKickNotice.tsx` | The start-up kick offer over the schematic for circuits that could oscillate. |
 | `LiveQualityBanner.tsx` | Banner shown when the live view does not run exactly at the set timebase. |
+| `interfaceSize.ts` | View > Interface size (desktop app): the saved page zoom 90 to 130 %, applied at start with the webview zoom and stepped down while the window is too small. |
+| `interfaceSizeRules.ts` | The five steps, the clamp to 100 % and the window-size rule, with no imports. |
 | `liveSpeed.ts` | The one source of the live view's speed and step texts: circuit time per second, the multiple of the timebase, the edge-bound wording and the status-bar step. Used by the toolbar note, its tooltip, the banner and the status bar. |
 | `MenuBar.tsx` | The menu bar and its fly-out submenus (`MENUS`, `MenuItems`). |
 | `Modal.tsx` | Modal behaviour for dialogs: focus, Tab trap, Enter and Esc. |
@@ -47,7 +49,7 @@ The window around the editor. `App.tsx` assembles it: menu bar (`MenuBar.tsx`), 
 | `diagnostics.ts` | Collects the facts for Help > Report a problem and builds the report text. |
 | `diagnosticsText.ts` | The text of the report, with no imports so a test can load it alone. |
 | `digits.css` | Styles of the Digits control. |
-| `dropFiles.ts` | Files dropped on the window: circuits, parts, symbols and importable files. |
+| `dropFiles.ts` | Files dropped on the window: circuits, parts, symbols and importable files. A schematic dropped with its `.asy` / `.lib` files, or a dropped folder, is one import. |
 | `editor-slot.tsx` | Re-exports the editor canvas as the shell's slot component. |
 | `files.ts` | File helpers: a download in the browser, the native Save dialog on the desktop. |
 | `focusBack.ts` | Returns keyboard focus to what had it, or to the canvas, when a panel closes. |

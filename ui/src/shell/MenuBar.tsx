@@ -42,7 +42,7 @@ export function MenuItems({ cmds, onDone }: { cmds: Command[]; onDone: () => voi
   const item = (c: Command, label = c.label) => {
     const dis = c.enabled ? !c.enabled() : false;
     return (
-      <button key={c.id} role="menuitem" disabled={dis} data-cmd={c.id} onClick={() => { onDone(); c.run(); }}>
+      <button key={c.id} role="menuitem" disabled={dis} title={dis ? c.disabledTitle?.() : undefined} data-cmd={c.id} onClick={() => { onDone(); c.run(); }}>
         <span class="ck">{c.checked?.() ? '✓' : ''}</span>
         <span>{label}</span>
         {c.hotkey ? <kbd>{c.hotkey.split(' / ')[0]}</kbd> : <span />}
