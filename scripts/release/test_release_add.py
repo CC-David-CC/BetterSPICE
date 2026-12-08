@@ -7,9 +7,10 @@ sys.argv = ['release.py']
 import release as R
 
 OLD = ['app.json.sig', 'app.json', 'SHA256SUMS.txt', 'pkg.exe']
+LOCAL = hashlib.sha256(b'local bytes').hexdigest()
 
 
-def run(fail_on):
+def run(fail_on, remote_digest='sha256:' + LOCAL, signed=None):
     """Run cmd_add against a recorder. fail_on: (method, name-suffix) that answers HTTP 502, or None."""
     log = []
 
@@ -27,10 +28,10 @@ def run(fail_on):
     R.write_latest = lambda *a, **k: None
     R.call = fake_call
     R.write_token = lambda: 't'
-    R.releases = lambda tok: [{'tag_name': R.TAG + '1.0.0', 'id': 7, 'assets': [{'name': n, 'id': i, 'size': 1} for i, n in enumerate(OLD)]}]
-    R.manifest = lambda *a, **k: {'packages': [{'asset': 'pkg.exe', 'size': 1, 'sha256': 'x'}]}
+    R.releases = lambda tok: [{'tag_name': R.TAG + '1.0.0', 'id': 7, 'assets': [dict({'name': n, 'id': i, 'size': 1, 'url': 'http://x/' + n}, **({'digest': remote_digest} if n == 'pkg.exe' and remote_digest else {})) for i, n in enumerate(OLD)]}]
+    R.manifest = lambda *a, **k: {'packages': [{'asset': 'pkg.exe', 'size': 1, 'sha256': LOCAL}]}
     R.check_no_token = lambda *a: None
-    R.sign = lambda *a: 'sig'
+    R.sign = lambda bs, mpath: (signed.append(open(mpath, 'rb').read()) if signed is not None else None) or 'sig'
     d = tempfile.mkdtemp()
     a = types.SimpleNamespace(version='1.0.0', commit='abcdef012345', dir=d, notes_file=None, notes='n', min_from='0.1.0', bs_patch='x')
     code = None
@@ -44,6 +45,37 @@ def run(fail_on):
 
 
 class ReleaseAdd(unittest.TestCase):
+    def test_same_name_same_size_other_bytes_is_not_signed(self):
+        """pkg.exe is on the release with the local size but other bytes: the local hash must not be signed."""
+        signed = []
+        log, code, _ = run(None, remote_digest='sha256:' + hashlib.sha256(b'other bytes').hexdigest(), signed=signed)
+        self.assertIn('other bytes', code or '')
+        self.assertEqual(signed, [], 'nothing is signed')
+        self.assertFalse([c for c in log if c[0] in ('POST', 'DELETE', 'PATCH')], log)
+
+    def test_same_name_same_bytes_signs_the_release_hash(self):
+        signed = []
+        log, code, _ = run(None, signed=signed)
+        self.assertIsNone(code)
+        self.assertEqual(json.loads(signed[0])['packages'][0]['sha256'], LOCAL)
+
+    def test_no_digest_from_the_api_downloads_and_hashes(self):
+        import io
+        class Op:
+            def __init__(self, body): self.body = body
+            def open(self, req, timeout=0):
+                b = io.BytesIO(self.body)
+                b.__enter__ = lambda: b
+                return b
+        saved = R.urllib.request.build_opener
+        try:
+            R.urllib.request.build_opener = lambda *h: Op(b'other bytes')
+            self.assertIn('other bytes', run(None, remote_digest=None)[1] or '')
+            R.urllib.request.build_opener = lambda *h: Op(b'local bytes')
+            self.assertIsNone(run(None, remote_digest=None)[1])
+        finally:
+            R.urllib.request.build_opener = saved
+
     def test_failed_upload_deletes_nothing(self):
         log, code, left = run(('POST', 'app.json.new'))
         self.assertIn('HTTP 502', code)
@@ -110,10 +142,17 @@ class Merge(unittest.TestCase):
         assets += [{'name': 'app.json', 'size': 1, 'id': 1, 'url': 'u'}, {'name': 'SHA256SUMS.txt', 'size': 1, 'id': 2, 'url': 'u'}]
         new = {'packages': [pk('d-Arch-Patch'), pk('e-Linux-deb-Patch', 5)]}
         signed, posts = [], []
+        for x in assets:  # the API's digest of what each package holds
+            x['digest'] = 'sha256:' + hashlib.sha256(x['name'].encode()).hexdigest()
+        listings = []
+        def releases(tok):  # the second listing (after the upload) also holds the new package
+            listings.append(1)
+            extra = [{'name': 'e-Linux-deb-Patch', 'size': 5, 'id': 3, 'url': 'u', 'digest': 'sha256:' + pk('e-Linux-deb-Patch')['sha256']}] if len(listings) > 1 else []
+            return [{'tag_name': R.TAG + '0.9.0', 'id': 7, 'assets': assets + extra}]
         saved = (R.call, R.write_token, R.releases, R.manifest, R.check_no_token, R.sign, R.write_latest, R.fetch_asset)
         R.call = lambda method, url, tok, data=None, *a, **k: (posts.append((method, url.split('name=')[-1], data)) or {'id': 9, 'size': len(data) if isinstance(data, bytes) else 0, 'state': 'uploaded'})
         R.write_token = lambda: 't'
-        R.releases = lambda tok: [{'tag_name': R.TAG + '0.9.0', 'id': 7, 'assets': assets}]
+        R.releases = releases
         R.manifest = lambda *a, **k: new
         R.check_no_token = lambda *a: None
         R.sign = lambda bs, path: (signed.append(json.load(open(path))), 'sig')[1]

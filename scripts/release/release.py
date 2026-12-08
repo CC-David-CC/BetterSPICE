@@ -321,6 +321,35 @@ def fetch_asset(tok, asset):
         sys.exit(f"GET {asset['name']}: HTTP {e.code}")
 
 
+def remote_sha256(tok, asset):
+    """The sha256 of the bytes a release asset really holds: the `digest` the API gives ("sha256:..."), else the asset is
+    downloaded and hashed (the token is not sent on to the storage host)."""
+    d = str(asset.get('digest') or '')
+    if d.startswith('sha256:') and len(d) == 71:
+        return d[7:].lower()
+    print(f"hashing {asset['name']} on the release (no digest from the API) ...", flush=True)
+    req = urllib.request.Request(asset['url'], headers={'Accept': 'application/octet-stream', 'User-Agent': 'BetterSPICE-release', 'Authorization': f'Bearer {tok}'})
+    h = hashlib.sha256()
+    try:
+        with urllib.request.build_opener(_NoAuthRedirect).open(req, timeout=600) as r:
+            for chunk in iter(lambda: r.read(1 << 20), b''):
+                h.update(chunk)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"GET {asset['name']}: HTTP {e.code}")
+    return h.hexdigest()
+
+
+def check_remote_hashes(tok, assets, packages, what):
+    """Every package's sha256 in the manifest must be the sha256 of the asset on the release; else nothing is signed."""
+    on = {x['name']: x for x in assets}
+    for p in packages:
+        if p['asset'] not in on:
+            sys.exit(f"{p['asset']} is not on the release: {what}, nothing signed")
+        got = remote_sha256(tok, on[p['asset']])
+        if got != p['sha256'].lower():
+            sys.exit(f"{p['asset']}: the file on the release has sha256 {got[:16]}..., this manifest {p['sha256'][:16]}...: {what}, nothing signed. Not replaced; delete the asset by hand if the local file is the right one.")
+
+
 def cmd_add(a):
     """More packages on a release that is out: the new files first, then a new signed app.json that lists every package already on the release plus the ones in DIR."""
     tok = write_token()
@@ -342,13 +371,16 @@ def cmd_add(a):
     up = f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name="
     for p in new_m['packages']:
         if p['asset'] in have:
-            if have[p['asset']]['size'] != p['size']:
-                sys.exit(f"{p['asset']} is on the release with another size: not replaced")
+            if have[p['asset']]['size'] != p['size'] or remote_sha256(tok, have[p['asset']]) != p['sha256'].lower():
+                sys.exit(f"{p['asset']} is on the release with other bytes (size or sha256 differ from the local file): not replaced, nothing signed")
             continue
         path = os.path.join(a.dir, p['asset'])
         print(f"uploading {p['asset']} ({p['size'] / 1e6:.1f} MB) ...", flush=True)
         with open(path, 'rb') as fh:
             call('POST', up + urllib.parse.quote(p['asset']), tok, fh, 'application/octet-stream', timeout=7200, size=os.path.getsize(path))
+    # Every sha256 that app.json will carry is checked against the bytes on the release (kept entries too) before signing.
+    rel = next((r for r in releases(tok) if r['tag_name'] == TAG + a.version), None) or rel
+    check_remote_hashes(tok, rel['assets'], m['packages'], 'app.json would not match the download')
     work = os.path.join(a.dir, '.publish')
     os.makedirs(work, exist_ok=True)
     mpath = os.path.join(work, 'app.json')

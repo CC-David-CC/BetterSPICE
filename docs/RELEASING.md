@@ -99,6 +99,11 @@ python scripts/release/release.py web --live                                    
 `<folder>/site-update/latest.json` and `latest.json.sig` (not for a pre-release): the signed file of section 7. Never delete or replace a
 published package; ship a new patch release instead.
 
+`add` compares by sha256, not size. A package of the same name already on the release must hold the same bytes as the local file (the
+asset's API `digest`, or a download that is hashed when the API gives none); if not, `add` stops with an error and signs nothing, and
+never replaces the published file. Before signing it checks that every sha256 in the new `app.json` (kept entries too) equals the
+sha256 of the asset on the release.
+
 ## 6. Key custody: the signing key, its backup, and a second key slot
 
 The update chain rests on one Ed25519 key. Its public half is `PUBLIC_KEY` in `crates/bs-update/src/sign.rs`; every installed copy trusts
