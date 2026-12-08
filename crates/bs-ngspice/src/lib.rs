@@ -505,6 +505,7 @@ pub struct DataPoint {
     pub values: Vec<(String, f64, f64)>,
 }
 
+// A poisoned guard is recovered: every field is one whole Vec/String/bool/Option write, so a panic cannot leave it invalid.
 #[derive(Default)]
 struct Shared {
     out: Mutex<Vec<String>>,
@@ -537,20 +538,20 @@ unsafe extern "C" fn cb_send_char(s: *mut c_char, _id: c_int, _u: *mut c_void) -
     if std::env::var_os("BSPICE_NGSPICE_ECHO").is_some() {
         eprintln!("[ngspice] {line}");
     }
-    if let Ok(mut o) = shared().out.lock() {
-        if o.len() > 20000 {
-            o.drain(..10000);
-        }
-        o.push(line);
+    // a poisoned lock still holds a valid log buffer (whole pushes and drains): keep the line
+    let mut o = shared().out.lock().unwrap_or_else(|e| e.into_inner());
+    if o.len() > 20000 {
+        o.drain(..10000);
     }
+    o.push(line);
     0
 }
 
 // SAFETY: as `cb_send_char`: `s` is null or a NUL-terminated status string valid for this call, copied by `cstr`.
 unsafe extern "C" fn cb_send_stat(s: *mut c_char, _id: c_int, _u: *mut c_void) -> c_int {
-    if let Ok(mut st) = shared().status.lock() {
-        *st = cstr(s);
-    }
+    // a poisoned lock still holds a valid status string: store it, or progress() keeps the last one
+    let mut st = shared().status.lock().unwrap_or_else(|e| e.into_inner());
+    *st = cstr(s);
     0
 }
 
@@ -892,9 +893,9 @@ unsafe extern "C" fn cb_init_data(_all: *mut VecInfoAll, _id: c_int, _u: *mut c_
 unsafe extern "C" fn cb_bg_running(noruns: bool, _id: c_int, _u: *mut c_void) -> c_int {
     // noruns == true: background thread stopped
     let s = shared();
-    if let Ok(mut r) = s.running.lock() {
-        *r = !noruns;
-    }
+    // a poisoned lock still holds a valid bool: setting it false is what ends a wait, so store it
+    let mut r = s.running.lock().unwrap_or_else(|e| e.into_inner());
+    *r = !noruns;
     s.cv.notify_all();
     0
 }
@@ -1416,12 +1417,12 @@ fn without_scripts<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize) {
 impl Session {
     /// Drain the captured ngspice stdout/stderr lines (prefixed "stdout " / "stderr ").
     pub fn take_output(&mut self) -> Vec<String> {
-        std::mem::take(&mut *shared().out.lock().unwrap())
+        std::mem::take(&mut *shared().out.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     /// Last status string ("tran 45%"...).
     pub fn status(&self) -> String {
-        shared().status.lock().unwrap().clone()
+        shared().status.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// Run an interpreter command (`run`, `bg_halt`, `alter R1=2k`, `set ...`).
@@ -1559,7 +1560,7 @@ impl Session {
     /// Start the analysis in ngspice's background thread. Use [`Session::subscribe`] to stream points.
     pub fn bg_run(&mut self) -> Result<(), NgError> {
         self.take_output();
-        *shared().running.lock().unwrap() = true;
+        *shared().running.lock().unwrap_or_else(|e| e.into_inner()) = true;
         self.ng.raw_command("bg_run")
     }
 
@@ -1568,7 +1569,7 @@ impl Session {
     }
 
     pub fn resume(&mut self) -> Result<(), NgError> {
-        *shared().running.lock().unwrap() = true;
+        *shared().running.lock().unwrap_or_else(|e| e.into_inner()) = true;
         self.ng.raw_command("bg_resume")
     }
 
@@ -1581,13 +1582,14 @@ impl Session {
     pub fn wait(&mut self, timeout: Duration) -> Result<(), NgError> {
         let t0 = Instant::now();
         let s = shared();
-        let mut r = s.running.lock().unwrap();
+        let mut r = s.running.lock().unwrap_or_else(|e| e.into_inner());
         // SAFETY: a flag read through the resolved `running` symbol; no arguments, no memory passed.
         while *r || unsafe { (self.ng.running)() } {
             let left = timeout.checked_sub(t0.elapsed()).ok_or_else(|| {
                 err("NG_TIMEOUT", format!("ngspice background run still going after {:.1} s.", timeout.as_secs_f64()), "Halt it with halt(), or reduce the stop time.")
             })?;
-            r = s.cv.wait_timeout(r, left.min(Duration::from_millis(50))).unwrap().0;
+            // `running` is only a bool: it stays valid after a panic, so recover the guard.
+            r = s.cv.wait_timeout(r, left.min(Duration::from_millis(50))).unwrap_or_else(|e| e.into_inner()).0;
         }
         drop(r);
         self.check_run_output()
@@ -1596,12 +1598,12 @@ impl Session {
     /// Stream every accepted point from now on (SendData callback). Replaces a previous subscriber.
     pub fn subscribe(&mut self) -> Receiver<DataPoint> {
         let (tx, rx) = channel();
-        *shared().data_tx.lock().unwrap() = Some(tx);
+        *shared().data_tx.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
         rx
     }
 
     pub fn unsubscribe(&mut self) {
-        *shared().data_tx.lock().unwrap() = None;
+        *shared().data_tx.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Name of the current plot ("tran1", "ac1", "op1").
@@ -1980,18 +1982,14 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             CANCEL.store(false, Ordering::SeqCst);
             budget::set_running(None);
             *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            if let Ok(mut t) = STARTED.lock() {
-                *t = None;
-            }
+            // a poisoned lock still holds a valid start time (an Option<Instant>): clear it whole
+            *STARTED.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
     }
     CANCEL.store(false, Ordering::SeqCst);
-    if let Ok(mut t) = STARTED.lock() {
-        *t = Some(Instant::now());
-    }
-    if let Ok(mut st) = shared().status.lock() {
-        st.clear();
-    }
+    // as in Drop: a valid Option<Instant> and a valid String, both written whole below
+    *STARTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    shared().status.lock().unwrap_or_else(|e| e.into_inner()).clear();
     *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = job_group();
     ACTIVE.store(true, Ordering::SeqCst);
     let _active = Active(began);
@@ -2014,7 +2012,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     let cap = budget::max_points();
     let mut over_cap = false;
     // background thread so progress() / cancel() work while it runs (a foreground `run` blocks the caller)
-    *shared().running.lock().unwrap() = true;
+    *shared().running.lock().unwrap_or_else(|e| e.into_inner()) = true;
     s.ng.raw_command("bg_run")?;
     let sh = shared();
     let stall = stall_limit();
@@ -2026,11 +2024,15 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     let mut op_since: Option<Instant> = None;
     loop {
         // SAFETY: `running` takes no arguments and only reads ngspice's background-thread flag.
-        let still = *sh.running.lock().unwrap() || unsafe { (s.ng.running)() };
+        let still = *sh.running.lock().unwrap_or_else(|e| e.into_inner()) || unsafe { (s.ng.running)() };
         if !still {
             break;
         }
-        let (pct, in_op) = sh.status.lock().ok().map(|st| (tran_percent(&st), op_status(&st))).unwrap_or((None, false));
+        // a poisoned lock still holds a valid status string: keep the same two reads on the recovered guard
+        let (pct, in_op) = {
+            let st = sh.status.lock().unwrap_or_else(|e| e.into_inner());
+            (tran_percent(&st), op_status(&st))
+        };
         if let Some(p) = pct {
             if p > moved.0 {
                 moved = (p, Instant::now());
@@ -2058,7 +2060,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
                 std::thread::sleep(Duration::from_millis(20));
             }
-            *sh.running.lock().unwrap() = false;
+            *sh.running.lock().unwrap_or_else(|e| e.into_inner()) = false;
             let out = s.take_output();
             // SAFETY: as above: a flag read through the resolved `running` symbol.
             if unsafe { (s.ng.running)() } {
@@ -2104,8 +2106,9 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             }
             return Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again."));
         }
-        let r = sh.running.lock().unwrap();
-        let _ = sh.cv.wait_timeout(r, Duration::from_millis(50)).unwrap();
+        let r = sh.running.lock().unwrap_or_else(|e| e.into_inner());
+        // `running` is only a bool: it stays valid after a panic, so recover the guard.
+        let _ = sh.cv.wait_timeout(r, Duration::from_millis(50)).unwrap_or_else(|e| e.into_inner());
     }
     let out = s.take_output();
     let errs = error_reasons(&out);
@@ -2523,6 +2526,66 @@ mod tests {
             let e = s.load_netlist(&["* bad", "R1 a 0", ".op", ".end"]);
             assert!(e.is_err(), "bad netlist should fail");
         }
+    }
+
+    /// Poison `m` the way a panicking writer does: hold the guard in a thread that then panics. `join` catches that
+    /// panic; the poisoning stays for the rest of the process, which is the state the run has to survive.
+    fn poison<T: Send + 'static>(m: &'static Mutex<T>) {
+        let t = std::thread::spawn(move || {
+            let _guard = m.lock().unwrap_or_else(|e| e.into_inner());
+            panic!("poisoning the lock on purpose");
+        });
+        assert!(t.join().is_err(), "the thread that poisons the lock must panic while it holds the guard");
+    }
+
+    /// Item 3.6 (reviewer FIX 12:40): a panic that poisoned `running` used to make `cb_bg_running` skip its write, so
+    /// the flag stayed true and `wait` ran into NG_TIMEOUT although ngspice had finished. The flag is only a bool: a
+    /// recovered guard is valid, and setting it false is what lets the wait answer.
+    #[test]
+    fn a_poisoned_running_flag_still_ends_the_wait() {
+        if !available() {
+            return;
+        }
+        poison(&shared().running);
+        let mut s = NgSpice::get(None).unwrap_or_else(|e| panic!("{e}")).session();
+        s.load_netlist(&["* op after a poisoned running flag", "V1 in 0 DC 1", "R1 in out 1k", "R2 out 0 1k", ".op", ".end"]).expect("the op deck must load");
+        let t0 = Instant::now();
+        s.bg_run().expect("the background run must start");
+        s.wait(Duration::from_secs(10)).unwrap_or_else(|e| panic!("the wait must answer, not time out: {e}"));
+        let took = t0.elapsed();
+        assert!(took < Duration::from_secs(5), "the answer came after {took:?}");
+    }
+
+    /// Item 3.6 (reviewer FIX 12:40): the C callbacks only store a value - a log line, a status string and a bool -
+    /// so a guard recovered after a panic is still valid. Each callback must store it instead of dropping the write.
+    #[test]
+    fn a_poisoned_callback_lock_still_stores_the_value() {
+        if !available() {
+            return;
+        }
+        // the exclusive session keeps every other test's run out while the shared flags are written below
+        let _session = NgSpice::get(None).unwrap_or_else(|e| panic!("{e}")).session();
+        let s = shared();
+        *s.running.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        *s.status.lock().unwrap_or_else(|e| e.into_inner()) = "before the poison".to_string();
+        poison(&s.out);
+        poison(&s.status);
+        poison(&s.running);
+        let line = CString::new("stdout a captured line").unwrap_or_default();
+        let status = CString::new("op: 42%").unwrap_or_default();
+        // SAFETY: `line` is a live NUL-terminated CString and the callback copies it before it returns.
+        unsafe { cb_send_char(line.as_ptr() as *mut c_char, 0, std::ptr::null_mut()) };
+        // SAFETY: as above: `status` is a live NUL-terminated CString that the callback copies.
+        unsafe { cb_send_stat(status.as_ptr() as *mut c_char, 0, std::ptr::null_mut()) };
+        // SAFETY: `cb_bg_running` touches no pointer: it writes the bool and notifies the condvar. `noruns` true is
+        // what ngspice passes when its background thread has stopped.
+        unsafe { cb_bg_running(true, 0, std::ptr::null_mut()) };
+        {
+            let out = s.out.lock().unwrap_or_else(|e| e.into_inner());
+            assert!(out.iter().any(|l| l == "stdout a captured line"), "the log line was dropped: {:?}", out.last());
+        }
+        assert_eq!(s.status.lock().unwrap_or_else(|e| e.into_inner()).as_str(), "op: 42%", "the status was dropped");
+        assert!(!*s.running.lock().unwrap_or_else(|e| e.into_inner()), "the running flag was left true");
     }
 }
 

@@ -122,17 +122,16 @@ fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
         std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
         b.create(d)?;
     }
-    let tmp = p.with_extension(format!("new{}", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
+    let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    // created private (0600 on Unix) and only then renamed over `p`: no moment others can read the token
+    let mut tmp = tempfile::Builder::new().prefix(".token-").tempfile_in(dir)?;
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let r = o.open(&tmp).and_then(|mut f| f.write_all(t.as_bytes())).and_then(|()| std::fs::rename(&tmp, p));
-    if r.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o600))?;
     }
-    r
+    tmp.as_file_mut().write_all(t.as_bytes())?;
+    tmp.persist(p).map_err(|e| e.error).map(|_| ())
 }
 
 /// Is the file `p` there with no access for the group or others (Linux, macOS)? Windows keeps the user's settings

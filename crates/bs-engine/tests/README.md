@@ -128,6 +128,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `p2_tolerance.rs` | Tolerance analysis over every part kind with a stated accuracy. |
 | `p3_exports.rs` | VDMOS datasheet curve fits and the ngspice export of the comparator, 555 and 556, power blocks and extension networks. |
 | `par_load.rs` | The parallel device load gives the bits of the serial load at any thread and block count. |
+| `param_diags.rs` | Item 3.6 parameter diagnostics: a malformed parameter (transformer winding `par`, `cw` or `rev`, gate `tt`, subckt `equiv.p`, fsm `states`) must come back as an `E_PARAM` naming the part and the parameter through `load` / `op`, not be replaced by a default; a transformer with `par: 2` and `rev: [true]` still loads and runs. |
 | `params_p1.rs` | Datasheet helpers: LED Vf at a test current and IV curve, MOSFET Rds(on) at a gate voltage, IGBT on-state slope, battery open-circuit curve. |
 | `params_passive.rs` | Datasheet parameters of passives and sources: temperature coefficients, parasitics, leakage, bias and saturation curves, damping, source resistance. |
 | `passive_parasitics.rs` | `cap` with `esl` and `ind` with `cp` and `rp`: impedance from AC against the closed-form network. |

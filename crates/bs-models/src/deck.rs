@@ -272,9 +272,11 @@ fn write_shared(p: &std::path::Path, text: &[u8]) -> bool {
     if std::fs::read(p).ok().as_deref() == Some(text) {
         return true;
     }
-    let tmp = p.with_extension(format!("{}.part", std::process::id()));
-    let ok = std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, p).is_ok();
-    let _ = std::fs::remove_file(&tmp);
+    // a fresh staging file per write: several threads write here, and the file is renamed over `p` whole
+    let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    let ok = tempfile::Builder::new().prefix(".state-").suffix(".part").tempfile_in(dir).is_ok_and(|mut tmp| {
+        std::io::Write::write_all(tmp.as_file_mut(), text).is_ok() && tmp.persist(p).is_ok()
+    });
     // another process may have put the same text there first (Windows does not rename over a file a reader has open)
     ok || std::fs::read(p).ok().as_deref() == Some(text)
 }

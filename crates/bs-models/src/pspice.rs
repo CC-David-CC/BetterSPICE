@@ -251,18 +251,15 @@ pub struct Csd {
     pub im: Vec<Vec<f64>>,
 }
 
-static SEQ: AtomicU64 = AtomicU64::new(0);
-
-fn work_dir() -> PathBuf {
-    let d = std::env::temp_dir().join("bspice-pspice").join(format!("{}-{}", std::process::id(), SEQ.fetch_add(1, Ordering::SeqCst)));
-    let _ = std::fs::create_dir_all(&d);
-    d
+/// A fresh scratch folder for one batch of circuits; dropping it deletes the folder and its files.
+fn work_dir() -> std::io::Result<tempfile::TempDir> {
+    tempfile::Builder::new().prefix("bspice-pspice-").tempdir()
 }
 
 /// Delete a batch's work folder (kept when `BSPICE_PSPICE_KEEP` is set, for debugging).
-fn remove_work_dir(dir: &Path) {
-    if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
-        let _ = std::fs::remove_dir_all(dir);
+fn remove_work_dir(dir: tempfile::TempDir) {
+    if std::env::var_os("BSPICE_PSPICE_KEEP").is_some() {
+        let _kept = dir.keep();
     }
 }
 
@@ -463,7 +460,10 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             break;
         }
         let start0 = todo[0];
-        let dir = work_dir();
+        let dir = match work_dir() {
+            Ok(d) => d,
+            Err(e) => return Err(format!("cannot make a scratch folder for PSpice: {e}")),
+        };
         let mut text = String::new();
         for &k in &todo {
             text.push_str(&format!("* {TAG}{k}\n"));
@@ -475,13 +475,13 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         }
         // a last tiny circuit: its "Total job time" says that every circuit before it finished
         text.push_str(&format!("* {TAG}{} end\nV_BSEND BSEND 0 1\nR_BSEND BSEND 0 1\n.OP\n.END\n", circs.len()));
-        let cir = dir.join("bspice.cir");
-        std::fs::write(&cir, &text).map_err(|e| {
-            remove_work_dir(&dir);
-            format!("cannot write {}: {e}", cir.display())
-        })?;
-        let out_path = dir.join("bspice.out");
-        let csd_path = dir.join("bspice.csd");
+        let cir = dir.path().join("bspice.cir");
+        if let Err(e) = std::fs::write(&cir, &text) {
+            remove_work_dir(dir);
+            return Err(format!("cannot write {}: {e}", cir.display()));
+        }
+        let out_path = dir.path().join("bspice.out");
+        let csd_path = dir.path().join("bspice.csd");
         let end_tag = format!("\n * {TAG}{} end", circs.len());
         let mut last_read = Instant::now() - Duration::from_secs(1);
         let mut last_len = 0u64;
@@ -584,19 +584,19 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             false
         };
         let total = per_circ * (todo.len() as u32 + 1) + Duration::from_secs(60);
-        let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |p| pid_seen.set(p))
-            .map_err(|e| {
+        let ended = match crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], dir.path(), total, &|| cancel_flag(interactive), &mut done, &mut |p| pid_seen.set(p)) {
+            Ok(ended) => ended,
+            Err(e) => {
                 // PSpice never started: the work folder would stay in the temp folder for good
-                remove_work_dir(&dir);
-                format!("cannot start PSpice ({}): {e}", exe.display())
-            })?;
+                remove_work_dir(dir);
+                return Err(format!("cannot start PSpice ({}): {e}", exe.display()));
+            }
+        };
         let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         // PSpice runs one simulation at a time per Windows session: a second pspice.exe hands its file to the PSpice
         // already running (the user's own window, or another BetterSPICE run) and exits at once without a listing
         if busy.load(Ordering::SeqCst) || matches!(ended, crate::pspice_proc::Ended::Exited(_)) && out.trim().is_empty() {
-            if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
-                let _ = std::fs::remove_dir_all(&dir);
-            }
+            remove_work_dir(dir);
             return Err("PSpice is busy: another PSpice simulation is running in this Windows session (a PSpice window, or another BetterSPICE run). Close it or wait for it, then run again".into());
         }
         let csd = std::fs::read(&csd_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
@@ -661,9 +661,7 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
             progressed = true;
             results[k] = Some(CircOut { errors, warnings, data, unfinished: false, out: text });
         }
-        if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
-            let _ = std::fs::remove_dir_all(&dir);
-        }
+        remove_work_dir(dir);
         if cancelled {
             break;
         }

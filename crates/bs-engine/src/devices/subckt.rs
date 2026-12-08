@@ -263,13 +263,22 @@ fn unit_part(p: &Part, e: &Value, nodes: Option<usize>) -> Result<(Part, Vec<usi
         })));
     }
     let n = p.nets.len();
+    // `p` is the parameter object of the inner part: absent runs it on its own defaults, present but not an object is
+    // refused (it used to be dropped, so a mis-typed equivalent ran on all defaults without a word)
+    let ip = match e.get("p").filter(|v| !v.is_null()) {
+        None => serde_json::Map::new(),
+        Some(v) => match v.as_object() {
+            Some(o) => o.clone(),
+            None => return Err(bad("p must be an object of parameters")),
+        },
+    };
     let inner = Part {
         id: p.id.clone(),
         kind: kind.to_string(),
         variant: e.get("variant").and_then(|v| v.as_str()).map(str::to_string),
         pins: map.iter().map(|&k| if k < n { p.pins[k] } else { p.pins.first().copied().unwrap_or([0, 0]) }).collect(),
         nets: map.iter().map(|&k| if k < n { p.nets[k] } else { 0 }).collect(),
-        p: e.get("p").and_then(|v| v.as_object()).cloned().unwrap_or_default(),
+        p: ip,
     };
     // the inner part never goes through the circuit's structure check: a type the engine lacks, or a pin map of the
     // wrong length (hand-edited or stale record), must be refused here, or building it indexes past its pins (a panic,

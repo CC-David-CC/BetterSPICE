@@ -88,6 +88,24 @@ fn jbool(v: &Value) -> bool {
     }
 }
 
+/// A numeric winding key: absent (or null) is `None` and keeps the default; present but not a number is an error
+/// sentence naming the winding and the key (it must not become a default silently).
+fn num_key(o: &serde_json::Map<String, Value>, name: &str, key: &str, ok: impl Fn(f64) -> bool, errs: &mut Vec<String>) -> Option<f64> {
+    let v = o.get(key).filter(|v| !v.is_null())?;
+    match jnum(v) {
+        Some(x) => {
+            if !x.is_finite() || !ok(x) {
+                errs.push(format!("winding {name}: {key} = {x} is out of range"));
+            }
+            Some(x)
+        }
+        None => {
+            errs.push(format!("winding {name}: {key} = {v} is not a number"));
+            None
+        }
+    }
+}
+
 /// Today's `xfmr` as a definition: a primary and a secondary of 20 turns.
 pub fn default_windings() -> Vec<WdgDef> {
     let mk = |name: &str, p1: &str, p2: &str, side: char| WdgDef {
@@ -140,16 +158,32 @@ pub fn parse_windings(p: &Part) -> Result<Vec<WdgDef>, Vec<String>> {
         if let Some(k) = pins.iter().position(|s| s.is_empty() || s.chars().any(|c| c.is_whitespace() || c == ':' || c == '/')) {
             errs.push(format!("winding {name}: pin {} has no usable name (no spaces, ':' or '/')", k + 1));
         }
-        let rev: Vec<bool> = (0..turns.len()).map(|k| o.get("rev").and_then(|r| r.as_array()).and_then(|a| a.get(k)).map(jbool).unwrap_or(false)).collect();
-        let f = |key: &str| o.get(key).and_then(jnum);
-        for key in ["r", "awg", "dwire", "mlt", "llk", "cw", "cint"] {
-            if let Some(x) = f(key) {
-                let bad = !x.is_finite() || (matches!(key, "awg") && !(-10.0..=60.0).contains(&x)) || (matches!(key, "dwire" | "mlt") && x <= 0.0) || (matches!(key, "r" | "llk" | "cw" | "cint") && x < 0.0);
-                if bad {
-                    errs.push(format!("winding {name}: {key} = {x} is out of range"));
+        // rev: one entry per section, absent = every section not reversed. A list of the wrong length or a value that
+        // is not a list used to be read as "not reversed" for the sections it did not cover (the winding's polarity is
+        // then wrong), so it is refused instead.
+        let rev: Vec<bool> = match o.get("rev").filter(|v| !v.is_null()) {
+            None => vec![false; turns.len()],
+            Some(Value::Array(a)) => {
+                if a.len() != turns.len() {
+                    errs.push(format!("winding {name}: rev has {} entries but needs {} (one per section)", a.len(), turns.len()));
                 }
+                (0..turns.len()).map(|k| a.get(k).map(jbool).unwrap_or(false)).collect()
             }
-        }
+            Some(v) => {
+                errs.push(format!("winding {name}: rev = {v} must be a list of true/false, one per section"));
+                vec![false; turns.len()]
+            }
+        };
+        // every numeric key is read once: absent keeps the default (named where it is applied), a present value that
+        // cannot be read or is out of range is an error sentence (nothing becomes a silent default)
+        let r = num_key(o, &name, "r", |x| x >= 0.0, &mut errs);
+        let awg = num_key(o, &name, "awg", |x| (-10.0..=60.0).contains(&x), &mut errs);
+        let dwire = num_key(o, &name, "dwire", |x| x > 0.0, &mut errs);
+        let mlt = num_key(o, &name, "mlt", |x| x > 0.0, &mut errs);
+        let par = num_key(o, &name, "par", |x| x >= 1.0, &mut errs).unwrap_or(1.0);
+        let llk = num_key(o, &name, "llk", |x| x >= 0.0, &mut errs);
+        let cw = num_key(o, &name, "cw", |x| x >= 0.0, &mut errs).unwrap_or(0.0);
+        let cint = num_key(o, &name, "cint", |x| x >= 0.0, &mut errs).unwrap_or(0.0);
         out.push(WdgDef {
             name,
             pins,
@@ -157,14 +191,14 @@ pub fn parse_windings(p: &Part) -> Result<Vec<WdgDef>, Vec<String>> {
             rev,
             flip: o.get("flip").map(jbool).unwrap_or(false),
             side: o.get("side").and_then(|s| s.as_str()).and_then(|s| s.chars().next()).filter(|c| matches!(c, 'l' | 'r')),
-            r: f("r"),
-            awg: f("awg"),
-            dwire: f("dwire"),
-            mlt: f("mlt"),
-            par: f("par").filter(|x| *x >= 1.0).unwrap_or(1.0),
-            llk: f("llk"),
-            cw: f("cw").unwrap_or(0.0).max(0.0),
-            cint: f("cint").unwrap_or(0.0).max(0.0),
+            r,
+            awg,
+            dwire,
+            mlt,
+            par,
+            llk,
+            cw,
+            cint,
         });
     }
     // pin names unique over the whole part, case-insensitively (a netlist node and a UI label are by name)
@@ -443,6 +477,7 @@ pub fn specs() -> Vec<crate::params::Spec> {
     use crate::params::Spec;
     let gt0 = |key: &'static str| Spec { key, min: 0.0, max: f64::INFINITY, open_min: true };
     let ge0 = |key: &'static str| Spec { key, min: 0.0, max: f64::INFINITY, open_min: false };
+    let any = |key: &'static str| Spec { key, min: f64::NEG_INFINITY, max: f64::INFINITY, open_min: false };
     let range = |key: &'static str, min: f64, max: f64, open_min: bool| Spec { key, min, max, open_min };
     vec![
         gt0("lp"),
@@ -454,6 +489,9 @@ pub fn specs() -> Vec<crate::params::Spec> {
         ge0("lg"),
         gt0("fringe"),
         ge0("bsat"),
+        // sat: the saturation switch (0 = linear core, any other number = saturating). It is read through Part::num,
+        // so it must be in the specs or a text value would silently read as "on".
+        any("sat"),
         range("lsat", 1e-4, 0.9, false),
         range("knee", 1.0, 40.0, false),
         gt0("rc"),

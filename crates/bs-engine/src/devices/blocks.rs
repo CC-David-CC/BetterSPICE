@@ -1251,7 +1251,10 @@ impl Filter {
                 let list: Vec<Vec<f64>> = if let Some(single) = nums(v) {
                     vec![single]
                 } else {
-                    v.as_array().map(|a| a.iter().filter_map(nums).collect()).unwrap_or_default()
+                    // every entry must be a number list: an entry that is not used to be dropped, so the filter ran
+                    // with fewer sections and no word
+                    let a = v.as_array().ok_or_else(|| bad("must be [b0, b1, b2, a1, a2] (or a list of them)"))?;
+                    a.iter().map(|x| nums(x).ok_or_else(|| bad("must be [b0, b1, b2, a1, a2] (or a list of them)"))).collect::<Result<Vec<_>, _>>()?
                 };
                 if list.is_empty() || list.iter().any(|s| s.len() != 5) {
                     return Err(bad("must be [b0, b1, b2, a1, a2] (or a list of them)"));
@@ -1908,5 +1911,31 @@ impl Device for Ocp {
         let n = Ocp::new(p);
         *self = Ocp { out: self.out, lk: std::mem::take(&mut self.lk), t: self.t, ..n };
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A filter part on the nets in, out and ground.
+    fn part(p: serde_json::Value) -> Part {
+        Part { id: "U1".into(), kind: "filter".into(), variant: None, pins: vec![[0, 0], [4, 0], [0, 4]], nets: vec![1, 2, 0], p: p.as_object().cloned().unwrap_or_default() }
+    }
+
+    #[test]
+    fn biquad_coeff_entries_are_not_dropped() {
+        // absent coeffs: the default all-pass section (class a)
+        assert!(Filter::new(&part(serde_json::json!({"kind": "biquad"}))).is_ok());
+        assert!(Filter::new(&part(serde_json::json!({"kind": "biquad", "coeffs": [[1.0, 0.0, 0.0, 0.0, 0.0]]}))).is_ok());
+        // a section that is not a number list used to be dropped, so the filter ran with fewer sections
+        let bad = serde_json::json!({"kind": "biquad", "coeffs": [[1.0, 0.0, 0.0, 0.0, 0.0], ["1", 0.0, 0.0, 0.0, 0.0]]});
+        match Filter::new(&part(bad)) {
+            Ok(_) => panic!("a section that is not a number list must be refused"),
+            Err(d) => {
+                assert_eq!(d.code, crate::diag::codes::E_PARAM);
+                assert!(d.message.contains("U1") && d.message.contains("coeffs"), "{}", d.message);
+            }
+        }
     }
 }

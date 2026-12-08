@@ -345,11 +345,21 @@ pub(crate) enum Mode {
     Pwm(f64, f64),
 }
 
-fn parse_mode(s: &str) -> Option<Mode> {
+/// Parse one `gpio` mode string for pin `pin` of `p`; a value that is there but unreadable is an `E_PARAM` naming the
+/// part and the pin (before, an unreadable pwm frequency or duty became 1 kHz / 0.5 without a word).
+fn parse_mode(p: &Part, pin: &str, s: &str) -> Result<Mode, Diag> {
     let l = s.trim().to_ascii_lowercase();
     let mut it = l.split([':', ' ', ',', '/', '@']).filter(|t| !t.is_empty());
-    let head = it.next()?;
-    Some(match head {
+    let err = |why: String| {
+        param_err(
+            p,
+            "gpio",
+            format!("{} (mcu) gpio mode \"{s}\" for {pin}: {why}.", p.id),
+            format!("Set {pin} of {} to a mode like \"out1\" or \"pwm:1000:0.5\".", p.id),
+        )
+    };
+    let Some(head) = it.next() else { return Err(err("the mode is empty".into())) };
+    Ok(match head {
         "in" | "input" | "hiz" | "analog" | "ain" => Mode::In(0),
         "in_pu" | "pu" | "pullup" | "input_pullup" => Mode::In(1),
         "in_pd" | "pd" | "pulldown" | "input_pulldown" => Mode::In(-1),
@@ -359,14 +369,21 @@ fn parse_mode(s: &str) -> Option<Mode> {
         "od" | "od0" => Mode::Od(false),
         "od1" => Mode::Od(true),
         "pwm" => {
-            let f: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(1e3);
-            let d: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0.5);
+            // absent keeps the inspector's defaults (1 kHz, duty 0.5)
+            let f: f64 = match it.next() {
+                None => 1e3,
+                Some(v) => v.parse().map_err(|_| err(format!("pwm frequency \"{v}\" is not a number (Hz)")))?,
+            };
+            let d: f64 = match it.next() {
+                None => 0.5,
+                Some(v) => v.parse().map_err(|_| err(format!("pwm duty \"{v}\" is not a number (0 to 1)")))?,
+            };
             if !(f.is_finite() && f > 0.0 && d.is_finite()) {
-                return None;
+                return Err(err(format!("pwm needs a frequency above 0 Hz and a finite duty (got {f} Hz, {d})")));
             }
             Mode::Pwm(f, d.clamp(0.0, 1.0))
         }
-        _ => return None,
+        _ => return Err(err(format!("mode \"{s}\" is not one of in, in_pu, in_pd, out0, out1, od0, od1, pwm:<Hz>:<duty>"))),
     })
 }
 
@@ -396,14 +413,7 @@ pub(crate) fn parse_gpio(p: &Part, names: &[String]) -> Result<Vec<(usize, Mode)
         if is_supply(&names[k]) || is_ground(&names[k]) {
             return Err(param_err(p, "gpio", format!("{} (mcu) gpio sets a mode on the supply pin {pin}.", p.id), format!("Give modes to I/O pins of {} only.", p.id)));
         }
-        let Some(md) = parse_mode(&m) else {
-            return Err(param_err(
-                p,
-                "gpio",
-                format!("{} (mcu) gpio mode \"{m}\" for {pin} is not one of in, in_pu, in_pd, out0, out1, od0, od1, pwm:<Hz>:<duty>.", p.id),
-                format!("Set {pin} of {} to a mode like \"out1\" or \"pwm:1000:0.5\".", p.id),
-            ));
-        };
+        let md = parse_mode(p, &pin, &m)?;
         out.push((k, md));
     }
     Ok(out)
@@ -1047,10 +1057,14 @@ mod tests {
     }
     #[test]
     fn gpio_modes_parse() {
-        assert_eq!(parse_mode("pwm:1000:0.25"), Some(Mode::Pwm(1000.0, 0.25)));
-        assert_eq!(parse_mode("OUT1"), Some(Mode::Out(true)));
-        assert_eq!(parse_mode("in_pu"), Some(Mode::In(1)));
-        assert_eq!(parse_mode("od1"), Some(Mode::Od(true)));
-        assert_eq!(parse_mode("bogus"), None);
+        let p = Part { id: "U1".into(), kind: "mcu".into(), variant: None, pins: vec![[0, 0]], nets: vec![1], p: Default::default() };
+        assert_eq!(parse_mode(&p, "PA0", "pwm:1000:0.25"), Ok(Mode::Pwm(1000.0, 0.25)));
+        assert_eq!(parse_mode(&p, "PA0", "pwm:1000"), Ok(Mode::Pwm(1000.0, 0.5)));
+        assert!(parse_mode(&p, "PA0", "pwm:fast:0.25").is_err(), "an unreadable frequency must not read as 1 kHz");
+        assert!(parse_mode(&p, "PA0", "pwm:1000:lots").is_err(), "an unreadable duty must not read as 0.5");
+        assert_eq!(parse_mode(&p, "PA0", "OUT1"), Ok(Mode::Out(true)));
+        assert_eq!(parse_mode(&p, "PA0", "in_pu"), Ok(Mode::In(1)));
+        assert_eq!(parse_mode(&p, "PA0", "od1"), Ok(Mode::Od(true)));
+        assert!(parse_mode(&p, "PA0", "bogus").is_err());
     }
 }

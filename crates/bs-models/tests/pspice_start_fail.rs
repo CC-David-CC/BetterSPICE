@@ -1,11 +1,20 @@
 //! PSpice that cannot start leaves no work folder behind in the temp folder.
+//!
+//! `work_folders` counts every `bspice-pspice-*` folder in the temp folder, not only this process's, so a PSpice run
+//! in another process during the test can make it fail falsely (never pass falsely).
 #![cfg(windows)]
 use bs_models::pspice::{run_batch, Circ};
 use std::time::Duration;
 
 fn work_folders() -> usize {
-    std::fs::read_dir(std::env::temp_dir().join("bspice-pspice"))
-        .map(|d| d.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&format!("{}-", std::process::id()))).count())
+    // Item 3.6: the working folder is a tempfile directory named `bspice-pspice-XXXXXX` in the temp folder (it used to
+    // be `<temp>/bspice-pspice/<pid>-*`). Count the new shape only, so this test keeps checking the real thing.
+    std::fs::read_dir(std::env::temp_dir())
+        .map(|d| {
+            d.flatten()
+                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false) && e.file_name().to_string_lossy().starts_with("bspice-pspice-"))
+                .count()
+        })
         .unwrap_or(0)
 }
 

@@ -664,8 +664,13 @@ pub fn run_ngspice_cached(deck: &str) -> Result<bs_ngspice::NgWaves, bs_ngspice:
     let r = bs_ngspice::run_ngspice(deck, None);
     if let Ok(w) = &r {
         if let Ok(t) = serde_json::to_string(w) {
-            let tmp = dir.join(format!("{key}.{}.tmp", std::process::id()));
-            if std::fs::write(&tmp, t).is_ok() && std::fs::rename(&tmp, &path).is_ok() {
+            // a fresh staging file per write: parallel suite threads may store the same key, and it is renamed over `path` whole
+            let stored = tempfile::Builder::new()
+                .prefix(&format!(".{key}."))
+                .suffix(".tmp")
+                .tempfile_in(&dir)
+                .is_ok_and(|mut tmp| std::io::Write::write_all(tmp.as_file_mut(), t.as_bytes()).is_ok() && tmp.persist(&path).is_ok());
+            if stored {
                 STORED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }

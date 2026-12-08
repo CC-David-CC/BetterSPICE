@@ -177,6 +177,11 @@ pub struct Hub {
     auth_deadline_ms: AtomicU64,
 }
 
+/// Poison-tolerant guard: each write below is one replace/insert/remove/push, so a panic cannot leave the data invalid.
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn random_token() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
@@ -362,20 +367,20 @@ impl Hub {
 
     /// Install the UI link (Tauri). `ready` turns true when the bridge announces itself (`bridge.ready` event).
     pub fn set_ui(&self, link: Arc<dyn UiLink>) {
-        *self.ui.lock().unwrap() = Some((0, link));
+        *lock(&self.ui) = Some((0, link));
     }
 
     pub fn ui_connected(&self) -> bool {
-        self.ui.lock().unwrap().is_some() && self.ui_ready.load(Ordering::SeqCst)
+        lock(&self.ui).is_some() && self.ui_ready.load(Ordering::SeqCst)
     }
 
     pub fn agent_count(&self) -> usize {
-        self.clients.lock().unwrap().len()
+        lock(&self.clients).len()
     }
 
     /// Forward a request to the UI and wait for its reply.
     pub fn request_ui(&self, method: &str, params: Value, author: &str, timeout: Duration) -> Result<Value, RpcError> {
-        let link = self.ui.lock().unwrap().as_ref().map(|(_, l)| l.clone());
+        let link = lock(&self.ui).as_ref().map(|(_, l)| l.clone());
         let Some(link) = link.filter(|_| self.ui_ready.load(Ordering::SeqCst)) else {
             return Err(RpcError::new(
                 E_NO_UI,
@@ -384,16 +389,16 @@ impl Hub {
         };
         let rid = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = channel();
-        self.pending.lock().unwrap().insert(rid, tx);
+        lock(&self.pending).insert(rid, tx);
         let req = UiRequest { rid, method: method.into(), params, author: author.into() };
         if let Err(e) = link.send(&req) {
-            self.pending.lock().unwrap().remove(&rid);
+            lock(&self.pending).remove(&rid);
             return Err(RpcError::new(E_NO_UI, format!("Could not pass `{method}` to the BetterSPICE window: {e}.")));
         }
         match rx.recv_timeout(timeout) {
             Ok(r) => r,
             Err(_) => {
-                self.pending.lock().unwrap().remove(&rid);
+                lock(&self.pending).remove(&rid);
                 Err(RpcError::new(
                     E_TIMEOUT,
                     format!("The BetterSPICE window did not answer `{method}` within {} s. It may be busy or the agent bridge (ui/src/agent/bridge.ts) is not loaded. Reload the window and retry.", timeout.as_secs()),
@@ -413,7 +418,7 @@ impl Hub {
 
     /// The UI's reply to request `rid`.
     pub fn reply(&self, rid: u64, result: Option<Value>, error: Option<Value>) {
-        if let Some(tx) = self.pending.lock().unwrap().remove(&rid) {
+        if let Some(tx) = lock(&self.pending).remove(&rid) {
             let r = match error {
                 Some(e) if !e.is_null() => Err(RpcError::from_value(&e)),
                 _ => Ok(result.unwrap_or(Value::Null)),
@@ -431,7 +436,7 @@ impl Hub {
             self.fail_pending("the BetterSPICE window reloaded or closed before it answered. Call again once it is back");
         }
         let msg = json!({"jsonrpc": "2.0", "method": event, "params": data}).to_string();
-        let mut cl = self.clients.lock().unwrap();
+        let mut cl = lock(&self.clients);
         let now = Instant::now();
         cl.retain_mut(|c| {
             let Some(subs) = &c.subs else { return true };
@@ -482,14 +487,14 @@ impl Hub {
                         return Err(RpcError::new(E_PARAMS, format!("Unknown event `{e}`. Events: {}.", EVENTS.join(", "))));
                     }
                 }
-                let mut cl = self.clients.lock().unwrap();
+                let mut cl = lock(&self.clients);
                 if let Some(c) = cl.iter_mut().find(|c| c.id == client) {
                     c.subs = Some(evs.clone());
                 }
                 Ok(json!({"subscribed": evs.into_iter().collect::<Vec<_>>()}))
             }
             "unsubscribe" => {
-                let mut cl = self.clients.lock().unwrap();
+                let mut cl = lock(&self.clients);
                 if let Some(c) = cl.iter_mut().find(|c| c.id == client) {
                     c.subs = None;
                 }
@@ -596,7 +601,7 @@ impl Hub {
     fn agent_connection(self: Arc<Self>, mut ws: WebSocket<TcpStream>, mut authed: bool, mut agent: String, mut slot: Slot) {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = channel::<String>();
-        self.clients.lock().unwrap().push(Client { id, tx: tx.clone(), subs: None, last_frame: None });
+        lock(&self.clients).push(Client { id, tx: tx.clone(), subs: None, last_frame: None });
         let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(25)));
         let deadline = Instant::now() + Duration::from_millis(self.auth_deadline_ms.load(Ordering::SeqCst));
         // Requests are handled on worker threads so a slow UI call never blocks events or other requests.
@@ -682,7 +687,7 @@ impl Hub {
                 break;
             }
         }
-        self.clients.lock().unwrap().retain(|c| c.id != id);
+        lock(&self.clients).retain(|c| c.id != id);
     }
 
     /// Relay mode: a browser tab is the UI. Requests go out as JSON-RPC requests; replies and events come back.
@@ -691,11 +696,11 @@ impl Hub {
         struct WsLink(Mutex<Sender<String>>);
         impl UiLink for WsLink {
             fn send(&self, req: &UiRequest) -> Result<(), String> {
-                self.0.lock().unwrap().send(req.to_value().to_string()).map_err(|_| "the browser tab disconnected".to_string())
+                lock(&self.0).send(req.to_value().to_string()).map_err(|_| "the browser tab disconnected".to_string())
             }
         }
         let link_id = self.next.fetch_add(1, Ordering::SeqCst);
-        *self.ui.lock().unwrap() = Some((link_id, Arc::new(WsLink(Mutex::new(tx)))));
+        *lock(&self.ui) = Some((link_id, Arc::new(WsLink(Mutex::new(tx)))));
         self.ui_ready.store(true, Ordering::SeqCst);
         eprintln!("bspice serve: browser UI connected");
         let _ = ws.get_ref().set_read_timeout(Some(Duration::from_millis(25)));
@@ -728,7 +733,7 @@ impl Hub {
                 break;
             }
         }
-        let mut ui = self.ui.lock().unwrap();
+        let mut ui = lock(&self.ui);
         if ui.as_ref().map(|(i, _)| *i == link_id).unwrap_or(false) {
             *ui = None;
             self.ui_ready.store(false, Ordering::SeqCst);
@@ -924,5 +929,82 @@ mod conn_tests {
             }
         }
         assert!(batch, "an authenticated client's big message was not answered");
+    }
+}
+
+/// Item 3.6: a poisoned lock must not take the always-on hub down. A thread panics while holding one of the hub's
+/// mutexes (a panic while the guard is alive poisons that mutex); every public method that locks the same mutex must
+/// then still return instead of panicking on `lock().unwrap()`.
+#[cfg(test)]
+mod poison_tests {
+    use super::*;
+
+    /// A hub with a test token and no token file: it never reads or writes the user's token.
+    fn test_hub() -> Arc<Hub> {
+        Hub::new("0123456789abcdef0123456789abcdef".into(), None, false, "poison-test")
+    }
+
+    /// Spawn `job` and fail the test unless it panicked. A panic while `job` holds a hub guard poisons that mutex.
+    fn panic_holding(job: impl FnOnce() + Send + 'static) {
+        let t = std::thread::spawn(job);
+        assert!(t.join().is_err(), "the poisoning thread did not panic");
+    }
+
+    #[test]
+    fn poisoned_clients_list_does_not_take_the_hub_down() {
+        let hub = test_hub();
+        let h = Arc::clone(&hub);
+        panic_holding(move || {
+            let _guard = h.clients.lock().unwrap();
+            panic!("poison the client list on purpose");
+        });
+        // the poison does not remove the (empty) client list: reads of it must still work
+        assert_eq!(hub.agent_count(), 0, "the client list is empty after the poison");
+        hub.emit("circuit.changed", json!({"id": "R1"}));
+        assert_eq!(hub.agent_count(), 0, "the client list is empty after the poison");
+    }
+
+    #[test]
+    fn poisoned_pending_map_does_not_take_the_hub_down() {
+        let hub = test_hub();
+        let h = Arc::clone(&hub);
+        panic_holding(move || {
+            let _guard = h.pending.lock().unwrap();
+            panic!("poison the pending map on purpose");
+        });
+        // nobody waits for this id: answering it must return, not panic
+        hub.reply(1, None, None);
+        hub.fail_pending("poison test");
+    }
+
+    #[test]
+    fn poisoned_ui_link_reports_not_connected() {
+        let hub = test_hub();
+        let h = Arc::clone(&hub);
+        panic_holding(move || {
+            let _guard = h.ui.lock().unwrap();
+            panic!("poison the ui link on purpose");
+        });
+        assert!(!hub.ui_connected(), "a poisoned ui link must report no window, not panic");
+    }
+
+    #[test]
+    fn poisoned_ui_link_still_answers_a_headless_call() {
+        let hub = test_hub();
+        let h = Arc::clone(&hub);
+        panic_holding(move || {
+            let _guard = h.ui.lock().unwrap();
+            panic!("poison the ui link on purpose");
+        });
+        // `validate` has a native fallback (Hub::native), so a recovered ui lock that reports no window still
+        // answers: no UI and no sleep involved, the call returns at once.
+        let mut agent = String::new();
+        let r = hub.handle(1, &mut agent, "validate", json!({"json": "this is not a circuit"}));
+        let v = r.expect("the hub did not answer `validate` after a poisoned ui lock");
+        let diags = v.get("diags").and_then(|d| d.as_array()).expect("the answer is not the validate diags");
+        assert!(
+            diags.iter().any(|d| d.get("code").and_then(|c| c.as_str()) == Some("E_PARSE")),
+            "no E_PARSE diag in the answer: {v}"
+        );
     }
 }

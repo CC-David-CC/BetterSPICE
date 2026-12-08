@@ -70,7 +70,8 @@ pub fn write_text(path: &Path, text: &str) -> Result<(), String> {
 }
 
 /// The staging file, on the disk before it replaces anything (and with the permissions of the file it replaces: a
-/// private file stayed private only until the first save on Linux).
+/// private file stayed private only until the first save on Linux). A target that does not exist yet keeps the staging
+/// file's own mode, which tempfile makes 0600 on Unix: a new file is private. Existing files keep their mode.
 fn stage(tmp: &Path, target: &Path, text: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let mut f = std::fs::File::create(tmp)?;
@@ -107,21 +108,25 @@ fn write_staged(path: &Path, text: &[u8], stage: &dyn Fn(&Path) -> std::io::Resu
     // a symbolic link is written through (replacing it would swap the link for a plain file)
     if !link {
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
-        // unique per write: two saves of the same file at once (a tab and an agent) must not share a staging file
-        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp = path.with_file_name(format!(".{name}.{}-{n}.tmp", std::process::id()));
-        match stage(&tmp) {
-            Ok(()) => {
-                if std::fs::rename(&tmp, path).is_ok() {
-                    return Ok(());
+        // a fresh staging file per write: two saves of the same file at once (a tab and an agent) must not share one
+        let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+        match tempfile::Builder::new().prefix(&format!(".{name}.")).suffix(".tmp").tempfile_in(dir) {
+            Ok(tmp) => match stage(tmp.path()) {
+                Ok(()) => {
+                    if tmp.persist(path).is_ok() {
+                        return Ok(());
+                    }
+                    // the target is locked: in place, below (the guard removes the staging file)
                 }
-                let _ = std::fs::remove_file(&tmp); // the target is locked: in place, below
-            }
+                Err(e) => {
+                    // only a folder that takes no new files leaves writing in place: anything else (disk full, share gone)
+                    // would fail the same way there, after the old contents are already gone
+                    if e.kind() != std::io::ErrorKind::PermissionDenied {
+                        return Err(format!("Cannot write {shown}: {e}. The file was not changed. Check the disk has space and the folder is still reachable."));
+                    }
+                }
+            },
             Err(e) => {
-                let _ = std::fs::remove_file(&tmp); // best effort: it may not exist
-                // only a folder that takes no new files leaves writing in place: anything else (disk full, share gone)
-                // would fail the same way there, after the old contents are already gone
                 if e.kind() != std::io::ErrorKind::PermissionDenied {
                     return Err(format!("Cannot write {shown}: {e}. The file was not changed. Check the disk has space and the folder is still reachable."));
                 }

@@ -116,6 +116,7 @@ mod p2_selfheat;
 mod p2_tolerance;
 mod p3_exports;
 mod par_load;
+mod param_diags;
 mod params_p1;
 mod params_passive;
 mod parity_hier;

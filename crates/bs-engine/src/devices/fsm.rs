@@ -180,6 +180,16 @@ fn eval(ops: &[Op], ins: &[bool], stack: &mut Vec<bool>) -> bool {
     stack.pop().unwrap_or(true)
 }
 
+/// A parameter written as JSON, or as JSON text in the editor's box: absent (or null) keeps the default; present but
+/// not JSON is an error (`json_param` cannot tell the two apart, so it would read the text as an empty machine).
+fn json_checked(p: &Part, key: &str, err: &dyn Fn(String) -> Diag) -> Result<Option<Value>, Diag> {
+    match p.p.get(key).filter(|v| !v.is_null()) {
+        None => Ok(None),
+        Some(Value::String(s)) => serde_json::from_str::<Value>(s).map(Some).map_err(|_| err(format!("{key} is not valid JSON ({s})"))),
+        Some(v) => Ok(Some(v.clone())),
+    }
+}
+
 struct Trans {
     from: Option<usize>,
     to: usize,
@@ -218,7 +228,10 @@ impl Fsm {
             ));
         }
         let err = |m: String| perr(p, format!("{} (fsm): {}.", p.id, m), format!("Fix the states / transitions of {}.", p.id));
-        let states = json_param(p, "states").unwrap_or(Value::Array(vec![]));
+        let states = match json_checked(p, "states", &err)? {
+            Some(v) => v,
+            None => Value::Array(vec![]),
+        };
         let sa = states.as_array().ok_or_else(|| err("states must be a list of {name, out}".into()))?;
         // no states yet (a machine placed fresh from the library): one idle state s0 with every output low, so the part
         // simulates as validate says it does (beta D24)
@@ -253,7 +266,12 @@ impl Fsm {
                 Some(Value::Array(a)) => {
                     let mut b = 0u64;
                     for (j, v) in a.iter().enumerate() {
-                        let on = v.as_f64().map(|x| x != 0.0).or(v.as_bool()).unwrap_or(false);
+                        // an entry that is neither a number nor a bool used to mean 0 (output off) without a word
+                        let on = match v {
+                            Value::Bool(b) => *b,
+                            Value::Number(_) => v.as_f64().is_some_and(|x| x != 0.0),
+                            _ => return Err(err(format!("state {name} out entry {} = {v} is not 0 or 1", j + 1))),
+                        };
                         if on && j < 64 {
                             b |= 1u64 << j;
                         }
@@ -267,13 +285,29 @@ impl Fsm {
         }
         let find = |n: &str| names.iter().position(|x| x == n);
         let mut trans = Vec::new();
-        let tl = json_param(p, "transitions").unwrap_or(Value::Array(vec![]));
+        let tl = match json_checked(p, "transitions", &err)? {
+            Some(v) => v,
+            None => Value::Array(vec![]),
+        };
         for (k, tr) in tl.as_array().ok_or_else(|| err("transitions must be a list".into()))?.iter().enumerate() {
-            let from_s = tr.get("from").and_then(|v| v.as_str()).unwrap_or("*");
+            // from: absent = any state ("*"), present but not a state name is an error (it used to mean "*")
+            let from_s = match tr.get("from").filter(|v| !v.is_null()) {
+                None => "*",
+                Some(Value::String(s)) => s.as_str(),
+                Some(v) => return Err(err(format!("transition {} from = {v} must be a state name or \"*\"", k + 1))),
+            };
             let from = if from_s == "*" { None } else { Some(find(from_s).ok_or_else(|| err(format!("transition {} goes from unknown state {from_s}", k + 1)))?) };
             let to_s = tr.get("to").and_then(|v| v.as_str()).ok_or_else(|| err(format!("transition {} has no \"to\"", k + 1)))?;
             let to = find(to_s).ok_or_else(|| err(format!("transition {} goes to unknown state {to_s}", k + 1)))?;
-            let after = tr.get("after").and_then(|v| v.as_f64()).unwrap_or(0.0).max(0.0);
+            // after: absent = 0 s (fires as soon as `when` holds), present but not a number is an error (it used to
+            // mean 0 s, an immediate transition)
+            let after = match tr.get("after").filter(|v| !v.is_null()) {
+                None => 0.0,
+                Some(v) => match v.as_f64().or_else(|| v.as_str().and_then(crate::params::parse_value)) {
+                    Some(x) => x.max(0.0),
+                    None => return Err(err(format!("transition {} after = {v} is not a number of seconds", k + 1))),
+                },
+            };
             let when = match tr.get("when").and_then(|v| v.as_str()) {
                 Some(e) => compile(e, ni).map_err(|m| err(format!("transition {} when \"{e}\": {m}", k + 1)))?,
                 None => vec![Op::Const(true)],
@@ -481,5 +515,59 @@ impl Fsm {
     /// State name by index (for tests and the inspector).
     pub fn state_name(&self) -> &str {
         &self.names[self.state]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A 1-in 1-out fsm part on the nets in, out and ground.
+    fn part(p: serde_json::Value) -> Part {
+        Part { id: "U1".into(), kind: "fsm".into(), variant: None, pins: vec![[0, 0], [4, 0], [0, 4]], nets: vec![1, 2, 0], p: p.as_object().cloned().unwrap_or_default() }
+    }
+
+    /// A bad `states` / `transitions` value is an E_PARAM naming the part and the key.
+    fn refused(p: serde_json::Value, key: &str) {
+        match Fsm::new(&part(p)) {
+            Ok(_) => panic!("{key} was accepted"),
+            Err(d) => {
+                assert_eq!(d.code, crate::diag::codes::E_PARAM, "{key}: {}", d.message);
+                assert!(d.message.contains("U1") && d.message.contains(key), "{key}: {}", d.message);
+            }
+        }
+    }
+
+    #[test]
+    fn absent_states_and_transitions_keep_the_idle_machine() {
+        // a machine placed fresh: one idle state s0 with every output low (beta D24)
+        let f = Fsm::new(&part(serde_json::json!({"inputs": 1, "outputs": 1}))).expect("a machine without states must still build");
+        assert_eq!(f.state_name(), "s0");
+        // a well-formed machine with the optional keys absent
+        let ok = serde_json::json!({"inputs": 1, "outputs": 1, "states": [{"name": "a", "out": 0}], "transitions": [{"to": "a"}]});
+        assert!(Fsm::new(&part(ok)).is_ok());
+    }
+
+    #[test]
+    fn a_present_but_unreadable_state_or_transition_is_refused() {
+        let base = serde_json::json!({"inputs": 1, "outputs": 1, "states": [{"name": "a", "out": 0}]});
+        let mut p = base.clone();
+        p["states"] = serde_json::json!("this is not JSON");
+        refused(p, "states");
+        let mut p = base.clone();
+        p["transitions"] = serde_json::json!("not JSON either");
+        refused(p, "transitions");
+        // from was silently read as "*" (a transition from every state)
+        let mut p = base.clone();
+        p["transitions"] = serde_json::json!([{"from": 5, "to": "a"}]);
+        refused(p, "from");
+        // after was silently read as 0 s (an immediate transition)
+        let mut p = base.clone();
+        p["transitions"] = serde_json::json!([{"from": "*", "to": "a", "after": "soon"}]);
+        refused(p, "after");
+        // an out entry that is neither a number nor a bool was silently read as 0 (output off)
+        let mut p = base.clone();
+        p["states"] = serde_json::json!([{"name": "a", "out": [1, "x"]}]);
+        refused(p, "out");
     }
 }

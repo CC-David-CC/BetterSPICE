@@ -5,6 +5,7 @@ edition.workspace = true
 description = "Verification of bs-engine against ngspice (bspice verify) and circuit reports (bspice report)"
 
 [dependencies]
+tempfile.workspace = true
 bs-engine = { path = "../bs-engine" }
 bs-ngspice = { path = "../bs-ngspice" }
 # the vendor-model deck Simulate runs (model lookup and converter), so verify finds and converts models as the app does

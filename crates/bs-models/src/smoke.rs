@@ -332,8 +332,13 @@ pub struct SmokeResult {
 
 /// Sample `per` entries of every kind (spread over the kind, not encrypted unless `with_enc`), run each bench.
 pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: Duration, exe: &Path, only: Option<&str>) -> Vec<SmokeResult> {
-    let tmp = std::env::temp_dir().join(format!("bs-smoke-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&tmp);
+    let tmp = match tempfile::Builder::new().prefix("bs-smoke-").tempdir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("bspice models smoke: cannot make a scratch folder: {e}");
+            return vec![];
+        }
+    };
     let mut work: Vec<(Entry, String, String, PathBuf)> = vec![];
     let mut skipped: Vec<SmokeResult> = vec![];
     // `only` is an id or a part number; with no exact name a plain part number finds the vendor models (partname.rs)
@@ -368,7 +373,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
             // op-amps run at the supply their fit was measured at (validation tries ±5 V, ±15 V, ±2.5 V)
             let vs = params.get(&e.id).and_then(|f| f.get("at")).and_then(|a| a.get("vs")).and_then(|v| v.as_f64()).unwrap_or(5.0);
             let (doc, checks) = bench(&e, &t, v.as_deref(), pm.as_deref(), vs);
-            let f = tmp.join(format!("{}.json", e.id));
+            let f = tmp.path().join(format!("{}.json", e.id));
             let _ = std::fs::write(&f, json!({ "doc": doc, "checks": checks }).to_string());
             let s = st(&e);
             let placed = format!("{t}{}", v.map(|x| format!("/{x}")).unwrap_or_default());
@@ -394,7 +399,7 @@ pub fn smoke(cat: &Catalog, kinds: &[String], per: usize, jobs: usize, timeout: 
             });
         }
     });
-    let _ = std::fs::remove_dir_all(&tmp);
+    // the scratch folder and its files go when `tmp` drops
     let mut v = out.into_inner().unwrap();
     v.extend(skipped);
     v.sort_by(|a, b| (&a.kind, &a.mpn).cmp(&(&b.kind, &b.mpn)));

@@ -280,7 +280,7 @@ pub fn check(cat: &Catalog, kinds: &[String], jobs: usize, progress: &(dyn Fn(us
                     let d = done.fetch_add(1, Ordering::Relaxed) + 1;
                     progress(d, work.len());
                 }
-                let mut g = shared.lock().unwrap();
+                let mut g = crate::pool::lock(&shared);
                 g.0.extend(fo);
                 g.1.extend(ok);
             });

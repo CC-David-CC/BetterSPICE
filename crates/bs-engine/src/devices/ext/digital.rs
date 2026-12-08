@@ -291,14 +291,39 @@ fn lut_pins(v: &str) -> Option<&'static [&'static str]> {
     Some(leaked)
 }
 
-/// A hex string as 64-bit words (digit c at bits 4c.. of the string).
-fn hex_words(s: &str) -> Vec<u64> {
+/// A hex string as 64-bit words (digit c at bits 4c.. of the string). None when a character is not a hex digit: a
+/// typo must not turn into a 0 nibble and rewrite the table silently.
+fn hex_words(s: &str) -> Option<Vec<u64>> {
     let mut w = vec![0u64; s.len().div_ceil(16)];
     for (c, ch) in s.bytes().enumerate() {
-        let n = (ch as char).to_digit(16).unwrap_or(0) as u64;
+        let n = (ch as char).to_digit(16)? as u64;
         w[c / 16] |= n << (4 * (c % 16));
     }
-    w
+    Some(w)
+}
+
+/// `tt` / `zt` of a truth-table unit: absent (or an emptied text field) is no table; present but not a hex string is
+/// an `E_PARAM` naming the part and the key (one bad digit used to become a 0 nibble, which rewrites the LUT).
+fn lut_words(p: &Part, key: &str) -> Result<Vec<u64>, Diag> {
+    // read through `Part::str` so the unknown-key check knows this part reads tt / zt
+    let text = p.str(key);
+    if p.p.get(key).is_some_and(|v| !v.is_null()) && text.is_none() {
+        return Err(param_err(
+            p,
+            key,
+            format!("{} ({}): {key} = {} must be a hex string.", p.id, p.kind, p.p[key]),
+            format!("Set {} {key} to the truth table as hex digits (0-9, a-f), or delete it.", p.id),
+        ));
+    }
+    let Some(text) = text.filter(|s| !s.trim().is_empty()) else { return Ok(Vec::new()) };
+    hex_words(text).ok_or_else(|| {
+        param_err(
+            p,
+            key,
+            format!("{} ({}): {key} = {text} is not a hex truth table.", p.id, p.kind),
+            format!("Set {} {key} to hex digits 0-9 and a-f, one digit per 4 output bits.", p.id),
+        )
+    })
 }
 
 fn bit_of(w: &[u64], k: usize) -> bool {
@@ -853,10 +878,18 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 }
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0), range("mod", 2.0, 65536.0), range("jmask", 0.0, 7.0), range("kmask", 0.0, 7.0), range("inv", 0.0, 255.0), range("sclr", 0.0, 1.0), range("sld", 0.0, 1.0)])
+    // `tt` / `zt` are hex text, not numbers: `lut_words` checks them here and in `Chip::finish` (`check_part` reads
+    // them before the numeric rules can call a valid table "not a number").
+    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), ge0("icc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0), range("mod", 2.0, 65536.0), range("jmask", 0.0, 7.0), range("kmask", 0.0, 7.0), range("inv", 0.0, 255.0), range("sclr", 0.0, 1.0), range("sld", 0.0, 1.0)])
 }
 
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    // a present-but-unreadable truth table is an E_PARAM (tt / zt are hex text, so they are not numeric specs)
+    for key in ["tt", "zt"] {
+        if let Err(d) = lut_words(p, key) {
+            out.push(d);
+        }
+    }
     match p.kind.as_str() {
         "logic" => {
             let v = p.variant.as_deref().unwrap_or("00");
@@ -1147,8 +1180,8 @@ impl Chip {
             diags: Vec::new(),
             t_acc: 0.0,
             vdd_scaled: (vcc.is_some() && fam == Family::Cd4000).then(|| (p.has("tpd").then(|| p.num("tpd", 9e-9)), p.has("rout"))),
-            lut: p.str("tt").map(hex_words).unwrap_or_default(),
-            lutz: p.str("zt").map(hex_words).unwrap_or_default(),
+            lut: lut_words(p, "tt")?,
+            lutz: lut_words(p, "zt")?,
             mono: if matches!(func, Func::Mono123) { vec![(14, 13, G2::default(), G2::default()), (6, 5, G2::default(), G2::default())] } else { Vec::new() },
         }))
     }
@@ -2204,5 +2237,31 @@ mod reg_tests {
         let o = drive(&s, &free, &[en | d(0b1000), en | d(0b1000) | clk]);
         assert_eq!(o[1], 1);
         let _ = ld_n;
+    }
+}
+
+#[cfg(test)]
+mod lut_tests {
+    use super::*;
+
+    fn gate(tt: serde_json::Value) -> Part {
+        let mut p = serde_json::Map::new();
+        p.insert("tt".into(), tt);
+        Part { id: "U1".into(), kind: "gate".into(), variant: Some("lut2x2".into()), pins: vec![], nets: vec![], p }
+    }
+
+    #[test]
+    fn a_bad_hex_digit_is_refused_not_read_as_zero() {
+        assert_eq!(hex_words("4f"), Some(vec![0xf4]));
+        assert!(hex_words("zz").is_none());
+        let d = lut_words(&gate(serde_json::json!("zz")), "tt").unwrap_err();
+        assert_eq!(d.code, crate::diag::codes::E_PARAM);
+        assert!(d.message.contains("U1") && d.message.contains("tt"), "{}", d.message);
+        // a value that is not text at all is refused too
+        assert!(lut_words(&gate(serde_json::json!(12)), "tt").is_err());
+        // absent and an emptied field keep the all-zero table (class a)
+        let empty = Part { id: "U1".into(), kind: "gate".into(), variant: None, pins: vec![], nets: vec![], p: Default::default() };
+        assert!(lut_words(&empty, "tt").unwrap().is_empty());
+        assert!(lut_words(&gate(serde_json::json!("")), "tt").unwrap().is_empty());
     }
 }

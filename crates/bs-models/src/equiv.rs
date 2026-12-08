@@ -1744,7 +1744,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
             };
             let mut cur: Option<W> = None;
             loop {
-                let Some(chunk) = q.lock().unwrap().pop_front() else { break };
+                let Some(chunk) = crate::pool::lock(&q).pop_front() else { break };
                 for job in chunk {
                     if cur.as_ref().is_some_and(|c| c.done >= 500) {
                         if let Some(mut c) = cur.take() {
@@ -1779,7 +1779,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                             let dead = o.dead;
                             // ngspice died on a specific bench (flip-flop, counter, wide gate ...): the generic N-port goes again on a fresh worker
                             if let Some(j2) = retry_as_nport(&job, &o) {
-                                q.lock().unwrap().push_back(vec![j2]);
+                                crate::pool::lock(&q).push_back(vec![j2]);
                             } else {
                                 let _ = tx.send(o);
                             }
@@ -1799,7 +1799,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                                 EquivOut::rejected(&job, "crash", format!("ngspice crashed the worker (exit code {})", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into())))
                             };
                             if let Some(j2) = retry_as_nport(&job, &o) {
-                                q.lock().unwrap().push_back(vec![j2]);
+                                crate::pool::lock(&q).push_back(vec![j2]);
                             } else {
                                 let _ = tx.send(o);
                             }
@@ -1810,7 +1810,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                             cur = None;
                             let o = EquivOut::rejected(&job, "hang", format!("no answer within {} s. The worker was killed", job_timeout.as_secs()));
                             if let Some(j2) = retry_as_nport(&job, &o) {
-                                q.lock().unwrap().push_back(vec![j2]);
+                                crate::pool::lock(&q).push_back(vec![j2]);
                             } else {
                                 let _ = tx.send(o);
                             }

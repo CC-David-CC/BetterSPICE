@@ -5,6 +5,7 @@ edition.workspace = true
 description = "Vendor SPICE model pipeline: tolerant parser, dialect converter to ngspice, direct mapping onto the exact-class engine devices, validation harness, behavioural fits, accurate-mode decks"
 
 [dependencies]
+tempfile.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 bs-engine = { path = "../bs-engine" }

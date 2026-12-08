@@ -64,7 +64,7 @@ const MAX_DIR_FILES: usize = 4000;
 /// Files of a folder (recursive: the whole tree), sorted, without obvious non-model files.
 fn dir_files(dir: &Path, recursive: bool) -> Arc<Vec<PathBuf>> {
     let key = (dir.to_path_buf(), recursive);
-    if let Some(v) = cache().lock().unwrap().dirs.get(&key) {
+    if let Some(v) = crate::pool::lock(cache()).dirs.get(&key) {
         return v.clone();
     }
     let mut out = vec![];
@@ -93,13 +93,13 @@ fn dir_files(dir: &Path, recursive: bool) -> Arc<Vec<PathBuf>> {
         }
     }
     let v = Arc::new(out);
-    cache().lock().unwrap().dirs.insert(key, v.clone());
+    crate::pool::lock(cache()).dirs.insert(key, v.clone());
     v
 }
 
 /// Quick scan of a file's top-level `.model` / `.subckt` names (no parsing; continuation lines do not matter).
 fn file_defs(path: &Path) -> Arc<FileDefs> {
-    if let Some(v) = cache().lock().unwrap().files.get(path) {
+    if let Some(v) = crate::pool::lock(cache()).files.get(path) {
         return v.clone();
     }
     let mut defs = vec![];
@@ -164,7 +164,7 @@ fn file_defs(path: &Path) -> Arc<FileDefs> {
         }
     }
     let v = Arc::new(defs);
-    cache().lock().unwrap().files.insert(path.to_path_buf(), v.clone());
+    crate::pool::lock(cache()).files.insert(path.to_path_buf(), v.clone());
     v
 }
 
@@ -306,7 +306,7 @@ pub fn resolve(lib: &mut Library, root_path: &Path, w: &Want) -> Option<(usize, 
 fn dir_names(dir: &Path, recursive: bool) -> (Arc<Vec<PathBuf>>, Arc<HashMap<String, Vec<usize>>>) {
     let files = dir_files(dir, recursive);
     let key = (dir.to_path_buf(), recursive);
-    if let Some(v) = cache().lock().unwrap().names.get(&key) {
+    if let Some(v) = crate::pool::lock(cache()).names.get(&key) {
         return (files, v.clone());
     }
     let mut m: HashMap<String, Vec<usize>> = HashMap::new();
@@ -327,7 +327,7 @@ fn dir_names(dir: &Path, recursive: bool) -> (Arc<Vec<PathBuf>>, Arc<HashMap<Str
         }
     }
     let v = Arc::new(m);
-    cache().lock().unwrap().names.insert(key, v.clone());
+    crate::pool::lock(cache()).names.insert(key, v.clone());
     (files, v)
 }
 

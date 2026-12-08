@@ -14,6 +14,12 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Recover a poisoned lock instead of panicking: every guarded queue/map is changed by one whole
+/// push/insert/remove, so a panic elsewhere leaves it structurally valid.
+pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Entry point of a worker process: jobs on stdin, outcomes on stdout.
 pub fn worker_main(search: Vec<PathBuf>) -> i32 {
     let mut w = Worker::new(search);
@@ -182,7 +188,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
             // workers in a row that died before they could take a job (see `start_failure`)
             let mut start_fails = 0u32;
             loop {
-                let Some(chunk) = q.lock().unwrap().pop_front() else { break };
+                let Some(chunk) = lock(&q).pop_front() else { break };
                 for job in chunk {
                     if cur.as_ref().map(|c| c.done >= o.recycle).unwrap_or(false) {
                         if let Some(mut c) = cur.take() {
@@ -195,7 +201,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             Ok(c) => cur = Some(c),
                             Err(e) => {
                                 if start_retry(&mut start_fails) {
-                                    q.lock().unwrap().push_front(vec![job]);
+                                    lock(&q).push_front(vec![job]);
                                     continue;
                                 }
                                 let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: format!("No verdict: cannot start worker {}: {e}.", o.program.display()), no_verdict: true, ..Default::default() });
@@ -209,7 +215,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         let _ = c.child.kill();
                         cur = None;
                         if start_retry(&mut start_fails) {
-                            q.lock().unwrap().push_front(vec![job]);
+                            lock(&q).push_front(vec![job]);
                             continue;
                         }
                         let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: "No verdict: the worker process exited before taking the job (ngspice crash on the previous model).".into(), no_verdict: true, ..Default::default() });
@@ -241,18 +247,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 // rerun with only the converted deck in a fresh worker
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                             } else if let Some(j2) = hang_rerun(&job, &out) {
                                 // a pin-role probe hung ngspice: the rest of the search in a fresh worker, without that probe
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                             } else if let Some(j2) = relax_rerun(&job, &out) {
                                 // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                             } else if let Some(j2) = raw_again_rerun(&job, &out) {
                                 // the raw text hung in the swing sweep and the converted deck gave no verdict: the raw text with a sweep
                                 // inside the rails, in a fresh worker
-                                fb.lock().unwrap().insert(job.id.clone(), out);
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&fb).insert(job.id.clone(), out);
+                                lock(&q).push_front(vec![j2]);
                             } else {
                                 let _ = tx.send(settle(&fb, &job, out));
                             }
@@ -274,7 +280,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             // the process never got as far as this model: the job goes back, nothing is said about the model
                             if cb.is_empty() && start_failure(code) {
                                 if start_retry(&mut start_fails) {
-                                    q.lock().unwrap().push_front(vec![job]);
+                                    lock(&q).push_front(vec![job]);
                                     continue;
                                 }
                                 let reason = format!("No verdict: the worker process could not start ({:#010X}), {START_RETRIES} times in a row. The machine was out of a resource, this says nothing about the model.", code.unwrap_or(0) as u32);
@@ -287,7 +293,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((reason, String::new(), String::new()));
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                                 continue;
                             }
                             let _ = tx.send(settle(
@@ -312,7 +318,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((reason, String::new(), String::new()));
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                                 continue;
                             }
                             // then (hung on the converted deck, or no breadcrumb): once more in a fresh worker at the
@@ -321,7 +327,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             if job.relax == 0 {
                                 let mut j2 = job.clone();
                                 j2.relax = 3;
-                                q.lock().unwrap().push_front(vec![j2]);
+                                lock(&q).push_front(vec![j2]);
                                 continue;
                             }
                             let _ = tx.send(settle(
@@ -385,7 +391,7 @@ fn settle(fallback: &Mutex<std::collections::HashMap<String, Outcome>>, job: &Jo
     if !job.skip.iter().any(|s| s == RAW_AGAIN) {
         return out;
     }
-    let earlier = fallback.lock().unwrap().remove(&job.id);
+    let earlier = lock(fallback).remove(&job.id);
     match earlier {
         Some(mut e) if out.status == "broken" => {
             e.reason = format!("{} Raw text again with the swing sweep inside the rails: {}", e.reason, crate::parse::shorten(&out.reason, 300));
@@ -869,6 +875,25 @@ mod tests {
         // a pass of the raw run replaces it
         fb.lock().unwrap().insert("a".to_string(), broken);
         assert_eq!(settle(&fb, &j2, Outcome { id: "a".into(), status: "works".into(), ..Default::default() }).status, "works");
+    }
+
+    /// A poisoned pool lock must not stop the pool: the fallback map is only changed by whole inserts/removes, so a
+    /// panic elsewhere cannot leave it structurally invalid and the recovered guard still settles the job.
+    #[test]
+    fn a_poisoned_fallback_lock_still_settles_the_job() {
+        let fb = Mutex::new(std::collections::HashMap::new());
+        let broken = Outcome { id: "a".into(), status: "broken".into(), reason: "the converted deck gave no verdict".into(), ..Default::default() };
+        fb.lock().unwrap().insert("a".to_string(), broken);
+        // poison it the way a panic in a pool thread does: the guard drops during unwinding and the map stays valid
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _g = fb.lock().unwrap();
+            panic!("a pool worker panicked while holding the fallback map");
+        }));
+        assert!(poisoned.is_err(), "the lock is poisoned");
+        let mut job = Job { id: "a".into(), mpn: "A".into(), kind: "opamp".into(), ty: "subckt".into(), path: "a.lib".into(), line: 1, pins: vec![], raw_failed: None, relax: 0, skip: Vec::new() };
+        job.skip.push(RAW_AGAIN.into());
+        let out = settle(&fb, &job, Outcome { id: "a".into(), status: "broken".into(), reason: "hung again".into(), ..Default::default() });
+        assert!(out.reason.starts_with("the converted deck gave no verdict") && out.reason.contains("hung again"), "{}", out.reason);
     }
 }
 

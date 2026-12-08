@@ -276,6 +276,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "tempfile",
  "webview2-com",
  "windows-core",
 ]
@@ -388,6 +389,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "static_vcruntime",
+ "tempfile",
  "tiny-skia",
  "tungstenite",
  "workspace-hack",
@@ -445,6 +447,7 @@ dependencies = [
  "bs-parts",
  "serde",
  "serde_json",
+ "tempfile",
  "windows-sys 0.60.2",
  "workspace-hack",
 ]
@@ -502,6 +505,7 @@ dependencies = [
  "bs-ngspice",
  "serde",
  "serde_json",
+ "tempfile",
  "workspace-hack",
 ]
 
