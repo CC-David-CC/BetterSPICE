@@ -11,9 +11,9 @@ net = ["dep:ureq"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["fast"] }
 getrandom = "0.2"
 ureq = { version = "3", optional = true, default-features = false, features = ["rustls", "platform-verifier", "gzip"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

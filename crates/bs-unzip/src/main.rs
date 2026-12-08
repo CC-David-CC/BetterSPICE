@@ -5,10 +5,11 @@
 //! depends on the language of the PC. This one writes every name as it is in the zip, through a `\\?\` path.
 //!
 //! Exit code: 0 when every entry was written, 1 when any failed (each is printed, the rest are still written), 2 when
-//! the zip can't be read at all. A bad checksum counts as a failure and leaves no partial file behind.
+//! the zip can't be read at all. A bad checksum counts as a failure and leaves no partial file behind, and so does a
+//! name that would leave the destination after `--strip`.
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 /// How many failed names are printed; the total is always printed.
@@ -50,6 +51,25 @@ fn write_file(entry: &mut impl io::Read, target: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// True when the components left after dropping the first `strip` ones would climb out of the destination.
+fn leaves_destination(name: &str, strip: usize) -> bool {
+    let mut depth = 0usize;
+    for component in Path::new(name).components().skip(strip) {
+        match component {
+            Component::Normal(_) => depth += 1,
+            Component::ParentDir => {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+            }
+            Component::Prefix(_) | Component::RootDir => return true,
+            Component::CurDir => {}
+        }
+    }
+    false
+}
+
 fn unpack(zip_path: &Path, dest: &Path, strip: usize, mut log: impl FnMut(String)) -> io::Result<Summary> {
     let mut archive = zip::ZipArchive::new(fs::File::open(zip_path)?).map_err(io::Error::other)?;
     let root = long_path(dest)?;
@@ -69,9 +89,31 @@ fn unpack(zip_path: &Path, dest: &Path, strip: usize, mut log: impl FnMut(String
                 continue;
             }
         };
-        let name = entry.name().to_string();
+        let name = match entry.name() {
+            Ok(name) => name.to_string(),
+            Err(e) => {
+                summary.failed += 1;
+                if summary.failed <= MAX_PRINTED {
+                    log(format!("FAILED entry {i}: {e}"));
+                }
+                continue;
+            }
+        };
         let result = (|| -> io::Result<bool> {
-            // enclosed_name refuses absolute paths and any name that climbs out with ".."
+            // zip 9's enclosed_name drops an absolute prefix instead of refusing it; zip 2 refused
+            // it, so refuse it here: an absolute name is one failed entry and nothing is written.
+            if Path::new(&name)
+                .components()
+                .any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+            {
+                return Err(io::Error::other("unsafe path"));
+            }
+            // --strip can drop the components that kept a ".." inside the name, so refuse a name
+            // whose remaining components would leave the destination: one failed entry, nothing written.
+            if leaves_destination(&name, strip) {
+                return Err(io::Error::other("unsafe path"));
+            }
+            // enclosed_name refuses any name that climbs out with ".."
             let rel = entry.enclosed_name().ok_or_else(|| io::Error::other("unsafe path"))?;
             let mut target = root.clone();
             let mut parts = 0;
@@ -230,6 +272,50 @@ mod tests {
         assert_eq!(s, Summary { files: 1, failed: 1 });
         assert!(lines.iter().any(|l| l.contains("FAILED") && l.contains("escaped.txt")));
         assert!(!dir.join("escaped.txt").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_absolute_name_is_counted_and_nothing_is_written() {
+        let dir = scratch("absolute");
+        let zip_path = dir.join("a.zip");
+        make_zip(&zip_path, &[("/escaped.txt", b"bad"), ("models/ok.txt", b"ok")]);
+        let out = dir.join("out");
+        let mut lines = Vec::new();
+        let s = unpack(&zip_path, &out, 0, |l| lines.push(l)).unwrap();
+        assert_eq!(s, Summary { files: 1, failed: 1 });
+        assert!(lines.iter().any(|l| l.contains("FAILED") && l.contains("escaped.txt")));
+        assert!(!out.join("escaped.txt").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_name_that_leaves_the_destination_after_strip_is_refused() {
+        let dir = scratch("strip-escape");
+        let zip_path = dir.join("a.zip");
+        make_zip(&zip_path, &[("a/../escaped.txt", b"bad"), ("models/ok.txt", b"ok")]);
+        let out = dir.join("out");
+        let mut lines = Vec::new();
+        let s = unpack(&zip_path, &out, 1, |l| lines.push(l)).unwrap();
+        assert_eq!(s, Summary { files: 1, failed: 1 });
+        assert!(lines.iter().any(|l| l.contains("FAILED") && l.contains("escaped.txt")));
+        assert_eq!(fs::read(out.join("ok.txt")).unwrap(), b"ok");
+        assert!(!out.join("escaped.txt").exists());
+        assert!(!dir.join("escaped.txt").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_name_that_stays_inside_is_still_written() {
+        let dir = scratch("self-cancel");
+        let zip_path = dir.join("a.zip");
+        make_zip(&zip_path, &[("models/a/../b.lib", b"b")]);
+        let out0 = dir.join("out0");
+        assert_eq!(unpack(&zip_path, &out0, 0, |_| {}).unwrap(), Summary { files: 1, failed: 0 });
+        assert_eq!(fs::read(out0.join("models").join("b.lib")).unwrap(), b"b");
+        let out1 = dir.join("out1");
+        assert_eq!(unpack(&zip_path, &out1, 1, |_| {}).unwrap(), Summary { files: 1, failed: 0 });
+        assert_eq!(fs::read(out1.join("b.lib")).unwrap(), b"b");
         fs::remove_dir_all(&dir).unwrap();
     }
 

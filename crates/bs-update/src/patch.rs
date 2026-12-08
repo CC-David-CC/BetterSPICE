@@ -954,7 +954,9 @@ mod tests {
         // one byte flipped in the middle of the compressed files: either the zip's checksum or ours must catch it
         let mut b = fs::read(&f.patch).unwrap();
         let name = format!("{FILES}betterspice.exe");
-        let at = zip::ZipArchive::new(fs::File::open(&f.patch).unwrap()).unwrap().by_name(&name).unwrap().data_start() as usize;
+        // zip 9's `data_start` is an Option only because it is unknown until the entry's local header is read; `by_name`
+        // has just read that header, and a patch entry always has one, so the start is known here
+        let at = zip::ZipArchive::new(fs::File::open(&f.patch).unwrap()).unwrap().by_name(&name).unwrap().data_start().unwrap() as usize;
         b[at] ^= 0xff;
         fs::write(&f.patch, &b).unwrap();
         assert!(apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).is_err());

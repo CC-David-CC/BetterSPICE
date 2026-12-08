@@ -68,6 +68,22 @@ mod tests {
         assert_eq!(public_of(&private).unwrap(), public);
     }
     #[test]
+    fn a_changed_signature_byte_and_wrong_lengths_are_refused() {
+        let (private, public) = generate().unwrap();
+        let s = sign(b"patch", &private).unwrap();
+        let mut b = unhex(&s).unwrap();
+        b[0] ^= 0xff;
+        assert!(!verify(b"patch", &hex(&b), &public));
+        assert!(!verify(b"patch", &s[..126], &public));
+        assert!(!verify(b"patch", &s, &public[..62]));
+        assert!(!verify(b"patch", &s, &format!("{public}00")));
+    }
+    #[test]
+    fn the_release_key_is_a_valid_public_key() {
+        let k: [u8; 32] = unhex(PUBLIC_KEY).unwrap().try_into().unwrap();
+        assert!(VerifyingKey::from_bytes(&k).is_ok());
+    }
+    #[test]
     fn a_second_key_slot_accepts_either_key() {
         let (p1, k1) = generate().unwrap();
         let (p2, k2) = generate().unwrap();
