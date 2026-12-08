@@ -10,17 +10,27 @@
 //   7. delete C1 (card gone), Undo (card back at its place); copy and paste U1: the copy has a card too
 //   8. Export image with "Pinned live values" on draws the cards (SVG has the card text), off by default (none)
 //   node tools/qa/pin-cards.mjs [--url http://localhost:5175/ | --dir ui/dist] [--shots D:/somewhere] [--theme light]
+//   desktop app: python tools/qa/real-exe.py --exe <betterspice.exe> --scratch <dir> -- node tools/qa/pin-cards.mjs --shots <dir>
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, sleep, serveDir, opt, root } from './lib.mjs';
+import { connect } from './real-exe-lib.mjs';
 
 const SHOTS = opt('--shots', '');
 const DIR = opt('--dir', '');
 const THEME = opt('--theme', '');
 const doc = JSON.parse(fs.readFileSync(path.join(root, 'examples', 'oscillators', '555-astable.bsc'), 'utf8'));
 
-const H0 = await launch({ width: 1600, height: 900 });
-const { page, boot, ev, takeErrors } = H0;
+// the desktop exe (BS_CDP from real-exe.py) or headless Chrome on a dev server or a built UI folder
+const EXE = !!process.env.BS_CDP;
+const H0 = EXE ? await connect() : await launch({ width: 1600, height: 900 });
+const { page, ev } = H0;
+const takeErrors = EXE ? () => H0.log.errors.filter(e => !/favicon|WebSocket|ERR_CONNECTION_REFUSED/.test(e)) : H0.takeErrors;
+const boot = EXE ? async () => {
+  await page.goto(page.url().split('?')[0] + '?e2e=1', { waitUntil: 'load' });
+  await page.waitForFunction(() => !!window.__bs && !!window.__bsState && !!window.__bsEditor, { timeout: 60000 });
+  await sleep(1500);
+} : H0.boot;
 const srv = DIR ? await serveDir(path.resolve(DIR)) : null;
 let fails = 0;
 const check = (name, ok, info = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info ? ' :: ' + info : ''}`); };
@@ -54,8 +64,11 @@ for (const id of ['U1', 'C1', 'R1']) {
   await page.keyboard.press('o');
   await sleep(250);
 }
-await page.mouse.move(1500, 850);
-await sleep(800);
+// the schematic area on the page: drop spots and "mouse away" are placed in it
+const area = await ev(() => { const r = window.__bsEditor.canvas.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+const away = async () => { await page.mouse.move(area.x + area.w - 5, area.y + area.h - 5); await sleep(300); };
+await away();
+await sleep(500);
 let st = await stored();
 check('O pins three cards', ['U1', 'C1', 'R1'].every(id => st[id]), JSON.stringify(st));
 check('three cards on screen', (await ev(() => document.querySelectorAll('.bs-pc').length)) === 3);
@@ -67,7 +80,8 @@ check('C1 card shows Energy', /Energy/.test((await cardBox('C1'))?.text ?? ''));
 await shot('01-pinned');
 
 // 2. drag each card by its title row
-const targets = { U1: [1060, 140], C1: [380, 520], R1: [1080, 560] };
+const at = (fx, fy) => [Math.round(area.x + area.w * fx), Math.round(area.y + area.h * fy)];
+const targets = { U1: at(0.78, 0.05), C1: at(0.1, 0.6), R1: at(0.8, 0.85) };
 for (const [id, [tx, ty]] of Object.entries(targets)) {
   const b = await cardBox(id);
   const gx = b.x + 40, gy = b.y + 12; // on the title row, left of the buttons
@@ -106,7 +120,7 @@ check('Undo of the move takes part and card back', near(c1p3[0], c1p[0], 1) && n
 // 4. pan and zoom keep the card on its schematic point (the offset times the zoom)
 const rel = async id => { const b = await cardBox(id), p = await partAt(id), s = await ev(() => window.__bsEditor.scale); return [(b.x - p[0]) / s, (b.y - p[1]) / s]; };
 const r0 = await rel('U1');
-await page.mouse.move(800, 450);
+await page.mouse.move(area.x + area.w / 2, area.y + area.h / 2);
 await page.mouse.wheel({ deltaY: -240 });
 await sleep(500);
 const r1 = await rel('U1');
@@ -161,7 +175,7 @@ const und = (await stored()).C1;
 check('Undo brings the card back at its place', !!und && und.dx === c1Saved.dx && und.dy === c1Saved.dy && !!(await cardBox('C1')), JSON.stringify(und));
 await ev(() => window.__bsState.C.select(['U1']));
 await ctrl('c'); await sleep(150);
-await page.mouse.move(400, 300);
+await page.mouse.move(area.x + area.w * 0.15, area.y + area.h * 0.3);
 await ctrl('v'); await sleep(600);
 const pasted = await ev(() => window.__bsState.C.doc.peek().parts.filter(p => p.type === 'timer555' && p.id !== 'U1').map(p => [p.id, p.card ?? null]));
 check('a pasted copy of U1 has its own card', pasted.length === 1 && !!pasted[0][1], JSON.stringify(pasted));
@@ -175,7 +189,7 @@ check('Export image with Pinned live values draws them', />PINS</.test(svgOn) &&
 
 const errs = takeErrors();
 check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
-await H0.browser.close();
+if (EXE) H0.browser.disconnect(); else await H0.browser.close();
 srv?.close();
 console.log(fails ? `${fails} check(s) failed` : 'all checks passed');
 process.exit(fails ? 1 : 0);
