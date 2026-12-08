@@ -97,15 +97,16 @@ pub fn give_back(o: Owned, last: &Value, cols: &mut [Vec<f64>]) {
     }
 }
 
-/// `{results: [{name, kind, value, unit, pass, ...}], allPass}` on a stored result (`cols`: its columns, see
-/// mcp::Last; given back afterwards, also when a measurement panics).
+/// `{results: [{name, kind, value, unit, pass, ...}], allPass, diags}` on a stored result (`cols`: its columns, see
+/// mcp::Last; given back afterwards, also when a measurement panics). `diags` are the measurements' Fourier guards
+/// (`W_FOUR_WINDOW`, `W_FOUR_STEP`), each with its message, fix and one-click `apply`.
 pub fn evaluate(defs: &[MeasureDef], last: &Value, cols: &mut [Vec<f64>]) -> Result<Value, RpcError> {
     let o = owned_from(last, cols)?;
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure::eval_all(defs, &o.data())));
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure::eval_all_with_diags(defs, &o.data())));
     give_back(o, last, cols);
-    let r = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
-    let all_pass = r.iter().all(|m| m.pass != Some(false));
-    Ok(json!({"results": r, "allPass": all_pass}))
+    let (results, diags) = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
+    let all_pass = results.iter().all(|m| m.pass != Some(false));
+    Ok(json!({"results": results, "allPass": all_pass, "diags": diags}))
 }
 
 fn num(a: &Value, keys: &[&str]) -> Result<Option<f64>, RpcError> {
@@ -134,11 +135,30 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
     let defs = defs_of(a, doc)?;
     let analysis = a.get("analysis").and_then(|v| v.as_str()).unwrap_or("tran").to_ascii_lowercase();
     let sim = c.file.sim.simulate.clone().unwrap_or_default();
+    // The thd/thdn measurements' transient. An absent stop or step is sized from the definitions (`four_plan`'s rule:
+    // the settling time plus the window plus three run-up periods, four points per grid interval); a stop that is
+    // present but too short is refused here, before any run is spent on a window the Fourier core cannot read; a step
+    // that is present but coarser than the guard's bound is a warning on the answer (the values exist, biased).
+    let need = match analysis.as_str() {
+        "tran" | "transient" => measure::fourier_need(&defs).map_err(|d| err(first(&d)))?,
+        _ => None,
+    };
     let base = match analysis.as_str() {
         "op" => Base::Op,
         "tran" | "transient" => {
-            let stop = num(a, &["stop", "tstop"])?.or(sim.stop).ok_or_else(|| err("The transient needs `stop` (for example 10m) or sim.simulate.stop in the circuit."))?;
-            let max_step = num(a, &["maxStep", "max_step"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(&c, stop));
+            let stop = num(a, &["stop", "tstop"])?.or(sim.stop).or(need.map(|n| n.stop)).ok_or_else(|| err("The transient needs `stop` (for example 10m) or sim.simulate.stop in the circuit."))?;
+            if let Some(n) = need {
+                if stop + 1e-12 * n.min_stop < n.min_stop {
+                    return Err(err(format!(
+                        "The THD measurement's Fourier window needs a transient that runs to at least {} s; the stop time is {} s. Run the transient to at least {} s, or leave the stop out and it is sized from the measurements.",
+                        n.min_stop, stop, n.min_stop
+                    )));
+                }
+            }
+            let max_step = num(a, &["maxStep", "max_step"])?.or(sim.max_step).unwrap_or_else(|| match need {
+                Some(n) => n.max_step,
+                None => bs_engine::autostep::default_max_step(&c, stop),
+            });
             if !(stop > 0.0 && stop.is_finite() && max_step > 0.0 && max_step.is_finite()) {
                 return Err(err("Transient stop and max step must be positive and finite."));
             }
@@ -194,6 +214,23 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
     if tolerance::tol_parts(&c).is_empty() {
         return Err(err("No part has a tolerance. Resistors (1 %), capacitors (10 %) and inductors (20 %) have one by default. Other parts need `tol` (percent) set, for example set_param V1 tol 2."));
     }
+    // a present step coarser than the thd/thdn guard's bound: the runs go ahead, the answer says the values are biased
+    let mut fourier_diags: Vec<bs_engine::Diag> = Vec::new();
+    if let (Some(n), Base::Tran { max_step, .. }) = (need, &base) {
+        if *max_step > n.step_bound * (1.0 + 1e-9) {
+            fourier_diags.push(
+                bs_engine::Diag::warning(
+                    bs_engine::diag::codes::W_FOUR_STEP,
+                    format!(
+                        "The transient is sampled too coarsely for the THD measurement: the maximum step is {} s, and the Fourier window needs {} s or less.",
+                        max_step, n.step_bound
+                    ),
+                    format!("Set the transient maximum step to {} s or less.", n.step_bound),
+                )
+                .with_apply(json!({ "maxStep": n.step_bound })),
+            );
+        }
+    }
     let spec = Spec { base, mode, n: runs as usize, seed, metric, keep: false };
     let rep = tolerance::run(&c, &spec, &defs).map_err(|d| err(first(&d)))?;
     let mut out = tolerance::report_json(&rep);
@@ -203,6 +240,9 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
     out["analysis"] = json!(analysis);
     out["seed"] = json!(seed);
     out["maxParallelRuns"] = json!(tolerance::MAX_JOBS);
+    if !fourier_diags.is_empty() {
+        out["diags"] = json!(fourier_diags);
+    }
     if defs.is_empty() {
         out["note"] = json!("No measurements: pass `measurements` or save some with `measure` (save: true) to get statistics and yield.");
     }
@@ -239,6 +279,34 @@ mod tests {
         let mut h = Headless::default();
         h.call("open_circuit", &json!({"json": doc})).unwrap();
         h
+    }
+
+    /// A 1 kHz ±1 V square (20 ns edges) into 1 k with a 5 % resistor: the H3 measurement/Monte Carlo circuit.
+    fn square_1k() -> Value {
+        json!({"bsc":1,"name":"square","parts":[
+            {"id":"V1","type":"vpulse","pins":[[0,0],[0,10]],"p":{"v1":-1,"v2":1,"delay":0,"rise":20e-9,"fall":20e-9,"width":0.5e-3,"period":1e-3}},
+            {"id":"R1","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000,"tol":5}},
+            {"id":"G","type":"gnd","pins":[[0,10]]}],
+          "wires":[[0,0,10,0],[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],"probes":[]})
+    }
+
+    /// The same square through a 1 k / 100 nF low-pass with 5 % / 10 % parts: the harmonic attenuation depends on R·C,
+    /// so the tolerance moves the THD (a resistive divider would not: THD is scale-invariant).
+    fn square_rc() -> Value {
+        json!({"bsc":1,"name":"square-rc","parts":[
+            {"id":"V1","type":"vpulse","pins":[[0,0],[0,10]],"p":{"v1":-1,"v2":1,"delay":0,"rise":20e-9,"fall":20e-9,"width":0.5e-3,"period":1e-3}},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000,"tol":5}},
+            {"id":"C1","type":"cap","pins":[[10,0],[10,10]],"p":{"c":100e-9,"tol":10}},
+            {"id":"G","type":"gnd","pins":[[0,10]]}],
+          "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],"probes":[]})
+    }
+
+    fn thd_def(max: Option<f64>) -> Value {
+        let mut d = json!({"name": "THD", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9});
+        if let Some(m) = max {
+            d["max"] = json!(m);
+        }
+        json!([d])
     }
 
     fn vout() -> Value {
@@ -337,5 +405,54 @@ mod tests {
         let t = h.call("tolerance", &json!({"analysis": "tran", "stop": "2m", "maxStep": "20u", "runs": 10,
             "measurements": [{"name": "v", "kind": "final", "signal": "V(OUT)"}]})).unwrap();
         assert_eq!(t["failedRuns"], 0);
+    }
+
+    /// H3: the Monte Carlo of a thd measurement sizes its transient from the definition when no stop/step is given
+    /// (four_plan's 4 ms and 1.25 µs at 1 kHz), reports the values in percent with a yield, refuses a stop that is
+    /// present but too short before any run, and refuses an absent f0.
+    #[test]
+    fn a_thd_monte_carlo_sizes_the_transient_and_refuses_a_short_stop() {
+        let mut h = open(square_rc());
+        let r = h.call("tolerance", &json!({"analysis": "tran", "runs": 10, "seed": 1, "measurements": thd_def(Some(100.0))})).unwrap();
+        let m = &r["measurements"][0];
+        assert_eq!(m["name"], "THD");
+        assert_eq!(m["unit"], "%");
+        assert_eq!(m["count"], 10);
+        let nom = m["nominal"].as_f64().unwrap_or_else(|| panic!("{m}"));
+        assert!((5.0..80.0).contains(&nom), "the RC-filtered square's THD is a few tens of percent: {nom}");
+        assert!(m["sigma"].as_f64().unwrap_or(0.0) > 0.0, "R and C move the harmonic attenuation: {m}");
+        assert_eq!(r["yieldPct"], 100.0);
+        assert!(r.get("diags").is_none(), "1.25 µs is inside the guard's bound: {r}");
+        // a present-but-too-short stop: one error naming the 1 ms the window needs, not ten null measurements
+        let e = h.call("tolerance", &json!({"analysis": "tran", "stop": "0.5m", "runs": 10, "measurements": thd_def(Some(100.0))})).unwrap_err();
+        assert!(e.message.contains("at least 0.001 s") && e.message.contains("the stop time is"), "{}", e.message);
+        // an absent f0: refused with the field it needs
+        let e = h.call("tolerance", &json!({"analysis": "tran", "runs": 10, "measurements": [{"name": "THD", "kind": "thd", "signal": "V(OUT)"}]})).unwrap_err();
+        assert!(e.message.contains("fundamental frequency f0"), "{}", e.message);
+    }
+
+    /// H3: `measure` answers the Fourier guards next to `results`/`allPass`: the window one carries `apply.stop`, the
+    /// sampling one `apply.maxStep`, and the row's note has the text a table shows.
+    #[test]
+    fn measure_reports_the_fourier_guards() {
+        let mut h = open(square_1k());
+        h.call("simulate", &json!({"analysis": "tran", "stop": "0.8m", "maxStep": "1u"})).unwrap();
+        let r = h.call("measure", &json!({"measurements": thd_def(None)})).unwrap();
+        let note = r["results"][0]["note"].as_str().unwrap_or("");
+        assert!(note.contains("must reach 0.001 s") && note.contains("raise the stop time"), "{note}");
+        let ds = r["diags"].as_array().unwrap_or_else(|| panic!("{r}"));
+        assert_eq!(ds.len(), 1, "{ds:?}");
+        assert_eq!(ds[0]["code"], "W_FOUR_WINDOW");
+        assert_eq!(ds[0]["severity"], "Warning");
+        assert_eq!(ds[0]["apply"]["stop"].as_f64(), Some(0.001));
+        // a run sampled every 20 µs (50 per period) is coarser than the 5.56 µs the default harmonics 9 need
+        let mut h = open(square_1k());
+        h.call("simulate", &json!({"analysis": "tran", "stop": "4m", "maxStep": "20u"})).unwrap();
+        let r = h.call("measure", &json!({"measurements": thd_def(None)})).unwrap();
+        assert!(r["results"][0]["value"].as_f64().is_some(), "{r}");
+        let ds = r["diags"].as_array().cloned().unwrap_or_default();
+        assert_eq!(ds.len(), 1, "{ds:?}");
+        assert_eq!(ds[0]["code"], "W_FOUR_STEP");
+        assert!((ds[0]["apply"]["maxStep"].as_f64().unwrap() - 1.0 / 180_000.0).abs() < 1e-12);
     }
 }

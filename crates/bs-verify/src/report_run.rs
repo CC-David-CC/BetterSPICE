@@ -595,17 +595,23 @@ pub fn run_all(cx: &mut Ctx) {
     // named measurements on the runs that exist
     let defs = cx.defs.clone();
     for d in defs {
-        let (res, on) = if is_ac_kind(&d.kind) {
-            (cx.ac.as_ref().map(|a| measure::eval(&defs_for_ac(std::slice::from_ref(&d), &cx.probes)[0], &Data::Ac(&a.r))), "AC")
+        let (res, on, guards) = if is_ac_kind(&d.kind) {
+            (cx.ac.as_ref().map(|a| measure::eval(&defs_for_ac(std::slice::from_ref(&d), &cx.probes)[0], &Data::Ac(&a.r))), "AC", Vec::new())
         } else if let Some(t) = &cx.tran {
-            (Some(measure::eval(&d, &Data::Waves(&t.w))), "transient")
+            let (r, ds) = measure::eval_with_diags(&d, &Data::Waves(&t.w));
+            (Some(r), "transient", ds)
         } else if let Some(s) = &cx.dc {
-            (Some(measure::eval(&d, &Data::Waves(&s.w))), "DC sweep")
+            let (r, ds) = measure::eval_with_diags(&d, &Data::Waves(&s.w));
+            (Some(r), "DC sweep", ds)
         } else if let Some(op) = &cx.op {
-            (Some(measure::eval(&d, &Data::Op(op))), "operating point")
+            let (r, ds) = measure::eval_with_diags(&d, &Data::Op(op));
+            (Some(r), "operating point", ds)
         } else {
-            (None, "not run")
+            (None, "not run", Vec::new())
         };
+        // The Fourier guards (W_FOUR_WINDOW, W_FOUR_STEP) also go to the Diagnostics section: the measurement table
+        // shows the note, and Diagnostics needs the code and the one-click `apply` beside every other run diagnostic.
+        cx.run_diags.extend(guards);
         cx.meas.push(MeasRow { def: d, result: res, on });
     }
 }
@@ -984,4 +990,49 @@ fn run_fft(cx: &mut Ctx) {
     let sp = spectrum::spectrum_of(&u, dt, window);
     let dist = spectrum::distortion(&sp.amp, sp.df, sp.enbw, spectrum::lobe_of(window), 9);
     cx.fft = Some(FftRun { signal: p.label.clone(), unit: p.unit.to_string(), window, points: u.len(), from: t.w.t[k0], to: *t.w.t.last().unwrap_or(&0.0), sp, dist });
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::report::{build, ReportOptions};
+
+    /// A 1 kHz ±1 V square into 1 k with one saved `thd` measurement (`max 100`, so a biased value still passes), and
+    /// the transient setup the report runs.
+    fn square(stop: f64, max_step: f64) -> String {
+        serde_json::json!({
+            "bsc": 1, "name": "square",
+            "parts": [
+                {"id": "V1", "type": "vpulse", "pins": [[0, 0], [0, 10]],
+                 "p": {"v1": -1, "v2": 1, "delay": 0, "rise": 20e-9, "fall": 20e-9, "width": 0.5e-3, "period": 1e-3}},
+                {"id": "R1", "type": "res", "pins": [[10, 0], [10, 10]], "p": {"r": 1000}},
+                {"id": "G", "type": "gnd", "pins": [[0, 10]]}],
+            "wires": [[0, 0, 10, 0], [10, 10, 0, 10]],
+            "labels": [{"name": "OUT", "at": [10, 0]}],
+            "probes": [],
+            "measurements": [{"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "max": 100}],
+            "sim": {"simulate": {"stop": stop, "maxStep": max_step}}
+        })
+        .to_string()
+    }
+
+    /// Only the sections this needs: the transient (which evaluates the measurements) and Diagnostics.
+    fn opts() -> ReportOptions {
+        ReportOptions { sections: Some(vec!["tran".into(), "diagnostics".into()]), ..Default::default() }
+    }
+
+    /// H3: the report's Diagnostics section lists the Fourier guards. The measurement table already shows a guard's
+    /// text under the row; Diagnostics is where the code, the message and the one-click fix of every run diagnostic
+    /// live, so the guard must arrive there too (`run_diags`). Before the fix the page held the note but not the code.
+    #[test]
+    fn the_report_diagnostics_list_the_fourier_guards() {
+        // 5 ms at a 20 µs step: the value exists (about 0.04 %) but the step is over the 5.56 µs bound
+        let html = build(&square(5e-3, 2e-5), "coarse.bsc", &opts()).expect("the coarse report builds");
+        assert!(html.contains("id=\"diagnostics\""), "the diagnostics section is in the page");
+        assert!(html.contains("W_FOUR_STEP"), "the coarse-step guard is listed in Diagnostics");
+        assert!(html.contains("Set the transient maximum step to 0.000005555555555555556 s or less."), "with its fix");
+        // 0.8 ms cannot reach the 1 ms window: the window guard is listed, and the row says the value is missing
+        let html = build(&square(0.8e-3, 2e-5), "short.bsc", &opts()).expect("the short report builds");
+        assert!(html.contains("W_FOUR_WINDOW"), "the window guard is listed in Diagnostics");
+        assert!(html.contains("must reach 0.001 s") && html.contains("set the Simulate stop to 0.001 s"), "with its fix");
+    }
 }

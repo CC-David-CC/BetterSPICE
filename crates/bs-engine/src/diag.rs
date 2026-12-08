@@ -50,6 +50,12 @@ pub mod codes {
     pub const W_PZ: &str = "W_PZ";
     /// A loop-gain result to read with care: several crossovers, or none in the sweep.
     pub const W_LOOP: &str = "W_LOOP";
+    /// A `thd` / `thdn` Fourier window the run does not reach: the measurement's guard (Warning) and the sizing tools'
+    /// refusal (Error). The `apply.stop` is the stop time the window needs.
+    pub const W_FOUR_WINDOW: &str = "W_FOUR_WINDOW";
+    /// A `thd` / `thdn` Fourier window sampled too coarsely for the harmonics asked (thd) or for the THD+N floor: the
+    /// measurement's guard (Warning); the value is reported but biased. The `apply.maxStep` is the step to use.
+    pub const W_FOUR_STEP: &str = "W_FOUR_STEP";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

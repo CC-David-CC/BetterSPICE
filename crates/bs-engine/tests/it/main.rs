@@ -110,6 +110,7 @@ mod mcu_debug;
 mod mcu_hunt3;
 mod mcu_lang;
 mod md1_network;
+mod measure;
 mod misc_devices;
 mod models_a;
 mod mos_body_bias_fixed_nodes;

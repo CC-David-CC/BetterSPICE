@@ -1,0 +1,91 @@
+{
+ "bsc": 1,
+ "name": "sine.bsc",
+ "category": "Tests",
+ "description": "H3 pure sine: 1 kHz, 1 V peak over a 0.5 V DC offset, into 1 k. THD must read the core's floor (the DC offset is not a harmonic), and THD+N must remove the offset.",
+ "sim": {
+  "simulate": {
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ },
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000,
+    "offset": 0.5
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "OUT",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  }
+ ]
+}

@@ -8,9 +8,10 @@
 //!
 //! [`FourResult`] is shaped like ngspice's table: `signal`, `f0`, `grid`, `periods`, the window `from`..`to`,
 //! `harmonics` (n, freq, mag, phase_deg, norm_mag, norm_phase_deg), `thd` (a fraction: 0.01 = 1 %, which ngspice prints
-//! as 1 %), and the transient's warnings in `diags`. Harmonic `n` reads `mag · sin(2π·n·f0·(t - from) + phase_deg)`;
-//! the phase reference is the window start, as in ngspice. There is no harmonic 0: the core sums 1..N (ngspice also
-//! prints the DC value, which is not part of the THD).
+//! as 1 %), `dc` and `rms` of the window samples (ngspice prints the DC value; the RMS gives a `thdn` measurement its
+//! non-fundamental AC content on the same grid), and the transient's warnings in `diags`. Harmonic `n` reads
+//! `mag · sin(2π·n·f0·(t - from) + phase_deg)`; the phase reference is the window start, as in ngspice. There is no
+//! harmonic 0: the core sums 1..N (ngspice also prints the DC value, which is not part of the THD).
 //!
 //! The transient: [`four`] takes its stop time and maximum step like [`analysis::tran_with`], with `0.0` meaning "size
 //! it from the options". [`four_plan`] is that sizing: three whole periods of run-up after the settling time, and four
@@ -57,6 +58,11 @@ pub struct FourResult {
     pub harmonics: Vec<FourHarmonic>,
     /// `sqrt(Σ_{n≥2} mag(n)²) / mag(1)`, a fraction (0.01 = 1 %), as ngspice's THD printed in percent.
     pub thd: f64,
+    /// DC value of the window samples: ngspice's harmonic 0 (`Σ u_k / M`), which is not part of the THD.
+    pub dc: f64,
+    /// Total RMS of the window samples, DC included (`sqrt(Σ u_k² / M)`): with [`FourResult::dc`] and `mag(1)² / 2`
+    /// it gives the window's non-fundamental AC content, the consistent THD+N of a `thdn` measurement.
+    pub rms: f64,
     /// The transient's warnings (and none of its own: a bad option is an `Err`).
     #[serde(default)]
     pub diags: Vec<Diag>,
@@ -272,6 +278,8 @@ pub fn four_of(w: &Waves, signal: &str, o: &FourOptions) -> Result<FourResult, V
         to: f.to,
         harmonics: f.harmonics,
         thd: f.thd,
+        dc: f.dc,
+        rms: f.rms,
         diags: w.diags.clone(),
     })
 }

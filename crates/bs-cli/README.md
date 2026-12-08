@@ -10,6 +10,10 @@
 
 The MCP tool `export_spice` takes `{path, hier?}` (`hier` default false), reads the `.bsc` file on disk (never the open document) and returns `{path, hier, netlist, mode}` (`mode` is `"headless"`); `bspice app export-spice --path f.bsc [--hier]` prints the same JSON. A vendor-model circuit is refused the same way. It is a read-only tool, so it works without a window.
 
+## Measurements
+
+The MCP `measure` tool, `bspice app measure` and `bspice test` judge named measurements on a run (docs/AGENT_API.md, Measurements). Besides the time and AC kinds, `thd` and `thdn` are period-locked Fourier measurements: the required fundamental `f0` in hertz, the highest harmonic `harmonics` (1 to 50, default 9, `thd` only), the whole periods at the end of the run `periods` (default 1) and an optional settling time `settle`. The values are percentages (`unit: "%"`), and the tool's answer adds `diags`, the Fourier guards `W_FOUR_WINDOW` (the run does not reach the window; `apply.stop`) and `W_FOUR_STEP` (the samples are too coarse for the harmonics asked; `apply.maxStep`) for the UI's one-click fix. The kinds, the values and the guards are in `bs-engine`'s `measure` module. `bspice test` and the tolerance analysis size an absent transient stop and step from those definitions and refuse a saved stop that is too short for the window (`src/test_cmd.rs`, `src/tol_cmd.rs`); the tolerance answer also carries a `W_FOUR_STEP` when the step given is coarser than the guard's bound.
+
 ## Files
 
 | File | What it does |

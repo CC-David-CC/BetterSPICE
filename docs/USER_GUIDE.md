@@ -827,7 +827,8 @@ The window has no Transfer function page yet; the command line and agents run it
 The Fourier analysis (ngspice's `.four`) runs a transient and lists the harmonics of the last whole periods of it: the
 fundamental and the harmonics up to the number asked for, with magnitude, phase, magnitude and phase relative to the
 fundamental, and the total harmonic distortion (THD). It runs on the engine's one Fourier core, the same code the
-report's spectrum section and the WASM `fourier(...)` export use, so a pure sine reads THD 0 and a square wave its
+report's spectrum section, the THD and THD+N measurements and the WASM `fourier(...)` export use, so a pure sine reads
+THD 0 and a square wave its
 odd-harmonic series. The command line runs it:
 
 ```
@@ -852,8 +853,10 @@ harmonics come from the same core. The names can be saved in the circuit as `sim
 (`{"freq": 1000, "node": "OUT", "harmonics": 9, "grid": 200, "periods": 1, "settle": 0}`).
 
 The result is JSON: one row per harmonic (`n`, `freq`, `mag`, `phase_deg`, `norm_mag`, `norm_phase_deg`) and one `thd`
-for the table (a fraction, so 0.01 is 1 %); `from` and `to` say which part of the run was analysed. The window has no
-Fourier page yet; the FFT tab is the live windowed view of a probe.
+for the table (a fraction, so 0.01 is 1 %), plus `dc` and `rms`, the mean and the total RMS of the same window samples.
+`from` and `to` say which part of the run was analysed. The THD and THD+N measurements (above, under Measurements) take
+their numbers from the same core and window and show percent. The window has no Fourier page yet; the FFT tab is the
+live windowed view of a probe.
 
 ### Tolerance analysis
 
@@ -961,6 +964,8 @@ step, and judged in every run of a tolerance analysis. **Export CSV** saves the 
 | Ripple | peak to peak after a start time: set From past the start-up |
 | Delay between signals | from the first signal crossing its middle level to the second signal crossing it |
 | Efficiency | average output power over average input power, in percent. Both are expressions of probe labels, for example `"Vout"*"Iout"` over `-"Vin"*"Iin"` |
+| Total harmonic distortion (THD) | the harmonics 2 up to the number set, at the fundamental `f0` you give, over the fundamental, in percent. The last `periods` whole periods of the transient, at the end of the run |
+| THD plus noise (THD+N) | everything above DC except the fundamental, over the fundamental, in percent, on the same window and grid. It counts higher harmonics and noise, so it is never below the THD |
 | Gain at, phase at | an AC result at one frequency |
 | -3 dB frequency, unity-gain frequency | an AC result |
 | Phase margin, gain margin | an AC result that is a loop gain. A loop whose low-frequency phase starts near 180 degrees is handled |
@@ -970,7 +975,29 @@ holds one clean step (they differ by at least half the swing). Otherwise rise an
 overshoot and settling say the window holds no single step. Start the window before the edge and end it after the
 output has settled. A limit on a value that cannot be measured counts as a FAIL and the row says why.
 
-Total harmonic distortion is not a measurement here: it is in the FFT view.
+Total harmonic distortion is a measurement: **THD** and **THD+N**. Both are period-locked at a fundamental you give:
+they take the last whole periods of the transient at exactly `f0` and read the harmonics at multiples of it, in
+percent. Set the fundamental (`f0`, required, in hertz), the highest harmonic (`harmonics`, default 9, up to 50), how
+many whole periods at the end of the run form the window (`periods`, default 1) and, when the start-up must be
+skipped, the settling time (`settle`, seconds after the start before the window may open). For example, to check a
+1 kHz filter output, add a **Total harmonic distortion** measurement on `V(out)` with `f0` 1000, harmonics 9 and
+`max` 1 %: a sine with a 10 % third harmonic reads 10 %, while the same sine with added tones above the ninth harmonic
+(0.05 V at 11 kHz and 0.03 V at 13 kHz) reads a THD near 0 and a THD+N of 5.83 %.
+
+THD sums only the harmonics 2 to N it is asked for. THD+N counts everything except DC and the fundamental, so it
+includes harmonics above N and noise. They agree on a signal whose content is only harmonics 2 to N, and THD+N is
+never lower. Use THD for a harmonic limit and THD+N when noise matters.
+
+The FFT view's **Distortion** button shows its own THD and THD+N: it finds the strongest tone itself and applies the
+window you chose, so on a noisy or non-coherent signal its numbers differ from the measurement's. The measurement is
+the one with limits, and the one `bspice test` and the tolerance analysis judge.
+
+Two warnings guard the measurement. If the run ends before the window (`settle + periods / f0`), there is no value:
+the row says which stop time it needs, and a **Fix** button sets Simulate's stop to it. If the transient is sampled
+too coarsely for the harmonics asked (or for the THD+N floor), the value is shown with a warning that it is biased,
+and a **Fix** button sets Simulate's maximum step to the value in the warning. In `bspice test` and the tolerance
+analysis, a transient with no stop or step is sized from these measurements, and a saved stop that is too short is
+refused with the stop to use.
 
 ### Design checks in CI
 
@@ -987,7 +1014,9 @@ It takes one file or a folder. The JUnit file has one test case per measurement 
 what was measured and what the limit is, for example `Vout high = 5 V, limit min 6 V, max 7 V`. A circuit that does not
 simulate is one error case. Circuits with no saved measurements are skipped, and a folder where none has any is an error,
 so a typo in the path does not pass. Measurements pick the analysis: an AC measurement runs an AC sweep, a circuit
-with Simulate settings runs its transient, and `--analysis op|tran|ac|dc` overrides that.
+with Simulate settings runs its transient, and `--analysis op|tran|ac|dc` overrides that. THD and THD+N run a
+transient; when no stop or step is saved, it is sized from the measurements, and a saved stop too short for the
+Fourier window is one error naming the stop to use.
 
 A GitHub Actions job (download the `bspice` build for Linux from the release page first):
 

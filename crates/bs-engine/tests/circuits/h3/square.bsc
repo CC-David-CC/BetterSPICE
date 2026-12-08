@@ -1,0 +1,95 @@
+{
+ "bsc": 1,
+ "name": "square.bsc",
+ "category": "Tests",
+ "description": "H3 square: +-1 V pulse at 1 kHz, 20 ns edges, delay 2.5 us so the edges fall half a grid interval (5 us) off the core's grid; into 1 k. The odd harmonics are the discrete 4/(grid sin(pi n/grid)).",
+ "sim": {
+  "simulate": {
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ },
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "v1": -1,
+    "v2": 1,
+    "delay": 2.5e-06,
+    "rise": 2e-08,
+    "fall": 2e-08,
+    "width": 0.0005,
+    "period": 0.001
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "OUT",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  }
+ ]
+}

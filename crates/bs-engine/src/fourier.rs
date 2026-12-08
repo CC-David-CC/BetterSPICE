@@ -573,6 +573,26 @@ pub struct Fourier {
     pub harmonics: Vec<FourHarmonic>,
     /// `sqrt(Σ_{n≥2} mag(n)²) / mag(1)`, a fraction (0.01 = 1 %), as [`Distortion::thd`].
     pub thd: f64,
+    /// DC value of the window samples: `Σ u_k / M`, the mean the harmonic sum leaves out (ngspice's harmonic 0).
+    pub dc: f64,
+    /// Total RMS of the window samples, DC included: `sqrt(Σ u_k² / M)`. With [`Fourier::dc`] and
+    /// `mag(1)² / 2` it gives a Parseval-consistent THD+N on the same grid (see `measure`'s `thdn`).
+    pub rms: f64,
+}
+
+/// The stop time the Fourier window needs, `t[0] + settle + periods/f0`, when the run ends before it; `None` when the
+/// run reaches the window. This is [`four`]'s own window rule (one part in 1e12 of the window of slack, so a run that
+/// reaches the window does not fail on the addition's last bit), shared with the code that reports the case as a
+/// `W_FOUR_WINDOW` guard instead of reading the message text. `None` for an empty run or an option no window can be
+/// built from (those are [`four`]'s other errors).
+pub fn window_need(t: &[f64], o: &FourOptions) -> Option<f64> {
+    let (Some(&t0), Some(&t_end)) = (t.first(), t.last()) else { return None };
+    if o.periods == 0 || !(o.f0.is_finite() && o.f0 > 0.0) {
+        return None;
+    }
+    let span = o.periods as f64 / o.f0;
+    let need = t0 + o.settle.unwrap_or(0.0) + span;
+    (t_end + 1e-12 * span < need).then_some(need)
 }
 
 /// The `.four` harmonic sum of `y(t)` sampled at `t`: the last `o.periods` whole periods of the run, linearly interpolated
@@ -582,7 +602,9 @@ pub struct Fourier {
 ///
 /// `from` is the window start and the phase reference: harmonic `n` reads `mag · sin(2π·n·f0·(t - from) + phase_deg)`.
 /// `norm_mag` is `mag / mag(1)` and `norm_phase_deg` is `phase_deg(n) - phase_deg(1)`. `thd` is the fraction
-/// `sqrt(Σ_{n≥2} mag(n)²) / mag(1)`.
+/// `sqrt(Σ_{n≥2} mag(n)²) / mag(1)`. `dc` and `rms` are the mean and the total RMS of the same uniform-grid window
+/// samples the harmonics are summed from (DC included), so `sqrt(rms² - dc² - mag(1)²/2)` is the window's
+/// non-fundamental AC content on the core's own grid: that is what a THD+N measurement needs.
 ///
 /// `Err` is one `E_PARAM` diagnostic for: an f0 that is not a positive number, a harmonic count outside 1 ..= 50, a grid
 /// outside 8 ..= 1048576 or one that cannot resolve the highest harmonic, zero periods, a negative or non-finite settling
@@ -647,10 +669,7 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
     let span = o.periods as f64 * period;
     let settle = o.settle.unwrap_or(0.0);
     let t_end = t[t.len() - 1];
-    let need = t[0] + settle + span;
-    // A run that reaches the window must not fail on the last bit of the addition: allow one part in 1e12 of the window.
-    let slack = 1e-12 * span;
-    if t_end + slack < need {
+    if let Some(need) = window_need(t, o) {
         return Err(bad(
             format!("A Fourier window of {} period(s) at {} Hz after {} s of settling must reach {} s; the samples end at {} s.", o.periods, o.f0, settle, need, t_end),
             &format!("Run the transient to at least {} s (raise the stop time).", need),
@@ -674,6 +693,15 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
         let f = if b > a { ((x - a) / (b - a)).clamp(0.0, 1.0) } else { 0.0 };
         u.push(va + (vb - va) * f);
     }
+    // The window's DC and total RMS: the same grid samples as the harmonic sum, so a THD+N built from them and from
+    // mag(1) is consistent (the mean square is Parseval's, not a second interpolation of the raw transient).
+    let (mut sum, mut sum_sq) = (0.0, 0.0);
+    for &v in &u {
+        sum += v;
+        sum_sq += v * v;
+    }
+    let dc = sum / npts as f64;
+    let rms = (sum_sq / npts as f64).sqrt();
     let mut harmonics = Vec::with_capacity(o.harmonics);
     let scale = 2.0 / npts as f64;
     for n in 1..=o.harmonics {
@@ -711,7 +739,7 @@ pub fn four(t: &[f64], y: &[f64], o: &FourOptions) -> Result<Fourier, Vec<Diag>>
             distortion_power += h.mag * h.mag;
         }
     }
-    Ok(Fourier { f0: o.f0, grid, periods: o.periods, from, to: t_end, harmonics, thd: distortion_power.sqrt() / mag1 })
+    Ok(Fourier { f0: o.f0, grid, periods: o.periods, from, to: t_end, harmonics, thd: distortion_power.sqrt() / mag1, dc, rms })
 }
 
 #[cfg(test)]
@@ -926,6 +954,31 @@ mod tests {
         assert!((r.harmonics[1].norm_mag - 0.01).abs() < 1e-9, "normalised 2nd {}", r.harmonics[1].norm_mag);
         assert!((r.harmonics[2].norm_mag - 0.003).abs() < 1e-9, "normalised 3rd {}", r.harmonics[2].norm_mag);
         assert!((r.harmonics[2].norm_phase_deg - (-1.1f64).to_degrees()).abs() < 1e-6, "normalised 3rd phase {}", r.harmonics[2].norm_phase_deg);
+    }
+
+    /// The window's DC and total RMS come from the same uniform grid as the harmonics (the THD+N measurement needs
+    /// both). A sine on a 0.5 V offset sampled on the grid reads dc = 0.5 and rms = sqrt(0.5² + 1/2) = sqrt(0.75) at
+    /// the round-off floor; the offset is not distortion, so the THD stays at its floor.
+    #[test]
+    fn the_window_reports_its_dc_and_total_rms() {
+        let (t, y) = one_period(512, |x| 0.5 + (2.0 * PI * F0 * x).cr_sin());
+        let r = four(&t, &y, &FourOptions { grid: 512, ..FourOptions::at(F0) }).expect("a sine has a fundamental");
+        assert!((r.dc - 0.5).abs() < 1e-12, "DC {}", r.dc);
+        let want = (0.25f64 + 0.5).sqrt();
+        assert!((r.rms - want).abs() < 1e-12, "RMS {} against {want}", r.rms);
+        assert!(r.thd < 1e-12, "the offset is not distortion: THD {}", r.thd);
+
+        // the buffer holds 3.5 periods and only its last one carries the 1 V offset: dc/rms follow the window, not the
+        // buffer (the samples lie on the 200-point grid, so the mean and the mean square are exact)
+        let n = 3501usize;
+        let t: Vec<f64> = (0..n).map(|k| k as f64 * T / 1000.0).collect();
+        let from = t[n - 1] - T;
+        let y: Vec<f64> = t.iter().map(|&x| if x < from { (2.0 * PI * F0 * x).cr_sin() } else { 1.0 + (2.0 * PI * F0 * x).cr_sin() }).collect();
+        let r = four(&t, &y, &FourOptions::at(F0)).expect("the run holds a whole period");
+        assert!((r.from - from).abs() < 1e-15, "window start {} against {}", r.from, from);
+        assert!((r.dc - 1.0).abs() < 1e-12, "DC {} of the last period only", r.dc);
+        let want = (1.0f64 + 0.5).sqrt();
+        assert!((r.rms - want).abs() < 1e-12, "RMS {} against {want}", r.rms);
     }
 
     /// A fine step that does not divide the period (1.001 µs, about 999 samples per period), so the window starts between

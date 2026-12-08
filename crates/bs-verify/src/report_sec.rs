@@ -73,7 +73,7 @@ pub fn meas_table(rows: &[(&MeasureDef, Option<&MeasureResult>, &str)], with_sou
         let unit = r.map(|r| r.unit.as_str()).unwrap_or("");
         let value = r.map(measure_value).unwrap_or_else(|| "\u{2013}".into());
         let pass = r.map(|r| r.pass).unwrap_or_else(|| if d.min.is_some() || d.max.is_some() { Some(false) } else { None });
-        let note = r.and_then(|r| r.note.as_deref()).filter(|_| r.is_some_and(|r| r.value.is_none())).map(|n| format!("<div class=\"sub\">{}</div>", esc(n))).unwrap_or_default();
+        let note = r.and_then(|r| r.note.as_deref()).map(|n| format!("<div class=\"sub\">{}</div>", esc(n))).unwrap_or_default();
         t.push_str(&format!(
             "<tr><td>{}{note}</td><td>{}</td><td class=\"n\">{}</td><td>{}</td>{}<td>{}</td></tr>",
             esc(&d.name),
@@ -1380,6 +1380,7 @@ fn tol_text(t: &bs_engine::tolerance::TolPart) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::report::{build, ReportOptions};
 
     /// V1 5 V -> U1 (vendor subckt, 1 kOhm) -> R1 1 kOhm -> GND, R1 rated 5 mW. The accurate run puts 2.5 V on R1
@@ -1419,5 +1420,37 @@ mod tests {
         let body = page.split("</style></head>").nth(1).unwrap_or(&page);
         assert!(body.contains("Not checked (accurate model)"), "{body}");
         assert!(!body.contains("Every rated part is under"), "{body}");
+    }
+
+
+    /// H3: the measurement table shows a `thd` row with its percent value, its limits and verdict, and the guard's
+    /// warning under the name (the note a coarse step or a short run leaves). The table is the report's one place a
+    /// named measurement appears, so the guard text must be visible there even when the value exists.
+    #[test]
+    fn a_thd_row_shows_its_percent_value_limits_verdict_and_guard() {
+        let d = MeasureDef { name: "THD out".into(), kind: "thd".into(), signal: "V(OUT)".into(), f0: Some(1000.0), harmonics: Some(9), periods: Some(1), max: Some(1.0), ..Default::default() };
+        let note = "The transient is sampled too coarsely for harmonic 9 at 1000 Hz: the largest step in the Fourier window is 0.00002 s, and 9 samples per period of the highest harmonic need 0.000005555555555555556 s or less. Set the transient maximum step to 0.000005555555555555556 s or less.";
+        let r = MeasureResult { name: "THD out".into(), kind: "thd".into(), value: Some(0.000362134), unit: "%".into(), pass: Some(true), min: None, max: Some(1.0), note: Some(note.into()) };
+        let html = meas_table(&[(&d, Some(&r), "transient")], true);
+        assert!(html.contains("THD out") && html.contains(">thd<"), "{html}");
+        assert!(html.contains("0.0003621 %"), "the value keeps four significant digits: {html}");
+        assert!(html.contains("max 1 %"), "the limit is percent: {html}");
+        assert!(html.contains("PASS") && html.contains("transient"), "{html}");
+        assert!(html.contains("too coarsely") && html.contains("maximum step"), "the guard is shown under the name: {html}");
+        // a value that does not exist still shows its note (the window guard), and a limit makes it FAIL
+        let missing = MeasureResult { value: None, pass: Some(false), note: Some("A Fourier window of 1 period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; the samples end at 0.0008 s. Run the transient to at least 0.001 s (raise the stop time).".into()), ..r.clone() };
+        let html = meas_table(&[(&d, Some(&missing), "transient")], false);
+        assert!(html.contains("FAIL") && html.contains("must reach 0.001 s"), "{html}");
+    }
+
+    /// Both kinds and the documented keys stay in the row: the name, the kind, the limits and the verdict cell.
+    #[test]
+    fn a_thdn_row_and_its_limits() {
+        let d = MeasureDef { name: "THD+N".into(), kind: "thdn".into(), signal: "V(OUT)".into(), f0: Some(1000.0), max: Some(0.1), ..Default::default() };
+        let r = MeasureResult { name: "THD+N".into(), kind: "thdn".into(), value: Some(0.05), unit: "%".into(), pass: Some(true), min: None, max: Some(0.1), note: None };
+        let html = meas_table(&[(&d, Some(&r), "transient")], true);
+        assert!(html.contains("THD+N") && html.contains(">thdn<") && html.contains("0.05 %"), "{html}");
+        assert!(html.contains("max 0.1 %") && html.contains("PASS"), "{html}");
+        assert!(!html.contains("<div class=\"sub\">"), "no note, no empty note line: {html}");
     }
 }

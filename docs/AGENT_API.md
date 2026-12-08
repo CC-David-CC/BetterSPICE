@@ -142,7 +142,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`t
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
-| `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass}`. See Measurements below |
+| `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `harmonics`, `periods` and `settle` for the `thd`/`thdn` kinds | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
@@ -188,7 +188,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
-| `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. Circuits with no saved measurements are skipped; none at all is an error |
+| `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. A transient with a saved `thd`/`thdn` measurement and no stop or step is sized from the definitions, and a saved stop too short for the Fourier window is one error naming the stop to use. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme --limit`); `--limit` is the derating limit of its `derate` section |
 | `derate <file>` | the derating and smoke report: every non-ground part against every rating its kind carries, the worst peak over the run as a percent of it, PASS / DERATE / SMOKE at `--limit` (default 80), the parts with no rating, and the ones not checked. Text by default, `--json` for the object below, `--html out.html` for one self-contained page; `--op` runs the operating point alone, `--stop` / `--max-step` set the transient. `--fail-on smoke` exits 1 when a part is over a rating, `--fail-on derate` when a part is over the limit. Exit 0 when the report is produced even with SMOKE rows (the counts say it), 1 an error or the `--fail-on` state (a limit outside 0 < limit ≤ 1000 is `E_PARAM`), 2 usage (no file, `--json` with `--html`, a bad `--fail-on`). See [Derating and smoke report](#derating-and-smoke-report) |
 | `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
@@ -309,30 +309,35 @@ same keys plus `unit`.
 `simulate` / `run_analysis` with `analysis: "four"` run a transient and then ngspice's `.four`: the last whole
 `periods` periods of the run, linearly interpolated onto a uniform grid of `grid` points per period, a direct sum at
 n·f0 for n = 1..`harmonics`, with no window. This is the one period-locked core, `bs_engine::fourier::four` (see
-[The Fourier core](#the-fourier-core)): the CLI, the MCP server, the report's spectrum and THD code and the WASM export
+[The Fourier core](#the-fourier-core)): the CLI, the MCP server, the report's spectrum and THD code, the `thd`/`thdn`
+measurements and the WASM export
 share it, so the `.four` table, a report spectrum and, once the UI part below is done, the app's THD tab come from one
 implementation (the THD tab still runs its TypeScript copy until then). The result is ngspice's
 table: `signal` (the series),
 `output` (the net, `OUT,REF` for a difference), `f0`, `grid`, `periods`, `interp_degree` (1, linear, as ngspice
 prints it), `from` and `to` (the window, s), `harmonics` (`n`, `freq`, `mag`, `phase_deg`, `norm_mag`,
-`norm_phase_deg`), `thd` (a fraction: 0.01 = 1 %) and `diags` (the transient's warnings).
+`norm_phase_deg`), `thd` (a fraction: 0.01 = 1 %), `dc` and `rms` (the mean and the total RMS of the same window
+samples, DC included) and `diags` (the transient's warnings).
 
 ```
 bspice four verification/circuits/rc_sine.bsc --freq 1k --harmonics 3 --stop 5m --max-step 5u
 ```
 
 ```json
-{"analysis":"four","diags":[],"f0":1000.0,"from":0.004,"grid":200,"harmonics":[
+{"analysis":"four","dc":0.4999999868574802,"diags":[],"f0":1000.0,"from":0.004,"grid":200,"harmonics":[
   {"freq":1000.0,"mag":0.8466290712402526,"n":1,"norm_mag":1.0,"norm_phase_deg":0.0,"phase_deg":-2.1440061280372715},
   {"freq":2000.0,"mag":2.628503758316761e-8,"n":2,"norm_mag":3.1046698579180446e-8,"norm_phase_deg":-84.25599319496557,"phase_deg":-86.39999932300285},
   {"freq":3000.0,"mag":2.6285038139509264e-8,"n":3,"norm_mag":3.1046699236306066e-8,"norm_phase_deg":-82.45599365950754,"phase_deg":-84.59999978754482}],
- "interp_degree":1,"output":"OUT","periods":1,"signal":"V(OUT)","thd":4.390666266224447e-8,"to":0.005}
+ "interp_degree":1,"output":"OUT","periods":1,"rms":0.7799938326628496,"signal":"V(OUT)","thd":4.390666266224447e-8,"to":0.005}
 ```
 
 Harmonic n reads `mag·sin(2π·n·f0·(t − from) + phase_deg)`: the phase is relative to the window start, as ngspice's.
 `norm_mag` is `mag/mag(1)`, `norm_phase_deg` is `phase(n) − phase(1)` and `thd` is `sqrt(Σ_{n≥2} mag²)/mag(1)`; `mag`
-is the peak amplitude, not RMS. There is no harmonic 0 (ngspice prints the window's DC, which is not in the THD). The
-MCP summary has the same keys plus `unit`. A circuit with vendor models runs its transient in ngspice and the harmonics
+is the peak amplitude, not RMS. `dc` and `rms` are the mean and the total RMS of the uniform-grid window samples the
+harmonics are summed from, so `sqrt(rms² − dc² − mag(1)²/2)` is the window's non-fundamental AC content — the quantity a
+`thdn` measurement reports. There is no harmonic 0 (ngspice prints the window's DC, which is not in the THD; it is `dc`).
+The MCP summary has the table and `thd` plus `unit`; it does not carry `dc` and `rms`. A circuit with vendor models
+runs its transient in ngspice and the harmonics
 come from the same core, with `engine: "ngspice"` and the deck in `netlist` in the result. For a comparison with
 ngspice pass `--reltol 1e-6`: the CLI default 1e-3 reads the fundamental about 7.5e-5 low on this circuit
 (0.8466291 against ngspice's 0.846693), and the `.four` tests set `SimOptions.reltol = 1e-6` for that reason.
@@ -378,8 +383,11 @@ pub fn fourier(t: &[f64], y: &[f64], f0: f64, harmonics: Option<u32>, grid: Opti
 JS: `fourier(t: Float64Array, y: Float64Array, f0: number, harmonics?: number, grid?: number, periods?: number,
 settle?: number)`. Every option may be left out (`undefined`) and keeps the ngspice-47 default (9 / 200 / 1 / no
 settling guard), so the THD tab can call `fourier(t, y, f0)` alone. It returns the core JSON
-`{f0, grid, periods, from, to, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], thd}`, `thd` a
-fraction, and throws `EngineError` with the core's `diags` array on a diagnostic.
+`{f0, grid, periods, from, to, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], thd, dc, rms}`, `thd`
+a fraction, and throws `EngineError` with the core's `diags` array on a diagnostic. The app's measurement twin
+(`ui/src/panels/measure/measure.ts`) must call this export for `thd`/`thdn` rather than re-implement the core; see
+[crates/bs-wasm/README.md](../crates/bs-wasm/README.md). Note that `harmonics` and `periods` are `Option<u32>` here,
+so JS truncates a non-integer before the core can refuse it (9.5 becomes 9): a caller validates whole numbers itself.
 
 ### The UI part
 
@@ -396,6 +404,8 @@ the TypeScript copy stays until the tab is pointed at the export, and the rest o
 A part has a tolerance in `p.tol` (percent, a number or text such as `"5 %"`) and a distribution in `p.tolDist`: `gauss` (the default, `tol` is the 3-sigma limit and draws are cut at plus and minus 3 sigma) or `uniform`. A resistor with no `tol` counts as 1 %, a capacitor 10 % and an inductor 20 % in this analysis. Voltage and current sources and batteries are exact unless they set `tol`. `tol` 0 makes a part exact. Outside this analysis a part with no `tol` keeps its exact value. Write them with `set_param`, for example `set_param V1 tol 2`. More parts have a tolerance of their own key (op-amp `vos_max`, LED `vf_tol`, zener `bv_tol`, crystal `ppm_tol`, transformer `ratio_tol`, regulator `tol`, NTC `tol` and `beta_tol`, 555 `kthr_tol`, ...): the list is in docs/DEVICES.md, Tolerance analysis keys. The `parts` array of a result has `abs` (the tolerance is an amount in the unit of `key`, not a fraction) for those.
 
 `mode: "mc"` draws `runs` runs. The same `seed` gives the same runs. `mode: "worst"` puts every toleranced part at its low or high end. Up to 8 parts all 2^n corners run. With more parts the corners are ordered by how much each part moves the measurement named in `metric` (default the first), which needs 4n runs. A run that fails (no convergence) is counted in `failedRuns` and fails every limit. If the nominal run fails, the call fails.
+
+A `thd` or `thdn` measurement changes what a transient runs: with no `stop` or `maxStep` (in the call, `sim.simulate`, or the analysis) they are sized from the definitions — `settle + (periods + 3)/f0` and `min(1/(4*f0*grid), the guard's bound)` — and a step that is present but coarser than the guard's bound adds one `W_FOUR_STEP` warning with `apply.maxStep` to the answer's `diags` (the runs proceed; their values are biased). A `stop` that is present but shorter than `settle + periods/f0` is refused before any run with one tool error naming the stop to use (RPC code -32010, `bspice app` exit 1): the tool knows the stop before a run, so this is one message and not a `diags` entry. The statistics keep `unit: "%"`, and a `max`/`min` on the measurement gives the yield. See [The Fourier guards](#the-fourier-guards).
 
 `sensitivity` lists for each measurement how much each part matters. `share` is a percentage that sums to 100. Monte Carlo gives `corr` (correlation of the part value with the measurement) and worst case gives `effect` (the measurement at the part's high end minus its low end).
 
@@ -441,7 +451,11 @@ go side by side on the Threads setting. Each run is labelled as the app labels i
 
 A measurement has a name, a kind, a signal and optional limits `min` and `max`. With a limit it gets `pass: true` or `pass: false`. A limit on a value that cannot be measured (the signal is missing, the output never settles) fails. The circuit stores them as the top-level array `measurements` in the `.bsc`. `measure` with `save: true` writes them. Signals are series names of the run, such as `V(OUT)` or `I(R1)`. A bare net name finds `V(NET)`. Matching ignores case.
 
-Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `band`, `low`, `high`, `level`, `edge`, `min`, `max`. `from` and `to` are a window on the x axis (seconds, hertz or the swept value). Empty means the whole run.
+Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `band`, `low`, `high`, `level`, `edge`,
+`f0`, `harmonics`, `periods`, `settle`, `min`, `max`. `from` and `to` are a window on the x axis (seconds, hertz or the
+swept value). Empty means the whole run. `f0`, `harmonics`, `periods` and `settle` are the settings of the period-locked
+Fourier kinds `thd` and `thdn` (see [Total harmonic distortion and THD+N](#total-harmonic-distortion-and-thdn)); the
+other kinds do not read them.
 
 | Kind | Meaning | Fields |
 |---|---|---|
@@ -454,6 +468,8 @@ Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `ban
 | `ripple` | peak to peak over the window | `from` (start after start-up), `to` |
 | `delay` | time from `signal` to `signal2` at the same edge and level | `signal2`, `level` (0.5), `edge` (`rise` or `fall`), `from`, `to` |
 | `efficiency` | percent, mean of the power expression `signal` over the mean of `signal2` | `signal` and `signal2` are expressions such as `V(OUT)*I(RL)` and `-V(IN)*I(V1)` |
+| `thd` | total harmonic distortion in percent: harmonics 2 to `harmonics` at `f0` over the fundamental, on the last `periods` whole periods of a transient | `f0` (Hz, required), `harmonics` (1 to 50, 9), `periods` (1), `settle` (s, none) |
+| `thdn` | total harmonic distortion plus noise in percent: every non-fundamental component above DC over the fundamental, on the same window and grid; `harmonics` changes neither the value nor the window, only the step guard below (which uses `max(20*harmonics, 4*200)` samples per `f0` period) | `f0`, `harmonics` (validated, and its sampling bound), `periods`, `settle` |
 | `gain`, `phase` | AC gain in dB or unwrapped phase in degrees at a frequency | `at` (Hz) |
 | `bw3db` | frequency where the gain falls 3 dB below the first point | `level` (reference in dB) |
 | `ugf` | frequency where the gain first crosses 0 dB downward | |
@@ -468,6 +484,129 @@ Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` an
   {"name": "Ripple", "kind": "ripple", "signal": "V(OUT)", "from": 0.002, "max": 0.05}
 ]}
 ```
+
+### Total harmonic distortion and THD+N
+
+`thd` and `thdn` are period-locked measurements: they take the last `periods` whole periods of a transient at the
+required `f0`, interpolate them onto the Fourier core's uniform grid of 200 points per period (linear interpolation, no
+window) and read the harmonics at exact multiples of `f0`. They need a transient: an AC sweep, an operating point or a DC
+sweep is refused with a note, because a DC sweep's x axis is a source value, not time.
+
+With `mag(n)` the peak amplitude of harmonic n and `N` the `harmonics` asked for:
+
+```
+thd  = 100 * sqrt( sum_{n=2..N} mag(n)^2 ) / mag(1)
+thdn = 100 * sqrt( max(rms^2 - dc^2 - mag(1)^2/2, 0) ) / sqrt( mag(1)^2/2 )
+```
+
+`dc` and `rms` are the mean and the total RMS of the same uniform-grid window samples the harmonics come from (the
+`dc`/`rms` of the Fourier core), so the THD+N is Parseval-consistent and stays 0 for a settled sine with a DC offset.
+`thd` sums only harmonics 2..N; `thdn` counts every component except DC and the fundamental, harmonics above N and noise
+too. On a band-limited signal whose only content is harmonics 2..N they agree; otherwise `thdn` is the larger number.
+The `harmonics` field does not change the `thdn` value. It does tighten the `thdn` sampling guard: the guard's bound is
+`1/(max(20*harmonics, 4*200)*f0)`, so a larger `harmonics` needs a finer step for `thdn` too.
+
+The value is a percentage and `unit` is `"%"` (the core's own `four.thd` stays a fraction). `min` and `max` are
+percentages too: `{"kind": "thd", "max": 1}` fails above 1 %.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `f0` | number, Hz | **required** | the fundamental. Without it the value is null and the note says to give it |
+| `harmonics` | integer, 1 to 50 | 9 | the highest harmonic `thd` sums (ngspice-47's `nfreqs` 10). Validated for both kinds; `thdn` counts the components above it too, but its sampling guard uses it (`max(20*harmonics, 4*200)` samples per `f0` period) |
+| `periods` | integer, at least 1 | 1 | whole periods at the end of the run that form the window (at most 5242 at 200 grid points) |
+| `settle` | number, s, at least 0 | none (0) | the window must open at or after the first sample plus this time; a start-up guard, it does not move the window |
+| `from`, `to` | | | not read by these kinds: the window is always the last whole periods |
+
+**Window and accuracy.** The window is `[t_end - periods/f0, t_end]`; a run that ends before `settle + periods/f0`
+cannot be measured (see the guards below). The grid is the core's 200 points per period and is not a field on a
+measurement. Above about 10 harmonics that fixed grid reads the harmonics high by `1/sinc(n*pi/200)` (+1.66 % at H20,
++10.6 % at H49): when the high harmonics matter, `bspice four --grid` (or the `four` analysis) takes the same core on a
+finer grid.
+
+**Absent versus present but bad (the 3.6 rule).** An absent optional key keeps its default. A value that parses but is
+invalid is never replaced by the default: the core's `E_PARAM` message and its fix become the result's `note`, the value
+is null and a limit makes `pass` false. The texts, as returned:
+
+- `f0` absent: `Give the fundamental frequency f0 in hertz.`
+- `f0` 0 or negative: `The Fourier frequency f0 = 0 Hz is not a positive number. Give the fundamental frequency in hertz, for example 1k.`
+- `harmonics` 51: `The Fourier analysis computes 1 to 50 harmonics; 51 were asked for. Ask for up to 50 harmonics; the default is 9.`
+- `periods` 0: `The Fourier window needs at least one whole period. Ask for one period or more.`
+- `settle` -1: `The settling time before the Fourier window must be zero or more seconds, not -1. Leave the settling time out, or give the time after which the signal is steady.`
+- no component at `f0`: `The Fourier analysis found no component at 1000 Hz: the fundamental magnitude is 0, so the harmonics and the THD have nothing to be measured against. Check the frequency against the signal, or analyse a run in which the source is on.`
+- a run that ends too early: `A Fourier window of 1 period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; the samples end at 0.0008 s. Run the transient to at least 0.001 s (raise the stop time).`
+
+A wrong JSON type (`"harmonics": "9"`, `9.5`, `"f0": "1k"`) fails the definition parse and the tool answers with one
+error naming it, as for every measurement field. `f0` is required because a coherent window needs the exact fundamental;
+the existing `freq` kind finds a frequency (rising crossings of the middle level, 10 % hysteresis), and the UI can copy
+its value into `f0`.
+
+```json
+{"measurements": [
+  {"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "periods": 1, "max": 20},
+  {"name": "THD+N out", "kind": "thdn", "signal": "V(OUT)", "f0": 1000, "max": 20}
+]}
+```
+
+```json
+{"results": [
+  {"name": "THD out", "kind": "thd", "value": 9.999681648912528, "unit": "%", "pass": true, "max": 20.0},
+  {"name": "THD+N out", "kind": "thdn", "value": 9.999681648912334, "unit": "%", "pass": true, "max": 20.0}],
+ "allPass": true,
+ "diags": []}
+```
+
+A 1 kHz sine with a 10 % third harmonic reads 10 % in both: THD counts the third harmonic and THD+N finds nothing other
+than the fundamental outside DC. Add two tones above harmonic 9 (0.05 V at 11 kHz and 0.03 V at 13 kHz) and the same
+signal reads THD about 0 while THD+N reads 5.83 %. When a limit fails, `pass` is false and `allPass` is false.
+
+The `measure` tool's schema lists `f0`, `harmonics`, `periods` and `settle` beside the other definition fields;
+`bspice test`, the tolerance analysis and the report read the same definitions.
+
+### The Fourier guards
+
+Both guards are `Diag`s in the `measure` answer's `diags` array (severity Warning). A guard that fires with a value
+also puts its message and fix in the result's `note`, so every table that shows the note shows the warning; the window
+guard's result `note` is the core's own wording (the value is null either way). Every `apply` object holds the
+`sim.simulate` field names: a UI fix button merges it into `sim.simulate` in one undo step, and an agent writes the same
+with `{"op": "set", "id": "$doc", "key": "sim.simulate", "value": {...}}`.
+
+| Code | When | `apply` | Effect on the value |
+|---|---|---|---|
+| `W_FOUR_WINDOW` | the run ends before `t[0] + settle + periods/f0` (the core's own rule, with 1e-12 of the window as slack) | `{"stop": need}`, `need = settle + periods/f0` (every engine transient starts at 0) | value null; a limit FAILs |
+| `W_FOUR_STEP` | the largest sample gap in the window is over the bound below | `{"maxStep": bound}` | the value is reported; it is biased by the coarse sampling |
+
+The step bound is `1/(20*N*f0)` for `thd` (20 samples per period of the highest harmonic N: ten times Nyquist) and
+`1/(max(20*N, 4*200)*f0)` for `thdn` (at least 800 samples per `f0` period, because its floor is interpolation-limited).
+At the default N = 9 and 1 kHz that is 5.555556 µs for `thd` and 1.25 µs for `thdn`. A gap equal to the bound is not
+over it (a 1e-9 relative slack absorbs the round-off).
+
+A run of 0.8 ms at 1 kHz with a 1-period window and
+`{"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "max": 1}`:
+
+```json
+{"results": [{"name": "THD out", "kind": "thd", "value": null, "unit": "%", "pass": false, "max": 1.0,
+  "note": "A Fourier window of 1 period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; the samples end at 0.0008 s. Run the transient to at least 0.001 s (raise the stop time)."}],
+ "allPass": false,
+ "diags": [{"severity": "Warning", "code": "W_FOUR_WINDOW",
+   "message": "The THD measurement \"THD out\" cannot be read: a Fourier window of 1 whole period(s) at 1000 Hz after 0 s of settling must reach 0.001 s; this run ends at 0.0008 s.",
+   "fix": "Run the transient to at least 0.001 s (set the Simulate stop to 0.001 s).",
+   "apply": {"stop": 0.001}}]}
+```
+
+A coarse run (a 20 µs step, `thd`, N = 9, 1 kHz) gives one `W_FOUR_STEP` with
+`apply: {"maxStep": 5.555555555555556e-6}`; its message is `The transient is sampled too coarsely for harmonic 9 at
+1000 Hz: the largest step in the Fourier window is 0.000020000000000000052 s, and 9 samples per period of the highest
+harmonic need 0.000005555555555555556 s or less.`, its fix is `Set the transient maximum step to
+0.000005555555555555556 s or less.`, and the value is still reported (0.00027636 % on the RC sine: it is biased, not
+missing). For `thdn` the message names `THD+N` and the window's interpolation floor instead of a harmonic.
+
+The tools that run the transient themselves (`bspice test`, `tolerance`) size an **absent** stop and step from the
+definitions (`settle + (periods + 3)/f0` and `min(1/(4*f0*grid), the guard's bound)`: 4 ms and 1.25 µs at 1 kHz,
+1 period) and refuse a **present but too short** stop with one tool error naming the stop to use, before any run:
+`bspice test` reports it as one `ERROR` testcase (`<error>` in the JUnit file) and `tolerance` as the RPC error
+-32010 (exit 1). Neither carries a diagnostic code: the refusal is a tool-level precondition checked before the run,
+not the core's `E_PARAM` diag on a result. `tolerance` adds `W_FOUR_STEP` to its answer when the step it was given is
+coarser than the bound, and runs anyway.
 
 ## Derating and smoke report
 
@@ -664,4 +803,5 @@ error (`isError: true`) comes inside one data marker:
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |
 | Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
 | Fourier analysis (`.four`) | `crates/bs-engine/src/four.rs` on the core `crates/bs-engine/src/fourier.rs`; the `four` arm and `four_setup` in `crates/bs-cli/src/sim.rs`; the vendor-model path `accurate_four` in `crates/bs-cli/src/mcp.rs` |
-| The one Fourier core (FFT, windows, spectrum, THD, `.four` harmonics) | `crates/bs-engine/src/fourier.rs`; re-exported by `crates/bs-verify/src/spectrum.rs`; the WASM export `fourier(...)` in `crates/bs-wasm/src/lib.rs` |
+| Named measurements (`thd`, `thdn`) and the Fourier guards | `crates/bs-engine/src/measure.rs` (`fourier_value`, `fourier_need`); the codes `W_FOUR_WINDOW` / `W_FOUR_STEP` in `crates/bs-engine/src/diag.rs` (`codes`), the window rule `window_need` in `crates/bs-engine/src/fourier.rs`; `crates/bs-cli/src/mcp.rs` (the schema and `measure`), `tol_cmd.rs` and `test_cmd.rs` (auto sizing and the stop refusal); the TS twin `ui/src/panels/measure/measure.ts` on the WASM `fourier(...)` export |
+| The one Fourier core (FFT, windows, spectrum, THD, `.four` harmonics, the window's dc/rms) | `crates/bs-engine/src/fourier.rs`; re-exported by `crates/bs-verify/src/spectrum.rs`; the WASM export `fourier(...)` in `crates/bs-wasm/src/lib.rs` |

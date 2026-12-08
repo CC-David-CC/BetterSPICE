@@ -19,15 +19,15 @@
 | `export_hier.rs` | Hierarchical ngspice export (`to_spice_hier`): one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port, and no analysis line or `.end`; refuses a vendor (`subckt`) part and a sheet pin that shadows a global. |
 | `export_ics.rs` | ngspice export of the comparator, the 555 and 556 timers and the `reg` power block. |
 | `export_logic.rs` | ngspice export of the behavioural logic parts as XSPICE digital primitives between bridges. |
-| `four.rs` | The Fourier analysis (`.four`): runs the transient (or takes one), picks the signal out of its `Waves` and hands the samples to the engine's one period-locked core (`fourier::four`); the plan that sizes the default transient. |
-| `fourier.rs` | The one Fourier core: FFT, windows, spectrum and THD (moved from `bs-verify`), and `four`, the last whole periods on a uniform grid with the direct harmonic sum and THD; the WASM `fourier(...)` export calls it. |
+| `four.rs` | The Fourier analysis (`.four`): runs the transient (or takes one), picks the signal out of its `Waves` and hands the samples to the engine's one period-locked core (`fourier::four`); the plan that sizes the default transient; the result also carries the window's `dc`/`rms`. |
+| `fourier.rs` | The one Fourier core: FFT, windows, spectrum and THD (moved from `bs-verify`), and `four`, the last whole periods on a uniform grid with the direct harmonic sum, THD and the window's `dc`/`rms` (used by the THD+N measurement); the WASM `fourier(...)` export calls it. |
 | `hier.rs` | Hierarchy and global names: flattens sheets, ports, power flags and labels into one flat circuit. |
 | `lib.rs` | Crate root: module list, public re-exports and the load functions. |
 | `live.rs` | `Live`, the stepping engine of the live view: advance, edits that keep state, parameter changes and ramps, the sampler and the logic analyzer feed. |
 | `loopgain.rs` | Loop gain and stability margins by Tian double injection: loop gain, crossover, phase margin and gain margin. |
 | `math.rs` | One math library for every build: the `CrMath` methods call correctly rounded functions so all platforms give the same bits. |
 | `matrix.rs` | The MNA matrix pattern with handles into a flat value array, and the dense and sparse LU solvers. |
-| `measure.rs` | Named measurements with pass and fail limits (rise time, overshoot, settling, ripple, efficiency, phase margin) evaluated on a finished run. |
+| `measure.rs` | Named measurements with pass and fail limits (rise time, overshoot, settling, ripple, efficiency, phase margin, THD and THD+N) evaluated on a finished run; the `thd`/`thdn` arms call the Fourier core, add the `W_FOUR_WINDOW`/`W_FOUR_STEP` guards and compute the transient an absent stop or step needs (`fourier_need`). |
 | `noise.rs` | Small-signal noise analysis like ngspice `.noise`: output and input-referred noise and each part's share. |
 | `num.rs` | Numeric helpers: a scalar trait for the real and complex solvers, a small complex type and smooth functions so Newton never sees a kink. |
 | `par.rs` | Parallel device loading inside one Newton iteration with the same bits as the serial load. |
