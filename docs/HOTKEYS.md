@@ -50,6 +50,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `M` | N-channel MOSFET | editor | Place |
 | `Middle` | Pan | editor |  |
 | `N` | Net label | editor | Place |
+| `O` | Pin live values (a card on the schematic with the part's live values) or unpin them | editor | Edit |
 | `P` | Probe | editor | Place |
 | `pinch` | Zoom at cursor | editor |  |
 | `Q` | NPN transistor | editor | Place |

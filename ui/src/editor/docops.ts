@@ -1195,7 +1195,15 @@ export function isNumericParam(type: string, key: string): boolean {
 export function paramNumber(type: string, id: string, key: string, v: unknown): unknown {
   return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key, type);
 }
-const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'breakpoints', 'symbol', 'rot', 'mirror', 'at', 'bypass']);
+/** A part's pinned live values card as stored ({ dx, dy, fold? }, numbers rounded to 1/100 grid), or null for no card. */
+export function cleanCard(v: unknown): { dx: number; dy: number; fold?: true } | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.dx !== 'number' || typeof o.dy !== 'number' || !Number.isFinite(o.dx) || !Number.isFinite(o.dy)) return null;
+  const r = (x: number) => Math.round(x * 100) / 100;
+  return o.fold === true ? { dx: r(o.dx), dy: r(o.dy), fold: true } : { dx: r(o.dx), dy: r(o.dy) };
+}
+const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'card', 'breakpoints', 'symbol', 'rot', 'mirror', 'at', 'bypass']);
 /** The op with engineering text for numeric parameters stored as numbers (set on a part, add, place_part's p). */
 function numericOp(doc: BscDoc, op: Op): Op {
   const o = op as any;
@@ -1366,6 +1374,13 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         // inspector slider ranges per parameter ({ v: { min, max, log } }): part-level, the engines ignore it
         np = { ...part };
         if (op.value && typeof op.value === 'object' && Object.keys(op.value).length) np.sliders = op.value; else delete np.sliders;
+        kind = 'meta';
+      } else if (op.key === 'card') {
+        // the pinned live values card (editor/pinCards.ts): { dx, dy } its place from the part's centre in grid units, fold
+        // true when shown as one line; part-level, the engines ignore it. null or a value without numbers unpins it.
+        np = { ...part };
+        const c = cleanCard(op.value);
+        if (c) np.card = c; else delete np.card;
         kind = 'meta';
       } else if (op.key === 'breakpoints') {
         // MCU debugger breakpoints: code line numbers, part-level next to the code (the live core sends them to the engine)

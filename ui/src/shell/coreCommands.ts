@@ -37,6 +37,7 @@ import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { elementIds } from '@/editor/docops';
 import { bypassTargets, setBypass, toggleBypass } from '@/editor/bypassCmd';
 import { bypassOf, canShort } from '@/editor/bypass';
+import { pinTargets, togglePins, cardOf } from '@/editor/pinCards';
 import { downloadText } from './files';
 import { closeActiveTab, cycleTab } from './DocTabs';
 import * as D from '@/agent/desktop';
@@ -193,6 +194,7 @@ export function registerCoreCommands() {
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
     { id: 'part.bypass', label: 'Bypass part (leave it out of the simulation) or put it back', hotkey: 'Ctrl+Shift+D', menuPath: 'Edit/Bypass part', group: 4, disabledHint: 'Select a part first: it stays in the drawing and leaves the simulation.', enabled: () => bypassTargets().length > 0, run: () => { toggleBypass(); }, checked: () => { const t = bypassTargets(); return t.length > 0 && t.every(p => !!bypassOf(p)); } },
+    { id: 'part.pin', label: "Pin live values (a card on the schematic with the part's live values) or unpin them", hotkey: 'O', scope: 'editor', menuPath: 'Edit/Pin live values', group: 4, disabledHint: 'Select a part first, or hold the mouse over one: its live values open as a card on the schematic.', enabled: () => pinTargets().length > 0, run: () => { togglePins(pinTargets().map(p => p.id)); }, checked: () => { const t = pinTargets(); return t.length > 0 && t.every(p => !!cardOf(p)); } },
     { id: 'part.bypassShort', label: 'Bypass part as a short (a wire between its two pins)', menuPath: 'Edit/Bypass part as a short', group: 4, disabledHint: 'Select two-pin parts first (a resistor, capacitor, inductor, diode...).', enabled: () => { const t = bypassTargets(); return t.length > 0 && t.every(canShort); }, run: () => { setBypass(bypassTargets().map(p => p.id), 'short'); } },
     { id: 'part.unbypass', label: 'Put part back in the circuit (end its bypass)', menuPath: 'Edit/Put part back in the circuit', group: 4, disabledHint: 'Select a bypassed part first.', enabled: () => bypassTargets().some(p => !!bypassOf(p)), run: () => { setBypass(bypassTargets().filter(p => !!bypassOf(p)).map(p => p.id), null); } },
     { id: 'edit.subcircuit', label: 'Create module from selection…', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, disabledHint: 'Select the parts for the module first (drag a box around them).', run: () => { openModuleDialog(); } },

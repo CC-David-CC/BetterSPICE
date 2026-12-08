@@ -15,6 +15,8 @@ export interface ExportOptions {
   background?: string;
   /** include diagnostic markers (default false) */
   diagnostics?: boolean;
+  /** draw the pinned live values cards (editor/pinCards.ts) with their leader lines (default false) */
+  pinCards?: boolean;
   /** colour theme for the export: 'current' (default), 'light' (print) or 'dark' */
   theme?: 'current' | 'light' | 'dark';
 }

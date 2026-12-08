@@ -38,6 +38,7 @@ import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { DotLayer, fillDyn, type DotSegs } from './dotsgl';
 import { FrameDamage } from './damage';
+import { PinCards, PIN_CARD_STYLE, drawCardsCanvas, togglePins } from './pinCards';
 import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, renameProbeInline, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { fusePop } from './fuseState';
@@ -297,7 +298,7 @@ export class Editor {
   /** offscreen: a hidden editor that only renders an export; it never writes the shared view, viewport or inline host */
   constructor(public host: HTMLElement, public offscreen = false) {
     if (!document.getElementById('bs-editor-style')) {
-      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE; document.head.appendChild(st);
+      const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE + PIN_CARD_STYLE; document.head.appendChild(st);
     }
     host.classList.add('bs-editor');
     if (!offscreen) setInlineHost(host);
@@ -309,6 +310,8 @@ export class Editor {
     this.tip = document.createElement('div');
     this.tip.className = 'bs-tip';
     host.appendChild(this.tip);
+    // pinned live values cards over the canvas (not in an offscreen export editor)
+    if (!offscreen) this.pinCards = new PinCards(this);
     this.ctx = this.canvas.getContext('2d')!;
     this.gl = SchematicGL.create(host, this.canvas, () => { this.baseDirty = true; this.needDraw = true; });
     // the dot layer only on a real GPU: a software rasteriser (SwiftShader, llvmpipe, WARP) draws the Canvas2D dots faster
@@ -405,7 +408,7 @@ export class Editor {
     this.legend?.destroy();
     this.gl?.destroy();
     this.dotsGL?.destroy();
-    this.canvas.remove(); this.tip.remove();
+    this.canvas.remove(); this.tip.remove(); this.pinCards?.destroy();
   }
 
   /** Something in the static layer changed: redraw it on the next frame. */
@@ -778,6 +781,7 @@ export class Editor {
       ctx.fillText(text, bx + 7, by + 9.5);
     }
     this.legend?.mark(this.updateTip(doc, geo));
+    this.pinCards?.place(doc, geo);
     this.minimap?.draw(mainGeo);
     this.legend?.sync();
     // the frame on screen is this one: the next visible change is measured from it
@@ -869,11 +873,23 @@ export class Editor {
     return c;
   }
 
-  exportOpts: { live: boolean; background?: string; diagnostics?: boolean } | null = null;
+  exportOpts: { live: boolean; background?: string; diagnostics?: boolean; pinCards?: boolean } | null = null;
+  /** pinned live values cards (editor/pinCards.ts); none in an offscreen editor */
+  pinCards: PinCards | null = null;
+  /** Pinned live values cards drawn on the export (world px), or with `draw` false only their box. */
+  exportCards(ctx: CanvasRenderingContext2D, geo: Geometry, f: S.LiveFrame | null, draw: boolean) {
+    const T = this.theme;
+    return drawCardsCanvas(ctx, C.doc.peek(), geo, f, 1, { surface: T.surface, rule: T.rule, text: T.text, muted: T.muted, ok: `rgb(${T.vpos.join(',')})`, font: T.font }, draw);
+  }
   /** Render the whole open sheet into a target context (canvas or SvgContext) for export. Returns the size used. */
-  renderExport(target: any, opts: { scale?: number; margin?: number; live?: boolean; background?: string; diagnostics?: boolean; theme?: 'current' | 'light' | 'dark' } = {}, measureOnly = false): { w: number; h: number } {
+  renderExport(target: any, opts: { scale?: number; margin?: number; live?: boolean; background?: string; diagnostics?: boolean; pinCards?: boolean; theme?: 'current' | 'light' | 'dark' } = {}, measureOnly = false): { w: number; h: number } {
     const geo = this.ensureGeo();
-    const b = geo.bounds || [0, 0, 400, 300];
+    let b = geo.bounds || [0, 0, 400, 300];
+    if (opts.pinCards) {
+      // the cards stretch the picture: their boxes measured on a scratch canvas
+      const cb = this.exportCards(document.createElement('canvas').getContext('2d')!, geo, opts.live ?? true ? S.readoutFrame.peek() : null, false);
+      if (cb) b = [Math.min(b[0], cb[0]), Math.min(b[1], cb[1]), Math.max(b[2], cb[2]), Math.max(b[3], cb[3])];
+    }
     const sc = opts.scale ?? 1, m = (opts.margin ?? 20) * sc;
     const w = Math.ceil((b[2] - b[0]) * sc + 2 * m), h = Math.ceil((b[3] - b[1]) * sc + 2 * m);
     if (measureOnly) return { w, h };
@@ -890,7 +906,7 @@ export class Editor {
     this.ctx = target; this.pen.ctx = target;
     this.w = w; this.h = h; this.scale = sc; this.dpr = 1;
     this.ox = m - b[0] * sc; this.oy = m - b[1] * sc;
-    this.exportOpts = { live: opts.live ?? true, background: opts.background, diagnostics: opts.diagnostics };
+    this.exportOpts = { live: opts.live ?? true, background: opts.background, diagnostics: opts.diagnostics, pinCards: opts.pinCards };
     try { this.drawBase(performance.now()); }
     finally {
       this.exportOpts = null;
@@ -1227,6 +1243,9 @@ export class Editor {
 
     // pinned notes
     this.drawNotes(mainGeo);
+
+    // pinned live values cards: DOM cards on screen (pinCards.ts), drawn into an export only when asked for
+    if (ex?.pinCards) { ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy); this.exportCards(ctx, geo, ex.live ? S.readoutFrame.peek() : null, true); }
 
   }
 
@@ -2659,6 +2678,12 @@ export class Editor {
         return handled();
       case 'edit.delete': C.deleteSelection(); return handled();
       case 'view.fit': this.fit(true); return handled();
+      // O: pin (or unpin) the live values of the part under the mouse, else of the selected parts
+      case 'part.pin': {
+        const h = this.hover && C.doc.peek().parts.some(p => p.id === this.hover) ? this.hover : null;
+        togglePins(h ? [h] : C.selection.peek(), this.ensureGeo());
+        return handled();
+      }
       // one timestep, like Simulate > Step (adapters sim.step) and docs/HOTKEYS.md; S.step() defaults to 50
       case 'sim.step': S.step(1); return handled();
       case 'place.res': {

@@ -11,6 +11,7 @@ import { toCss } from '../shell/uiZoom';
 /** a context-menu key hint in the menu's own form ("Ctrl C"), following the user's bindings */
 const keyHint = (id: string) => hotkeyOf(id).replace(/\+/g, ' ');
 import { CATALOG } from './symbols/index';
+import { canPin, cardOf, togglePins } from './pinCards';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { openNoteEditor } from './textedit';
 import { engv, engineValue, parseEng, TS } from '../engine/format';
@@ -285,6 +286,8 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]] : [['Add probe', '', () => probePart(partId)]];
     })(),
+    // the part's live values as a card on the schematic (editor/pinCards.ts); the whole selection when the part is in it
+    ...(part && canPin(part) ? [[cardOf(part) ? 'Unpin live values' : 'Pin live values', keyHint('part.pin'), () => { const sel = C.selection.peek(); togglePins(sel.includes(partId) ? sel : [partId]); }] as Item] : []),
     // a right click on a pin of a part with three or more pins: the current into that pin (Ib of a transistor); on a
     // point it shares with another part (the base resistor's end), that part's menu offers it too
     ...pins.flatMap(({ id, k }): Item[] => {

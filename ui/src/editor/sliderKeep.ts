@@ -1,12 +1,12 @@
 // Per-part view settings that stay with the part until it is deleted: the Inspector slider ranges (part.sliders,
-// { key: { min, max, log } }). They are the part's own, saved in the .bsc and copied with the part, but they are not
+// { key: { min, max, log } }) and the pinned live values card (part.card, { dx, dy, fold }, editor/pinCards.ts). They are the part's own, saved in the .bsc and copied with the part, but they are not
 // edits of the circuit: setting one adds no undo step, and Undo / Redo of the circuit edits around it keep the range
 // the part has now (state/circuit.ts restore). The engines, the SPICE export and verify never read them.
 import type { BscDoc, BscPart } from '../engine/types';
 import { replaceAtPath, resolvePath, type SheetRef } from './flatten';
 
 /** The keys of a part that are view settings of this kind (kept through Undo and Redo). */
-export const VIEW_KEYS = ['sliders'] as const;
+export const VIEW_KEYS = ['sliders', 'card'] as const;
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 

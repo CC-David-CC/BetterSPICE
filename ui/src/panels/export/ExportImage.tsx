@@ -31,10 +31,12 @@ export function ExportImage() {
   const [bg, setBg] = useState<'theme' | 'transparent'>('theme');
   const [scale, setScale] = useState<'1' | '2' | '4'>('2');
   const [diag, setDiag] = useState<'off' | 'on'>('off');
-  const opts: ExportOptions = { theme, live: live === 'on', background: bg, diagnostics: diag === 'on' };
+  // the pinned live values cards: left out unless asked for (they are a view of the moment, not part of the drawing)
+  const [cards, setCards] = useState<'off' | 'on'>('off');
+  const opts: ExportOptions = { theme, live: live === 'on', background: bg, diagnostics: diag === 'on', pinCards: cards === 'on' };
   const [svg, setSvg] = useState('');
   const [err, setErr] = useState('');
-  useEffect(() => { try { setSvg(exportSvg(opts)); setErr(''); } catch (e) { setErr((e as Error).message); setSvg(''); } }, [theme, live, bg, diag]);
+  useEffect(() => { try { setSvg(exportSvg(opts)); setErr(''); } catch (e) { setErr((e as Error).message); setSvg(''); } }, [theme, live, bg, diag, cards]);
   const previewUrl = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : ''), [svg]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   const base = C.exportBase();
@@ -80,6 +82,7 @@ export function ExportImage() {
             <label class="exp-row"><span>Live voltage colours</span><Seg label="Live colours" value={live} onChange={setLive} options={[['off', 'Off'], ['on', 'On']]} /></label>
             <label class="exp-row"><span>Background</span><Seg label="Background" value={bg} onChange={setBg} options={[['theme', 'Filled'], ['transparent', 'Transparent']]} /></label>
             <label class="exp-row"><span>Diagnostic markers</span><Seg label="Diagnostics" value={diag} onChange={setDiag} options={[['off', 'Hide'], ['on', 'Show']]} /></label>
+            <label class="exp-row"><span>Pinned live values</span><Seg label="Pinned live values" value={cards} onChange={setCards} options={[['off', 'Hide'], ['on', 'Show']]} /></label>
             {fmt === 'png' && <label class="exp-row"><span>Resolution</span><Seg label="Scale" value={scale} onChange={setScale} options={[['1', '1×'], ['2', '2×'], ['4', '4×']]} /></label>}
           </div>
           <div class={'exp-prev' + (theme === 'light' ? ' light' : '')}>

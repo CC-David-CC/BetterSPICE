@@ -20,6 +20,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'Tab', action: 'Next ground domain: main, ISO1, …, a new one', when: 'placing a ground' },
   // edit
   { keys: 'Space', action: 'Rotate selection, or the part being dragged, in place (Shift: counter-clockwise)' }, { keys: 'Hold Space + drag', action: 'Pan (a tap that panned does not rotate)' }, { keys: 'Ctrl+E', action: 'Mirror selection' },
+  { keys: 'O', action: 'Pin the live values of the part under the mouse (else the selected parts) as a card on the schematic; again: unpin', cmds: ['part.pin'] },
   { keys: 'Delete / Backspace', action: 'Delete selection' }, { keys: 'Ctrl+C', action: 'Copy' }, { keys: 'Ctrl+X', action: 'Cut' },
   { keys: 'Ctrl+V', action: 'Paste at the mouse (system clipboard fallback)' }, { keys: 'Ctrl+D', action: 'Duplicate' }, { keys: 'Ctrl+A', action: 'Select all' },
   { keys: 'Ctrl+Z', action: 'Undo' }, { keys: 'Ctrl+Y / Ctrl+Shift+Z', action: 'Redo' },
