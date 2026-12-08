@@ -33,7 +33,7 @@ import { closeWithoutAsking } from './tabCloseSetting';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { inlineAsk } from '@/editor/inline';
-import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
+import { flatten, hasSheets, withAuxLabels, withAuxLabelsDeep } from '@/editor/flatten';
 import { elementIds } from '@/editor/docops';
 import { bypassTargets, setBypass, toggleBypass } from '@/editor/bypassCmd';
 import { bypassOf, canShort } from '@/editor/bypass';
@@ -59,7 +59,7 @@ import { parkedOn } from './parked';
 async function exportNetlist(hier = false) {
   const r = C.root.peek();
   const fl = hasSheets(r) && !hier ? flatten(r) : null;
-  const d = fl ? fl.doc : hier ? r : withAuxLabels(r);
+  const d = fl ? fl.doc : hier ? withAuxLabelsDeep(r) : withAuxLabels(r);
   // sheets whose contents are not loaded (a file that was never opened) are missing from the netlist: say so
   const gone = (fl?.missing.length ? ` · sheet${fl.missing.length > 1 ? 's' : ''} ${fl.missing.join(', ')} not loaded, left out` : '')
     + (fl?.refused.length ? ` · sheet id${fl.refused.length > 1 ? 's' : ''} ${fl.refused.join(', ')} with a slash, colon or backslash, left out` : '');

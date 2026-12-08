@@ -41,6 +41,14 @@ export function withAuxLabels(d: BscDoc): BscDoc {
   return l.length || parts !== d.parts ? { ...d, parts, labels: l.length ? [...l, ...d.labels] : d.labels } : d;
 }
 
+/** withAuxLabels on the root and on every loaded sheet document under it, sheets kept: what the hierarchical SPICE export
+ *  (P17) reads, so it sees the same aux-pin labels and no rating notes, as flatten gives the flat export. */
+export function withAuxLabelsDeep(d: BscDoc): BscDoc {
+  const top = withAuxLabels(d);
+  if (!top.sheets?.length) return top;
+  return { ...top, sheets: top.sheets.map(sh => { const c = sheetDoc(sh); return c ? { ...sh, doc: withAuxLabelsDeep(c) } : sh; }) };
+}
+
 export interface SheetRef { id: string; name: string }
 
 /** Child document of a sheet (embedded doc, or one loaded from its file into `doc`). */
