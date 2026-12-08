@@ -922,6 +922,107 @@ Scratch: quick headless runs only the agent reads skip the check: `open_circuit 
 
 `check_drawing {path? | json?}` (`bspice app check-drawing <file.bsc>`) runs the same check on a file, a document or the open circuit and returns `{ok, faults, todo, hints, lines, findings: [{rule, severity, key, message, fix, parts, at}], justified}`. Call it before showing or saving a circuit. Implementation: `crates/bs-cli/src/drawing.rs` (symbol body extents from docs/SYMBOLS.md, nets from the bs-engine netlister).
 
+## Tasks (long calls in the background)
+
+MCP tasks ([spec 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks), experimental):
+a client starts a long tool call, gets an immediate `CreateTaskResult`, and collects the work later. A client that never
+sends `task` sees today's behaviour and today's results.
+
+**Capability.** `initialize` (and the 2026-07-28 `server/discover`) advertises:
+
+```json
+{"capabilities": {"tasks": {"cancel": {}, "requests": {"tools": {"call": {}}}}}}
+```
+
+`requests` is exhaustive (only `tools/call` runs as a task) and `list` is deliberately absent: stdio has no auth
+context, so the server cannot tell requestors apart and the spec says such a receiver SHOULD NOT declare `tasks/list`
+(`tasks/list` answers `-32601`). `tools/list` marks exactly the seven tools that can take seconds or minutes with
+`execution.taskSupport: "optional"`: `get_derating`, `get_report`, `run_analysis`, `simulate`, `temp_sweep`, `tolerance`,
+`verify_circuit`. Every other tool carries no `execution` object (the spec's default, `"forbidden"`), and none is
+`"required"`: an old client keeps calling everything plainly.
+
+**Creating a task.** Add `params.task` to a normal `tools/call` (`ttl` in milliseconds, optional):
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"tools/call",
+ "params":{"name":"tolerance","arguments":{"analysis":"tran","mode":"mc","runs":200,"seed":1},
+           "task":{"ttl":60000}}}
+```
+
+The reply is a `CreateTaskResult`, never the tool result:
+
+```json
+{"jsonrpc":"2.0","id":7,"result":{"task":{
+  "taskId":"786512e2-9e0d-44bd-8f29-789f320fe840","status":"working",
+  "statusMessage":"The operation is now in progress.",
+  "createdAt":"2026-12-08T20:40:00Z","lastUpdatedAt":"2026-12-08T20:40:00Z",
+  "ttl":60000,"pollInterval":100}}}
+```
+
+`taskId` is a UUID v4 from the OS (at least 122 random bits). The granted `ttl` is echoed: the requested one when it is
+within the cap, the default 600 000 ms when absent, the cap 3 600 000 ms (one hour) when larger; a short ttl such as
+200 ms is granted as asked. `statusMessage` is present on a working task, on a failed one (its error message) and on a
+cancelled one; `pollInterval` is a suggestion.
+
+**Methods.**
+
+| Method | Params | Result |
+|---|---|---|
+| `tasks/get` | `{taskId}` | `{task: Task}`. Polling changes nothing and does not extend the ttl. |
+| `tasks/result` | `{taskId}` | The plain call's `CallToolResult` (`content`, `isError`) plus `_meta["io.modelcontextprotocol/related-task"].taskId`; blocks while the task is `working`. A failed task returns its stored `isError` result. A cancelled task has no result (`-32602`). |
+| `tasks/cancel` | `{taskId}` | `{task: Task}` with `status: "cancelled"` set before the reply; the work is asked to stop and the task stays `cancelled` even if the work would have finished. A terminal task is refused with `-32602` (`Cannot cancel task: already in terminal status 'completed'`) and keeps its status. |
+
+On every status change the server sends `{"jsonrpc":"2.0","method":"notifications/tasks/status","params": Task}`: once
+`working` at creation, then the terminal status. The notification carries no related-task `_meta` (the spec says SHOULD
+NOT) and a client must not depend on it (`tasks/get` is the truth). When the original request carried
+`_meta.progressToken`, the server forwards `notifications/progress` for it while an honest fraction exists (single
+transients; the tolerance pool and the report/verify builds do not report one) with the related-task `_meta`; no fake
+progress is sent.
+
+**Errors.** `-32601` a task on a tool without `"optional"` (`get_circuit` and every other short call; the spec's MUST);
+`-32602` a malformed `task` or `ttl`, an unknown or malformed `taskId` (get/result/cancel), a cancel of a terminal task,
+a `tasks/result` of a cancelled task; `-32603` too many tasks, the app being reachable, or a task-created tool that
+could not start. A lookup after the ttl is `-32602` (`Task not found`; an expired task and its result are gone). A
+`tasks/result` that has to block must be its own request: a JSON-RPC batch is answered as one array, so a batch member
+that would wait is refused with `-32600` (send one request per message).
+
+**Limits.** Four tasks may run at once; the fifth task-augmented call is refused at creation with `-32603`,
+`{"limit": 4, "running": 4}` and the message `Too many tasks: 4 are already running. Wait for one to finish or cancel one
+with tasks/cancel.` TTL runs from creation; every request purges expired tasks, and one that is still working is
+stopped first. At most 16 finished tasks are kept: beyond that the oldest are dropped first, and a lookup of a dropped
+task is `-32602` like an expired one (its result is gone too). With one result capped at 200 000 bytes of text, the
+retained finished results stay under about 3.2 MB. Unfinished tasks end when the server exits (the process ends their
+workers): a long run does not outlive `bspice mcp`.
+
+**What a task reads and writes.** A task is a snapshot: at creation it gets a copy of the open document (and path,
+no_save, scratch) and runs its tool on a headless session of its own; it never touches the session's open document and
+never writes it (none of the seven optional tools would in a plain call). It writes the session's last result only when
+the plain call would (`simulate`, `run_analysis`, `temp_sweep`), only when it completes, only while the open document is
+still the one it read, and only when its run ended after the session's own last result: a plain run that finished later
+is not replaced by an older task result, and two tasks install in the order their runs ended. A stale completion is
+returned by `tasks/result` but not installed. `get_report` and `get_derating` write their `out` HTML file as the plain
+call does.
+
+**Cancellation.** A cancelled single transient stops at the engine's next progress tick (`run_state` owner of the
+task's worker thread). The tolerance pool, `temp_sweep`, the report and verify builds expose only a process-wide stop
+today, and so does an accurate (vendor-model) `simulate` / `run_analysis`: its ngspice path opens a job scope of its own
+inside the task's, so the per-task ngspice group cancel cannot reach it, and it stops only through the process-wide
+ngspice cancel. That stop is used only when no other task is working, so cancelling one task never kills another task's
+run. With another task working, such a tool finishes its batch in the background (its status is already `cancelled` and
+the late result is dropped); a lone one is stopped at once. Either way `tasks/get` shows `cancelled` immediately and
+never changes.
+
+**App mode.** A task always runs headless on a snapshot, so while the BetterSPICE window is reachable a task-augmented
+call is refused with `-32603` naming the tool: call it plainly and the user sees the run in the window. Without the app
+the task runs headless on the open document exactly like the plain call.
+
+**Security.** Stdio has no auth context: the task ids are the only handle, hence 122 OS-random bits, no `tasks/list`
+(one process, one client, no way to tell requestors apart), a one-hour maximum ttl and a cap of four. Creation,
+completion, cancel and expiry are logged on stderr, and so is retrieval (every `tasks/result`, and the first `tasks/get`
+poll of each task; polling a task does not repeat it). Stdout carries JSON-RPC only. Implementation:
+`crates/bs-cli/src/mcp.rs` ("MCP tasks"); tests: `crates/bs-cli/tests/mcp_tasks.rs` (the wire contract, through a real
+`bspice mcp` child).
+
 ## Events
 
 Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subscribe`:
@@ -983,6 +1084,7 @@ error (`isError: true`) comes inside one data marker:
 | Browser relay | `crates/bs-cli/src/relay.rs` (`bspice serve`) |
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
+| MCP tasks (long calls in the background) | `crates/bs-cli/src/mcp.rs` ("MCP tasks": the task table, one worker per task, the shared stdout writer, `tasks/get` / `tasks/result` / `tasks/cancel`, ttl, the four-task cap and the finished-task bound, the worker's panic guard); the wire contract and tests in `crates/bs-cli/tests/mcp_tasks.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |
 | Failure analysis: the mode table, the fault transforms and the FMEA runner | `crates/bs-engine/src/failure_modes.rs` + `crates/bs-engine/data/failure-modes.json` (table, resolution, transforms), `crates/bs-engine/src/fmea.rs` (runner, JSON, CSV), `fmea_doc` in `crates/bs-cli/src/mcp.rs` (the tool) |

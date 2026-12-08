@@ -17,6 +17,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `hd_cli.rs` | Command line behaviours checked against the docs, such as SI suffixes in `parts quick`. |
 | `loopgain_ref.rs` | The loop gain analysis against a hand-derived result and against ngspice with Middlebrook injections. |
 | `mcp_canaries.rs` | Text from circuits, part and symbol files, models, examples and imported files comes back from every MCP tool family inside the data marker (`<untrusted-data>`), cannot close it early, is capped in length, and nothing it asks for happens. |
+| `mcp_tasks.rs` | MCP tasks (M1): the task capability and the seven optional tools, CreateTaskResult, `tasks/get`/`result`/`cancel`, status notifications, ttl expiry, the finished-task bound, the newer plain result not being replaced by an older task result, and plain calls answered during a task, through a real `bspice mcp` child. |
 | `noise_pz_ngspice.rs` | The engine's noise and pole-zero analyses against ngspice on the same circuits. |
 | `p2_ngspice.rs` | Junction self-heating and per-source AC magnitude against ngspice. |
 | `parity_docops.rs` | Audit item 1.6: the headless document ops (`doc.rs`) give every document of `tests/fixtures/parity-docops.json`, the file the editor's `docops.ts` is checked against in `ui/tests/parity-docops.test.mjs`. |

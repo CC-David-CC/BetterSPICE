@@ -11,7 +11,9 @@ use std::io::{BufRead, ErrorKind, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tungstenite::{stream::MaybeTlsStream, Message, WebSocket};
 
 const PROTOCOL: &str = "2025-06-18";
@@ -33,7 +35,7 @@ fn ids_schema() -> Value {
 }
 
 pub fn tools() -> Vec<Value> {
-    crate::drawing::with_gate(vec![
+    let mut list = crate::drawing::with_gate(vec![
         tool("open_circuit", "Open a .bsc circuit file, or pass `json` with a document ({bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). In the app it opens in a new tab: the empty start circuit is replaced, the user's work never is (`newTab` forces either).", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}, "newTab": {"type": "boolean"}}), &[]),
         tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings, and the modules (sheet boxes: id, place, size, every pin with its side, point and direction in/out/io, what is inside).", json!({}), &[]),
         tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
@@ -164,7 +166,16 @@ pub fn tools() -> Vec<Value> {
         ),
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
         tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
-    ])
+    ]);
+    // M1: a tool that can take seconds or minutes says so, so a client may run it as an MCP task (`tools/call` with
+    // `params.task`). The key is absent on every other tool, which is the spec's default `"forbidden"`: a plain call
+    // stays plain and an old client sees no difference. None is `"required"`.
+    for t in list.iter_mut() {
+        if t["name"].as_str().is_some_and(|n| TASK_OPTIONAL.contains(&n)) {
+            t["execution"] = json!({"taskSupport": "optional"});
+        }
+    }
+    list
 }
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
@@ -188,6 +199,12 @@ pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel"
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
 const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating", "fmea"];
+
+/// Tools that may run as an MCP task (`tools/call` with `params.task`): the calls that can take seconds or minutes (a
+/// transient, a Monte Carlo, a multi-corner sweep, a report or derating that runs its own analyses, an ngspice
+/// comparison). `tools/list` marks exactly these `execution.taskSupport: "optional"`. The short tools (edits, reads,
+/// the catalog) stay plain calls: absent means `"forbidden"`, the spec's default.
+pub const TASK_OPTIONAL: &[&str] = &["get_derating", "get_report", "run_analysis", "simulate", "temp_sweep", "tolerance", "verify_circuit"];
 
 // ---------------------------------------------------------------- app connection
 
@@ -327,12 +344,20 @@ pub struct Headless {
     pub path: Option<PathBuf>,
     pub doc: Option<Value>,
     pub last: Option<Last>,
+    /// [`LAST_WRITE_SEQ`] at the moment `last` was written. The session and a task's own worker take numbers from that
+    /// one sequence, so `install_finished` can tell a task result that is older than the session's last result (a plain
+    /// call that finished later) from a newer one (M1/F4).
+    pub last_seq: u64,
     /// The document came from a shipped example: `path` is only used to resolve sheet / model files, edits are
     /// not written back to it (they used to overwrite the example in the repository). `save_circuit` with a
     /// `path` writes a copy and clears this.
     pub no_save: bool,
     /// Opened with `purpose: "scratch"`: a quick run nobody sees, so the drawing gate (drawing.rs) leaves it alone.
     pub scratch: bool,
+    /// Bumped whenever this session's document changes (open, edit, part/symbol definitions, saved measurements). An MCP
+    /// task records it at creation: a task's last result is installed only while the document is still the one it read
+    /// (M1, the snapshot rule).
+    pub doc_gen: u64,
     /// The file text this session last read or wrote, with its path. An edit is saved only while the file still holds
     /// it: two `bspice mcp` sessions on one file each saved their own copy, and the second silently removed the first
     /// one's edits although both had answered "applied" (HO5; `bspice app --file` takes a lock, D02, a session holds its
@@ -525,6 +550,7 @@ impl Headless {
                 return Err(e);
             }
         };
+        self.doc_gen = self.doc_gen.wrapping_add(1);
         // the app's shape (docs/AGENT_API.md): {applied: true, summary, added}; `applied` used to be the list of
         // summaries here, which `if (r.applied)`-style checks read as true even for an empty batch
         let steps: Vec<String> = outs.iter().map(|o| o.summary.clone()).collect();
@@ -560,6 +586,7 @@ impl Headless {
                 self.last = None;
                 self.no_save = false;
                 *self.disk.borrow_mut() = read;
+                self.doc_gen = self.doc_gen.wrapping_add(1);
                 Ok(json!({"opened": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(self.doc.as_ref().unwrap()), "mode": "headless"}))
             }
             "get_circuit" => {
@@ -698,6 +725,7 @@ impl Headless {
                 let last = Last::new(r, cols);
                 let summary = sim_summary(&last);
                 self.last = Some(last);
+                self.last_seq = next_last_write_seq();
                 Ok(summary)
             }
             "temp_sweep" => {
@@ -739,6 +767,7 @@ impl Headless {
                 if let Some(mut m) = crate::tempsweep::merged(&r).filter(|m| m.get("op_table").is_none()) {
                     m["analysis"] = json!(analysis);
                     self.last = Some(Last::from(m));
+                    self.last_seq = next_last_write_seq();
                 }
                 Ok(json!({"analysis": analysis, "sweep": r["sweep"], "threads": r["threads"], "runs": out_runs, "mode": "headless"}))
             }
@@ -784,6 +813,7 @@ impl Headless {
                     let list = serde_json::to_value(&defs).unwrap_or(json!([]));
                     self.doc_mut()?["measurements"] = list;
                     out["savedTo"] = json!(self.persist()?);
+                    self.doc_gen = self.doc_gen.wrapping_add(1);
                 }
                 out["mode"] = json!("headless");
                 Ok(out)
@@ -870,6 +900,7 @@ impl Headless {
                 }
                 let file = save_user_file(&format!("{}.bspart", slug(&mpn)), &(text + "\n"))?;
                 let saved = self.persist()?;
+                self.doc_gen = self.doc_gen.wrapping_add(1);
                 Ok(json!({"applied": true, "summary": format!("Part {mpn}"), "userLibrary": file, "savedTo": saved, "diags": diags}))
             }
             "list_parts" => {
@@ -909,6 +940,7 @@ impl Headless {
                 d["symbols"][&id] = sv.clone();
                 let file = save_user_file(&format!("{}.bssym", slug(&id)), &(serde_json::to_string_pretty(&sv).unwrap_or_default() + "\n"))?;
                 let saved = self.persist()?;
+                self.doc_gen = self.doc_gen.wrapping_add(1);
                 let n = sym["pins"].as_array().map(|p| p.len()).unwrap_or(0);
                 Ok(json!({"applied": true, "summary": format!("Symbol {id} ({n} pins)"), "userLibrary": file, "savedTo": saved}))
             }
@@ -1001,6 +1033,7 @@ impl Headless {
                     self.doc = Some(d);
                     self.path = None;
                     self.last = None;
+                    self.doc_gen = self.doc_gen.wrapping_add(1);
                 }
                 Ok(json!({"opened": open, "report": r.report, "diags": r.diags, "counts": counts, "mode": "headless"}))
             }
@@ -1968,6 +2001,12 @@ pub struct Session {
     who: &'static str,
     /// `bspice app --scratch`: headless quick runs nobody sees skip the drawing gate (drawing.rs).
     scratch: bool,
+    /// MCP tasks (M1): the table `tools/call` with `params.task`, `tasks/get`, `tasks/result` and `tasks/cancel` share
+    /// with the worker threads. Empty in `bspice app`, which never creates tasks.
+    tasks: Arc<Mutex<TaskTable>>,
+    /// Where the server writes whole JSON-RPC lines: the loop and every task worker share it, so two writers never
+    /// interleave a line. None in `bspice app` and in unit tests (no task can be created then).
+    out: Option<SharedOut>,
 }
 
 #[cfg(test)]
@@ -1975,7 +2014,31 @@ type Server = Session;
 
 impl Session {
     pub fn new(agent: String, port: u16) -> Session {
-        Session { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None, force_headless: false, who: "bspice mcp", scratch: false }
+        Session {
+            agent,
+            port,
+            app: None,
+            last_try: None,
+            headless: Headless::default(),
+            app_problem: None,
+            force_headless: false,
+            who: "bspice mcp",
+            scratch: false,
+            tasks: Arc::new(Mutex::new(TaskTable::default())),
+            out: None,
+        }
+    }
+
+    /// One writer for the loop's replies and the task workers' notifications and blocked answers (`run_stdio`).
+    fn set_writer(&mut self, out: SharedOut) {
+        self.out = Some(out);
+    }
+
+    /// Write one JSON-RPC message (a reply or a notification). Dropped when the session has no writer.
+    fn emit(&self, v: &Value) {
+        if let Some(out) = &self.out {
+            write_line(out, v);
+        }
     }
 
     /// Headless edits are scratch (no drawing gate); the window is always user-facing.
@@ -2286,6 +2349,27 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
     json!({"content": [{"type": "text", "text": mark_data(name, &wrapped.to_string())}]})
 }
 
+/// The `CallToolResult` of a successful tool call, exactly as `tools/call` builds it (the plain call and a task's worker
+/// use this one function, which is what makes `tasks/result` byte-identical to the plain answer).
+fn tool_ok_result(name: &str, v: &Value, mode: &str, app_problem: Option<&str>) -> Value {
+    let mut c = content_for(name, v, mode);
+    if let (Some(p), "headless", Some(items)) = (app_problem, mode, c["content"].as_array_mut()) {
+        items.push(json!({"type": "text", "text": format!("Note: this ran headless on files, NOT in the BetterSPICE window: {p}.")}));
+    }
+    c
+}
+
+/// The `CallToolResult` of a tool error (`isError: true`), exactly as `tools/call` builds it.
+fn tool_error_result(name: &str, e: hub::RpcError) -> Value {
+    let e = clip_error(&e);
+    let mut text = e.message.clone();
+    if let Some(d) = &e.data {
+        text.push_str(&format!("\n{d}"));
+    }
+    // errors quote the file too (diagnostics, parse errors, refused drawings): marked as data
+    json!({"content": [{"type": "text", "text": mark_data(name, &text)}], "isError": true})
+}
+
 /// Opening of the data marker; see [`mark_data`].
 pub const DATA_OPEN: &str = "<untrusted-data";
 /// Closing of the data marker.
@@ -2326,17 +2410,789 @@ pub fn data_text(s: &str) -> &str {
         .unwrap_or(s)
 }
 
+// ---------------------------------------------------------------- MCP tasks (M1)
+
+// MCP 2025-11-25 tasks, experimental: a long `tools/call` returns a CreateTaskResult at once and runs on a worker
+// thread; the client polls `tasks/get`, blocks on `tasks/result`, or cancels with `tasks/cancel`. The wire contract is
+// `crates/bs-cli/tests/mcp_tasks.rs` (read-only for this change). Where the spec leaves a choice open, the choice is
+// here and documented in docs/AGENT_API.md ("Tasks"):
+//
+// - one writer for stdout (the loop and every worker write whole lines through one mutex; no line ever interleaves);
+// - four working tasks at most (the 5th is refused), ttl default 10 min / at most 1 h, expired tasks are purged at
+//   every request (one that is still working is stopped first); at most `TASK_TERMINAL_KEPT` finished tasks are kept,
+//   the oldest dropped first, so the table and the retained results stay bounded (F3);
+// - a task is a snapshot: at creation it gets a copy of the open document, path, no_save and scratch, runs its tool on
+//   a `Headless` of its own and never touches `Session`. It never writes the session's open document. It writes the
+//   session's last result only when the plain call would (`simulate`, `run_analysis`, `temp_sweep`), only when it
+//   completes, only while the document is still the one it read (`Headless::doc_gen`) and only when its run ended after
+//   the session's own last result (`LAST_WRITE_SEQ`, so a task finishing during a plain run never replaces the newer
+//   plain result); the loop installs it (F4);
+// - the worker's whole run is inside `catch_unwind`: a panic in a tool fails the task with a `statusMessage` and
+//   answers the blocked `tasks/result` instead of leaving it `working` for ever (F2);
+// - cancellation: the task becomes `cancelled` before the reply and stays so; the worker is asked to stop where the
+//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance pool/temp_sweep/
+//   report/verify builds expose today). Where only a between-runs check exists, the status is already terminal and the
+//   late result is dropped;
+// - progress is forwarded only when the original request carried `_meta.progressToken`, and only from the engine's
+//   honest fraction (`run_state::progress_of`, a single transient); no fake progress;
+// - traffic is logged on stderr only (stdout carries JSON-RPC and nothing else): creation, completion, cancel, expiry,
+//   retrieval (every `tasks/result`, the first `tasks/get` of a task) and drops by the finished-task bound.
+
+/// How many tasks may run at once; the 5th task-augmented call is refused with a clear error.
+const TASK_LIMIT: usize = 4;
+/// How many finished tasks are kept: beyond this the oldest are dropped first (a lookup is then -32602, like an expired
+/// task), so a client creating many short tasks cannot grow the table and the retained results without bound. Each
+/// result is at most 200 000 bytes of text (`content_for`), so the retained ones stay under about 3.2 MB.
+const TASK_TERMINAL_KEPT: usize = 16;
+/// A task's ttl when the request gives none, and the most it may be granted (ms). A requested ttl is granted as asked
+/// when it is within the cap (there is no minimum above it, so a 200 ms task really expires).
+const TASK_TTL_DEFAULT_MS: u64 = 600_000;
+const TASK_TTL_MAX_MS: u64 = 3_600_000;
+/// Suggested poll interval of the Task object (the field is optional and non-binding).
+const TASK_POLL_MS: u64 = 100;
+/// `statusMessage` of a task that just started (the spec's example wording).
+const TASK_WORKING_MESSAGE: &str = "The operation is now in progress.";
+/// Order in which a headless session's last result is written: a plain call and a task worker both take a number at
+/// the moment they write one, so `install_finished` can tell an older task result from a newer plain one (F4) and two
+/// tasks install in the order their runs ended.
+static LAST_WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// The next [`LAST_WRITE_SEQ`] number, taken when a [`Headless`] writes its `last`.
+fn next_last_write_seq() -> u64 {
+    LAST_WRITE_SEQ.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// The one stdout writer: the loop and every task worker put whole lines through it.
+type SharedOut = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// The server's `capabilities.tasks`. `requests` is exhaustive (only `tools/call` is task-augmented here) and `list` is
+/// absent on purpose: stdio has no auth context, so the server cannot tell requestors apart and the spec says such a
+/// receiver SHOULD NOT declare `tasks/list`.
+fn tasks_capability() -> Value {
+    json!({"cancel": {}, "requests": {"tools": {"call": {}}}})
+}
+
+/// Write one whole JSON-RPC line through the shared writer. False when stdout is gone (the client closed its end).
+fn write_line(out: &SharedOut, v: &Value) -> bool {
+    let line = format!("{v}\n");
+    let mut guard = out.lock().unwrap_or_else(|e| e.into_inner());
+    let w: &mut (dyn Write + Send) = &mut **guard;
+    w.write_all(line.as_bytes()).and_then(|_| w.flush()).is_ok()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TaskStatus {
+    Working,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+impl TaskStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            TaskStatus::Working => "working",
+            TaskStatus::Completed => "completed",
+            TaskStatus::Failed => "failed",
+            TaskStatus::Cancelled => "cancelled",
+        }
+    }
+    /// `completed`, `failed` and `cancelled` never change again (spec).
+    fn terminal(self) -> bool {
+        self != TaskStatus::Working
+    }
+}
+
+/// One task in the table the loop and the workers share.
+struct TaskEntry {
+    id: String,
+    tool: String,
+    status: TaskStatus,
+    status_message: Option<String>,
+    /// Unix seconds, for the ISO strings the Task object carries.
+    created_at: i64,
+    updated_at: i64,
+    /// Monotonic creation time: the ttl runs from it (a wall clock can jump).
+    created: Instant,
+    ttl_ms: u64,
+    poll_interval_ms: u64,
+    /// `run_state` owner of the runs this task starts on its worker thread, and the bs-ngspice group of its jobs.
+    owner: u64,
+    group: u64,
+    /// Set by `tasks/cancel`: the worker checks it before and after the tool and never publishes a late result.
+    cancel: Arc<AtomicBool>,
+    /// Request ids of `tasks/result` calls waiting for this task, and whether each came from the modern (2026-07-28)
+    /// era. The worker (or a cancel/expiry) answers them; the loop registers them under the table lock, so a completion
+    /// cannot slip between the status check and the registration.
+    waiters: Vec<(Value, bool)>,
+    /// The tool's CallToolResult (exactly what the plain call returns), for `tasks/result`.
+    result: Option<Value>,
+    /// The last simulation of a `simulate` / `run_analysis` / `temp_sweep` task, installed by the loop on completion.
+    last: Option<Last>,
+    last_installed: bool,
+    /// `Headless::doc_gen` at creation: a late last result is not installed over a document that changed since.
+    doc_gen: u64,
+    /// The [`LAST_WRITE_SEQ`] of the run's last result (0 when the tool wrote none): the result may replace the
+    /// session's last only if it is newer than that, so a plain run that finished later wins and drains keep the order
+    /// the runs ended in.
+    finished_seq: u64,
+    /// The first `tasks/get` poll of this task was logged (retrieval logging, spec SHOULD): polling every 100 ms must
+    /// not write a stderr line each time.
+    retrieval_logged: bool,
+}
+
+impl TaskEntry {
+    /// The Task object (spec fields); `statusMessage` is optional and only present when the task has something to say.
+    fn object(&self) -> Value {
+        let mut o = json!({
+            "taskId": self.id,
+            "status": self.status.as_str(),
+            "createdAt": iso_utc(self.created_at),
+            "lastUpdatedAt": iso_utc(self.updated_at),
+            "ttl": self.ttl_ms,
+            "pollInterval": self.poll_interval_ms,
+        });
+        if let Some(m) = &self.status_message {
+            o["statusMessage"] = json!(m);
+        }
+        o
+    }
+
+    fn expired(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.created) >= Duration::from_millis(self.ttl_ms)
+    }
+}
+
+#[derive(Default)]
+struct TaskTable {
+    entries: std::collections::BTreeMap<String, TaskEntry>,
+    /// Source of `run_state` owner ids (0 means "no owner" there, so start at 1).
+    next_owner: u64,
+}
+
+impl TaskTable {
+    fn running(&self) -> usize {
+        self.entries.values().filter(|e| e.status == TaskStatus::Working).count()
+    }
+    fn next_owner(&mut self) -> u64 {
+        self.next_owner += 1;
+        self.next_owner
+    }
+}
+
+/// A task's whole message in a `tasks/get` and `notifications/tasks/status`.
+fn task_notice(object: &Value) -> Value {
+    json!({"jsonrpc": "2.0", "method": "notifications/tasks/status", "params": object})
+}
+
+/// The error for an unknown, expired or malformed task id (the spec's example wording).
+fn task_not_found() -> hub::RpcError {
+    hub::RpcError::new(hub::E_PARAMS, "Failed to retrieve task: Task not found")
+}
+
+fn task_id_param(params: &Value) -> Result<String, hub::RpcError> {
+    match params.get("taskId").and_then(|v| v.as_str()) {
+        Some(s) if !s.is_empty() => Ok(s.to_string()),
+        _ => Err(task_not_found()),
+    }
+}
+
+/// Unix seconds of now, and the ISO 8601 UTC form the Task object carries (`YYYY-MM-DDTHH:MM:SSZ`).
+fn now_epoch() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+fn iso_utc(secs: i64) -> String {
+    // Howard Hinnant's civil_from_days (the inverse of the days-from-civil W124's tests use to read it back)
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (hour, minute, second) = (rem / 3_600, (rem % 3_600) / 60, rem % 60);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+/// 16 bytes from the OS (BCryptGenRandom on Windows, /dev/urandom elsewhere).
+#[cfg(windows)]
+fn fill_os_random(buf: &mut [u8]) -> bool {
+    #[link(name = "bcrypt")]
+    extern "system" {
+        fn BCryptGenRandom(algorithm: *mut std::ffi::c_void, buffer: *mut u8, len: u32, flags: u32) -> i32;
+    }
+    const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+    // SAFETY: `buf` is a valid mutable slice of `len` bytes and the system-preferred RNG takes no algorithm handle.
+    unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0 }
+}
+
+#[cfg(unix)]
+fn fill_os_random(buf: &mut [u8]) -> bool {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(buf)).is_ok()
+}
+
+#[cfg(not(any(windows, unix)))]
+fn fill_os_random(_buf: &mut [u8]) -> bool {
+    false
+}
+
+/// A task id: UUID v4 style, 16 OS-random bytes (>= 122 random bits), lowercase `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx`.
+fn random_task_id() -> String {
+    let mut b = [0u8; 16];
+    if !fill_os_random(&mut b) {
+        // No OS random source (a platform without one): std's SipHash keys are seeded from the OS; a keyed hash over
+        // time, process id and a domain is a pseudo-random fallback, still unpredictable outside this process.
+        use std::hash::{BuildHasher, Hasher};
+        let state = std::collections::hash_map::RandomState::new();
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        for (i, chunk) in b.chunks_mut(8).enumerate() {
+            let mut h = state.build_hasher();
+            h.write_u128(nanos);
+            h.write_u32(std::process::id());
+            h.write_usize(i);
+            chunk.copy_from_slice(&h.finish().to_le_bytes()[..chunk.len()]);
+        }
+    }
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..32])
+}
+
+/// The granted ttl in ms: the requested one when it is within the cap, else the cap; the default when absent. The spec
+/// lets the receiver override the requested value; this server never grants more than an hour.
+fn task_ttl(task: &Value) -> Result<u64, hub::RpcError> {
+    if !task.is_object() {
+        return Err(hub::RpcError::new(hub::E_PARAMS, "Invalid params: `task` must be an object such as {\"ttl\": 60000} (`ttl` in milliseconds)."));
+    }
+    match task.get("ttl") {
+        None | Some(Value::Null) => Ok(TASK_TTL_DEFAULT_MS),
+        Some(v) => match v.as_u64() {
+            Some(ms) if ms > 0 => Ok(ms.min(TASK_TTL_MAX_MS)),
+            _ => Err(hub::RpcError::new(hub::E_PARAMS, "Invalid params: `task.ttl` must be a positive whole number of milliseconds (for example 60000).")),
+        },
+    }
+}
+
+/// The `_meta` `tasks/result` answers carry: the task they belong to.
+fn result_with_task_meta(task_id: &str, mut result: Value) -> Value {
+    let meta = result.as_object_mut().map(|o| o.entry("_meta").or_insert_with(|| json!({})));
+    if let Some(Value::Object(m)) = meta {
+        m.insert("io.modelcontextprotocol/related-task".into(), json!({"taskId": task_id}));
+    }
+    result
+}
+
+/// Ask the work of a cancelled (or expired working) task to stop. Every call is idempotent. The per-run stops are
+/// always used (`run_state` owner of the worker thread, an ngspice job group). The tolerance pool, the report and the
+/// verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it is used only while no other task
+/// is working (`alone`), so cancelling one task never kills another task's run; when other tasks work, those tools
+/// finish their batch in the background and the late result is dropped (the status is already terminal).
+fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, alone: bool) {
+    cancel.store(true, Ordering::SeqCst);
+    bs_engine::analysis::run_state::cancel_of(owner);
+    bs_ngspice::cancel_group(group);
+    if !alone {
+        return;
+    }
+    match tool {
+        // the pools and the report / verify builds: a process-wide stop of their runs
+        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" => {
+            bs_engine::analysis::run_state::cancel();
+            bs_ngspice::cancel();
+        }
+        // a single transient stops at its next tick through the owner; the accurate (vendor) path opens its own
+        // ngspice scope inside the task's, so it is stopped by the process-wide cancel
+        "simulate" | "run_analysis" | "get_derating" => {
+            bs_ngspice::cancel();
+        }
+        _ => {}
+    }
+}
+
+/// A reply to a blocked `tasks/result` in the era its request came from: a modern request's result carries
+/// `resultType` and the server `_meta` like every other modern result (the loop's own replies get them in `handle`).
+fn waiter_response(id: &Value, modern: bool, result: Result<Value, hub::RpcError>) -> Value {
+    let mut response = hub::rpc_response(id, result);
+    if modern {
+        if let Some(v) = response.get_mut("result") {
+            let done = modern_result("tasks/result", v.take());
+            *v = done;
+        }
+    }
+    response
+}
+
+/// Answer the `tasks/result` calls registered on a task that now has a terminal status.
+fn answer_waiters(srv: &Session, waiters: &[(Value, bool)], result: Result<Value, hub::RpcError>) {
+    for (w, modern) in waiters {
+        srv.emit(&waiter_response(w, *modern, result.clone()));
+    }
+}
+
+/// Remove the tasks that are over. Two kinds go:
+/// - a task whose ttl ran out: a working one is cancelled and its work stopped first; waiting `tasks/result` calls are
+///   answered with -32602;
+/// - a finished task beyond [`TASK_TERMINAL_KEPT`]: the oldest created are dropped first, so a client creating many
+///   short tasks cannot grow the table and the retained results without bound. No work is running for those.
+/// A removed task is gone for good (a lookup is -32602).
+fn purge_expired(srv: &Session) {
+    let now = Instant::now();
+    let (expired, evicted, others_working): (Vec<TaskEntry>, Vec<TaskEntry>, usize) = {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let ids: Vec<String> = t.entries.iter().filter(|(_, e)| e.expired(now)).map(|(id, _)| id.clone()).collect();
+        let expired: Vec<TaskEntry> = ids.into_iter().filter_map(|id| t.entries.remove(&id)).collect();
+        // finished tasks beyond the bound: the oldest created first (created is monotonic, the wall clock is not)
+        let mut finished: Vec<(Instant, String)> =
+            t.entries.iter().filter(|(_, e)| e.status.terminal()).map(|(id, e)| (e.created, id.clone())).collect();
+        let evicted: Vec<TaskEntry> = if finished.len() > TASK_TERMINAL_KEPT {
+            finished.sort_unstable();
+            finished.drain(..finished.len() - TASK_TERMINAL_KEPT).filter_map(|(_, id)| t.entries.remove(&id)).collect()
+        } else {
+            Vec::new()
+        };
+        let others = t.entries.values().filter(|e| e.status == TaskStatus::Working).count();
+        (expired, evicted, others)
+    };
+    for e in expired {
+        let was_working = e.status == TaskStatus::Working;
+        if was_working {
+            stop_task_work(&e.tool, e.owner, e.group, &e.cancel, others_working == 0);
+            let mut object = e.object();
+            object["status"] = json!("cancelled");
+            object["statusMessage"] = json!("The task expired before it finished.");
+            object["lastUpdatedAt"] = json!(iso_utc(now_epoch()));
+            srv.emit(&task_notice(&object));
+            eprintln!("bspice mcp: task {} expired while working; its work is stopped", e.id);
+        } else {
+            eprintln!("bspice mcp: task {} expired", e.id);
+        }
+        answer_waiters(srv, &e.waiters, Err(task_not_found()));
+    }
+    for e in evicted {
+        eprintln!("bspice mcp: task {} dropped (only {TASK_TERMINAL_KEPT} finished tasks are kept)", e.id);
+        answer_waiters(srv, &e.waiters, Err(task_not_found()));
+    }
+}
+
+/// What a task-augmented `tools/call` needs from the session at creation: the open document (a copy) and the flags the
+/// plain call would use, plus the `progressToken` of the request.
+struct TaskJob {
+    id: String,
+    tool: String,
+    args: Value,
+    doc: Option<Value>,
+    path: Option<PathBuf>,
+    no_save: bool,
+    scratch: bool,
+    owner: u64,
+    group: u64,
+    cancel: Arc<AtomicBool>,
+    tasks: Arc<Mutex<TaskTable>>,
+    out: SharedOut,
+    /// The plain call appends a note to a headless result while the app runs but cannot be reached; a task says the same.
+    app_problem: Option<String>,
+}
+
+/// The worker thread of one task. It owns a `Headless` built from the snapshot, so it never borrows `Session` (the loop
+/// keeps it, and a second thread must not touch the app connection). On a terminal transition it sends
+/// `notifications/tasks/status` and answers every `tasks/result` waiting for the task.
+fn task_worker(job: TaskJob) {
+    run_task_worker(job, |headless, tool, args| headless.call(tool, args));
+}
+
+/// The worker's body. The tool call is a parameter so a unit test can run it with a deliberately panicking tool (a real
+/// tool cannot be made to panic from the wire). The whole run is inside `catch_unwind`: a panic in a tool used to leave
+/// the task `Working` for ever, holding one of the four cap slots and never answering a blocked `tasks/result`, so a
+/// client could wait for it until the ttl purged the task.
+fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Value) -> Result<Value, hub::RpcError>) {
+    if job.cancel.load(Ordering::SeqCst) {
+        return;
+    }
+    let mut headless = Headless { doc: job.doc.clone(), path: job.path.clone(), no_save: job.no_save, scratch: job.scratch, ..Default::default() };
+    let cancel = job.cancel.clone();
+    let run = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let body = || {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(hub::RpcError::new(-32010, "The task was cancelled."));
+            }
+            // run_analysis is a plain simulate headless, but a plain call checks its arguments first
+            if job.tool == "run_analysis" {
+                check_run_analysis_args(&job.args)?;
+            }
+            run_tool(&mut headless, &job.tool, &job.args)
+        };
+        // the runs this task begins on this thread stop through its owner (`tasks/cancel` -> run_state::cancel_of)
+        bs_engine::analysis::run_state::owned(job.owner, || bs_ngspice::scoped(Some(job.group), body))
+    })) {
+        Ok(run) => run,
+        Err(payload) => {
+            let text = format!(
+                "Internal error in bspice mcp while running `{}` as a task: {}. The server is still running; the task failed and its work is over. Report this with the arguments of the call.",
+                job.tool,
+                panic_message(payload.as_ref())
+            );
+            eprintln!("bspice mcp: task {} failed: {text}", job.id);
+            Err(hub::RpcError::new(-32603, text))
+        }
+    };
+    if job.cancel.load(Ordering::SeqCst) {
+        // cancelled (or expired) while it ran: the status is already terminal and no late result is published
+        return;
+    }
+    // the sequence number the run took when it wrote its last result (0 when the tool wrote none)
+    let (last, finished_seq) = if matches!(job.tool.as_str(), "simulate" | "run_analysis" | "temp_sweep") {
+        (headless.last.take(), headless.last_seq)
+    } else {
+        (None, 0)
+    };
+    let (status, status_message, result) = match &run {
+        Ok(v) => (TaskStatus::Completed, None, tool_ok_result(&job.tool, v, "headless", job.app_problem.as_deref())),
+        Err(e) => {
+            let e = clip_error(e);
+            let message = clip_text(&e.message, ERROR_TEXT_MAX);
+            (TaskStatus::Failed, Some(message), tool_error_result(&job.tool, e))
+        }
+    };
+    let (object, waiters, stored) = {
+        let mut t = job.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(entry) = t.entries.get_mut(&job.id) else {
+            return; // expired and purged: nothing to publish
+        };
+        if entry.status != TaskStatus::Working {
+            return; // cancelled while the tool ran: the status and the dropped result stay as they are
+        }
+        entry.status = status;
+        entry.status_message = status_message;
+        entry.updated_at = now_epoch();
+        entry.result = Some(result);
+        entry.last = last;
+        entry.finished_seq = finished_seq;
+        let stored = entry.result.clone().unwrap_or(Value::Null);
+        (entry.object(), std::mem::take(&mut entry.waiters), stored)
+    };
+    job.emit(&task_notice(&object));
+    answer_waiters_from(&job.out, &waiters, Ok(result_with_task_meta(&job.id, stored)));
+    eprintln!("bspice mcp: task {} {}", job.id, object["status"].as_str().unwrap_or("?"));
+}
+
+/// `answer_waiters` for a worker (it has the writer, not a `Session`).
+fn answer_waiters_from(out: &SharedOut, waiters: &[(Value, bool)], result: Result<Value, hub::RpcError>) {
+    for (w, modern) in waiters {
+        write_line(out, &waiter_response(w, *modern, result.clone()));
+    }
+}
+
+impl TaskJob {
+    fn emit(&self, v: &Value) {
+        write_line(&self.out, v);
+    }
+}
+
+/// Forward the engine's honest progress of a task while the client asked for it (`_meta.progressToken`). Only a single
+/// run reports a fraction (`run_state::progress_of`); where no honest fraction exists nothing is sent (no fake progress).
+fn task_progress(job_id: String, token: Value, owner: u64, tasks: Arc<Mutex<TaskTable>>, out: SharedOut) {
+    let mut last = Instant::now();
+    loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let working = {
+            let t = tasks.lock().unwrap_or_else(|e| e.into_inner());
+            t.entries.get(&job_id).map(|e| e.status == TaskStatus::Working).unwrap_or(false)
+        };
+        if !working {
+            return;
+        }
+        if last.elapsed() < Duration::from_millis(400) {
+            continue;
+        }
+        if let Some((fraction, _ms)) = bs_engine::analysis::run_state::progress_of(owner) {
+            last = Instant::now();
+            let note = json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/progress",
+                "params": {
+                    "progressToken": token,
+                    "progress": fraction,
+                    "total": 1.0,
+                    "_meta": {"io.modelcontextprotocol/related-task": {"taskId": job_id}},
+                }
+            });
+            write_line(&out, &note);
+        }
+    }
+}
+
+/// A task-augmented `tools/call`: validate, take the snapshot, create the entry and start the worker. The reply is the
+/// CreateTaskResult; errors here are JSON-RPC errors and create no task (forbidden tool -32601, bad task/ttl -32602,
+/// app-mode or too many tasks -32603).
+fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progress_token: Option<Value>) -> Result<Value, hub::RpcError> {
+    if !TASK_OPTIONAL.contains(&name) {
+        return Err(hub::RpcError::new(
+            hub::E_METHOD,
+            format!("`{name}` cannot run as an MCP task. Only the calls that can take seconds or minutes may be task-augmented ({}). Call `{name}` without `task`.", TASK_OPTIONAL.join(", ")),
+        ));
+    }
+    let ttl_ms = task_ttl(task)?;
+    if srv.window_reachable() {
+        // A worker cannot share the session's one app connection, and a plain call would show the user the run.
+        return Err(hub::RpcError::new(
+            -32603,
+            format!("Tasks run headless in this version: the BetterSPICE window is reachable on 127.0.0.1:{}, so call `{name}` plainly and the user sees it. A task would run on a copy of the circuit, unseen.", srv.port),
+        ));
+    }
+    srv.refuse_headless(name)?;
+    let Some(out) = srv.out.clone() else {
+        return Err(hub::RpcError::new(-32603, "Tasks are served by `bspice mcp` on stdio: this session has no output stream."));
+    };
+    // `handle` purged the expired tasks at the top of this request (one purge, not two): the cap below counts the
+    // working ones only.
+    let (doc, path, no_save, scratch, doc_gen, app_problem) =
+        (srv.headless.doc.clone(), srv.headless.path.clone(), srv.headless.no_save, srv.headless.scratch, srv.headless.doc_gen, srv.app_problem.clone());
+    let now = now_epoch();
+    let (id, object, owner, cancel) = {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let running = t.running();
+        if running >= TASK_LIMIT {
+            return Err(hub::RpcError {
+                code: -32603,
+                message: format!("Too many tasks: {TASK_LIMIT} are already running. Wait for one to finish or cancel one with tasks/cancel."),
+                data: Some(json!({"limit": TASK_LIMIT, "running": running})),
+            });
+        }
+        let id = loop {
+            let id = random_task_id();
+            if !t.entries.contains_key(&id) {
+                break id;
+            }
+        };
+        let owner = t.next_owner();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let entry = TaskEntry {
+            id: id.clone(),
+            tool: name.to_string(),
+            status: TaskStatus::Working,
+            status_message: Some(TASK_WORKING_MESSAGE.to_string()),
+            created_at: now,
+            updated_at: now,
+            created: Instant::now(),
+            ttl_ms,
+            poll_interval_ms: TASK_POLL_MS,
+            owner,
+            group: owner,
+            cancel: cancel.clone(),
+            waiters: vec![],
+            result: None,
+            last: None,
+            last_installed: false,
+            doc_gen,
+            finished_seq: 0,
+            retrieval_logged: false,
+        };
+        let object = entry.object();
+        t.entries.insert(id.clone(), entry);
+        (id, object, owner, cancel)
+    };
+    let job = TaskJob {
+        id: id.clone(),
+        tool: name.to_string(),
+        args: args.clone(),
+        doc,
+        path,
+        no_save,
+        scratch,
+        owner,
+        group: owner,
+        cancel: cancel.clone(),
+        tasks: srv.tasks.clone(),
+        out: out.clone(),
+        app_problem,
+    };
+    let spawned = std::thread::Builder::new().name(format!("mcp-task-{}", &id[..8])).spawn(move || task_worker(job));
+    if let Err(e) = spawned {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        t.entries.remove(&id);
+        return Err(hub::RpcError::new(-32603, format!("Cannot start the task's worker thread: {e}.")));
+    }
+    if let Some(token) = progress_token {
+        let (id2, table2, out2) = (id.clone(), srv.tasks.clone(), out.clone());
+        let progress_thread = std::thread::Builder::new().name(format!("mcp-task-progress-{}", &id[..8])).spawn(move || task_progress(id2, token, owner, table2, out2));
+        if progress_thread.is_err() {
+            eprintln!("bspice mcp: task {id} runs without progress forwarding (its progress thread did not start)");
+        }
+    }
+    srv.emit(&task_notice(&object));
+    eprintln!("bspice mcp: task {id} created ({name}, ttl {ttl_ms} ms)");
+    Ok(json!({"task": object}))
+}
+
+/// `tasks/get`: the Task object, wrapped as `task` (the CreateTaskResult shape, so a client reads `result.task`). A poll
+/// does not change the task and does not extend its ttl. The first poll of a task is logged (retrieval logging, spec
+/// SHOULD); polling every 100 ms does not repeat the line.
+fn task_get(srv: &Session, params: &Value) -> Result<Value, hub::RpcError> {
+    let id = task_id_param(params)?;
+    let (reply, log) = {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        match t.entries.get_mut(&id) {
+            Some(e) => {
+                let mut log = None;
+                if !e.retrieval_logged {
+                    e.retrieval_logged = true;
+                    log = Some(format!("bspice mcp: task {id} retrieved ({})", e.status.as_str()));
+                }
+                (Ok(json!({"task": e.object()})), log)
+            }
+            None => (Err(task_not_found()), None),
+        }
+    };
+    if let Some(line) = log {
+        eprintln!("{line}");
+    }
+    reply
+}
+
+/// What `tasks/result` does: answers now, or registers the request and lets the worker answer it when the task ends.
+enum TaskReply {
+    Now(Result<Value, hub::RpcError>),
+    Later,
+}
+
+/// `tasks/result`: exactly the plain call's CallToolResult with the related-task `_meta`; blocks while the task works.
+/// `in_batch` is true for a member of a JSON-RPC batch: the batch is answered as one array, so a member that would have
+/// to wait cannot be answered later and is refused with -32600 instead of being registered (F8). Every retrieval is
+/// logged (spec SHOULD).
+fn tasks_result(srv: &Session, params: &Value, request_id: Option<&Value>, modern: bool, in_batch: bool) -> TaskReply {
+    let id = match task_id_param(params) {
+        Ok(id) => id,
+        Err(e) => return TaskReply::Now(Err(e)),
+    };
+    if srv.out.is_none() {
+        return TaskReply::Now(Err(hub::RpcError::new(-32603, "Tasks are served by `bspice mcp` on stdio: this session has no output stream.")));
+    }
+    let (reply, log) = {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        match t.entries.get_mut(&id) {
+            None => (TaskReply::Now(Err(task_not_found())), format!("bspice mcp: task {id} result requested (not found)")),
+            Some(entry) => {
+                let status = entry.status.as_str();
+                let reply = match entry.status {
+                    TaskStatus::Working => match request_id {
+                        Some(_) if in_batch => TaskReply::Now(Err(hub::RpcError::new(
+                            -32600,
+                            "Invalid Request: a `tasks/result` that has to block cannot be sent inside a JSON-RPC batch (the batch is answered as one array, so the later result would have no batch to arrive in). Send it as its own request.",
+                        ))),
+                        Some(rid) => {
+                            // register under the same lock the worker takes when it completes: no completion can slip
+                            // between
+                            entry.waiters.push((rid.clone(), modern));
+                            TaskReply::Later
+                        }
+                        None => TaskReply::Now(Err(hub::RpcError::new(hub::E_PARAMS, "Invalid params: tasks/result is a request and needs an id."))),
+                    },
+                    TaskStatus::Completed | TaskStatus::Failed => match &entry.result {
+                        Some(result) => TaskReply::Now(Ok(result_with_task_meta(&id, result.clone()))),
+                        None => TaskReply::Now(Err(hub::RpcError::new(-32603, "The task has no stored result."))),
+                    },
+                    // the spec defines no result for a cancelled task: nothing was kept
+                    TaskStatus::Cancelled => TaskReply::Now(Err(hub::RpcError::new(hub::E_PARAMS, "Task was cancelled: no result was recorded."))),
+                };
+                let log = if matches!(reply, TaskReply::Later) {
+                    format!("bspice mcp: task {id} result requested while working (blocked)")
+                } else {
+                    format!("bspice mcp: task {id} result retrieved ({status})")
+                };
+                (reply, log)
+            }
+        }
+    };
+    eprintln!("{log}");
+    reply
+}
+
+/// `tasks/cancel`: a working task becomes `cancelled` before the reply and stays so; the work is asked to stop and its
+/// late result is dropped. A terminal task is refused with -32602 (the spec's MUST) and keeps its status.
+fn task_cancel(srv: &Session, params: &Value) -> Result<Value, hub::RpcError> {
+    let id = task_id_param(params)?;
+    let (object, waiters, owner, group, cancel, tool, alone) = {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let cancelled = {
+            let Some(entry) = t.entries.get_mut(&id) else {
+                return Err(task_not_found());
+            };
+            if entry.status.terminal() {
+                return Err(hub::RpcError::new(hub::E_PARAMS, format!("Cannot cancel task: already in terminal status '{}'", entry.status.as_str())));
+            }
+            entry.status = TaskStatus::Cancelled;
+            entry.status_message = Some("The task was cancelled.".to_string());
+            entry.updated_at = now_epoch();
+            entry.last = None; // a cancelled task never installs a last result
+            (entry.object(), std::mem::take(&mut entry.waiters), entry.owner, entry.group, entry.cancel.clone(), entry.tool.clone())
+        };
+        // with this task cancelled: is any other task still working? (the process-wide stops are then not used)
+        let alone = t.entries.values().all(|e| e.status != TaskStatus::Working);
+        let (object, waiters, owner, group, cancel, tool) = cancelled;
+        (object, waiters, owner, group, cancel, tool, alone)
+    };
+    stop_task_work(&tool, owner, group, &cancel, alone);
+    srv.emit(&task_notice(&object));
+    answer_waiters(srv, &waiters, Err(hub::RpcError::new(hub::E_PARAMS, "Task was cancelled: no result was recorded.")));
+    eprintln!("bspice mcp: task {id} cancelled");
+    Ok(json!({"task": object}))
+}
+
+/// Install the last result of completed `simulate` / `run_analysis` / `temp_sweep` tasks, as the plain calls would. A
+/// task's result is installed by the loop (never by the worker), only on completion, only while the open document is
+/// still the one the task read, and only while no plain call has written a newer last result since the task's run ended
+/// (`LAST_WRITE_SEQ`): a task that finished during a plain run must not replace that run's newer result. Two tasks
+/// install in the order their runs ended; a stale one is dropped, not installed.
+fn install_finished(srv: &mut Session) {
+    let gen = srv.headless.doc_gen;
+    let session_seq = srv.headless.last_seq;
+    let mut install: Option<(u64, Last)> = None;
+    {
+        let mut t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        for entry in t.entries.values_mut() {
+            if entry.status == TaskStatus::Working || entry.last_installed {
+                continue;
+            }
+            entry.last_installed = true;
+            let Some(last) = entry.last.take() else { continue };
+            if entry.status == TaskStatus::Completed
+                && entry.doc_gen == gen
+                && entry.finished_seq > session_seq
+                && install.as_ref().map(|(seq, _)| entry.finished_seq > *seq).unwrap_or(true)
+            {
+                install = Some((entry.finished_seq, last));
+            }
+        }
+    }
+    if let Some((seq, last)) = install {
+        srv.headless.last = Some(last);
+        srv.headless.last_seq = seq;
+    }
+}
+
 /// `handle`, but a panic in a tool answers that request with an error and the server goes on: it used to end the server,
 /// and the agent lost the open document and every later call.
 fn handle_guarded(srv: &mut Session, msg: &Value) -> Option<Value> {
     guarded(msg, || handle(srv, msg))
 }
 
+/// The message of a panic payload (a `String`, a `&str`, or nothing); the loop and a task worker both report it.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload.downcast_ref::<String>().map(|s| s.as_str()).or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("no message")
+}
+
 fn guarded(msg: &Value, f: impl FnOnce() -> Option<Value>) -> Option<Value> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(r) => r,
         Err(p) => {
-            let what = p.downcast_ref::<String>().map(|s| s.as_str()).or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("no message");
+            let what = panic_message(p.as_ref());
             let name = msg.pointer("/params/name").and_then(|v| v.as_str()).or_else(|| msg.get("method").and_then(|v| v.as_str())).unwrap_or("?");
             let text = format!("Internal error in bspice mcp while handling `{name}`: {what}. The server is still running. Report this with the arguments of the call.");
             eprintln!("bspice mcp: {text}");
@@ -2351,7 +3207,9 @@ fn reply_to(srv: &mut Session, parsed: &Value) -> Option<Value> {
     match parsed {
         Value::Array(batch) if batch.is_empty() => Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: an empty batch.")))),
         Value::Array(batch) => {
-            let r: Vec<Value> = batch.iter().filter_map(|m| handle_guarded(srv, m)).collect();
+            // a batch member cannot wait for a task: its answer would have to come later as a standalone message that
+            // the client could not match to the batch, so `handle_in` refuses such a `tasks/result`
+            let r: Vec<Value> = batch.iter().filter_map(|m| guarded(m, || handle_in(srv, m, true))).collect();
             if r.is_empty() {
                 None
             } else {
@@ -2362,7 +3220,13 @@ fn reply_to(srv: &mut Session, parsed: &Value) -> Option<Value> {
     }
 }
 
+/// One request of the stream (`in_batch` false) or of a JSON-RPC batch (`in_batch` true: a `tasks/result` that would
+/// block cannot be answered later, see [`tasks_result`]).
 fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
+    handle_in(srv, msg, false)
+}
+
+fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
     if !msg.is_object() {
         return Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: a JSON-RPC message is an object."))));
     }
@@ -2393,6 +3257,9 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
             }
         }
     }
+    // the ttl of every task is checked at every request: an expired task and its result are gone (a working one is
+    // stopped first). Cheap: one lock over the live table, usually empty.
+    purge_expired(srv);
     let uri_param = || params.get("uri").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let result: Result<Value, hub::RpcError> = match method {
         "server/discover" => Ok(json!({
@@ -2422,28 +3289,27 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
             if !tools().iter().any(|t| t["name"] == name.as_str()) {
                 Err(hub::RpcError::new(hub::E_PARAMS, format!("Unknown tool `{name}`. Call tools/list for the available tools.")))
+            } else if let Some(task) = params.get("task").filter(|v| !v.is_null()) {
+                // M1: the request asks for a task (spec 2025-11-25). An unsupported tool, a bad task, the app being
+                // reachable and the concurrency cap all answer a JSON-RPC error here, and no task is created.
+                let token = params.get("_meta").and_then(|m| m.get("progressToken")).cloned();
+                create_task(srv, &name, &args, task, token)
             } else {
                 match srv.call_tool(&name, &args) {
-                    Ok((v, mode)) => {
-                        let mut c = content_for(&name, &v, mode);
-                        if let (Some(p), "headless", Some(items)) = (&srv.app_problem, mode, c["content"].as_array_mut()) {
-                            items.push(json!({"type": "text", "text": format!("Note: this ran headless on files, NOT in the BetterSPICE window: {p}.")}));
-                        }
-                        Ok(c)
-                    }
+                    Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref())),
                     // Tool errors are results with isError so the model sees the message.
-                    Err(e) => {
-                        let e = clip_error(&e);
-                        let mut text = e.message.clone();
-                        if let Some(d) = &e.data {
-                            text.push_str(&format!("\n{d}"));
-                        }
-                        // errors quote the file too (diagnostics, parse errors, refused drawings): marked as data
-                        Ok(json!({"content": [{"type": "text", "text": mark_data(&name, &text)}], "isError": true}))
-                    }
+                    Err(e) => Ok(tool_error_result(&name, e)),
                 }
             }
         }
+        // M1 tasks: get polls, result blocks until the work is done, cancel asks it to stop. tasks/list is deliberately
+        // unsupported (-32601): see tasks_capability.
+        "tasks/get" => task_get(srv, &params),
+        "tasks/result" => match tasks_result(srv, &params, id.as_ref(), modern, in_batch) {
+            TaskReply::Now(r) => r,
+            TaskReply::Later => return None,
+        },
+        "tasks/cancel" => task_cancel(srv, &params),
         // the skill files (crates/bs-cli/skills), as resources for every client and through the Skills extension
         "resources/list" => Ok(crate::mcp_skills::resources()),
         "resources/templates/list" => Ok(json!({"resourceTemplates": []})),
@@ -2475,14 +3341,16 @@ pub const E_UNSUPPORTED_VERSION: i64 = -32022;
 /// The extension that serves skills (SEP-2640).
 pub const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
 
-/// What the server offers: tools, the skill files as resources, and the Skills extension (no directory reads). With
-/// BSPICE_MCP_SKILLS=0 (mcp_skills::enabled) neither the extension nor the resources.
+/// What the server offers: tools, the task capability, the skill files as resources, and the Skills extension (no
+/// directory reads). With BSPICE_MCP_SKILLS=0 (mcp_skills::enabled) neither the extension nor the resources. The `tasks`
+/// object is the same in both protocol eras (M1), and deliberately has no `list`.
 fn server_capabilities(modern: bool) -> Value {
     let tools = if modern { json!({}) } else { json!({"listChanged": false}) };
+    let tasks = tasks_capability();
     if !crate::mcp_skills::enabled() {
-        return json!({"tools": tools});
+        return json!({"tools": tools, "tasks": tasks});
     }
-    json!({"tools": tools, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
+    json!({"tools": tools, "tasks": tasks, "resources": {}, "extensions": {SKILLS_EXTENSION: {}}})
 }
 
 /// The instructions, without the sentence about the skill when the skill is switched off.
@@ -2570,9 +3438,12 @@ pub fn env_port() -> u16 {
 pub fn run_stdio() -> ExitCode {
     let port = env_port();
     let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
+    // One writer for the loop and the task workers: a reply, a status notification and a blocked tasks/result answer
+    // always arrive as whole lines, never interleaved (M1).
+    let out: SharedOut = Arc::new(Mutex::new(Box::new(std::io::stdout())));
     let mut srv = Session::new(agent, port);
+    srv.set_writer(out.clone());
     let stdin = std::io::stdin();
-    let mut stdout = std::io::stdout();
     let mut input = stdin.lock();
     let mut raw = Vec::new();
     loop {
@@ -2593,22 +3464,65 @@ pub fn run_stdio() -> ExitCode {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(line) {
-            Ok(parsed) => reply_to(&mut srv, &parsed),
+            Ok(parsed) => {
+                // a finished task's last result is installed before the request that reads it is handled
+                install_finished(&mut srv);
+                reply_to(&mut srv, &parsed)
+            }
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
         };
         if let Some(r) = reply {
             // the client closed its end: nothing more can be answered
-            if writeln!(stdout, "{r}").and_then(|_| stdout.flush()).is_err() {
+            if !write_line(&out, &r) {
                 break;
             }
         }
     }
+    // Unfinished tasks end with the server: their workers are detached and the process exit ends them (the docs say so).
     ExitCode::SUCCESS
 }
 
 #[cfg(test)]
 mod platform_tests {
     use super::*;
+
+    /// A task in the table that is still `Working`, as `create_task` inserts it (the worker and batch tests need one
+    /// without a real MCP client).
+    fn working_task_entry(id: &str, cancel: Arc<AtomicBool>, waiters: Vec<(Value, bool)>) -> TaskEntry {
+        TaskEntry {
+            id: id.to_string(),
+            tool: "simulate".to_string(),
+            status: TaskStatus::Working,
+            status_message: Some(TASK_WORKING_MESSAGE.to_string()),
+            created_at: now_epoch(),
+            updated_at: now_epoch(),
+            created: Instant::now(),
+            ttl_ms: TASK_TTL_DEFAULT_MS,
+            poll_interval_ms: TASK_POLL_MS,
+            owner: 1,
+            group: 1,
+            cancel,
+            waiters,
+            result: None,
+            last: None,
+            last_installed: false,
+            doc_gen: 0,
+            finished_seq: 0,
+            retrieval_logged: false,
+        }
+    }
+
+    /// A writer into a shared buffer, so a task worker's stdout lines can be read back in a test.
+    struct Capture(Arc<Mutex<Vec<u8>>>);
+    impl Write for Capture {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
 
     /// A NaN point (null in the result) keeps its place: dropping it slid every later sample to the wrong time.
     #[test]
@@ -2913,6 +3827,82 @@ mod platform_tests {
         assert!(m.contains("`apply`") && m.contains("boom 1"), "{m}");
         assert_eq!(guarded(&json!({"method": "x"}), || panic!("notification")), None, "no id, no reply");
         assert_eq!(guarded(&msg, || Some(json!(1))), Some(json!(1)));
+    }
+
+    /// F2: a panic in a task's tool must fail the task (with a `statusMessage`) and answer the `tasks/result` call that
+    /// was waiting for it, instead of leaving the task `Working` for ever with one of the four cap slots held. A real
+    /// tool cannot be made to panic from the wire, so the worker is driven with a panicking tool double; the guard and
+    /// the publish path are the production ones.
+    #[test]
+    fn a_panicking_tool_makes_the_task_fail_and_answers_the_blocked_call() {
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let bytes = Arc::new(Mutex::new(Vec::<u8>::new()));
+        let out: SharedOut = Arc::new(Mutex::new(Box::new(Capture(bytes.clone()))));
+        let tasks = Arc::new(Mutex::new(TaskTable::default()));
+        let id = "0f9a7c1e-4b2d-4e5f-8a6b-1c2d3e4f5a6b".to_string();
+        let cancel = Arc::new(AtomicBool::new(false));
+        tasks.lock().unwrap_or_else(|e| e.into_inner()).entries.insert(id.clone(), working_task_entry(&id, cancel.clone(), vec![(json!(42), false)]));
+        let job = TaskJob {
+            id: id.clone(),
+            tool: "simulate".to_string(),
+            args: json!({}),
+            doc: None,
+            path: None,
+            no_save: false,
+            scratch: false,
+            owner: 1,
+            group: 1,
+            cancel,
+            tasks: tasks.clone(),
+            out,
+            app_problem: None,
+        };
+        run_task_worker(job, |_, _, _| panic!("boom in the tool"));
+        std::panic::set_hook(hook);
+        let text = String::from_utf8_lossy(&bytes.lock().unwrap_or_else(|e| e.into_inner())).to_string();
+        {
+            let t = tasks.lock().unwrap_or_else(|e| e.into_inner());
+            let entry = t.entries.get(&id).unwrap_or_else(|| panic!("the task stays in the table: {text}"));
+            assert_eq!(entry.status, TaskStatus::Failed, "a panicking tool makes the task `failed`, not left working");
+            assert!(entry.waiters.is_empty(), "the blocked tasks/result call is answered, not left registered");
+            let message = entry.status_message.as_deref().unwrap_or("");
+            assert!(message.contains("Internal error") && message.contains("boom in the tool"), "the statusMessage says what happened: {message}");
+        }
+        // the waiting tasks/result got the stored error result, with the related-task metadata
+        let answered = text
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .find(|v| v.get("id") == Some(&json!(42)))
+            .unwrap_or_else(|| panic!("the blocked tasks/result was not answered: {text:?}"));
+        assert_eq!(answered["result"]["isError"], true, "the answer is the tool error: {answered}");
+        assert_eq!(answered["result"]["_meta"]["io.modelcontextprotocol/related-task"]["taskId"], id, "the answer carries the related-task meta: {answered}");
+        assert!(text.contains("notifications/tasks/status"), "a terminal status notification was sent: {text}");
+    }
+
+    /// F8/NIT: a `tasks/result` that has to block cannot be answered inside a JSON-RPC batch (the batch goes out as one
+    /// array, so its later answer would be a standalone message the client cannot match). The batch member is refused
+    /// with -32600 and registers no waiter; the other member of the batch is answered normally.
+    #[test]
+    fn a_blocked_tasks_result_inside_a_batch_is_refused() {
+        let mut srv = Server::new("t".into(), 1);
+        srv.set_writer(Arc::new(Mutex::new(Box::new(std::io::sink()))));
+        let id = "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e";
+        let cancel = Arc::new(AtomicBool::new(false));
+        srv.tasks.lock().unwrap_or_else(|e| e.into_inner()).entries.insert(id.to_string(), working_task_entry(id, cancel, vec![]));
+        let batch = json!([
+            {"jsonrpc": "2.0", "id": 11, "method": "tasks/result", "params": {"taskId": id}},
+            {"jsonrpc": "2.0", "id": 12, "method": "ping"}
+        ]);
+        let reply = reply_to(&mut srv, &batch).expect("a batch with requests gets an array reply");
+        let arr = reply.as_array().unwrap_or_else(|| panic!("a batch is answered with an array: {reply}"));
+        assert_eq!(arr.len(), 2, "both members of the batch are answered: {reply}");
+        assert_eq!(arr[0]["id"], 11, "{reply}");
+        assert_eq!(arr[0]["error"]["code"], -32600, "a blocking tasks/result cannot wait inside a batch: {reply}");
+        assert_eq!(arr[1]["id"], 12, "{reply}");
+        assert!(arr[1].get("result").is_some(), "the other member is answered normally: {reply}");
+        let t = srv.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(t.entries.get(id).map(|e| e.waiters.is_empty()).unwrap_or(false), "no waiter was registered for the batch member");
     }
 
     #[test]
