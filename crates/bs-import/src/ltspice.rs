@@ -13,7 +13,7 @@
 //! (`p.modelText`), so the circuit runs on another computer as well. Coordinates: LTspice units, 16 per grid step.
 
 use crate::diag::{codes, Diag};
-use crate::ir::{Graphic, Ir, Label, LabelKind, LibPin, SheetInst, Sym, SymPin, Wire};
+use crate::ir::{Graphic, Ir, Label, LabelKind, LibPin, SheetBox, SheetInst, Sym, SymPin, Wire};
 use crate::Files;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -477,7 +477,42 @@ fn standard_card(rel: &str, name: &str) -> Option<String> {
     None
 }
 
-/// Read an `.asc` schematic.
+/// The `.model` / `.subckt` definitions a sheet's parts can use: written on the sheet or on a sheet above it (SPICE
+/// sees a parent's definitions inside a subcircuit), and those of the files they include.
+#[derive(Clone, Default)]
+struct Defs {
+    /// written on the schematic: upper-cased name -> definition
+    local: BTreeMap<String, String>,
+    /// model name -> include file as written
+    include_of: BTreeMap<String, String>,
+    /// model name -> its definition text, from the include files next to the schematic
+    inc: BTreeMap<String, String>,
+}
+
+/// State shared by every sheet of one import.
+struct Ctx<'a> {
+    files: &'a dyn Files,
+    index: Option<HashMap<String, PathBuf>>,
+    cache: HashMap<String, Option<Asy>>,
+    gnd_k: usize,
+    auto: usize,
+    /// sheet files open from the root down to the sheet being read (lower-case file names): a block whose sheet is
+    /// among them uses itself
+    open: Vec<String>,
+}
+
+/// At most this many sheet instances, and blocks this deep, in one import (a design far past any real one).
+const MAX_SHEETS: usize = 2000;
+const MAX_DEPTH: usize = 64;
+
+fn file_key(name: &str) -> String {
+    name.replace('\\', "/").rsplit('/').next().unwrap_or(name).to_ascii_lowercase()
+}
+
+/// Read an `.asc` schematic. A hierarchical block (a symbol whose `.asy` is `SymbolType BLOCK`) whose own `.asc` is
+/// among `files` is read as a sub-sheet: its ports (`FLAG` + `IOPIN`) join the block's pins by name, blocks inside it
+/// are read the same way. Flag names of a block's sheet are local to it, except ground (`0`) and names starting with
+/// `$G_` (global in LTspice); the parts of a block's sheet are named `<ref>_<block path>` (`R1_X1`, `R1_X1_X5`).
 pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>> {
     let text = decode(bytes);
     if !text.trim_start().starts_with("Version") {
@@ -493,31 +528,92 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         sheets: vec![SheetInst { path: "/".into(), file: name.to_string(), name: "root".into(), parent: None, bbox: None }],
         ..Default::default()
     };
+    let mut cx = Ctx { files, index: None, cache: HashMap::new(), gnd_k: 0, auto: 0, open: vec![file_key(name)] };
+    read_sheet(&mut ir, &mut cx, 0, name, &text, &Defs::default());
+    Ok(ir)
+}
+
+/// The sheet of block `reference` (symbol `sname`, placed at `x`, `y`, orientation `o` on sheet `sheet`): read as a new
+/// sheet instance with a sheet box whose pins sit where the block's pins are. `Err(why)` when it stays a box.
+#[allow(clippy::too_many_arguments)]
+fn read_block(ir: &mut Ir, cx: &mut Ctx, sheet: usize, inst: &str, sname: &str, asy: &Asy, x: i64, y: i64, o: &str, defs: &Defs) -> Result<(), String> {
+    let rel = sname.replace('\\', "/");
+    let base = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+    let found = [format!("{rel}.asc"), format!("{base}.asc")].into_iter().find_map(|c| cx.files.read(&c).map(|b| (c, b)));
+    let Some((file, bytes)) = found else {
+        return Err(format!("its sheet '{base}.asc' was not found next to the schematic"));
+    };
+    if cx.open.contains(&file_key(&file)) {
+        return Err(format!("it uses its own sheet '{base}.asc' (directly or through another block), which LTspice cannot netlist either"));
+    }
+    if cx.open.len() >= MAX_DEPTH || ir.sheets.len() >= MAX_SHEETS {
+        return Err(format!("the design has more than {MAX_SHEETS} block instances or blocks more than {MAX_DEPTH} deep"));
+    }
+    let text = decode(&bytes);
+    if !text.trim_start().starts_with("Version") {
+        return Err(format!("its sheet '{file}' does not start like an LTspice schematic"));
+    }
+    let child = ir.sheets.len();
+    let path = format!("{}{inst}/", ir.sheets[sheet].path);
+    ir.sheets.push(SheetInst { path, file: file.clone(), name: inst.to_string(), parent: Some(sheet), bbox: None });
+    // the box (before the sheet's own blocks, so the sheets are numbered top down): the block's drawing and its pins,
+    // as placed
+    let mut pts: Vec<(i64, i64)> = Vec::new();
+    for (k, n, _) in &asy.shapes {
+        if k != "TEXT" && n.len() >= 4 {
+            pts.push((n[0], n[1]));
+            pts.push((n[2], n[3]));
+        }
+    }
+    pts.extend(asy.pins.iter().map(|p| (p.0, p.1)));
+    let pts: Vec<(i64, i64)> = pts.into_iter().map(|(u, v)| { let (dx, dy) = orient(u, v, o); (x + dx, y + dy) }).collect();
+    let (x0, y0) = (pts.iter().map(|p| p.0).min().unwrap_or(x), pts.iter().map(|p| p.1).min().unwrap_or(y));
+    let (x1, y1) = (pts.iter().map(|p| p.0).max().unwrap_or(x), pts.iter().map(|p| p.1).max().unwrap_or(y));
+    ir.sheet_boxes.push(SheetBox { sheet, child, at: (x0, y0), size: ((x1 - x0).max(16), (y1 - y0).max(16)), name: inst.to_string() });
+    cx.open.push(file_key(&file));
+    read_sheet(ir, cx, child, &file, &text, defs);
+    cx.open.pop();
+    // each pin joins the port of the same name (LTspice node names ignore case)
+    let ports: BTreeMap<String, String> = ir.labels.iter().filter(|l| l.sheet == child && l.kind == LabelKind::Hier).map(|l| (l.name.to_ascii_lowercase(), l.name.clone())).collect();
+    let src = ir.sheets[sheet].file.clone();
+    for p in &asy.pins {
+        let (dx, dy) = orient(p.0, p.1, o);
+        let name = match ports.get(&p.2.to_ascii_lowercase()) {
+            Some(n) => n.clone(),
+            None => {
+                ir.notes.push(Diag::warning(codes::W_NET, format!("{inst} in {src}: the pin '{}' of block '{sname}' has no port (IOPIN) of that name in {file}, so it connects to nothing inside the block.", p.2), "Give the block's sheet a port flag with the pin's name, as LTspice needs it.").part(inst));
+                if p.2.trim().is_empty() {
+                    continue;
+                }
+                p.2.clone()
+            }
+        };
+        ir.labels.push(Label { sheet, name, kind: LabelKind::SheetPin { child }, at: (x + dx, y + dy) });
+    }
+    Ok(())
+}
+
+/// One sheet of the design (the top schematic or a block's) into sheet `sheet` of `ir`.
+fn read_sheet(ir: &mut Ir, cx: &mut Ctx, sheet: usize, name: &str, text: &str, parent_defs: &Defs) {
+    let files = cx.files;
+    let root = ir.sheets[sheet].parent.is_none();
+    // parts of a block's sheet: "<ref>_<block path>", unique across the design (the same block may be used twice)
+    let suffix = if root { String::new() } else { format!("_{}", ir.sheets[sheet].path.trim_matches('/').replace('/', "_")) };
     let mut directives: Vec<String> = Vec::new();
-    let mut gnd_k = 0;
     // symbols: (name, x, y, orientation, attrs)
     let mut placed: Vec<(String, i64, i64, String, BTreeMap<String, String>)> = Vec::new();
+    let mut flags: Vec<((i64, i64), String)> = Vec::new();
+    let mut io: std::collections::HashSet<(i64, i64)> = Default::default();
     for raw in text.lines() {
         let l = raw.trim_end();
         let t: Vec<&str> = l.split_whitespace().collect();
         let num = |k: usize| t.get(k).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0);
         match t.first().copied() {
-            Some("WIRE") if t.len() >= 5 => ir.wires.push(Wire { sheet: 0, a: (num(1), num(2)), b: (num(3), num(4)), net: None }),
-            Some("FLAG") if t.len() >= 4 => {
-                let n = l.splitn(4, ' ').nth(3).unwrap_or("").trim().to_string();
-                if n == "0" {
-                    // LTspice's ground flag: a ground symbol at the same spot (as a KiCad power symbol)
-                    gnd_k += 1;
-                    let at = (num(1), num(2));
-                    let pin = SymPin { number: "1".into(), name: "0".into(), etype: "power_in".into(), at, hidden: false, side: 't' };
-                    ir.syms.push(Sym {
-                        sheet: 0, reference: format!("#FLG{gnd_k}"), unit: 1, unit_count: 1, lib_id: "LTspice:ground".into(), value: "0".into(),
-                        at, pins: vec![pin.clone()], lib_pins: vec![LibPin { number: "1".into(), name: "0".into(), unit: 1, etype: "power_in".into() }],
-                        power: Some(crate::ir::PowerKind::Global), in_sim: true, src_id: format!("FLAG {} {}", at.0, at.1), ..Default::default()
-                    });
-                } else {
-                    ir.labels.push(Label { sheet: 0, name: n, kind: LabelKind::Global, at: (num(1), num(2)) });
-                }
+            Some("WIRE") if t.len() >= 5 => ir.wires.push(Wire { sheet, a: (num(1), num(2)), b: (num(3), num(4)), net: None }),
+            Some("FLAG") if t.len() >= 4 => flags.push(((num(1), num(2)), l.splitn(4, ' ').nth(3).unwrap_or("").trim().to_string())),
+            // IOPIN x y In|Out|BiDir: the flag at that spot is a port of the sheet
+            Some("IOPIN") if t.len() >= 3 => {
+                io.insert((num(1), num(2)));
             }
             Some("SYMBOL") if t.len() >= 5 => placed.push((t[1].to_string(), num(2), num(3), t[4].to_string(), BTreeMap::new())),
             Some("SYMATTR") if t.len() >= 2 => {
@@ -533,22 +629,45 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
                     directives.push(d.to_string());
                 } else {
                     let txt = body.strip_prefix(';').unwrap_or(&body).to_string();
-                    ir.graphics.push((0, Graphic { kind: "text".into(), pts: vec![(num(1) as f64, num(2) as f64)], text: txt, size: 16.0 }));
+                    ir.graphics.push((sheet, Graphic { kind: "text".into(), pts: vec![(num(1) as f64, num(2) as f64)], text: txt, size: 16.0 }));
                 }
             }
             Some("LINE") if t.len() >= 6 => {
                 let n: Vec<f64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
                 if n.len() == 4 {
-                    ir.graphics.push((0, Graphic { kind: "line".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
+                    ir.graphics.push((sheet, Graphic { kind: "line".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
                 }
             }
             Some("RECTANGLE") if t.len() >= 6 => {
                 let n: Vec<f64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
                 if n.len() == 4 {
-                    ir.graphics.push((0, Graphic { kind: "rect".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
+                    ir.graphics.push((sheet, Graphic { kind: "rect".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
                 }
             }
             _ => {}
+        }
+    }
+    // flags: ground, a port of a block's sheet (IOPIN), a global `$G_` name, else a name of this sheet (the top sheet's
+    // names reach every sheet only through ports, so they are as global as any)
+    for (at, n) in flags {
+        if n == "0" {
+            // LTspice's ground flag: a ground symbol at the same spot (as a KiCad power symbol)
+            cx.gnd_k += 1;
+            let pin = SymPin { number: "1".into(), name: "0".into(), etype: "power_in".into(), at, hidden: false, side: 't' };
+            ir.syms.push(Sym {
+                sheet, reference: format!("#FLG{}", cx.gnd_k), unit: 1, unit_count: 1, lib_id: "LTspice:ground".into(), value: "0".into(),
+                at, pins: vec![pin.clone()], lib_pins: vec![LibPin { number: "1".into(), name: "0".into(), unit: 1, etype: "power_in".into() }],
+                power: Some(crate::ir::PowerKind::Global), in_sim: true, src_id: format!("FLAG {} {}", at.0, at.1), ..Default::default()
+            });
+        } else {
+            let kind = if root || n.to_ascii_uppercase().starts_with("$G_") {
+                LabelKind::Global
+            } else if io.contains(&at) {
+                LabelKind::Hier
+            } else {
+                LabelKind::Local
+            };
+            ir.labels.push(Label { sheet, name: n, kind, at });
         }
     }
     // models written on the schematic, and the definitions in files it includes (next to it)
@@ -574,31 +693,53 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         }
     }
     local_defs.retain(|_, v| !v.trim().is_empty());
-    ir.meta.insert("spice_directives".into(), dir_text.clone());
+    if root {
+        ir.meta.insert("spice_directives".into(), dir_text.clone());
+    }
+    // a block's sheet also sees the definitions of the sheets above it (its own win)
+    let defs = {
+        let mut d = Defs { local: local_defs, include_of, inc: inc_defs };
+        for (k, v) in &parent_defs.local {
+            d.local.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        for (k, v) in &parent_defs.include_of {
+            d.include_of.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        for (k, v) in &parent_defs.inc {
+            d.inc.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        d
+    };
+    let (local_defs, include_of, inc_defs) = (&defs.local, &defs.include_of, &defs.inc);
 
-    let mut index: Option<HashMap<String, PathBuf>> = None;
-    let mut cache: HashMap<String, Option<Asy>> = HashMap::new();
-    let mut auto = 0;
     for (sname, x, y, o, attrs) in placed {
         // next to the schematic, else an installed LTspice library, else our own table of LTspice's standard symbols (the
         // web app and a desktop without LTspice: an ordinary .asc imports anywhere)
-        let asy = cache.entry(sname.to_ascii_lowercase()).or_insert_with(|| find_asy(&sname, files, &mut index).map(|t| parse_asy(&t)).or_else(|| crate::ltspice_std::builtin(&sname))).clone();
-        let reference = attrs.get("InstName").cloned().unwrap_or_else(|| {
-            auto += 1;
-            format!("U?{auto}")
+        let asy = {
+            let Ctx { cache, index, .. } = &mut *cx;
+            cache.entry(sname.to_ascii_lowercase()).or_insert_with(|| find_asy(&sname, files, index).map(|t| parse_asy(&t)).or_else(|| crate::ltspice_std::builtin(&sname))).clone()
+        };
+        let inst = attrs.get("InstName").cloned().unwrap_or_else(|| {
+            cx.auto += 1;
+            format!("U?{}", cx.auto)
         });
+        let reference = format!("{inst}{suffix}");
         let Some(asy) = asy else {
             ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' is not one of LTspice's standard symbols and was not found next to the schematic or in an LTspice library on this computer. The part is left out."), "Put the .asy file next to the schematic (or import the folder as a .zip).").part(&reference));
             continue;
         };
         if asy.block {
-            ir.notes.push(Diag::warning(codes::W_UNMATCHED, format!("{reference}: '{sname}' is a hierarchical block. Its sheet is not imported yet, so it is placed as a box."), "Import the block's own .asc and connect it, or rebuild it as a module.").part(&reference));
+            // its own sheet, read like the top one; else a box with its pins
+            match read_block(ir, cx, sheet, &inst, &sname, &asy, x, y, &o, &defs) {
+                Ok(()) => continue,
+                Err(why) => ir.notes.push(Diag::warning(codes::W_UNMATCHED, format!("{reference}: '{sname}' is a hierarchical block, but {why}, so it is placed as a box."), "Put the block's .asc next to the schematic (or import the folder as a .zip).").part(&reference)),
+            }
         }
         // a wire jumper (Misc\jumper) is no device: it joins its two pins, so one net can carry two names
         let lowname = sname.to_ascii_lowercase().replace('\\', "/");
         if lowname.rsplit('/').next() == Some("jumper") && asy.pins.len() == 2 {
             let ends: Vec<(i64, i64)> = asy.pins.iter().map(|p| { let (dx, dy) = orient(p.0, p.1, &o); (x + dx, y + dy) }).collect();
-            ir.wires.push(Wire { sheet: 0, a: ends[0], b: ends[1], net: None });
+            ir.wires.push(Wire { sheet, a: ends[0], b: ends[1], net: None });
             continue;
         }
         let get = |k: &str| attrs.get(k).or_else(|| asy.attrs.get(k)).cloned().unwrap_or_default();
@@ -688,7 +829,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             if bare && prefix != 'X' {
                 model = None;
             } else if let Some(def) = local_defs.get(&up) {
-                let text = def_closure(&up, &[&local_defs, &inc_defs]).unwrap_or_else(|| def.clone());
+                let text = def_closure(&up, &[local_defs, inc_defs]).unwrap_or_else(|| def.clone());
                 fields.insert("Sim.ModelText".into(), text);
                 card = Some(def.clone());
             } else if let Some(f) = include_of.get(&up) {
@@ -696,7 +837,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
                 card = inc_defs.get(&up).cloned();
                 // the definition (with every .subckt / .model it uses) travels in the part, so Simulate runs wherever the
                 // circuit is saved; one text over the size limit stays a reference to the file
-                if let Some(text) = def_closure(&up, &[&local_defs, &inc_defs]) {
+                if let Some(text) = def_closure(&up, &[local_defs, inc_defs]) {
                     if text.len() > MODEL_TEXT_MAX {
                         ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model '{m}' from '{f}' is over {} kB, so it is kept as a reference to the file and not copied into the circuit.", MODEL_TEXT_MAX / 1024), "Keep the file next to the saved circuit.").part(&reference));
                     } else {
@@ -813,7 +954,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         let lib_pins = pins.iter().map(|p| LibPin { number: p.number.clone(), name: p.name.clone(), unit: 1, etype: p.etype.clone() }).collect();
         let description = get("Description");
         ir.syms.push(Sym {
-            sheet: 0,
+            sheet,
             reference: reference.clone(),
             unit: 1,
             unit_count: 1,
@@ -835,5 +976,4 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             src_id: reference,
         });
     }
-    Ok(ir)
 }

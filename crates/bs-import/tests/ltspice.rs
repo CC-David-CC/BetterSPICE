@@ -329,3 +329,109 @@ fn ltspice_subckt_text_holds_the_subckts_it_uses() {
     assert!(t.contains(".subckt MYBUF") && t.contains(".subckt MYSTAGE"), "{t}");
     assert!(!t.contains("UNUSED"), "{t}");
 }
+
+// ---- I4: hierarchical blocks (a BLOCK .asy with its own .asc) import as sub-sheets ----------------------------------
+
+const HIER: [&str; 5] = ["top.asc", "stage.asc", "stage.asy", "leaf.asc", "leaf.asy"];
+
+fn hier_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ltspice-hier")
+}
+
+/// The reference netlist of tests/fixtures/ltspice-hier, written by hand from the three schematics (LTspice is never
+/// run here). As LTspice would netlist it: `V1 IN 0 10`, `X1 IN OUT stage`, `R1 OUT 0 2k`, `R3 MID 0 1k`;
+/// `.subckt stage IN OUT`: `R1 IN MID 1k`, `X5 MID OUT leaf`, `R2 OUT 0 1k`; `.subckt leaf A B`: `R1 A B 2k`.
+/// Flattened, a part inside block X1 is `<ref>_X1`, inside X5 of X1 `<ref>_X1_X5`. The sheet's MID is local to the
+/// block: the top's own MID (R3) is another net.
+fn hier_reference() -> oracle::Membership {
+    let nets: [&[(&str, &str)]; 5] = [
+        &[("V1", "1"), ("R1_X1", "1")],                                // IN
+        &[("R1", "1"), ("R2_X1", "1"), ("R1_X1_X5", "2")],             // OUT (stage OUT, leaf B)
+        &[("R1_X1", "2"), ("R1_X1_X5", "1")],                          // X1.MID (leaf A)
+        &[("V1", "2"), ("R1", "2"), ("R2_X1", "2"), ("R3", "2")],      // 0
+        &[("R3", "1")],                                                // MID of the top sheet
+    ];
+    let mut m = oracle::Membership::new();
+    for (k, pins) in nets.iter().enumerate() {
+        for (r, p) in pins.iter() {
+            m.insert((r.to_string(), p.to_string()), k);
+        }
+    }
+    m
+}
+
+fn hier_check(ir: &bs_import::ir::Ir, what: &str) {
+    let nl = netlist::build(ir);
+    let ours = oracle::ours(ir, &nl);
+    let c = oracle::compare(&hier_reference(), &ours);
+    println!("{what}: {} pins, {} mismatched, only reference {}, only ours {} {:?}", c.pins, c.mismatched, c.only_theirs, c.only_ours, c.examples);
+    let notes: Vec<String> = ir.notes.iter().map(|d| d.message.clone()).collect();
+    assert!(!notes.iter().any(|n| n.contains("hierarchical block")), "{what}: {notes:?}");
+    assert_eq!((c.pins, c.mismatched, c.only_theirs, c.only_ours), (12, 0, 0, 0), "{what}: {:?} ours {ours:?}", c.examples);
+    assert_eq!(ir.sheets.iter().map(|s| s.path.as_str()).collect::<Vec<_>>(), ["/", "/X1/", "/X1/X5/"], "{what}");
+}
+
+#[test]
+fn ltspice_hierarchical_blocks_import_as_sheets_with_the_reference_nets() {
+    let dir = hier_dir();
+    let top = std::fs::read(dir.join("top.asc")).unwrap();
+    hier_check(&ltspice::read("top.asc", &top, &DirFiles { root: dir.clone() }).map_err(|d| format!("{d:?}")).unwrap(), "folder");
+    // the whole import: sheets embedded, the check passes, no box, every part a resistor or the source
+    for flat in [false, true] {
+        let r = import("top.asc", &top, &DirFiles { root: dir.clone() }, &Options { add_supplies: false, flat, schematic: None }).map_err(|d| format!("{d:?}")).unwrap();
+        let bad: Vec<String> = r.diags.iter().filter(|d| d.code.starts_with("E_") || d.code.contains("UNMATCHED")).map(|d| format!("{} {}", d.code, d.message)).collect();
+        assert!(bad.is_empty(), "flat={flat}: {bad:?}");
+        if !flat {
+            let s = &r.doc["sheets"][0];
+            assert_eq!(s["name"], "X1", "{s}");
+            let pins: Vec<&str> = s["pins"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+            assert_eq!(pins, ["IN", "OUT"], "{s}");
+            assert_eq!(s["doc"]["sheets"][0]["name"], "X5");
+        } else {
+            let mut ids: Vec<String> = r.doc["parts"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().to_string()).filter(|i| !i.contains('#')).collect();
+            ids.sort();
+            assert_eq!(ids, ["R1", "R3", "S1/R1_X1", "S1/R2_X1", "S1/S2/R1_X1_X5", "V1"], "{ids:?}");
+        }
+    }
+}
+
+#[test]
+fn ltspice_hierarchical_blocks_from_a_flat_zip() {
+    let dir = hier_dir();
+    for prefix in ["", "design/"] {
+        let entries: Vec<(String, Vec<u8>)> = HIER.iter().map(|f| (format!("{prefix}{f}"), std::fs::read(dir.join(f)).unwrap())).collect();
+        let zip = make_zip(&entries);
+        let ir = bs_import::read_ir("design.zip", &zip, &bs_import::MemFiles::default()).map_err(|d| format!("{d:?}")).unwrap();
+        assert_eq!(ir.file, format!("{prefix}top.asc"));
+        hier_check(&ir, &format!("zip '{prefix}'"));
+    }
+}
+
+#[test]
+fn ltspice_block_that_uses_itself_or_has_no_sheet_stays_a_box() {
+    // leaf.asc places the leaf block again: imported once, the inner use is a box with a warning, no endless loop
+    let dir = hier_dir();
+    let mut mem = bs_import::MemFiles::default();
+    for f in HIER {
+        mem.insert(f, std::fs::read(dir.join(f)).unwrap());
+    }
+    let looped = "Version 4\nSHEET 1 880 680\nFLAG 0 0 A\nIOPIN 0 0 BiDir\nFLAG 0 80 B\nIOPIN 0 80 BiDir\nFLAG 400 0 $G_VDD\nSYMBOL res -16 -16 R0\nSYMATTR InstName R1\nSYMATTR Value 2k\nSYMBOL leaf 160 0 R0\nSYMATTR InstName X9\n";
+    mem.insert("leaf.asc", looped.as_bytes().to_vec());
+    let top = std::fs::read(dir.join("top.asc")).unwrap();
+    let ir = ltspice::read("top.asc", &top, &mem).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.sheets.len(), 3);
+    assert!(ir.notes.iter().any(|d| d.message.contains("X9") && d.message.contains("uses its own sheet")), "{:?}", ir.notes);
+    assert!(ir.syms.iter().any(|s| s.reference == "X9_X1_X5"), "the inner use is a box");
+    // $G_ names are global in LTspice; other flag names of a block sheet are local to it
+    assert!(ir.labels.iter().any(|l| l.name == "$G_VDD" && l.kind == bs_import::ir::LabelKind::Global));
+    assert!(ir.labels.iter().any(|l| l.name == "MID" && l.sheet == 1 && l.kind == bs_import::ir::LabelKind::Local));
+    // the block's sheet is missing: a box, and the warning names the file
+    let mut mem2 = bs_import::MemFiles::default();
+    for f in ["top.asc", "stage.asy"] {
+        mem2.insert(f, std::fs::read(dir.join(f)).unwrap());
+    }
+    let ir = ltspice::read("top.asc", &top, &mem2).map_err(|d| format!("{d:?}")).unwrap();
+    assert_eq!(ir.sheets.len(), 1);
+    assert!(ir.notes.iter().any(|d| d.message.contains("X1") && d.message.contains("stage.asc")), "{:?}", ir.notes);
+    assert!(ir.syms.iter().any(|s| s.reference == "X1"));
+}

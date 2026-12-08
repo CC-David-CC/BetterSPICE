@@ -13,7 +13,7 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 | `fuzz_matcher.rs` | Random symbols go through netlist, matcher, emit and check without panic, hang or non-finite number. |
 | `hostile.rs` | Small crafted hostile files are refused or imported in proportion to their size, and never panic. |
 | `import_text_hx3.rs` | What the importer says it reads (file types, messages) matches what it reads. |
-| `ltspice.rs` | LTspice `.asc` import against LTspice example schematics (skipped without LTspice), plus zip import and carried include models (no LTspice needed). |
+| `ltspice.rs` | LTspice `.asc` import against LTspice example schematics (skipped without LTspice), plus zip import, carried include models and hierarchical blocks against a hand-written reference netlist (no LTspice needed). |
 | `modelsym.rs` | A library model takes its LTspice symbol from an `.asy` (hand-written LT5400 fixture) with the pins at the `.asy` positions; a wrong pin count or name gives none. |
 | `ltspice_std_hx3.rs` | Ordinary `.asc` files import with the built-in standard symbol table, without LTspice. |
 | `matcher.rs` | One unit test per matching rule: device type, variant, parameters and pin landing. |
@@ -24,4 +24,4 @@ Integration tests for `bs-import`. Tests that need LTspice or a folder of the us
 
 | Folder | What it holds |
 |---|---|
-| `fixtures/` | `ltspice-proj/` is a small LTspice project (`.asc`, custom `.asy`, `.lib`) used for the zip and include tests. `ltspice-sym/` holds a hand-written LT5400 symbol for `modelsym.rs`. Small committed schematics: KiCad divider, an EasyEDA local project, Altium boards with pad net lists, Multisim samples. |
+| `fixtures/` | `ltspice-proj/` is a small LTspice project (`.asc`, custom `.asy`, `.lib`) used for the zip and include tests. `ltspice-hier/` is a two-level block design (`top.asc`, block `stage` with a nested block `leaf`, each `.asc` + `.asy`) for the hierarchy tests. `ltspice-sym/` holds a hand-written LT5400 symbol for `modelsym.rs`. Small committed schematics: KiCad divider, an EasyEDA local project, Altium boards with pad net lists, Multisim samples. |
