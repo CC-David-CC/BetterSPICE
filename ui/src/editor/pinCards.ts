@@ -389,7 +389,8 @@ export function drawCardsCanvas(ctx: CanvasRenderingContext2D, doc: BscDoc, geo:
   ink: { surface: string; rule: string; text: string; muted: string; ok: string; font: string }, draw = true): [number, number, number, number] | null {
   const k = 1 / scale; // card sizes are screen px: one screen px is 1 / scale world px
   let box: [number, number, number, number] | null = null;
-  for (const p of doc.parts) {
+  // every leader line first, then every card: a line never crosses another card
+  for (const phase of draw ? ['lead', 'box'] : ['size']) for (const p of doc.parts) {
     const c = cardOf(p);
     const g = geo.byId.get(p.id);
     if (!c || !g || !canPin(p)) continue;
@@ -425,13 +426,16 @@ export function drawCardsCanvas(ctx: CanvasRenderingContext2D, doc: BscDoc, geo:
       else { h += lines.length * rowH + 8 * k; if (pinCols) h += 22 * k + (m.pins.length + 1) * rowH + 8 * k; }
     } else h = 28 * k;
     box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x + w), Math.max(box[3], y + h)] : [x, y, x + w, y + h];
-    if (!draw) { ctx.restore(); continue; }
-    // leader
-    const px = Math.max(x, Math.min(ax, x + w)), py = Math.max(y, Math.min(ay, y + h));
-    if (!(ax >= x && ax <= x + w && ay >= y && ay <= y + h)) {
-      ctx.strokeStyle = ink.muted; ctx.fillStyle = ink.muted; ctx.lineWidth = k;
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ax, ay); ctx.stroke();
-      ctx.beginPath(); ctx.arc(ax, ay, 2.5 * k, 0, Math.PI * 2); ctx.fill();
+    if (phase === 'size') { ctx.restore(); continue; }
+    if (phase === 'lead') {
+      const px = Math.max(x, Math.min(ax, x + w)), py = Math.max(y, Math.min(ay, y + h));
+      if (!(ax >= x && ax <= x + w && ay >= y && ay <= y + h)) {
+        ctx.strokeStyle = ink.muted; ctx.fillStyle = ink.muted; ctx.lineWidth = k;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ax, ay, 2.5 * k, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      continue;
     }
     // box
     ctx.fillStyle = ink.surface; ctx.strokeStyle = ink.rule; ctx.lineWidth = k;

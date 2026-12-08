@@ -28,7 +28,7 @@ const shot = async name => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 
 await boot('', srv ? srv.url : opt('--url', 'http://localhost:5175/'));
-if (THEME) await ev(t => { const U = window.__bsState.U; if (U.themeId) U.themeId.value = t; }, THEME);
+if (THEME) { await ev(t => window.__bs.run('view.theme.' + t), THEME); await sleep(500); }
 await ev(d => window.__bsState.C.openDoc(d, '555-astable'), doc);
 await sleep(800);
 await ev(() => { window.__bsEditor.fit(false); window.__bsState.S.play?.(); });

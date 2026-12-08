@@ -887,7 +887,7 @@ export class Editor {
     let b = geo.bounds || [0, 0, 400, 300];
     if (opts.pinCards) {
       // the cards stretch the picture: their boxes measured on a scratch canvas
-      const cb = this.exportCards(document.createElement('canvas').getContext('2d')!, geo, opts.live ?? true ? S.readoutFrame.peek() : null, false);
+      const cb = this.exportCards(document.createElement('canvas').getContext('2d')!, geo, S.readoutFrame.peek(), false);
       if (cb) b = [Math.min(b[0], cb[0]), Math.min(b[1], cb[1]), Math.max(b[2], cb[2]), Math.max(b[3], cb[3])];
     }
     const sc = opts.scale ?? 1, m = (opts.margin ?? 20) * sc;
@@ -1244,8 +1244,9 @@ export class Editor {
     // pinned notes
     this.drawNotes(mainGeo);
 
-    // pinned live values cards: DOM cards on screen (pinCards.ts), drawn into an export only when asked for
-    if (ex?.pinCards) { ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy); this.exportCards(ctx, geo, ex.live ? S.readoutFrame.peek() : null, true); }
+    // pinned live values cards: DOM cards on screen (pinCards.ts), drawn into an export only when asked for, with their
+    // values whether or not the export keeps the live voltage colours
+    if (ex?.pinCards) { ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy); this.exportCards(ctx, geo, S.readoutFrame.peek(), true); }
 
   }
 
