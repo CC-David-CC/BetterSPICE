@@ -1,7 +1,14 @@
 // Physical quantities as signals (1.0.0): a quantity probe ("kind": "q", `part`, `q`) reads a part's readout (a motor's
 // speed, a relay's state, a thermistor's temperature) in the live view and is the engine series `@part[q]` in Simulate;
-// its unit is the engine's (crates/bs-engine/src/readouts.rs `unit`, compared here key by key); a file saved before 1.0.0
-// opens with its probes as they were. Run: node --test ui/tests/physical-signals.test.mjs
+// its unit is the engine's (crates/bs-engine/src/readouts.rs `unit`); a file saved before 1.0.0 opens with its probes as
+// they were.
+//
+// Item 3.7: the engine-vs-Inspector unit comparison used to parse `readouts.rs` with a regex. It is now a behaviour test
+// in `crates/bs-engine/tests/it/ui_readout_units.rs`: it calls the engine's `readouts::unit` for every type/key the
+// Inspector's table names and for every readout a real live part reports. What stays here is what only the UI can show:
+// the probe reads the frame's readout, the engine series name, the probe op, and the Inspector's own unit lookup (the
+// type-specific table), which no engine function can replace.
+// Run: node --test ui/tests/physical-signals.test.mjs
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -104,31 +111,37 @@ test('files saved before 1.0.0 open with their probes unchanged (tests/compat)',
   assert.ok(probes > 50, `${probes} probes`);
 });
 
-test('every readout unit is the engine one (crates/bs-engine/src/readouts.rs)', () => {
-  const src = fs.readFileSync(path.join(here, '..', '..', 'crates', 'bs-engine', 'src', 'readouts.rs'), 'utf8');
-  const body = src.slice(src.indexOf('pub fn unit('), src.indexOf('/// Every readout of `c`'));
-  const byType = [...body.matchAll(/\("([^"]+)"(?:\s*\|\s*"([^"]+)")*(?:\s*\|\s*"([^"]+)")*,\s*((?:"[^"]+"\s*\|?\s*)+)\)\s*=>\s*return\s*"([^"]*)"/g)];
-  const engine = new Map();
-  for (const m of byType) {
-    const types = m[0].slice(1, m[0].indexOf(',')).split('|').map(x => x.trim().replace(/"/g, ''));
-    const keys = m[4].split('|').map(x => x.trim().replace(/"/g, '')).filter(Boolean);
-    for (const t of types) for (const k of keys) engine.set(`${t}/${k}`, m[5]);
-  }
-  const generic = body.slice(body.indexOf('match key {'));
-  for (const m of generic.matchAll(/((?:"[^"]+"\s*\|?\s*)+)=>\s*"([^"]*)"/g)) {
-    for (const k of m[1].split('|').map(x => x.trim().replace(/"/g, '')).filter(Boolean)) engine.set(`*/${k}`, m[2]);
-  }
-  assert.ok(engine.size > 60, `${engine.size} engine entries`);
-  const unitOf = (t, k) => engine.get(`${t}/${k}`) ?? engine.get(`*/${k}`) ?? '';
-  // every key the UI names, for the types the UI singles out and for a plain part
-  const cases = [];
-  for (const [t, keys] of Object.entries(R.PHYSICAL)) for (const k of keys) cases.push([t, k]);
-  for (const k of ['state', 'a', 'i_coil', 'rpm', 'torque', 'angle', 'back_emf', 'tj', 'T', 'r', 'lux', 'i_ph', 'energy', 'f_osc', 'f', 'p', 'v', 'emf', 'force', 'speed', 'dT', 'x']) cases.push(['x', k]);
-  for (const [t, k] of [['lamp', 'T'], ['hall', 'b'], ['solar', 'g'], ['display', 'r'], ['ws2812', 'g'], ['xfmr_wdg', 'B'], ['xfmr_wdg', 'Flux'], ['solenoid', 'x']]) cases.push([t, k]);
-  const bad = cases.filter(([t, k]) => R.readoutUnit(t, k) !== unitOf(t, k)).map(([t, k]) => `${t}.${k}: UI "${R.readoutUnit(t, k)}" engine "${unitOf(t, k)}"`);
-  assert.deepEqual(bad, []);
-  assert.equal(R.readoutUnit('dcmotor', 'rpm'), 'rpm');
+// The engine side of the unit table is in crates/bs-engine/tests/it/ui_readout_units.rs; here is what only this module
+// can show: the Inspector's own lookup, its type-specific entries and the automatic probe name.
+test('the Inspector\'s unit for a readout is the type\'s own entry, else the generic one', () => {
+  // the type-specific keys (BY_TYPE): the same key has a different unit for another type
   assert.equal(R.readoutUnit('lamp', 'T'), 'K');
   assert.equal(R.readoutUnit('ntc', 'T'), '°C');
+  assert.equal(R.readoutUnit('hall', 'b'), 'mT');
+  assert.equal(R.readoutUnit('solar', 'g'), 'W/m²');
+  assert.equal(R.readoutUnit('solenoid', 'x'), 'mm');
+  assert.equal(R.readoutUnit('xfmr_wdg', 'Flux'), 'Wb');
+  assert.equal(R.readoutUnit('xfmr_wdg', 'B'), 'T');
+  assert.equal(R.readoutUnit('xfmr_wdg', 'Lm'), 'H');
+  assert.equal(R.readoutUnit('display', 'r'), '', 'a display channel is a number 0-255');
+  assert.equal(R.readoutUnit('charger', 'state'), '');
+  // the generic table
+  assert.equal(R.readoutUnit('dcmotor', 'rpm'), 'rpm');
+  assert.equal(R.readoutUnit('dcmotor', 'torque'), 'N·m');
+  assert.equal(R.readoutUnit('stepper', 'angle'), '°');
+  assert.equal(R.readoutUnit('fuse', 'i2t_arc'), 'A²s');
+  // the shapes: a PWM output's period is seconds, its duty a percentage; a register address is a label without a unit
+  assert.equal(R.readoutUnit('pwmgen', 'out_period'), 's');
+  assert.equal(R.readoutUnit('pwmgen', 'out_duty'), '');
+  assert.equal(R.readoutUnit('chip', 'reg_1f'), '');
+  assert.equal(R.readoutLabel('chip', 'reg_1f').label, 'Register 0x1F');
+  // a key the table does not name keeps its raw name and no unit
+  assert.equal(R.readoutUnit('dcmotor', 'nope'), '');
+  assert.equal(R.readoutLabel('dcmotor', 'nope'), undefined);
   assert.equal(R.qtyProbeLabel('M1', 'rpm'), 'rpm M1');
+  assert.equal(R.qtyProbeLabel('TH1', 'T'), 'T TH1');
+  // the physical quantities the type menu offers are all keys of the table
+  for (const [type, keys] of Object.entries(R.PHYSICAL)) {
+    for (const k of keys) assert.ok(R.readoutLabel(type, k), `${type}/${k} is not in the Inspector's table`);
+  }
 });

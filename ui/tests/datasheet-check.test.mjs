@@ -1,11 +1,28 @@
 // "Checked against datasheet" (panels/library/dsCheckStore.ts, DatasheetCheck.tsx, the library chip in catalog.ts).
-// Bundles the modules with vite first (a few seconds). Run: node --test ui/tests/datasheet-check.test.mjs
+// Bundles the modules with vite first (a few seconds). The chip filter test (test 3) reads the real catalog.ts through
+// catalog.ts's own exports: CHIPS and passesChips, with a record loaded as the app loads it from the per-model JSON —
+// a model without a record must not pass the chip. The chip's label text in the Library component stays a text check
+// (no DOM renderer here).
+// Run: node --test ui/tests/datasheet-check.test.mjs
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runBrowserChecks, childMain } from './browser-stub.mjs';
+
+/** The child side of test 3: the real catalog filter with the real check store. */
+async function chipChecks(M) {
+  const rec = (o, specs, n = 0) => ({ c: 1, d: '2026-11-20', o, v: 'diodes', k: 'npn', t: 'FMMT555', u: 'https://x.com/a.pdf', h: 'ab', n, s: specs });
+  const OK = { i: 'vcesat', r: 'PASS', lo: undefined, ty: 0.097, hi: 0.3, u: 'V', m: 0.125, p: 4 };
+  M.S.setChecks({ m1: rec('PASS', [OK]) });
+  const m1 = { id: 'm1', status: 'ok', issue: undefined, dialect: 'SPICE', mfr: 'X', kind: 'npn', mpn: 'A', ci: 0 };
+  const m2 = { ...m1, id: 'm2' };
+  return { chips: M.L.CHIPS, ds1: M.L.passesChips(m1, ['Datasheet checked']), ds2: M.L.passesChips(m2, ['Datasheet checked']), all2: M.L.passesChips(m2, ['All']) };
+}
+
+if (process.env.BSPICE_CHECK_CHILD) await childMain(chipChecks);
 
 const ui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let S, V, C;
@@ -55,14 +72,14 @@ test('a placed part: its modelId, but not an edited copy of the model text', () 
   assert.equal(S.checkOfPart({ p: { model: 'X' } }), undefined);
 });
 
-test('the Datasheet checked chip is in the library filter and keeps only checked models', () => {
-  // catalog.ts needs the whole app (window, location) to load, so the wiring is read from its source
-  const src = fs.readFileSync(path.join(ui, 'src/panels/library/catalog.ts'), 'utf8');
-  assert.match(src, /CHIPS = \[[^\]]*'Verified only', 'Datasheet checked'\]/);
-  assert.match(src, /active\.includes\('Datasheet checked'\) && !isChecked\(m\)\) return false/);
+test('the Datasheet checked chip is in the library filter and keeps only checked models', async () => {
+  const d = await runBrowserChecks(import.meta.url, [['L', 'panels/library/catalog.ts'], ['S', 'panels/library/dsCheckStore.ts']]);
+  assert.ok(d.chips.includes('Datasheet checked'), JSON.stringify(d.chips));
+  assert.equal(d.ds1, true, 'a model with a record passes the chip');
+  assert.equal(d.ds2, false, 'a model without a record is kept out of the chip');
+  assert.equal(d.all2, true, 'the All chip still shows the unchecked model');
+  // the chip's own label and tooltip live in the Library component (hook function; no DOM renderer here)
   assert.match(fs.readFileSync(path.join(ui, 'src/panels/library/Library.tsx'), 'utf8'), /\['Datasheet checked', 'Checked against datasheet'\]/);
-  S.setChecks({ m1: rec('PASS', [OK]) });
-  assert.deepEqual(['m1', 'm2'].filter(id => S.isChecked({ id })), ['m1']);
 });
 
 test('SI formatting and the sheet text', () => {

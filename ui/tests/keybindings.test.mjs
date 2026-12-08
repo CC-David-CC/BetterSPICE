@@ -1,5 +1,11 @@
 // The user's own keys: rebind, conflicts (replace / cancel), clear, reset one, reset all, only the differences are saved,
 // the saved keys come back after a restart, and every hint reads the key from the registry.
+//
+// Behaviour test (item 3.7): the first ten tests below already ran the real registry with a small table of stand-in
+// commands. The last two tests used to read `coreCommands.ts`, `editor/keys.ts`, `StatusBar.tsx`, `Toolbar.tsx` and the
+// tour files as text. They now read the real shipped command table (command-table.mjs, the same registry the shell
+// fills), match a key press to its command, render the hook-free StatusBar before and after a rebind, and read the tours'
+// exported step data.
 // Run: node --test ui/tests/keybindings.test.mjs
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,12 +13,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { loadCommandTable, textOf, uiServerConfig } from './command-table.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // a storage the app can write its preferences to (node has none)
 const store = new Map();
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-const server = () => createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+const server = () => createServer(uiServerConfig());
 const vite = await server();
 after(() => vite.close());
 const K = await vite.ssrLoadModule('/src/shell/commands.ts');
@@ -138,24 +145,67 @@ test('a dialog-only command does not clash with a canvas one', () => {
   assert.equal(K.conflictsFor('place.cap', 'Esc').length, 0);
 });
 
+/* ------------------------------------------------ the shipped command table (item 3.7) ------------------------------------------------ */
+// a second Vite instance and its own registry: the real commands register into it, the stand-in table above stays as it is.
+// The stand-in table shares this storage, so start the real registry from a viewer with nothing saved (the tests above
+// rebind keys and save them); the two are separate module instances.
+store.delete('bs.prefs');
+const real = await loadCommandTable();
+after(real.close);
+const R = real.K;
+const STATUS = await real.load('/src/shell/StatusBar.tsx');
+const EDITOR_KEYS = (await real.load('/src/editor/keys.ts')).EDITOR_KEYS;
+const QUICK = (await real.load('/src/tutorial/steps-quick.ts')).QUICK;
+const CHAPTERS = (await real.load('/src/tutorial/steps-full.ts')).CHAPTERS;
+
+/** every string in the tours' exported data (step bodies, titles, Try-it texts; functions and cues are skipped) */
+function tourTexts(v, out = [], depth = 0) {
+  if (depth > 8 || v == null) return out;
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) for (const x of v) tourTexts(x, out, depth + 1);
+  else if (typeof v === 'object') for (const x of Object.values(v)) tourTexts(x, out, depth + 1);
+  return out;
+}
+
 test('the shipped defaults: Space rotates, Shift+Space turns back, Ctrl+R runs, F5 stays Simulate', () => {
-  const src = fs.readFileSync(path.join(here, '../src/shell/coreCommands.ts'), 'utf8');
-  assert.match(src, /id: 'edit\.rotate'[^\n]*hotkey: 'Space'/);
-  assert.match(src, /id: 'edit\.rotateCcw'[^\n]*hotkey: 'Shift\+Space'/);
-  assert.match(src, /id: 'sim\.toggle'[^\n]*hotkey: 'Ctrl\+R'/);
-  assert.match(src, /id: 'sim\.simulate'[^\n]*hotkey: 'F5'/);
-  const keys = fs.readFileSync(path.join(here, '../src/editor/keys.ts'), 'utf8');
-  assert.match(keys, /keys: 'Ctrl\+R', action: 'Run \/ pause/);
+  assert.deepEqual(R.keyOverrides.value, {});
+  const shipped = id => R.getCommand(id).hotkey;
+  assert.equal(shipped('edit.rotate'), 'Space');
+  assert.equal(shipped('edit.rotateCcw'), 'Shift+Space');
+  assert.equal(shipped('sim.toggle'), 'Ctrl+R');
+  assert.equal(shipped('sim.simulate'), 'F5');
+  // the registry is what a key press is matched against, so the press reaches that command
+  assert.equal(R.findCommand('Space').id, 'edit.rotate');
+  assert.equal(R.findCommand('Shift+Space').id, 'edit.rotateCcw');
+  assert.equal(R.findCommand('Ctrl+R').id, 'sim.toggle');
+  assert.equal(R.findCommand('F5').id, 'sim.simulate');
+  // the editor's own key table names the same key for the same action (docs/HOTKEYS.md is generated from it)
+  const row = EDITOR_KEYS.find(r => r.keys === 'Ctrl+R');
+  assert.ok(row, 'the editor key table has the Ctrl+R row');
+  assert.equal(row.action, 'Run / pause the live simulation');
+  assert.equal(R.hotkeyOf('sim.toggle'), 'Ctrl+R');
 });
 
 test('hints are read from the registry, not typed', () => {
-  const read = f => fs.readFileSync(path.join(here, '../src', f), 'utf8');
-  const bar = read('shell/StatusBar.tsx'), tb = read('shell/Toolbar.tsx');
-  assert.match(bar, /hotkeyOf\('edit\.rotate'\)/);
-  assert.match(bar, /keyed\('sim\.toggle', 'run'\)/);
-  assert.ok(!/Space run|Ctrl\+R rotate/.test(bar));
-  assert.match(tb, /hotkeyParen\('sim\.toggle'\)/);
-  const tut = read('tutorial/steps-quick.ts') + read('tutorial/steps-full.ts');
-  assert.ok(!/<kbd>Space<\/kbd>/.test(tut));
-  assert.match(tut, /\{key:sim\.toggle\}/);
+  // a hint fragment from the real registry
+  assert.equal(R.hotkeyParen('sim.toggle'), ' (Ctrl+R)');
+  assert.equal(R.hotkeyOf('sim.toggle'), 'Ctrl+R');
+  R.setBinding('sim.toggle', 'Ctrl+Alt+P');
+  try {
+    assert.equal(R.hotkeyParen('sim.toggle'), ' (Ctrl+Alt+P)');
+    // the status bar is hook-free: call it and read what it draws
+    const text = textOf(STATUS.StatusBar()).join(' ');
+    assert.match(text, /Ctrl\+Alt\+P run/, 'the status bar hint shows the key the user gave it');
+    assert.doesNotMatch(text, /Ctrl\+R run/, 'the shipped key is not typed there');
+  } finally { R.resetAllBindings(); }
+  // the toolbar has hooks (no DOM runner in this checkout): the smallest check that it asks the registry, not a literal
+  const toolbar = fs.readFileSync(new URL('../src/shell/Toolbar.tsx', import.meta.url), 'utf8');
+  assert.match(toolbar, /hotkeyParen\('sim\.toggle'\)/);
+  assert.ok(!/\(Ctrl\+R\)/.test(toolbar), 'the Simulate tooltip does not type the key');
+  // the tours show the run key through the {key:...} token (Tutorial.tsx fills it from the registry), never as a typed
+  // Space keycap; tour-integrity (item 3.7, set 2) checks every token names a registered command
+  const tours = QUICK.concat(...CHAPTERS.map(c => c.steps));
+  const texts = tourTexts(tours);
+  assert.ok(texts.some(t => t.includes('{key:sim.toggle}')), 'the tours name the run key through the registry');
+  assert.deepEqual(texts.filter(t => t.includes('<kbd>Space</kbd>')), [], 'no tour types the rebindable Space key');
 });

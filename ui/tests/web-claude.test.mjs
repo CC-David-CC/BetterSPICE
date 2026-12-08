@@ -2,10 +2,38 @@
 // (ui/src/web/claude/shape.ts). The Durable Object runs here on a fake storage and fake sockets. Run: node --test ui/tests/web-claude.test.mjs
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as W from '../../web/claude.js';
 import { ipKeyOf } from '../../web/ip.js';
 import { toMcpResult, cleanArgs, filterExamples, MAX_TEXT, LIMITS } from '../src/web/claude/shape.ts';
 import tools from '../../web/mcp-tools.json' with { type: 'json' };
+import { runBrowserChecks, childMain } from './browser-stub.mjs';
+
+/** The child side of the dispatcher check (the real modules run in a child node process: browser-stub.mjs). */
+async function dispatchChecks(M, stub) {
+  const list = JSON.parse(fs.readFileSync(new URL('../../web/mcp-tools.json', import.meta.url), 'utf8'));
+  M.U.takeOver();
+  M.U.aiBlockedUntil.value = Date.now() + 600000; // the same signal Take over sets, held open for the whole loop
+  const out = [];
+  for (const t of list) {
+    if (t.name === 'list_examples') continue; // answered by the tab itself (ui/src/web/claude/link.ts), checked below
+    const r = await Promise.race([
+      Promise.resolve().then(() => M.B.callAsAgent(t.name, {}, 'W77')),
+      new Promise(res => { const h = setTimeout(() => res({ timeout: true }), 20000); h.unref?.(); }),
+    ]);
+    out.push({ name: t.name, code: r && r.error ? r.error.code : r && r.timeout ? 'timeout' : 'result' });
+  }
+  // the tab's end of the pairing: it runs list_examples itself and answers with an MCP tool result
+  M.LK.startPairing();
+  const sock = stub.sockets[stub.sockets.length - 1];
+  sock.onmessage({ data: JSON.stringify({ t: 'paired' }) });
+  sock.onmessage({ data: JSON.stringify({ t: 'call', id: 7, tool: 'list_examples', args: {} }) });
+  let reply = null;
+  for (let i = 0; i < 4000 && !(reply = sock.sent.find(m => m.t === 'result' && m.id === 7)); i++) await new Promise(r => setTimeout(r, 5));
+  return { tools: out, tab: { ack: sock.sent.some(m => m.t === 'ack' && m.id === 7), ok: !!(reply && reply.result && !reply.result.isError), reply: reply ? JSON.stringify(reply).slice(0, 300) : null } };
+}
+
+if (process.env.BSPICE_CHECK_CHILD) await childMain(dispatchChecks);
 
 /* ------------------------------------------------------------ fakes */
 function fakeCtx() {
@@ -132,12 +160,17 @@ test('the web tool list leaves out what needs the disk or the desktop, and its p
   assert.ok(!JSON.stringify(tools).includes('justify'));
 });
 test('every tool the web list offers is a method of the in-page dispatcher or a tool of the tab', async () => {
-  const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../src/agent/bridge.ts', import.meta.url), 'utf8');
-  for (const t of tools) {
-    if (t.name === 'list_examples') continue; // answered by ui/src/web/claude/link.ts
-    assert.match(src, new RegExp(`^  (async )?${t.name}\\b|^  '?${t.name}'?:`, 'm'), t.name);
-  }
+  const d = await runBrowserChecks(import.meta.url, [['B', 'agent/bridge.ts'], ['LK', 'web/claude/link.ts'], ['U', 'state/ui.ts']]);
+  const missing = d.tools.filter(t => t.code === -32601);
+  assert.deepEqual(missing, [], 'offered with no dispatcher method');
+  const stuck = d.tools.filter(t => t.code === 'timeout');
+  assert.deepEqual(stuck, [], 'the dispatcher did not answer in 20 s');
+  // with Take over held, the bridge answers every edit tool with -32001 before it runs (checked here so a slow or
+  // destructive tool is never executed just to see that its method exists); read-only tools still answer for real
+  const ran = d.tools.filter(t => !/^(get_|list_|screenshot|parts[._]|symbols[._])/.test(t.name) && t.code !== -32001);
+  assert.deepEqual(ran, [], 'a tool that should be blocked ran while the user held Take over');
+  assert.equal(d.tab.ack, true, 'the tab did not acknowledge the call');
+  assert.equal(d.tab.ok, true, `the tab did not answer list_examples: ${d.tab.reply}`);
 });
 test('notifications and responses get no answer, bad messages and unknown tools get an error', async () => {
   assert.equal(await W.answer({ jsonrpc: '2.0', method: 'notifications/initialized' }, rel), null);

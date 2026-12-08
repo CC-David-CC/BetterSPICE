@@ -154,6 +154,8 @@ mod tf;
 mod timer555_family;
 mod tline;
 mod trap_guard;
+mod ui_param_keys;
+mod ui_readout_units;
 mod unknown_keys;
 mod v4_bsrc;
 mod v4_comparator;
