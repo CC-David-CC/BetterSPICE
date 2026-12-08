@@ -1,0 +1,76 @@
+{
+  "bsc": 1,
+  "name": "p17: plain non-hierarchical circuit (flat export stays byte-identical)",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "R1",
+      "type": "res",
+      "pins": [
+        [0, 0],
+        [8, 0]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "R2",
+      "type": "res",
+      "pins": [
+        [8, 0],
+        [8, 8]
+      ],
+      "p": {
+        "r": 2000
+      }
+    },
+    {
+      "id": "C1",
+      "type": "cap",
+      "pins": [
+        [8, 0],
+        [8, 8]
+      ],
+      "p": {
+        "c": 1e-07
+      }
+    },
+    {
+      "id": "G1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "G2",
+      "type": "gnd",
+      "pins": [
+        [8, 8]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "VIN",
+      "at": [0, 0]
+    },
+    {
+      "name": "OUT",
+      "at": [8, 0]
+    }
+  ],
+  "probes": []
+}

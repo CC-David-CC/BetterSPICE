@@ -200,8 +200,8 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
 
 /// The 1 kohm resistors of [`sp_noise_gen`] stand for a datasheet noise density, which does not follow the circuit
 /// temperature: at a `.temp` other than 27 degC they keep 27 degC as their own `temp` (ngspice scales a resistor's
-/// thermal noise with its temperature).
-fn noise_gens_at_27(deck: &str) -> String {
+/// thermal noise with its temperature). Also used by `export_hier`, which applies it to the whole hierarchical deck.
+pub(crate) fn noise_gens_at_27(deck: &str) -> String {
     deck.lines()
         .map(|l| {
             let mut w = l.split_whitespace();
@@ -376,7 +376,10 @@ fn passive_x_ind(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut Stri
     }
 }
 
-fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String, ac: bool) {
+/// One part of a deck: its card set in `out`, its `.model` cards in `models`, `ac` puts `AC 1` on the source (the
+/// caller writes the title, bypass notes, `.temp` and any open-input ties). Also used by `export_hier` for the body
+/// of a `.subckt`, so it writes cards only and never changes what `to_spice_ac` writes on the flat path.
+pub(crate) fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String, ac: bool) {
     let n = |k: usize| names[p.nets[k]].clone();
     let id = &comment_text(&p.id);
     match p.kind.as_str() {

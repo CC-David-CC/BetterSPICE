@@ -1,0 +1,116 @@
+{
+  "bsc": 1,
+  "name": "p17: a global label inside a sheet, joined to a parent net of the same name",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [26, 2],
+        [26, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [26, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [],
+  "probes": [],
+  "globals": [
+    {
+      "name": "SDA",
+      "at": [0, 0]
+    }
+  ],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Gain",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "gain",
+        "parts": [
+          {
+            "id": "R1",
+            "type": "res",
+            "pins": [
+              [0, 0],
+              [6, 0]
+            ],
+            "p": {
+              "r": 2000
+            }
+          },
+          {
+            "id": "R2",
+            "type": "res",
+            "pins": [
+              [6, 0],
+              [6, 4]
+            ],
+            "p": {
+              "r": 1000
+            }
+          },
+          {
+            "id": "G1",
+            "type": "gnd",
+            "pins": [
+              [6, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "globals": [
+          {
+            "name": "SDA",
+            "at": [0, 0]
+          }
+        ],
+        "ports": [
+          {
+            "name": "OUT",
+            "at": [6, 0]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -897,11 +897,31 @@ pub fn validate(bsc_json: &str) -> JsValue {
     imp::validate(bsc_json)
 }
 
-/// ngspice netlist of a circuit (File -> Export SPICE netlist). Throws EngineError when it does not load.
+/// ngspice netlist of a circuit (File -> Export SPICE netlist). Flat by default; `hier: true` writes the hierarchical
+/// deck instead: one `.subckt` per sheet definition, one `X` line per placement, globals and power flags inside a
+/// sheet as extra ports. Flat and hierarchical keep the shape of this entry point (`.end`); a vendor (`subckt`) part
+/// is refused with the part named (there is no hierarchical vendor deck). Sheets must be embedded: a browser build has
+/// no folder to read a sheet `file` from, and the engine reports the file it could not read. Throws EngineError.
 #[cfg(feature = "engine")]
 #[wasm_bindgen(js_name = exportSpice)]
-pub fn export_spice(bsc_json: &str) -> Result<String, JsValue> {
-    let c = bs_engine::load(bsc_json).map_err(|d| imp::throw(&d))?;
+pub fn export_spice(bsc_json: &str, hier: Option<bool>) -> Result<String, JsValue> {
+    export_spice_deck(bsc_json, hier.unwrap_or(false)).map_err(|d| imp::throw(&d))
+}
+
+/// The text [`export_spice`] returns; separate so the native tests can call it (constructing a `JsValue` error off wasm
+/// panics). `hier: false` is the flat deck exactly as before (the same `to_spice_deck` call).
+#[cfg(feature = "engine")]
+fn export_spice_deck(bsc_json: &str, hier: bool) -> Result<String, Vec<bs_engine::Diag>> {
+    if hier {
+        // the engine writer emits no `.end` (the CLI shape); this entry point has always written one
+        let mut deck = bs_engine::export_hier::to_spice_hier(bsc_json, std::path::Path::new("."))?;
+        if !deck.ends_with('\n') {
+            deck.push('\n');
+        }
+        deck.push_str(".end\n");
+        return Ok(deck);
+    }
+    let c = bs_engine::load(bsc_json)?;
     Ok(bs_engine::export::to_spice_deck(&c, &[]))
 }
 
@@ -1018,5 +1038,59 @@ pub fn import_file(bytes: &[u8], name: &str, options: Option<String>, extra_name
             let _ = Reflect::set(&e, &JsValue::from_str("diags"), &to_js(&d));
             Err(e.into())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(feature = "engine")]
+    use super::export_spice_deck;
+
+    /// P17: `exportSpice` keeps its old flat deck with no second argument, and `hier: true` writes one `.subckt` for a
+    /// sheet placed twice plus two `X` lines, with the `.end` this entry point has always written.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn export_spice_writes_the_flat_deck_by_default_and_a_hierarchical_one_when_asked() {
+        let amp = r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":2000}},
+                        {"id":"R2","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000}},
+                        {"id":"G","type":"gnd","pins":[[8,4]]}],
+                    "ports":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[8,0]}]}"#;
+        let doc = r#"{"bsc":1,"name":"t",
+              "parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+                       {"id":"RL","type":"res","pins":[[46,2],[46,6]],"p":{"r":1000}},
+                       {"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"G2","type":"gnd","pins":[[46,6]]}],
+              "labels":[{"name":"VIN","at":[0,0]},{"name":"VIN","at":[20,2]},{"name":"MID","at":[26,2]},
+                        {"name":"MID","at":[40,2]},{"name":"OUT","at":[46,2]}],
+              "sheets":[
+                {"id":"S1","name":"Amp","at":[20,0],"size":[6,4],
+                 "pins":[{"name":"IN","side":"l","offset":2},{"name":"OUT","side":"r","offset":2}],"doc":__AMP__},
+                {"id":"S2","name":"Amp","at":[40,0],"size":[6,4],
+                 "pins":[{"name":"IN","side":"l","offset":2},{"name":"OUT","side":"r","offset":2}],"doc":__AMP__}]}"#
+            .replace("__AMP__", amp);
+        let flat = export_spice_deck(&doc, false).unwrap();
+        assert!(flat.ends_with(".end\n") && !flat.contains(".subckt"), "{flat}");
+        assert!(flat.contains("RS1_R1 VIN MID 2e3") && flat.contains("RS2_R1 MID OUT 2e3"), "{flat}");
+        let hier = export_spice_deck(&doc, true).unwrap();
+        assert_eq!(hier.matches(".subckt ").count(), 1, "{hier}");
+        assert_eq!(hier.lines().filter(|l| l.starts_with("XS")).count(), 2, "{hier}");
+        assert!(hier.ends_with(".end\n"), "{hier}");
+        assert!(hier.contains(".subckt Amp IN OUT"), "{hier}");
+    }
+
+    /// P17: a vendor (`subckt`) part has no hierarchical form; `hier` is refused with the part named rather than
+    /// writing a flat or behavioural deck. The flat export keeps its old shape (the part as a comment).
+    #[cfg(feature = "engine")]
+    #[test]
+    fn export_spice_refuses_a_vendor_part_with_hier() {
+        let doc = r#"{"bsc":1,"name":"vendor",
+          "parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+                   {"id":"U1","type":"subckt","pins":[[0,0],[6,0]],
+                    "p":{"model":"LM358","pinmap":[0,1],"modelText":".subckt LM358 in out\nE1 out 0 in 0 1\n.ends\n"}},
+                   {"id":"G","type":"gnd","pins":[[0,4]]}],
+          "labels":[{"name":"IN","at":[0,0]}]}"#;
+        let e = export_spice_deck(doc, true).expect_err("hier must refuse a vendor part");
+        let all = format!("{e:?}");
+        assert!(all.contains("U1") && all.contains("LM358") && all.contains("does not write vendor models"), "{all}");
+        assert!(export_spice_deck(doc, false).unwrap().contains("not exported"));
     }
 }

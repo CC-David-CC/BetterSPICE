@@ -1410,7 +1410,11 @@ edits the same document you see, with the same operations as your own clicks.
   Each one is checked against ngspice. From 0.8.0 the voltage-controlled switch exports with the engine's own smooth
   law and is compared point by point. Relays, manual switches, motors, self-heating thermal parts, memories and
   microcontrollers have no netlist equivalent and are still listed in the comment. For a circuit with a vendor model,
-  `bspice export-spice` writes the netlist Simulate runs (see section 5).
+  `bspice export-spice` writes the netlist Simulate runs (see section 5). From 1.2.0
+  `bspice export-spice f.bsc --hier -o out.cir` keeps the sheets instead of flattening them: one `.subckt` per sheet
+  content and one `X` line per placement, with the global labels and power flags used inside a sheet as extra ports.
+  Use it when another SPICE tool should read your sheets as subcircuits; flat stays the default. A circuit with a
+  vendor model is refused with `--hier`, because the accurate deck it needs is flat.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),

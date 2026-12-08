@@ -38,7 +38,10 @@ USAGE
                                              loop gain T(f) by double injection at a break point: crossover,
                                              phase margin, gain margin
   bspice render <file.bsc> --png <out.png> [--scale 20]
-  bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
+  bspice export-spice <file.bsc> [--hier] [-o out.cir]
+                                             ngspice netlist of the circuit; --hier: one .subckt per sheet definition
+                                             and one X line per placement (flat stays the default); a circuit with
+                                             vendor models needs the accurate deck and is refused with --hier
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>] [--timeout 600]
                                              --timeout: seconds before ngspice is stopped (default 600, 0 = none),
                                              or with min / h (10min, 2h)
@@ -128,7 +131,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "pz" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
         "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
-        "export-spice" => &["o", "out"],
+        "export-spice" => &["o", "out", "hier"],
         "ngspice" => &["analysis", "a", "out", "o", "timeout"],
         "verify" => &["all", "grid", "failures", "html", "json", "no-cache", "cache"],
         "test" => &["junit", "analysis"],
@@ -164,7 +167,7 @@ fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
 
 fn is_flag(name: &str) -> bool {
     // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor" | "hier")
 }
 
 /// The usage lines of one command, cut from `USAGE` (its entry and the lines that continue it), or for `bspice help`
@@ -753,12 +756,17 @@ fn cmd_render(args: &Args) -> ExitCode {
 
 fn cmd_export_spice(args: &Args) -> ExitCode {
     let Some(file) = args.pos.first() else { return usage_err("export-spice needs a .bsc file") };
+    // `--hier` is a switch (is_flag): it must not take the next word (`--hier -o x.cir`), and a value is a usage error
+    if args.opts.iter().any(|(k, _)| k == "hier") {
+        return usage_err("`--hier` is a switch: write `--hier` (it takes no value)");
+    }
+    let hier = args.flags.iter().any(|f| f == "hier");
     let text = match read(file) {
         Ok(t) => t,
         Err(c) => return c,
     };
     let _ = &text;
-    match bs_cli::sim::export_spice_path(Path::new(file)) {
+    match bs_cli::sim::export_spice_path_with(Path::new(file), hier) {
         Ok(net) => match args.opt(&["o", "out"]) {
             Some(p) if refuse_overwrite(file, p).is_some() => ExitCode::from(1),
             Some(p) => match std::fs::write(p, net) {
@@ -1220,6 +1228,9 @@ mod tests {
         let v = usage_of("verify").unwrap();
         assert!(v.contains("bspice verify <dir|file.bsc>") && !v.contains("verify-vendor"), "{v}");
         assert!(usage_of("op").unwrap().contains("DC operating point"));
+        // P17: the export command's help names the opt-in hierarchical form
+        let v = usage_of("export-spice").unwrap();
+        assert!(v.contains("[--hier]") && v.contains("one .subckt per sheet definition"), "{v}");
         assert!(usage_of("help").unwrap().contains("bspice tran"));
         assert!(usage_of("bogus").is_none());
     }
@@ -1238,7 +1249,7 @@ mod tests {
 
     #[test]
     fn boolean_switches_do_not_swallow_the_file() {
-        for sw in ["--flat", "--no-supplies", "--force", "--models-only", "--quiet"] {
+        for sw in ["--flat", "--no-supplies", "--force", "--models-only", "--quiet", "--hier"] {
             let a = args(&[sw, "board.zip", "--out", "x.bsc"]);
             assert_eq!(a.pos, vec!["board.zip".to_string()], "{sw} swallowed the file");
             assert!(a.flags.iter().any(|f| format!("--{f}") == sw), "{sw} should be a flag");
@@ -1261,6 +1272,9 @@ mod tests {
         assert_eq!(unknown_option("tline-calc", &args(&["microstrip", "--w", "3m"])), None);
         assert_eq!(unknown_option("tline-calc", &args(&["f.bsc", "--w", "3m"])).as_deref(), Some("--w"));
         assert_eq!(unknown_option("tran", &args(&["f.bsc", "--help"])), None);
+        // P17: --hier belongs to export-spice only
+        assert_eq!(unknown_option("export-spice", &args(&["f.bsc", "--hier"])), None);
+        assert_eq!(unknown_option("op", &args(&["f.bsc", "--hier"])).as_deref(), Some("--hier"));
     }
 
     #[test]

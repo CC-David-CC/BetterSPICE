@@ -1,0 +1,200 @@
+{
+  "bsc": 1,
+  "name": "p17: two embedded sheets with the same display name and different content",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [46, 2],
+        [46, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [46, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "IN",
+      "at": [20, 2]
+    },
+    {
+      "name": "MID",
+      "at": [26, 2]
+    },
+    {
+      "name": "MID",
+      "at": [40, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [46, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Stage",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "stage-a",
+        "parts": [
+          {
+            "id": "R1",
+            "type": "res",
+            "pins": [
+              [0, 0],
+              [8, 0]
+            ],
+            "p": {
+              "r": 2000
+            }
+          },
+          {
+            "id": "R2",
+            "type": "res",
+            "pins": [
+              [8, 0],
+              [8, 4]
+            ],
+            "p": {
+              "r": 1000
+            }
+          },
+          {
+            "id": "G1",
+            "type": "gnd",
+            "pins": [
+              [8, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "ports": [
+          {
+            "name": "IN",
+            "at": [0, 0]
+          },
+          {
+            "name": "OUT",
+            "at": [8, 0]
+          }
+        ]
+      }
+    },
+    {
+      "id": "S2",
+      "name": "Stage",
+      "at": [40, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "stage-b",
+        "parts": [
+          {
+            "id": "R3",
+            "type": "res",
+            "pins": [
+              [0, 0],
+              [8, 0]
+            ],
+            "p": {
+              "r": 4000
+            }
+          },
+          {
+            "id": "C1",
+            "type": "cap",
+            "pins": [
+              [8, 0],
+              [8, 4]
+            ],
+            "p": {
+              "c": 1e-07
+            }
+          },
+          {
+            "id": "G1",
+            "type": "gnd",
+            "pins": [
+              [8, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "ports": [
+          {
+            "name": "IN",
+            "at": [0, 0]
+          },
+          {
+            "name": "OUT",
+            "at": [8, 0]
+          }
+        ]
+      }
+    }
+  ]
+}

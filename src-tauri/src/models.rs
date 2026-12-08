@@ -21,10 +21,21 @@ pub async fn simulate_accurate(json: String, analysis: String, params: Option<Va
     }
 }
 
-/// `export_accurate_deck({ json, path? })`: the netlist with the vendor definitions spliced in, for File > Export SPICE
-/// netlist; null when the circuit has no vendor-model part. `path` is the circuit's file, for models next to it.
+/// `export_accurate_deck({ json, path?, hier? })`: the netlist with the vendor definitions spliced in, for File > Export
+/// SPICE netlist; null when the circuit has no vendor-model part. `path` is the circuit's file, for models next to it.
+/// `hier: true` is **refused** with a Diag: the accurate deck writes every vendor definition at the top level of a flat
+/// deck, so it has no hierarchical form. A circuit without vendor models exports hierarchically through the WASM
+/// `exportSpice(json, true)` (the function the export dialog's checkbox must call).
 #[tauri::command]
-pub async fn export_accurate_deck(json: String, path: Option<String>) -> Result<Option<String>, Value> {
+pub async fn export_accurate_deck(json: String, path: Option<String>, hier: Option<bool>) -> Result<Option<String>, Value> {
+    if hier == Some(true) {
+        let d = bs_engine::Diag::error(
+            bs_engine::codes::E_MODEL,
+            "The accurate deck (vendor models) has no hierarchical form: its vendor definitions are written at the top level of a flat deck.",
+            "Export the flat netlist for this circuit, or remove the vendor models and export the hierarchical netlist (`bspice export-spice --hier`).",
+        );
+        return Err(serde_json::to_value(vec![d]).unwrap_or(Value::Null));
+    }
     let base = path.as_deref().and_then(|p| std::path::Path::new(p).parent()).filter(|p| p.is_absolute()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     let res = tauri::async_runtime::spawn_blocking(move || bs_models::accurate::export_deck_json(&json, &base)).await;
     match res {

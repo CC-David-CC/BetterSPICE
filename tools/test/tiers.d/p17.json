@@ -1,0 +1,103 @@
+{
+  "entries": [
+    {
+      "id": "p17-hier-engine",
+      "tier": "weekly",
+      "cmd": [
+        "cargo",
+        "test",
+        "--profile",
+        "quick",
+        "-p",
+        "bs-engine",
+        "--test",
+        "it",
+        "p17_hier::"
+      ],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 150,
+      "doc": "Item P17: the engine tests of the hierarchical ngspice export (crates/bs-engine/tests/it/p17_hier.rs, writer in crates/bs-engine/src/export_hier.rs) on the fixtures in tests/circuits/p17: a sheet placed twice is one .subckt and two X lines, nested sheets, a global and a power flag inside a sheet as extra ports, two same-name sheets as Stage and Stage_2, the vendor-part and pin-shadows-global refusals, and the flat deck unchanged."
+    },
+    {
+      "id": "p17-hier-cli",
+      "tier": "weekly",
+      "cmd": [
+        "cargo",
+        "test",
+        "--profile",
+        "quick",
+        "-p",
+        "bs-cli",
+        "--test",
+        "p17_hier"
+      ],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 300,
+      "doc": "Item P17: the CLI surface (crates/bs-cli/tests/p17_hier.rs): bspice export-spice --hier on a sheet placed twice is one .subckt and two X lines with no analysis card and no .end, --hier takes no value and is in the help, the vendor refusal names the part and writes no file, and the flat default of all 21 hierarchical examples is byte-identical to the W36 baseline hashes."
+    },
+    {
+      "id": "p17-hier-smoke-alu-slice",
+      "tier": "weekly",
+      "cmd": [
+        "{bspice}",
+        "export-spice",
+        "examples/combinational-logic/alu-slice-1bit.bsc",
+        "--hier",
+        "-o",
+        "{tmp}/alu-slice-1bit.cir"
+      ],
+      "timeout_s": 120,
+      "lane": "p17-export",
+      "needs": [
+        "bspice"
+      ],
+      "parse": "exit",
+      "est_s": 2,
+      "doc": "Item P17 smoke on a real example with sheets: bspice export-spice --hier writes the hierarchical deck of examples/combinational-logic/alu-slice-1bit.bsc (two sheet placements) instead of refusing it or writing the flat deck. The deck shape is asserted by the two cargo entries; this checks the command, the file path and the sheet resolution on examples/."
+    },
+    {
+      "id": "p17-hier-smoke-pipeline-adc",
+      "tier": "weekly",
+      "cmd": [
+        "{bspice}",
+        "export-spice",
+        "examples/discrete-data-converters/pipeline-adc-three-1p5bit-stages.bsc",
+        "--hier",
+        "-o",
+        "{tmp}/pipeline-adc-three-1p5bit-stages.cir"
+      ],
+      "timeout_s": 120,
+      "lane": "p17-export",
+      "needs": [
+        "bspice"
+      ],
+      "parse": "exit",
+      "est_s": 2,
+      "doc": "Item P17 smoke: the same hierarchical export on a second real example with sheets, the three-stage pipeline ADC (three sheet placements, 20 kB), so a broken sheet lookup on a bigger file fails the tier too."
+    },
+    {
+      "id": "p17-hier-mcp-export",
+      "tier": "weekly",
+      "cmd": [
+        "{bspice}",
+        "app",
+        "export-spice",
+        "--path",
+        "examples/combinational-logic/alu-slice-1bit.bsc",
+        "--hier"
+      ],
+      "timeout_s": 120,
+      "lane": "p17-export",
+      "needs": [
+        "bspice"
+      ],
+      "parse": "exit",
+      "est_s": 2,
+      "doc": "Item P17: the MCP tool export_spice with hier true, through its bspice app command (the same dispatch). It reads the file on disk and prints {path, hier, netlist}; a vendor-model circuit would be refused as a tool error."
+    }
+  ]
+}

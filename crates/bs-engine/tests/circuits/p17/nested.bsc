@@ -1,0 +1,185 @@
+{
+  "bsc": 1,
+  "name": "p17: nested sheets (a sheet inside a sheet), a pin crossing each boundary",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [28, 2],
+        [28, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [28, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "IN",
+      "at": [20, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [28, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Stage",
+      "at": [20, 0],
+      "size": [8, 6],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "stage",
+        "parts": [
+          {
+            "id": "R1",
+            "type": "res",
+            "pins": [
+              [0, 0],
+              [4, 0]
+            ],
+            "p": {
+              "r": 1000
+            }
+          }
+        ],
+        "wires": [],
+        "labels": [
+          {
+            "name": "MID",
+            "at": [4, 0]
+          },
+          {
+            "name": "MID",
+            "at": [10, 2]
+          }
+        ],
+        "probes": [],
+        "ports": [
+          {
+            "name": "IN",
+            "at": [0, 0]
+          },
+          {
+            "name": "OUT",
+            "at": [16, 2]
+          }
+        ],
+        "sheets": [
+          {
+            "id": "S2",
+            "name": "Cell",
+            "at": [10, 0],
+            "size": [6, 4],
+            "pins": [
+              {
+                "name": "IN",
+                "side": "l",
+                "offset": 2
+              },
+              {
+                "name": "OUT",
+                "side": "r",
+                "offset": 2
+              }
+            ],
+            "doc": {
+              "bsc": 1,
+              "name": "cell",
+              "parts": [
+                {
+                  "id": "R2",
+                  "type": "res",
+                  "pins": [
+                    [0, 0],
+                    [6, 0]
+                  ],
+                  "p": {
+                    "r": 1000
+                  }
+                },
+                {
+                  "id": "R3",
+                  "type": "res",
+                  "pins": [
+                    [6, 0],
+                    [6, 4]
+                  ],
+                  "p": {
+                    "r": 2000
+                  }
+                },
+                {
+                  "id": "G1",
+                  "type": "gnd",
+                  "pins": [
+                    [6, 4]
+                  ]
+                }
+              ],
+              "wires": [],
+              "labels": [],
+              "probes": [],
+              "ports": [
+                {
+                  "name": "IN",
+                  "at": [0, 0]
+                },
+                {
+                  "name": "OUT",
+                  "at": [6, 0]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

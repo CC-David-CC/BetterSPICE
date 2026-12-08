@@ -111,7 +111,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 43 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|
@@ -161,6 +161,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 43 tools (`t
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
+| `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` (`hier` default false: flat) | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). See [Hierarchical SPICE export](#hierarchical-spice-export) |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
 | `get_engine_input` (control API only, not an MCP tool) | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
 | `get_events` (MCP only) | | events received since the last call |
@@ -183,7 +184,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
-| `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
+| `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
@@ -206,6 +207,34 @@ format version as `1.0` loads as version 1; any other version is refused with `E
 **Headless placement (0.8.0).** `apply` with `add` on a headless file places a library row as the library tile does: the
 variant, the pins of every type and variant (a table generated from the editor catalog, 562 rows) and the catalog defaults
 (a zener at bv 5.075 V, an NMOS with cgs 20 pF).
+
+## Hierarchical SPICE export
+
+`bspice export-spice <file.bsc> [--hier] [-o out.cir]` writes the ngspice netlist. Flat is the default and byte-identical to earlier releases; `--hier` (1.2.0) keeps the sheet structure instead of flattening it:
+
+- **One `.subckt` per distinct sheet content, one `X` line per placement.** A sheet file placed twice is one definition and two `X` lines; the same content embedded and copied is one definition too. The definition's ports are the first placement's sheet pins that reach inside (a child port, or a child label of that name), in their declared order; a ground pin is node `0` and not a port. Two embedded sheets with the same name but different content get distinct names (`Stage`, `Stage_2`).
+- **Nested sheets become definitions side by side** (SPICE does not nest definitions), each inner `X` line inside its parent's body. A definition's body holds that sheet's own parts (with its own local names), its nested `X` lines and its `.model` cards; ngspice scopes a `.model` inside a `.subckt` to that definition.
+- **A global label, power flag or isolated-ground domain used inside a sheet is an extra port `G_<name>`** on every definition it crosses, so the net stays one node at every level. No `.global` is written; `GND`/`0` is not a port. The isolated-ground barrier and a power flag's voltage source are written once, at the top level.
+- **The deck has the flat CLI deck's shape:** no analysis lines and no `.end`. Append `.op`, `.tran ...` and `.end` yourself before ngspice runs it. A circuit with no sheets exports its flat deck.
+- **`--hier` is a switch:** it takes no value (`--hier=false` is a usage error, exit 2).
+
+Refusals write no deck and exit 1 with an `E_MODEL` line (JSON, on stdout) naming the part or pin and the fix; with `-o` the file is not created:
+
+- **A vendor model or a `subckt` part** (`E_MODEL`: "vendor models need the accurate deck, which is flat. Hierarchical export does not write vendor models."). The part is named with its model, and a part inside a sheet with the flat id: `S1/U1 (BUF)`. Export flat, or remove the vendor models. The same holds for a built-in part with a vendor catalog model, which Simulate also runs on the accurate deck.
+- **A sheet pin whose name is also a global label or power flag inside that sheet** (`E_MODEL`, naming the sheet and the pin): inside the sheet they would be one node, and a `.subckt` pin cannot be a global. Rename the pin or the global.
+- Also refused: two placements of one definition with different pin sets, duplicate pin names, a child port with no parent pin, duplicate or empty sheet ids.
+
+The MCP tool `export_spice` takes `{path, hier?}` (`path` is required; `hier` is true or false, default `false` = the flat deck) and returns `{path, hier, netlist, mode}`: the deck text under `netlist` and `mode: "headless"` (the tool reads the file itself and is never forwarded to the window). It reads the file at `path` and never the open document (the open document has no sheets left, so the hierarchical writer cannot use it), and a refusal is a tool error (`-32010`, `isError: true`) whose message is the diag message and fix, with `data.diags` holding the `E_MODEL` diag. `bspice app export-spice --path f.bsc [--hier]` prints that JSON without an MCP client.
+
+```json
+{"path": "examples/combinational-logic/alu-slice-1bit.bsc", "hier": true}
+```
+
+returns
+
+```json
+{"path": "examples/combinational-logic/alu-slice-1bit.bsc", "hier": true, "netlist": "* alu slice\n...", "mode": "headless"}
+```
 
 ## Noise and pole-zero
 
@@ -401,4 +430,5 @@ error (`isError: true`) comes inside one data marker:
 | Browser relay | `crates/bs-cli/src/relay.rs` (`bspice serve`) |
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
+| Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |

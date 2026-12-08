@@ -122,6 +122,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `misc_devices.rs` | Pot, battery, fuse, sine current source, 8-pin op-amp, IGBT, power conservation, AC initial conditions and LED colour. |
 | `models_a.rs` | The `models-a` types load and solve without `W_NO_MODEL` and meet datasheet numbers. |
 | `mos_body_bias_fixed_nodes.rs` | A MOSFET with every terminal held by a source and a strong reverse body bias gives the ngspice currents. |
+| `p17_hier.rs` | The hierarchical ngspice export (`src/export_hier.rs`) on the `circuits/p17/` fixtures: one `.subckt` per sheet definition and one `X` line per placement, nested sheets, a global and a power flag inside a sheet as extra ports, two same-name sheets as `Stage` and `Stage_2`, the vendor-part and pin-shadows-global refusals, and the unchanged flat deck. |
 | `p2_acmag.rs` | `ac_mag` and `ac_phase` on a source drive the AC analysis only, not noise, pole-zero or loop gain. |
 | `p2_poly.rs` | POLY controlled sources against closed forms. |
 | `p2_selfheat.rs` | Junction self-heating against hand calculations. |

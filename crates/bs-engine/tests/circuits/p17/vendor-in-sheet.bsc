@@ -1,0 +1,106 @@
+{
+  "bsc": 1,
+  "name": "p17: a vendor subckt part (own model text) inside a sheet (D10 refusal case)",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [26, 2],
+        [26, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [26, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "IN",
+      "at": [20, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Vendor",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "vendor",
+        "parts": [
+          {
+            "id": "U1",
+            "type": "subckt",
+            "pins": [
+              [0, 0],
+              [6, 0]
+            ],
+            "p": {
+              "model": "BUF",
+              "pinmap": [0, 1],
+              "modelText": ".subckt BUF in out\nE1 out 0 in 0 1\n.ends\n"
+            }
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "ports": [
+          {
+            "name": "IN",
+            "at": [0, 0]
+          },
+          {
+            "name": "OUT",
+            "at": [6, 0]
+          }
+        ]
+      }
+    }
+  ]
+}

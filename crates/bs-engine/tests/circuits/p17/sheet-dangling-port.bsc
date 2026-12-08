@@ -1,0 +1,87 @@
+{
+  "bsc": 1,
+  "name": "p17: a dangling logic input reaching a sheet port (the tie belongs once, at the level where the net is complete)",
+  "parts": [
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [40, 2],
+        [40, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [40, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "OUT",
+      "at": [26, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [40, 2]
+    },
+    {
+      "name": "FLOAT",
+      "at": [20, 6]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Gate",
+      "at": [20, 0],
+      "size": [6, 8],
+      "pins": [
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        },
+        {
+          "name": "FLOAT",
+          "side": "l",
+          "offset": 6
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "gate",
+        "parts": [
+          {
+            "id": "U1",
+            "type": "not",
+            "pins": [
+              [0, 4],
+              [12, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "ports": [
+          {
+            "name": "OUT",
+            "at": [12, 4]
+          },
+          {
+            "name": "FLOAT",
+            "at": [0, 4]
+          }
+        ]
+      }
+    }
+  ]
+}

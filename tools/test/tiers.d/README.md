@@ -9,6 +9,7 @@ One file per work package. `run_tier.py` reads every `*.json` here next to `../t
 | `ib3.json` | The entries that run the tests marked ignored. |
 | `ib4.json` | `ib4-loud-skips`: the self check of the loud skips. |
 | `id10.json` | `live-quality-web`: the browser check of Live quality. |
+| `p17.json` | `p17-hier-engine`, `p17-hier-cli`, `p17-hier-smoke-alu-slice`, `p17-hier-smoke-pipeline-adc` and `p17-hier-mcp-export` (weekly tier, item P17): the engine and CLI tests of the hierarchical SPICE export plus `bspice export-spice --hier` on two examples with sheets and through the `bspice app` (`export_spice`) command. |
 | `p18-version-sweep.json` | `version-sweep-selftest` and `version-sweep-report` (prerelease tier, item P18): the self test of `tools/release/version_sweep.py` and the sweep itself in report mode. |
 | `v100.json` | The real-app scripts of 1.0.0. |
 | `v5.json` | `close-box`, `dpi-scale`, `update-local`, `linux-smoke`. |

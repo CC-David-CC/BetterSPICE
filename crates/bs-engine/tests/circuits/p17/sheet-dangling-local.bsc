@@ -1,0 +1,79 @@
+{
+  "bsc": 1,
+  "name": "p17: a dangling logic input on a net local to a sheet (the flat deck's 1 GOhm tie belongs inside the .subckt)",
+  "parts": [
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [40, 2],
+        [40, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [40, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "OUT",
+      "at": [26, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [40, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Inverter",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "inverter",
+        "parts": [
+          {
+            "id": "U1",
+            "type": "not",
+            "pins": [
+              [0, 4],
+              [12, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [
+          {
+            "name": "A",
+            "at": [0, 4]
+          }
+        ],
+        "probes": [],
+        "ports": [
+          {
+            "name": "OUT",
+            "at": [12, 4]
+          }
+        ]
+      }
+    }
+  ]
+}

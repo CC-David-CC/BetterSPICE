@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "amp (sheet definition, placed twice by sheet-twice.bsc)",
+  "parts": [
+    {
+      "id": "R1",
+      "type": "res",
+      "pins": [
+        [0, 0],
+        [8, 0]
+      ],
+      "p": {
+        "r": 2000
+      }
+    },
+    {
+      "id": "R2",
+      "type": "res",
+      "pins": [
+        [8, 0],
+        [8, 4]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "G1",
+      "type": "gnd",
+      "pins": [
+        [8, 4]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [],
+  "probes": [],
+  "ports": [
+    {
+      "name": "IN",
+      "at": [0, 0]
+    },
+    {
+      "name": "OUT",
+      "at": [8, 0]
+    }
+  ]
+}

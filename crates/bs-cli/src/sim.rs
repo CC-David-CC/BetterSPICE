@@ -201,19 +201,35 @@ pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> 
 /// ngspice netlist of a `.bsc` file on disk (child sheets resolved). It is the deck Simulate runs: the lines the run
 /// leaves out of model text (`.control` blocks and the rest, `bs_ngspice::without_deck_scripts`) are comments here too.
 pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
+    export_spice_path_with(path, false)
+}
+
+/// [`export_spice_path`] with the P17 hierarchical option: `hier: true` writes one `.subckt` per sheet definition and
+/// one `X` line per placement instead of the flat deck. The shape stays the flat CLI deck's (no analysis lines, no
+/// `.end`); flat stays the default and byte-identical. A circuit Simulate runs on the accurate (vendor-model) deck is
+/// refused with the parts named: the accurate deck is flat, so there is no hierarchical form of it to write.
+pub fn export_spice_path_with(path: &std::path::Path, hier: bool) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "spice-export")]
     {
-        spice_deck_of(path).map(|d| bs_ngspice::without_deck_scripts(&d))
+        spice_deck_of(path, hier).map(|d| bs_ngspice::without_deck_scripts(&d))
     }
     #[cfg(not(feature = "spice-export"))]
     {
+        // without the exporter the flat call says why; `hier` cannot do better
+        drop(hier);
         export_spice(&read_file(path)?)
     }
 }
 
 #[cfg(feature = "spice-export")]
-fn spice_deck_of(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
-    let c = imp::load_in(&read_file(path)?, &base_of(path))?;
+fn spice_deck_of(path: &std::path::Path, hier: bool) -> Result<String, Vec<DiagJson>> {
+    let text = read_file(path)?;
+    let base = base_of(path);
+    if hier {
+        // the hierarchical writer needs the raw document: loading flattens the sheets away
+        return hier_deck_of(&text, &base);
+    }
+    let c = imp::load_in(&text, &base)?;
     let subckt = c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false));
     // a built-in part with a vendor model (an op-amp with a catalog modelId) runs that model in Simulate, so the
     // export is the deck Simulate runs too: it wrote the behavioural stand-in before, which is not what Simulate runs
@@ -238,6 +254,43 @@ fn spice_deck_of(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
         };
     }
     Ok(bs_engine::export::to_spice(&c))
+}
+
+/// The hierarchical deck of a raw `.bsc` text whose sheet `file`s are relative to `base` (P17). The flat circuit is
+/// built first: it runs the same checks the flat export runs and decides whether Simulate would run the accurate
+/// (vendor-model) deck. Then the engine's writer reads the raw document itself, because loading flattens the sheets
+/// away.
+#[cfg(feature = "spice-export")]
+fn hier_deck_of(src: &str, base: &std::path::Path) -> Result<String, Vec<DiagJson>> {
+    let c = imp::load_in(src, base)?;
+    if bs_models::accurate::needs_accurate(&c) {
+        return Err(hier_needs_accurate(&c));
+    }
+    bs_engine::export_hier::to_spice_hier(src, base).map_err(imp::conv)
+}
+
+/// The `--hier` / `hier: true` refusal for a circuit Simulate runs on the accurate (vendor-model) deck: the accurate
+/// deck is flat, so there is no hierarchical form of it to write. The parts are named with their model (and their
+/// sheet, in the flat id prefix); a flat or behavioural deck under this option would be a silent lie.
+#[cfg(feature = "spice-export")]
+fn hier_needs_accurate(c: &bs_engine::Circuit) -> Vec<DiagJson> {
+    let mut parts = Vec::new();
+    for p in &c.parts {
+        if p.kind != "subckt" && !bs_models::accurate::has_vendor_model(p) {
+            continue;
+        }
+        let model = ["model", "modelId"].iter().find_map(|k| p.str(k)).map(str::trim).filter(|s| !s.is_empty());
+        parts.push(match model {
+            Some(m) => format!("{} ({m})", p.id),
+            None => p.id.clone(),
+        });
+    }
+    let list = if parts.is_empty() { "This circuit".to_string() } else { parts.join(", ") };
+    vec![DiagJson::error(
+        "E_MODEL",
+        format!("{list}: vendor models need the accurate deck, which is flat. Hierarchical export does not write vendor models."),
+        "Export the flat netlist for this circuit (without --hier); the accurate deck path stays flat. Or remove the vendor models and export the hierarchical netlist.",
+    )]
 }
 
 pub fn engine_available() -> bool {
@@ -903,19 +956,81 @@ mod tests {
             assert_eq!(e[0].code, "E_PARAM", "{bad}: {:?}", e[0]);
         }
     }
+
+    /// P17: an embedded sheet placed twice is one `.subckt` and two `X` lines; without `hier` the deck is the flat deck
+    /// (the two placements prefixed, no `.subckt`), so the option is opt-in only.
+    #[test]
+    fn a_hierarchical_deck_is_opt_in_and_one_definition_for_two_placements() {
+        let amp = r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":2000}},
+                        {"id":"R2","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000}},
+                        {"id":"G","type":"gnd","pins":[[8,4]]}],
+                    "ports":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[8,0]}]}"#;
+        let doc = r#"{"bsc":1,"name":"t",
+              "parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+                       {"id":"RL","type":"res","pins":[[46,2],[46,6]],"p":{"r":1000}},
+                       {"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"G2","type":"gnd","pins":[[46,6]]}],
+              "labels":[{"name":"VIN","at":[0,0]},{"name":"VIN","at":[20,2]},{"name":"MID","at":[26,2]},
+                        {"name":"MID","at":[40,2]},{"name":"OUT","at":[46,2]}],
+              "sheets":[
+                {"id":"S1","name":"Amp","at":[20,0],"size":[6,4],
+                 "pins":[{"name":"IN","side":"l","offset":2},{"name":"OUT","side":"r","offset":2}],"doc":__AMP__},
+                {"id":"S2","name":"Amp","at":[40,0],"size":[6,4],
+                 "pins":[{"name":"IN","side":"l","offset":2},{"name":"OUT","side":"r","offset":2}],"doc":__AMP__}]}"#
+            .replace("__AMP__", amp);
+        let flat = super::export_spice_with(&doc, false).unwrap();
+        assert!(!flat.contains(".subckt"), "{flat}");
+        assert!(flat.contains("RS1_R1 VIN MID 2e3") && flat.contains("RS2_R1 MID OUT 2e3"), "{flat}");
+        // the default call is that same flat deck
+        assert_eq!(super::export_spice(&doc).unwrap(), flat);
+        let hier = super::export_spice_with(&doc, true).unwrap();
+        assert_eq!(hier.matches(".subckt ").count(), 1, "{hier}");
+        assert_eq!(hier.matches(".ends").count(), 1, "{hier}");
+        assert_eq!(hier.lines().filter(|l| l.starts_with("XS")).count(), 2, "{hier}");
+        assert!(hier.contains(".subckt Amp IN OUT"), "{hier}");
+        assert!(!hier.contains(".end\n"), "no .end on this path: {hier}");
+    }
+
+    /// P17: a circuit Simulate runs on the accurate (vendor) deck has no hierarchical form; the export says so and
+    /// names the parts instead of writing the flat or a behavioural deck. The flat default still exports.
+    #[test]
+    fn a_vendor_circuit_is_refused_with_hier_and_names_the_parts() {
+        let doc = r#"{"bsc":1,"name":"vendor",
+          "parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+                   {"id":"U1","type":"subckt","pins":[[0,0],[6,0]],
+                    "p":{"model":"LM358","pinmap":[0,1],"modelText":".subckt LM358 in out\nE1 out 0 in 0 1\n.ends\n"}},
+                   {"id":"G","type":"gnd","pins":[[0,4]]}],
+          "labels":[{"name":"IN","at":[0,0]}]}"#;
+        let e = super::export_spice_with(doc, true).expect_err("hier must refuse the accurate deck");
+        let all = format!("{e:?}");
+        assert!(all.contains("U1 (LM358)"), "{all}");
+        assert!(all.contains("vendor models need the accurate deck"), "{all}");
+        assert!(all.contains("without --hier"), "{all}");
+        let flat = super::export_spice_with(doc, false).unwrap();
+        assert!(flat.contains("U1") && !flat.contains(".subckt LM358"), "{flat}");
+    }
 }
 
 /// ngspice netlist of a `.bsc` circuit (`bspice export-spice`). Uses `bs_engine::export::to_spice`
 /// (cargo feature `spice-export`, on once AG1 lands the exporter).
 pub fn export_spice(json: &str) -> Result<String, Vec<DiagJson>> {
+    export_spice_with(json, false)
+}
+
+/// [`export_spice`] with the P17 hierarchical option. The JSON form has no folder, so a sheet `file` cannot be
+/// resolved here: use [`export_spice_path_with`] for a circuit with sheet files. An accurate (vendor-model) circuit is
+/// refused exactly as on the file path.
+pub fn export_spice_with(json: &str, hier: bool) -> Result<String, Vec<DiagJson>> {
     #[cfg(feature = "spice-export")]
     {
+        if hier {
+            return hier_deck_of(json, std::path::Path::new("."));
+        }
         let c = bs_engine::load(json).map_err(imp::conv)?;
         Ok(bs_engine::export::to_spice(&c))
     }
     #[cfg(not(feature = "spice-export"))]
     {
-        let _ = json;
+        let _ = (json, hier);
         Err(vec![DiagJson::error(
             "E_ENGINE_MISSING",
             "export-spice needs bs_engine::export::to_spice, which this build does not include (cargo feature `spice-export` of bs-cli is off).",

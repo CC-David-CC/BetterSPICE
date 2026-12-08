@@ -2,6 +2,12 @@
 
 `bs-cli` builds the `bspice` program and the `bs_cli` library. The program (`src/main.rs`) runs the analyses (`op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain`), `render`, `export-spice`, `report`, `import`, `parts`, `models`, `verify`, `test` (design checks with JUnit output for CI), `mcp` (an MCP server over stdio) and `serve` (a relay for the browser UI). The library holds the pieces that the desktop app (`src-tauri`) shares: the engine adapter `sim.rs`, the agent control API in `hub.rs`, document operations in `doc.rs`, the drawing-quality gate in `drawing.rs` and the schematic renderer in `render.rs`. It depends on `bs-engine`, `bs-ngspice`, `bs-models`, `bs-parts`, `bs-import`, `bs-verify` and `bs-cols`. Only `src-tauri` depends on it. The agent API is described in [AGENT_API.md](../../docs/AGENT_API.md). Run the tests with `cargo test -p bs-cli`.
 
+## Hierarchical SPICE export (`export-spice --hier`, MCP `export_spice`)
+
+`bspice export-spice <file.bsc> [--hier] [-o out.cir]` writes the ngspice netlist; flat is the default and byte-identical to earlier releases. `--hier` (P17) keeps the sheets: one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port `G_<name>`, no `.global`, and the flat CLI deck shape (no analysis lines and no `.end`). A circuit Simulate would run on the accurate (vendor-model) deck is refused with `E_MODEL`, naming each part and its model; export that one flat. Code: `cmd_export_spice` in `src/main.rs`, `export_spice_path_with` / `hier_deck_of` in `src/sim.rs`, the writer in `bs_engine::export_hier::to_spice_hier`.
+
+The MCP tool `export_spice` takes `{path, hier?}` (`hier` default false), reads the `.bsc` file on disk (never the open document) and returns `{path, hier, netlist, mode}` (`mode` is `"headless"`); `bspice app export-spice --path f.bsc [--hier]` prints the same JSON. A vendor-model circuit is refused the same way. It is a read-only tool, so it works without a window.
+
 ## Files
 
 | File | What it does |

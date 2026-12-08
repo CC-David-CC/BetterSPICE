@@ -1,0 +1,125 @@
+{
+  "bsc": 1,
+  "name": "p17: a sheet pin named like a global label inside the sheet (D4 shadowing refusal case)",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [20, 2],
+        [20, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [20, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [26, 2],
+        [26, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [26, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [],
+  "probes": [],
+  "globals": [
+    {
+      "name": "SDA",
+      "at": [20, 2]
+    }
+  ],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Shadow",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "SDA",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ],
+      "doc": {
+        "bsc": 1,
+        "name": "shadow",
+        "parts": [
+          {
+            "id": "R1",
+            "type": "res",
+            "pins": [
+              [0, 0],
+              [6, 0]
+            ],
+            "p": {
+              "r": 2000
+            }
+          },
+          {
+            "id": "R2",
+            "type": "res",
+            "pins": [
+              [6, 0],
+              [6, 4]
+            ],
+            "p": {
+              "r": 1000
+            }
+          },
+          {
+            "id": "G1",
+            "type": "gnd",
+            "pins": [
+              [6, 4]
+            ]
+          }
+        ],
+        "wires": [],
+        "labels": [],
+        "probes": [],
+        "globals": [
+          {
+            "name": "SDA",
+            "at": [0, 0]
+          }
+        ],
+        "ports": [
+          {
+            "name": "SDA",
+            "at": [0, 0]
+          },
+          {
+            "name": "OUT",
+            "at": [6, 0]
+          }
+        ]
+      }
+    }
+  ]
+}

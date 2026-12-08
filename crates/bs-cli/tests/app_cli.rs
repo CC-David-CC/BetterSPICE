@@ -267,6 +267,7 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("import_file", vec!["import-file", "{dir}/min.kicad_sch", "--flat"], 0, "\"format\":\"kicad\""),
         ("run_analysis", vec!["--file", "{rc}", "run-analysis", "tran", "--stop", "1m", "--max-step", "10u"], 0, "\"analysis\":\"tran\""),
         ("get_report", vec!["--file", "{rc}", "get-report", "--out", "{dir}/report.html", "--max-chars", "200"], 0, "report.html"),
+        ("export_spice", vec!["export-spice", "--path", "{rc}"], 0, "\"netlist\""),
         ("verify_circuit", vec!["--file", "{rc}", "verify-circuit"], 0, "\"file\""),
         ("get_events", vec!["get-events"], 0, "\"events\":[]"),
     ]
@@ -317,6 +318,7 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         ("run_analysis", vec!["run-analysis", "ac", "--source", "V1", "--f-start", "10", "--f-stop", "1meg"], "run_analysis", json!({"analysis": "ac", "source": "V1", "fStart": 10, "fStop": "1meg"})),
         // computed by bspice on the window's engine-input document
         ("get_report", vec!["get-report", "--out", "{dir}/app-report.html", "--max-chars", "100"], "get_engine_input", json!({})),
+        ("export_spice", vec!["export-spice", "--path", "C:/x/a.bsc"], "", json!(null)),
         ("verify_circuit", vec!["verify-circuit"], "get_engine_input", json!({})),
         // answered from the events the window pushed (see app_events_are_returned_and_streamed)
         ("get_events", vec!["get-events"], "", json!(null)),

@@ -1,0 +1,106 @@
+{
+  "bsc": 1,
+  "name": "p17: one sheet file placed twice (two instances of one definition)",
+  "parts": [
+    {
+      "id": "V1",
+      "type": "vdc",
+      "pins": [
+        [0, 0],
+        [0, 8]
+      ],
+      "p": {
+        "v": 5
+      }
+    },
+    {
+      "id": "GND1",
+      "type": "gnd",
+      "pins": [
+        [0, 8]
+      ]
+    },
+    {
+      "id": "RLOAD",
+      "type": "res",
+      "pins": [
+        [46, 2],
+        [46, 6]
+      ],
+      "p": {
+        "r": 1000
+      }
+    },
+    {
+      "id": "GND2",
+      "type": "gnd",
+      "pins": [
+        [46, 6]
+      ]
+    }
+  ],
+  "wires": [],
+  "labels": [
+    {
+      "name": "VIN",
+      "at": [0, 0]
+    },
+    {
+      "name": "VIN",
+      "at": [20, 2]
+    },
+    {
+      "name": "MID",
+      "at": [26, 2]
+    },
+    {
+      "name": "MID",
+      "at": [40, 2]
+    },
+    {
+      "name": "OUT",
+      "at": [46, 2]
+    }
+  ],
+  "probes": [],
+  "sheets": [
+    {
+      "id": "S1",
+      "name": "Amp",
+      "file": "amp.bsc",
+      "at": [20, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Amp",
+      "file": "amp.bsc",
+      "at": [40, 0],
+      "size": [6, 4],
+      "pins": [
+        {
+          "name": "IN",
+          "side": "l",
+          "offset": 2
+        },
+        {
+          "name": "OUT",
+          "side": "r",
+          "offset": 2
+        }
+      ]
+    }
+  ]
+}
