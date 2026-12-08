@@ -64,8 +64,8 @@ pub fn tools() -> Vec<Value> {
         tool("pause", "Pause the live simulation (app only).", json!({}), &[]),
         tool(
             "simulate",
-            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
+            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin), tf {out, source} (DC transfer function: gain V(out)/source, input resistance at the source, output resistance at the output node, V(out) at the operating point), four {out, freq, harmonics, grid, periods, settle} (Fourier analysis at `freq` of the last whole periods of the transient, ngspice .four: harmonics with magnitude, phase and THD). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "four"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz / tf / four: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'); default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0"}, "maxMemory": {"description": "headless tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg', a bare 'm' is refused). Default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h'. A bare 'm' is refused, it is milli in SPICE values)"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
             &["analysis"],
         ),
         tool(
@@ -134,8 +134,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "run_analysis",
-            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins). Returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net. noise and pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "all": {"type": "boolean", "description": "true: return every signal of the run, probed or not"}}),
+            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} / tf {out, source} / four {out, freq, harmonics, grid, periods, settle} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins, the transfer function's gain and resistances, the Fourier harmonics and THD). Returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins, tf: gain and impedances, four: the harmonic table and THD). Headless: same as simulate.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain", "tf", "four"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net. noise, pz, tf and four: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "freq": {"description": "four: the fundamental frequency in Hz, a number or text with an SI suffix ('1k'); default the first source's frequency"}, "harmonics": {"type": "integer", "description": "four: highest harmonic, 1 to 50, default 9"}, "grid": {"type": "integer", "description": "four: uniform-grid points per period, default 200"}, "periods": {"type": "integer", "description": "four: whole periods of the last part of the run, default 1"}, "settle": {"description": "four: seconds after which the window must start, default 0"}, "all": {"type": "boolean", "description": "true: return every signal of the run, probed or not"}}),
             &["analysis"],
         ),
         tool(
@@ -157,13 +157,13 @@ pub fn tools() -> Vec<Value> {
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
 /// `kind: "ac"` used to run the default analysis without a word.
-const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "at", "author"];
+const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "at", "freq", "f0", "harmonics", "grid", "periods", "settle", "author"];
 
 fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
     let Some(o) = a.as_object() else { return Ok(()) };
     for k in o.keys() {
         if !RUN_ANALYSIS_ARGS.contains(&k.as_str()) {
-            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac, dc, noise, pz or loopgain)." } else { "" };
+            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac, dc, noise, pz, loopgain, tf or four)." } else { "" };
             return Err(tool_err(format!("run_analysis has no parameter `{k}`.{hint} It takes: {}.", RUN_ANALYSIS_ARGS.iter().filter(|x| **x != "author").cloned().collect::<Vec<_>>().join(", "))));
         }
     }
@@ -1326,6 +1326,19 @@ fn first_message(d: &[bs_engine::Diag]) -> String {
 
 /// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
 pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Value> {
+    if matches!(analysis.to_ascii_lowercase().as_str(), "tf" | "transfer" | "transfer_function") {
+        // the `.tf` solve is the engine's linearised MNA; a vendor subcircuit exists only in ngspice, so there is no
+        // matching matrix here (an AC sweep would give the gain but not the two resistances)
+        return Err(serde_json::to_value(vec![DiagJson::error(
+            "E_PARAM",
+            "The transfer function needs the built-in engine, and this circuit uses vendor models.",
+            "Run tf on a circuit built from the engine's own parts, or use the AC analysis (its low-frequency gain is the same number).",
+        )])
+        .unwrap_or(Value::Null));
+    }
+    if matches!(analysis.to_ascii_lowercase().as_str(), "four" | "fourier") {
+        return accurate_four(json, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
+    }
     if matches!(analysis.to_ascii_lowercase().as_str(), "noise" | "pz") {
         return accurate_noise_pz(json, analysis, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
     }
@@ -1341,6 +1354,53 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
     // "pspice" when the circuit has Cadence-encrypted vendor models (bs_models::pspice), else "ngspice"
     if let (Some(e), Some(o)) = (r.get("engine").and_then(|e| e.as_str()), v.as_object_mut()) {
         o.insert("engine".into(), json!(e));
+    }
+    Ok(v)
+}
+
+/// `.four` of a vendor-model circuit (R-8 of the P2 plan): the transient is ngspice's (the accurate `tran`), and the
+/// harmonics are the one Fourier core on its waves (`bs_engine::four::four_of`). The analysis is post-processing, so a
+/// vendor subcircuit needs no special case beyond its transient; the result says `engine: "ngspice"` and carries the
+/// deck in `netlist`, as the other accurate-mode analyses do. The Fourier settings are resolved as the native path
+/// resolves them (`crate::sim::four_setup`: the call, then `sim.four`, then the defaults).
+fn accurate_four(json: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Vec<crate::diag::DiagJson>> {
+    use crate::diag::DiagJson;
+    let c = bs_engine::load(json).map_err(crate::sim::conv_diags)?;
+    let setup = crate::sim::four_setup(&c, params)?;
+    // the transient's stop and step are the Fourier plan's (or the call's); they go into the accurate tran's arguments
+    let mut tran = params.clone();
+    if let Value::Object(m) = &mut tran {
+        m.insert("stop".into(), json!(setup.stop));
+        m.insert("maxStep".into(), json!(setup.max_step));
+    }
+    let mut r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, "tran", &tran, base_dir).map_err(crate::sim::conv_diags)?;
+    let w = crate::ngspice::NgWaves::from_value_moving(r.get_mut("waves").map(Value::take).unwrap_or(Value::Null)).map_err(|e| {
+        vec![DiagJson::error(
+            "E_INTERNAL",
+            format!("The ngspice transient of the Fourier analysis could not be read: {e}."),
+            "Report the circuit file. Use the live engine meanwhile.",
+        )]
+    })?;
+    let waves = crate::ngspice::into_waves(w);
+    let res = bs_engine::four::four_of(&waves, &setup.signal, &setup.options).map_err(crate::sim::conv_diags)?;
+    let mut v = serde_json::to_value(&res).map_err(|e| {
+        vec![DiagJson::error("E_INTERNAL", format!("Could not serialize the Fourier result: {e}."), "Report this with the circuit attached.")]
+    })?;
+    let mut diags = r.get("diags").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("analysis".into(), json!("four"));
+        o.insert("engine".into(), json!("ngspice"));
+        if let Some(n) = r.get("netlist") {
+            o.insert("netlist".into(), n.clone());
+        }
+        // the transient's own diagnostics (ngspice's warnings, the model files' notes) join the result's
+        if let Some(more) = o.get("diags").and_then(|d| d.as_array()).cloned() {
+            let mut all = more;
+            all.append(&mut diags);
+            o.insert("diags".into(), Value::Array(all));
+        } else {
+            o.insert("diags".into(), Value::Array(diags));
+        }
     }
     Ok(v)
 }
@@ -1465,6 +1525,20 @@ fn sim_summary(last: &Last) -> Value {
             out[k] = r.get(k).cloned().unwrap_or(Value::Null);
         }
         out["unit"] = json!("re, im in rad/s, f in Hz, q of complex pairs");
+    }
+    // transfer function: the gain and the two resistances (no waveform series; the engine's own result, not pz's)
+    if r.get("input_impedance").is_some() && r.get("output_impedance").is_some() {
+        for k in ["output", "source", "transfer", "gain", "input_impedance", "output_impedance", "v_out"] {
+            out[k] = r.get(k).cloned().unwrap_or(Value::Null);
+        }
+        out["unit"] = json!("gain in V/V (V/A for a current source), impedances in ohm, v_out in V at the operating point");
+    }
+    // Fourier: the table of the last whole periods (harmonics with magnitude and phase, THD as a fraction)
+    if r.get("thd").is_some() && r.get("harmonics").is_some() {
+        for k in ["signal", "output", "f0", "grid", "periods", "interp_degree", "from", "to", "thd", "harmonics"] {
+            out[k] = r.get(k).cloned().unwrap_or(Value::Null);
+        }
+        out["unit"] = json!("f0 in Hz, mag in V peak, phase in degrees, thd a fraction (0.01 = 1 %)");
     }
     if let Some(d) = r.get("diags") {
         out["diags"] = d.clone();
@@ -2242,6 +2316,121 @@ mod platform_tests {
             {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 4]]}}
         ]})).unwrap();
         h.call("simulate", &json!({"analysis": "op"})).expect("a circuit with parts runs");
+    }
+
+    /// P2: the MCP `simulate` tool runs the new `.tf` analysis headless, its summary carries the three numbers, and the
+    /// tool schema offers the name (that enum is what refuses a name before the engine ever sees it).
+    #[test]
+    fn simulate_runs_the_transfer_function() {
+        let doc = json!({"bsc": 1, "name": "div", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 10}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": {"r": 1000}},
+            {"id": "R2", "type": "res", "pins": [[10, 0], [10, 4]], "p": {"r": 2000}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]}],
+            "wires": [[0, 4, 10, 4]], "labels": [{"name": "OUT", "at": [10, 0]}], "probes": []});
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": doc})).unwrap();
+        let s = h.call("simulate", &json!({"analysis": "tf"})).expect("simulate tf");
+        assert_eq!(s["analysis"], "tf");
+        assert_eq!(s["output"], "V(OUT)");
+        assert_eq!(s["source"], "V1");
+        assert!((s["gain"].as_f64().unwrap() - 2.0 / 3.0).abs() < 1e-9, "{s}");
+        assert!((s["input_impedance"].as_f64().unwrap() - 3000.0).abs() < 1e-6, "{s}");
+        assert!((s["output_impedance"].as_f64().unwrap() - 2000.0 / 3.0).abs() < 1e-6, "{s}");
+        let tools = tools();
+        for name in ["simulate", "run_analysis"] {
+            let t = tools.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("no tool {name}"));
+            let names = t["inputSchema"]["properties"]["analysis"]["enum"].as_array().unwrap();
+            assert!(names.iter().any(|v| v == "tf"), "{name}: {names:?}");
+        }
+    }
+
+    /// P2: the MCP `simulate` tool runs the new `.four` analysis headless: the summary carries the harmonic table and
+    /// the THD, and the tool schema offers the name (that enum is what refuses a name before the engine sees it).
+    #[test]
+    fn simulate_runs_the_fourier_analysis() {
+        let doc = json!({"bsc": 1, "name": "sine", "parts": [
+            {"id": "V1", "type": "vsin", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [0, 4]], "p": {"r": 1000}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]}],
+            "labels": [{"name": "OUT", "at": [0, 0]}], "probes": []});
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": doc})).unwrap();
+        let s = h.call("simulate", &json!({"analysis": "four", "freq": 1000, "harmonics": 3})).expect("simulate four");
+        assert_eq!(s["analysis"], "four");
+        assert_eq!(s["signal"], "V(OUT)");
+        assert_eq!(s["f0"], 1000.0);
+        assert_eq!(s["harmonics"].as_array().unwrap().len(), 3);
+        assert!((s["harmonics"][0]["mag"].as_f64().unwrap() - 1.0).abs() < 1e-3, "{s}");
+        assert!(s["thd"].as_f64().unwrap() < 1e-4, "{s}");
+        let tools = tools();
+        for name in ["simulate", "run_analysis"] {
+            let t = tools.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("no tool {name}"));
+            let names = t["inputSchema"]["properties"]["analysis"]["enum"].as_array().unwrap();
+            assert!(names.iter().any(|v| v == "four"), "{name}: {names:?}");
+        }
+    }
+
+    /// P2/R-8 (W65's MINOR): the vendor-model `.tf` path refuses with one E_PARAM that says why and names the way out.
+    /// The refusal is decided from the analysis name before any model file is read, so a synthetic `subckt` part in a
+    /// temp folder (no installed vendor model library) is enough to reach it.
+    #[test]
+    fn the_vendor_model_transfer_function_is_refused() {
+        let dir = std::env::temp_dir().join(format!("bs_mcp_tf_vendor_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out\nE1 out 0 in 0 1\n.ends\n").unwrap();
+        let json = json!({"bsc": 1, "name": "v", "sim": {}, "parts": [
+            {"id": "V1", "type": "vsin", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]},
+            {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "BUF", "lib": "v.lib", "pinmap": [0, 1]}}],
+            "wires": [], "labels": [{"name": "OUT", "at": [8, 0]}], "probes": []})
+        .to_string();
+        assert!(accurate_needed(&json), "a subckt part is the vendor (ngspice) path");
+        // every spelling the dispatcher accepts: tf, transfer, transfer_function, any case
+        for analysis in ["tf", "TF", "transfer", "transfer_function"] {
+            let e = accurate_simulate(&json, analysis, &json!({}), &dir).expect_err(analysis);
+            let v: Vec<Value> = serde_json::from_value(e).expect("diags as JSON");
+            assert_eq!(v.len(), 1, "{analysis}: {v:?}");
+            assert_eq!(v[0]["code"], "E_PARAM", "{analysis}: {v:?}");
+            let m = v[0]["message"].as_str().unwrap_or("");
+            assert!(m.contains("needs the built-in engine") && m.contains("vendor models"), "{analysis}: {m}");
+            assert!(v[0]["fix"].as_str().is_some_and(|f| f.contains("AC analysis")), "{analysis}: {v:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// P2/R-8 (W65's MINOR): `.four` of a vendor-model circuit runs ngspice's transient and the one Fourier core on
+    /// its waves, and the result says so (`engine: "ngspice"`, the deck in `netlist`). The model library is a synthetic
+    /// two-pin subckt written in the test's temp folder, so no installed vendor model is needed.
+    #[test]
+    fn the_vendor_model_fourier_analysis_runs_on_ngspice() {
+        bs_ngspice::require_ngspice!();
+        let dir = std::env::temp_dir().join(format!("bs_mcp_four_vendor_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out\nE1 out 0 in 0 1\n.ends\n").unwrap();
+        let json = json!({"bsc": 1, "name": "vf", "sim": {}, "parts": [
+            {"id": "V1", "type": "vsin", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}},
+            {"id": "GND", "type": "gnd", "pins": [[0, 4]]},
+            {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "BUF", "lib": "v.lib", "pinmap": [0, 1]}},
+            {"id": "RL", "type": "res", "pins": [[8, 0], [8, 4]], "p": {"r": 1000, "tol": 0}}],
+            "wires": [[8, 4, 0, 4]], "labels": [{"name": "OUT", "at": [8, 0]}], "probes": []})
+        .to_string();
+        let v = accurate_simulate(&json, "four", &json!({"freq": 1000, "harmonics": 3}), &dir).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(v["analysis"], "four");
+        assert_eq!(v["engine"], "ngspice", "a vendor-model four says where its transient came from");
+        assert!(v["netlist"].as_str().is_some_and(|d| d.to_ascii_uppercase().contains(".SUBCKT BUF")), "the deck travels with the result");
+        assert_eq!(v["signal"], "V(OUT)");
+        assert_eq!(v["f0"], 1000.0);
+        assert_eq!(v["grid"], 200, "the plan's default grid");
+        assert_eq!(v["periods"], 1);
+        assert_eq!(v["harmonics"].as_array().map(Vec::len), Some(3));
+        // BUF is an ideal unity buffer into 1 k: V(OUT) is the 1 V sine, so H1 is 1 (ngspice's own tran and interpolation)
+        let h1 = &v["harmonics"][0];
+        assert!((h1["mag"].as_f64().unwrap() - 1.0).abs() < 1e-3, "{v}");
+        assert!(h1["phase_deg"].as_f64().unwrap().abs() < 1e-2, "{v}");
+        assert!(v["thd"].as_f64().unwrap() < 1e-3, "{v}");
+        assert!(v["from"].as_f64().unwrap() > 0.0 && v["to"].as_f64().unwrap() > v["from"].as_f64().unwrap(), "{v}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A run held as columns (bs_cols markers, 8 bytes a number) answers simulate, get_waveform, get_measurements and

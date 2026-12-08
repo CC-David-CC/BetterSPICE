@@ -21,7 +21,7 @@
 //! eng.netOfPoint();                         // { "x,y": netId }   (changes only on edit)
 //! eng.netNames(); eng.partIds();
 //! op(json); tran(json, stop, maxStep); tranArrays(json, stop, maxStep); tranPick(json, stop, maxStep, names); netMap(json); ac(json, source, fStart, fStop, ptsPerDec);
-//! dcSweep(json, source, start, stop, step, names?); validate(json)  // plain JS objects; analyses throw EngineError
+//! dcSweep(json, source, start, stop, step, names?); validate(json); fourier(t, y, f0, harmonics?, grid?, periods?, settle?)  // plain JS objects; analyses throw EngineError
 //! ```
 //!
 //! Errors are thrown as a JS `Error` whose `name` is `"EngineError"`, `message` is the first error's
@@ -596,6 +596,23 @@ mod imp {
         let r = e::pz::pz(&c, output, source, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    /// The period-locked Fourier harmonics of a sampled waveform: `bs_engine::fourier::four`, the engine's one Fourier
+    /// core, so the app's THD tab and the report compute the same numbers. Each option that is `None` keeps its
+    /// ngspice-47 default (harmonics 9, grid 200, periods 1, no settling guard).
+    pub fn fourier(t: &[f64], y: &[f64], f0: f64, harmonics: Option<u32>, grid: Option<u32>, periods: Option<u32>, settle: Option<f64>) -> Result<JsValue, JsValue> {
+        let mut o = e::fourier::FourOptions::at(f0);
+        if let Some(v) = harmonics {
+            o.harmonics = v as usize;
+        }
+        if let Some(v) = grid {
+            o.grid = v as usize;
+        }
+        if let Some(v) = periods {
+            o.periods = v as usize;
+        }
+        o.settle = settle;
+        e::fourier::four(t, y, &o).map(|r| to_js(&r)).map_err(|d| throw(&d))
+    }
     pub fn ac(json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let r = e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map_err(|d| throw(&d))?;
@@ -789,6 +806,9 @@ mod imp {
     pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn fourier(_t: &[f64], _y: &[f64], _f0: f64, _h: Option<u32>, _g: Option<u32>, _p: Option<u32>, _s: Option<f64>) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>, _p: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -882,6 +902,17 @@ pub fn loopgain(bsc_json: &str, at: &str, f_start: f64, f_stop: f64, pts_per_dec
 #[wasm_bindgen]
 pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
     imp::pz(bsc_json, output, source)
+}
+
+/// Period-locked Fourier harmonics of samples `t`/`y` at `f0` (bs_engine::fourier::four, the engine's one Fourier core,
+/// the one the `.four` analysis and the report use): the last `periods` whole periods, linearly interpolated onto `grid`
+/// points per period, harmonics 1..=`harmonics`, normalised magnitude and phase, and THD. `harmonics`, `grid`, `periods`
+/// and `settle` may be left out (undefined): each then keeps its ngspice-47 default (9, 200, 1, no settling guard). The
+/// result is `{ f0, grid, periods, from, to, harmonics: [{ n, freq, mag, phase_deg, norm_mag, norm_phase_deg }], thd }`,
+/// `thd` a fraction (0.01 = 1 %). Throws EngineError with the core's diagnostic.
+#[wasm_bindgen]
+pub fn fourier(t: &[f64], y: &[f64], f0: f64, harmonics: Option<u32>, grid: Option<u32>, periods: Option<u32>, settle: Option<f64>) -> Result<JsValue, JsValue> {
+    imp::fourier(t, y, f0, harmonics, grid, periods, settle)
 }
 
 /// DC sweep of a source (Waves). `names` (optional): keep only these series (`"V(OUT)"`, `"I(R1)"`, a name ending in

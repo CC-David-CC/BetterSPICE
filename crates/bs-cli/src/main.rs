@@ -34,6 +34,22 @@ USAGE
                                              [--temp -40,25,85] [--corners VIN=10.8,12,13.2]: once per temperature or corner (see bspice op --help)
   bspice pz <file.bsc> --output OUT [--source V1]
                                              poles and zeros of V(OUT) / source (rad/s, Hz, Q), gain, self check
+  bspice tf <file.bsc> [--source V1] [--output OUT]
+                                             DC transfer function: gain V(OUT)/V(V1), input resistance at the source,
+                                             output resistance at OUT, V(OUT) at the operating point. Defaults: the
+                                             first independent source; the net OUT, else the first probe's net,
+                                             else the only non-ground net
+  bspice four <file.bsc> [--freq 1k] [--output OUT] [--harmonics 9] [--grid 200] [--periods 1] [--settle 0]
+                                              [--stop 4m] [--max-step 1.25u] [--out json|<path>]
+                                              (4m / 1.25u is the plan's example at 1 kHz, grid 200; every other
+                                              --freq / --grid gets its own: settle + (periods + 3)/f0, 1/(4 f0 grid))
+                                              Fourier analysis (ngspice .four): the last whole periods of the transient
+                                              interpolated onto a uniform grid, harmonics 1..N with magnitude, phase,
+                                              normalised values and THD. Defaults: the first source's frequency; the net
+                                              OUT, else the first probe's net, else the only non-ground net; 9
+                                              harmonics, 200 grid points per period, 1 period; the transient gets
+                                              three run-up periods at four points per grid interval (--stop /
+                                              --max-step override that)
   bspice loopgain <file.bsc> --at VINJ|U1.in-|NET|wire:x,y [--fstart 10] [--fstop 10meg] [--ppd 20] [--out ...]
                                              loop gain T(f) by double injection at a break point: crossover,
                                              phase margin, gain margin
@@ -129,6 +145,8 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o", "temp", "corners"],
         "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o", "temp", "corners"],
         "pz" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
+        "tf" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
+        "four" => &["reltol", "rescue", "freq", "f0", "output", "node", "signal", "harmonics", "grid", "periods", "settle", "stop", "tstop", "max-step", "maxstep", "tstep", "out", "o"],
         "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out", "hier"],
@@ -158,7 +176,7 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 /// A value option typed without its value (`bspice tran f.bsc --stop`, or `--stop --max-step 1u`): it was taken for a
 /// switch and the run went on with the default.
 fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
-    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain") {
+    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four") {
         return None;
     }
     let bad = a.flags.iter().find(|n| !matches!(n.as_str(), "help" | "h" | "predictor"))?;
@@ -288,7 +306,7 @@ fn main() -> ExitCode {
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -319,7 +337,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "validate" => cmd_validate(&args),
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" => cmd_sim(&cmd, &args),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" => cmd_sim(&cmd, &args),
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
         "ngspice" => cmd_ngspice(&args),
@@ -461,6 +479,19 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
         "op" => &[("reltol", &["reltol"]), ("rescue", &["rescue"])],
         "noise" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "pz" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
+        "tf" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
+        "four" => &[
+            ("reltol", &["reltol"]),
+            ("rescue", &["rescue"]),
+            ("freq", &["freq", "f0"]),
+            ("output", &["output", "node", "signal"]),
+            ("harmonics", &["harmonics"]),
+            ("grid", &["grid"]),
+            ("periods", &["periods"]),
+            ("settle", &["settle"]),
+            ("stop", &["stop", "tstop"]),
+            ("maxStep", &["max-step", "maxstep", "tstep"]),
+        ],
         "loopgain" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("at", &["at", "break"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         _ => &[],
     };
@@ -536,7 +567,7 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
                 for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                     eprintln!("{d}");
                 }
-                write_result(&v, args.opt(&["out", "o"]), file)
+                write_result(&v, args.opt(&["out", "o"]), file, cmd)
             }
             Err(e) => {
                 for d in e.as_array().into_iter().flatten() {
@@ -555,7 +586,7 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
             for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                 eprintln!("{d}");
             }
-            write_result(&v, args.opt(&["out", "o"]), file)
+            write_result(&v, args.opt(&["out", "o"]), file, cmd)
         }
         Err(d) => {
             print_diags(Some(file), &d);
@@ -625,7 +656,7 @@ fn cmd_sweep(cmd: &str, args: &Args, file: &str, text: &str) -> ExitCode {
                     None => ExitCode::SUCCESS,
                 };
             }
-            write_result(&v, args.opt(&["out", "o"]), file)
+            write_result(&v, args.opt(&["out", "o"]), file, cmd)
         }
         Err(e) => {
             for d in e.as_array().into_iter().flatten() {
@@ -656,7 +687,25 @@ fn refuse_overwrite(src: &str, out: &str) -> Option<ExitCode> {
     Some(ExitCode::from(1))
 }
 
-fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
+/// The analysis a result came from, named in the CSV refusal: a transfer function or an operating point is one row of
+/// numbers, not a waveform, and the message says which analysis was asked for. CLI command names and ngspice's plot
+/// names both map.
+fn analysis_label(analysis: &str) -> &'static str {
+    match analysis {
+        "op" | "dc_op" => "operating-point",
+        "tran" | "transient" => "transient",
+        "ac" => "AC",
+        "dc" | "dc_sweep" | "dcsweep" => "DC-sweep",
+        "noise" => "noise",
+        "pz" | "pole_zero" | "polezero" => "pole-zero",
+        "loopgain" | "loop" | "loop_gain" => "loop-gain",
+        "tf" | "transfer" | "transfer_function" => "transfer-function",
+        "four" | "fourier" => "Fourier",
+        _ => "simulation",
+    }
+}
+
+fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> ExitCode {
     let (fmt, path) = match out {
         None | Some("json") => ("json", None),
         Some("csv") => ("csv", None),
@@ -670,7 +719,15 @@ fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
         match bs_cli::textout::csv_parts(v) {
             Some(t) => t,
             None => {
-                print_diags(Some(src), &[DiagJson::error("E_FORMAT", "This result has no waveform table, so it cannot be written as CSV.", "Use --out json for operating points.")]);
+                let what = analysis_label(analysis);
+                print_diags(
+                    Some(src),
+                    &[DiagJson::error(
+                        "E_FORMAT",
+                        format!("This {what} result has no waveform table, so it cannot be written as CSV."),
+                        format!("Use --out json for the {what} result."),
+                    )],
+                );
                 return ExitCode::from(1);
             }
         }
@@ -867,8 +924,8 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
                 })
             };
             match args.opt(&["out", "o"]) {
-                Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => write_result(&csvable, Some(o), file),
-                o => write_result(&v, o, file),
+                Some(o) if o == "csv" || o.to_ascii_lowercase().ends_with(".csv") => write_result(&csvable, Some(o), file, &w.analysis),
+                o => write_result(&v, o, file, &w.analysis),
             }
         }
         Err(d) => {
@@ -1233,6 +1290,17 @@ mod tests {
         assert!(v.contains("[--hier]") && v.contains("one .subckt per sheet definition"), "{v}");
         assert!(usage_of("help").unwrap().contains("bspice tran"));
         assert!(usage_of("bogus").is_none());
+    }
+
+    /// The CSV refusal names the analysis it was asked for, so a `.tf` or `.four` result is not reported as an
+    /// operating point (the message is the E_FORMAT one `write_result` prints).
+    #[test]
+    fn the_csv_refusal_names_the_analysis() {
+        assert_eq!(analysis_label("op"), "operating-point");
+        assert_eq!(analysis_label("tf"), "transfer-function");
+        assert_eq!(analysis_label("four"), "Fourier");
+        assert_eq!(analysis_label("pz"), "pole-zero");
+        assert_eq!(analysis_label("bogus"), "simulation");
     }
 
     #[test]

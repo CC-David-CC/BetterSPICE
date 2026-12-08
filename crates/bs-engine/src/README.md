@@ -19,6 +19,8 @@
 | `export_hier.rs` | Hierarchical ngspice export (`to_spice_hier`): one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port, and no analysis line or `.end`; refuses a vendor (`subckt`) part and a sheet pin that shadows a global. |
 | `export_ics.rs` | ngspice export of the comparator, the 555 and 556 timers and the `reg` power block. |
 | `export_logic.rs` | ngspice export of the behavioural logic parts as XSPICE digital primitives between bridges. |
+| `four.rs` | The Fourier analysis (`.four`): runs the transient (or takes one), picks the signal out of its `Waves` and hands the samples to the engine's one period-locked core (`fourier::four`); the plan that sizes the default transient. |
+| `fourier.rs` | The one Fourier core: FFT, windows, spectrum and THD (moved from `bs-verify`), and `four`, the last whole periods on a uniform grid with the direct harmonic sum and THD; the WASM `fourier(...)` export calls it. |
 | `hier.rs` | Hierarchy and global names: flattens sheets, ports, power flags and labels into one flat circuit. |
 | `lib.rs` | Crate root: module list, public re-exports and the load functions. |
 | `live.rs` | `Live`, the stepping engine of the live view: advance, edits that keep state, parameter changes and ramps, the sampler and the logic analyzer feed. |
@@ -35,6 +37,7 @@
 | `spice_aliases.json` | The table of ngspice source parameter names (`PULSE`, `SIN`, `SFFM`, `AM`) read as BetterSPICE keys, the same table as in `params.rs` and the UI. |
 | `stress.rs` | Overstress warnings computed from a finished solution: a part over its rating, and a diode straight across a voltage source. |
 | `temperature.rs` | The circuit temperature `sim.temp`: applies one temperature to every part whose model depends on it. |
+| `tf.rs` | The DC transfer function (`.tf`): gain, input and output resistance and the DC output at the operating point, from one LU of the linearised circuit. |
 | `threads.rs` | The thread count for independent work (verify suites, folder runs, parameter steps): the Threads setting, `BSPICE_THREADS` and Auto. |
 | `tolerance.rs` | Tolerance analysis: Monte Carlo and worst case on part tolerances. |
 | `types.rs` | Result types shared by the live view and the analyses (`Frame`, `Report`, `Waves`, `Series`, `OpResult`, `AcResult`). |

@@ -1102,6 +1102,7 @@ fn ngspice_csv_of_ac_and_op() {
     std::fs::write(&op, "* div\nV1 in 0 5\nR1 in out 1k\nR2 out 0 1k\n.op\n.end\n").unwrap();
     let (code, out, _) = run(&["ngspice", &op.to_string_lossy(), "--out", "csv"]);
     assert_eq!(code, Some(1), "{out}");
-    assert!(out.contains("E_FORMAT"), "{out}");
+    // the refusal names the analysis (an operating point is not a Fourier result)
+    assert!(out.contains("E_FORMAT") && out.contains("operating-point"), "{out}");
     let _ = std::fs::remove_dir_all(&d);
 }

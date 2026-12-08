@@ -75,10 +75,14 @@ pub fn format_diags(json: &str) -> Vec<DiagJson> {
     out
 }
 
-/// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`).
+/// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`), `noise`, `pz`, `loopgain`, `tf`,
+/// `four`.
 /// `params`: tran `{stop, maxStep}`, ac `{source, fStart, fStop, ptsPerDec}`,
-/// dc `{source, start, stop, step}`. Numbers may be strings with SI suffixes ("10m", "1u", "1meg").
-/// Missing tran params fall back to `sim.simulate` in the file.
+/// dc `{source, start, stop, step}`, tf `{source, output}`,
+/// four `{freq, output, harmonics, grid, periods, settle, stop, maxStep}`.
+/// Numbers may be strings with SI suffixes ("10m", "1u", "1meg").
+/// Missing tran params fall back to `sim.simulate` in the file; missing four settings fall back to `sim.four`, then to
+/// the ngspice-47 defaults (`freq`: the first source's frequency).
 /// The result is the engine's result object with an extra `"analysis"` key.
 pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
     imp::simulate(json, analysis, params)
@@ -563,6 +567,183 @@ mod imp {
         Ok(o)
     }
 
+    // ---------------------------------------------------------------- .four: the Fourier analysis (P2)
+
+    /// The `.four` setup of a call and the circuit's `sim.four`: the signal, the Fourier options and the transient
+    /// behind the window. The native arm below and the vendor-model path in `mcp.rs` resolve it the same way.
+    pub struct FourSetup {
+        /// What to analyse: a series name, a bare net, or `V(OUT,REF)` for a difference.
+        pub signal: String,
+        /// The ngspice-default options at the resolved frequency.
+        pub options: e::fourier::FourOptions,
+        /// Transient stop time, s.
+        pub stop: f64,
+        /// Transient maximum step, s.
+        pub max_step: f64,
+    }
+
+    /// `sim.four` as an object; `Null` when the file has none. A present but bad block is an `E_PARAM` (the 3.6 rule).
+    fn four_saved(c: &e::Circuit) -> Result<Value, Vec<DiagJson>> {
+        match c.file.sim.extra.get("four") {
+            None | Some(Value::Null) => Ok(Value::Null),
+            Some(v @ Value::Object(_)) => Ok(v.clone()),
+            Some(v) => Err(vec![DiagJson::error(
+                "E_PARAM",
+                format!("sim.four is {}, not an object. It takes the frequency, the signal and the analysis options.", crate::mcp::clip_text(&v.to_string(), 40)),
+                "Write for example \"four\": {\"freq\": 1000, \"node\": \"OUT\", \"harmonics\": 9}.",
+            )]),
+        }
+    }
+
+    /// The first of `keys` present in `src` as a number; `None` when none is. A key that is present but is not a number
+    /// is an `E_PARAM` naming it: absent means the default, present but bad is a diagnostic (the 3.6 rule).
+    fn four_num(src: &Value, keys: &[&str], saved: bool) -> Result<Option<f64>, Vec<DiagJson>> {
+        let Some((k, v)) = keys.iter().find_map(|k| src.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+        if v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty()) {
+            return Ok(None);
+        }
+        // a JSON number, or SI text ("10m", "1u", "1meg"), as everywhere else in this module
+        let x = match v {
+            Value::Number(n) => n.as_f64(),
+            Value::String(s) => parse_si(s),
+            _ => None,
+        };
+        match x {
+            Some(x) => Ok(Some(x)),
+            None => {
+                let what = if saved { format!("sim.four.{k}") } else { format!("The four parameter `{k}`") };
+                Err(vec![DiagJson::error(
+                    "E_PARAM",
+                    format!("{what} is {v}, which is not a number."),
+                    "Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.",
+                )])
+            }
+        }
+    }
+
+    /// A count of `keys` (harmonics, grid, periods): a number that is not a whole one is named, never truncated.
+    fn four_count(src: &Value, keys: &[&str], saved: bool) -> Result<Option<usize>, Vec<DiagJson>> {
+        let Some((k, v)) = keys.iter().find_map(|k| src.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+        let Some(x) = four_num(src, &[k], saved)? else { return Ok(None) };
+        if x >= 1.0 && x.fract() == 0.0 && x <= usize::MAX as f64 {
+            return Ok(Some(x as usize));
+        }
+        let what = if saved { format!("sim.four.{k}") } else { format!("The four parameter `{k}`") };
+        Err(vec![DiagJson::error(
+            "E_PARAM",
+            format!("{what} is {v}, not a whole number of at least 1."),
+            "Give a whole number: harmonics 1 to 50, grid 8 to 1048576, periods 1 or more.",
+        )])
+    }
+
+    /// A signal name of `keys`: a string that is not empty, or an `E_PARAM` naming the key.
+    fn four_text(src: &Value, keys: &[&str], saved: bool) -> Result<Option<String>, Vec<DiagJson>> {
+        let Some((k, v)) = keys.iter().find_map(|k| src.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+        if v.is_null() {
+            return Ok(None);
+        }
+        match v.as_str() {
+            Some(s) if !s.trim().is_empty() => Ok(Some(s.trim().to_string())),
+            _ => {
+                let what = if saved { format!("sim.four.{k}") } else { format!("The four parameter `{k}`") };
+                Err(vec![DiagJson::error(
+                    "E_PARAM",
+                    format!("{what} is {v}, not a signal name."),
+                    "Name a signal of the run (OUT), its voltage (V(OUT)) or a difference (V(OUT,REF)), as a string.",
+                )])
+            }
+        }
+    }
+
+    /// The frequency of the first source that sets one: a vsin/isin/vsquare/vfunc/ifunc `freq`, or a vpulse's
+    /// `period` (1/period). `None` when no source sets one: a frequency is not a value to guess silently.
+    fn first_frequency(c: &e::Circuit) -> Option<f64> {
+        for p in &c.parts {
+            let f = match p.kind.as_str() {
+                "vsin" | "isin" | "vsquare" | "vfunc" | "ifunc" => p.num("freq", 0.0),
+                "vpulse" => 1.0 / p.num("period", 0.0),
+                _ => continue,
+            };
+            if f.is_finite() && f > 0.0 {
+                return Some(f);
+            }
+        }
+        None
+    }
+
+    /// The signal a `.four` analyses when none is named: the net `OUT`, else the first probe's net, else the only net of
+    /// the circuit (the `.tf` default).
+    fn default_signal(c: &e::Circuit) -> Option<String> {
+        c.nets
+            .iter()
+            .find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out"))
+            .map(|n| n.name.clone())
+            .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
+            .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
+    }
+
+    /// The `.four` analysis' settings: the call's (`--freq`, `--output`, `--harmonics`, `--grid`, `--periods`,
+    /// `--settle`, `--stop`, `--max-step`), else the file's `sim.four`, else the documented defaults (the first source's
+    /// frequency; the net `OUT`, else the first probe's net, else the only net). A present but bad setting is one
+    /// `E_PARAM` with the fix (the 3.6 rule), and the Fourier options are checked by the engine's plan before any
+    /// transient runs.
+    pub fn four_setup(c: &e::Circuit, params: &Value) -> Result<FourSetup, Vec<DiagJson>> {
+        let saved = four_saved(c)?;
+        // a number of the call wins over the file's value, and a present but bad one is a diagnostic, not a default
+        let num_setting = |call: &[&str], file: &[&str]| -> Result<Option<f64>, Vec<DiagJson>> {
+            Ok(four_num(params, call, false)?.or(four_num(&saved, file, true)?))
+        };
+        let f0 = num_setting(&["freq", "f0"], &["freq", "f0"])?.or_else(|| first_frequency(c)).ok_or_else(|| {
+            vec![DiagJson::error(
+                "E_PARAM",
+                "The four analysis needs a fundamental frequency: neither the call nor sim.four gives one, and the circuit has no source with a frequency.",
+                "Pass --freq 1k (or the MCP `freq`), set sim.four.freq in the .bsc file, or use a sine/pulse source with a frequency.",
+            )]
+        })?;
+        let mut o = e::fourier::FourOptions::at(f0);
+        if let Some(h) = four_count(params, &["harmonics"], false)?.or(four_count(&saved, &["harmonics"], true)?) {
+            o.harmonics = h;
+        }
+        if let Some(g) = four_count(params, &["grid"], false)?.or(four_count(&saved, &["grid"], true)?) {
+            o.grid = g;
+        }
+        if let Some(p) = four_count(params, &["periods"], false)?.or(four_count(&saved, &["periods"], true)?) {
+            o.periods = p;
+        }
+        o.settle = num_setting(&["settle"], &["settle"])?;
+        // the option checks the plan needs, before a transient is spent on options the core will refuse
+        let plan = e::four::four_plan(&o).map_err(conv)?;
+        // the transient: the call's, else sim.four's, else sim.simulate's, else the plan's
+        let sim = c.file.sim.simulate.clone().unwrap_or_default();
+        let stop = num_setting(&["stop", "tstop"], &["stop", "tstop"])?.or(sim.stop).unwrap_or(plan.stop);
+        let max_step = num_setting(&["maxStep", "max_step", "tstep"], &["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or(plan.max_step);
+        if !(stop > 0.0 && stop.is_finite()) {
+            return Err(vec![DiagJson::error(
+                "E_PARAM",
+                format!("The four transient stop time is {}, not a positive number of seconds.", e::diag::eng(stop, "s")),
+                "Pass a positive --stop (or sim.four.stop), or leave it out: the analysis then runs the settling time plus the window plus three periods.",
+            )]);
+        }
+        if !(max_step > 0.0 && max_step.is_finite()) {
+            return Err(vec![DiagJson::error(
+                "E_PARAM",
+                format!("The four transient maximum step is {}, not a positive number of seconds.", e::diag::eng(max_step, "s")),
+                "Pass a positive --max-step (or sim.four.maxStep), or leave it out: the analysis then asks for four transient points per grid interval.",
+            )]);
+        }
+        let signal = four_text(params, &["output", "out", "node", "signal"], false)?
+            .or(four_text(&saved, &["node", "output", "signal"], true)?)
+            .or_else(|| default_signal(c))
+            .ok_or_else(|| {
+                vec![DiagJson::error(
+                    "E_PARAM",
+                    "The four analysis needs a signal to analyse.",
+                    "Name the output net (for example --output OUT, or V(OUT,REF) for a difference).",
+                )]
+            })?;
+        Ok(FourSetup { signal, options: o, stop, max_step })
+    }
+
     pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = c.clone();
         match analysis.to_ascii_lowercase().as_str() {
@@ -729,10 +910,72 @@ mod imp {
                 let r = e::loopgain::loopgain(&c, &at, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
                 ser(&r, "loopgain")
             }
-            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain.")]),
+            "tf" | "transfer" | "transfer_function" => {
+                // the call's values, else the file's sim.tf, else the documented defaults (the first independent
+                // source; the net OUT, else the first probe's net, else the only net of the circuit)
+                let saved = match c.file.sim.extra.get("tf") {
+                    None | Some(Value::Null) => Value::Null,
+                    Some(v @ Value::Object(_)) => v.clone(),
+                    Some(v) => {
+                        return Err(vec![DiagJson::error(
+                            "E_PARAM",
+                            format!("sim.tf is {}, not an object. It takes the source and the output net.", crate::mcp::clip_text(&v.to_string(), 40)),
+                            "Write for example \"tf\": {\"source\": \"V1\", \"output\": \"OUT\"}.",
+                        )])
+                    }
+                };
+                // a present key that is not a name is a diagnostic (the 3.6 rule), not a silent default
+                for k in ["source", "output"] {
+                    match saved.get(k) {
+                        None => {}
+                        Some(Value::String(s)) if !s.trim().is_empty() => {}
+                        Some(v) => {
+                            return Err(vec![DiagJson::error(
+                                "E_PARAM",
+                                format!("sim.tf.{k} is {}, not a name.", crate::mcp::clip_text(&v.to_string(), 40)),
+                                "Name the input source id (for example \"V1\") or the output net (\"OUT\"), as a string.",
+                            )])
+                        }
+                    }
+                }
+                let pick = |keys: &[&str], saved_key: &str| -> Option<String> {
+                    text(params, keys).map(|s| s.to_string()).or_else(|| saved.get(saved_key).and_then(|v| v.as_str()).map(|s| s.to_string())).filter(|s| !s.trim().is_empty())
+                };
+                let source = pick(&["source", "src"], "source")
+                    .or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "vpwl", "vfunc", "vsquare", "isin", "idc", "ifunc", "battery"]))
+                    .ok_or_else(|| bad("source", "transfer function", "Name the input source id (for example --source V1). The circuit has no voltage or current source."))?;
+                let output = pick(&["output", "out", "node"], "output")
+                    .or_else(|| c.nets.iter().find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out")).map(|n| n.name.clone()))
+                    .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
+                    .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
+                    .ok_or_else(|| bad("output", "transfer function", "Name the output net (for example --output OUT, or V(OUT,REF) for a difference)."))?;
+                let o = sim_options(&c, params)?;
+                let r = e::tf::tf(&c, &output, &source, &o).map_err(conv)?;
+                ser(&r, "tf")
+            }
+            "four" | "fourier" => {
+                // the call's settings, else sim.four, else the ngspice-47 defaults; the transient's stop and step
+                // are resolved with them, and the memory budget of a long run is the transient's (D03)
+                let s = four_setup(&c, params)?;
+                let o = sim_options(&c, params)?;
+                if super::budget::active() {
+                    super::budget::check_tran(&c, s.stop, s.max_step, None, params, None)?;
+                    let r = super::budget::watch(params, || e::four::four(&c, &s.signal, &s.options, s.stop, s.max_step, &o)).map_err(conv)?;
+                    ser(&r, "four")
+                } else {
+                    let r = e::four::four(&c, &s.signal, &s.options, s.stop, s.max_step, &o).map_err(conv)?;
+                    ser(&r, "four")
+                }
+            }
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain, tf, four.")]),
         }
     }
 }
+
+/// The `.four` setup (signal, options, transient) of a call and the circuit's `sim.four`, for the vendor-model path in
+/// `mcp.rs` too: both resolve `--freq`/`--harmonics`/... and the file the same way.
+#[cfg(feature = "engine")]
+pub use imp::{four_setup, FourSetup};
 
 #[cfg(not(feature = "engine"))]
 mod imp {
@@ -1007,6 +1250,154 @@ mod tests {
         assert!(all.contains("without --hier"), "{all}");
         let flat = super::export_spice_with(doc, false).unwrap();
         assert!(flat.contains("U1") && !flat.contains(".subckt LM358"), "{flat}");
+    }
+}
+
+/// P2: `bspice tf <file>` / the MCP `simulate {analysis: "tf"}`: the JSON has the three `.tf` numbers, the defaults
+/// and `sim.tf` are taken, and a bad setting is a diagnostic, not a silent default.
+#[cfg(all(test, feature = "engine"))]
+mod tf {
+    use serde_json::json;
+
+    /// The divider of the engine's `.tf` test, as a `.bsc` file: Vin 10 V, R1 1 k IN→OUT, R2 2 k OUT→ground.
+    /// No `sim.tf`: the documented defaults pick the first independent source and the net OUT.
+    const DIVIDER: &str = r#"{
+  "bsc": 1, "name": "divider",
+  "parts": [
+    {"id": "V1", "type": "vdc", "pins": [[0,0],[0,4]], "p": {"v": 10}},
+    {"id": "R1", "type": "res", "pins": [[0,0],[10,0]], "p": {"r": 1000}},
+    {"id": "R2", "type": "res", "pins": [[10,0],[10,4]], "p": {"r": 2000}},
+    {"id": "GND", "type": "gnd", "pins": [[0,4]]}
+  ],
+  "wires": [[0,4,10,4]],
+  "labels": [{"name": "OUT", "at": [10,0]}]
+}"#;
+
+    fn close(a: f64, want: f64) -> bool {
+        a.is_finite() && (a - want).abs() <= 1e-9 * want.abs()
+    }
+
+    #[test]
+    fn the_json_has_the_three_numbers_and_the_defaults_are_taken() {
+        let v = super::simulate(DIVIDER, "tf", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["analysis"], "tf");
+        assert_eq!(v["output"], "V(OUT)");
+        assert_eq!(v["source"], "V1");
+        assert_eq!(v["transfer"], "V(OUT)/V(V1)");
+        assert!(close(v["gain"].as_f64().unwrap(), 2.0 / 3.0), "gain {}", v["gain"]);
+        assert!(close(v["input_impedance"].as_f64().unwrap(), 3000.0), "Rin {}", v["input_impedance"]);
+        assert!(close(v["output_impedance"].as_f64().unwrap(), 2000.0 / 3.0), "Rout {}", v["output_impedance"]);
+        assert!(close(v["v_out"].as_f64().unwrap(), 10.0 * 2.0 / 3.0), "v_out {}", v["v_out"]);
+        assert_eq!(v["diags"], json!([]));
+        // the options as the CLI and the MCP tool pass them
+        for p in [json!({"source": "V1", "output": "OUT"}), json!({"source": "V1", "out": "V(OUT)"})] {
+            assert_eq!(super::simulate(DIVIDER, "tf", &p).unwrap()["gain"], v["gain"], "{p}");
+        }
+    }
+
+    /// `sim.tf` sets the source and the output; a bad block or a bad key is an E_PARAM with the fix (the 3.6 rule).
+    #[test]
+    fn the_file_settings_are_used_and_a_bad_one_is_a_diag() {
+        let with = |sim: &str| DIVIDER.replacen("\"name\": \"divider\",", &format!("\"name\": \"divider\", \"sim\": {sim},"), 1);
+        let v = super::simulate(&with(r#"{"tf": {"source": "V1", "output": "OUT"}}"#), "tf", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(close(v["gain"].as_f64().unwrap(), 2.0 / 3.0), "{v}");
+        for (sim, why) in [
+            (r#"{"tf": "V1"}"#, "not an object"),
+            (r#"{"tf": {"source": 5}}"#, "sim.tf.source is 5"),
+            (r#"{"tf": {"output": "  "}}"#, "sim.tf.output is"),
+        ] {
+            let e = super::simulate(&with(sim), "tf", &json!({})).expect_err(sim);
+            assert_eq!(e[0].code, "E_PARAM", "{sim}: {e:?}");
+            assert!(e[0].message.contains(why), "{sim}: {}", e[0].message);
+        }
+        // a name the engine cannot find is its E_PARAM too, naming the net or the part
+        let e = super::simulate(DIVIDER, "tf", &json!({"output": "NOPE"})).unwrap_err();
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("NOPE"), "{e:?}");
+        let e = super::simulate(DIVIDER, "tf", &json!({"source": "R1"})).unwrap_err();
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("not an independent source"), "{e:?}");
+    }
+}
+
+/// P2: `bspice four <file.bsc>` / the MCP `simulate {analysis: "four"}`: the JSON is ngspice's `.four` table (signal,
+/// `f0`, grid, periods, harmonics 1..N, THD, the window) and the `.bsc` `sim.four` settings are taken. A present but
+/// bad setting is a diagnostic, not a silent default (the 3.6 rule).
+#[cfg(all(test, feature = "engine"))]
+mod four {
+    use serde_json::json;
+
+    /// A 1 V, 1 kHz sine across a 1 k resistor: V(OUT) is the source itself, so H1 is 1 and every other harmonic is
+    /// the analysis' own numerical floor. No `sim.four`: the defaults take the vsin's frequency and the net OUT.
+    const SINE: &str = r#"{
+  "bsc": 1, "name": "sine",
+  "parts": [
+    {"id": "V1", "type": "vsin", "pins": [[0,0],[0,4]], "p": {"amp": 1, "freq": 1000}},
+    {"id": "R1", "type": "res", "pins": [[0,0],[0,4]], "p": {"r": 1000}},
+    {"id": "GND", "type": "gnd", "pins": [[0,4]]}
+  ],
+  "labels": [{"name": "OUT", "at": [0,0]}]
+}"#;
+
+    fn close(a: f64, want: f64, rel: f64) -> bool {
+        a.is_finite() && (a - want).abs() <= rel * want.abs()
+    }
+
+    #[test]
+    fn the_json_is_the_table_and_the_defaults_are_taken() {
+        let v = super::simulate(SINE, "four", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["analysis"], "four");
+        assert_eq!(v["signal"], "V(OUT)");
+        assert_eq!(v["output"], "OUT");
+        assert_eq!(v["f0"], 1000.0);
+        assert_eq!(v["grid"], 200);
+        assert_eq!(v["periods"], 1);
+        assert_eq!(v["interp_degree"], 1);
+        let h = v["harmonics"].as_array().unwrap();
+        assert_eq!(h.len(), 9, "the default is ngspice-47's harmonics 1..9");
+        assert_eq!(h[0]["n"], 1);
+        assert_eq!(h[0]["freq"], 1000.0);
+        assert!(close(h[0]["mag"].as_f64().unwrap(), 1.0, 1e-3), "H1 {}", h[0]["mag"]);
+        assert!(h[0]["phase_deg"].as_f64().unwrap().abs() < 0.01, "H1 phase {}", h[0]["phase_deg"]);
+        assert!((h[0]["norm_mag"].as_f64().unwrap() - 1.0).abs() < 1e-12, "normalised H1 {}", h[0]["norm_mag"]);
+        assert!(v["thd"].as_f64().unwrap() < 1e-4, "THD {}", v["thd"]);
+        assert!(v["from"].as_f64().unwrap() >= 2.9e-3 && v["to"].as_f64().unwrap() <= 4.0e-3 + 1e-12, "window {} .. {}", v["from"], v["to"]);
+        assert_eq!(v["diags"], json!([]));
+        // the options as the CLI and the MCP tool pass them
+        let p = json!({"freq": 1000, "output": "V(OUT)", "harmonics": 3, "grid": 100, "periods": 1, "stop": "5m", "maxStep": "5u"});
+        let w = super::simulate(SINE, "four", &p).unwrap();
+        assert_eq!(w["harmonics"].as_array().unwrap().len(), 3);
+        assert_eq!((w["grid"].as_u64(), w["f0"].as_f64()), (Some(100), Some(1000.0)));
+    }
+
+    /// `sim.four` sets the frequency, the signal and the options; a bad block or key is an E_PARAM with the fix.
+    #[test]
+    fn the_file_settings_are_used_and_a_bad_one_is_a_diag() {
+        let with = |sim: &str| SINE.replacen("\"name\": \"sine\",", &format!("\"name\": \"sine\", \"sim\": {sim},"), 1);
+        let v = super::simulate(&with(r#"{"four": {"freq": 1000, "node": "V(OUT)", "harmonics": 5, "grid": 100}}"#), "four", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["harmonics"].as_array().unwrap().len(), 5);
+        assert_eq!(v["grid"], 100);
+        for (sim, why) in [
+            (r#"{"four": "V1"}"#, "not an object"),
+            (r#"{"four": {"freq": "abc"}}"#, "not a number"),
+            (r#"{"four": {"harmonics": 9.5}}"#, "not a whole number"),
+            (r#"{"four": {"node": ""}}"#, "not a signal name"),
+            (r#"{"four": {"harmonics": 51}}"#, "1 to 50"),
+        ] {
+            let e = super::simulate(&with(sim), "four", &json!({})).expect_err(sim);
+            assert_eq!(e[0].code, "E_PARAM", "{sim}: {e:?}");
+            assert!(e[0].message.contains(why), "{sim}: {}", e[0].message);
+        }
+        // a frequency with no source to take it from is named, not guessed
+        let no_freq = SINE.replace("{\"amp\": 1, \"freq\": 1000}", "{\"amp\": 1}");
+        let e = super::simulate(&no_freq, "four", &json!({})).expect_err("no frequency anywhere");
+        assert_eq!(e[0].code, "E_PARAM");
+        assert!(e[0].message.contains("needs a fundamental frequency"), "{e:?}");
+        // a stop shorter than the window: the engine's diagnostic names the stop time needed
+        let e = super::simulate(SINE, "four", &json!({"stop": "0.4m"})).expect_err("too short");
+        assert_eq!(e[0].code, "E_PARAM");
+        assert!(e[0].message.contains("must reach 0.001"), "{e:?}");
+        // a signal the circuit does not have is the engine's E_PARAM naming it
+        let e = super::simulate(SINE, "four", &json!({"output": "V(NOPE)"})).expect_err("no such signal");
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("NOPE"), "{e:?}");
     }
 }
 

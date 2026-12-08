@@ -11,7 +11,7 @@
 | `decks.rs` | Writes out the netlists `bspice verify` feeds ngspice, one deck per analysis, with the suite's options and with each simulator's defaults. |
 | `html.rs` | The self-contained HTML verification report: summary first, then per circuit overlay plots and the error trace. |
 | `lib.rs` | Suite layout, sidecar reading (`verify_file`, `verify_text`, `verify_circuit`, `auto_spec`), naming against ngspice (`ng_name`), the per-analysis comparison, edge checks and the text table. |
-| `measure.rs` | Waveform measurements for the report (min, max, mean, RMS, peak to peak, frequency, duty, rise and fall time, ripple), FFT and Bode margins. |
+| `measure.rs` | Waveform measurements for the report (min, max, mean, RMS, peak to peak, frequency, duty, rise and fall time, ripple) and Bode margins. |
 | `par.rs` | Runs independent jobs side by side with `std::thread::scope`, results in input order. |
 | `periodic.rs` | Steady-state comparison of free-running oscillators by period, mean, RMS and levels instead of point by point. |
 | `plot.rs` | Inline SVG line charts for the HTML reports, coloured through CSS variables. |

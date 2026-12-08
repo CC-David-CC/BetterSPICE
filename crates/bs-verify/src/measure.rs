@@ -1,5 +1,6 @@
-//! Waveform measurements (min, max, mean, RMS, p-p, frequency, duty, rise / fall time, ripple),
-//! FFT and Bode margins for the circuit report.
+//! Waveform measurements (min, max, mean, RMS, p-p, frequency, duty, rise / fall time, ripple) and Bode margins for
+//! the circuit report. The spectrum is not computed here: it is the engine's one Fourier core, re-exported by
+//! [`crate::spectrum`].
 
 use serde::Serialize;
 
@@ -116,73 +117,6 @@ pub fn measure(x: &[f64], y: &[f64]) -> Measurements {
     m
 }
 
-/// Single-sided amplitude spectrum of y(x) resampled to `npts` (power of two) uniform points over the
-/// window, Hann-windowed (amplitude-corrected). Returns (frequency Hz, amplitude) without DC bin 0
-/// removed.
-pub fn fft(x: &[f64], y: &[f64], npts: usize) -> (Vec<f64>, Vec<f64>) {
-    spectrum(x, y, npts, true)
-}
-
-/// Same with a rectangular window: exact for a window holding whole periods (no leakage).
-pub fn fft_rect(x: &[f64], y: &[f64], npts: usize) -> (Vec<f64>, Vec<f64>) {
-    spectrum(x, y, npts, false)
-}
-
-fn spectrum(x: &[f64], y: &[f64], npts: usize, hann: bool) -> (Vec<f64>, Vec<f64>) {
-    let n = npts.next_power_of_two().max(8);
-    let len = x.len().min(y.len());
-    if len < 2 {
-        return (vec![], vec![]);
-    }
-    let (t0, t1) = (x[0], x[len - 1]);
-    let dt = (t1 - t0) / n as f64;
-    let mut re: Vec<f64> = (0..n)
-        .map(|k| {
-            let w = if hann { 0.5 - 0.5 * (2.0 * std::f64::consts::PI * k as f64 / n as f64).cos() } else { 1.0 };
-            crate::compare::interp(&x[..len], &y[..len], t0 + k as f64 * dt) * w
-        })
-        .collect();
-    let mut im = vec![0.0; n];
-    // iterative radix-2
-    let mut j = 0;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    let mut size = 2;
-    while size <= n {
-        let ang = -2.0 * std::f64::consts::PI / size as f64;
-        for start in (0..n).step_by(size) {
-            for k in 0..size / 2 {
-                let (s, c) = (ang * k as f64).sin_cos();
-                let (a, b) = (start + k, start + k + size / 2);
-                let tr = re[b] * c - im[b] * s;
-                let ti = re[b] * s + im[b] * c;
-                re[b] = re[a] - tr;
-                im[b] = im[a] - ti;
-                re[a] += tr;
-                im[a] += ti;
-            }
-        }
-        size <<= 1;
-    }
-    let df = 1.0 / (n as f64 * dt);
-    let half = n / 2;
-    let f: Vec<f64> = (0..half).map(|k| k as f64 * df).collect();
-    // Hann coherent gain 0.5; single-sided x2
-    let g = if hann { 2.0 } else { 1.0 };
-    let a: Vec<f64> = (0..half).map(|k| (re[k].hypot(im[k]) / n as f64) * g * if k == 0 { 1.0 } else { 2.0 }).collect();
-    (f, a)
-}
-
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Margins {
     /// Frequency where |H| crosses 0 dB (first, going up in frequency).
@@ -296,16 +230,14 @@ mod tests {
         assert!((m.pp - 5.0).abs() < 1e-12);
     }
 
+    /// The time-weighted RMS of a sine (W65's MINOR: this test used to call the dead `fft` here; the spectrum is the
+    /// engine's one Fourier core now, so only the measurement is tested).
     #[test]
-    fn sine_fft_and_rms() {
+    fn sine_rms() {
         let x: Vec<f64> = (0..20001).map(|k| k as f64 * 1e-6).collect(); // 20 ms
         let y: Vec<f64> = x.iter().map(|&t| 2.0 * (2.0 * std::f64::consts::PI * 1000.0 * t).sin()).collect();
         let m = measure(&x, &y);
         assert!((m.rms - 2.0 / 2f64.sqrt()).abs() < 1e-3);
-        let (f, a) = fft(&x, &y, 4096);
-        let k = (0..a.len()).max_by(|&i, &j| a[i].partial_cmp(&a[j]).unwrap()).unwrap();
-        assert!((f[k] - 1000.0).abs() < 60.0, "{}", f[k]);
-        assert!((a[k] - 2.0).abs() < 0.3, "{}", a[k]);
     }
 
     #[test]

@@ -6,7 +6,7 @@ AI agents are first-class users: they read and edit the same document, drive the
 |---|---|---|
 | **MCP** (`bspice mcp`) | stdio, newline-delimited JSON-RPC 2.0 | Claude Code / any MCP client. Forwards to the running app when it is reachable, else edits `.bsc` files headlessly. |
 | **Control API** | WebSocket JSON-RPC 2.0 on `ws://127.0.0.1:47800` | Custom agents and scripts talking to the desktop app (or to `bspice serve` + a browser tab). |
-| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/noise/pz/loopgain/render/report` and `bspice app` (see [The shell commands](#the-shell-commands)) | Batch work, CI. The app reloads an open file in place when it changes on disk. |
+| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/noise/pz/loopgain/tf/four/render/report` and `bspice app` (see [The shell commands](#the-shell-commands)) | Batch work, CI. The app reloads an open file in place when it changes on disk. |
 
 ## Setup
 
@@ -138,7 +138,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`t
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
-| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz\|loopgain, stop?, maxStep?, source?, out?, at?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `source` defaults to the first source. `loopgain` needs `at`, the break point (see [Loop gain](#loop-gain)) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve. `loopgain`: `{analysis, at, breakDesc, source, addedSource, enters, returns, crossover, phaseMargin, gainMargin, gainMarginF, lowGainDb, crossings: [{kind: gain\|phase, f, mag_db, phase_deg, margin}], points, diags}` (headless MCP: the same keys in snake_case) |
+| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz\|loopgain\|tf\|four, stop?, maxStep?, source?, out?, at?, fStart?, fStop?, ptsPerDec?, start?, step?, freq?, harmonics?, grid?, periods?, settle?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `tf` and `four` take it as their output/signal and have defaults; `source` defaults to the first source. `loopgain` needs `at`, the break point (see [Loop gain](#loop-gain)). `tf` takes `out` and `source` (see [Transfer function](#transfer-function)). `four` takes `freq` (default the first source's frequency), `out`, `harmonics` (9), `grid` (200), `periods` (1), `settle` and the transient's `stop`/`maxStep` (see [Fourier analysis](#fourier-analysis)) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve. `loopgain`: `{analysis, at, breakDesc, source, addedSource, enters, returns, crossover, phaseMargin, gainMargin, gainMarginF, lowGainDb, crossings: [{kind: gain\|phase, f, mag_db, phase_deg, margin}], points, diags}` (headless MCP: the same keys in snake_case). `tf`: `{analysis, transfer, output, source, gain, input_impedance, output_impedance, v_out, unit, diags}`. `four`: `{analysis, signal, output, f0, grid, periods, interp_degree, from, to, thd, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], unit, diags}`. Both new analyses are complete headless (and through `bspice app --file`); with a window connected, `simulate` answers with its generic signals/points/measurements summary only (the browser's WASM path does not know them) and `run_analysis` refuses them, because the Analysis view has no `.tf`/`.four` page yet (see [The UI part](#the-ui-part)) |
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
@@ -159,7 +159,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`t
 | `list_examples` | `{query?, category?, offset?, limit?}` (`query`: every word must appear in the name, file, category or description) | `[{path, file, name, category, description}]` |
 | `open_example` | `{path}` or `{name}` (path, file name or title), `newTab?` | as `get_circuit`; like `open_circuit` it replaces only the empty start document, otherwise it opens a new tab; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
-| `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
+| `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it. The analysis names are `simulate`'s; `tf` and `four` run headless (with no window, `run_analysis` is `simulate`), because a connected window's Analysis view has no page for them yet |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` (`hier` default false: flat) | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). See [Hierarchical SPICE export](#hierarchical-spice-export) |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
@@ -182,6 +182,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 |---|---|
 | `validate <file\|dir>` | diagnostics as JSON lines |
 | `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
+| `tf`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function) and [Fourier analysis](#fourier-analysis) |
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
@@ -271,6 +272,120 @@ bspice loopgain buck.bsc --at VINJ
 
 The full JSON has `f`, `mag_db`, `phase_deg` (continuous over the sweep), `re`, `im` per frequency; `--out x.csv` writes
 frequency, T in dB, phase, real and imaginary part.
+
+## Transfer function
+
+`simulate` / `run_analysis` with `analysis: "tf"` give the DC transfer function of ngspice's `.tf` (SPICE2 `TF`) at the
+operating point: `gain` is V(out)/V(source) for a voltage source (V(out)/I(source), a transimpedance, for a current
+source), `input_impedance` the resistance the source sees, `output_impedance` the resistance at the output node with
+every independent source zeroed, and `v_out` the DC bias at the output (the operating point's V(out), not the gain
+times the input). The circuit is linearised once and the same LU solves the drive and the output probe. A source with
+its own series resistance (`rs`, a battery's `r`) keeps that resistance in both numbers: `input_impedance` includes it,
+and `gain` is referenced to the source EMF (the drive is 1 V at the branch), so it is V(out)/V(emf), as ngspice's
+`.tf`. A circuit with vendor models refuses `tf` with `E_PARAM`: a vendor subcircuit has no engine matrix to read the
+resistances from.
+
+```
+bspice tf verification/circuits/divider.bsc --source V1 --output OUT
+```
+
+```json
+{"analysis":"tf","diags":[],"gain":0.6764705882352942,"input_impedance":3090.909090909092,"output":"V(OUT)",
+ "output_impedance":676.4705882352941,"source":"V1","transfer":"V(OUT)/V(V1)","v_out":7.4411764705882355}
+```
+
+`output` may be a difference, `V(OUT,REF)`; `transfer` then reads `V(OUT,REF)/V(V1)`. The `.bsc` may set
+`"sim": {"tf": {"source": "V1", "output": "OUT"}}`; the call's `source` / `out` wins, then the file, then the defaults:
+the first independent source (`vdc`, `vsin`, `vpulse`, `vpwl`, `vfunc`, `vsquare`, `idc`, `isin`, `ifunc`, `battery`),
+and the net `OUT`, else the first probe's net, else the only non-ground net. A present but bad `sim.tf` (not an object,
+a key that is not a name) is `E_PARAM` with the fix; an unknown key is left alone, as in `sim.noise`. `--out csv` is
+refused with `E_FORMAT` (a transfer function is one row of numbers, not a waveform; use JSON). The MCP summary has the
+same keys plus `unit`.
+
+## Fourier analysis
+
+`simulate` / `run_analysis` with `analysis: "four"` run a transient and then ngspice's `.four`: the last whole
+`periods` periods of the run, linearly interpolated onto a uniform grid of `grid` points per period, a direct sum at
+n·f0 for n = 1..`harmonics`, with no window. This is the one period-locked core, `bs_engine::fourier::four` (see
+[The Fourier core](#the-fourier-core)): the CLI, the MCP server, the report's spectrum and THD code and the WASM export
+share it, so the `.four` table, a report spectrum and, once the UI part below is done, the app's THD tab come from one
+implementation (the THD tab still runs its TypeScript copy until then). The result is ngspice's
+table: `signal` (the series),
+`output` (the net, `OUT,REF` for a difference), `f0`, `grid`, `periods`, `interp_degree` (1, linear, as ngspice
+prints it), `from` and `to` (the window, s), `harmonics` (`n`, `freq`, `mag`, `phase_deg`, `norm_mag`,
+`norm_phase_deg`), `thd` (a fraction: 0.01 = 1 %) and `diags` (the transient's warnings).
+
+```
+bspice four verification/circuits/rc_sine.bsc --freq 1k --harmonics 3 --stop 5m --max-step 5u
+```
+
+```json
+{"analysis":"four","diags":[],"f0":1000.0,"from":0.004,"grid":200,"harmonics":[
+  {"freq":1000.0,"mag":0.8466290712402526,"n":1,"norm_mag":1.0,"norm_phase_deg":0.0,"phase_deg":-2.1440061280372715},
+  {"freq":2000.0,"mag":2.628503758316761e-8,"n":2,"norm_mag":3.1046698579180446e-8,"norm_phase_deg":-84.25599319496557,"phase_deg":-86.39999932300285},
+  {"freq":3000.0,"mag":2.6285038139509264e-8,"n":3,"norm_mag":3.1046699236306066e-8,"norm_phase_deg":-82.45599365950754,"phase_deg":-84.59999978754482}],
+ "interp_degree":1,"output":"OUT","periods":1,"signal":"V(OUT)","thd":4.390666266224447e-8,"to":0.005}
+```
+
+Harmonic n reads `mag·sin(2π·n·f0·(t − from) + phase_deg)`: the phase is relative to the window start, as ngspice's.
+`norm_mag` is `mag/mag(1)`, `norm_phase_deg` is `phase(n) − phase(1)` and `thd` is `sqrt(Σ_{n≥2} mag²)/mag(1)`; `mag`
+is the peak amplitude, not RMS. There is no harmonic 0 (ngspice prints the window's DC, which is not in the THD). The
+MCP summary has the same keys plus `unit`. A circuit with vendor models runs its transient in ngspice and the harmonics
+come from the same core, with `engine: "ngspice"` and the deck in `netlist` in the result. For a comparison with
+ngspice pass `--reltol 1e-6`: the CLI default 1e-3 reads the fundamental about 7.5e-5 low on this circuit
+(0.8466291 against ngspice's 0.846693), and the `.four` tests set `SimOptions.reltol = 1e-6` for that reason.
+
+### The `.four` settings
+
+`"sim": {"four": {"freq": 1000, "node": "OUT", "harmonics": 9, "grid": 200, "periods": 1, "settle": 0,
+"stop": 0.004, "maxStep": 1.25e-6}}` — every key optional. The call's `freq`/`f0`, `out`/`node`/`signal`,
+`harmonics`, `grid`, `periods`, `settle`, `stop` and `maxStep` win, then `sim.four` (the same keys; the signal may be
+`node`, `output` or `signal`, the step also `max_step`/`tstep`), then:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `freq` / `f0` | the first source that sets one (`vsin`, `isin`, `vsquare`, `vfunc`, `ifunc` `freq`; a `vpulse` `period` as 1/period) | fundamental, Hz; with no source that sets one it is `E_PARAM` naming `--freq` (a frequency is not a value to guess) |
+| `harmonics` | 9 | highest harmonic, 1..=50 (ngspice-47 `nfreqs` 10 means harmonics 1..9) |
+| `grid` | 200 | grid points per period, 8..=1048576 and more than `2·harmonics` (ngspice's `fourgridsize`); `grid × periods` is at most 2^20 |
+| `periods` | 1 | whole periods at the end of the run (ngspice's "No. Periods"; ngspice-47 analyses one, more is an extension here) |
+| `settle` | none (0 s) | the window must open at or after the first sample plus this time; a run that does not reach it is an `E_PARAM` that names the stop time needed |
+| `stop` / `maxStep` | `sim.four`, else `sim.simulate` (`stop`/`max_step`), else the plan: `settle + (periods + 3)/f0` and `1/(4·f0·grid)` | the transient the analysis runs |
+
+An absent key keeps its default; a present but bad one (a string where a number belongs, `harmonics` 0 or 51 or 9.5,
+`grid` 4, `periods` 0, a negative or NaN stop or step, an empty signal) is one `E_PARAM` with the fix, per key. An
+unknown key inside `sim.four` is left alone, as in `sim.noise`. `--out csv` is refused with `E_FORMAT`, as for `pz` and
+`tf`: a Fourier result is a table, not a waveform.
+
+### The Fourier core
+
+One implementation: `bs_engine::fourier::four(t, y, o)` in `crates/bs-engine/src/fourier.rs`. It takes the last
+`periods` whole periods of `[t, y]` and interpolates them linearly onto `grid` points per period at `from + k·T/grid`
+(no duplicate endpoint), sums the harmonics `n = 1..=harmonics` directly at `n·f0` (no window: whole periods are
+coherent, and a window would bias the harmonics), and returns `Fourier` (the keys above) or `Err(Vec<Diag>)` for bad
+options, arrays of different lengths, times that do not increase, a run shorter than the window, or a signal with no
+component at `f0`. `bs_engine::four::four` runs the transient and `four_of` takes one that already exists;
+`crates/bs-verify/src/spectrum.rs` re-exports the spectrum and THD half of the same module; `crates/bs-wasm` exports
+the core to the app:
+
+```rust
+#[wasm_bindgen]
+pub fn fourier(t: &[f64], y: &[f64], f0: f64, harmonics: Option<u32>, grid: Option<u32>,
+               periods: Option<u32>, settle: Option<f64>) -> Result<JsValue, JsValue>
+```
+
+JS: `fourier(t: Float64Array, y: Float64Array, f0: number, harmonics?: number, grid?: number, periods?: number,
+settle?: number)`. Every option may be left out (`undefined`) and keeps the ngspice-47 default (9 / 200 / 1 / no
+settling guard), so the THD tab can call `fourier(t, y, f0)` alone. It returns the core JSON
+`{f0, grid, periods, from, to, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], thd}`, `thd` a
+fraction, and throws `EngineError` with the core's `diags` array on a diagnostic.
+
+### The UI part
+
+The app's THD tab (`ui/src/panels/scope/spectrum.ts` today) must call `fourier(t, y, f0, harmonics, grid, periods,
+settle)` above with the samples it plots and the fundamental it shows — not its own TypeScript spectrum maths. Then
+the tab, the `.four` result, the report and `bspice four` show the numbers of one core. No UI file is changed by P2;
+the TypeScript copy stays until the tab is pointed at the export, and the rest of the UI work (the results pages for
+`.tf` and `.four`) is listed for the reviewer in the P2 report.
 
 ## Tolerance analysis
 
@@ -432,3 +547,6 @@ error (`isError: true`) comes inside one data marker:
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |
+| Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
+| Fourier analysis (`.four`) | `crates/bs-engine/src/four.rs` on the core `crates/bs-engine/src/fourier.rs`; the `four` arm and `four_setup` in `crates/bs-cli/src/sim.rs`; the vendor-model path `accurate_four` in `crates/bs-cli/src/mcp.rs` |
+| The one Fourier core (FFT, windows, spectrum, THD, `.four` harmonics) | `crates/bs-engine/src/fourier.rs`; re-exported by `crates/bs-verify/src/spectrum.rs`; the WASM export `fourier(...)` in `crates/bs-wasm/src/lib.rs` |

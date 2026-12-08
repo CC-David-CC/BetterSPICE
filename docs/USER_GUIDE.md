@@ -806,6 +806,55 @@ with Middlebrook's injections placed by hand in an ngspice netlist to 3e-10. On 
 VINJ source it agrees with the AC sweep's -V(OUT)/V(N) to 0.001 %. See the example **Loop gain of an op-amp driving a
 capacitive load** (Op-amp circuits).
 
+### Transfer function
+
+The DC transfer function (ngspice's `.tf`) gives, at the operating point, the gain from an **Input source** to an
+**Output node**, the resistance the source sees, the resistance at the output node with every independent source
+zeroed, and the DC voltage at the output. For an amplifier stage that is the closed-loop gain and the input and output
+resistance with the feedback in place. The command line runs it:
+
+```
+bspice tf amp.bsc --source V1 --output OUT
+```
+
+The two names can be saved in the circuit as `sim.tf` (`{"source": "V1", "output": "OUT"}`); without them the first
+independent source and the net `OUT` (else the first probe's net, else the only net) are used. A circuit with vendor
+models is refused: the resistances are read from the engine's own matrix, which a vendor subcircuit does not have.
+The window has no Transfer function page yet; the command line and agents run it.
+
+### Fourier analysis
+
+The Fourier analysis (ngspice's `.four`) runs a transient and lists the harmonics of the last whole periods of it: the
+fundamental and the harmonics up to the number asked for, with magnitude, phase, magnitude and phase relative to the
+fundamental, and the total harmonic distortion (THD). It runs on the engine's one Fourier core, the same code the
+report's spectrum section and the WASM `fourier(...)` export use, so a pure sine reads THD 0 and a square wave its
+odd-harmonic series. The command line runs it:
+
+```
+bspice four rc_sine.bsc --freq 1k
+```
+
+The options:
+
+- **freq** (`--freq`, `--f0`): the fundamental in hertz. Without it the first source's frequency is used (`vsin`,
+  `isin`, `vsquare`, `vfunc`, `ifunc` `freq`; a `vpulse` `period` as 1/period).
+- **harmonics** (`--harmonics`, default 9, up to 50): the highest harmonic in the table (ngspice's `nfreqs`).
+- **grid** (`--grid`, default 200): the uniform grid points per period the transient is interpolated onto before the
+  harmonic sum (ngspice's `fourgridsize`); it must be more than twice the highest harmonic.
+- **periods** (`--periods`, default 1): how many whole periods at the end of the run are analysed (ngspice 47 uses
+  one).
+- **settle** (`--settle`, default none): seconds after the start before the window may open. A run that does not reach
+  the window is refused with the stop time it needs, so a slow start-up is not measured as distortion.
+
+Without `--stop` and `--max-step` the transient is sized from the options: the settling time plus the window plus three
+periods of run-up, at four steps per grid interval. A circuit with vendor models runs its transient in ngspice and the
+harmonics come from the same core. The names can be saved in the circuit as `sim.four`
+(`{"freq": 1000, "node": "OUT", "harmonics": 9, "grid": 200, "periods": 1, "settle": 0}`).
+
+The result is JSON: one row per harmonic (`n`, `freq`, `mag`, `phase_deg`, `norm_mag`, `norm_phase_deg`) and one `thd`
+for the table (a fraction, so 0.01 is 1 %); `from` and `to` say which part of the run was analysed. The window has no
+Fourier page yet; the FFT tab is the live windowed view of a probe.
+
 ### Tolerance analysis
 
 The Tolerance tab repeats a transient, AC sweep, DC sweep or operating point many times with the part values changed
@@ -1460,7 +1509,8 @@ The report covers every analysis that has been run for the circuit in this sessi
    the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives
    the same runs as in the app and in the command line.
 8. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and
-   ENOB. The numbers come from the same code as the live FFT tab.
+   ENOB. The numbers come from the engine's Fourier core (`bs_engine::fourier`, the one the `.four` analysis and the
+   WASM `fourier(...)` export use); the live FFT tab still runs its own TypeScript copy until it calls that export.
 9. **Diagnostics and run notes.** Every warning and error with its fix, the notes of the convergence doctor, and the
    settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.
 10. **Appendix.** The SPICE netlist, the simulation settings saved in the file, and the verification status of the device
