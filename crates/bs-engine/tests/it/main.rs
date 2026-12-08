@@ -4,6 +4,7 @@ mod common;
 mod ac_diode_current;
 mod ac_low_r;
 mod api;
+mod b7_sustain;
 mod bf_live_sampler_edges;
 mod bj_engine;
 mod blocks;

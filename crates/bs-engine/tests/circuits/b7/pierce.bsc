@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "4 MHz crystal oscillator (Pierce) with 74HC04 buffer",
+  "category": "Timing",
+  "description": "Q1 is the classic Pierce amplifier: RB self-biases it, Y1 with C1 and C2 forms the frequency-selective π network, and the circuit settles at the crystal’s 4 MHz (Y1 starts with a small kick, i0, instead of waiting milliseconds for noise to build up). C3 and the R1/R2 divider bias one 74HC04 inverter at mid-supply so it squares the sine into CLK. Logic gates are modelled digitally, so the inverter itself cannot be the linear Pierce amplifier here.",
+  "sim": {"dt":2e-10,"speed":0.000005,"vRange":5,"simulate":{"stop":0.00005,"maxStep":2e-10}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":5}},
+    {"id":"RC","type":"res","pins":[[12,2],[12,5]],"p":{"r":2200}},
+    {"id":"Q1","type":"npn","pins":[[12,9],[9,11],[12,13]],"p":{"is":6.734e-15,"bf":200,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Y1","type":"xtal","variant":"2pin","pins":[[8,6],[12,6]],"p":{"freq":4000000,"cl":1.6e-11,"esr":60,"c0":3e-12,"cm":7e-15,"i0":0.002}},
+    {"id":"RB","type":"res","pins":[[8,8],[12,8]],"p":{"r":470000}},
+    {"id":"C1","type":"cap","pins":[[6,13],[6,17]],"p":{"c":3.3e-11}},
+    {"id":"C2","type":"cap","pins":[[15,11],[15,15]],"p":{"c":3.3e-11}},
+    {"id":"C3","type":"cap","pins":[[15,7],[19,7]],"p":{"c":1e-7}},
+    {"id":"R1","type":"res","pins":[[19,3],[19,7]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[19,11],[19,15]],"p":{"r":100000}},
+    {"id":"U1","type":"gate","variant":"inv","pins":[[21,7],[27,7]],"p":{"vcc":5}},
+    {"id":"RL","type":"res","pins":[[29,11],[29,15]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]}
+  ],
+  "wires": [
+    [2,2,2,8], [2,12,2,18], [2,2,12,2], [12,2,19,2], [12,5,12,6], [12,6,12,7],
+    [12,7,12,8], [12,8,12,9], [12,13,12,18], [8,6,8,8], [8,8,8,11], [8,11,9,11],
+    [6,11,8,11], [6,11,6,13], [6,17,6,18], [12,7,15,7], [15,7,15,11], [15,15,15,18],
+    [19,2,19,3], [19,7,19,11], [19,15,19,18], [19,7,21,7], [27,7,29,7], [29,7,29,11],
+    [29,15,29,18], [2,18,6,18], [6,18,10,18], [10,18,12,18], [12,18,15,18], [15,18,19,18],
+    [19,18,29,18]
+  ],
+  "labels": [
+    {"name":"XIN","at":[8,11]},
+    {"name":"XOUT","at":[15,7]},
+    {"name":"CLK","at":[29,7]},
+    {"name":"BUFFER_IN","at":[19,7]}
+  ],
+  "probes": [
+    {"label":"XOUT (collector)","kind":"v","at":[15,7]},
+    {"label":"XIN (base)","kind":"v","at":[8,11]},
+    {"label":"Buffer in","kind":"v","at":[19,7]},
+    {"label":"CLK","kind":"v","at":[29,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,-11.82],"text":"WHAT IT DOES: makes a 4 MHz square-wave clock, CLK, whose frequency is fixed by a quartz\ncrystal. The frequency stays at 4 MHz even if the other parts change.\n\nHOW IT WORKS: Q1 is an amplifier: a small change at its base (XIN) gives a bigger,\nupside-down change at its collector (XOUT). Feeding XOUT back to XIN makes the circuit\noscillate if the signal comes round in step with itself and bigger. Y1 is a slice of\nquartz that passes signal only at its resonance, 4 MHz. Together with C1 and C2 it turns\nthe signal over once more at that frequency, and no other, so after Q1's own inversion the\nsignal arrives back in step and grows. The swing starts from tiny noise (here Y1 is given\na small kick to save waiting) and stops growing when Q1 can no longer amplify it. RB runs\nfrom collector to base and only sets Q1's DC level so it is partly on. C3 passes the swing\non and blocks DC. R1 and R2 hold U1's input at 2.5 V, the middle of the swing, so U1\nswitches once per half cycle and gives a clean 0 to 5 V square wave.\n\nWATCH: XOUT (collector) swells from nothing to about 3.4 V peak to peak over 50 µs, at\n4.00 MHz (250 ns a cycle). CLK is a full 0 to 5 V square wave at 4.00 MHz.\n\nTRY: raise C2 to 100p. XOUT only reaches about 1.7 V peak to peak after 50 µs, but CLK is\nstill 4.00 MHz: the capacitors set how hard the crystal is driven, not the frequency.","explain":true},
+    {"kind":"text","at":[3.3,4.14],"text":"Y1 fixes the\nfrequency: a\nquartz crystal\nthat vibrates at\n4 MHz. C1 and C2\nload it.","explain":true},
+    {"kind":"text","at":[8,13.6],"text":"Q1 amplifies\nand flips the\nsignal. RC is\nits load and RB\nsets its DC\nlevel.","explain":true},
+    {"kind":"text","at":[21,10.2],"text":"C3 passes the 4 MHz swing\nand blocks DC. R1 and R2\nhold U1's input at 2.5 V,\nso it switches in the\nmiddle of each swing.","explain":true}
+  ]
+}

@@ -205,6 +205,13 @@ pub struct AcceptCtx<'a> {
     pub t: f64,
     pub t_prev: f64,
     pub dc: bool,
+    /// Set by a device whose accepted change leaves the analog solution and its derivative continuous: a digital
+    /// output that starts an [`Edge`](crate::device::Edge) ramp, or a scheduled change that only moves a delay queue.
+    /// The engine clears it before every `accept`; `accept` returning `true` with it left clear is a discontinuity
+    /// (a switch, a source step, a fuse blowing) and still restarts the integration as backward Euler. A smooth change
+    /// keeps the order and the step history, so a digital buffer that switches every cycle does not damp a Pierce
+    /// oscillator at coarse steps.
+    pub smooth: &'a std::cell::Cell<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -1346,8 +1353,10 @@ impl Engine {
         // sweep of voltage-to-frequency-integrator spent 110 000 Newton iterations per point on it)
         // the states the solve above used count as seen: A -> B -> A is caught after one re-solve
         let mut seen: Vec<Vec<f64>> = vec![self.devs.iter().flat_map(|d| d.save()).collect()];
+        // a DC accept settles discrete states; no change here restarts an integration (the flag is read in `step` only)
+        let smooth = std::cell::Cell::new(false);
         for _round in 0..20 {
-            let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
+            let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true, smooth: &smooth };
             let mut changed = false;
             let mut who = Vec::new();
             for (i, d) in self.devs.iter_mut().enumerate() {
@@ -1421,7 +1430,8 @@ impl Engine {
         self.t = 0.0;
         self.init_from_mode(&zero, true);
         self.times = [0.0; 4];
-        let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true };
+        let smooth = std::cell::Cell::new(false);
+        let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: 0.0, t_prev: 0.0, dc: true, smooth: &smooth };
         for d in self.devs.iter_mut() {
             d.accept(&a);
         }
@@ -1942,7 +1952,9 @@ impl Engine {
             }
             // events
             let ev = {
-                let a = AcceptCtx { x: &self.xg, x_prev: &self.x, st: &self.st, t: tn, t_prev: self.t, dc: false };
+                // `event` only reads the point; the reported-change flag is for `accept`
+                let smooth = std::cell::Cell::new(false);
+                let a = AcceptCtx { x: &self.xg, x_prev: &self.x, st: &self.st, t: tn, t_prev: self.t, dc: false, smooth: &smooth };
                 self.devs.iter().any(|d| d.event(&a))
             };
             if ev && h > EVENT_TOL {
@@ -1998,12 +2010,20 @@ impl Engine {
             self.steps += 1;
             self.pred_hold = self.pred_hold.saturating_sub(1);
             let changed = {
-                let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: self.t, t_prev: tp, dc: false };
+                let smooth = std::cell::Cell::new(false);
+                let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: self.t, t_prev: tp, dc: false, smooth: &smooth };
                 let mut ch = false;
+                // A change with any hard part restarts the integration. A change every device reports as smooth (a
+                // digital output edge: an `Edge` ramp, continuous in value and slope) keeps the order and step history.
+                let mut hard = false;
                 for d in self.devs.iter_mut() {
-                    ch |= d.accept(&a);
+                    smooth.set(false);
+                    if d.accept(&a) {
+                        ch = true;
+                        hard |= !smooth.get();
+                    }
                 }
-                ch
+                ch && hard
             };
             self.collect_dev_diags();
             self.record_digital();
@@ -2016,7 +2036,8 @@ impl Engine {
                 hn = hn.min(0.1 * self.save_delta.min(gap));
             }
             if changed {
-                // a device changed a discrete state: restart integration without history across it
+                // a device changed a discrete state without a smooth transition: restart integration without history
+                // across it (a switch, a source step, a fuse blowing)
                 self.order1 = true;
                 self.npts = 0;
                 hn = hn.min(h.max(EVENT_TOL));
@@ -2445,5 +2466,61 @@ mod jump_tests {
         assert_eq!(e.jump_step(hf, 0.035 + hf), (0.035 + hf - 0.035, true), "a breakpoint at the end of the step lands on it");
         assert_eq!(e.jump_step(hf, 0.035 + 2e-5), (hf, false), "a breakpoint beyond the step leaves it");
         assert_eq!(e.jump_step(hf, f64::INFINITY), (hf, false), "no breakpoint, no cut");
+    }
+}
+
+#[cfg(test)]
+mod accept_tests {
+    use super::*;
+
+    /// An inverter (`gate`, 74HC style: its output changes are `Edge` ramps) driven by a slow sine and loaded by an RC.
+    /// Its discrete changes are the input-level changes and the scheduled output changes of `Chip::accept`.
+    const DIGITAL_RC: &str = r#"{"bsc":1,"name":"digital-rc","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":2.0,"freq":100000,"offset":2.0}},{"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"U1","type":"gate","variant":"inv","pins":[[0,0],[8,0]],"p":{"vcc":5}},{"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":2000}},{"id":"C1","type":"cap","pins":[[8,0],[8,4]],"p":{"c":1e-9}},{"id":"G2","type":"gnd","pins":[[8,4]]}],"wires":[],"labels":[]}"#;
+
+    /// A smooth digital change (a `Chip` accept, whose output transitions are `Edge` ramps) must not reset the
+    /// integration history: the solution and its derivative are continuous across it, so order 2 resumes at once. On
+    /// the old code every accept change set `npts = 0` and forced three backward-Euler steps (B7: 14 BE steps a cycle
+    /// at 1.25 ns, which damped the Pierce oscillation).
+    #[test]
+    fn smooth_digital_changes_keep_the_integration_history() {
+        let c = crate::load(DIGITAL_RC).unwrap();
+        let mut e = Engine::new(&c).unwrap();
+        e.op().unwrap();
+        e.start_tran_until(2e-9, 20e-6);
+        let (mut steps, mut resets) = (0u32, 0u32);
+        while e.t < 18e-6 {
+            e.step().expect("transient step");
+            steps += 1;
+            // `npts` is cleared only by a discrete change that restarts the integration (and by `start_tran`)
+            if e.t > 3e-6 && e.npts == 0 {
+                resets += 1;
+            }
+        }
+        assert!(e.digital_log.len() >= 2, "the inverter never switched ({} digital changes), so no accept change was exercised", e.digital_log.len());
+        assert_eq!(
+            resets, 0,
+            "a smooth digital change reset the integration history {resets} times in {steps} steps; the gate's output is an Edge ramp (C1), so the solution is continuous across it and the order must be kept"
+        );
+    }
+
+    /// A fuse blowing is a real discontinuity: its conductance jumps from 100 S to 1 nS. The engine must still restart
+    /// the integration there - the smooth accept reporting must not have removed the restart for hard changes.
+    const FUSE_BLOW: &str = r#"{"bsc":1,"name":"fuse-blow","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":10.0,"freq":100000}},{"id":"G1","type":"gnd","pins":[[0,4]]},{"id":"F1","type":"fuse","pins":[[0,0],[8,0]],"p":{"r":0.01,"itrip":0.5}},{"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":10}},{"id":"G2","type":"gnd","pins":[[8,4]]}],"wires":[],"labels":[]}"#;
+
+    #[test]
+    fn a_hard_change_still_restarts_the_integration() {
+        let c = crate::load(FUSE_BLOW).unwrap();
+        let mut e = Engine::new(&c).unwrap();
+        e.op().unwrap();
+        e.start_tran_until(2e-9, 5e-6);
+        let mut resets = 0u32;
+        while e.t < 5e-6 {
+            e.step().expect("transient step");
+            if e.npts == 0 {
+                resets += 1;
+            }
+        }
+        assert!(e.diags.iter().any(|d| d.message.contains("blew")), "the fuse did not blow, so no hard change was exercised");
+        assert!(resets > 0, "the fuse blew but no accepted step restarted the integration");
     }
 }

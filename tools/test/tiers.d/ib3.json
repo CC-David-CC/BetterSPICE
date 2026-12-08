@@ -29,6 +29,26 @@
       "parse": "cargo",
       "est_s": 900,
       "doc": "1.3: every example, live view against Simulate step by step (node voltages and two-pin currents). #[ignore]d for its run time, so cargo-workspace never ran it. Floors inside the test: at least 500 examples found and a tenth of them really compared."
+    },
+    {
+      "id": "ignored-b7-sustain-coarse",
+      "only": ["weekly"],
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "--", "--ignored", "--nocapture", "b7_sustain::coarse_step_1_25ns_keeps_oscillating"],
+      "timeout_s": 600,
+      "lane": "cargo-ignored",
+      "parse": "cargo",
+      "est_s": 30,
+      "doc": "B7: the Pierce oscillator at max step 1.25 ns over 300 us. Vpp of V(XOUT) over the last 200 cycles (250..300 us) must be at least 4.128 V, 80 % of the 5.16 Vpp ngspice-47 sustains on the exported deck at the same step. #[ignore]d for its run time (about 14 s of a debug run); on 6986b9900 it reads 0.339 Vpp, the failing test B7 was reopened for. The same step over a shorter window runs in the default suite (b7_sustain::short_coarse_100us_1_25ns_keeps_oscillating)."
+    },
+    {
+      "id": "ignored-b7-sustain-fine",
+      "only": ["weekly"],
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "--", "--ignored", "--nocapture", "b7_sustain::fine_step_62_5ps_keeps_oscillating"],
+      "timeout_s": 1800,
+      "lane": "cargo-ignored",
+      "parse": "cargo",
+      "est_s": 60,
+      "doc": "B7 control: at max step 62.5 ps the Pierce oscillation sustains over 60 us; Vpp of V(XOUT) over the last 200 cycles (10..60 us) must be at least 4.128 V (it reads 4.928 Vpp on 6986b9900). It has to pass before and after the fix. #[ignore]d for its run time (about 1 M steps, about 68 s of a debug run under load)."
     }
   ]
 }

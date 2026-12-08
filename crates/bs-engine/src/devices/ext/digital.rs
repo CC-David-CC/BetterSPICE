@@ -1743,6 +1743,14 @@ impl Device for Chip {
             self.q.copy_within(k..self.nq, 0);
             self.nq -= k;
         }
+        if ch {
+            // Every change this chip reports in a transient is smooth: an output transition is an `Edge` ramp (started
+            // by `go`, C1 continuous) and a pushed or cancelled delay-queue entry only changes when the output will
+            // move next, not the analog solution now. The engine therefore keeps its integration order and step history
+            // across it instead of restarting as backward Euler; the restarts used to damp a Pierce oscillator driven
+            // through this buffer at coarse steps (B7: 14 backward-Euler steps a cycle at 1.25 ns).
+            a.smooth.set(true);
+        }
         ch
     }
 
