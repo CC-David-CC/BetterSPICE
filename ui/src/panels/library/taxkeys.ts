@@ -15,7 +15,9 @@ export async function registerTaxonomyHotkeys() {
   await loadTaxonomy();
   const taken = new Set<string>();
   for (const c of allCommands()) for (const k of (c.hotkey ?? '').split(' / ')) if (k) taken.add(norm(k));
-  const editorKeys = new Set(EDITOR_KEYS.flatMap(e => e.keys.split(' / ')).map(norm));
+  // an entry with `cmds` only documents a shell command (shell keys match Shift exactly, and its chord is in `taken`),
+  // so it does not block a Shift+letter: P27's O (pin live values) must leave Shift+O to the optocouplers
+  const editorKeys = new Set(EDITOR_KEYS.filter(e => !e.cmds?.length).flatMap(e => e.keys.split(' / ')).map(norm));
   const cmds: Command[] = [];
   for (const f of families.value) for (const s of f.subcategories) {
     if (!s.hotkey || !s.hotkey_suggested || !s.parts.length) continue;
