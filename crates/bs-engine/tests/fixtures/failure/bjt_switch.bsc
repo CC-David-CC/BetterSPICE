@@ -1,0 +1,25 @@
+{
+  "bsc": 1,
+  "name": "Failure fixture: NPN switch (5 V, RC 1 k, RB 100 k)",
+  "description": "Plan 3.6 B: base pin open -> the transistor is off, V(C) = 5 V; C-E pin short -> V(C) = 5 mA * 10 mohm = 50 uV and I(RC) = 5 mA. Q1 uses the generic npn model (bf 100, is 1e-14).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 5 } },
+    { "id": "RC", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 } },
+    { "id": "RB", "type": "res", "pins": [[8, 0], [8, 4]], "p": { "r": 100000 } },
+    { "id": "Q1", "type": "npn", "pins": [[12, 4], [16, 4], [20, 8]], "p": {} },
+    { "id": "GND", "type": "gnd", "pins": [[24, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "IN", "at": [8, 0] },
+    { "name": "C", "at": [4, 4] },
+    { "name": "C", "at": [12, 4] },
+    { "name": "B", "at": [8, 4] },
+    { "name": "B", "at": [16, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [20, 8] },
+    { "name": "0", "at": [24, 8] }
+  ]
+}

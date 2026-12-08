@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Failure fixture: divider R1/R2 (10 V, 1 k + 1 k, OUT at the junction)",
+  "description": "Plan 3.6 B: each open/short of R1 and R2 has a closed form at OUT. Pins on their own grid points, labels join the nets.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 } },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 } },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

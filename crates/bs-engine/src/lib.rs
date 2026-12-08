@@ -17,6 +17,8 @@ pub mod doctor;
 pub mod engine;
 pub mod export;
 pub mod export_hier;
+pub mod failure_modes;
+pub mod fmea;
 pub mod four;
 pub mod fourier;
 pub mod hier;

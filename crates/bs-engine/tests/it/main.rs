@@ -63,6 +63,7 @@ mod ext_usb_uart;
 mod f13_uc384x_latch;
 mod f5_live_fixes;
 mod f9_uc384x;
+mod failure;
 mod four;
 mod fx1_final;
 mod fx2_inamp_newton;

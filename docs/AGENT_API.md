@@ -111,7 +111,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events`, `get_derating` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report`, `get_derating` and `verify_circuit`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 46 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events`, `get_derating`, `check_drawing` and `fmea` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report`, `get_derating` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|
@@ -142,6 +142,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`t
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
+| `fmea` | `{path?, analysis?: op\|tran\|ac\|dc (tran), modes?: string[], seed? (1), band? (1), maxFaults?, force?, estimate?, csv?, json?, measurements?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?, maxMemory?, timeout?}` | `{file, analysis, seed, maxRuns, faultsPlanned, faultsRun, failedRuns, unsupported, partsTotal, partsWithData, noFailureData, defaults: {parts, part, family, kind, none}, noRating, maxParallelRuns, summary: {severity: {"0","1","2","4"}, notJudged, warnings, unsupported, failedRuns}, nominal: MeasureResult[], rows: [{part, kind, mode, pins, share, rateFit, source, severity: 0\|1\|2\|4\|null, detected, measurements: [{name, kind, nominal, value, unit, min, max, pass, delta, deltaPct, detector}], warnings, diagnostic}], estimate: {parts, faults, runs, nominalRunSec, totalSec, maxParallelRuns}, csv?, notes: string[]}`. Single-fault failure analysis (stage 1): the nominal run, then one run per failure mode of every part, judged through the measurements and their limits. Severity 0/1/2/4 (3 is stage 2); a mode the part cannot carry has `severity: null`, keeps its diagnostic and is counted in `unsupported`, not in `failedRuns`. Plan order is rate x share; at most 6 runs at once; a plan over 2000 runs needs `force`. `estimate: true` returns the count and time without running a fault. Parts with no failure data are listed. The modes, shares and rates are generic starting values (three lists quote a published source; every other row is our own estimate), editable per part with the top-level `fm`, `fit` and `family` notes. See Failure analysis below |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones. A definition has the per-kind fields of [Measurements](#measurements); the schema lists `f0`, `harmonics`, `periods` and `settle` for the `thd`/`thdn` kinds | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass, diags: [Diag]}`. `allPass` is false when any result has `pass: false` (a missing value with a limit fails). `diags` holds the Fourier guards (`W_FOUR_WINDOW`, `W_FOUR_STEP`), always present and empty when none fired; each has `apply`, the `sim.simulate` field to write. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
@@ -169,7 +170,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`t
 
 View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error.
 
-When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report`, `get_derating` and `verify_circuit` are always computed by the MCP server itself, on the app's `get_engine_input` document when a window is connected: `get_report` and `verify_circuit` with bs-verify (and ngspice where the report verifies), `get_derating` with the engine's derating report. Through the raw control API `get_report` and `verify_circuit` need the desktop app.
+When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report`, `get_derating`, `verify_circuit` and `fmea` are always computed by the MCP server itself, on the app's `get_engine_input` document when a window is connected: `get_report` and `verify_circuit` with bs-verify (and ngspice where the report verifies), `get_derating` with the engine's derating report, `fmea` with the engine. Through the raw control API `get_report` and `verify_circuit` need the desktop app (`fmea` is an MCP tool; `bspice app fmea` runs it headless on a file).
 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
@@ -504,6 +505,99 @@ A `thd` or `thdn` measurement changes what a transient runs: with no `stop` or `
 {"analysis": "ac", "source": "V1", "fStart": 10, "fStop": "1meg", "runs": 200, "seed": 7,
  "measurements": [{"name": "fc", "kind": "bw3db", "signal": "V(OUT)", "min": 150, "max": 170}]}
 ```
+
+## Failure analysis (FMEA)
+
+`fmea` is the single-fault failure analysis (stage 1). It runs the circuit once with no fault (the nominal run, which gives every measurement its reference value), then once per failure mode of every part, each fault applied to a copy of the circuit, and judges every run through the circuit's measurements and their `min`/`max` limits, the same judging as Tolerance analysis. The circuit and its file are not changed. One fault at a time: a destructive fault and the cascade it causes (severity 3) are stage 2 and are never produced.
+
+The modes, shares and rates are built in (`crates/bs-engine/data/failure-modes.json`, embedded and validated in `crates/bs-engine/src/failure_modes.rs`): generic starting values per part kind. Three lists quote a published source (film resistors from the DSIAC inquiry's Table 1; ceramic and tantalum chip capacitors from its Table 6); every other row is our own estimate, names no handbook and says "published distribution not yet checked", and every row carries a source string. They are not a standard and not a certification. Edit any part with the top-level part notes `fm` (its own mode list), `fit` (its generic rate in FIT, for ordering) and `family` (a table family); a part `variant` picks a variant list when the table has one (a polarized capacitor, a tantalum chip, a zener diode). Resolution order: own `fm` list, then `family`, then the part's kind (and variant), then nothing. A part that resolves to nothing is listed in `noFailureData` and never run: sources, subckts, MCUs, controllers and the kinds the table does not list by default have no failure data, and `defaults` counts where each part's rows came from.
+
+| Mode | What the fault does |
+|---|---|
+| `open` | the part leaves the netlist (its `bypass: "open"`): any pin count |
+| `short` | a wire across a two-pin part (its `bypass: "short"`); a part with more or fewer than two pins is unsupported |
+| `pin_open` | one pin moves to a fresh point with a 100 MOhm resistor to its old net (a row that lists several pins gives one run per pin) |
+| `pin_short` | a 10 mOhm resistor joins two pins |
+| `drift` | a parameter is multiplied by a factor (`r`, `c`, `l`, `bf`, `vto`, `vos`, ...); unsupported when the part sets no such value |
+| `stuck_hi`, `stuck_lo` | the output pin moves away and its net is held to the part's rail (else a 5 V source) or to ground through 10 Ohm |
+| `leak` | a resistor across a two-pin part, or from one pin to ground on a larger part |
+| `esr_up` | a capacitor's `esr` is multiplied by a factor; unsupported when the part sets no ESR |
+
+The added elements are `res`, `vdc` and `gnd` parts with ids `F1`, `F2`, ... and a top-level `"fault": true` note; they export as ordinary R/V cards, so a faulted circuit also runs in ngspice through the export. A mode the table lists but this part cannot take (a pin or parameter it does not have, a drift with no value to drift, an ESR rise with no ESR) is never silently dropped and never a failed run: it comes back as a row with `diagnostic`, no measurement values, `severity: null`, and is counted in `unsupported` (top level and in the summary), not in `failedRuns`. That is where a generic op-amp's `vos` drift or a generic transistor's `bf` drift goes until the model sets a value.
+
+### The `fmea` tool and command
+
+`bspice app fmea <file> [--analysis op|tran|ac|dc] [--modes open,short] [--seed N] [--band P] [--max-faults N] [--estimate] [--csv] [--json] [--force]` (the file may be left out: the `--file` circuit, or the open circuit in the app, runs; `--modes` repeats or takes a comma list). The analysis arguments of `tolerance` are taken too (`--stop`, `--max-step`, `--source`, `--f-start`, `--f-stop`, `--pts-per-dec`, `--start`, `--step`, `--measurements`), plus the run limits `--max-memory` and `--timeout` of `simulate`. The MCP tool is `fmea`, with the same arguments in camelCase:
+
+| Argument | Meaning |
+|---|---|
+| `path` | the `.bsc` file; absent: the open circuit (in the app) or the `--file` circuit |
+| `analysis` | the analysis every run repeats: `tran` (default), `op`, `ac` or `dc`, with its own settings from the arguments or the circuit's `sim` |
+| `modes` | only these mode names, a list or text such as `"open,short"`; default every mode the table gives. An unknown name is refused with the list of mode names |
+| `seed` | default 1, echoed. The shipped transforms use fixed factors, so it does not move a result today; it is where a randomised factor would draw |
+| `band` | the severity 0/1 threshold as a percent of nominal, default 1 |
+| `maxFaults` | run at most this many faults, in plan order. It is a maximum, never a request: `faultsPlanned` keeps the full count |
+| `force` | allow a plan over 2000 analyses (the nominal run counts) |
+| `estimate` | run only the nominal analysis to time it: the count, the time estimate and the parts with/without failure data, no fault |
+| `csv` | also return the rows as CSV text in `csv`, one line per fault and measurement; on an unsupported row the severity column is empty |
+| `json` | accepted so `--json` works; JSON is the default |
+| `measurements` | the measurement definitions to judge; default the circuit's saved ones |
+
+Plus `stop`, `maxStep`, `source`, `fStart`, `fStop`, `ptsPerDec`, `start`, `step`, `maxMemory` and `timeout` (a transient estimated over the memory limit is refused before it starts; `timeout` stops the run through the engine's cancel flag after the given seconds).
+
+### The result
+
+```json
+{"file": "divider.bsc", "analysis": "op", "seed": 1, "maxRuns": 2000, "maxParallelRuns": 6,
+ "faultsPlanned": 6, "faultsRun": 6, "failedRuns": 0, "unsupported": 0,
+ "partsTotal": 3, "partsWithData": 2, "noFailureData": ["V1"],
+ "defaults": {"parts": 3, "part": 0, "family": 0, "kind": 2, "none": 1},
+ "noRating": ["V1", "R1", "R2"],
+ "summary": {"severity": {"0": 0, "1": 2, "2": 4, "4": 0}, "notJudged": 0, "warnings": 0, "unsupported": 0, "failedRuns": 0},
+ "nominal": [{"name": "Vout", "kind": "value", "value": 5.0, "unit": "V", "pass": true, "min": 3.0, "max": 7.0}],
+ "rows": [{"part": "R1", "kind": "res", "mode": "open", "pins": [], "share": 0.59, "rateFit": 2.0,
+           "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B (https://dsiac.dtic.mil/technical-inquiries/notable/film-resistor-and-capacitor-failure-modes-and-distributions), film resistor: open 59 %, parameter drift 36 %, short 5 %. Mapped 1:1. our share 59 %",
+           "severity": 2, "detected": null,
+           "measurements": [{"name": "Vout", "kind": "value", "nominal": 5.0, "value": 0.0, "unit": "V",
+                             "min": 3.0, "max": 7.0, "pass": false, "delta": -5.0, "deltaPct": -100.0,
+                             "detector": false}],
+           "warnings": [], "diagnostic": null}],
+ "estimate": {"parts": 3, "faults": 6, "runs": 7, "nominalRunSec": 0.0007, "totalSec": 0.0008,
+              "maxParallelRuns": 6},
+ "notes": ["Rates and modes: generic starting values (public MIL figures, our own rounding). Edit any part: its own \"fm\" list, \"fit\", \"family\".", "1 of 3 parts have no failure data: V1.", "3 of 3 parts carry no rating (prated, vmax, ...), so an overstress warning cannot fire for them.", "No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification."]}
+```
+
+One row is shown; a real result has one row per fault. The two time fields of `estimate` are measured on each call, so they differ between runs.
+
+An unsupported row (here the follower's generic op-amp, which sets no `vos` to drift) has no values and no severity; the `fmea.rs` test of it, which filters `modes: ["drift"]`, gives `unsupported: 1`, `failedRuns: 0`, `severity {"0": 0, "4": 0}`, and a full follower run gives `severity {"0": 4, "4": 0}`:
+
+```json
+{"part": "U1", "kind": "opamp", "mode": "drift", "pins": [], "share": 0.17, "rateFit": 10.0,
+ "source": "Own estimate: offset drift with vos x2 (our own factor); published distribution not yet checked. our share 17 %",
+ "severity": null, "detected": null, "measurements": [], "warnings": [],
+ "diagnostic": "U1: it has no vos value to drift (an engine default or 0 is not a value this transform changes) Set vos on U1, or use another failure mode for it."}
+```
+
+`faultsRun` still counts that row, and when there is at least one the result `notes` says "N of M fault rows do not apply to their part (a pin or parameter it has not, no value to drift, no ESR to raise); they are listed with their diagnostic and counted as unsupported, not as failed runs."
+
+**Reading a row.** `part`, `kind` and `mode` name the fault; `pins` lists the pins of a `pin_open` (one run per pin) or a `pin_short` (the pair), else empty. `share` is the mode's share of the kind's failures (a row expanded over several pins splits its share evenly), `rateFit` the generic rate in FIT used for ordering, `source` where the share comes from, `severity` the level from the table below or `null` when the mode does not apply to the part (unsupported). `detected` is `null` in this release ("not set"): the measurement model has no detector field yet, so every measurement carries `detector: false`. Each entry of `measurements` gives `nominal` (the fault-free value), `value` (`null` when the faulted run has no value or could not be judged), `delta` and `deltaPct` against nominal, `pass` (`true`, `false`, or `null` when the measurement has no `min`/`max`: "not judged"), `min`, `max` and `unit`. `warnings` lists new stress warnings against the nominal run, such as `"W_OVER_POWER R2"`. `diagnostic` says why a row has no severity (an unsupported mode) or could not be judged (severity 4), and is `null` otherwise.
+
+| Severity | When |
+|---|---|
+| 0 no effect | every limited measurement PASSes, no measurement moved more than `band` % of nominal, and no new stress warning |
+| 1 degraded | all PASS, but a measurement moved more than `band` %; or a new `W_OVER_*` warning appeared (that needs a rating note on the part) |
+| 2 fails spec | any measurement has `pass: false` (a limit on a value that cannot be measured fails) |
+| 4 could not be judged | the faulted circuit does not load or solve, or a new `W_UNPHYSICAL` warning appeared; the row keeps `diagnostic` and has no values |
+| unsupported (`severity: null`) | the mode does not apply to this part (a pin or parameter it has not, no value to drift, no ESR to raise): no run, no values, the `diagnostic` says why; counted in `summary.unsupported`, not in `failedRuns` |
+| not judged | a measurement with no `min`/`max` (`pass: null`), counted in `summary.notJudged`; the row still gets its severity from the limited ones |
+
+Level 3 (destructive, cascade) is stage 2 and never appears. A `W_BYPASSED` note created by the fault itself is expected and is not a severity-1 warning.
+
+**The summary.** `faultsPlanned` is the full plan (before `maxFaults`), `faultsRun` what this call attempted (unsupported rows included), `failedRuns` the rows that could not be judged (severity 4) and `unsupported` the rows whose mode does not apply to the part (severity null). `partsTotal` and `partsWithData` count the circuit's parts that can fail (ground symbols, probes, labels and net ties are drawing aids, not parts); `noFailureData` names the parts with no rows, in circuit order. `defaults` counts where the rows came from (`part`, `family`, `kind`, `none`). `noRating` lists the parts with no top-level rating note (`prated`, `vmax`, ...): the overstress half of severity 1 cannot fire for them, so a green result on an unrated circuit is not "no risk". `notes` repeats the generic-rates line, the "no measurements" or "no limits" line, "N of M parts have no failure data", "N of M parts carry no rating", the unsupported line when `unsupported` is above 0, and the shipped-example line "No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification." `estimate` holds `parts`, `faults`, `runs` (the nominal plus the faults), the measured `nominalRunSec`, `totalSec` (the nominal time times the runs, over at most 6 lanes) and `maxParallelRuns` 6.
+
+**Order, threads and determinism.** The plan is ordered by `rateFit` × `share`, descending, then part id, then mode, then pins, and the runs go to at most 6 at a time (the same cap as Tolerance analysis); results are collected in plan order, so one thread and six threads give the same rows. The report holds no wall time and no thread count, and the same seed and circuit give the same rows, summary and nominal values; only `estimate.nominalRunSec` and `estimate.totalSec` are measured wall times and differ from run to run. A plan ordered this way puts the likely faults first, so a run that is stopped early has spent its time on them.
+
+**Limits and refusals.** More than 2000 analyses (the nominal plus the faults) are refused with the count and the ways out unless `force`; `bspice app` exits 1 for that and for any other tool failure, and 2 for a bad flag. A nominal run that does not solve stops the whole call ("The nominal run failed, so there is nothing to compare: ..."), not thousands of rows. A bad `band`, `seed`, `maxFaults`, `analysis` or `modes` name, or missing transient or DC sweep settings, is refused with a sentence naming the argument and the fix. A mode the circuit cannot take is a row, not an error: an unsupported row with `severity: null` when the mode does not apply, a severity-4 row when the fault applies but cannot be loaded or solved.
 
 ## Temperature sweep and corners
 
@@ -891,6 +985,7 @@ error (`isError: true`) comes inside one data marker:
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |
+| Failure analysis: the mode table, the fault transforms and the FMEA runner | `crates/bs-engine/src/failure_modes.rs` + `crates/bs-engine/data/failure-modes.json` (table, resolution, transforms), `crates/bs-engine/src/fmea.rs` (runner, JSON, CSV), `fmea_doc` in `crates/bs-cli/src/mcp.rs` (the tool) |
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |
 | Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
 | DC sensitivity (`.sens`) | `crates/bs-engine/src/sens.rs`; the `sens` arm of `crates/bs-cli/src/sim.rs`; the MCP schema and summary in `crates/bs-cli/src/mcp.rs`; the CSV table `sens_csv` in `crates/bs-cli/src/main.rs` |

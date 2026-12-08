@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "about": "Generic starting values for failure modes and shares. Three lists quote a published source: the film resistor list (DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B) and the ceramic and tantalum chip capacitor lists (the same page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004)). Every other row is our own estimate: it says \"Own estimate\", names no handbook, and carries the note \"published distribution not yet checked\". Each source states \"our share X %\", and the unit tests check that against the row's share. Shares of one list sum to 1; fit is a rounded generic rate in FIT (1e-9/h) at 40 C, for ordering only. A part with no rows here (or with a broken \"fm\" list) is reported as having no failure data.",
+  "transforms": ["open", "short", "pin_open", "pin_short", "drift", "stuck_hi", "stuck_lo", "leak", "esr_up"],
+  "families": {
+    "resistor": {"from": "res", "fit": 2.0},
+    "capacitor": {"from": "cap", "fit": 1.0},
+    "inductor": {"from": "ind", "fit": 1.0},
+    "diode": {"from": "diode", "fit": 1.0},
+    "transistor": {"from": "npn", "fit": 5.0},
+    "ic": {"from": "opamp", "fit": 10.0},
+    "connector": {"from": "conn", "fit": 5.0},
+    "fuse": {"from": "fuse", "fit": 1.0}
+  },
+  "kinds": {
+    "res": {
+      "family": "resistor", "fit": 2.0,
+      "modes": [
+        {"mode": "open", "share": 0.59, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B (https://dsiac.dtic.mil/technical-inquiries/notable/film-resistor-and-capacitor-failure-modes-and-distributions), film resistor: open 59 %, parameter drift 36 %, short 5 %. Mapped 1:1. our share 59 %"},
+        {"mode": "drift", "share": 0.36, "param": "r", "factor": 1.5, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B (https://dsiac.dtic.mil/technical-inquiries/notable/film-resistor-and-capacitor-failure-modes-and-distributions), film resistor: open 59 %, parameter drift 36 %, short 5 %. Parameter drift is modelled as drift high with r x1.5 (our own factor). our share 36 %"},
+        {"mode": "short", "share": 0.05, "source": "DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B (https://dsiac.dtic.mil/technical-inquiries/notable/film-resistor-and-capacitor-failure-modes-and-distributions), film resistor: open 59 %, parameter drift 36 %, short 5 %. Mapped 1:1. our share 5 %"}
+      ]
+    },
+    "pot": {
+      "family": "resistor", "fit": 5.0,
+      "modes": [
+        {"mode": "pin_open", "share": 0.50, "pins": ["wiper"], "source": "Own estimate: wiper contact loss is the commonest potentiometer fault; published distribution not yet checked. our share 50 %"},
+        {"mode": "drift", "share": 0.30, "param": "r", "factor": 1.5, "source": "Own estimate: track wear and wiper pressure drift the value; published distribution not yet checked. our share 30 %"},
+        {"mode": "open", "share": 0.20, "source": "Own estimate: track open; published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "cap": {
+      "family": "capacitor", "fit": 1.0,
+      "modes": [
+        {"mode": "short", "share": 0.49, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 49 %"},
+        {"mode": "drift", "share": 0.29, "param": "c", "factor": 0.5, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 29 %"},
+        {"mode": "open", "share": 0.22, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), ceramic capacitor: open 22 %, short 49 %, value change 29 %. Mapped 1:1. our share 22 %"}
+      ],
+      "variants": {
+        "polarized": {
+          "fit": 2.0,
+          "modes": [
+            {"mode": "short", "share": 0.53, "source": "Own estimate: polarized capacitor (aluminium electrolytic style): short; published distribution not yet checked. our share 53 %"},
+            {"mode": "open", "share": 0.35, "source": "Own estimate: polarized capacitor (aluminium electrolytic style): open; published distribution not yet checked. our share 35 %"},
+            {"mode": "esr_up", "share": 0.12, "factor": 10.0, "source": "Own estimate: polarized capacitor (aluminium electrolytic style): ESR rise with esr x10 (our own factor); published distribution not yet checked. our share 12 %"}
+          ]
+        },
+        "tantalum": {
+          "fit": 2.0,
+          "modes": [
+            {"mode": "short", "share": 0.57, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 57 %"},
+            {"mode": "open", "share": 0.32, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Mapped 1:1. our share 32 %"},
+            {"mode": "drift", "share": 0.11, "param": "c", "factor": 0.5, "source": "same DSIAC page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004), tantalum chip: open 32 %, short 57 %, value change 11 %. Value change is modelled as drift low with c x0.5 (our own factor). our share 11 %"}
+          ]
+        }
+      }
+    },
+    "ind": {
+      "family": "inductor", "fit": 1.0,
+      "modes": [
+        {"mode": "open", "share": 0.55, "source": "Own estimate: winding open is the commonest inductor fault; published distribution not yet checked. our share 55 %"},
+        {"mode": "short", "share": 0.35, "source": "Own estimate: winding short (turn to turn), modelled as a short; published distribution not yet checked. our share 35 %"},
+        {"mode": "drift", "share": 0.10, "param": "l", "factor": 0.5, "source": "Own estimate: partial turn short lowers L with l x0.5 (our own factor); published distribution not yet checked. our share 10 %"}
+      ]
+    },
+    "fuse": {
+      "family": "fuse", "fit": 1.0,
+      "modes": [
+        {"mode": "open", "share": 0.50, "source": "Own estimate: opens when it should not (nuisance), a generic split; published distribution not yet checked. our share 50 %"},
+        {"mode": "short", "share": 0.50, "source": "Own estimate: fails to open, a generic split; published distribution not yet checked. our share 50 %"}
+      ]
+    },
+    "diode": {
+      "family": "diode", "fit": 1.0,
+      "modes": [
+        {"mode": "short", "share": 0.49, "source": "Own estimate: short is the commonest rectifier fault; published distribution not yet checked. our share 49 %"},
+        {"mode": "open", "share": 0.36, "source": "Own estimate: open; published distribution not yet checked. our share 36 %"},
+        {"mode": "leak", "share": 0.15, "pin": "cathode", "ohm": 10000.0, "source": "Own estimate: reverse leakage (10 kohm); published distribution not yet checked. our share 15 %"}
+      ],
+      "variants": {
+        "zener": {
+          "modes": [
+            {"mode": "short", "share": 0.13, "source": "Own estimate: short; published distribution not yet checked. our share 13 %"},
+            {"mode": "open", "share": 0.18, "source": "Own estimate: open; published distribution not yet checked. our share 18 %"},
+            {"mode": "drift", "share": 0.69, "param": "bv", "factor": 0.9, "source": "Own estimate: breakdown drift with bv x0.9 (our own factor); published distribution not yet checked. our share 69 %"}
+          ]
+        }
+      }
+    },
+    "led": {
+      "family": "diode", "fit": 1.0,
+      "modes": [
+        {"mode": "open", "share": 0.60, "source": "Own estimate: open is the commonest LED fault; published distribution not yet checked. our share 60 %"},
+        {"mode": "short", "share": 0.20, "source": "Own estimate: short; published distribution not yet checked. our share 20 %"},
+        {"mode": "drift", "share": 0.20, "param": "vf", "factor": 0.9, "source": "Own estimate: forward-voltage drift with vf x0.9 (our own factor); published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "npn": {
+      "family": "transistor", "fit": 5.0,
+      "modes": [
+        {"mode": "pin_short", "share": 0.40, "pins": ["c", "e"], "source": "Own estimate: C-E short is the commonest BJT fault; published distribution not yet checked. our share 40 %"},
+        {"mode": "pin_open", "share": 0.40, "pins": ["c", "b", "e"], "split": "even", "source": "Own estimate: one pin open (C, B or E), split evenly, 13.3333333333333 % each; published distribution not yet checked. our share 40 %"},
+        {"mode": "drift", "share": 0.20, "param": "bf", "factor": 0.5, "source": "Own estimate: gain loss with bf x0.5 (our own factor); published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "pnp": {
+      "family": "transistor", "fit": 5.0,
+      "modes": [
+        {"mode": "pin_short", "share": 0.40, "pins": ["c", "e"], "source": "Own estimate: C-E short is the commonest BJT fault; published distribution not yet checked. our share 40 %"},
+        {"mode": "pin_open", "share": 0.40, "pins": ["c", "b", "e"], "split": "even", "source": "Own estimate: one pin open (C, B or E), split evenly, 13.3333333333333 % each; published distribution not yet checked. our share 40 %"},
+        {"mode": "drift", "share": 0.20, "param": "bf", "factor": 0.5, "source": "Own estimate: gain loss with bf x0.5 (our own factor); published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "nmos": {
+      "family": "transistor", "fit": 5.0,
+      "modes": [
+        {"mode": "pin_short", "share": 0.71, "pins": ["d", "s"], "source": "Own estimate: MOSFET D-S short covers the commonest failure (a short or a low output); published distribution not yet checked. our share 71 %"},
+        {"mode": "pin_open", "share": 0.12, "pins": ["d", "g", "s"], "split": "even", "source": "Own estimate: one pin open (D, G or S), split evenly, 4 % each; published distribution not yet checked. our share 12 %"},
+        {"mode": "drift", "share": 0.17, "param": "vto", "factor": 1.2, "source": "Own estimate: threshold drift with vto x1.2 (our own factor); published distribution not yet checked. our share 17 %"}
+      ]
+    },
+    "pmos": {
+      "family": "transistor", "fit": 5.0,
+      "modes": [
+        {"mode": "pin_short", "share": 0.71, "pins": ["d", "s"], "source": "Own estimate: MOSFET D-S short covers the commonest failure (a short or a low output); published distribution not yet checked. our share 71 %"},
+        {"mode": "pin_open", "share": 0.12, "pins": ["d", "g", "s"], "split": "even", "source": "Own estimate: one pin open (D, G or S), split evenly, 4 % each; published distribution not yet checked. our share 12 %"},
+        {"mode": "drift", "share": 0.17, "param": "vto", "factor": 1.2, "source": "Own estimate: threshold drift with vto x1.2 (our own factor); published distribution not yet checked. our share 17 %"}
+      ]
+    },
+    "opamp": {
+      "family": "ic", "fit": 10.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck high is the commonest op-amp fault; published distribution not yet checked. our share 30 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.15, "pins": ["out"], "source": "Own estimate: output open; published distribution not yet checked. our share 15 %"},
+        {"mode": "pin_short", "share": 0.08, "pins": ["v+", "v-"], "source": "Own estimate: supply pins shorted; published distribution not yet checked. our share 8 %"},
+        {"mode": "drift", "share": 0.17, "param": "vos", "factor": 2.0, "source": "Own estimate: offset drift with vos x2 (our own factor); published distribution not yet checked. our share 17 %"}
+      ]
+    },
+    "comparator": {
+      "family": "ic", "fit": 10.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck high is the commonest comparator fault; published distribution not yet checked. our share 30 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.15, "pins": ["out"], "source": "Own estimate: output open; published distribution not yet checked. our share 15 %"},
+        {"mode": "pin_short", "share": 0.08, "pins": ["v+", "v-"], "source": "Own estimate: supply pins shorted; published distribution not yet checked. our share 8 %"},
+        {"mode": "drift", "share": 0.17, "param": "vos", "factor": 2.0, "source": "Own estimate: input offset drift with vos x2 (our own factor); published distribution not yet checked. our share 17 %"}
+      ]
+    },
+    "reg": {
+      "family": "ic", "fit": 10.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck high is the commonest regulator fault; published distribution not yet checked. our share 30 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.23, "pins": ["out"], "source": "Own estimate: output open; published distribution not yet checked. our share 23 %"},
+        {"mode": "pin_short", "share": 0.08, "pins": ["in", "out"], "source": "Own estimate: pass element short between in and out; published distribution not yet checked. our share 8 %"},
+        {"mode": "drift", "share": 0.09, "param": "vset", "factor": 1.1, "source": "Own estimate: reference drift with vset x1.1 (our own factor); published distribution not yet checked. our share 9 %"}
+      ]
+    },
+    "ldo": {
+      "family": "ic", "fit": 10.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.30, "pin": "OUT", "source": "Own estimate: output stuck high is the commonest regulator fault; published distribution not yet checked. our share 30 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "OUT", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.23, "pins": ["OUT"], "source": "Own estimate: output open; published distribution not yet checked. our share 23 %"},
+        {"mode": "pin_short", "share": 0.08, "pins": ["IN", "OUT"], "source": "Own estimate: pass element short between in and out; published distribution not yet checked. our share 8 %"},
+        {"mode": "drift", "share": 0.09, "param": "vset", "factor": 1.1, "source": "Own estimate: reference drift with vset x1.1 (our own factor); published distribution not yet checked. our share 9 %"}
+      ]
+    },
+    "timer555": {
+      "family": "ic", "fit": 15.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck high is the commonest 555 fault; published distribution not yet checked. our share 30 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.15, "pins": ["out"], "source": "Own estimate: output open; published distribution not yet checked. our share 15 %"},
+        {"mode": "pin_short", "share": 0.08, "pins": ["vcc", "gnd"], "source": "Own estimate: supply pins shorted; published distribution not yet checked. our share 8 %"},
+        {"mode": "drift", "share": 0.17, "param": "kthr", "factor": 1.1, "source": "Own estimate: threshold drift with kthr x1.1 (our own factor); published distribution not yet checked. our share 17 %"}
+      ]
+    },
+    "gate": {
+      "family": "ic", "fit": 5.0,
+      "modes": [
+        {"mode": "stuck_hi", "share": 0.40, "pin": "out", "source": "Own estimate: output stuck high is the commonest logic-gate fault; published distribution not yet checked. our share 40 %"},
+        {"mode": "stuck_lo", "share": 0.30, "pin": "out", "source": "Own estimate: output stuck low; published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_open", "share": 0.30, "pins": ["out"], "source": "Own estimate: output open; published distribution not yet checked. our share 30 %"}
+      ]
+    },
+    "conn": {
+      "family": "connector", "fit": 5.0,
+      "modes": [
+        {"mode": "open", "share": 0.50, "source": "Own estimate: open contact is the commonest connector fault; published distribution not yet checked. our share 50 %"},
+        {"mode": "drift", "share": 0.30, "param": "r_contact", "factor": 10.0, "source": "Own estimate: contact resistance rise with r_contact x10 (our own factor); published distribution not yet checked. our share 30 %"},
+        {"mode": "pin_short", "share": 0.20, "pins": ["1", "2"], "source": "Own estimate: adjacent pins shorted; published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "switch": {
+      "family": "connector", "fit": 10.0,
+      "modes": [
+        {"mode": "open", "share": 0.50, "source": "Own estimate: fails to close; published distribution not yet checked. our share 50 %"},
+        {"mode": "short", "share": 0.30, "source": "Own estimate: fails to open (welded contact); published distribution not yet checked. our share 30 %"},
+        {"mode": "drift", "share": 0.20, "param": "ron", "factor": 10.0, "source": "Own estimate: contact resistance rise with ron x10 (our own factor); published distribution not yet checked. our share 20 %"}
+      ]
+    },
+    "relay": {
+      "family": "connector", "fit": 20.0,
+      "modes": [
+        {"mode": "open", "share": 0.40, "source": "Own estimate: fails to operate; published distribution not yet checked. our share 40 %"},
+        {"mode": "pin_open", "share": 0.20, "pins": ["coil+"], "source": "Own estimate: coil open; published distribution not yet checked. our share 20 %"},
+        {"mode": "pin_short", "share": 0.30, "pins": ["com", "no"], "source": "Own estimate: welded contact between com and no; published distribution not yet checked. our share 30 %"},
+        {"mode": "drift", "share": 0.10, "param": "ron", "factor": 10.0, "source": "Own estimate: contact resistance rise with ron x10 (our own factor); published distribution not yet checked. our share 10 %"}
+      ]
+    }
+  }
+}

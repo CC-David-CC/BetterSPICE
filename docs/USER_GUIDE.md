@@ -933,6 +933,63 @@ minimum and maximum.
 What is judged is the circuit's **measurements** that fit the analysis. A circuit with none uses the final value of its
 first probes (the -3 dB frequency for an AC sweep). Signals are the circuit's probes.
 
+### Failure analysis (FMEA)
+
+The failure analysis runs the circuit once as built, then once per failure mode of every part, one fault at a time, and
+judges each run with the circuit's measurements and their limits. It answers which single part failures change a
+measurement, which break the spec, and which the circuit does not notice. It is a guide from generic starting values, not
+a certification: the modes, shares and rates are generic starting values, three lists quote a published source (film
+resistors, and ceramic and tantalum chip capacitors), every other row is our own estimate, every row carries a source
+string, and a part with no rating note gets no overstress judgement.
+
+A part gets its failure data from its kind: resistor, capacitor, inductor, diode or LED, transistor, IC, fuse, connector,
+switch or relay. Sources, subcircuits, MCUs and the kinds the table does not cover are listed as having no failure data.
+A part can carry its own data in the `.bsc` as top-level part fields: `fm` (its own mode list, for example
+`[{"mode": "open", "share": 0.7, "source": "own"}]`), `fit` (its rate in FIT, used for ordering) and `family`.
+
+**Run it.** From an agent with the `fmea` tool, or from the command line:
+
+```
+bspice app fmea divider.bsc --analysis op
+```
+
+With the divider R1/R2 (10 V, 1 k + 1 k) and a `Vout` measurement of 3 to 7 V on OUT, the six rows of the result read:
+
+| Row | Severity | What it says |
+|---|---|---|
+| `R1 open` | 2 | `Vout` 0.0 V, −100 % of the nominal 5.0 V: outside 3..7 V, FAIL |
+| `R2 open` | 2 | `Vout` 10.0 V, +100 %: outside the limits, FAIL |
+| `R1 short` | 2 | `Vout` 10.0 V, +100 % (the source is straight across R2): FAIL |
+| `R2 short` | 2 | `Vout` cannot be measured (OUT becomes the ground net), and a limit on a missing value fails |
+| `R1 drift` | 1 | `Vout` 4.0 V, −20 %: inside the limits, but past the 1 % band, PASS |
+| `R2 drift` | 1 | `Vout` 6.0 V, +20 %: inside the limits, past the band, PASS |
+
+**Reading a row.** `part`, `mode` and `pins` name the fault (a pin open or pin-to-pin short names its pins). `severity` is
+0, 1, 2 or 4, or "not supported" when the failure mode does not fit the part. `nominal` is the fault-free value; `value`,
+`delta` and `deltaPct` are the faulted run's value and its change. `pass` is PASS or FAIL, or "not judged" when the
+measurement has no `min`/`max`. `detected` is not set in this release. `warnings` lists new overstress warnings (a part
+over its rating, a diode across a source) compared with the nominal run. `diagnostic` says why a row has no severity or
+could not be judged.
+
+**Severity.**
+
+- **0 no effect**: every limited measurement passes and nothing moved more than the band (1 % by default).
+- **1 degraded**: everything passes, but a measurement moved more than the band, or a new overstress warning appeared.
+- **2 fails spec**: a measurement leaves its limits.
+- **4 could not be judged**: the faulted circuit does not load or solve, or the result is unphysical. The diagnostic says
+  why.
+- **not supported**: the failure mode does not fit the part (a pin or parameter it has not, a drift with no value to
+  change, an ESR rise with no ESR). The row keeps the reason and is not counted as a failure.
+- A measurement with no limits is "not judged"; the row still gets its severity from the limited ones.
+- Level 3 (a destructive fault and what it does to the other parts) is not in this release.
+
+At most 6 runs go at the same time and the plan is ordered by likely faults. The same circuit and seed give the same
+rows; the run time in the result is measured and differs from run to run. `--estimate` gives the run count and a time
+estimate before any fault runs, `--max-faults N` runs only the first N, and more than 2000 runs need `--force`.
+`--timeout` and `--max-memory` stop a long transient. The result also says which parts have no failure data, which carry
+no rating, and which fault rows do not fit their part; the shipped examples carry no rating at all (0 of 14,707 parts), so
+their "no overstress" result means only that no rating was set, not that no part can be stressed.
+
 ### Temperature sweep and corners
 
 Analog and power circuits are checked over temperature: offset, gain, dropout and bandwidth at cold, room and hot. The

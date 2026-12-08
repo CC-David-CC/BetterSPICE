@@ -75,6 +75,12 @@ pub fn tools() -> Vec<Value> {
             &[],
         ),
         tool(
+            "fmea",
+            "Single-fault failure analysis (FMEA) of the open circuit: run it once with no fault, then once per failure mode of every part (open, short, pin open/short, drift, stuck output, leak, ESR rise) on a copy, and judge each run through the circuit's measurements and their min/max limits. Severity: 0 no effect (every limited measurement PASSes and nothing moved more than `band` %), 1 degraded (all PASS but a measurement moved more than `band` %, or a new overstress warning), 2 fails spec (a measurement leaves its limits), 4 no solution or could not be judged (load error, engine error, new W_UNPHYSICAL). A mode the part cannot carry (a pin it has not, no value to drift, no ESR to raise) is listed with its diagnostic and counted in `summary.unsupported`, not as a failed run and not as level 4 (its severity is null). Level 3 (destructive cascade) is stage 2 and is never produced. The generic per-kind modes, shares and rates are built in and editable per part with the top-level `fm` list, `fit`, `family` (a part with no data is listed, not skipped). Rows carry the part, mode, pin expansion, rate x share, severity, the faulted value and change of every measurement, the diagnostic of an unsupported transform and any new stress warning. The plan is ordered by rate x share, so a cancelled run keeps the likely faults; at most 6 runs go at once. `estimate: true` returns the run count and a time estimate from the nominal run without running a fault; a plan over 2000 runs is refused unless `force`. `csv: true` adds the rows as CSV text (one line per fault and measurement).",
+            json!({"path": {"type": "string", "description": "the .bsc file (default: the open circuit; also the word after the command)"}, "analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "modes": {"type": "array", "items": {"type": "string"}, "description": "only these failure modes, e.g. [\"open\",\"short\"]; default every mode the table gives"}, "seed": {"type": "integer", "description": "default 1, echoed (the shipped transforms are fixed)"}, "band": {"type": "number", "description": "severity 0/1 threshold as percent of nominal, default 1"}, "maxFaults": {"type": "integer", "description": "run at most this many faults, in plan order (rate x share)"}, "force": {"type": "boolean", "description": "allow a plan over 2000 runs"}, "estimate": {"type": "boolean", "description": "only the run count, the time estimate and the parts with/without failure data"}, "csv": {"type": "boolean", "description": "also return the rows as CSV text"}, "json": {"type": "boolean", "description": "JSON result (the default; accepted so --json works)"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg'). A transient estimated over it is refused before it starts (the budget of the app tools)"}, "timeout": {"description": "stop the analysis after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h')"}}),
+            &[],
+        ),
+        tool(
             "temp_sweep",
             "Run an analysis of the open circuit once per circuit temperature (degC), or once per corner of supply value and temperature: op, tran, ac, dc or noise, with that analysis' own arguments (stop, maxStep, source, fStart, fStop, ptsPerDec, start, step, out). `temps`: a list [-40, 25, 85] or text \"-40, 25, 85\" or \"-40 to 125 step 25\" (default -40, 25, 85; at most 12 runs). `corners`: {supply: 'VIN', values: [10.8, 12, 13.2]} crosses the supply values with the temperatures (values left out: the source's value and 10 % either side; supply left out: the first DC source). Every part whose model depends on temperature runs at it (diodes, transistors, resistors with tc1/tc2, references, regulators, thermistors); vendor models run in ngspice at .temp. The runs go side by side on the Threads setting. Returns each run's label ('85 °C', 'VIN 10.8 V, -40 °C'), temperature, supply, summary and named measurements (`measurements`, or the circuit's saved ones), one table per run. Afterwards get_waveform reads every signal once per run ('V(OUT) · 85 °C'). In the app the run shows as a parameter step in the Analysis view, curves overlaid in one colour shade per run.",
             json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise"], "description": "default tran"}, "temps": {"description": "list of degC or text: '-40, 25, 85' or '-40 to 125 step 25'"}, "corners": {"type": "object", "properties": {"supply": {"type": "string"}, "values": {}}, "description": "supply id and its min, nominal, max"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise: the output net, e.g. OUT or V(OUT,REF)"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
@@ -181,7 +187,7 @@ pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel"
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
-const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating"];
+const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating", "fmea"];
 
 // ---------------------------------------------------------------- app connection
 
@@ -742,6 +748,21 @@ impl Headless {
                 let accurate = accurate_needed(&d.to_string());
                 let r = crate::tol_cmd::tolerance(&d, self.path.as_deref(), a, accurate)?;
                 Ok(r)
+            }
+            "fmea" => {
+                // `path` names the circuit (the word after `bspice app fmea`); without it the open document runs,
+                // as every other tool works. Nothing is written, so the session's document is untouched.
+                let given = a.get("path").and_then(|v| v.as_str()).filter(|p| !p.trim().is_empty()).map(PathBuf::from);
+                let (doc, path) = match &given {
+                    Some(p) => (Value::Null, Some(p.clone())),
+                    None => {
+                        let d = self.doc_mut()?.clone();
+                        no_parts_refused(&d)?;
+                        (d, self.path.clone())
+                    }
+                };
+                let text = if doc.is_object() { doc.to_string() } else { String::new() };
+                fmea_doc(&text, path.as_deref(), a).map_err(|e| tool_err(e.to_string()))
             }
             "measure" => {
                 let defs = crate::tol_cmd::defs_of(a, self.doc_mut()?)?;
@@ -1327,6 +1348,234 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
     }
     v
 }
+
+// ---------------------------------------------------------------- failure analysis (fmea)
+
+/// An error from the `fmea` tool: one plain message, shown by the CLI and returned by the MCP tool as it is. A small
+/// Display type (not a bare `String`) so a tool error is a type and the lint ratchet stays flat.
+#[derive(Debug)]
+pub struct FmeaError(String);
+
+impl std::fmt::Display for FmeaError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<String> for FmeaError {
+    fn from(message: String) -> FmeaError {
+        FmeaError(message)
+    }
+}
+
+impl From<&str> for FmeaError {
+    fn from(message: &str) -> FmeaError {
+        FmeaError(message.to_string())
+    }
+}
+
+fn fmea_num(a: &Value, keys: &[&str]) -> Result<Option<f64>, FmeaError> {
+    crate::sim::num_strict(a, keys, "fmea").map_err(|d| {
+        FmeaError(d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "A fmea argument is not a number.".into()))
+    })
+}
+
+/// `maxFaults`: a whole number from 0 up. A fraction is refused with the same clear error as the CLI's
+/// `--max-faults 1.5` ("not a whole number"); a JSON argument used to truncate 1.5 silently to 1 (W121 review R4).
+fn fmea_max_faults(a: &Value) -> Result<Option<usize>, FmeaError> {
+    match fmea_num(a, &["maxFaults", "max_faults"])? {
+        Some(x) if x.is_finite() && x >= 0.0 && x.fract() == 0.0 => Ok(Some(x as usize)),
+        Some(x) => Err(FmeaError(format!("`maxFaults` must be 0 or a positive whole number, got {x}."))),
+        None => Ok(None),
+    }
+}
+
+/// The analysis a fmea run repeats: op, tran (default), ac or dc, from the arguments else the circuit's `sim`.
+fn fmea_base(c: &bs_engine::Circuit, a: &Value) -> Result<(String, bs_engine::tolerance::Base), FmeaError> {
+    use bs_engine::tolerance::Base;
+    let analysis = a.get("analysis").and_then(|v| v.as_str()).unwrap_or("tran").to_ascii_lowercase();
+    let sim = c.file.sim.simulate.clone().unwrap_or_default();
+    let base = match analysis.as_str() {
+        "op" => Base::Op,
+        "tran" | "transient" => {
+            let stop = fmea_num(a, &["stop", "tstop"])?.or(sim.stop).ok_or_else(|| "The transient needs `stop` (for example 10m) or sim.simulate.stop in the circuit.".to_string())?;
+            let max_step = fmea_num(a, &["maxStep", "max_step"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(c, stop));
+            if !(stop > 0.0 && stop.is_finite() && max_step > 0.0 && max_step.is_finite()) {
+                return Err("Transient stop and max step must be positive and finite.".into());
+            }
+            Base::Tran { stop, max_step }
+        }
+        "ac" => {
+            let source = a
+                .get("source")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .or_else(|| c.parts.iter().find(|p| ["vsin", "vdc", "vpulse", "isin", "idc"].contains(&p.kind.as_str())).map(|p| p.id.clone()))
+                .ok_or_else(|| "AC needs `source`, the input source id.".to_string())?;
+            let f_start = fmea_num(a, &["fStart"])?.unwrap_or(1.0);
+            let f_stop = fmea_num(a, &["fStop"])?.unwrap_or(1e6);
+            let ppd = fmea_num(a, &["ptsPerDec", "ppd"])?.unwrap_or(20.0);
+            if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite() && ppd >= 1.0) {
+                return Err("AC needs 0 < fStart < fStop and ptsPerDec of at least 1.".into());
+            }
+            Base::Ac { source, f_start, f_stop, ppd: ppd.min(1e6) as u32 }
+        }
+        "dc" => {
+            let source = a
+                .get("source")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+                .or_else(|| c.parts.iter().find(|p| ["vdc", "idc"].contains(&p.kind.as_str())).map(|p| p.id.clone()))
+                .ok_or_else(|| "DC needs `source`, the swept source id.".to_string())?;
+            let start = fmea_num(a, &["start"])?.ok_or_else(|| "DC needs `start`.".to_string())?;
+            let stop = fmea_num(a, &["stop"])?.ok_or_else(|| "DC needs `stop`.".to_string())?;
+            let step = fmea_num(a, &["step"])?.unwrap_or((stop - start) / 100.0);
+            if step == 0.0 || !step.is_finite() || (stop - start) / step < 0.0 {
+                return Err("The DC step must move from start to stop.".into());
+            }
+            Base::Dc { source, start, stop, step }
+        }
+        o => return Err(format!("Unknown analysis `{o}`. Use op, tran, ac or dc.").into()),
+    };
+    Ok((if analysis == "transient" { "tran".to_string() } else { analysis }, base))
+}
+
+fn fmea_modes(a: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if let Some(v) = a.get("modes") {
+        let add = |s: &str, out: &mut Vec<String>| {
+            for m in s.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+                if !out.iter().any(|x| x == m) {
+                    out.push(m.to_string());
+                }
+            }
+        };
+        match v {
+            Value::Array(arr) => {
+                for x in arr {
+                    if let Some(s) = x.as_str() {
+                        add(s, &mut out);
+                    }
+                }
+            }
+            Value::String(s) => add(s, &mut out),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// `fmea`: single-fault failure analysis of a document (or of `a.path` when that is given) - run the nominal analysis,
+/// then one fault per table row, judge them through the measurements. Nothing is written.
+pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, FmeaError> {
+    let explicit = a.get("path").and_then(|v| v.as_str()).map(str::trim).filter(|p| !p.is_empty()).map(PathBuf::from);
+    let (text, file) = match &explicit {
+        Some(p) => (crate::fsx::read_text(p)?, Some(p.clone())),
+        None => (json.to_string(), path.map(|p| p.to_path_buf())),
+    };
+    if text.trim().is_empty() {
+        return Err("fmea needs a circuit: open one first, or pass a .bsc file (bspice app fmea <file>).".into());
+    }
+    let doc: Value = serde_json::from_str(&text).map_err(|e| format!("The circuit is not valid JSON: {e}."))?;
+    let mut f = bs_engine::circuit::parse_file(&text).map_err(|d| first_message(&d))?;
+    if let Some(base) = file.as_deref().and_then(|p| p.parent()) {
+        let d = bs_engine::hier::resolve_sheet_files(&mut f, base, 0);
+        if bs_engine::diag::has_errors(&d) {
+            return Err(first_message(&d).into());
+        }
+    }
+    let c = bs_engine::from_file(f).map_err(|d| first_message(&d))?;
+    let defs = crate::tol_cmd::defs_of(a, &doc).map_err(|e| e.message)?;
+    let (analysis, base) = fmea_base(&c, a)?;
+    let seed = fmea_num(a, &["seed"])?.unwrap_or(1.0);
+    if !(seed.is_finite() && seed >= 0.0) {
+        return Err("`seed` must be 0 or a positive number.".into());
+    }
+    let band = fmea_num(a, &["band"])?.unwrap_or(1.0);
+    if !(band.is_finite() && band >= 0.0) {
+        return Err("`band` must be a number of percent from 0 up (1 = 1 % of nominal).".into());
+    }
+    let max_faults = fmea_max_faults(a)?;
+    let estimate = a.get("estimate").and_then(|v| v.as_bool()).unwrap_or(false);
+    let tran_budget = match &base {
+        bs_engine::tolerance::Base::Tran { stop, max_step } => Some((*stop, *max_step)),
+        _ => None,
+    };
+    let opts = bs_engine::fmea::FmeaOptions {
+        base,
+        seed: seed as u64,
+        band,
+        max_faults: if estimate { Some(0) } else { max_faults },
+        modes: fmea_modes(a),
+        force: a.get("force").and_then(|v| v.as_bool()).unwrap_or(false),
+    };
+    let rep = {
+        // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
+        // refused before it starts, with the count and the ways out; `timeout` stops a run through the engine's
+        // cancel flag, as the window's Cancel does. `maxMemory`/`timeout` are the simulate arguments.
+        let lanes = if estimate { 1 } else { bs_engine::tolerance::MAX_JOBS } as f64;
+        let factor = crate::sim::budget::MCP_FACTOR * lanes;
+        if let Some((stop, max_step)) = tran_budget {
+            crate::sim::budget::budgeted(factor, || crate::sim::budget::check_tran(&c, stop, max_step, None, a, None))
+                .map_err(|d| d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "The transient does not fit the memory limit.".into()))?;
+        }
+        let timeout = crate::sim::budget::timeout_secs(a).map_err(|d| d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "The timeout is not a positive number of seconds.".into()))?;
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let fired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if let Some(t) = timeout {
+            let (done, fired) = (done.clone(), fired.clone());
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs_f64(t));
+                if !done.load(std::sync::atomic::Ordering::SeqCst) {
+                    fired.store(true, std::sync::atomic::Ordering::SeqCst);
+                    bs_engine::analysis::run_state::cancel();
+                }
+            });
+        }
+        let run = crate::sim::budget::budgeted(factor, || bs_engine::fmea::run(&c, &opts, &defs));
+        done.store(true, std::sync::atomic::Ordering::SeqCst);
+        match run {
+            Ok(r) => r,
+            Err(_) if fired.load(std::sync::atomic::Ordering::SeqCst) => {
+                return Err(format!("The failure analysis was stopped after {} s (timeout). Give it a larger `timeout`, raise the maximum step, run fewer faults, or shorten the analysis.", timeout.unwrap_or(0.0)).into());
+            }
+            Err(d) => return Err(first_message(&d).into()),
+        }
+    };
+    let lanes = bs_engine::threads::for_jobs(rep.faults_planned + 1).min(bs_engine::tolerance::MAX_JOBS);
+    let mut out = bs_engine::fmea::report_json(&rep);
+    out["file"] = file.as_ref().map(|p| json!(p.to_string_lossy().replace('\\', "/"))).unwrap_or(Value::Null);
+    out["analysis"] = json!(analysis);
+    out["estimate"] = bs_engine::fmea::estimate_json(&rep, lanes);
+    out["maxParallelRuns"] = json!(bs_engine::tolerance::MAX_JOBS);
+    if a.get("csv").and_then(|v| v.as_bool()).unwrap_or(false) {
+        out["csv"] = json!(bs_engine::fmea::csv_report(&rep));
+    }
+    let mut notes: Vec<String> = vec!["Rates and modes: generic starting values (public MIL figures, our own rounding). Edit any part: its own \"fm\" list, \"fit\", \"family\".".into()];
+    if defs.is_empty() {
+        notes.push("No measurements: nothing is judged against a limit, so every row is severity 0 unless the fault could not be judged. Save measurements with `measure` (save: true) or pass `measurements`.".into());
+    } else if !defs.iter().any(|d| d.min.is_some() || d.max.is_some()) {
+        notes.push(format!("The {} measurement(s) have no min/max limits, so nothing is judged PASS or FAIL. Give them limits to get severity 1 and 2.", defs.len()));
+    }
+    if rep.parts_with_data == 0 {
+        notes.push("No part has failure data, so there was nothing to fail. Add an \"fm\" list to a part, or use a kind the table covers (resistor, capacitor, inductor, diode, LED, transistor, IC, fuse, connector).".into());
+    } else if !rep.no_failure_data.is_empty() {
+        notes.push(format!("{} of {} parts have no failure data: {}.", rep.no_failure_data.len(), rep.parts_total, rep.no_failure_data.join(", ")));
+    }
+    if rep.unsupported > 0 {
+        notes.push(format!("{} of {} fault rows do not apply to their part (a pin or parameter it has not, no value to drift, no ESR to raise); they are listed with their diagnostic and counted as unsupported, not as failed runs.", rep.unsupported, rep.faults_run));
+    }
+    if !rep.no_rating.is_empty() {
+        notes.push(format!("{} of {} parts carry no rating (prated, vmax, ...), so an overstress warning cannot fire for them.", rep.no_rating.len(), rep.parts_total));
+    }
+    notes.push("No shipped example part carries a rating (0 of 14,707), so the overstress half of severity 1 needs a rating you set. Generic rates are not a certification.".into());
+    if estimate {
+        notes.push("Estimate only: the nominal analysis ran once to time it; no fault was run (maxFaults 0).".into());
+    }
+    out["notes"] = json!(notes);
+    Ok(out)
+}
+
 
 // ---------------------------------------------------------------- vendor models (accurate mode)
 // Circuits with vendor / accurate-only models run AG11's accurate deck in ngspice; the result is converted to the
@@ -1934,9 +2183,13 @@ impl Session {
                         let r = match name {
                             "get_report" => report_doc(&text, path.as_deref(), args).map_err(tool_err)?,
                             "get_derating" => derate_doc(&text, path.as_deref(), args)?,
+                            // fmea with an explicit `path` reads that file, not the window's document, so it is
+                            // reported as headless (the user asked for a file, not for what the window shows)
+                            "fmea" => fmea_doc(&text, path.as_deref(), args).map_err(|e| tool_err(e.to_string()))?,
                             _ => verify_doc(&text, path.as_deref()),
                         };
-                        return Ok((r, "app"));
+                        let mode = if name == "fmea" && args.get("path").and_then(|v| v.as_str()).is_some_and(|p| !p.trim().is_empty()) { "headless" } else { "app" };
+                        return Ok((r, mode));
                     }
                     Err(e) if e.code == hub::E_NO_UI => self.app = None,
                     Err(e) => return Err(e),
@@ -3259,5 +3512,19 @@ mod platform_tests {
         // `path` is required and `hier` is a boolean
         assert!(srv.call_tool("export_spice", &json!({})).unwrap_err().message.contains("needs `path`"));
         assert!(srv.call_tool("export_spice", &json!({"path": twice.to_string_lossy(), "hier": "yes"})).unwrap_err().message.contains("true or false"));
+    }
+
+    /// W121 review R4: an MCP `maxFaults: 1.5` used to truncate to 1, while the CLI's `--max-faults 1.5` exits 2 with
+    /// "not a whole number". Both paths now refuse a fraction and still accept a whole number.
+    #[test]
+    fn fmea_max_faults_is_a_whole_number() {
+        let parse = |v: Value| fmea_max_faults(&json!({"maxFaults": v}));
+        assert_eq!(parse(json!(2)).unwrap_or_else(|e| panic!("2: {e}")), Some(2));
+        assert_eq!(parse(json!(0)).unwrap_or_else(|e| panic!("0: {e}")), Some(0));
+        assert_eq!(fmea_max_faults(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")), None);
+        for bad in [json!(1.5), json!(-1), json!(0.25)] {
+            let e = parse(bad.clone()).expect_err("a fraction or a negative count must be refused").to_string();
+            assert!(e.contains("whole number"), "{bad}: {e}");
+        }
     }
 }

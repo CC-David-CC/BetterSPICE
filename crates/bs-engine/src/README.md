@@ -19,6 +19,8 @@
 | `export_hier.rs` | Hierarchical ngspice export (`to_spice_hier`): one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port, and no analysis line or `.end`; refuses a vendor (`subckt`) part and a sheet pin that shadows a global. |
 | `export_ics.rs` | ngspice export of the comparator, the 555 and 556 timers and the `reg` power block. |
 | `export_logic.rs` | ngspice export of the behavioural logic parts as XSPICE digital primitives between bridges. |
+| `failure_modes.rs` | The failure-mode table (`../data/failure-modes.json`, embedded and validated) and the nine fault transforms on a copy of the circuit: open, short, pin open/short, drift, stuck high/low, leak, ESR up. |
+| `fmea.rs` | Single-fault failure analysis (stage 1): the nominal run, then one run per failure mode of every part, severity 0/1/2/4 from the measurements, the unsupported bucket for a mode the part cannot carry, and the tool JSON/CSV. |
 | `four.rs` | The Fourier analysis (`.four`): runs the transient (or takes one), picks the signal out of its `Waves` and hands the samples to the engine's one period-locked core (`fourier::four`); the plan that sizes the default transient; the result also carries the window's `dc`/`rms`. |
 | `fourier.rs` | The one Fourier core: FFT, windows, spectrum and THD (moved from `bs-verify`), and `four`, the last whole periods on a uniform grid with the direct harmonic sum, THD and the window's `dc`/`rms` (used by the THD+N measurement); the WASM `fourier(...)` export calls it. |
 | `hier.rs` | Hierarchy and global names: flattens sheets, ports, power flags and labels into one flat circuit. |

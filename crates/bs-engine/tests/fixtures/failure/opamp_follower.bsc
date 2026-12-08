@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "Failure fixture: op-amp follower (1 V in, +-5 V rails)",
+  "description": "Plan 3.6 B: stuck_hi pulls OUT to the +5 V rail through 10 ohm, stuck_lo to 0 V; V(OUT) is 5 V / 0 V with no load on OUT. The op-amp output pin leaves the OUT net in the transform, the 10 ohm is the only DC path of OUT.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 1 } },
+    { "id": "VP", "type": "vdc", "pins": [[4, 0], [4, 8]], "p": { "v": 5 } },
+    { "id": "VN", "type": "vdc", "pins": [[8, 0], [8, 8]], "p": { "v": -5 } },
+    { "id": "U1", "type": "opamp", "pins": [[12, 3], [16, 3], [20, 3], [24, 3], [28, 3]], "p": {} },
+    { "id": "GND", "type": "gnd", "pins": [[32, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [12, 3] },
+    { "name": "OUT", "at": [16, 3] },
+    { "name": "OUT", "at": [20, 3] },
+    { "name": "VP", "at": [4, 0] },
+    { "name": "VP", "at": [24, 3] },
+    { "name": "VN", "at": [8, 0] },
+    { "name": "VN", "at": [28, 3] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [32, 8] }
+  ]
+}
