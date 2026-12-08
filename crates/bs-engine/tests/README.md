@@ -30,7 +30,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `doctor.rs` | The convergence doctor retries a failed run with a ladder of settings, names the one that worked, and never touches a run that converges. |
 | `edge_cancel_same.rs` | A transient cancelled at 100 different moments ends with the cancel message, and the next run gives exactly the numbers of an uncancelled run. |
 | `examples_live.rs` | The shipped example circuits run in the live engine, the same path as the WASM live view. |
-| `export_faust.rs` | The Faust export's `sos` method against the AC analysis on the audio examples and an RC low-pass, and every program it writes (either method) compiled with the Faust compiler (`BSPICE_FAUST`, or `faust` on the PATH; a loud skip without it). |
+| `export_faust.rs` | The Faust export's `sos` method against the AC analysis on the audio examples and an RC low-pass, every program it writes (either method) compiled with the Faust compiler (`BSPICE_FAUST`, or `faust` on the PATH; a loud skip without it), the golden texts in `data/faust/` at 44.1, 48, 96 and 192 kHz compared byte for byte, and a sample rate of 1e12 or 1e10 Hz refused in under a second with the limit in the error. |
 | `export_faust_dk.rs` | The Faust export's `dk` method: `verify-faust` on the audio examples (the model against the transient analysis), the Faust programs against the Rust model with `faustprobe` (`BSPICE_FAUSTPROBE`, or on the PATH; a loud skip without it), the same with the live controls moved, the Baxandall's two live pots against the AC analysis at 25 pairs of positions, a resistor slider (live) and a capacitor slider (frozen), the `controls` option, a live pot that moves a diode bias, diodes merged into one port, too few Newton iterations, an RC low-pass as its bilinear transform. |
 | `export_names.rs` | No shipped example has a part that needs a renamed element in the exported ngspice deck. |
 | `ext_amux.rs` | `amux`: decoding, enable, on-resistance against supply, timing, clamps and supply check. |
@@ -183,5 +183,6 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 |---|---|
 | `circuits/` | Circuit files the tests load, with `semi/` (ngspice reference circuits and the recorded numbers) and `hier/` (hierarchy cases). |
 | `common/` | Helpers shared by the test files: circuit builders, readers and the closeness checks (`close`, `close_rel`, `close_rel_floor`). |
-| `data/` | Reference data the tests read (`cmc_real_parts.json`). |
+| `data/` | Reference data the tests read (`cmc_real_parts.json`), and `faust/`. |
+| `data/faust/` | Golden Faust texts at 44.1, 48, 96 and 192 kHz for a `dk`, a `sos` and a `wdf` example, written by `bspice export-faust`; its README says how to regenerate them. |
 | `faust_tools/` | `mod.rs`: where the Faust tests find the Faust compiler and `faustprobe` (`BSPICE_FAUST`, `BSPICE_FAUSTPROBE`, else the PATH) and the loud skip when they are missing. A module of `export_faust.rs` and `export_faust_dk.rs`. |

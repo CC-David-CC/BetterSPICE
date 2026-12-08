@@ -21,6 +21,11 @@ fn load(p: &std::path::Path) -> bs_engine::Circuit {
     bs_engine::load(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
 
+/// An example circuit by its path in `examples/`.
+fn example(rel: &str) -> bs_engine::Circuit {
+    load(std::path::Path::new(&format!("{}/../../examples/{rel}", env!("CARGO_MANIFEST_DIR"))))
+}
+
 /// The AC analysis' response from `s.input` to `s.output`, as complex values, with its frequencies.
 fn ac_response(c: &bs_engine::Circuit, s: &Sos) -> Vec<(f64, C64)> {
     let r = analysis::ac(c, &s.input, 20.0, 20_000.0, 10).unwrap();
@@ -192,4 +197,53 @@ fn a_huge_option_name_or_value_gives_a_short_error_that_names_the_problem() {
     short(to_faust(&c, &FaustOpts { inputs: vec![big.clone()], ..Default::default() }).unwrap_err(), "There is no source");
     // A control that does not exist.
     short(to_faust(&c, &FaustOpts { inputs: vec!["V1".into()], controls: Some(vec![big]), ..Default::default() }).unwrap_err(), "is not a control");
+}
+
+/// The golden texts in `tests/data/faust`: the example, the method, and the prefix of the file names. They were
+/// written by `bspice export-faust <example> --method <method> --sr <rate> -o ...`; see `tests/data/faust/README.md`.
+const GOLDENS: &[(&str, Method, &str)] = &[
+    ("audio/overdrive-diode-clipping-stage.bsc", Method::Dk, "dk-overdrive"),
+    ("audio/audio-mixer-three-inputs.bsc", Method::Sos, "sos-mixer"),
+    ("audio/diode-soft-limiter.bsc", Method::Wdf, "wdf-soft-limiter"),
+];
+
+/// The four rates the golden files exist for.
+const GOLDEN_RATES: [u32; 4] = [44_100, 48_000, 96_000, 192_000];
+
+/// F2: the export at the rates people use writes exactly the text it wrote before the size limit, for all three
+/// methods.
+#[test]
+fn the_normal_rates_produce_the_same_text_as_before() {
+    let dir = format!("{}/tests/data/faust", env!("CARGO_MANIFEST_DIR"));
+    for &(rel, method, prefix) in GOLDENS {
+        let c = example(rel);
+        let file = rel.rsplit('/').next().unwrap_or(rel);
+        for rate in GOLDEN_RATES {
+            let o = FaustOpts { source_name: Some(file.to_string()), method, srs: vec![rate as f64], ..Default::default() };
+            let x = to_faust(&c, &o).unwrap_or_else(|d| panic!("{prefix} at {rate} Hz: {d:?}"));
+            let path = format!("{dir}/{prefix}-{rate}.dsp");
+            let want = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
+            assert_eq!(x.text, want, "{prefix} at {rate} Hz is not the text in {path}");
+        }
+    }
+}
+
+/// F2: a sample rate the dk method cannot run at is refused before any rate-sized allocation, in under a second, and
+/// the error names the limit. Without the limit this test hangs or aborts (sr 1e12 asks for about 80 GB), so it is the
+/// proof the check runs first.
+#[test]
+fn a_huge_sample_rate_is_refused_quickly() {
+    let c = example("audio/overdrive-diode-clipping-stage.bsc");
+    for sr in [1e12, 1e10] {
+        let o = FaustOpts { source_name: Some("overdrive-diode-clipping-stage.bsc".to_string()), method: Method::Dk, srs: vec![sr], ..Default::default() };
+        let start = std::time::Instant::now();
+        let d = match to_faust(&c, &o) {
+            Ok(_) => panic!("the export took sr = {sr} Hz"),
+            Err(d) => d,
+        };
+        let took = start.elapsed();
+        assert!(took < std::time::Duration::from_secs(1), "sr = {sr} Hz took {took:?} to be refused");
+        assert!(d.iter().any(|d| d.message.contains("768 kHz")), "sr = {sr} Hz: no message names the 768 kHz limit: {d:?}");
+        assert!(d.iter().any(|d| d.fix.contains("1 kHz")), "sr = {sr} Hz: no fix gives the range from 1 kHz: {d:?}");
+    }
 }

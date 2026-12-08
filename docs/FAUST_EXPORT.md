@@ -29,8 +29,8 @@ do:
 - **Signal level**: sample value 1.0 is 1 V. A circuit with diodes or transistors sounds different at another level,
   so scale the input to the volts of the real signal. The header of the program says it too.
 - **Sample rate and precision**: compile with `-double`. A `sos` program runs at any rate from twice `fmax` upwards, a
-  `dk` program holds matrices for the rates in `--sr` and runs the nearest one at any other rate, and `wdf` runs at
-  any rate.
+  `dk` program holds matrices for the rates in `--sr` (each from 1 kHz to 768 kHz) and runs the nearest one at any
+  other rate, and `wdf` runs at any rate.
 
 ## Command
 
@@ -47,7 +47,7 @@ bspice verify-faust <file.bsc|folder>...
 | `--source` | The input sources, by id, in the order of the Faust inputs. Default: below. |
 | `--output` | The output nets (`OUT`, or `OUT,REF` for a difference), in the order of the Faust outputs. Default: below. |
 | `--fmax` | `sos`: poles and zeros above this frequency become a constant factor. Default 20 kHz. |
-| `--sr` | `dk`: the sample rates the program holds matrices for. Default 44.1, 48, 88.2 and 96 kHz. |
+| `--sr` | `dk`: the sample rates the program holds matrices for, each from 1 kHz to 768 kHz. Default 44.1, 48, 88.2 and 96 kHz. |
 | `--iters` | `dk`: Newton iterations per sample. Default: chosen for the circuit, below. |
 | `--controls` | `dk` and `wdf`: the controls the program makes live, by part id. Default: every one it can (below); `none` freezes them all. |
 | `--oversample` | `dk`: K sub-steps per sample, 1 to 16, between an interpolation and a decimation filter (Oversampling, below). Default 1. |
@@ -163,7 +163,7 @@ x' = A x + B u + C q~     y = G x + H u + K q~
   need more: give them with `--iters`.
 - **Sample rates**: the matrices depend on T, so the program holds one set per rate in `--sr` and picks the nearest at
   init (`sri`, `rate(…)`). At another rate the nearest set runs, and every frequency of the circuit scales with the
-  rate.
+  rate. Each rate must be from 1 kHz to 768 kHz: a rate outside that range is refused before any matrix is built.
 - **Precision**: compile with `faust -double`.
 
 ### Port solvers
@@ -310,7 +310,7 @@ Each output is the voltage across a leaf: the element already between its two ne
 The pots and the resistors with a slider are live as in `dk` (`--controls`), the others frozen. The program runs at
 any sample rate (`wdmodels.lib` computes the port resistances of the capacitors and inductors from `ma.SR`), so `--sr`
 and `--iters` do not apply, and neither do `--oversample`, `--solver` and `--opamps`: the export notes it when they are
-given.
+given. A rate outside 1 kHz to 768 kHz is refused before the method is chosen (Limits, below).
 
 ## How close it is
 
@@ -436,6 +436,8 @@ or `{"skip": "why"}`. Two audio examples have one: the JFET attenuator, whose co
 second input, and the beeper driver, skipped. On 5 December 2026 `bspice verify-faust examples/audio` passes 26
 circuits and skips 1.
 
+`sr` in a sidecar takes a rate from 1 kHz to 768 kHz and `oversample` 1 to 16, whatever the method.
+
 ## Limits
 
 The export is for analog audio circuits. It does not model logic and other event-driven parts (the 555, `fsm`, `adc`, `dac`,
@@ -451,6 +453,10 @@ circuit's setting, and noise sources are dropped.
   probes only as outputs.
 - `sos`: no distortion; stable circuits only (an oscillator or an integrator without DC feedback is refused); at most
   600 unknowns, the limit of the pole-zero analysis.
+- An export refuses a sample rate outside 1 kHz to 768 kHz and an oversampling factor outside 1 to 16, whatever the
+  method. A `dk` export also refuses a run that would build more than 10,000,000 samples (about 80 MB) to choose the
+  iterations, such as many rates at once or 768 kHz with 16 times oversampling on many outputs. An export over a limit
+  is refused before any rate-sized allocation, and the error names the limit.
 - `dk`: oversampling adds 24 samples of latency.
 - `dk`: OTAs and MOSFETs are linearized, and so are op-amps unless `--opamps rails` (which leaves out their slew
   rate); the junction capacitances

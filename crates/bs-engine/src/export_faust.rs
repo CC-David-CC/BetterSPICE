@@ -37,6 +37,17 @@ pub const CANCEL_TOL: f64 = 1e-7;
 pub const MAX_CHECK: f64 = 1e-4;
 /// The default `fmax` (Hz): poles and zeros above it are replaced by their low-frequency value.
 pub const DEFAULT_FMAX: f64 = 20_000.0;
+/// The lowest sample rate the export takes (Hz).
+pub const MIN_SR: f64 = 1_000.0;
+/// The highest sample rate the export takes (Hz): 768 kHz, the top rate of audio interfaces.
+pub const MAX_SR: f64 = 768_000.0;
+/// Most samples the reference run of the `dk` method may take, counting every sample of the input, the converged run, the
+/// iteration counts and the Newton-step runs, one `f64` each, before the export is refused: 10 million is about 80 MB,
+/// 20 times the largest real export measured (a one-input, one-output diode limiter at 768 kHz oversampled 16 times:
+/// 122,880 samples, 491,520 counted) and 1.8 times the worst case in `examples/` (the envelope follower, 2 in/3 out,
+/// 50 ms at 768 kHz oversampled 16 times: 614,400 samples, 5,529,600 counted), while it still refuses a few hundred
+/// rates at the top rate.
+pub const MAX_EXPORT_SAMPLES: u64 = 10_000_000;
 
 /// What the export writes. Empty lists take the defaults of [`interface`].
 #[derive(Clone, Debug, Default)]
@@ -465,8 +476,66 @@ fn err(m: impl Into<String>, fix: impl Into<String>) -> Vec<Diag> {
     vec![Diag::error(codes::E_PARAM, m, fix)]
 }
 
+/// The limits of every Faust export, checked as the first thing [`to_faust`] does, before anything that grows with a
+/// rate is built: every rate in [`MIN_SR`]..=[`MAX_SR`], [`FaustOpts::oversample`] at most [`dk::MAX_OVERSAMPLE`] (0 is
+/// the default and means no oversampling, 1x), and, for the `dk` method, a reference run of at most
+/// [`MAX_EXPORT_SAMPLES`] samples. It is the reference run (`dk::choose_iters` through `dk::test_input`, the circuit's
+/// own input over every rate set) that grows with the sample rate; one rate of 1e12 Hz asks for about 80 GB. The estimate
+/// counts every rate given, including one the `dk` method's dedup would take once: an upper bound, not the exact count.
+fn check_limits(c: &Circuit, o: &FaustOpts) -> Result<(), Vec<Diag>> {
+    let rate_fix = format!("Give rates from {} to {}, such as 48000 or 44.1k,48k.", hz(MIN_SR), hz(MAX_SR));
+    for &sr in &o.srs {
+        if !sr.is_finite() {
+            return Err(err(format!("A sample rate of {sr} Hz is not a number of Hz."), "Give rates in Hz, such as 48000."));
+        }
+        if sr > MAX_SR {
+            return Err(err(format!("A sample rate of {sr:e} Hz is more than the Faust export takes ({}).", hz(MAX_SR)), rate_fix));
+        }
+        if sr < MIN_SR {
+            return Err(err(format!("A sample rate of {sr} Hz is less than the Faust export takes ({}).", hz(MIN_SR)), rate_fix));
+        }
+    }
+    if o.oversample > dk::MAX_OVERSAMPLE {
+        return Err(err(format!("Oversampling by {} is more than the export takes.", o.oversample), format!("Give a factor from 1 to {}.", dk::MAX_OVERSAMPLE)));
+    }
+    let io = interface(c);
+    let dk_method = match o.method {
+        Method::Dk => true,
+        Method::Sos | Method::Wdf => false,
+        // the resolution to_faust takes below: a port or a live control, or op-amps asked for their rails
+        Method::Auto => io.method == "dk" || o.opamp_rails && c.parts.iter().any(|p| p.kind == "opamp"),
+    };
+    if !dk_method {
+        return Ok(());
+    }
+    let inputs = if o.inputs.is_empty() { io.inputs.iter().filter(|p| p.default).count() } else { o.inputs.len() };
+    let outputs = if o.outputs.is_empty() { io.outputs.iter().filter(|p| p.default).count() } else { o.outputs.len() };
+    // the input vectors, the converged run, the iteration counts, and one Newton-step run at a time (dk::choose_iters):
+    // inputs + 2 * outputs + 1 samples per sample of the run. The counts are names already in memory, the rates were
+    // checked above and stop is clamped, so the sample counts are small: still multiply and add only with checked
+    // arithmetic
+    let per_sample = (outputs as u64).checked_mul(2).and_then(|o| (inputs as u64).checked_add(o)).and_then(|x| x.checked_add(1));
+    let stop = c.file.sim.simulate.as_ref().and_then(|s| s.stop).unwrap_or(0.01).clamp(0.01, 0.05);
+    let os = o.oversample.max(1);
+    let rates: &[f64] = if o.srs.is_empty() { dk::DEFAULT_SRS } else { &o.srs };
+    let mut total = Some(0u64);
+    for &sr in rates {
+        // the same order as to_faust_dk and dk::test_input: the rate times the oversampling, then stop times it
+        let rate = sr * os as f64;
+        let n = (stop * rate) as u64;
+        total = total.and_then(|t| per_sample.and_then(|p| n.checked_mul(p)).and_then(|s| t.checked_add(s)));
+    }
+    let fix = "Export fewer rates, lower the oversampling or reduce the outputs.";
+    match total {
+        Some(n) if n <= MAX_EXPORT_SAMPLES => Ok(()),
+        Some(n) => Err(err(format!("The Faust export would allocate {n} samples for the dk reference run, more than the budget of {MAX_EXPORT_SAMPLES}."), fix)),
+        None => Err(err(format!("The Faust export would allocate more samples for the dk reference run than the budget of {MAX_EXPORT_SAMPLES}."), fix)),
+    }
+}
+
 /// The Faust program of a circuit by the `sos` method (see the module docs).
 pub fn to_faust(c: &Circuit, o: &FaustOpts) -> Result<FaustExport, Vec<Diag>> {
+    check_limits(c, o)?;
     let io = interface(c);
     let inputs: Vec<String> = if o.inputs.is_empty() { io.inputs.iter().filter(|p| p.default).map(|p| p.name.clone()).collect() } else { o.inputs.clone() };
     let outputs: Vec<String> = if o.outputs.is_empty() { io.outputs.iter().filter(|p| p.default).map(|p| p.name.clone()).collect() } else { o.outputs.clone() };
@@ -573,12 +642,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 
 fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String], live: &[Control], frozen: &[Control]) -> Result<FaustExport, Vec<Diag>> {
     let srs: Vec<f64> = if o.srs.is_empty() { dk::DEFAULT_SRS.to_vec() } else { o.srs.clone() };
-    if srs.iter().any(|s| !(s.is_finite() && *s >= 1000.0)) {
-        return Err(err("A sample rate of the dk method is not a rate in Hz.", "Give rates such as 48000 or 44100,48000,96000."));
-    }
-    if o.oversample > dk::MAX_OVERSAMPLE {
-        return Err(err(format!("Oversampling by {} is more than the export takes.", o.oversample), format!("Give a factor from 1 to {}.", dk::MAX_OVERSAMPLE)));
-    }
     let os = o.oversample.max(1);
     let mut srs: Vec<f64> = srs.iter().map(|s| s * os as f64).collect();
     srs.sort_by(f64::total_cmp);
@@ -1149,4 +1212,126 @@ fn write(c: &Circuit, o: &FaustOpts, io: &Interface, inputs: &[String], outputs:
         let _ = writeln!(t, "process({}) = {};", args.join(", "), outs.join(",\n    "));
     }
     t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A two-output diode clipper: a diode port (so the export takes the dk method) and a second probe, with the
+    /// default 10 ms reference input, small enough to export in well under a second.
+    const CLIPPER: &str = r#"{"bsc":1,"name":"diode clipper with two outputs","parts":[
+        {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":2,"freq":1000}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+        {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000}},
+        {"id":"D1","type":"diode","variant":"signal","pins":[[10,0],[10,4]]},
+        {"id":"D2","type":"diode","variant":"signal","pins":[[10,4],[10,0]]},{"id":"G2","type":"gnd","pins":[[10,4]]},
+        {"id":"R2","type":"res","pins":[[10,0],[20,0]],"p":{"r":1000}},
+        {"id":"R3","type":"res","pins":[[20,0],[20,4]]},{"id":"G3","type":"gnd","pins":[[20,4]]}],
+        "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[10,0]},{"name":"OUT2","at":[20,0]}],
+        "probes":[{"label":"IN","kind":"v","at":[0,0]},{"label":"OUT","kind":"v","at":[10,0]},{"label":"OUT2","kind":"v","at":[20,0]}]}"#;
+
+    fn clipper() -> Circuit {
+        crate::load(CLIPPER).expect("the test circuit loads")
+    }
+
+    fn refused(o: FaustOpts) -> Vec<Diag> {
+        match to_faust(&clipper(), &o) {
+            Ok(_) => panic!("the export is not refused: {o:?}"),
+            Err(d) => d,
+        }
+    }
+
+    const RATE_FIX: &str = "Give rates from 1 kHz to 768 kHz, such as 48000 or 44.1k,48k.";
+
+    #[test]
+    fn a_rate_above_the_maximum_is_refused_with_the_limit_in_the_message() {
+        for (sr, rate) in [(1e12, "1e12"), (1e10, "1e10"), (768_001.0, "7.68001e5")] {
+            let d = refused(FaustOpts { method: Method::Dk, srs: vec![sr], ..Default::default() });
+            assert_eq!(d[0].message, format!("A sample rate of {rate} Hz is more than the Faust export takes (768 kHz)."), "{sr}");
+            assert_eq!(d[0].fix, RATE_FIX);
+        }
+    }
+
+    #[test]
+    fn a_rate_below_the_minimum_is_refused_with_the_limit_in_the_message() {
+        for (sr, rate) in [(500.0, "500"), (999.0, "999")] {
+            let d = refused(FaustOpts { method: Method::Dk, srs: vec![sr], ..Default::default() });
+            assert_eq!(d[0].message, format!("A sample rate of {rate} Hz is less than the Faust export takes (1 kHz)."), "{sr}");
+            assert_eq!(d[0].fix, RATE_FIX);
+        }
+    }
+
+    #[test]
+    fn a_rate_that_is_not_a_number_is_refused() {
+        let d = refused(FaustOpts { method: Method::Dk, srs: vec![f64::NAN], ..Default::default() });
+        assert_eq!(d[0].message, "A sample rate of NaN Hz is not a number of Hz.");
+        assert_eq!(d[0].fix, "Give rates in Hz, such as 48000.");
+        for sr in [f64::INFINITY, f64::NEG_INFINITY] {
+            let d = refused(FaustOpts { method: Method::Dk, srs: vec![sr], ..Default::default() });
+            assert!(d[0].message.ends_with("is not a number of Hz."), "{sr}: {d:?}");
+        }
+    }
+
+    #[test]
+    fn every_rate_given_is_checked_and_both_ends_are_taken() {
+        // one bad rate in a list refuses the whole export
+        let d = refused(FaustOpts { method: Method::Dk, srs: vec![44_100.0, 48_000.0, 1e10], ..Default::default() });
+        assert!(d[0].message.contains("1e10 Hz is more than the Faust export takes (768 kHz)"), "{d:?}");
+        // 1 kHz and 768 kHz are taken, and the check is the same on the sos path, which does not use the rates
+        for method in [Method::Dk, Method::Sos] {
+            for sr in [MIN_SR, MAX_SR] {
+                let x = to_faust(&clipper(), &FaustOpts { method, srs: vec![sr], ..Default::default() }).unwrap_or_else(|d| panic!("{method:?} at {sr} Hz: {d:?}"));
+                assert_eq!(x.method, if method == Method::Dk { "dk" } else { "sos" });
+            }
+        }
+    }
+
+    #[test]
+    fn oversampling_above_max_is_refused_and_zero_is_one_times() {
+        let d = refused(FaustOpts { method: Method::Dk, srs: vec![48_000.0], oversample: 17, ..Default::default() });
+        assert_eq!(d[0].message, "Oversampling by 17 is more than the export takes.");
+        assert_eq!(d[0].fix, format!("Give a factor from 1 to {}.", dk::MAX_OVERSAMPLE));
+        // the check does not depend on the method: the sos path takes it first too
+        let d = refused(FaustOpts { method: Method::Sos, srs: vec![48_000.0], oversample: 17, ..Default::default() });
+        assert!(d[0].message.contains("Oversampling by 17"), "{d:?}");
+        // 0 is FaustOpts::default() and means 1x: the same program and text as 1, and 16 times is taken
+        let at = |os: usize| to_faust(&clipper(), &FaustOpts { method: Method::Dk, srs: vec![48_000.0], oversample: os, ..Default::default() }).unwrap_or_else(|d| panic!("oversample {os}: {d:?}"));
+        let (zero, one, max) = (at(0), at(1), at(dk::MAX_OVERSAMPLE));
+        assert_eq!(zero.method, "dk");
+        assert_eq!(zero.text, one.text, "0 oversampling is not 1x");
+        assert_eq!(max.method, "dk");
+    }
+
+    #[test]
+    fn a_reference_run_over_the_sample_budget_is_refused_with_the_budget_in_the_message() {
+        // 200 distinct rates just below the maximum, 16 times oversampled: 200 * 0.01 s * 768000 * 16 * (1 + 2 * 2 + 1)
+        // is 147,456,000 samples of reference run, far over the budget, and refused before any of it is built
+        let srs: Vec<f64> = (0..200).map(|i| MAX_SR - i as f64).collect();
+        let d = refused(FaustOpts { method: Method::Dk, srs, oversample: dk::MAX_OVERSAMPLE, ..Default::default() });
+        assert!(d[0].message.contains("samples for the dk reference run"), "{d:?}");
+        assert!(d[0].message.contains(&format!("more than the budget of {MAX_EXPORT_SAMPLES}")), "{d:?}");
+        assert_eq!(d[0].fix, "Export fewer rates, lower the oversampling or reduce the outputs.");
+        // one rate at the maximum with the most oversampling: 122,880 samples * 6, well under the budget
+        let x = to_faust(&clipper(), &FaustOpts { method: Method::Dk, srs: vec![MAX_SR], oversample: dk::MAX_OVERSAMPLE, ..Default::default() }).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(x.method, "dk");
+        // the worst case W13 measured in examples/ (the envelope follower, 2 in / 3 out, 50 ms at 768 kHz * 16,
+        // 614,400 samples and 5,529,600 counted) is under the budget; the check alone is called because the full
+        // export takes about 16 s (W13's measurement, dev build)
+        let path = format!("{}/../../examples/audio/audio-envelope-follower.bsc", env!("CARGO_MANIFEST_DIR"));
+        let c = crate::load(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"))).unwrap();
+        let worst = FaustOpts { method: Method::Dk, srs: vec![MAX_SR], oversample: dk::MAX_OVERSAMPLE, ..Default::default() };
+        check_limits(&c, &worst).unwrap_or_else(|d| panic!("the envelope follower is over the budget: {d:?}"));
+        // the default rates are counted too, and are far under it
+        let x = to_faust(&clipper(), &FaustOpts { method: Method::Dk, srs: Vec::new(), ..Default::default() }).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(x.method, "dk");
+    }
+
+    #[test]
+    fn the_limits_do_not_change_the_errors_after_them() {
+        let d = refused(FaustOpts { method: Method::Dk, srs: vec![48_000.0], inputs: vec!["V9".into()], ..Default::default() });
+        assert!(d[0].message.contains("There is no source V9"), "{d:?}");
+        // a huge rate is refused before the missing source is looked at
+        let d = refused(FaustOpts { method: Method::Dk, srs: vec![1e12], inputs: vec!["V9".into()], ..Default::default() });
+        assert!(d[0].message.contains("768 kHz"), "{d:?}");
+    }
 }
