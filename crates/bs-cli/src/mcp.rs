@@ -579,12 +579,31 @@ impl Headless {
                     o.remove("author");
                 }
                 // a catalog model comes with what placing it in the app gives it (fitted values, pin map, variant, IC box)
+                let mut symbol = None;
                 if part.pointer("/p/modelId").is_some() {
                     if let Some(cat) = bs_models::catalog::Catalog::find_default().and_then(|d| bs_models::catalog::Catalog::open(&d).ok()) {
-                        crate::placement::complete_part(&mut part, &cat);
+                        symbol = crate::placement::complete_part(&mut part, &cat);
                     }
                 }
-                self.apply(vec![json!({"op": "add", "part": part})])
+                // the LTspice symbol of the model goes into the circuit with the part (the file carries it, as a part placed in the app)
+                let mut put = None;
+                if let (Some(sym), Some(id)) = (symbol, part["symbol"].as_str().map(String::from)) {
+                    let d = self.doc_mut()?;
+                    if !d["symbols"].is_object() {
+                        d["symbols"] = json!({});
+                    }
+                    if d["symbols"].get(&id).is_none() {
+                        d["symbols"][&id] = sym;
+                        put = Some(id);
+                    }
+                }
+                let r = self.apply(vec![json!({"op": "add", "part": part})]);
+                if let (Err(_), Some(id), Some(d)) = (&r, put, self.doc.as_mut()) {
+                    if let Some(o) = d["symbols"].as_object_mut() {
+                        o.remove(&id);
+                    }
+                }
+                r
             }
             "add_wire" => self.apply(vec![json!({"op": "wire", "a": a.get("a"), "b": a.get("b"), "via": a.get("via")})]),
             "set_param" => self.apply(vec![json!({"op": "set", "id": a.get("id"), "key": a.get("key"), "value": a.get("value")})]),

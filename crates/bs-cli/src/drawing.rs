@@ -492,7 +492,8 @@ pub fn check(doc: &Value) -> Vec<Finding> {
     let mut bodies: Vec<(usize, [f64; 4])> = vec![];
     for (i, p) in parts.iter().enumerate() {
         if let Some(sym) = p.v["symbol"].as_str() {
-            if !libsym.contains(sym) {
+            // (an LTspice symbol read from the model's own .asy, tracker P23, is the library part's symbol)
+            if !libsym.contains(sym) && !sym.starts_with("ltspice-") {
                 out.push(f("CUSTOM_SYMBOL", Sev::Fault, format!("custom:{}", p.id), format!("{} is drawn with the custom symbol \"{sym}\" instead of the library symbol for type {}.", p.id, p.ty), format!("Use the built-in symbol (add_part type {} without `symbol`) or a library part (place_part from parts_list). Keep the custom symbol only with justify saying why no library symbol fits.", p.ty), vec![p.id.clone()], p.pins.first().copied().into_iter().collect()));
             }
             if let Some(b) = inner_box(&p.pins) {
@@ -888,7 +889,7 @@ fn ops_for(name: &str, a: &Value) -> Option<Vec<Value>> {
             }
             if part.pointer("/p/modelId").is_some() {
                 if let Some(cat) = bs_models::catalog::Catalog::find_default().and_then(|d| bs_models::catalog::Catalog::open(&d).ok()) {
-                    crate::placement::complete_part(&mut part, &cat);
+                    let _ = crate::placement::complete_part(&mut part, &cat);
                 }
             }
             vec![json!({"op": "add", "part": part})]

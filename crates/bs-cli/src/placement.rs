@@ -47,6 +47,13 @@ pub fn role_pinmap(ty: &str, variant: Option<&str>, pins: &[String]) -> Option<V
 
 /// `name:side ...` for the generic IC box: supplies on top, grounds at the bottom, outputs on the right, the rest on the left.
 pub fn ic_pinout(pins: &[String]) -> String {
+    ic_pinout_res(pins, &[])
+}
+
+/// [`ic_pinout`] for a passive network (`res`: 0-based pin pairs joined by a resistor): the first pin of a resistor on the left, the
+/// other on the right, a pin on no resistor (the package node the capacitors share) at the bottom, so every resistor is a level line
+/// across the box (`icPinout` in pinroles.ts).
+pub fn ic_pinout_res(pins: &[String], res: &[(usize, usize)]) -> String {
     let r = rules();
     let (out, pwr, gnd) = (rx(r["pinout"]["out"].as_str().unwrap_or("$^")), rx(r["pinout"]["pwr"].as_str().unwrap_or("$^")), rx(r["pinout"]["gnd"].as_str().unwrap_or("$^")));
     let nc = rx(r["pinout"]["nc"].as_str().unwrap_or("$^"));
@@ -64,8 +71,27 @@ pub fn ic_pinout(pins: &[String]) -> String {
             }
         }
     }
+    let net = !res.is_empty();
+    if net {
+        let mut set = vec![false; pins.len()];
+        for &(a, b) in res {
+            match (set[a], set[b]) {
+                (false, false) => (side[a], side[b]) = ('l', 'r'),
+                (true, false) => side[b] = if side[a] == 'l' { 'r' } else { 'l' },
+                (false, true) => side[a] = if side[b] == 'l' { 'r' } else { 'l' },
+                (true, true) => {}
+            }
+            set[a] = true;
+            set[b] = true;
+        }
+        for (i, x) in side.iter_mut().enumerate() {
+            if !set[i] && *x != 'n' {
+                *x = 'b';
+            }
+        }
+    }
     let lr = side.iter().filter(|s| **s == 'l' || **s == 'r').count();
-    let cap = lr.div_ceil(2) + 1;
+    let cap = if net { pins.len() } else { lr.div_ceil(2) + 1 };
     let mut l = side.iter().filter(|s| **s == 'l').count();
     let mut rr = side.iter().filter(|s| **s == 'r').count();
     let mut i = side.len();
@@ -105,10 +131,16 @@ pub fn ic_pinout(pins: &[String]) -> String {
         .join(" ")
 }
 
-/// Give a part with `p.modelId` what placing that model from the library gives it (values in `p` win).
-pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) {
-    let (Some(ty), Some(id)) = (part.get("type").and_then(|v| v.as_str()).map(String::from), part.pointer("/p/modelId").and_then(|v| v.as_str()).map(String::from)) else { return };
-    let Some((entry, _)) = cat.find_id(&id) else { return };
+/// Give a part with `p.modelId` what placing that model from the library gives it (values in `p` win). Returns the symbol document
+/// of a part that now draws an LTspice symbol (to go into the circuit's `symbols`), P23.
+pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) -> Option<Value> {
+    complete_part_in(part, cat, &bs_import::ltspice::ltspice_sym_dirs())
+}
+
+/// [`complete_part`] with the LTspice symbol folders given.
+pub fn complete_part_in(part: &mut Value, cat: &bs_models::catalog::Catalog, sym_dirs: &[std::path::PathBuf]) -> Option<Value> {
+    let (Some(ty), Some(id)) = (part.get("type").and_then(|v| v.as_str()).map(String::from), part.pointer("/p/modelId").and_then(|v| v.as_str()).map(String::from)) else { return None };
+    let (entry, _) = cat.find_id(&id)?;
     let mut params = bs_models::pool::load_shards(&cat.dir.join("model-params"), &entry.kind);
     if !params.contains_key(&entry.id) {
         // an entry taken out of the library as a non-part keeps its fit in fragment-params/<kind>.json
@@ -138,9 +170,15 @@ pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) {
         }
     }
     let is_sub = entry.ty == "subckt" && !entry.pins.is_empty();
+    // what the model draws beyond its box: an LTspice symbol, or the resistors of a passive network (P13, P23)
+    let found = if ty == "subckt" && is_sub { crate::model_symbol::lookup_entry(cat, &entry, sym_dirs) } else { None };
+    if let (Some(res), true) = (found.as_ref().and_then(|f| f["res"].as_str()), part.pointer("/p/res").is_none()) {
+        part["p"]["res"] = json!(res);
+    }
     if ty == "subckt" && is_sub && part.pointer("/p/pinout").is_none() {
         let have_title = part.pointer("/p/title").is_some();
-        part["p"]["pinout"] = json!(ic_pinout(&entry.pins));
+        let res = part.pointer("/p/res").and_then(|v| v.as_str()).map(|r| crate::symbols::parse_res(r, entry.pins.len())).unwrap_or_default();
+        part["p"]["pinout"] = json!(ic_pinout_res(&entry.pins, &res));
         if !have_title {
             part["p"]["title"] = json!(entry.mpn);
         }
@@ -167,6 +205,8 @@ pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) {
             part["p"]["pinmap"] = json!(m);
         }
     }
+    // the LTspice symbol of the model, else the resistors of a passive network for the generated box (the placement of the app, P13)
+    found.and_then(|f| crate::model_symbol::attach(part, &f))
 }
 
 #[cfg(test)]
@@ -187,7 +227,8 @@ mod tests {
             assert_eq!(got, want, "{c}");
         }
         for c in r["pinoutCases"].as_array().unwrap() {
-            assert_eq!(ic_pinout(&pins(&c["pins"])), c["pinout"].as_str().unwrap(), "{c}");
+            let res = crate::symbols::parse_res(c["res"].as_str().unwrap_or(""), c["pins"].as_array().map_or(0, |a| a.len()));
+            assert_eq!(ic_pinout_res(&pins(&c["pins"]), &res), c["pinout"].as_str().unwrap(), "{c}");
         }
     }
 }

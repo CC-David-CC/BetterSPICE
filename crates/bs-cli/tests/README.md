@@ -20,6 +20,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `noise_pz_ngspice.rs` | The engine's noise and pole-zero analyses against ngspice on the same circuits. |
 | `p2_ngspice.rs` | Junction self-heating and per-source AC magnitude against ngspice. |
 | `parity_docops.rs` | Audit item 1.6: the headless document ops (`doc.rs`) give every document of `tests/fixtures/parity-docops.json`, the file the editor's `docops.ts` is checked against in `ui/tests/parity-docops.test.mjs`. |
+| `p23_symbols.rs` | `bspice app --file` add-part on a scratch catalog: a library model with an `.asy` writes its symbol, `symPins`, pin points and `symbols` entry into the circuit; a passive network gets `p.res` (P23). |
 | `probe_colour_headless.rs` | A probe added headless gets the first free trace colour and removing a probe recolours no other. |
 | `temp_sweep.rs` | The circuit temperature against ngspice and the `--temp` and `--corners` options. |
 

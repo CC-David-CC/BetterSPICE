@@ -299,7 +299,7 @@ Result: box x ∈ [-2, 2], y ∈ [-2.6, 2.6]; pins:
 | `dff` | – | `D:l CLK:l Q:r QN:r` | D (-3, -1), CLK (-3, 1), Q (3, -1), QN (3, 1) | x ±2, y ±2.1 |
 | `counter4` | – | `CLK:l Q0:r Q1:r Q2:r Q3:r` | CLK (-3, 0), Q0 (3, -3), Q1 (3, -1), Q2 (3, 1), Q3 (3, 3) | x ±2, y ±4.8 |
 | `subckt` | – | `1:l 2:l 3:r 4:r` | 1 (-3, -1), 2 (-3, 1), 3 (3, -1), 4 (3, 1) | x ±2, y ±2.1 |
-| | | *pins from p.pinout ("name:side ..."), title = p.title or p.model* | | |
+| | | *pins from p.pinout ("name:side ..."), title = p.title or p.model; p.res "1-8 2-7" draws the resistors of a passive network (rows aligned)* | | |
 | `encoder` | 3pin | `A:l C:l B:l` | A (-3, -2), C (-3, 0), B (-3, 2) | x ±2, y ±3.8 |
 | `encoder` | 5pin | `A:l C:l B:l S1:r S2:r` | A (-3, -2), C (-3, 0), B (-3, 2), S1 (3, -1), S2 (3, 1) | x ±2, y ±3.8 |
 | | | *variant 5pin adds the push switch S1, S2* | | |

@@ -19,14 +19,14 @@
 | `main.rs` | The `bspice` program: argument parsing and command dispatch. |
 | `mcp.rs` | `bspice mcp`: the MCP server over stdio, with the tool list and the dispatch. |
 | `mcp_skills.rs` | Serves the agent skills through the MCP skills extension, with a SHA-256 for each file. |
-| `model_symbol.rs` | `model_symbol::for_id`: the LTspice symbol of a catalog model for the desktop library. |
+| `model_symbol.rs` | What a catalog model draws beyond its generated box (P13, P23): `lookup` (its LTspice symbol, else the resistors of a passive network), `for_id` for the desktop library and Assign model, `attach` for `add_part`. |
 | `models_cmd.rs` | `bspice models ...`: the vendor model pipeline from `bs-models`. |
 | `ngloop.rs` | Loop gain in ngspice by double injection, for vendor-model circuits and as a reference for the engine. |
 | `ngnoise.rs` | ngspice `.noise` and `.pz` on a circuit's deck, for vendor-model circuits and as a reference. |
 | `ngspice.rs` | `run_ngspice`: runs a netlist in ngspice and returns the vectors in engine shapes. |
 | `param_kinds.json` | Generated list of numeric parameters per part type and the keys that hold text. |
 | `parts_cmd.rs` | `bspice parts list`, `show`, `new`, `quick` and the matching MCP tools. |
-| `placement.rs` | Placement rules for a catalog model added headless, the same as the app applies. |
+| `placement.rs` | Placement rules for a catalog model added headless, the same as the app applies (including its LTspice symbol and the resistors of a passive network). |
 | `probenames.rs` | Maps a probe's own and automatic names to engine signal names for the agent tools. |
 | `relay.rs` | `bspice serve`: the control API relay for the browser UI in dev mode. |
 | `reroute.rs` | The editor's wire routing for headless edits (port of `ui/src/editor/docops.ts`): nets of a sheet, the rubber-band route that touches nothing of another net, net-label ties when no route is free, the step-aside of a turn, and splicing a part into the wire it lands on. `doc.rs` move, rotate, mirror and add use it so a headless edit keeps the same nets as the same edit in the window. |

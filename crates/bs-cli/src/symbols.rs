@@ -96,7 +96,8 @@ pub fn layout(ty: &str, variant: Option<&str>, p: &Value) -> Option<Vec<Pt>> {
         if pins.is_empty() {
             return None;
         }
-        return Some(ic_box_pins(&title, &pins, 2, 4));
+        let res = parse_res(text("res").unwrap_or(""), pins.len());
+        return Some(ic_box_pins(&title, &pins, 2, 4, &res));
     }
     pick(ty, variant).and_then(|r| r.pins.clone())
 }
@@ -111,12 +112,42 @@ pub fn parse_pinout(s: &str) -> Vec<(String, char)> {
         .collect()
 }
 
+/// `p.res` of a subcircuit box, `"1-8 2-7"`: a resistor between pin 1 and pin 8, pin 2 and pin 7 (1-based, pinout order) as 0-based
+/// pairs (`parseRes` in pins.ts).
+pub fn parse_res(s: &str, n: usize) -> Vec<(usize, usize)> {
+    s.split_whitespace()
+        .filter_map(|t| {
+            let (a, b) = t.split_once('-')?;
+            let (a, b): (usize, usize) = (a.parse().ok()?, b.parse().ok()?);
+            (a >= 1 && b >= 1 && a <= n && b <= n && a != b).then_some((a - 1, b - 1))
+        })
+        .collect()
+}
+
+/// The right-hand pins in the order that puts each on the row of its left-hand resistor partner; unchanged unless every left
+/// pin has its own partner on the right (`alignRows` in iclayout.ts).
+fn align_rows(l: &[usize], r: &[usize], res: &[(usize, usize)]) -> Vec<usize> {
+    if res.is_empty() || l.len() != r.len() {
+        return r.to_vec();
+    }
+    let mut out: Vec<usize> = Vec::new();
+    for &i in l {
+        let hit = res.iter().filter_map(|&(a, b)| if a == i { Some(b) } else if b == i { Some(a) } else { None }).find(|q| r.contains(q) && !out.contains(q));
+        match hit {
+            Some(q) => out.push(q),
+            None => return r.to_vec(),
+        }
+    }
+    out
+}
+
 /// Pin grid points of a generic IC box (`iclayout.ts`, `icLayout`): pins keep their order; widths come from character
 /// counts only, so the answer is the same on every machine.
-pub fn ic_box_pins(title: &str, pins: &[(String, char)], pitch: i64, min_w: i64) -> Vec<Pt> {
+pub fn ic_box_pins(title: &str, pins: &[(String, char)], pitch: i64, min_w: i64, res: &[(usize, usize)]) -> Vec<Pt> {
     let g = 20.0;
     let by = |s: char| -> Vec<usize> { pins.iter().enumerate().filter(|(_, p)| p.1 == s).map(|(i, _)| i).collect() };
     let (l, r, t, b, hidden) = (by('l'), by('r'), by('t'), by('b'), by('n'));
+    let r = align_rows(&l, &r, res);
     let rows = l.len().max(r.len()).max(1);
     let cols = t.len().max(b.len());
     let chars = |i: usize| pins[i].0.chars().count() as f64;
@@ -219,7 +250,8 @@ mod tests {
         assert!(golden.len() >= 7);
         for g in golden {
             let pins = parse_pinout(g["pinout"].as_str().unwrap());
-            let got = ic_box_pins(g["title"].as_str().unwrap(), &pins, 2, 4);
+            let res = parse_res(g["res"].as_str().unwrap_or(""), pins.len());
+            let got = ic_box_pins(g["title"].as_str().unwrap(), &pins, 2, 4, &res);
             let want: Vec<Pt> = g["pins"].as_array().unwrap().iter().map(|p| [p[0].as_i64().unwrap(), p[1].as_i64().unwrap()]).collect();
             assert_eq!(got, want, "{} {}", g["title"], g["pinout"]);
         }
