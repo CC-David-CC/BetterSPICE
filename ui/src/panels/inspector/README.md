@@ -34,6 +34,7 @@ The right-hand Inspector. `Inspector.tsx` shows the selected part: header, live 
 | `gateCaps.ts` | The text of the gate capacitance line. |
 | `groups.ts` | Headings over parameter fields and the default a changed value returns to. |
 | `inspector-extra.css` | Styles of field headings, the reset button and key hints. |
+| `liveRows.ts` | The Live values rows of a part (device quantities, power, pins, engine readouts), shared with the pinned live values cards. |
 | `mcuBreakpoints.ts` | Moves breakpoints with the code after an edit. |
 | `mcuDebug.css` | Styles of the debugger: gutter marks, stopped line, debug bar. |
 | `mcuExport.ts` | Exports an `mcu` program as an Arduino sketch or an STM32 HAL `main.c` skeleton. |

@@ -46,10 +46,11 @@ The schematic canvas and everything that edits a circuit document. `EditorCanvas
 | `oplabels.ts` | Operating point on the schematic: net voltages and part currents drawn beside them. |
 | `overstress.ts` | Standing overstress warnings for the live view, with the codes and thresholds of `crates/bs-engine/src/stress.rs`. |
 | `partSymbolEdit.ts` | "Edit symbol" of a placed part: opens its symbol in the symbol editor and saves it back as one undo step. |
+| `pinCards.ts` | Pinned live values cards (O, part menu): the cards over the canvas, their leader lines, drag, fold and unpin, new-card placement and the export drawing. |
 | `rating.ts` | Package and rating notes kept on a part, outside the parameters the engines see. |
 | `retype.ts` | Changes a part's type in place (for example DC source to sine) keeping pins, wires and values. |
 | `signals.ts` | Signals shared with the shell: pick on schematic, hotkeys enabled, UI requests. |
-| `sliderKeep.ts` | Per-part Inspector slider ranges saved in the `.bsc` that add no undo step. |
+| `sliderKeep.ts` | Per-part view settings saved in the `.bsc` that add no undo step: Inspector slider ranges and the pinned live values card. |
 | `stress.ts` | Generator of large documents for performance work and frame-rate checks. |
 | `svgctx.ts` | Canvas2D-compatible context that records drawing as SVG. |
 | `textedit.ts` | In-place editor for text notes with a small format bar. |

@@ -402,6 +402,11 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
   with its live value outside the symbol ("rpm M1  2431 rpm"), goes to the scope like any probe, is a trace of Simulate
   in its own unit (a pane of its own on the plot) and works in **Measurements** ("max of rpm M1", the rise time of the
   speed). In **All signals** they are the **Q** signals, named `@M1[rpm]`. The file keeps the probe.
+- **Pinned live values** (1.2.0): press **O** with the mouse over a part (or with parts selected), or right-click the part
+  and choose **Pin live values**, and its Live values open as a card on the schematic, tied to the part by a thin line.
+  Drag the card's title row to put it anywhere: it keeps its place next to the part, so moving the part moves the card,
+  and pan and zoom keep it where you put it. The chevron folds it to one line (V, I and P), the cross or **O** again
+  unpins it. The cards are saved with the circuit; **Export image** draws them only with **Pinned live values** on.
 - **Probe names and colours**: a probe has a name of its own. Type it in the **Name** field of the Inspector, double-click
   the probe's tag on the schematic, double-click its chip in the scope or Analysis legend, or use **Name…** in the
   probe's right-click menu. Clear the field to go back to the automatic name ("V OUT"). A pair of voltage and current
@@ -1394,7 +1399,7 @@ edits the same document you see, with the same operations as your own clicks.
 - **Editing:** four quarter turns of a selection put it back exactly where it was, values below 0.1 pF show in femto on the
   schematic, and pasting or duplicating hundreds of parts takes about a second.
 - **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live
-  values and diagnostics, and a filled or transparent background.
+  values, diagnostics and pinned live values cards, and a filled or transparent background.
 - **Generate report** (Ctrl+Shift+G) writes one self-contained HTML file that prints cleanly to PDF. See
   [Write a report](#write-a-report) below.
 - **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a

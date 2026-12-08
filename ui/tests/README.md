@@ -179,6 +179,7 @@ These are the UI's node tests. Each `*.test.mjs` file runs with `node --test ui/
 | `paste-wire.test.mjs` | Paste and placing centre on the mouse, and a hand-drawn wire goes exactly where it was drawn. |
 | `physical-signals.test.mjs` | A quantity probe reads a part's readout live and as the engine series `@part[q]` in Simulate. |
 | `pinclean.test.mjs` | Pin list cleanup of subcircuit headers: comments are not pins and real names are kept. |
+| `pin-cards.test.mjs` | Pinned live values cards (P27): `part.card` adds no undo step, stays through Undo / Redo, delete + Undo, copy / paste and save; capacitor energy and 555 Output rows; new cards placed clear of the others. |
 | `pl-text-polish.test.mjs` | A POLY source shows POLY, tours name keys through `{key:command}` and tour prose has no semicolons. |
 | `placement.test.mjs` | Pin-role placement rules shared with `bspice mcp`, checked against golden cases. |
 | `power-flag-rename.test.mjs` | A power flag named after its voltage follows the voltage set in the Inspector, as one undo step. |
