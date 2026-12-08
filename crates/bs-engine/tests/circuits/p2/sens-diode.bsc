@@ -1,0 +1,19 @@
+{
+  "bsc": 1,
+  "name": "P2 .sens diode model rows (W89 sens-diode.cir): Vin 1 V, R1 1 k, D1 Is 1e-14 N 1 Rs 1",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[2, 0], [4, 0]], "p": { "v": 1, "tol": 0 } },
+    { "id": "R1", "type": "res", "pins": [[6, 0], [8, 0]], "p": { "r": 1000, "tol": 0 } },
+    { "id": "D1", "type": "diode", "pins": [[10, 0], [12, 0]], "p": { "is": 1e-14, "n": 1, "rs": 1 } },
+    { "id": "GND", "type": "gnd", "pins": [[4, 0]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [2, 0] },
+    { "name": "0", "at": [4, 0] },
+    { "name": "IN", "at": [6, 0] },
+    { "name": "OUT", "at": [8, 0] },
+    { "name": "OUT", "at": [10, 0] },
+    { "name": "0", "at": [12, 0] }
+  ]
+}

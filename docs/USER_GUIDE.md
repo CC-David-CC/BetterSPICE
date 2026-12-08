@@ -822,6 +822,29 @@ independent source and the net `OUT` (else the first probe's net, else the only 
 models is refused: the resistances are read from the engine's own matrix, which a vendor subcircuit does not have.
 The window has no Transfer function page yet; the command line and agents run it.
 
+### DC sensitivity
+
+The DC sensitivity (ngspice's `.sens`) says what sets an output: at the operating point it gives the derivative of one
+output with respect to every numeric parameter of every part, and the same derivative relative to the parameter, per
+unit relative change. On a 10 V, 1 k/2 k divider (6.667 V out), R1's relative sensitivity is -2.22 V and R2's +2.22 V: a
+1 % change of either resistor moves the output by 22.2 mV, R1 down and R2 up. The 10 V source's is +6.67 V, so 1 % of it
+moves the output by 66.7 mV. The command line runs it:
+
+```
+bspice sens divider.bsc --output OUT [--param R1.r] [--out csv]
+```
+
+The output is a node voltage, a difference (`V(OUT,REF)`) or a part current (`I(V1)` for a source, `I(R1)` for a
+two-terminal part). Every numeric parameter the part sets gets a row with its value and unit; a capacitor's value and an
+inductor's value report 0 (they do not enter the DC solution), while their parasitics get rows. A parameter the model
+cannot change in place is left out with the warning `W_SENS`, and the rest of the table stands. `--param` keeps only
+matching rows (`R1`, `R1.r`, or `r` for every resistor); `--out csv` writes the table. The names can be saved in the
+circuit as `sim.sens` (`{"output": "OUT", "param": ["R1.r"]}`); without them the net `OUT` is used, as for `tf`. A
+circuit with vendor models is refused: the rows are the engine's own part parameters, not the vendor model's.
+
+The window has no Transfer function page yet; the approved design draws this as the **What sets the gain** table on that
+page, sorted by the relative column, with each part's value and unit.
+
 ### Fourier analysis
 
 The Fourier analysis (ngspice's `.four`) runs a transient and lists the harmonics of the last whole periods of it: the

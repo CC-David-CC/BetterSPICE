@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "P2 .sens VCCS gain (W89 sens-vccs.cir): Vin 1 V, R1 1 k, G1 0 GOUT IN 0 1 mS, R3 1 k",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[2, 0], [4, 0]], "p": { "v": 1, "tol": 0 } },
+    { "id": "R1", "type": "res", "pins": [[6, 0], [8, 0]], "p": { "r": 1000, "tol": 0 } },
+    { "id": "G1", "type": "vccs", "pins": [[10, 0], [12, 0], [14, 0], [16, 0]], "p": { "gm": 0.001 } },
+    { "id": "R3", "type": "res", "pins": [[18, 0], [20, 0]], "p": { "r": 1000, "tol": 0 } },
+    { "id": "GND", "type": "gnd", "pins": [[4, 0]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [2, 0] },
+    { "name": "0", "at": [4, 0] },
+    { "name": "IN", "at": [6, 0] },
+    { "name": "0", "at": [8, 0] },
+    { "name": "0", "at": [10, 0] },
+    { "name": "GOUT", "at": [12, 0] },
+    { "name": "IN", "at": [14, 0] },
+    { "name": "0", "at": [16, 0] },
+    { "name": "GOUT", "at": [18, 0] },
+    { "name": "0", "at": [20, 0] }
+  ]
+}

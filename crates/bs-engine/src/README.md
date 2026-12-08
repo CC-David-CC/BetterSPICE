@@ -34,6 +34,7 @@
 | `params.rs` | The device type table: pin names (`pin_names`), parameter ranges (`specs`), and the ngspice source parameter aliases. |
 | `pz.rs` | Pole-zero analysis like ngspice `.pz`, by shift and invert on the pencil G + sC. |
 | `readouts.rs` | A part's readouts (motor speed, relay armature, thermistor temperature) as signals named `@ID[key]`, with their units. |
+| `sens.rs` | The DC sensitivity analysis (ngspice `.sens`): one output at the operating point against every numeric part parameter, by the adjoint solve of the small-signal matrix (`SensResult`, `SensRow`, the `W_SENS` diagnostic for a row the model cannot perturb). |
 | `spice_aliases.json` | The table of ngspice source parameter names (`PULSE`, `SIN`, `SFFM`, `AM`) read as BetterSPICE keys, the same table as in `params.rs` and the UI. |
 | `stress.rs` | Overstress warnings computed from a finished solution: a part over its rating, and a diode straight across a voltage source. Also the derating report (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`): every non-ground part against each rating its kind carries, the worst peak as a percent, PASS / DERATE / SMOKE at a derating limit, and the parts with no rating or not checked. |
 | `temperature.rs` | The circuit temperature `sim.temp`: applies one temperature to every part whose model depends on it. |

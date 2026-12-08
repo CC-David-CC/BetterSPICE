@@ -1,0 +1,27 @@
+{
+  "bsc": 1,
+  "name": "P2 .sens inverting op-amp stage (W89 sens-opamp.cir): Vin 0.1 V, Rin 1 k, Rf 10 k, E1 gain -1e5, Ro 50",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[2, 0], [4, 0]], "p": { "v": 0.1, "tol": 0 } },
+    { "id": "Rin", "type": "res", "pins": [[6, 0], [8, 0]], "p": { "r": 1000, "tol": 0 } },
+    { "id": "Rf", "type": "res", "pins": [[10, 0], [12, 0]], "p": { "r": 10000, "tol": 0 } },
+    { "id": "E1", "type": "vcvs", "pins": [[14, 0], [16, 0], [18, 0], [20, 0]], "p": { "gain": -100000 } },
+    { "id": "Ro", "type": "res", "pins": [[22, 0], [24, 0]], "p": { "r": 50, "tol": 0 } },
+    { "id": "GND", "type": "gnd", "pins": [[4, 0]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [2, 0] },
+    { "name": "0", "at": [4, 0] },
+    { "name": "IN", "at": [6, 0] },
+    { "name": "INV", "at": [8, 0] },
+    { "name": "INV", "at": [10, 0] },
+    { "name": "OUT", "at": [12, 0] },
+    { "name": "E", "at": [14, 0] },
+    { "name": "0", "at": [16, 0] },
+    { "name": "INV", "at": [18, 0] },
+    { "name": "0", "at": [20, 0] },
+    { "name": "E", "at": [22, 0] },
+    { "name": "OUT", "at": [24, 0] }
+  ]
+}

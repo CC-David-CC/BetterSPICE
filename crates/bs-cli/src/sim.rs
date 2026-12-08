@@ -78,7 +78,7 @@ pub fn format_diags(json: &str) -> Vec<DiagJson> {
 /// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`), `noise`, `pz`, `loopgain`, `tf`,
 /// `four`.
 /// `params`: tran `{stop, maxStep}`, ac `{source, fStart, fStop, ptsPerDec}`,
-/// dc `{source, start, stop, step}`, tf `{source, output}`,
+/// dc `{source, start, stop, step}`, tf `{source, output}`, sens `{output, param}`
 /// four `{freq, output, harmonics, grid, periods, settle, stop, maxStep}`.
 /// Numbers may be strings with SI suffixes ("10m", "1u", "1meg").
 /// Missing tran params fall back to `sim.simulate` in the file; missing four settings fall back to `sim.four`, then to
@@ -656,6 +656,22 @@ pub fn text<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str())
 }
 
+/// `text`, but a value that is given and is not a name is an error instead of falling back to the default (the 3.6
+/// rule: a malformed call is named, not answered with a different output). `null` / `""` count as not given.
+pub fn text_strict<'a>(params: &'a Value, keys: &[&str], analysis: &str) -> Result<Option<&'a str>, Vec<DiagJson>> {
+    let Some((k, v)) = keys.iter().find_map(|k| params.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+    match v {
+        Value::Null => Ok(None),
+        Value::String(s) if s.trim().is_empty() => Ok(None),
+        Value::String(s) => Ok(Some(s)),
+        _ => Err(vec![DiagJson::error(
+            "E_PARAM",
+            format!("The {analysis} parameter `{k}` is {v}, which is not a name."),
+            "Write the name as a string, for example OUT or V(OUT,REF).",
+        )]),
+    }
+}
+
 /// A number and the text after it (`5min` -> 5, "min"), from the longest prefix that parses; None without a number.
 fn number_and_unit(s: &str) -> Option<(f64, String)> {
     let t = s.trim();
@@ -819,6 +835,51 @@ mod imp {
 
     fn first_source(c: &e::Circuit, kinds: &[&str]) -> Option<String> {
         c.parts.iter().find(|p| kinds.contains(&p.kind.as_str())).map(|p| p.id.clone())
+    }
+
+    /// The `.sens` row filter of a call and the circuit's `sim.sens`: a name (`R1.r`, or a comma-separated list) or a
+    /// list of names. The call wins over the file; a present value of another shape is an `E_PARAM` naming it, not a
+    /// silently empty table.
+    fn sens_filter(call: Option<&Value>, saved: Option<&Value>) -> Result<Vec<String>, Vec<DiagJson>> {
+        let mut out: Vec<String> = Vec::new();
+        let add = |v: &Value, key: &str, out: &mut Vec<String>| -> Result<(), Vec<DiagJson>> {
+            match v {
+                Value::Null => Ok(()),
+                Value::String(s) => {
+                    out.extend(s.split(',').map(str::trim).filter(|x| !x.is_empty()).map(str::to_string));
+                    Ok(())
+                }
+                Value::Array(a) => {
+                    for x in a {
+                        match x.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                            Some(s) => out.push(s.to_string()),
+                            None => {
+                                return Err(vec![DiagJson::error(
+                                    "E_PARAM",
+                                    format!("{key} holds {x}, not a name."),
+                                    "Name a part (R1), a part and a parameter (R1.r) or a parameter name (r).",
+                                )])
+                            }
+                        }
+                    }
+                    Ok(())
+                }
+                other => Err(vec![DiagJson::error(
+                    "E_PARAM",
+                    format!("{key} is {}, not a name or a list of names.", crate::mcp::clip_text(&other.to_string(), 40)),
+                    "Write for example --param R1.r, or \"param\": [\"R1.r\", \"R2.r\"] in sim.sens.",
+                )]),
+            }
+        };
+        match call {
+            Some(v) if !v.is_null() => add(v, "param", &mut out)?,
+            _ => {
+                if let Some(v) = saved {
+                    add(v, "sim.sens.param", &mut out)?;
+                }
+            }
+        }
+        Ok(out)
     }
 
     fn ser<T: serde::Serialize>(v: &T, analysis: &str) -> Result<Value, Vec<DiagJson>> {
@@ -1270,7 +1331,10 @@ mod imp {
                 let source = pick(&["source", "src"], "source")
                     .or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "vpwl", "vfunc", "vsquare", "isin", "idc", "ifunc", "battery"]))
                     .ok_or_else(|| bad("source", "transfer function", "Name the input source id (for example --source V1). The circuit has no voltage or current source."))?;
-                let output = pick(&["output", "out", "node"], "output")
+                let output = text_strict(params, &["output", "out", "node"], "transfer function")?
+                    .map(|s| s.to_string())
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| saved.get("output").and_then(|v| v.as_str()).map(|s| s.to_string()))
                     .or_else(|| c.nets.iter().find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out")).map(|n| n.name.clone()))
                     .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
                     .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
@@ -1278,6 +1342,45 @@ mod imp {
                 let o = sim_options(&c, params)?;
                 let r = e::tf::tf(&c, &output, &source, &o).map_err(conv)?;
                 ser(&r, "tf")
+            }
+            "sens" | "sensitivity" | "dc_sensitivity" => {
+                // the call's values, else the file's sim.sens, else the documented defaults (the net OUT, else the
+                // first probe's net, else the only net of the circuit)
+                let saved = match c.file.sim.extra.get("sens") {
+                    None | Some(Value::Null) => Value::Null,
+                    Some(v @ Value::Object(_)) => v.clone(),
+                    Some(v) => {
+                        return Err(vec![DiagJson::error(
+                            "E_PARAM",
+                            format!("sim.sens is {}, not an object. It takes the output and the parameter filter.", crate::mcp::clip_text(&v.to_string(), 40)),
+                            "Write for example \"sens\": {\"output\": \"OUT\", \"param\": [\"R1.r\"]}.",
+                        )])
+                    }
+                };
+                // a present key that is not a name is a diagnostic (the 3.6 rule), not a silent default
+                match saved.get("output") {
+                    None | Some(Value::Null) => {}
+                    Some(Value::String(s)) if !s.trim().is_empty() => {}
+                    Some(v) => {
+                        return Err(vec![DiagJson::error(
+                            "E_PARAM",
+                            format!("sim.sens.output is {}, not a name.", crate::mcp::clip_text(&v.to_string(), 40)),
+                            "Name the output as a string: \"OUT\", \"V(OUT,REF)\" or \"I(V1)\".",
+                        )])
+                    }
+                }
+                let output = text_strict(params, &["output", "out", "node"], "sensitivity")?
+                    .map(|s| s.to_string())
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| saved.get("output").and_then(|v| v.as_str()).map(|s| s.to_string()))
+                    .or_else(|| c.nets.iter().find(|n| n.id != 0 && n.name.eq_ignore_ascii_case("out")).map(|n| n.name.clone()))
+                    .or_else(|| c.file.probes.iter().find_map(|p| p.at.and_then(|at| c.net_at(at)).filter(|n| *n != 0).map(|n| c.nets[n].name.clone())))
+                    .or_else(|| if c.nets.len() == 2 { Some(c.nets[1].name.clone()) } else { None })
+                    .ok_or_else(|| bad("output", "sensitivity", "Name the output (for example --output OUT, V(OUT,REF) for a difference, or I(V1) for a source current)."))?;
+                let filter = sens_filter(params.get("param"), saved.get("param"))?;
+                let o = sim_options(&c, params)?;
+                let r = e::sens::sens(&c, &output, &filter, &o).map_err(conv)?;
+                ser(&r, "sens")
             }
             "four" | "fourier" => {
                 // the call's settings, else sim.four, else the ngspice-47 defaults; the transient's stop and step
@@ -1293,7 +1396,7 @@ mod imp {
                     ser(&r, "four")
                 }
             }
-            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain, tf, four.")]),
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain, tf, sens, four.")]),
         }
     }
 
@@ -1762,6 +1865,101 @@ mod tf {
         assert!(e[0].code == "E_PARAM" && e[0].message.contains("NOPE"), "{e:?}");
         let e = super::simulate(DIVIDER, "tf", &json!({"source": "R1"})).unwrap_err();
         assert!(e[0].code == "E_PARAM" && e[0].message.contains("not an independent source"), "{e:?}");
+    }
+}
+
+/// P2: `bspice sens <file.bsc>` / the MCP `simulate {analysis: "sens"}`: the rows, the output and its operating-point
+/// value; `sim.sens` is taken and a bad one is a diagnostic, not a silent default.
+#[cfg(all(test, feature = "engine"))]
+mod sens {
+    use serde_json::json;
+
+    /// The divider of the engine's `.sens` test, as a `.bsc` file: Vin 10 V, R1 1 k IN->OUT, R2 2 k OUT->ground.
+    const DIVIDER: &str = r#"{
+  "bsc": 1, "name": "divider",
+  "parts": [
+    {"id": "V1", "type": "vdc", "pins": [[0,0],[0,4]], "p": {"v": 10}},
+    {"id": "R1", "type": "res", "pins": [[0,0],[10,0]], "p": {"r": 1000}},
+    {"id": "R2", "type": "res", "pins": [[10,0],[10,4]], "p": {"r": 2000}},
+    {"id": "GND", "type": "gnd", "pins": [[0,4]]}
+  ],
+  "wires": [[0,4,10,4]],
+  "labels": [{"name": "OUT", "at": [10,0]}]
+}"#;
+
+    fn close(a: f64, want: f64) -> bool {
+        a.is_finite() && (a - want).abs() <= 1e-12 * want.abs() + 1e-15
+    }
+
+    fn names(v: &serde_json::Value) -> Vec<String> {
+        v["rows"].as_array().into_iter().flatten().map(|r| r["name"].as_str().unwrap_or("?").to_string()).collect()
+    }
+
+    #[test]
+    fn the_table_and_the_output_are_reported() {
+        let v = super::simulate(DIVIDER, "sens", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["analysis"], "sens");
+        assert_eq!(v["output"], "V(OUT)");
+        assert_eq!(v["output_unit"], "V");
+        assert!(close(v["output_value"].as_f64().unwrap(), 20.0 / 3.0), "V(OUT) {}", v["output_value"]);
+        assert_eq!(names(&v), ["V1.v", "R1.r", "R2.r"]);
+        let rows = v["rows"].as_array().unwrap();
+        assert!(close(rows[1]["sensitivity"].as_f64().unwrap(), -2.0 / 900.0), "dV/dR1 {}", rows[1]["sensitivity"]);
+        assert!(close(rows[2]["normalized_relative"].as_f64().unwrap(), 20.0 / 9.0), "R2 relative {}", rows[2]["normalized_relative"]);
+        assert_eq!(v["diags"], json!([]));
+        // the call's filter: one row, every row of a key, and a current output
+        let one = super::simulate(DIVIDER, "sens", &json!({"param": "R1.r"})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(names(&one), ["R1.r"]);
+        let r = super::simulate(DIVIDER, "sens", &json!({"out": "I(V1)", "param": "r"})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(r["output"], "I(V1)");
+        assert_eq!(r["output_unit"], "A");
+        assert!(close(r["output_value"].as_f64().unwrap(), -10.0 / 3000.0), "I(V1) {}", r["output_value"]);
+        assert_eq!(names(&r), ["R1.r", "R2.r"]);
+        // an analysis name the engine does not know lists sens
+        let e = super::simulate(DIVIDER, "nope", &json!({})).expect_err("unknown analysis");
+        assert!(e[0].fix.contains("sens"), "{} {}", e[0].message, e[0].fix);
+    }
+
+    /// `sim.sens` sets the output and the filter; a bad block or a bad key is an E_PARAM with the fix (the 3.6 rule).
+    #[test]
+    fn the_file_settings_are_used_and_a_bad_one_is_a_diag() {
+        let with = |sim: &str| DIVIDER.replacen("\"name\": \"divider\",", &format!("\"name\": \"divider\", \"sim\": {sim},"), 1);
+        let v = super::simulate(&with(r#"{"sens": {"output": "OUT", "param": ["R1.r"]}}"#), "sens", &json!({})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(names(&v), ["R1.r"]);
+        // the call wins over the file
+        let v = super::simulate(&with(r#"{"sens": {"param": ["R1.r"]}}"#), "sens", &json!({"param": "R2.r"})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(names(&v), ["R2.r"]);
+        for (sim, why) in [
+            (r#"{"sens": "OUT"}"#, "not an object"),
+            (r#"{"sens": {"output": 5}}"#, "sim.sens.output is 5"),
+            (r#"{"sens": {"param": 5}}"#, "sim.sens.param is 5"),
+            (r#"{"sens": {"param": ["R1.r", 5]}}"#, "holds 5"),
+        ] {
+            let e = super::simulate(&with(sim), "sens", &json!({})).expect_err(sim);
+            assert_eq!(e[0].code, "E_PARAM", "{sim}: {e:?}");
+            assert!(e[0].message.contains(why), "{sim}: {}", e[0].message);
+        }
+        // a filter that names no row is the engine's E_PARAM, not an empty table
+        let e = super::simulate(DIVIDER, "sens", &json!({"param": "V1.ac_mag"})).unwrap_err();
+        assert_eq!(e[0].code, "E_PARAM", "{e:?}");
+        assert!(e[0].message.contains("ac_mag"), "{}", e[0].message);
+        // no output named anywhere: the net OUT is the documented default, so it runs (checked above); a circuit
+        // without an OUT net needs one
+        let plain = DIVIDER.replace("\"OUT\"", "\"NODE1\"");
+        let e = super::simulate(&plain, "sens", &json!({})).expect_err("no output");
+        assert!(e[0].message.contains("output"), "{}", e[0].message);
+    }
+
+    /// A present but non-string output is named instead of silently falling back to the net OUT (the 3.6 rule): the
+    /// old `text` helper returned None for a number and the circuit's own OUT net answered instead.
+    #[test]
+    fn a_non_string_out_does_not_fall_back_to_the_default() {
+        let e = super::simulate(DIVIDER, "sens", &json!({"out": 5})).expect_err("out is a number");
+        assert_eq!(e[0].code, "E_PARAM", "{e:?}");
+        assert!(e[0].message.contains("out") && e[0].message.contains("not a name"), "{}", e[0].message);
+        // an empty string is "not given", as before
+        let v = super::simulate(DIVIDER, "sens", &json!({"out": ""})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["output"], "V(OUT)");
     }
 }
 

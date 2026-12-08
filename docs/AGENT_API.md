@@ -138,7 +138,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`t
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
-| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz\|loopgain\|tf\|four, stop?, maxStep?, source?, out?, at?, fStart?, fStop?, ptsPerDec?, start?, step?, freq?, harmonics?, grid?, periods?, settle?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `tf` and `four` take it as their output/signal and have defaults; `source` defaults to the first source. `loopgain` needs `at`, the break point (see [Loop gain](#loop-gain)). `tf` takes `out` and `source` (see [Transfer function](#transfer-function)). `four` takes `freq` (default the first source's frequency), `out`, `harmonics` (9), `grid` (200), `periods` (1), `settle` and the transient's `stop`/`maxStep` (see [Fourier analysis](#fourier-analysis)) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve. `loopgain`: `{analysis, at, breakDesc, source, addedSource, enters, returns, crossover, phaseMargin, gainMargin, gainMarginF, lowGainDb, crossings: [{kind: gain\|phase, f, mag_db, phase_deg, margin}], points, diags}` (headless MCP: the same keys in snake_case). `tf`: `{analysis, transfer, output, source, gain, input_impedance, output_impedance, v_out, unit, diags}`. `four`: `{analysis, signal, output, f0, grid, periods, interp_degree, from, to, thd, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], unit, diags}`. Both new analyses are complete headless (and through `bspice app --file`); with a window connected, `simulate` answers with its generic signals/points/measurements summary only (the browser's WASM path does not know them) and `run_analysis` refuses them, because the Analysis view has no `.tf`/`.four` page yet (see [The UI part](#the-ui-part)) |
+| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz\|loopgain\|tf\|sens\|four, stop?, maxStep?, source?, out?, param?, at?, fStart?, fStop?, ptsPerDec?, start?, step?, freq?, harmonics?, grid?, periods?, settle?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `tf` and `four` take it as their output/signal and have defaults; `source` defaults to the first source. `loopgain` needs `at`, the break point (see [Loop gain](#loop-gain)). `tf` takes `out` and `source` (see [Transfer function](#transfer-function)); `sens` takes `out` and `param`, the row filter (see [DC sensitivity](#dc-sensitivity)). `four` takes `freq` (default the first source's frequency), `out`, `harmonics` (9), `grid` (200), `periods` (1), `settle` and the transient's `stop`/`maxStep` (see [Fourier analysis](#fourier-analysis)) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve. `loopgain`: `{analysis, at, breakDesc, source, addedSource, enters, returns, crossover, phaseMargin, gainMargin, gainMarginF, lowGainDb, crossings: [{kind: gain\|phase, f, mag_db, phase_deg, margin}], points, diags}` (headless MCP: the same keys in snake_case). `tf`: `{analysis, transfer, output, source, gain, input_impedance, output_impedance, v_out, unit, diags}`. `sens`: `{analysis, output, outputUnit, outputValue, rows: [{name, part, kind, param, value, unit, sensitivity, normalized_relative}] (the 10 largest \|normalized_relative\|), rowCount, unit, diags}`. `four`: `{analysis, signal, output, f0, grid, periods, interp_degree, from, to, thd, harmonics: [{n, freq, mag, phase_deg, norm_mag, norm_phase_deg}], unit, diags}`. The `tf`, `sens` and `four` analyses are complete headless (and through `bspice app --file`); with a window connected, `simulate` answers with its generic signals/points/measurements summary only (the browser's WASM path does not know them) and `run_analysis` refuses them, because the Analysis view has no `.tf`, `.sens` or `.four` page yet (see [The UI part](#the-ui-part)) |
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `temp_sweep` | `{analysis?: op\|tran\|ac\|dc\|noise (tran), temps? ([-40, 25, 85], or text "-40, 25, 85" or "-40 to 125 step 25"), corners?: {supply?, values?}, measurements?, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{analysis, sweep: temperature\|corners, runs: [{label, temp, supply?, summary \| signals, named?}]}`. See Temperature sweep and corners below |
@@ -183,7 +183,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 |---|---|
 | `validate <file\|dir>` | diagnostics as JSON lines |
 | `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
-| `tf`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function) and [Fourier analysis](#fourier-analysis) |
+| `tf`, `sens`, `four` `<file.bsc>` | `tf`: the DC transfer function (`--source`, `--output`): gain, input and output resistance, the DC output. `sens`: the DC sensitivity of one output (`--output`: `V(OUT)`, `V(OUT,REF)` or `I(V1)`) to every part parameter, only the rows `--param` names (`R1`, `R1.r` or `r`); JSON, or `--out csv` as one row per parameter. `four`: the Fourier analysis (`--freq`/`--f0`, `--output`/`--node`/`--signal`, `--harmonics`, `--grid`, `--periods`, `--settle`, `--stop`, `--max-step`). `tf` and `four` are JSON only: `--out csv` is `E_FORMAT`. See [Transfer function](#transfer-function), [DC sensitivity](#dc-sensitivity) and [Fourier analysis](#fourier-analysis) |
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
@@ -303,6 +303,97 @@ and the net `OUT`, else the first probe's net, else the only non-ground net. A p
 a key that is not a name) is `E_PARAM` with the fix; an unknown key is left alone, as in `sim.noise`. `--out csv` is
 refused with `E_FORMAT` (a transfer function is one row of numbers, not a waveform; use JSON). The MCP summary has the
 same keys plus `unit`.
+
+## DC sensitivity
+
+`simulate` / `run_analysis` with `analysis: "sens"` give the DC sensitivity of one output at the operating point, like
+ngspice's `.sens`: for every numeric parameter the parts set, `sensitivity` is d(output)/d(parameter) in the output unit
+per parameter unit, and `normalized_relative` is d(output)/d(ln parameter) = `sensitivity × value`, the change per unit
+relative change of the parameter (ngspice's `<param>_scale`; 0 when the value is 0). One adjoint solve of the
+small-signal matrix and a few device loads per row give the whole table, not an operating point per parameter.
+
+```
+bspice sens amp.bsc --output OUT [--param R1.r] [--out csv|json|<path>]
+bspice sens amp.bsc --output 'I(V1)'
+```
+
+```json
+{"analysis":"sens","diags":[],"output":"V(OUT)","output_unit":"V","output_value":6.666666666666667,
+ "rows":[{"kind":"vdc","name":"V1.v","normalized_relative":6.666666666666666,"param":"v","part":"V1",
+          "sensitivity":0.6666666666666666,"unit":"V","value":10.0},
+         {"kind":"res","name":"R1.r","normalized_relative":-2.2222222222222223,"param":"r","part":"R1",
+          "sensitivity":-0.0022222222222222222,"unit":"ohm","value":1000.0},
+         {"kind":"res","name":"R2.r","normalized_relative":2.2222222222222223,"param":"r","part":"R2",
+          "sensitivity":0.0011111111111111111,"unit":"ohm","value":2000.0}]}
+```
+
+`output` is `V(OUT)`, `V(OUT,REF)` (a difference) or `I(part)`; `output_unit` is `V` or `A` and `output_value` is the
+output at the operating point (6.67 V on the divider above). `I(part)` is the branch current of a part whose current is
+an unknown (a voltage source, a VCVS/CCVS, an inductor; sign as the operating point reports it, current into the + pin,
+so a delivering source is negative) or the pin current of a two-terminal part (`I(R1)`, `I(D1)`); a part with neither a
+branch nor two pins is refused, naming the outputs that work. A row is `name` (`R1.r`), `part`, `kind`, `param`,
+`value` (the nominal value, SI), `unit` (`ohm`, `V`, `A`, `S`, `F`, `H`, `Hz`, `1`, `m`, `m^2`, `A/V^2`, `V/V` for a
+VCVS and `A/A` for a CCCS; a unit that depends on the kind follows it, so a MOSFET's `l` is metres and an inductor's `l`
+is henries; empty when the key's unit is not known), `sensitivity` and `normalized_relative`, in part order and then
+the order of the part's keys.
+
+The rows are the numeric parameters the part sets in the file, not the model's defaults; `tol`, `tolDist`, `ic`,
+`ic_v`, `ic_i` and every `*_tol` key are analysis settings and get no row. Only a JSON number (or a boolean flag) is a
+value: a text field is a display label (the `value` most parts carry, such as "100k" or "33nF"), a POLY coefficient
+list ("0 0.002") or a model name, and it gets no row - the engine does not read a number out of it, because that number
+would be the start of a label, not the parameter. The main kinds: `res` `r`; `pot` `r`, `pos`,
+`r_end`; `cap` `c`, `esr`, `esl`; `ind` `l`, `dcr`, `cp`, `rp`; an independent source: its DC value keys (`v` for
+`vdc`/`battery`, `offset` and `amp` for `vsin`/`isin`, `v1`/`v2`/`vlo`/`vhi` for `vpulse`/`vsquare`, ...) and its series
+resistance (`rs`, a battery's `r`); `idc` `i` and `rp`; `vcvs` `gain`, `vccs` `gm`, `ccvs` `rt`, `cccs` `gain`;
+`diode`/`led` `is`, `n`, `rs`, `bv`, `ibv`, `cj0`/`cjo`, `tt`; a transistor: its model parameters (`is`, `bf`, `nf`,
+`vaf`; `kp`, `vto`, `lambda`, `rd`, `rs`); a switch `ron`/`roff`; every other kind: its own numeric keys. A numeric
+key that does not move the DC solution still gets its row, with 0 (a source's `freq`).
+
+At the operating point every source is at its DC value, a capacitor is open and an inductor a short: a capacitor's `c`
+and an inductor's `l` are rows of 0, while their parasitics (`esr`, `esl`, `dcr`, `cp`, `rp`) are differentiated
+where they take part. A parameter whose stamp is linear in it (a resistor's 1/r, a controlled source's gain, a
+source's DC value) is differentiated exactly; every other parameter by a central difference of the part's own load at
+the fixed operating point, so a nonlinear model gets its local slope and a clamped one the slope of its clamp; a
+zero-valued parameter takes the same difference one-sided and Richardson-extrapolated. A source with its own series
+resistance (`rs`, a battery's `r`) gets a row for it, and its `v` row is per volt of the source EMF,
+so an output behind that resistance reports the attenuated value. `--param` (the call: `param`) keeps only matching
+rows: `R1` (all of R1), `R1.r` (one row), `r` (every `r` row), case-insensitively, comma-separated in one string or a
+list in the call; an entry that matches no row is `E_PARAM`, not an empty table. Defaults: the call's `out` (the CLI's
+`--output`/`--node`), then the circuit's `sim.sens.output`, then the net `OUT`, else the first probe's net, else the only
+non-ground net; nothing is guessed as an output name. The `.bsc` may save it as `"sim": {"sens": {"output": "OUT",
+"param": ["R1.r"]}}`; a present but bad `sim.sens` (not an object, a key that is not a name) is `E_PARAM` with the fix.
+On the command line `--output` (or `--node`) is the output and `--out` is the result file, as for `noise`. `--out csv`
+writes one row per parameter headed `name,part,param,value,unit,sensitivity,normalized_relative`; a path ending `.json`
+or `.csv` writes the JSON or the table to a file.
+
+MCP: `simulate {analysis: "sens", out: "OUT", param: ["R1.r"]}` (and the same on `run_analysis`) runs the same
+analysis and answers with a summary: `analysis`, `output`, `outputUnit`, `outputValue`, `rows` (the 10 largest by
+`|normalized_relative|`), `rowCount`, `unit` and `diags`. The whole table is the `bspice sens` result; a UI table that
+shows every row takes it from there.
+
+Diagnostics: `E_PARAM` for an empty output, an unknown net, `V(0)`, an output that is its own reference, an unknown
+reference net, a filter entry that matches no row, and a part current whose part has no branch and is not two-terminal;
+`E_SINGULAR` when the small-signal matrix does not factor (a floating net or a voltage-source loop); `E_NUMERIC` for a
+non-finite output; `W_SENS` (a warning) for a row left out because the model cannot take the change in place (for
+example an explicit `esr: 0` becoming positive) or its derivative is not finite; the rest of the table still stands.
+The operating point's own diagnostics (`W_GMIN_SHUNT`, the doctor's note) are carried in `diags`, as `tf` carries
+them. A circuit with vendor models is refused by both the command line and `simulate` with one `E_PARAM`: "The
+sensitivity analysis needs the built-in engine, and this circuit uses vendor models."; the rows are the engine's own
+part loads, and a vendor subcircuit exists only in ngspice (its `.sens` rows would be ngspice's model parameters, not
+the `.bsc` keys).
+
+The matrix is the AC/noise/pole-zero linearization (`Engine::linearize`), not a separately built strict DC Jacobian.
+For every memoryless part the two are the same; a device that branches on the analysis mode - an IGBT's tail, a
+regulator's ripple, a PWM block, a transmission line's history seeding - is differentiated on the small-signal matrix
+the other analyses use, which can differ from the strict DC operating-point equations there. The transfer function
+takes its matrix the same way, so `tf` and `sens` agree; it is a documented convention, not an extra error term.
+
+Compared with ngspice-47: the linear rows agree with the closed form to round-off and a source or gain row with
+ngspice to 1e-9, while every resistor row is exactly 1.000e-6 low in ngspice (measured on three dividers, a VCCS and
+an op-amp stage), so a comparison needs a looser tolerance than 1e-6 (the tests use 1e-5). ngspice reports a series
+resistance as 0 (a diode's `rs`, which does take part in its operating point) and silently answers zeros for an unknown
+net or a resistor current; BetterSPICE reports the real slope and names the bad names, so do not copy ngspice's 0 for
+those rows. ngspice's `<param>_m` (the derivative to the model's `m` multiplier) has no counterpart here.
 
 ## Fourier analysis
 
@@ -802,6 +893,7 @@ error (`isError: true`) comes inside one data marker:
 | Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |
 | Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
+| DC sensitivity (`.sens`) | `crates/bs-engine/src/sens.rs`; the `sens` arm of `crates/bs-cli/src/sim.rs`; the MCP schema and summary in `crates/bs-cli/src/mcp.rs`; the CSV table `sens_csv` in `crates/bs-cli/src/main.rs` |
 | Fourier analysis (`.four`) | `crates/bs-engine/src/four.rs` on the core `crates/bs-engine/src/fourier.rs`; the `four` arm and `four_setup` in `crates/bs-cli/src/sim.rs`; the vendor-model path `accurate_four` in `crates/bs-cli/src/mcp.rs` |
 | Named measurements (`thd`, `thdn`) and the Fourier guards | `crates/bs-engine/src/measure.rs` (`fourier_value`, `fourier_need`); the codes `W_FOUR_WINDOW` / `W_FOUR_STEP` in `crates/bs-engine/src/diag.rs` (`codes`), the window rule `window_need` in `crates/bs-engine/src/fourier.rs`; `crates/bs-cli/src/mcp.rs` (the schema and `measure`), `tol_cmd.rs` and `test_cmd.rs` (auto sizing and the stop refusal); the TS twin `ui/src/panels/measure/measure.ts` on the WASM `fourier(...)` export |
 | The one Fourier core (FFT, windows, spectrum, THD, `.four` harmonics, the window's dc/rms) | `crates/bs-engine/src/fourier.rs`; re-exported by `crates/bs-verify/src/spectrum.rs`; the WASM export `fourier(...)` in `crates/bs-wasm/src/lib.rs` |

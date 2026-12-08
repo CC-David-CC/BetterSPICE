@@ -2294,6 +2294,20 @@ impl Engine {
         self.linearize_only(Some(k))
     }
 
+    /// Device `k`'s load alone at the accepted solution: its matrix stamp and its right-hand side, this part's share of
+    /// the small-signal matrix and its source term (the `.sens` analysis differentiates the pair). Same mode as
+    /// [`Engine::linearize`] (a transient load at h = infinity: capacitors open, inductors short), so `g` is the part's
+    /// share of the AC / noise / pole-zero matrix; the gmin shunts are not included.
+    pub(crate) fn device_load(&mut self, k: usize) -> (Vec<f64>, Vec<f64>) {
+        let x = self.x.clone();
+        self.xg.copy_from_slice(&x);
+        let saved = self.st.clone();
+        self.st.freeze();
+        self.load_at_only(Mode::Tran, f64::INFINITY, Some(k));
+        self.st = saved;
+        (self.vals.clone(), self.rhs.clone())
+    }
+
     /// G and C of every device, or of device `only`. C comes from the difference of two loads, so an entry that holds
     /// a large G keeps only the top bits of its C at h = 1: 1 pF next to a 1 uohm jumper (1e6 S) rounds to nothing, which
     /// put a test fixture 3 % off ngspice at 16 MHz. So load a third time at a fs step, where C/h dominates, and

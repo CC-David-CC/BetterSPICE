@@ -144,6 +144,7 @@ mod review_sim;
 mod review_state;
 mod selfheat_direct_temp;
 mod semi_models;
+mod sens;
 mod seq_logic;
 mod sheet_paths;
 mod spice_names;

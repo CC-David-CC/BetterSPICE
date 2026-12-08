@@ -70,6 +70,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `f13_uc384x_latch.rs` | The `uc384x` PWM latch is set by the oscillator pulse and reset by the current comparator, as the vendor model and datasheet do. |
 | `f5_live_fixes.rs` | Live engine fixes: first step from the set maximum step, the step after a value edit, the LDO's source and sink split and the note for unused Setup options. |
 | `f9_uc384x.rs` | The `uc384x` controller against the RC oscillator, the current-sense threshold and the UVLO thresholds. |
+| `four.rs` | P2: `.four` (ngspice Fourier analysis) on the shared Fourier core: signal and window picking, the table shape, a bad option as one diagnostic, and the `verification/circuits` runs against W43's ngspice-47 tables. |
 | `fx1_final.rs` | Engine regressions found by bug hunters and fixed together. |
 | `fx2_inamp_newton.rs` | The `inamp` at plus and minus 5 V meets its own step equations because its target row has an exact Jacobian. |
 | `fx3_device_derivs.rs` | Device derivatives and charges against the device's own DC curve, including the BJT's quasi-saturation charges. |
@@ -155,6 +156,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `run_progress_owned.rs` | Runs of two owners at once: each reads its own progress and cancels only its own runs. |
 | `selfheat_direct_temp.rs` | A self-heating part sets its junction temperature directly (`Device::set_temp`) with the same bits as a rebuild. |
 | `semi_models.rs` | Every circuit in `tests/circuits/semi` solves and its operating point matches the recorded ngspice numbers in `golden.json`. |
+| `sens.rs` | P2 part 2: `.sens` (DC sensitivity) by the adjoint method: closed forms, W43/W89's ngspice references, a whole-operating-point difference on every row, and the bad-output/limit diagnostics, on the fixtures in `circuits/p2/`. |
 | `seq_logic.rs` | Sequential logic parts: truth tables, edges, asynchronous inputs, and their electrical model against the `dff`. |
 | `sheet_paths.rs` | Where a sheet file is read from: relative to the parent's folder, `..` included. A path with a drive, share or root is refused and not read, and so is a sheet file over 64 MB. |
 | `spice_names.rs` | A source written with ngspice's parameter names is read as BetterSPICE's, and a part that sets both is told which one is used. |
@@ -163,6 +165,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `subckt.rs` | Generic subcircuit or IC: no model, vendor model, behavioural equivalent. |
 | `temperature.rs` | The circuit temperature `sim.temp` against hand calculations with the SPICE temperature equations and datasheet tempcos. |
 | `text_params.rs` | A text parameter such as a catalog id that looks like a number is not read as a number. |
+| `tf.rs` | P2: `.tf` (DC transfer function): gain, input and output resistance from one LU factor of the operating point's matrix, against hand values and W43's ngspice-47 references. |
 | `timer555_family.rs` | The 555 `family` key (bipolar or CMOS) and `tdelay`. |
 | `tline.rs` | Transmission lines `tline` and `tline_diff`: reflections, DC, exact AC and modes. |
 | `trap_guard.rs` | The trapezoidal ringing guard: a state that zig-zags gets a few Gear-2 steps, the note it gives and what it leaves alone. |
@@ -181,6 +184,6 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 
 | Folder | What it holds |
 |---|---|
-| `circuits/` | Circuit files the tests load, with `semi/` (ngspice reference circuits and the recorded numbers) and `hier/` (hierarchy cases). |
+| `circuits/` | Circuit files the tests load, with `semi/` (ngspice reference circuits and the recorded numbers), `hier/` (hierarchy cases) and `p2/` (the `.sens` fixtures: divider, difference output, VCCS, diode, op-amp and capacitor decks). |
 | `common/` | Helpers shared by the test files: circuit builders, readers and the closeness checks (`close`, `close_rel`, `close_rel_floor`). |
 | `data/` | Reference data the tests read (`cmc_real_parts.json`). |

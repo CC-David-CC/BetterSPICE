@@ -48,6 +48,12 @@ USAGE
                                              output resistance at OUT, V(OUT) at the operating point. Defaults: the
                                              first independent source; the net OUT, else the first probe's net,
                                              else the only non-ground net
+  bspice sens <file.bsc> --output OUT [--param R1.r] [--out csv|json|<path>]
+                                             DC sensitivity of one output at the operating point to every part
+                                             parameter: dV/dp (sensitivity) and dV/dln p (relative), with the part,
+                                             the parameter's value and unit. --output V(OUT), V(OUT,REF) for a
+                                             difference, or I(V1) for a source current; --param keeps only the rows
+                                             naming that part or parameter (R1, R1.r or r)
   bspice four <file.bsc> [--freq 1k] [--output OUT] [--harmonics 9] [--grid 200] [--periods 1] [--settle 0]
                                               [--stop 4m] [--max-step 1.25u] [--out json|<path>]
                                               (4m / 1.25u is the plan's example at 1 kHz, grid 200; every other
@@ -160,6 +166,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o", "temp", "corners"],
         "pz" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
         "tf" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
+        "sens" => &["reltol", "rescue", "output", "node", "param", "out", "o"],
         "four" => &["reltol", "rescue", "freq", "f0", "output", "node", "signal", "harmonics", "grid", "periods", "settle", "stop", "tstop", "max-step", "maxstep", "tstep", "out", "o"],
         "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
@@ -190,7 +197,7 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 /// A value option typed without its value (`bspice tran f.bsc --stop`, or `--stop --max-step 1u`): it was taken for a
 /// switch and the run went on with the default.
 fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
-    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "derate") {
+    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate") {
         return None;
     }
     let bad = a.flags.iter().find(|n| !matches!(n.as_str(), "help" | "h" | "predictor" | "json" | "op"))?;
@@ -329,7 +336,7 @@ fn main() -> ExitCode {
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "derate" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -360,7 +367,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "validate" => cmd_validate(&args),
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" => cmd_sim(&cmd, &args),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" => cmd_sim(&cmd, &args),
         "derate" => cmd_derate(&args),
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
@@ -505,6 +512,7 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
         "noise" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "pz" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
         "tf" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
+        "sens" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("output", &["output", "node"]), ("param", &["param"])],
         "four" => &[
             ("reltol", &["reltol"]),
             ("rescue", &["rescue"]),
@@ -815,9 +823,35 @@ fn analysis_label(analysis: &str) -> &'static str {
         "pz" | "pole_zero" | "polezero" => "pole-zero",
         "loopgain" | "loop" | "loop_gain" => "loop-gain",
         "tf" | "transfer" | "transfer_function" => "transfer-function",
+        "sens" | "sensitivity" | "dc_sensitivity" => "sensitivity",
         "four" | "fourier" => "Fourier",
         _ => "simulation",
     }
+}
+
+/// The sensitivity table as CSV, one row per parameter; None when `v` is not a sensitivity result. The table is not a
+/// waveform (`bs_cli::textout::csv_parts` has no columns for it), so the rows are written here.
+fn sens_csv(v: &Value) -> Option<Vec<String>> {
+    let rows = v.get("rows")?.as_array()?;
+    let mut out = String::from("name,part,param,value,unit,sensitivity,normalized_relative\n");
+    for r in rows {
+        let name = r.get("name").and_then(|x| x.as_str()).unwrap_or("");
+        let part = r.get("part").and_then(|x| x.as_str()).unwrap_or("");
+        let param = r.get("param").and_then(|x| x.as_str()).unwrap_or("");
+        let unit = r.get("unit").and_then(|x| x.as_str()).unwrap_or("");
+        let num = |k: &str| r.get(k).map(|x| x.to_string()).unwrap_or_default();
+        out.push_str(&format!(
+            "{},{},{},{},{},{},{}\n",
+            bs_cli::textout::csv_field(name),
+            bs_cli::textout::csv_field(part),
+            bs_cli::textout::csv_field(param),
+            num("value"),
+            bs_cli::textout::csv_field(unit),
+            num("sensitivity"),
+            num("normalized_relative")
+        ));
+    }
+    Some(vec![out])
 }
 
 fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> ExitCode {
@@ -831,7 +865,7 @@ fn write_result(v: &Value, out: Option<&str>, src: &str, analysis: &str) -> Exit
     }
     // the text is formatted in pieces on the Threads setting's cores (bs_cli::textout), then written in order
     let parts = if fmt == "csv" {
-        match bs_cli::textout::csv_parts(v) {
+        match sens_csv(v).or_else(|| bs_cli::textout::csv_parts(v)) {
             Some(t) => t,
             None => {
                 let what = analysis_label(analysis);
@@ -1516,5 +1550,32 @@ mod tests {
         assert_eq!(a.pos, vec!["f.bsc".to_string()]);
         assert_eq!(a.opt(&["start"]), Some("-5"));
         assert_eq!(a.opt(&["o", "out"]), Some("out.csv"));
+    }
+
+    /// P2: `bspice sens <file> --output OUT [--param R1.r] [--out csv|json]`: one file, the output net is `--output`
+    /// (never `--out`, the result file), `--param` is taken, and the table has a CSV form.
+    #[test]
+    fn sens_is_a_command() {
+        assert_eq!(analysis_label("sens"), "sensitivity");
+        let a = args("sens", &["f.bsc", "--output", "OUT", "--param", "R1.r", "--out", "csv"]);
+        assert_eq!(unknown_option("sens", &a), None);
+        assert_eq!(valueless_option("sens", &a), None);
+        let p = sim_params("sens", &a);
+        assert_eq!(p["output"], "OUT");
+        assert_eq!(p["param"], "R1.r");
+        assert_eq!(p["out"], serde_json::Value::Null, "out is the result file, not a parameter");
+        // a trailing --output has no value, and --source is not a sensitivity option
+        assert_eq!(valueless_option("sens", &args("sens", &["f.bsc", "--output"])).as_deref(), Some("--output"));
+        assert_eq!(unknown_option("sens", &args("sens", &["f.bsc", "--source", "V1"])).as_deref(), Some("--source"));
+        // the table as CSV
+        let v = serde_json::json!({"analysis": "sens", "output": "V(OUT)", "output_unit": "V", "output_value": 6.6667,
+            "rows": [{"name": "R1.r", "part": "R1", "kind": "res", "param": "r", "value": 1000.0, "unit": "ohm",
+                      "sensitivity": -0.0022222222222222222, "normalized_relative": -2.222222222222222}], "diags": []});
+        let csv = sens_csv(&v).unwrap().concat();
+        let mut lines = csv.lines();
+        assert_eq!(lines.next(), Some("name,part,param,value,unit,sensitivity,normalized_relative"));
+        assert_eq!(lines.next(), Some("R1.r,R1,r,1000.0,ohm,-0.0022222222222222222,-2.222222222222222"));
+        assert_eq!(lines.next(), None);
+        assert!(sens_csv(&serde_json::json!({"analysis": "op"})).is_none());
     }
 }

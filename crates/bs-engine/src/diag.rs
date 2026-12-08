@@ -48,6 +48,8 @@ pub mod codes {
     pub const W_NOISE_MODEL: &str = "W_NOISE_MODEL";
     /// A pole-zero result that does not reproduce the AC response, or a part the pole-zero analysis cannot handle.
     pub const W_PZ: &str = "W_PZ";
+    /// A sensitivity row left out of the table (the model refused the perturbation, or its derivative is not finite).
+    pub const W_SENS: &str = "W_SENS";
     /// A loop-gain result to read with care: several crossovers, or none in the sweep.
     pub const W_LOOP: &str = "W_LOOP";
     /// A `thd` / `thdn` Fourier window the run does not reach: the measurement's guard (Warning) and the sizing tools'
