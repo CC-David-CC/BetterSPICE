@@ -152,6 +152,58 @@ fn summary(cx: &Ctx) -> String {
         parts.dedup();
         verdict_tile("Overstress", "fail", &format!("{} overstress {}", stress.len(), if stress.len() == 1 { "warning" } else { "warnings" }), &parts.join(", "))
     });
+    // 3b. derating and smoke (P4): the worst peak of every part against every rating its kind carries. The tile counts
+    // parts (a part is at the state of its worst row); the row counts are in the section text, labelled as rows.
+    {
+        let has_result = cx.op.is_some() || cx.tran.is_some();
+        // a circuit that needs the accurate/vendor deck cannot be judged on the built-in engine's stand-in (P4 limit):
+        // never claim a pass from figures the vendor run would contradict
+        if let Some(r) = accurate_derate_refusal(cx.c) {
+            v.push_str(&verdict_tile("Derating", "na", "Not checked (accurate model)", &r.message));
+        } else {
+            let (_, rows) = derate_rows(cx);
+            let p = part_verdicts(&rows);
+            let limit = derate_limit(cx);
+            v.push_str(&if !has_result {
+                verdict_tile("Derating", "na", "Not checked", "No operating point or transient was available.")
+            } else if p.smoke > 0 {
+                verdict_tile(
+                    "Derating",
+                    "fail",
+                    &format!("{} {} over a rating", p.smoke, if p.smoke == 1 { "part" } else { "parts" }),
+                    &format!("{} of {} rated parts are over 100 % of a rating; {} over the {} % limit.", p.smoke, p.rated, p.derate, limit),
+                )
+            } else if p.derate > 0 {
+                verdict_tile(
+                    "Derating",
+                    "warn",
+                    &format!("{} {} over the {} % limit", p.derate, if p.derate == 1 { "part" } else { "parts" }, limit),
+                    &format!("{} of {} rated parts are over the derating limit but none is over its rating.", p.derate, p.rated),
+                )
+            } else if p.rated == 0 && p.not_checked > 0 {
+                // nothing with a rating could be judged (a bypassed part's rating is not in the circuit any more): never a
+                // green "every rated part" claim
+                verdict_tile(
+                    "Derating",
+                    "na",
+                    "No rated part was checked",
+                    &format!("{} {} not checked; {} {} no rating. See the section below.", p.not_checked, if p.not_checked == 1 { "part is" } else { "parts are" }, p.no_rating, if p.no_rating == 1 { "has" } else { "have" }),
+                )
+            } else if p.rated == 0 {
+                verdict_tile("Derating", "na", "No part has a rating set", "Set a rating in a part's properties to get a derating verdict.")
+            } else if p.checked < p.rated {
+                // every rated part under the limit cannot be claimed while one of them was not checked
+                verdict_tile(
+                    "Derating",
+                    "na",
+                    &format!("{} of {} rated parts checked", p.checked, p.rated),
+                    "The others could not be checked, so the report cannot say every rated part is under the limit; see Not checked below.",
+                )
+            } else {
+                verdict_tile("Derating", "pass", &format!("Every rated part is under the {} % limit", limit), &format!("{} rated parts checked.", p.checked))
+            });
+        }
+    }
     // 4. convergence
     let aids: Vec<&Diag> = all_diags(cx).into_iter().filter(|d| d.code == "W_CONVERGENCE_AIDS").collect();
     v.push_str(&if aids.is_empty() {
@@ -346,7 +398,214 @@ fn parts(cx: &Ctx) -> String {
         }
         None => b.push_str("<p class=\"sub\">No operating point is available. See the diagnostics.</p>"),
     }
+    // P4: the derating and smoke table. It has its own section id (`derate`, report.rs SECTIONS); a report that does not
+    // ask for it (or an older caller that only wants `parts`) still gets the table here, so it is never missing.
+    if !o.wants("derate") {
+        b.push_str("<h3>Derating and smoke</h3>");
+        b.push_str(&derate_table(cx));
+    }
     sec("parts", "Schematic and parts", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ derating and smoke
+
+/// The default derating limit (P4): the same 80 % the CLI and MCP default to; `ReportOptions::derate_limit` (`--limit`,
+/// MCP `limit`) overrides it.
+const DERATE_LIMIT: f64 = 80.0;
+
+/// The derating limit this report judges by.
+fn derate_limit(cx: &Ctx) -> f64 {
+    cx.o.derate_limit.unwrap_or(DERATE_LIMIT)
+}
+
+/// The engine's derating report of this circuit at the report's limit: the figures, the verdicts and the counts, so the
+/// report never has a second copy of the maths.
+fn derate_rows(cx: &Ctx) -> (bs_engine::stress::DeratingSummary, Vec<bs_engine::stress::DeratingRow>) {
+    bs_engine::stress::derate(cx.c, cx.op.as_ref(), cx.tran.as_ref().map(|t| &t.w), derate_limit(cx))
+}
+
+/// A derating report refused because the circuit needs the accurate (ngspice/vendor) deck (P4 limit, notes\REPORT-P4.md
+/// 6.5). The built-in engine's stand-in leaves a vendor part's pins open, so its rows would read 0 W / 0 % and could say
+/// PASS on a part the vendor run shows over its rating.
+pub struct DerateRefusal {
+    pub part: String,
+    pub message: String,
+    pub fix: String,
+}
+
+impl DerateRefusal {
+    /// The message and the fix as one paragraph, for the report's text.
+    pub fn text(&self) -> String {
+        format!("{} {}", self.message, self.fix)
+    }
+}
+
+/// Why `bspice derate`, MCP `get_derating` and the report's Derating and smoke section refuse this circuit, or `None`
+/// when the built-in engine simulates every part itself. One implementation for the three paths: the CLI and MCP turn it
+/// into an `E_MODEL` diagnostic, the report prints it instead of the table.
+pub fn accurate_derate_refusal(c: &Circuit) -> Option<DerateRefusal> {
+    if !bs_models::accurate::needs_accurate(c) {
+        return None;
+    }
+    let p = c.parts.iter().find(|p| bs_models::accurate::has_vendor_model(p) || p.kind == "subckt")?;
+    let (part, kind) = (p.id.as_str(), p.kind.as_str());
+    Some(DerateRefusal {
+        part: part.to_string(),
+        message: format!(
+            "{part} ({kind}) needs the accurate (ngspice/vendor) deck, and that deck has no derating figures: the built-in engine judges a stand-in, not the vendor model (a vendor part without an equivalent is left open), so a derating row can read 0 W / 0 % and say PASS on a part the vendor run shows over its rating."
+        ),
+        fix: "Export the flat/accurate netlist (`bspice export-spice`) and check the ratings there, or run the derating on the behavioural model (a circuit whose parts the built-in engine simulates).".to_string(),
+    })
+}
+
+/// The per-part verdicts of the derating table (P4): the summary tile counts parts, never rows. A part's state is the
+/// worst of its rows, so a part with two PASS rows counts once and a part with a SMOKE row and a PASS row counts as a
+/// smoke. `rated` counts the parts with a rating (a `NOT_CHECKED` row with no rating is not one) and `checked` the rated
+/// parts with at least one judged row.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct PartVerdicts {
+    rated: usize,
+    checked: usize,
+    pass: usize,
+    derate: usize,
+    smoke: usize,
+    no_rating: usize,
+    not_checked: usize,
+}
+
+fn part_verdicts(rows: &[bs_engine::stress::DeratingRow]) -> PartVerdicts {
+    use bs_engine::stress::DeratingState as S;
+    let rank = |s: S| match s {
+        S::Smoke => 0,
+        S::Derate => 1,
+        S::Pass => 2,
+        S::NotChecked => 3,
+        S::NoRating => 4,
+    };
+    let mut parts: Vec<(&str, S, bool)> = Vec::new();
+    for r in rows {
+        let rated = r.key != "none";
+        match parts.iter_mut().find(|(p, _, _)| *p == r.part.as_str()) {
+            Some((_, worst, has_rating)) => {
+                if rank(r.state) < rank(*worst) {
+                    *worst = r.state;
+                }
+                *has_rating |= rated;
+            }
+            None => parts.push((&r.part, r.state, rated)),
+        }
+    }
+    let mut v = PartVerdicts::default();
+    for (_, state, rated) in &parts {
+        if *rated {
+            v.rated += 1;
+        }
+        match state {
+            S::Smoke => v.smoke += 1,
+            S::Derate => v.derate += 1,
+            S::Pass => v.pass += 1,
+            S::NotChecked => v.not_checked += 1,
+            S::NoRating => v.no_rating += 1,
+        }
+    }
+    v.checked = v.pass + v.derate + v.smoke;
+    v
+}
+
+/// Which analysis the derating section judged (P4): the operating point, a transient, or both.
+fn derate_analysis(cx: &Ctx) -> String {
+    match (&cx.op, &cx.tran) {
+        (Some(_), Some(t)) => format!("Analysis: the operating point and a transient 0 to {}; the worse of the two is judged.", q(t.stop, "s")),
+        (Some(_), None) => "Analysis: the operating point alone.".to_string(),
+        (None, Some(t)) => format!("Analysis: a transient 0 to {} alone.", q(t.stop, "s")),
+        (None, None) => "Analysis: no operating point or transient was available.".to_string(),
+    }
+}
+
+/// The state of a derating row as the report's verdict cell.
+fn derate_state_cell(state: bs_engine::stress::DeratingState) -> &'static str {
+    use bs_engine::stress::DeratingState as S;
+    match state {
+        S::Smoke => "<span class=\"fail\">SMOKE</span>",
+        S::Derate => "<span class=\"warn\">DERATE</span>",
+        S::Pass => "<span class=\"pass\">PASS</span>",
+        S::NotChecked => "<span class=\"na\">NOT CHECKED</span>",
+        S::NoRating => "<span class=\"na\">NO RATING</span>",
+    }
+}
+
+/// The derating and smoke table (P4): every rated part against every rating its kind carries, the worst peak over the
+/// run as a percent of the rating, with the derating limit and the PASS / DERATE / SMOKE verdict; then the parts with no
+/// rating and the ones that could not be checked, named, never silently left out.
+fn derate_table(cx: &Ctx) -> String {
+    // a circuit that needs the accurate/vendor deck cannot be judged on the built-in engine's stand-in (P4 limit): say
+    // why, naming the part, instead of printing a 0 W / 0 % table the vendor run would contradict
+    if let Some(r) = accurate_derate_refusal(cx.c) {
+        return not_run("Derating", &r.text());
+    }
+    let (s, rows) = derate_rows(cx);
+    let limit = derate_limit(cx);
+    let mut b = String::new();
+    // the counts are labelled for what they are: the summary's pass/derate/smoke/noRating/notChecked are rows of the
+    // table (the tiles count parts, a part being at the state of its worst row)
+    b.push_str(&format!(
+        "<p class=\"sub\">{} parts: {} with a rating. Rows: {} pass, {} derate (over the {} % limit), {} smoke (over 100 % of a rating), {} no rating, {} not checked. The verdict is on the worst peak over the run, the figure the live view flags; the engine's power warning judges the average over 1 % of the run (in the JSON of `bspice derate`). Exactly 100 % of a rating is a derate, not a smoke.</p>",
+        s.parts, s.rated, s.pass, s.derate, limit, s.smoke, s.no_rating, s.not_checked
+    ));
+    b.push_str(&format!("<p class=\"sub\">{}</p>", esc(&derate_analysis(cx))));
+    let rated: Vec<&bs_engine::stress::DeratingRow> = rows.iter().filter(|r| !matches!(r.state, bs_engine::stress::DeratingState::NoRating | bs_engine::stress::DeratingState::NotChecked)).collect();
+    if rated.is_empty() {
+        b.push_str("<p class=\"sub\">No part has a rating its kind uses, so there is nothing to compare.</p>");
+    } else {
+        b.push_str("<table>");
+        b.push_str(&th(&["Part", "Type", "Rating", "What", ">Worst", ">Rating", ">% of rating", ">Limit", ">Time", "State", "Note"]));
+        for r in &rated {
+            let floor = match r.unit {
+                "W" => P_FLOOR,
+                "V" => V_FLOOR,
+                _ => I_FLOOR,
+            };
+            let time = r.time.map(|t| q(t, "s")).unwrap_or_else(|| "\u{2013}".into());
+            b.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{} %</td><td class=\"n\">{}</td><td>{}</td><td class=\"sub\">{}</td></tr>",
+                esc(&r.part),
+                esc(&r.kind),
+                esc(r.key),
+                esc(r.what),
+                q(nz(r.value, floor), r.unit),
+                q(r.rating, r.unit),
+                pct_fine(r.percent),
+                limit,
+                time,
+                derate_state_cell(r.state),
+                esc(r.note.as_deref().unwrap_or(""))
+            ));
+        }
+        b.push_str("</table>");
+        b.push_str("<p class=\"sub\">The percent is the worst figure as a percent of the rating; over 100 % is a smoke, over the derating limit a derate. A power row's figure is the peak power. A polarised capacitor also gets its 0.5 V reverse margin as a rating row, so that percent is a margin, not a user rating.</p>");
+    }
+    let no_rating: Vec<String> = rows.iter().filter(|r| r.state == bs_engine::stress::DeratingState::NoRating).map(|r| format!("{} ({})", r.part, r.kind)).collect();
+    let not_checked: Vec<String> = rows
+        .iter()
+        .filter(|r| r.state == bs_engine::stress::DeratingState::NotChecked)
+        .map(|r| format!("{} ({}){}", r.part, r.kind, r.note.as_deref().map(|n| format!(": {n}")).unwrap_or_default()))
+        .collect();
+    if !no_rating.is_empty() {
+        b.push_str(&format!(
+            "<p class=\"sub\"><b>Parts with no rating ({}):</b> {}. Set a rating in the part's properties to judge it here.</p>",
+            no_rating.len(),
+            esc(&no_rating.join(", "))
+        ));
+    }
+    if !not_checked.is_empty() {
+        b.push_str(&format!("<p class=\"sub\"><b>Not checked ({}):</b> {}</p>", not_checked.len(), esc(&not_checked.join(", "))));
+    }
+    b
+}
+
+/// The derating and smoke section (P4), page section id `derate` (registered in `report::SECTIONS`).
+fn derate(cx: &Ctx) -> String {
+    sec("derate", "Derating and smoke", &derate_table(cx))
 }
 
 // ------------------------------------------------------------------------------------------------ transient
@@ -1079,6 +1338,9 @@ pub fn render(cx: &Ctx) -> String {
     if o.wants("parts") {
         h.push_str(&parts(cx));
     }
+    if o.wants("derate") {
+        h.push_str(&derate(cx));
+    }
     if o.wants("tran") {
         h.push_str(&tran(cx));
     }
@@ -1113,5 +1375,49 @@ fn tol_text(t: &bs_engine::tolerance::TolPart) -> String {
         format!("\u{b1}{} ({})", q(t.tol, ""), t.key)
     } else {
         pct(t.tol * 100.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::report::{build, ReportOptions};
+
+    /// V1 5 V -> U1 (vendor subckt, 1 kOhm) -> R1 1 kOhm -> GND, R1 rated 5 mW. The accurate run puts 2.5 V on R1
+    /// (6.25 mW = 125 % of its rating, SMOKE); the built-in engine's stand-in leaves U1 open, so its derating row would
+    /// read 0 W / 0 % PASS.
+    const VENDOR: &str = r#"{"bsc":1,"name":"vendor","parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+        {"id":"U1","type":"subckt","pins":[[0,0],[8,0]],"p":{"model":"LOAD","pinmap":[0,1],"modelText":".subckt LOAD a b\nR1 a b 1k\n.ends\n"}},
+        {"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000},"prated":0.005},
+        {"id":"G","type":"gnd","pins":[[8,4]]}],"wires":[[0,4,8,4]],"labels":[]}"#;
+
+    fn opts(v: serde_json::Value) -> ReportOptions {
+        ReportOptions::from_json(&v).unwrap()
+    }
+
+    /// The page section `id`, from its `<section` marker to the matching `</section>`.
+    fn section(html: &str, id: &str) -> String {
+        let start = html.find(&format!("id=\"{id}\"")).unwrap_or_else(|| panic!("no section {id}"));
+        let end = html[start..].find("</section>").map(|e| start + e).unwrap_or(html.len());
+        html[start..end].to_string()
+    }
+
+    /// P4 limit (notes\REPORT-P4.md 6.5): a circuit that needs the accurate/vendor deck gets no derating table from the
+    /// built-in engine's stand-in (which leaves the vendor part's pins open and would read 0 W / 0 % PASS). The section
+    /// says why, names the part and gives the two ways out; the summary tile never claims a pass.
+    #[test]
+    fn the_derating_section_refuses_a_vendor_circuit() {
+        let page = build(VENDOR, "vendor.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        let s = section(&page, "derate");
+        assert!(s.contains("Derating was not run."), "{s}");
+        assert!(s.contains("U1 (subckt)") && s.contains("accurate (ngspice/vendor) deck"), "{s}");
+        assert!(s.contains("no derating figures") && s.contains("0 W / 0 %") && s.contains("PASS"), "{s}");
+        assert!(s.contains("export-spice") && s.contains("behavioural model"), "{s}");
+        assert!(!s.contains("<table>") && !s.contains(">PASS<"), "no stand-in table or PASS row: {s}");
+        // the summary tile says it was not checked; it never makes the "every rated part is under the limit" claim
+        let page = build(VENDOR, "vendor.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        let body = page.split("</style></head>").nth(1).unwrap_or(&page);
+        assert!(body.contains("Not checked (accurate model)"), "{body}");
+        assert!(!body.contains("Every rated part is under"), "{body}");
     }
 }

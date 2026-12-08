@@ -40,6 +40,8 @@ pub struct ReportOptions {
     pub fft_window: Option<String>,
     /// `dark`, `light` or `auto` (the viewer's own colour scheme, the default). Print is always on paper.
     pub theme: Option<String>,
+    /// The derating limit as a percent of every rating (P4, `--limit` / MCP `limit`); None: 80 %.
+    pub derate_limit: Option<f64>,
 }
 
 /// A kept reference run: x (time, swept value or frequency) and named series (volts or amperes, or gain in dB for AC).
@@ -56,6 +58,7 @@ pub struct RefRun {
 pub const SECTIONS: &[(&str, &str)] = &[
     ("summary", "Summary"),
     ("parts", "Schematic and parts"),
+    ("derate", "Derating and smoke"),
     ("tran", "Transient"),
     ("ac", "AC analysis"),
     ("dc", "DC sweep and operating point"),
@@ -72,8 +75,8 @@ impl ReportOptions {
     }
 
     /// Options from a JSON object: `sections` (array or comma separated text), `runMissing`, `theme`, `fftProbe`,
-    /// `fftWindow`, `ran` (array) and `reference` ({kind, label, x, series: [{name, values}]}). Unknown section names are
-    /// refused with the list of valid ones.
+    /// `fftWindow`, `ran` (array), `limit` (the derating limit, a number or SI text) and `reference` ({kind, label, x,
+    /// series: [{name, values}]}). Unknown section names are refused with the list of valid ones.
     pub fn from_json(v: &Value) -> Result<ReportOptions, String> {
         let mut o = ReportOptions::default();
         let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(String::from);
@@ -94,6 +97,19 @@ impl ReportOptions {
                 _ => None,
             }
         };
+        // the derating limit: a number, or SI text from the command line; a value outside 0 < limit <= 1000 is refused
+        // rather than silently ignored (it would judge every part at the default)
+        if let Some(l) = v.get("limit").filter(|x| !x.is_null()) {
+            let x = match l {
+                Value::Number(n) => n.as_f64(),
+                Value::String(s) => bs_engine::params::parse_value(s),
+                _ => None,
+            };
+            match x {
+                Some(x) if x > 0.0 && x <= 1000.0 => o.derate_limit = Some(x),
+                _ => return Err(format!("The derating limit must be over 0 and at most 1000 percent (a number, or SI text such as 80), got {l}.")),
+            }
+        }
         if let Some(sel) = list("sections") {
             if !(sel.len() == 1 && sel[0] == "all") && !sel.is_empty() {
                 for id in &sel {
@@ -626,7 +642,7 @@ mod tests {
     #[test]
     fn bad_options_are_refused_with_the_valid_ones() {
         let e = ReportOptions::from_json(&serde_json::json!({"sections": ["tran", "bogus"]})).unwrap_err();
-        assert!(e.contains("`bogus`") && e.contains("summary, parts, tran"), "{e}");
+        assert!(e.contains("`bogus`") && e.contains("summary, parts, derate, tran"), "{e}");
         assert!(ReportOptions::from_json(&serde_json::json!({"theme": "pink"})).unwrap_err().contains("dark, light or auto"));
         let o = ReportOptions::from_json(&serde_json::json!({"sections": ["all"], "runMissing": true, "ran": ["tran"], "theme": "Light"})).unwrap();
         assert!(o.sections.is_none() && o.run_missing && o.ran == Some(vec!["tran".to_string()]) && o.theme.as_deref() == Some("light"));
@@ -686,6 +702,104 @@ mod tests {
         assert!(good.contains("No overstress") && good.contains("75 %") && good.contains(">OK<") && good.contains("Peak in the transient"), "{}", body(&good));
         let bad = build(&divider(serde_json::json!({}), serde_json::json!({"prated": 0.01})), "d.bsc", &opts(serde_json::json!({"sections": ["summary", "parts", "diagnostics"]}))).unwrap();
         assert!(bad.contains("1 overstress warning") && bad.contains(">OVER<") && bad.contains("-150 %") && bad.contains("W_OVER_POWER"), "{}", body(&bad));
+    }
+
+    #[test]
+    fn the_derating_section_is_its_own_and_uses_the_limit() {
+        // R1 dissipates 25 mW: prated 25/0.85 mW is 85.000 % of its rating
+        let doc = divider(serde_json::json!({}), serde_json::json!({"prated": 0.025 / 0.85}));
+        let at80 = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["derate"], "limit": 80}))).unwrap();
+        assert!(at80.contains("id=\"derate\""), "{}", body(&at80));
+        assert!(at80.contains("Derating and smoke") && at80.contains("85 %"), "{}", body(&at80));
+        assert!(at80.contains("DERATE") && at80.contains("80 %"), "{}", body(&at80));
+        assert!(!at80.contains("id=\"parts\""), "the section stands alone");
+        // the same figures under a 90 % limit pass, and the page says 90 %
+        let at90 = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["derate"], "limit": 90}))).unwrap();
+        assert!(at90.contains(">PASS<") && at90.contains("90 %") && !at90.contains("DERATE"), "{}", body(&at90));
+        // a limit outside 0 < limit <= 1000 is refused, not silently taken as the default; SI text from --limit is read
+        for bad in [serde_json::json!({"limit": 0}), serde_json::json!({"limit": -1}), serde_json::json!({"limit": "x"}), serde_json::json!({"limit": 5000})] {
+            assert!(ReportOptions::from_json(&bad).is_err(), "{bad} must be refused");
+        }
+        assert_eq!(ReportOptions::from_json(&serde_json::json!({"limit": "85"})).unwrap().derate_limit, Some(85.0));
+        // the full report has a section id for every SECTIONS entry, the derate one included
+        let all = build(&doc, "d.bsc", &ReportOptions::default()).unwrap();
+        assert!(all.contains("id=\"derate\"") && all.contains("Derating and smoke"), "{}", body(&all));
+        // the section asks for the transient (report_run::need_tran): an RC step's resistor peak is at the first
+        // sample (49.99 %), not at the steady operating point (about 0 %)
+        let rc = serde_json::json!({"bsc":1,"name":"RC","sim":{"simulate":{"stop":0.01,"maxStep":1e-5}},"parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":10}},
+            {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000},"prated":0.2},
+            {"id":"C1","type":"cap","pins":[[4,0],[4,8]],"p":{"c":1e-6,"ic":0},"vwork":6.3},
+            {"id":"GND","type":"gnd","pins":[[2,8]]}],
+          "wires":[[0,8,2,8],[2,8,4,8]],"labels":[]})
+        .to_string();
+        let tran = build(&rc, "rc.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        assert!(tran.contains("49.99 %") && tran.contains("158.7 %"), "the derate section runs the transient: {}", body(&tran));
+    }
+
+    /// W85 finding 2, reproducer 1: q2-over has three smoke rows on two rated parts. The summary tile counted rows as
+    /// parts and printed "3 of 2 rated parts are over 100 %".
+    #[test]
+    fn the_derating_tile_counts_parts_not_rows() {
+        let doc = r#"{"bsc":1,"name":"p4-q2-over","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,12]],"p":{"v":12}},
+            {"id":"GND1","type":"gnd","pins":[[0,12]]},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":10},"prated":2},
+            {"id":"Q1","type":"npn","pins":[[10,2],[14,6],[10,10]],"p":{},"vmax":40,"imax":0.5,"pmax":1},
+            {"id":"RB","type":"res","pins":[[24,6],[14,6]],"p":{"r":820}},
+            {"id":"VB","type":"vdc","pins":[[30,6],[30,12]],"p":{"v":5}},
+            {"id":"GND2","type":"gnd","pins":[[10,12]]}],
+            "wires":[[10,0,10,2],[10,10,10,12],[0,12,30,12],[24,6,30,6]],"labels":[]}"#;
+        let html = build(doc, "q2-over.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        let t = body(&html);
+        // Q1 has pmax + imax smoke rows and a passing vmax row; R1 has one smoke row: 2 parts, 3 smoke rows
+        assert!(t.contains("2 parts over a rating"), "{t}");
+        assert!(t.contains("2 of 2 rated parts are over 100 % of a rating; 0 over the 80 % limit"), "{t}");
+        assert!(!t.contains("3 of 2"), "a row count was read as a part count: {t}");
+        assert!(!t.contains("3 parts over a rating"), "{t}");
+        // the section says which analysis was judged (no transient setup here: the operating point alone)
+        let section = build(doc, "q2-over.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        assert!(section.contains("Analysis: the operating point alone."), "{}", body(&section));
+        assert!(section.contains("5 parts: 2 with a rating. Rows: 1 pass, 0 derate (over the 80 % limit), 3 smoke (over 100 % of a rating), 3 no rating, 0 not checked."), "{}", body(&section));
+    }
+
+    /// W85 finding 2, reproducer 2: a bypassed part with no rating must never give a green "every rated part" claim
+    /// (the tile used to say "Every rated part is under the 80 % limit - 1 rated parts checked" while rated was 0).
+    #[test]
+    fn a_bypassed_part_never_gives_a_green_derating_pass() {
+        let doc = r#"{"bsc":1,"name":"W85 bypassed unrated","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,8]],"p":{"r":1000},"bypass":"open"}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let html = build(doc, "bypassed-unrated.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        let t = body(&html);
+        assert!(!t.contains("Every rated part is under"), "a part that was not checked cannot give a pass: {t}");
+        assert!(t.contains("No rated part was checked"), "{t}");
+        assert!(t.contains("1 part is not checked; 1 has no rating"), "{t}");
+        // the same circuit, judged by the derating section: the counts are rows, the not-checked part is listed
+        let section = build(doc, "bypassed-unrated.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        assert!(section.contains("2 parts: 0 with a rating. Rows: 0 pass, 0 derate (over the 80 % limit), 0 smoke (over 100 % of a rating), 1 no rating, 1 not checked."), "{}", body(&section));
+        assert!(section.contains("Not checked (1):") && section.contains("R1 (res): bypassed"), "{}", body(&section));
+    }
+
+    /// One part with two passing rows is one part under the limit: the section's pass row count is 2 while the tile
+    /// counts the part once (the `bspice derate --html` Pass tile of W85's reproducer 3 lives in bs-cli).
+    #[test]
+    fn two_pass_rows_on_one_part_are_one_part_under_the_limit() {
+        let doc = r#"{"bsc":1,"name":"multi-pass","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},
+            {"id":"D1","type":"diode","pins":[[10,4],[10,8]],"p":{},"ifmax":1,"vrmax":50}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let html = build(doc, "multi-pass.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        let t = body(&html);
+        assert!(t.contains("Every rated part is under the 80 % limit") && t.contains("1 rated parts checked"), "{t}");
+        // the derating section: the row counts are labelled rows, both D1 rows pass
+        let section = build(doc, "multi-pass.bsc", &opts(serde_json::json!({"sections": ["derate"]}))).unwrap();
+        assert!(section.contains("3 parts: 1 with a rating. Rows: 2 pass, 0 derate (over the 80 % limit), 0 smoke (over 100 % of a rating), 2 no rating, 0 not checked."), "{}", body(&section));
+        assert_eq!(section.matches(">PASS<").count(), 2, "D1 has two passing rating rows: {}", body(&section));
     }
 
     #[test]

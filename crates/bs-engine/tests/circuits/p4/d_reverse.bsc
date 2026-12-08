@@ -1,0 +1,11 @@
+{
+  "bsc": 1,
+  "name": "P4 D1 reverse voltage",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 6]], "p": { "v": 5 } },
+    { "id": "D1", "type": "diode", "pins": [[4, 6], [4, 0]], "p": {}, "vrmax": 3 },
+    { "id": "GND", "type": "gnd", "pins": [[2, 6]] }
+  ],
+  "wires": [[0, 0, 4, 0], [0, 6, 2, 6], [2, 6, 4, 6]],
+  "labels": []
+}

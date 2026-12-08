@@ -95,6 +95,12 @@ pub fn tools() -> Vec<Value> {
         ),
         tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), or a probe by its own name or its automatic one (\"Output ripple\", \"V OUT\"), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
         tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved. Includes the rating and stress warnings (W_OVER_POWER, W_OVER_VOLTAGE, W_OVER_CURRENT, W_DIODE_ACROSS_SOURCE) and the convergence doctor's note (W_CONVERGENCE_AIDS, with `apply`, the setup change that fixes it).", json!({}), &[]),
+        tool(
+            "get_derating",
+            "Derating and smoke report of the open circuit: every part against each rating its kind carries (prated, vwork, iwork, ifmax, vrmax, vmax, imax, pmax; a polarised capacitor also gets its 0.5 V reverse margin as a rating), the worst peak over the run as a percent of the rating, the derating limit (default 80 %), and PASS / DERATE / SMOKE. A part over 100 % of a rating is a smoke; exactly 100 % is a derate. Every non-ground part is listed: a part with no rating as NO_RATING, a bypassed one as NOT_CHECKED. Runs the operating point and a transient (`op: true` for the operating point alone). A circuit that needs the accurate (ngspice/vendor) deck is refused, naming the part: the accurate deck has no derating figures (export the flat/accurate netlist, or run the derating on the behavioural model). Returns {file, limit, analysis, summary, rows}; `out` also writes the self-contained HTML page (`out` and `bytes` are then added to the result).",
+            json!({"limit": {"type": "number", "description": "derating limit as a percent of every rating, over 0 and at most 1000; default 80"}, "stop": {"description": "transient stop time (SI text, e.g. '10m'); default the circuit's sim.simulate.stop, else 10 ms"}, "maxStep": {"description": "largest transient step (SI text); default the circuit's sim.simulate.maxStep, else Auto"}, "op": {"type": "boolean", "description": "true: the operating point alone, no transient"}, "out": {"type": "string", "description": "also write the report as one self-contained HTML page to this path"}}),
+            &[],
+        ),
         tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
         tool("list_parts", "Parts in the library (.bspart): mpn, manufacturer, kind, description. Optional text query.", json!({"query": {"type": "string"}}), &[]),
         tool(
@@ -140,8 +146,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "get_report",
-            "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress and convergence), parts (schematic, part list with values, tolerances, models and ratings, operating point against ratings), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
-            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own). Printing always uses paper colours"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
+            "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress, derating and convergence), parts (schematic, part list with values, tolerances, models and ratings), derate (the derating and smoke report: every rated part as a percent of its rating at `limit`, default 80, with PASS / DERATE / SMOKE and the parts with no rating), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
+            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "derate", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own). Printing always uses paper colours"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "limit": {"type": "number", "description": "derating limit of the `derate` section as a percent of every rating (P4), over 0 and at most 1000; default 80"}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
             &[],
         ),
         tool(
@@ -175,7 +181,7 @@ pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel"
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
-const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit"];
+const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating"];
 
 // ---------------------------------------------------------------- app connection
 
@@ -1001,6 +1007,11 @@ impl Headless {
                     Ok(verify_doc(&d, p.as_deref()))
                 }
             }
+            "get_derating" => {
+                let d = self.doc_mut()?.to_string();
+                let p = self.path.clone();
+                derate_doc(&d, p.as_deref(), a)
+            }
             "list_examples" => hub::native("list_examples", a).unwrap(),
             "get_events" => Ok(json!({"events": [], "mode": "headless"})),
             n if APP_ONLY.contains(&n) => Err(hub::RpcError::new(
@@ -1231,6 +1242,35 @@ pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Resu
         r["html"] = json!(html);
     }
     Ok(r)
+}
+
+/// `get_derating`: the derating and smoke report of a document (`bspice derate`). `a`: {limit?, stop?, maxStep?, op?,
+/// out?}. The figures are the engine's (`bs_engine::stress::derate`); `out` writes the same page `--html` writes.
+pub fn derate_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, hub::RpcError> {
+    let mut v = crate::sim::derate_in(json, path, a).map_err(|d| {
+        tool_err(
+            d.iter()
+                .map(|x| format!("{} {}", x.message, x.fix))
+                .collect::<Vec<_>>()
+                .join(" ")
+                .trim()
+                .to_string(),
+        )
+    })?;
+    if let Some(out) = a.get("out").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+        let p = PathBuf::from(out);
+        if path.is_some_and(|c| crate::fsx::same_file(c, &p)) {
+            return Err(tool_err(format!(
+                "The report output {} is the circuit file itself, so it was not written (it would replace the circuit). Pass another `out`.",
+                p.display()
+            )));
+        }
+        let html = crate::sim::derate_html(&v);
+        std::fs::write(&p, &html).map_err(|e| tool_err(format!("Cannot write the report to {}: {e}. Pass `out` with a folder you can write to.", p.display())))?;
+        v["out"] = json!(p.to_string_lossy());
+        v["bytes"] = json!(html.len());
+    }
+    Ok(v)
 }
 
 /// `verify_circuit`: BetterSPICE vs ngspice on a document (the .verify.json next to `path`, else the automatic
@@ -1868,7 +1908,11 @@ impl Session {
                         }
                         let path = v.get("path").and_then(|p| p.as_str()).map(PathBuf::from);
                         let text = doc.to_string();
-                        let r = if name == "get_report" { report_doc(&text, path.as_deref(), args).map_err(tool_err)? } else { verify_doc(&text, path.as_deref()) };
+                        let r = match name {
+                            "get_report" => report_doc(&text, path.as_deref(), args).map_err(tool_err)?,
+                            "get_derating" => derate_doc(&text, path.as_deref(), args)?,
+                            _ => verify_doc(&text, path.as_deref()),
+                        };
                         return Ok((r, "app"));
                     }
                     Err(e) if e.code == hub::E_NO_UI => self.app = None,
@@ -2431,6 +2475,35 @@ mod platform_tests {
         assert!(v["thd"].as_f64().unwrap() < 1e-3, "{v}");
         assert!(v["from"].as_f64().unwrap() > 0.0 && v["to"].as_f64().unwrap() > v["from"].as_f64().unwrap(), "{v}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// P4 limit (notes\REPORT-P4.md 6.5): `get_derating` refuses a circuit that needs the accurate/vendor deck, naming the
+    /// part, instead of answering the built-in stand-in's 0 W / 0 % PASS. The CLI and the report's Derating section make
+    /// the same refusal; a circuit the engine simulates still answers.
+    #[test]
+    fn get_derating_refuses_a_vendor_circuit() {
+        // V1 5 V -> U1 (vendor subckt, 1 kOhm) -> R1 1 kOhm -> GND, R1 rated 5 mW: 2.5 V = 125 % of its rating (SMOKE) in
+        // the accurate run; the stand-in leaves U1 open and would report 0 W PASS
+        let vendor = json!({"bsc": 1, "name": "vend", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 5}},
+            {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "LOAD", "pinmap": [0, 1], "modelText": ".subckt LOAD a b\nR1 a b 1k\n.ends\n"}},
+            {"id": "R1", "type": "res", "pins": [[8, 0], [8, 4]], "p": {"r": 1000}, "prated": 0.005},
+            {"id": "G", "type": "gnd", "pins": [[8, 4]]}], "wires": [[0, 4, 8, 4]], "labels": []});
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": vendor})).unwrap();
+        let e = h.call("get_derating", &json!({"op": true})).expect_err("a vendor circuit must be refused");
+        assert!(e.message.contains("U1 (subckt)") && e.message.contains("accurate (ngspice/vendor) deck"), "{}", e.message);
+        assert!(e.message.contains("no derating figures") && e.message.contains("0 W / 0 %") && e.message.contains("PASS"), "{}", e.message);
+        assert!(e.message.contains("export-spice") && e.message.contains("behavioural model"), "{}", e.message);
+        // a circuit the built-in engine simulates is still judged
+        let plain = json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 10}},
+            {"id": "G", "type": "gnd", "pins": [[0, 8]]},
+            {"id": "R1", "type": "res", "pins": [[10, 0], [10, 8]], "p": {"r": 1000}, "prated": 0.05}],
+            "wires": [[0, 0, 10, 0], [0, 8, 10, 8]], "labels": []});
+        h.call("open_circuit", &json!({"json": plain})).unwrap();
+        let v = h.call("get_derating", &json!({"op": true})).expect("a circuit the engine simulates answers");
+        assert_eq!(v["summary"]["smoke"], json!(1), "{v}");
     }
 
     /// A run held as columns (bs_cols markers, 8 bytes a number) answers simulate, get_waveform, get_measurements and

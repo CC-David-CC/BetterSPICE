@@ -1,0 +1,12 @@
+{
+  "bsc": 1,
+  "name": "P4 R-C series step (time of peak)",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": { "r": 1000 }, "prated": 0.2 },
+    { "id": "C1", "type": "cap", "pins": [[4, 0], [4, 8]], "p": { "c": 1e-6, "ic": 0 }, "vwork": 6.3 },
+    { "id": "GND", "type": "gnd", "pins": [[2, 8]] }
+  ],
+  "wires": [[0, 8, 2, 8], [2, 8, 4, 8]],
+  "labels": []
+}

@@ -1491,29 +1491,33 @@ graphics, so they stay sharp at any zoom and in print.
 The report covers every analysis that has been run for the circuit in this session. Each one gets its own section:
 
 1. **Summary.** The circuit name, the date, the BetterSPICE version and the engine. A table of every named measurement
-   with its value, its limits and PASS or FAIL. Four verdicts in plain words with their numbers: all measurements pass,
-   the tolerance yield, no overstress, and no convergence aids needed.
+   with its value, its limits and PASS or FAIL. Five verdicts in plain words with their numbers: all measurements pass,
+   the tolerance yield, no overstress, derating (every rated part under the limit, or the count over it), and no
+   convergence aids needed.
 2. **Schematic and parts.** The schematic picture. The part list with values, tolerances, the model (vendor or generic,
    with its source) and the ratings that are set. The operating point of each part (voltage, current, power) against its
    ratings, with the margin in percent. A margin under 20 percent reads LOW MARGIN, below zero reads OVER.
-3. **Transient.** One plot per probe, the statistics of each signal, the named measurements, and the kept reference run
+3. **Derating and smoke.** Every non-ground part against every rating its kind carries, with the worst peak over the run
+   as a percent of the rating and PASS, DERATE or SMOKE at the derating limit (80 percent by default). The parts with no
+   rating and the ones not checked are named below the table. The ratings are in [DEVICES.md](DEVICES.md#ratings-and-the-derating-report).
+4. **Transient.** One plot per probe, the statistics of each signal, the named measurements, and the kept reference run
    drawn dashed behind the plot of the same signal.
-4. **AC.** The Bode plots with the -3 dB points marked. For a loop gain, the 0 dB crossing, the phase margin and the gain
+5. **AC.** The Bode plots with the -3 dB points marked. For a loop gain, the 0 dB crossing, the phase margin and the gain
    margin. Gain and phase at each decade and at the frequencies your measurements name. A response counts as a loop gain
    when it has more than 20 dB of gain at the start and crosses 0 dB, or when you defined a phase margin, gain margin or
    unity-gain measurement, or when the AC setup has `"loop": true`.
-5. **DC sweep and operating point.** The operating point tables, and the DC sweep as a plot and a table.
-6. **Parameter step.** The curves of every step overlaid on one plot per signal, and the measurements of each step in a
+6. **DC sweep and operating point.** The operating point tables, and the DC sweep as a plot and a table.
+7. **Parameter step.** The curves of every step overlaid on one plot per signal, and the measurements of each step in a
    table. A temperature step or the corners name each run by its temperature and supply value.
-7. **Tolerance.** The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield,
+8. **Tolerance.** The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield,
    the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives
    the same runs as in the app and in the command line.
-8. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and
+9. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and
    ENOB. The numbers come from the engine's Fourier core (`bs_engine::fourier`, the one the `.four` analysis and the
    WASM `fourier(...)` export use); the live FFT tab still runs its own TypeScript copy until it calls that export.
-9. **Diagnostics and run notes.** Every warning and error with its fix, the notes of the convergence doctor, and the
-   settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.
-10. **Appendix.** The SPICE netlist, the simulation settings saved in the file, and the verification status of the device
+10. **Diagnostics and run notes.** Every warning and error with its fix, the notes of the convergence doctor, and the
+    settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.
+11. **Appendix.** The SPICE netlist, the simulation settings saved in the file, and the verification status of the device
     models used.
 
 **Which analyses are included.** In the app, a section is made from the analyses you have run in the session. A selected
@@ -1527,17 +1531,32 @@ have no session, so they include the analyses the circuit file has a setup for (
 ```
 bspice report f.bsc --html out.html
 bspice report f.bsc --sections summary,tol,spectrum --window blackmanharris --run-missing --theme light
+bspice report f.bsc --sections derate --limit 90 --run-missing --html out.html
+bspice derate f.bsc --limit 80 --json
+bspice derate f.bsc --op --html derating.html
 bspice app get-report --sections tol --sections spectrum --out out.html
 ```
 
-`--sections` takes any of `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix`. `--theme` is
-`auto` (the default, the viewer's own colours), `dark` or `light`. `--fft` names the probe for the spectrum and
+`--sections` takes any of `summary, parts, derate, tran, ac, dc, step, tol, spectrum, diagnostics, appendix`. `--theme`
+is `auto` (the default, the viewer's own colours), `dark` or `light`. `--fft` names the probe for the spectrum and
 `--window` is `hann`, `hamming`, `blackman`, `blackmanharris`, `flattop` or `rect`. The `get_report` tool takes the
-same options as `sections`, `runMissing`, `theme`, `fftProbe` and `fftWindow`.
+same options as `sections`, `runMissing`, `theme`, `fftProbe` and `fftWindow`, and `limit` for the derating section.
+
+**Derating.** `bspice derate` writes the Derating and smoke table as text, as JSON (`--json`) or as one self-contained
+HTML page (`--html`); the `get_derating` agent tool returns the same report object, and `bspice derate --op` judges the
+operating point alone. Each part is judged on its worst peak over the run, as a percent of each rating its kind
+carries: over 100 percent of a rating is a smoke, over the derating limit but not over the rating a derate, and
+exactly 100 percent is not a smoke (at the default 80 percent limit it is a derate). The limit is 80 percent of every
+rating by default; `--limit` (MCP `limit`, report `--limit`) sets it, over 0 and at most 1000. Every non-ground part
+is listed, so a part with no rating its kind uses reads NO RATING and a bypassed one NOT CHECKED. The report's
+derating section uses the circuit's transient when it has one (Simulate settings or a probe); `--run-missing` runs one
+with default settings.
 
 **Notes.** The tolerance section needs parts with a tolerance. Resistors (1 percent), capacitors (10 percent) and inductors
 (20 percent) have one by default. Measurements without limits cannot fail, so a circuit with none gets no yield. The
-overstress verdict can only warn about parts that have a rating, so set ratings in the Inspector to get margins.
+overstress and derating verdicts can only judge parts that have a rating, so set ratings in the Inspector (see
+[DEVICES.md](DEVICES.md#ratings-and-the-derating-report)); a part with no rating is listed as NO RATING rather than
+left out.
 
 ## 13. Verification
 

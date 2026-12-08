@@ -1,0 +1,11 @@
+{
+  "bsc": 1,
+  "name": "P4 D1 forward current",
+  "parts": [
+    { "id": "I1", "type": "idc", "pins": [[0, 0], [0, 6]], "p": { "i": 0.5 } },
+    { "id": "D1", "type": "diode", "pins": [[4, 0], [4, 6]], "p": {}, "ifmax": 0.2 },
+    { "id": "GND", "type": "gnd", "pins": [[2, 6]] }
+  ],
+  "wires": [[0, 0, 4, 0], [0, 6, 2, 6], [2, 6, 4, 6]],
+  "labels": []
+}

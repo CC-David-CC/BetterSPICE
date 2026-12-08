@@ -77,6 +77,58 @@ A part that sets none of these keys is the plain part above, with the same stamp
 
 Curves are stored on the part as an array of `[x, y]` pairs in SI units, sorted by x (a ratio is 1 for the nominal value). The Inspector draws them with the curve editor (`ui/src/panels/inspector/CurveEditor.tsx`): a table of points, add / insert / delete, a datasheet table pasted from a spreadsheet or a PDF (tab, comma or space separated, a header line is skipped, `%` and SI prefixes allowed), a live preview of the curve the engine uses, undo as one step. The engine reads a curve with `devices::curve::Curve::read` and `Curve::at`, which interpolate as the editor's preview does (piecewise linear, linear in log x or log y for a log axis, flat beyond the ends).
 
+## Ratings and the derating report
+
+A rating is a note on the part: a key beside `p`, never a parameter inside `p`. A level-2 MOSFET has a `vmax`
+model parameter of its own and a Darlington array an `imax`; those are not ratings. The simulation never reads the
+rating keys, and a part without one is never warned about. The engine's rating check
+(`crates/bs-engine/src/stress.rs`, `check_op` / `check_waves`) compares them on a finished operating point or
+transient and warns with `W_OVER_POWER`, `W_OVER_VOLTAGE` or `W_OVER_CURRENT`; the derating report
+(`bspice derate`, MCP `get_derating`, the report's Derating and smoke section) judges every non-ground part
+against every rating its kind carries, as a percent of it (PASS / DERATE / SMOKE). Both use this one key table,
+figure and sign rule. The separate `W_DIODE_ACROSS_SOURCE` warning needs no rating and is not part of the derating
+report.
+
+| Key | Unit | Part kinds and variants | Figure compared | Statistic |
+|---|---|---|---|---|
+| `prated` | W | `res`, `pot`; `diode` variant `zener` | power taken in: V(first pin) − V(last pin) times the current into the first pin for a two-pin part, Σ V(pin)·I(pin) over the pins for more | absolute value, peak over the run; the `W_OVER_POWER` warning uses the largest average over 1 % of the run (the derating report also gives it as `avg` / `avgPercent`) |
+| `vwork` | V | `cap`, every variant | V(first pin) − V(last pin) | absolute value, peak |
+| `iwork` | A | `ind` | current into the first pin | absolute value, peak |
+| `ifmax` | A | `diode` except variants `tvs` and `varactor`; `led` | current into the first pin, forward direction only (a reverse-biased diode reads 0) | peak of the positive part |
+| `vrmax` | V | `diode` except variants `zener`, `tvs` and `varactor` | V(first pin) − V(last pin), reverse direction only (a forward-biased diode reads 0) | peak of the reverse voltage as a positive size, max(−V) |
+| `vmax` | V | `npn`, `pnp`, `nmos`, `pmos`, `njf`, `pjf`, `igbt`, every variant | V(first pin) − V(last pin) | absolute value, peak |
+| `imax` | A | the same seven transistor kinds | current into the first pin | absolute value, peak |
+| `pmax` | W | the same seven transistor kinds | power taken in, as `prated` | absolute value, peak (the warning's average as `prated`) |
+| `vreverse` (derived, no part key) | V | `cap` variants `polarized`, `tantalum`, `polymer` and `supercap` that also carry `vwork` | max(−V) across the part | peak; compared with the fixed 0.5 V a polarised part takes, so its percent is a margin, not a user rating |
+
+The figure follows the pin order in this file: a resistor's `a` to `b`, a diode's anode to cathode, a BJT's
+collector to emitter, an NMOS's drain to source (`V(first pin) − V(last pin)`, pin currents into the part). A
+`tvs_bi` diode is the one variant the table does not name specially: it gets `ifmax` and `vrmax` like a plain
+diode. A value is a number or SI text (`"50m"`), and must be finite and over 0; a missing, zero, negative or
+unreadable value is not a rating.
+
+A rating is set in the Inspector (the rating fields) or written beside `p` in the `.bsc`:
+
+```json
+{"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}, "prated": 0.05}
+```
+
+The kind decides, not the key: a `prated` typed on a fuse is ignored, and the part reads "no rating". Every kind
+not in the table above carries no rating, including all sources (`vdc`, `vsin`, `vpulse`, `vpwl`, `vsquare`,
+`vfunc`, `ifunc`, `idc`, `isin`, `vcvs`, `vccs`, `ccvs`, `cccs`, `bsrc`, `battery`), `switch` / `vswitch`, `relay`,
+`fuse`, `pptc`, `motor` / `stepper`, `lamp`, `speaker` / `buzzer`, `conn`, `opamp`, `comparator`, `vref`, `reg`
+(every kind), `timer555`, `logic` gates, `mcu`, `ctrl` blocks, `xfmr` / `xfmr_wdg`, `xtal` / `resonator`,
+thermistors and `ntc`, `mov`, `darr`, `adc`, `dac`, `pll`, `cmc`, `tline`, the wire (`wireseg`) and every ext
+block. The `tvs` and `varactor` diode variants are excluded by the table above. In the derating report such a part
+is listed as `NO RATING`, never left out; a bypassed part is `NOT CHECKED` with the note `bypassed` (it is not in
+the circuit, so its rating cannot be read). Ground symbols carry no rating either and are the one kind the report
+leaves out (a ground is not a part to judge).
+
+On a report row, the worst figure over the run is the verdict: SMOKE when it is over 100 % of the rating
+(strictly: exactly 100 % is not a smoke; at the default 80 % limit it is a derate), DERATE when it is over the
+derating limit, PASS otherwise. The report's `--limit` and the MCP `limit` set that limit. How to run it:
+[AGENT_API.md](AGENT_API.md#derating-and-smoke-report); how to read it: [USER_GUIDE.md](USER_GUIDE.md#write-a-report).
+
 ## Junction self-heating
 
 A diode, LED, BJT, MOSFET (level 1 to 3 and VDMOS), JFET, IGBT (channel and diodes), generic regulator (`reg`), `ldo` (its `tc` / `tc2` output drift follows Tj), voltage reference (`vref`) or op-amp with a thermal resistance heats itself: Tj = Ta + P Rth, and the temperature-dependent parameters of its model follow Tj. Off by default: a part with none of the keys below is not wrapped at all and every result is bit-identical to a run without this feature (`crates/bs-engine/src/devices/selfheat.rs`).

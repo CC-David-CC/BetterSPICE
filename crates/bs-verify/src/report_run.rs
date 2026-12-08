@@ -452,7 +452,7 @@ pub fn run_all(cx: &mut Ctx) {
     use crate::report_progress as prog;
     let o = cx.o;
     let want = |id: &str| o.wants(id);
-    let need_tran = avail(cx, "tran") && (want("tran") || want("spectrum") || want("summary"));
+    let need_tran = avail(cx, "tran") && (want("tran") || want("spectrum") || want("summary") || want("derate"));
     let need_ac = avail(cx, "ac") && (want("ac") || want("summary"));
     let need_dc = avail(cx, "dc") && (want("dc") || want("summary"));
     let need_step = want("step") && avail(cx, "step");

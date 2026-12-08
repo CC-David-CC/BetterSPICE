@@ -268,6 +268,7 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("run_analysis", vec!["--file", "{rc}", "run-analysis", "tran", "--stop", "1m", "--max-step", "10u"], 0, "\"analysis\":\"tran\""),
         ("get_report", vec!["--file", "{rc}", "get-report", "--out", "{dir}/report.html", "--max-chars", "200"], 0, "report.html"),
         ("export_spice", vec!["export-spice", "--path", "{rc}"], 0, "\"netlist\""),
+        ("get_derating", vec!["--file", "{rc}", "get-derating", "--op", "--limit", "90"], 0, "\"noRating\":3"),
         ("verify_circuit", vec!["--file", "{rc}", "verify-circuit"], 0, "\"file\""),
         ("get_events", vec!["get-events"], 0, "\"events\":[]"),
     ]
@@ -319,6 +320,7 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         // computed by bspice on the window's engine-input document
         ("get_report", vec!["get-report", "--out", "{dir}/app-report.html", "--max-chars", "100"], "get_engine_input", json!({})),
         ("export_spice", vec!["export-spice", "--path", "C:/x/a.bsc"], "", json!(null)),
+        ("get_derating", vec!["get-derating", "--limit", "90", "--op"], "get_engine_input", json!({})),
         ("verify_circuit", vec!["verify-circuit"], "get_engine_input", json!({})),
         // answered from the events the window pushed (see app_events_are_returned_and_streamed)
         ("get_events", vec!["get-events"], "", json!(null)),
@@ -743,4 +745,121 @@ fn an_output_that_is_the_open_circuit_is_refused() {
     // another output file is written as before
     env.run(&["--file", &rc, "simulate", "op", "-o", &env.path("op.json")]).expect(0);
     assert!(std::fs::read_to_string(env.path("op.json")).unwrap().contains("nodeVoltages"));
+}
+
+// ------------------------------------------------------------------------------------------------
+// W86 fixes outside `bspice app`: the command-aware flag parsing (W85 finding 1) and `--fail-on` on `derate` (P4 review
+// follow-up). Each one spawns the real binary, because the regression lives in the argument parser `main()` runs.
+
+fn scratch_dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("bs-cli-w86-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn run_bspice(args: &[&str]) -> std::process::Output {
+    Command::new(bin()).args(args).env("BSPICE_PORT", unused_port()).env("BSPICE_PSPICE", "off").stdin(Stdio::null()).output().unwrap()
+}
+
+fn output_text(o: &std::process::Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+/// W85 finding 1: `--json` was made a global switch, so the documented `bspice verify <target> --json out.json` exited 2
+/// (`verify takes one file but got: <target> <out.json>`) and wrote nothing. The value form and the `=` form both run and
+/// write valid JSON now.
+#[test]
+fn verify_json_takes_its_file() {
+    let dir = scratch_dir("verify-json");
+    let f = fixture("rc.bsc");
+    let f = f.to_string_lossy().to_string();
+    let out = dir.join("verify.json");
+    let o = run_bspice(&["verify", f.as_str(), "--json", out.to_str().unwrap()]);
+    let text = output_text(&o);
+    if text.contains("ngspice.dll was not found") || text.contains("ngspice not found") {
+        eprintln!("skipped verify_json_takes_its_file: ngspice is not available here");
+        return;
+    }
+    assert_ne!(o.status.code(), Some(2), "`--json` swallowed out.json as a file: {text}");
+    assert_eq!(o.status.code(), Some(0), "{text}");
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap_or_else(|e| panic!("no JSON written: {e}: {text}"))).unwrap();
+    assert!(v["summary"].is_object() && v["results"].is_array(), "{v}");
+    // the `=` form keeps working
+    let eq = dir.join("verify-eq.json");
+    let eq_arg = format!("--json={}", eq.display());
+    let o = run_bspice(&["verify", f.as_str(), eq_arg.as_str()]);
+    assert_eq!(o.status.code(), Some(0), "{}", output_text(&o));
+    serde_json::from_str::<Value>(&std::fs::read_to_string(&eq).unwrap()).expect("valid JSON from the = form");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// W85 finding 1: `bspice verify-approx --json out.json` exited 2 (`takes no file arguments but got: out.json`). The full
+/// fixture run takes about a minute, which the suite does not need for a parser regression: `--models` naming a file
+/// stops it after the argument checks, and reaching that check is the proof that the space form parsed.
+#[test]
+fn verify_approx_json_takes_its_file() {
+    let dir = scratch_dir("approx-json");
+    let out = dir.join("approx.json");
+    let not_a_folder = dir.join("not-a-folder");
+    std::fs::write(&not_a_folder, "x").unwrap();
+    let o = run_bspice(&["verify-approx", "--json", out.to_str().unwrap(), "--models", not_a_folder.to_str().unwrap()]);
+    let text = output_text(&o);
+    assert_ne!(o.status.code(), Some(2), "`--json` swallowed out.json as a file: {text}");
+    assert!(text.contains("is not a folder"), "the --models check runs after the parse: {text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A circuit for the `derate` tests: a resistor at `prated` watts driven at 10 V through 1 kOhm (0.1 W).
+fn derate_circuit(dir: &Path, name: &str, prated: f64) -> String {
+    let doc = json!({"bsc": 1, "name": name, "parts": [
+        {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 10}},
+        {"id": "G", "type": "gnd", "pins": [[0, 8]]},
+        {"id": "R1", "type": "res", "pins": [[10, 0], [10, 8]], "p": {"r": 1000}, "prated": prated}],
+        "wires": [[0, 0, 10, 0], [0, 8, 10, 8]], "labels": []});
+    let f = dir.join(format!("{name}.bsc"));
+    std::fs::write(&f, doc.to_string()).unwrap();
+    f.to_string_lossy().into_owned()
+}
+
+/// `derate --json` stays a switch (the report object prints; it takes no file), and `--fail-on smoke` makes a part over a
+/// rating exit 1 while the report is still printed.
+#[test]
+fn derate_fail_on_smoke_exits_1_with_a_smoke_part() {
+    let dir = scratch_dir("derate-smoke");
+    let f = derate_circuit(&dir, "smoke", 0.05); // 0.1 W against 50 mW = 200 %: smoke
+    let o = run_bspice(&["derate", f.as_str(), "--op", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "without --fail-on a smoke row is still exit 0: {}", output_text(&o));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("--json must print the object: {e}: {}", output_text(&o)));
+    assert_eq!(v["summary"]["smoke"], json!(1), "{v}");
+    let o = run_bspice(&["derate", f.as_str(), "--op", "--json", "--fail-on", "smoke"]);
+    assert_eq!(o.status.code(), Some(1), "--fail-on smoke must exit 1: {}", output_text(&o));
+    let v: Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("the report is printed before the exit code: {e}"));
+    assert_eq!(v["summary"]["smoke"], json!(1), "{v}");
+    assert!(output_text(&o).contains("1 part(s) are over a rating (--fail-on smoke)"), "{}", output_text(&o));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `--fail-on derate` with only passing parts: the report is produced and the exit stays 0.
+#[test]
+fn derate_fail_on_derate_exits_0_with_only_passes() {
+    let dir = scratch_dir("derate-pass");
+    let f = derate_circuit(&dir, "pass", 0.2); // 0.1 W against 200 mW = 50 %: pass
+    for args in [vec!["derate", f.as_str(), "--op", "--fail-on", "derate"], vec!["derate", f.as_str(), "--op", "--json", "--fail-on", "derate"]] {
+        let o = run_bspice(&args);
+        assert_eq!(o.status.code(), Some(0), "{args:?}: {}", output_text(&o));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A `--fail-on` value that is not `smoke` or `derate` is a usage error (exit 2) naming both.
+#[test]
+fn derate_fail_on_refuses_a_bad_value() {
+    let dir = scratch_dir("derate-bad");
+    let f = derate_circuit(&dir, "bad", 0.2);
+    let o = run_bspice(&["derate", f.as_str(), "--op", "--fail-on", "bogus"]);
+    assert_eq!(o.status.code(), Some(2), "{}", output_text(&o));
+    let text = output_text(&o);
+    assert!(text.contains("--fail-on takes `smoke`") && text.contains("`derate`") && text.contains("bogus"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -16,6 +16,15 @@ USAGE
                                              with the temperatures ('VIN 10.8 V, -40 °C'; default -40,25,85; VIN alone
                                              takes its value and 10 % either side). JSON: {runs: [{label, temp, result}]},
                                              CSV: every signal once per run
+  bspice derate <file.bsc> [--limit 80] [--json | --html out.html] [--op] [--fail-on smoke|derate]
+                                             [--stop 10m] [--max-step 1u]
+                                             derating and smoke report: every part against each rating its kind carries,
+                                             the worst peak over the run as a percent of the rating, PASS / DERATE /
+                                             SMOKE, and the parts with no rating (--op: the operating point alone;
+                                             --json: the report object; --html: one self-contained page)
+                                             --limit is a percent of every rating (numbers take SI suffixes, so 8 is
+                                             8 % and 8m is 0.008 %); --fail-on smoke makes a part over a rating exit
+                                             1, --fail-on derate a part over the limit (the report is printed)
   bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--predictor] [--out csv|json|<path.csv|.json>]
                                              --predictor: Newton predictor, faster, results differ slightly from the exact run
                                              [--probes V(OUT),I(L1)] keep only these signals (every step of them)
@@ -76,7 +85,8 @@ USAGE
                                              approximate-class blocks vs vendor / transistor-level references
   bspice verify-status                       per-device verification status (exact / approximate ±x %) as JSON
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--window hann|blackman|rect|...] [--svg schematic.svg]
-                                             [--sections summary,parts,tran,ac,dc,step,tol,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
+                                             [--sections summary,parts,derate,tran,ac,dc,step,tol,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
+                                             [--limit 80] derating limit as a percent of every rating
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.kicad_pro|.SchDoc|.PrjPcb|.zip|.epro|.epro2|.eprj|.asc|.ms11-.ms14|.cir|.net|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
@@ -96,6 +106,7 @@ OpenMP device evaluation: auto (default, also BSPICE_THREADS=auto|N) = logical c
 
 Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error.";
 
+#[derive(Debug)]
 struct Args {
     pos: Vec<String>,
     opts: Vec<(String, String)>,
@@ -106,7 +117,9 @@ struct Args {
 }
 
 impl Args {
-    fn parse(v: &[String]) -> Args {
+    /// Parse the words after the command. `cmd` decides flag-ness: `--json` and `--op` are switches on `derate` only
+    /// (elsewhere `--json` takes a value, as `verify --json out.json` does).
+    fn parse(cmd: &str, v: &[String]) -> Args {
         let mut a = Args { pos: vec![], opts: vec![], flags: vec![], typed: vec![] };
         let mut i = 0;
         while i < v.len() {
@@ -116,7 +129,7 @@ impl Args {
                 a.typed.push((bare.to_string(), s.split_once('=').map_or(s.as_str(), |(k, _)| k).to_string()));
                 if let Some((k, val)) = name.split_once('=') {
                     a.opts.push((k.to_string(), val.to_string()));
-                } else if i + 1 < v.len() && !(v[i + 1].starts_with("--")) && !is_flag(name) {
+                } else if i + 1 < v.len() && !(v[i + 1].starts_with("--")) && !is_flag(cmd, name) {
                     a.opts.push((name.to_string(), v[i + 1].clone()));
                     i += 1;
                 } else {
@@ -140,6 +153,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
         "op" => &["reltol", "rescue", "out", "o", "temp", "corners"],
+        "derate" => &["limit", "json", "html", "o", "out", "op", "fail-on", "stop", "tstop", "max-step", "maxstep", "step", "reltol", "rescue", "max-memory", "timeout"],
         "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "max-memory", "timeout", "out", "o", "temp", "corners"],
         "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o", "temp", "corners"],
         "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o", "temp", "corners"],
@@ -155,7 +169,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "test" => &["junit", "analysis"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
-        "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme"],
+        "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme", "limit"],
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
@@ -176,16 +190,21 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 /// A value option typed without its value (`bspice tran f.bsc --stop`, or `--stop --max-step 1u`): it was taken for a
 /// switch and the run went on with the default.
 fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
-    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four") {
+    if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "derate") {
         return None;
     }
-    let bad = a.flags.iter().find(|n| !matches!(n.as_str(), "help" | "h" | "predictor"))?;
+    let bad = a.flags.iter().find(|n| !matches!(n.as_str(), "help" | "h" | "predictor" | "json" | "op"))?;
     Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()))
 }
 
-fn is_flag(name: &str) -> bool {
-    // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor" | "hier")
+/// A boolean switch: it never takes the next word as its value (`bspice import --flat x.zip`). `--json` and `--op` are
+/// switches on `derate` only: `bspice verify <target> --json out.json` and `bspice verify-approx --json out.json` take
+/// the file as their value (`--json=out.json` works everywhere).
+fn is_flag(cmd: &str, name: &str) -> bool {
+    match name {
+        "json" | "op" => cmd == "derate",
+        _ => matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor" | "hier"),
+    }
 }
 
 /// The usage lines of one command, cut from `USAGE` (its entry and the lines that continue it), or for `bspice help`
@@ -295,18 +314,22 @@ fn main() -> ExitCode {
     if cmd == "app" {
         return bs_cli::app_cmd::run(&argv[1..]);
     }
-    let args = Args::parse(&argv[1..]);
+    let args = Args::parse(&cmd, &argv[1..]);
     if let Some(o) = unknown_option(&cmd, &args) {
         let known = known_options(&cmd, &args).unwrap_or(&[]);
         let list = if known.is_empty() { "it takes no options".to_string() } else { format!("known: {}", known.iter().map(|k| if k.len() == 1 { format!("-{k}") } else { format!("--{k}") }).collect::<Vec<_>>().join(", ")) };
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
     }
     if let Some(o) = valueless_option(&cmd, &args) {
-        return usage_err(&format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default"));
+        return usage_err(&if o == "--fail-on" {
+            "`--fail-on` needs a value: `smoke` (a part over a rating) or `derate` (a part over the limit)".to_string()
+        } else {
+            format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default")
+        });
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" | "derate" | "render" | "export-spice" | "ngspice" | "report" | "verify" | "test" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -338,6 +361,7 @@ fn main() -> ExitCode {
         }
         "validate" => cmd_validate(&args),
         "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "four" => cmd_sim(&cmd, &args),
+        "derate" => cmd_derate(&args),
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
         "ngspice" => cmd_ngspice(&args),
@@ -477,6 +501,7 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
         "ac" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "dc" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
         "op" => &[("reltol", &["reltol"]), ("rescue", &["rescue"])],
+        "derate" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("limit", &["limit"]), ("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("maxMemory", &["max-memory"]), ("timeout", &["timeout"])],
         "noise" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "pz" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
         "tf" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
@@ -503,6 +528,10 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
     // `--predictor` (tran): start each time step's Newton solve from a point extrapolated from the last two steps
     if cmd == "tran" && a.flags.iter().any(|f| f == "predictor") {
         m.insert("predictor".into(), json!(true));
+    }
+    // `--op` (derate): the operating point alone, no transient
+    if cmd == "derate" && a.flags.iter().any(|f| f == "op") {
+        m.insert("op".into(), json!(true));
     }
     // `--probes V(OUT),I(L1)`: the signals a long vendor-model run keeps (the app sends the probed signals the same way)
     if let Some(v) = a.opt(&["probes"]) {
@@ -595,6 +624,92 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
             } else {
                 ExitCode::SUCCESS
             }
+        }
+    }
+}
+
+/// `-o` / `--out` on `derate`: the two names stay known only so the command can refuse them with the options that write
+/// (they used to be accepted and silently ignored, leaving a user who asked for a file with none).
+fn derate_out_refusal(a: &Args) -> Option<String> {
+    a.opt(&["o", "out"]).map(|p| format!("derate has no -o/--out: the HTML page goes to `--html {p}`, the report object is printed with `--json`"))
+}
+
+/// `bspice derate <file.bsc> [--limit 80] [--json | --html out.html] [--op] [--fail-on smoke|derate] [--stop 10m]
+/// [--max-step 1u]`: the derating and smoke report (P4). The numbers are `bs_engine::stress::derate`'s, run by
+/// `bs_cli::sim::derate_path`; this command only renders them (text by default, the JSON object with --json, a
+/// self-contained page with --html). Exit 0 when the report was produced, even with smoke rows: the counts are the
+/// result. `--fail-on smoke` exits 1 when a part is over a rating, `--fail-on derate` when a part is over the limit (a
+/// smoke part is over it too): the report is still printed or written, the code says whether the circuit passed.
+fn cmd_derate(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("derate needs a .bsc file") };
+    // -o/--out were accepted here and then ignored (a silent no-op): refuse them and name the two options that do work
+    if let Some(m) = derate_out_refusal(args) {
+        return usage_err(&m);
+    }
+    let fail_on = match args.opt(&["fail-on"]).map(|v| v.trim().to_ascii_lowercase()) {
+        None => None,
+        Some(v) if v == "smoke" => Some("smoke"),
+        Some(v) if v == "derate" => Some("derate"),
+        Some(v) => return usage_err(&format!("--fail-on takes `smoke` (a part over a rating) or `derate` (a part over the limit), got `{v}`")),
+    };
+    let json = args.flags.iter().any(|f| f == "json");
+    let html = args.opt(&["html"]);
+    if json && html.is_some() {
+        return usage_err("--json and --html are exclusive: --json prints the report object, --html writes the page");
+    }
+    let params = sim_params("derate", args);
+    // the transient runs here: the CLI's memory and time budget applies to it (D03)
+    let v = match bs_cli::sim::budget::budgeted(bs_cli::sim::budget::CLI_FACTOR, || bs_cli::sim::derate_path(Path::new(file), &params)) {
+        Ok(v) => v,
+        Err(d) => {
+            print_diags(Some(file), &d);
+            return ExitCode::from(1);
+        }
+    };
+    // the tiles count parts, not rows (P4): a part is at the state of its worst row, so a smoke row fails at --fail-on
+    // smoke and a derate row fails at --fail-on derate
+    let parts = bs_cli::sim::derate_part_counts(&v);
+    let failed = match fail_on {
+        Some("smoke") => parts.smoke > 0,
+        Some("derate") => parts.smoke + parts.derate > 0,
+        _ => false,
+    };
+    if failed {
+        let n = if fail_on == Some("smoke") { parts.smoke } else { parts.smoke + parts.derate };
+        let limit = v["limit"].as_f64().unwrap_or(80.0);
+        let what = if fail_on == Some("smoke") { "over a rating".to_string() } else { format!("over the {limit:.0} % derating limit") };
+        eprintln!("{} part(s) are {what} (--fail-on {}).", n, fail_on.unwrap_or(""));
+    }
+    let code = if failed { ExitCode::from(1) } else { ExitCode::SUCCESS };
+    match html {
+        Some(p) => {
+            if let Some(e) = refuse_overwrite(file, p) {
+                return e;
+            }
+            match std::fs::write(p, bs_cli::sim::derate_html(&v)) {
+                Ok(()) => {
+                    eprintln!("wrote {p}");
+                    code
+                }
+                Err(e) => {
+                    print_diags(Some(file), &[DiagJson::error("E_FILE", format!("Cannot write {p}: {e}."), "Check the folder exists and is writable.")]);
+                    ExitCode::from(1)
+                }
+            }
+        }
+        None if json => match serde_json::to_string_pretty(&v) {
+            Ok(t) => {
+                println!("{t}");
+                code
+            }
+            Err(e) => {
+                print_diags(Some(file), &[DiagJson::error("E_INTERNAL", format!("Could not serialize the report: {e}."), "Report this with the circuit attached.")]);
+                ExitCode::from(1)
+            }
+        },
+        None => {
+            print!("{}", bs_cli::sim::derate_text(&v));
+            code
         }
     }
 }
@@ -1207,6 +1322,10 @@ fn cmd_report(args: &Args) -> ExitCode {
     if let Some(v) = args.opt(&["theme"]) {
         sel["theme"] = serde_json::json!(v);
     }
+    // the derating limit of the report's `derate` section (P4)
+    if let Some(v) = args.opt(&["limit"]) {
+        sel["limit"] = serde_json::json!(v);
+    }
     sel["runMissing"] = serde_json::json!(args.flags.iter().any(|f| f == "run-missing") || args.opt(&["run-missing"]).is_some_and(|v| v != "false"));
     let mut opts = match bs_verify::report::ReportOptions::from_json(&sel) {
         Ok(o) => o,
@@ -1273,8 +1392,8 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
 mod tests {
     use super::*;
 
-    fn args(v: &[&str]) -> Args {
-        Args::parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    fn args(cmd: &str, v: &[&str]) -> Args {
+        Args::parse(cmd, &v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
     }
 
     /// ENG-04: `bspice <command> --help` shows that command's usage, not the whole text; an unknown name has none.
@@ -1290,6 +1409,9 @@ mod tests {
         assert!(v.contains("[--hier]") && v.contains("one .subckt per sheet definition"), "{v}");
         assert!(usage_of("help").unwrap().contains("bspice tran"));
         assert!(usage_of("bogus").is_none());
+        // the derating command's own options are in its help
+        let d = usage_of("derate").unwrap();
+        assert!(d.contains("--fail-on smoke|derate") && d.contains("--limit") && d.contains("8m is 0.008 %"), "{d}");
     }
 
     /// The CSV refusal names the analysis it was asked for, so a `.tf` or `.four` result is not reported as an
@@ -1318,47 +1440,79 @@ mod tests {
     #[test]
     fn boolean_switches_do_not_swallow_the_file() {
         for sw in ["--flat", "--no-supplies", "--force", "--models-only", "--quiet", "--hier"] {
-            let a = args(&[sw, "board.zip", "--out", "x.bsc"]);
+            let a = args("import", &[sw, "board.zip", "--out", "x.bsc"]);
             assert_eq!(a.pos, vec!["board.zip".to_string()], "{sw} swallowed the file");
             assert!(a.flags.iter().any(|f| format!("--{f}") == sw), "{sw} should be a flag");
             assert_eq!(a.opt(&["out"]), Some("x.bsc"));
         }
     }
 
+    /// `json` is a value option everywhere it takes a file (the documented `verify --json out.json`), and a switch on
+    /// `derate` only; `op` is `derate`'s switch. The switch list was global and broke the two `verify` forms.
+    #[test]
+    fn json_takes_its_value_where_the_command_needs_it() {
+        for cmd in ["verify", "verify-approx"] {
+            let a = args(cmd, &["t.bsc", "--json", "out.json"]);
+            assert_eq!(a.pos, vec!["t.bsc".to_string()], "{cmd} swallowed nothing: {a:?}");
+            assert_eq!(a.opt(&["json"]), Some("out.json"), "{cmd}: {a:?}");
+            assert!(a.flags.is_empty(), "{cmd}: {a:?}");
+            // the checks main() runs before dispatch pass for this parse
+            assert_eq!(unknown_option(cmd, &a), None, "{cmd}");
+            assert_eq!(valueless_option(cmd, &a), None, "{cmd}");
+            // the `=` form keeps working
+            let eq = args(cmd, &["t.bsc", "--json=out.json"]);
+            assert_eq!(eq.pos, vec!["t.bsc".to_string()], "{cmd}");
+            assert_eq!(eq.opt(&["json"]), Some("out.json"), "{cmd}: {eq:?}");
+        }
+        // derate: --json and --op are switches and take no value
+        let d = args("derate", &["f.bsc", "--json", "--op"]);
+        assert_eq!(d.pos, vec!["f.bsc".to_string()], "{d:?}");
+        assert!(d.flags.iter().any(|f| f == "json") && d.flags.iter().any(|f| f == "op"), "{d:?}");
+        assert_eq!(d.opt(&["json"]), None);
+        // --fail-on takes its state as a value, and a bare one is reported by the valueless check
+        let f = args("derate", &["f.bsc", "--fail-on", "smoke"]);
+        assert_eq!(f.opt(&["fail-on"]), Some("smoke"), "{f:?}");
+        assert_eq!(valueless_option("derate", &args("derate", &["f.bsc", "--fail-on"])).as_deref(), Some("--fail-on"));
+        // -o/--out are refused with the two options that do write (they used to be a silent no-op)
+        assert!(derate_out_refusal(&args("derate", &["f.bsc", "-o", "x.html"])).is_some());
+        assert!(derate_out_refusal(&args("derate", &["f.bsc", "--out", "x.html"])).is_some());
+        assert!(derate_out_refusal(&args("derate", &["f.bsc", "--html", "x.html"])).is_none());
+    }
+
     #[test]
     fn unknown_options_are_reported() {
-        let a = args(&["f.bsc", "--stp", "10m"]);
+        let a = args("tran", &["f.bsc", "--stp", "10m"]);
         assert_eq!(unknown_option("tran", &a).as_deref(), Some("--stp"));
-        let a = args(&["f.bsc", "--stop", "10m", "--max-step=1u", "-o", "w.csv"]);
+        let a = args("tran", &["f.bsc", "--stop", "10m", "--max-step=1u", "-o", "w.csv"]);
         assert_eq!(unknown_option("tran", &a), None);
         // a stray switch, a single-letter typo, an option on a command that takes none
-        assert_eq!(unknown_option("op", &args(&["f.bsc", "--quiet"])).as_deref(), Some("--quiet"));
-        assert_eq!(unknown_option("dc", &args(&["f.bsc", "-x", "1"])).as_deref(), Some("-x"));
-        assert_eq!(unknown_option("validate", &args(&["dir", "--all"])).as_deref(), Some("--all"));
-        assert_eq!(unknown_option("verify", &args(&["dir", "--all", "--failures"])), None);
+        assert_eq!(unknown_option("op", &args("op", &["f.bsc", "--quiet"])).as_deref(), Some("--quiet"));
+        assert_eq!(unknown_option("dc", &args("dc", &["f.bsc", "-x", "1"])).as_deref(), Some("-x"));
+        assert_eq!(unknown_option("validate", &args("validate", &["dir", "--all"])).as_deref(), Some("--all"));
+        assert_eq!(unknown_option("verify", &args("verify", &["dir", "--all", "--failures"])), None);
         // tline-calc geometry keys are free-form; with a .bsc only --part
-        assert_eq!(unknown_option("tline-calc", &args(&["microstrip", "--w", "3m"])), None);
-        assert_eq!(unknown_option("tline-calc", &args(&["f.bsc", "--w", "3m"])).as_deref(), Some("--w"));
-        assert_eq!(unknown_option("tran", &args(&["f.bsc", "--help"])), None);
+        assert_eq!(unknown_option("tline-calc", &args("tline-calc", &["microstrip", "--w", "3m"])), None);
+        assert_eq!(unknown_option("tline-calc", &args("tline-calc", &["f.bsc", "--w", "3m"])).as_deref(), Some("--w"));
+        assert_eq!(unknown_option("tran", &args("tran", &["f.bsc", "--help"])), None);
         // P17: --hier belongs to export-spice only
-        assert_eq!(unknown_option("export-spice", &args(&["f.bsc", "--hier"])), None);
-        assert_eq!(unknown_option("op", &args(&["f.bsc", "--hier"])).as_deref(), Some("--hier"));
+        assert_eq!(unknown_option("export-spice", &args("export-spice", &["f.bsc", "--hier"])), None);
+        assert_eq!(unknown_option("op", &args("op", &["f.bsc", "--hier"])).as_deref(), Some("--hier"));
     }
 
     #[test]
     fn a_value_option_without_its_value_is_reported() {
-        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop"])).as_deref(), Some("--stop"));
-        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop", "--max-step", "1u"])).as_deref(), Some("--stop"));
-        assert_eq!(valueless_option("ac", &args(&["f.bsc", "--out"])).as_deref(), Some("--out"));
-        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop", "10m", "--predictor"])), None);
-        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--stop=10m", "--corners", ""])), None);
-        assert_eq!(valueless_option("dc", &args(&["f.bsc", "--start", "-5"])), None);
-        assert_eq!(valueless_option("tran", &args(&["f.bsc", "--help"])), None);
+        assert_eq!(valueless_option("tran", &args("tran", &["f.bsc", "--stop"])).as_deref(), Some("--stop"));
+        assert_eq!(valueless_option("tran", &args("tran", &["f.bsc", "--stop", "--max-step", "1u"])).as_deref(), Some("--stop"));
+        assert_eq!(valueless_option("ac", &args("ac", &["f.bsc", "--out"])).as_deref(), Some("--out"));
+        assert_eq!(valueless_option("tran", &args("tran", &["f.bsc", "--stop", "10m", "--predictor"])), None);
+        assert_eq!(valueless_option("tran", &args("tran", &["f.bsc", "--stop=10m", "--corners", ""])), None);
+        assert_eq!(valueless_option("dc", &args("dc", &["f.bsc", "--start", "-5"])), None);
+        assert_eq!(valueless_option("tran", &args("tran", &["f.bsc", "--help"])), None);
     }
 
     #[test]
     fn options_take_their_value_including_negative_numbers() {
-        let a = args(&["f.bsc", "--source", "V1", "--start", "-5", "-o", "out.csv"]);
+        let a = args("tran", &["f.bsc", "--source", "V1", "--start", "-5", "-o", "out.csv"]);
         assert_eq!(a.pos, vec!["f.bsc".to_string()]);
         assert_eq!(a.opt(&["start"]), Some("-5"));
         assert_eq!(a.opt(&["o", "out"]), Some("out.csv"));

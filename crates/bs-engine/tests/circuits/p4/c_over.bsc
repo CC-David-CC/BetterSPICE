@@ -1,0 +1,11 @@
+{
+  "bsc": 1,
+  "name": "P4 C1 working voltage",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 6]], "p": { "v": 12 } },
+    { "id": "C1", "type": "cap", "pins": [[4, 0], [4, 6]], "p": { "c": 1e-6 }, "vwork": 6.3 },
+    { "id": "GND", "type": "gnd", "pins": [[2, 6]] }
+  ],
+  "wires": [[0, 0, 4, 0], [0, 6, 2, 6], [2, 6, 4, 6]],
+  "labels": []
+}

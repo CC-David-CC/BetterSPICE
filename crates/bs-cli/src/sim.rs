@@ -202,6 +202,331 @@ pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> 
     }
 }
 
+/// A derating and smoke report (`bspice derate`, MCP `get_derating`): every non-ground part against every rating its
+/// kind carries, as the percent of the rating, with the PASS / DERATE / SMOKE verdict on the worst peak over the run and
+/// the derating limit. Returns the report object (`file`, `limit`, `analysis`, `summary`, `rows`), the shape the CLI's
+/// `--json`, the MCP tool and the report section all use.
+#[cfg(feature = "engine")]
+pub fn derate_path(path: &std::path::Path, params: &Value) -> Result<Value, Vec<DiagJson>> {
+    let t = read_file(path)?;
+    let d = format_diags(&t);
+    if !d.is_empty() {
+        return Err(d);
+    }
+    imp::derate(&t, Some(path), params)
+}
+
+/// [`derate_path`] for an in-memory document (the MCP server's open circuit); sheet references resolve against `path`.
+#[cfg(feature = "engine")]
+pub fn derate_in(json: &str, path: Option<&std::path::Path>, params: &Value) -> Result<Value, Vec<DiagJson>> {
+    let d = format_diags(json);
+    if !d.is_empty() {
+        return Err(d);
+    }
+    imp::derate(json, path, params)
+}
+
+#[cfg(not(feature = "engine"))]
+pub fn derate_path(_path: &std::path::Path, _params: &Value) -> Result<Value, Vec<DiagJson>> {
+    Err(vec![DiagJson::error(
+        "E_ENGINE_MISSING",
+        "The derating report needs the simulation engine, which this build does not include (cargo feature `engine` of bs-cli is off).",
+        "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
+    )])
+}
+
+#[cfg(not(feature = "engine"))]
+pub fn derate_in(_json: &str, _path: Option<&std::path::Path>, _params: &Value) -> Result<Value, Vec<DiagJson>> {
+    Err(vec![DiagJson::error(
+        "E_ENGINE_MISSING",
+        "The derating report needs the simulation engine, which this build does not include (cargo feature `engine` of bs-cli is off).",
+        "Rebuild with `cargo build -p bs-cli --features engine` once crates/bs-engine is merged.",
+    )])
+}
+
+/// The per-part verdicts of a derating report (P4): the report's and the HTML page's verdict tiles count parts, never
+/// rows. A part's state is the worst of its rows, so a part with two PASS rows counts once and a part with a SMOKE row
+/// and a PASS row counts as a smoke. `rated` counts the parts with a rating (a `NOT_CHECKED` row with no rating is not
+/// one), `checked` the rated parts that have at least one judged row (PASS, DERATE or SMOKE).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DeratePartCounts {
+    pub rated: usize,
+    pub checked: usize,
+    pub pass: usize,
+    pub derate: usize,
+    pub smoke: usize,
+    pub no_rating: usize,
+    pub not_checked: usize,
+}
+
+/// The per-part counts of the derating JSON object (`file`, `limit`, `analysis`, `summary`, `rows`), see
+/// [`DeratePartCounts`]: the caller reads the parts, so the tiles and `--fail-on` agree with each other and never mix a
+/// row count with a part count.
+pub fn derate_part_counts(v: &Value) -> DeratePartCounts {
+    // report order is worst first, so a part's first row is its worst; rank explicitly so the counts never depend on it
+    fn rank(state: &str) -> u8 {
+        match state {
+            "SMOKE" => 0,
+            "DERATE" => 1,
+            "PASS" => 2,
+            "NOT_CHECKED" => 3,
+            _ => 4,
+        }
+    }
+    let mut parts: Vec<(&str, u8, bool)> = Vec::new();
+    for r in v["rows"].as_array().into_iter().flatten() {
+        let Some(part) = r["part"].as_str() else { continue };
+        let state = rank(r["state"].as_str().unwrap_or(""));
+        let rated = r["key"].as_str().is_some_and(|k| k != "none");
+        match parts.iter_mut().find(|(p, _, _)| *p == part) {
+            Some((_, worst, has_rating)) => {
+                if state < *worst {
+                    *worst = state;
+                }
+                *has_rating |= rated;
+            }
+            None => parts.push((part, state, rated)),
+        }
+    }
+    let mut c = DeratePartCounts::default();
+    for (_, state, rated) in &parts {
+        if *rated {
+            c.rated += 1;
+        }
+        match state {
+            0 => c.smoke += 1,
+            1 => c.derate += 1,
+            2 => c.pass += 1,
+            3 => c.not_checked += 1,
+            _ => c.no_rating += 1,
+        }
+    }
+    c.checked = c.pass + c.derate + c.smoke;
+    c
+}
+
+/// The line that says which analysis the report judged (P4): the operating point, a transient, or both.
+fn derate_analysis(v: &Value) -> String {
+    let q = bs_verify::report_html::q;
+    let op = v["analysis"]["op"].as_bool().unwrap_or(false);
+    let tran = &v["analysis"]["tran"];
+    let failed = v["note"].as_str().is_some_and(|n| n.starts_with("The transient failed"));
+    let tran_line = |t: &Value| {
+        let stop = t["stop"].as_f64().unwrap_or(f64::NAN);
+        let step = t["maxStep"].as_f64().unwrap_or(f64::NAN);
+        format!("a transient 0 to {} (max step {})", q(stop, "s"), q(step, "s"))
+    };
+    match (op, tran.is_object(), failed) {
+        (_, true, true) => "Analysis: the operating point alone (the transient failed; the note says why).".to_string(),
+        (true, true, false) => format!("Analysis: the operating point and {}; the worse of the two is judged.", tran_line(tran)),
+        (true, false, _) => "Analysis: the operating point alone.".to_string(),
+        (false, true, false) => format!("Analysis: {} alone.", tran_line(tran)),
+        _ => "Analysis: no result was recorded.".to_string(),
+    }
+}
+
+/// The text table `bspice derate` prints: the rated rows, the parts with no rating, and the counts.
+pub fn derate_text(v: &Value) -> String {
+    let q = bs_verify::report_html::q;
+    let file = v["file"].as_str().unwrap_or("circuit");
+    let limit = v["limit"].as_f64().unwrap_or(80.0);
+    let mut out = format!(
+        "Derating and smoke report: {file}\n{}\nLimit {limit:.0} % of every rating; the verdict is on the worst peak over the run.\n\n",
+        derate_analysis(v)
+    );
+    if let Some(note) = v["note"].as_str() {
+        out.push_str(&format!("Note: {note}\n\n"));
+    }
+    out.push_str(&format!(
+        "{:<10} {:<8} {:<21} {:<19} {:>13} {:>13} {:>8} {:>6} {:>11}  {}\n",
+        "PART", "KIND", "RATING", "WHAT", "WORST", "RATING", "%", "LIMIT", "TIME", "STATE"
+    ));
+    let (mut no_rating, mut not_checked) = (Vec::new(), Vec::new());
+    let mut rated = 0;
+    for r in v["rows"].as_array().into_iter().flatten() {
+        let part = r["part"].as_str().unwrap_or("");
+        let kind = r["kind"].as_str().unwrap_or("");
+        match r["state"].as_str().unwrap_or("") {
+            "NO_RATING" => {
+                no_rating.push(format!("{part} ({kind})"));
+                continue;
+            }
+            "NOT_CHECKED" => {
+                not_checked.push(match r["note"].as_str() {
+                    Some(n) => format!("{part} ({kind}): {n}"),
+                    None => format!("{part} ({kind})"),
+                });
+                continue;
+            }
+            state => {
+                rated += 1;
+                let unit = r["unit"].as_str().unwrap_or("");
+                let time = match r["time"].as_f64() {
+                    Some(t) => q(t, "s"),
+                    None => "-".into(),
+                };
+                out.push_str(&format!(
+                    "{:<10} {:<8} {:<21} {:<19} {:>13} {:>13} {:>8} {:>6} {:>11}  {}\n",
+                    part,
+                    kind,
+                    r["key"].as_str().unwrap_or(""),
+                    r["what"].as_str().unwrap_or(""),
+                    q(r["value"].as_f64().unwrap_or(f64::NAN), unit),
+                    q(r["rating"].as_f64().unwrap_or(f64::NAN), unit),
+                    format!("{:.1}", r["percent"].as_f64().unwrap_or(f64::NAN)),
+                    format!("{limit:.0}"),
+                    time,
+                    state
+                ));
+            }
+        }
+    }
+    if rated == 0 {
+        out.push_str("(no part has a rating set)\n");
+    }
+    if !no_rating.is_empty() {
+        out.push_str(&format!("\nParts with no rating ({}): {}\n", no_rating.len(), no_rating.join(", ")));
+    }
+    if !not_checked.is_empty() {
+        out.push_str(&format!("Not checked ({}): {}\n", not_checked.len(), not_checked.join(", ")));
+    }
+    let s = &v["summary"];
+    let n = |k: &str| s[k].as_u64().unwrap_or(0);
+    let p = derate_part_counts(v);
+    // the counts are labelled for what they are: the parts are the verdicts (a part with two rows counts once), the
+    // summary's pass/derate/smoke/noRating/notChecked are rows of the table
+    out.push_str(&format!(
+        "\n{} parts: {} with a rating ({} checked). Parts: {} over a rating, {} over the {} % limit, {} under it. Rows: {} pass, {} derate, {} smoke, {} no rating, {} not checked.\n",
+        n("parts"),
+        n("rated"),
+        p.checked,
+        p.smoke,
+        p.derate,
+        limit,
+        p.pass,
+        n("pass"),
+        n("derate"),
+        n("smoke"),
+        n("noRating"),
+        n("notChecked")
+    ));
+    out
+}
+
+/// The self-contained HTML page `bspice derate --html out.html` writes: the same table as [`derate_text`], with the
+/// report's own stylesheet and the smoke rows first.
+pub fn derate_html(v: &Value) -> String {
+    use bs_verify::html::esc;
+    use bs_verify::report_html::{head, pct_fine, q, th, verdict_tile};
+    let file = v["file"].as_str().unwrap_or("circuit");
+    let limit = v["limit"].as_f64().unwrap_or(80.0);
+    let mut b = format!("<h1>Derating and smoke report</h1><p class=\"sub\">{}</p>", esc(file));
+    // the tiles count parts, never rows (a part with two PASS rows is one part under the limit)
+    let p = derate_part_counts(v);
+    let mut tiles = String::new();
+    tiles.push_str(&verdict_tile(
+        "Smoke",
+        if p.smoke > 0 { "fail" } else { "pass" },
+        &format!("{} over a rating", p.smoke),
+        "A part over 100 % of a rating. The derating verdict is on the worst peak over the run, the figure the live view flags.",
+    ));
+    tiles.push_str(&verdict_tile(
+        "Derating",
+        if p.derate > 0 { "warn" } else { "pass" },
+        &format!("{} over the {limit:.0} % limit", p.derate),
+        "A part over the derating limit but not over its rating.",
+    ));
+    // a green Pass tile only when every part with a rating was checked and none is over the limit: a not-checked part
+    // must never sit beside a "pass" claim
+    let all_checked = p.rated > 0 && p.checked == p.rated;
+    let pass_ok = all_checked && p.smoke == 0 && p.derate == 0;
+    tiles.push_str(&verdict_tile(
+        "Pass",
+        if pass_ok { "pass" } else { "na" },
+        &format!("{} under the limit", p.pass),
+        &if p.rated == 0 {
+            "No part has a rating set.".to_string()
+        } else if all_checked {
+            format!("{} parts with a rating were checked.", p.rated)
+        } else {
+            format!("{} of {} parts with a rating were checked.", p.checked, p.rated)
+        },
+    ));
+    tiles.push_str(&verdict_tile(
+        "No rating",
+        "na",
+        &format!("{} not listed as rated", p.no_rating),
+        "Every part with no rating its kind uses is listed below, never left out.",
+    ));
+    tiles.push_str(&verdict_tile("Not checked", "na", &format!("{} not checked", p.not_checked), "A bypassed part, or one no result could be read for."));
+    b.push_str(&format!("<h3>Verdicts</h3><div class=\"verdicts\">{tiles}</div>"));
+    b.push_str(&format!(
+        "<div class=\"kv\"><div>derating limit</div><div>{limit:.0} % of every rating</div><div>analysis</div><div>{}</div></div>",
+        esc(match (v["analysis"]["op"].as_bool().unwrap_or(false), v["analysis"]["tran"].is_object()) {
+            (true, true) => "the operating point and a recorded transient; the worse of the two is reported",
+            (true, false) => "the operating point alone",
+            (false, true) => "a recorded transient alone",
+            _ => "no result",
+        })
+    ));
+    b.push_str("<h3>Every rated part</h3><table>");
+    b.push_str(&th(&["Part", "Type", "Rating", "What", ">Worst", ">Rating", ">% of rating", ">Limit", ">Time", "State", "Note"]));
+    let (mut no_rating, mut not_checked) = (Vec::new(), Vec::new());
+    let mut rated = 0;
+    for r in v["rows"].as_array().into_iter().flatten() {
+        let part = r["part"].as_str().unwrap_or("");
+        let kind = r["kind"].as_str().unwrap_or("");
+        let state = r["state"].as_str().unwrap_or("");
+        let note = r["note"].as_str().unwrap_or("");
+        if state == "NO_RATING" {
+            no_rating.push(format!("{part} ({kind})"));
+            continue;
+        }
+        if state == "NOT_CHECKED" {
+            not_checked.push(if note.is_empty() { format!("{part} ({kind})") } else { format!("{part} ({kind}): {note}") });
+            continue;
+        }
+        rated += 1;
+        let unit = r["unit"].as_str().unwrap_or("");
+        let time = match r["time"].as_f64() {
+            Some(t) => q(t, "s"),
+            None => "\u{2013}".into(),
+        };
+        let (cls, word) = match state {
+            "SMOKE" => ("fail", "SMOKE"),
+            "DERATE" => ("warn", "DERATE"),
+            _ => ("pass", "PASS"),
+        };
+        b.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{limit:.0} %</td><td class=\"n\">{}</td><td><span class=\"{cls}\">{word}</span></td><td class=\"sub\">{}</td></tr>",
+            esc(part),
+            esc(kind),
+            esc(r["key"].as_str().unwrap_or("")),
+            esc(r["what"].as_str().unwrap_or("")),
+            q(r["value"].as_f64().unwrap_or(f64::NAN), unit),
+            q(r["rating"].as_f64().unwrap_or(f64::NAN), unit),
+            pct_fine(r["percent"].as_f64().unwrap_or(f64::NAN)),
+            time,
+            esc(note)
+        ));
+    }
+    if rated == 0 {
+        b.push_str("<tr><td colspan=\"11\" class=\"sub\">No part has a rating set, so there is nothing to compare.</td></tr>");
+    }
+    b.push_str("</table>");
+    b.push_str("<p class=\"sub\">The worst figure is the peak over the run for voltage and current, and the peak power; a power row also carries the average over 1 % of the run in the JSON. A percent over 100 % of the rating is a smoke, over the derating limit a derate, exactly 100 % a derate. A polarised capacitor also gets its 0.5 V reverse margin as a rating row.</p>");
+    b.push_str(&format!("<h3>Parts with no rating ({})</h3>", no_rating.len()));
+    b.push_str(&format!("<p class=\"sub\">{}</p>", if no_rating.is_empty() { "Every part has a rating its kind uses.".to_string() } else { esc(&no_rating.join(", ")) }));
+    if !not_checked.is_empty() {
+        b.push_str(&format!("<h3>Not checked ({})</h3><p class=\"sub\">{}</p>", not_checked.len(), esc(&not_checked.join(", "))));
+    }
+    if let Some(note) = v["note"].as_str() {
+        b.push_str(&format!("<div class=\"note\">{}</div>", esc(note)));
+    }
+    let body = format!("<main>{b}<footer class=\"end\">Generated by BetterSPICE. Print this page to PDF from the browser for a paper copy.</footer></main></body></html>\n");
+    format!("{}{}", head(&format!("{file}: derating and smoke"), "auto"), body)
+}
+
 /// ngspice netlist of a `.bsc` file on disk (child sheets resolved). It is the deck Simulate runs: the lines the run
 /// leaves out of model text (`.control` blocks and the rest, `bs_ngspice::without_deck_scripts`) are comments here too.
 pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
@@ -442,6 +767,7 @@ pub fn parse_si(s: &str) -> Option<f64> {
 mod imp {
     use super::*;
     use bs_engine as e;
+    use serde_json::json;
 
     pub fn conv(d: Vec<e::Diag>) -> Vec<DiagJson> {
         d.into_iter()
@@ -969,6 +1295,127 @@ mod imp {
             }
             other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain, tf, four.")]),
         }
+    }
+
+    /// One row of the derating report as the JSON the CLI and MCP return: the engine's figures in base units, the state
+    /// spelled `PASS` / `DERATE` / `SMOKE` / `NO_RATING` / `NOT_CHECKED`, `null` for the numbers a part with no rating
+    /// has none of, and the note of a row that could not be checked.
+    fn derate_row(r: &e::stress::DeratingRow) -> Value {
+        let rated = !matches!(r.state, e::stress::DeratingState::NoRating | e::stress::DeratingState::NotChecked);
+        let text = |s: &'static str| if s.is_empty() { Value::Null } else { json!(s) };
+        let num = |x: f64| if rated { json!(x) } else { Value::Null };
+        let mut v = json!({
+            "part": r.part,
+            "kind": r.kind,
+            "key": r.key,
+            "what": text(r.what),
+            "unit": text(r.unit),
+            "value": num(r.value),
+            // a part with no rating has none to report, and a bypassed part's rating is not in the circuit any more:
+            // both are null; a rated part that could not be checked still carries the rating it was judged against
+            "rating": if r.key == "none" { Value::Null } else { json!(r.rating) },
+            "percent": num(r.percent),
+            "time": if rated { json!(r.time) } else { Value::Null },
+            "rms": if rated { json!(r.rms) } else { Value::Null },
+            "avg": if rated { json!(r.avg) } else { Value::Null },
+            "avgPercent": if rated { json!(r.avg_percent) } else { Value::Null },
+            "statistic": text(r.statistic),
+            "state": r.state.as_str(),
+        });
+        if let Some(n) = &r.note {
+            v["note"] = json!(n);
+        }
+        v
+    }
+
+    /// `bspice derate` / MCP `get_derating` on a document: the operating point, a transient unless `op` is set, then
+    /// `stress::derate`. A transient that fails is a note, not an error: the report is then the operating point alone.
+    pub fn derate(json: &str, path: Option<&std::path::Path>, params: &Value) -> Result<Value, Vec<DiagJson>> {
+        let base = path.map(super::base_of).unwrap_or_else(|| std::path::PathBuf::from("."));
+        let c = load_in(json, &base)?;
+        let limit = num_strict(params, &["limit"], "derating")?.unwrap_or(80.0);
+        if !(limit > 0.0 && limit <= 1000.0) {
+            return Err(vec![DiagJson::error(
+                "E_PARAM",
+                format!("The derating limit must be over 0 and at most 1000 percent, got {limit}."),
+                "Use --limit 80 (80 % of every rating, the default). Numbers take SI suffixes, so --limit 8 is 8 % and --limit 8m is 0.008 %.",
+            )]);
+        }
+        // P4 limit (notes\REPORT-P4.md 6.5): a circuit that needs the accurate/vendor deck cannot be judged on the
+        // built-in engine's stand-in, which leaves a vendor part's pins open: the rows would read 0 W / 0 % and could say
+        // PASS on a part the vendor run shows over its rating. Refuse instead, naming the part (the report's Derating
+        // section makes the same refusal from the same function). The CLI and MCP both come through here.
+        if let Some(r) = bs_verify::report_sec::accurate_derate_refusal(&c) {
+            let mut d = DiagJson::error("E_MODEL", r.message, r.fix);
+            d.parts.push(r.part);
+            return Err(vec![d]);
+        }
+        let o = sim_options(&c, params)?;
+        let op = e::analysis::op_with(&c, &o).map_err(conv)?;
+        let op_only = params.get("op").and_then(|v| v.as_bool()).unwrap_or(false);
+        let mut tran: Option<(f64, f64)> = None;
+        let mut waves: Option<e::Waves> = None;
+        let mut note: Option<String> = None;
+        if !op_only {
+            let sim = c.file.sim.simulate.clone().unwrap_or_default();
+            let stop = num_strict(params, &["stop", "tstop"], "derating")?.or(sim.stop).unwrap_or(10e-3);
+            let typed = num_strict(params, &["maxStep", "max_step", "tstep"], "derating")?.or(sim.max_step);
+            let auto = if typed.is_none() { e::autostep::auto_max_step(&c, stop).filter(|a| a.value > 0.0 && a.value.is_finite()) } else { None };
+            let max_step = typed.unwrap_or_else(|| auto.as_ref().map(|a| a.value).unwrap_or_else(|| e::autostep::default_max_step(&c, stop)));
+            if !(stop > 0.0 && stop.is_finite()) || !(max_step > 0.0 && max_step.is_finite()) {
+                return Err(vec![DiagJson::error(
+                    "E_PARAM",
+                    format!("Transient stop ({}) and max step ({}) must both be positive and finite.", e::diag::eng(stop, "s"), e::diag::eng(max_step, "s")),
+                    "Use a positive stop time and max step, for example --stop 10m --max-step 1u.",
+                )]);
+            }
+            tran = Some((stop, max_step));
+            // the D03 memory and time budget of every CLI transient: a run that will not fit is refused with the ways out
+            let keep = if super::budget::active() { super::budget::keep_mask(&c, params)? } else { None };
+            if super::budget::active() {
+                super::budget::check_tran(&c, stop, max_step, keep.as_deref(), params, auto.map(|a| a.reason).as_deref())?;
+            }
+            match super::budget::watch(params, || e::analysis::tran_with(&c, stop, max_step, &o)) {
+                Ok(mut w) => {
+                    if let Some(k) = &keep {
+                        let mut i = 0;
+                        w.series.retain(|_| {
+                            i += 1;
+                            k.get(i - 1).copied().unwrap_or(false)
+                        });
+                    }
+                    waves = Some(w);
+                }
+                Err(d) => {
+                    let why = d.first().map(|x| x.message.clone()).unwrap_or_default();
+                    note = Some(format!("The transient failed, so the report is the operating point alone. {why}"));
+                }
+            }
+        }
+        let (summary, rows) = e::stress::derate(&c, Some(&op), waves.as_ref(), limit);
+        let file = path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into());
+        let mut out = json!({
+            "file": file,
+            "limit": limit,
+            "analysis": {
+                "op": true,
+                "tran": tran.map(|(stop, max_step)| json!({"stop": stop, "maxStep": max_step})),
+            },
+            "summary": {
+                "parts": summary.parts,
+                "rated": summary.rated,
+                "pass": summary.pass,
+                "derate": summary.derate,
+                "smoke": summary.smoke,
+                "noRating": summary.no_rating,
+                "notChecked": summary.not_checked,
+            },
+            "rows": rows.iter().map(derate_row).collect::<Vec<Value>>(),
+        });
+        if let Some(n) = note {
+            out["note"] = json!(n);
+        }
+        Ok(out)
     }
 }
 
@@ -1782,5 +2229,180 @@ pub mod budget {
         pub fn process() -> Option<u64> {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod derate_json {
+    use serde_json::json;
+
+    /// The CLI's `--json` shape W75's doc block pins: the documented keys, the state spellings, the numbers of a rated
+    /// row, and `null` (never a made-up 0) for a part with no rating.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn the_json_keys_are_the_documented_ones() {
+        let doc = r#"{"bsc":1,"name":"t","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":10}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,8]],"p":{"r":1000},"prated":0.05}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let v = super::derate_in(doc, None, &json!({"op": true})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["limit"], json!(80.0));
+        assert_eq!(v["analysis"]["op"], json!(true));
+        assert!(v["analysis"]["tran"].is_null());
+        assert_eq!(v["summary"]["parts"], json!(2));
+        assert_eq!(v["summary"]["smoke"], json!(1));
+        assert_eq!(v["summary"]["noRating"], json!(1));
+        assert_eq!(v["summary"]["notChecked"], json!(0));
+        let rows = v["rows"].as_array().unwrap_or_else(|| panic!("{v:#?}"));
+        let r = rows.iter().find(|r| r["part"] == "R1").unwrap_or_else(|| panic!("{v:#?}"));
+        assert_eq!(r["kind"], "res");
+        assert_eq!(r["key"], "prated");
+        assert_eq!(r["what"], "power");
+        assert_eq!(r["unit"], "W");
+        assert_eq!(r["state"], "SMOKE");
+        assert_eq!(r["statistic"], "peak");
+        assert!((r["value"].as_f64().unwrap_or(f64::NAN) - 0.1).abs() < 1e-12);
+        assert!((r["rating"].as_f64().unwrap_or(f64::NAN) - 0.05).abs() < 1e-15);
+        assert!((r["percent"].as_f64().unwrap_or(f64::NAN) - 200.0).abs() < 1e-9);
+        assert_eq!(r["time"], json!(0.0));
+        assert!(r["rms"].as_f64().is_some() && r["avg"].as_f64().is_some() && r["avgPercent"].as_f64().is_some(), "{r:#?}");
+        let v1 = rows.iter().find(|r| r["part"] == "V1").unwrap_or_else(|| panic!("{v:#?}"));
+        assert_eq!(v1["state"], "NO_RATING");
+        assert_eq!(v1["key"], "none");
+        for k in ["what", "unit", "value", "rating", "percent", "time", "rms", "avg", "avgPercent", "statistic"] {
+            assert!(v1[k].is_null(), "a no-rating row has no {k}: {v1:#?}");
+        }
+        // the limit is the caller's
+        let v90 = super::derate_in(doc, None, &json!({"op": true, "limit": 90})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v90["limit"], json!(90.0));
+        // a limit outside 0 < limit <= 1000 is refused, not silently used
+        for bad in [json!({"op": true, "limit": 0}), json!({"op": true, "limit": -5}), json!({"op": true, "limit": "x"})] {
+            let e = super::derate_in(doc, None, &bad).expect_err("a bad limit must be refused");
+            assert_eq!(e[0].code, "E_PARAM", "{bad}: {e:?}");
+        }
+    }
+
+    /// The text and HTML renderers say the same rows and states, and the HTML is one self-contained page.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn the_text_and_the_page_carry_the_report() {
+        let doc = r#"{"bsc":1,"name":"t","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":10}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,8]],"p":{"r":1000},"prated":0.05}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let v = super::derate_in(doc, None, &json!({"op": true, "limit": 80})).unwrap_or_else(|d| panic!("{d:?}"));
+        let text = super::derate_text(&v);
+        for must in [
+            "R1",
+            "prated",
+            "power",
+            "200.0",
+            "SMOKE",
+            "V1 (vdc)",
+            "Analysis: the operating point alone.",
+            "2 parts: 1 with a rating (1 checked). Parts: 1 over a rating, 0 over the 80 % limit, 0 under it. Rows: 0 pass, 0 derate, 1 smoke, 1 no rating, 0 not checked.",
+        ] {
+            assert!(text.contains(must), "{must} missing from:\n{text}");
+        }
+        let html = super::derate_html(&v);
+        assert!(html.starts_with("<!doctype html>") && html.contains("<main>") && !html.contains("<script"), "one inert page");
+        for must in ["R1", "SMOKE", "Derating and smoke report", "Parts with no rating"] {
+            assert!(html.contains(must), "{must} missing from the page");
+        }
+        // the tile is a fail, and its count is a part count
+        assert!(html.contains("<b>Smoke</b><span>1 over a rating</span>"), "{}", html.lines().next().unwrap_or(""));
+    }
+
+    /// W85 finding 2, reproducer 3: one part with two PASS rows is one part under the limit (used to render the Pass
+    /// tile "na" because 2 rows != 1 rated part).
+    #[cfg(feature = "engine")]
+    #[test]
+    fn one_part_with_two_pass_rows_is_one_part_under_the_limit() {
+        let doc = r#"{"bsc":1,"name":"multi","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},
+            {"id":"D1","type":"diode","pins":[[10,4],[10,8]],"p":{},"ifmax":1,"vrmax":50}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let v = super::derate_in(doc, None, &json!({"op": true, "limit": 80})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["summary"]["pass"], json!(2), "two rated rows: {v:#?}");
+        assert_eq!(v["summary"]["rated"], json!(1), "one rated part: {v:#?}");
+        let p = super::derate_part_counts(&v);
+        assert_eq!((p.pass, p.rated, p.checked, p.no_rating, p.not_checked), (1, 1, 1, 2, 0), "{p:?}");
+        let html = super::derate_html(&v);
+        let at = html.find("<b>Pass</b>").unwrap_or_else(|| panic!("no Pass tile"));
+        assert!(html[at.saturating_sub(30)..at].ends_with("class=\"v pass\">"), "the Pass tile is green: {}", &html[at.saturating_sub(40)..at]);
+        // and the counts line in the text says which numbers are rows and which are parts
+        let text = super::derate_text(&v);
+        assert!(text.contains("3 parts: 1 with a rating (1 checked). Parts: 0 over a rating, 0 over the 80 % limit, 1 under it. Rows: 2 pass, 0 derate, 0 smoke, 2 no rating, 0 not checked."), "{text}");
+    }
+
+    /// W85 finding 2, reproducer 2: a bypassed part has no readable rating, so it is NOT_CHECKED and never rated; its
+    /// row reports no rating (null, not a made-up 0).
+    #[cfg(feature = "engine")]
+    #[test]
+    fn a_bypassed_part_is_not_rated_and_has_no_rating_in_the_json() {
+        let doc = r#"{"bsc":1,"name":"byu","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,8]],"p":{"r":1000},"bypass":"open"}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let v = super::derate_in(doc, None, &json!({"op": true})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["summary"]["rated"], json!(0), "a bypassed part's rating is not in the circuit: {v:#?}");
+        assert_eq!(v["summary"]["notChecked"], json!(1));
+        assert_eq!(v["summary"]["noRating"], json!(1));
+        let r = v["rows"].as_array().into_iter().flatten().find(|r| r["part"] == "R1").unwrap_or_else(|| panic!("{v:#?}"));
+        assert_eq!(r["state"], "NOT_CHECKED");
+        assert_eq!(r["key"], "none");
+        assert_eq!(r["note"], "bypassed");
+        assert!(r["rating"].is_null(), "a not-checked row with no rating must not carry 0.0: {r:#?}");
+        let html = super::derate_html(&v);
+        let at = html.find("<b>Pass</b>").unwrap_or_else(|| panic!("no Pass tile"));
+        assert!(html[at.saturating_sub(30)..at].contains("class=\"v na\""), "no green Pass tile for a part that was not checked: {}", &html[at.saturating_sub(40)..at]);
+        // the table heading says "Every rated part"; the claim is only in the tile, which is not green here
+        assert!(!html[at.saturating_sub(30)..at].contains("class=\"v pass\""), "{}", &html[at.saturating_sub(40)..at]);
+    }
+
+    /// P4 limit (W95's notes\REPORT-P4.md 6.5): a circuit that needs the accurate/vendor deck is refused, naming the
+    /// part, instead of judging the built-in engine's stand-in (which leaves the vendor part's pins open) as 0 W / 0 %
+    /// PASS. The CLI (`derate_path`) and MCP `get_derating` (`derate_in`) share this check; the report's Derating
+    /// section has the same refusal (bs-verify report_sec tests). The same circuit with a resistor in place of the vendor
+    /// part still reports, so the refusal is the vendor part, not a blanket ban.
+    #[cfg(feature = "engine")]
+    #[test]
+    fn a_vendor_circuit_is_refused_with_the_part_named() {
+        // V1 5 V -> U1 (vendor subckt, 1 kOhm) -> R1 1 kOhm -> GND, R1 rated 5 mW. The accurate run puts 2.5 V on R1 =
+        // 6.25 mW, 125 % of its rating (SMOKE); the stand-in leaves U1 open, so it would report 0 W and PASS.
+        let doc = r#"{"bsc":1,"name":"vend","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+            {"id":"U1","type":"subckt","pins":[[0,0],[8,0]],"p":{"model":"LOAD","pinmap":[0,1],"modelText":".subckt LOAD a b\nR1 a b 1k\n.ends\n"}},
+            {"id":"R1","type":"res","pins":[[8,0],[8,4]],"p":{"r":1000},"prated":0.005},
+            {"id":"G","type":"gnd","pins":[[8,4]]}],"wires":[[0,4,8,4]],"labels":[]}"#;
+        // the report the refusal replaces: the engine's stand-in on the same circuit reads 0 W / 0 % PASS (the vendor
+        // run has 6.25 mW / 125 %), so the refusal hides a wrong PASS instead of a real one
+        let c = bs_engine::load(doc).unwrap_or_else(|d| panic!("{d:?}"));
+        let op = bs_engine::analysis::op(&c).unwrap_or_else(|d| panic!("{d:?}"));
+        let (_, rows) = bs_engine::stress::derate(&c, Some(&op), None, 80.0);
+        let stand_in = rows.iter().find(|r| r.part == "R1").unwrap_or_else(|| panic!("no R1 row: {rows:#?}"));
+        assert!(stand_in.value.abs() < 1e-15 && stand_in.percent.abs() < 1e-12, "the stand-in reads no current: {stand_in:#?}");
+        assert_eq!(stand_in.state, bs_engine::stress::DeratingState::Pass, "{stand_in:#?}");
+        let d = super::derate_in(doc, None, &json!({"op": true})).expect_err("a vendor circuit must be refused, not judged on the stand-in");
+        assert_eq!(d.len(), 1, "{d:?}");
+        let x = &d[0];
+        assert_eq!(x.code, "E_MODEL", "{x:?}");
+        assert_eq!(x.parts, vec!["U1".to_string()], "the diagnostic names the part: {x:?}");
+        assert!(x.message.contains("U1 (subckt)") && x.message.contains("accurate (ngspice/vendor) deck"), "{x:?}");
+        assert!(x.message.contains("no derating figures") && x.message.contains("0 W / 0 %") && x.message.contains("PASS"), "{x:?}");
+        assert!(x.fix.contains("export-spice") && x.fix.contains("behavioural model"), "the fix text names both ways out: {x:?}");
+        // a circuit the built-in engine simulates is still judged: the refusal is the vendor part, not the command
+        let plain = r#"{"bsc":1,"name":"t","parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":10}},
+            {"id":"G","type":"gnd","pins":[[0,8]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,8]],"p":{"r":1000},"prated":0.05}],
+            "wires":[[0,0,10,0],[0,8,10,8]],"labels":[]}"#;
+        let v = super::derate_in(plain, None, &json!({"op": true})).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(v["summary"]["smoke"], json!(1), "{v:#?}");
     }
 }

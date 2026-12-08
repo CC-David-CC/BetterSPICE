@@ -1,0 +1,11 @@
+{
+  "bsc": 1,
+  "name": "P4 D1 LED forward current",
+  "parts": [
+    { "id": "I1", "type": "idc", "pins": [[0, 0], [0, 6]], "p": { "i": 0.05 } },
+    { "id": "D1", "type": "led", "pins": [[4, 0], [4, 6]], "p": { "color": "red" }, "ifmax": 0.025 },
+    { "id": "GND", "type": "gnd", "pins": [[2, 6]] }
+  ],
+  "wires": [[0, 0, 4, 0], [0, 6, 2, 6], [2, 6, 4, 6]],
+  "labels": []
+}

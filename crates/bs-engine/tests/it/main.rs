@@ -18,6 +18,7 @@ mod cmc_real_parts;
 mod ctrl_edit;
 mod dc_cycle_kcl;
 mod deadtime_edge_timing;
+mod derate;
 mod devices;
 mod devices2;
 mod df_mos2;

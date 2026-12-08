@@ -6,7 +6,7 @@ AI agents are first-class users: they read and edit the same document, drive the
 |---|---|---|
 | **MCP** (`bspice mcp`) | stdio, newline-delimited JSON-RPC 2.0 | Claude Code / any MCP client. Forwards to the running app when it is reachable, else edits `.bsc` files headlessly. |
 | **Control API** | WebSocket JSON-RPC 2.0 on `ws://127.0.0.1:47800` | Custom agents and scripts talking to the desktop app (or to `bspice serve` + a browser tab). |
-| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/noise/pz/loopgain/tf/four/render/report` and `bspice app` (see [The shell commands](#the-shell-commands)) | Batch work, CI. The app reloads an open file in place when it changes on disk. |
+| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/noise/pz/loopgain/tf/four/derate/render/report` and `bspice app` (see [The shell commands](#the-shell-commands)) | Batch work, CI. The app reloads an open file in place when it changes on disk. |
 
 ## Setup
 
@@ -111,7 +111,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report` and `verify_circuit`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 45 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events`, `get_derating` and `check_drawing` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report`, `get_derating` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|
@@ -146,6 +146,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`t
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`, a part's physical quantity `@M1[rpm]`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`, `"rpm M1"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
+| `get_derating` (MCP and `bspice app` only, no control-API method) | `{limit?, stop?, maxStep?, op?, out?}`: `limit` is a percent over 0 and at most 1000 (default 80); `stop` / `maxStep` are SI text or numbers (default: the circuit's `sim.simulate`, else 10 ms and Auto); `op: true` runs the operating point alone, no transient; `out` also writes the HTML page | `{file, limit, analysis: {op, tran: {stop, maxStep} \| null}, summary: {parts, rated, pass, derate, smoke, noRating, notChecked}, rows, note?, out?, bytes?}`: the derating and smoke report, every non-ground part against every rating its kind carries, the worst peak over the run as a percent, PASS / DERATE / SMOKE at `limit`. The row fields are in [Derating and smoke report](#derating-and-smoke-report); a part with no rating has `key: "none"` and null numbers, a part not checked has the reason in `note`. `out` adds `out` and `bytes`; the server adds `mode`. `bspice app get-derating ...` runs the same tool |
 | `check_drawing` (MCP and `bspice app` only, no control-API method) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
 | `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` (the repo `parts/` tree) |
@@ -160,7 +161,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`t
 | `open_example` | `{path}` or `{name}` (path, file name or title), `newTab?` | as `get_circuit`; like `open_circuit` it replaces only the empty start document, otherwise it opens a new tab; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it. The analysis names are `simulate`'s; `tf` and `four` run headless (with no window, `run_analysis` is `simulate`), because a connected window's Analysis view has no page for them yet |
-| `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
+| `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, limit?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, derate, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). `derate` is the derating and smoke section (the `get_derating` table at `limit`, default 80) and `limit` sets that limit, over 0 and at most 1000. An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` (`hier` default false: flat) | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). See [Hierarchical SPICE export](#hierarchical-spice-export) |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
 | `get_engine_input` (control API only, not an MCP tool) | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
@@ -168,7 +169,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 44 tools (`t
 
 View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error.
 
-When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report` and `verify_circuit` are always computed by the MCP server itself (bs-verify + ngspice), on the app's `get_engine_input` document when a window is connected; through the raw control API they need the desktop app.
+When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report`, `get_derating` and `verify_circuit` are always computed by the MCP server itself, on the app's `get_engine_input` document when a window is connected: `get_report` and `verify_circuit` with bs-verify (and ngspice where the report verifies), `get_derating` with the engine's derating report. Through the raw control API `get_report` and `verify_circuit` need the desktop app.
 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
@@ -188,7 +189,8 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. Circuits with no saved measurements are skipped; none at all is an error |
-| `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
+| `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme --limit`); `--limit` is the derating limit of its `derate` section |
+| `derate <file>` | the derating and smoke report: every non-ground part against every rating its kind carries, the worst peak over the run as a percent of it, PASS / DERATE / SMOKE at `--limit` (default 80), the parts with no rating, and the ones not checked. Text by default, `--json` for the object below, `--html out.html` for one self-contained page; `--op` runs the operating point alone, `--stop` / `--max-step` set the transient. `--fail-on smoke` exits 1 when a part is over a rating, `--fail-on derate` when a part is over the limit. Exit 0 when the report is produced even with SMOKE rows (the counts say it), 1 an error or the `--fail-on` state (a limit outside 0 < limit ≤ 1000 is `E_PARAM`), 2 usage (no file, `--json` with `--html`, a bad `--fail-on`). See [Derating and smoke report](#derating-and-smoke-report) |
 | `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
 | `parts list\|show\|validate\|new\|quick`, `models ...` | part library and model catalog |
 | `tline-calc <variant> [key=value ...]` | transmission-line calculator |
@@ -467,6 +469,118 @@ Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` an
 ]}
 ```
 
+## Derating and smoke report
+
+`bspice derate f.bsc` is the derating and smoke report: for every non-ground part it compares each rating the part's
+kind carries with the worst stress over the run, as a percent of the rating. The same table is the report's Derating
+and smoke section, and the JSON is what the app's derating view is to show. The rating keys, the figure each one
+reads (voltage across the first and last pin, current into the first pin, power taken in), the sign rule and the
+kinds that carry none are in [DEVICES.md](DEVICES.md#ratings-and-the-derating-report).
+
+```
+bspice derate <file.bsc> [--limit 80] [--json | --html out.html] [--op] [--fail-on smoke|derate] [--stop 10m] [--max-step 1u]
+bspice derate f.bsc
+bspice derate f.bsc --limit 90 --json
+bspice derate f.bsc --op --json
+bspice derate f.bsc --stop 1m --max-step 1u --html derating.html
+bspice derate f.bsc --fail-on smoke
+```
+
+It runs the operating point always and a transient too unless `--op` is given. The transient's stop is `--stop`,
+else the circuit's `sim.simulate.stop`, else 10 ms; its max step is `--max-step`, else `sim.simulate.maxStep`, else
+the same Auto rule as `bspice tran`. It takes the same `--reltol`, `--rescue`, `--max-memory` and `--timeout` options
+as `bspice tran`. A transient that fails is a top-level `note`, not an error: the report is then
+the operating point alone. `--json` and `--html out` are exclusive; without either it prints a text table. The
+command exits 0 when the report is produced even with SMOKE rows (the counts are the result), 1 on an error (a
+`--limit` outside 0 < limit ≤ 1000 is `E_PARAM`), 2 on a usage error (no file, `--json` with `--html`, a bad
+`--fail-on`). `--fail-on smoke` exits 1 when any part is over a rating (a part is at the state of its worst row);
+`--fail-on derate` exits 1 when any part is over the derating limit, so a smoke part fails it too. The report is
+still printed or written before the code says whether the circuit passed.
+
+**Vendor models.** A circuit that needs the accurate/vendor deck (`bs_models::accurate::needs_accurate`: a `subckt`
+part, or a part with `model` / `lib` / `modelId`) is refused with `E_MODEL` naming the part: the accurate deck has no
+derating figures, and the built-in stand-in would read 0 W / 0 % and could say PASS. `get_derating` and the report's
+Derating and smoke section refuse it the same way. Export the flat/accurate netlist (`bspice export-spice`) and check
+the ratings there, or run the derating on the behavioural model (replace the vendor parts with behavioural parts).
+
+**Verdicts.** The engine names the states `Pass`, `Derate`, `Smoke`, `NoRating` and `NotChecked`; the JSON spells
+them `PASS`, `DERATE`, `SMOKE`, `NO_RATING` and `NOT_CHECKED`. The verdict is on the worst figure over the run, the
+figure the live view flags:
+
+- `SMOKE`: over the rating, `percent > 100` (strictly: exactly 100 % is never a smoke; at the default 80 % limit it
+  is a derate).
+- `DERATE`: over the derating limit but not over the rating (`percent > limit` and `percent ≤ 100`). Exactly the
+  limit passes, so with `--limit 100` an exact 100 % is a PASS.
+- `PASS`: at or under the limit.
+- `NO_RATING`: the kind carries no rating, so there is nothing to compare; the part is still listed, with
+  `key` `"none"` and every number `null`.
+- `NOT_CHECKED`: a bypassed part (the note is `bypassed`) or a rated part whose figure could not be read (the note
+  says why). A bypassed part is not "no rating": it is left out of the simulated circuit, so its rating (if any)
+  cannot be read.
+
+The limit is 80 percent of every rating by default; `--limit` (MCP `limit`, report `--limit`) changes it, over 0 and
+at most 1000. The CLI reads SI text, as every number there: `--limit 8` is 8 % and `--limit 8m` is 0.008 %, so use a
+plain percent. When both the operating point and a transient ran, the larger percent wins and `time` is that
+sample's time (an operating point is one sample at t = 0). The worst figure is the peak for voltage and current and
+the peak |P| for power. A power row also carries the engine's other statistic: `avg` and `avgPercent` are the
+largest average over 1 % of the run that the `W_OVER_POWER` warning judges, so a spike can be a `SMOKE` with
+`avgPercent` under 100. `rms` is the time-weighted RMS over the recorded run (the absolute value for an operating
+point alone) and `statistic` is `"peak"` on every rated row: what the verdict uses. A row's `time` is null when no
+figure could be read.
+
+Rows are in report order: SMOKE by percent (highest first), DERATE by percent, PASS by percent, NOT_CHECKED, then
+NO_RATING by part id.
+
+```json
+{
+  "file": "f.bsc",
+  "limit": 80.0,
+  "analysis": {"op": true, "tran": {"stop": 0.01, "maxStep": 1e-5}},
+  "summary": {"parts": 2, "rated": 1, "pass": 0, "derate": 1, "smoke": 0, "noRating": 1, "notChecked": 0},
+  "rows": [
+    {"part": "R1", "kind": "res", "key": "prated", "what": "power", "unit": "W", "value": 0.07225,
+     "rating": 0.085, "percent": 85.0, "time": 0.0, "rms": 0.07225, "avg": 0.07225, "avgPercent": 85.0,
+     "statistic": "peak", "state": "DERATE"},
+    {"part": "V1", "kind": "vdc", "key": "none", "what": null, "unit": null, "value": null, "rating": null,
+     "percent": null, "time": null, "rms": null, "avg": null, "avgPercent": null, "statistic": null,
+     "state": "NO_RATING"}
+  ]
+}
+```
+
+The numbers are rounded here; the JSON keeps the full `f64`.
+
+- `file` is the circuit as the command got it (forward slashes); an in-memory document with no path is
+  `untitled.bsc`. `limit` is the percent the verdicts used.
+- `analysis.op` is always true. `analysis.tran` is the `{stop, maxStep}` that ran, or null with `--op`; a transient
+  that failed still names its settings and adds the top-level `note`.
+- `summary.parts` counts distinct non-ground part ids; `rated` counts the parts with a rating the report could read
+  (a bypassed part's rating is not in the simulated circuit, so it is `NOT_CHECKED` and not `rated`);
+  `pass` / `derate` / `smoke` / `noRating` / `notChecked` count rows. The report's and the `--html` page's verdict
+  tiles count parts instead: a part is at the state of its worst row, so a part with two passing rows is one part
+  under the limit. A `NOT_CHECKED` row with `key: "none"` has `rating: null`, never a made-up 0.
+- A rated row carries `part`, `kind`, `key` (`prated`, `pmax`, `vwork`, `vmax`, `vrmax`, `iwork`, `ifmax`, `imax`,
+  or `vreverse` for the derived polarised-capacitor reverse margin), `what` (the key in words: `power`,
+  `working voltage`, `maximum voltage`, `reverse voltage`, `rated current`, `forward current`, `maximum current`,
+  `reverse voltage (polarised)`), `unit`, `value`, `rating`, `percent`, `time`, `rms`, `avg`, `avgPercent`,
+  `statistic` and `state`. `avg` / `avgPercent` are null on a voltage or current row. A row that could not be
+  checked adds `note`. The engine's row type also has `continuous` (power: is the 1 % average itself over the
+  rating); it is not part of the CLI/MCP JSON.
+
+The object is the engine's `DeratingSummary` plus its `Vec<DeratingRow>` (`bs_engine::stress`, in
+`crates/bs-engine/src/stress.rs`); the CLI and MCP add only the keys named above.
+
+**MCP.** `get_derating {limit?, stop?, maxStep?, op?, out?}` returns this object; `bspice app get-derating ...`
+runs the same tool. `out` also writes the HTML page and adds `out` and `bytes`; the server adds `mode` (`headless`
+or `app`). It is computed by the MCP server itself, on the app's `get_engine_input` document when a window is
+connected, so the result matches the window.
+
+**Report.** `bspice report f.bsc --sections derate --limit 90` puts the same table on its own page section (id
+`derate`, title Derating and smoke), with a Derating verdict tile in the summary and the parts with no rating and
+not checked named under the table. A full report shows it once, between parts and the transient. Without `--limit`
+it judges at 80. The section uses the circuit's transient when it has one (Simulate settings or a probe);
+`--run-missing` runs a default one, otherwise it uses the operating point figures.
+
 ## Drawing for the user
 
 Anything the user sees is drawn the way an engineer would draw it. That holds for every edit in the user's window, every file an agent saves or opens for the user, and every document not marked scratch:
@@ -546,6 +660,7 @@ error (`isError: true`) comes inside one data marker:
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
+| Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |
 | File watcher (reload in place) | `src-tauri/src/watcher.rs` |
 | Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
 | Fourier analysis (`.four`) | `crates/bs-engine/src/four.rs` on the core `crates/bs-engine/src/fourier.rs`; the `four` arm and `four_setup` in `crates/bs-cli/src/sim.rs`; the vendor-model path `accurate_four` in `crates/bs-cli/src/mcp.rs` |
