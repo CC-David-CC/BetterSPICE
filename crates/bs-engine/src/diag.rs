@@ -58,6 +58,9 @@ pub mod codes {
     /// A `thd` / `thdn` Fourier window sampled too coarsely for the harmonics asked (thd) or for the THD+N floor: the
     /// measurement's guard (Warning); the value is reported but biased. The `apply.maxStep` is the step to use.
     pub const W_FOUR_STEP: &str = "W_FOUR_STEP";
+    /// A Faust export to read with care: parts linearized at the operating point, frozen controls, poles and zeros
+    /// replaced by their low-frequency value, an input an output does not use.
+    pub const W_FAUST: &str = "W_FAUST";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -183,4 +186,25 @@ pub fn eng(v: f64, unit: &str) -> String {
         }
     }
     format!("{v:e} {unit}")
+}
+
+/// `s` cut to about `max` bytes: its start and its end, with how much was left out between them.
+pub fn clip_text(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let cut = |at: usize, fwd: bool| {
+        let mut i = at.min(s.len());
+        while !s.is_char_boundary(i) {
+            if fwd {
+                i += 1
+            } else {
+                i -= 1
+            }
+        }
+        i
+    };
+    let head = cut(max * 2 / 3, false);
+    let tail = cut(s.len() - max / 4, true);
+    format!("{} [... {} characters left out ...] {}", &s[..head], s[head..tail].chars().count(), &s[tail..])
 }

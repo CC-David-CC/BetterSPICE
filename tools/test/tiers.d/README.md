@@ -6,6 +6,7 @@ One file per work package. `run_tier.py` reads every `*.json` here next to `../t
 |---|---|
 | `compat.json` | `compat-corpus`, `compat-parse-ui`: the import and parse checks over the compatibility corpus. |
 | `ia5.json` | `supply-deny` and `supply-audit` (audit item 2.6): `cargo deny check` with `deny.toml`, and `cargo audit` on `Cargo.lock`. Both are in the prerelease tier, so the weekly tier runs them too. A crate with a known advisory, a licence outside the shipped list or a source other than crates.io fails them. Exceptions are dated in `deny.toml` and `.cargo/audit.toml`. |
+| `ff4.json` | `faust-tests` (quick, item F4): the Faust export tests with the official Faust compiler and `faustprobe` (`tools/faust/README.md`); without the tools they fail under `BS_REQUIRE_ALL=1`. `faust-verify` (prerelease): `bspice verify-faust` on the audio examples. |
 | `ib3.json` | The entries that run the tests marked ignored. |
 | `ib4.json` | `ib4-loud-skips`: the self check of the loud skips. |
 | `id10.json` | `live-quality-web`: the browser check of Live quality. |

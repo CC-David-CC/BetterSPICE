@@ -16,6 +16,7 @@ pub mod diag;
 pub mod doctor;
 pub mod engine;
 pub mod export;
+pub mod export_faust;
 pub mod export_hier;
 pub mod failure_modes;
 pub mod fmea;

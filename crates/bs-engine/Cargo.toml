@@ -14,6 +14,10 @@ pxfm-fma = { path = "../pxfm-fma" }
 rhai = { version = "1.26", optional = true, default-features = false, features = ["std", "no_module", "no_custom_syntax", "no_time", "sync"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
+[dev-dependencies]
+# the loud skips of the tests that need an outside tool (bs_ngspice::skip_test!, BS_REQUIRE_ALL=1): the Faust compiler
+bs-ngspice = { path = "../bs-ngspice" }
+
 [features]
 default = ["script"]
 # Rhai scripting for the `ctrl` part (pulls in rhai; on wasm also web-time/js-sys).

@@ -185,6 +185,7 @@ export function registerCoreCommands() {
     { id: 'file.import', label: 'Import KiCad / EasyEDA / LTspice / Altium / Multisim / SPICE…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => { exportNetlist(); } },
     { id: 'file.exportNetlistHier', label: 'Export SPICE netlist with sheets as subcircuits…', menuPath: 'File/Export SPICE netlist with sheets as subcircuits', group: 2, run: () => { exportNetlist(true); }, enabled: () => hasSheets(C.root.value), disabledHint: 'This circuit has no sheets. Add a sheet first.' },
+    { id: 'file.exportFaust', label: 'Export Faust program (.dsp)…', menuPath: 'File/Export Faust', group: 2, run: () => openDialog('faust') },
     { id: 'file.share', label: 'Share link…', menuPath: 'File/Share link', group: 2, run: () => openDialog('share') },
     { id: 'file.exportHtml', label: 'Export interactive HTML…', menuPath: 'File/Export interactive HTML', group: 2, run: () => { void import('@/panels/share/ShareDialog').then(m => m.exportHtmlWithToast()); } },
     { id: 'file.exportPng', label: 'Export image (SVG / PNG)…', hotkey: 'Ctrl+Shift+P', menuPath: 'File/Export image', group: 2, run: () => openDialog('export') },

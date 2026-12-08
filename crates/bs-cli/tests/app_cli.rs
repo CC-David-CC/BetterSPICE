@@ -271,6 +271,7 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("export_spice", vec!["export-spice", "--path", "{rc}"], 0, "\"netlist\""),
         ("get_derating", vec!["--file", "{rc}", "get-derating", "--op", "--limit", "90"], 0, "\"noRating\":3"),
         ("verify_circuit", vec!["--file", "{rc}", "verify-circuit"], 0, "\"file\""),
+        ("export_faust", vec!["--file", "{rc}", "export-faust", "--source", "V1", "--out", "{dir}/rc.dsp"], 0, "rc.dsp"),
         ("get_events", vec!["get-events"], 0, "\"events\":[]"),
     ]
 }
@@ -324,6 +325,7 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         ("export_spice", vec!["export-spice", "--path", "C:/x/a.bsc"], "", json!(null)),
         ("get_derating", vec!["get-derating", "--limit", "90", "--op"], "get_engine_input", json!({})),
         ("verify_circuit", vec!["verify-circuit"], "get_engine_input", json!({})),
+        ("export_faust", vec!["export-faust", "--source", "V1", "--method", "dk"], "get_engine_input", json!({})),
         // answered from the events the window pushed (see app_events_are_returned_and_streamed)
         ("get_events", vec!["get-events"], "", json!(null)),
     ]

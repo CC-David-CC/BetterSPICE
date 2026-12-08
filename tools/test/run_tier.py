@@ -463,6 +463,16 @@ def run_entry(e, ctx, run_dir, tier):
     # entries that ask for {models} do; the path comes from BSPICE_MODELS or the git-ignored local-tests.txt
     if e.get('lane') == 'cargo' and 'BSPICE_MODELS' not in env and ctx.get('models') and os.path.isdir(ctx['models']):
         env['BSPICE_MODELS'] = ctx['models']
+    # the Faust tests find the official compiler and faustprobe by BSPICE_FAUST and BSPICE_FAUSTPROBE; when they are not set,
+    # the newest install under D:/Tools/faust (or BS_FAUST_ROOT) is used, without touching the system PATH (tools/faust/README.md)
+    froot = os.environ.get('BS_FAUST_ROOT', 'D:/Tools/faust')
+    if os.path.isdir(froot):
+        vers = sorted((d for d in os.listdir(froot) if os.path.isfile(os.path.join(froot, d, 'bin', 'faust.exe'))), key=lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r'[.-]', v)])
+        if vers and 'BSPICE_FAUST' not in env:
+            env['BSPICE_FAUST'] = os.path.join(froot, vers[-1], 'bin')
+        probe = os.path.join(froot, 'probe', 'faustprobe.exe')
+        if os.path.isfile(probe) and 'BSPICE_FAUSTPROBE' not in env:
+            env['BSPICE_FAUSTPROBE'] = probe
     env.update({k: subst(v, c) for k, v in e.get('env', {}).items()})
     for k in e.get('unset_env', []):
         env.pop(k, None)

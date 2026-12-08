@@ -15,6 +15,8 @@
 | `doctor.rs` | The convergence doctor: retries a run that failed with a fixed ladder of settings and reports the one that worked. |
 | `engine.rs` | The MNA core: unknowns, Newton iteration, the operating point (gmin and source stepping) and the adaptive transient with LTE control, breakpoints and event location. |
 | `export.rs` | ngspice netlist export (`to_spice`) with every parameter written explicitly, used by verification. |
+| `export_faust.rs` | Faust export of an audio circuit (`to_faust`, `bspice export-faust`): the inputs, outputs and controls it takes, the limits it checks (the sample rates, the oversampling and the size of one `dk` export), the choice of method, and the `sos` method (the small-signal transfer from each input to each output as second-order sections), contract in `docs/FAUST_EXPORT.md`. |
+| `export_faust/` | The `dk` method of the Faust export (the circuit with its distortion, live pots and resistors) and `bspice verify-faust`. |
 | `export_ext.rs` | ngspice export of the extension parts that are plain networks: supercapacitor, feed-through capacitor, ferrite bead, crystals and resonators, varistor. |
 | `export_hier.rs` | Hierarchical ngspice export (`to_spice_hier`): one `.subckt` per distinct sheet content, one `X` line per placement, a global label or power flag used inside a sheet as an extra port, and no analysis line or `.end`; refuses a vendor (`subckt`) part and a sheet pin that shadows a global. |
 | `export_ics.rs` | ngspice export of the comparator, the 555 and 556 timers and the `reg` power block. |
