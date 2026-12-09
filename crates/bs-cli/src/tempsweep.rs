@@ -199,7 +199,19 @@ pub fn run_one(text: &str, path: Option<&Path>, analysis: &str, params: &Value) 
 pub fn run_all(text: &str, path: Option<&Path>, analysis: &str, params: &Value, runs: &[Run], corners: bool) -> Result<Value, Value> {
     let doc: Value = serde_json::from_str(text).map_err(|e| json!([{"severity": "Error", "code": "E_PARSE", "message": format!("The circuit is not valid JSON: {e}."), "fix": "Check the file.", "parts": [], "at": []}]))?;
     let threads = bs_engine::threads::for_jobs(runs.len()).max(1);
-    let results = bs_engine::threads::map_n(runs, threads, |r| run_one(&doc_for(&doc, r).to_string(), path, analysis, params));
+    // Every run belongs to the caller's run_state owner, so the task that began the sweep stops all of them (`cancel_of`),
+    // not only a run on its own thread. A task's ngspice group is its owner (one id for both): a vendor run of the sweep
+    // takes the same id as its job scope, so the task's cancel reaches it wherever it runs. Owner 0 (the CLI, a plain
+    // call) keeps today's behaviour: no owner and no scope.
+    let owner = bs_engine::analysis::run_state::owner_on_this_thread();
+    let group = (owner != 0).then_some(owner);
+    let results = bs_engine::threads::map_n_owned(owner, runs, threads, |r| {
+        let body = || run_one(&doc_for(&doc, r).to_string(), path, analysis, params);
+        match group {
+            Some(g) => bs_ngspice::scoped(Some(g), body),
+            None => body(),
+        }
+    });
     let mut out = vec![];
     for (r, res) in runs.iter().zip(results) {
         match res {

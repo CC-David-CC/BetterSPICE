@@ -876,12 +876,16 @@ fn run_tol(cx: &mut Ctx) {
     let grid = grid_of(&x, 300, log);
     let nom_on_grid: Vec<(String, String, Vec<f64>)> = nom_curves.iter().map(|(l, u, y)| (l.clone(), u.clone(), resample(&x, y, &grid))).collect();
     let jobs = |len: usize| bs_engine::threads::for_jobs(len).min(tolerance::MAX_JOBS);
+    // The pool runs under this builder thread's run_state owner, so a task that began the report (an MCP `get_report`
+    // task) stops the runs it spread out with `cancel_of`, not only the step on its own thread. Owner 0 (the CLI, a plain
+    // call, the app's untracked build) is `threads::map_n` exactly.
+    let owner = analysis::run_state::owner_on_this_thread();
     // every run keeps its measurements; only about 200 keep their curves (the cloud plot)
     let run_plan = |plan: Vec<Vec<f64>>, keep_curves: bool| -> Vec<(RunResult, Vec<Vec<f64>>)> {
         let stride = (plan.len() / 200).max(1);
         let items: Vec<(usize, Vec<f64>)> = plan.into_iter().enumerate().collect();
         crate::report_progress::runs(items.len());
-        bs_engine::threads::map_n(&items, jobs(items.len()), |(i, v)| {
+        bs_engine::threads::map_n_owned(owner, &items, jobs(items.len()), |(i, v)| {
             let (r, out) = one(v.clone());
             if track {
                 crate::report_progress::run_done();

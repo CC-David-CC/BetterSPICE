@@ -1225,8 +1225,19 @@ fn side_by_side_run<T>(ours: impl FnOnce() -> T, deck: Option<&str>, ng: impl Fn
         let (n, ng_ms) = ng(d);
         return (r, ours_ms, Some(n), ng_ms);
     }
+    // The reference runs on a thread of its own, which starts with no ngspice job scope; give it the caller's ngspice
+    // group so a `tasks/cancel` of the task that began the verify stops the reference too and this join returns
+    // promptly. A task's group is its `run_state` owner (one id for both); a caller with no owner (the CLI, a plain
+    // call) opens no scope and keeps today's behaviour.
+    let group = match analysis::run_state::owner_on_this_thread() {
+        0 => None,
+        owner => Some(owner),
+    };
     std::thread::scope(|s| {
-        let h = s.spawn(|| ng(d));
+        let h = s.spawn(|| match group {
+            Some(g) => bs_ngspice::scoped(Some(g), || ng(d)),
+            None => ng(d),
+        });
         let t0 = Instant::now();
         let r = ours();
         let ours_ms = ms(t0);

@@ -54,6 +54,10 @@ pub mod run_state {
         done: usize,
         started: Instant,
         cancelled: bool,
+        /// How many [`owned`] bodies are open on this owner: the record, and with it the `cancelled` flag, lives while
+        /// one is (`Run::drop` would forget an idle owner, and a batch spread over a pool loses the cancel in the gap
+        /// between two of its runs).
+        held: usize,
     }
     static OWNED: Mutex<Vec<Owned>> = Mutex::new(Vec::new());
     thread_local! {
@@ -75,6 +79,11 @@ pub mod run_state {
     }
     /// Run `body` with the runs it begins on this thread belonging to `owner` (non-zero): [`progress_of`] and
     /// [`cancel_of`] then see only them. The shared [`progress`] and [`cancel`] still count them as before.
+    ///
+    /// The owner's record lives for the whole body, so a [`cancel_of`] that lands while none of its runs is in flight
+    /// still cancels the runs the body begins afterwards: without that, a pool's batch larger than its thread count ran
+    /// on after a cancel (the record is forgotten when its last run ends, and the next run started a new, uncancelled
+    /// burst).
     pub fn owned<T>(owner: u64, body: impl FnOnce() -> T) -> T {
         struct Back(u64);
         impl Drop for Back {
@@ -82,8 +91,35 @@ pub mod run_state {
                 OWNER.with(|o| o.set(self.0));
             }
         }
+        let _hold = Hold::new(owner);
         let _back = Back(OWNER.with(|o| o.replace(owner)));
         body()
+    }
+    /// Keeps `owner`'s record alive for the whole [`owned`] body; see `Owned::held`.
+    struct Hold(u64);
+    impl Hold {
+        fn new(owner: u64) -> Hold {
+            if owner != 0 {
+                let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+                match g.iter_mut().find(|o| o.owner == owner) {
+                    Some(o) => o.held += 1,
+                    None => g.push(Owned { owner, runs: Vec::new(), done: 0, started: Instant::now(), cancelled: false, held: 1 }),
+                }
+            }
+            Hold(owner)
+        }
+    }
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            if self.0 == 0 {
+                return;
+            }
+            let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(o) = g.iter_mut().find(|o| o.owner == self.0) {
+                o.held = o.held.saturating_sub(1);
+            }
+            g.retain(|o| !o.runs.is_empty() || o.held > 0);
+        }
     }
     /// (fraction done 0..1, ms since its first run started) of `owner`'s runs (the mean over the runs it began since it was
     /// idle, a finished one counting 1); None when it has none going.
@@ -94,10 +130,10 @@ pub mod run_state {
         let frac = (o.runs.iter().map(|r| r.1).sum::<f64>() + o.done as f64) / n as f64;
         Some((frac.clamp(0.0, 1.0), o.started.elapsed().as_millis() as u64))
     }
-    /// Ask `owner`'s runs to stop (and only them). False when it has none going.
+    /// Ask `owner`'s runs to stop (and only them). False when it has none going and no [`owned`] body is open.
     pub fn cancel_of(owner: u64) -> bool {
         let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
-        match g.iter_mut().find(|o| o.owner == owner && !o.runs.is_empty()) {
+        match g.iter_mut().find(|o| o.owner == owner && (!o.runs.is_empty() || o.held > 0)) {
             Some(o) => {
                 o.cancelled = true;
                 true
@@ -198,8 +234,9 @@ pub mod run_state {
                     o.runs.retain(|r| r.0 != self.id);
                     o.done += 1;
                 }
-                // an owner with nothing going is forgotten: its next run starts a new burst (and is not cancelled)
-                g.retain(|o| !o.runs.is_empty());
+                // an owner with nothing going and no open `owned` body is forgotten: its next run starts a new burst
+                // (and is not cancelled)
+                g.retain(|o| !o.runs.is_empty() || o.held > 0);
             }
             ACTIVE.fetch_sub(1, Ordering::SeqCst);
         }
@@ -219,7 +256,7 @@ pub mod run_state {
             let mut g = OWNED.lock().unwrap_or_else(|e| e.into_inner());
             match g.iter_mut().find(|o| o.owner == owner) {
                 Some(o) => o.runs.push((id, 0.0)),
-                None => g.push(Owned { owner, runs: vec![(id, 0.0)], done: 0, started: Instant::now(), cancelled: false }),
+                None => g.push(Owned { owner, runs: vec![(id, 0.0)], done: 0, started: Instant::now(), cancelled: false, held: 0 }),
             }
         }
         Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id, owner }
@@ -322,6 +359,34 @@ pub mod run_state {
             unlook_of(52);
             drop(a);
             drop(b);
+        }
+    }
+    #[cfg(test)]
+    mod owner_hold_tests {
+        use super::*;
+        /// A cancel that lands while none of an owner's runs is in flight still stops the runs the owner's body begins
+        /// afterwards: the record lives for the whole `owned` body, so the rest of a batch spread over a pool cannot
+        /// start a fresh, uncancelled burst after the last stopped run let the owner be forgotten.
+        #[test]
+        fn a_cancel_inside_the_owner_body_stops_the_runs_begun_after_it() {
+            let owner = new_owner();
+            let late = owned(owner, || {
+                let first = begin();
+                assert!(!first.tick(0.1), "a run before the cancel goes on");
+                assert!(cancel_of(owner), "the owner has a run in flight");
+                assert!(first.tick(0.1), "the run in flight stops");
+                drop(first); // the last run ends: without the hold the owner is forgotten here
+                assert!(cancel_of(owner), "the owner's body is still open");
+                let late = begin();
+                assert!(late.tick(0.0), "a run begun after the cancel, inside the same body, is cancelled too");
+                late
+            });
+            drop(late);
+            assert!(!cancel_of(owner), "an idle owner is forgotten when its body ends");
+            let later = owned(owner, begin);
+            assert!(!later.tick(0.0), "a later body of the same owner is not cancelled by the old request");
+            drop(later);
+            assert!(progress_of(owner).is_none() && !cancel_of(owner), "idle again");
         }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {

@@ -27,6 +27,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `p23_symbols.rs` | `bspice app --file` add-part on a scratch catalog: a library model with an `.asy` writes its symbol, `symPins`, pin points and `symbols` entry into the circuit; a passive network gets `p.res` (P23). |
 | `probe_colour_headless.rs` | A probe added headless gets the first free trace colour and removing a probe recolours no other. |
 | `temp_sweep.rs` | The circuit temperature against ngspice and the `--temp` and `--corners` options. |
+| `task_cancel_owners.rs` | `tasks/cancel` stops a task's own runs and no other task's for `tolerance`, `temp_sweep`, `get_report` and `verify_circuit`, the batches they spread over their own threads included: two tasks of one tool work, one is cancelled and its worker logs that its work ended within the stated bound while the other finishes with its own result, through a real `bspice mcp` child. |
 
 ## Folders
 

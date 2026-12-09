@@ -1236,9 +1236,9 @@ cancelled one; `pollInterval` is a suggestion.
 On every status change the server sends `{"jsonrpc":"2.0","method":"notifications/tasks/status","params": Task}`: once
 `working` at creation, then the terminal status. The notification carries no related-task `_meta` (the spec says SHOULD
 NOT) and a client must not depend on it (`tasks/get` is the truth). When the original request carried
-`_meta.progressToken`, the server forwards `notifications/progress` for it while an honest fraction exists (single
-transients and an `fmea` task, whose nominal and fault runs belong to it; the tolerance pool and the report/verify
-builds do not report one) with the related-task `_meta`;
+`_meta.progressToken`, the server forwards `notifications/progress` for it while an honest fraction exists (a run the
+task's owner began: a single transient, the tolerance pool and a temp sweep, a report's steps and its tolerance step, a
+verify analysis, an `fmea` task's nominal and fault runs) with the related-task `_meta`;
 no fake progress is sent.
 
 **Errors.** `-32601` a task on a tool without `"optional"` (`get_circuit` and every other short call; the spec's MUST);
@@ -1267,16 +1267,18 @@ call does. `fmea` writes no session result in a plain call (it runs every analys
 nothing on the session), so a task writes none either: its report lives on the task until its ttl.
 
 **Cancellation.** A cancelled single transient stops at the engine's next progress tick (`run_state` owner of the
-task's worker thread). The same owner stops an `fmea` task: its nominal analysis and every run of its fault pool are
-started under that owner, so the whole failure analysis stops; an `op` or `ac` analysis has no stop tick, so such a
-task finishes its run in the background and its late result is dropped. The tolerance pool, `temp_sweep`, the report and
-verify builds expose only a process-wide stop today, and so does an accurate (vendor-model) `simulate` /
-`run_analysis`: its ngspice path opens a
-job scope of its own inside the task's, so the per-task ngspice group cancel cannot reach it, and it stops only through
-the process-wide ngspice cancel. That stop is used only when no other task is working, so cancelling one task never
-kills another task's run. With another task working, such a tool finishes its batch in the background (its status is
-already `cancelled` and the late result is dropped); a lone one is stopped at once. Either way `tasks/get` shows
-`cancelled` immediately and never changes.
+task's worker thread). The same owner reaches everything a tool spreads over threads of its own: the tolerance pool,
+`temp_sweep` (whose accurate vendor runs are also in the task's ngspice job group, so they stop too), the report build
+and its tolerance step, the verify build (its reference ngspice run on its own thread is in the task's group) and an
+`fmea` task's nominal analysis and fault pool. The owner record is held for the whole task call, so a cancel that lands
+between two runs still stops the runs begun after it. `tasks/cancel` replies at once (`cancelled` before the reply) and
+the worker logs `bspice mcp: task <id> stopped (its work ended)` on stderr when the cancelled call returns. An `op` or
+`ac` analysis has no stop tick, so a task in such a run finishes that run (its late result is dropped). An accurate
+(vendor-model) `simulate` / `run_analysis` / `get_derating` opens an ngspice job scope of its own inside the task's, so
+the per-task ngspice group cancel cannot reach it; it stops only through the process-wide ngspice cancel, used only
+when no other task is working, so cancelling one task never kills another task's run. With another task working such a
+call finishes its ngspice run in the background (its status is already `cancelled` and the late result is dropped); a
+lone one is stopped at once. Either way `tasks/get` shows `cancelled` immediately and never changes.
 
 **App mode.** A task always runs headless on a snapshot, so while the BetterSPICE window is reachable a task-augmented
 call is refused with `-32603` naming the tool: call it plainly and the user sees the run in the window. Without the app
@@ -1284,10 +1286,12 @@ the task runs headless on the open document exactly like the plain call.
 
 **Security.** Stdio has no auth context: the task ids are the only handle, hence 122 OS-random bits, no `tasks/list`
 (one process, one client, no way to tell requestors apart), a one-hour maximum ttl and a cap of four. Creation,
-completion, cancel and expiry are logged on stderr, and so is retrieval (every `tasks/result`, and the first `tasks/get`
+completion, cancel, a cancelled task's work ending and expiry are logged on stderr, and so is retrieval (every
+`tasks/result`, and the first `tasks/get`
 poll of each task; polling a task does not repeat it). Stdout carries JSON-RPC only. Implementation:
 `crates/bs-cli/src/mcp.rs` ("MCP tasks"); tests: `crates/bs-cli/tests/mcp_tasks.rs` (the wire contract, through a real
-`bspice mcp` child).
+`bspice mcp` child) and `crates/bs-cli/tests/task_cancel_owners.rs` (a cancelled task's own runs stop, and no other
+task's, for the tolerance, temp-sweep, report and verify builds).
 
 ## Elicitation (the server asks the user)
 

@@ -3659,16 +3659,20 @@ pub fn data_text(s: &str) -> &str {
 //   never replaces the newer plain result); the loop installs it (F4);
 // - the worker's whole run is inside `catch_unwind`: a panic in a tool fails the task with a `statusMessage` and
 //   answers the blocked `tasks/result` instead of leaving it `working` for ever (F2);
-// - cancellation: the task becomes `cancelled` before the reply and stays so; the worker is asked to stop where the
-//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance pool and the
-//   temp_sweep/report/verify builds expose today). The `fmea` tool's nominal analysis and fault pool run under the
-//   task's owner, so `tasks/cancel` stops them there. Where only a between-runs check exists, the status is already
-//   terminal and the late result is dropped;
+// - cancellation: the task becomes `cancelled` before the reply and stays so; the worker is asked to stop through the
+//   task's run_state owner (every run begun under it, the pools included, and its record is held for the whole call so
+//   a cancel between two runs is not lost) and its ngspice job group (a temp sweep's accurate runs, the verify
+//   reference). The `fmea` tool, the tolerance pool, `temp_sweep`, the report build and the verify build all begin
+//   their runs under that owner, so `tasks/cancel` stops them there. An accurate (vendor) `simulate`/`run_analysis`/
+//   `get_derating` opens its own ngspice scope inside the task's, so it still stops only through the process-wide stop,
+//   used only while no other task is working. Where only a between-runs check exists, the status is already terminal
+//   and the late result is dropped; when the cancelled call returns, the worker logs that its work ended on stderr;
 // - progress is forwarded only when the original request carried `_meta.progressToken`, and only from the engine's
-//   honest fraction (`run_state::progress_of`: a single transient, or an `fmea` task's nominal and fault runs); no
-//   fake progress;
-// - traffic is logged on stderr only (stdout carries JSON-RPC and nothing else): creation, completion, cancel, expiry,
-//   retrieval (every `tasks/result`, the first `tasks/get` of a task) and drops by the finished-task bound.
+//   honest fraction (`run_state::progress_of`: a run the task's owner began, the tolerance pool and a temp sweep
+//   included); no fake progress;
+// - traffic is logged on stderr only (stdout carries JSON-RPC and nothing else): creation, completion, cancel, a
+//   cancelled call's work ending, expiry, retrieval (every `tasks/result`, the first `tasks/get` of a task) and drops by
+//   the finished-task bound.
 
 /// How many tasks may run at once; the 5th task-augmented call is refused with a clear error.
 const TASK_LIMIT: usize = 4;
@@ -4135,7 +4139,10 @@ impl TaskEntry {
 #[derive(Default)]
 struct TaskTable {
     entries: std::collections::BTreeMap<String, TaskEntry>,
-    /// Source of `run_state` owner ids (0 means "no owner" there, so start at 1).
+    /// Source of `run_state` owner ids (0 means "no owner" there, so start at 1). One id serves as both the owner and
+    /// the ngspice job group of a task: a tool scopes a run it begins on a pool thread with
+    /// `run_state::owner_on_this_thread()` as the group, and `tasks/cancel` asks `cancel_of(owner)` and
+    /// `cancel_group(group)` with the same number.
     next_owner: u64,
 }
 
@@ -4258,13 +4265,15 @@ fn result_with_task_meta(task_id: &str, mut result: Value) -> Value {
     result
 }
 
-/// Ask the work of a cancelled (or expired working) task to stop. Every call is idempotent. The per-run stops are
-/// always used (`run_state` owner of the worker thread, an ngspice job group). The `fmea` tool runs its nominal
-/// analysis and every fault-pool job under that owner, so its whole call stops there. The tolerance pool,
-/// `temp_sweep`, the report and the verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it
-/// is used only while no other task is working (`alone`), so cancelling one task never kills another task's run; when
-/// other tasks work, those tools finish their batch in the background and the late result is dropped (the status is
-/// already terminal).
+/// Ask the work of a cancelled (or expired working) task to stop. Every call is idempotent. The per-run stops are always
+/// used: the task's `run_state` owner and its ngspice job group (one id serves as both). Every run the tools begin under
+/// that owner stops, the batches they spread over their own threads included - the tolerance pool, a temp sweep's runs,
+/// the report build and its tolerance step, the verify build (its reference ngspice run is in the task's group) and an
+/// `fmea` task's nominal and fault runs - and the owner's record is held for the whole task call, so a cancel that lands
+/// between two runs still stops the ones begun after it. Only the accurate (vendor) `simulate` / `run_analysis` /
+/// `get_derating` path still needs a process-wide stop: it opens a `bs_ngspice` job scope of its own inside the task's,
+/// so the task's group cannot reach it. That stop is used only while no other task is working (`alone`), so cancelling
+/// one task never kills another task's run.
 fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, alone: bool) {
     cancel.store(true, Ordering::SeqCst);
     bs_engine::analysis::run_state::cancel_of(owner);
@@ -4272,18 +4281,10 @@ fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, 
     if !alone {
         return;
     }
-    match tool {
-        // the tolerance pool and the report / verify builds: a process-wide stop
-        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" => {
-            bs_engine::analysis::run_state::cancel();
-            bs_ngspice::cancel();
-        }
-        // a single transient stops at its next tick through the owner; the accurate (vendor) path opens its own
-        // ngspice scope inside the task's, so it is stopped by the process-wide cancel
-        "simulate" | "run_analysis" | "get_derating" => {
-            bs_ngspice::cancel();
-        }
-        _ => {}
+    // a single transient stops at its next tick through the owner; the accurate (vendor) path opens its own ngspice
+    // scope inside the task's, so it is stopped by the process-wide cancel
+    if matches!(tool, "simulate" | "run_analysis" | "get_derating") {
+        bs_ngspice::cancel();
     }
 }
 
@@ -4387,6 +4388,7 @@ fn task_worker(job: TaskJob) {
 /// client could wait for it until the ttl purged the task.
 fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Value) -> Result<Value, hub::RpcError>) {
     if job.cancel.load(Ordering::SeqCst) {
+        eprintln!("bspice mcp: task {} stopped (its work ended)", job.id);
         return;
     }
     let mut headless = Headless { doc: job.doc.clone(), path: job.path.clone(), no_save: job.no_save, scratch: job.scratch, ..Default::default() };
@@ -4418,6 +4420,7 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
     };
     if job.cancel.load(Ordering::SeqCst) {
         // cancelled (or expired) while it ran: the status is already terminal and no late result is published
+        eprintln!("bspice mcp: task {} stopped (its work ended)", job.id);
         return;
     }
     // the sequence number the run took when it wrote its last result (0 when the tool wrote none)

@@ -463,10 +463,14 @@ fn one(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], values:
     }
 }
 
-/// Run `plan` (part values per run) at most `MAX_JOBS` at a time; the results keep the plan's order.
+/// Run `plan` (part values per run) at most `MAX_JOBS` at a time; the results keep the plan's order. The pool runs under
+/// the caller's [`analysis::run_state`] owner, so a task that began this analysis can stop every run it spread out
+/// (`cancel_of`) and not only the one on its own thread; a caller with no owner (the CLI, the app without a run id) gets
+/// owner 0, which is `threads::map_n`.
 fn run_many(c: &Circuit, spec: &Spec, defs: &[MeasureDef], parts: &[TolPart], plan: Vec<Vec<f64>>) -> Vec<RunResult> {
     let t = threads::for_jobs(plan.len()).min(MAX_JOBS);
-    threads::map_n(&plan, t, |v| one(c, spec, defs, parts, v.clone()))
+    let owner = analysis::run_state::owner_on_this_thread();
+    threads::map_n_owned(owner, &plan, t, |v| one(c, spec, defs, parts, v.clone()))
 }
 
 /// The tolerance analysis. Errors only for a bad request (no runs); a run that fails is a result (`error`).
