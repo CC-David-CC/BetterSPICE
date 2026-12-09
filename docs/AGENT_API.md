@@ -73,7 +73,7 @@ comparing agents with and without it.
 
 ### Raw WebSocket
 
-1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date.
+1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date. On Linux and macOS the file is created with mode 0600 (folder 0700) and is never readable by other accounts: when the app or `bspice serve` finds a token file that group or others can read, or that another account owns, it makes a new token and writes it to both places, so a running app's older token no longer matches the file (a client then reads the new token; restart the app that kept the old one).
 2. Connect to `ws://127.0.0.1:47800/?token=<token>&agent=<name>` (or send `{"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"…","agent":"…"}}` first, or pass `Authorization: Bearer <token>`).
 3. Call `hello`, then `subscribe` to receive events.
 

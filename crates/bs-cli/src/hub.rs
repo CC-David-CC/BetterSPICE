@@ -240,44 +240,73 @@ fn token_in(p: &std::path::Path) -> Option<String> {
 
 /// The app's token: the shared file, else the one an older version left in the settings folder, else a new one. Written
 /// to the shared place (and the old one, for older clients) on every start, so the token every client reads is the one
-/// of the window that is running.
+/// of the window that is running. A file other accounts could read (Linux, macOS: group or others have access, or
+/// another account owns it) is not trusted, its token may be known: a new token replaces it, in both files. The files
+/// are created private from the start (see [`keep_token`]). Windows: the user's profile folder is private and nothing
+/// is changed there.
 pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
-    let p = token_path();
-    let old = old_token_path();
-    let t = token_in(&p).or_else(|| old.as_deref().and_then(token_in)).unwrap_or_else(random_token);
-    for f in std::iter::once(&p).chain(old.iter()) {
-        if token_in(f).as_deref() == Some(t.as_str()) {
-            private_to_user(f);
-            continue;
-        }
-        let write = || -> Result<(), String> {
-            if let Some(d) = f.parent() {
-                std::fs::create_dir_all(d).map_err(|e| format!("Cannot create {}: {e}.", d.display()))?;
-            }
-            std::fs::write(f, &t).map_err(|e| format!("Cannot write the agent token file {}: {e}.", f.display()))
-        };
-        if f == &p {
-            write()?;
-        } else if let Err(e) = write() {
-            eprintln!("BetterSPICE: {e} (only older bspice versions read it)");
-        }
-        private_to_user(f);
-    }
-    Ok((t, p))
+    load_or_create_token_at(&token_path(), old_token_path().as_deref())
 }
 
-/// The token gives control of the app: other users of the machine must not read it. (`%APPDATA%` is private on Windows;
-/// on Linux the file was world-readable.)
-fn private_to_user(p: &std::path::Path) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Err(e) = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600)) {
-            eprintln!("BetterSPICE: cannot make the agent token {} private: {e}", p.display());
+fn load_or_create_token_at(p: &std::path::Path, old: Option<&std::path::Path>) -> Result<(String, PathBuf), String> {
+    // a token read from a file others could read is burnt: no file may keep it
+    let burnt: Vec<String> = std::iter::once(p).chain(old).filter(|f| !private_to_user(f)).filter_map(token_in).collect();
+    let usable = |f: &std::path::Path| token_in(f).filter(|t| private_to_user(f) && !burnt.contains(t));
+    let t = usable(p).or_else(|| old.and_then(usable)).unwrap_or_else(random_token);
+    for f in std::iter::once(p).chain(old) {
+        if private_to_user(f) && token_in(f).as_deref() == Some(t.as_str()) {
+            continue;
+        }
+        match keep_token(f, &t) {
+            Ok(()) => {}
+            Err(e) if f == p => return Err(format!("Cannot write the agent token file {}: {e}.", f.display())),
+            Err(e) => eprintln!("BetterSPICE: Cannot write the agent token file {}: {e}. (only older bspice versions read it)", f.display()),
         }
     }
+    Ok((t, p.to_path_buf()))
+}
+
+/// Write the token to a new file that is private from the start (mode 0600 in a 0700 folder it creates; Linux, macOS),
+/// then move it over `p`, so there is no moment the token is readable by others. Same code path as the browser token
+/// (`src-tauri/src/browser.rs`).
+fn keep_token(p: &std::path::Path, t: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(d) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut b = std::fs::DirBuilder::new();
+        b.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+        b.create(d)?;
+    }
+    let tmp = p.with_extension(format!("new{}", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let r = o.open(&tmp).and_then(|mut f| f.write_all(t.as_bytes())).and_then(|()| std::fs::rename(&tmp, p));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+/// Is the file `p` there, owned by this user, with no access for the group or others (Linux, macOS)? The token gives
+/// control of the app: other users of the machine must not read it. Windows keeps the user's profile folder private
+/// (the token lives under `%USERPROFILE%` and `%APPDATA%`), so there it is only "the file is there".
+fn private_to_user(p: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        extern "C" {
+            fn geteuid() -> u32;
+        }
+        // SAFETY: geteuid takes no arguments, cannot fail and touches no memory.
+        let me = unsafe { geteuid() };
+        std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.mode() & 0o077 == 0 && m.uid() == me)
+    }
     #[cfg(not(unix))]
-    let _ = p;
+    p.is_file()
 }
 
 /// Token for clients (MCP server): the shared file, else the one older app versions write.
@@ -818,17 +847,71 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod token_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("bs-token-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
     #[test]
-    fn the_token_file_is_private() {
+    fn a_new_token_is_kept_and_leaves_no_temp_file() {
+        let d = scratch("new");
+        let p = d.join("cfg").join("agent-token");
+        let (t, got) = load_or_create_token_at(&p, None).unwrap();
+        assert_eq!(got, p);
+        assert_eq!(t.len(), 64);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+        assert_eq!(load_or_create_token_at(&p, None).unwrap().0, t, "a private token is kept");
+        assert_eq!(std::fs::read_dir(p.parent().unwrap()).unwrap().count(), 1, "no temp file left");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    fn mode(p: &std::path::Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
-        let p = std::env::temp_dir().join(format!("bs-token-{}", std::process::id()));
-        std::fs::write(&p, "x").unwrap();
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777
+    }
+
+    /// Created private from the start, the folder too (not chmod after the write).
+    #[cfg(unix)]
+    #[test]
+    fn a_new_token_file_is_private_from_the_start() {
+        let d = scratch("mode");
+        let p = d.join("cfg").join("agent-token");
+        let old = d.join("old").join("agent-token");
+        load_or_create_token_at(&p, Some(&old)).unwrap();
+        assert_eq!(mode(&p), 0o600, "token file");
+        assert_eq!(mode(&old), 0o600, "old copy");
+        assert_eq!(mode(p.parent().unwrap()), 0o700, "token folder");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A file others could read (an older version wrote it so, or another account put it there): its token may be known,
+    /// so a new one replaces it, in both files.
+    #[cfg(unix)]
+    #[test]
+    fn a_token_file_others_could_read_is_rotated() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("rotate");
+        let p = d.join("cfg").join("agent-token");
+        let old = d.join("old").join("agent-token");
+        let (t, _) = load_or_create_token_at(&p, Some(&old)).unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
-        super::private_to_user(&p);
-        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
-        let _ = std::fs::remove_file(&p);
+        let (t2, _) = load_or_create_token_at(&p, Some(&old)).unwrap();
+        assert_ne!(t2, t, "a token others could read is kept");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), t2);
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), t2, "the old copy follows");
+        assert_eq!(mode(&p), 0o600);
+        // the old copy alone readable by others: it is not adopted either
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let (t3, _) = load_or_create_token_at(&p, Some(&old)).unwrap();
+        assert_ne!(t3, t2);
+        assert_eq!(mode(&old), 0o600);
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
 

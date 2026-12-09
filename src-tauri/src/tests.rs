@@ -580,6 +580,7 @@ fn the_agent_token_is_shared_outside_appdata_and_kept_in_the_old_place() {
     let _ = std::fs::remove_file(&new);
     std::fs::create_dir_all(old.parent().unwrap()).unwrap();
     std::fs::write(&old, "0123456789abcdef0123456789abcdef").unwrap();
+    private_file(&old); // a file others could read is not trusted (Linux, macOS)
     let (t, p) = bs_cli::hub::load_or_create_token().unwrap();
     assert_eq!(t, "0123456789abcdef0123456789abcdef", "the older version's token is kept");
     assert_eq!(p, new);
@@ -588,10 +589,18 @@ fn the_agent_token_is_shared_outside_appdata_and_kept_in_the_old_place() {
     if new != old {
         // the shared file wins over a different old one, which is brought in line for older clients
         std::fs::write(&old, "ffffffffffffffffffffffffffffffff").unwrap();
+        private_file(&old);
         let (t2, _) = bs_cli::hub::load_or_create_token().unwrap();
         assert_eq!(t2, t);
         assert_eq!(std::fs::read_to_string(&old).unwrap().trim(), t);
     }
+}
+
+fn private_file(p: &std::path::Path) {
+    #[cfg(unix)]
+    std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    #[cfg(not(unix))]
+    let _ = p;
 }
 
 /// What the window waits for at startup on the Rust side, timed: the app's setup work (token, control API listen,
