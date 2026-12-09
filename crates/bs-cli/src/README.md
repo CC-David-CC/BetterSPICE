@@ -17,7 +17,7 @@
 | `import_cmd.rs` | `bspice import`: schematics and netlists to `.bsc` with an import report. |
 | `lib.rs` | Library root: the shared modules. |
 | `main.rs` | The `bspice` program: argument parsing and command dispatch. |
-| `mcp.rs` | `bspice mcp`: the MCP server over stdio, with the tool list, the dispatch, and the task support (`params.task`, `tasks/get`, `tasks/result`, `tasks/cancel`: one worker thread per task, a shared stdout writer, ttl and concurrency limits). |
+| `mcp.rs` | `bspice mcp`: the MCP server over stdio, with the tool list, the dispatch, the task support (`params.task`, `tasks/get`, `tasks/result`, `tasks/cancel`: one worker thread per task, a shared stdout writer, ttl and concurrency limits) and MCP elicitation (the stdin reader thread and pending-request map, the client capability, `Session::elicit`, and the missing-circuit / overwrite / app-edit questions). |
 | `mcp_skills.rs` | Serves the agent skills through the MCP skills extension, with a SHA-256 for each file. |
 | `model_symbol.rs` | What a catalog model draws beyond its generated box (P13, P23): `lookup` (its LTspice symbol, else the resistors of a passive network), `for_id` for the desktop library and Assign model, `attach` for `add_part`. |
 | `models_cmd.rs` | `bspice models ...`: the vendor model pipeline from `bs-models`. |

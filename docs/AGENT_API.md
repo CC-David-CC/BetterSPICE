@@ -1117,6 +1117,94 @@ poll of each task; polling a task does not repeat it). Stdout carries JSON-RPC o
 `crates/bs-cli/src/mcp.rs` ("MCP tasks"); tests: `crates/bs-cli/tests/mcp_tasks.rs` (the wire contract, through a real
 `bspice mcp` child).
 
+## Elicitation (the server asks the user)
+
+MCP elicitation ([spec 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation),
+`elicitation/create`): the **client** shows its user a question the server needs answered mid-call and returns the
+answer. `bspice mcp` asks only for input a tool cannot proceed without, never for a secret, and only when the client
+declared that it can.
+
+**Capability (client side; the server advertises nothing).** A client declares form-mode elicitation once in
+`initialize` (2025-06-18 era) or on every request (2026-07-28 era); the two forms carry the same object:
+
+```json
+{"capabilities": {"elicitation": {}}}
+{"_meta": {"io.modelcontextprotocol/clientCapabilities": {"elicitation": {}}}}
+```
+
+A bare `{}` is the legacy form declaration. If the client splits the modes (`{"elicitation": {"form": {}, "url": {}}}`),
+`form` must be present. A client that declared nothing — or only `url` — is never asked and keeps today's behaviour. The
+server's own `initialize` / `server/discover` capabilities do not grow an `elicitation` member: asking is the client's
+choice, and `capabilities.tasks.requests` stays exactly `tools.call`.
+
+**The question (server → client, form mode only).**
+
+```json
+{"jsonrpc":"2.0","id":11,"method":"elicitation/create","params":{
+  "message":"No circuit is open. Which .bsc file should `simulate` use?",
+  "requestedSchema":{"type":"object","properties":{
+    "path":{"type":"string","title":"Circuit file","description":"Absolute path, or a path relative to the working folder."}},
+    "required":["path"]}}}
+```
+
+`params` is exactly `message` + `requestedSchema`. The schema is always a flat object of primitive fields, each with a
+`title` and a `description`, at most three fields; this server asks for one `path` string or one `confirm` boolean. No
+`url` mode, no sensitive data.
+
+**The answer (client → server).** A JSON-RPC response to that id:
+
+```json
+{"jsonrpc":"2.0","id":11,"result":{"action":"accept","content":{"path":"C:\\circuits\\divider.bsc"}}}
+{"jsonrpc":"2.0","id":11,"result":{"action":"decline"}}
+{"jsonrpc":"2.0","id":11,"result":{"action":"cancel"}}
+```
+
+The `tools/call` reply comes after the answer. An `accept` is validated, never trusted: a missing or wrongly typed
+`path`, or an unknown `action`, is the refusal "The answer could not be used, so nothing was done."; a client `error` is
+"The MCP client could not show the question, so nothing was done."; an `accept` whose `confirm` is not exactly `true`
+counts as a decline.
+
+**When a tool asks (and when it does not).**
+
+| Question | Tools | Accept |
+|---|---|---|
+| The circuit to run, when none is open (headless) | `simulate`, `run_analysis`, `tolerance`, `temp_sweep`, `fmea` (no `path` argument), `get_report`, `get_derating`, `verify_circuit` | opens the named file as `open_circuit {path}` (document and path, last result cleared), then runs the tool |
+| A missing `path` argument (headless) | `open_circuit` (no `path` / `json`), `save_circuit` (a never-saved circuit), `import_file` (no `path`, no `name` + `base64`); `export_spice` in both modes | fills `path` and runs the call with it |
+| Replacing an existing file | `get_report` / `get_derating` (`out`), `save_circuit` (an explicit path that is not its own file), `create_part` (`path` + `part`); headless, except the two reports in app mode too | writes as today and remembers the file for the session (a second write is not asked about again) |
+| Changing the circuit in the user's window (app mode) | `apply`, `add_part`, `add_wire`, `set_param`, `delete`, `move`, `create_symbol`, `place_part`, `create_part`, `measure` with `save: true` | forwards the call as today; one permission per session, and a declined edit is never forwarded |
+
+`measure`, `get_waveform` and `get_measurements` are never asked: their missing input is a simulation, not a path.
+Expensive runs (`fmea` with thousands of faults, a large `tolerance`) are not asked about today. A task-augmented
+`tools/call` asks the input and overwrite questions before the task is created (a worker never asks), and the task then
+runs on the accepted circuit.
+
+**Decline, cancel, timeout.** Three distinct `isError` tool results, and nothing is changed in all three: "The user
+declined to give a circuit file, so nothing ran.", "The user cancelled the question, so nothing ran." / "… nothing was
+written." / "… nothing was changed.", and "The user did not answer within 300 s, so nothing ran." Each names the way
+out (pass the argument explicitly, or call again). There is never a silent default and never a retry with a made-up
+value. A client without the capability keeps today's behaviour: confirmations happen silently, and a missing input
+refuses with today's error plus "This MCP client does not declare elicitation (`capabilities.elicitation`), so the
+server cannot ask for a circuit file. Open one with `open_circuit` first."
+
+**Timeout.** The server waits 300 000 ms (5 min) by default; a human is deciding. `BSPICE_ELICIT_TIMEOUT_MS` sets a
+positive whole number of milliseconds (clamped 50 ms .. 1 h; a bad value is reported on stderr and the default is used).
+After a timeout the request is announced as `notifications/cancelled` and a late answer is dropped.
+
+**App, headless, no client.** `bspice mcp` asks on stdio when the client declared elicitation: headless, and in app mode
+before forwarding. The question is always the MCP client's; the BetterSPICE window is not an MCP client and is never
+asked. `bspice app`, `bspice app --file/--headless` and unit-test sessions have no MCP client: they never ask and keep
+their own path.
+
+**Security and UX.** No secrets are ever asked for (no password / token / key / credential / card field, no url mode);
+the message is one or two plain sentences (what, why, what happens on decline) and never carries untrusted circuit
+text; every accept is validated; the only values asked for are a file path and a yes/no. Questions are logged on stderr
+by id and action only, never the content (a path can be personal).
+
+**Code and tests.** `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2)": the stdin reader thread and pending-request
+map, the capability parsing, `Session::elicit`, the schema guard, the timeout, and the call sites). Tests:
+`crates/bs-cli/tests/mcp_elicit.rs` (the wire contract, through a real `bspice mcp` child, including the fake-window app
+case).
+
 ## Events
 
 Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subscribe`:
@@ -1134,7 +1222,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` either not authenticated (the message gives the token path; no `data`) or an edit refused because the user pressed **Take over** (the message starts `user took over:`, `data` is `{"reason": "took_over", "retry_s": <seconds>}`: wait that long and retry, or ask the user; read-only calls such as `get_circuit` still answer), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags), `-32011` an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4), `-32012` a tool that acts on the user's view called with no window to act on (headless; `bspice app` exit 3), `-32013` a drawing refused by the drawing check (see [Drawing for the user](#drawing-for-the-user); `bspice app` exit 1). MCP returns tool failures as results with `isError: true` and the same text.
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` either not authenticated (the message gives the token path; no `data`) or an edit refused because the user pressed **Take over** (the message starts `user took over:`, `data` is `{"reason": "took_over", "retry_s": <seconds>}`: wait that long and retry, or ask the user; read-only calls such as `get_circuit` still answer), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags), `-32011` an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4), `-32012` a tool that acts on the user's view called with no window to act on (headless; `bspice app` exit 3), `-32013` a drawing refused by the drawing check (see [Drawing for the user](#drawing-for-the-user); `bspice app` exit 1). MCP returns tool failures as results with `isError: true` and the same text. A tool that refuses because an elicitation was declined, cancelled or timed out is such an `isError` result, not a JSON-RPC error (see [Elicitation (the server asks the user)](#elicitation-the-server-asks-the-user)).
 
 ## Tool results are data
 
@@ -1179,6 +1267,7 @@ error (`isError: true`) comes inside one data marker:
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
 | MCP tasks (long calls in the background) | `crates/bs-cli/src/mcp.rs` ("MCP tasks": the task table, one worker per task, the shared stdout writer, `tasks/get` / `tasks/result` / `tasks/cancel`, ttl, the four-task cap and the finished-task bound, the worker's panic guard); the wire contract and tests in `crates/bs-cli/tests/mcp_tasks.rs` |
+| MCP elicitation (the server asks the user) | `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2)": the stdin reader thread and pending-request map, the client capability in both eras, `Session::elicit` with the schema guard and `BSPICE_ELICIT_TIMEOUT_MS`, the missing-circuit / missing-path / overwrite / app-edit call sites); the wire contract and tests in `crates/bs-cli/tests/mcp_elicit.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
 | Derating and smoke report | `crates/bs-engine/src/stress.rs` (`DeratingState`, `DeratingRow`, `DeratingSummary`, `derate`), `crates/bs-cli/src/sim.rs` (`derate_path` / `derate_in`, the JSON, text and HTML), `crates/bs-verify/src/report_sec.rs` (the report section and its summary tile) |
 | Failure analysis: the mode and overstress tables, the fault transforms and the FMEA runner | `crates/bs-engine/src/failure_modes.rs` + `crates/bs-engine/data/failure-modes.json` (mode table, overstress table and its per-part `overstress` override, resolution, transforms), `crates/bs-engine/src/fmea.rs` (stage-1 runner and the stage-2 cascade loop, `maxDepth`, severity 3, `cascade`, JSON/CSV), `crates/bs-engine/src/stress.rs` (`derate`, the SMOKE the cascade reads), `crates/bs-engine/src/diag.rs` (`W_CASCADE_DEPTH`), `fmea_doc` in `crates/bs-cli/src/mcp.rs` (the tool and the `maxDepth` argument) |

@@ -3,15 +3,22 @@
 //! Every tool mirrors a control-API method (docs/AGENT_API.md). When the BetterSPICE app (or the
 //! `bspice serve` relay with a browser tab) is reachable on 127.0.0.1:47800, calls are forwarded so the
 //! user sees every change live; otherwise the server edits `.bsc` files and runs the engine headlessly.
+//!
+//! MCP elicitation (M2): a client that declared `capabilities.elicitation` may be asked one form-mode question while
+//! a tool call is blocked (the circuit a run tool needs, an overwrite confirmation, permission for an app-window edit).
+//! The stdio loop runs a stdin reader thread so the client's answer reaches the waiting tool; see the "MCP
+//! elicitation (M2)" section and docs/AGENT_API.md ("Elicitation").
 use crate::diag::DiagJson;
 use crate::hub::{self, DEFAULT_PORT};
 use base64::Engine as _;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, ErrorKind, Write};
 use std::net::TcpStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tungstenite::{stream::MaybeTlsStream, Message, WebSocket};
@@ -201,6 +208,16 @@ fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
 
 /// Tools that act on the user's view: they need the window and have no headless form.
 pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part", "get_energy"];
+
+/// MCP elicitation class A: the tools that run their own analysis on a circuit, so a file the user names is useful when
+/// no document is open. `measure`, `get_waveform` and `get_measurements` read the last run, which a path cannot give
+/// them: they keep their own error and are never asked.
+const CIRCUIT_TOOLS: &[&str] = &["simulate", "run_analysis", "tolerance", "temp_sweep", "fmea", "get_report", "get_derating", "verify_circuit"];
+
+/// MCP elicitation class C: the forwarded tools that change the circuit open in the user's window (one permission
+/// question per session; `measure` with `save: true` is added at the call site). Opens are not included (the window
+/// opens a new tab and never replaces the user's work), nor the view tools or the live-simulation controls.
+const EDIT_TOOLS: &[&str] = &["apply", "add_part", "add_wire", "set_param", "delete", "move", "create_symbol", "place_part", "create_part"];
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
@@ -2161,6 +2178,18 @@ pub struct Session {
     /// Where the server writes whole JSON-RPC lines: the loop and every task worker share it, so two writers never
     /// interleave a line. None in `bspice app` and in unit tests (no task can be created then).
     out: Option<SharedOut>,
+    /// M2 elicitation: the client's declared capability. The latest declaration wins (an `initialize` of the old era,
+    /// or the per-request `_meta[".../clientCapabilities"]` of the modern one).
+    caps: ElicitCaps,
+    /// The pending-request map of this stdio session (`run_stdio` sets it). None in `bspice app` and in unit tests:
+    /// those have no MCP client, so no question is ever asked and the caller keeps today's path.
+    elicits: Option<Arc<Elicit>>,
+    /// The user allowed edits of the circuit open in their window for the rest of this session (class C: one question
+    /// per session, not per edit).
+    edit_allowed: bool,
+    /// Files this session may overwrite without asking again: a path the user accepted, or one the session wrote
+    /// itself (class B: a second report to the same `out` is not asked about again).
+    writes_allowed: Vec<String>,
 }
 
 #[cfg(test)]
@@ -2180,12 +2209,27 @@ impl Session {
             scratch: false,
             tasks: Arc::new(Mutex::new(TaskTable::default())),
             out: None,
+            caps: ElicitCaps::default(),
+            elicits: None,
+            edit_allowed: false,
+            writes_allowed: Vec::new(),
         }
     }
 
     /// One writer for the loop's replies and the task workers' notifications and blocked answers (`run_stdio`).
     fn set_writer(&mut self, out: SharedOut) {
         self.out = Some(out);
+    }
+
+    /// The pending-request map of a stdio session (`run_stdio`). A session without one has no MCP client peer.
+    fn set_elicits(&mut self, elicits: Arc<Elicit>) {
+        self.elicits = Some(elicits);
+    }
+
+    /// Store what the client declared. The newest declaration wins: an old-era `initialize` value, or the modern
+    /// per-request `_meta[".../clientCapabilities"]`, replaces it (a session that mixes eras keeps the latest).
+    fn set_client_caps(&mut self, caps: &Value) {
+        self.caps = ElicitCaps { form: elicitation_form(caps) };
     }
 
     /// Write one JSON-RPC message (a reply or a notification). Dropped when the session has no writer.
@@ -2354,17 +2398,301 @@ impl Session {
         }
     }
 
+    // ---------------------------------------------------------------- elicitation (M2)
+
+    /// The wait a refusal names.
+    fn elicit_wait(&self) -> String {
+        wait_text(self.elicits.as_ref().map(|e| e.timeout).unwrap_or(ELICIT_TIMEOUT_DEFAULT))
+    }
+
+    /// Ask one form-mode question and wait for the answer. None: this session has no MCP client peer or the client
+    /// did not declare form elicitation (never ask: the caller keeps today's path). A timeout is an answer
+    /// (`ElicitAnswer::Timeout`); Err is a protocol failure that did nothing.
+    fn elicit(&self, message: &str, schema: Value) -> Result<Option<ElicitAnswer>, hub::RpcError> {
+        let Some(el) = &self.elicits else { return Ok(None) };
+        if !self.caps.form {
+            return Ok(None);
+        }
+        if let Some(why) = check_form_schema(&schema) {
+            return Err(hub::RpcError::new(
+                hub::E_PARAMS,
+                format!("Internal error: the elicitation schema is not a flat form object ({why}). Nothing was asked."),
+            ));
+        }
+        let id = el.next.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = mpsc::channel();
+        el.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id, tx);
+        let n = schema["properties"].as_object().map(|o| o.len()).unwrap_or(0);
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "elicitation/create",
+            "params": {"message": message, "requestedSchema": schema}
+        });
+        if !write_line(&el.out, &request) {
+            drop(el.take(id));
+            return Err(tool_err("The MCP client closed its end, so the question could not be asked. Nothing was done."));
+        }
+        eprintln!("{}: elicitation {id} sent (form, {n} properties)", self.who);
+        match rx.recv_timeout(el.timeout) {
+            Ok(v) if v.get("__cancelled").is_some() => {
+                eprintln!("{}: elicitation {id} cancelled", self.who);
+                Ok(Some(ElicitAnswer::Cancel))
+            }
+            Ok(v) => {
+                if v.get("error").is_some() {
+                    eprintln!("{}: elicitation {id} failed (the client answered a JSON-RPC error)", self.who);
+                    return Err(tool_err("The MCP client could not show the question, so nothing was done. Pass the value explicitly and call the tool again."));
+                }
+                match v.pointer("/result/action").and_then(Value::as_str).unwrap_or("") {
+                    "accept" => {
+                        eprintln!("{}: elicitation {id} accepted", self.who);
+                        Ok(Some(ElicitAnswer::Accept(v.pointer("/result/content").cloned().unwrap_or(Value::Null))))
+                    }
+                    "decline" => {
+                        eprintln!("{}: elicitation {id} declined", self.who);
+                        Ok(Some(ElicitAnswer::Decline))
+                    }
+                    "cancel" => {
+                        eprintln!("{}: elicitation {id} cancelled", self.who);
+                        Ok(Some(ElicitAnswer::Cancel))
+                    }
+                    _ => {
+                        eprintln!("{}: elicitation {id} got no usable action", self.who);
+                        Err(tool_err(UNUSABLE_ANSWER))
+                    }
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                drop(el.take(id));
+                // The page asks a timed-out request to be announced as cancelled; the id is gone, so a late answer is
+                // dropped like any unknown response (a late accept never runs the tool).
+                write_line(&el.out, &json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id, "reason": "timeout"}}));
+                eprintln!("{}: elicitation {id} timed out after {}", self.who, wait_text(el.timeout));
+                Ok(Some(ElicitAnswer::Timeout))
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                drop(el.take(id));
+                Err(tool_err("The MCP client closed its input while the question was open, so nothing was done."))
+            }
+        }
+    }
+
+    /// Class A: ask for the circuit a run tool needs. None: the client cannot be asked (the caller keeps today's
+    /// error); Some(path): open it, then run the tool.
+    fn ask_circuit(&mut self, name: &str) -> Result<Option<String>, hub::RpcError> {
+        let message = format!("No circuit is open. Which .bsc file should `{name}` use?");
+        match self.elicit(&message, path_schema())? {
+            None => Ok(None),
+            Some(answer) => circuit_answer(answer, name, &self.elicit_wait()),
+        }
+    }
+
+    /// Class A': ask for the `path` argument a tool needs; Some(path): call the tool once with it filled.
+    fn ask_path_argument(&mut self, tool: &str, what: &str) -> Result<Option<String>, hub::RpcError> {
+        let message = format!("`{tool}` needs {what}. Which path should it use?");
+        match self.elicit(&message, path_schema())? {
+            None => Ok(None),
+            Some(answer) => path_argument_answer(answer, tool, what, &self.elicit_wait()),
+        }
+    }
+
+    /// Class C: ask before the first edit of the circuit open in the user's window. Ok: allowed, or the client cannot
+    /// be asked (then today's forward happens); Err: declined, cancelled or timed out, nothing is forwarded.
+    fn ask_edit_permission(&mut self, tool: &str) -> Result<(), hub::RpcError> {
+        let message = format!("The agent wants to change the circuit open in your window (`{tool}`). Allow it?");
+        let answer = self.elicit(&message, confirm_schema("Allow the change", "Change the circuit in your window."))?;
+        let Some(answer) = answer else { return Ok(()) };
+        match confirm_answer(answer, ConfirmKind::Edit, &self.elicit_wait())? {
+            true => {
+                self.edit_allowed = true;
+                Ok(())
+            }
+            false => Err(tool_err("The user did not allow changes to the circuit in their window, so nothing was changed. Call it again after the user allows the change.")),
+        }
+    }
+
+    /// Class B: ask before replacing an existing file. Ok: write it (allowed, or no capability: today's behaviour).
+    fn confirm_overwrite(&mut self, what: &str, file: &Path, way: &str) -> Result<(), hub::RpcError> {
+        if !file.is_file() || self.write_allowed(file) {
+            return Ok(());
+        }
+        let message = format!("The {what} {} exists and will be replaced. Nothing is written unless you accept.", file.display());
+        let answer = self.elicit(&message, confirm_schema("Overwrite", "Replace the existing file."))?;
+        let Some(answer) = answer else { return Ok(()) };
+        match confirm_answer(answer, ConfirmKind::Overwrite, &self.elicit_wait())? {
+            true => {
+                self.remember_write(file);
+                Ok(())
+            }
+            false => Err(tool_err(format!("The user kept the existing file, so nothing was written. {way}"))),
+        }
+    }
+
+    /// Class B: the file a call would replace, if it exists. `what` names it in the question, `way` is the way out.
+    fn overwrite_target(&mut self, name: &str, args: &Value) -> Option<(&'static str, PathBuf, &'static str)> {
+        const OUT_WAY: &str = "Pass a different `out` to write elsewhere.";
+        match name {
+            "get_report" => {
+                let file = match args.get("out").and_then(Value::as_str) {
+                    Some(o) => PathBuf::from(o),
+                    None => match self.report_base_path() {
+                        Some(p) => p.with_extension("report.html"),
+                        None => {
+                            let doc = self.headless.doc.clone().unwrap_or(Value::Null);
+                            std::env::temp_dir().join(format!("{}-report.html", slug(doc["name"].as_str().unwrap_or("circuit"))))
+                        }
+                    },
+                };
+                Some(("report", file, OUT_WAY))
+            }
+            "get_derating" => args.get("out").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|o| ("report", PathBuf::from(o), OUT_WAY)),
+            // a save to the session's own file is not an overwrite question (it is the normal save)
+            "save_circuit" if !self.window_reachable() => {
+                let target = PathBuf::from(args.get("path").and_then(Value::as_str)?);
+                if self.headless.path.as_ref().is_some_and(|own| crate::fsx::same_file(own, &target)) {
+                    return None;
+                }
+                Some(("circuit file", target, "Pass a different `path` to save a copy."))
+            }
+            "create_part" if !self.window_reachable() && args.get("bspart").is_none() => {
+                Some(("part file", PathBuf::from(args.get("path").and_then(Value::as_str)?), "Pass a different `path` to write elsewhere."))
+            }
+            _ => None,
+        }
+    }
+
+    /// Class B, at the one place every write goes through: ask when the target exists and this session may not write
+    /// it (or already wrote it). A client without the capability writes as today, with no question.
+    fn confirm_overwrites(&mut self, name: &str, args: &Value) -> Result<(), hub::RpcError> {
+        match self.overwrite_target(name, args) {
+            Some((what, file, way)) => self.confirm_overwrite(what, &file, way),
+            None => Ok(()),
+        }
+    }
+
+    /// The circuit file a report defaults its `out` next to (the window's when it is reachable).
+    fn report_base_path(&mut self) -> Option<PathBuf> {
+        if let Some(app) = self.app() {
+            return app.call("get_circuit", json!({}), Duration::from_secs(30)).ok().and_then(|v| v.get("path").and_then(|p| p.as_str()).map(PathBuf::from));
+        }
+        self.headless.path.clone()
+    }
+
+    fn write_allowed(&self, file: &Path) -> bool {
+        let shown = file.to_string_lossy();
+        self.writes_allowed.iter().any(|p| p.eq_ignore_ascii_case(&shown) || crate::fsx::same_file(Path::new(p), file))
+    }
+
+    fn remember_write(&mut self, file: &Path) {
+        let shown = file.to_string_lossy().to_string();
+        if !self.writes_allowed.iter().any(|p| p.eq_ignore_ascii_case(&shown)) {
+            self.writes_allowed.push(shown);
+        }
+    }
+
+    /// Remember a file a class-B tool wrote, so a later write to it is not asked about.
+    fn note_written(&mut self, name: &str, v: &Value) {
+        let key = match name {
+            "get_report" | "get_derating" => "out",
+            "save_circuit" => "path",
+            "create_part" => "written",
+            _ => return,
+        };
+        if let Some(p) = v.get(key).and_then(Value::as_str) {
+            self.remember_write(Path::new(p));
+        }
+    }
+
+    /// Open an accepted path as the session's document, with the same code as `open_circuit {path}`.
+    fn open_document(&mut self, path: &str) -> Result<(), hub::RpcError> {
+        self.headless.call("open_circuit", &json!({"path": path})).map(|_| ())
+    }
+
+    /// What one call needs before it runs, at the public entry (before the drawing gate, so the gate sees the accepted
+    /// circuit and its own inner `call_tool_raw("apply", ...)` never asks again). Returns the arguments to use (a filled
+    /// `path`), and the note to add to a refusal when the client cannot be asked.
+    fn preflight_input(&mut self, name: &str, args: &Value) -> Result<(Option<Value>, Option<&'static str>), hub::RpcError> {
+        let asks_c = EDIT_TOOLS.contains(&name) || (name == "measure" && args.get("save").and_then(Value::as_bool) == Some(true));
+        let asks_a = CIRCUIT_TOOLS.contains(&name);
+        let asks_path = matches!(name, "open_circuit" | "save_circuit" | "export_spice" | "import_file");
+        if !(asks_c || asks_a || asks_path) {
+            return Ok((None, None));
+        }
+        // export_spice reads a file on disk and never connects to the window, so asking the app would only report it
+        let app = name != "export_spice" && self.window_reachable();
+        if app && asks_c && !self.edit_allowed {
+            self.ask_edit_permission(name)?;
+        }
+        if !app && asks_a && self.headless.doc.is_none() && !has_explicit_path(args) {
+            match self.ask_circuit(name)? {
+                Some(p) => self.open_document(&p)?,
+                None => return Ok((None, self.out.as_ref().map(|_| NO_ELICITATION_NOTE))),
+            }
+        }
+        let headless_only = !app && matches!(name, "open_circuit" | "save_circuit" | "import_file");
+        let needs_path = match name {
+            "open_circuit" => headless_only && args.get("path").is_none() && args.get("json").is_none(),
+            "save_circuit" => headless_only && args.get("path").is_none() && (self.headless.path.is_none() || self.headless.no_save),
+            "import_file" => headless_only && args.get("path").is_none() && !(args.get("name").is_some() && args.get("base64").is_some()),
+            "export_spice" => args.get("path").is_none(),
+            _ => false,
+        };
+        if needs_path {
+            let what = match name {
+                "export_spice" => "a .bsc file to export",
+                "import_file" => "a file to import",
+                _ => "a file path",
+            };
+            return match self.ask_path_argument(name, what)? {
+                Some(p) => {
+                    let mut filled = args.clone();
+                    if let Some(o) = filled.as_object_mut() {
+                        o.insert("path".into(), json!(p));
+                    }
+                    Ok((Some(filled), None))
+                }
+                None => Ok((None, self.out.as_ref().map(|_| NO_PATH_ELICITATION_NOTE))),
+            };
+        }
+        Ok((None, None))
+    }
+
     /// Run one tool (a name from [`tools`]) through the drawing gate (drawing.rs: what the user sees is drawn with
     /// library symbols, wires and no faults). Ok: the result and where it ran ("app" or "headless").
     pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
-        crate::drawing::gate(self, name, args)
+        // M2: a call's input questions are asked once, here, before the gate (whose inner calls must not ask again).
+        let (filled, no_caps) = self.preflight_input(name, args)?;
+        let args = filled.as_ref().unwrap_or(args);
+        let r = crate::drawing::gate(self, name, args);
+        match (r, no_caps) {
+            // today's error first (a grep for it still finds it), then the capability and the way out
+            (Err(mut e), Some(note)) => {
+                e.message = format!("{} {note}", e.message);
+                Err(e)
+            }
+            (r, _) => r,
+        }
     }
 
     /// [`Session::call_tool`] without the drawing gate.
     pub(crate) fn call_tool_raw(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
+        let r = self.call_tool_raw_inner(name, args);
+        if matches!(name, "get_report" | "get_derating" | "save_circuit" | "create_part") {
+            if let Ok((v, _)) = &r {
+                self.note_written(name, v);
+            }
+        }
+        r
+    }
+
+    fn call_tool_raw_inner(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
         if name == "run_analysis" {
             check_run_analysis_args(args)?;
         }
+        // M2 class B: an existing file is not replaced without a confirmation (headless, and the two reports in app
+        // mode too). A client without the capability keeps today's silent overwrite.
+        self.confirm_overwrites(name, args)?;
         if name == "get_events" {
             let who = self.who;
             if let Some(app) = self.app() {
@@ -2633,6 +2961,334 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
     let mut guard = out.lock().unwrap_or_else(|e| e.into_inner());
     let w: &mut (dyn Write + Send) = &mut **guard;
     w.write_all(line.as_bytes()).and_then(|_| w.flush()).is_ok()
+}
+
+// ---------------------------------------------------------------- MCP elicitation (M2)
+
+// Elicitation is a **client** capability (the server advertises nothing): a client that declared
+// `capabilities.elicitation` in `initialize` (2025-06-18 era) or `_meta["io.modelcontextprotocol/clientCapabilities"]`
+// on a request (2026-07-28 era) may be asked one form-mode question while a tool call is blocked:
+//
+//   -> {"jsonrpc":"2.0","id":11,"method":"elicitation/create","params":{"message":"...","requestedSchema":{...}}}
+//   <- {"jsonrpc":"2.0","id":11,"result":{"action":"accept","content":{"path":"C:\\work\\divider.bsc"}}}
+//   <- {"jsonrpc":"2.0","id":11,"result":{"action":"decline"}}      (or "cancel", or a JSON-RPC error)
+//
+// The loop is single-threaded and runs every tool inline, so `run_stdio` starts a stdin reader thread; an answer to an
+// outstanding request is routed by id to the waiting tool through `Elicit::pending`, and every other line reaches the
+// loop in the same order as before. The questions are at the call sites (`Session::preflight_input`,
+// `Session::confirm_overwrites`); the wire contract and its end-to-end tests are
+// `crates/bs-cli/tests/mcp_elicit.rs` (read-only for this change). Where the MCP page leaves a choice open, the choice
+// is here and in docs/AGENT_API.md ("Elicitation (the server asks the user)"):
+//
+// - form mode only: `params` is exactly `message` + `requestedSchema`; no `url`, no mode field, no secrets. The two
+//   schemas ask for a circuit file path and a yes/no confirmation, nothing else;
+// - a schema is flat primitives, each with a title and a description, at most three fields (`check_form_schema`); a bad
+//   one is a programming error (-32602), never a question;
+// - one outstanding question at a time: the loop is blocked in the tool and v1 never elicits from a task worker;
+// - decline, cancel and timeout are distinct answers and all three leave everything unchanged; a late answer after the
+//   timeout is dropped (its id is no longer pending) and the timeout announces `notifications/cancelled`;
+// - `BSPICE_ELICIT_TIMEOUT_MS` (a positive whole number of milliseconds, clamped 50 ms .. 1 h) overrides the 300 000 ms
+//   default (a human is deciding);
+// - no capability, no writer (`bspice app`, unit tests), or a `tools/call` before `initialize` means never ask: the
+//   caller keeps today's behaviour (a confirmation happens, a missing input refuses with today's error plus a note).
+
+/// What the client answered a question with. `Timeout` is an answer too and every caller turns it into its own
+/// refusal ("nothing ran", "nothing was written", "nothing was changed").
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ElicitAnswer {
+    Accept(Value),
+    Decline,
+    Cancel,
+    Timeout,
+}
+
+/// The pending server-request map of one stdio session. The loop thread (or a tool it runs) registers a one-shot
+/// channel under the request id, writes the request, and waits; the stdin reader thread routes the matching response.
+struct Elicit {
+    out: SharedOut,
+    pending: Mutex<HashMap<u64, Sender<Value>>>,
+    /// Request ids are the server's own: one sequence per session, independent of the client's request ids.
+    next: AtomicU64,
+    timeout: Duration,
+}
+
+impl Elicit {
+    fn new(out: SharedOut, timeout: Duration) -> Elicit {
+        Elicit { out, pending: Mutex::new(HashMap::new()), next: AtomicU64::new(1), timeout }
+    }
+
+    /// Take the waiter of `id`, if a question with that id is pending.
+    fn take(&self, id: u64) -> Option<Sender<Value>> {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&id)
+    }
+
+    /// Route one line from the client. True when it was the answer to an outstanding question (or the client
+    /// cancelled one): the loop must not see it. Unknown response ids are dropped by the loop, as they always were.
+    fn route(&self, v: &Value) -> bool {
+        if v.get("method").is_none() {
+            if let Some(id) = v.get("id").and_then(Value::as_u64) {
+                if v.get("result").is_some() || v.get("error").is_some() {
+                    if let Some(tx) = self.take(id) {
+                        drop(tx.send(v.clone()));
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        if v.get("method").and_then(Value::as_str) == Some("notifications/cancelled") {
+            if let Some(id) = v.pointer("/params/requestId").and_then(Value::as_u64) {
+                if let Some(tx) = self.take(id) {
+                    drop(tx.send(json!({"__cancelled": id})));
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The client closed its input: every waiting question fails instead of hanging for its whole timeout.
+    fn fail_all(&self) {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+/// The default wait for an answer: 5 minutes, because a human decides.
+const ELICIT_TIMEOUT_DEFAULT: Duration = Duration::from_secs(300);
+/// The shortest and longest `BSPICE_ELICIT_TIMEOUT_MS`: below a moment no client can render the form, and an hour is
+/// the most a blocked tool call may hang on a question.
+const ELICIT_TIMEOUT_MIN: Duration = Duration::from_millis(50);
+const ELICIT_TIMEOUT_MAX: Duration = Duration::from_secs(3_600);
+
+/// `BSPICE_ELICIT_TIMEOUT_MS`, or the default. A value that is not a positive whole number is reported, not silently
+/// used: a typo would otherwise shorten or lengthen every question.
+fn elicit_timeout() -> Duration {
+    match std::env::var("BSPICE_ELICIT_TIMEOUT_MS") {
+        Ok(s) => timeout_from(Some(s.as_str())),
+        Err(_) => ELICIT_TIMEOUT_DEFAULT,
+    }
+}
+
+/// The parsed and clamped wait (`None`: the default).
+fn timeout_from(raw: Option<&str>) -> Duration {
+    let Some(s) = raw else { return ELICIT_TIMEOUT_DEFAULT };
+    match s.trim().parse::<u64>() {
+        Ok(ms) if ms > 0 => Duration::from_millis(ms).clamp(ELICIT_TIMEOUT_MIN, ELICIT_TIMEOUT_MAX),
+        _ => {
+            eprintln!("bspice mcp: BSPICE_ELICIT_TIMEOUT_MS={s} is not a positive whole number of milliseconds. Using {} s.", ELICIT_TIMEOUT_DEFAULT.as_secs());
+            ELICIT_TIMEOUT_DEFAULT
+        }
+    }
+}
+
+/// A wait in the wording of a refusal ("300 s", "600 ms").
+fn wait_text(d: Duration) -> String {
+    if d.as_secs() >= 1 {
+        format!("{} s", d.as_secs())
+    } else {
+        format!("{} ms", d.as_millis())
+    }
+}
+
+/// The client capabilities the server reads. `form`: the client may be sent form-mode questions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct ElicitCaps {
+    form: bool,
+}
+
+/// Does a client `capabilities` object (old era) or `_meta[".../clientCapabilities"]` object (modern era) declare
+/// form-mode elicitation? A bare `{}` is the legacy form declaration; a split object needs `form`; a `url`-only
+/// declaration is never asked a form question, and an absent, null or non-object value declares nothing.
+fn elicitation_form(caps: &Value) -> bool {
+    let Some(e) = caps.get("elicitation").and_then(Value::as_object) else { return false };
+    if e.is_empty() {
+        return true;
+    }
+    if let Some(form) = e.get("form") {
+        return form.is_object();
+    }
+    false
+}
+
+/// The schema of a question asking for a circuit file. One flat property: `path`, a string with a title and a
+/// description, required; no default that could act as an answer.
+fn path_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "path": {
+                "type": "string",
+                "title": "Circuit file",
+                "description": "Absolute path, or a path relative to the working folder."
+            }
+        },
+        "required": ["path"]
+    })
+}
+
+/// The schema of a yes/no question. Accept counts only when `confirm` is exactly `true`; a client that auto-accepts
+/// with defaults (or answers `false`) is a decline, never an accepted write or edit.
+fn confirm_schema(title: &str, description: &str) -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "confirm": {
+                "type": "boolean",
+                "title": title,
+                "description": description,
+                "default": false
+            }
+        },
+        "required": ["confirm"]
+    })
+}
+
+/// A property name that would ask for a secret. The MCP page forbids secrets in elicitation for good reasons and this
+/// server never needs one (the only values it asks for are a path and a yes/no); the guard makes an accidental one a
+/// programming error instead of a question a user might answer.
+fn secret_like(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["pass", "secret", "token", "key", "credential", "auth", "apikey", "api_key", "card", "private"].iter().any(|w| n.contains(w))
+}
+
+/// Validate a form-mode `requestedSchema`: a flat object of primitive fields, each with a title and a description, at
+/// most three of them, a `required` list of existing keys, and no secret-like name. None: valid; Some: why not.
+fn check_form_schema(schema: &Value) -> Option<String> {
+    let Some(root) = schema.as_object() else { return Some("the schema is not an object".into()) };
+    if root.get("type").and_then(Value::as_str) != Some("object") {
+        return Some("`type` is not \"object\"".into());
+    }
+    let Some(props) = root.get("properties").and_then(Value::as_object) else { return Some("there is no `properties` object".into()) };
+    if props.is_empty() {
+        return Some("`properties` is empty".into());
+    }
+    if props.len() > 3 {
+        return Some(format!("{} properties (a form asks for at most 3)", props.len()));
+    }
+    for (name, prop) in props {
+        if secret_like(name) {
+            return Some(format!("the property `{name}` is secret-like"));
+        }
+        let Some(p) = prop.as_object() else { return Some(format!("`{name}` is not an object")) };
+        let Some(ty) = p.get("type").and_then(Value::as_str) else { return Some(format!("`{name}` has no `type`")) };
+        if !matches!(ty, "string" | "number" | "integer" | "boolean") {
+            return Some(format!("`{name}` has the non-primitive type `{ty}`"));
+        }
+        if let Some(e) = p.get("enum") {
+            let Some(items) = e.as_array() else { return Some(format!("`{name}`'s enum is not an array")) };
+            if ty != "string" || items.is_empty() || !items.iter().all(Value::is_string) {
+                return Some(format!("`{name}`'s enum is not a non-empty list of strings"));
+            }
+        }
+        for key in ["$ref", "allOf", "oneOf", "anyOf", "properties", "items"] {
+            if p.contains_key(key) {
+                return Some(format!("`{name}` carries `{key}` (a flat primitive field only)"));
+            }
+        }
+        if !p.get("title").is_some_and(Value::is_string) {
+            return Some(format!("`{name}` has no title"));
+        }
+        if !p.get("description").is_some_and(Value::is_string) {
+            return Some(format!("`{name}` has no description"));
+        }
+    }
+    if let Some(req) = root.get("required") {
+        let Some(list) = req.as_array() else { return Some("`required` is not an array".into()) };
+        for r in list {
+            let Some(key) = r.as_str() else { return Some("`required` has a non-string entry".into()) };
+            if !props.contains_key(key) {
+                return Some(format!("`required` names `{key}`, which is not in `properties`"));
+            }
+        }
+    }
+    for key in root.keys() {
+        if !matches!(key.as_str(), "type" | "properties" | "required" | "title" | "description") {
+            return Some(format!("the schema carries `{key}`, which a form schema does not use"));
+        }
+    }
+    None
+}
+
+/// The text of an answer that cannot be used. Nothing is done with it: no silent default, no retry.
+const UNUSABLE_ANSWER: &str = "The answer could not be used, so nothing was done. Call the tool again with the value given explicitly.";
+
+/// The sentence a client without the capability gets with today's missing-input error. It names what to declare and
+/// the way out, and it keeps today's text in front of it (a grep for the old error still finds it).
+const NO_ELICITATION_NOTE: &str =
+    "This MCP client does not declare elicitation (`capabilities.elicitation`), so the server cannot ask for a circuit file. Open one with `open_circuit` first.";
+
+/// The same for a tool that needed a `path` argument (it names the argument, not a circuit to open).
+const NO_PATH_ELICITATION_NOTE: &str =
+    "This MCP client does not declare elicitation (`capabilities.elicitation`), so the server cannot ask for a file path. Pass `path` explicitly.";
+
+/// The accepted `path` of an answer: trimmed, non-empty, at most 4096 bytes, no NUL. None: the answer cannot be used.
+fn accepted_path(content: &Value) -> Option<String> {
+    let p = content.get("path").and_then(Value::as_str)?.trim();
+    if p.is_empty() || p.len() > 4096 || p.contains('\0') {
+        return None;
+    }
+    Some(p.to_string())
+}
+
+/// Does the call name a circuit file itself (`fmea` takes a `path`; with it there is nothing to ask for)?
+fn has_explicit_path(args: &Value) -> bool {
+    args.get("path").and_then(Value::as_str).map(|p| !p.trim().is_empty()).unwrap_or(false)
+}
+
+/// What the answer to a missing-circuit question means to the run tool. None: the client cannot be asked (today's
+/// path); Some(path): open it and run. Decline, cancel, timeout and an unusable answer are the tool error the call
+/// gets: three distinct sentences, nothing changed, never a silent default.
+fn circuit_answer(answer: ElicitAnswer, name: &str, wait: &str) -> Result<Option<String>, hub::RpcError> {
+    let way = format!("Pass `path` to `{name}`, or open one with `open_circuit` first.");
+    match answer {
+        ElicitAnswer::Accept(content) => match accepted_path(&content) {
+            Some(p) => Ok(Some(p)),
+            None => Err(tool_err(UNUSABLE_ANSWER)),
+        },
+        ElicitAnswer::Decline => Err(tool_err(format!("The user declined to give a circuit file, so nothing ran. {way}"))),
+        ElicitAnswer::Cancel => Err(tool_err(format!("The user cancelled the question, so nothing ran. {way}"))),
+        ElicitAnswer::Timeout => Err(tool_err(format!("The user did not answer within {wait}, so nothing ran. {way}"))),
+    }
+}
+
+/// What the answer to a missing `path` argument means to its tool (same rules as [`circuit_answer`]).
+fn path_argument_answer(answer: ElicitAnswer, tool: &str, what: &str, wait: &str) -> Result<Option<String>, hub::RpcError> {
+    let way = format!("Pass `path` to `{tool}` explicitly.");
+    match answer {
+        ElicitAnswer::Accept(content) => match accepted_path(&content) {
+            Some(p) => Ok(Some(p)),
+            None => Err(tool_err(UNUSABLE_ANSWER)),
+        },
+        ElicitAnswer::Decline => Err(tool_err(format!("The user declined to give a {what}, so nothing ran. {way}"))),
+        ElicitAnswer::Cancel => Err(tool_err(format!("The user cancelled the question, so nothing ran. {way}"))),
+        ElicitAnswer::Timeout => Err(tool_err(format!("The user did not answer within {wait}, so nothing ran. {way}"))),
+    }
+}
+
+/// Which yes/no question was asked (the refusal names what was left alone).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConfirmKind {
+    Overwrite,
+    Edit,
+}
+
+/// What the answer to a yes/no question means. true: the user allowed it; false: declined (the caller answers with
+/// its own "kept the file" / "did not allow changes" sentence); Err: cancelled, timed out or unusable (nothing done).
+fn confirm_answer(answer: ElicitAnswer, kind: ConfirmKind, wait: &str) -> Result<bool, hub::RpcError> {
+    let nothing = match kind {
+        ConfirmKind::Overwrite => "nothing was written",
+        ConfirmKind::Edit => "nothing was changed",
+    };
+    match answer {
+        ElicitAnswer::Accept(content) => match content.get("confirm") {
+            Some(Value::Bool(true)) => Ok(true),
+            Some(Value::Bool(false)) | None => Ok(false),
+            Some(_) => Err(tool_err(UNUSABLE_ANSWER)),
+        },
+        ElicitAnswer::Decline => Ok(false),
+        ElicitAnswer::Cancel => Err(tool_err(format!("The user cancelled the question, so {nothing}. Call the tool again when the user is ready."))),
+        ElicitAnswer::Timeout => Err(tool_err(format!("The user did not answer within {wait}, so {nothing}. Call the tool again when the user is ready."))),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3105,6 +3761,12 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
     let Some(out) = srv.out.clone() else {
         return Err(hub::RpcError::new(-32603, "Tasks are served by `bspice mcp` on stdio: this session has no output stream."));
     };
+    // M2: a task-augmented call asks the same questions as a plain one before the task snapshots the document (a
+    // worker thread cannot ask: v1 never elicits from a task worker). The work then runs on the accepted circuit.
+    let (filled, _no_caps) = srv.preflight_input(name, args)?;
+    let targs = filled.unwrap_or_else(|| args.clone());
+    srv.confirm_overwrites(name, &targs)?;
+    let args = &targs;
     // `handle` purged the expired tasks at the top of this request (one purge, not two): the cap below counts the
     // working ones only.
     let (doc, path, no_save, scratch, doc_gen, app_problem) =
@@ -3406,6 +4068,8 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
             let e = hub::RpcError::new(hub::E_PARAMS, format!("Invalid params: a {MODERN} request carries _meta[\"{META_CAPS}\"]."));
             return id.map(|id| hub::rpc_response(&id, Err(e)));
         }
+        // M2: the modern era declares the client capabilities on every request; the latest value wins.
+        srv.set_client_caps(meta.and_then(|m| m.get(META_CAPS)).unwrap_or(&Value::Null));
         if let Some(n) = meta.and_then(|m| m.pointer(&format!("/{}/name", META_CLIENT.replace('/', "~1")))).and_then(|v| v.as_str()) {
             if std::env::var("BSPICE_AGENT_NAME").is_err() {
                 srv.agent = hub::sanitize_agent(n);
@@ -3428,6 +4092,8 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
                     srv.agent = hub::sanitize_agent(n);
                 }
             }
+            // M2: the old era declares the client capabilities once, in initialize (absent means none).
+            srv.set_client_caps(params.get("capabilities").unwrap_or(&Value::Null));
             let pv = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or(PROTOCOL).to_string();
             Ok(json!({
                 "protocolVersion": pv,
@@ -3571,6 +4237,13 @@ pub fn env_port() -> u16 {
     }
 }
 
+/// One line from the client as the loop sees it: a parsed message, a line that is not JSON, or a stdin read failure.
+enum Incoming {
+    Msg(Value),
+    Bad(String),
+    Fatal(String),
+}
+
 pub fn run_stdio() -> ExitCode {
     let port = env_port();
     let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
@@ -3579,38 +4252,78 @@ pub fn run_stdio() -> ExitCode {
     let out: SharedOut = Arc::new(Mutex::new(Box::new(std::io::stdout())));
     let mut srv = Session::new(agent, port);
     srv.set_writer(out.clone());
-    let stdin = std::io::stdin();
-    let mut input = stdin.lock();
-    let mut raw = Vec::new();
-    loop {
-        // bytes, not `lines()`: one line that is not UTF-8 used to end the server (exit 0) without a word
-        raw.clear();
-        match input.read_until(b'\n', &mut raw) {
-            Ok(0) => break,
-            Ok(_) => {}
-            Err(e) => {
+    // M2: the pending server-request map and the stdin reader thread. The loop runs a tool inline, so the answer to an
+    // `elicitation/create` cannot be read by the loop itself: the reader routes it to the waiting tool (or drops an
+    // unknown response, as the loop always did) and passes every other line to the loop in arrival order.
+    let elicits = Arc::new(Elicit::new(out.clone(), elicit_timeout()));
+    srv.set_elicits(elicits.clone());
+    let (tx, rx) = mpsc::channel::<Incoming>();
+    let reader_elicit = elicits.clone();
+    let reader = std::thread::Builder::new().name("bspice-mcp-stdin".into()).spawn(move || {
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        let mut raw = Vec::new();
+        loop {
+            // bytes, not `lines()`: one line that is not UTF-8 used to end the server (exit 0) without a word
+            raw.clear();
+            match input.read_until(b'\n', &mut raw) {
+                Ok(0) => break,
+                Ok(_) => {}
+                Err(e) => {
+                    drop(tx.send(Incoming::Fatal(e.to_string())));
+                    break;
+                }
+            }
+            let text = String::from_utf8_lossy(&raw);
+            // a client that writes a UTF-8 byte-order mark first (PowerShell pipes) got a parse error for its first
+            // request
+            let line = text.trim().trim_start_matches('\u{feff}');
+            if line.is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<Value>(line) {
+                Ok(parsed) => {
+                    if reader_elicit.route(&parsed) {
+                        continue;
+                    }
+                    if tx.send(Incoming::Msg(parsed)).is_err() {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    if tx.send(Incoming::Bad(format!("Parse error: {e}"))).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        // a client that closes stdin while a question is open fails it instead of hanging for the whole timeout
+        reader_elicit.fail_all();
+    });
+    if let Err(e) = reader {
+        eprintln!("bspice mcp: cannot start the stdin reader thread: {e}");
+        return ExitCode::from(1);
+    }
+    for incoming in rx {
+        match incoming {
+            Incoming::Fatal(e) => {
                 eprintln!("bspice mcp: cannot read stdin: {e}");
                 return ExitCode::from(1);
             }
-        }
-        let text = String::from_utf8_lossy(&raw);
-        // a client that writes a UTF-8 byte-order mark first (PowerShell pipes) got a parse error for its first request
-        let line = text.trim().trim_start_matches('\u{feff}');
-        if line.is_empty() {
-            continue;
-        }
-        let reply = match serde_json::from_str::<Value>(line) {
-            Ok(parsed) => {
+            Incoming::Bad(e) => {
+                if !write_line(&out, &json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": e}})) {
+                    break;
+                }
+            }
+            Incoming::Msg(parsed) => {
                 // a finished task's last result is installed before the request that reads it is handled
                 install_finished(&mut srv);
-                reply_to(&mut srv, &parsed)
-            }
-            Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
-        };
-        if let Some(r) = reply {
-            // the client closed its end: nothing more can be answered
-            if !write_line(&out, &r) {
-                break;
+                if let Some(reply) = reply_to(&mut srv, &parsed) {
+                    // the client closed its end: nothing more can be answered
+                    if !write_line(&out, &reply) {
+                        break;
+                    }
+                }
             }
         }
     }
@@ -4709,5 +5422,168 @@ mod platform_tests {
             let e = parse(bad.clone()).expect_err("a fraction or a negative depth must be refused").to_string();
             assert!(e.contains("whole number"), "{bad}: {e}");
         }
+    }
+
+    // ---------------------------------------------------------------- M2 elicitation unit tests
+
+    /// A writer into a shared buffer, for the question lines a session writes.
+    fn capture_out() -> (SharedOut, Arc<Mutex<Vec<u8>>>) {
+        let buf = Arc::new(Mutex::new(Vec::<u8>::new()));
+        let out: SharedOut = Arc::new(Mutex::new(Box::new(Capture(buf.clone()))));
+        (out, buf)
+    }
+
+    fn captured(buf: &Arc<Mutex<Vec<u8>>>) -> String {
+        String::from_utf8_lossy(&buf.lock().unwrap_or_else(|e| e.into_inner())).to_string()
+    }
+
+    /// The two schemas this server asks with are flat form objects (the contract's exact shapes); nested, array,
+    /// secret-like and over-long forms are refused before any question is sent.
+    #[test]
+    fn the_form_schema_guard_accepts_the_two_questions_and_refuses_what_the_page_forbids() {
+        assert_eq!(check_form_schema(&path_schema()), None, "the circuit question is a valid form schema");
+        assert_eq!(check_form_schema(&confirm_schema("Overwrite", "Replace the existing file.")), None, "the confirm question is a valid form schema");
+        let bad = [
+            json!({"type": "object", "properties": {"x": {"type": "object", "title": "t", "description": "d"}}}),
+            json!({"type": "object", "properties": {"x": {"type": "array", "items": {"type": "string"}, "title": "t", "description": "d"}}}),
+            json!({"type": "object", "properties": {"password": {"type": "string", "title": "t", "description": "d"}}}),
+            json!({"type": "object", "properties": {"x": {"type": "string", "description": "d"}}}),
+            json!({"type": "object", "properties": {"x": {"type": "string", "title": "t"}}}),
+            json!({"type": "object", "properties": {"a": {"type": "string", "title": "t", "description": "d"}, "b": {"type": "string", "title": "t", "description": "d"}, "c": {"type": "string", "title": "t", "description": "d"}, "d": {"type": "string", "title": "t", "description": "d"}}}),
+            json!({"type": "object", "properties": {"x": {"type": "string", "title": "t", "description": "d"}}, "required": ["y"]}),
+            json!({"type": "string"}),
+            json!(null),
+        ];
+        for schema in bad {
+            assert!(check_form_schema(&schema).is_some(), "must be refused: {schema}");
+        }
+    }
+
+    /// `BSPICE_ELICIT_TIMEOUT_MS`: the default 300 s, a positive whole number of ms, clamped 50 ms .. 1 h, and a typo
+    /// reported rather than silently used (the typo case still gets the default).
+    #[test]
+    fn the_elicit_timeout_is_parsed_and_clamped() {
+        assert_eq!(timeout_from(None), Duration::from_secs(300));
+        assert_eq!(timeout_from(Some("600")), Duration::from_millis(600));
+        assert_eq!(timeout_from(Some(" 1500 ")), Duration::from_millis(1500));
+        assert_eq!(timeout_from(Some("1")), ELICIT_TIMEOUT_MIN);
+        assert_eq!(timeout_from(Some("999999999")), ELICIT_TIMEOUT_MAX);
+        assert_eq!(timeout_from(Some("0")), Duration::from_secs(300));
+        assert_eq!(timeout_from(Some("-5")), Duration::from_secs(300));
+        assert_eq!(timeout_from(Some("fast")), Duration::from_secs(300));
+        assert_eq!(wait_text(Duration::from_secs(300)), "300 s");
+        assert_eq!(wait_text(Duration::from_millis(600)), "600 ms");
+    }
+
+    /// The declaration is the client's: a bare `{}` (legacy form), a split `{form: {}}`; url-only, null, a boolean or
+    /// an absent value declare nothing.
+    #[test]
+    fn the_capability_is_read_in_both_eras() {
+        assert!(elicitation_form(&json!({"elicitation": {}})));
+        assert!(elicitation_form(&json!({"elicitation": {"form": {}}, "sampling": {}})));
+        assert!(elicitation_form(&json!({"elicitation": {"form": {}, "url": {}}})));
+        assert!(!elicitation_form(&json!({"elicitation": {"url": {}}})));
+        assert!(!elicitation_form(&json!({"elicitation": {"form": null}})));
+        assert!(!elicitation_form(&json!({"elicitation": true})));
+        assert!(!elicitation_form(&json!({"elicitation": []})));
+        assert!(!elicitation_form(&json!({})));
+        assert!(!elicitation_form(&Value::Null));
+    }
+
+    /// Decline, cancel and timeout are three distinct refusals and all three say nothing ran; a usable answer is
+    /// trimmed, an empty or non-string path is unusable (never a silent default).
+    #[test]
+    fn a_declined_cancelled_or_timed_out_circuit_answer_is_a_distinct_refusal() {
+        let text = |a: ElicitAnswer| circuit_answer(a, "simulate", "600 ms").err().map(|e| e.message).unwrap_or_default();
+        let declined = text(ElicitAnswer::Decline);
+        assert!(declined.contains("declined") && declined.contains("circuit file") && declined.contains("nothing ran"), "{declined}");
+        let cancelled = text(ElicitAnswer::Cancel);
+        assert!(cancelled.contains("cancelled") && cancelled.contains("nothing ran") && !cancelled.contains("declined"), "{cancelled}");
+        let timeout = text(ElicitAnswer::Timeout);
+        assert!(timeout.contains("did not answer within 600 ms") && timeout.contains("nothing ran"), "{timeout}");
+        assert_ne!(declined, cancelled, "decline and cancel are different sentences");
+        assert_ne!(declined, timeout, "decline and timeout are different sentences");
+        assert_eq!(
+            circuit_answer(ElicitAnswer::Accept(json!({"path": "  divider.bsc "})), "simulate", "300 s").ok().flatten(),
+            Some("divider.bsc".to_string()),
+            "an accepted path is trimmed"
+        );
+        for bad in [json!({"path": ""}), json!({"path": "   "}), json!({"path": 5}), json!({})] {
+            let refused = circuit_answer(ElicitAnswer::Accept(bad.clone()), "simulate", "300 s").err().map(|e| e.message).unwrap_or_default();
+            assert!(refused.contains("could not be used") && refused.contains("nothing was done"), "{bad}: {refused}");
+        }
+    }
+
+    /// An accept counts only with `confirm` exactly true; a missing/false confirm is a decline; a wrong type is
+    /// unusable; cancel and timeout say what was left alone.
+    #[test]
+    fn a_confirm_is_accepted_only_when_confirm_is_true() {
+        let ask = |a: ElicitAnswer, kind: ConfirmKind| confirm_answer(a, kind, "300 s");
+        assert!(matches!(ask(ElicitAnswer::Accept(json!({"confirm": true})), ConfirmKind::Overwrite), Ok(true)));
+        assert!(matches!(ask(ElicitAnswer::Accept(json!({"confirm": false})), ConfirmKind::Overwrite), Ok(false)));
+        assert!(matches!(ask(ElicitAnswer::Accept(json!({})), ConfirmKind::Overwrite), Ok(false)), "an accept with no confirm is a decline");
+        assert!(matches!(ask(ElicitAnswer::Decline, ConfirmKind::Overwrite), Ok(false)));
+        let wrong = ask(ElicitAnswer::Accept(json!({"confirm": "yes"})), ConfirmKind::Overwrite).err().map(|e| e.message).unwrap_or_default();
+        assert!(wrong.contains("could not be used"), "{wrong}");
+        let cancel = ask(ElicitAnswer::Cancel, ConfirmKind::Overwrite).err().map(|e| e.message).unwrap_or_default();
+        assert!(cancel.contains("cancelled") && cancel.contains("nothing was written"), "{cancel}");
+        let timeout = ask(ElicitAnswer::Timeout, ConfirmKind::Edit).err().map(|e| e.message).unwrap_or_default();
+        assert!(timeout.contains("did not answer") && timeout.contains("nothing was changed"), "{timeout}");
+    }
+
+    /// No MCP peer (no pending map: `bspice app`, unit tests) means never ask, even with a declaration; a client with
+    /// no declaration is never asked either, and no line is written.
+    #[test]
+    fn a_session_without_a_client_or_a_declaration_never_asks() {
+        let mut s = Session::new("unit".into(), 1);
+        s.set_client_caps(&json!({"elicitation": {}}));
+        assert!(matches!(s.elicit("q", path_schema()), Ok(None)), "a session with no pending map never asks");
+        let (out, buf) = capture_out();
+        s.set_writer(out.clone());
+        s.set_elicits(Arc::new(Elicit::new(out, Duration::from_millis(50))));
+        s.set_client_caps(&json!({}));
+        assert!(matches!(s.elicit("q", path_schema()), Ok(None)), "no declaration: never ask");
+        assert!(captured(&buf).is_empty(), "nothing was written: {}", captured(&buf));
+    }
+
+    /// With a declaration the question goes out as one form-mode request (`message` + `requestedSchema` only) and an
+    /// unanswered one waits, then is refused as a timeout and announced as cancelled.
+    #[test]
+    fn a_declared_client_gets_one_form_request_and_a_timeout_announces_cancelled() {
+        let mut s = Session::new("unit".into(), 1);
+        let (out, buf) = capture_out();
+        s.set_writer(out.clone());
+        s.set_elicits(Arc::new(Elicit::new(out, Duration::from_millis(60))));
+        s.set_client_caps(&json!({"elicitation": {}}));
+        let answer = s.elicit("No circuit is open.", path_schema()).unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!(answer, Some(ElicitAnswer::Timeout));
+        let text = captured(&buf);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "one request and the cancelled notification: {text}");
+        let request: Value = serde_json::from_str(lines[0]).unwrap_or_else(|e| panic!("{e}: {}", lines[0]));
+        assert_eq!(request["method"], "elicitation/create");
+        assert_eq!(request["params"].as_object().map(|o| o.len()), Some(2), "params are message + requestedSchema only: {request}");
+        assert_eq!(request["params"]["requestedSchema"], path_schema());
+        let cancel: Value = serde_json::from_str(lines[1]).unwrap_or_else(|e| panic!("{e}: {}", lines[1]));
+        assert_eq!(cancel["method"], "notifications/cancelled");
+    }
+
+    /// The reader routes only the answer to an outstanding id (and a client cancel of one); an unknown response or a
+    /// stray notification stays with the loop, exactly as before.
+    #[test]
+    fn the_pending_map_routes_known_answers_and_lets_unknown_lines_through() {
+        let (out, _buf) = capture_out();
+        let elicits = Elicit::new(out, Duration::from_secs(1));
+        let (tx, rx) = mpsc::channel();
+        elicits.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(7, tx);
+        assert!(elicits.route(&json!({"jsonrpc": "2.0", "id": 7, "result": {"action": "decline"}})));
+        assert_eq!(rx.recv_timeout(Duration::from_millis(10)).unwrap_or(Value::Null)["result"]["action"], "decline");
+        assert!(!elicits.route(&json!({"jsonrpc": "2.0", "id": 8, "result": {"action": "decline"}})), "an unknown response id is not ours");
+        assert!(!elicits.route(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})), "a notification stays with the loop");
+        assert!(!elicits.route(&json!({"jsonrpc": "2.0", "id": 1, "method": "ping"})), "a client request stays with the loop");
+        let (tx, rx) = mpsc::channel();
+        elicits.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(9, tx);
+        assert!(elicits.route(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9}})));
+        assert_eq!(rx.recv_timeout(Duration::from_millis(10)).unwrap_or(Value::Null), json!({"__cancelled": 9}));
     }
 }

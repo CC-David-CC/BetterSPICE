@@ -17,6 +17,7 @@ Tests of the `bspice` program and the `bs_cli` library. Tests that compare with 
 | `hd_cli.rs` | Command line behaviours checked against the docs, such as SI suffixes in `parts quick`. |
 | `loopgain_ref.rs` | The loop gain analysis against a hand-derived result and against ngspice with Middlebrook injections. |
 | `mcp_canaries.rs` | Text from circuits, part and symbol files, models, examples and imported files comes back from every MCP tool family inside the data marker (`<untrusted-data>`), cannot close it early, is capped in length, and nothing it asks for happens. |
+| `mcp_elicit.rs` | MCP elicitation (M2): the server asks the user mid-call through a real `bspice mcp` child: the client capability in both protocol eras, the missing-path, overwrite and confirm questions, accept, decline, cancel and timeout, the flat form schema, and a client without the capability getting today's error. |
 | `mcp_tasks.rs` | MCP tasks (M1): the task capability and the eight optional tools, CreateTaskResult, `tasks/get`/`result`/`cancel`, status notifications, ttl expiry, the finished-task bound, the newer plain result not being replaced by an older task result, plain calls answered during a task, and (M1b) the `fmea` task being the plain call with no session result, through a real `bspice mcp` child. |
 | `noise_pz_ngspice.rs` | The engine's noise and pole-zero analyses against ngspice on the same circuits. |
 | `p2_ngspice.rs` | Junction self-heating and per-source AC magnitude against ngspice. |
