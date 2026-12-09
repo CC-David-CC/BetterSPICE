@@ -94,4 +94,14 @@ mod tests {
         assert!(!verify(b"x", &sign(b"x", &p2).unwrap(), &format!("{k1},{k3}")));
         assert!(!verify(b"x", &sign(b"x", &p1).unwrap(), ""));
     }
+
+    /// The signature text is checked before it is sliced: an odd number of characters or a byte of a character of
+    /// several bytes is refused, not a panic.
+    #[test]
+    fn a_signature_text_that_is_not_hexadecimal_is_refused_not_a_panic() {
+        let (private, public) = generate().unwrap();
+        let s = sign(b"patch", &private).unwrap();
+        assert!(!verify(b"patch", &s[..127], &public), "an odd length was accepted");
+        assert!(!verify(b"patch", "0é0", &public), "a multi-byte character was accepted");
+    }
 }

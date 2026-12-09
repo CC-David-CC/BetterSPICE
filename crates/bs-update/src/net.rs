@@ -672,4 +672,22 @@ mod local_base_tests {
             assert!(!is_local_base(bad), "{bad}");
         }
     }
+
+    /// The address overrides are for a test server on this PC: a value that is not a loopback http address is ignored,
+    /// so a setting cannot send the update token to another host.
+    #[test]
+    fn an_address_override_that_is_not_loopback_is_ignored() {
+        for bad in ["https://api.github.com", "http://localhost.example.com", "http://127.0.0.1.nip.io", "http://127.0.0.1@evil.example", "http://evil.example/http://127.0.0.1"] {
+            std::env::set_var("BS_UPDATE_API", bad);
+            std::env::set_var("BS_UPDATE_SITE", bad);
+            assert_eq!(super::api_base(), super::API, "{bad}");
+            assert_eq!(super::site_base(), super::SITE, "{bad}");
+        }
+        std::env::set_var("BS_UPDATE_API", "http://127.0.0.1:9/x");
+        std::env::set_var("BS_UPDATE_SITE", "http://localhost:9/y/");
+        assert_eq!(super::api_base(), "http://127.0.0.1:9/x");
+        assert_eq!(super::site_base(), "http://localhost:9/y");
+        std::env::remove_var("BS_UPDATE_API");
+        std::env::remove_var("BS_UPDATE_SITE");
+    }
 }

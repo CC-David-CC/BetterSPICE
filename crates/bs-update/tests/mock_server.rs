@@ -475,6 +475,122 @@ fn a_site_file_that_does_not_verify_or_is_missing_falls_back_to_github() {
     assert!(!r.ok && r.error.contains("download folder"), "{}", r.error);
 }
 
+/// A signed latest.json with the fields a site file needs; `{port}` in `base` is filled by the caller.
+fn signed_latest(app: &str, version: &str, format: u32, base: &str, asset: &str, private: &str) -> (Vec<u8>, String) {
+    let m = serde_json::json!({
+        "format": format, "app": app, "version": version, "commit": "abc", "date": "2026-12-01", "notes": "n",
+        "download_base": base,
+        "packages": [{"asset": asset, "platform": "windows-x64", "kind": "setup", "min_from": "", "size": 300_000, "sha256": "00"}]
+    });
+    let m = serde_json::to_vec(&m).unwrap();
+    let sig = sign::sign(&m, private).unwrap();
+    (m, sig)
+}
+
+/// The site's signed file is used only when it is this app's manifest and names this app's release folder and a plain
+/// asset: anything else is not offered (GitHub is asked, or the version has no package).
+#[test]
+fn a_site_file_is_used_only_for_this_apps_own_plain_package() {
+    let (private, public) = sign::generate().unwrap();
+    let served: Arc<Mutex<Option<(Vec<u8>, String)>>> = Arc::default();
+    let (s2, private2) = (served.clone(), private.clone());
+    let m = Mock::start(move |req: &Req, _| match req.path.as_str() {
+        "/site/latest.json" => resp(200, s2.lock().unwrap().as_ref().unwrap().0.clone()),
+        "/site/latest.json.sig" => resp(200, s2.lock().unwrap().as_ref().unwrap().1.clone()),
+        _ => resp(404, "{}"),
+    });
+    let port = m.port;
+    let base = format!("http://127.0.0.1:{port}/dl");
+    let put = |man: (Vec<u8>, String)| *served.lock().unwrap() = Some(man);
+
+    // another app
+    put(signed_latest("another-app", "9.9.9", 1, &base, "BS-setup.exe", &private2));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(!r.ok && r.update.is_none(), "another app's file was used: {r:?}");
+    assert!(r.error.contains("not this app's manifest"), "{}", r.error);
+    // a newer format
+    put(signed_latest("betterspice", "9.9.9", 2, &base, "BS-setup.exe", &private2));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(!r.ok && r.update.is_none(), "a format 2 file was used: {r:?}");
+    assert!(r.error.contains("not this app's manifest"), "{}", r.error);
+    // a download folder that can climb out of the release folder
+    put(signed_latest("betterspice", "9.9.9", 1, &format!("http://127.0.0.1:{port}/dl/../x"), "BS-setup.exe", &private2));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(!r.ok && r.update.is_none(), "a climbing download folder was used: {r:?}");
+    assert!(r.error.contains("download folder"), "{}", r.error);
+    // a package name that is not a plain file name: the version is known, no package is offered
+    put(signed_latest("betterspice", "9.9.9", 1, &base, "sub/BS-setup.exe", &private2));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(r.ok && r.source == "site", "{r:?}");
+    let u = r.update.expect("the version");
+    assert!(u.package.is_none(), "a package with a path was offered: {u:?}");
+}
+
+/// The release list offers only this app's stable releases whose tag carries the app's prefix and whose signed
+/// manifest names the same version and this app: a draft, a pre-release, a tag of another shape, a manifest of
+/// another version and one of another app are all passed over.
+#[test]
+fn a_release_list_offers_only_this_apps_stable_tagged_releases() {
+    let (private, public) = sign::generate().unwrap();
+    let list: Arc<Mutex<Option<String>>> = Arc::default();
+    let files: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+    let (l2, f2, private2) = (list.clone(), files.clone(), private.clone());
+    let m = Mock::start(move |req: &Req, _| {
+        if req.path.starts_with("/repos/o/r/releases") {
+            return resp(200, l2.lock().unwrap().clone().unwrap());
+        }
+        match f2.lock().unwrap().get(&req.path) {
+            Some(b) => resp(200, b.clone()),
+            None => resp(404, "{}"),
+        }
+    });
+    let port = m.port;
+    let mut entries = vec![];
+    let mut contents = HashMap::new();
+    // (tag in the list, app in its manifest, version in its manifest, draft, prerelease)
+    let releases = [
+        ("betterspice-v9.9.7", "betterspice", "9.9.7", true, false),
+        ("betterspice-v9.9.6", "betterspice", "9.9.6", false, true),
+        ("9.9.5", "betterspice", "9.9.5", false, false),
+        ("betterspice-v9.9.4", "betterspice", "9.9.3", false, false),
+        ("betterspice-v9.9.3", "another-app", "9.9.3", false, false),
+    ];
+    for (tag, app, version, draft, prerel) in releases {
+        let dir = tag.trim_start_matches("betterspice-v");
+        let (man, sig) = signed_latest(app, version, 1, "", "BS-setup.exe", &private2);
+        let (json_url, sig_url) = (format!("http://127.0.0.1:{port}/asset/{dir}/app.json"), format!("http://127.0.0.1:{port}/asset/{dir}/app.json.sig"));
+        contents.insert(format!("/asset/{dir}/app.json"), man);
+        contents.insert(format!("/asset/{dir}/app.json.sig"), sig.into_bytes());
+        entries.push(format!(
+            r#"{{"tag_name":"{tag}","draft":{draft},"prerelease":{prerel},"assets":[{{"name":"app.json","url":"{json_url}","digest":null}},{{"name":"app.json.sig","url":"{sig_url}","digest":null}},{{"name":"BS-setup.exe","url":"http://127.0.0.1:{port}/asset/{dir}/pkg","digest":null}}]}}"#
+        ));
+    }
+    *files.lock().unwrap() = contents;
+    *list.lock().unwrap() = Some(format!("[{}]", entries.join(",")));
+    let r = with_api(&m, || net::check(&acc(""), "0.7.0", "windows-x64", &public));
+    assert!(r.ok, "{}", r.error);
+    assert!(r.update.is_none(), "a release that is not this app's stable one was offered: {r:?}");
+}
+
+/// A download of the right bytes at the wrong length, or with a server digest that does not match, is refused.
+#[test]
+fn a_download_of_the_wrong_length_or_server_digest_is_refused() {
+    let rel = release("9.9.9", true);
+    let m = Mock::start(|_, _| resp(404, "{}"));
+    let d = scratch("verify");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("BS-setup.exe");
+    std::fs::write(&f, &rel.pkg).unwrap();
+    let mut p = pkg_for(&m, &rel, sha(&rel.pkg));
+    p.size += 1;
+    assert_eq!(net::verified(&f, &p), vec!["size"], "a wrong length was accepted");
+    let mut p = pkg_for(&m, &rel, sha(&rel.pkg));
+    p.digest = format!("sha256:{}", "0".repeat(64));
+    assert_eq!(net::verified(&f, &p), vec!["server digest"], "a wrong server digest was accepted");
+    assert!(net::verified(&f, &pkg_for(&m, &rel, sha(&rel.pkg))).is_empty(), "the real file does not verify");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn an_anonymous_rate_limit_is_a_quiet_clear_message_with_the_time() {
     let reset = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 1800;

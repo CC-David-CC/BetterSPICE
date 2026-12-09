@@ -118,4 +118,17 @@ mod tests {
         assert!(saved_if_fresh(&f, "1.0.0", 11).is_some());
         let _ = std::fs::remove_dir_all(f.parent().unwrap());
     }
+
+    /// A clock that was set back a little is no reason to ask again; a saved time more than a day ahead of the clock
+    /// is not trusted (the file is wrong or stale in a way no wait can fix).
+    #[test]
+    fn a_saved_time_from_the_future_is_not_trusted() {
+        let f = tmp("future");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        save(&f, 10_000 + DAY_SECS, "1.0.0", &good("1.0.1"));
+        assert!(saved_if_fresh(&f, "1.0.0", 10_000).is_some(), "a small clock difference is used");
+        save(&f, 10_000 + 2 * DAY_SECS, "1.0.0", &good("1.0.1"));
+        assert!(saved_if_fresh(&f, "1.0.0", 10_000).is_none(), "a time more than a day ahead is not trusted");
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    }
 }

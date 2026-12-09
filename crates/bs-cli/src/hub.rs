@@ -982,6 +982,20 @@ mod token_tests {
         assert!(t.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(t, random_token());
     }
+
+    /// A file too short to be an agent token is not used as one: a new token is made and kept in its place.
+    #[test]
+    fn a_token_file_shorter_than_a_token_is_replaced() {
+        let d = scratch("short");
+        let p = d.join("cfg").join("agent-token");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "deadbeef").unwrap();
+        let (t, _) = load_or_create_token_at(&p, None).unwrap();
+        assert_ne!(t, "deadbeef", "a short token file was used as it was");
+        assert_eq!(t.len(), 64);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
 
 #[cfg(test)]
@@ -996,6 +1010,158 @@ mod conn_tests {
         let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         tungstenite::client(format!("ws://127.0.0.1:{port}/"), s).unwrap().0
+    }
+
+    /// A WebSocket client with extra handshake headers (origin, bearer token) for the path `path`.
+    fn connect_with(port: u16, path: &str, headers: &[(&str, &str)]) -> WebSocket<TcpStream> {
+        let s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut b = tungstenite::http::Request::builder()
+            .uri(format!("ws://127.0.0.1:{port}{path}"))
+            .header("Host", format!("127.0.0.1:{port}"))
+            // a hand-built request carries its own WebSocket key (a client built from a URL makes one)
+            .header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("Sec-WebSocket-Version", "13")
+            .header("Connection", "Upgrade")
+            .header("Upgrade", "websocket");
+        for (k, v) in headers {
+            b = b.header(*k, *v);
+        }
+        let req = b.body(()).unwrap();
+        tungstenite::client(req, s).unwrap().0
+    }
+
+    /// The hub answered with `what` (an error frame, or the close that follows it).
+    fn refused_with(ws: &mut WebSocket<TcpStream>, what: &str) -> bool {
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    if t.contains(what) {
+                        return true;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        false
+    }
+
+    /// A page of another site may not speak to the control API without the token, and a host name that only starts
+    /// with a local one is another site.
+    #[test]
+    fn a_foreign_origin_without_the_token_is_refused() {
+        for origin in ["https://evil.example", "http://localhost.evil.example", "http://127.0.0.1.evil.example"] {
+            let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+            let port = free_port();
+            hub.listen(port).unwrap();
+            let mut ws = connect_with(port, "/", &[("Origin", origin)]);
+            assert!(refused_with(&mut ws, "is not allowed to use the BetterSPICE control API"), "{origin} was not refused");
+        }
+    }
+
+    /// The token may come in the `Authorization: Bearer` header instead of the query.
+    #[test]
+    fn the_bearer_header_authenticates_the_connection() {
+        let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect_with(port, "/", &[("Authorization", "Bearer 0123456789abcdef")]);
+        ws.send(Message::text(json!({"jsonrpc":"2.0","id":1,"method":"hello","params":{}}).to_string())).unwrap();
+        let mut hello = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    hello |= t.contains("\"result\"") && t.contains("\"app\"");
+                    if hello {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(hello, "the bearer token was not accepted");
+    }
+
+    /// The desktop app answers the UI itself: its hub does not take a browser tab as the window.
+    #[test]
+    fn a_ui_socket_is_refused_by_the_desktop_app() {
+        let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect_with(port, "/ui", &[("Origin", "http://localhost:5173")]);
+        assert!(refused_with(&mut ws, "This server is the desktop app"), "the desktop hub accepted a UI socket");
+        assert!(!hub.ui_connected());
+    }
+
+    /// The relay takes a browser tab as its window only from the development server's origin (or with the token).
+    #[test]
+    fn a_ui_socket_takes_only_a_development_origin_or_the_token() {
+        let hub = Hub::new("0123456789abcdef".into(), None, true, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        for origin in ["http://localhost:9999", "http://localhost:5173.evil.example"] {
+            let mut bad = connect_with(port, "/ui", &[("Origin", origin)]);
+            for _ in 0..4 {
+                match bad.read() {
+                    Ok(Message::Close(_)) | Err(_) => break,
+                    _ => {}
+                }
+            }
+            assert!(!hub.ui_connected(), "{origin} became the window");
+        }
+        let mut ok = connect_with(port, "/ui", &[("Origin", "http://localhost:5173")]);
+        let mut connected = false;
+        for _ in 0..40 {
+            if hub.ui_connected() {
+                connected = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(connected, "the dev server origin was not accepted as the window");
+        let _ = ok.close(None);
+    }
+
+    /// A message over the pre-auth limit is refused by its size, before it is parsed.
+    #[test]
+    fn a_message_over_the_pre_auth_limit_is_refused_before_it_is_parsed() {
+        let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect(port);
+        let big = json!({"jsonrpc":"2.0","id":1,"method":"hello","params":{"x":"a".repeat(5000)}}).to_string();
+        assert!(big.len() > 4096, "{}", big.len());
+        ws.send(Message::text(big)).unwrap();
+        assert!(refused_with(&mut ws, "too large for a client"), "a message over the pre-auth limit was parsed");
+    }
+
+    /// Only this many authenticated agents are held at once.
+    #[test]
+    fn the_authenticated_connection_count_is_capped() {
+        let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+        hub.max_auth.store(1, Ordering::SeqCst);
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut first = connect_with(port, "/?token=0123456789abcdef", &[]);
+        first.send(Message::text(json!({"jsonrpc":"2.0","id":1,"method":"hello","params":{}}).to_string())).unwrap();
+        let mut hello = false;
+        for _ in 0..4 {
+            match first.read() {
+                Ok(Message::Text(t)) => {
+                    hello |= t.contains("\"result\"");
+                    if hello {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(hello, "the first agent was not authenticated");
+        let mut second = connect_with(port, "/?token=0123456789abcdef", &[]);
+        assert!(refused_with(&mut second, "Too many connections"), "a second authenticated connection was accepted");
     }
 
     /// An error reply that carries E_AUTH, or the end of the connection.

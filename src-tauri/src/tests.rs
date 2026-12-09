@@ -779,3 +779,29 @@ fn watcher_reports_external_writes_but_not_our_own() {
     assert!(watcher::unwatch_file(st).is_none());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/* ------------------------------------------------------------ webview security settings */
+
+/// The window's security settings a test can see: one capability for the main window with a narrow permission list,
+/// and a page policy that keeps inline and remote script out.
+#[test]
+fn the_webview_security_settings_are_pinned() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let cap: Value = serde_json::from_str(&std::fs::read_to_string(root.join("capabilities/default.json")).unwrap()).unwrap();
+    assert_eq!(cap["windows"], json!(["main"]), "the capability applies to more than the main window: {cap}");
+    let allowed = ["core:default", "core:event:default", "core:window:default", "dialog:default", "core:webview:allow-set-webview-zoom"];
+    let perms = cap["permissions"].as_array().expect("a permission list");
+    for p in perms {
+        let p = p.as_str().unwrap_or("");
+        assert!(allowed.contains(&p), "a permission outside the pinned list: {p}");
+    }
+    assert_eq!(perms.len(), allowed.len(), "the permission list changed: {perms:?}");
+    let conf: Value = serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap()).unwrap();
+    let sec = &conf["app"]["security"];
+    assert!(sec["devCsp"].is_null(), "a development policy replaces the release one: {sec}");
+    let csp = sec["csp"].as_str().expect("a page policy");
+    for needed in ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'none'"] {
+        assert!(csp.contains(needed), "the page policy lost {needed}: {csp}");
+    }
+    assert!(!csp.contains("'unsafe-eval'") && !csp.contains("connect-src *"), "the page policy allows inline script or any address: {csp}");
+}

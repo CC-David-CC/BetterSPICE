@@ -772,4 +772,106 @@ mod tests {
         assert_eq!(mime_of("/a/b.wasm"), "application/wasm");
         assert!(mime_of("/index.html").starts_with("text/html"));
     }
+
+    fn setup_config() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            // the same scratch folder as tests.rs: token() and the state file never go to the user's settings folder
+            let cfg = std::env::temp_dir().join(format!("bs-tauri-cfg-{}", std::process::id()));
+            std::fs::create_dir_all(&cfg).unwrap();
+            std::env::set_var("APPDATA", &cfg);
+            std::env::set_var("USERPROFILE", &cfg);
+            std::env::set_var("XDG_CONFIG_HOME", &cfg);
+        });
+    }
+
+    fn mock_app() -> tauri::App<tauri::test::MockRuntime> {
+        setup_config();
+        tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).expect("mock app")
+    }
+
+    /// One raw HTTP request through the server's own connection handler, on a throw-away loopback port; the whole
+    /// answer.
+    fn raw_request(app: &tauri::App<tauri::test::MockRuntime>, make: impl FnOnce(u16) -> String) -> String {
+        let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = app.handle().clone();
+        let t = std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            serve_conn(h, s, port);
+        });
+        let req = make(port);
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        c.write_all(req.as_bytes()).unwrap();
+        let mut out = String::new();
+        let _ = c.read_to_string(&mut out);
+        // an event stream only ends when the page hangs up: close it before waiting for the handler
+        drop(c);
+        t.join().unwrap();
+        out
+    }
+
+    /// A page of another site (its own Host, or an Origin) is refused before any command is reached, and the
+    /// privileged endpoints need the token.
+    #[test]
+    fn requests_for_another_host_origin_or_without_the_token_are_refused() {
+        let a = mock_app();
+        let wrong_host = raw_request(&a, |p| format!("GET / HTTP/1.1\r\nHost: evil.example:{p}\r\nConnection: close\r\n\r\n"));
+        assert!(wrong_host.starts_with("HTTP/1.1 403") && wrong_host.contains("wrong host"), "{wrong_host}");
+        let wrong_origin = raw_request(&a, |p| format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"));
+        assert!(wrong_origin.starts_with("HTTP/1.1 403") && wrong_origin.contains("wrong origin"), "{wrong_origin}");
+        for (method, target) in [("POST", "/ipc/app_info"), ("GET", "/events?x=1"), ("GET", "/bslive/live/op"), ("GET", "/bs-ping")] {
+            let r = raw_request(&a, |p| format!("{method} {target} HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+            assert!(r.starts_with("HTTP/1.1 403") && r.contains("no token"), "{target}: {r}");
+        }
+    }
+
+    /// The UI files get the page policy: no inline script (wasm only), nothing embedded, no framing.
+    #[test]
+    fn a_ui_page_gets_the_content_policy() {
+        let a = mock_app();
+        let d = std::env::temp_dir().join(format!("bs-browser-csp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("index.html"), "<html><body>ui</body></html>").unwrap();
+        std::env::set_var("BSPICE_UI_DIST", &d);
+        let r = raw_request(&a, |p| format!("GET /index.html HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\nConnection: close\r\n\r\n"));
+        std::env::remove_var("BSPICE_UI_DIST");
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(r.starts_with("HTTP/1.1 200"), "{r}");
+        assert!(r.contains("Content-Security-Policy") && r.contains("object-src 'none'") && r.contains("frame-ancestors 'none'"), "no page policy: {r}");
+    }
+
+    /// A request head over the cap is no request (the connection is dropped before it is held in memory).
+    #[test]
+    fn a_request_head_over_the_cap_is_no_request() {
+        let mut head = String::from("GET / HTTP/1.1\r\n");
+        for i in 0..2000 {
+            head.push_str(&format!("X-{i}: {}\r\n", "a".repeat(40)));
+        }
+        assert!(head.len() > HEAD_MAX, "{}", head.len());
+        head.push_str("\r\n");
+        assert!(read_req(&mut std::io::Cursor::new(head.as_bytes())).is_none(), "a request head over the cap was read");
+        // a length over the body cap is refused before the body is held in memory
+        assert!(read_req(&mut std::io::Cursor::new(&b"POST /ipc/x HTTP/1.1\r\nHost: a\r\nContent-Length: 1073741825\r\n\r\n"[..])).is_none());
+    }
+
+    /// A token file that is not 64 hex characters is not used as it is: a new token replaces it.
+    #[test]
+    fn a_token_file_of_the_wrong_shape_is_replaced() {
+        let d = std::env::temp_dir().join(format!("bs-browser-badtoken-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("browser-token");
+        for old in ["deadbeef".to_string(), "z".repeat(64)] {
+            std::fs::write(&p, &old).unwrap();
+            let t = token_at(&p);
+            assert_ne!(t, old, "a token file of the wrong shape was used");
+            assert_eq!(t.len(), 64);
+            assert!(t.chars().all(|c| c.is_ascii_hexdigit()));
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

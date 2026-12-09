@@ -1176,4 +1176,118 @@ mod tests {
         apply(&patch, &install, "0.2.0", &public, |_, _| {}).unwrap();
         assert_eq!(fs::read_to_string(long_path(&install).unwrap().join(rel.replace('/', "\\"))).unwrap(), "deep");
     }
+
+    /// A new zip around a signed list: the same manifest and signature, the `files/` members given here.
+    fn zip_with(manifest: &[u8], signature: &[u8], files: &[(String, Vec<u8>)], out: &Path) {
+        let mut w = zip::ZipWriter::new(fs::File::create(out).unwrap());
+        let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        w.start_file(MANIFEST, o).unwrap();
+        w.write_all(manifest).unwrap();
+        w.start_file(SIGNATURE, o).unwrap();
+        w.write_all(signature).unwrap();
+        for (rel, b) in files {
+            w.start_file(format!("{FILES}{rel}"), o).unwrap();
+            w.write_all(b).unwrap();
+        }
+        w.finish().unwrap();
+    }
+
+    fn members(path: &Path) -> (Vec<u8>, Vec<u8>, Vec<(String, Vec<u8>)>) {
+        let mut z = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
+        let mut m = vec![];
+        z.by_name(MANIFEST).unwrap().read_to_end(&mut m).unwrap();
+        let mut s = vec![];
+        z.by_name(SIGNATURE).unwrap().read_to_end(&mut s).unwrap();
+        let mut files = vec![];
+        for i in 0..z.len() {
+            let mut e = z.by_index(i).unwrap();
+            let name = e.name().unwrap().into_owned();
+            if let Some(rel) = name.strip_prefix(FILES).map(String::from) {
+                let mut b = vec![];
+                e.read_to_end(&mut b).unwrap();
+                files.push((rel, b));
+            }
+        }
+        (m, s, files)
+    }
+
+    /// A patch signed by any key is still refused when its list is for another program or in a newer format.
+    #[test]
+    fn a_signed_patch_for_another_app_or_format_is_refused() {
+        let t = Tmp::new("foreign");
+        let (base, new) = (t.0.join("b"), t.0.join("n"));
+        put(&base, "betterspice.exe", "old exe");
+        put(&new, "betterspice.exe", "new exe");
+        let (private, public) = sign::generate().unwrap();
+        let good = t.0.join("good.bspatch");
+        let m = make(&base, &new, &meta(), &private, None, &good).unwrap();
+        let (_, _, files) = members(&good);
+        for what in ["app", "format"] {
+            let mut m2 = m.clone();
+            if what == "app" {
+                m2.app = "another-program".into();
+            } else {
+                m2.format = 2;
+            }
+            let text = serde_json::to_vec(&m2).unwrap();
+            let sig = sign::sign(&text, &private).unwrap();
+            let f = t.0.join(format!("{what}.bspatch"));
+            zip_with(&text, sig.as_bytes(), &files, &f);
+            let e = read(&f, &public).unwrap_err();
+            if what == "app" {
+                assert!(e.contains("another program"), "{e}");
+            } else {
+                assert!(e.contains("newer format"), "{e}");
+            }
+        }
+    }
+
+    /// A member of the zip that does not hash to what the signed list states is refused while unpacking, before any
+    /// file in the install changes.
+    #[test]
+    fn a_file_that_does_not_match_the_signed_list_is_refused() {
+        let t = Tmp::new("swapped");
+        let (base, new, install) = (t.0.join("b"), t.0.join("n"), t.0.join("i"));
+        for (root, text) in [(&base, "old exe"), (&new, "new exe")] {
+            put(root, "betterspice.exe", text);
+            put(root, "examples/a.bsc", "same");
+        }
+        put(&base, "examples/gone.bsc", "bye");
+        put(&install, "betterspice.exe", "old exe");
+        put(&install, "examples/a.bsc", "same");
+        put(&install, "examples/gone.bsc", "bye");
+        let (private, public) = sign::generate().unwrap();
+        let good = t.0.join("good.bspatch");
+        make(&base, &new, &meta(), &private, None, &good).unwrap();
+        let (m, s, mut files) = members(&good);
+        // the same length, other bytes: the zip is intact, only the signed list knows the right content
+        for (rel, b) in files.iter_mut() {
+            if rel == "betterspice.exe" {
+                *b = b"old exe".to_vec();
+            }
+        }
+        let bad = t.0.join("bad.bspatch");
+        zip_with(&m, &s, &files, &bad);
+        let e = apply(&bad, &install, "0.2.0", &public, |_, _| {}).unwrap_err();
+        assert!(e.contains("don't match the signed list"), "{e}");
+        assert_eq!(get(&install, "betterspice.exe"), "old exe", "the install changed");
+    }
+
+    /// The signature member is capped like the list: an oversized one is refused by its size, before it is read (and
+    /// before its signature could be called wrong).
+    #[test]
+    fn a_signature_member_over_the_size_cap_is_refused_before_it_is_read() {
+        let t = Tmp::new("big-sig");
+        let f = t.0.join("big.bspatch");
+        let mut w = zip::ZipWriter::new(fs::File::create(&f).unwrap());
+        let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        w.start_file(MANIFEST, o).unwrap();
+        w.write_all(br#"{"format":1}"#).unwrap();
+        w.start_file(SIGNATURE, o).unwrap();
+        w.write_all(&vec![b'0'; (MAX_SIGNATURE + 1) as usize]).unwrap();
+        w.finish().unwrap();
+        let e = read(&f, "00").unwrap_err();
+        assert!(e.contains(SIGNATURE) && e.contains("larger"), "{e}");
+        assert!(!e.contains("signature does not match"), "the oversized signature was read first: {e}");
+    }
 }

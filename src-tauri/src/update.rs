@@ -698,6 +698,7 @@ mod tests {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let a = app();
         let b = body();
+        let _ = std::fs::remove_dir_all(downloads());
         let (port, _) = serve(200, b.clone());
         let dir = std::env::temp_dir().join(format!("bs-u09-appimage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -714,11 +715,13 @@ mod tests {
         assert_eq!(std::fs::read(&target).unwrap(), b, "the file was replaced by the download");
         assert!(!dir.join("BetterSPICE.new").exists(), "no staging file is left");
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(downloads());
     }
 
     #[test]
     fn a_download_that_is_not_the_release_is_refused_and_deleted() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = std::fs::remove_dir_all(downloads());
         let a = app();
         let b = body();
         let mut other = b.clone();
@@ -735,6 +738,7 @@ mod tests {
     #[test]
     fn a_cancel_stops_the_download_and_an_unknown_kind_or_no_package_is_named() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = std::fs::remove_dir_all(downloads());
         let a = app();
         let b = body();
         let (port, _) = serve(200, b.clone());
@@ -750,6 +754,25 @@ mod tests {
         none.package = None;
         let e = install_found(a.handle(), &none).unwrap_err();
         assert!(e.contains("no package for this kind of install"), "{e}");
+        std::env::remove_var("BS_UPDATE_TOKEN");
+        let _ = std::fs::remove_dir_all(downloads());
+    }
+
+    /// A package for an install kind this copy is not (no AppImage file, no Mac app bundle) is refused after the
+    /// download, before anything is replaced.
+    #[test]
+    fn a_package_for_an_install_this_copy_is_not_is_refused() {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = std::fs::remove_dir_all(downloads());
+        let a = app();
+        let b = body();
+        let (port, _) = serve(200, b.clone());
+        std::env::set_var("BS_UPDATE_TOKEN", "t");
+        std::env::remove_var("APPIMAGE");
+        let e = install_found(a.handle(), &pkg(port, "appimage", &b, &b)).unwrap_err();
+        assert!(e.contains("AppImage"), "{e}");
+        let e = install_found(a.handle(), &pkg(port, "app", &b, &b)).unwrap_err();
+        assert!(e.contains("not an installed Mac app"), "{e}");
         std::env::remove_var("BS_UPDATE_TOKEN");
         let _ = std::fs::remove_dir_all(downloads());
     }
