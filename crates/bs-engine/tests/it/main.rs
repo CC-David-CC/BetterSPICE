@@ -115,6 +115,7 @@ mod mcu_lang;
 mod md1_network;
 mod measure;
 mod misc_devices;
+mod mission;
 mod models_a;
 mod mos_body_bias_fixed_nodes;
 mod p17_hier;

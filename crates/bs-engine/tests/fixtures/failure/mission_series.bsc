@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: two 1000 FIT parts in series (10 V, 1 k + 1 k, OUT at the junction)",
+  "description": "E4 closed form: R1 and R2 each have a fit of 1000 FIT and one open mode with share 1. V(OUT) limited to 4.9..5.1 V, so R1 open (0 V) and R2 open (10 V) both FAIL (severity 2) and both count. The system is the series product: 1 - exp(-2000 * T * 1e-9) = 18.1269246922 % at T = 100000 h.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

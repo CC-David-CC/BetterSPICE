@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: a 0/1 stage-1 row that the cascade turns destructive (R2 short destroys R3)",
+  "description": "E4 maxDepth: V(REF) is held at 10 V by the second ideal source and limited to 9..11 V, so no fault of R2/R3 moves the measurement. (The first branch's IN/MID nets merge when R2 shorts, so measuring IN would lose the signal and make the row severity 2 at stage 1; REF is a separate source net.) Nominal R2 and R3 each carry 5 mA: R2 25 mW of a 1 W prated (2.5 %), R3 25 mW of a 50 mW prated (50 %). R2 short bypasses R2, puts 10 V across R3 (100 mW = 200 % of 50 mW): stage 1 sees a new W_OVER_POWER warning for R3 but no measurement move, so the row is severity 1 and not counted; the cascade destroys R3 (open) and the row becomes severity 3, counted once. R3 short leaves R2 at 10 % of its 1 W rating (no cascade), so that row stays severity 0 and its 1000 FIT never counts. Expected: maxDepth 0 lambda = 0, P = 0; maxDepth 3 lambda = 1000 FIT (R2 short, share 1), P = 8.3872745655 % at 87600 h. The destroyed R3 is not added again (it would give 2000 FIT).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R2", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "prated": 1.0, "fit": 1000, "fm": [{ "mode": "short", "share": 1.0, "source": "Test fixture: one short mode with share 1." }] },
+    { "id": "R3", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "prated": 0.05, "fit": 1000, "fm": [{ "mode": "short", "share": 1.0, "source": "Test fixture: one short mode with share 1." }] },
+    { "id": "V2", "type": "vdc", "pins": [[20, 0], [20, 8]], "p": { "v": 10 } },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "MID", "at": [4, 4] },
+    { "name": "MID", "at": [8, 4] },
+    { "name": "REF", "at": [20, 0] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] },
+    { "name": "0", "at": [20, 8] }
+  ]
+}

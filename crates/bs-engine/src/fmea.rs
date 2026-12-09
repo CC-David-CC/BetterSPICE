@@ -44,6 +44,13 @@
 //! A measurement without `min`/`max` is reported as "not judged" (`pass: None`); the row still gets its severity from
 //! the limited ones. Detector measurements are stage-3 data: `MeasureDef` has no `detector` field in this release, so
 //! `detected` is `None` and `detector` is false for every measurement (docs/AGENT_API.md says so).
+//!
+//! Stage 3 (E4) turns the rows into a first-order failure probability over a mission time: [`FmeaOptions::mission_hours`]
+//! (hours, 0 = off) adds [`FmeaReport::probability`], computed by [`crate::probability::from_rows`] from the same rows.
+//! A row counts when a run found a failure (severity 2 or 3; severity 3 counts once, for the part whose fault caused it,
+//! and a destroyed part is not added again), the part's rate is its real `fit` (never the row's 1.0 ordering fallback),
+//! and the parts are independent and in series. The block is a lower bound: parts with no data or no rate and rows that
+//! could not be judged are left out and named.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -55,6 +62,7 @@ use crate::circuit::{Circuit, Part};
 use crate::diag::{codes, Diag, Severity};
 use crate::failure_modes::{self, Fault, ModeRow, PartModes};
 use crate::measure::{self, MeasureDef, MeasureResult};
+use crate::probability::{self, ProbabilityReport};
 use crate::stress;
 use crate::threads;
 use crate::tolerance::{self, Base, Out, RunResult};
@@ -99,11 +107,25 @@ pub struct FmeaOptions {
     /// Why the cascade was not checked at all (the accurate/vendor deck refusal, set by the CLI): every row says so in
     /// `cascade_note`, no derating runs and no row can be severity 3.
     pub cascade_refusal: Option<String>,
+    /// Mission time in hours for the first-order failure probability (stage 3, E4): 0 (the default) is off. A value over
+    /// 0 adds [`FmeaReport::probability`], the `probability` JSON block and the CSV's `pFail` column. It needs every
+    /// failure mode (`max_faults` must be `None`), at least one measurement and at least one part with failure data.
+    pub mission_hours: f64,
 }
 
 impl Default for FmeaOptions {
     fn default() -> FmeaOptions {
-        FmeaOptions { base: Base::Op, seed: 1, band: 1.0, max_faults: None, modes: Vec::new(), force: false, max_depth: DEFAULT_MAX_DEPTH, cascade_refusal: None }
+        FmeaOptions {
+            base: Base::Op,
+            seed: 1,
+            band: 1.0,
+            max_faults: None,
+            modes: Vec::new(),
+            force: false,
+            max_depth: DEFAULT_MAX_DEPTH,
+            cascade_refusal: None,
+            mission_hours: 0.0,
+        }
     }
 }
 
@@ -214,7 +236,8 @@ pub struct FmeaRow {
     /// The expanded pin names of a `pin_open` / `pin_short` row, else empty.
     pub pins: Vec<String>,
     pub share: f64,
-    /// Generic rate of the part (FIT, 1e-9/h), the table's when the part sets none. Ordering only.
+    /// Generic rate of the part (FIT, 1e-9/h), the table's when the part sets none. Ordering only; the mission-time
+    /// probability uses the part's real rate (`failure_modes::PartModes.fit`), never this 1.0 fallback.
     pub rate_fit: f64,
     pub source: String,
     /// `Some(0)`, `Some(1)`, `Some(2)`, `Some(3)` or `Some(4)` (3 is the stage-2 destructive cascade); `None` when the
@@ -271,6 +294,8 @@ pub struct FmeaReport {
     pub max_depth: usize,
     /// Cascade analyses this call actually ran (the first faulted run is not one; a refused or stage-1 run is 0).
     pub cascade_runs: usize,
+    /// The first-order failure probability over [`FmeaOptions::mission_hours`] (stage 3), `Some` only when that is over 0.
+    pub probability: Option<ProbabilityReport>,
     /// Wall seconds of the nominal run (for the pre-run estimate; not part of [`report_json`]).
     pub nominal_sec: f64,
 }
@@ -713,6 +738,39 @@ pub fn run(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef]) -> Result<FmeaR
     // a part's own overstress note is a request setting: a broken one is refused here, never silently replaced
     failure_modes::check_overstress_overrides(c)?;
     let planned = full_plan.len();
+    // stage 3: the mission time is a number of hours from 0 up (0 is off); when it is on, the probability needs every
+    // fault (a truncated plan has un-run modes, whose severities are unknown), something to judge the runs by, and at
+    // least one part with failure data
+    if !(opts.mission_hours.is_finite() && opts.mission_hours >= 0.0) {
+        return Err(vec![Diag::error(
+            codes::E_PARAM,
+            format!("The mission time must be a number of hours from 0 up (0 is off), got {}.", opts.mission_hours),
+            "Use for example 87600 (10 years).",
+        )]);
+    }
+    if opts.mission_hours > 0.0 {
+        if let Some(max) = opts.max_faults {
+            return Err(vec![Diag::error(
+                codes::E_PARAM,
+                format!("The mission-time probability needs every failure mode. Remove `maxFaults` (it ran at most {max} of {planned} faults)."),
+                "Run the full plan, or drop the mission time.",
+            )]);
+        }
+        if defs.is_empty() {
+            return Err(vec![Diag::error(
+                codes::E_PARAM,
+                "The mission-time probability needs a measurement to judge the faults by, and the circuit has none.",
+                "Add a measurement with limits (or use a circuit with ratings: a destructive cascade step can count a fault with no measurement).",
+            )]);
+        }
+        if !resolved.iter().any(|p| !p.modes.is_empty()) {
+            return Err(vec![Diag::error(
+                codes::E_PARAM,
+                "The mission-time probability needs a part with failure data, and no part of this circuit resolves to a failure mode.",
+                "Add an \"fm\" list to a part, or use a kind the table covers (resistor, capacitor, inductor, diode, LED, transistor, IC, fuse, connector).",
+            )]);
+        }
+    }
     let mut plan = full_plan;
     if let Some(max) = opts.max_faults {
         plan.truncate(max);
@@ -789,6 +847,9 @@ pub fn run(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef]) -> Result<FmeaR
         *defaults.entry(pm.source.as_str().to_string()).or_default() += 1;
     }
     let no_rating = parts_without_ratings(c, &resolved);
+    // stage 3: one report over the same rows (the full plan: `maxFaults` is refused with a mission time) and the real
+    // part rates, never the rows' 1.0 ordering fallback
+    let probability = if opts.mission_hours > 0.0 { Some(probability::from_rows(&rows, &resolved, opts.mission_hours)) } else { None };
     Ok(FmeaReport {
         failed_runs: summary.failed_runs,
         unsupported: summary.unsupported,
@@ -805,6 +866,7 @@ pub fn run(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef]) -> Result<FmeaR
         seed: opts.seed,
         max_depth: opts.max_depth,
         cascade_runs,
+        probability,
         nominal_sec,
     })
 }
@@ -877,10 +939,12 @@ fn row_json(r: &FmeaRow) -> Value {
 }
 
 /// The tool JSON (the CLI and the MCP tool print it): the rows, the nominal measurements and the summary. It holds
-/// no wall time and no thread count, so the same seed gives the same JSON on one or six threads (plan 3.6 E).
+/// no wall time and no thread count, so the same seed gives the same JSON on one or six threads (plan 3.6 E). The
+/// `probability` block is added only when the call asked for a mission time (stage 3), so every E2/E3 result is
+/// unchanged.
 pub fn report_json(r: &FmeaReport) -> Value {
     let source = |k: &str| r.defaults.get(k).copied().unwrap_or(0);
-    json!({
+    let mut out = json!({
         "seed": r.seed,
         "maxDepth": r.max_depth,
         "maxRuns": MAX_RUNS,
@@ -903,7 +967,11 @@ pub fn report_json(r: &FmeaReport) -> Value {
         },
         "nominal": r.nominal.measures,
         "rows": r.rows.iter().map(row_json).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(p) = &r.probability {
+        out["probability"] = p.json();
+    }
+    out
 }
 
 fn csv_field(v: &str) -> String {
@@ -929,24 +997,43 @@ fn cascade_chain(r: &FmeaRow) -> String {
     r.cascade.iter().map(|s| format!("{}:{}", s.part, s.mode)).collect::<Vec<_>>().join(";")
 }
 
+/// The fraction of the mission a counted row adds: `1 - exp(-rateFit * share * T * 1e-9)`. Empty when there is no
+/// mission time, when the row is not counted (severity 0/1/4/unsupported), or when the row's part has no known rate
+/// (the row's `rateFit` is then the 1.0 ordering fallback, and the part is missing from the probability block).
+fn row_p_fail(r: &FmeaReport, row: &FmeaRow) -> Option<f64> {
+    let p = r.probability.as_ref()?;
+    if !probability::is_counted(row.severity) {
+        return None;
+    }
+    p.parts.iter().find(|x| x.part == row.part)?;
+    Some(probability::p_fail(row.rate_fit * row.share, p.mission_hours))
+}
+
 /// The rows as CSV, one line per fault and measurement (`csv: true` in the tool, `--csv` in the CLI). A refused
-/// transform has one line with its diagnostic and no measurement. The last column is the row's `part:mode` cascade
-/// chain (empty when nothing was destroyed).
+/// transform has one line with its diagnostic and no measurement. The last two columns are the row's `part:mode`
+/// cascade chain (empty when nothing was destroyed) and the row's `pFail`, the fraction of the mission the counted row
+/// adds (empty without a mission time, when the row is not counted, or when its part has no known rate).
 pub fn csv_report(r: &FmeaReport) -> String {
-    let mut s = String::from("part,kind,mode,pins,rateFit,share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,cascade\n");
+    let mut s = String::from("part,kind,mode,pins,rateFit,share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,cascade,pFail\n");
     for row in &r.rows {
         let chain = csv_field(&cascade_chain(row));
+        // the probability column is written at full round-trip precision: it is a fraction a caller may feed back into
+        // 100 x pFail, and the other numeric columns keep the CSV's fixed 10-digit shape
+        let pfail = match row_p_fail(r, row) {
+            Some(x) if x.is_finite() => format!("{x}"),
+            _ => String::new(),
+        };
         let base = |m: Option<&FmeaMeasure>| {
             let (name, kind, unit) = m.map(|m| (m.name.as_str(), m.kind.as_str(), m.unit.as_str())).unwrap_or(("", "", ""));
             let (nominal, value, min, max) = m.map(|m| (m.nominal, m.value, m.min, m.max)).unwrap_or((None, None, None, None));
             let pass = m.and_then(|m| m.pass).map(|p| if p { "true" } else { "false" }).unwrap_or("");
             let (delta, pct) = m.map(|m| (m.delta, m.delta_pct)).unwrap_or((None, None));
             format!(
-                "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                 csv_field(&row.part), csv_field(&row.kind), csv_field(&row.mode), csv_field(&row.pins.join("+")), row.rate_fit, row.share,
                 row.severity.map(|s| s.to_string()).unwrap_or_default(),
                 row.detected.map(|d| if d { "true" } else { "false" }).unwrap_or(""), csv_field(row.diagnostic.as_deref().unwrap_or("")),
-                csv_field(name), csv_field(kind), csv_field(unit), csv_num(nominal), csv_num(value), csv_num(min), csv_num(max), pass, csv_num(delta), csv_num(pct), chain
+                csv_field(name), csv_field(kind), csv_field(unit), csv_num(nominal), csv_num(value), csv_num(min), csv_num(max), pass, csv_num(delta), csv_num(pct), chain, pfail
             )
         };
         if row.measurements.is_empty() {
@@ -1071,7 +1158,7 @@ mod tests {
         assert_eq!(rep.rows.iter().map(|r| (r.part.as_str(), r.mode.as_str())).collect::<Vec<_>>(), vec![("R1", "open"), ("R2", "open")]);
         let full = run_divider(FmeaOptions::default(), &defs);
         let modes: Vec<&str> = full.rows.iter().map(|r| r.mode.as_str()).collect();
-        assert_eq!(modes, vec!["open", "open", "drift", "drift", "short", "short"], "rate x share order: 0.55, 0.40, 0.05");
+        assert_eq!(modes, vec!["open", "open", "drift", "drift", "short", "short"], "rate x share order: 0.59, 0.36, 0.05");
         assert!(full.rows.iter().all(|r| r.share > 0.0 && r.rate_fit > 0.0 && !r.source.trim().is_empty()));
     }
 
@@ -1204,7 +1291,8 @@ mod tests {
         assert_eq!(jr["cascadeNote"], Value::Null, "a checked cascade has no note: {jr}");
         let csv = csv_report(&rep);
         let header = csv.lines().next().unwrap_or_default();
-        assert!(header.ends_with(",cascade"), "the CSV has a cascade column: {header}");
+        assert!(header.ends_with(",pFail"), "the CSV's last column is the mission probability, after the cascade: {header}");
+        assert!(header.contains(",cascade,"), "the cascade column moved one to the left: {header}");
         assert!(csv.contains("R2:open"), "the CSV carries the part:mode chain: {csv}");
         // maxDepth 0 is stage 1: R1 short is E2's severity 2 (10 V leaves 3..7 V), no cascade, no cascade analysis
         let stage1 = run(&c, &FmeaOptions { max_depth: 0, ..opts }, &defs).unwrap_or_else(|d| panic!("{d:#?}"));
@@ -1276,5 +1364,103 @@ mod tests {
         let e = run(&c, &FmeaOptions::default(), &[]).expect_err("a broken overstress note must refuse the run");
         assert_eq!(e[0].code, codes::E_PARAM);
         assert!(e[0].parts.iter().any(|p| p == "R1") && e[0].message.contains("R1"), "{e:#?}");
+    }
+
+    /// The stage-3 fixture: the E2 divider with two parts of exactly 1000 FIT and one open mode each. R1 open gives 0 V
+    /// and R2 open gives 10 V against 4.9..5.1 V, so both rows are severity 2 and the 1,000 FIT rates become the
+    /// probability.
+    const MISSION_DIVIDER: &str = r#"{"bsc":1,"name":"mission",
+      "parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
+        {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"fit":1000,
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"R2","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000},"fit":1000,
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"G","type":"gnd","pins":[[0,10]]}],
+      "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],"probes":[]}"#;
+
+    /// The mission-time block in the JSON and the `pFail` CSV column: 2 x 1000 FIT over 100,000 h is 1 - e^(-0.2) =
+    /// 18.1269246922 % for the system and 9.5162581964 % per part; the row cell is its share of the same exponential.
+    #[test]
+    fn the_probability_is_in_the_json_and_the_csv() {
+        let c = load(MISSION_DIVIDER);
+        let defs = vec![def("Vout", "V(OUT)", Some(4.9), Some(5.1))];
+        let opts = FmeaOptions { mission_hours: 1e5, modes: vec!["open".into()], ..Default::default() };
+        let rep = run(&c, &opts, &defs).unwrap_or_else(|d| panic!("{d:#?}"));
+        let p = rep.probability.as_ref().unwrap_or_else(|| panic!("no probability"));
+        assert_eq!(p.mission_hours, 1e5);
+        assert_eq!(p.parts.iter().map(|x| x.part.as_str()).collect::<Vec<_>>(), vec!["R1", "R2"], "circuit order");
+        assert!(p.parts.iter().all(|x| x.lambda_fit == 1000.0 && x.kind == "res"));
+        assert_eq!((p.lambda_fit, p.counted.rows, p.counted.level_2, p.counted.level_3), (2000.0, 2, 2, 0));
+        assert!((p.p_fail - 0.18126924692201818).abs() < 1e-15, "the system figure: {}", p.p_fail);
+        assert!((p.parts[0].p_fail - 0.09516258196404048).abs() < 1e-15);
+        let j = report_json(&rep);
+        let block = &j["probability"];
+        assert_eq!(block["missionHours"].as_f64(), Some(1e5));
+        assert_eq!(block["lambdaFit"].as_f64(), Some(2000.0));
+        assert_eq!(block["system"]["parts"].as_u64(), Some(2));
+        assert_eq!(block["system"]["lambdaFit"].as_f64(), Some(2000.0));
+        assert_eq!(block["system"]["pFail"].as_f64(), block["pFail"].as_f64());
+        assert_eq!(block["part"].as_array().map(|a| a.len()), Some(2));
+        assert_eq!(block["part"][0]["part"].as_str(), Some("R1"));
+        assert_eq!(block["part"][0]["kind"].as_str(), Some("res"));
+        assert_eq!(block["part"][0]["lambdaFit"].as_f64(), Some(1000.0));
+        assert!((block["part"][0]["pFail"].as_f64().unwrap_or(f64::NAN) - 0.09516258196404048).abs() < 1e-15);
+        assert!(block["noRate"].as_array().is_some_and(|a| a.is_empty()));
+        let csv = csv_report(&rep);
+        let header = csv.lines().next().unwrap_or_default();
+        assert!(header.ends_with(",pFail"), "{header}");
+        let r1 = csv.lines().find(|l| l.starts_with("R1,res,open,")).unwrap_or_else(|| panic!("no R1 open line: {csv}"));
+        let cell = r1.split(',').next_back().unwrap_or_default();
+        let got: f64 = cell.parse().unwrap_or_else(|e| panic!("pFail cell {cell:?}: {e}"));
+        assert!((got - 0.09516258196404048).abs() < 1e-12, "the row's fraction of the mission (10 digits in the CSV): {got}");
+    }
+
+    /// Without a mission time the result and the JSON are E2's: no block, no mission figure. The CSV keeps the column
+    /// (a stable shape) with an empty cell; the rows still carry their severity 2.
+    #[test]
+    fn no_mission_time_no_probability_block() {
+        let c = load(MISSION_DIVIDER);
+        let defs = vec![def("Vout", "V(OUT)", Some(4.9), Some(5.1))];
+        let rep = run(&c, &FmeaOptions { modes: vec!["open".into()], ..Default::default() }, &defs).unwrap_or_else(|d| panic!("{d:#?}"));
+        assert!(rep.probability.is_none());
+        let j = report_json(&rep);
+        assert!(j.get("probability").is_none(), "no mission time, no block: {j}");
+        assert!(rep.rows.iter().all(|r| r.severity == Some(2)), "the rows are still failures; only the mission time is missing");
+        let csv = csv_report(&rep);
+        assert!(csv.lines().next().unwrap_or_default().ends_with(",pFail"));
+        for line in csv.lines().skip(1) {
+            assert_eq!(line.split(',').next_back(), Some(""), "an empty pFail cell without a mission time: {line}");
+        }
+    }
+
+    /// The refusals: a mission time needs the full plan (no `maxFaults`), a measurement and a part with failure data; a
+    /// bad mission time is refused; 0 is off and refuses nothing.
+    #[test]
+    fn a_mission_time_needs_the_full_plan_a_measurement_and_data() {
+        let c = load(MISSION_DIVIDER);
+        let defs = vec![def("Vout", "V(OUT)", Some(4.9), Some(5.1))];
+        let e = run(&c, &FmeaOptions { mission_hours: 1e5, max_faults: Some(1), ..Default::default() }, &defs).expect_err("a truncated plan has un-run modes");
+        assert_eq!(e[0].code, codes::E_PARAM);
+        assert!(e[0].message.contains("maxFaults") && e[0].message.contains("every failure mode"), "{}", e[0].message);
+        let e = run(&c, &FmeaOptions { mission_hours: 1e5, ..Default::default() }, &[]).expect_err("nothing to judge by");
+        assert!(e[0].message.contains("measurement"), "{}", e[0].message);
+        for bad in [f64::NAN, -1.0, f64::INFINITY] {
+            let e = run(&c, &FmeaOptions { mission_hours: bad, ..Default::default() }, &defs).expect_err("a bad mission time");
+            assert!(e[0].message.contains("mission time"), "{bad}: {}", e[0].message);
+        }
+        let nodata = load(
+            r#"{"bsc":1,"name":"nodata","parts":[
+                {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":1}},
+                {"id":"G","type":"gnd","pins":[[0,10]]}],
+              "wires":[],"labels":[{"name":"IN","at":[0,0]}],"probes":[]}"#,
+        );
+        let defs = vec![def("Vin", "V(IN)", Some(0.9), Some(1.1))];
+        let e = run(&nodata, &FmeaOptions { mission_hours: 1e5, ..Default::default() }, &defs).expect_err("no part with failure data");
+        assert!(e[0].message.contains("failure data"), "{}", e[0].message);
+        // 0 is off: no block, no refusal, even on a circuit with no data
+        let off = run(&nodata, &FmeaOptions { mission_hours: 0.0, ..Default::default() }, &defs).unwrap_or_else(|d| panic!("{d:#?}"));
+        assert!(off.probability.is_none());
+        assert_eq!(off.rows.len(), 0);
     }
 }

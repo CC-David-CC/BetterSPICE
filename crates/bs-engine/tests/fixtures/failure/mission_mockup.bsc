@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: the approved design's rates, 9.5 FIT and 28 FIT over 87600 h",
+  "description": "E4 cross-check with docs/design-120/failure-estimate.md: R1 has fit 9.5 and R2 fit 28 (one open mode, share 1 each). Over the 10 year mission (87600 h) the per-part figures are 1 - exp(-9.5 * 87600 * 1e-9) = 0.0008318538 (0.0832 %) and 1 - exp(-28 * 87600 * 1e-9) = 0.0024497943 (0.2450 %); the series system is 1 - exp(-37.5 * 87600 * 1e-9) = 0.0032796103.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 9.5, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: the approved design's 9.5 FIT supply-good rate." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 28, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: the approved design's 28 FIT reading-right rate." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

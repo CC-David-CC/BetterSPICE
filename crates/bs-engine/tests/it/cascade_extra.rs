@@ -25,7 +25,8 @@
 //!     FmeaReport { ..., max_depth: usize, cascade_runs: usize }
 //!     report_json(r) -> rows[].cascade [{step, part, kind, rating, value, ratingValue, pct, mode}],
 //!                        rows[].cascadeNote, maxDepth, cascadeRuns, summary.severity["3"]
-//!     csv_report(r)  -> last column "cascade": "part:mode" entries joined with ";" ("R3:open;R4:open")
+//!     csv_report(r)  -> the cascade column ("part:mode" entries joined with ";", "R3:open;R4:open"), then the
+//!                       last column "pFail" (empty without a mission time)
 //!     estimate_json(r, max_parallel) -> runs = 1 + faults_planned * (1 + max_depth), cascadeUpperBound: true
 //! ```
 //!
@@ -241,9 +242,10 @@ fn the_json_carries_the_cascade_level_three_and_the_final_values() {
 
 // ------------------------------------------------------------------------------------- the CSV shape
 
-/// The CSV carries the stage-2 chain in its last column as "part:mode" entries joined with ";", and the row's severity 3.
-/// The header gains exactly one column (`cascade`), and a checked row with no cascade has an empty last field (never a
-/// missing column, so a consumer can split on the comma).
+/// The CSV carries the stage-2 chain in its own column as "part:mode" entries joined with ";", and the row's severity 3.
+/// The header gains one column before the last (`cascade`) and, since stage 3, ends with the mission-time `pFail` column
+/// (empty without a mission time); a checked row with no cascade has an empty cascade field (never a missing column, so
+/// a consumer can split on the comma).
 #[test]
 fn the_csv_carries_the_part_mode_chain_in_the_last_column() {
     let c = load_fixture("cascade_extra_chain");
@@ -252,21 +254,24 @@ fn the_csv_carries_the_part_mode_chain_in_the_last_column() {
     let lines: Vec<&str> = csv.lines().collect();
     assert_eq!(lines.len(), 11, "a header plus five rows times two measurements: {csv}");
     let header: Vec<&str> = lines[0].split(',').collect();
-    assert_eq!(header.len(), 20, "the E2 header plus the cascade column: {csv}");
-    assert_eq!(*header.last().unwrap_or(&""), "cascade", "the new column is last: {csv}");
+    assert_eq!(header.len(), 21, "the E2 header plus the cascade and pFail columns: {csv}");
+    assert_eq!(header[19], "cascade", "the cascade column stays before pFail: {csv}");
+    assert_eq!(*header.last().unwrap_or(&""), "pFail", "the new last column is pFail: {csv}");
 
     let mut cascading = 0;
     let mut plain = 0;
     for line in &lines[1..] {
         let cols: Vec<&str> = line.split(',').collect();
-        assert_eq!(cols.len(), 20, "every line keeps the 20 columns: {line}");
+        assert_eq!(cols.len(), 21, "every line keeps the 21 columns: {line}");
+        let chain = cols[19];
         let last = *cols.last().unwrap_or(&"");
+        assert_eq!(last, "", "no mission time in this run, so every pFail cell is empty: {line}");
         if cols[0] == "R2" && cols[2] == "open" {
             assert_eq!(cols[6], "3", "the CSV carries the destructive severity: {line}");
-            assert_eq!(last, "R3:open;R4:open", "the two steps in order: {line}");
+            assert_eq!(chain, "R3:open;R4:open", "the two steps in order: {line}");
             cascading += 1;
         } else {
-            assert_eq!(last, "", "a checked row with no cascade has an empty last field: {line}");
+            assert_eq!(chain, "", "a checked row with no cascade has an empty cascade field: {line}");
             plain += 1;
         }
     }

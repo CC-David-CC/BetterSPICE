@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: severity levels with rates (divider, 10 V, R1 1 k, R2 1 k, R4 10 k bleeder)",
+  "description": "E4 counting: the E2 severity fixture with a fit note on each part (R1 1000, R2 500, R4 100 FIT). With V(OUT) limited to 3..7 V: R4 open is severity 0 (across the ideal source) and is not counted; R1/R2 drift x1.5 pass but move 20 % (severity 1) and are not counted; R1/R2 open and short FAIL (severity 2) and are counted; R4 short crowbars the source (severity 4) and is not counted. Expected lambda = 1000 * (.59 + .05) + 500 * (.59 + .05) + 100 * 0 = 640 + 320 = 960 FIT; at 100000 h P = 0.091535983931293807.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000 },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 500 },
+    { "id": "R4", "type": "res", "pins": [[12, 0], [12, 8]], "p": { "r": 10000 }, "fit": 100 },
+    { "id": "GND", "type": "gnd", "pins": [[16, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "IN", "at": [12, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] },
+    { "name": "0", "at": [16, 8] }
+  ]
+}

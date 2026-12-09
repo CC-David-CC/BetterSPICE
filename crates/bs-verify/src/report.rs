@@ -64,6 +64,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("dc", "DC sweep and operating point"),
     ("step", "Parameter step"),
     ("tol", "Tolerance"),
+    ("failure", "Failure estimate"),
     ("spectrum", "Spectrum"),
     ("diagnostics", "Diagnostics and run notes"),
     ("appendix", "Appendix"),
@@ -656,7 +657,7 @@ mod tests {
     fn sections_pick_what_is_written() {
         let html = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &opts(serde_json::json!({"sections": "summary,diagnostics"}))).unwrap();
         assert!(html.contains("id=\"summary\"") && html.contains("id=\"diagnostics\""));
-        for gone in ["parts", "tran", "ac", "dc", "step", "tol", "spectrum", "appendix"] {
+        for gone in ["parts", "tran", "ac", "dc", "step", "tol", "failure", "spectrum", "appendix"] {
             assert!(!html.contains(&format!("id=\"{gone}\"")), "{gone} was not asked for");
         }
         let all = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &ReportOptions::default()).unwrap();

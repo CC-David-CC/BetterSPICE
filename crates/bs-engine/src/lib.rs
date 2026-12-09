@@ -31,6 +31,7 @@ pub mod num;
 pub mod noise;
 pub mod par;
 pub mod params;
+pub mod probability;
 pub mod pz;
 pub mod readouts;
 pub mod sens;

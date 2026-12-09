@@ -127,6 +127,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `mcu_lang.rs` | The MCU language on the `mcu` part: interpreter timing, pins with real electrical behaviour and peripherals. |
 | `md1_network.rs` | A `multi` equivalent with internal nodes runs exactly as the same parts drawn flat, in DC, transient and AC. |
 | `misc_devices.rs` | Pot, battery, fuse, sine current source, 8-pin op-amp, IGBT, power conservation, AC initial conditions and LED colour. |
+| `mission.rs` | Failure analysis stage 3 (E4): the first-order probability over a mission time from the FMEA rows: the closed forms, the counted severities 2 and 3, a destructive row counted once, `fit: 0`, the no-rate and no-data cases, the series system figure and the mission-time probability JSON/CSV. |
 | `models_a.rs` | The `models-a` types load and solve without `W_NO_MODEL` and meet datasheet numbers. |
 | `mos_body_bias_fixed_nodes.rs` | A MOSFET with every terminal held by a source and a strong reverse body bias gives the ngspice currents. |
 | `p17_hier.rs` | The hierarchical ngspice export (`src/export_hier.rs`) on the `circuits/p17/` fixtures: one `.subckt` per sheet definition and one `X` line per placement, nested sheets, a global and a power flag inside a sheet as extra ports, two same-name sheets as `Stage` and `Stage_2`, the vendor-part and pin-shadows-global refusals, and the unchanged flat deck. |

@@ -1,0 +1,15 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: no failure data (one 10 V source)",
+  "description": "E4 refusal: the only non-drawing part is an ideal source, which has no failure data at all, so a mission-time probability must be refused (a 0 would read as safety). The circuit loads and V(IN) is 10 V.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "GND", "type": "gnd", "pins": [[4, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 8] }
+  ]
+}

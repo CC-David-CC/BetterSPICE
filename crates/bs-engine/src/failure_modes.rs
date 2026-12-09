@@ -534,7 +534,8 @@ pub struct PartModes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family: Option<String>,
     pub source: ModeSource,
-    /// Generic rate in FIT (the part's `fit` note, else the family's or kind's table rate).
+    /// Generic rate in FIT (the part's `fit` note, else the family's or kind's table rate). The mission-time probability's
+    /// rate; a part's own `fit: 0` is kept and means "declared not to fail".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit: Option<f64>,
     pub modes: Vec<ModeRow>,
@@ -577,7 +578,9 @@ fn resolve_one(c: &Circuit, i: usize, p: &Part, t: &Table) -> PartModes {
     let fp = c.file.parts.get(i).filter(|fp| fp.id == p.id);
     let note_of = |key: &str| fp.and_then(|f| f.extra.get(key));
     let family = note_of("family").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
-    let fit = note_of("fit").and_then(numeric).filter(|f| f.is_finite() && *f > 0.0);
+    // a part's own rate: 0 is allowed and means "declared not to fail" (E4); a negative or non-finite note falls back
+    // to the family's or kind's table rate, the way a missing one does
+    let fit = note_of("fit").and_then(numeric).filter(|f| f.is_finite() && *f >= 0.0);
     // 1. the part's own list
     if let Some(v) = note_of("fm") {
         match serde_json::from_value::<Vec<ModeRow>>(v.clone()) {
@@ -1188,8 +1191,8 @@ mod tests {
         let json = r#"{"bsc":1,"name":"order","parts":[
             {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
             {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"family":"resistor"},
-            {"id":"R2","type":"res","pins":[[10,0],[20,0]],"p":{"r":1000},"fm":[{"mode":"open","share":1.0}]},
-            {"id":"R3","type":"res","pins":[[20,0],[20,10]],"p":{"r":1000}},
+            {"id":"R2","type":"res","pins":[[10,0],[20,0]],"p":{"r":1000},"fit":0,"fm":[{"mode":"open","share":1.0}]},
+            {"id":"R3","type":"res","pins":[[20,0],[20,10]],"p":{"r":1000},"fit":0},
             {"id":"P1","type":"pptc","pins":[[10,0],[10,20]],"p":{},"family":"resistor"},
             {"id":"G","type":"gnd","pins":[[0,10]]}],
           "wires":[[20,10,0,10],[10,20,0,10]],"probes":[]}"#;
@@ -1201,8 +1204,9 @@ mod tests {
         let r2 = all.iter().find(|p| p.part == "R2").unwrap();
         assert_eq!(r2.source, ModeSource::Part, "a part's own fm list wins and needs no source");
         assert_eq!(r2.modes.iter().map(|m| m.mode.as_str()).collect::<Vec<_>>(), vec!["open"]);
+        assert_eq!(r2.fit, Some(0.0), "a part's own fit: 0 is kept (declared not to fail), not replaced by the kind's rate");
         let r3 = all.iter().find(|p| p.part == "R3").unwrap();
-        assert_eq!(r3.source, ModeSource::Kind);
+        assert_eq!((r3.source, r3.fit), (ModeSource::Kind, Some(0.0)), "an own fit: 0 wins over the kind's 2.0 FIT");
         let p1 = all.iter().find(|p| p.part == "P1").unwrap();
         assert_eq!((p1.source, p1.modes.len(), p1.fit), (ModeSource::Family, 3, Some(2.0)), "a family fills in for a kind the table does not list");
         let v1 = all.iter().find(|p| p.part == "V1").unwrap();

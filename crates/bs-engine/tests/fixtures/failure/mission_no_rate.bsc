@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: a part with modes but no rate (R1 fit 1000, R2 no fit)",
+  "description": "E4 no rate: R2 has its own open mode list (share 1) but sets no fit, so its rate is unknown. R2 open still FAILs the 4.9..5.1 V limit (severity 2), but the probability must exclude it and name it in noRate, never use the row's 1.0 ordering fallback. R1 open also FAILs (severity 2) and counts at 1000 FIT: lambda system = 1000 FIT, P = 9.5162581964 % at 100000 h.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: modes without a rate note." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

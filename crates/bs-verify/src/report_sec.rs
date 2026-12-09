@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use bs_engine::measure::{MeasureDef, MeasureResult};
 use bs_engine::tolerance::Mode;
 use bs_engine::{Circuit, Diag};
+use serde_json::Value;
 
 use crate::html::esc;
 use crate::measure::{margins, Margins};
@@ -1149,6 +1150,142 @@ fn tol(cx: &Ctx) -> String {
     sec("tol", "Tolerance", &b)
 }
 
+// ------------------------------------------------------------------------------------------------ failure estimate
+
+/// The saved failure-analysis setup: `sim.failure = {missionHours, analysis?, maxDepth?}`. It is written by the Failure
+/// tab and read here; without it the section says how to get one. The report runs the FMEA itself when the block is
+/// there, the way the tolerance section runs the tolerance analysis for `sim.tol`.
+fn failure_cfg(cx: &Ctx) -> Option<Value> {
+    cx.c.file.sim.extra.get("failure").filter(|v| v.is_object()).cloned()
+}
+
+fn failure_num(v: &Value, key: &str) -> Option<f64> {
+    match v.get(key)? {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => bs_engine::params::parse_value(s),
+        _ => None,
+    }
+}
+
+/// The measurement definitions the failure run is judged by: the circuit's saved ones for this analysis, else the final
+/// value (or the -3 dB point) of the probes. A saved measurement that names a probe label is pointed at its net, because
+/// the operating point and the transient have no probe-label series.
+fn failure_defs(cx: &Ctx, base: &str) -> Vec<MeasureDef> {
+    let mut defs = applicable(&cx.defs, base);
+    if defs.is_empty() {
+        // the probe's net name, not its label: the operating point and the transient name their series by net
+        let names: Vec<String> = cx.probes.iter().map(|p| p.plus.clone()).collect();
+        return auto_defs(base, &names, None);
+    }
+    if base != "ac" {
+        for d in &mut defs {
+            if let Some(p) = cx.probes.iter().find(|p| p.label.eq_ignore_ascii_case(d.signal.trim())) {
+                d.signal = p.plus.clone();
+            }
+        }
+    }
+    defs
+}
+
+/// The failure estimate (E4): the first-order probability over the mission time saved in `sim.failure`. It runs
+/// `bs_engine::fmea::run` with `mission_hours` (never `maxFaults`, which the engine refuses with a mission time) and
+/// renders the system figure, the per-part table and the counted/not-counted lines. The figure is a lower bound and not
+/// a confidence interval; the section says so.
+fn failure(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "failure");
+    let Some(cfg) = failure_cfg(cx) else {
+        b.push_str(&not_run(
+            "The failure estimate",
+            "The circuit has no `sim.failure` setup. Set the mission time in the Failure tab and run it, or add \"sim\": {\"failure\": {\"missionHours\": 87600}} to the file.",
+        ));
+        return sec("failure", "Failure estimate", &b);
+    };
+    let hours = failure_num(&cfg, "missionHours").unwrap_or(0.0);
+    if !(hours.is_finite() && hours > 0.0) {
+        b.push_str(&failed("The failure estimate", "The mission time (`sim.failure.missionHours`) must be a number of hours over 0."));
+        return sec("failure", "Failure estimate", &b);
+    }
+    let analysis = cfg.get("analysis").and_then(|v| v.as_str()).map(|s| s.to_ascii_lowercase()).unwrap_or_else(|| "op".into());
+    let base_s = match analysis.as_str() {
+        "tran" | "transient" => "tran",
+        "ac" => "ac",
+        "dc" => "dc",
+        _ => "op",
+    };
+    let base = match base_of(cx, base_s) {
+        Ok(base) => base,
+        Err(e) => {
+            b.push_str(&failed("The failure estimate", &e));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
+    let defs = failure_defs(cx, base_s);
+    let max_depth = failure_num(&cfg, "maxDepth").map(|x| x.max(0.0) as usize).unwrap_or(bs_engine::fmea::DEFAULT_MAX_DEPTH);
+    let cascade_refusal = if max_depth == 0 { None } else { accurate_derate_refusal(cx.c).map(|r| r.text()) };
+    let opts = bs_engine::fmea::FmeaOptions { base, mission_hours: hours, max_depth, cascade_refusal, ..Default::default() };
+    let rep = match bs_engine::fmea::run(cx.c, &opts, &defs) {
+        Ok(rep) => rep,
+        Err(d) => {
+            let why = d.iter().map(|x| format!("{} {}", x.message, x.fix).trim().to_string()).collect::<Vec<_>>().join(" ");
+            b.push_str(&failed("The failure estimate", &why));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
+    let Some(p) = &rep.probability else {
+        b.push_str(&not_run("The failure estimate", "The run gave no probability; set a mission time over 0."));
+        return sec("failure", "Failure estimate", &b);
+    };
+    let base_word = match base_s {
+        "ac" => "AC sweep",
+        "dc" => "DC sweep",
+        "tran" => "transient",
+        _ => "operating point",
+    };
+    b.push_str(&format!(
+        "<p class=\"sub\">Mission time {} h, judged on the {base_word}, cascade up to {} step(s). P = 1 - exp(-lambda x T x 1e-9), with lambda the summed FIT of the modes a run found failing and T in hours.</p>",
+        sig4(hours),
+        rep.max_depth
+    ));
+    b.push_str("<div class=\"stats\">");
+    b.push_str(&stat_tile("P(failure)", &pct_fine(100.0 * p.p_fail)));
+    b.push_str(&stat_tile("Failure rate", &format!("{} FIT", sig4(p.lambda_fit))));
+    b.push_str(&stat_tile("Parts in the sum", &p.parts.len().to_string()));
+    b.push_str(&stat_tile("Counted rows", &p.counted.rows.to_string()));
+    b.push_str("</div>");
+    b.push_str(&format!(
+        "<p>Counted failures: severity 2 (a measured limit leaves its limits) and 3 (destructive, the cascade), {} and {} rows. Severity 0 (no effect), 1 (degraded but passing), 4 (could not be judged) and an unsupported mode are not counted ({} rows). A destructive row counts once, for the part whose fault caused it; a part the cascade destroyed is not added again, its own rate is already in the sum.</p>",
+        p.counted.level_2,
+        p.counted.level_3,
+        p.not_counted.rows
+    ));
+    b.push_str("<h3>Per part</h3><table class=\"tight\">");
+    b.push_str(&th(&["Part", "Kind", ">Failure rate (FIT)", ">P(failure)"]));
+    for part in &p.parts {
+        b.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+            esc(&part.part),
+            esc(&part.kind),
+            sig4(part.lambda_fit),
+            sig4(100.0 * part.p_fail) + " %"
+        ));
+    }
+    b.push_str("</table>");
+    b.push_str(&format!(
+        "<p class=\"sub\">Parts left out: {} of {} {} no failure data ({}); {} {} failure modes but no rate ({}). {} fault rows could not be judged and {} do not apply to their part. They are not in the sum, so the figure is a lower bound.</p>",
+        rep.no_failure_data.len(),
+        rep.parts_total,
+        if rep.no_failure_data.len() == 1 { "has" } else { "have" },
+        if rep.no_failure_data.is_empty() { "none".to_string() } else { rep.no_failure_data.join(", ") },
+        p.no_rate.len(),
+        if p.no_rate.len() == 1 { "has" } else { "have" },
+        if p.no_rate.is_empty() { "none".to_string() } else { p.no_rate.join(", ") },
+        p.not_counted.level_4,
+        p.not_counted.unsupported
+    ));
+    b.push_str("<div class=\"note\">Estimate only: the rates are generic class values at 40 C, not a standard or a vendor figure. There is no temperature model in this release, no repair and no wear-out. No confidence interval is claimed. Generic rates are not a certification.</div>");
+    sec("failure", "Failure estimate", &b)
+}
+
 // ------------------------------------------------------------------------------------------------ spectrum
 
 fn level_db(rms: f64) -> f64 {
@@ -1356,6 +1493,9 @@ pub fn render(cx: &Ctx) -> String {
     if o.wants("tol") {
         h.push_str(&tol(cx));
     }
+    if o.wants("failure") {
+        h.push_str(&failure(cx));
+    }
     if o.wants("spectrum") {
         h.push_str(&spectrum(cx));
     }
@@ -1452,5 +1592,47 @@ mod tests {
         assert!(html.contains("THD+N") && html.contains(">thdn<") && html.contains("0.05 %"), "{html}");
         assert!(html.contains("max 0.1 %") && html.contains("PASS"), "{html}");
         assert!(!html.contains("<div class=\"sub\">"), "no note, no empty note line: {html}");
+    }
+
+    /// Two 1000-FIT resistors with one open mode each over 100,000 h: 1 - e^(-0.2) = 18.1269246922 % for the circuit,
+    /// 9.5162581964 % per part. The section runs the FMEA itself when `sim.failure` is saved.
+    const MISSION: &str = r#"{"bsc":1,"name":"Mission","sim":{"failure":{"missionHours":100000}},"parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
+        {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000},"fit":1000,
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"R2","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000},"fit":1000,
+         "fm":[{"mode":"open","share":1.0,"source":"test"}]},
+        {"id":"G","type":"gnd","pins":[[0,10]]}],
+      "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],
+      "probes":[{"label":"V out","kind":"v","at":[10,0]}],
+      "measurements":[{"name":"Out","kind":"final","signal":"V out","min":4.9,"max":5.1}]}"#;
+
+    /// E4: the failure section shows the system figure, the FIT sum, the per-part table and the counted rule; the
+    /// probabilities are the engine's closed forms.
+    #[test]
+    fn the_failure_section_shows_the_probability() {
+        let page = build(MISSION, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&page, "failure");
+        assert!(s.contains("P(failure)") && s.contains("18.13 %"), "the system figure: {s}");
+        assert!(s.contains("2000 FIT"), "the FIT sum: {s}");
+        assert!(s.contains(">R1<") && s.contains(">R2<") && s.contains("9.516 %"), "the per-part table: {s}");
+        assert!(s.contains("Counted failures") && s.contains("severity 2") && s.contains("2 and 0 rows"), "the counted rule: {s}");
+        assert!(s.contains("lower bound") && s.contains("not a certification"), "the lower bound and the no-certification line: {s}");
+        assert!(s.contains("Mission time 100000 h"), "{s}");
+        assert!(!s.contains("was not run."), "{s}");
+    }
+
+    /// Without a `sim.failure` setup the section says how to get one; a mission time of 0 is refused in words, not
+    /// silently shown as a probability of 0.
+    #[test]
+    fn the_failure_section_says_how_to_get_one() {
+        let plain_doc = MISSION.replace("\"sim\":{\"failure\":{\"missionHours\":100000}},", "");
+        let plain = build(&plain_doc, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&plain, "failure");
+        assert!(s.contains("has no `sim.failure` setup") && s.contains("Set the mission time in the Failure tab"), "{s}");
+        let zero = MISSION.replace("\"missionHours\":100000", "\"missionHours\":0");
+        let page = build(&zero, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&page, "failure");
+        assert!(s.contains("must be a number of hours over 0"), "{s}");
     }
 }

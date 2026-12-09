@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: a declared zero-fit part (R1 1000 FIT, R2 fit 0)",
+  "description": "E4 zero fit: R2 sets fit 0, a declaration that it never fails. Both resistors have one open mode with share 1, so R1 open and R2 open both FAIL the 4.9..5.1 V limit (severity 2), but only R1 has a non-zero rate: lambda = 1000 FIT, P = 9.5162581964 % at 100000 h, and R2 stays in the part list with lambda 0 and pFail 0. A fit of 0 must not fall back to the kind's 2.0 FIT.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 0, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: the part is declared not to fail." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

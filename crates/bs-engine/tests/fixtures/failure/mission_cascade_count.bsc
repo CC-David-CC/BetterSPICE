@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Mission fixture: destructive divider rows, R1/R2 1000 FIT short modes (10 V, 1 k + 1 k)",
+  "description": "E4 severity 3: the E3 rated divider (R1 = R2 = 1 k, prated 0.05 W) with a fit of 1000 FIT and one short mode (share 1) per resistor. V(OUT) limited to 3..7 V. R1 short puts 10 V across R2 (100 mW = 200 %) -> R2 open, row severity 3; R2 short does the same to R1 -> R1 open, row severity 3. Each row counts once at 1000 FIT: lambda system = 2000 FIT, P = 18.1269246922 % at 100000 h. R1 and R2 appear once each in the part list; the destroyed part's rate is not added a second time (that would give 3000 FIT).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "prated": 0.05, "fit": 1000, "fm": [{ "mode": "short", "share": 1.0, "source": "Test fixture: one short mode with share 1." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "prated": 0.05, "fit": 1000, "fm": [{ "mode": "short", "share": 1.0, "source": "Test fixture: one short mode with share 1." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}
