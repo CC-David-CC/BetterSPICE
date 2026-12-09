@@ -1113,8 +1113,13 @@ pub fn gate(s: &mut Session, name: &str, args: &Value) -> Result<(Value, &'stati
     Ok(r)
 }
 
-/// `check_drawing`: the same check on a file (`path`), a document (`json`) or the open circuit.
+/// `check_drawing`: the same check on a file (`path`), a document (`json`) or the open circuit. It takes no upload:
+/// `content`/`base64` is refused here (F1), because this tool is answered by [`gate`] before the tool dispatch's own
+/// upload check and an ignored upload would check the wrong circuit.
 pub fn check_tool(s: &mut Session, a: &Value) -> Result<(Value, &'static str), RpcError> {
+    if crate::mcp::has_upload(a) {
+        return Err(crate::mcp::upload_refusal("check_drawing"));
+    }
     let tool_err = |m: String| RpcError::new(-32010, m);
     let (doc, mode) = if let Some(p) = a.get("path").and_then(|v| v.as_str()) {
         let t = crate::fsx::read_text(std::path::Path::new(p)).map_err(|e| tool_err(format!("{e} Pass a .bsc file.")))?;

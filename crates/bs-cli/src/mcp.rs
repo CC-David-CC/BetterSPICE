@@ -41,6 +41,16 @@ fn ids_schema() -> Value {
     json!({ "type": "array", "items": { "type": "string" }, "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label." })
 }
 
+/// The upload arguments every file-reading tool takes beside its own: the file inline instead of the open document or
+/// `path` (docs/AGENT_API.md, "File uploads"). `name` is a plain file name, never a path.
+fn upload_props() -> Value {
+    json!({
+        "content": {"type": "string", "description": "an uploaded file: its UTF-8 text, with `name`. The tool runs on it instead of the open document / `path` (at most 20 MB; no new MCP method)"},
+        "base64": {"type": "string", "description": "an uploaded file: its bytes as standard base64, with `name` (at most 20 MB)"},
+        "name": {"type": "string", "description": "the uploaded file's plain name, no path (e.g. board.bsc): it picks the type check and labels the result, at most 128 characters"}
+    })
+}
+
 pub fn tools() -> Vec<Value> {
     let mut list = crate::drawing::with_gate(vec![
         tool("open_circuit", "Open a .bsc circuit file, or pass `json` with a document ({bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). In the app it opens in a new tab: the empty start circuit is replaced, the user's work never is (`newTab` forces either).", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}, "newTab": {"type": "boolean"}}), &[]),
@@ -180,6 +190,23 @@ pub fn tools() -> Vec<Value> {
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
         tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
     ]);
+    // M3: every tool that reads a file can also take it inline (`content` or `base64` plus `name`). `export_spice`'s
+    // `path` becomes one of two sources instead of required; `import_file` already had `name` + `base64` and gains the
+    // `content` text alias. `file` is not a usable argument name: it is a `bspice app` global option (app_cmd.rs).
+    for t in list.iter_mut() {
+        let name = t["name"].as_str().unwrap_or("").to_string();
+        if !UPLOAD_TOOLS.contains(&name.as_str()) {
+            continue;
+        }
+        if let Some(props) = t.pointer_mut("/inputSchema/properties").and_then(|p| p.as_object_mut()) {
+            for (k, v) in upload_props().as_object().into_iter().flatten() {
+                props.insert(k.clone(), v.clone());
+            }
+        }
+        if name == "export_spice" {
+            t["inputSchema"]["required"] = json!([]);
+        }
+    }
     // M1: a tool that can take seconds or minutes says so, so a client may run it as an MCP task (`tools/call` with
     // `params.task`). The key is absent on every other tool, which is the spec's default `"forbidden"`: a plain call
     // stays plain and an old client sees no difference. None is `"required"`.
@@ -193,7 +220,7 @@ pub fn tools() -> Vec<Value> {
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
 /// `kind: "ac"` used to run the default analysis without a word.
-const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "param", "at", "freq", "f0", "harmonics", "grid", "periods", "settle", "author"];
+const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "param", "at", "freq", "f0", "harmonics", "grid", "periods", "settle", "author", "content", "base64", "name"];
 
 fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
     let Some(o) = a.as_object() else { return Ok(()) };
@@ -218,6 +245,352 @@ const CIRCUIT_TOOLS: &[&str] = &["simulate", "run_analysis", "tolerance", "temp_
 /// question per session; `measure` with `save: true` is added at the call site). Opens are not included (the window
 /// opens a new tab and never replaces the user's work), nor the view tools or the live-simulation controls.
 const EDIT_TOOLS: &[&str] = &["apply", "add_part", "add_wire", "set_param", "delete", "move", "create_symbol", "place_part", "create_part"];
+// ---------------------------------------------------------------- file uploads (M3)
+//
+// A file travels inline in `tools/call.arguments`: `content` (its UTF-8 text) or `base64` (its bytes), plus `name`
+// (the plain file name: the type check and the messages, never a path). One `read_upload` decodes it into a fresh
+// private temporary directory whose guard (`tempfile::TempDir`) deletes it when the call returns, on every path. The
+// open document is never written and nothing outside that directory is touched. The core MCP revision has no upload
+// method, so no new transport, method or resource is added; `open_circuit {json}` stays the inline-document form and
+// `import_file` keeps `name` + `base64` (now with `content` as the text alias). docs/AGENT_API.md, "File uploads".
+
+/// Largest decoded upload: 20 MiB (20,971,520 bytes). A larger payload is refused before it is decoded.
+pub const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
+/// Longest upload name, in characters (a name is a file name, not a path).
+const MAX_UPLOAD_NAME: usize = 128;
+/// Prefix of the one private temporary directory each upload lives in; tests assert none is left behind.
+const UPLOAD_DIR_PREFIX: &str = "bspice-upload-";
+
+/// The tools that take an upload in place of the open document / `path`.
+pub const UPLOAD_TOOLS: &[&str] = &["simulate", "run_analysis", "fmea", "verify_circuit", "get_report", "export_spice", "import_file"];
+
+/// What an upload may hold: a `.bsc` circuit document (UTF-8 JSON text) or importer bytes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum UploadKind {
+    Circuit,
+    Import,
+}
+
+fn upload_kind(tool: &str) -> Option<UploadKind> {
+    match tool {
+        "simulate" | "run_analysis" | "fmea" | "verify_circuit" | "get_report" | "export_spice" => Some(UploadKind::Circuit),
+        "import_file" => Some(UploadKind::Import),
+        _ => None,
+    }
+}
+
+/// The decoded content of an upload: circuit text (checked UTF-8) or importer bytes (which may be binary).
+#[derive(Debug)]
+enum UploadContent {
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+/// One uploaded file materialized in a private temporary directory. Dropping it deletes that directory, so a refused
+/// or finished call never leaves the file behind.
+#[derive(Debug)]
+struct Upload {
+    /// Owns the directory (RAII cleanup); the field is only ever held, never read.
+    _dir: tempfile::TempDir,
+    path: PathBuf,
+    name: String,
+    content: UploadContent,
+}
+
+impl Upload {
+    fn text(&self) -> Option<&str> {
+        match &self.content {
+            UploadContent::Text(t) => Some(t),
+            UploadContent::Bytes(_) => None,
+        }
+    }
+
+    fn bytes(&self) -> &[u8] {
+        match &self.content {
+            UploadContent::Text(t) => t.as_bytes(),
+            UploadContent::Bytes(b) => b,
+        }
+    }
+
+    /// The uploaded circuit as the document `open_circuit {path}` would hold: parsed, then normalized by the same
+    /// function, so an upload answers exactly like the same file opened by `path`. A refusal here is an upload refusal
+    /// like every other one: `E_FILE` in `data.diags`, a fix, and the uploaded body never echoed.
+    fn document(&self) -> Result<Value, hub::RpcError> {
+        let shown = shown_name(&self.name);
+        let text = self.text().ok_or_else(|| upload_file_err(
+            format!("The uploaded file \"{shown}\" has no text: a .bsc circuit is JSON text."),
+            "Send the circuit as `content` (UTF-8 text) or `base64` (its bytes), or pass `path` to the file on this machine.",
+        ))?;
+        let mut doc: Value = serde_json::from_str(text).map_err(|e| upload_file_err(
+            format!("The uploaded file \"{shown}\" is not a .bsc circuit (JSON): {e}."),
+            "Save the circuit as UTF-8 JSON (a .bsc file), or pass `path` to the file on this machine.",
+        ))?;
+        crate::doc::normalize(&mut doc).map_err(|e| upload_file_err(
+            format!("The uploaded file \"{shown}\" is not a valid .bsc circuit: {e}"),
+            "Fix the circuit (the message names the element), or pass `path` to the file on this machine.",
+        ))?;
+        Ok(doc)
+    }
+
+    /// The normalized document as JSON text (what the path form hands the report, verify and fmea code).
+    fn document_text(&self) -> Result<String, hub::RpcError> {
+        Ok(self.document()?.to_string())
+    }
+}
+
+/// True when the call carries an upload at all (exactly one of `content` / `base64` is checked in `read_upload`; this
+/// only asks whether the caller meant to send one, so a tool that takes none can refuse it by name).
+pub(crate) fn has_upload(a: &Value) -> bool {
+    ["content", "base64"].iter().any(|k| a.get(*k).is_some_and(|v| !v.is_null()))
+}
+
+/// A Unicode bidi control: invisible, and in a message or a result label it can reorder the text around it, so an
+/// upload name never carries one.
+fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// The name as it may be repeated in a message: control and bidi control characters removed, at most 64 characters.
+fn shown_name(name: &str) -> String {
+    let s: String = name.chars().filter(|c| !c.is_control() && !is_bidi_control(*c)).take(64).collect();
+    if s.is_empty() {
+        "(empty)".into()
+    } else {
+        s
+    }
+}
+
+/// A decoded byte count as message text ("20 MB" from 10 MB up, "5.0 MB" below).
+fn fmt_mb(bytes: usize) -> String {
+    let mb = bytes as f64 / (1024.0 * 1024.0);
+    if mb >= 10.0 {
+        format!("{mb:.0} MB")
+    } else {
+        format!("{mb:.1} MB")
+    }
+}
+
+/// A byte count with thousands separators ("20,971,520"), so a refusal names the exact size it saw and the exact limit.
+fn fmt_bytes(bytes: usize) -> String {
+    let digits = bytes.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn upload_param_err(message: impl Into<String>, fix: impl Into<String>) -> hub::RpcError {
+    diags_err(vec![DiagJson::error("E_PARAM", message, fix)])
+}
+
+fn upload_file_err(message: impl Into<String>, fix: impl Into<String>) -> hub::RpcError {
+    diags_err(vec![DiagJson::error("E_FILE", message, fix)])
+}
+
+/// Refuse a `content`/`base64` argument on a tool that does not take one, naming the tools that do.
+pub(crate) fn upload_refusal(tool: &str) -> hub::RpcError {
+    upload_param_err(
+        format!("`{tool}` does not take an uploaded file (`content` or `base64` with `name`). The tools that do: {}.", UPLOAD_TOOLS.join(", ")),
+        "Pass the file's `path` instead, or call one of the tools above with the upload.",
+    )
+}
+
+/// The upload `name` rules: a plain file name whose extension the tool's kind allows. Never used as a path.
+fn check_upload_name(name: &str, tool: &str, kind: UploadKind) -> Result<(), hub::RpcError> {
+    let shown = shown_name(name);
+    if name.is_empty() {
+        return Err(upload_file_err(
+            "The upload has an empty `name`, but the file name is needed for the type check and the messages.",
+            "Pass the file name in `name`, for example board.bsc.",
+        ));
+    }
+    let chars = name.chars().count();
+    if chars > MAX_UPLOAD_NAME {
+        return Err(upload_file_err(
+            format!("The upload name \"{shown}\" is {chars} characters long; an upload name may be at most {MAX_UPLOAD_NAME}."),
+            "Pass the plain file name, 128 characters or fewer.",
+        ));
+    }
+    let path_like = name.contains('/') || name.contains('\\') || name.contains(':') || name.chars().any(char::is_control) || name == "." || name == "..";
+    if path_like {
+        return Err(upload_file_err(
+            format!("The upload name \"{shown}\" is a path, not a file name. Pass the file name only, for example board.bsc."),
+            "Send only the file's name in `name`; the server chooses where its temporary copy goes.",
+        ));
+    }
+    if name.chars().any(is_bidi_control) {
+        return Err(upload_file_err(
+            format!("The upload name \"{shown}\" contains a bidirectional text control, which can make the name look like another name. Pass a plain file name, for example board.bsc."),
+            "Remove the bidirectional control characters from `name`.",
+        ));
+    }
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    match kind {
+        UploadKind::Circuit if !matches!(ext.as_str(), "bsc" | "json") => Err(upload_file_err(
+            format!("The uploaded file \"{shown}\" is not a circuit: {tool} takes a .bsc circuit file (or a .json document), not \".{ext}\"."),
+            "Upload the circuit's .bsc file, or pass `path` to the file on this machine.",
+        )),
+        UploadKind::Import if !bs_import::IMPORT_EXTS.contains(&ext.as_str()) => Err(upload_file_err(
+            format!("{tool} does not read a \"{shown}\" file (format \".{ext}\"): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format."),
+            "Upload .kicad_sch, .kicad_pro, .zip, .asc, .epro, .cir or another format docs/AGENT_API.md names, or pass `path` to the file.",
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn size_refusal(name: &str, bytes: usize) -> hub::RpcError {
+    upload_file_err(
+        format!("The uploaded file \"{}\" is {} bytes ({}); an upload may be at most {} bytes (20 MB).", shown_name(name), fmt_bytes(bytes), fmt_mb(bytes), fmt_bytes(MAX_UPLOAD_BYTES)),
+        "Pass `path` to the file on this machine, or split the design.",
+    )
+}
+
+fn empty_refusal(name: &str) -> hub::RpcError {
+    upload_file_err(
+        format!("The uploaded file \"{}\" is empty: there is nothing to read.", shown_name(name)),
+        "Pass the file's text in `content` or its bytes in `base64`.",
+    )
+}
+
+/// Decode bytes that must be a UTF-8 circuit document (BOM dropped, UTF-16 and binary named as such).
+fn decode_circuit(name: &str, bytes: &[u8]) -> Result<String, hub::RpcError> {
+    crate::fsx::decode(bytes).map_err(|why| {
+        upload_file_err(
+            format!("The uploaded file \"{}\" is not UTF-8 text (a .bsc circuit is JSON text): {why}.", shown_name(name)),
+            "Save the circuit as UTF-8 JSON (a .bsc file), or upload an importer format through import_file.",
+        )
+    })
+}
+
+/// Decode the upload of a call, or `Ok(None)` when the call carries none (a normal `path` call).
+fn read_upload(a: &Value, tool: &str, kind: UploadKind) -> Result<Option<Upload>, hub::RpcError> {
+    let (has_content, has_base64) = (a.get("content").is_some_and(|v| !v.is_null()), a.get("base64").is_some_and(|v| !v.is_null()));
+    if !has_content && !has_base64 {
+        return Ok(None);
+    }
+    if has_content && has_base64 {
+        return Err(upload_param_err(
+            "Give either `content` (the file's UTF-8 text) or `base64` (its bytes), not both.",
+            "Send exactly one of the two: text files as `content`, any file as `base64`.",
+        ));
+    }
+    if a.get("path").and_then(|v| v.as_str()).is_some_and(|p| !p.trim().is_empty()) {
+        return Err(upload_param_err(
+            "Give either `path` (a file on this machine) or an upload (`name` plus `content` or `base64`), not both.",
+            "Remove `path` to use the upload, or remove `content`/`base64` to read the file at `path`.",
+        ));
+    }
+    let name = a.get("name").and_then(|v| v.as_str()).map(str::to_string).ok_or_else(|| {
+        upload_param_err(
+            "An upload needs `name`: the file's plain name (for example board.bsc).",
+            "Add `name`; the server uses it for the type check and the messages, never as a path.",
+        )
+    })?;
+    check_upload_name(&name, tool, kind)?;
+
+    let content = if has_content {
+        let text = a.get("content").and_then(|v| v.as_str()).ok_or_else(|| {
+            upload_param_err(
+                format!("`content` must be a string (the file's UTF-8 text) for the upload \"{}\".", shown_name(&name)),
+                "Send the file's text as `content`, or its bytes as `base64`.",
+            )
+        })?;
+        if text.len() > MAX_UPLOAD_BYTES {
+            return Err(size_refusal(&name, text.len()));
+        }
+        if text.is_empty() {
+            return Err(empty_refusal(&name));
+        }
+        match kind {
+            UploadKind::Circuit => UploadContent::Text(decode_circuit(&name, text.as_bytes())?),
+            UploadKind::Import => UploadContent::Text(text.to_string()),
+        }
+    } else {
+        let raw = a.get("base64").and_then(|v| v.as_str()).ok_or_else(|| {
+            upload_param_err(
+                format!("`base64` must be a string of standard base64 for the upload \"{}\".", shown_name(&name)),
+                "Send the file's bytes as standard base64 (A-Z, a-z, 0-9, +, / and =), or its text as `content`.",
+            )
+        })?;
+        // the encoded form of an upload at the cap: refuse a larger string before decoding it
+        let encoded_limit = (MAX_UPLOAD_BYTES + 2) / 3 * 4;
+        if raw.len() > encoded_limit {
+            return Err(upload_file_err(
+                format!("The uploaded data for \"{}\" is {} base64 characters; an upload may carry at most {} characters for 20 MB decoded.", shown_name(&name), fmt_bytes(raw.len()), fmt_bytes(encoded_limit)),
+                "Pass `path` to the file on this machine, or split the design.",
+            ));
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(raw.trim()).map_err(|e| {
+            upload_file_err(
+                format!("The uploaded data for \"{}\" is not valid base64: {e}.", shown_name(&name)),
+                "Use the standard base64 alphabet with padding (A-Z, a-z, 0-9, +, / and =), not URL-safe base64.",
+            )
+        })?;
+        if bytes.is_empty() {
+            return Err(empty_refusal(&name));
+        }
+        if bytes.len() > MAX_UPLOAD_BYTES {
+            return Err(size_refusal(&name, bytes.len()));
+        }
+        match kind {
+            UploadKind::Circuit => UploadContent::Text(decode_circuit(&name, &bytes)?),
+            UploadKind::Import => UploadContent::Bytes(bytes),
+        }
+    };
+
+    let dir = tempfile::Builder::new().prefix(UPLOAD_DIR_PREFIX).tempdir().map_err(|e| {
+        upload_file_err(
+            format!("Cannot store the uploaded file \"{}\": {e}.", shown_name(&name)),
+            "Check the temp folder has space and is writable, or pass `path` to the file.",
+        )
+    })?;
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    // the server-chosen file name never contains the client's name: the name is not a path
+    let file_name = format!("{}.{ext}", if kind == UploadKind::Circuit { "circuit" } else { "input" });
+    let path = dir.path().join(file_name);
+    let data: &[u8] = match &content {
+        UploadContent::Text(t) => t.as_bytes(),
+        UploadContent::Bytes(b) => b,
+    };
+    std::fs::write(&path, data).map_err(|e| {
+        upload_file_err(
+            format!("Cannot store the uploaded file \"{}\": {e}.", shown_name(&name)),
+            "Check the temp folder has space and is writable, or pass `path` to the file.",
+        )
+    })?;
+    Ok(Some(Upload { _dir: dir, path, name, content }))
+}
+
+/// `a` without the upload fields. `name` goes too when it presented an upload (`import_file {path, name}` keeps its
+/// own `name`; `get_waveform {name}` never reaches here); `open_example`/`import_file` keep it when there is none.
+fn strip_upload(a: &Value, presented: bool) -> Value {
+    let Some(o) = a.as_object() else { return a.clone() };
+    let mut out = o.clone();
+    out.remove("content");
+    out.remove("base64");
+    if presented {
+        out.remove("name");
+    }
+    Value::Object(out)
+}
+
+/// The file-stem of an upload name, safe as a report file name (`divider.bsc` -> `divider`). Never used as a path
+/// from the client's name: only the stem of the system-temp default `out`, with characters a file name cannot hold
+/// replaced.
+fn upload_stem(name: &str) -> String {
+    let stem = name.rsplit_once('.').map(|(s, _)| s).filter(|s| !s.is_empty()).unwrap_or("upload");
+    let clean: String = stem.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
+    let t = clean.trim().trim_matches('.').trim().to_string();
+    if t.is_empty() {
+        "upload".into()
+    } else {
+        t
+    }
+}
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
@@ -588,7 +961,39 @@ impl Headless {
         }))
     }
 
+    /// `simulate` / `run_analysis` on an uploaded circuit: one throwaway session on the uploaded document and its
+    /// temporary path (so relative sheet/model lookups see the upload's empty folder, not the caller's), and the run's
+    /// last result installed on this session exactly as a plain run installs it, so `measure`, `get_measurements` and
+    /// `get_waveform` read it. The open document, its path and its save state are not touched.
+    fn simulate_upload(&mut self, up: &Upload, a: &Value) -> Result<Value, hub::RpcError> {
+        let doc = up.document()?;
+        let mut one = Headless { doc: Some(doc), path: Some(up.path.clone()), ..Default::default() };
+        let r = one.call("simulate", a)?;
+        self.last = one.last.take();
+        self.last_seq = one.last_seq;
+        Ok(r)
+    }
+
     pub fn call(&mut self, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+        // M3: `content` or `base64` plus `name` is a file uploaded for this one call. It is decoded into a private
+        // temporary directory (removed when this call returns) and the arguments are stripped of it before any arm
+        // sees them, so every existing argument keeps its meaning and a tool that takes no upload refuses one by name.
+        let upload = match upload_kind(name) {
+            Some(kind) => read_upload(a, name, kind)?,
+            None => {
+                if has_upload(a) {
+                    return Err(upload_refusal(name));
+                }
+                None
+            }
+        };
+        let stripped;
+        let a = if upload.is_some() {
+            stripped = strip_upload(a, true);
+            &stripped
+        } else {
+            a
+        };
         let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
         match name {
             "open_circuit" => {
@@ -679,6 +1084,9 @@ impl Headless {
             "delete" => self.apply(vec![json!({"op": "del", "ids": a.get("ids")})]),
             "move" => self.apply(vec![json!({"op": "move", "ids": a.get("ids"), "dx": a.get("dx"), "dy": a.get("dy")})]),
             "simulate" => {
+                if let Some(up) = upload.as_ref() {
+                    return self.simulate_upload(up, a);
+                }
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
                 no_parts_refused(self.doc_mut()?)?;
                 let d = self.doc_mut()?.to_string();
@@ -804,7 +1212,11 @@ impl Headless {
             }
             "fmea" => {
                 // `path` names the circuit (the word after `bspice app fmea`); without it the open document runs,
-                // as every other tool works. Nothing is written, so the session's document is untouched.
+                // as every other tool works. An upload runs the same headless analysis under the provided name.
+                if let Some(up) = upload.as_ref() {
+                    let text = up.document_text()?;
+                    return fmea_doc_named(&text, Some(&up.path), Some(&up.name), a).map_err(|e| tool_err(e.to_string()));
+                }
                 let given = a.get("path").and_then(|v| v.as_str()).filter(|p| !p.trim().is_empty()).map(PathBuf::from);
                 let (doc, path) = match &given {
                     Some(p) => (Value::Null, Some(p.clone())),
@@ -1035,17 +1447,18 @@ impl Headless {
             }
             "import_file" => {
                 let o = bs_import::Options { add_supplies: a.get("addSupplies").and_then(|v| v.as_bool()).unwrap_or(true), flat: a.get("flat").and_then(|v| v.as_bool()).unwrap_or(false), schematic: a.get("schematic").and_then(|v| v.as_str()).map(String::from) };
-                let res = if let Some(p) = s("path") {
+                // An upload (the existing `name` + `base64`, or the `content` text alias) is importer bytes with no
+                // neighbours: a self-contained schematic or a .zip. A path form keeps its siblings, as before.
+                let res = if let Some(up) = upload.as_ref() {
+                    bs_import::import(&up.name, up.bytes(), &bs_import::MemFiles::default(), &o)
+                } else if let Some(p) = s("path") {
                     let pb = PathBuf::from(&p);
                     let data = std::fs::read(&pb).map_err(|e| tool_err(format!("Cannot read {p}: {e}. Pass an absolute path to a .kicad_sch, .kicad_pro, .zip or .epro file.")))?;
                     let files = bs_import::DirFiles { root: pb.parent().map(|x| x.to_path_buf()).unwrap_or_default() };
                     let nm = pb.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or(p.clone());
                     bs_import::import(&nm, &data, &files, &o)
-                } else if let (Some(n), Some(b)) = (s("name"), s("base64")) {
-                    let bytes = base64::engine::general_purpose::STANDARD.decode(b.trim()).map_err(|e| tool_err(format!("import_file: `base64` is not valid base64: {e}.")))?;
-                    bs_import::import(&n, &bytes, &bs_import::MemFiles::default(), &o)
                 } else {
-                    return Err(tool_err("import_file needs `path` (a .kicad_sch / .kicad_pro / .zip / .epro file) or `name` + `base64`."));
+                    return Err(tool_err("import_file needs `path` (a .kicad_sch / .kicad_pro / .zip / .epro file) or an upload (`name` + `base64`, or `name` + `content`)."));
                 };
                 let r = res.map_err(|d| hub::RpcError { code: -32010, message: "The schematic could not be imported (see diags).".into(), data: Some(json!({ "diags": d })) })?;
                 let doc = serde_json::to_value(&r.doc).unwrap_or(Value::Null);
@@ -1062,21 +1475,41 @@ impl Headless {
                 Ok(json!({"opened": open, "report": r.report, "diags": r.diags, "counts": counts, "mode": "headless"}))
             }
             "export_spice" => {
-                let p = s("path").ok_or_else(|| tool_err("export_spice needs `path`: a .bsc file on disk to export (flat by default; `hier: true` for the hierarchical deck). It exports a saved file, not the open document: the hierarchical writer needs the raw sheets, which loading the open document flattens away."))?;
                 let hier = match a.get("hier") {
                     None | Some(Value::Null) => false,
                     Some(Value::Bool(b)) => *b,
                     Some(_) => return Err(tool_err("export_spice: `hier` must be true or false (the default is false: flat).")),
                 };
+                // An upload exports the same bytes the path form reads, under the client's own name: the result never
+                // names the temporary file. Nothing is written (an `out` was deliberately not added, docs/AGENT_API.md).
+                if let Some(up) = upload.as_ref() {
+                    let deck = crate::sim::export_spice_path_with(&up.path, hier).map_err(diags_err)?;
+                    return Ok(json!({"path": up.name, "hier": hier, "netlist": deck}));
+                }
+                let p = s("path").ok_or_else(|| tool_err("export_spice needs `path`: a .bsc file on disk to export (flat by default; `hier: true` for the hierarchical deck). It exports a saved file, not the open document: the hierarchical writer needs the raw sheets, which loading the open document flattens away. An upload (`content` or `base64` plus `name`) exports those bytes instead."))?;
                 let deck = crate::sim::export_spice_path_with(std::path::Path::new(&p), hier).map_err(diags_err)?;
                 Ok(json!({"path": p, "hier": hier, "netlist": deck}))
             }
-            "run_analysis" => self.call("simulate", a),
+            "run_analysis" => match upload.as_ref() {
+                Some(up) => self.simulate_upload(up, a),
+                None => self.call("simulate", a),
+            },
             "get_engine_input" => {
                 let d = self.doc_mut()?.clone();
                 Ok(json!({"path": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "doc": d}))
             }
             "get_report" | "verify_circuit" | "export_faust" => {
+                // An upload has no file to resolve sheets or a `.verify.json` sidecar from: the normalized document is
+                // reported/verified under the provided name, and the report's default `out` goes to the system temp
+                // folder (the upload's own directory is deleted when this call returns).
+                if let Some(up) = upload.as_ref() {
+                    let text = up.document_text()?;
+                    return if name == "get_report" {
+                        report_upload(&text, up, a)
+                    } else {
+                        Ok(verify_doc_named(&text, Some(&up.path), Some(&up.name)))
+                    };
+                }
                 let d = self.doc_mut()?.to_string();
                 let p = self.path.clone();
                 match name {
@@ -1322,6 +1755,30 @@ pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Resu
     Ok(r)
 }
 
+/// `get_report` on an uploaded circuit: the normalized document is reported under the client's `name`. There is no
+/// file beside it to resolve sheet files from and the upload's temporary directory is deleted when the call returns,
+/// so the default `out` is `<stem>.report.html` in the system temp folder, never inside the upload's directory.
+fn report_upload(json: &str, up: &Upload, a: &Value) -> Result<Value, hub::RpcError> {
+    let name = up.name.clone();
+    let opts = crate::report::ReportOptions::from_json(a).map_err(tool_err)?;
+    let html = crate::report::generate(json, &name, &opts).map_err(tool_err)?;
+    let out = match a.get("out").and_then(|v| v.as_str()) {
+        Some(o) => PathBuf::from(o),
+        None => std::env::temp_dir().join(format!("{}.report.html", upload_stem(&name))),
+    };
+    // the upload's own temporary file is never a report target (it is deleted right after this call)
+    if crate::fsx::same_file(&up.path, &out) {
+        return Err(tool_err(format!("The report output {} is the upload's temporary file, so it was not written. Pass another `out`.", out.display())));
+    }
+    std::fs::write(&out, &html).map_err(|e| tool_err(format!("Cannot write the report to {}: {e}. Pass `out` with a folder you can write to.", out.display())))?;
+    let max = a.get("maxChars").and_then(|v| v.as_u64()).unwrap_or(12000) as usize;
+    let mut r = json!({"out": out.to_string_lossy(), "bytes": html.len(), "text": html_text(&html, max)});
+    if a.get("html").and_then(|v| v.as_bool()).unwrap_or(false) {
+        r["html"] = json!(html);
+    }
+    Ok(r)
+}
+
 /// `get_derating`: the derating and smoke report of a document (`bspice derate`). `a`: {limit?, stop?, maxStep?, op?,
 /// out?}. The figures are the engine's (`bs_engine::stress::derate`); `out` writes the same page `--html` writes.
 pub fn derate_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, hub::RpcError> {
@@ -1369,7 +1826,16 @@ pub fn faust_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Resul
 /// `verify_circuit`: BetterSPICE vs ngspice on a document (the .verify.json next to `path`, else the automatic
 /// spec). Plots and the netlist are left out of the result.
 pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
-    let file = path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into());
+    verify_doc_named(json, path, None)
+}
+
+/// [`verify_doc`] with the name the result shows. An uploaded circuit is verified under its provided `name` instead
+/// of the temporary path; its `path` is still the base for relative sheet files (an upload has no siblings).
+fn verify_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str>) -> Value {
+    let file = match label {
+        Some(l) => l.to_string(),
+        None => path.map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|| "untitled.bsc".into()),
+    };
     if bs_ngspice::find_library().is_none() {
         return json!({"file": file, "pass": false, "error": format!("ngspice is not installed, so there is nothing to compare with. {}", bs_ngspice::missing_fix())});
     }
@@ -1550,6 +2016,12 @@ fn fmea_modes(a: &Value) -> Vec<String> {
 /// `fmea`: single-fault failure analysis of a document (or of `a.path` when that is given) - run the nominal analysis,
 /// then one fault per table row, judge them through the measurements. Nothing is written.
 pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, FmeaError> {
+    fmea_doc_named(json, path, None, a)
+}
+
+/// [`fmea_doc`] with the name the result's `file` shows: an uploaded circuit is analysed under its provided `name`,
+/// never under the temporary path it was stored at. `path` stays the base for relative sheet files.
+fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str>, a: &Value) -> Result<Value, FmeaError> {
     let explicit = a.get("path").and_then(|v| v.as_str()).map(str::trim).filter(|p| !p.is_empty()).map(PathBuf::from);
     let (text, file) = match &explicit {
         Some(p) => (crate::fsx::read_text(p)?, Some(p.clone())),
@@ -1631,7 +2103,10 @@ pub fn fmea_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result
     };
     let lanes = bs_engine::threads::for_jobs(rep.faults_planned + 1).min(bs_engine::tolerance::MAX_JOBS);
     let mut out = bs_engine::fmea::report_json(&rep);
-    out["file"] = file.as_ref().map(|p| json!(p.to_string_lossy().replace('\\', "/"))).unwrap_or(Value::Null);
+    out["file"] = match label {
+        Some(l) => json!(l),
+        None => file.as_ref().map(|p| json!(p.to_string_lossy().replace('\\', "/"))).unwrap_or(Value::Null),
+    };
     out["analysis"] = json!(analysis);
     out["estimate"] = bs_engine::fmea::estimate_json(&rep, lanes);
     out["maxParallelRuns"] = json!(bs_engine::tolerance::MAX_JOBS);
@@ -2258,6 +2733,12 @@ impl Session {
         self.app().is_some()
     }
 
+    /// The window is connected right now (no connection attempt): an upload that ran headless while it is reachable
+    /// says so in its result.
+    fn app_connected(&self) -> bool {
+        self.app.is_some()
+    }
+
     /// The open circuit document: the window's when it is reachable, else the headless one.
     pub(crate) fn doc_now(&mut self) -> Option<Value> {
         if let Some(app) = self.app() {
@@ -2613,6 +3094,12 @@ impl Session {
     /// circuit and its own inner `call_tool_raw("apply", ...)` never asks again). Returns the arguments to use (a filled
     /// `path`), and the note to add to a refusal when the client cannot be asked.
     fn preflight_input(&mut self, name: &str, args: &Value) -> Result<(Option<Value>, Option<&'static str>), hub::RpcError> {
+        // An upload (M3) is the file this call works on: the client already sent its bytes, so the M2 questions about
+        // a missing circuit or path would ask for a second source (and a filled `path` would then conflict with the
+        // upload). An uploaded call runs headless, so no edit permission is needed either.
+        if has_upload(args) {
+            return Ok((None, None));
+        }
         let asks_c = EDIT_TOOLS.contains(&name) || (name == "measure" && args.get("save").and_then(Value::as_bool) == Some(true));
         let asks_a = CIRCUIT_TOOLS.contains(&name);
         let asks_path = matches!(name, "open_circuit" | "save_circuit" | "export_spice" | "import_file");
@@ -2691,8 +3178,51 @@ impl Session {
             check_run_analysis_args(args)?;
         }
         // M2 class B: an existing file is not replaced without a confirmation (headless, and the two reports in app
-        // mode too). A client without the capability keeps today's silent overwrite.
-        self.confirm_overwrites(name, args)?;
+        // mode too). A client without the capability keeps today's silent overwrite. An upload's report target is its
+        // explicit `out` (the file this call writes); without `out` the report goes to `<stem>.report.html` in the
+        // system temp folder, which `overwrite_target` cannot derive from the open document, so it is not asked here.
+        // Every other upload is refused or writes no caller-named file.
+        if !has_upload(args) || (name == "get_report" && args.get("out").is_some()) {
+            self.confirm_overwrites(name, args)?;
+        }
+        if has_upload(args) {
+            if !UPLOAD_TOOLS.contains(&name) {
+                return Err(upload_refusal(name));
+            }
+            // A file the caller uploaded is content it already has: the analysis tools run it in the server even when
+            // the window is reachable (the window has no document for it) and the result says so; the tool that opens
+            // a circuit is forwarded, after validation, so the user still sees the imported schematic.
+            if name != "import_file" {
+                self.window_reachable(); // connect when the app runs, so the result's note says where it ran
+                return self.headless.call(name, args).map(|v| (v, "headless"));
+            }
+            if let Some(app) = self.app() {
+                let Some(up) = read_upload(args, name, UploadKind::Import)? else {
+                    return Err(upload_refusal(name));
+                };
+                let (uname, ubytes) = (up.name.clone(), up.bytes().to_vec());
+                drop(up);
+                let mut fwd = args.clone();
+                if let Some(o) = fwd.as_object_mut() {
+                    o.remove("content");
+                    o.remove("base64");
+                    o.remove("path");
+                    o.insert("name".into(), json!(uname));
+                    o.insert("base64".into(), json!(base64::engine::general_purpose::STANDARD.encode(ubytes)));
+                }
+                match app.call(name, fwd, Duration::from_secs(60)) {
+                    Ok(v) => return Ok((v, "app")),
+                    Err(e) if e.code == hub::E_NO_UI => {
+                        self.app = None;
+                        self.app_problem = Some(format!("the connection to the app was lost ({})", e.message));
+                        eprintln!("{}: {}; working headless", self.who, e.message);
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            self.refuse_headless(name)?;
+            return self.headless.call(name, args).map(|v| (v, "headless"));
+        }
         if name == "get_events" {
             let who = self.who;
             if let Some(app) = self.app() {
@@ -2834,10 +3364,16 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
 
 /// The `CallToolResult` of a successful tool call, exactly as `tools/call` builds it (the plain call and a task's worker
 /// use this one function, which is what makes `tasks/result` byte-identical to the plain answer).
-fn tool_ok_result(name: &str, v: &Value, mode: &str, app_problem: Option<&str>) -> Value {
+fn tool_ok_result(name: &str, v: &Value, mode: &str, app_problem: Option<&str>, upload_note: bool) -> Value {
     let mut c = content_for(name, v, mode);
     if let (Some(p), "headless", Some(items)) = (app_problem, mode, c["content"].as_array_mut()) {
         items.push(json!({"type": "text", "text": format!("Note: this ran headless on files, NOT in the BetterSPICE window: {p}.")}));
+    }
+    // M3: an upload always runs in the server, even while the window is reachable: say so in the same place.
+    if upload_note && mode == "headless" {
+        if let Some(items) = c["content"].as_array_mut() {
+            items.push(json!({"type": "text", "text": "Note: this ran on the uploaded file, NOT in the BetterSPICE window: the server read the upload in its own temp folder, so the window's open circuit is untouched."}));
+        }
     }
     c
 }
@@ -3664,7 +4200,7 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
         (None, 0)
     };
     let (status, status_message, result) = match &run {
-        Ok(v) => (TaskStatus::Completed, None, tool_ok_result(&job.tool, v, "headless", job.app_problem.as_deref())),
+        Ok(v) => (TaskStatus::Completed, None, tool_ok_result(&job.tool, v, "headless", job.app_problem.as_deref(), false)),
         Err(e) => {
             let e = clip_error(e);
             let message = clip_text(&e.message, ERROR_TEXT_MAX);
@@ -4117,7 +4653,7 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
                 create_task(srv, &name, &args, task, token)
             } else {
                 match srv.call_tool(&name, &args) {
-                    Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref())),
+                    Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
                     // Tool errors are results with isError so the model sees the message.
                     Err(e) => Ok(tool_error_result(&name, e)),
                 }
@@ -5369,7 +5905,12 @@ mod platform_tests {
     #[test]
     fn export_spice_is_listed_with_hier_and_refuses_a_vendor_circuit() {
         let t = tools().into_iter().find(|t| t["name"] == "export_spice").unwrap_or_else(|| panic!("export_spice is not in the tool table"));
-        assert_eq!(t["inputSchema"]["required"], json!(["path"]), "{t}");
+        // M3: `path` stays a property but is no longer required: an upload (`content`/`base64` + `name`) is the other
+        // source, and the code refuses a call that gives neither.
+        assert_eq!(t["inputSchema"]["required"], json!([]), "{t}");
+        for p in ["path", "content", "base64", "name"] {
+            assert!(t["inputSchema"]["properties"].get(p).is_some(), "export_spice loses `{p}`: {t}");
+        }
         assert_eq!(t["inputSchema"]["properties"]["hier"]["type"], "boolean", "{t}");
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("bs-engine").join("tests").join("circuits").join("p17");
         let twice = dir.join("sheet-twice.bsc");
@@ -5391,7 +5932,7 @@ mod platform_tests {
         assert!(v["netlist"].as_str().unwrap().contains(".subckt BUF"), "{v}");
         let e = srv.call_tool("export_spice", &json!({"path": vendor.to_string_lossy(), "hier": true})).expect_err("hier vendor");
         assert!(e.message.contains("S1/U1 (BUF)") && e.message.contains("vendor models need the accurate deck"), "{}", e.message);
-        // `path` is required and `hier` is a boolean
+        // `path` is a property, not required (an upload is the other source), and `hier` is a boolean
         assert!(srv.call_tool("export_spice", &json!({})).unwrap_err().message.contains("needs `path`"));
         assert!(srv.call_tool("export_spice", &json!({"path": twice.to_string_lossy(), "hier": "yes"})).unwrap_err().message.contains("true or false"));
     }
@@ -5585,5 +6126,265 @@ mod platform_tests {
         elicits.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(9, tx);
         assert!(elicits.route(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9}})));
         assert_eq!(rx.recv_timeout(Duration::from_millis(10)).unwrap_or(Value::Null), json!({"__cancelled": 9}));
+    }
+    // ------------------------------------------------------------ M3: file uploads (the helper's own tests)
+
+    /// The diag code an upload refusal carries (`E_PARAM` / `E_FILE`), as the wire contract names it.
+    fn upload_code(e: &hub::RpcError) -> String {
+        e.data.as_ref().and_then(|d| d.pointer("/diags/0/code")).and_then(|c| c.as_str()).unwrap_or("").to_string()
+    }
+
+    fn upload_args(name: &str, text: &str) -> Value {
+        json!({"name": name, "content": text})
+    }
+
+    fn b64(bytes: &[u8]) -> String {
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    }
+
+    /// A 10 V source into two 1 k resistors: the operating point puts V(OUT) at 5.0 V.
+    fn unit_divider() -> Value {
+        json!({"bsc": 1, "name": "divider", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": {"v": 10}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": {"r": 1000}},
+            {"id": "R2", "type": "res", "pins": [[10, 0], [10, 10]], "p": {"r": 1000}},
+            {"id": "G", "type": "gnd", "pins": [[0, 10]]}],
+          "wires": [[10, 10, 0, 10]], "labels": [{"name": "OUT", "at": [10, 0]}], "probes": []})
+    }
+
+    /// The name rules: a plain file name, the tool's extension, and a temp file the client's name never reaches. An
+    /// accepted upload drops its whole temporary directory with the guard.
+    #[test]
+    fn an_upload_name_is_a_plain_file_name() {
+        let text = "{\"bsc\":1}";
+        for name in ["board.bsc", "BOARD.BSC", "board.json", "a b.bsc"] {
+            let up = read_upload(&upload_args(name, text), "simulate", UploadKind::Circuit).unwrap_or_else(|e| panic!("{name}: {}", e.message)).unwrap_or_else(|| panic!("{name}: no upload"));
+            assert_eq!(up.name, name);
+            assert_eq!(up.path.parent(), Some(up._dir.path()), "the file sits directly in its own temp dir");
+            assert!(!up.path.to_string_lossy().contains(name), "the client's name is never the temp file name");
+            let dir = up._dir.path().to_path_buf();
+            drop(up);
+            assert!(!dir.exists(), "dropping an upload removes its temp directory");
+        }
+        for name in [
+            "..\\..\\escape.bsc",
+            "../escape.bsc",
+            "C:\\Windows\\escape.bsc",
+            "C:/Windows/escape.bsc",
+            "a/b.bsc",
+            "a\\b.bsc",
+            "escape.bsc\n",
+            "escape\u{0}.bsc",
+            ".",
+            "..",
+            "photo.png",
+            "",
+            "noextension",
+        ] {
+            let e = read_upload(&upload_args(name, text), "simulate", UploadKind::Circuit).expect_err(name);
+            assert_eq!(upload_code(&e), "E_FILE", "{name:?}: {}", e.message);
+        }
+        // F8: a bidi control is refused and does not survive into the message (it could reorder the name)
+        let e = read_upload(&upload_args("a\u{202E}b.bsc", text), "simulate", UploadKind::Circuit).expect_err("a bidi control in the name");
+        assert_eq!(upload_code(&e), "E_FILE", "{}", e.message);
+        assert!(e.message.contains("bidirectional") && !e.message.contains('\u{202E}'), "{}", e.message);
+        let long = format!("{}.bsc", "n".repeat(MAX_UPLOAD_NAME));
+        assert_eq!(upload_code(&read_upload(&upload_args(&long, text), "simulate", UploadKind::Circuit).expect_err("over-long name")), "E_FILE");
+        let e = read_upload(&upload_args("..\\..\\x.bsc", text), "simulate", UploadKind::Circuit).expect_err("a traversal name");
+        assert!(e.message.contains("name") && e.message.contains("path"), "{}", e.message);
+        let e = read_upload(&upload_args("photo.png", text), "simulate", UploadKind::Circuit).expect_err("a wrong extension");
+        assert!(e.message.contains(".bsc"), "{}", e.message);
+        // the importer's own allowlist; a PDF has no consumer, so it is refused, not accepted and dropped
+        assert!(read_upload(&json!({"name": "board.zip", "base64": "AAAA"}), "import_file", UploadKind::Import).is_ok());
+        let e = read_upload(&json!({"name": "datasheet.pdf", "base64": "AAAA"}), "import_file", UploadKind::Import).expect_err("pdf");
+        assert_eq!(upload_code(&e), "E_FILE");
+        assert!(e.message.contains(".pdf") && e.message.to_ascii_lowercase().contains("import"), "{}", e.message);
+    }
+
+    /// The shape: exactly one of `content` / `base64`, a `name`, no `path` beside it. A name alone is no upload (the
+    /// normal `path`/open-document call), and stripping removes only what the upload added.
+    #[test]
+    fn an_upload_is_content_xor_base64_with_a_name() {
+        let text = "{\"bsc\":1}";
+        let e = read_upload(&json!({"name": "a.bsc", "content": text, "base64": "e30="}), "simulate", UploadKind::Circuit).expect_err("both");
+        assert_eq!(upload_code(&e), "E_PARAM");
+        assert!(e.message.contains("content") && e.message.contains("base64") && e.message.contains("not both"), "{}", e.message);
+        for a in [json!({"content": text}), json!({"base64": "e30="})] {
+            let e = read_upload(&a, "simulate", UploadKind::Circuit).expect_err("missing name");
+            assert_eq!(upload_code(&e), "E_PARAM");
+            assert!(e.message.contains("name"), "{}", e.message);
+        }
+        let e = read_upload(&json!({"name": "a.bsc", "content": text, "path": "c.bsc"}), "simulate", UploadKind::Circuit).expect_err("path too");
+        assert_eq!(upload_code(&e), "E_PARAM");
+        assert!(e.message.contains("path") && e.message.contains("upload"), "{}", e.message);
+        assert!(read_upload(&json!({"name": "a.bsc"}), "simulate", UploadKind::Circuit).is_ok(), "a name alone is not an upload");
+        assert!(read_upload(&json!({}), "simulate", UploadKind::Circuit).is_ok(), "no upload fields is the normal call");
+        let e = read_upload(&json!({"name": "a.bsc", "base64": "not base64!!"}), "simulate", UploadKind::Circuit).expect_err("bad base64");
+        assert_eq!(upload_code(&e), "E_FILE");
+        assert!(e.message.contains("base64"), "{}", e.message);
+        let e = read_upload(&json!({"name": "a.bsc", "base64": "AA-_"}), "simulate", UploadKind::Circuit).expect_err("URL-safe base64");
+        assert_eq!(upload_code(&e), "E_FILE");
+        for empty in [json!({"name": "a.bsc", "content": ""}), json!({"name": "a.bsc", "base64": ""})] {
+            let e = read_upload(&empty, "simulate", UploadKind::Circuit).expect_err("empty");
+            assert_eq!(upload_code(&e), "E_FILE");
+            assert!(e.message.contains("empty"), "{}", e.message);
+        }
+        // `strip_upload`: content/base64 always; `name` only when it presented an upload
+        assert_eq!(strip_upload(&json!({"content": "x", "base64": null, "name": "n.bsc", "path": "p"}), true), json!({"path": "p"}));
+        assert_eq!(strip_upload(&json!({"name": "n", "path": "p"}), false), json!({"name": "n", "path": "p"}));
+    }
+
+    /// The 20 MiB cap is checked before a `base64` payload is decoded and before `content` is copied, and the refusal
+    /// names the size and the limit.
+    #[test]
+    fn an_oversized_upload_is_refused_before_it_is_decoded() {
+        let big = "A".repeat(MAX_UPLOAD_BYTES + 1);
+        let e = read_upload(&json!({"name": "big.bsc", "content": big}), "simulate", UploadKind::Circuit).expect_err("over the cap");
+        assert_eq!(upload_code(&e), "E_FILE");
+        assert!(e.message.contains("20") && e.message.contains("MB"), "{}", e.message);
+        // F7: 20 MiB + 1 must not read as "is 20 MB ... at most 20 MB": the exact counts tell how far over it is
+        assert!(e.message.contains("20,971,521") && e.message.contains("20,971,520"), "the refusal names the exact size and the limit: {}", e.message);
+        let encoded_limit = (MAX_UPLOAD_BYTES + 2) / 3 * 4;
+        let big64 = "A".repeat(encoded_limit + 4);
+        let e = read_upload(&json!({"name": "big.bsc", "base64": big64}), "simulate", UploadKind::Circuit).expect_err("over the encoded cap");
+        assert_eq!(upload_code(&e), "E_FILE");
+        assert!(e.message.contains("20") && e.message.contains("MB"), "{}", e.message);
+    }
+
+    /// A circuit upload must be UTF-8 text (BOM dropped; UTF-16, binary and invalid UTF-8 named); an importer upload
+    /// keeps its bytes and the same payload is left to the importer, and `content` is the importer's text alias.
+    #[test]
+    fn a_binary_upload_is_refused_where_text_is_expected() {
+        let png = [0x89u8, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00];
+        let e = read_upload(&json!({"name": "image.bsc", "base64": b64(&png)}), "simulate", UploadKind::Circuit).expect_err("binary");
+        assert_eq!(upload_code(&e), "E_FILE");
+        assert!(e.message.contains("binary"), "{}", e.message);
+        let e = read_upload(&json!({"name": "bad.bsc", "base64": b64(&[0x7B, 0xE9, 0x7D])}), "simulate", UploadKind::Circuit).expect_err("invalid UTF-8");
+        assert!(e.message.contains("UTF-8"), "{}", e.message);
+        let e = read_upload(&json!({"name": "u16.bsc", "base64": b64(&[0xFF, 0xFE, 0x7B, 0x00])}), "simulate", UploadKind::Circuit).expect_err("UTF-16");
+        assert!(e.message.contains("UTF-16"), "{}", e.message);
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice(b"{\"bsc\":1}");
+        let up = read_upload(&json!({"name": "bom.bsc", "base64": b64(&bom)}), "simulate", UploadKind::Circuit).unwrap().expect("a BOM is dropped");
+        assert_eq!(up.text(), Some("{\"bsc\":1}"));
+        // CRLF is JSON whitespace and the text is stored as sent
+        let crlf = "{\r\n \"bsc\": 1\r\n}";
+        let up = read_upload(&upload_args("crlf.bsc", crlf), "simulate", UploadKind::Circuit).unwrap().expect("CRLF");
+        assert_eq!(up.text(), Some(crlf));
+        let up = read_upload(&json!({"name": "board.zip", "base64": b64(&png)}), "import_file", UploadKind::Import).unwrap().expect("importer bytes");
+        assert_eq!(up.bytes(), png.as_slice());
+        let up = read_upload(&upload_args("m.cir", "* m3\n.end\n"), "import_file", UploadKind::Import).unwrap().expect("import text");
+        assert_eq!(up.bytes(), b"* m3\n.end\n".as_slice());
+    }
+
+    /// The tool table: exactly the file-reading tools advertise the upload arguments, `measure` and the document/view
+    /// tools do not, `export_spice`'s `path` is optional now, and no tool uses `file` (a `bspice app` global).
+    #[test]
+    fn the_upload_tools_advertise_the_upload_arguments() {
+        let list = tools();
+        let schema = |n: &str| list.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("no tool {n}"))["inputSchema"].clone();
+        for tool in UPLOAD_TOOLS {
+            let s = schema(tool);
+            for p in ["content", "base64", "name"] {
+                assert!(s["properties"].get(p).is_some(), "{tool} must advertise `{p}`: {s}");
+            }
+        }
+        for tool in ["measure", "get_waveform", "save_circuit", "open_circuit", "tolerance", "get_derating", "check_drawing"] {
+            let s = schema(tool);
+            for p in ["content", "base64"] {
+                assert!(s["properties"].get(p).is_none(), "{tool} must not advertise `{p}`: {s}");
+            }
+        }
+        assert_eq!(schema("simulate")["required"], json!(["analysis"]), "simulate keeps its required `analysis`");
+        assert_eq!(schema("export_spice")["required"], json!([]), "export_spice takes `path` or an upload");
+        for t in &list {
+            assert!(t["inputSchema"]["properties"].get("file").is_none(), "{} takes `file`, which is a bspice app global", t["name"]);
+        }
+    }
+
+    /// End to end without a child: `simulate`, `run_analysis` and `export_spice` on an upload answer like the same file
+    /// opened by `path`, the open document and its path stay as they were, `measure` reads the upload's last result,
+    /// and a tool that takes no upload refuses one by name.
+    #[test]
+    fn an_uploaded_circuit_runs_like_the_path_form() {
+        let dir = std::env::temp_dir().join(format!("bs-upload-runs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let deck = unit_divider();
+        let text = deck.to_string();
+        let file = dir.join("divider.bsc");
+        std::fs::write(&file, &text).unwrap();
+        let mut by_path = Headless::default();
+        by_path.call("open_circuit", &json!({"path": file.to_string_lossy()})).unwrap();
+        let path_op = by_path.call("simulate", &json!({"analysis": "op"})).unwrap();
+        let path_export = by_path.call("export_spice", &json!({"path": file.to_string_lossy()})).unwrap();
+
+        // a different circuit is open while the upload runs: the upload must not replace it
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "open", "sim": {}, "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 1}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [8, 0]], "p": {"r": 1000}},
+            {"id": "G1", "type": "gnd", "pins": [[0, 4]]}],
+          "wires": [[0, 4, 8, 4]]}})).unwrap();
+        let mut args = upload_args("divider.bsc", &text);
+        args["analysis"] = json!("op");
+        let up_op = h.call("simulate", &args).unwrap();
+        assert_eq!(up_op, path_op, "the uploaded circuit simulates like the same file opened by path");
+        assert_eq!(h.doc.as_ref().unwrap()["name"], "open", "an uploaded simulate must not replace the open document");
+        assert!(h.path.is_none(), "the upload's temp path must not become the session's path");
+        let ra = h.call("run_analysis", &args).unwrap();
+        assert_eq!(ra, up_op, "run_analysis answers what simulate does");
+        let m = h.call("measure", &json!({"measurements": [{"name": "Vout", "kind": "final", "signal": "V(OUT)"}]})).unwrap();
+        assert_eq!(m["results"][0]["value"], json!(5.0), "measure reads the upload's last result: {m}");
+        let up_export = h.call("export_spice", &upload_args("divider.bsc", &text)).unwrap();
+        assert_eq!(up_export["netlist"], path_export["netlist"], "the upload exports the same deck");
+        assert_eq!(up_export["path"], json!("divider.bsc"), "export_spice labels the upload with its name");
+        assert_eq!(up_export["hier"], json!(false));
+        // a tool that takes no upload refuses it, naming the tools that do, and leaves the session alone
+        let e = h.call("measure", &upload_args("divider.bsc", &text)).unwrap_err();
+        assert_eq!(upload_code(&e), "E_PARAM");
+        assert!(e.message.contains("measure") && e.message.contains("simulate") && e.message.contains("export_spice"), "{}", e.message);
+        assert_eq!(h.doc.as_ref().unwrap()["name"], "open");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `check_drawing` is answered by the drawing gate before `call_tool_raw`'s upload check,
+    /// so an upload there used to be silently ignored and the `json`/open document was checked instead. It is now
+    /// refused like every other tool that takes no upload: `E_PARAM`, naming the tool and the ones that do, and the
+    /// tool still checks the open circuit when the call carries no upload.
+    #[test]
+    fn an_upload_on_check_drawing_is_refused() {
+        let mut s = Session::new("t".into(), 1);
+        s.set_headless(true);
+        let e = s.call_tool("check_drawing", &upload_args("divider.bsc", "{\"bsc\":1}")).expect_err("an upload on check_drawing");
+        assert_eq!(upload_code(&e), "E_PARAM", "{}", e.message);
+        assert!(e.message.contains("check_drawing") && e.message.contains("simulate") && e.message.contains("export_spice"), "{}", e.message);
+        assert!(e.message.contains("`path`"), "the refusal says what to pass instead: {}", e.message);
+        // the refusal is not a broken gate: without an upload the open circuit is still checked
+        s.headless_mut().call("open_circuit", &json!({"json": unit_divider()})).expect("open a circuit");
+        let (r, mode) = s.call_tool("check_drawing", &json!({})).expect("check_drawing without an upload");
+        assert_eq!(mode, "headless");
+        assert!(r.get("ok").is_some() && r.get("faults").is_some(), "{r}");
+    }
+
+    /// a circuit upload that is valid UTF-8 but not JSON used to be a plain `-32010` error
+    /// with no `E_FILE`/`E_PARAM` code and no fix. Both the parse error and the `doc::normalize` error are upload
+    /// refusals now (`E_FILE` plus a fix in `data.diags`), and the uploaded body is never echoed.
+    #[test]
+    fn an_upload_of_text_that_is_not_a_circuit_is_refused_with_a_code_and_fix() {
+        let fix_of = |e: &hub::RpcError| e.data.as_ref().and_then(|d| d.pointer("/diags/0/fix")).and_then(|f| f.as_str()).unwrap_or("").to_string();
+        let up = read_upload(&upload_args("bad.bsc", "SECRET_JSON_BODY_123"), "simulate", UploadKind::Circuit).unwrap().expect("an upload");
+        let e = up.document().expect_err("not JSON");
+        assert_eq!(upload_code(&e), "E_FILE", "{}", e.message);
+        assert!(e.message.contains("not a .bsc circuit") && e.message.contains("JSON"), "{}", e.message);
+        assert!(!e.message.contains("SECRET_JSON_BODY_123"), "the upload body is not echoed: {}", e.message);
+        let fix = fix_of(&e);
+        assert!(fix.contains("UTF-8") && fix.contains("path"), "the refusal carries a fix: {fix}");
+        // valid JSON that is not a .bsc circuit (the version is refused by doc::normalize)
+        let up = read_upload(&upload_args("v2.bsc", "{\"bsc\": 2}"), "simulate", UploadKind::Circuit).unwrap().expect("an upload");
+        let e = up.document().expect_err("not a circuit");
+        assert_eq!(upload_code(&e), "E_FILE", "{}", e.message);
+        assert!(e.message.contains("Unsupported .bsc version"), "{}", e.message);
+        assert!(fix_of(&e).contains("path"), "the normalize refusal carries a fix: {}", e.message);
     }
 }

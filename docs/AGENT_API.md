@@ -160,11 +160,11 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`t
 | `symbols.list` (MCP `symbols_list`) | `{builtin?}` | `{symbols: [{id, name, source, file?}], builtin?: [{type, variant, name}]}` |
 | `list_examples` | `{query?, category?, offset?, limit?}` (`query`: every word must appear in the name, file, category or description) | `[{path, file, name, category, description}]` |
 | `open_example` | `{path}` or `{name}` (path, file name or title), `newTab?` | as `get_circuit`; like `open_circuit` it replaces only the empty start document, otherwise it opens a new tab; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
-| `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
+| `import_file` | `{path}` or `{name, base64}`, or `{name, content}` (the text alias); `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`). An upload (MCP) has no neighbour files: a self-contained file or a `.zip` | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it. The analysis names are `simulate`'s; `tf` and `four` run headless (with no window, `run_analysis` is `simulate`), because a connected window's Analysis view has no page for them yet |
-| `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, limit?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, derate, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). `derate` is the derating and smoke section (the `get_derating` table at `limit`, default 80) and `limit` sets that limit, over 0 and at most 1000. An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
-| `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` (`hier` default false: flat) | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). See [Hierarchical SPICE export](#hierarchical-spice-export) |
-| `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
+| `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, limit?, maxChars? (12000), html?}`, or an upload (`name` + `content`/`base64`) to report that file | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder; for an upload, `<stem>.report.html` in the system temp folder), `text` = its readable content. `sections` picks from `summary, parts, derate, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). `derate` is the derating and smoke section (the `get_derating` table at `limit`, default 80) and `limit` sets that limit, over 0 and at most 1000. An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
+| `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` or `{name, content}` / `{name, base64}` (an upload); `path` is optional since M3, one of the two is needed. `hier` default false: flat | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). For an upload, `path` is the provided `name` (never a temp path) and the deck is byte-identical to exporting those bytes from a file. See [Hierarchical SPICE export](#hierarchical-spice-export) |
+| `verify_circuit` | none (the open circuit), or an upload (`name` + `content`/`base64`) to verify that file; an upload has no `.verify.json` sidecar, so the automatic spec is used and the result's `file` is the provided name | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
 | `export_faust` (MCP only) | `{source?: string[], outputs?: string[], method?: auto\|sos\|dk\|wdf, sr? (each rate from 1 kHz to 768 kHz), iters?, controls?: string[] \| "none", oversample? (1 to 16), opamps?: linear\|rails, solver?: newton\|table\|omega, fmax?, out?}` | `{text, method, notes, controls, out?}`: the circuit as a Faust program (`bspice export-faust`, [FAUST_EXPORT.md](FAUST_EXPORT.md)). `sos`: small-signal transfer as second-order sections; `dk`: the nonlinear circuit solved per sample, with the pots in `controls` as live sliders; `wdf`: a `wdmodels.lib` wave digital filter of a series-parallel circuit with one diode port. A `dk` export that would build more than 10,000,000 samples is refused before any rate-sized allocation, and the error names the limit. `out` writes the `.dsp` (never over the circuit file). |
 | `get_engine_input` (control API only, not an MCP tool) | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
 | `get_events` (MCP only) | | events received since the last call |
@@ -176,6 +176,103 @@ When something answers on the control-API port but the MCP server cannot use it 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
 End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. Headless it also calls every tool with no and with wrongly typed arguments (each must answer with a result or an error sentence), checks that invalid JSON and non-UTF-8 input lines do not stop the server, and keeps its user parts library under the output folder instead of `%APPDATA%`. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+
+## File uploads (MCP)
+
+A `bspice mcp` client can hand the server a file **inside `tools/call` arguments** instead of naming a path on the
+server's machine. The core MCP revision has no upload method, so this adds no transport, no method and no resource: it
+is ordinary JSON in the call. It is the MCP form; the control API does not take uploads.
+
+```json
+{"name": "divider.bsc", "content": "{\"bsc\": 1, \"name\": \"divider\", ...}"}
+{"name": "divider.bsc", "base64": "eyJiY3MiOiAxLCAibmFtZSI6ICJkaXZpZGVyIiwgLi4ufQ=="}
+
+{"jsonrpc":"2.0","id":3,"method":"tools/call",
+ "params":{"name":"simulate","arguments":{"analysis":"op","name":"divider.bsc","content":"{...}"}}}
+```
+
+### The arguments
+
+- Exactly one of **`content`** (the file as UTF-8 text) and **`base64`** (its bytes as standard RFC 4648 base64 with
+  padding, `A-Z a-z 0-9 + / =`; URL-safe `-`/`_` is refused). Both together is refused; neither means a normal call (a
+  `name` alone is not an upload).
+- **`name`** is required with either: the file's **plain name**, at most 128 characters, with no `/`, `\`, `:`, control
+  character or bidirectional text control (U+202A-U+202E, U+2066-U+2069), and not `.` or `..`. It is used for the type
+  check, the messages and the result label, and is **never used as a path**: the server chooses the temporary file name
+  itself.
+- The argument is **not `file`**: `file` is a `bspice app` global option (`--file`), and a tool parameter with that name
+  would be unreachable from the command line (the parser refuses the shadowing; `app_cmd.rs` tests it).
+- `path` together with an upload is refused on the tools that have a `path` (`fmea`, `export_spice`, `import_file`):
+  one source of the file, not two.
+
+### The tools
+
+| Tool | The upload means | Result |
+|---|---|---|
+| `simulate` | run this `.bsc` instead of the open document | the same summary as the same file opened by `path`; the session's `last` result (and waveform columns) become this run, so `measure`, `get_measurements` and `get_waveform` read it; the open document, its path and its save state are not touched |
+| `run_analysis` | the same | exactly the data `simulate` answers for the same upload |
+| `fmea` | analyse this `.bsc` | the same `rows`, `summary`, `nominal`, counts and `seed` as `fmea {path}`; `file` is the provided `name`, never a temp path |
+| `verify_circuit` | compare this `.bsc` with ngspice | the automatic spec (an upload has no `.verify.json` sidecar); `file` is the provided `name`; the analyses and `pass` equal the same file opened by `path` |
+| `get_report` | build the report of this `.bsc` | the report of the uploaded document; with `out` it is written there, without `out` it goes to the system temp folder as `<stem>.report.html` (the upload's own directory is deleted with the call) |
+| `export_spice` | export this `.bsc`; `path` becomes optional | `{path: <name>, hier, netlist, mode}`: `path` is the provided name, and `netlist` is byte-identical to `export_spice {path}` on the same bytes |
+| `import_file` | importer bytes or text (`name` + `base64` already existed; `content` is the text alias) | as before; the name must be an import extension. An app-mode call is forwarded to the window, so the user sees the imported schematic |
+
+`open_circuit {json}` stays the inline **document** form (it has no upload argument). `measure` takes none: an uploaded
+circuit has no last result until it is simulated; call `simulate` with the upload first, then `measure` in that session.
+Every other tool refuses `content`/`base64` with `E_PARAM` and names the tools that take one (never silently ignores it).
+That includes `check_drawing`, which takes only `path`/`json`, or the open circuit.
+
+### Limits and refusals
+
+- **20 MiB decoded** (20,971,520 bytes) per upload. A `content` longer than that, or a `base64` string longer than
+  `4 * ceil(20 MiB / 3)` bytes, is refused before it is decoded; an empty payload is refused.
+- A circuit upload must be **UTF-8 text**: a UTF-8 BOM is dropped, CRLF is fine (JSON whitespace), and a NUL/invalid
+  UTF-8/UTF-16 payload is refused with the reason (`E_FILE`). `content` gets the same check after encoding.
+- The extension must fit the tool: `.bsc` or `.json` for the circuit tools; `bs_import::IMPORT_EXTS` (22 formats:
+  `.kicad_sch`, `.kicad_pro`, `.zip`, `.asc`, `.epro`, `.cir`, `.net`, ...) for `import_file`. There is no `.pdf`:
+  nothing in the server consumes one, so a PDF upload is refused as an unsupported import rather than accepted and
+  dropped.
+- Refusals are normal tool errors (`isError: true`, the text inside the data marker) carrying `E_PARAM` (both content
+  fields, a missing `name`, `path` + upload, an upload on a tool that takes none) or `E_FILE` (oversized, empty, invalid
+  base64, a name that is a path / too long / a control or bidirectional character / the wrong extension, bytes that are
+  not UTF-8 text, valid UTF-8 that is not a `.bsc` circuit, a temp write failure) in `data.diags`. The message names the
+  uploaded name (control and bidi control characters removed) and the rule, and gives the fix; file content is never
+  echoed. A refused upload changes nothing and leaves no temp file.
+
+### Where the file goes, and what stays out
+
+One fresh private directory `bspice-upload-*` under the process temp folder (`std::env::temp_dir()`) per upload, with a
+server-chosen file name; it is removed when the call returns (RAII on success and on every error path, and through a
+task worker's unwind). Nothing is written outside it except the paths the caller already names (`get_report`'s `out`). A
+result never names the temp path. A process kill can leave a directory behind, like any program.
+
+- **App mode**: the analysis tools (`simulate`, `run_analysis`, `fmea`, `verify_circuit`, `get_report`, `export_spice`)
+  run in the server's own headless session on the uploaded file even when the BetterSPICE window is reachable, because
+  the window has no document for it; the result says `mode: "headless"` and carries a `Note: this ran on the uploaded
+  file, NOT in the BetterSPICE window` text item, and the user's open circuit is untouched. `import_file` is validated
+  and then forwarded (as `name` + `base64`) so the user still sees the imported schematic. A follow-up `measure`,
+  `get_measurements` or `get_waveform` in app mode still reads the **window's** own last run (the upload's run lives in
+  the server's headless session; the `simulate` summary already carries the circuit's measurements), so run the follow-up
+  headless (`BSPICE_HEADLESS=1`) when it must read the upload's run.
+- **Security, unchanged elsewhere**: an upload is content the caller already has, materialized only in that temp folder.
+  No `file://` resource is served (`resources/read` stays on the compiled-in `skill://` URIs), no resource template and
+  no new MCP method were added. The `path` arguments keep their existing behaviour (relative to the server's working
+  directory, not sandboxed to an allowed root): M3 does not add a way to read or write arbitrary paths.
+- **Single-file limits**: a `.bsc` that keeps `sheets[].file` sheets or relative vendor model files in siblings cannot
+  carry them in one upload (the engine resolves them against the upload's empty temp folder and reports the missing
+  file); pass `path` for such a circuit. An `import_file` upload likewise has no neighbours: upload a self-contained
+  schematic or a `.zip` of the project (a `.kicad_pro` alone cannot find its `.kicad_sch`). A multi-file `.bsc` upload
+  (a zip of a `.bsc` project) has no reader and is not supported.
+- **Report sidecar label**: an uploaded `get_report` labels the circuit with the upload's `name`, and the report's
+  verification section looks for `<stem>.verify.json` beside the server's working directory, exactly as a path-less
+  `get_report` already does (`untitled.bsc`). An upload therefore uses the automatic verification settings unless a
+  sidecar of that name exists; pass `path` for a report of a file that has its own sidecar.
+- `bspice app` takes the same arguments as flags: `bspice app simulate op --name divider.bsc --content '<json>'` (a
+  plain string; for a large file use `bspice app call simulate --json @args.json` or `--json -` on stdin, where
+  `@file`/`-` expansion exists for object arguments).
+
+Tests: `crates/bs-cli/tests/mcp_upload.rs` (the wire contract, through a real `bspice mcp` child) and the "M3: file
+uploads" unit tests in `crates/bs-cli/src/mcp.rs`.
 
 ## The shell commands
 
@@ -229,7 +326,14 @@ Refusals write no deck and exit 1 with an `E_MODEL` line (JSON, on stdout) namin
 - **A sheet pin whose name is also a global label or power flag inside that sheet** (`E_MODEL`, naming the sheet and the pin): inside the sheet they would be one node, and a `.subckt` pin cannot be a global. Rename the pin or the global.
 - Also refused: two placements of one definition with different pin sets, duplicate pin names, a child port with no parent pin, duplicate or empty sheet ids.
 
-The MCP tool `export_spice` takes `{path, hier?}` (`path` is required; `hier` is true or false, default `false` = the flat deck) and returns `{path, hier, netlist, mode}`: the deck text under `netlist` and `mode: "headless"` (the tool reads the file itself and is never forwarded to the window). It reads the file at `path` and never the open document (the open document has no sheets left, so the hierarchical writer cannot use it), and a refusal is a tool error (`-32010`, `isError: true`) whose message is the diag message and fix, with `data.diags` holding the `E_MODEL` diag. `bspice app export-spice --path f.bsc [--hier]` prints that JSON without an MCP client.
+The MCP tool `export_spice` takes `{path, hier?}` or an upload (`name` plus `content`/`base64`); exactly one of `path`
+and an upload is needed, `path` is optional since M3 (`hier` is true or false, default `false` = the flat deck) and
+returns `{path, hier, netlist, mode}`: the deck text under `netlist` and `mode: "headless"` (the tool reads the file
+itself and is never forwarded to the window). With `path` it reads that file, with an upload the bytes are read through
+the same reader, and it never reads the open document (the open document has no sheets left, so the hierarchical writer
+cannot use it); a refusal is a tool error (`-32010`, `isError: true`) whose message is the diag message and fix, with
+`data.diags` holding the `E_MODEL` diag. For an upload, `path` in the result is the provided `name`. `bspice app
+export-spice --path f.bsc [--hier]` prints that JSON without an MCP client.
 
 ```json
 {"path": "examples/combinational-logic/alu-slice-1bit.bsc", "hier": true}
@@ -1246,6 +1350,8 @@ error (`isError: true`) comes inside one data marker:
   text.
 - Server notes (the list cut note, "this ran headless"), the screenshot's caption and JSON-RPC errors of the protocol
   itself stay outside the marker: they hold no file text. A screenshot is pixels, and text drawn in it is not marked.
+- An uploaded file is untrusted exactly like a file on disk: the results built from it (report, verify, fmea, import)
+  are marked, its `name` is sanitized before it goes into a message, and the uploaded bytes are never echoed back.
 - Only MCP marks its results. `bspice app` and the control API print plain JSON for scripts.
 - Code: `mark_data` in `crates/bs-cli/src/mcp.rs`. Tests: `crates/bs-cli/tests/mcp_canaries.rs` plant instructions in
   every field each tool family returns and check each comes back inside the marker.
@@ -1266,6 +1372,7 @@ error (`isError: true`) comes inside one data marker:
 | Browser relay | `crates/bs-cli/src/relay.rs` (`bspice serve`) |
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
 | MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
+| File uploads (MCP) | `crates/bs-cli/src/mcp.rs` ("file uploads": `read_upload`, the private `bspice-upload-*` temp directory and its RAII cleanup, the 20 MiB cap, the plain-name and extension rules, the upload arms of `simulate`/`run_analysis`/`fmea`/`verify_circuit`/`get_report`/`export_spice` and the `import_file` text alias); the wire contract and tests in `crates/bs-cli/tests/mcp_upload.rs` |
 | MCP tasks (long calls in the background) | `crates/bs-cli/src/mcp.rs` ("MCP tasks": the task table, one worker per task, the shared stdout writer, `tasks/get` / `tasks/result` / `tasks/cancel`, ttl, the four-task cap and the finished-task bound, the worker's panic guard); the wire contract and tests in `crates/bs-cli/tests/mcp_tasks.rs` |
 | MCP elicitation (the server asks the user) | `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2)": the stdin reader thread and pending-request map, the client capability in both eras, `Session::elicit` with the schema guard and `BSPICE_ELICIT_TIMEOUT_MS`, the missing-circuit / missing-path / overwrite / app-edit call sites); the wire contract and tests in `crates/bs-cli/tests/mcp_elicit.rs` |
 | Hierarchical SPICE export | `crates/bs-engine/src/export_hier.rs` (`to_spice_hier`), `crates/bs-cli/src/sim.rs` (`export_spice_path_with`), the `export_spice` tool in `crates/bs-cli/src/mcp.rs` |
