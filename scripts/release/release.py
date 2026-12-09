@@ -208,12 +208,46 @@ def check_version_sweep(version, reason):
     sys.exit('version sweep failed: the old version or an old figure is still named (details: python tools/release/version_sweep.py --to ' + version + ')' + chr(10) + tail + chr(10) + 'Fix them, or go on with --allow-stale-version "<reason>".')
 
 
+def check_verification_run(version, root=None):
+    """The accuracy figure docs/VERIFICATION.md gives for this release must be one somebody measured: a run file
+    verification/runs/<version>.txt (written from a real `bspice verify` run on the release commit) with the same counts.
+    No run file, a figure for another version, or counts that differ: the release stops. There is no override: a figure nobody
+    ran is not published (REL-H6: 1.1.0 once carried 1.0.0's numbers with only the version changed)."""
+    root = pathlib.Path(root) if root else pathlib.Path(__file__).resolve().parents[2]
+    doc = (root / 'docs' / 'VERIFICATION.md').read_text(encoding='utf-8')
+    num = r'([\d,]+) of ([\d,]+)'
+    m = re.search(re.escape(version) + r':\s+' + num + r'\s+circuits,\s+' + num + r'\s+analyses\s+and\s+' + num + r'\s+signals', doc)
+    if not m:
+        sys.exit(f'verification check failed: docs/VERIFICATION.md has no "{version}: N of N circuits, N of N analyses and N of N signals" line (its figure is for another version or is missing)')
+    said = [int(g.replace(',', '')) for g in m.groups()]
+    run = root / 'verification' / 'runs' / f'{version}.txt'
+    if not run.is_file():
+        sys.exit(f'verification check failed: docs/VERIFICATION.md states a {version} figure but verification/runs/{version}.txt (the recorded run) does not exist. Run `bspice verify verification/circuits` on the release commit and record it there.')
+    got = {}
+    for line in run.read_text(encoding='utf-8').splitlines():
+        k = re.match(r'(version|circuits|analyses|signals):\s*(.+?)\s*$', line)
+        if k:
+            got[k.group(1)] = k.group(2)
+    if got.get('version') != version:
+        sys.exit(f'verification check failed: verification/runs/{version}.txt says version "{got.get("version")}", not {version}')
+    ran = []
+    for key in ('circuits', 'analyses', 'signals'):
+        c = re.fullmatch(r'([\d,]+)\s*/\s*([\d,]+)', got.get(key, ''))
+        if not c:
+            sys.exit(f'verification check failed: verification/runs/{version}.txt has no "{key}: PASS/TOTAL" line')
+        ran += [int(g.replace(',', '')) for g in c.groups()]
+    if ran != said:
+        sys.exit(f'verification check failed: docs/VERIFICATION.md says {said} (pass, total for circuits, analyses, signals) but the recorded {version} run says {ran}')
+    print(f'verification figure for {version} matches verification/runs/{version}.txt')
+
+
 def cmd_publish(a):
     notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
     check_no_mentions(notes)
     check_notices()
     if not a.dry_run:
         check_version_sweep(a.version, a.allow_stale_version)
+        check_verification_run(a.version)
     m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
     check_no_token(m, a.dir)
     for p in m['packages']:

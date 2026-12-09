@@ -10,7 +10,7 @@ Three different things are called "verified". They are kept apart here and in th
 
 **1. The engine against ngspice (this document).** The same circuit goes through BetterSPICE and ngspice 47 and the signals are compared
 point by point. V34 (8 December 2026): 459 of 459 circuits, 862 of 862 analyses and 5,788 of 5,788 signals pass (4,668 against ngspice, 1,120 against a closed
-form or a datasheet window), and 74 of 74 part-parameter circuits. The 1.1.0 run had 455 circuits, 858 analyses, 5,767 signals; V34 adds the
+form or a datasheet window), and 74 of 74 part-parameter circuits. The 1.1.0 run (measured on 9 December 2026 on the engine and suite of the 1.1.0 release, recorded in `verification/runs/1.1.0.txt`) had 455 circuits, 858 analyses, 5,767 signals; V34 adds the
 `.tf` (gain, input and output impedance), `.four` (harmonics and THD) and `.sens` (DC sensitivity) comparisons with their four circuits.
 Re-run it with `bspice verify verification/circuits`. A circuit ngspice
 cannot simulate (a microcontroller, a control script, a behavioural block) is **not comparable** and is counted apart: it is never counted as

@@ -19,13 +19,13 @@ def with_fakes(releases, body):
         log.append((method, what, sent))
         return {'id': 7}
 
-    names = ('call', 'write_token', 'releases', 'manifest', 'check_no_token', 'check_notices', 'check_version_sweep', 'sign', 'write_latest')
+    names = ('call', 'write_token', 'releases', 'manifest', 'check_no_token', 'check_notices', 'check_version_sweep', 'check_verification_run', 'sign', 'write_latest')
     saved = {n: getattr(R, n) for n in names}
     R.call = fake_call
     R.write_token = lambda: 't'
     R.releases = lambda tok: releases
     R.manifest = lambda *a, **k: {'packages': [{'asset': 'pkg.exe', 'size': 1, 'sha256': 'x', 'platform': 'p', 'kind': 'k'}]}
-    R.check_no_token = R.check_notices = R.check_version_sweep = R.write_latest = lambda *a, **k: None
+    R.check_no_token = R.check_notices = R.check_version_sweep = R.check_verification_run = R.write_latest = lambda *a, **k: None
     R.sign = lambda *a: 'sig'
     code = None
     try:

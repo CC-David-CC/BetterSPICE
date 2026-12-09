@@ -1,0 +1,25 @@
+BetterSPICE verification run of the 1.1.0 release
+version: 1.1.0
+tag: betterspice-v1.1.0 (commit ef2d849c9d50e5d7b654663029be7e9ff88c1f33)
+built_from: the release packages were built from 82de3e7bc30e579350c61b2aa1c1702ea8e8b78c (build-manifest-1.1.0.json); the tag differs from it only in the installer images, crates/ and verification/ are identical
+date: 2026-12-09
+reason: the 1.1.0 figure in docs/VERIFICATION.md was first written on 28 November (1.0.0 run) and carried to 1.1.0 by changing the version only, after a numerics change on 5 December; this is the run that was missing
+ngspice: the vendored ngspice 47 (vendor/ngspice/bin), the suite's own settings
+threads: 6 (circuits in 27.3 s), release build of bs-cli at the tag
+
+command: bspice verify verification/circuits --threads 6 --json v110-verify.json --html v110-verify.html
+circuits: 455/455
+analyses: 858/858
+signals: 5767/5767
+signals_against_ngspice: 4647
+signals_against_closed_form_or_datasheet_window: 1120
+failures: none
+
+command: bspice verify verification/params --threads 6 --json v110-params.json
+param_circuits: 74/74
+param_analyses: 117/117
+param_signals: 417/417
+param_failures: none
+
+note: the JSON lists 456 result entries for verification/circuits; one, vendor/lm358_equiv.bsc, has no analyses and is not counted in the 455.
+note: the 1.0.0 figures (28 November, commit 991b88783) were the same three numbers; the measured 1.1.0 numbers equal them, so the published figures were right but had not been recorded.

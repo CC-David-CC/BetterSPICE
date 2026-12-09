@@ -198,7 +198,7 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point. A part that ngspice has no element or model for, such as the microcontroller, a control script or a behavioural block, cannot be compared with it. Such a circuit is checked against a closed form or a datasheet window instead and is counted apart, never as an ngspice pass.
 
-| Result on 28 November 2026, 1.0.0 | |
+| Result of the 1.1.0 run, 9 December 2026 (`verification/runs/1.1.0.txt`); the examples and live-view rows are from the 28 November 1.0.0 run | |
 |---|---|
 | Circuits (`verification/circuits`) | **455 of 455** pass |
 | Analyses | **858 of 858** pass |
