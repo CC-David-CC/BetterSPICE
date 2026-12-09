@@ -1090,8 +1090,8 @@ step, and judged in every run of a tolerance analysis. **Export CSV** saves the 
 | Ripple | peak to peak after a start time: set From past the start-up |
 | Delay between signals | from the first signal crossing its middle level to the second signal crossing it |
 | Efficiency | average output power over average input power, in percent. Both are expressions of probe labels, for example `"Vout"*"Iout"` over `-"Vin"*"Iin"` |
-| Total harmonic distortion (THD) | the harmonics 2 up to the number set, at the fundamental `f0` you give, over the fundamental, in percent. The last `periods` whole periods of the transient, at the end of the run |
-| THD plus noise (THD+N) | everything above DC except the fundamental, over the fundamental, in percent, on the same window and grid. It counts higher harmonics and noise, so it is never below the THD |
+| Total harmonic distortion (THD) | the harmonics 2 up to the number set, at the fundamental (`f0`, or `fund`: a frequency, `auto`, or a signal's measured frequency), over the fundamental, in percent or in dB. The last `periods` whole periods of the transient, at the end of the run |
+| THD plus noise (THD+N) | everything above DC except the fundamental, over the fundamental, in percent or dB, on the same window and grid. It counts higher harmonics and noise, so it is never below the THD; `bw` and `high_pass` bound the band it counts |
 | Gain at, phase at | an AC result at one frequency |
 | -3 dB frequency, unity-gain frequency | an AC result |
 | Phase margin, gain margin | an AC result that is a loop gain. A loop whose low-frequency phase starts near 180 degrees is handled |
@@ -1103,27 +1103,50 @@ output has settled. A limit on a value that cannot be measured counts as a FAIL 
 
 Total harmonic distortion is a measurement: **THD** and **THD+N**. Both are period-locked at a fundamental you give:
 they take the last whole periods of the transient at exactly `f0` and read the harmonics at multiples of it, in
-percent. Set the fundamental (`f0`, required, in hertz), the highest harmonic (`harmonics`, default 9, up to 50), how
-many whole periods at the end of the run form the window (`periods`, default 1) and, when the start-up must be
-skipped, the settling time (`settle`, seconds after the start before the window may open). For example, to check a
-1 kHz filter output, add a **Total harmonic distortion** measurement on `V(out)` with `f0` 1000, harmonics 9 and
-`max` 1 %: a sine with a 10 % third harmonic reads 10 %, while the same sine with added tones above the ninth harmonic
-(0.05 V at 11 kHz and 0.03 V at 13 kHz) reads a THD near 0 and a THD+N of 5.83 %.
+percent. Set the fundamental (`f0`, required, in hertz, or `fund`: a frequency such as `1k`, `auto` for the signal's own
+repeating frequency (it needs at least three periods) or the name of a signal whose frequency is measured), the
+highest harmonic (`harmonics`, default 9, up to 50), how many whole periods at the end of the run form the window
+(`periods`, default 1) and, when the start-up must be skipped, the settling time (`settle`, seconds after the start
+before the window may open). For example, to check a 1 kHz filter output, add a **Total harmonic distortion**
+measurement on `V(out)` with `f0` 1000, harmonics 9 and `max` 1 %: a sine with a 10 % third harmonic reads 10 %, while
+the same sine with added tones above the ninth harmonic (0.05 V at 11 kHz and 0.03 V at 13 kHz) reads a THD near 0 and a
+THD+N of 5.83 %.
+
+**Percent or dB.** The value is a percentage by default. Set `unit` to `dB` and the value is `20 log10` of the fraction
+(0.42 % is -47.5 dB, 10 % is -20 dB), and a `min`/`max` limit is read in dB too. A distortion too low to read, or an
+exactly zero one, shows -200 dB rather than minus infinity, so a dB limit still passes it.
+
+**The THD+N band.** By default THD+N counts every non-fundamental component of the analysed window. `bw` (hertz) and
+`high_pass` (hertz) bound it to a band instead: the window's mean square between the two ends, as a brickwall bin sum of
+the same recorded window, over the fundamental. A 20 kHz `bw` is the audio convention; there is no default band, so a
+definition written before this field reads the number it read before. The band cannot go above what the recording
+resolves (half its sample count).
 
 THD sums only the harmonics 2 to N it is asked for. THD+N counts everything except DC and the fundamental, so it
 includes harmonics above N and noise. They agree on a signal whose content is only harmonics 2 to N, and THD+N is
 never lower. Use THD for a harmonic limit and THD+N when noise matters.
 
+**The grade and the harmonic table.** Each THD or THD+N result also has a one-line grade: **Good** (at least five
+whole periods analysed after at least five periods of settling, a fine enough step, and the first and last half of the
+window agreeing within 5 %), **Step too coarse** (the sampling makes the number read high), **Not settled** (the first
+and last halves differ by more than 5 %: the circuit is still drifting), or **Too few periods** (the default one
+period gives this: the number is right but the record is short for a Good). The report prints the grade and the
+harmonics table under the measurement.
+
 The FFT view's **Distortion** button shows its own THD and THD+N: it finds the strongest tone itself and applies the
 window you chose, so on a noisy or non-coherent signal its numbers differ from the measurement's. The measurement is
-the one with limits, and the one `bspice test` and the tolerance analysis judge.
+the one with limits, and the one `bspice test` and the tolerance analysis judge. The report labels the two: the
+Spectrum section's tiles say **windowed FFT**, and the measurement's own number is printed beside them as the
+**coherent THD (measurement)**.
 
 Two warnings guard the measurement. If the run ends before the window (`settle + periods / f0`), there is no value:
 the row says which stop time it needs, and a **Fix** button sets Simulate's stop to it. If the transient is sampled
 too coarsely for the harmonics asked (or for the THD+N floor), the value is shown with a warning that it is biased,
 and a **Fix** button sets Simulate's maximum step to the value in the warning. In `bspice test` and the tolerance
 analysis, a transient with no stop or step is sized from these measurements, and a saved stop that is too short is
-refused with the stop to use.
+refused with the stop to use. A run that would need more than five million points is refused with the maximum step that
+fits; the step is never made coarser. In a frequency step, every run gets its own stop time and maximum step from its
+frequency, so a 100 Hz to 10 kHz sweep is resolved at both ends.
 
 ### Design checks in CI
 
@@ -1653,8 +1676,9 @@ The report covers every analysis that has been run for the circuit in this sessi
 
 1. **Summary.** The circuit name, the date, the BetterSPICE version and the engine. A table of every named measurement
    with its value, its limits and PASS or FAIL. Five verdicts in plain words with their numbers: all measurements pass,
-   the tolerance yield, no overstress, derating (every rated part under the limit, or the count over it), and no
-   convergence aids needed.
+   a distortion verdict when the circuit has a THD or THD+N measurement (its coherent value and grade), the tolerance
+   yield, no overstress, derating (every rated part under the limit, or the count over it), and no convergence aids
+   needed. A THD or THD+N row prints its harmonic table with the grade under the measurement table.
 2. **Schematic and parts.** The schematic picture. The part list with values, tolerances, the model (vendor or generic,
    with its source) and the ratings that are set. The operating point of each part (voltage, current, power) against its
    ratings, with the margin in percent. A margin under 20 percent reads LOW MARGIN, below zero reads OVER.
@@ -1669,13 +1693,19 @@ The report covers every analysis that has been run for the circuit in this sessi
    unity-gain measurement, or when the AC setup has `"loop": true`.
 6. **DC sweep and operating point.** The operating point tables, and the DC sweep as a plot and a table.
 7. **Parameter step.** The curves of every step overlaid on one plot per signal, and the measurements of each step in a
-   table. A temperature step or the corners name each run by its temperature and supply value.
+   table. A temperature step or the corners name each run by its temperature and supply value. A step of a source's
+   frequency (`freq`, or `period` as 1/period) sizes every run's transient from the stepped frequency when no transient
+   is saved, and the table shows the stop time and maximum step used for each value; the THD definitions follow the
+   stepped frequency.
 8. **Tolerance.** The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield,
    the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives
    the same runs as in the app and in the command line.
-9. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and
-   ENOB. The numbers come from the engine's Fourier core (`bs_engine::fourier`, the one the `.four` analysis and the
-   WASM `fourier(...)` export use); the live FFT tab still runs its own TypeScript copy until it calls that export.
+9. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and the windowed FFT's THD and THD+N
+   (labelled "windowed FFT"), SNR, SINAD, SFDR and ENOB. When the circuit has a THD or THD+N measurement, the
+   measurement's own coherent number is printed beside them as the coherent THD (measurement), so the two views are
+   never two unlabelled numbers. The FFT numbers come from the engine's Fourier core (`bs_engine::fourier`, the one the
+   `.four` analysis and the WASM `fourier(...)` export use); the live FFT tab still runs its own TypeScript copy until it
+   calls that export.
 10. **Diagnostics and run notes.** Every warning and error with its fix, the notes of the convergence doctor, and the
     settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.
 11. **Appendix.** The SPICE netlist, the simulation settings saved in the file, and the verification status of the device
@@ -1683,7 +1713,10 @@ The report covers every analysis that has been run for the circuit in this sessi
 
 **Which analyses are included.** In the app, a section is made from the analyses you have run in the session. A selected
 section with no result carries a short note that it was not run. Tick **Run what is missing** to run those analyses for the report, with
-the setup saved in the circuit (Simulate, Setup) or with defaults when it has none. The command line and the agent tool
+the setup saved in the circuit (Simulate, Setup) or with defaults when it has none. A transient with a saved THD or
+THD+N measurement and no Simulate settings is sized from that measurement (4 ms and 1.25 µs at 1 kHz, one period); a
+saved stop and maximum step are used as saved, and the Diagnostics section warns when they are too short or too coarse.
+The command line and the agent tool
 have no session, so they include the analyses the circuit file has a setup for (`sim.simulate`, `sim.ac`, `sim.dc`,
 `sim.step`, `sim.tol`, `sim.fft`) and run the others only with `--run-missing`.
 

@@ -1,0 +1,107 @@
+{
+ "bsc": 1,
+ "name": "rc_linear.bsc",
+ "category": "Tests",
+ "description": "Linear RC: a 1 kHz 1 V sine into 1 k and 100 nF. Every part is linear, so the circuit has no harmonics of its own: the measured THD is the transient's numerical floor, below -120 dB at the saved 0.5 us step.",
+ "sim": {
+  "simulate": {
+   "stop": 0.005,
+   "maxStep": 5e-07
+  }
+ },
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     6,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "c": 1e-07
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    8,
+    0
+   ]
+  }
+ ]
+}

@@ -70,6 +70,7 @@ mod fmea_interval;
 mod fmea_temperature;
 mod fmea_worked_example;
 mod four;
+mod four_thd;
 mod fx1_final;
 mod fx2_inamp_newton;
 mod fx3_device_derivs;

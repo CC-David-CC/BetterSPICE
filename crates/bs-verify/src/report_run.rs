@@ -49,6 +49,9 @@ pub struct StepOne {
     pub curves: Vec<Curve>,
     pub measures: Vec<MeasureResult>,
     pub error: Option<String>,
+    /// The transient this run used when the step itself sized it (a frequency step's own stop time and maximum
+    /// step), so the report can show the generated values beside the run.
+    pub tran: Option<(f64, f64)>,
 }
 pub struct StepRun {
     /// "param", "temp" (circuit temperature) or "corners" (supply value and temperature)
@@ -92,6 +95,20 @@ pub struct FftRun {
     pub to: f64,
     pub sp: Spectrum,
     pub dist: Option<Distortion>,
+    /// The coherent THD / THD+N of a saved measurement on the same run: the windowed FFT's own figures above
+    /// and this one are labelled differently, so the two views cannot disagree silently.
+    pub coherent: Option<Coherent>,
+}
+
+/// One saved `thd` / `thdn` measurement's coherent number, carried into the spectrum section beside the windowed FFT's.
+pub struct Coherent {
+    pub name: String,
+    pub kind: String,
+    pub signal: String,
+    pub f0: Option<f64>,
+    pub value: f64,
+    pub unit: String,
+    pub pass: Option<bool>,
 }
 
 /// One named measurement with the run it was read from.
@@ -99,6 +116,8 @@ pub struct MeasRow {
     pub def: MeasureDef,
     pub result: Option<MeasureResult>,
     pub on: &'static str,
+    /// The harmonic table and grade of a `thd` / `thdn` row; `None` for every other kind.
+    pub detail: Option<measure::FourierDetail>,
 }
 
 pub struct Ctx<'a> {
@@ -178,8 +197,18 @@ fn saved_tran(cx: &Ctx) -> Option<(f64, f64)> {
         })
 }
 
+/// The transient the saved `thd` / `thdn` measurements need when the circuit saves no transient setup: the
+/// tools' own `measure::fourier_need` rule, so a report and `bspice test` size the same run. A bad Fourier definition is
+/// the measurement row's note, not a report error, so an `Err` is treated as "no sizing".
+fn fourier_need_of(cx: &Ctx) -> Option<measure::FourierNeed> {
+    measure::fourier_need(&cx.defs).ok().flatten()
+}
+
 pub fn tran_cfg(cx: &Ctx) -> Option<(f64, f64)> {
-    saved_tran(cx).or(if cx.probes.is_empty() { None } else { Some((1e-3, 1e-6)) }).or(if cx.o.run_missing { Some((10e-3, 10e-6)) } else { None })
+    saved_tran(cx)
+        .or_else(|| fourier_need_of(cx).map(|n| (n.stop, n.max_step)))
+        .or(if cx.probes.is_empty() { None } else { Some((1e-3, 1e-6)) })
+        .or(if cx.o.run_missing { Some((10e-3, 10e-6)) } else { None })
 }
 
 fn saved_ac(cx: &Ctx) -> Option<AcSettings> {
@@ -238,12 +267,12 @@ pub fn dc_cfg(cx: &Ctx) -> Option<DcCfg> {
 /// Whether an analysis counts as run: the app's session when the caller sent one, else a saved setup, else `run_missing`.
 pub fn avail(cx: &Ctx, kind: &str) -> bool {
     let saved = match kind {
-        "tran" => saved_tran(cx).is_some() || !cx.probes.is_empty(),
+        "tran" => saved_tran(cx).is_some() || !cx.probes.is_empty() || fourier_need_of(cx).is_some(),
         "ac" => saved_ac(cx).is_some(),
         "dc" => block(cx.c, "dc").is_some(),
         "step" => block(cx.c, "step").is_some(),
         "tol" => block(cx.c, "tol").is_some(),
-        "fft" => block(cx.c, "fft").is_some() || saved_tran(cx).is_some() || !cx.probes.is_empty(),
+        "fft" => block(cx.c, "fft").is_some() || saved_tran(cx).is_some() || !cx.probes.is_empty() || fourier_need_of(cx).is_some(),
         _ => false,
     };
     match &cx.o.ran {
@@ -315,8 +344,10 @@ fn run_diags_of(d: &[Diag]) -> String {
     d.iter().find(|x| x.is_error()).or(d.first()).map(|x| format!("{} {}", x.message, x.fix).trim().to_string()).unwrap_or_else(|| "The run failed.".into())
 }
 
-fn base_out(cx: &Ctx, c: &Circuit, base: &str) -> Result<(Out, Base), String> {
-    let b = base_of(cx, base)?;
+/// `base` with the transient the step itself sized (a frequency step's own stop time and maximum step). Any
+/// other base, and a `None` override, keeps the saved or default settings.
+fn base_out(cx: &Ctx, c: &Circuit, base: &str, tran: Option<(f64, f64)>) -> Result<(Out, Base), String> {
+    let b = base_of(cx, base, tran)?;
     let mut out = tolerance::run_base(c, &b).map_err(|d| run_diags_of(&d))?;
     if let Out::Waves(w) = &mut out {
         add_probe_series(w, &cx.probes);
@@ -324,8 +355,9 @@ fn base_out(cx: &Ctx, c: &Circuit, base: &str) -> Result<(Out, Base), String> {
     Ok((out, b))
 }
 
-/// The analysis a tolerance or step run repeats, with the settings of its own tab.
-pub fn base_of(cx: &Ctx, base: &str) -> Result<Base, String> {
+/// The analysis a tolerance or step run repeats, with the settings of its own tab; `tran` overrides the transient's
+/// stop time and maximum step (a frequency step's own sizing).
+pub fn base_of(cx: &Ctx, base: &str, tran: Option<(f64, f64)>) -> Result<Base, String> {
     Ok(match base {
         "op" => Base::Op,
         "ac" => {
@@ -337,7 +369,7 @@ pub fn base_of(cx: &Ctx, base: &str) -> Result<Base, String> {
             Base::Dc { source: d.source, start: d.start, stop: d.stop, step: d.step }
         }
         _ => {
-            let (stop, max_step) = saved_tran(cx).unwrap_or(if cx.probes.is_empty() { (10e-3, 10e-6) } else { (1e-3, 1e-6) });
+            let (stop, max_step) = tran.unwrap_or_else(|| saved_tran(cx).unwrap_or(if cx.probes.is_empty() { (10e-3, 10e-6) } else { (1e-3, 1e-6) }));
             Base::Tran { stop, max_step }
         }
     })
@@ -574,6 +606,28 @@ pub fn run_all(cx: &mut Ctx) {
     } else if want("tol") {
         cx.note("tol", false, "The tolerance analysis", "Run a tolerance analysis in the app first, or tick \"run what is missing\" when you generate the report.");
     }
+    // named measurements on the runs that exist (before the spectrum, so its coherent line reads them)
+    let defs = cx.defs.clone();
+    for d in defs {
+        let (res, on, guards, detail) = if is_ac_kind(&d.kind) {
+            (cx.ac.as_ref().map(|a| measure::eval(&defs_for_ac(std::slice::from_ref(&d), &cx.probes)[0], &Data::Ac(&a.r))), "AC", Vec::new(), None)
+        } else if let Some(t) = &cx.tran {
+            let (r, ds, det) = measure::eval_with_detail(&d, &Data::Waves(&t.w));
+            (Some(r), "transient", ds, det)
+        } else if let Some(s) = &cx.dc {
+            let (r, ds, det) = measure::eval_with_detail(&d, &Data::Waves(&s.w));
+            (Some(r), "DC sweep", ds, det)
+        } else if let Some(op) = &cx.op {
+            let (r, ds, det) = measure::eval_with_detail(&d, &Data::Op(op));
+            (Some(r), "operating point", ds, det)
+        } else {
+            (None, "not run", Vec::new(), None)
+        };
+        // The Fourier guards (W_FOUR_WINDOW, W_FOUR_STEP) also go to the Diagnostics section: the measurement table
+        // shows the note, and Diagnostics needs the code and the one-click `apply` beside every other run diagnostic.
+        cx.run_diags.extend(guards);
+        cx.meas.push(MeasRow { def: d, result: res, on, detail });
+    }
     // spectrum
     if prog::stop_now() {
         return;
@@ -591,28 +645,6 @@ pub fn run_all(cx: &mut Ctx) {
         } else {
             cx.note("spectrum", false, "The spectrum", "Open the FFT in the app first, or tick \"run what is missing\" when you generate the report.");
         }
-    }
-    // named measurements on the runs that exist
-    let defs = cx.defs.clone();
-    for d in defs {
-        let (res, on, guards) = if is_ac_kind(&d.kind) {
-            (cx.ac.as_ref().map(|a| measure::eval(&defs_for_ac(std::slice::from_ref(&d), &cx.probes)[0], &Data::Ac(&a.r))), "AC", Vec::new())
-        } else if let Some(t) = &cx.tran {
-            let (r, ds) = measure::eval_with_diags(&d, &Data::Waves(&t.w));
-            (Some(r), "transient", ds)
-        } else if let Some(s) = &cx.dc {
-            let (r, ds) = measure::eval_with_diags(&d, &Data::Waves(&s.w));
-            (Some(r), "DC sweep", ds)
-        } else if let Some(op) = &cx.op {
-            let (r, ds) = measure::eval_with_diags(&d, &Data::Op(op));
-            (Some(r), "operating point", ds)
-        } else {
-            (None, "not run", Vec::new())
-        };
-        // The Fourier guards (W_FOUR_WINDOW, W_FOUR_STEP) also go to the Diagnostics section: the measurement table
-        // shows the note, and Diagnostics needs the code and the one-click `apply` beside every other run diagnostic.
-        cx.run_diags.extend(guards);
-        cx.meas.push(MeasRow { def: d, result: res, on });
     }
 }
 
@@ -686,6 +718,33 @@ fn temp_runs(cx: &Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bool) -> R
     Ok((out, src, key))
 }
 
+/// The frequency a stepped parameter sets, hertz: `freq`/`fc` are a frequency, `period`/`per` a period whose frequency
+/// is `1/value`. `None` for every other key (an amplitude, a resistance, ...), which does not change the THD settings.
+pub fn step_freq(key: &str, v: f64) -> Option<f64> {
+    match key.trim().to_ascii_lowercase().as_str() {
+        "freq" | "fc" => (v.is_finite() && v > 0.0).then_some(v),
+        "period" | "per" => (v.is_finite() && v > 0.0).then_some(1.0 / v),
+        _ => None,
+    }
+}
+
+/// The definitions for one run of a frequency step: every `thd` / `thdn` takes the stepped frequency as its fundamental
+/// (in a frequency sweep the source's frequency *is* the measurement's f0). Every other kind is unchanged.
+pub fn defs_at(defs: &[MeasureDef], f0: f64) -> Vec<MeasureDef> {
+    defs.iter()
+        .map(|d| {
+            if measure::is_fourier_kind(&d.kind) {
+                let mut d = d.clone();
+                d.f0 = Some(f0);
+                d.fund = None;
+                d
+            } else {
+                d.clone()
+            }
+        })
+        .collect()
+}
+
 fn run_step(cx: &mut Ctx) {
     let cfg = block(cx.c, "step");
     let get = |k: &str| cfg.as_ref().and_then(|v| jstr(v, k));
@@ -729,9 +788,34 @@ fn run_step(cx: &mut Ctx) {
         if let Some(p) = c.parts.iter_mut().find(|p| p.id == part) {
             p.p.insert(key.to_string(), serde_json::json!(*v));
         }
-        match base_out(cx, &c, &base) {
+        // A frequency step gets its own stop time and maximum step per run, and its THD definitions follow the
+        // stepped frequency. A saved transient that already serves this value (long enough and fine enough) is kept
+        // verbatim. One that cannot serve it keeps its stop time as the settling floor (the circuit settled as far as the
+        // base run did; the measurement's 4-period window alone would catch a slow start-up as distortion) and takes the
+        // measurement's own maximum step; the report shows the generated values beside the run.
+        let stepped = step_freq(key, *v).filter(|_| base == "tran");
+        let (run_defs, tran) = match stepped {
+            Some(f0) => {
+                let ds = defs_at(&defs, f0);
+                let sized = measure::fourier_need(&ds).ok().flatten().and_then(|n| {
+                    let serves = saved_tran(cx).is_some_and(|(stop, ms)| stop >= n.stop - 1e-12 * n.stop && ms <= n.max_step * (1.0 + 1e-9));
+                    if serves {
+                        return None;
+                    }
+                    let stop = saved_tran(cx).map_or(n.stop, |(stop, _)| stop.max(n.stop));
+                    Some((stop, n.max_step))
+                });
+                (ds, sized)
+            }
+            None => (defs.clone(), None),
+        };
+        let label = match (stepped, tran) {
+            (Some(f0), Some((stop, ms))) => format!("{part}.{key} = {} ({} Hz, stop {}, max step {})", num_label(*v), num_label(f0), crate::report_html::q(stop, "s"), crate::report_html::q(ms, "s")),
+            _ => format!("{part}.{key} = {}", num_label(*v)),
+        };
+        match base_out(cx, &c, &base, tran) {
             Ok((out, _)) => {
-                let measures = eval_out(&defs, &out, &cx.probes);
+                let measures = eval_out(&run_defs, &out, &cx.probes);
                 let (x, cs) = out_curves(cx, &out, only.as_deref());
                 let curves = cs
                     .into_iter()
@@ -740,9 +824,9 @@ fn run_step(cx: &mut Ctx) {
                         Curve { label, unit, x: dx, y: dy.into_iter().next().unwrap_or_default() }
                     })
                     .collect();
-                runs.push(StepOne { value: *v, label: format!("{part}.{key} = {}", num_label(*v)), curves, measures, error: None });
+                runs.push(StepOne { value: *v, label, curves, measures, error: None, tran });
             }
-            Err(e) => runs.push(StepOne { value: *v, label: format!("{part}.{key} = {}", num_label(*v)), curves: vec![], measures: vec![], error: Some(e) }),
+            Err(e) => runs.push(StepOne { value: *v, label, curves: vec![], measures: vec![], error: Some(e), tran }),
         }
         if crate::report_progress::active() {
             crate::report_progress::run_done();
@@ -780,7 +864,7 @@ fn run_temp_step(cx: &mut Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bo
         if crate::report_progress::stop_now() {
             return;
         }
-        match base_out(cx, c, &base) {
+        match base_out(cx, c, &base, None) {
             Ok((out, _)) => {
                 let measures = eval_out(&defs, &out, &cx.probes);
                 let (x, cs) = out_curves(cx, &out, only.as_deref());
@@ -791,9 +875,9 @@ fn run_temp_step(cx: &mut Ctx, get: &dyn Fn(&str) -> Option<String>, corners: bo
                         Curve { label, unit, x: dx, y: dy.into_iter().next().unwrap_or_default() }
                     })
                     .collect();
-                runs.push(StepOne { value: *v, label: label.clone(), curves, measures, error: None });
+                runs.push(StepOne { value: *v, label: label.clone(), curves, measures, error: None, tran: None });
             }
-            Err(e) => runs.push(StepOne { value: *v, label: label.clone(), curves: vec![], measures: vec![], error: Some(e) }),
+            Err(e) => runs.push(StepOne { value: *v, label: label.clone(), curves: vec![], measures: vec![], error: Some(e), tran: None }),
         }
         if crate::report_progress::active() {
             crate::report_progress::run_done();
@@ -824,7 +908,7 @@ fn run_tol(cx: &mut Ctx) {
         cx.note("tol", false, "The tolerance analysis", "No part has a tolerance. Resistors (1 %), capacitors (10 %) and inductors (20 %) have one by default, other parts need a tolerance set.");
         return;
     }
-    let base = match base_of(cx, &base_s) {
+    let base = match base_of(cx, &base_s, None) {
         Ok(b) => b,
         Err(e) => {
             cx.note("tol", true, "The tolerance analysis", e);
@@ -993,7 +1077,18 @@ fn run_fft(cx: &mut Ctx) {
     let (u, dt) = spectrum::uniform_grid(&t.w.t[k0..], &y[k0..], points, spectrum::FFT_CAP);
     let sp = spectrum::spectrum_of(&u, dt, window);
     let dist = spectrum::distortion(&sp.amp, sp.df, sp.enbw, spectrum::lobe_of(window), 9);
-    cx.fft = Some(FftRun { signal: p.label.clone(), unit: p.unit.to_string(), window, points: u.len(), from: t.w.t[k0], to: *t.w.t.last().unwrap_or(&0.0), sp, dist });
+    // The coherent measurement beside the windowed FFT. The one on the FFT's own signal wins; else the first
+    // readable Fourier measurement, named with its signal, so the two figures are never printed without their labels.
+    let same_signal = |s: &str| {
+        let n = s.trim();
+        n.eq_ignore_ascii_case(&p.label) || n.eq_ignore_ascii_case(&p.plus) || n.eq_ignore_ascii_case(&format!("V({})", p.plus))
+    };
+    let readable = |m: &&MeasRow| measure::is_fourier_kind(&m.def.kind) && m.result.as_ref().is_some_and(|r| r.value.is_some());
+    let pick = cx.meas.iter().filter(readable).find(|m| same_signal(&m.def.signal)).or_else(|| cx.meas.iter().filter(readable).next());
+    let coherent = pick.and_then(|m| {
+        m.result.as_ref().map(|r| Coherent { name: m.def.name.clone(), kind: m.def.kind.clone(), signal: m.def.signal.clone(), f0: m.def.f0, value: r.value.unwrap_or_default(), unit: r.unit.clone(), pass: r.pass })
+    });
+    cx.fft = Some(FftRun { signal: p.label.clone(), unit: p.unit.to_string(), window, points: u.len(), from: t.w.t[k0], to: *t.w.t.last().unwrap_or(&0.0), sp, dist, coherent });
 }
 
 #[cfg(test)]
@@ -1038,5 +1133,92 @@ mod tests {
         let html = build(&square(0.8e-3, 2e-5), "short.bsc", &opts()).expect("the short report builds");
         assert!(html.contains("W_FOUR_WINDOW"), "the window guard is listed in Diagnostics");
         assert!(html.contains("must reach 0.001 s") && html.contains("set the Simulate stop to 0.001 s"), "with its fix");
+    }
+
+    fn sections(ids: &[&str]) -> ReportOptions {
+        ReportOptions { sections: Some(ids.iter().map(|s| s.to_string()).collect()), ..Default::default() }
+    }
+
+    /// A square at the frequency the step sets, one saved `thd` measurement (`max 100`) and no saved transient: the step
+    /// itself has to size every run.
+    fn square_step() -> String {
+        serde_json::json!({
+            "bsc": 1, "name": "sweep",
+            "parts": [
+                {"id": "V1", "type": "vsquare", "pins": [[0, 0], [0, 10]], "p": {"vlo": -1, "vhi": 1, "freq": 1000, "rise": 1e-9, "fall": 1e-9}},
+                {"id": "R1", "type": "res", "pins": [[10, 0], [10, 10]], "p": {"r": 1000}},
+                {"id": "G", "type": "gnd", "pins": [[0, 10]]}],
+            "wires": [[0, 0, 10, 0], [10, 10, 0, 10]],
+            "labels": [{"name": "OUT", "at": [10, 0]}],
+            "probes": [],
+            "measurements": [{"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "max": 100}],
+            "sim": {"step": {"mode": "param", "param": "V1.freq", "values": "100, 1k, 10k", "base": "tran"}}
+        })
+        .to_string()
+    }
+
+    /// A frequency step gets its own stop time and maximum step per run, and the report shows the generated
+    /// values beside the run. 100 Hz needs 40 ms / 12.5 us, 1 kHz 4 ms / 1.25 us, 10 kHz 400 us / 125 ns; before the fix
+    /// one saved transient served every value (the 100 Hz window was not reached and the 10 kHz window was coarse).
+    #[test]
+    fn a_frequency_step_sizes_each_run() {
+        let html = build(&square_step(), "sweep.bsc", &sections(&["step", "diagnostics"])).expect("the step report builds");
+        assert!(html.contains("stop 40 ms, max step 12.5 \u{b5}s"), "100 Hz needs its own 40 ms: {html}");
+        assert!(html.contains("stop 4 ms, max step 1.25 \u{b5}s"), "1 kHz needs 4 ms");
+        assert!(html.contains("stop 400 \u{b5}s, max step 125 ns"), "10 kHz needs 400 us");
+        // every run was measured: no dashes in the step table and no Fourier guard in Diagnostics
+        let step = html.split("id=\"step\"").nth(1).unwrap_or_default();
+        assert!(!step.contains('\u{2013}'), "every stepped run has a THD value");
+        assert!(!html.contains("W_FOUR_WINDOW") && !html.contains("W_FOUR_STEP"), "a sized sweep raises no Fourier guard");
+    }
+
+    /// With the per-run sizing the same square reads the same THD at every frequency (one fixed transient made
+    /// the 100 Hz window unreachable and the 10 kHz window coarse); the closed form is 42.9 % for harmonics 1..9.
+    #[test]
+    fn a_frequency_step_keeps_the_thd_flat() {
+        let html = build(&square_step(), "sweep.bsc", &sections(&["step"])).expect("the step report builds");
+        let step = html.split("id=\"step\"").nth(1).expect("the step section");
+        let mut vals: Vec<f64> = Vec::new();
+        for chunk in step.split("<td class=\"n").skip(1) {
+            let cell = chunk.split('>').nth(1).unwrap_or_default();
+            let num = cell.split(" %").next().unwrap_or_default().trim();
+            if let Ok(v) = num.parse::<f64>() {
+                vals.push(v);
+            }
+        }
+        assert_eq!(vals.len(), 3, "one THD per stepped frequency: {vals:?}");
+        assert!(vals.iter().all(|v| (40.0..50.0).contains(v)), "the square's THD, not a broken window: {vals:?}");
+        let (lo, hi) = vals.iter().fold((f64::INFINITY, 0.0f64), |(a, b), &v| (a.min(v), b.max(v)));
+        assert!(hi / lo - 1.0 < 0.02, "the same square at every frequency: {vals:?}");
+    }
+
+    /// With a saved `thd` measurement and no transient setup, the report sizes its transient from the
+    /// measurement (`measure::fourier_need`: 4 ms at 1.25 us at 1 kHz) instead of saying "not run".
+    #[test]
+    fn the_report_sizes_a_transient_from_a_thd_measurement() {
+        let c = serde_json::json!({
+            "bsc": 1, "name": "sine",
+            "parts": [
+                {"id": "V1", "type": "vsin", "pins": [[0, 0], [0, 10]], "p": {"amp": 1, "freq": 1000}},
+                {"id": "R1", "type": "res", "pins": [[10, 0], [10, 10]], "p": {"r": 1000}},
+                {"id": "G", "type": "gnd", "pins": [[0, 10]]}],
+            "wires": [[0, 0, 10, 0], [10, 10, 0, 10]],
+            "labels": [{"name": "OUT", "at": [10, 0]}],
+            "probes": [],
+            "measurements": [{"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "max": 1}]
+        })
+        .to_string();
+        let html = build(&c, "sine.bsc", &sections(&["summary", "diagnostics"])).expect("the report builds");
+        assert!(html.contains("0 to 4 ms, maximum step 1.25 \u{b5}s"), "the transient is sized from the measurement");
+        assert!(html.contains("<td class=\"sub\">transient</td>"), "the THD row was read from that transient");
+        assert!(!html.contains("W_FOUR_WINDOW"), "a sized run reaches the window");
+    }
+
+    /// A saved transient setup is kept verbatim (never silently loosened); the guard says if it is too short.
+    #[test]
+    fn the_report_keeps_a_saved_transient_verbatim() {
+        let html = build(&square(5e-3, 2e-5), "coarse.bsc", &opts()).expect("the report builds");
+        assert!(html.contains("0 to 5 ms, maximum step 20 \u{b5}s"), "the saved setup as saved");
+        assert!(html.contains("W_FOUR_STEP"), "and its coarse step is reported");
     }
 }

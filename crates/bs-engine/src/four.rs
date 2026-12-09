@@ -34,6 +34,10 @@ pub const INTERP_DEGREE: usize = 1;
 pub const RUN_UP_PERIODS: f64 = 3.0;
 /// Transient points per grid interval [`four_plan`] asks for: `max_step = 1 / (4·f0·grid)`.
 pub const POINTS_PER_GRID_INTERVAL: f64 = 4.0;
+/// Most transient points one Fourier analysis may allocate: a run over it is refused with the step that fits, never
+/// silently made coarser. The default sizing is far below it for ordinary audio (about 3,200 points); the cap exists
+/// for a long settle time or a very fine maximum step a caller passed.
+pub const MAX_POINTS: usize = 5_000_000;
 
 /// Result of a `.four` analysis, shaped like ngspice's Fourier table.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -284,9 +288,24 @@ pub fn four_of(w: &Waves, signal: &str, o: &FourOptions) -> Result<FourResult, V
     })
 }
 
+/// The transient's point estimate `stop / max_step` against [`MAX_POINTS`]: a run over the cap is one `E_PARAM` naming
+/// the point count and the step that would fit (the cap is told plainly, the analysis is never silently loosened).
+fn check_points(stop: f64, max_step: f64) -> Result<(), Vec<Diag>> {
+    let points = stop / max_step;
+    if points.is_finite() && points <= MAX_POINTS as f64 {
+        return Ok(());
+    }
+    let fits = stop / MAX_POINTS as f64;
+    Err(vec![Diag::error(
+        codes::E_PARAM,
+        format!("The Fourier analysis needs a stop of {stop} s at a maximum step of {max_step} s: more transient points than the 5,000,000 a run allows."),
+        format!("Raise the maximum step to {fits} s or more, or shorten the stop time."),
+    )])
+}
+
 /// The `.four` analysis of `c`: runs the transient to `stop` with at most `max_step` ([`analysis::tran_with`] with
 /// `sim`'s solver options) and analyses `signal` with [`four_of`]. `stop` / `max_step` of `0.0` take [`four_plan`]'s
-/// values; a negative or non-finite one is an `E_PARAM`.
+/// values; a negative or non-finite one is an `E_PARAM`; a run over [`MAX_POINTS`] points is refused before it starts.
 ///
 /// This is the run half of the analysis (the CLI, MCP and tests call it; the CLI wraps it in its memory budget); a caller
 /// that already has a transient (a vendor-model circuit's from ngspice) calls [`four_of`].
@@ -294,6 +313,7 @@ pub fn four(c: &Circuit, signal: &str, o: &FourOptions, stop: f64, max_step: f64
     let plan = four_plan(o)?;
     let stop = run_value(stop, plan.stop, "stop time", "Pass a positive stop time (for example --stop 4m).")?;
     let max_step = run_value(max_step, plan.max_step, "maximum step", "Pass a positive maximum step (for example --max-step 1.25u).")?;
+    check_points(stop, max_step)?;
     let w = analysis::tran_with(c, stop, max_step, sim)?;
     four_of(&w, signal, o)
 }
@@ -349,6 +369,30 @@ mod tests {
             assert!(e[0].message.contains(needle), "{needle}: {}", e[0].message);
             assert!(!e[0].fix.is_empty(), "{needle}: no fix");
         }
+    }
+
+    /// A run over [`MAX_POINTS`] points is refused before it starts, with the step that fits; the default sizing is far
+    /// below the cap (about 3,200 points at the defaults), so ordinary audio never meets it.
+    #[test]
+    fn a_run_over_the_point_cap_is_refused_with_the_step_that_fits() {
+        let e = check_points(1.0, 1e-8).expect_err("over the cap");
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].code, codes::E_PARAM);
+        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert!(e[0].fix.contains("0.0000002"), "the step that fits: {}", e[0].fix);
+        // at the cap is fine, one point over it is not
+        check_points(5.0, 1e-6).expect("exactly the cap");
+        check_points(5.000001, 1e-6).expect_err("over the cap");
+        // the defaults are far below it
+        let p = FourPlan::of(&FourOptions::at(1e3)).expect("valid");
+        assert!((p.stop / p.max_step - 3200.0).abs() < 1e-9, "{}", p.stop / p.max_step);
+        check_points(p.stop, p.max_step).expect("3,200 points");
+        // through the analysis: the transient is never run (a 1 s stop at a 10 ns step would take far too long)
+        let c = crate::parse(r#"{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},{"id":"G","type":"gnd","pins":[[0,4]]},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}}],"wires":[],"labels":[]}"#).unwrap();
+        let e = four(&c, "V(OUT)", &FourOptions::at(1e3), 1.0, 1e-8, &SimOptions::for_circuit(&c)).expect_err("refused");
+        assert!(e[0].message.contains("more transient points than the 5,000,000"), "{}", e[0].message);
+        assert_eq!(MAX_POINTS, 5_000_000, "the message states the cap as a literal");
+        assert!(e[0].fix.contains("0.0000002"), "{}", e[0].fix);
     }
 
     /// The signal names: an exact series, a wrapped one, a bare net, a difference, and a name the run does not have.

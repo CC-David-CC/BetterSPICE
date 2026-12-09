@@ -900,10 +900,10 @@ JSON text of the same `Series`/`Xy` shapes (`NaN` as `null`).
 A measurement has a name, a kind, a signal and optional limits `min` and `max`. With a limit it gets `pass: true` or `pass: false`. A limit on a value that cannot be measured (the signal is missing, the output never settles) fails. The circuit stores them as the top-level array `measurements` in the `.bsc`. `measure` with `save: true` writes them. Signals are series names of the run, such as `V(OUT)` or `I(R1)`, or a [waveform-math](#waveform-math) expression (`avg(V(OUT))`, `db(ddt(V(OUT)))`); the running `avg`/`rms` start at the run's first sample and the measurement's `from`/`to` window the computed waveform afterwards. A bare net name finds `V(NET)`. Matching ignores case.
 
 Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `band`, `low`, `high`, `level`, `edge`,
-`f0`, `harmonics`, `periods`, `settle`, `min`, `max`. `from` and `to` are a window on the x axis (seconds, hertz or the
-swept value). Empty means the whole run. `f0`, `harmonics`, `periods` and `settle` are the settings of the period-locked
-Fourier kinds `thd` and `thdn` (see [Total harmonic distortion and THD+N](#total-harmonic-distortion-and-thdn)); the
-other kinds do not read them.
+`f0`, `fund`, `harmonics`, `periods`, `settle`, `unit`, `bw`, `high_pass`, `min`, `max`. `from` and `to` are a window on
+the x axis (seconds, hertz or the swept value). Empty means the whole run. `f0`, `fund`, `harmonics`, `periods`,
+`settle`, `unit`, `bw` and `high_pass` are the settings of the period-locked Fourier kinds `thd` and `thdn` (see
+[Total harmonic distortion and THD+N](#total-harmonic-distortion-and-thdn)); the other kinds do not read them.
 
 | Kind | Meaning | Fields |
 |---|---|---|
@@ -916,8 +916,8 @@ other kinds do not read them.
 | `ripple` | peak to peak over the window | `from` (start after start-up), `to` |
 | `delay` | time from `signal` to `signal2` at the same edge and level | `signal2`, `level` (0.5), `edge` (`rise` or `fall`), `from`, `to` |
 | `efficiency` | percent, mean of the power expression `signal` over the mean of `signal2` | `signal` and `signal2` are expressions such as `V(OUT)*I(RL)` and `-V(IN)*I(V1)` |
-| `thd` | total harmonic distortion in percent: harmonics 2 to `harmonics` at `f0` over the fundamental, on the last `periods` whole periods of a transient | `f0` (Hz, required), `harmonics` (1 to 50, 9), `periods` (1), `settle` (s, none) |
-| `thdn` | total harmonic distortion plus noise in percent: every non-fundamental component above DC over the fundamental, on the same window and grid; `harmonics` changes neither the value nor the window, only the step guard below (which uses `max(20*harmonics, 4*200)` samples per `f0` period) | `f0`, `harmonics` (validated, and its sampling bound), `periods`, `settle` |
+| `thd` | total harmonic distortion in percent (or dB with `"unit": "dB"`): harmonics 2 to `harmonics` at `f0` over the fundamental, on the last `periods` whole periods of a transient | `f0` (Hz, required unless `fund`), `fund`, `harmonics` (1 to 50, 9), `periods` (1), `settle` (s, none), `unit` (`%`/`dB`) |
+| `thdn` | total harmonic distortion plus noise in percent (or dB): every non-fundamental component above DC inside the declared band (`bw`, `high_pass`; absent = the whole analysed window) over the fundamental, on the same window and grid; `harmonics` changes neither the value nor the window, only the step guard below (which uses `max(20*harmonics, 4*200)` samples per `f0` period) | `f0`/`fund`, `harmonics` (validated, and its sampling bound), `periods`, `settle`, `unit`, `bw`, `high_pass` |
 | `gain`, `phase` | AC gain in dB or unwrapped phase in degrees at a frequency | `at` (Hz) |
 | `bw3db` | frequency where the gain falls 3 dB below the first point | `level` (reference in dB) |
 | `ugf` | frequency where the gain first crosses 0 dB downward | |
@@ -936,9 +936,9 @@ Efficiency expressions use the same parser as [Waveform math](#waveform-math): `
 ### Total harmonic distortion and THD+N
 
 `thd` and `thdn` are period-locked measurements: they take the last `periods` whole periods of a transient at the
-required `f0`, interpolate them onto the Fourier core's uniform grid of 200 points per period (linear interpolation, no
-window) and read the harmonics at exact multiples of `f0`. They need a transient: an AC sweep, an operating point or a DC
-sweep is refused with a note, because a DC sweep's x axis is a source value, not time.
+fundamental (`f0`, else `fund`), interpolate them onto the Fourier core's uniform grid of 200 points per period (linear
+interpolation, no window) and read the harmonics at exact multiples of `f0`. They need a transient: an AC sweep, an
+operating point or a DC sweep is refused with a note, because a DC sweep's x axis is a source value, not time.
 
 With `mag(n)` the peak amplitude of harmonic n and `N` the `harmonics` asked for:
 
@@ -954,15 +954,53 @@ too. On a band-limited signal whose only content is harmonics 2..N they agree; o
 The `harmonics` field does not change the `thdn` value. It does tighten the `thdn` sampling guard: the guard's bound is
 `1/(max(20*harmonics, 4*200)*f0)`, so a larger `harmonics` needs a finer step for `thdn` too.
 
-The value is a percentage and `unit` is `"%"` (the core's own `four.thd` stays a fraction). `min` and `max` are
-percentages too: `{"kind": "thd", "max": 1}` fails above 1 %.
+**`unit`: percent or dB.** The value is a percentage and `unit` is `"%"` by default (`{"kind": "thd", "max": 1}` fails
+above 1 %). With `"unit": "dB"` the value is `20*log10(fraction)` — 0.42 % is -47.5351 dB, 10 % is -20 dB — and `min`
+and `max` are read in dB too (`{"unit": "dB", "max": -40}` fails a distortion over -40 dB). A THD at or below the core's
+floor (an exactly 0 one included) reads the documented floor **-200 dB** instead of minus infinity, so a `max` in dB
+still passes a distortion too low to read. The Fourier guards' messages and bounds do not depend on the unit.
+
+**`fund`: where the fundamental comes from.** `f0` is required unless `fund` gives it: a number in hertz (`"1k"`),
+`"auto"` (the signal's own repeating frequency, found from its mid-level rising crossings with the same rule as the
+`freq` kind; it needs at least three periods in the run and refuses a shorter one in the note), or the name of a signal
+of the run whose frequency is measured that way. `f0` wins when both are given. A fresh run cannot be sized from
+`"auto"` or a signal name (the frequency does not exist before the run), so `bspice test`/`tolerance` refuse such a
+definition with a note asking for `f0` in hertz.
+
+**`bw` and `high_pass`: the THD+N band.** `thdn` counts every non-fundamental component of the analysed window by
+default — the Fourier band, so a definition written before the band existed reads exactly the number it read before. `bw` (hertz) and
+`high_pass` (hertz, default 0; the DC bin is never counted) bound the noise part instead: the window's mean square in
+that band is a **brickwall bin sum**, the direct trapezoid Fourier integral of the raw samples over the core's own
+window (bins `1/span` hertz apart, no window function), and the fundamental's own bin is removed. The result is the
+noise and harmonics inside the band over the fundamental. The audio default (20 kHz, 22 Hz high-pass) is a UI
+default, not this field's: a present but bad band (0 or negative hertz, a NaN, `high_pass` at or above `bw`) is a note
+and never silently falls back to the full band. The band is limited by the window's own sampling (bins up to half the
+window's sample count); a `bw` above that covers the whole record.
+
+**Grade and harmonic table.** A `thd`/`thdn` answer also carries, for a report or an editor that shows it, a one-line
+grade and the harmonic table (`bs_engine::measure::eval_with_detail`): `Good` (at least 5 whole periods analysed after
+at least 5 periods of settling, a step fine enough and the first and last half of the window agreeing within 5 %), `Step
+too coarse` (the `W_FOUR_STEP` bound or the decimation floor — the THD of every second sample differs by more than 1 dB),
+`Not settled` (the first and last halves differ by more than 5 % of the larger), or `Too few periods`. With the default
+`periods` 1 the grade is `Too few periods`: the number is right, the record is short for a "Good". The report prints
+the grade and the harmonics 1..N table; the tool answers (`measure`, `test`, tolerance) keep their documented fields.
+
+**The point cap.** An auto-sized Fourier run is refused before it starts when it would allocate more than **5,000,000**
+transient points (`stop / max_step`; `bs_engine::four::MAX_POINTS`): the message names the point count and the fix gives
+the maximum step that fits (`stop / 5e6`), or says to shorten the settling time. The default sizing is far below the
+cap (3,200 points at the defaults), so only a long `settle` or a caller's very fine `stop`/`maxStep` reach it. The cap
+is told, never applied silently: no value is quietly made coarser.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `f0` | number, Hz | **required** | the fundamental. Without it the value is null and the note says to give it |
+| `f0` | number, Hz | **required** unless `fund` | the fundamental. Without either the value is null and the note says to give it |
+| `fund` | string | none | where the fundamental comes from when `f0` is absent: a number in hertz (`"1k"`), `"auto"` (the signal's own repeating frequency; at least 3 periods needed), or a signal name whose frequency is measured |
 | `harmonics` | integer, 1 to 50 | 9 | the highest harmonic `thd` sums (ngspice-47's `nfreqs` 10). Validated for both kinds; `thdn` counts the components above it too, but its sampling guard uses it (`max(20*harmonics, 4*200)` samples per `f0` period) |
 | `periods` | integer, at least 1 | 1 | whole periods at the end of the run that form the window (at most 5242 at 200 grid points) |
 | `settle` | number, s, at least 0 | none (0) | the window must open at or after the first sample plus this time; a start-up guard, it does not move the window |
+| `unit` | string | `%` | `%` (percent) or `dB` (`20*log10` of the fraction, floored at -200 dB); `min`/`max` are read in the same unit |
+| `bw` | number, Hz | none (the whole window) | `thdn`: the upper end of the noise band, a brickwall bin sum of the analysed window |
+| `high_pass` | number, Hz | 0 | `thdn`: the lower end of the noise band (the DC bin is never counted); must be below `bw` |
 | `from`, `to` | | | not read by these kinds: the window is always the last whole periods |
 
 **Window and accuracy.** The window is `[t_end - periods/f0, t_end]`; a run that ends before `settle + periods/f0`
@@ -1043,7 +1081,7 @@ A run of 0.8 ms at 1 kHz with a 1-period window and
 
 A coarse run (a 20 µs step, `thd`, N = 9, 1 kHz) gives one `W_FOUR_STEP` with
 `apply: {"maxStep": 5.555555555555556e-6}`; its message is `The transient is sampled too coarsely for harmonic 9 at
-1000 Hz: the largest step in the Fourier window is 0.000020000000000000052 s, and 9 samples per period of the highest
+1000 Hz: the largest step in the Fourier window is 0.000020000000000000052 s, and 20 samples per period of the highest
 harmonic need 0.000005555555555555556 s or less.`, its fix is `Set the transient maximum step to
 0.000005555555555555556 s or less.`, and the value is still reported (0.00027636 % on the RC sine: it is biased, not
 missing). For `thdn` the message names `THD+N` and the window's interpolation floor instead of a harmonic.
@@ -1054,7 +1092,8 @@ definitions (`settle + (periods + 3)/f0` and `min(1/(4*f0*grid), the guard's bou
 `bspice test` reports it as one `ERROR` testcase (`<error>` in the JUnit file) and `tolerance` as the RPC error
 -32010 (exit 1). Neither carries a diagnostic code: the refusal is a tool-level precondition checked before the run,
 not the core's `E_PARAM` diag on a result. `tolerance` adds `W_FOUR_STEP` to its answer when the step it was given is
-coarser than the bound, and runs anyway.
+coarser than the bound, and runs anyway. A run over the 5,000,000-point cap is refused the same way, with the step that
+fits.
 
 ## Derating and smoke report
 
@@ -1458,5 +1497,5 @@ error (`isError: true`) comes inside one data marker:
 | Transfer-function analysis (`.tf`) | `crates/bs-engine/src/tf.rs`; the `tf` arm of `crates/bs-cli/src/sim.rs`; the MCP schema in `crates/bs-cli/src/mcp.rs` |
 | DC sensitivity (`.sens`) | `crates/bs-engine/src/sens.rs`; the `sens` arm of `crates/bs-cli/src/sim.rs`; the MCP schema and summary in `crates/bs-cli/src/mcp.rs`; the CSV table `sens_csv` in `crates/bs-cli/src/main.rs` |
 | Fourier analysis (`.four`) | `crates/bs-engine/src/four.rs` on the core `crates/bs-engine/src/fourier.rs`; the `four` arm and `four_setup` in `crates/bs-cli/src/sim.rs`; the vendor-model path `accurate_four` in `crates/bs-cli/src/mcp.rs` |
-| Named measurements (`thd`, `thdn`) and the Fourier guards | `crates/bs-engine/src/measure.rs` (`fourier_value`, `fourier_need`); the codes `W_FOUR_WINDOW` / `W_FOUR_STEP` in `crates/bs-engine/src/diag.rs` (`codes`), the window rule `window_need` in `crates/bs-engine/src/fourier.rs`; `crates/bs-cli/src/mcp.rs` (the schema and `measure`), `tol_cmd.rs` and `test_cmd.rs` (auto sizing and the stop refusal); the TS twin `ui/src/panels/measure/measure.ts` on the WASM `fourier(...)` export |
+| Named measurements (`thd`, `thdn`) and the Fourier guards | `crates/bs-engine/src/measure.rs` (`fourier_value`, `fourier_need`, the dB `unit`, `fund`, the `bw`/`high_pass` band, the grade and `eval_with_detail`); the codes `W_FOUR_WINDOW` / `W_FOUR_STEP` in `crates/bs-engine/src/diag.rs` (`codes`), the window rule `window_need` in `crates/bs-engine/src/fourier.rs`, the point cap `MAX_POINTS` in `crates/bs-engine/src/four.rs`; `crates/bs-cli/src/mcp.rs` (the schema and `measure`), `tol_cmd.rs` and `test_cmd.rs` (auto sizing and the stop refusal); the report's coherent line, per-run frequency step and transient auto-sizing in `crates/bs-verify/src/report_run.rs` / `report_sec.rs`; the TS twin `ui/src/panels/measure/measure.ts` on the WASM `fourier(...)` export |
 | The one Fourier core (FFT, windows, spectrum, THD, `.four` harmonics, the window's dc/rms) | `crates/bs-engine/src/fourier.rs`; re-exported by `crates/bs-verify/src/spectrum.rs`; the WASM export `fourier(...)` in `crates/bs-wasm/src/lib.rs` |

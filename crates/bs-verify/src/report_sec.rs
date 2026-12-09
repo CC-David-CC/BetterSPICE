@@ -128,6 +128,32 @@ fn summary(cx: &Ctx) -> String {
         let head = if limited == 1 { "The measurement with limits passes".to_string() } else { format!("All {limited} measurements with limits pass") };
         verdict_tile("Measurements", "pass", &head, &format!("{limited} of {n} {} limits.", if limited == 1 { "has" } else { "have" }))
     });
+    // 1b. distortion: the saved thd/thdn rows, with their coherent value and grade, as a tile of their own
+    let distortion: Vec<&MeasRow> = cx.meas.iter().filter(|m| bs_engine::measure::is_fourier_kind(&m.def.kind)).collect();
+    if !distortion.is_empty() {
+        let read: Vec<&MeasRow> = distortion.iter().cloned().filter(|m| m.result.as_ref().is_some_and(|r| r.value.is_some())).collect();
+        let failing: Vec<&str> = read.iter().filter(|m| m.result.as_ref().is_some_and(|r| r.pass == Some(false))).map(|m| m.def.name.as_str()).collect();
+        let kind_word = |m: &MeasRow| if m.def.kind == "thdn" { "THD+N" } else { "THD" };
+        v.push_str(&if read.is_empty() {
+            verdict_tile("Distortion", "na", "No THD could be read", "The named measurements say why (a short run, no f0, a bad setting).")
+        } else if !failing.is_empty() {
+            verdict_tile("Distortion", "fail", &format!("{} distortion measurement(s) fail", failing.len()), &failing.join(", "))
+        } else {
+            let first = read[0];
+            let r = first.result.as_ref().expect("a readable row has a result");
+            let grade = first.detail.as_ref().map(|d| d.grade.as_str()).unwrap_or("");
+            let text = format!("{} {}", kind_word(first), qm(r.value.unwrap_or_default(), &r.unit));
+            let mut detail = first.def.name.clone();
+            if !grade.is_empty() {
+                detail.push_str(&format!(", {grade}"));
+            }
+            if read.len() > 1 {
+                detail.push_str(&format!(" ({} more in the table)", read.len() - 1));
+            }
+            detail.push_str(". The coherent value; the Spectrum section's FFT figures are windowed.");
+            verdict_tile("Distortion", "pass", &text, &detail)
+        });
+    }
     // 2. tolerance
     v.push_str(&match &cx.tol {
         Some(t) => match t.rep.yield_pct {
@@ -220,6 +246,40 @@ fn summary(cx: &Ctx) -> String {
     } else {
         let rows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
         b.push_str(&meas_table(&rows, true));
+    }
+    // The harmonics and grade of every readable thd/thdn row, as the measurement's own detail
+    for m in &cx.meas {
+        let (Some(d), Some(r)) = (&m.detail, &m.result) else { continue };
+        if r.value.is_none() {
+            continue;
+        }
+        b.push_str(&format!("<h3>{} harmonics</h3>", esc(&m.def.name)));
+        b.push_str(&format!(
+            "<p class=\"sub\">Grade: <b>{}</b>. {} whole period(s) from {} to {} at {} Hz; fundamental {}. THD {}{}.</p>",
+            esc(&d.grade),
+            d.periods,
+            q(d.from, "s"),
+            q(d.to, "s"),
+            sig4(m.def.f0.unwrap_or(0.0)),
+            q(d.fundamental, &d.signal_unit),
+            qm(d.thd_percent, "%"),
+            match d.thdn_percent {
+                Some(t) => format!(", THD+N {}", qm(t, "%")),
+                None => String::new(),
+            }
+        ));
+        b.push_str("<table class=\"tight\">");
+        b.push_str(&th(&["Harmonic", ">Frequency", ">Level (RMS)", ">Level (dBc)"]));
+        for h in &d.harmonics {
+            b.push_str(&format!(
+                "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+                h.n,
+                q(h.freq, "Hz"),
+                q(h.mag / 2f64.sqrt(), &format!("{} RMS", d.signal_unit)),
+                plain(20.0 * h.norm_mag.max(1e-15).log10(), "dBc")
+            ));
+        }
+        b.push_str("</table>");
     }
     // what ran
     let mut ran = vec![];
@@ -987,7 +1047,16 @@ fn step(cx: &Ctx) -> String {
         head.extend(s.defs.iter().map(|d| format!(">{}", d.name)));
         b.push_str(&th(&head.iter().map(|s| s.as_str()).collect::<Vec<_>>()));
         for r in &s.runs {
-            b.push_str(&format!("<tr><td>{}</td>", if named { esc(&r.label) } else { q(r.value, unit) }));
+            let first = if named {
+                esc(&r.label)
+            } else {
+                match r.tran {
+                    // the generated stop time and maximum step of a frequency step's run
+                    Some((stop, ms)) => format!("{}<div class=\"sub\">stop {}, max step {}</div>", q(r.value, unit), q(stop, "s"), q(ms, "s")),
+                    None => q(r.value, unit),
+                }
+            };
+            b.push_str(&format!("<tr><td>{first}</td>"));
             for (i, _) in s.defs.iter().enumerate() {
                 match r.measures.get(i) {
                     Some(m) => {
@@ -1275,7 +1344,7 @@ fn failure(cx: &Ctx) -> String {
         "dc" => "dc",
         _ => "op",
     };
-    let base = match base_of(cx, base_s) {
+    let base = match base_of(cx, base_s, None) {
         Ok(base) => base,
         Err(e) => {
             b.push_str(&failed("The failure estimate", &e.to_string()));
@@ -1525,8 +1594,8 @@ fn spectrum(cx: &Ctx) -> String {
             b.push_str("<div class=\"stats\">");
             b.push_str(&stat_tile("Fundamental", &q(d.f0, "Hz")));
             b.push_str(&stat_tile("Level", &format!("{} ({})", q(d.rms, &format!("{unit_lin} RMS")), plain(level_db(d.rms), unit_db))));
-            b.push_str(&stat_tile("THD", &format!("{} ({})", pct_fine(d.thd * 100.0), plain(20.0 * d.thd.max(1e-15).log10(), "dB"))));
-            b.push_str(&stat_tile("THD+N", &pct_fine(d.thdn * 100.0)));
+            b.push_str(&stat_tile("THD (windowed FFT)", &format!("{} ({})", pct_fine(d.thd * 100.0), plain(20.0 * d.thd.max(1e-15).log10(), "dB"))));
+            b.push_str(&stat_tile("THD+N (windowed FFT)", &pct_fine(d.thdn * 100.0)));
             b.push_str(&stat_tile("SNR", &plain(d.snr, "dB")));
             b.push_str(&stat_tile("SINAD", &plain(d.sinad, "dB")));
             b.push_str(&stat_tile("SFDR", &if d.sfdr.is_finite() { plain(d.sfdr, "dB") } else { "no spur".into() }));
@@ -1548,6 +1617,23 @@ fn spectrum(cx: &Ctx) -> String {
             b.push_str("</table><p class=\"sub\">THD sums harmonics 2 to 9 that stand out of the noise. SNR and SINAD count all other power in the band as noise. SFDR is the fundamental over the largest other peak.</p>");
         }
         None => b.push_str("<div class=\"note notrun\">No tone stands clear of the noise floor, so there are no distortion figures. Use a longer capture or a signal with a clear tone.</div>"),
+    }
+    // The coherent measurement's number, labelled, beside the windowed FFT's own figures
+    if let Some(c) = &f.coherent {
+        let name = if c.kind == "thdn" { "THD+N" } else { "THD" };
+        b.push_str(&format!("<h3>Coherent {name} (measurement)</h3><div class=\"stats\">"));
+        b.push_str(&stat_tile(&format!("Coherent {name} \"{}\" on {}", c.name, c.signal), &qm(c.value, &c.unit)));
+        b.push_str("</div>");
+        b.push_str(&format!(
+            "<p class=\"sub\">The measurement \"{}\" reads the same whole periods coherently at {}{}. The figures above are the FFT view's windowed estimate: the two differ by their windows, so each is shown with its method.</p>",
+            esc(&c.name),
+            c.f0.map(|f0| q(f0, "Hz")).unwrap_or_else(|| "the measured fundamental".into()),
+            match c.pass {
+                Some(true) => " and passes its limit",
+                Some(false) => " and fails its limit",
+                None => "",
+            }
+        ));
     }
     sec("spectrum", "Spectrum", &b)
 }
@@ -1775,6 +1861,52 @@ mod tests {
         assert!(html.contains("THD+N") && html.contains(">thdn<") && html.contains("0.05 %"), "{html}");
         assert!(html.contains("max 0.1 %") && html.contains("PASS"), "{html}");
         assert!(!html.contains("<div class=\"sub\">"), "no note, no empty note line: {html}");
+    }
+
+    /// The text between `a` and the first `b` after it.
+    fn between<'a>(s: &'a str, a: &str, b: &str) -> &'a str {
+        let i = s.find(a).unwrap_or_else(|| panic!("no {a:?}")) + a.len();
+        let j = s[i..].find(b).map(|k| i + k).unwrap_or_else(|| panic!("no {b:?} after {a:?}"));
+        &s[i..j]
+    }
+
+    /// A 1 kHz square into 1 k with a saved `thd` measurement, its transient setup and one probe: the report's Spectrum
+    /// section and the coherent number.
+    fn thd_page() -> String {
+        serde_json::json!({
+            "bsc": 1, "name": "thd",
+            "parts": [
+                {"id": "V1", "type": "vpulse", "pins": [[0, 0], [0, 10]],
+                 "p": {"v1": -1, "v2": 1, "delay": 0, "rise": 20e-9, "fall": 20e-9, "width": 0.5e-3, "period": 1e-3}},
+                {"id": "R1", "type": "res", "pins": [[10, 0], [10, 10]], "p": {"r": 1000}},
+                {"id": "G", "type": "gnd", "pins": [[0, 10]]}],
+            "wires": [[0, 0, 10, 0], [10, 10, 0, 10]],
+            "labels": [{"name": "OUT", "at": [10, 0]}],
+            "probes": [{"label": "V out", "kind": "v", "at": [10, 0]}],
+            "measurements": [{"name": "THD out", "kind": "thd", "signal": "V(OUT)", "f0": 1000, "harmonics": 9, "periods": 1, "max": 100}],
+            "sim": {"simulate": {"stop": 5e-3, "maxStep": 1e-6}}
+        })
+        .to_string()
+    }
+
+    /// The Spectrum section labels the windowed FFT's THD and THD+N and prints the measurement's coherent
+    /// number beside them, equal to the named measurement's own value; the summary has a Distortion tile and the row's
+    /// harmonic table with its grade. Before the fix the section held only the windowed figures and the summary no tile.
+    #[test]
+    fn the_report_spectrum_shows_the_measurements_coherent_thd() {
+        let page = build(&thd_page(), "thd.bsc", &opts(serde_json::json!({"sections": ["summary", "spectrum"]}))).unwrap();
+        let spec = section(&page, "spectrum");
+        assert!(spec.contains("THD (windowed FFT)") && spec.contains("THD+N (windowed FFT)"), "the windowed labels: {spec}");
+        assert!(spec.contains("Coherent THD (measurement)"), "{spec}");
+        let tile = between(&spec, "Coherent THD (measurement)</h3><div class=\"stats\"><div><b>", "</b>");
+        let sum = section(&page, "summary");
+        let row = &sum[sum.find("<td>THD out").expect("the THD row")..];
+        let value = between(row, "<td class=\"n\">", "</td>");
+        assert_eq!(tile, value, "the spectrum's coherent number is the measurement's own");
+        // the summary's distortion tile and the harmonic table with its grade
+        assert!(sum.contains(">Distortion<") && sum.contains("The coherent value"), "{sum}");
+        assert!(sum.contains("THD out harmonics") && sum.contains("Grade: <b>"), "the grade and the harmonic table");
+        assert!(sum.contains("Level (dBc)"), "the harmonic table's dBc column");
     }
 
     /// Two 1000-FIT resistors with one open mode each over 100,000 h: 1 - e^(-0.2) = 18.1269246922 % for the circuit,

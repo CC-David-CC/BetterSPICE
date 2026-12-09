@@ -1,0 +1,35 @@
+{
+  "entries": [
+    {
+      "id": "four-thd-closed-forms",
+      "tier": "quick",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "four_thd::"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 120,
+      "doc": "The THD closed forms and engine fixtures (crates/bs-engine/tests/it/four_thd.rs): the polynomial x+ax^2+bx^3 to 1e-9, the hard-clipped sine's Fourier series at r=0.5/0.9, the linear RC below -120 dB, the 1/5/50-period lock, the linear op-amp follower below -100 dB, the behavioural polynomial to 1e-4, the overdrive example at ngspice's 26.92 %, and percent as the default unit. The dB-unit and THD+N-bandwidth tests in the same module are the two remaining measurements' failing-first contract."
+    },
+    {
+      "id": "four-thd-report",
+      "tier": "quick",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--test", "report_thd"],
+      "timeout_s": 1800,
+      "lane": "cargo",
+      "parse": "cargo",
+      "est_s": 180,
+      "doc": "The report side (crates/bs-verify/tests/report_thd.rs): the report's THD row equals the measurement on the same run, the amplitude Step is monotonic and matches the polynomial's closed form per value, and a frequency step sizing each run and deriving f0 - the failing-first test for that sizing."
+    },
+    {
+      "id": "four-thd-ngspice",
+      "tier": "prerelease",
+      "cmd": ["{bspice}", "verify", "verification/circuits/four_clipped.bsc"],
+      "timeout_s": 300,
+      "lane": "verify",
+      "needs": ["bspice", "ngspice"],
+      "parse": "verify",
+      "est_s": 20,
+      "doc": "The ngspice `.four` comparison next to the verify circuits - a diode-clipped 1 kHz sine's harmonic magnitudes, phases and THD against ngspice's own fourier analysis of the same transient (verification/circuits/four_clipped.bsc + .verify.json)."
+    }
+  ]
+}

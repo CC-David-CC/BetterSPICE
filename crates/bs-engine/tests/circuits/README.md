@@ -10,5 +10,8 @@ named Stage, `vendor-in-sheet.bsc` and `port-name-collides.bsc` are the two refu
 shadows a global), and `flat-plain.bsc` is the flat control. `semi/` holds semiconductor test circuits with
 `.verify.json` sidecars, which the semiconductor tests compare with ngspice. `p2/` holds the `.sens` fixtures of P2 part 2 (the divider, the difference
 output, the VCCS, the diode, the op-amp stage and the capacitor deck, translated from W43/W89's ngspice decks).
+`h5b/` holds the THD fixtures: `rc_linear.bsc` (a linear RC), `poly_bsrc.bsc` (the polynomial through a behavioural
+source), `opamp_follower.bsc` (a linear unity follower) and `overdrive_thd.bsc` (a copy of
+`examples/audio/overdrive-diode-clipping-stage.bsc` with the THD measurement saved at a 1 us maximum step).
 
 Run the tests that use them with `cargo test -p bs-engine`.
