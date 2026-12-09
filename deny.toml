@@ -49,6 +49,7 @@ exceptions = [
     { crate = "betterspice", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-cli", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-cols", allow = ["AGPL-3.0-or-later"] },
+    { crate = "bs-doc", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-engine", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-import", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-live", allow = ["AGPL-3.0-or-later"] },
@@ -74,6 +75,11 @@ license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
 
 [[licenses.clarify]]
 crate = "bs-cols"
+expression = "AGPL-3.0-or-later"
+license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
+
+[[licenses.clarify]]
+crate = "bs-doc"
 expression = "AGPL-3.0-or-later"
 license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
 

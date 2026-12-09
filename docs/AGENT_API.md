@@ -1591,7 +1591,7 @@ error (`isError: true`) comes inside one data marker:
 | Desktop wiring (Tauri events / commands) | `src-tauri/src/agent_api.rs` |
 | Browser relay | `crates/bs-cli/src/relay.rs` (`bspice serve`) |
 | In-webview bridge | `ui/src/agent/bridge.ts` (import it once from `ui/src/main.tsx`) |
-| MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-cli/src/doc.rs` |
+| MCP server and headless tools | `crates/bs-cli/src/mcp.rs`, `crates/bs-doc/src/doc.rs` |
 | File uploads (MCP) | `crates/bs-cli/src/mcp.rs` ("file uploads": `read_upload`, the private `bspice-upload-*` temp directory and its RAII cleanup, the 20 MiB cap, the plain-name and extension rules, the upload arms of `simulate`/`run_analysis`/`fmea`/`verify_circuit`/`get_report`/`export_spice` and the `import_file` text alias; and the follow-up: the `import_file` `path` extension check and the stdio input line cap, `MAX_LINE_BYTES`, `read_line_capped`, `check_import_path`); the wire contract and tests in `crates/bs-cli/tests/mcp_upload.rs` |
 | MCP tasks (long calls in the background) | `crates/bs-cli/src/mcp.rs` ("MCP tasks": the task table, one worker per task, the shared stdout writer, `tasks/get` / `tasks/result` / `tasks/cancel`, ttl, the four-task cap and the finished-task bound, the worker's panic guard); the wire contract and tests in `crates/bs-cli/tests/mcp_tasks.rs` |
 | MCP elicitation (the server asks the user) | `crates/bs-cli/src/mcp.rs` ("MCP elicitation (M2)": the stdin reader thread and pending-request map, the client capability in both eras, `Session::elicit` with the schema guard and `BSPICE_ELICIT_TIMEOUT_MS`, the missing-circuit / missing-path / overwrite / app-edit call sites); the wire contract and tests in `crates/bs-cli/tests/mcp_elicit.rs` |

@@ -1,0 +1,15 @@
+[package]
+name = "bs-doc"
+version.workspace = true
+edition.workspace = true
+description = "Headless .bsc document layer: the editor's document ops, wire rerouting and symbol pin table, re-exported by bs-cli"
+
+[dependencies]
+bs-engine = { path = "../bs-engine" }
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[lints]
+workspace = true

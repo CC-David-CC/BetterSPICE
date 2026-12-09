@@ -1,5 +1,5 @@
 // Numbers written as text in an op ("10n", "100k"): what a part parameter stores (pure: editor/docops.ts and its test).
-// The CLI's doc ops (crates/bs-cli/src/doc.rs param_number) follow the same rule.
+// The CLI's doc ops (crates/bs-doc/src/doc.rs param_number) follow the same rule.
 import { engineValue } from './format';
 
 /** A whole SPICE number: digits, an exponent, a scale (meg, mil, t g k m u n p f) and a unit in letters ("10n", "4.7 kOhm", "5V"). */

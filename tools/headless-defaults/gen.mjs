@@ -1,6 +1,6 @@
 // What a part gets when it is added headless (crates/bs-cli/src/add_defaults.json), from the editor's part catalog: the
 // id prefix, the default variant, the parameters of the type and of each variant, and the pins (rotation 0) of each variant. The CLI's
-// doc op `add` (crates/bs-cli/src/doc.rs) gives a part without `pins` / `p` / `variant` what the library tile gives it
+// doc op `add` (crates/bs-doc/src/doc.rs) gives a part without `pins` / `p` / `variant` what the library tile gives it
 // (ui/src/editor/docops.ts, op add). Pin layouts that depend on parameters (a connector's `n`, a subckt's pinout) are
 // the default ones here.
 //   cd ui && node ../tools/headless-defaults/gen.mjs [--check]

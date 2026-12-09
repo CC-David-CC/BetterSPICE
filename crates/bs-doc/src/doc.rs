@@ -569,7 +569,7 @@ struct ParamKinds {
 fn param_kinds() -> &'static ParamKinds {
     static K: std::sync::OnceLock<ParamKinds> = std::sync::OnceLock::new();
     K.get_or_init(|| {
-        let v: Value = serde_json::from_str(include_str!("param_kinds.json")).expect("param_kinds.json");
+        let v: Value = serde_json::from_str(include_str!("../../bs-cli/src/param_kinds.json")).expect("param_kinds.json");
         let set = |a: &Value| a.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<HashSet<_>>();
         ParamKinds {
             num: v["num"].as_object().into_iter().flatten().map(|(k, a)| (k.clone(), set(a))).collect(),
@@ -656,7 +656,7 @@ pub fn param_number(ty: &str, id: &str, key: &str, v: &Value) -> Result<Value, S
 /// tools/headless-defaults/gen.mjs from the editor's catalog): what the library tile and the app's `add` give.
 fn add_defaults() -> &'static Value {
     static D: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    D.get_or_init(|| serde_json::from_str(include_str!("add_defaults.json")).unwrap_or(Value::Null))
+    D.get_or_init(|| serde_json::from_str(include_str!("../../bs-cli/src/add_defaults.json")).unwrap_or(Value::Null))
 }
 fn add_type(ty: &str) -> Option<&'static Value> {
     add_defaults()["types"].get(ty)

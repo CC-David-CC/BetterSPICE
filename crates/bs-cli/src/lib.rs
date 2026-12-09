@@ -5,7 +5,6 @@
 pub mod app_cmd;
 pub mod bom;
 pub mod diag;
-pub mod doc;
 pub mod drawing;
 pub mod examples;
 pub mod fsx;
@@ -21,13 +20,13 @@ pub mod parts_cmd;
 pub mod placement;
 pub mod probenames;
 pub mod relay;
-pub mod reroute;
 pub mod render;
 pub mod report;
 pub mod sim;
-pub mod symbols;
 pub mod test_cmd;
 pub mod tempsweep;
 pub mod textout;
 pub mod threads;
 pub mod tol_cmd;
+
+pub use bs_doc::{doc, reroute, symbols};

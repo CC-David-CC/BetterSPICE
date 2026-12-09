@@ -25,6 +25,7 @@ static_vcruntime = "3.0"
 [dependencies]
 tempfile.workspace = true
 bs-cols = { path = "../bs-cols" }
+bs-doc = { path = "../bs-doc" }
 bs-engine = { path = "../bs-engine" }
 bs-parts = { path = "../bs-parts" }
 bs-import = { path = "../bs-import" }

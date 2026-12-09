@@ -5,7 +5,7 @@
    "result_string": 13,
    "unwrap": 2
   },
-  "crates/bs-cli/src/doc.rs": {
+  "crates/bs-doc/src/doc.rs": {
    "let_underscore": 0,
    "result_string": 8,
    "unwrap": 18
@@ -60,7 +60,7 @@
    "result_string": 2,
    "unwrap": 0
   },
-  "crates/bs-cli/src/symbols.rs": {
+  "crates/bs-doc/src/symbols.rs": {
    "let_underscore": 0,
    "result_string": 0,
    "unwrap": 2

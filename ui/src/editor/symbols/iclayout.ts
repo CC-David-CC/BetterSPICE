@@ -75,7 +75,7 @@ export function parseRes(s: unknown, n: number): [number, number][] {
 const cache = new Map<string, IcLayout>();
 
 /** The right-hand pins in the order that puts each one on the row of its left-hand resistor partner (res pairs of pin indexes).
- *  The list unchanged unless every left pin has its own partner on the right (equal counts). Rust mirror: crates/bs-cli/src/symbols.rs align_rows. */
+ *  The list unchanged unless every left pin has its own partner on the right (equal counts). Rust mirror: crates/bs-doc/src/symbols.rs align_rows. */
 export function alignRows(l: number[], r: number[], res: [number, number][]): number[] {
   if (!res.length || l.length !== r.length) return r;
   const used = new Set<number>(), out: number[] = [];

@@ -1,5 +1,5 @@
 // Which part parameters are numbers: crates/bs-cli/src/param_kinds.json, from the editor's part catalog (a parameter whose
-// default, or a variant's preset, is a number). The CLI's doc ops (crates/bs-cli/src/doc.rs) store an engineering text
+// default, or a variant's preset, is a number). The CLI's doc ops (crates/bs-doc/src/doc.rs) store an engineering text
 // value ("10n", "100k") written for one of them as the number the engine reads, and refuse text that is not a number.
 // The app reads the catalog itself (ui/src/editor/docops.ts paramNumber).
 //   cd ui && node ../tools/param-kinds/gen.mjs [--check]

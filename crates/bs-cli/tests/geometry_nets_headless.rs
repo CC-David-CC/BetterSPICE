@@ -1,4 +1,4 @@
-//! Headless move, rotate and mirror (MCP `move` and `apply`, crates/bs-cli/src/doc.rs) keep every net the circuit had,
+//! Headless move, rotate and mirror (MCP `move` and `apply`, crates/bs-doc/src/doc.rs) keep every net the circuit had,
 //! as the app's editor does (ui/src/editor/docops.ts transformSelection, routeWire, selectionMap). A wire that follows a
 //! moved pin (rubber band) never runs along or onto a wire or pin of another net, and a turn or flip never joins nets by
 //! where a pin lands. The nets are read by the engine's own netlister (bs_engine::circuit::netlist), the circuit the

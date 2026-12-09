@@ -378,6 +378,7 @@ version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "bs-cols",
+ "bs-doc",
  "bs-engine",
  "bs-import",
  "bs-models",
@@ -399,6 +400,17 @@ dependencies = [
 name = "bs-cols"
 version = "1.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "bs-doc"
+version = "1.1.0"
+dependencies = [
+ "bs-engine",
+ "regex",
  "serde",
  "serde_json",
  "workspace-hack",
