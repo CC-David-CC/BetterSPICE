@@ -618,6 +618,14 @@ fn spice_number_text(s: &str) -> bool {
     }
     b[i..].iter().all(|c| c.is_alphabetic() || *c == 'µ' || *c == 'Ω')
 }
+/// Is `key` a numeric parameter of part type `ty` (crates/bs-cli/src/param_kinds.json: the editor's catalog)? A key that
+/// is text in some part is never numeric. Used by the BOM to compare two parts' parameters by the number the engine
+/// reads (`1k` and `1000`, `4k7` and `4700` are the same value) instead of by how the file spells them.
+pub fn param_is_numeric(ty: &str, key: &str) -> bool {
+    let k = param_kinds();
+    !k.text.contains(key) && k.num.get(ty).map(|n| n.contains(key)).unwrap_or(false)
+}
+
 /// The value an op stores for parameter `key` of part `id` (type `ty`): engineering text ("10n", "100k") for a numeric
 /// parameter is stored as the number the engine reads (params.rs parse_value, SPICE rules), text that is not a number
 /// there is refused. A key the catalog does not know (a vendor model parameter) is read as a number only when the text

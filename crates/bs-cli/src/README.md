@@ -8,6 +8,7 @@
 |---|---|
 | `add_defaults.json` | Generated id prefix, default variant, parameters and pins per part type, for a part added without them. |
 | `app_cmd.rs` | `bspice app ...`: drives the running window from a shell, one command per MCP tool. |
+| `bom.rs` | `bspice bom` and the MCP `get_bom` tool: the bill of materials, one row per group of identical parts, the sheets flattened with their designators, the parts that are not real left out by the written rule of its module docs (gnd, labels, probes, net ties, ideal sources), and the part number / manufacturer / package from the shipped `parts/` library. |
 | `diag.rs` | Diagnostics as JSON in the shape of `bs_engine::Diag`. |
 | `doc.rs` | Headless `.bsc` document operations, the same op format as the editor. |
 | `drawing.rs` | The drawing-quality gate for agents: library symbols, wires instead of label ties, no shorts. |

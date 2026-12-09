@@ -3,6 +3,7 @@
 //! Used by the `bspice` binary and by the desktop app (`src-tauri`).
 
 pub mod app_cmd;
+pub mod bom;
 pub mod diag;
 pub mod doc;
 pub mod drawing;

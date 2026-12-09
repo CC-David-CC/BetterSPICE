@@ -107,6 +107,13 @@ USAGE
                                              [--limit 80] derating limit as a percent of every rating
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.kicad_pro|.SchDoc|.PrjPcb|.zip|.epro|.epro2|.eprj|.asc|.ms11-.ms14|.cir|.net|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
+  bspice bom <file.bsc> [--format csv|json] [--out x]
+                                             bill of materials: one row per group of identical parts (designators,
+                                             quantity, type, value with unit, part number, manufacturer, package,
+                                             tolerance, notes); sheet instances flattened with their designators
+                                             (S1/R3). Not real, left out and counted: ground symbols, labels,
+                                             probes (ideal meters), net ties, the ideal sources used as stimulus
+                                             and the ideal controlled sources
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
                                              | quick <kind> key=value ... | quick defaults <type> [variant]
   bspice mcp                                 MCP server on stdio (for AI agents)
@@ -193,6 +200,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme", "limit"],
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
+        "bom" => &["format", "out", "o"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
         "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "only", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family", "cache", "lines", "merge"],
         "serve" => &["port", "p"],
@@ -211,6 +219,11 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 /// A value option typed without its value (`bspice tran f.bsc --stop`, or `--stop --max-step 1u`): it was taken for a
 /// switch and the run went on with the default.
 fn valueless_option(cmd: &str, a: &Args) -> Option<String> {
+    // `bspice bom f.bsc --format` (or `--out`) with no value ran JSON to stdout, as if the option had not been written
+    if cmd == "bom" {
+        let bad = a.flags.iter().find(|n| matches!(n.as_str(), "format" | "out" | "o"))?;
+        return Some(a.typed.iter().find(|(k, _)| k == bad).map_or_else(|| format!("--{bad}"), |(_, t)| t.clone()));
+    }
     if !matches!(cmd, "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate") {
         return None;
     }
@@ -342,15 +355,18 @@ fn main() -> ExitCode {
         return usage_err(&format!("unknown option `{o}` for `{cmd}` ({list})"));
     }
     if let Some(o) = valueless_option(&cmd, &args) {
-        return usage_err(&if o == "--fail-on" {
-            "`--fail-on` needs a value: `smoke` (a part over a rating) or `derate` (a part over the limit)".to_string()
-        } else {
-            format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default")
-        });
+        let msg = match o.as_str() {
+            "--fail-on" => "`--fail-on` needs a value: `smoke` (a part over a rating) or `derate` (a part over the limit)".to_string(),
+            // `bspice bom --format` has nothing to do with a time value, so the sim commands' example would mislead
+            "--format" if cmd == "bom" => "`--format` needs a value: `csv` or `json` (for example `--format csv`). Without it the BOM is JSON".to_string(),
+            "--out" | "-o" if cmd == "bom" => format!("`{o}` needs a value: the file to write (for example `--out bom.csv`). Without it the BOM is printed"),
+            _ => format!("`{o}` needs a value (for example `{o} 10m`). Without it the run would use the default"),
+        };
+        return usage_err(&msg);
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-faust" | "ngspice" | "report" | "verify" | "test" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "tf" | "sens" | "four" | "derate" | "render" | "export-spice" | "export-faust" | "ngspice" | "report" | "verify" | "test" | "bom" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -399,6 +415,7 @@ fn main() -> ExitCode {
         "report" => cmd_report(&args),
         "tline-calc" => cmd_tline_calc(&args),
         "parts" => bs_cli::parts_cmd::run(&args.pos, &args.opts),
+        "bom" => cmd_bom(&args),
         "import" => import_cmd::run(&args.pos, &args.opts, &args.flags),
         "models" => bs_cli::models_cmd::run(&args.pos, &args.opts, &args.flags),
         "mcp" => bs_cli::mcp::run_stdio(),
@@ -985,6 +1002,72 @@ fn cmd_render(args: &Args) -> ExitCode {
         Err(m) => {
             print_diags(Some(file), &[DiagJson::error("E_RENDER", m, "Check the output path and the circuit's pins/wires.")]);
             ExitCode::from(1)
+        }
+    }
+}
+
+/// The table `bspice bom` writes: `--format csv|json` wins; without it an `--out` path ending in `.csv` is CSV and any
+/// other path (or none) is JSON.
+fn bom_format(args: &Args) -> Result<&'static str, String> {
+    match args.opt(&["format"]) {
+        None => Ok(if args.opt(&["out", "o"]).is_some_and(|p| p.to_ascii_lowercase().ends_with(".csv")) { "csv" } else { "json" }),
+        Some(f) => match f.trim().to_ascii_lowercase().as_str() {
+            "csv" => Ok("csv"),
+            "json" => Ok("json"),
+            other => Err(format!("--format takes csv or json, not `{other}`")),
+        },
+    }
+}
+
+/// `bspice bom <file.bsc> [--format csv|json] [--out x]`: the bill of materials of a circuit (bs_cli::bom). One row per
+/// group of identical parts, the sheet instances flattened with their designators; the parts that are not real are left
+/// out and counted (the rule is in bs_cli::bom and docs/AGENT_API.md). JSON by default; `--format` picks the table, and
+/// without it an `--out` path ending in `.csv` writes CSV. A path that names a sheet file it cannot read is an error:
+/// an incomplete BOM is never written.
+fn cmd_bom(args: &Args) -> ExitCode {
+    let Some(file) = args.pos.first() else { return usage_err("bom needs a .bsc file") };
+    let out = args.opt(&["out", "o"]);
+    let format = match bom_format(args) {
+        Ok(f) => f,
+        Err(m) => return usage_err(&m),
+    };
+    let bom = match bs_cli::bom::from_path(Path::new(file)) {
+        Ok(b) => b,
+        Err(d) => {
+            print_diags(Some(file), &d);
+            return ExitCode::from(1);
+        }
+    };
+    let text = if format == "csv" {
+        bom.to_csv()
+    } else {
+        match serde_json::to_string_pretty(&bom.to_json()) {
+            Ok(t) => format!("{t}\n"),
+            Err(e) => {
+                print_diags(Some(file), &[DiagJson::error("E_INTERNAL", format!("Could not write the BOM as JSON: {e}."), "Report this with the circuit attached.")]);
+                return ExitCode::from(1);
+            }
+        }
+    };
+    match out {
+        Some(p) => {
+            if let Some(e) = refuse_overwrite(file, p) {
+                return e;
+            }
+            match bs_cli::fsx::write_text(Path::new(p), &text) {
+                Ok(()) => {
+                    eprintln!("wrote {p}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    print_diags(Some(file), &[DiagJson::error("E_FILE", e, "Check the folder exists and is writable.")]);
+                    ExitCode::from(1)
+                }
+            }
+        }
+        None => {
+            print!("{text}");
+            ExitCode::SUCCESS
         }
     }
 }
@@ -1763,5 +1846,27 @@ mod tests {
         assert_eq!(lines.next(), Some("R1.r,R1,r,1000.0,ohm,-0.0022222222222222222,-2.222222222222222"));
         assert_eq!(lines.next(), None);
         assert!(sens_csv(&serde_json::json!({"analysis": "op"})).is_none());
+    }
+
+    /// `bspice bom <file> [--format csv|json] [--out x]`: the options are known, a value option without a value is
+    /// reported instead of quietly running with the default, and the format follows `--format` else the `--out` suffix.
+    #[test]
+    fn bom_is_a_command_with_its_options() {
+        let a = args("bom", &["f.bsc", "--format", "csv", "--out", "b.csv"]);
+        assert_eq!(a.pos, vec!["f.bsc".to_string()]);
+        assert_eq!(a.opt(&["format"]), Some("csv"));
+        assert_eq!(a.opt(&["out", "o"]), Some("b.csv"));
+        assert_eq!(unknown_option("bom", &a), None);
+        assert_eq!(valueless_option("bom", &a), None);
+        assert_eq!(valueless_option("bom", &args("bom", &["f.bsc", "--format"])).as_deref(), Some("--format"));
+        assert_eq!(valueless_option("bom", &args("bom", &["f.bsc", "--out"])).as_deref(), Some("--out"));
+        assert_eq!(unknown_option("bom", &args("bom", &["f.bsc", "--hier"])).as_deref(), Some("--hier"));
+        // the table: --format wins, else the .csv suffix; a bad value names what it takes
+        assert_eq!(bom_format(&args("bom", &["f.bsc"])).as_deref(), Ok("json"));
+        assert_eq!(bom_format(&args("bom", &["f.bsc", "--out", "list.csv"])).as_deref(), Ok("csv"));
+        assert_eq!(bom_format(&args("bom", &["f.bsc", "--out", "list.json"])).as_deref(), Ok("json"));
+        assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "CSV"])).as_deref(), Ok("csv"));
+        assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "json", "--out", "list.csv"])).as_deref(), Ok("json"));
+        assert_eq!(bom_format(&args("bom", &["f.bsc", "--format", "xml"])), Err("--format takes csv or json, not `xml`".to_string()));
     }
 }

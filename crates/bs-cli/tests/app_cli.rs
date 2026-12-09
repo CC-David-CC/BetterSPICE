@@ -269,6 +269,8 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("run_analysis", vec!["--file", "{rc}", "run-analysis", "tran", "--stop", "1m", "--max-step", "10u"], 0, "\"analysis\":\"tran\""),
         ("get_report", vec!["--file", "{rc}", "get-report", "--out", "{dir}/report.html", "--max-chars", "200"], 0, "report.html"),
         ("export_spice", vec!["export-spice", "--path", "{rc}"], 0, "\"netlist\""),
+        // a real example with a library part: the rows are checked in every_command_runs_headless
+        ("get_bom", vec!["get-bom", "--path", "{repo}/examples/vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc"], 0, "\"UC3843\""),
         ("get_derating", vec!["--file", "{rc}", "get-derating", "--op", "--limit", "90"], 0, "\"noRating\":3"),
         ("verify_circuit", vec!["--file", "{rc}", "verify-circuit"], 0, "\"file\""),
         ("export_faust", vec!["--file", "{rc}", "export-faust", "--source", "V1", "--out", "{dir}/rc.dsp"], 0, "rc.dsp"),
@@ -323,6 +325,8 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         // computed by bspice on the window's engine-input document
         ("get_report", vec!["get-report", "--out", "{dir}/app-report.html", "--max-chars", "100"], "get_engine_input", json!({})),
         ("export_spice", vec!["export-spice", "--path", "C:/x/a.bsc"], "", json!(null)),
+        // get_bom reads a file on disk like `bspice bom`: headless only, never forwarded to the window
+        ("get_bom", vec!["get-bom", "--path", "C:/x/a.bsc"], "", json!(null)),
         ("get_derating", vec!["get-derating", "--limit", "90", "--op"], "get_engine_input", json!({})),
         ("verify_circuit", vec!["verify-circuit"], "get_engine_input", json!({})),
         ("export_faust", vec!["export-faust", "--source", "V1", "--method", "dk"], "get_engine_input", json!({})),
@@ -452,6 +456,32 @@ fn every_command_runs_headless() {
             "get_report" => assert!(std::fs::read_to_string(env.path("report.html")).unwrap().contains("RC step")),
             "create_symbol" => assert!(saved.contains("app-cli-sym")),
             "create_part" => assert!(env.dir.join("home").join("BetterSPICE").join("parts").join("1n4148.bspart").is_file(), "written to the scratch user library"),
+            // the bill of materials of a real example that has a library part: the exact counts, the grouped
+            // resistors, U1 with the shipped library's part number, maker and package, and the exclusion list
+            "get_bom" => {
+                let b = o.json();
+                assert_eq!(b["counts"], json!({"parts": 33, "rows": 20, "excluded": 11, "real": 22}), "{b}");
+                let rows = b["rows"].as_array().unwrap();
+                assert_eq!(rows.len(), 20, "{b}");
+                let group = rows.iter().find(|r| r["designators"] == json!(["RGS", "R2", "RT"])).unwrap_or_else(|| panic!("no RGS/R2/RT row: {b}"));
+                assert_eq!(group["quantity"], json!(3));
+                assert_eq!(group["value"], json!("10 kΩ"));
+                assert_eq!(group["partNumber"], json!(""));
+                let u1 = rows.iter().find(|r| r["designators"] == json!(["U1"])).unwrap_or_else(|| panic!("no U1 row: {b}"));
+                assert_eq!(u1["type"], json!("subckt"));
+                assert_eq!(u1["partNumber"], json!("UC3843"), "the shipped library's canonical MPN");
+                assert_eq!(u1["manufacturer"], json!("Texas Instruments"));
+                assert_eq!(u1["package"], json!("PDIP-8"));
+                assert_eq!(u1["notes"], json!(["vendor model: bordodynov/lib/lib/sub/UC3843.sub"]));
+                assert_eq!(
+                    b["excluded"],
+                    json!([
+                        {"type": "gnd", "quantity": 10, "reason": "a ground symbol"},
+                        {"type": "vdc", "quantity": 1, "reason": "an ideal source used as stimulus"}
+                    ]),
+                    "{b}"
+                );
+            }
             _ => {}
         }
     }

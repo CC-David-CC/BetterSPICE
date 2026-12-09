@@ -113,7 +113,7 @@ Every op carries its author: `user` or `ai:<name>`. The server sets it from the 
 
 ## Methods
 
-Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events`, `get_derating`, `check_drawing`, `fmea` and `export_faust` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report`, `get_derating` and `verify_circuit`).
+Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 48 tools (`tools/list`); they have the same names and arguments as the methods below, with these differences: the dotted names `parts.list`, `parts.get`, `model.info` and `symbols.list` are the tools `parts_list`, `parts_get`, `model_info` and `symbols_list` (the control API takes both spellings); `get_events`, `get_derating`, `get_bom`, `check_drawing`, `fmea` and `export_faust` are tools without a control-API method; and `hello`, `auth`, `subscribe`, `unsubscribe`, `ping` and `get_engine_input` are control-API methods only, not MCP tools (an MCP client does not call them; `bspice mcp` itself calls `get_engine_input` for `get_report`, `get_derating` and `verify_circuit`).
 
 | Method | Params | Result |
 |---|---|---|
@@ -166,6 +166,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`t
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it. The analysis names are `simulate`'s; `tf` and `four` run headless (with no window, `run_analysis` is `simulate`), because a connected window's Analysis view has no page for them yet |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, limit?, maxChars? (12000), html?}`, or an upload (`name` + `content`/`base64`) to report that file | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder; for an upload, `<stem>.report.html` in the system temp folder), `text` = its readable content. `sections` picks from `summary, parts, derate, tran, ac, dc, step, tol, failure, spectrum, diagnostics, appendix` (default all). `derate` is the derating and smoke section (the `get_derating` table at `limit`, default 80) and `limit` sets that limit, over 0 and at most 1000. An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `export_spice` (MCP and `bspice app` only, no control-API method) | `{path, hier?}` or `{name, content}` / `{name, base64}` (an upload); `path` is optional since M3, one of the two is needed. `hier` default false: flat | `{path, hier, netlist, mode}`: the ngspice netlist of the `.bsc` file at `path`, as `bspice export-spice` writes it; `hier: true` writes the hierarchical deck; `mode` is `"headless"` (it reads the file on disk, never the open document: a loaded document has no sheets left). For an upload, `path` is the provided `name` (never a temp path) and the deck is byte-identical to exporting those bytes from a file. See [Hierarchical SPICE export](#hierarchical-spice-export) |
+| `get_bom` (MCP and `bspice app` only, no control-API method) | `{path}`: a `.bsc` file on disk (its sheet files are read from its folder) | `{file, name, counts, rows, excluded, mode}`: the bill of materials of the circuit, as `bspice bom --format json` prints it. One row per group of identical parts (`designators, quantity, type, value, partNumber, manufacturer, package, tolerance, notes`), the sheet instances flattened with their designators (`S1/R3`); the parts that are not real are left out and counted in `excluded` with the reason. The tool reads the file itself and is never forwarded to the window; `mode` is `"headless"`. See [Bill of materials](#bill-of-materials) |
 | `verify_circuit` | none (the open circuit), or an upload (`name` + `content`/`base64`) to verify that file; an upload has no `.verify.json` sidecar, so the automatic spec is used and the result's `file` is the provided name | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
 | `export_faust` (MCP only) | `{source?: string[], outputs?: string[], method?: auto\|sos\|dk\|wdf, sr? (each rate from 1 kHz to 768 kHz), iters?, controls?: string[] \| "none", oversample? (1 to 16), opamps?: linear\|rails, solver?: newton\|table\|omega, fmax?, out?}` | `{text, method, notes, controls, out?}`: the circuit as a Faust program (`bspice export-faust`, [FAUST_EXPORT.md](FAUST_EXPORT.md)). `sos`: small-signal transfer as second-order sections; `dk`: the nonlinear circuit solved per sample, with the pots in `controls` as live sliders; `wdf`: a `wdmodels.lib` wave digital filter of a series-parallel circuit with one diode port. A `dk` export that would build more than 10,000,000 samples is refused before any rate-sized allocation, and the error names the limit. `out` writes the `.dsp` (never over the circuit file). |
 | `get_engine_input` (control API only, not an MCP tool) | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
@@ -173,7 +174,7 @@ Requests are JSON-RPC 2.0. Params are objects. The MCP server lists 47 tools (`t
 
 View methods (`select`, `view_*`, `open_panel`, `set_mode`, `show_trace`, `annotate`, `run_live`, `pause`) and `place_part` (the symbol geometry lives in the editor) need a window; headless MCP explains that in the error.
 
-When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`). `get_report`, `get_derating`, `verify_circuit`, `fmea` and `export_faust` are always computed by the MCP server itself, on the app's `get_engine_input` document when a window is connected: `get_report` and `verify_circuit` with bs-verify (and ngspice where the report verifies), `get_derating` with the engine's derating report, `fmea` with the engine. Through the raw control API `get_report` and `verify_circuit` need the desktop app (`fmea` is an MCP tool; `bspice app fmea` runs it headless on a file).
+When something answers on the control-API port but the MCP server cannot use it (no token file, the token is rejected, the port belongs to another program, or a `bspice serve` relay has no browser tab), it works headless and says why: once on stderr, in app-only tool errors, and as an extra `Note: this ran headless on files, NOT in the BetterSPICE window: <reason>` text item on every headless result, so an agent never believes its edits reach the window the user is watching. With nothing listening (the app is closed) headless mode is silent. A result larger than 200 kB stays valid JSON: lists keep their first whole items plus a note (filter or page with the tool's arguments), other results become `{truncated: true, bytes, note, partial}`. `BSPICE_PORT` that is not a port is reported and the default 47800 is used. Headless MCP implements `create_symbol` / `create_part` (document + user library files), `parts_*`, `symbols_list`, `open_example`, `import_file`, `run_analysis` (= `simulate`) and `get_bom` (a file on disk). `get_report`, `get_derating`, `verify_circuit`, `fmea` and `export_faust` are always computed by the MCP server itself, on the app's `get_engine_input` document when a window is connected: `get_report` and `verify_circuit` with bs-verify (and ngspice where the report verifies), `get_derating` with the engine's derating report, `fmea` with the engine. Through the raw control API `get_report` and `verify_circuit` need the desktop app (`fmea` is an MCP tool; `bspice app fmea` runs it headless on a file).
 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
@@ -292,6 +293,7 @@ uploads" unit tests in `crates/bs-cli/src/mcp.rs`.
 | `op`, `tran`, `ac`, `dc`, `noise` `... --temp -40,25,85` | the analysis once per circuit temperature (°C), side by side on the Threads setting: a list or a range (`--temp "-40 to 125 step 25"`), at most 12 runs. `--corners VIN=10.8,12,13.2` crosses the supply values with the temperatures (default `-40,25,85`); `--corners VIN` takes the source's own value and 10 % either side, `--corners ""` the first DC source. JSON: `{analysis, sweep, threads, runs: [{label, temp, supply?: {id, key, value}, result}]}`, each `result` the plain command's own. CSV: every signal once per run (`V(OUT) · 85 °C`) on the first run's axis; an operating point as one row per signal and one column per run. See Temperature sweep and corners below |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
 | `export-spice <file> [--hier] [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). Flat is the default; `--hier` (1.2.0) keeps the sheets as `.subckt` definitions and `X` lines ([Hierarchical SPICE export](#hierarchical-spice-export)). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
+| `bom <file> [--format csv\|json] [-o x]` | the bill of materials: one row per group of identical parts, the sheets flattened, the parts that are not real left out and counted. JSON by default; `--format csv` writes the table (an `--out` path ending in `.csv` picks CSV without `--format`). See [Bill of materials](#bill-of-materials) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `test <file\|dir> [--junit out.xml] [--analysis op\|tran\|ac\|dc]` | design checks for CI: simulates each circuit and judges the named measurements saved in it against their `min` and `max` (see Measurements). One JUnit testcase per measurement, a failure names the value and the limit, a circuit that does not simulate is one error testcase. Exit 1 on any failure or error. Without `--analysis` the circuit's measurements choose: AC kinds run an AC sweep, a circuit with Simulate settings runs its transient, time measurements run a transient, the rest the operating point. A transient with a saved `thd`/`thdn` measurement and no stop or step is sized from the definitions, and a saved stop too short for the Fourier window is one error naming the stop to use. Circuits with no saved measurements are skipped; none at all is an error |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme --limit`); `--limit` is the derating limit of its `derate` section |
@@ -350,6 +352,109 @@ returns
 ```json
 {"path": "examples/combinational-logic/alu-slice-1bit.bsc", "hier": true, "netlist": "* alu slice\n...", "mode": "headless"}
 ```
+
+## Bill of materials
+
+`bspice bom <file.bsc> [--format csv|json] [--out x]` (MCP `get_bom`, `bspice app get-bom --path f.bsc`) writes the
+bill of materials: one row per group of identical parts, the sheet instances flattened, the parts that are not real left
+out and counted. It is a static read of the file, no simulation. JSON is the default; `--format csv` writes the table and
+without `--format` an `--out` path ending in `.csv` writes CSV. `-o` is `--out`; `--out` is a file name, not the format.
+A sheet `file` is read from the circuit's folder, as every other command reads it: a sheet that cannot be read is an
+error and no BOM is written (exit 1, the diagnostic in JSON); a bad option is a usage error (exit 2). `--out` naming the
+circuit itself is refused (`E_FILE`).
+
+### The result
+
+```json
+{"file": "examples/vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc",
+ "name": "Boost converter 12 V to 24 V 1 A with slope compensation and current limit (UC3843)",
+ "counts": {"parts": 33, "rows": 20, "excluded": 11, "real": 22},
+ "rows": [
+   {"designators": ["RGS", "R2", "RT"], "quantity": 3, "type": "res", "value": "10 kΩ",
+    "partNumber": "", "manufacturer": "", "package": "", "tolerance": "", "notes": []},
+   {"designators": ["U1"], "quantity": 1, "type": "subckt", "value": "",
+    "partNumber": "UC3843", "manufacturer": "Texas Instruments", "package": "PDIP-8", "tolerance": "",
+    "notes": ["vendor model: bordodynov/lib/lib/sub/UC3843.sub"]}],
+ "excluded": [
+   {"type": "gnd", "quantity": 10, "reason": "a ground symbol"},
+   {"type": "vdc", "quantity": 1, "reason": "an ideal source used as stimulus"}]}
+```
+
+`counts`: every part of the flattened circuit, the rows, the excluded parts and the real ones. `excluded` is grouped by
+part type, in type-name order, with the reason. The example is that circuit's real BOM with two of its twenty rows
+shown.
+
+The CSV table has exactly this header and one line per row, in the same order:
+
+```text
+designators,quantity,type,value,partNumber,manufacturer,package,tolerance,notes
+"RGS, R2, RT",3,res,10 kΩ,,,,,
+U1,1,subckt,,UC3843,Texas Instruments,PDIP-8,,vendor model: bordodynov/lib/lib/sub/UC3843.lib
+```
+
+Designators are joined with `, ` and notes with `; `; a field that holds a comma, a quote or a line break is quoted
+RFC 4180 style (so the designator list of a row with two or more parts is quoted). The values are the same as the JSON
+row's.
+
+### The grouping rule
+
+Two parts are identical, and share one row, when **all** of these are equal:
+
+- the part type and its variant (`type` in the row: `diode (zener)`, `gate (and2)`; a part without a variant shows the
+  type alone);
+- every parameter in its `p` object. A numeric parameter is compared by the number the engine reads (`1k`, `1000` and
+  `"1k"` are the same value, `4k7` is 4700); every other parameter is compared as written (`color: "red"` and
+  `color: "green"` are two rows);
+- the part number, manufacturer, package and tolerance of the row (below);
+- its bypass state (a fitted part and a `"bypass"` one never share a row).
+
+Pins, ids, the drawing (`symbol`, `symPins`, `sliders`) and the top-level rating notes (`prated`, `vmax`, ...) are not part
+of the identity: two equal parts with a different drawing or a different rating note stay one row. The row's designators
+are in the circuit's order: the root parts first, then each sheet instance depth-first (`S1/R1`, then `S2/R1`); a row
+appears where its first part appears. The notes of the group are the union of its parts' notes, in first-seen order.
+
+### What is not a real part (the exclusion rule)
+
+These are left out of `rows` and counted in `excluded` with the reason; this is the whole rule, in
+`bs_cli::bom::not_real`:
+
+| Part types | Why |
+|---|---|
+| `gnd` | a ground symbol: net 0, or an isolated ground domain; neither fitted nor ordered |
+| `label` | a net label placed as a part |
+| `probe` | a probe is an ideal meter (kind `v`, `i` or `vd`): it measures without loading the circuit |
+| `net_tie` | a drawing aid that joins two nets, not a part |
+| `vdc`, `vsin`, `vpulse`, `vpwl`, `vfunc`, `vsquare`, `idc`, `isin`, `ifunc` | ideal sources used as stimulus or supply: a simulation input, not a part. A real source is a `battery`, which is listed |
+| `vcvs`, `vccs`, `ccvs`, `cccs`, `bsrc` | ideal controlled and behavioural sources: simulation elements, not parts |
+
+The `.bsc` `labels`, `probes`, `power`, `graphics` and `wires` lists hold no parts and never make a row. Everything else
+is listed, the `tp`, `fiducial`, `mhole` and `conn` board features included.
+
+### The columns
+
+| Column | Where it comes from |
+|---|---|
+| `type` | the part type, with its variant in parentheses when it has one |
+| `value` | the value with its unit, from the part's own parameter and the engine's defaults: `res`/`pot` `r` in Ω, `cap` `c` in F, `ind` `l` in H, `fuse` its rated or trip current in A (a thermal fuse or thermostat its opening temperature), `battery` and `vref` `v` in V, `reg` `vset` in V, `xtal`/`resonator`/`xo` `freq` in Hz, an LED its colour, a zener or TVS diode its `bv`. Every other type has no single value and shows an empty one (`""`) |
+| `partNumber` | `p.mpn`, `p.partNumber` or `p.part_number`; else the shipped part library's canonical MPN when the part's `p.model` (or `p.title`, or an alias) names a library part; else `p.model` itself (a part placed from a `.bspart` carries its MPN there, a vendor subcircuit its model name) |
+| `manufacturer` | `p.manufacturer` / `p.mfr`, else the library entry's `identity.manufacturer`; empty when neither has one |
+| `package` | `p.package` / `p.footprint`, else the library entry's `package.name`; empty when unknown |
+| `tolerance` | `p.tol` in percent (`1 %`); empty when the part does not set one (the engine's per-kind default, a resistor's 1 %, is not an ordering tolerance) |
+| `notes` | the part's `note` / `notes` text, `not fitted (bypass open)` or `not fitted (bypass short: replaced by a wire)` for a bypassed part (docs/ARCHITECTURE.md keeps a bypassed part in the BOM), and `vendor model: <p.lib>` for a part whose model comes from a library file |
+
+### The part library
+
+The part number, manufacturer and package of a part without them come from the shipped part library (`parts/**/*.bspart`):
+`BSPICE_PARTS` if set, else `parts/` next to the executable or above the working directory. The part's `p.model` (and
+`p.title`, and any explicit MPN) is matched against each part's `identity.mpn` and `identity.aliases`, case-insensitively.
+The user parts folder is not read, so a BOM does not depend on one machine's user library. A library file that cannot be
+read is skipped, never a BOM error.
+
+### The MCP tool
+
+`get_bom` takes `{path}` (required) and returns the JSON object above; `mode` is added as on every tool result
+(`"headless"`). It reads the file itself and is never forwarded to the window, like `export_spice`; it takes no upload.
+`bspice app get-bom --path examples/combinational-logic/alu-slice-1bit.bsc` prints the same object without an MCP client.
 
 ## Noise and pole-zero
 

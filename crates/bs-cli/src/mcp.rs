@@ -182,6 +182,12 @@ pub fn tools() -> Vec<Value> {
             &["path"],
         ),
         tool(
+            "get_bom",
+            "Bill of materials of a .bsc file: one row per group of identical parts (designators, quantity, type, value with its unit, vendor part number, manufacturer and package when the shipped part library knows them, tolerance, notes), the sheet instances flattened with their designators (S1/R3). Ground symbols, labels, probes (ideal meters), net ties, the ideal sources used as stimulus and the ideal controlled sources are left out and counted in `excluded` with the reason. The same rows as `bspice bom --format json`. It reads the file on disk (its sheet files from its folder), never the open document. Returns {file, name, counts, rows, excluded}.",
+            json!({"path": {"type": "string", "description": "the .bsc file whose bill of materials is built (its sheet files are read from its folder)"}}),
+            &["path"],
+        ),
+        tool(
             "export_faust",
             "Write the open circuit as a Faust program (.dsp, for plugins, the web, embedded targets). Method sos: the small-signal transfer as second-order sections. Method dk: the circuit with the distortion of its diodes, BJTs, JFETs and multipliers, and its pots and resistor sliders as live sliders. Method wdf: a wave digital filter written with wdmodels.lib, for series-parallel circuits at rest with one input source and at most one diode port. Options as `bspice export-faust` (docs/FAUST_EXPORT.md): `source` and `outputs` (default: the AC source or the sine sources, the voltage probes), `method` (auto, sos, dk, wdf), `sr` (dk sample rates), `iters` (dk Newton iterations), `controls` (dk live controls, part ids, or \"none\"), `oversample` (dk: K sub-steps per sample between an interpolation and a decimation filter, against aliasing in clippers, latency 24 samples), `opamps` (dk: \"linear\" keeps the op-amps' small-signal model, \"rails\" their clipping at the rails), `solver` (dk port solver: \"newton\" from the last sample, \"table\" a table of the port voltage for one port voltage, \"omega\" the Wright omega function for one diode port, both refined by Newton steps), `fmax` (sos). `out` writes the file. Returns `text` (the program), `method`, `notes` (W_FAUST: linearized parts, frozen controls, dropped poles), `controls` (the live sliders) and `out` when written.",
             json!({"source": {"type": "array", "items": {"type": "string"}, "description": "input source ids, in the order of the Faust inputs"}, "outputs": {"type": "array", "items": {"type": "string"}, "description": "output nets (OUT, or OUT,REF for a difference)"}, "method": {"type": "string", "enum": ["auto", "sos", "dk", "wdf"]}, "sr": {"description": "dk sample rates in Hz: a number or a list"}, "iters": {"type": "integer"}, "controls": {"type": "array", "items": {"type": "string"}, "description": "part ids of the dk live controls; [\"none\"] freezes them all"}, "oversample": {"type": "integer", "description": "dk oversampling factor, 1 to 16 (2 to 4 for clippers)"}, "opamps": {"type": "string", "enum": ["linear", "rails"], "description": "dk op-amps: small-signal (linear, the default) or clipping at the rails"}, "solver": {"type": "string", "enum": ["newton", "table", "omega"], "description": "dk port solver: newton (the default), table (one port voltage) or omega (one diode port)"}, "fmax": {}, "out": {"type": "string", "description": "a .dsp path to write"}}),
@@ -1544,6 +1550,13 @@ impl Headless {
                 let p = s("path").ok_or_else(|| tool_err("export_spice needs `path`: a .bsc file on disk to export (flat by default; `hier: true` for the hierarchical deck). It exports a saved file, not the open document: the hierarchical writer needs the raw sheets, which loading the open document flattens away. An upload (`content` or `base64` plus `name`) exports those bytes instead."))?;
                 let deck = crate::sim::export_spice_path_with(std::path::Path::new(&p), hier).map_err(diags_err)?;
                 Ok(json!({"path": p, "hier": hier, "netlist": deck}))
+            }
+            // The bill of materials reads a file on disk, like `bspice bom`: the sheets are resolved from its folder and
+            // the shipped part library gives the maker and package of a part whose model names one. No upload form.
+            "get_bom" => {
+                let p = s("path").ok_or_else(|| tool_err("get_bom needs `path`: a .bsc file on disk to build the bill of materials of (its sheet files are read from its folder)."))?;
+                let bom = crate::bom::from_path(std::path::Path::new(&p)).map_err(diags_err)?;
+                Ok(bom.to_json())
             }
             "run_analysis" => match upload.as_ref() {
                 Some(up) => self.simulate_upload(up, a),
@@ -3469,6 +3482,10 @@ impl Session {
         // export_spice reads a file on disk, never the window: the app has no such method, and the hierarchical writer
         // needs the raw document, which the app's open one no longer has (loading flattens its sheets away).
         if name == "export_spice" {
+            return self.headless.call(name, args).map(|v| (v, "headless"));
+        }
+        // get_bom reads a file on disk too: the window has no such method, and a loaded document has no sheets left.
+        if name == "get_bom" {
             return self.headless.call(name, args).map(|v| (v, "headless"));
         }
         if LOCAL_WITH_DOC.contains(&name) {
@@ -6703,6 +6720,46 @@ mod platform_tests {
         for t in &list {
             assert!(t["inputSchema"]["properties"].get("file").is_none(), "{} takes `file`, which is a bspice app global", t["name"]);
         }
+    }
+
+    /// The bill of materials is an MCP tool with its schema (a `path`, required), and the headless call answers the
+    /// same object `bspice bom --format json` prints. A call without a path says what it needs.
+    #[test]
+    fn get_bom_is_a_tool_with_a_schema_and_a_headless_answer() {
+        let t = tools().into_iter().find(|t| t["name"] == "get_bom").expect("get_bom is in tools/list");
+        assert_eq!(t["inputSchema"]["required"], json!(["path"]));
+        assert_eq!(t["inputSchema"]["properties"]["path"]["type"], json!("string"));
+        assert!(t["description"].as_str().unwrap_or("").contains("one row per group of identical parts"), "{}", t["description"]);
+
+        let dir = std::env::temp_dir().join(format!("bs-mcp-bom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("divider.bsc");
+        std::fs::write(
+            &f,
+            json!({"bsc": 1, "name": "divider", "parts": [
+                {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 10}},
+                {"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}},
+                {"id": "R2", "type": "res", "pins": [[4, 0], [0, 4]], "p": {"r": 1000}},
+                {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": [], "probes": []})
+            .to_string(),
+        )
+        .unwrap();
+        let mut h = Headless::default();
+        let v = h.call("get_bom", &json!({"path": f.to_string_lossy()})).expect("get_bom");
+        assert_eq!(v["rows"][0]["designators"], json!(["R1", "R2"]), "the two 1 k parts are one row");
+        assert_eq!(v["rows"][0]["type"], json!("res"));
+        assert_eq!(v["rows"][0]["value"], json!("1 kΩ"));
+        assert_eq!(
+            v["excluded"],
+            json!([
+                {"type": "gnd", "quantity": 1, "reason": "a ground symbol"},
+                {"type": "vdc", "quantity": 1, "reason": "an ideal source used as stimulus"}
+            ])
+        );
+        let e = h.call("get_bom", &json!({})).unwrap_err();
+        assert!(e.message.starts_with("get_bom needs `path`"), "{}", e.message);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// End to end without a child: `simulate`, `run_analysis` and `export_spice` on an upload answer like the same file
