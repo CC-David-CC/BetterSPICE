@@ -296,7 +296,8 @@ export function webBuild(version: string): Plugin {
     enforce: 'pre',
     configResolved(c) { outDir = resolve(c.root, c.build.outDir); root = c.root; },
     // the share-preview tags (description, canonical, og:*, twitter) go into the web build's index.html only
-    transformIndexHtml: { order: 'pre', handler: (html: string) => html.replace('</head>', `  ${shareTags()}
+    // and the page title a search engine shows before the app sets its own (the app then names the open file)
+    transformIndexHtml: { order: 'pre', handler: (html: string) => html.replace('<title>BetterSPICE</title>', '<title>BetterSPICE: free circuit simulator in your browser</title>').replace('</head>', `  ${shareTags()}
 </head>`) },
     // the examples are bundled into the page (import.meta.glob in panels/examples/data.ts): the .bsc text and the index
     load(id) {
