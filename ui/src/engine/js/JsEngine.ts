@@ -512,6 +512,22 @@ export class JsEngine implements LiveEngine {
       return false;
     } finally { this.ptranRef = null; set(g0, all0); }
   }
+  /** Whether a node row of the assembled matrix is below gmin: a net whose only DC "coupling" is the finite-difference
+   *  residue of a current source (the `offline` controller's VDD pin behind its bootstrap capacitor has no conductance
+   *  there) has no DC path to ground, but its row is not exactly zero and the LU accepts it. engine.rs's DC solve meets
+   *  such a net as a singular pivot and falls back to the gmin on every net (W_GMIN_SHUNT); this makes that fallback
+   *  happen here too. Rows of nets held by the weak-net gmin, a branch or a real conductance are above it. */
+  private dcFloating(): boolean {
+    const S = this.S, A = this.A, g = this.gmin;
+    for (let r = 0; r < this.N - 1; r++) {
+      const o = r * S;
+      if (Math.abs(A[o + r]) >= g) continue;
+      let m = 0;
+      for (let k = 0; k < S; k++) { const v = Math.abs(A[o + k]); if (v > m) { m = v; if (m >= g) break; } }
+      if (m < g) return true;
+    }
+    return false;
+  }
   /** The DC solve of operatingPoint: the pseudo-transient with the discrete states held. False when a step fails. */
   private dcSolve(dt0 = Math.min(this._dt, OP_DT)): boolean {
     const S = this.S;
@@ -520,6 +536,9 @@ export class JsEngine implements LiveEngine {
       // a pass that does not converge (a switch closing around a saturated op-amp in a later round) is tried again with
       // an eighth of the step, as a transient step is, at most 12 times; the steps grow by 4 from there instead of 10
       if (this.stepOnce(dt, true)) { if (++cuts > 12) return false; dt /= 8; grow = 4; pass--; continue; }
+      // a converged pass that leaves a net with no conductance at all is not a solved DC point: report the solve as
+      // failed, so dcRetry takes the gmin-stepping path (and keeps the gmin on every net, as engine.rs does)
+      if (this.dcFloating()) return false;
       let moved = 0;
       for (let k = 0; k < S; k++) moved = Math.max(moved, Math.abs(this.x[k] - last[k]) / (1e-6 + 1e-6 * Math.abs(this.x[k])));
       last.set(this.x);
@@ -1156,10 +1175,13 @@ export class JsEngine implements LiveEngine {
     // a program halted by its debugger holds the circuit where it is until debug resumes it (live.rs advance)
     if (this.dbgDevs.length && this.debugHalted()) { flushNotes(); rep.wallMs = performance.now() - t0; return rep; }
     const dt = this._dt;
-    // whole live steps, as before (the caller carries the remainder); the last step may end past them, as live.rs advance
-    // steps while t is short of the target (after an event the steps are shorter and do not land on the live step grid)
+    // whole live steps (the caller carries the remainder); the last step may end past them, as live.rs advance steps while
+    // t is short of the target (after an event the steps are shorter and do not land on the live step grid). A request
+    // shorter than one live step - the remainder of the last interval of a run - is stepped to the requested time, as
+    // live.rs advance does: flooring it to no whole step answered "no step" for ever there (a run stopped 3.4e-9 s short
+    // of 4 ms and every later advance returned nothing).
     const n = Math.floor(simSec / dt + 1e-9);
-    const tStart = this.t, target = tStart + n * dt;
+    const tStart = this.t, target = tStart + (n > 0 ? n * dt : Math.max(0, simSec));
     let k = 0;
     while (target - this.t > 1e-9 * dt) {
       let r = this.step();
