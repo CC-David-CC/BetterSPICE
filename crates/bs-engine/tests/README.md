@@ -76,6 +76,8 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `f5_live_fixes.rs` | Live engine fixes: first step from the set maximum step, the step after a value edit, the LDO's source and sink split and the note for unused Setup options. |
 | `f9_uc384x.rs` | The `uc384x` controller against the RC oscillator, the current-sense threshold and the UVLO thresholds. |
 | `failure.rs` | Failure analysis stage 1 (E2): the failure-mode table and its shares, every fault transform, and the single-fault runner's severities, JSON/CSV and same-seed rows. |
+| `fmea_interval.rs` | Failure analysis stage 3 (E4b), the input bracket: `rateSpread` 1 is off and byte-identical to no argument, the low/high figures of one part, two in series, the x1.2 factor and the worked structure at its declared temperature, the nominal figure fixed, the bad-factor refusal and the "input bracket, never a confidence interval" wording. |
+| `fmea_temperature.rs` | Failure analysis stage 3 (E4b), the Arrhenius factor: the closed form and exactly 1 at the 40 C reference, the two class activation energies at 25/55/85/105/-40 C, the 20 kinds' `Ea` and the own-estimate source rule, the part-temperature precedence, the accelerated part and CSV figures, the -273..1000 C refusal and the fault rows unchanged by the estimate's temperature. |
 | `four.rs` | P2: `.four` (ngspice Fourier analysis) on the shared Fourier core: signal and window picking, the table shape, a bad option as one diagnostic, and the `verification/circuits` runs against W43's ngspice-47 tables. |
 | `fx1_final.rs` | Engine regressions found by bug hunters and fixed together. |
 | `fx2_inamp_newton.rs` | The `inamp` at plus and minus 5 V meets its own step equations because its target row has an exact Jacobian. |
@@ -98,6 +100,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `hunt_hk.rs` | Engine regressions found against closed forms. |
 | `ic3_param_edges.rs` | The causes of the red `ext_param_edges` cases one by one: a gas sensor curve with no finite Rs and a crystal with cm at or above c0 + cl are refused, a live gas edit keeps the variant curve, an ldo with IN and OUT on the same edge and an inamp at gbw 1 PHz step normally. |
 | `ics.rs` | Analog IC macromodels: op-amp, comparator with hysteresis, reference, LDO, buck, 555, logic gates, flip-flop, counter, `pwmgen` and `ctrl`. |
+| `importance.rs` | Failure analysis stage 3 (E4b), Birnbaum importance: the series/parallel/k-of-n and series-of-blocks closed forms, the +-1 % numeric-derivative check, ranking and ties, the two CSV columns before `pFail`, the zero-rate part, the no mission-time case and same-seed determinism on 1 and 6 threads. |
 | `iso_ground.rs` | Isolated grounds: a `gnd` part with a `net` name is its own domain, tied to the main ground only through its isolation barrier. |
 | `iso_parts.rs` | Isolating parts with two grounds: the isolated DC/DC and the isolated gate driver. |
 | `jump_breakpoint.rs` | The jump step with a breakpoint inside it must not step past a stop breakpoint. |
@@ -169,6 +172,7 @@ Integration tests of the engine, one file per topic. Most build a small circuit 
 | `spice_names.rs` | A source written with ngspice's parameter names is read as BetterSPICE's, and a part that sets both is told which one is used. |
 | `states_at_solution.rs` | The integration states of a converged transient step and of the operating point are the solution's: a current step into C and a diode against its closed form (second order in the step), and a diode with a diffusion charge that stays at its operating point. |
 | `stress.rs` | Overstress warnings: each code with a circuit that triggers it and one that must not. |
+| `structure.rs` | Failure analysis stage 3 (E4b), the declared reliability structure: parallel 2 and 3, 2-of-3, 3-of-5, a group in series with a single part, the two parallel groups with an unnamed part, the `pFail`/`pFailSeries` identity, the `sim.failure.structure` parser and its `E_PARAM` refusals, `fit: 0` in a parallel group and same-seed determinism. |
 | `subckt.rs` | Generic subcircuit or IC: no model, vendor model, behavioural equivalent. |
 | `temperature.rs` | The circuit temperature `sim.temp` against hand calculations with the SPICE temperature equations and datasheet tempcos. |
 | `text_params.rs` | A text parameter such as a catalog id that looks like a number is not read as a number. |

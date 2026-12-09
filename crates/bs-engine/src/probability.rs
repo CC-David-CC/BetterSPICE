@@ -213,10 +213,21 @@ impl Structure {
                     ));
                 }
                 if let Some(&first) = seen.get(part.as_str()) {
-                    return Err(bad(
-                        format!("The reliability structure names {part} twice (in the group {} and in the group {n}). A part is one block; name it once.", first + 1),
-                        format!("Remove {part} from one group, or merge the groups."),
-                    ));
+                    let (message, fix) = if first == gi {
+                        (
+                            format!(
+                                "The reliability structure names {part} twice in the group {}. A part is one block; name it once.",
+                                bracket(&g.parts)
+                            ),
+                            format!("Remove one {part} entry from the group."),
+                        )
+                    } else {
+                        (
+                            format!("The reliability structure names {part} twice (in the group {} and in the group {n}). A part is one block; name it once.", first + 1),
+                            format!("Remove {part} from one group, or merge the groups."),
+                        )
+                    };
+                    return Err(bad(message, fix));
                 }
                 seen.insert(part.as_str(), gi);
             }

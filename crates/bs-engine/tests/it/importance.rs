@@ -570,8 +570,8 @@ fn unequal_rates_rank_the_rarest_part_first_in_a_two_of_three_group() {
 
 /// A parallel pair in series with an unequal part (fits 1000/500 in the pair, R3 = 250 FIT in series): the block
 /// derivative is scaled by the other blocks' reliabilities, `dP/dp_1 = (1 - p3) p2 = 0.047566425699779764`,
-/// `dP/dp_2 = (1 - p3) p1 = 0.09281300944373731` and `dP/dp_3 = p1 p2 = 0.004641133888384227`. The series part with
-/// the smallest rate is the **least** important here; the order is R2, R1, R3, and the system figure is
+/// `dP/dp_2 = (1 - p3) p1 = 0.09281300944373731` and `dP/dp_3 = 1 - p1 p2 = 0.9953588661116157`. The series part with
+/// the smallest rate is the **most** important here; the order is R3, R2, R1, and the system figure is
 /// 0.02921663185605916.
 #[test]
 fn the_series_of_blocks_with_unequal_rates_is_the_block_product() {

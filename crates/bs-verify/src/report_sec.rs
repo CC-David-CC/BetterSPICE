@@ -1343,7 +1343,7 @@ fn failure(cx: &Ctx) -> String {
         _ => "operating point",
     };
     b.push_str(&format!(
-        "<p class=\"sub\">Mission time {} h, judged on the {base_word}, cascade up to {} step(s). P = 1 - exp(-lambda x T x 1e-9), with lambda the summed FIT of the modes a run found failing and T in hours.</p>",
+        "<p class=\"sub\">Mission time {} h, judged on the {base_word}, cascade up to {} step(s). Without a declared structure P = 1 - exp(-lambda x T x 1e-9), with lambda the summed FIT of the modes a run found failing and T in hours; with one, the structure's figure follows from the part probabilities.</p>",
         sig4(hours),
         rep.max_depth
     ));
