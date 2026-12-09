@@ -1,0 +1,22 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "com.bspicesim.open-in-betterspice",
+  "name": "BetterSPICE",
+  "description": "Opens the project's schematic in BetterSPICE, a free live circuit simulator.",
+  "runtime": {
+    "type": "python",
+    "min_version": "3.9"
+  },
+  "actions": [
+    {
+      "identifier": "open-in-betterspice",
+      "name": "Open in BetterSPICE",
+      "description": "Imports the project's root schematic into BetterSPICE and opens it, running live.",
+      "show-button": true,
+      "scopes": ["pcb", "schematic"],
+      "entrypoint": "open_in_betterspice.py",
+      "icons-light": ["icon-24.png", "icon-48.png"],
+      "icons-dark": ["icon-24.png", "icon-48.png"]
+    }
+  ]
+}

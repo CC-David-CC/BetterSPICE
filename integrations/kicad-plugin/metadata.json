@@ -1,0 +1,31 @@
+{
+  "$schema": "https://go.kicad.org/pcm/schemas/v1",
+  "name": "BetterSPICE",
+  "description": "Opens the project's schematic in BetterSPICE, a free live circuit simulator.",
+  "description_full": "Open in BetterSPICE adds one button to KiCad. It finds the root schematic of the open project, imports it into BetterSPICE and opens it there. The circuit runs while you change values, and every wire shows its voltage as colour.\n\nBetterSPICE is free and open source. It reads KiCad 6 to 10 schematics, sub-sheets included, and checks the import against KiCad's own nets.\n\nThe button is in the PCB editor, because KiCad 9 and 10 run plugins there only. The schematic editor gets it when KiCad adds plugin support for it.\n\nThe plugin needs the BetterSPICE desktop app. If it is not installed, the plugin offers the browser app at app.bspicesim.com and the download link. Vendor models need the desktop app.\n\nThe first time, KiCad installs the plugin's Python library (kicad-python) and needs an internet connection for that.",
+  "identifier": "com.bspicesim.open-in-betterspice",
+  "type": "plugin",
+  "author": {
+    "name": "Arwid",
+    "contact": {
+      "email": "info@bspicesim.com",
+      "web": "https://bspicesim.com"
+    }
+  },
+  "license": "MIT",
+  "resources": {
+    "homepage": "https://bspicesim.com",
+    "download": "https://bspicesim.com/#download"
+  },
+  "tags": ["simulation", "spice", "schematic", "import"],
+  "versions": [
+    {
+      "version": "1.0.0",
+      "status": "stable",
+      "kicad_version": "9.0",
+      "runtime": "ipc",
+      "platforms": ["windows", "macos", "linux"],
+      "download_url": "https://github.com/arwidcool/BetterSPICE/releases/download/kicad-plugin-1.0.0/com.bspicesim.open-in-betterspice-1.0.0.zip"
+    }
+  ]
+}

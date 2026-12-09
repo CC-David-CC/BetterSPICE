@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-157 -143 500 500">
+<defs>
+<linearGradient id="inL" gradientUnits="userSpaceOnUse" x1="-112" x2="-39" y1="0" y2="0"><stop offset="0" stop-color="#FF6B00" stop-opacity="0.2"/><stop offset="1" stop-color="#FF6B00" stop-opacity="0.8"/></linearGradient>
+<linearGradient id="inR" gradientUnits="userSpaceOnUse" x1="225" x2="298" y1="0" y2="0"><stop offset="0" stop-color="#FF6B00" stop-opacity="0.8"/><stop offset="1" stop-color="#FF6B00" stop-opacity="0.2"/></linearGradient>
+</defs>
+<rect x="-157" y="-143" width="500" height="500" fill="#0D0D0D"/>
+<path d="M-112 107.48 H-39" stroke="url(#inL)" stroke-width="12" fill="none"/>
+<path d="M225 107.48 H298" stroke="url(#inR)" stroke-width="12" fill="none"/>
+<circle cx="-125" cy="107.48" r="15" fill="#0D0D0D" stroke="#FF6B00" stroke-opacity="0.6" stroke-width="8"/>
+<circle cx="311" cy="107.48" r="15" fill="#0D0D0D" stroke="#FF6B00" stroke-opacity="0.6" stroke-width="8"/>
+<path d="M-39 107.48 L5 107.48 L27 41.48 L71 173.48 L115 41.48 L159 173.48 L181 107.48 L225 107.48" stroke="#FF6B00" stroke-width="17" fill="none" stroke-linejoin="round" stroke-linecap="butt"/>
+</svg>
