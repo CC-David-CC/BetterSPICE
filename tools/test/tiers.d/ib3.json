@@ -23,7 +23,7 @@
     {
       "id": "ignored-examples-live-stepwise",
       "only": ["weekly"],
-      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "live_sim_identity", "--", "--ignored", "--nocapture", "all_examples_live_equals_simulate_stepwise"],
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-engine", "--test", "it", "--", "--ignored", "--nocapture", "live_sim_identity::all_examples_live_equals_simulate_stepwise"],
       "timeout_s": 3600,
       "lane": "cargo-ignored",
       "parse": "cargo",

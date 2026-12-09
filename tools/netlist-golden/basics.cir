@@ -178,6 +178,13 @@ R1 IN INTEGRATED 5e4
 C1 INTEGRATED 0 1e-7
 C2 IN DIFFERENTIATED 2e-8
 R2 DIFFERENTIATED 0 1e3
+*#### basics/redundant-supply-reliability.bsc
+* A redundant supply leg: one dropper and two parallel loads
+* exported by bs-engine for ngspice
+V1 V12 0 DC 1.2e1
+R1 V12 OUT 1e2
+R2 OUT 0 1e3
+R3 OUT 0 1e3
 *#### basics/resistor-divider-as-supply-load-regulation.bsc
 * A resistor divider is not a power supply: the load pulls the output down
 * exported by bs-engine for ngspice

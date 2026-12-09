@@ -11,11 +11,9 @@
         "-p",
         "bs-engine",
         "--test",
-        "parity_sources",
-        "--test",
-        "parity_measure",
-        "--test",
-        "parity_hier"
+        "it",
+        "--",
+        "parity_"
       ],
       "timeout_s": 1800,
       "lane": "cargo",

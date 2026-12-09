@@ -60,6 +60,7 @@ exceptions = [
     { crate = "bs-update", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-verify", allow = ["AGPL-3.0-or-later"] },
     { crate = "bs-wasm", allow = ["AGPL-3.0-or-later"] },
+    { crate = "workspace-hack", allow = ["AGPL-3.0-or-later"] },
 ]
 
 # Each workspace crate points at the one LICENSE file at the repository root.
@@ -130,6 +131,11 @@ license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
 
 [[licenses.clarify]]
 crate = "bs-wasm"
+expression = "AGPL-3.0-or-later"
+license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
+
+[[licenses.clarify]]
+crate = "workspace-hack"
 expression = "AGPL-3.0-or-later"
 license-files = [{ path = "../../LICENSE", hash = 0x00000000 }]
 

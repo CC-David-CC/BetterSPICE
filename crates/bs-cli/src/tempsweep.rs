@@ -20,12 +20,14 @@ pub struct Run {
     pub supply: Option<(String, String, f64)>,
 }
 
-/// A number as a label shows it (up to 4 significant digits, as the app's stepRuns.ts numText).
+/// A number as a label shows it (up to 4 significant digits, as the app's stepRuns.ts numText). An extreme value keeps the
+/// exponent form: its plain decimal expansion runs to hundreds of digits (D32: a message number is at most 20 digits).
 pub fn num_text(v: f64) -> String {
     let s = format!("{:.3e}", v);
     let x: f64 = s.parse().unwrap_or(v);
     let mut t = format!("{x}");
-    if t.contains('e') {
+    let digits = t.trim_start_matches('-').chars().filter(|c| c.is_ascii_digit()).count();
+    if t.contains('e') || digits > 20 {
         t = format!("{x:e}");
     }
     t
@@ -392,5 +394,11 @@ mod tests {
         assert_eq!(num_text(10.799999999), "10.8");
         assert_eq!(num_text(-40.0), "-40");
         assert_eq!(temp_label(22.5), "22.5 °C");
+        // a label never expands an extreme value into a 300-digit decimal (D32: the MCP fuzzer refuses a number of more
+        // than 20 digits in a message)
+        assert_eq!(num_text(1e-300), "1e-300");
+        assert_eq!(num_text(1e300), "1e300");
+        assert_eq!(num_text(-1.5e-300), "-1.5e-300");
+        assert!(num_text(1e-300).chars().filter(|c| c.is_ascii_digit()).count() <= 20);
     }
 }

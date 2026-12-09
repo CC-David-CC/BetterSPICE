@@ -153,6 +153,21 @@ C30 C30_esr 0 1e-7
 L31 TWO_100N N_26_35 1e-9
 RC31_ESR N_26_35 C31_esr 2e-2
 C31 C31_esr 0 1e-7
+*#### power-management/high-side-shunt-failure-estimate.bsc
+* High-side shunt monitor: the failure estimate of the load losing power
+* exported by bs-engine for ngspice
+V12 N_2_8 0 DC 1.2e1
+* F1 (fuse): exported at its cold resistance; ngspice does not blow it
+RF1 N_2_8 N_10_8 4e-2
+RS1 N_10_8 N_19_4 1e-2
+RS2 N_10_8 N_19_4 1e-2
+* J1 (conn) on N_19_4: approximate-class model, not exported
+* J2 (conn) on N_19_4: approximate-class model, not exported
+RL N_19_4 0 1.2e1
+* U1 (csa) on N_10_8 N_19_4 N_18_22 N_8_17 0 N_23_20: approximate-class model, not exported
+V33 N_8_17 0 DC 3.3e0
+VR N_23_20 0 DC 1.65e0
+* TP1 (tp) on N_18_22: approximate-class model, not exported
 *#### power-management/hlk-pm01-mains-supply-fuse-mov.bsc
 * Mains to 5 V with an HLK-PM01 module, a fuse and a varistor
 * exported by bs-engine for ngspice
