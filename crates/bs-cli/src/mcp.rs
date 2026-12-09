@@ -3556,7 +3556,7 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
 //   schemas ask for a circuit file path and a yes/no confirmation, nothing else;
 // - the request carries no `_meta`: whether the 2026-07-28 revision requires per-request metadata on a server->client
 //   request (and which) is not verified here (its page was not available to this change), so no field is guessed.
-//   Form-mode questions are what the tested contract covers; the digest check is the named follow-up (M2b);
+//   Form-mode questions are what the tested contract covers; checking that revision's elicitation page is a follow-up;
 // - a schema is flat primitives, each with a title and a description, at most three fields (`check_form_schema`); a bad
 //   one is a programming error (-32602), never a question;
 // - one outstanding question at a time: the loop is blocked in the tool and v1 never elicits from a task worker;
