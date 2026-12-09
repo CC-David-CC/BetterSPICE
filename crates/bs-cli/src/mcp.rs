@@ -592,6 +592,37 @@ fn upload_stem(name: &str) -> String {
     }
 }
 
+// ---------------------------------------------------------------- import_file {path} (M3 follow-up)
+//
+// The upload form of `import_file` is held to the importer's extension allowlist. The `path` form read any file the
+// caller named, so a `.txt` or a `.pdf` reached the importer and came back as its generic "not a schematic" diagnostic.
+// The path form now refuses an extension no reader here handles, with the upload refusal's wording and a fix. It does
+// NOT get the upload size/plain-name checks: a local path may be a large KiCad/LTspice project archive, and the
+// importer has its own, larger guards for those.
+
+/// The extensions `import_file` reads: every importer format, plus the native `.bsc` (a circuit the program reads;
+/// `open_circuit` is the tool that opens one).
+fn import_ext_ok(ext: &str) -> bool {
+    ext == "bsc" || bs_import::IMPORT_EXTS.contains(&ext)
+}
+
+/// The `path` form of `import_file`: only the extension rule. No size and no plain-name rule - the file is read by the
+/// importer with its own guards, and a 200 MB `.zip` of a KiCad project is a legitimate import.
+fn check_import_path(raw: &str) -> Result<(), hub::RpcError> {
+    let pb = PathBuf::from(raw);
+    let name = pb.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    if import_ext_ok(&ext) {
+        return Ok(());
+    }
+    let shown = shown_name(&name);
+    let shown_ext = if ext.is_empty() { "no file extension".to_string() } else { format!("\".{ext}\"") };
+    Err(upload_param_err(
+        format!("import_file does not read a \"{shown}\" file (format: {shown_ext}): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format."),
+        "Pass a .kicad_sch, .kicad_pro, .zip, .asc, .epro, .cir or another format docs/AGENT_API.md names.",
+    ))
+}
+
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
 const LOCAL_WITH_DOC: &[&str] = &["get_report", "verify_circuit", "get_derating", "fmea", "export_faust"];
@@ -3310,6 +3341,13 @@ impl Session {
             self.refuse_headless(name)?;
             return self.headless.call(name, args).map(|v| (v, "headless"));
         }
+        // M3 follow-up: the `path` form of `import_file` only refuses an extension no reader here handles. No size
+        // and no plain-name check: a local path may be a large KiCad/LTspice archive the importer reads itself.
+        if name == "import_file" && !has_upload(args) && has_explicit_path(args) {
+            if let Some(p) = args.get("path").and_then(Value::as_str) {
+                check_import_path(p)?;
+            }
+        }
         if name == "get_events" {
             let who = self.who;
             if let Some(app) = self.app() {
@@ -4888,10 +4926,108 @@ pub fn env_port() -> u16 {
     }
 }
 
-/// One line from the client as the loop sees it: a parsed message, a line that is not JSON, or a stdin read failure.
+// ---------------------------------------------------------------- the input line cap (M3 follow-up)
+//
+// The stdio reader used `read_until(b'\n')` without a limit: a client could make the server hold (and then parse) a
+// line of any size, which is memory the server did not choose to spend. One line is now capped; a longer line is not
+// stored, but drained to its newline so the next request starts clean, and answered with one JSON-RPC error that names
+// the limit and never echoes the line. The server stays alive and reads the next line. `BSPICE_MCP_MAX_LINE`
+// overrides the cap.
+
+/// Longest input line the stdio server reads: 32 MiB (33,554,432 bytes). Above the largest line the 20 MiB upload
+/// contract can produce (a base64 upload at the cap is about 28 MB), so the documented upload limit stays reachable
+/// with the default.
+pub const MAX_LINE_BYTES: usize = 32 * 1024 * 1024;
+/// The variable that overrides [`MAX_LINE_BYTES`] (a whole number of bytes).
+pub const MAX_LINE_ENV: &str = "BSPICE_MCP_MAX_LINE";
+
+/// `BSPICE_MCP_MAX_LINE`, or the default. A value that is not a positive whole number is reported, not silently used.
+fn max_line_bytes() -> usize {
+    match std::env::var(MAX_LINE_ENV) {
+        Ok(s) => line_limit_from(Some(s.as_str())),
+        Err(_) => MAX_LINE_BYTES,
+    }
+}
+
+/// The parsed cap (`None`: the default).
+fn line_limit_from(raw: Option<&str>) -> usize {
+    let Some(s) = raw else { return MAX_LINE_BYTES };
+    match s.trim().parse::<usize>() {
+        Ok(n) if n > 0 => n,
+        _ => {
+            eprintln!("bspice mcp: {MAX_LINE_ENV}={s} is not a positive whole number of bytes. Using {MAX_LINE_BYTES}.");
+            MAX_LINE_BYTES
+        }
+    }
+}
+
+/// One line as [`read_line_capped`] left it.
+#[derive(Debug, PartialEq, Eq)]
+enum LineRead {
+    /// stdin ended before any byte of a line (`bspice mcp` exits as it always has on EOF).
+    Eof,
+    /// A line, stored in the caller's buffer without its terminating newline.
+    Line,
+    /// A line longer than the cap: drained up to and including its newline (or to EOF) and nothing of it stored, so a
+    /// client cannot make the server hold or parse it. `bytes` is the line's full length, without the newline.
+    TooLong { bytes: usize },
+}
+
+/// Read one `\n`-terminated line from `r` without ever storing more than `limit` bytes of it. A longer line is drained
+/// in place (through the reader's own buffer) and never copied, so its size cannot grow the server's allocation, and
+/// the next line starts clean.
+fn read_line_capped<R: BufRead>(r: &mut R, limit: usize, out: &mut Vec<u8>) -> std::io::Result<LineRead> {
+    out.clear();
+    let mut seen = 0usize; // the line's length so far, also past the cap
+    let mut too_long = false;
+    loop {
+        let available = r.fill_buf()?;
+        if available.is_empty() {
+            // EOF: a last line without a newline was always read (and is still capped)
+            return Ok(if seen == 0 {
+                LineRead::Eof
+            } else if too_long {
+                LineRead::TooLong { bytes: seen }
+            } else {
+                LineRead::Line
+            });
+        }
+        let (chunk, ended) = match available.iter().position(|b| *b == b'\n') {
+            Some(i) => (&available[..i], true),
+            None => (&available[..], false),
+        };
+        seen += chunk.len();
+        if !too_long && out.len() + chunk.len() <= limit {
+            out.extend_from_slice(chunk);
+        } else if !too_long {
+            // over the cap: drop what was copied and only count the rest
+            too_long = true;
+            out.clear();
+        }
+        let used = chunk.len() + usize::from(ended);
+        r.consume(used);
+        if ended {
+            return Ok(if too_long { LineRead::TooLong { bytes: seen } } else { LineRead::Line });
+        }
+    }
+}
+
+/// The JSON-RPC error one over-long line gets: it names the length and the limit, and never contains (or echoes) the
+/// line, which was not read as a request.
+fn line_too_long_error(bytes: usize, limit: usize) -> Value {
+    json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32600, "message": format!(
+        "Invalid Request: the input line is {} bytes, more than the {} bytes one line may hold ({}). The line was dropped without being read; the server reads the next line. Send a smaller request, or start bspice with a larger {}.",
+        fmt_bytes(bytes), fmt_bytes(limit), MAX_LINE_ENV, MAX_LINE_ENV
+    )}})
+}
+
+/// One line from the client as the loop sees it: a parsed message, a line that is not JSON, a line over the cap, or a
+/// stdin read failure.
 enum Incoming {
     Msg(Value),
     Bad(String),
+    /// One line was longer than the cap: answered with [`line_too_long_error`], then the loop keeps reading.
+    TooLong { bytes: usize, limit: usize },
     Fatal(String),
 }
 
@@ -4910,16 +5046,22 @@ pub fn run_stdio() -> ExitCode {
     srv.set_elicits(elicits.clone());
     let (tx, rx) = mpsc::channel::<Incoming>();
     let reader_elicit = elicits.clone();
+    let line_limit = max_line_bytes();
     let reader = std::thread::Builder::new().name("bspice-mcp-stdin".into()).spawn(move || {
         let stdin = std::io::stdin();
         let mut input = stdin.lock();
         let mut raw = Vec::new();
         loop {
             // bytes, not `lines()`: one line that is not UTF-8 used to end the server (exit 0) without a word
-            raw.clear();
-            match input.read_until(b'\n', &mut raw) {
-                Ok(0) => break,
-                Ok(_) => {}
+            match read_line_capped(&mut input, line_limit, &mut raw) {
+                Ok(LineRead::Eof) => break,
+                Ok(LineRead::Line) => {}
+                Ok(LineRead::TooLong { bytes }) => {
+                    if tx.send(Incoming::TooLong { bytes, limit: line_limit }).is_err() {
+                        break;
+                    }
+                    continue;
+                }
                 Err(e) => {
                     drop(tx.send(Incoming::Fatal(e.to_string())));
                     break;
@@ -4963,6 +5105,11 @@ pub fn run_stdio() -> ExitCode {
             }
             Incoming::Bad(e) => {
                 if !write_line(&out, &json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": e}})) {
+                    break;
+                }
+            }
+            Incoming::TooLong { bytes, limit } => {
+                if !write_line(&out, &line_too_long_error(bytes, limit)) {
                     break;
                 }
             }
@@ -6272,6 +6419,11 @@ mod platform_tests {
         e.data.as_ref().and_then(|d| d.pointer("/diags/0/code")).and_then(|c| c.as_str()).unwrap_or("").to_string()
     }
 
+    /// The fix a refusal carries in `data.diags`, as the wire contract names it.
+    fn upload_fix(e: &hub::RpcError) -> String {
+        e.data.as_ref().and_then(|d| d.pointer("/diags/0/fix")).and_then(|f| f.as_str()).unwrap_or("").to_string()
+    }
+
     fn upload_args(name: &str, text: &str) -> Value {
         json!({"name": name, "content": text})
     }
@@ -6558,5 +6710,115 @@ mod platform_tests {
             let e = parse(bad.clone()).expect_err("a negative mission time must be refused").to_string();
             assert!(e.contains("missionHours") && e.contains("hours from 0 up"), "{bad}: {e}");
         }
+    }
+
+    // ------------------------------------------------------------ M3 follow-up 1: the input line cap
+
+    /// The reader used to hold a line of any size. The cap is `BSPICE_MCP_MAX_LINE` or 32 MiB: a line exactly at the cap
+    /// is read, a longer one is reported with its full length and dropped (never stored), the next line is read
+    /// normally, and the refusal is one `-32600` that names the counts and the variable and contains nothing of the
+    /// line.
+    #[test]
+    fn an_mcp_input_line_over_the_cap_is_refused_and_the_next_line_is_read() {
+        let limit = 64;
+        let mut stream: Vec<u8> = Vec::new();
+        stream.extend_from_slice(b"{\"a\":1}\n");
+        stream.extend_from_slice(&vec![b'x'; limit]); // exactly at the cap
+        stream.push(b'\n');
+        stream.extend_from_slice(&vec![b'y'; limit + 200]); // over the cap
+        stream.push(b'\n');
+        stream.extend_from_slice(b"{\"b\":2}"); // a last line may end at EOF
+        let mut r = std::io::Cursor::new(stream);
+        let mut out = Vec::new();
+        assert_eq!(read_line_capped(&mut r, limit, &mut out).unwrap(), LineRead::Line);
+        assert_eq!(out, b"{\"a\":1}");
+        assert_eq!(read_line_capped(&mut r, limit, &mut out).unwrap(), LineRead::Line);
+        assert_eq!(out.len(), limit, "a line exactly at the cap is read");
+        let too = read_line_capped(&mut r, limit, &mut out).unwrap();
+        assert_eq!(too, LineRead::TooLong { bytes: limit + 200 }, "a longer line is reported, never stored: {too:?}");
+        assert!(out.is_empty(), "the refused line is dropped, not copied: {} bytes", out.len());
+        assert_eq!(read_line_capped(&mut r, limit, &mut out).unwrap(), LineRead::Line);
+        assert_eq!(out, b"{\"b\":2}", "the line after a refused one is read normally");
+        assert_eq!(read_line_capped(&mut r, limit, &mut out).unwrap(), LineRead::Eof);
+        assert!(out.is_empty());
+        let refusal = line_too_long_error(limit + 200, limit);
+        assert_eq!(refusal["error"]["code"], json!(-32600));
+        assert_eq!(refusal["id"], Value::Null);
+        let msg = refusal["error"]["message"].as_str().unwrap_or_default();
+        assert!(msg.contains("264") && msg.contains("64") && msg.contains(MAX_LINE_ENV), "{msg}");
+        assert!(msg.contains("next line"), "the refusal says the server keeps reading: {msg}");
+        assert!(!msg.contains("yyy"), "the line is not echoed: {msg}");
+    }
+
+    /// `BSPICE_MCP_MAX_LINE` (a whole number of bytes) sets the cap; absent or invalid values fall back to the 32 MiB
+    /// default instead of silently changing it.
+    #[test]
+    fn the_mcp_line_limit_comes_from_the_env_or_defaults() {
+        assert_eq!(line_limit_from(None), MAX_LINE_BYTES);
+        assert_eq!(MAX_LINE_BYTES, 33_554_432, "the default is 32 MiB, above the 20 MiB upload's largest line");
+        assert_eq!(line_limit_from(Some("1048576")), 1_048_576);
+        assert_eq!(line_limit_from(Some(" 4096 ")), 4096);
+        for bad in ["0", "", "abc", "-1", "8MiB"] {
+            assert_eq!(line_limit_from(Some(bad)), MAX_LINE_BYTES, "{bad:?} must fall back to the default");
+        }
+    }
+
+    // ------------------------------------------------------------ M3 follow-up 2: import_file {path}
+
+    /// A scratch folder for one unit test, removed first so a crashed earlier run cannot lie.
+    fn test_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("bs-mcp-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// The netlist the importer accepts in the M3 tests (three parts and a ground).
+    const UNIT_CIR: &str = "* m3 upload\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 1k\n.end\n";
+
+    /// The `path` form refuses an extension `import_file` does not read, with `E_PARAM`, a message naming the format,
+    /// and a fix that lists the formats; the gate's allowlist is the importer formats plus the native `.bsc`.
+    #[test]
+    fn an_import_path_with_the_wrong_extension_is_refused() {
+        let dir = test_dir("import-path-ext");
+        let txt = dir.join("board.txt");
+        std::fs::write(&txt, UNIT_CIR).unwrap();
+        let pdf = dir.join("datasheet.pdf");
+        std::fs::write(&pdf, b"%PDF-1.4\n").unwrap();
+        let mut s = Session::new("t".into(), 1);
+        s.set_headless(true);
+        for (file, ext) in [(&txt, ".txt"), (&pdf, ".pdf")] {
+            let e = s.call_tool("import_file", &json!({"path": file.to_string_lossy()})).expect_err("not an import extension");
+            assert_eq!(upload_code(&e), "E_PARAM", "{ext}: {}", e.message);
+            assert!(e.message.contains(ext) && e.message.contains("import_file"), "{ext}: {}", e.message);
+            let fix = upload_fix(&e);
+            assert!(fix.contains(".kicad_sch") && fix.contains(".cir"), "{ext}: the refusal carries the format fix: {fix}");
+        }
+        assert!(s.headless.doc.is_none(), "a refused path opens nothing");
+        // the allowlist itself: the native .bsc and every importer format pass the extension gate; a text/document/photo
+        // extension does not
+        for ok in ["bsc", "kicad_sch", "kicad_pro", "zip", "asc", "epro", "cir", "net", "ms14"] {
+            assert!(import_ext_ok(ok), ".{ok} is a format import_file reads");
+        }
+        for no in ["txt", "pdf", "png", ""] {
+            assert!(!import_ext_ok(no), ".{no} is not a format import_file reads");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A normal `import_file {path}` still imports; the extension check is the only new rule (no size, no name rule).
+    #[test]
+    fn a_normal_import_path_still_imports() {
+        let dir = test_dir("import-path-ok");
+        let cir = dir.join("divider.cir");
+        std::fs::write(&cir, UNIT_CIR).unwrap();
+        let mut s = Session::new("t".into(), 1);
+        s.set_headless(true);
+        let (r, mode) = s.call_tool("import_file", &json!({"path": cir.to_string_lossy()})).expect("the netlist imports");
+        assert_eq!(mode, "headless");
+        assert_eq!(r["opened"], json!(true), "{r}");
+        assert!(r["counts"]["parts"].as_u64().unwrap_or(0) >= 3, "the imported netlist has parts: {r}");
+        assert!(s.headless.doc.is_some(), "an accepted path opens the imported circuit");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
