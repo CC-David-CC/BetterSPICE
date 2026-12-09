@@ -11,8 +11,9 @@
 //!   `.control` block - as soon as that line reaches it;
 //! - `unicode_deck`: a `d_state` model after a `\\` line that ends in whitespace ngspice does not treat as space:
 //!   ngspice does not join there, so the model is a card of its own;
-//! - `script_deck`: a blank first line, then a `*ng_script` title: ngspice skips the blank line, so that line is the
-//!   title and the whole deck runs as a script;
+//! - `script_deck`: a first line blank with any whitespace C `isspace` knows (empty, space, tab, vertical tab, form
+//!   feed, or a lone CR), then a `*ng_script` title: ngspice skips the blank line, so that line is the title and the
+//!   whole deck runs as a script;
 //! - `dstate_nbsp_deck`: a `d_state` model whose `state_file` is joined to its `=` by U+00A0: the name is unknown to
 //!   ngspice and the model falls back to `state.txt` in its working folder.
 //!
@@ -90,10 +91,12 @@ fn unicode_deck(ws: char) -> String {
     )
 }
 
-/// A blank first line, then `*ng_script`, then a `shell` command. ngspice skips the blank line before its title, so
-/// `*ng_script` is the title and the whole deck runs as a script (`shell echo C` ran).
-fn script_deck() -> String {
-    "\n*ng_script\nshell echo C > m_script\nV1 a 0 1\n.op\n.end\n".to_string()
+/// A first line blank with whitespace C `isspace` knows (space, tab, vertical tab, form feed, a lone CR, or empty),
+/// then `*ng_script`, then a `shell` command. ngspice skips the blank lines before its title, so `*ng_script` is the
+/// title and the whole deck runs as a script (`shell echo C` ran). `str::lines` strips one CR that ends a line (the
+/// CRLF case), so a lone CR first line is spelled with two in the deck file.
+fn script_deck(first: &str) -> String {
+    format!("{first}\n*ng_script\nshell echo C > m_script\nV1 a 0 1\n.op\n.end\n")
 }
 
 /// `state_file` and `=` joined by a non-breaking space. ngspice keeps U+00A0 inside the parameter name, so the
@@ -304,29 +307,32 @@ fn unicode_whitespace_after_two_backslashes_is_refused_before_ngspice_sees_it() 
 #[test]
 fn a_script_title_after_a_blank_line_is_refused_before_ngspice_sees_it() {
     bs_ngspice::require_ngspice!();
-    let dir = case_dir("script");
-    let deck = script_deck();
-    std::fs::write(dir.join("deck.net"), &deck).unwrap();
-    let filtered = run_child(&dir, false);
-    let filtered_marker = marker_written(&dir, SCRIPT_MARKER);
-    let raw = run_child(&dir, true);
-    let raw_marker = marker_written(&dir, SCRIPT_MARKER);
-    let _ = std::fs::remove_dir_all(&dir);
-    eprintln!(
-        "deck_join script: filtered {} (marker {filtered_marker}); raw control {} (marker {raw_marker})",
-        load_line(&filtered),
-        load_line(&raw),
-    );
-    // the control: without the filter ngspice runs the deck as a script and the command writes the marker
-    assert!(raw_marker, "with the filter off the script did not run, so the check proves nothing\n{raw}");
-    // the run under test: the `*ng_script` title was left out, so the command after it never ran
-    assert!(filtered.contains("CHILD load="), "the filtered child did not get as far as loading the deck\n{filtered}");
-    assert!(!filtered_marker, "the `*ng_script` title after a blank line reached ngspice and ran a command\n{filtered}");
-    // the filter itself: the script line is left out, nothing else
-    let lines: Vec<&str> = deck.lines().collect();
-    let (out, n, why) = bs_ngspice::deck_allow::filter(&lines);
-    assert_eq!(n, 1, "the filter left {n} line(s) out: {out:?} {why:?}");
-    assert_eq!(out[1], "* left out: *ng_script", "{out:?}");
+    // every first line blank with whitespace C `isspace` knows: ngspice skips it and runs the deck as a script
+    for first in ["", " ", "\t", "\u{b}", "\u{c}", "\r"] {
+        let dir = case_dir("script");
+        let deck = script_deck(if first == "\r" { "\r\r" } else { first });
+        std::fs::write(dir.join("deck.net"), &deck).unwrap();
+        let filtered = run_child(&dir, false);
+        let filtered_marker = marker_written(&dir, SCRIPT_MARKER);
+        let raw = run_child(&dir, true);
+        let raw_marker = marker_written(&dir, SCRIPT_MARKER);
+        let _ = std::fs::remove_dir_all(&dir);
+        eprintln!(
+            "deck_join script {first:?}: filtered {} (marker {filtered_marker}); raw control {} (marker {raw_marker})",
+            load_line(&filtered),
+            load_line(&raw),
+        );
+        // the control: without the filter ngspice runs the deck as a script and the command writes the marker
+        assert!(raw_marker, "{first:?}: with the filter off the script did not run, so the check proves nothing\n{raw}");
+        // the run under test: the `*ng_script` title was left out, so the command after it never ran
+        assert!(filtered.contains("CHILD load="), "{first:?}: the filtered child did not get as far as loading the deck\n{filtered}");
+        assert!(!filtered_marker, "{first:?}: the `*ng_script` title after a blank line reached ngspice and ran a command\n{filtered}");
+        // the filter itself: the script line is left out, nothing else
+        let lines: Vec<&str> = deck.lines().collect();
+        let (out, n, why) = bs_ngspice::deck_allow::filter(&lines);
+        assert_eq!(n, 1, "{first:?}: the filter left {n} line(s) out: {out:?} {why:?}");
+        assert_eq!(out[1], "* left out: *ng_script", "{first:?}: {out:?}");
+    }
 }
 
 #[test]

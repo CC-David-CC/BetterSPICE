@@ -113,8 +113,8 @@ pub const OPTIONS: &[&str] = &[
 /// The whitespace ngspice itself treats as space in a deck: C `isspace` (space, tab, newline, vertical tab, form feed,
 /// carriage return). Rust's `trim` and `split_whitespace` also take the other Unicode White_Space characters (U+00A0,
 /// U+2028, ...), which ngspice keeps inside a card; its `\\` join test, the text it joins and its blank-line skipping
-/// use this set only.
-fn is_c_space(c: char) -> bool {
+/// use this set only. `lib.rs`'s `has_element` uses it for the same reason.
+pub(crate) fn is_c_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
 }
 
@@ -536,6 +536,13 @@ fn word(s: &str) -> &str {
 
 /// `.options a=1 b c = 2`: every name must be on [`OPTIONS`]. The words are split at C `isspace` only, as ngspice
 /// splits them: a name glued to its `=` by another whitespace character is not the option the filter reads.
+///
+/// Joining the parts at `=` drops the space around it, which gives the names ngspice reads: text after a `=` is that
+/// option's value (`.options reltol = sourcepath=x` is reltol with the value `sourcepath=x`; ngspice rejects that
+/// string for reltol), not a name of its own, and text after a lone `=` later on the card is ignored
+/// (`.options reltol=1e-3 = sourcepath=x` loads and leaves the rest alone). A refused name reaches ngspice as an
+/// option only in a word of its own after the first pair (`.options reltol = 1e-3 sourcepath=x`), and that shape is
+/// refused. `tests/deck_allow_classes.rs` pins the verdicts.
 fn options_verdict(rest: &str) -> Option<String> {
     let mut joined = String::with_capacity(rest.len());
     for part in rest.split('=') {

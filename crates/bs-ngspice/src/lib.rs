@@ -1378,13 +1378,27 @@ pub fn without_deck_scripts(deck: &str) -> String {
 
 /// Does the deck, after its title line, have an element card at the top level? An operating point of a deck without one
 /// is an access violation inside ngspice ("There are no vectors currently active"), which ends the whole program: Verify
-/// on an empty circuit closed the app. A card that reads a file counts: its elements are not in this text, and only a deck
-/// allowed to read files still has one ([`without_scripts`] leaves it out of the others; `bspice ngspice` on a deck that
-/// `.include`s its whole circuit was refused).
+/// on an empty circuit closed the app. The title is the first line that is not blank with whitespace C `isspace` knows
+/// (ngspice skips the blank lines before it), not the literal first line, and a line is trimmed with that same set: a
+/// title that looks like an element card is not one. A card that reads a file counts: its elements are not in this
+/// text, and only a deck allowed to read files still has one ([`without_scripts`] leaves it out of the others;
+/// `bspice ngspice` on a deck that `.include`s its whole circuit was refused); ngspice also reads an `.include` /
+/// `.lib` file named on the title line.
 fn has_element(lines: &[String]) -> bool {
     let mut depth = 0usize;
-    for l in lines.iter().skip(1) {
-        let t = l.trim_start();
+    let mut title_done = false;
+    for l in lines {
+        let t = l.trim_start_matches(deck_allow::is_c_space);
+        if !title_done {
+            if t.is_empty() {
+                continue; // a blank line before the title
+            }
+            title_done = true;
+            if reads_file(t) {
+                return true; // ngspice reads a file named on the title line
+            }
+            continue;
+        }
         let low = t.get(..7).map(str::to_ascii_lowercase).unwrap_or_default();
         if low == ".subckt" {
             depth += 1;
@@ -1397,11 +1411,13 @@ fn has_element(lines: &[String]) -> bool {
     false
 }
 
-/// `.include` / `.inc` / `.lib <file>`: ngspice matches these as prefixes of the first word, in any case.
+/// `.include` / `.inc` / `.lib <file>`: ngspice matches these as prefixes of the first word, in any case. The words
+/// are split at whitespace C `isspace` knows only, as the deck filter splits them.
 fn reads_file(line: &str) -> bool {
-    let low = line.trim_start().to_ascii_lowercase();
-    let first = low.split_whitespace().next().unwrap_or("");
-    first.starts_with(".inc") || (first.starts_with(".lib") && low.split_whitespace().count() >= 2)
+    let low = line.trim_start_matches(deck_allow::is_c_space).to_ascii_lowercase();
+    let mut words = low.split(deck_allow::is_c_space).filter(|w| !w.is_empty());
+    let first = words.next().unwrap_or("");
+    first.starts_with(".inc") || (first.starts_with(".lib") && (words.next().is_some() || first.len() > 4))
 }
 
 /// The deck with every line that is not on the allowlist of [`deck_allow`] turned into a comment, and how many there
@@ -2412,6 +2428,15 @@ mod tests {
             let e = run_ngspice(deck, None).expect_err(deck);
             assert!(e.code == "NG_NETLIST" && e.message.contains("no circuit element"), "{deck}: {e}");
         }
+        assert!(run_ngspice("* t\nR1 a 0 1k\n.op\n.end\n", None).is_ok());
+    }
+
+    /// Does the deck have an element card at the top level, after its title? The title is the first line that is not
+    /// blank with whitespace C `isspace` knows (ngspice skips the blank lines before it), not the literal first line,
+    /// and the same set trims a line before it is judged; a title that looks like an element card is not one. An
+    /// `.include` / `.lib` file named on the title line is still read by ngspice, so it counts. Needs no ngspice.
+    #[test]
+    fn a_deck_has_an_element_card_after_its_title() {
         let lines = |s: &str| s.lines().map(String::from).collect::<Vec<_>>();
         assert!(has_element(&lines("* t\n.subckt S a\nR1 a 0 1\n.ends\nX1 b S\n.op")));
         assert!(has_element(&lines("* t\n  R1 a 0 1\n.op")));
@@ -2421,7 +2446,14 @@ mod tests {
         assert!(!has_element(&without_scripts(&lines("* t\n.include c.inc\n.op")).0));
         assert!(!has_element(&lines("* t\n.lib\n.op")), "a section line names no file");
         assert!(has_element(&lines("* \u{e9}\n\u{e9}1 a 0 1\n.op")), "a multi-byte first letter is a card to ngspice, and no panic here");
-        assert!(run_ngspice("* t\nR1 a 0 1k\n.op\n.end\n", None).is_ok());
+        // the title can sit after blank lines, and it is no card, even when it looks like one
+        assert!(!has_element(&lines("\nR1 a 0 1 title\n.op")));
+        assert!(!has_element(&lines("\t \nR1 a 0 1 title\n.op")));
+        assert!(!has_element(&lines("\n\u{a0}R1 a 0 1 title\n.op")), "U+00A0 is no space to ngspice: this is still the title");
+        assert!(has_element(&lines("\n* t\nR1 a 0 1\n.op")));
+        // ngspice reads an `.include` / `.lib` file named on the title line
+        assert!(has_element(&lines(".include c.inc\n.op")));
+        assert!(has_element(&lines("\n.lib c.lib tt\n.op")));
     }
 
     #[test]

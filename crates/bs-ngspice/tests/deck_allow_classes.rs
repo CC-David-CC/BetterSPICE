@@ -107,7 +107,8 @@ fn every_class_gets_the_right_verdict() {
         assert!(!passes(l), "{l:?}");
     }
     assert_eq!(kept(&["* t", ".control", "R1 a 0 1", "* c", " .ENDC", "R2 a 0 1"]), [true, false, false, false, false, true]);
-    // (after a .end ngspice loads the rest as a circuit of its own; its lines are judged like all others)
+    // (the filter judges every line, `.end` or not: through Session::load_netlist the shipped ngspice 47 ignores
+    // everything after the first `.end`, so these verdicts are the filter's contract, not a second circuit)
     assert_eq!(kept(&["* t", "R1 a 0 1", ".end", ".include x", "*ng_script", "*#echo"]), [true, true, true, false, true, false]);
 
     // the title line: free text, but not an ngspice script and not a card ngspice still runs there (it reads
@@ -122,6 +123,28 @@ fn every_class_gets_the_right_verdict() {
     let (out, n, why) = filter(&[".include x", "R1 a 0 1"]);
     assert_eq!((out[0].as_str(), n), ("* left out: .include x", 1), "a left-out title is still a title line");
     assert!(why.iter().any(|w| w == "an .include or .lib file"), "{why:?}");
+}
+
+/// A refused `.options` name glued after a spaced `=` is the value of the option before it, not an option of its own,
+/// so the filter passes it; a name in a word of its own is an option and is refused. The shipped ngspice 47 agrees:
+/// `.options reltol = sourcepath=x` gives `reltol` the string `sourcepath=x` and rejects the deck ("bad type given for
+/// option reltol"), and `.options reltol=1e-3 = sourcepath=x` loads and ignores the rest; in both, `sourcepath` stays
+/// at its default (an `.options sourcepath=x` line of its own does not change it either). A `name=value` in a word of
+/// its own after the first pair is a new option for ngspice (`.options reltol = 1e-3 sourcepath=x`), and exactly that
+/// shape is refused here.
+#[test]
+fn an_options_name_glued_after_a_spaced_equals_is_a_value_not_an_option() {
+    for line in [".options reltol = sourcepath=x", ".options reltol=1e-3 = sourcepath=x"] {
+        assert!(passes(line), "{line}");
+        assert_eq!(filter(&["* t", line]).1, 0, "{line}");
+    }
+    // the same position with `temp`, whose application is visible: ngspice does not apply it there either, so the
+    // glued text is a value, not a hidden option
+    assert!(passes(".options reltol = temp=100"));
+    assert!(passes(".options reltol=1e-3 = temp=100"));
+    // a word of its own after the first pair is a new option, and the refused name is caught there
+    assert!(!passes(".options reltol = 1e-3 sourcepath=x"));
+    assert_eq!(filter(&["* t", ".options reltol = 1e-3 sourcepath=x"]).2, ["the option sourcepath"]);
 }
 
 /// SECH1: ngspice 47 joins a line ending in two backslashes (`\\`) with the next physical line - the two backslashes
