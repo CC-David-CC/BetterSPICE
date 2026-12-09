@@ -350,14 +350,27 @@ fn is_bidi_control(c: char) -> bool {
     matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
-/// The name as it may be repeated in a message: control and bidi control characters removed, at most 64 characters.
+/// `s` as it may be repeated in a message: control and bidi control characters removed, at most 64 characters.
+fn clean_for_message(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control() && !is_bidi_control(*c)).take(64).collect()
+}
+
+/// The name as it may be repeated in a message: [`clean_for_message`], or "(empty)" when nothing is left.
 fn shown_name(name: &str) -> String {
-    let s: String = name.chars().filter(|c| !c.is_control() && !is_bidi_control(*c)).take(64).collect();
+    let s = clean_for_message(name);
     if s.is_empty() {
         "(empty)".into()
     } else {
         s
     }
+}
+
+/// The extension as it may be repeated in a message: quoted and cleaned like [`shown_name`], so a path or file name
+/// with a control or bidirectional character cannot break the line the extension is quoted in. `None` when the name
+/// has no extension, or none is left after cleaning.
+fn shown_ext(ext: &str) -> Option<String> {
+    let s = clean_for_message(ext);
+    (!s.is_empty()).then(|| format!("\".{s}\""))
 }
 
 /// A decoded byte count as message text ("20 MB" from 10 MB up, "5.0 MB" below).
@@ -430,12 +443,18 @@ fn check_upload_name(name: &str, tool: &str, kind: UploadKind) -> Result<(), hub
     }
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     match kind {
-        UploadKind::Circuit if !matches!(ext.as_str(), "bsc" | "json") => Err(upload_file_err(
-            format!("The uploaded file \"{shown}\" is not a circuit: {tool} takes a .bsc circuit file (or a .json document), not \".{ext}\"."),
-            "Upload the circuit's .bsc file, or pass `path` to the file on this machine.",
-        )),
+        UploadKind::Circuit if !matches!(ext.as_str(), "bsc" | "json") => {
+            let wrong = match shown_ext(&ext) {
+                Some(quoted) => format!("not {quoted}"),
+                None => "and has no file extension".into(),
+            };
+            Err(upload_file_err(
+                format!("The uploaded file \"{shown}\" is not a circuit: {tool} takes a .bsc circuit file (or a .json document) {wrong}."),
+                "Upload the circuit's .bsc file, or pass `path` to the file on this machine.",
+            ))
+        }
         UploadKind::Import if !bs_import::IMPORT_EXTS.contains(&ext.as_str()) => Err(upload_file_err(
-            format!("{tool} does not read a \"{shown}\" file (format \".{ext}\"): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format."),
+            format!("{tool} does not read a \"{shown}\" file (format {}): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format.", shown_ext(&ext).unwrap_or_else(|| "no file extension".into())),
             "Upload .kicad_sch, .kicad_pro, .zip, .asc, .epro, .cir or another format docs/AGENT_API.md names, or pass `path` to the file.",
         )),
         _ => Ok(()),
@@ -616,9 +635,9 @@ fn check_import_path(raw: &str) -> Result<(), hub::RpcError> {
         return Ok(());
     }
     let shown = shown_name(&name);
-    let shown_ext = if ext.is_empty() { "no file extension".to_string() } else { format!("\".{ext}\"") };
+    let ext_text = shown_ext(&ext).unwrap_or_else(|| "no file extension".into());
     Err(upload_param_err(
-        format!("import_file does not read a \"{shown}\" file (format: {shown_ext}): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format."),
+        format!("import_file does not read a \"{shown}\" file (format: {ext_text}): it imports KiCad, EasyEDA Pro, LTspice and Multisim schematics and SPICE netlists, not this format."),
         "Pass a .kicad_sch, .kicad_pro, .zip, .asc, .epro, .cir or another format docs/AGENT_API.md names.",
     ))
 }
@@ -5070,7 +5089,12 @@ fn read_line_capped<R: BufRead>(r: &mut R, limit: usize, out: &mut Vec<u8>) -> s
     let mut seen = 0usize; // the line's length so far, also past the cap
     let mut too_long = false;
     loop {
-        let available = r.fill_buf()?;
+        // `read_until` retried a signal interruption; a stdio read can see one, and it is not a broken input
+        let available = match r.fill_buf() {
+            Ok(available) => available,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
         if available.is_empty() {
             // EOF: a last line without a newline was always read (and is still capped)
             return Ok(if seen == 0 {
@@ -6834,9 +6858,49 @@ mod platform_tests {
         assert_eq!(refusal["error"]["code"], json!(-32600));
         assert_eq!(refusal["id"], Value::Null);
         let msg = refusal["error"]["message"].as_str().unwrap_or_default();
-        assert!(msg.contains("264") && msg.contains("64") && msg.contains(MAX_LINE_ENV), "{msg}");
+        assert!(msg.contains("the input line is 264 bytes, more than the 64 bytes one line may hold (BSPICE_MCP_MAX_LINE)"), "the refusal names the exact line length, the exact cap and the variable: {msg}");
         assert!(msg.contains("next line"), "the refusal says the server keeps reading: {msg}");
         assert!(!msg.contains("yyy"), "the line is not echoed: {msg}");
+    }
+
+    /// A reader that fails its second `fill_buf` with `ErrorKind::Interrupted`, as a stdio read can; a `Cursor` never
+    /// fails, so it cannot reach the retry.
+    struct InterruptedOnce {
+        data: std::io::Cursor<Vec<u8>>,
+        calls: usize,
+    }
+
+    impl std::io::Read for InterruptedOnce {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            std::io::Read::read(&mut self.data, buf)
+        }
+    }
+
+    impl std::io::BufRead for InterruptedOnce {
+        fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+            self.calls += 1;
+            if self.calls == 2 {
+                return Err(std::io::Error::from(std::io::ErrorKind::Interrupted));
+            }
+            std::io::BufRead::fill_buf(&mut self.data)
+        }
+
+        fn consume(&mut self, amt: usize) {
+            std::io::BufRead::consume(&mut self.data, amt);
+        }
+    }
+
+    /// A stdio read can be interrupted by a signal: `read_until` retried `ErrorKind::Interrupted`, and the capped
+    /// reader must too, not return it as a broken line (which ended the session).
+    #[test]
+    fn read_line_capped_retries_an_interrupted_fill_buf() {
+        let mut r = InterruptedOnce { data: std::io::Cursor::new(b"hello\nworld\n".to_vec()), calls: 0 };
+        let mut out = Vec::new();
+        assert_eq!(read_line_capped(&mut r, 1024, &mut out).unwrap(), LineRead::Line);
+        assert_eq!(out, b"hello");
+        assert_eq!(read_line_capped(&mut r, 1024, &mut out).unwrap(), LineRead::Line, "the interruption is retried, not returned");
+        assert_eq!(out, b"world");
+        assert_eq!(read_line_capped(&mut r, 1024, &mut out).unwrap(), LineRead::Eof);
     }
 
     /// `BSPICE_MCP_MAX_LINE` (a whole number of bytes) sets the cap; absent or invalid values fall back to the 32 MiB
@@ -6893,6 +6957,24 @@ mod platform_tests {
             assert!(!import_ext_ok(no), ".{no} is not a format import_file reads");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The extension quoted in a refusal is cleaned like the name: a path with a control or bidi control character
+    /// cannot break or reorder the message, a long extension is cut, and a name with no extension is named as such.
+    #[test]
+    fn an_extension_quoted_in_a_refusal_is_cleaned_like_a_name() {
+        let bidi = '\u{202E}';
+        let e = check_import_path(&format!("board.{bidi}")).expect_err("a bidi control is not an import format");
+        assert_eq!(upload_code(&e), "E_PARAM");
+        assert_eq!(shown_ext("txt").as_deref(), Some("\".txt\""));
+        assert_eq!(shown_ext(""), None, "no extension");
+        assert_eq!(shown_ext(&bidi.to_string()), None, "nothing left after cleaning");
+        let long = "x".repeat(80);
+        assert_eq!(shown_ext(&long).map(|s| s.chars().count()), Some(67), "64 characters plus the dot and the quotes");
+        let e = check_import_path("board.tx\tt").expect_err("a tab is not an import format");
+        assert!(!e.message.contains('\t') && e.message.contains("\".txt\""), "the control is removed: {:?}", e.message);
+        let e = read_upload(&json!({"name": "board", "content": "x"}), "import_file", UploadKind::Import).expect_err("no extension");
+        assert!(e.message.contains("no file extension") && e.message.contains("board"), "{}", e.message);
     }
 
     /// A normal `import_file {path}` still imports; the extension check is the only new rule (no size, no name rule).
