@@ -176,8 +176,9 @@
 //! A `tools/call` for a tool with an open document, and any tool that does not run a circuit, answers exactly as
 //! before (no ask, no notification, the same bytes). In app mode a client without the capability edits exactly as
 //! today (the edit is forwarded with no question). A `bspice app` session or a unit-test session has no MCP client
-//! (`Session.out` is `None`), so it never asks and keeps its own path. The M1 task path (`params.task`) is unchanged:
-//! these cases do not send `task`.
+//! (`Session.out` is `None`), so it never asks and keeps its own path. The M1 task path (`params.task`) creates its
+//! task as today; the input questions are asked before it, and a refused question is the plain call's tool error
+//! result (cases 20-21).
 use bs_cli::hub::{Hub, UiLink, UiRequest};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -463,6 +464,9 @@ impl Drop for Mcp {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
+        // The case's sandbox folder (config, examples, work) goes with it: the harness used to leave one folder per
+        // case under %TMP% after every run.
+        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -501,6 +505,17 @@ impl UiLink for FakeUi {
 }
 
 fn fake_app(dir: &Path) -> FakeApp {
+    fake_app_with(dir, Some("C:/fake/rc.bsc"))
+}
+
+/// A fake window whose circuit was never saved: the document has no `path`, as the window reports an unsaved drawing.
+fn fake_app_unsaved(dir: &Path) -> FakeApp {
+    fake_app_with(dir, None)
+}
+
+/// A fake window whose circuit file is `circuit_path` (`None`: an unsaved drawing; the path is never read, a report
+/// only names it).
+fn fake_app_with(dir: &Path, circuit_path: Option<&str>) -> FakeApp {
     let port = free_port();
     let hub = Hub::new(APP_TOKEN.into(), None, false, "BetterSPICE (fake)");
     let (tx, rx) = channel::<UiRequest>();
@@ -508,6 +523,7 @@ fn fake_app(dir: &Path) -> FakeApp {
     hub.emit("bridge.ready", json!({}));
     hub.listen(port).unwrap();
     let seen = Arc::new(Mutex::new(Vec::new()));
+    let circuit_path = circuit_path.map(str::to_string);
     {
         let hub = hub.clone();
         let seen = seen.clone();
@@ -516,7 +532,7 @@ fn fake_app(dir: &Path) -> FakeApp {
                 seen.lock().unwrap_or_else(|e| e.into_inner()).push(r.method.clone());
                 hub.emit("circuit.changed", json!({"cause": r.method, "author": r.author}));
                 let res = match r.method.as_str() {
-                    "get_circuit" | "get_engine_input" => json!({"path": "C:/fake/rc.bsc", "dirty": false, "doc": app_doc()}),
+                    "get_circuit" | "get_engine_input" => json!({"path": circuit_path.clone(), "dirty": false, "doc": app_doc()}),
                     m => json!({"echo": m, "params": r.params, "author": r.author}),
                 };
                 hub.reply(r.rid, Some(res), None);
@@ -605,6 +621,24 @@ fn check_ask(ask: &Value, tool: &str) {
         assert_eq!(prop["type"], "string", "the requestedSchema is flat: `{name}` is a string: {p}");
         assert!(prop.get("properties").is_none() && prop.get("items").is_none(), "the requestedSchema is flat: no nested `{name}`: {p}");
     }
+}
+
+/// Check a class A' question (a missing `path` argument): the same flat `path` form, the message naming the tool and
+/// what it needs.
+fn check_path_ask(ask: &Value, tool: &str, what: &str) {
+    assert_eq!(ask["jsonrpc"], "2.0", "an elicitation/create is a JSON-RPC request: {ask}");
+    assert_eq!(ask["method"], "elicitation/create", "the server asks with elicitation/create: {ask}");
+    assert!(ask["id"].is_string() || ask["id"].is_number(), "the elicitation/create request carries a JSON-RPC id the client answers with: {ask}");
+    let p = ask.get("params").unwrap_or_else(|| panic!("the elicitation/create request has no params: {ask}"));
+    assert_eq!(
+        p["message"],
+        json!(format!("`{tool}` needs {what}. Which path should it use?")),
+        "the message names the tool and what it needs: {p}"
+    );
+    assert_eq!(p["requestedSchema"], requested_schema(), "a missing path asks the same flat `path` form: {p}");
+    let mut keys: Vec<&str> = p.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
+    keys.sort_unstable();
+    assert_eq!(keys, vec!["message", "requestedSchema"], "the params are exactly message + requestedSchema: {p}");
 }
 
 /// The text of a tool result's first text block, without the `<untrusted-data>` marker.
@@ -1172,5 +1206,127 @@ fn a_client_without_elicitation_edits_as_today() {
         "the edit was forwarded as today: {:?}",
         app.methods()
     );
+    m.finish();
+}
+
+/// 19. In app mode with an unsaved window circuit and no `out`, the overwrite question names the file the report
+///     actually writes: `%TEMP%\<circuit name>-report.html`, not another path (MINOR 1).
+#[test]
+fn an_app_report_without_out_asks_about_the_file_it_writes() {
+    let dir = sandbox("appreport");
+    let app = fake_app_unsaved(&dir);
+    let mut m = Mcp::start_app(elicitation(), app.port, dir);
+    // The window's circuit was never saved, so the report goes to the temp folder under the document's name
+    // ("RC step" -> rc-step, the editor's slug rule).
+    let out = std::env::temp_dir().join("rc-step-report.html");
+    let shown = out.to_string_lossy().to_string();
+    std::fs::write(&out, "OLD REPORT\n").unwrap();
+
+    let call = m.send("tools/call", json!({"name": "get_report", "arguments": {"sections": ["summary"]}}));
+    let ask = m.expect_ask(call, ASK_WAIT);
+    check_confirm_ask(&ask, &shown);
+    m.answer("accept", Some(json!({"confirm": true})));
+    let reply = m.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "the answered report gets its tool result: {reply}");
+    let data = ok_data(&reply["result"]);
+    assert_eq!(
+        data["out"].as_str().map(|s| s.replace('\\', "/")),
+        Some(shown.replace('\\', "/")),
+        "the report was written to the file the question named: {data}"
+    );
+    assert_ne!(
+        std::fs::read_to_string(&out).unwrap(),
+        "OLD REPORT\n",
+        "accept replaced the file the question named"
+    );
+    m.finish();
+    let _ = std::fs::remove_file(&out);
+}
+
+/// 20. A declined question on a task-augmented `tools/call` refuses that call with the same `isError` tool result a
+///     plain call gets, not a JSON-RPC error (MINOR 2).
+#[test]
+fn a_declined_task_question_is_a_tool_error() {
+    let mut m = Mcp::start("taskdecline", elicitation());
+    let call = m.send("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}, "task": {"ttl": 60000}}));
+    let ask = m.expect_ask(call, ASK_WAIT);
+    check_ask(&ask, "simulate");
+
+    m.answer("decline", None);
+    let reply = m.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "a declined task question answers a tool error, not a JSON-RPC error: {reply}");
+    let text = error_text(&reply["result"]);
+    check_refusal(&text, &["declined", "circuit file", "nothing ran"]);
+    assert!(reply["result"].get("task").is_none(), "a refused question creates no task: {reply}");
+    m.finish();
+}
+
+/// 21. A task-augmented call from a client without the capability gets the missing-input note in its stored result:
+///     the task's `isError` result is the plain call's result (the note included) (MINOR 2).
+#[test]
+fn a_task_without_elicitation_carries_the_note() {
+    let mut m = Mcp::start("tasknocaps", json!({}));
+    let reply = m.rpc("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}, "task": {"ttl": 60000}}));
+    assert!(reply.get("error").is_none(), "the task is created: {reply}");
+    let id = reply["result"]["task"]["taskId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("the reply is a CreateTaskResult: {reply}"))
+        .to_string();
+    let got = m.rpc("tasks/result", json!({"taskId": id}));
+    assert!(got.get("error").is_none(), "the task result is available: {got}");
+    let mut task = got["result"].clone();
+    let text = error_text(&task);
+    check_refusal(&text, &["does not declare elicitation", "circuit file", "open_circuit"]);
+    if let Some(o) = task.as_object_mut() {
+        o.remove("_meta"); // tasks/result adds the related-task metadata to the reply, not to the tool result
+    }
+
+    // the plain call on the same session refuses with exactly the same CallToolResult (same document, same note)
+    let plain = m.rpc("tools/call", json!({"name": "simulate", "arguments": {"analysis": "op"}}));
+    assert!(plain.get("error").is_none(), "the plain call answers a tool result: {plain}");
+    assert_eq!(
+        serde_json::to_string(&plain["result"]).unwrap(),
+        serde_json::to_string(&task).unwrap(),
+        "the task's stored result is exactly the plain call's, the capability note included"
+    );
+    m.finish();
+}
+
+/// 22. A present-but-empty `path` is missing, not a path: `open_circuit {"path": ""}` asks for a file, as a call
+///     with no `path` does (NIT 5).
+#[test]
+fn an_empty_path_argument_asks_for_the_path() {
+    let mut m = Mcp::start("emptypath", elicitation());
+    let path = m.circuit();
+    let call = m.send("tools/call", json!({"name": "open_circuit", "arguments": {"path": ""}}));
+    let ask = m.expect_ask(call, ASK_WAIT);
+    check_path_ask(&ask, "open_circuit", "a file path");
+
+    m.answer("accept", Some(json!({"path": path.clone()})));
+    let reply = m.wait_reply(call, LIMIT);
+    assert!(reply.get("error").is_none(), "the answered open_circuit gets its tool result: {reply}");
+    assert_ne!(reply["result"]["isError"], true, "the accepted path opened: {reply}");
+    let g = ok_data(&m.call_tool("get_circuit", json!({})));
+    assert_eq!(g["path"], json!(path.clone()), "the accepted path is the open document: {g}");
+    m.finish();
+}
+
+/// 23. An `out` that is the circuit file itself is refused before any question: no ask whose accept could not be
+///     honoured (NIT 6).
+#[test]
+fn an_out_that_is_the_circuit_file_asks_nothing_and_is_refused() {
+    let ms = "500".to_string();
+    let mut m = Mcp::start_with("samefile", elicitation(), &[("BSPICE_ELICIT_TIMEOUT_MS", ms.as_str())]);
+    let path = m.circuit();
+    let before = std::fs::read_to_string(&path).unwrap();
+    m.call_tool("open_circuit", json!({"path": path.clone()}));
+
+    let reply = m.rpc("tools/call", json!({"name": "get_report", "arguments": {"out": path.clone(), "sections": ["summary"]}}));
+    assert!(reply.get("error").is_none(), "the refusal is a tool result: {reply}");
+    let text = error_text(&reply["result"]);
+    check_refusal(&text, &["is the circuit file itself", "it was not written"]);
+    m.drain(NO_ASK_WAIT);
+    assert!(m.asks.is_empty(), "an `out` the report refuses is not asked about: {:?}", m.asks);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the circuit file is untouched");
     m.finish();
 }

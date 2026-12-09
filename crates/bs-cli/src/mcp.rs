@@ -846,8 +846,13 @@ impl Last {
     }
 }
 
+/// The code of a tool-level failure: a plain `tools/call` answers it as a `CallToolResult` with `isError: true`, and a
+/// task-augmented call tells it from a task-creation error by this code (a refused question is the sentence the model
+/// must see, not a JSON-RPC error).
+const E_TOOL: i64 = -32010;
+
 fn tool_err(msg: impl Into<String>) -> hub::RpcError {
-    hub::RpcError::new(-32010, msg)
+    hub::RpcError::new(E_TOOL, msg)
 }
 
 fn diags_err(d: Vec<DiagJson>) -> hub::RpcError {
@@ -1725,6 +1730,24 @@ pub fn html_text(html: &str, max: usize) -> String {
     t
 }
 
+/// The default output of `get_report` when the call names no `out`: `<circuit>.report.html` next to the circuit file
+/// when there is one, else `<document name>-report.html` in the temp folder. One rule for the write and for the
+/// overwrite question: a question for another file (or missing the one written) is worse than no question.
+fn report_default_out(path: Option<&Path>, doc_name: &str) -> PathBuf {
+    match path {
+        Some(p) => p.with_extension("report.html"),
+        None => std::env::temp_dir().join(format!("{}-report.html", slug(doc_name))),
+    }
+}
+
+/// The file `get_report` writes: `out` when the call names one, else [`report_default_out`].
+fn report_out(path: Option<&Path>, a: &Value, doc_name: &str) -> PathBuf {
+    match a.get("out").and_then(Value::as_str) {
+        Some(o) => PathBuf::from(o),
+        None => report_default_out(path, doc_name),
+    }
+}
+
 /// `get_report`: the circuit report (`bspice report`) of a document. `a`: {out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars?, html?}.
 pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, String> {
     let opts = crate::report::ReportOptions::from_json(a)?;
@@ -1732,16 +1755,9 @@ pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Resu
         Some(p) => crate::report::generate_path(json, p, &opts)?,
         None => crate::report::generate(json, "untitled.bsc", &opts)?,
     };
-    let out = match a.get("out").and_then(|v| v.as_str()) {
-        Some(o) => PathBuf::from(o),
-        None => match path {
-            Some(p) => p.with_extension("report.html"),
-            None => {
-                let d: Value = serde_json::from_str(json).unwrap_or(Value::Null);
-                std::env::temp_dir().join(format!("{}-report.html", slug(d["name"].as_str().unwrap_or("circuit"))))
-            }
-        },
-    };
+    // the same file the overwrite question asked about (M2b): resolved from the document this report is generated from
+    let doc: Value = serde_json::from_str(json).unwrap_or(Value::Null);
+    let out = report_out(path, a, doc["name"].as_str().unwrap_or("circuit"));
     // RV3-2: `out` naming the circuit file wrote the HTML over the circuit
     if path.is_some_and(|p| crate::fsx::same_file(p, &out)) {
         return Err(format!("The report output {} is the circuit file itself, so it was not written (it would replace the circuit). Pass another `out`.", out.display()));
@@ -2902,7 +2918,16 @@ impl Session {
         }
         let id = el.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = mpsc::channel();
-        el.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id, tx);
+        {
+            // The closed flag is read under the same lock `fail_all` takes, so the reader's EOF cannot fall between
+            // this check and the registration: a question that would otherwise wait out its whole timeout after the
+            // client closed its input refuses at once (NIT 8).
+            let mut pending = el.pending.lock().unwrap_or_else(|e| e.into_inner());
+            if el.closed.load(Ordering::SeqCst) {
+                return Err(tool_err("The MCP client closed its input, so the question could not be asked. Nothing was done."));
+            }
+            pending.insert(id, tx);
+        }
         let n = schema["properties"].as_object().map(|o| o.len()).unwrap_or(0);
         let request = json!({
             "jsonrpc": "2.0",
@@ -3015,16 +3040,15 @@ impl Session {
         const OUT_WAY: &str = "Pass a different `out` to write elsewhere.";
         match name {
             "get_report" => {
-                let file = match args.get("out").and_then(Value::as_str) {
-                    Some(o) => PathBuf::from(o),
-                    None => match self.report_base_path() {
-                        Some(p) => p.with_extension("report.html"),
-                        None => {
-                            let doc = self.headless.doc.clone().unwrap_or(Value::Null);
-                            std::env::temp_dir().join(format!("{}-report.html", slug(doc["name"].as_str().unwrap_or("circuit"))))
-                        }
-                    },
-                };
+                // the document and path the report is generated from (the window's when it is reachable): the default
+                // `out` is resolved from the same pair by the same rule `report_doc` uses (MINOR 1)
+                let (doc, path) = self.report_input()?;
+                let file = report_out(path.as_deref(), args, doc["name"].as_str().unwrap_or("circuit"));
+                // RV3-2: `out` naming the circuit file itself is refused by report_doc, so no question is asked for a
+                // write that cannot happen (NIT 6)
+                if path.as_deref().is_some_and(|p| crate::fsx::same_file(p, &file)) {
+                    return None;
+                }
                 Some(("report", file, OUT_WAY))
             }
             "get_derating" => args.get("out").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|o| ("report", PathBuf::from(o), OUT_WAY)),
@@ -3052,12 +3076,23 @@ impl Session {
         }
     }
 
-    /// The circuit file a report defaults its `out` next to (the window's when it is reachable).
-    fn report_base_path(&mut self) -> Option<PathBuf> {
+    /// The document and path `get_report` will use in this mode: the window's when it is reachable (the same pair
+    /// `call_tool_raw_inner` reads for the report), else this session's headless document. None: the call cannot
+    /// report at all (the app returned no document), so there is nothing to ask about.
+    fn report_input(&mut self) -> Option<(Value, Option<PathBuf>)> {
         if let Some(app) = self.app() {
-            return app.call("get_circuit", json!({}), Duration::from_secs(30)).ok().and_then(|v| v.get("path").and_then(|p| p.as_str()).map(PathBuf::from));
+            let got = match app.call("get_engine_input", json!({}), Duration::from_secs(30)) {
+                Err(e) if e.code == hub::E_METHOD => app.call("get_circuit", json!({}), Duration::from_secs(30)),
+                r => r,
+            };
+            let v = got.ok()?;
+            let doc = v.get("doc").cloned().unwrap_or(Value::Null);
+            if !doc.is_object() {
+                return None;
+            }
+            return Some((doc, v.get("path").and_then(|p| p.as_str()).map(PathBuf::from)));
         }
-        self.headless.path.clone()
+        Some((self.headless.doc.clone().unwrap_or(Value::Null), self.headless.path.clone()))
     }
 
     fn write_allowed(&self, file: &Path) -> bool {
@@ -3118,11 +3153,12 @@ impl Session {
             }
         }
         let headless_only = !app && matches!(name, "open_circuit" | "save_circuit" | "import_file");
+        // a present-but-empty `path` is missing, not a path (the same trimmed rule class A uses): ask for it (NIT 5)
         let needs_path = match name {
-            "open_circuit" => headless_only && args.get("path").is_none() && args.get("json").is_none(),
-            "save_circuit" => headless_only && args.get("path").is_none() && (self.headless.path.is_none() || self.headless.no_save),
-            "import_file" => headless_only && args.get("path").is_none() && !(args.get("name").is_some() && args.get("base64").is_some()),
-            "export_spice" => args.get("path").is_none(),
+            "open_circuit" => headless_only && !has_explicit_path(args) && args.get("json").is_none(),
+            "save_circuit" => headless_only && !has_explicit_path(args) && (self.headless.path.is_none() || self.headless.no_save),
+            "import_file" => headless_only && !has_explicit_path(args) && !(args.get("name").is_some() && args.get("base64").is_some()),
+            "export_spice" => !has_explicit_path(args),
             _ => false,
         };
         if needs_path {
@@ -3518,6 +3554,9 @@ fn write_line(out: &SharedOut, v: &Value) -> bool {
 //
 // - form mode only: `params` is exactly `message` + `requestedSchema`; no `url`, no mode field, no secrets. The two
 //   schemas ask for a circuit file path and a yes/no confirmation, nothing else;
+// - the request carries no `_meta`: whether the 2026-07-28 revision requires per-request metadata on a server->client
+//   request (and which) is not verified here (its page was not available to this change), so no field is guessed.
+//   Form-mode questions are what the tested contract covers; the digest check is the named follow-up (M2b);
 // - a schema is flat primitives, each with a title and a description, at most three fields (`check_form_schema`); a bad
 //   one is a programming error (-32602), never a question;
 // - one outstanding question at a time: the loop is blocked in the tool and v1 never elicits from a task worker;
@@ -3543,6 +3582,9 @@ pub(crate) enum ElicitAnswer {
 struct Elicit {
     out: SharedOut,
     pending: Mutex<HashMap<u64, Sender<Value>>>,
+    /// The reader saw EOF. Set and read under the `pending` lock, so a question registered after EOF refuses at once
+    /// instead of waiting for an answer that cannot come.
+    closed: AtomicBool,
     /// Request ids are the server's own: one sequence per session, independent of the client's request ids.
     next: AtomicU64,
     timeout: Duration,
@@ -3550,7 +3592,7 @@ struct Elicit {
 
 impl Elicit {
     fn new(out: SharedOut, timeout: Duration) -> Elicit {
-        Elicit { out, pending: Mutex::new(HashMap::new()), next: AtomicU64::new(1), timeout }
+        Elicit { out, pending: Mutex::new(HashMap::new()), closed: AtomicBool::new(false), next: AtomicU64::new(1), timeout }
     }
 
     /// Take the waiter of `id`, if a question with that id is pending.
@@ -3583,9 +3625,12 @@ impl Elicit {
         false
     }
 
-    /// The client closed its input: every waiting question fails instead of hanging for its whole timeout.
+    /// The client closed its input: every waiting question fails instead of hanging for its whole timeout, and a
+    /// question registered later (by a `tools/call` already queued) refuses at once instead of waiting.
     fn fail_all(&self) {
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        self.closed.store(true, Ordering::SeqCst);
+        pending.clear();
     }
 }
 
@@ -4145,6 +4190,9 @@ struct TaskJob {
     out: SharedOut,
     /// The plain call appends a note to a headless result while the app runs but cannot be reached; a task says the same.
     app_problem: Option<String>,
+    /// The note a client without the elicitation capability gets with a missing-input failure. The plain call appends
+    /// it to the tool error; the task's stored result does the same (a declined question never reaches a worker).
+    no_caps: Option<&'static str>,
 }
 
 /// The worker thread of one task. It owns a `Headless` built from the snapshot, so it never borrows `Session` (the loop
@@ -4202,7 +4250,11 @@ fn run_task_worker(job: TaskJob, run_tool: impl FnOnce(&mut Headless, &str, &Val
     let (status, status_message, result) = match &run {
         Ok(v) => (TaskStatus::Completed, None, tool_ok_result(&job.tool, v, "headless", job.app_problem.as_deref(), false)),
         Err(e) => {
-            let e = clip_error(e);
+            let mut e = clip_error(e);
+            // the same sentence the plain call adds when the tool failed and the client could not be asked (M2b)
+            if let Some(note) = job.no_caps {
+                e.message = format!("{} {note}", e.message);
+            }
             let message = clip_text(&e.message, ERROR_TEXT_MAX);
             (TaskStatus::Failed, Some(message), tool_error_result(&job.tool, e))
         }
@@ -4277,7 +4329,9 @@ fn task_progress(job_id: String, token: Value, owner: u64, tasks: Arc<Mutex<Task
 
 /// A task-augmented `tools/call`: validate, take the snapshot, create the entry and start the worker. The reply is the
 /// CreateTaskResult; errors here are JSON-RPC errors and create no task (forbidden tool -32601, bad task/ttl -32602,
-/// app-mode or too many tasks -32603).
+/// app-mode or too many tasks -32603). The one exception: an input or overwrite question that the client refused or
+/// never answered is a tool-level failure ([`E_TOOL`]) and the caller answers it with the plain call's `isError`
+/// result, not a JSON-RPC error.
 fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progress_token: Option<Value>) -> Result<Value, hub::RpcError> {
     if !TASK_OPTIONAL.contains(&name) {
         return Err(hub::RpcError::new(
@@ -4299,7 +4353,7 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
     };
     // M2: a task-augmented call asks the same questions as a plain one before the task snapshots the document (a
     // worker thread cannot ask: v1 never elicits from a task worker). The work then runs on the accepted circuit.
-    let (filled, _no_caps) = srv.preflight_input(name, args)?;
+    let (filled, no_caps) = srv.preflight_input(name, args)?;
     let targs = filled.unwrap_or_else(|| args.clone());
     srv.confirm_overwrites(name, &targs)?;
     let args = &targs;
@@ -4365,6 +4419,7 @@ fn create_task(srv: &mut Session, name: &str, args: &Value, task: &Value, progre
         tasks: srv.tasks.clone(),
         out: out.clone(),
         app_problem,
+        no_caps,
     };
     let spawned = std::thread::Builder::new().name(format!("mcp-task-{}", &id[..8])).spawn(move || task_worker(job));
     if let Err(e) = spawned {
@@ -4650,7 +4705,12 @@ fn handle_in(srv: &mut Session, msg: &Value, in_batch: bool) -> Option<Value> {
                 // M1: the request asks for a task (spec 2025-11-25). An unsupported tool, a bad task, the app being
                 // reachable and the concurrency cap all answer a JSON-RPC error here, and no task is created.
                 let token = params.get("_meta").and_then(|m| m.get("progressToken")).cloned();
-                create_task(srv, &name, &args, task, token)
+                match create_task(srv, &name, &args, task, token) {
+                    // M2: a refused input/overwrite question is a tool-level step, so the task-augmented call answers
+                    // it with the same `isError` CallToolResult a plain call returns (never a JSON-RPC error).
+                    Err(e) if e.code == E_TOOL => Ok(tool_error_result(&name, e)),
+                    r => r,
+                }
             } else {
                 match srv.call_tool(&name, &args) {
                     Ok((v, mode)) => Ok(tool_ok_result(&name, &v, mode, srv.app_problem.as_deref(), has_upload(&args) && mode == "headless" && srv.app_connected())),
@@ -5285,6 +5345,7 @@ mod platform_tests {
             tasks: tasks.clone(),
             out,
             app_problem: None,
+            no_caps: None,
         };
         run_task_worker(job, |_, _, _| panic!("boom in the tool"));
         std::panic::set_hook(hook);
@@ -6000,6 +6061,28 @@ mod platform_tests {
         }
     }
 
+    /// `get_report` resolves its default `out` with one rule, shared by the write (`report_doc`) and the overwrite
+    /// question (`overwrite_target`): next to the circuit file, else the document's name in the temp folder (M2b).
+    #[test]
+    fn the_report_default_out_is_resolved_once() {
+        let file = PathBuf::from("C:/work/divider.bsc");
+        assert_eq!(
+            report_out(Some(&file), &json!({}), "ignored").to_string_lossy().replace('\\', "/"),
+            "C:/work/divider.report.html",
+            "a saved circuit puts its report next to it"
+        );
+        assert_eq!(
+            report_out(None, &json!({}), "RC step").to_string_lossy().replace('\\', "/"),
+            std::env::temp_dir().join("rc-step-report.html").to_string_lossy().replace('\\', "/"),
+            "an unsaved document's report is named after the document, in the temp folder"
+        );
+        assert_eq!(
+            report_out(Some(&file), &json!({"out": "C:/work/elsewhere.html"}), "ignored").to_string_lossy().replace('\\', "/"),
+            "C:/work/elsewhere.html",
+            "an explicit `out` wins"
+        );
+    }
+
     /// `BSPICE_ELICIT_TIMEOUT_MS`: the default 300 s, a positive whole number of ms, clamped 50 ms .. 1 h, and a typo
     /// reported rather than silently used (the typo case still gets the default).
     #[test]
@@ -6386,5 +6469,24 @@ mod platform_tests {
         assert_eq!(upload_code(&e), "E_FILE", "{}", e.message);
         assert!(e.message.contains("Unsupported .bsc version"), "{}", e.message);
         assert!(fix_of(&e).contains("path"), "the normalize refusal carries a fix: {}", e.message);
+    }
+
+    /// A question registered after the reader saw EOF fails at once and writes nothing: the closed flag is read under
+    /// the same lock `fail_all` takes, so the EOF cannot fall between the capability check and the registration (NIT 8).
+    #[test]
+    fn a_question_registered_after_the_client_closed_its_input_fails_at_once() {
+        let mut s = Session::new("unit".into(), 1);
+        let (out, buf) = capture_out();
+        s.set_writer(out.clone());
+        let elicits = Arc::new(Elicit::new(out, Duration::from_secs(5)));
+        s.set_elicits(elicits.clone());
+        s.set_client_caps(&json!({"elicitation": {}}));
+        // the reader saw EOF; the loop still has a queued tools/call that may run a tool which now asks
+        elicits.fail_all();
+        let started = Instant::now();
+        let e = s.elicit("No circuit is open.", path_schema()).err().expect("a question after EOF must refuse, not wait");
+        assert!(started.elapsed() < Duration::from_secs(1), "a question after EOF waited {:?} instead of refusing at once", started.elapsed());
+        assert!(e.message.contains("closed its input") && e.message.contains("could not be asked"), "{}", e.message);
+        assert!(captured(&buf).is_empty(), "nothing is written after the client closed its input: {}", captured(&buf));
     }
 }

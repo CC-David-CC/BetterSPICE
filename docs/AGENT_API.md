@@ -1280,7 +1280,9 @@ counts as a decline.
 `measure`, `get_waveform` and `get_measurements` are never asked: their missing input is a simulation, not a path.
 Expensive runs (`fmea` with thousands of faults, a large `tolerance`) are not asked about today. A task-augmented
 `tools/call` asks the input and overwrite questions before the task is created (a worker never asks), and the task then
-runs on the accepted circuit.
+runs on the accepted circuit. A declined, cancelled or timed-out question on a task-augmented call refuses that
+`tools/call` itself with the same `isError` result a plain call gets (no task is created), and a client without the
+capability gets the missing-input note in the task's stored result.
 
 **Decline, cancel, timeout.** Three distinct `isError` tool results, and nothing is changed in all three: "The user
 declined to give a circuit file, so nothing ran.", "The user cancelled the question, so nothing ran." / "… nothing was
