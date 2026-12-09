@@ -95,8 +95,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "fmea",
-            "Single-fault failure analysis (FMEA) of the open circuit: run it once with no fault, then once per failure mode of every part (open, short, pin open/short, drift, stuck output, leak, ESR rise) on a copy, and judge each run through the circuit's measurements and their min/max limits. Severity: 0 no effect (every limited measurement PASSes and nothing moved more than `band` %), 1 degraded (all PASS but a measurement moved more than `band` %, or a new overstress warning), 2 fails spec (a measurement leaves its limits), 3 destructive (a fault pushes a further part over a rating: that part's overstress mode is applied and the circuit runs again, up to `maxDepth` steps; the row is judged on the last circuit), 4 no solution or could not be judged (load error, engine error, new W_UNPHYSICAL). Stage 2 follows the damage: every part a run pushes over a rating takes its overstress mode (the `overstress` table, or a part's own `overstress` note) and the circuit runs again, up to `maxDepth` cascade steps after each fault (default 3; 0 = the single-fault stage 1); a part fails once, several parts that smoke in one run fail together, and a chain cut at `maxDepth` while a part still smokes keeps severity 3 and gets one W_CASCADE_DEPTH warning naming it. A mode the part cannot carry (a pin it has not, no value to drift, no ESR to raise) is listed with its diagnostic and counted in `summary.unsupported`, not as a failed run and not as level 4 (its severity is null). The generic per-kind modes, shares and rates are built in and editable per part with the top-level `fm` list, `fit`, `family` (a part with no data is listed, not skipped). Rows carry the part, mode, pin expansion, rate x share, severity, the faulted value and change of every measurement, the diagnostic of an unsupported transform, any new stress warning, and `cascade` ({step, part, kind, rating, value, ratingValue, pct, mode}; empty when nothing was destroyed) plus `cascadeNote` when the cascade could not be checked (a vendor/accurate circuit, an AC analysis). The plan is ordered by rate x share, so a cancelled run keeps the likely faults; at most 6 runs go at once. `estimate: true` returns the run count and a time estimate from the nominal run without running a fault; `runs` counts every fault plus up to `maxDepth` cascade analyses each (an upper bound), and a plan over 2000 upper-bound runs is refused unless `force`. `csv: true` adds the rows as CSV text (one line per fault and measurement, with the `part:mode` cascade chain and the row's `pFail` in the last two columns). `missionHours` adds the first-order failure probability over a mission time in hours: per part 1 - exp(-lambda x missionHours x 1e-9) from the modes a run found failing (severity 2 or 3; a destroyed part counts once, through its own rate) and the series system figure; it needs every mode (no `maxFaults`), a run (no `estimate`) and at least one measurement.",
-            json!({"path": {"type": "string", "description": "the .bsc file (default: the open circuit; also the word after the command)"}, "analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "modes": {"type": "array", "items": {"type": "string"}, "description": "only these failure modes, e.g. [\"open\",\"short\"]; default every mode the table gives"}, "seed": {"type": "integer", "description": "default 1, echoed (the shipped transforms are fixed)"}, "band": {"type": "number", "description": "severity 0/1 threshold as percent of nominal, default 1"}, "maxFaults": {"type": "integer", "description": "run at most this many faults, in plan order (rate x share)"}, "maxDepth": {"type": "integer", "description": "cascade steps after the first fault (stage 2), default 3; 0 = the single-fault stage 1 only"}, "missionHours": {"type": "number", "description": "mission time in hours (from 0 up; 0 = off). Adds the first-order failure probability: per part 1 - exp(-lambda * missionHours * 1e-9) with lambda the summed FIT of the modes a run found failing (severity 2 or 3), and the series system figure. It needs every mode (no maxFaults) and a run (no estimate)."}, "force": {"type": "boolean", "description": "allow a plan over 2000 runs"}, "estimate": {"type": "boolean", "description": "only the run count, the time estimate and the parts with/without failure data"}, "csv": {"type": "boolean", "description": "also return the rows as CSV text"}, "json": {"type": "boolean", "description": "JSON result (the default; accepted so --json works)"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg'). A transient estimated over it is refused before it starts (the budget of the app tools)"}, "timeout": {"description": "stop the analysis after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h')"}}),
+            "Single-fault failure analysis (FMEA) of the open circuit: run it once with no fault, then once per failure mode of every part (open, short, pin open/short, drift, stuck output, leak, ESR rise) on a copy, and judge each run through the circuit's measurements and their min/max limits. Severity: 0 no effect (every limited measurement PASSes and nothing moved more than `band` %), 1 degraded (all PASS but a measurement moved more than `band` %, or a new overstress warning), 2 fails spec (a measurement leaves its limits), 3 destructive (a fault pushes a further part over a rating: that part's overstress mode is applied and the circuit runs again, up to `maxDepth` steps; the row is judged on the last circuit), 4 no solution or could not be judged (load error, engine error, new W_UNPHYSICAL). Stage 2 follows the damage: every part a run pushes over a rating takes its overstress mode (the `overstress` table, or a part's own `overstress` note) and the circuit runs again, up to `maxDepth` cascade steps after each fault (default 3; 0 = the single-fault stage 1); a part fails once, several parts that smoke in one run fail together, and a chain cut at `maxDepth` while a part still smokes keeps severity 3 and gets one W_CASCADE_DEPTH warning naming it. A mode the part cannot carry (a pin it has not, no value to drift, no ESR to raise) is listed with its diagnostic and counted in `summary.unsupported`, not as a failed run and not as level 4 (its severity is null). The generic per-kind modes, shares and rates are built in and editable per part with the top-level `fm` list, `fit`, `family` (a part with no data is listed, not skipped). Rows carry the part, mode, pin expansion, rate x share, severity, the faulted value and change of every measurement, the diagnostic of an unsupported transform, any new stress warning, and `cascade` ({step, part, kind, rating, value, ratingValue, pct, mode}; empty when nothing was destroyed) plus `cascadeNote` when the cascade could not be checked (a vendor/accurate circuit, an AC analysis). The plan is ordered by rate x share, so a cancelled run keeps the likely faults; at most 6 runs go at once. `estimate: true` returns the run count and a time estimate from the nominal run without running a fault; `runs` counts every fault plus up to `maxDepth` cascade analyses each (an upper bound), and a plan over 2000 upper-bound runs is refused unless `force`. `csv: true` adds the rows as CSV text (one line per fault and measurement, with the `part:mode` cascade chain and the row's `pFail` in the last two columns). `missionHours` adds the first-order failure probability over a mission time in hours: per part 1 - exp(-lambda x missionHours x 1e-9) from the modes a run found failing (severity 2 or 3; a destroyed part counts once, through its own rate) and the series system figure; it needs every mode (no `maxFaults`), a run (no `estimate`) and at least one measurement. `temperature` (degC) scales every rate by the Arrhenius factor exp((Ea / k) x (1/T_ref - 1/T)) with Ea from the failure-mode table by kind, so 85 C with a semiconductor is x26 and 40 C is exactly x1; `rateSpread` (from 1 up, 1 = off) recomputes every part at lambda/spread and lambda x spread, giving the low/high figures and an input bracket that is never a confidence interval; `structure` declares one level of groups ({groups: [{parts, k?}]}, k = how many of a group must fail, omitted = parallel) in series with each other and with the parts no group names; the result ranks every part by Birnbaum importance dP/dp (a sensitivity, not a share of the figure).",
+            json!({"path": {"type": "string", "description": "the .bsc file (default: the open circuit; also the word after the command)"}, "analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "modes": {"type": "array", "items": {"type": "string"}, "description": "only these failure modes, e.g. [\"open\",\"short\"]; default every mode the table gives"}, "seed": {"type": "integer", "description": "default 1, echoed (the shipped transforms are fixed)"}, "band": {"type": "number", "description": "severity 0/1 threshold as percent of nominal, default 1"}, "maxFaults": {"type": "integer", "description": "run at most this many faults, in plan order (rate x share)"}, "maxDepth": {"type": "integer", "description": "cascade steps after the first fault (stage 2), default 3; 0 = the single-fault stage 1 only"}, "missionHours": {"type": "number", "description": "mission time in hours (from 0 up; 0 = off). Adds the first-order failure probability: per part 1 - exp(-lambda * missionHours * 1e-9) with lambda the summed FIT of the modes a run found failing (severity 2 or 3), and the system figure (series unless structure is declared). It needs every mode (no maxFaults) and a run (no estimate)."}, "temperature": {"type": "number", "description": "mission temperature in degC the rates are scaled to by the Arrhenius factor exp((Ea/k)(1/T_ref - 1/T)), Ea from the failure-mode table by kind, reference 40 C. Absent: the part's own temperature, else sim.temp, else 40 C. It scales the estimate's rates only; the fault runs keep the circuit's temperature."}, "rateSpread": {"type": "number", "description": "input bracket factor from 1 up (1 = off): every part rate at lambda/spread and lambda x spread gives pFailLow/pFailHigh and lambdaFitLow/High. An input bracket, never a confidence interval."}, "structure": {"type": "object", "description": "declared reliability structure: {groups: [{parts: [part ids], k?}]}. k is how many of a group's parts must fail for the group to fail (omitted = parallel, every part must fail); the groups stand in series with each other and with the parts no group names. A part may appear once; one level, no nested groups."}, "force": {"type": "boolean", "description": "allow a plan over 2000 runs"}, "estimate": {"type": "boolean", "description": "only the run count, the time estimate and the parts with/without failure data"}, "csv": {"type": "boolean", "description": "also return the rows as CSV text"}, "json": {"type": "boolean", "description": "JSON result (the default; accepted so --json works)"}, "measurements": measurements_schema(), "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "tran: the memory limit in bytes, a number or text with k, meg, G or T ('8G', '500meg'). A transient estimated over it is refused before it starts (the budget of the app tools)"}, "timeout": {"description": "stop the analysis after this many seconds (a number, or text with s, min or h: '90s', '5min', '2h')"}}),
             &[],
         ),
         tool(
@@ -171,7 +171,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "get_report",
-            "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress, derating and convergence), parts (schematic, part list with values, tolerances, models and ratings), derate (the derating and smoke report: every rated part as a percent of its rating at `limit`, default 80, with PASS / DERATE / SMOKE and the parts with no rating), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), failure (the mission-time probability from the FMEA rows: the system figure, the FIT sum, the per-part table and the counted rows), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.failure, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
+            "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress, derating and convergence), parts (schematic, part list with values, tolerances, models and ratings), derate (the derating and smoke report: every rated part as a percent of its rating at `limit`, default 80, with PASS / DERATE / SMOKE and the parts with no rating), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), failure (the mission-time probability from the FMEA rows: the system figure, the FIT sum, the temperature and Arrhenius factor, the declared reliability structure, the input bracket, the per-part table, the top Birnbaum contributors and the counted rows), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.failure, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
             json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "derate", "tran", "ac", "dc", "step", "tol", "failure", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own). Printing always uses paper colours"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "limit": {"type": "number", "description": "derating limit of the `derate` section as a percent of every rating (P4), over 0 and at most 1000; default 80"}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
             &[],
         ),
@@ -1995,6 +1995,38 @@ fn fmea_mission_hours(a: &Value) -> Result<f64, FmeaError> {
     }
 }
 
+/// `temperature`: the mission temperature in degC the failure rates are scaled to (E4b). Absent is `None` (resolve per
+/// part); a number in the engine's range is taken, a non-finite or out-of-range one is refused.
+fn fmea_temperature(a: &Value) -> Result<Option<f64>, FmeaError> {
+    match fmea_num(a, &["temperature"])? {
+        Some(x) if x.is_finite() && x >= bs_engine::temperature::RANGE.0 && x <= bs_engine::temperature::RANGE.1 => Ok(Some(x)),
+        Some(x) => Err(FmeaError(format!(
+            "`temperature` must be a number of degrees Celsius from {} to {}, got {x}.",
+            bs_engine::temperature::RANGE.0,
+            bs_engine::temperature::RANGE.1
+        ))),
+        None => Ok(None),
+    }
+}
+
+/// `rateSpread`: the input bracket factor of the failure probability (E4b). Absent is 1 (off); from 1 up is taken.
+fn fmea_rate_spread(a: &Value) -> Result<f64, FmeaError> {
+    match fmea_num(a, &["rateSpread", "rate_spread"])? {
+        Some(x) if x.is_finite() && x >= 1.0 => Ok(x),
+        Some(x) => Err(FmeaError(format!("`rateSpread` must be a number from 1 up (1 is off), got {x}."))),
+        None => Ok(1.0),
+    }
+}
+
+/// `structure`: the declared reliability structure (E4b), parsed by the engine's one parser so the tool and the report
+/// refuse the same declarations with the same message and fix. Absent is `None` (the flat series model).
+fn fmea_structure(a: &Value) -> Result<Option<bs_engine::probability::Structure>, FmeaError> {
+    match a.get("structure") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => bs_engine::probability::Structure::from_json(v).map(Some).map_err(|d| FmeaError(format!("{} {}", d.message, d.fix).trim().to_string())),
+    }
+}
+
 /// The analysis a fmea run repeats: op, tran (default), ac or dc, from the arguments else the circuit's `sim`.
 fn fmea_base(c: &bs_engine::Circuit, a: &Value) -> Result<(String, bs_engine::tolerance::Base), FmeaError> {
     use bs_engine::tolerance::Base;
@@ -2109,6 +2141,10 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
     let max_faults = fmea_max_faults(a)?;
     let max_depth = fmea_max_depth(a)?;
     let mission_hours = fmea_mission_hours(a)?;
+    // E4b: the mission temperature, the input bracket and the declared structure; a bad one is refused before the run
+    let temperature = fmea_temperature(a)?;
+    let rate_spread = fmea_rate_spread(a)?;
+    let structure = fmea_structure(a)?;
     // the cascade cannot judge a vendor/accurate part (P4's refusal): no derating runs, and every row says so
     let cascade_refusal = if max_depth == 0 { None } else { bs_verify::report_sec::accurate_derate_refusal(&c).map(|r| r.text()) };
     let estimate = a.get("estimate").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -2132,6 +2168,9 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
         max_depth,
         cascade_refusal,
         mission_hours,
+        structure,
+        temperature,
+        rate_spread,
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
@@ -2240,6 +2279,53 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
         ));
         if !p.no_rate.is_empty() {
             notes.push(format!("No rate, left out: {}.", p.no_rate.join(", ")));
+        }
+        // E4b: the structure's own figure, the temperature factor, the input bracket and the ranked importance
+        let pct4 = |x: f64| {
+            let v = 100.0 * x;
+            if v >= 1e-3 { format!("{v:.4} %") } else { format!("{v:.3e} %") }
+        };
+        if let Some(st) = &p.structure {
+            let groups = st
+                .groups
+                .iter()
+                .map(|g| format!("[{}] k = {}: {}", g.parts.join(", "), g.k, pct4(g.p_fail)))
+                .collect::<Vec<_>>()
+                .join("; ");
+            let series = if st.series.is_empty() { "none".to_string() } else { st.series.join(", ") };
+            notes.push(format!(
+                "Declared structure: groups {groups}; parts no group names stand in series ({series}). The figure {figure} is the structure's; every part in series would give {}.",
+                pct4(p.p_fail_series.unwrap_or(p.p_fail))
+            ));
+        }
+        let (af_min, af_max) = p
+            .parts
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x.acceleration_factor), hi.max(x.acceleration_factor)));
+        if !p.parts.is_empty() && (p.temperature.is_some() || af_min != 1.0 || af_max != 1.0) {
+            let at = match p.temperature {
+                Some(t) => format!("{t} C"),
+                None => "the parts' own temperatures".to_string(),
+            };
+            notes.push(format!(
+                "Rates at {at}, scaled by the Arrhenius factor exp((Ea / k) x (1/T_ref - 1/T)): Ea by kind from the failure-mode table, reference {} C, factor {} to {}. This scales the estimate's rates only; the fault runs keep the circuit's temperature.",
+                p.reference_c, af_min, af_max
+            ));
+        }
+        if let (Some(low), Some(high)) = (p.p_fail_low, p.p_fail_high) {
+            notes.push(format!(
+                "Input bracket: with a rate factor {} the figure lies between {} and {} (an input bracket, not a confidence interval: every rate is moved by the factor with everything else fixed).",
+                p.rate_spread,
+                pct4(low),
+                pct4(high)
+            ));
+        }
+        if let Some(first) = p.importance.first() {
+            let second = p.importance.get(1).map(|i| format!(", then {} ({})", i.part, i.birnbaum)).unwrap_or_default();
+            notes.push(format!(
+                "Top contributor: {} (Birnbaum {}){}; the full list is `importance`, ranked. Birnbaum importance is the sensitivity dP(system)/dp(part), not a share of the figure.",
+                first.part, first.birnbaum, second
+            ));
         }
         notes.push("No confidence interval: the rates are generic class values at 40 C, not a standard or a vendor figure.".into());
         if !opts.modes.is_empty() {
@@ -6820,5 +6906,24 @@ mod platform_tests {
         assert!(r["counts"]["parts"].as_u64().unwrap_or(0) >= 3, "the imported netlist has parts: {r}");
         assert!(s.headless.doc.is_some(), "an accepted path opens the imported circuit");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// E4b's `temperature`, `rateSpread` and `structure`: absent defaults (no temperature, 1 = off, flat series), valid
+    /// values parse, a bad one is refused with its argument named, and the structure parser is the engine's.
+    #[test]
+    fn fmea_temperature_spread_and_structure_are_checked() {
+        assert_eq!(fmea_temperature(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")), None);
+        assert_eq!(fmea_temperature(&json!({"temperature": 55})).unwrap_or_else(|e| panic!("55: {e}")), Some(55.0));
+        let e = fmea_temperature(&json!({"temperature": 1200})).expect_err("out of range").to_string();
+        assert!(e.contains("temperature") && e.contains("1200"), "{e}");
+        assert_eq!(fmea_rate_spread(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")), 1.0);
+        assert_eq!(fmea_rate_spread(&json!({"rateSpread": 2})).unwrap_or_else(|e| panic!("2: {e}")), 2.0);
+        let e = fmea_rate_spread(&json!({"rateSpread": 0.5})).expect_err("below 1").to_string();
+        assert!(e.contains("rateSpread") && e.contains("0.5"), "{e}");
+        assert!(fmea_structure(&json!({})).unwrap_or_else(|e| panic!("absent: {e}")).is_none());
+        let s = fmea_structure(&json!({"structure": {"groups": [{"parts": ["R1", "R2"]}]}})).unwrap_or_else(|e| panic!("structure: {e}")).expect("a structure");
+        assert_eq!((s.groups[0].parts.len(), s.groups[0].k), (2, 2), "k omitted = parallel");
+        let e = fmea_structure(&json!({"structure": {"groups": [{"parts": ["R1"], "k": 2}]}})).expect_err("k over n").to_string();
+        assert!(e.contains("k = 2") && e.contains("1 part"), "{e}");
     }
 }

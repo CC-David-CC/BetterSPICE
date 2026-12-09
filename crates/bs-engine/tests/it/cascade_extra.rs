@@ -243,9 +243,9 @@ fn the_json_carries_the_cascade_level_three_and_the_final_values() {
 // ------------------------------------------------------------------------------------- the CSV shape
 
 /// The CSV carries the stage-2 chain in its own column as "part:mode" entries joined with ";", and the row's severity 3.
-/// The header gains one column before the last (`cascade`) and, since stage 3, ends with the mission-time `pFail` column
-/// (empty without a mission time); a checked row with no cascade has an empty cascade field (never a missing column, so
-/// a consumer can split on the comma).
+/// The header gains one column before the last (`cascade`) and, since stage 3, the importance columns (`birnbaum`,
+/// `importanceRank`) and ends with the mission-time `pFail` column (empty without a mission time); a checked row with no
+/// cascade has an empty cascade field (never a missing column, so a consumer can split on the comma).
 #[test]
 fn the_csv_carries_the_part_mode_chain_in_the_last_column() {
     let c = load_fixture("cascade_extra_chain");
@@ -254,15 +254,16 @@ fn the_csv_carries_the_part_mode_chain_in_the_last_column() {
     let lines: Vec<&str> = csv.lines().collect();
     assert_eq!(lines.len(), 11, "a header plus five rows times two measurements: {csv}");
     let header: Vec<&str> = lines[0].split(',').collect();
-    assert_eq!(header.len(), 21, "the E2 header plus the cascade and pFail columns: {csv}");
+    assert_eq!(header.len(), 23, "the E2 header plus the cascade, importance and pFail columns: {csv}");
     assert_eq!(header[19], "cascade", "the cascade column stays before pFail: {csv}");
+    assert_eq!((header[20], header[21]), ("birnbaum", "importanceRank"), "the importance columns come after cascade: {csv}");
     assert_eq!(*header.last().unwrap_or(&""), "pFail", "the new last column is pFail: {csv}");
 
     let mut cascading = 0;
     let mut plain = 0;
     for line in &lines[1..] {
         let cols: Vec<&str> = line.split(',').collect();
-        assert_eq!(cols.len(), 21, "every line keeps the 21 columns: {line}");
+        assert_eq!(cols.len(), 23, "every line keeps the 23 columns: {line}");
         let chain = cols[19];
         let last = *cols.last().unwrap_or(&"");
         assert_eq!(last, "", "no mission time in this run, so every pFail cell is empty: {line}");

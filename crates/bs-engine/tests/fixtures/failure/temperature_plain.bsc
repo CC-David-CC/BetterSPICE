@@ -1,0 +1,22 @@
+{
+  "bsc": 1,
+  "name": "Temperature fixture: a plain resistor and two diodes with no temperature set",
+  "description": "E4b temperature fixture. The same series chain as temperature_mixed.bsc (V1 10 V, R1 1 k, D1 and D2 to ground, V(OUT1) limited to 1.3..1.55 V, about 1.42 V at the engine's default 27 C) but with no sim.temp and no part temperature. Every part has fit 1000 FIT and one open mode with share 1, so all three opens are severity 2. The estimate resolves every part to the failure-mode table's 40 C reference, where the Arrhenius factor is exactly 1 and E4's figures are unchanged.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "D1", "type": "diode", "pins": [[4, 4], [4, 8]], "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "D2", "type": "diode", "pins": [[4, 8], [4, 12]], "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[16, 12]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT1", "at": [4, 4] },
+    { "name": "MID", "at": [4, 8] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 12] },
+    { "name": "0", "at": [16, 12] }
+  ]
+}

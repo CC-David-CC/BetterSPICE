@@ -112,6 +112,17 @@ pub struct FmeaOptions {
     /// 0 adds [`FmeaReport::probability`], the `probability` JSON block and the CSV's `pFail` column. It needs every
     /// failure mode (`max_faults` must be `None`), at least one measurement and at least one part with failure data.
     pub mission_hours: f64,
+    /// The declared reliability structure (E4b): groups of parts in parallel or k-of-n, in series with each other and
+    /// with every part no group names. `None` (the default) is E4's flat series model.
+    pub structure: Option<probability::Structure>,
+    /// The mission temperature (degC) the rates are scaled to (E4b): `None` (the default) resolves per part from its own
+    /// model temperature, else the circuit temperature (`sim.temp`), else the table's 40 C reference. It scales the
+    /// estimate's rates only; the fault runs keep the circuit's temperature.
+    pub temperature: Option<f64>,
+    /// The declared input bracket factor (E4b): 1 (the default) is off; over 1 recomputes every part's rate at
+    /// `lambda / spread` and `lambda * spread` and gives the low/high system figures. An input bracket, never a
+    /// confidence interval.
+    pub rate_spread: f64,
 }
 
 impl Default for FmeaOptions {
@@ -126,6 +137,9 @@ impl Default for FmeaOptions {
             max_depth: DEFAULT_MAX_DEPTH,
             cascade_refusal: None,
             mission_hours: 0.0,
+            structure: None,
+            temperature: None,
+            rate_spread: 1.0,
         }
     }
 }
@@ -784,6 +798,31 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
                 "Add an \"fm\" list to a part, or use a kind the table covers (resistor, capacitor, inductor, diode, LED, transistor, IC, fuse, connector).",
             )]);
         }
+        // E4b: the mission temperature and the input bracket are request settings; a bad one is refused before the run
+        if let Some(t) = opts.temperature {
+            if !(t.is_finite() && t >= crate::temperature::RANGE.0 && t <= crate::temperature::RANGE.1) {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!(
+                        "The mission temperature must be a number of degrees Celsius from {} to {}, got {t}.",
+                        crate::temperature::RANGE.0, crate::temperature::RANGE.1
+                    ),
+                    "Use for example 25, 55 or 85.",
+                )]);
+            }
+        }
+        if !(opts.rate_spread.is_finite() && opts.rate_spread >= 1.0) {
+            return Err(vec![Diag::error(
+                codes::E_PARAM,
+                format!("`rateSpread` must be a number from 1 up (1 is off), got {}.", opts.rate_spread),
+                "Use 2 for a factor-of-two input bracket, or 1 to turn it off.",
+            )]);
+        }
+        // E4b: the declared structure; the shape checks are the parser's too, so a directly built Structure cannot bypass
+        // them, and the circuit-dependent checks (the part exists, is not a drawing aid, has data and a rate) live here
+        if let Some(structure) = &opts.structure {
+            check_structure(c, &resolved, structure)?;
+        }
     }
     let mut plan = full_plan;
     if let Some(max) = opts.max_faults {
@@ -864,7 +903,20 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
     let no_rating = parts_without_ratings(c, &resolved);
     // stage 3: one report over the same rows (the full plan: `maxFaults` is refused with a mission time) and the real
     // part rates, never the rows' 1.0 ordering fallback
-    let probability = if opts.mission_hours > 0.0 { Some(probability::from_rows(&rows, &resolved, opts.mission_hours)) } else { None };
+    let probability = if opts.mission_hours > 0.0 {
+        Some(probability::from_rows_with(
+            &rows,
+            &resolved,
+            &probability::ProbabilityOptions {
+                mission_hours: opts.mission_hours,
+                temperature: opts.temperature,
+                rate_spread: opts.rate_spread,
+                structure: opts.structure.clone(),
+            },
+        ))
+    } else {
+        None
+    };
     Ok(FmeaReport {
         failed_runs: summary.failed_runs,
         unsupported: summary.unsupported,
@@ -884,6 +936,54 @@ fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -
         probability,
         nominal_sec,
     })
+}
+
+/// The circuit-dependent checks of a declared reliability structure (E4b): the shape and k checks are
+/// [`probability::Structure::validate`]'s; here every named part must be a part of the circuit, not a drawing aid, and
+/// must have failure data and a known rate. Refused with `E_PARAM` and a fix, before any fault runs.
+fn check_structure(c: &Circuit, resolved: &[PartModes], structure: &probability::Structure) -> Result<(), Vec<Diag>> {
+    structure.validate().map_err(|d| vec![d])?;
+    for group in &structure.groups {
+        for name in &group.parts {
+            let Some(part) = c.part(name) else {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!("The reliability structure names {name}, which is not a part of the circuit."),
+                    "Use a part id from the circuit (the FMEA rows list them), or remove it from the structure.",
+                )]);
+            };
+            if failure_modes::is_drawing_part(&part.kind) {
+                let what = if part.kind == "gnd" { "a ground symbol".to_string() } else { format!("a {} drawing aid", part.kind) };
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!("The reliability structure names {name}, {what}. Drawing aids (ground, probe, label, net tie) are not parts and cannot fail."),
+                    "Remove it from the structure.",
+                )]);
+            }
+            let Some(pm) = resolved.iter().find(|p| p.part == *name) else {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!("The reliability structure names {name}, which is not a part of the circuit."),
+                    "Use a part id from the circuit (the FMEA rows list them), or remove it from the structure.",
+                )]);
+            };
+            if pm.modes.is_empty() {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!("The reliability structure names {name}, which has no failure data, so its failure probability is unknown."),
+                    format!("Give {name} an \"fm\" list and a fit, or remove it from the structure."),
+                )]);
+            }
+            if pm.fit.is_none() {
+                return Err(vec![Diag::error(
+                    codes::E_PARAM,
+                    format!("The reliability structure names {name}, which has failure modes but no fit note, so its rate is unknown."),
+                    format!("Add a fit note (FIT) to {name}, or remove it from the structure."),
+                )]);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Parts of the resolved set that carry no rating note at all (`stress::rating` reads the top-level fields only).
@@ -1012,24 +1112,33 @@ fn cascade_chain(r: &FmeaRow) -> String {
     r.cascade.iter().map(|s| format!("{}:{}", s.part, s.mode)).collect::<Vec<_>>().join(";")
 }
 
-/// The fraction of the mission a counted row adds: `1 - exp(-rateFit * share * T * 1e-9)`. Empty when there is no
-/// mission time, when the row is not counted (severity 0/1/4/unsupported), or when the row's part has no known rate
-/// (the row's `rateFit` is then the 1.0 ordering fallback, and the part is missing from the probability block).
+/// The fraction of the mission a counted row adds: `1 - exp(-rateFit * share * AF * T * 1e-9)`, at the part's mission
+/// temperature. Empty when there is no mission time, when the row is not counted (severity 0/1/4/unsupported), or when
+/// the row's part has no known rate (the row's `rateFit` is then the 1.0 ordering fallback, and the part is missing from
+/// the probability block).
 fn row_p_fail(r: &FmeaReport, row: &FmeaRow) -> Option<f64> {
     let p = r.probability.as_ref()?;
     if !probability::is_counted(row.severity) {
         return None;
     }
-    p.parts.iter().find(|x| x.part == row.part)?;
-    Some(probability::p_fail(row.rate_fit * row.share, p.mission_hours))
+    let part = p.parts.iter().find(|x| x.part == row.part)?;
+    Some(probability::p_fail(row.rate_fit * row.share * part.acceleration_factor, p.mission_hours))
+}
+
+/// The part's Birnbaum importance and rank for the CSV, when the probability block has them: an entry of the part in
+/// the sum. It is a part property, so a row that does not count (severity 0/1/4 or unsupported) still fills it; only its
+/// `pFail` cell stays empty. `None` without a mission time or for a part left out of the sum.
+fn row_importance(r: &FmeaReport, row: &FmeaRow) -> Option<(f64, usize)> {
+    let p = r.probability.as_ref()?;
+    p.importance.iter().find(|i| i.part == row.part).map(|i| (i.birnbaum, i.rank))
 }
 
 /// The rows as CSV, one line per fault and measurement (`csv: true` in the tool, `--csv` in the CLI). A refused
-/// transform has one line with its diagnostic and no measurement. The last two columns are the row's `part:mode`
-/// cascade chain (empty when nothing was destroyed) and the row's `pFail`, the fraction of the mission the counted row
-/// adds (empty without a mission time, when the row is not counted, or when its part has no known rate).
+/// transform has one line with its diagnostic and no measurement. After the row's `part:mode` cascade chain come the
+/// part's Birnbaum importance and its rank, and the last column is the row's `pFail`, the fraction of the mission the
+/// counted row adds (empty without a mission time, when the row is not counted, or when its part has no known rate).
 pub fn csv_report(r: &FmeaReport) -> String {
-    let mut s = String::from("part,kind,mode,pins,rateFit,share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,cascade,pFail\n");
+    let mut s = String::from("part,kind,mode,pins,rateFit,share,severity,detected,diagnostic,measurement,measurementKind,unit,nominal,value,min,max,pass,delta,deltaPct,cascade,birnbaum,importanceRank,pFail\n");
     for row in &r.rows {
         let chain = csv_field(&cascade_chain(row));
         // the probability column is written at full round-trip precision: it is a fraction a caller may feed back into
@@ -1038,17 +1147,21 @@ pub fn csv_report(r: &FmeaReport) -> String {
             Some(x) if x.is_finite() => format!("{x}"),
             _ => String::new(),
         };
+        let (birnbaum, rank) = match row_importance(r, row) {
+            Some((b, rank)) if b.is_finite() => (format!("{b}"), rank.to_string()),
+            _ => (String::new(), String::new()),
+        };
         let base = |m: Option<&FmeaMeasure>| {
             let (name, kind, unit) = m.map(|m| (m.name.as_str(), m.kind.as_str(), m.unit.as_str())).unwrap_or(("", "", ""));
             let (nominal, value, min, max) = m.map(|m| (m.nominal, m.value, m.min, m.max)).unwrap_or((None, None, None, None));
             let pass = m.and_then(|m| m.pass).map(|p| if p { "true" } else { "false" }).unwrap_or("");
             let (delta, pct) = m.map(|m| (m.delta, m.delta_pct)).unwrap_or((None, None));
             format!(
-                "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                 csv_field(&row.part), csv_field(&row.kind), csv_field(&row.mode), csv_field(&row.pins.join("+")), row.rate_fit, row.share,
                 row.severity.map(|s| s.to_string()).unwrap_or_default(),
                 row.detected.map(|d| if d { "true" } else { "false" }).unwrap_or(""), csv_field(row.diagnostic.as_deref().unwrap_or("")),
-                csv_field(name), csv_field(kind), csv_field(unit), csv_num(nominal), csv_num(value), csv_num(min), csv_num(max), pass, csv_num(delta), csv_num(pct), chain, pfail
+                csv_field(name), csv_field(kind), csv_field(unit), csv_num(nominal), csv_num(value), csv_num(min), csv_num(max), pass, csv_num(delta), csv_num(pct), chain, birnbaum, rank, pfail
             )
         };
         if row.measurements.is_empty() {

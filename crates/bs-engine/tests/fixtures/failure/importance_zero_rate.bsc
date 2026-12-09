@@ -1,0 +1,19 @@
+{
+  "bsc": 1,
+  "name": "Importance fixture: a 1000 FIT part in series with a declared-safe part",
+  "description": "E4b Birnbaum fixture, a zero-rate part. R1 has fit 1000 FIT and R2 has fit 0 (declared safe), each with one open mode with share 1, so p1 = 0.09516258196404048 and p2 = 0 at 100000 h. There is no declared structure, so the two parts are a flat series: P = p1. dP_system/dp_R1 = 1 - p2 = 1 and dP_system/dp_R2 = 1 - p1 = 0.9048374180359595: a zero rate does not mean zero Birnbaum importance, but in a series every rated part outranks the declared-safe one, so R2 is ranked last with rate share 0. R2 open still leaves V(OUT) at 10 V, outside the 4.9..5.1 V limit, so its row stays severity 2 (the rate, not the run, is what is zero).",
+  "sim": {
+    "failure": {
+      "missionHours": 100000
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [10, 10]], "p": { "r": 1000 }, "fit": 0, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[10, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

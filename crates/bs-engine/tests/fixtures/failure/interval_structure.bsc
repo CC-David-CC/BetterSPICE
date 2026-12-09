@@ -1,0 +1,24 @@
+{
+  "bsc": 1,
+  "name": "Interval fixture: R1 100 FIT in series with the redundant pair R2 || R3 (10 V, 1 k + 1 k || 1 k)",
+  "description": "E4b input-bracket and structure fixture. V1 10 V feeds R1 1 k into OUT, where R2 1 k and R3 1 k load the node to ground in parallel, so V(OUT) is 3.333 V at the nominal and is limited to 3.2..3.45 V. Each part has fit 100 FIT and one open mode with share 1: R1 open leaves 0 V, R2 or R3 open leaves 5 V, so all three rows are severity 2. The declared structure {groups: [{parts: [R2, R3]}]} puts R2 and R3 in parallel (k = 2) in series with the unnamed R1: the nominal figure at 100000 h is 1 - (1 - p)(1 - p^2) with p = 0.009950166250831893 (1.0048186935 %). At 55 C with the kinds' 0.3 eV the same calculation gives 1.6752465927 % and the rate factor 2 bracket 0.8344784564 % to 3.3732845632 %.",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 100, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 100, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R3", "type": "res", "pins": [[12, 4], [12, 8]], "p": { "r": 1000 }, "fit": 100, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[16, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "OUT", "at": [12, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] },
+    { "name": "0", "at": [16, 8] }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Structure fixture: a parallel group {R1, R2} in series with the single part R3",
+  "description": "E4b closed form, a series of a parallel group with a single part. R1, R2 and R3 each have fit 1000 FIT and one open mode with share 1, so each part probability is 0.09516258196404048 at 100000 h. The sim.failure block declares one group {R1, R2} with no k, i.e. parallel (both must fail); R3 is named by no group, so it stays in the series chain on its own. P = 1 - (1 - p^2)(1 - p) = 0.10335671452575412. The chain V1-R1-R2-R3-ground has V(OUT) at the R1/R2 junction: 6.6667 V nominal (limit 6.5..6.8 V); every open is severity 2.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2"] }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [20, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R3", "type": "res", "pins": [[20, 0], [20, 10]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[20, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

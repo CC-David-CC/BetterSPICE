@@ -1,0 +1,18 @@
+{
+  "bsc": 1,
+  "name": "Interval fixture: one 1000 FIT load (10 V, R1 1 k)",
+  "description": "E4b input-bracket fixture. R1 has fit 1000 FIT and one open mode with share 1, so its rate is exactly 1000 FIT. R1 open leaves 0 A, outside the -11..-9 mA limit (severity 2), so the row counts. The nominal figure at 100000 h is 1 - exp(-0.1) = 9.5162581964 %; with rateSpread 2 the low and high figures are 1 - exp(-0.05) and 1 - exp(-0.2).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 8]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[8, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 8] },
+    { "name": "0", "at": [8, 8] }
+  ]
+}

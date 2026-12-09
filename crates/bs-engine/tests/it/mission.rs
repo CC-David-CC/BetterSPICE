@@ -87,10 +87,11 @@
 //! # CSV
 //!
 //! [`bs_engine::fmea::csv_report`] gains a `pFail` column as the new **last** column, after `cascade` (the header
-//! becomes `part,...,cascade,pFail`; the existing `header.ends_with(",cascade")` assertion in `fmea.rs` moves to the
-//! new last column, not weaker). A counted row's cell is `1 - exp(-rateFit * share * T * 1e-9)` when the part has a
-//! known rate; it is empty when the row does not count, when the part has no known rate (never the row's 1.0
-//! fallback), and when no mission time was given (the column exists, but every cell is empty).
+//! becomes `part,...,cascade,birnbaum,importanceRank,pFail` since E4b added the importance columns; the existing
+//! `header.ends_with(",cascade")` assertion in `fmea.rs` moves to the new last column, not weaker). A counted row's cell
+//! is `1 - exp(-rateFit * share * T * 1e-9)` when the part has a known rate; it is empty when the row does not count,
+//! when the part has no known rate (never the row's 1.0 fallback), and when no mission time was given (the column
+//! exists, but every cell is empty).
 //!
 //! # CLI and MCP
 //!
@@ -567,7 +568,7 @@ fn the_probability_is_in_the_json_and_the_csv() {
     let csv = fmea::csv_report(&report);
     let header = csv.lines().next().unwrap_or_default();
     assert!(header.ends_with(",pFail"), "the CSV's last column is pFail: {header}");
-    assert!(header.contains(",cascade,pFail"), "pFail comes after cascade: {header}");
+    assert!(header.contains(",cascade,birnbaum,importanceRank,pFail"), "pFail comes after cascade and the importance columns: {header}");
     // one counted mode row: R1 open has share .59 at 1000 FIT -> 1 - exp(-0.059)
     let r1_open = csv_row(&csv, "R1", "open");
     assert_close("R1 open pFail cell", csv_cell(r1_open).unwrap_or_else(|| panic!("empty pFail on a counted row: {r1_open:?}")), P_590_1E5, CLOSED);

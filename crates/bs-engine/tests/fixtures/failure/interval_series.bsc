@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Interval fixture: two 1000 FIT parts in series (10 V, 1 k + 1 k, OUT at the junction)",
+  "description": "E4b input-bracket fixture. R1 and R2 each have fit 1000 FIT and one open mode with share 1. V(OUT) is limited to 4.9..5.1 V, so R1 open (0 V) and R2 open (10 V) both FAIL (severity 2) and both count. Nominal 2000 FIT over 100000 h is 1 - exp(-0.2) = 18.1269246922 %; with rateSpread 2 the bracket is 1 - exp(-0.1) to 1 - exp(-0.4).",
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[8, 4], [8, 8]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[12, 8]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT", "at": [4, 4] },
+    { "name": "OUT", "at": [8, 4] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [8, 8] },
+    { "name": "0", "at": [12, 8] }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Importance fixture: a 2-of-3 group of unequal parts (1000, 500 and 250 FIT)",
+  "description": "E4b Birnbaum fixture, 2-of-3 with unequal rates. R1 has fit 1000 FIT, R2 500 FIT and R3 250 FIT, each with one open mode with share 1, so the part probabilities at 100000 h are p1 = 0.09516258196404048, p2 = 0.048770575499285984 and p3 = 0.024690087971667385. The sim.failure block declares one group {R1, R2, R3} with k = 2. The Poisson-binomial tail is P = 0.007965676200208624 and the Birnbaum values are p2 + p3 - 2 p2 p3 = 0.07105236387194093 (R1), p1 + p3 - 2 p1 p3 = 0.11515352489510153 (R2) and p1 + p2 - 2 p1 p2 = 0.134650889686558 (R3): the rarest part is the most important. The chain V1-R1-R2-R3-ground has V(OUT) at the R1/R2 junction: 6.666666666666667 V nominal (limit 6.5..6.8 V); every open leaves 0 V or 10 V, so all three rows are severity 2 and count.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2", "R3"], "k": 2 }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [20, 0]], "p": { "r": 1000 }, "fit": 500, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R3", "type": "res", "pins": [[20, 0], [20, 10]], "p": { "r": 1000 }, "fit": 250, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[20, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

@@ -1,0 +1,20 @@
+{
+  "bsc": 1,
+  "name": "Structure fixture: two 1000 FIT parts declared in parallel (k = 1)",
+  "description": "E4b closed form, parallel of 2. R1 and R2 each have fit 1000 FIT and one open mode with share 1, so each part probability is 0.09516258196404048 at 100000 h. The sim.failure block declares one group {R1, R2} with no k, i.e. parallel (k = n: every part must fail for the group to fail), so the group fails only when both fail: P = p^2 = 0.009055917006062723. The physical circuit is the E2 divider: R1 open leaves V(OUT) at 0 V and R2 open at 10 V, both outside 4.9..5.1 V, so both rows are severity 2 and count.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2"] }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [10, 10]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[10, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

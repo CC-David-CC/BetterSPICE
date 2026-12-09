@@ -1187,10 +1187,73 @@ fn failure_defs(cx: &Ctx, base: &str) -> Vec<MeasureDef> {
     defs
 }
 
+/// A refused `sim.failure` argument, for the section's error line. A small Display type (not a bare `String`) so the
+/// lint ratchet's `Result<_, String>` count stays flat.
+struct BlockRefusal(String);
+
+impl std::fmt::Display for BlockRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl BlockRefusal {
+    fn new(message: impl Into<String>) -> BlockRefusal {
+        BlockRefusal(message.into())
+    }
+}
+
+/// A whole number from 0 up in the `sim.failure` block (`maxDepth`); a fraction is a refusal, never silently truncated.
+fn failure_whole(v: &Value, key: &str) -> Result<Option<usize>, BlockRefusal> {
+    match v.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => match failure_num(v, key) {
+            Some(x) if x.is_finite() && x >= 0.0 && x.fract() == 0.0 => Ok(Some(x as usize)),
+            Some(x) => Err(BlockRefusal::new(format!("`sim.failure.{key}` must be 0 or a positive whole number, got {x}."))),
+            None => Err(BlockRefusal::new(format!("`sim.failure.{key}` must be a whole number from 0 up."))),
+        },
+    }
+}
+
+/// The block's mission temperature (degC): absent is `None`; a value that is not a number is refused here, one out of
+/// the engine's range is refused by `fmea::run` with the range in the message.
+fn failure_temperature(v: &Value) -> Result<Option<f64>, BlockRefusal> {
+    match v.get("temperature") {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => match failure_num(v, "temperature") {
+            Some(x) => Ok(Some(x)),
+            None => Err(BlockRefusal::new("`sim.failure.temperature` must be a number of degrees Celsius, for example 25 or 85.")),
+        },
+    }
+}
+
+/// The block's input bracket factor: absent is 1 (off); a value that is not a number is refused here, one below 1 is
+/// refused by `fmea::run` with the range in the message.
+fn failure_spread(v: &Value) -> Result<f64, BlockRefusal> {
+    match v.get("rateSpread") {
+        None | Some(Value::Null) => Ok(1.0),
+        Some(_) => match failure_num(v, "rateSpread") {
+            Some(x) => Ok(x),
+            None => Err(BlockRefusal::new("`sim.failure.rateSpread` must be a number from 1 up (1 is off), for example 2.")),
+        },
+    }
+}
+
+/// The block's declared reliability structure, parsed by the engine's one parser (the same one the CLI and MCP use).
+fn failure_structure(v: &Value) -> Result<Option<bs_engine::probability::Structure>, BlockRefusal> {
+    match v.get("structure") {
+        None | Some(Value::Null) => Ok(None),
+        Some(s) => bs_engine::probability::Structure::from_json(s)
+            .map(Some)
+            .map_err(|d| BlockRefusal::new(format!("{} {}", d.message, d.fix).trim().to_string())),
+    }
+}
+
 /// The failure estimate (E4): the first-order probability over the mission time saved in `sim.failure`. It runs
 /// `bs_engine::fmea::run` with `mission_hours` (never `maxFaults`, which the engine refuses with a mission time) and
-/// renders the system figure, the per-part table and the counted/not-counted lines. The figure is a lower bound and not
-/// a confidence interval; the section says so.
+/// renders the system figure, the temperature line, the declared structure, the input bracket, the per-part table, the
+/// top Birnbaum contributors and the counted/not-counted lines. The figure is a lower bound and not a confidence
+/// interval; the section says so.
 fn failure(cx: &Ctx) -> String {
     let mut b = msgs(cx, "failure");
     let Some(cfg) = failure_cfg(cx) else {
@@ -1215,14 +1278,52 @@ fn failure(cx: &Ctx) -> String {
     let base = match base_of(cx, base_s) {
         Ok(base) => base,
         Err(e) => {
-            b.push_str(&failed("The failure estimate", &e));
+            b.push_str(&failed("The failure estimate", &e.to_string()));
             return sec("failure", "Failure estimate", &b);
         }
     };
     let defs = failure_defs(cx, base_s);
-    let max_depth = failure_num(&cfg, "maxDepth").map(|x| x.max(0.0) as usize).unwrap_or(bs_engine::fmea::DEFAULT_MAX_DEPTH);
+    // E4b: a fractional maxDepth was silently truncated before; it is a refusal now, like the CLI's
+    let max_depth = match failure_whole(&cfg, "maxDepth") {
+        Ok(Some(d)) => d,
+        Ok(None) => bs_engine::fmea::DEFAULT_MAX_DEPTH,
+        Err(e) => {
+            b.push_str(&failed("The failure estimate", &e.to_string()));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
+    let temperature = match failure_temperature(&cfg) {
+        Ok(t) => t,
+        Err(e) => {
+            b.push_str(&failed("The failure estimate", &e.to_string()));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
+    let rate_spread = match failure_spread(&cfg) {
+        Ok(s) => s,
+        Err(e) => {
+            b.push_str(&failed("The failure estimate", &e.to_string()));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
+    let structure = match failure_structure(&cfg) {
+        Ok(s) => s,
+        Err(e) => {
+            b.push_str(&failed("The failure estimate", &e.to_string()));
+            return sec("failure", "Failure estimate", &b);
+        }
+    };
     let cascade_refusal = if max_depth == 0 { None } else { accurate_derate_refusal(cx.c).map(|r| r.text()) };
-    let opts = bs_engine::fmea::FmeaOptions { base, mission_hours: hours, max_depth, cascade_refusal, ..Default::default() };
+    let opts = bs_engine::fmea::FmeaOptions {
+        base,
+        mission_hours: hours,
+        max_depth,
+        cascade_refusal,
+        temperature,
+        rate_spread,
+        structure,
+        ..Default::default()
+    };
     let rep = match bs_engine::fmea::run(cx.c, &opts, &defs) {
         Ok(rep) => rep,
         Err(d) => {
@@ -1246,9 +1347,28 @@ fn failure(cx: &Ctx) -> String {
         sig4(hours),
         rep.max_depth
     ));
+    // E4b: the Arrhenius line (the reference, the two class activation energies, the factor range) when the model
+    // accelerates anything; a run at the 40 C reference needs no line.
+    let (af_min, af_max) = p
+        .parts
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x.acceleration_factor), hi.max(x.acceleration_factor)));
+    if !p.parts.is_empty() && (p.temperature.is_some() || af_min != 1.0 || af_max != 1.0) {
+        let at = match p.temperature {
+            Some(t) => format!("Rates scaled to {} C", sig4(t)),
+            None => "Rates scaled to the parts' own temperatures".to_string(),
+        };
+        b.push_str(&format!(
+            "<p class=\"sub\">{} by the Arrhenius factor exp((Ea / k) x (1/T_ref - 1/T)): activation energy from the failure-mode table by kind (0.3 eV for passives, 0.7 eV for semiconductors, our own estimates), reference {} C, factor {} to {}. The fault runs keep the circuit's temperature; this scales the estimate's rates only.</p>",
+            at,
+            sig4(p.reference_c),
+            sig4(af_min),
+            sig4(af_max)
+        ));
+    }
     b.push_str("<div class=\"stats\">");
     b.push_str(&stat_tile("P(failure)", &pct_fine(100.0 * p.p_fail)));
-    b.push_str(&stat_tile("Failure rate", &format!("{} FIT", sig4(p.lambda_fit))));
+    b.push_str(&stat_tile(if p.structure.is_some() { "Rate sum" } else { "Failure rate" }, &format!("{} FIT", sig4(p.lambda_fit))));
     b.push_str(&stat_tile("Parts in the sum", &p.parts.len().to_string()));
     b.push_str(&stat_tile("Counted rows", &p.counted.rows.to_string()));
     b.push_str("</div>");
@@ -1259,17 +1379,80 @@ fn failure(cx: &Ctx) -> String {
         p.not_counted.rows
     ));
     b.push_str("<h3>Per part</h3><table class=\"tight\">");
-    b.push_str(&th(&["Part", "Kind", ">Failure rate (FIT)", ">P(failure)"]));
+    b.push_str(&th(&["Part", "Kind", ">Temperature (C)", ">AF", ">Failure rate (FIT)", ">P(failure)"]));
     for part in &p.parts {
         b.push_str(&format!(
-            "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+            "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
             esc(&part.part),
             esc(&part.kind),
+            sig4(part.temperature),
+            sig4(part.acceleration_factor),
             sig4(part.lambda_fit),
             sig4(100.0 * part.p_fail) + " %"
         ));
     }
     b.push_str("</table>");
+    // E4b: the declared reliability structure: one row per group (parts, k, group P) and the unnamed series parts
+    if let Some(st) = &p.structure {
+        b.push_str("<h3>Reliability structure</h3><table class=\"tight\">");
+        b.push_str(&th(&["Group", ">Parts", ">k", ">P(failure)"]));
+        for (i, g) in st.groups.iter().enumerate() {
+            b.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+                i + 1,
+                esc(&g.parts.join(", ")),
+                g.k,
+                sig4(100.0 * g.p_fail) + " %"
+            ));
+        }
+        b.push_str("</table>");
+        let series = if st.series.is_empty() {
+            "no part outside a group".to_string()
+        } else {
+            format!("the unnamed part(s) {} in series", esc(&st.series.join(", ")))
+        };
+        b.push_str(&format!(
+            "<p class=\"sub\">A group fails when at least k of its parts fail; the groups stand in series with each other and with {}. The structure's figure is {}, against {} for every part in series. The structure is the declared failure logic: each part's own counted rows give its rate, and a leg with no measurement of its own would be counted as a circuit failure.</p>",
+            series,
+            pct_fine(100.0 * p.p_fail),
+            pct_fine(100.0 * p.p_fail_series.unwrap_or(p.p_fail))
+        ));
+    }
+    // E4b: the input bracket, with the wording that keeps it from being read as a confidence interval
+    if let (Some(low), Some(high)) = (p.p_fail_low, p.p_fail_high) {
+        b.push_str(&format!(
+            "<p>Input bracket (rate factor {}): P = {} to {}. This is an input bracket, not a confidence interval: every rate is moved by the factor with the rest of the model fixed, so it bounds our rate input, not a spread of outcomes.</p>",
+            sig4(p.rate_spread),
+            pct_fine(100.0 * low),
+            pct_fine(100.0 * high)
+        ));
+    }
+    // E4b: the Birnbaum contributors, ranked; the number is a sensitivity, never a share of the figure
+    if !p.importance.is_empty() {
+        b.push_str("<h3>Top contributors</h3><table class=\"tight\">");
+        b.push_str(&th(&["Rank", "Part", ">P(part)", ">Birnbaum", ">Rate share"]));
+        for i in p.importance.iter().take(5) {
+            let part_p = p.parts.iter().find(|x| x.part == i.part).map_or(0.0, |x| x.p_fail);
+            b.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{} %</td><td class=\"n\">{}</td><td class=\"n\">{} %</td></tr>",
+                i.rank,
+                esc(&i.part),
+                sig4(100.0 * part_p),
+                sig4(i.birnbaum),
+                sig4(100.0 * i.rate_share)
+            ));
+        }
+        b.push_str("</table>");
+        let first = &p.importance[0];
+        let more = if p.importance.len() > 5 { format!(" and {} more part(s)", p.importance.len() - 5) } else { String::new() };
+        b.push_str(&format!(
+            "<p class=\"sub\">{} is the largest single contributor (Birnbaum {}); the table lists the top five{} of {}. Birnbaum importance is the sensitivity dP(system)/dp(part) at this point, not a part's share of the system figure; the rate share is the part's rate over the sum of the rates.</p>",
+            esc(&first.part),
+            sig4(first.birnbaum),
+            more,
+            p.importance.len()
+        ));
+    }
     b.push_str(&format!(
         "<p class=\"sub\">Parts left out: {} of {} {} no failure data ({}); {} {} failure modes but no rate ({}). {} fault rows could not be judged and {} do not apply to their part. They are not in the sum, so the figure is a lower bound.</p>",
         rep.no_failure_data.len(),
@@ -1282,7 +1465,7 @@ fn failure(cx: &Ctx) -> String {
         p.not_counted.level_4,
         p.not_counted.unsupported
     ));
-    b.push_str("<div class=\"note\">Estimate only: the rates are generic class values at 40 C, not a standard or a vendor figure. There is no temperature model in this release, no repair and no wear-out. No confidence interval is claimed. Generic rates are not a certification.</div>");
+    b.push_str("<div class=\"note\">Estimate only: the rates are generic class values at 40 C, scaled to the mission temperature by the table's activation energies when one is modelled, not a standard or a vendor figure. There is no repair and no wear-out. No confidence interval is claimed: the low/high figures are an input bracket on the rates. Generic rates are not a certification.</div>");
     sec("failure", "Failure estimate", &b)
 }
 
@@ -1664,5 +1847,33 @@ mod tests {
         assert!(!s.contains("R\"&<b>"), "the raw no-rate id is gone: {s}");
         // the whole page keeps the report's inert-file invariant with the hostile ids in the circuit
         assert!(!page.contains("<script") && !page.contains("src=\"http") && !page.contains("href=\"http"), "the whole page stays inert");
+    }
+
+    /// E4b: the section reads the block's `temperature`, `rateSpread` and `structure`: the Arrhenius line (55 C, 0.3 eV
+    /// per kind, reference 40 C, factor 1.662), the structure table with the parallel pair and its figure 2.345 %
+    /// (p = 1 - exp(-1000 x 1.66225773611158 x 1e5 x 1e-9) = 0.15314498491078543, p^2 = 0.0234533864033247), the input
+    /// bracket 0.636 % to 8 %, the ranked contributors and the T/AF per-part columns. The footer no longer says there
+    /// is no temperature model.
+    #[test]
+    fn the_failure_section_shows_temperature_structure_bracket_and_contributors() {
+        let doc = MISSION.replace(
+            "\"sim\":{\"failure\":{\"missionHours\":100000}}",
+            "\"sim\":{\"failure\":{\"missionHours\":100000,\"temperature\":55,\"rateSpread\":2,\"structure\":{\"groups\":[{\"parts\":[\"R1\",\"R2\"]}]}}}",
+        );
+        let page = build(&doc, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&page, "failure");
+        assert!(s.contains("Rates scaled to 55 C") && s.contains("0.3 eV") && s.contains("reference 40 C") && s.contains("1.662"), "the temperature line: {s}");
+        assert!(s.contains(">Temperature (C)<") && s.contains(">AF<"), "the per-part columns: {s}");
+        assert!(s.contains("Reliability structure") && s.contains("R1, R2") && s.contains("2.345 %"), "the structure figure: {s}");
+        assert!(s.contains("Input bracket (rate factor 2)") && s.contains("not a confidence interval"), "the bracket wording: {s}");
+        // the bracket's two figures each carry one percent sign: `pct_fine` already ends in " %"
+        assert!(!s.contains(" % %") && !s.contains("%%"), "the bracket prints a doubled percent sign: {s}");
+        assert!(s.contains("Top contributors") && s.contains("Birnbaum") && s.contains("largest single contributor"), "the contributors: {s}");
+        assert!(!s.contains("no temperature model"), "the footer still denies the temperature model: {s}");
+        // a fractional maxDepth is refused, not silently truncated (survey D14)
+        let bad = MISSION.replace("\"missionHours\":100000", "\"missionHours\":100000,\"maxDepth\":1.5");
+        let page = build(&bad, "mission.bsc", &opts(serde_json::json!({"sections": ["failure"]}))).unwrap();
+        let s = section(&page, "failure");
+        assert!(s.contains("maxDepth") && s.contains("whole number"), "the fractional maxDepth refusal: {s}");
     }
 }

@@ -1,0 +1,23 @@
+{
+  "bsc": 1,
+  "name": "Importance fixture: a 3-of-5 group of equal 1000 FIT parts",
+  "description": "E4b Birnbaum fixture, 3-of-5. R1..R5 each have fit 1000 FIT and one open mode with share 1, so each part probability is 0.09516258196404048 at 100000 h. The sim.failure block declares one group {R1..R5} with k = 3 (at least three must fail for the group to fail), so P = 10 p^3 (1-p)^2 + 5 p^4 (1-p) + p^5 = 0.007434525441610321 and dP_system/dp_part = C(4,2) p^2 (1-p)^2 = 0.04448614650111261 for each part. The chain V1-R1-R2-R3-R4-R5-ground has V(OUT) at the R1/R2 junction: 8 V nominal (limit 7.9..8.1 V); every open leaves 0 V or 10 V, so all five rows are severity 2 and count.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2", "R3", "R4", "R5"], "k": 3 }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [20, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R3", "type": "res", "pins": [[20, 0], [30, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R4", "type": "res", "pins": [[30, 0], [40, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R5", "type": "res", "pins": [[40, 0], [40, 10]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[40, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

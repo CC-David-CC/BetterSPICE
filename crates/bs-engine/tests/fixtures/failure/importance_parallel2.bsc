@@ -1,0 +1,20 @@
+{
+  "bsc": 1,
+  "name": "Importance fixture: a parallel pair of 1000 FIT parts",
+  "description": "E4b Birnbaum fixture, a parallel group. R1 and R2 each have fit 1000 FIT and one open mode with share 1, so each part probability is p = 0.09516258196404048 at 100000 h. The sim.failure block declares one group {R1, R2} with no k, i.e. parallel (k = 2: both must fail for the group to fail). The group figure is p^2 = 0.009055917006062723 and dP_system/dp_part is the other part's probability, p = 0.09516258196404048 for each; the rate shares are 0.5 each. R1/R2 opens leave V(OUT) at 0 V / 10 V, outside the 4.9..5.1 V limit, so both rows are severity 2 and count.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2"] }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [10, 10]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[10, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

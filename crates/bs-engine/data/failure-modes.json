@@ -2,6 +2,36 @@
   "version": 1,
   "about": "Generic starting values for failure modes and shares. Three lists quote a published source: the film resistor list (DSIAC Technical Inquiry, Film Resistor and Capacitor Failure Modes and Distributions (2018), Table 1, quoting MIL-HDBK-338B) and the ceramic and tantalum chip capacitor lists (the same page, Table 6, quoting NAVSEA NSWC-Crane Capacitors (2004)). Every other row is our own estimate: it says \"Own estimate\", names no handbook, and carries the note \"published distribution not yet checked\". Each source states \"our share X %\", and the unit tests check that against the row's share. Shares of one list sum to 1; fit is a rounded generic rate in FIT (1e-9/h) at 40 C, for ordering only. A part with no rows here (or with a broken \"fm\" list) is reported as having no failure data.",
   "transforms": ["open", "short", "pin_open", "pin_short", "drift", "stuck_hi", "stuck_lo", "leak", "esr_up"],
+  "arrhenius": {
+    "referenceC": 40.0,
+    "ea": {
+      "res": 0.3, "pot": 0.3, "cap": 0.3, "ind": 0.3, "fuse": 0.3, "conn": 0.3, "switch": 0.3, "relay": 0.3,
+      "diode": 0.7, "led": 0.7, "npn": 0.7, "pnp": 0.7, "nmos": 0.7, "pmos": 0.7, "opamp": 0.7,
+      "comparator": 0.7, "reg": 0.7, "ldo": 0.7, "timer555": 0.7, "gate": 0.7
+    },
+    "source": {
+      "res": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "pot": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "cap": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "ind": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "fuse": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "conn": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "switch": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "relay": "Own estimate: 0.3 eV is our class default for passives (the plan's starting value); published activation energy not yet checked.",
+      "diode": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "led": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "npn": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "pnp": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "nmos": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "pmos": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "opamp": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "comparator": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "reg": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "ldo": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "timer555": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked.",
+      "gate": "Own estimate: 0.7 eV is our class default for semiconductors and ICs (the plan's starting value); published activation energy not yet checked."
+    }
+  },
   "families": {
     "resistor": {"from": "res", "fit": 2.0},
     "capacitor": {"from": "cap", "fit": 1.0},

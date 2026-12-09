@@ -164,6 +164,25 @@ impl OverstressRow {
     }
 }
 
+/// The Arrhenius data of the table (failure analysis stage 3, E4b): the temperature the rates are given at and the
+/// activation energy per kind (or `kind:variant`), each with the source of the value. Every entry is an own estimate:
+/// the values are the plan's class defaults, no published activation energy has been read.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Arrhenius {
+    /// The temperature the table's FIT values are given at, degC (40 for the built-in table).
+    pub reference_c: f64,
+    /// Activation energy in eV per kind or `kind:variant`; `0` is a temperature-independent kind.
+    #[serde(default)]
+    pub ea: BTreeMap<String, f64>,
+    /// Where each activation energy comes from, per key of `ea`.
+    #[serde(default)]
+    pub source: BTreeMap<String, String>,
+}
+
+/// The highest activation energy the table may carry (eV).
+pub const MAX_EA_EV: f64 = 2.0;
+
 /// The whole failure-mode table.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Table {
@@ -181,6 +200,9 @@ pub struct Table {
     /// rating key. A kind that `stress::derate` cannot report a `SMOKE` for has no entry.
     #[serde(default)]
     pub overstress: BTreeMap<String, BTreeMap<String, OverstressRow>>,
+    /// E4b: the fit reference temperature and the activation energy per kind, with a source each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrhenius: Option<Arrhenius>,
 }
 
 impl Table {
@@ -211,6 +233,24 @@ impl Table {
             }
         }
         self.overstress.get(kind).and_then(|rows| rows.get(key))
+    }
+
+    /// The activation energy of a part kind (eV): a `kind:variant` entry wins over the kind's. `None` when the table has
+    /// no value for the kind, so the probability model uses no acceleration for it.
+    pub fn ea_for(&self, kind: &str, variant: Option<&str>) -> Option<f64> {
+        let a = self.arrhenius.as_ref()?;
+        if let Some(v) = variant {
+            if let Some(ea) = a.ea.get(&format!("{kind}:{v}")) {
+                return Some(*ea);
+            }
+        }
+        a.ea.get(kind).copied()
+    }
+
+    /// The temperature the table's FIT values are given at (degC); 40 for a table without the block, so an older
+    /// hand-written table keeps E4's numbers and no acceleration.
+    pub fn reference_c(&self) -> f64 {
+        self.arrhenius.as_ref().map_or(40.0, |a| a.reference_c)
     }
 }
 
@@ -442,6 +482,56 @@ fn check_modes(what: &str, rows: &[ModeRow], transforms: &[String], pins: Option
     Ok(())
 }
 
+/// The Arrhenius block's rules: a finite reference in the engine's temperature range, an activation energy from 0 to
+/// [`MAX_EA_EV`] for every key that is a kind or a `kind:variant` the table has, a source per key under the table's
+/// own-estimate policy, and a value for every kind that carries a `fit` (so a new kind cannot silently skip
+/// temperature).
+fn validate_arrhenius(t: &Table) -> Result<(), TableError> {
+    let Some(a) = &t.arrhenius else {
+        // a table without the block is an older table: no acceleration, E4's numbers
+        return Ok(());
+    };
+    if !(a.reference_c.is_finite() && a.reference_c >= crate::temperature::RANGE.0 && a.reference_c <= crate::temperature::RANGE.1) {
+        return err(format!("arrhenius.referenceC is {}; it must be a temperature from {} to {} degC", a.reference_c, crate::temperature::RANGE.0, crate::temperature::RANGE.1));
+    }
+    for (key, ea) in &a.ea {
+        let known = if let Some((kind, variant)) = key.split_once(':') {
+            t.kinds.get(kind).is_some_and(|km| km.variants.contains_key(variant))
+        } else {
+            t.kinds.contains_key(key)
+        };
+        if !known {
+            return err(format!("arrhenius.ea names {key}, which is not a kind (or kind:variant) of the table"));
+        }
+        if !(ea.is_finite() && (0.0..=MAX_EA_EV).contains(ea)) {
+            return err(format!("arrhenius.ea {key} is {ea}; it must be an activation energy from 0 to {MAX_EA_EV} eV"));
+        }
+        match a.source.get(key).map(String::as_str).map(str::trim) {
+            Some(s) if !s.is_empty() => {
+                let lower = s.to_ascii_lowercase();
+                if !lower.contains("own estimate") {
+                    return err(format!("arrhenius.source {key} must say \"Own estimate\" (no published value has been read)"));
+                }
+                if !lower.contains("published activation energy not yet checked") {
+                    return err(format!("arrhenius.source {key} must say \"published activation energy not yet checked\""));
+                }
+            }
+            _ => return err(format!("arrhenius.source has no entry for {key}")),
+        }
+    }
+    for (kind, km) in &t.kinds {
+        if km.fit.is_some() && !a.ea.contains_key(kind) {
+            return err(format!("kind {kind} has a fit but no arrhenius.ea entry, so its temperature factor is not defined"));
+        }
+        for variant in km.variants.keys() {
+            if t.ea_for(kind, Some(variant)).is_none() {
+                return err(format!("kind {kind} variant {variant} has no arrhenius.ea entry"));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Every rule a hand-edited table must satisfy before the engine uses it.
 pub fn validate_table(t: &Table) -> Result<(), TableError> {
     if t.version != 1 {
@@ -494,6 +584,7 @@ pub fn validate_table(t: &Table) -> Result<(), TableError> {
         }
     }
     validate_overstress(t)?;
+    validate_arrhenius(t)?;
     Ok(())
 }
 
@@ -542,10 +633,19 @@ pub struct PartModes {
     /// Why a part has no failure data (a broken `fm` list), for the report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// E4b: the activation energy of the part's kind (or `kind:variant`), eV; `None` when the table has no value for it
+    /// (the probability model then uses no acceleration).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ea: Option<f64>,
+    /// E4b: the temperature the part's rate is estimated at, degC: its own model temperature (`temp` / `t_amb`) when it
+    /// has a usable one, else the circuit temperature (`sim.temp`), else `None` (the table's reference). The block's
+    /// explicit `temperature` wins over this when `fmea::run` builds the estimate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f64>,
 }
 
 /// Drawing aids that are not BOM parts and never fail.
-fn is_drawing_part(kind: &str) -> bool {
+pub fn is_drawing_part(kind: &str) -> bool {
     matches!(kind, "gnd" | "probe" | "label" | "net_tie")
 }
 
@@ -570,8 +670,31 @@ fn numeric(v: &Value) -> Option<f64> {
     }
 }
 
-fn part_modes(p: &Part, family: Option<String>, fit: Option<f64>, source: ModeSource, rate: Option<f64>, modes: Vec<ModeRow>, note: Option<String>) -> PartModes {
-    PartModes { part: p.id.clone(), kind: p.kind.clone(), family, source, fit: fit.or(rate), modes, note }
+fn part_modes(c: &Circuit, p: &Part, t: &Table, family: Option<String>, fit: Option<f64>, source: ModeSource, rate: Option<f64>, modes: Vec<ModeRow>, note: Option<String>) -> PartModes {
+    PartModes {
+        part: p.id.clone(),
+        kind: p.kind.clone(),
+        family,
+        source,
+        fit: fit.or(rate),
+        modes,
+        note,
+        ea: t.ea_for(&p.kind, p.variant.as_deref()),
+        temperature: part_temperature(c, p),
+    }
+}
+
+/// The temperature a part's rate is estimated at before the block's explicit temperature: its own model temperature
+/// (`temp`, or `t_amb` for a thermal part) when it has a usable one, else the circuit temperature (`sim.temp`). `None`
+/// means the table's reference (40 C), which is also what a plain part of a circuit without `sim.temp` gets.
+fn part_temperature(c: &Circuit, p: &Part) -> Option<f64> {
+    let own = ["temp", "t_amb"].iter().find_map(|key| match p.p.get(*key) {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => crate::params::parse_value(s),
+        _ => None,
+    });
+    own.filter(|t| t.is_finite() && *t >= crate::temperature::RANGE.0 && *t <= crate::temperature::RANGE.1)
+        .or_else(|| crate::temperature::circuit_temp(&c.file))
 }
 
 fn resolve_one(c: &Circuit, i: usize, p: &Part, t: &Table) -> PartModes {
@@ -584,16 +707,16 @@ fn resolve_one(c: &Circuit, i: usize, p: &Part, t: &Table) -> PartModes {
     // 1. the part's own list
     if let Some(v) = note_of("fm") {
         match serde_json::from_value::<Vec<ModeRow>>(v.clone()) {
-            Ok(rows) if rows.is_empty() => return part_modes(p, family, fit, ModeSource::None, None, Vec::new(), Some("Its \"fm\" list is empty.".into())),
+            Ok(rows) if rows.is_empty() => return part_modes(c, p, t, family, fit, ModeSource::None, None, Vec::new(), Some("Its \"fm\" list is empty.".into())),
             Ok(rows) => {
                 let names = crate::params::pin_names_of(p).unwrap_or_default();
                 let refs: Vec<&str> = names.iter().map(String::as_str).collect();
                 match check_modes("its \"fm\" list", &rows, &t.transforms, Some(refs.as_slice()), false) {
-                    Ok(()) => return part_modes(p, family, fit, ModeSource::Part, None, rows, None),
-                    Err(e) => return part_modes(p, family, None, ModeSource::None, None, Vec::new(), Some(format!("Its \"fm\" list is not used: {e}."))),
+                    Ok(()) => return part_modes(c, p, t, family, fit, ModeSource::Part, None, rows, None),
+                    Err(e) => return part_modes(c, p, t, family, None, ModeSource::None, None, Vec::new(), Some(format!("Its \"fm\" list is not used: {e}."))),
                 }
             }
-            Err(e) => return part_modes(p, family, None, ModeSource::None, None, Vec::new(), Some(format!("Its \"fm\" list is not usable: {e}."))),
+            Err(e) => return part_modes(c, p, t, family, None, ModeSource::None, None, Vec::new(), Some(format!("Its \"fm\" list is not usable: {e}."))),
         }
     }
     // 2. the catalog family: its own row list wins; a family that names `from` only fills in for a kind the table does
@@ -602,12 +725,12 @@ fn resolve_one(c: &Circuit, i: usize, p: &Part, t: &Table) -> PartModes {
     if let Some(fam) = &family {
         if let Some(fm) = t.families.get(fam) {
             if !fm.modes.is_empty() {
-                return part_modes(p, family, fit.or(fm.fit), ModeSource::Family, None, fm.modes.clone(), None);
+                return part_modes(c, p, t, family, fit.or(fm.fit), ModeSource::Family, None, fm.modes.clone(), None);
             }
             if let Some(from) = &fm.from {
                 if !t.kinds.contains_key(p.kind.as_str()) {
                     if let Some((rows, kind_fit)) = t.rows_for(from, p.variant.as_deref()) {
-                        return part_modes(p, family, fit.or(fm.fit), ModeSource::Family, kind_fit, rows.to_vec(), None);
+                        return part_modes(c, p, t, family, fit.or(fm.fit), ModeSource::Family, kind_fit, rows.to_vec(), None);
                     }
                 }
             }
@@ -615,10 +738,10 @@ fn resolve_one(c: &Circuit, i: usize, p: &Part, t: &Table) -> PartModes {
     }
     // 3. the kind (and its variant)
     if let Some((rows, kind_fit)) = t.rows_for(&p.kind, p.variant.as_deref()) {
-        return part_modes(p, family, fit, ModeSource::Kind, kind_fit, rows.to_vec(), None);
+        return part_modes(c, p, t, family, fit, ModeSource::Kind, kind_fit, rows.to_vec(), None);
     }
     // 4. nothing
-    part_modes(p, family, fit, ModeSource::None, None, Vec::new(), None)
+    part_modes(c, p, t, family, fit, ModeSource::None, None, Vec::new(), None)
 }
 
 // ------------------------------------------------------------------------------------------------ faults

@@ -103,7 +103,7 @@ USAGE
                                              approximate-class blocks vs vendor / transistor-level references
   bspice verify-status                       per-device verification status (exact / approximate ±x %) as JSON
   bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--window hann|blackman|rect|...] [--svg schematic.svg]
-                                             [--sections summary,parts,derate,tran,ac,dc,step,tol,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
+                                             [--sections summary,parts,derate,tran,ac,dc,step,tol,failure,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
                                              [--limit 80] derating limit as a percent of every rating
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.kicad_pro|.SchDoc|.PrjPcb|.zip|.epro|.epro2|.eprj|.asc|.ms11-.ms14|.cir|.net|.sp> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]

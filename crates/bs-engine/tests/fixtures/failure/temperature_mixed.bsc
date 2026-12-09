@@ -1,0 +1,23 @@
+{
+  "bsc": 1,
+  "name": "Temperature fixture: a plain resistor and two diodes under sim.temp 85",
+  "description": "E4b temperature fixture. V1 10 V feeds R1 1 k into two series diodes D1 and D2 to ground, so V(OUT1) is the sum of the two forward drops, limited to 1.15..1.4 V (about 1.276 V at the circuit temperature). sim.temp is 85 C: D2 then runs at 85 C, D1 sets its own temp 60 C and keeps it, and R1 (a plain resistor, no temperature-dependent model) has no p.temp and follows the circuit temperature. Every part has fit 1000 FIT and one open mode with share 1: R1 open leaves 0 V and either diode open leaves 10 V, so all three rows are severity 2. The rate's activation energy is the kind's own: 0.3 eV for R1, 0.7 eV for D1 and D2.",
+  "sim": { "temp": 85 },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[4, 0], [4, 4]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "D1", "type": "diode", "pins": [[4, 4], [4, 8]], "p": { "temp": 60 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "D2", "type": "diode", "pins": [[4, 8], [4, 12]], "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "GND", "type": "gnd", "pins": [[16, 12]] }
+  ],
+  "wires": [],
+  "labels": [
+    { "name": "IN", "at": [0, 0] },
+    { "name": "IN", "at": [4, 0] },
+    { "name": "OUT1", "at": [4, 4] },
+    { "name": "MID", "at": [4, 8] },
+    { "name": "0", "at": [0, 8] },
+    { "name": "0", "at": [4, 12] },
+    { "name": "0", "at": [16, 12] }
+  ]
+}

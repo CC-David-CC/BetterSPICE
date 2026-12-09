@@ -1,0 +1,21 @@
+{
+  "bsc": 1,
+  "name": "Structure fixture: 2-of-3 with distinct rates (1000, 2000, 500 FIT)",
+  "description": "E4b closed form, 2-of-3 with distinct part probabilities. R1 has fit 1000 FIT, R2 2000 FIT and R3 500 FIT, one open mode with share 1 each, over 100000 h: p1 = 0.09516258196404048, p2 = 0.18126924692201818, p3 = 0.048770575499285984. The sim.failure block declares one group {R1, R2, R3} with k = 2 (at least two must fail), so P = p1 p2 (1-p3) + p1 p3 (1-p2) + p2 p3 (1-p1) + p1 p2 p3 = 0.029049199259246344. The chain V1-R1-R2-R3-ground has V(OUT) at the R1/R2 junction, 6.6667 V nominal (limit 6.5..6.8 V); every open is severity 2 whatever the fit.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000,
+      "structure": { "groups": [{ "parts": ["R1", "R2", "R3"], "k": 2 }] }
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [20, 0]], "p": { "r": 1000 }, "fit": 2000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R3", "type": "res", "pins": [[20, 0], [20, 10]], "p": { "r": 1000 }, "fit": 500, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[20, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}

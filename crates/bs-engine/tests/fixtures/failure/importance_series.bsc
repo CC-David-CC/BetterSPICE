@@ -1,0 +1,19 @@
+{
+  "bsc": 1,
+  "name": "Importance fixture: two 1000 FIT parts in series (10 V, 1 k + 1 k, OUT at the junction)",
+  "description": "E4b Birnbaum fixture, flat series (no declared structure). R1 and R2 each have fit 1000 FIT and one open mode with share 1, so each part probability is p = 1 - exp(-0.1) = 0.09516258196404048 at 100000 h. V(OUT) is limited to 4.9..5.1 V, so R1 open (0 V) and R2 open (10 V) both FAIL (severity 2) and both count. dP_system/dp_part is the other part's reliability, 1 - p = 0.9048374180359595 for each; the rate shares are 0.5 each.",
+  "sim": {
+    "failure": {
+      "missionHours": 100000
+    }
+  },
+  "parts": [
+    { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 10]], "p": { "v": 10 } },
+    { "id": "R1", "type": "res", "pins": [[0, 0], [10, 0]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "R2", "type": "res", "pins": [[10, 0], [10, 10]], "p": { "r": 1000 }, "fit": 1000, "fm": [{ "mode": "open", "share": 1.0, "source": "Test fixture: one open mode with share 1, so the part rate is the fit." }] },
+    { "id": "G", "type": "gnd", "pins": [[0, 10]] }
+  ],
+  "wires": [[10, 10, 0, 10]],
+  "labels": [{ "name": "OUT", "at": [10, 0] }],
+  "probes": []
+}
