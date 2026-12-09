@@ -182,18 +182,55 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn random_token() -> String {
-    use std::collections::hash_map::RandomState;
-    use std::hash::{BuildHasher, Hasher};
-    let mut s = String::new();
-    for i in 0..4u64 {
-        let mut h = RandomState::new().build_hasher();
-        h.write_u64(i);
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-        h.write_u32(std::process::id());
-        s.push_str(&format!("{:016x}", h.finish()));
+/// Compare two tokens in constant time: every byte is read whatever the difference (the lengths are compared first;
+/// tokens have a fixed, public length). The agent hub and browser mode (`src-tauri/src/browser.rs`) both use this.
+pub fn token_eq(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// 32 bytes from the OS: BCryptGenRandom on Windows, /dev/urandom elsewhere. The repo's std-only way, the same one
+/// `mcp.rs` uses for task ids (a shared module there is a later, separate change).
+#[cfg(windows)]
+fn fill_os_random(buf: &mut [u8]) -> bool {
+    #[link(name = "bcrypt")]
+    extern "system" {
+        fn BCryptGenRandom(algorithm: *mut std::ffi::c_void, buffer: *mut u8, len: u32, flags: u32) -> i32;
     }
-    s
+    const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+    // SAFETY: `buf` is a valid mutable slice of `len` bytes and the system-preferred RNG takes no algorithm handle.
+    unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0 }
+}
+
+#[cfg(unix)]
+fn fill_os_random(buf: &mut [u8]) -> bool {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(buf)).is_ok()
+}
+
+#[cfg(not(any(windows, unix)))]
+fn fill_os_random(_buf: &mut [u8]) -> bool {
+    false
+}
+
+/// A new agent token: 32 bytes from the OS random source, 64 hex digits. Without an OS source (a platform without one)
+/// the std-only fallback is a keyed hash over time, process id and a counter, still 64 hex digits.
+fn random_token() -> String {
+    let mut b = [0u8; 32];
+    if !fill_os_random(&mut b) {
+        use std::collections::hash_map::RandomState;
+        use std::hash::{BuildHasher, Hasher};
+        let state = RandomState::new();
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        for (i, chunk) in b.chunks_mut(8).enumerate() {
+            let mut h = state.build_hasher();
+            h.write_u128(nanos);
+            h.write_u32(std::process::id());
+            h.write_usize(i);
+            chunk.copy_from_slice(&h.finish().to_le_bytes()[..chunk.len()]);
+        }
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 /// The app's settings folder: `%APPDATA%/BetterSPICE` (Windows), `$XDG_CONFIG_HOME|~/.config/BetterSPICE` elsewhere
@@ -585,7 +622,7 @@ impl Hub {
             Ok(resp)
         };
         let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, cb, Some(ws_config(PRE_AUTH_MESSAGE, PRE_AUTH_MESSAGE))) else { return };
-        let token_ok = query.get("token").map(|t| t == &self.token).unwrap_or(false) || bearer.as_deref() == Some(self.token.as_str());
+        let token_ok = query.get("token").is_some_and(|t| token_eq(t, &self.token)) || bearer.as_deref().is_some_and(|t| token_eq(t, &self.token));
         // Browsers always send Origin; reject cross-site pages that are not local.
         if let Some(o) = &origin {
             if !origin_is_local(o) && !token_ok {
@@ -670,7 +707,7 @@ impl Hub {
                     };
                     let params = v.get("params").cloned().unwrap_or(Value::Null);
                     if !authed {
-                        if method == "auth" && params.get("token").and_then(|t| t.as_str()) == Some(self.token.as_str()) {
+                        if method == "auth" && params.get("token").and_then(|t| t.as_str()).is_some_and(|t| token_eq(t, &self.token)) {
                             if !slot.promote() {
                                 let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":"Too many connections to the BetterSPICE control API."}}).to_string());
                                 let _ = drain(&mut ws, &rx);
@@ -913,6 +950,38 @@ mod token_tests {
         assert_eq!(mode(&old), 0o600);
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    /// The token compare is constant time: one comparison for the agent token and the browser token, true only for the
+    /// same bytes.
+    #[test]
+    fn the_shared_token_compare_takes_equal_tokens_only() {
+        assert!(token_eq("0123456789abcdef", "0123456789abcdef"));
+        assert!(!token_eq("0123456789abcdef", "0123456789abcdee"), "same length, one byte differs");
+        assert!(!token_eq("0123456789abcdef", "0123456789abcde"), "shorter");
+        assert!(!token_eq("0123456789abcdef", "0123456789abcdef0"), "longer");
+        assert!(!token_eq("", "0"));
+        assert!(token_eq("", ""));
+    }
+
+    /// A new agent token comes from the OS random source.
+    #[cfg(any(windows, unix))]
+    #[test]
+    fn a_new_token_comes_from_the_os_random_source() {
+        let mut a = [0u8; 32];
+        assert!(fill_os_random(&mut a), "no OS random source on this platform");
+        let mut b = [0u8; 32];
+        assert!(fill_os_random(&mut b));
+        assert_ne!(a, b, "the OS source repeated itself");
+        assert!(a.iter().any(|x| *x != 0));
+    }
+
+    #[test]
+    fn a_new_token_is_64_hex_digits_and_differs_from_the_next() {
+        let t = random_token();
+        assert_eq!(t.len(), 64);
+        assert!(t.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(t, random_token());
+    }
 }
 
 #[cfg(test)]
@@ -1012,6 +1081,46 @@ mod conn_tests {
             }
         }
         assert!(batch, "an authenticated client's big message was not answered");
+    }
+
+    /// The token still guards the connection after the comparison moved to one helper: the right token authenticates, a
+    /// token of the same length does not.
+    #[test]
+    fn the_agent_token_guards_the_connection() {
+        let hub = Hub::new("0123456789abcdef".into(), None, false, "t");
+        let port = free_port();
+        hub.listen(port).unwrap();
+        let mut ws = connect(port);
+        ws.send(Message::text(json!({"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"0123456789abcdee"}}).to_string())).unwrap();
+        let mut refused = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    refused |= t.contains(&E_AUTH.to_string());
+                    if refused {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(refused, "a wrong token was not refused");
+        ws.send(Message::text(json!({"jsonrpc":"2.0","id":2,"method":"auth","params":{"token":"0123456789abcdef"}}).to_string())).unwrap();
+        let mut hello = false;
+        for _ in 0..4 {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    hello |= t.contains("\"result\"") && t.contains("\"app\"");
+                    if hello {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        assert!(hello, "the right token was not accepted");
     }
 }
 

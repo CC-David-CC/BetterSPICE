@@ -13,7 +13,9 @@
 //!   the user's browser. Nothing is downloaded or run by the app itself.
 //!
 //! Where an install can't be written by the user (a .deb or Arch package under /usr), the patch runs through
-//! `pkexec betterspice --apply-patch <file> --from <version>`, handled in `apply_patch_cli` before any window exists.
+//! `pkexec betterspice --apply-patch <file> --from <version>`, handled in `apply_patch_cli` before any window exists. The
+//! `--from` is only the app's claim: the step reads the version of the copy from the copy itself and refuses a patch that
+//! does not fit it.
 use bs_update::net::{self, Access, CheckResult, Update};
 use bs_update::{patch, sign};
 use serde_json::{json, Value};
@@ -188,6 +190,7 @@ fn wait_for_exit(pid: u32) {
 }
 
 /// `betterspice --apply-patch <file> --from <version>`: the patch step, run as root by pkexec. No window. 0 when it took.
+/// The version of the copy is read from the copy, not from `--from` (see [`apply_elevated`]).
 pub fn apply_patch_cli(args: &[String]) -> i32 {
     let _ = EXE.set(std::env::current_exe().unwrap_or_default());
     let file = args.get(2).map(PathBuf::from).unwrap_or_default();
@@ -205,21 +208,35 @@ pub fn apply_patch_cli(args: &[String]) -> i32 {
 }
 
 fn apply_here(file: &Path, from: &str) -> Result<patch::Applied, String> {
-    let m = patch::read(file, &trusted_keys())?;
-    if let Some(why) = patch::refusal(&m, &patch::platform_of(&exe()), from) {
+    apply_elevated(file, &root(), &patch::platform_of(&exe()), from, &trusted_keys())
+}
+
+/// Check and apply one patch, with the version of the copy it goes on already decided.
+fn apply_at(file: &Path, root: &Path, platform: &str, installed: &str, public_key: &str, progress: &mut impl FnMut(u64, u64)) -> Result<patch::Applied, String> {
+    let m = patch::read(file, public_key)?;
+    if let Some(why) = patch::refusal(&m, platform, installed) {
         return Err(why);
     }
-    patch::apply(file, &root(), from, &trusted_keys(), |_, _| {})
+    patch::apply(file, root, installed, public_key, progress)
+}
+
+/// The patch step as root (pkexec): the version of the copy is read from the copy itself, never from the `--from` the
+/// shell supplies. A patch that does not apply to this copy is refused. `_from` is kept because the app passes it.
+fn apply_elevated(file: &Path, root: &Path, platform: &str, _from: &str, public_key: &str) -> Result<patch::Applied, String> {
+    apply_at(file, root, platform, &installed_version(), public_key, &mut |_, _| {})
+}
+
+/// The version of the copy this process runs from. pkexec starts the install's own exe (`root()` is that exe's folder), so
+/// the version compiled into it is the installed version; the shell that asked for the password cannot set it.
+fn installed_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
 }
 
 /// A patch into an install this user can't write goes through pkexec, which asks for the password itself.
 fn apply_any(file: &Path, from: &str, on_progress: &mut impl FnMut(u64, u64)) -> Result<patch::Applied, String> {
     if !cfg!(unix) || is_writable(&root()) {
-        let m = patch::read(file, &trusted_keys())?;
-        if let Some(why) = patch::refusal(&m, &patch::platform_of(&exe()), from) {
-            return Err(why);
-        }
-        return patch::apply(file, &root(), from, &trusted_keys(), on_progress);
+        let root = root();
+        return apply_at(file, &root, &patch::platform_of(&exe()), from, &trusted_keys(), on_progress);
     }
     let out = std::process::Command::new("pkexec").arg(exe()).arg("--apply-patch").arg(file).arg("--from").arg(from).output();
     match out {
@@ -597,6 +614,59 @@ mod tests {
 
     fn body() -> Vec<u8> {
         (0..200_000u32).map(|i| (i % 253) as u8).collect()
+    }
+
+    /// An install that says "old exe" and a patch from it to "new exe", signed with a key made for the test.
+    /// `(temp folder, install, patch, public key)`
+    fn a_signed_patch(tag: &str, version: &str, min_from: &str) -> (PathBuf, PathBuf, PathBuf, String) {
+        let d = std::env::temp_dir().join(format!("bs-u24-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (base, new, install) = (d.join("base"), d.join("new"), d.join("install"));
+        for (root, text) in [(&base, "old exe"), (&new, "new exe"), (&install, "old exe")] {
+            std::fs::create_dir_all(root).unwrap();
+            std::fs::write(root.join("betterspice.exe"), text).unwrap();
+        }
+        let (private, public) = sign::generate().unwrap();
+        let platform = patch::platform_of(&std::env::current_exe().unwrap());
+        let meta = patch::Meta { version: version.into(), commit: "abc".into(), date: "2026-12-09".into(), notes: "n".into(), platform, min_from: min_from.into() };
+        let file = d.join("p.bspatch");
+        patch::make(&base, &new, &meta, &private, None, &file).unwrap();
+        (d, install, file, public)
+    }
+
+    /// The elevated step refuses a patch whose base is not the installed version: it takes the installed version from
+    /// the copy itself, not from the `--from` the shell that asked for the password supplies, so a patch older than the
+    /// copy is refused although the claim describes a version it fits.
+    #[test]
+    fn the_elevated_step_refuses_a_patch_older_than_the_copy() {
+        let (d, install, file, public) = a_signed_patch("elevated-older", "0.0.2", "0.0.1");
+        let platform = patch::platform_of(&std::env::current_exe().unwrap());
+        let e = apply_elevated(&file, &install, &platform, "0.0.1", &public).unwrap_err();
+        assert!(e.contains("newer than the patch"), "{e}");
+        assert_eq!(std::fs::read_to_string(install.join("betterspice.exe")).unwrap(), "old exe", "nothing changed");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The other direction: a patch that needs a newer copy than this one is refused, whatever `--from` says.
+    #[test]
+    fn the_elevated_step_refuses_a_patch_whose_base_is_newer_than_the_copy() {
+        let (d, install, file, public) = a_signed_patch("elevated-base", "9.9.9", "9.9.9");
+        let platform = patch::platform_of(&std::env::current_exe().unwrap());
+        let e = apply_elevated(&file, &install, &platform, "9.9.9", &public).unwrap_err();
+        assert!(e.contains("needs version 9.9.9"), "{e}");
+        assert_eq!(std::fs::read_to_string(install.join("betterspice.exe")).unwrap(), "old exe", "nothing changed");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The normal path (a copy this user can write) still applies a patch made for its version.
+    #[test]
+    fn the_writable_step_applies_a_patch_that_fits() {
+        let (d, install, file, public) = a_signed_patch("writable", "0.2.1", "0.2.0");
+        let platform = patch::platform_of(&std::env::current_exe().unwrap());
+        let a = apply_at(&file, &install, &platform, "0.2.0", &public, &mut |_, _| {}).unwrap();
+        assert_eq!((a.version.as_str(), a.changed), ("0.2.1", 1));
+        assert_eq!(std::fs::read_to_string(install.join("betterspice.exe")).unwrap(), "new exe");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

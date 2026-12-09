@@ -39,6 +39,13 @@ const LEFT_ALONE: &[&str] = &["models", "prereq", "uninstall.exe", UPDATE_CONFIG
 const UPDATE_CONFIG: &str = "update.json";
 /// A file another program has open for a moment (an antivirus scan) gets this many tries, 300 ms apart.
 const RENAME_TRIES: u32 = 8;
+/// The signed list is read whole before its signature is checked, so its size is capped first: 2 MiB, about nine times
+/// the largest real one measured (the 1.1.0 Windows patch's `patch.json`: 1,161 files, 221,990 bytes). A real list holds
+/// a few hundred bytes per file; the margin covers a much larger install without letting a file claim memory.
+const MAX_MANIFEST: u64 = 2 * 1024 * 1024;
+/// The signature member is 128 hex characters (Ed25519's 64 bytes); 4 KiB is a wide margin, and the same read is
+/// capped.
+const MAX_SIGNATURE: u64 = 4 * 1024;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct FileEntry {
@@ -245,18 +252,26 @@ fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
     zip::ZipArchive::new(f).map_err(|_| format!("{} is not a BetterSPICE patch", path.display()))
 }
 
-fn read_member<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Result<Vec<u8>, String> {
-    let mut e = z.by_name(name).map_err(|_| format!("this is not a BetterSPICE patch (no {name})"))?;
-    let mut v = vec![];
-    e.read_to_end(&mut v).map_err(|e| format!("the patch can't be read: {e}"))?;
+/// Read the zip member `name`, refusing one larger than `most` bytes by its stated size before it is held in memory (and
+/// again after reading, in case the entry's header understates it).
+fn read_member<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str, most: u64) -> Result<Vec<u8>, String> {
+    let e = z.by_name(name).map_err(|_| format!("this is not a BetterSPICE patch (no {name})"))?;
+    if e.size() > most {
+        return Err(format!("{name} in this patch is {} bytes, larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed", e.size()));
+    }
+    let mut v = Vec::with_capacity(e.size() as usize);
+    e.take(most + 1).read_to_end(&mut v).map_err(|e| format!("the patch can't be read: {e}"))?;
+    if v.len() as u64 > most {
+        return Err(format!("{name} in this patch is larger than the {most} bytes a patch's {name} can have: this file is not a BetterSPICE patch. Nothing was installed"));
+    }
     Ok(v)
 }
 
 /// The patch's list, its signature checked. Nothing else in the file is trusted until it matches this list.
 pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
     let mut z = open_zip(path)?;
-    let text = read_member(&mut z, MANIFEST)?;
-    let signature = read_member(&mut z, SIGNATURE)?;
+    let text = read_member(&mut z, MANIFEST, MAX_MANIFEST)?;
+    let signature = read_member(&mut z, SIGNATURE, MAX_SIGNATURE)?;
     if !sign::verify(&text, &String::from_utf8_lossy(&signature), public_key) {
         return Err("the patch's signature does not match: it was not made by the BetterSPICE release build, or it was changed. Nothing was installed".into());
     }
@@ -946,6 +961,42 @@ mod tests {
         let e = apply(&f.patch, &f.install, "0.2.0", &other, |_, _| {}).unwrap_err();
         assert!(e.contains("signature"), "{e}");
         assert_original(&f.install);
+    }
+
+    /// The manifest member is size-capped before the signature check, so a list much larger than any real one is
+    /// refused by its size alone (and is never parsed).
+    #[test]
+    fn a_manifest_over_the_size_cap_is_refused_before_it_is_read() {
+        let t = Tmp::new("big-list");
+        let f = t.0.join("big.bspatch");
+        {
+            let mut w = zip::ZipWriter::new(fs::File::create(&f).unwrap());
+            let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            w.start_file(MANIFEST, o).unwrap();
+            w.write_all(&vec![b'0'; (MAX_MANIFEST + 1) as usize]).unwrap();
+            w.start_file(SIGNATURE, o).unwrap();
+            w.write_all(&[b'0'; 128]).unwrap();
+            w.finish().unwrap();
+        }
+        let e = read(&f, "00").unwrap_err();
+        assert!(e.contains(MANIFEST) && e.contains("larger"), "{e}");
+        assert!(!e.contains("signature"), "the oversized list was read before it was refused: {e}");
+    }
+
+    /// The cap leaves room for a real list: a long release note in a valid signed patch still reads.
+    #[test]
+    fn a_large_real_manifest_still_reads() {
+        let t = Tmp::new("long-note");
+        let (base, new) = (t.0.join("b"), t.0.join("n"));
+        put(&base, "betterspice.exe", "old exe");
+        put(&new, "betterspice.exe", "new exe");
+        let (private, public) = sign::generate().unwrap();
+        let mut m = meta();
+        m.notes = "n".repeat(300_000);
+        let patch = t.0.join("p.bspatch");
+        make(&base, &new, &m, &private, None, &patch).unwrap();
+        let got = read(&patch, &public).unwrap();
+        assert_eq!(got.notes.len(), 300_000, "a 300 kB list reads");
     }
 
     #[test]

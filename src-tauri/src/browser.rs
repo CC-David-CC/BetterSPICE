@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -416,10 +416,9 @@ fn query_get<'a>(q: &'a str, key: &str) -> Option<&'a str> {
     q.split('&').find_map(|kv| kv.strip_prefix(key).and_then(|v| v.strip_prefix('=')))
 }
 
-/// Constant-time token comparison.
+/// Constant-time token comparison, the same one the agent hub uses.
 fn token_ok(t: Option<&str>) -> bool {
-    let want = token().as_bytes();
-    t.is_some_and(|t| t.len() == want.len() && t.bytes().zip(want).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0)
+    t.is_some_and(|t| bs_cli::hub::token_eq(t, token()))
 }
 
 const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
@@ -633,10 +632,9 @@ fn mime_of(path: &str) -> &'static str {
 /// A file of the UI: embedded in the app, or from `BSPICE_UI_DIST` (dev builds load the UI from a dev server).
 fn asset<R: Runtime>(app: &tauri::AppHandle<R>, out: &mut TcpStream, path: &str) -> bool {
     let path = if path == "/" { "/index.html" } else { path };
-    if path.contains("..") {
+    let Some(decoded) = asset_path(path) else {
         return respond(out, 404, "text/plain", b"not found", &[]);
-    }
-    let decoded = percent_decode(path);
+    };
     let (bytes, mime) = match app.asset_resolver().get(decoded.clone()) {
         Some(a) => (a.bytes, a.mime_type),
         None => match std::env::var_os("BSPICE_UI_DIST").map(PathBuf::from).and_then(|d| std::fs::read(d.join(decoded.trim_start_matches('/'))).ok()) {
@@ -653,17 +651,29 @@ fn asset<R: Runtime>(app: &tauri::AppHandle<R>, out: &mut TcpStream, path: &str)
     respond(out, 200, &mime, &bytes, &extra)
 }
 
+/// The UI file a request path names, or None when the path could point outside the UI folder. The path is decoded first
+/// (so `%2e%2e/` and `..%2f` are seen as the climb `../`), then `..` is refused, and after the one leading `/` nothing may
+/// be a path of its own: an absolute path (`\\server\share`) or a drive prefix (`C:`, also `/C:/...`, on every system).
+fn asset_path(path: &str) -> Option<String> {
+    let decoded = percent_decode(path);
+    let rel = decoded.trim_start_matches('/');
+    let b = rel.as_bytes();
+    let drive = b.first().is_some_and(u8::is_ascii_alphabetic) && b.get(1) == Some(&b':');
+    if rel.is_empty() || decoded.contains("..") || drive || Path::new(rel).is_absolute() {
+        return None;
+    }
+    Some(decoded)
+}
+
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
+        if b[i] == b'%' && i + 2 < b.len() && b[i + 1].is_ascii_hexdigit() && b[i + 2].is_ascii_hexdigit() {
+            out.push(u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap_or(b'%'));
+            i += 3;
+            continue;
         }
         out.push(b[i]);
         i += 1;
@@ -681,6 +691,28 @@ mod tests {
         assert_eq!(percent_decode("/x%2"), "/x%2");
         assert_eq!(query_get("a=1&t=abc&s=2", "t"), Some("abc"));
         assert_eq!(query_get("tt=1", "t"), None);
+    }
+
+    /// The asset path is decoded before it is judged: `%2e%2e/` and `..%2f` are the same climb as `../`, and a request
+    /// path that names a drive (`/C:/Windows/win.ini`) must not reach the disk. The dev folder (`BSPICE_UI_DIST`) joins
+    /// the path as a relative one, so a path of its own would leave the folder.
+    #[test]
+    fn a_ui_request_path_cannot_climb_out_of_the_ui_folder() {
+        for bad in ["/%2e%2e/secret.txt", "/..%2fsecret.txt", "/assets/..%2f..%2fsecret.txt", "/C:/Windows/win.ini", "/c:/Windows/win.ini", "/C:\\Windows\\win.ini"] {
+            assert_eq!(asset_path(bad), None, "{bad}");
+        }
+        assert_eq!(asset_path("/index.html").as_deref(), Some("/index.html"));
+        assert_eq!(asset_path("/assets/a%20b.js").as_deref(), Some("/assets/a b.js"));
+        assert_eq!(asset_path("/assets/%E2%82%AC.svg").as_deref(), Some("/assets/€.svg"));
+    }
+
+    /// A broken escape is kept as typed, also when a byte after `%` starts a character of several bytes (it used to
+    /// panic on that slice).
+    #[test]
+    fn percent_decoding_keeps_a_broken_escape() {
+        assert_eq!(percent_decode("/x%2"), "/x%2");
+        assert_eq!(percent_decode("/%€"), "/%€");
+        assert_eq!(percent_decode("/a%zz"), "/a%zz");
     }
 
     #[test]
