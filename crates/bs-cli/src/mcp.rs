@@ -2104,8 +2104,8 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
     };
     let rep = {
         // the budget watch of the app tools (D03): a transient that keeps more points than the memory limit is
-        // refused before it starts, with the count and the ways out; `timeout` stops a run through the engine's
-        // cancel flag, as the window's Cancel does. `maxMemory`/`timeout` are the simulate arguments.
+        // refused before it starts, with the count and the ways out; `timeout` stops this call's runs through the
+        // engine's cancel flag, and only this call's. `maxMemory`/`timeout` are the simulate arguments.
         let lanes = if estimate { 1 } else { bs_engine::tolerance::MAX_JOBS } as f64;
         let factor = crate::sim::budget::MCP_FACTOR * lanes;
         if let Some((stop, max_step)) = tran_budget {
@@ -2113,6 +2113,12 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
                 .map_err(|d| d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "The transient does not fit the memory limit.".into()))?;
         }
         let timeout = crate::sim::budget::timeout_secs(a).map_err(|d| d.first().map(|x| format!("{} {}", x.message, x.fix)).unwrap_or_else(|| "The timeout is not a positive number of seconds.".into()))?;
+        // the `run_state` owner of this call's analyses: the M1 task's owner when the tool runs on a task worker,
+        // else a fresh id, so the watchdog below stops this call's nominal and fault runs and no other run in the process
+        let owner = match bs_engine::analysis::run_state::owner_on_this_thread() {
+            0 => bs_engine::analysis::run_state::new_owner(),
+            owner => owner,
+        };
         let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let fired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         if let Some(t) = timeout {
@@ -2121,11 +2127,11 @@ fn fmea_doc_named(json: &str, path: Option<&std::path::Path>, label: Option<&str
                 std::thread::sleep(std::time::Duration::from_secs_f64(t));
                 if !done.load(std::sync::atomic::Ordering::SeqCst) {
                     fired.store(true, std::sync::atomic::Ordering::SeqCst);
-                    bs_engine::analysis::run_state::cancel();
+                    bs_engine::analysis::run_state::cancel_of(owner);
                 }
             });
         }
-        let run = crate::sim::budget::budgeted(factor, || bs_engine::fmea::run(&c, &opts, &defs));
+        let run = crate::sim::budget::budgeted(factor, || bs_engine::fmea::run_owned(&c, &opts, &defs, owner));
         done.store(true, std::sync::atomic::Ordering::SeqCst);
         match run {
             Ok(r) => r,
@@ -3530,11 +3536,13 @@ pub fn data_text(s: &str) -> &str {
 // - the worker's whole run is inside `catch_unwind`: a panic in a tool fails the task with a `statusMessage` and
 //   answers the blocked `tasks/result` instead of leaving it `working` for ever (F2);
 // - cancellation: the task becomes `cancelled` before the reply and stays so; the worker is asked to stop where the
-//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance/fmea pools and the
-//   temp_sweep/report/verify builds expose today). Where only a between-runs check exists, the status is already
+//   engine has a stop (run_state owner, ngspice group, the process-wide batch stop the tolerance pool and the
+//   temp_sweep/report/verify builds expose today). The `fmea` tool's nominal analysis and fault pool run under the
+//   task's owner, so `tasks/cancel` stops them there. Where only a between-runs check exists, the status is already
 //   terminal and the late result is dropped;
 // - progress is forwarded only when the original request carried `_meta.progressToken`, and only from the engine's
-//   honest fraction (`run_state::progress_of`, a single transient); no fake progress;
+//   honest fraction (`run_state::progress_of`: a single transient, or an `fmea` task's nominal and fault runs); no
+//   fake progress;
 // - traffic is logged on stderr only (stdout carries JSON-RPC and nothing else): creation, completion, cancel, expiry,
 //   retrieval (every `tasks/result`, the first `tasks/get` of a task) and drops by the finished-task bound.
 
@@ -4127,10 +4135,12 @@ fn result_with_task_meta(task_id: &str, mut result: Value) -> Value {
 }
 
 /// Ask the work of a cancelled (or expired working) task to stop. Every call is idempotent. The per-run stops are
-/// always used (`run_state` owner of the worker thread, an ngspice job group). The tolerance and fmea pools, the
-/// report and the verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it is used only while
-/// no other task is working (`alone`), so cancelling one task never kills another task's run; when other tasks work,
-/// those tools finish their batch in the background and the late result is dropped (the status is already terminal).
+/// always used (`run_state` owner of the worker thread, an ngspice job group). The `fmea` tool runs its nominal
+/// analysis and every fault-pool job under that owner, so its whole call stops there. The tolerance pool,
+/// `temp_sweep`, the report and the verify builds expose only a process-wide stop today (`bs-engine`/`bs-verify`): it
+/// is used only while no other task is working (`alone`), so cancelling one task never kills another task's run; when
+/// other tasks work, those tools finish their batch in the background and the late result is dropped (the status is
+/// already terminal).
 fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, alone: bool) {
     cancel.store(true, Ordering::SeqCst);
     bs_engine::analysis::run_state::cancel_of(owner);
@@ -4139,8 +4149,8 @@ fn stop_task_work(tool: &str, owner: u64, group: u64, cancel: &Arc<AtomicBool>, 
         return;
     }
     match tool {
-        // the pools (tolerance and fmea share `threads::map_n`) and the report / verify builds: a process-wide stop
-        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" | "fmea" => {
+        // the tolerance pool and the report / verify builds: a process-wide stop
+        "tolerance" | "temp_sweep" | "get_report" | "verify_circuit" => {
             bs_engine::analysis::run_state::cancel();
             bs_ngspice::cancel();
         }

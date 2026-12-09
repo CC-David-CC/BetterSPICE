@@ -60,6 +60,19 @@ pub mod run_state {
         /// The owner of the runs begun on this thread ([`owned`]); 0: none (the shared progress and cancel only).
         static OWNER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     }
+    /// The next id [`new_owner`] hands out. The owner ids in use are the app's `runId`s (below `1 << 48`), the M1 task
+    /// owners (from 1) and the report builder's (`1 << 62` up), so a call with no owner takes the range between them.
+    static NEXT_FREE_OWNER: AtomicU64 = AtomicU64::new(1 << 48);
+
+    /// The owner of the runs begun on this thread ([`owned`]); 0: none.
+    pub fn owner_on_this_thread() -> u64 {
+        OWNER.with(|o| o.get())
+    }
+    /// An owner id no other caller of this process uses, for a call that has no owner of its own (it is not an M1 task
+    /// worker): its runs stay apart from every other run, so [`cancel_of`] stops them and nothing else.
+    pub fn new_owner() -> u64 {
+        NEXT_FREE_OWNER.fetch_add(1, Ordering::Relaxed)
+    }
     /// Run `body` with the runs it begins on this thread belonging to `owner` (non-zero): [`progress_of`] and
     /// [`cancel_of`] then see only them. The shared [`progress`] and [`cancel`] still count them as before.
     pub fn owned<T>(owner: u64, body: impl FnOnce() -> T) -> T {

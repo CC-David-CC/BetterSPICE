@@ -92,6 +92,14 @@ pub fn in_batch() -> bool {
 
 /// `map` with an explicit thread count.
 pub fn map_n<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    map_n_owned(0, items, threads, f)
+}
+
+/// `map_n` with a [`crate::analysis::run_state`] owner: every worker thread runs its jobs inside
+/// [`crate::analysis::run_state::owned`], so the analyses they begin belong to `owner` and a watchdog's
+/// [`crate::analysis::run_state::cancel_of`] reaches them. The serial path (`n <= 1` or wasm32) runs `f` on the calling
+/// thread, which already carries the owner. Owner 0 is `map_n` exactly: no owner.
+pub fn map_n_owned<T: Sync, R: Send>(owner: u64, items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let n = threads.min(items.len());
     if n <= 1 || cfg!(target_arch = "wasm32") {
         return items.iter().map(f).collect();
@@ -100,14 +108,16 @@ pub fn map_n<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R 
     let out: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
     std::thread::scope(|s| {
         for _ in 0..n {
-            s.spawn(|| loop {
-                IN_BATCH.with(|b| b.set(true));
-                let k = next.fetch_add(1, Ordering::Relaxed);
-                if k >= items.len() {
-                    break;
-                }
-                let r = f(&items[k]);
-                out.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(r);
+            s.spawn(|| {
+                crate::analysis::run_state::owned(owner, || loop {
+                    IN_BATCH.with(|b| b.set(true));
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= items.len() {
+                        break;
+                    }
+                    let r = f(&items[k]);
+                    out.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(r);
+                })
             });
         }
     });
@@ -126,6 +136,19 @@ mod tests {
             assert_eq!(map_n(&v, n, |x| x * x + 1), want, "{n} threads");
         }
         assert!(map_n(&Vec::<u8>::new(), 4, |x| *x).is_empty());
+    }
+
+    #[test]
+    fn map_n_owned_sets_the_run_state_owner_of_every_worker() {
+        use crate::analysis::run_state;
+        let v: Vec<u64> = (0..64).collect();
+        // more jobs than threads, so every worker runs some and each reports its own thread's owner
+        assert_eq!(map_n_owned(42, &v, 3, |_| run_state::owner_on_this_thread()), vec![42; 64], "every job of an owned pool runs under its owner");
+        assert!(map_n(&v, 3, |_| run_state::owner_on_this_thread()).iter().all(|&o| o == 0), "map_n leaves every worker at owner 0");
+        // the serial path (`n <= 1`) runs on the calling thread, which already carries the caller's owner
+        let serial = run_state::owned(7, || map_n_owned(7, &v[..1], 4, |_| run_state::owner_on_this_thread()));
+        assert_eq!(serial, vec![7]);
+        assert_eq!(run_state::owner_on_this_thread(), 0, "a pool leaves the calling thread's owner as it was");
     }
 
     #[test]

@@ -685,7 +685,7 @@ The report's `failure` section ("Failure estimate") runs the FMEA when the circu
 | `json` | accepted so `--json` works; JSON is the default |
 | `measurements` | the measurement definitions to judge; default the circuit's saved ones |
 
-Plus `stop`, `maxStep`, `source`, `fStart`, `fStop`, `ptsPerDec`, `start`, `step`, `maxMemory` and `timeout` (a transient estimated over the memory limit is refused before it starts; `timeout` stops the run through the engine's cancel flag after the given seconds, a process-wide stop like the window's Cancel, so a `fmea` timeout also stops another task's runs; a follow-up will scope it to this call).
+Plus `stop`, `maxStep`, `source`, `fStart`, `fStop`, `ptsPerDec`, `start`, `step`, `maxMemory` and `timeout` (a transient estimated over the memory limit is refused before it starts; `timeout` stops this call's runs through the engine's cancel flag after the given seconds: only its nominal analysis and its fault runs stop, never another call's or another task's run). A `timeout` that expires while the fault runs are going stops them too: those rows come back severity 4 (could not be judged) and the call returns that report, not the timeout error. `op` and `ac` have no progress tick to stop at, so a `timeout` on them is noticed only after the analysis ends, and the call returns its report.
 
 ### The result
 
@@ -1210,7 +1210,8 @@ On every status change the server sends `{"jsonrpc":"2.0","method":"notification
 `working` at creation, then the terminal status. The notification carries no related-task `_meta` (the spec says SHOULD
 NOT) and a client must not depend on it (`tasks/get` is the truth). When the original request carried
 `_meta.progressToken`, the server forwards `notifications/progress` for it while an honest fraction exists (single
-transients; the tolerance and fmea pools and the report/verify builds do not report one) with the related-task `_meta`;
+transients and an `fmea` task, whose nominal and fault runs belong to it; the tolerance pool and the report/verify
+builds do not report one) with the related-task `_meta`;
 no fake progress is sent.
 
 **Errors.** `-32601` a task on a tool without `"optional"` (`get_circuit` and every other short call; the spec's MUST);
@@ -1239,8 +1240,11 @@ call does. `fmea` writes no session result in a plain call (it runs every analys
 nothing on the session), so a task writes none either: its report lives on the task until its ttl.
 
 **Cancellation.** A cancelled single transient stops at the engine's next progress tick (`run_state` owner of the
-task's worker thread). The tolerance and fmea pools, `temp_sweep`, the report and verify builds expose only a
-process-wide stop today, and so does an accurate (vendor-model) `simulate` / `run_analysis`: its ngspice path opens a
+task's worker thread). The same owner stops an `fmea` task: its nominal analysis and every run of its fault pool are
+started under that owner, so the whole failure analysis stops; an `op` or `ac` analysis has no stop tick, so such a
+task finishes its run in the background and its late result is dropped. The tolerance pool, `temp_sweep`, the report and
+verify builds expose only a process-wide stop today, and so does an accurate (vendor-model) `simulate` /
+`run_analysis`: its ngspice path opens a
 job scope of its own inside the task's, so the per-task ngspice group cancel cannot reach it, and it stops only through
 the process-wide ngspice cancel. That stop is used only when no other task is working, so cancelling one task never
 kills another task's run. With another task working, such a tool finishes its batch in the background (its status is

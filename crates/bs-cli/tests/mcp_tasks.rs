@@ -989,8 +989,9 @@ fn an_fmea_task_is_the_plain_call_and_writes_no_session_result() {
     let text = none["content"][0]["text"].as_str().unwrap_or_default();
     assert!(text.contains("No simulation results yet"), "get_measurements still says no result was written: {text}");
 
-    // a working fmea task cancels: fmea runs on the tolerance pool, so cancellation follows the tolerance rule; the
-    // task is cancelled before the run would have ended and stays cancelled afterwards
+    // a working fmea task cancels: its nominal analysis and every fault-pool run belong to the task's `run_state` owner,
+    // so `tasks/cancel` stops them; the task is cancelled before the run would have ended and stays cancelled
+    // afterwards
     let second = m.create_task("fmea", args.clone(), json!({}));
     let second_id = second["taskId"].as_str().unwrap().to_string();
     assert_ne!(second_id, id, "two tasks have two ids");

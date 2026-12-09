@@ -6,7 +6,8 @@
 //! different transform per run". It reuses the same building blocks and the same guarantees:
 //!
 //! * the thread pool of [`crate::threads`], capped at [`crate::tolerance::MAX_JOBS`] (6), results collected in plan
-//!   order, so one thread and six threads give the same report;
+//!   order, so one thread and six threads give the same report; every job carries the call's `run_state` owner into
+//!   its worker thread, so a timeout watchdog stops the whole fault pool;
 //! * `SplitMix64` seeds (`seed`, default 1) are carried and echoed; the fixed transforms and factors make the result
 //!   seed-independent, and the field is where a randomised factor would draw from;
 //! * the plan is ordered by `rate x share` (descending, stable tie-break part id then mode) before it runs, so a
@@ -733,7 +734,20 @@ fn one(c: &Circuit, pf: &PlannedFault, opts: &FmeaOptions, defs: &[MeasureDef], 
 /// Errors only for a bad request (an unknown mode, a plan over [`MAX_RUNS`] without `force`) or a nominal run that
 /// fails; a transform that does not apply is an unsupported row, and a fault that cannot be solved is a severity-4
 /// row, each with its diagnostic.
+///
+/// The runs belong to no [`crate::analysis::run_state`] owner (owner 0); [`run_owned`] is the same run under an owner.
 pub fn run(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef]) -> Result<FmeaReport, Vec<Diag>> {
+    run_owned(c, opts, defs, 0)
+}
+
+/// [`run`] with a [`crate::analysis::run_state`] owner: the nominal analysis on the calling thread and every job of the
+/// fault pool run inside [`crate::analysis::run_state::owned`], so [`crate::analysis::run_state::cancel_of`] stops this
+/// call's runs and nothing else (the `fmea` tool's `timeout` watchdog uses that). `run` passes owner 0: no owner.
+pub fn run_owned(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -> Result<FmeaReport, Vec<Diag>> {
+    crate::analysis::run_state::owned(owner, || run_inner(c, opts, defs, owner))
+}
+
+fn run_inner(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef], owner: u64) -> Result<FmeaReport, Vec<Diag>> {
     let (full_plan, resolved) = build_plan(c, opts)?;
     // a part's own overstress note is a request setting: a broken one is refused here, never silently replaced
     failure_modes::check_overstress_overrides(c)?;
@@ -813,9 +827,10 @@ pub fn run(c: &Circuit, opts: &FmeaOptions, defs: &[MeasureDef]) -> Result<FmeaR
     let nominal_sec = started.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
     let nominal = RunResult { values: Vec::new(), measures: nominal_measures, out: None, error: None };
 
-    // the pool and the cap of the tolerance runner, results in plan order
+    // the pool and the cap of the tolerance runner, results in plan order; every job carries the call's owner into its
+    // worker thread, so a timeout stops the fault runs too
     let jobs = threads::for_jobs(plan.len() + 1).min(tolerance::MAX_JOBS);
-    let outcomes = threads::map_n(&plan, jobs, |pf| one(c, pf, opts, defs, &nominal_values, &base_warnings, &nominal_smoke));
+    let outcomes = threads::map_n_owned(owner, &plan, jobs, |pf| one(c, pf, opts, defs, &nominal_values, &base_warnings, &nominal_smoke));
     let cascade_runs: usize = outcomes.iter().map(|o| o.cascade_runs).sum();
 
     let rows: Vec<FmeaRow> = plan
